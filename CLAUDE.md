@@ -34,6 +34,7 @@ dotnet publish tests/MonacoLabs.Presto.AotProbe -c Release -r win-x64 -o artifac
 artifacts/aot-probe/MonacoLabs.Presto.AotProbe.exe            # exit code = failing cases
 dotnet publish samples/PrestoGallery/PrestoGallery.Desktop -c Release -r win-x64 -p:PublishAot=true -o artifacts/gallery
 samples/PrestoGallery/aot-smoke.ps1 artifacts/gallery/PrestoGallery.Desktop.exe   # every page for 6 s
+samples/PrestoGallery/reel/record.ps1; samples/PrestoGallery/reel/compose.ps1   # re-cut the README's gallery reel (ffmpeg, Release build)
 ```
 
 A head (gallery Desktop, Tempo.Desktop) publishes with NativeAOT through `-p:PublishAot=true`; the probe sets it in its csproj. When ILC finds no platform linker, point `PATH` and `LIB` at an installed MSVC toolset and Windows SDK and pass `-p:IlcUseEnvironmentalTools=true`.
