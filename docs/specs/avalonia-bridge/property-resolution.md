@@ -73,8 +73,8 @@ depends:
   - Tests: `AvaloniaFrameSourceTests.FramesComeFromTheTopLevelOfAnAnimatedControl`
 - **BRIDGE-TARGETS-011** — A collection of controls (a panel's `Children`) shall flatten into one target per control.
   - Tests: `TargetAdapterTests.APanelsChildrenFlattenIntoOneTargetPerControl`
-- **BRIDGE-TARGETS-012** — Reading a registered property (`Presto.Get`, a tween's from value) shall return its current effective value, animated value included.
-  - Tests: `TargetUtilsTests.GetResolvesATypedProperty`
+- **BRIDGE-TARGETS-012** — Reading a registered property (`Presto.Get`, a tween's from value) shall return its current effective value, animated value included, except a brush property a compositor animation drives, which reads that animation's mirror (BRIDGE-THREAD-070).
+  - Tests: `TargetUtilsTests.GetResolvesATypedProperty`, `CompositorAnimationTests.GetReadsABrushPropertyFromTheMirror`
 
 ### Writes and revert
 
@@ -104,8 +104,8 @@ depends:
   - Tests: `DiscretePropertyTests.IsVisibleStaysTrueThroughoutAFadeEitherWay`
 - **BRIDGE-TARGETS-022** — Reverting a discrete property shall uncover the value underneath, as for any styled property.
   - Tests: `DiscretePropertyTests.RevertRestoresTheLocalValue`
-- **BRIDGE-TARGETS-023** — When `Presto.Remove` reaches visual targets, the adapter shall also cancel their compositor animations, all of them or only the track of the named property when it has one (BRIDGE-THREAD).
-  - Tests: `CompositorRegistryTests.RemoveCancelsACompositorAnimation`, `CompositorRegistryTests.RemovingOnePropertyLeavesTheOtherRunning`
+- **BRIDGE-TARGETS-023** — When `Presto.Remove` reaches visual targets, the adapter shall also cancel their compositor animations, all of them or only the track of the named property when it has one, a brush property resolved per target (BRIDGE-THREAD).
+  - Tests: `CompositorRegistryTests.RemoveCancelsACompositorAnimation`, `CompositorRegistryTests.RemovingOnePropertyLeavesTheOtherRunning`, `CompositorRegistryTests.RemovingABrushPropertyCancelsOnlyItsTrack`
 
 ### Owners and visibility holds
 

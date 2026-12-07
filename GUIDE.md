@@ -807,14 +807,29 @@ await busyWork;                 // the icon keeps turning even while this blocks
 spin.Revert();
 ```
 
-It is a reduced model, not a second `Animate`. It animates `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY` and
-`Opacity` and throws for anything else; the animation is compiled up front into composition key frames, so there are no
-per-frame callbacks, no `Additive` composition and no timelines. `Pause`, `Resume`, `Play`, `Reverse`, `Alternate`,
-`Seek`, `Restart`, `Complete`, `Progress` and `Speed` are there, but a composition key frame animation has none of
-them of its own: each one stops what is running and starts a freshly compiled animation from where the UI-side model
-stands, so the two are a frame apart until the next call. `Cancel`, `Revert` and `Then` finish the surface. Everything
-else about a control is an `AvaloniaProperty` write, which is UI-thread work and stops with the UI thread. WebAssembly
-has a caveat of its own, in [Platforms and status](#platforms-and-status).
+It is a reduced model, not a second `Animate`. It animates `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY`,
+`Opacity` and brush properties, and throws for anything else; the animation is compiled up front into composition key
+frames, so there are no per-frame callbacks, no `Additive` composition and no timelines. `Pause`, `Resume`, `Play`,
+`Reverse`, `Alternate`, `Seek`, `Restart`, `Complete`, `Progress` and `Speed` are there, but a composition key frame
+animation has none of them of its own: each one stops what is running and starts a freshly compiled animation from
+where the UI-side model stands, so the two are a frame apart until the next call. `Cancel`, `Revert` and `Then` finish
+the surface. Everything else about a control is an `AvaloniaProperty` write, which is UI-thread work and stops with the
+UI thread. WebAssembly has a caveat of its own, in [Platforms and status](#platforms-and-status).
+
+A brush property is any `IBrush` property of the target (`Background`, `Foreground`, `BorderBrush`, `Fill`,
+`Stroke`…), by key or by name, and its end value is what the UI thread takes: a color, a color string, a
+`SolidColorBrush`, or a linear, radial or conic gradient brush.
+
+```csharp
+var recolor = swatch.AnimateOnCompositor(new() { ["Background"] = "#0000ff", Duration = 2000, Ease = "linear" });
+```
+
+The run looks the same as on the UI thread, because the same brush codec reconciles the start and end brushes (stops,
+color space, hue rule) and samples them; for the length of the run the property holds a composition brush, and
+completion leaves an ordinary `SolidColorBrush` or gradient brush there. `PrestoAvalonia.Get` on a brush property a
+compositor animation drives reads what is drawn, not the composition brush's start values. `OpacityMask` stays on the
+UI thread, and with it `Loading.Shimmer` and the mask recipes; image, visual and drawing brushes are rejected; and
+`CompositorScene` drawing still takes only immutable brushes.
 
 #### Choosing the thread
 
@@ -834,8 +849,8 @@ if (!spin.OnCompositor) Log("spinner stops while the UI thread is busy");
 bool fits = PrestoAvalonia.CanAnimateOnCompositor(builder, out var reason);   // reason: "Blur", "OnUpdate"…
 ```
 
-An animation fits when every property is one of `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY` and `Opacity`, and
-it sets none of `Keyframes`, `FrameRate`, `PlaybackEase`, `Composition`, `Modifier`, `Id`, `Priority`,
+An animation fits when every property is one of `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY` and `Opacity`, or a
+brush property other than `OpacityMask` whose brushes the brush codec decodes, and it sets none of `Keyframes`, `FrameRate`, `PlaybackEase`, `Composition`, `Modifier`, `Id`, `Priority`,
 `OnBeforeUpdate`, `OnUpdate`, `OnLoop`, `OnPause` or `OnRender`. `CanAnimateOnCompositor` answers without running
 anything and names the first property or setting that fails. The XAML entry points (`Animate.OnAttached`, `Presence`,
 recipes) stay on the UI thread; [page transitions](#page-transitions) default to `PreferCompositor`.

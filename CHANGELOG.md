@@ -11,6 +11,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - A `BackdropBlur` shorthand (`PrestoKeys.BackdropBlur`, `.BackdropBlur(radius)`) that animates a blur on Avalonia 12.2's `Visual.BackdropEffect`, frosting whatever is drawn behind a visual.
 - `Modal.BackdropBlur` blurs whatever lies behind the scrim while the modal is open, with no reference to the control behind.
 - `FontVariations` (Avalonia 12.2's variable-font settings) animates axis by axis, an axis missing from one end taking the font's default. Glyph outlines and outline split pieces are read at the variable instance, and an outline piece redraws when its own `FontVariations` changes, so a staggered weight wave shows on Skia, which draws text at the default instance. `"TextElement.FontVariations"` and the other `TextElement` text properties resolve on any element.
+- Compositor animations carry brush properties: `AnimateOnCompositor`, `AnimationThread.Compositor` and `PreferCompositor` animate any `IBrush` property (`Background`, `Foreground`, `BorderBrush`, `Fill`…) to a color or a solid, linear, radial or conic gradient brush on Avalonia 12.2's composition brushes, drawing what the same animation draws on the UI thread and leaving an ordinary brush on completion. `OpacityMask` and image, visual and drawing brushes stay on the UI thread.
 
 ### Changed
 

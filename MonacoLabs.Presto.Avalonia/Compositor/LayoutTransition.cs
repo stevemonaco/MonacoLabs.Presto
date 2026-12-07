@@ -243,7 +243,7 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     /// animation leaves its value where it stands, so the control freezes mid-move rather than jumping to its slot; with
     /// nothing left to drive, the move is off.
     /// </summary>
-    void ICompositorTrackOwner.Release(Visual visual, CompositorTrackKind kind)
+    void ICompositorTrackOwner.Release(Visual visual, CompositorTrackKind kind, AvaloniaProperty? brush)
     {
         if (kind == CompositorTrackKind.Scale && _corrected?.FindIndex(c => c.Child == visual) is >= 0 and var i)
         {

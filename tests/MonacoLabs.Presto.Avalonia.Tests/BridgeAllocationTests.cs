@@ -350,6 +350,23 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         Assert.True(bytes <= 96, $"{bytes:0.##} bytes per tick");
     }
 
+    [AvaloniaFact]
+    public void ACompositorGradientsMirrorTicksWithoutAllocating()
+    {
+        var bar = ShowBar();
+        var to = new LinearGradientBrush
+        {
+            GradientStops = { new GradientStop(Colors.Blue, 0), new GradientStop(Colors.Lime, .5), new GradientStop(Colors.Yellow, 1) },
+        };
+        var animation = bar.AnimateOnCompositor(new() { ["Background"] = TweenValue.Of(to), Duration = 400, Loop = true, Alternate = true });
+
+        var bytes = BytesPerTick();
+
+        // measured 351 while the mirror encoded its brush every frame rather than when read.
+        Assert.Equal(0, bytes);
+        animation.Revert();
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

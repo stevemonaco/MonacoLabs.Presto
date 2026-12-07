@@ -52,6 +52,9 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
         return bar;
     }
 
+    /// <summary>The pixel at the middle of a <see cref="ShowBar"/> bar that has not moved.</summary>
+    protected static Color Center(Border bar) => Row(bar, 50)[50];
+
     /// <summary>Long enough that neither the rendered move nor the mirror gets anywhere while the test looks at them.</summary>
     protected const double Held = 600000;
 

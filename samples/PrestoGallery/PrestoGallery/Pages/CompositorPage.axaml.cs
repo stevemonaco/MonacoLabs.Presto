@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Compositor;
 using PrestoGallery.Showcase;
@@ -16,10 +18,30 @@ public partial class CompositorPage : ShowcasePage
     private static readonly AnimationBuilder Unfit = Presto.Build().X(150).Blur(3).Duration(1000).Ease(Eases.InOutSine).Loop().Alternate();
     #endregion
 
+    #region snippet BrushBuilders
+    private static readonly AnimationBuilder Recolor = Presto.Build().Background(TweenValue.Of(Palette.Coral)).Duration(1400).Ease(Eases.InOutSine).Loop().Alternate();
+    private static readonly AnimationBuilder Sweep = Presto.Build().Background(TweenValue.Of(Conic(360))).Duration(3000).Ease(Eases.None).Loop();
+    private static readonly AnimationBuilder Drift = Presto.Build().Background(TweenValue.Of(Radial(.7))).Duration(1600).Ease(Eases.InOutSine).Loop().Alternate();
+
+    private static ConicGradientBrush Conic(double angle) => new()
+    {
+        Angle = angle,
+        GradientStops = { new GradientStop(Palette.Accent.Color, 0), new GradientStop(Palette.Aqua.Color, .5), new GradientStop(Palette.Accent.Color, 1) },
+    };
+
+    private static RadialGradientBrush Radial(double at) => new()
+    {
+        Center = new(at, at, RelativeUnit.Relative),
+        GradientOrigin = new(at, at, RelativeUnit.Relative),
+        GradientStops = { new GradientStop(Palette.AccentPale.Color, 0), new GradientStop(Palette.Violet.Color, .45), new GradientStop(Palette.AccentDeep.Color, 1) },
+    };
+    #endregion
+
     private readonly (Border Dot, TextBlock Readout, AnimationBuilder Builder, AnimationThread Thread)[] _lanes;
     private readonly Ellipse[] _dots;
     private readonly Canvas[] _tail;
     private CompositorAnimation[] _motions = [];
+    private CompositorAnimation[] _brushMotions = [];
 
     public CompositorPage()
     {
@@ -67,10 +89,19 @@ public partial class CompositorPage : ShowcasePage
         UnfitLabel.Text = $"X + Blur · {reason} doesn't fit";
         #endregion
         ThreadCode.Code = $"{Snippets.ThreadBuilders}\n\n{Snippets.ThreadQuery}\n\n{Snippets.ThreadModes}";
+
+        ConicSwatch.Background = Conic(0);
+        UiConicSwatch.Background = Conic(0);
+        RadialSwatch.Background = Radial(.3);
+        UiRadialSwatch.Background = Radial(.3);
+        BrushCode.Code = $"{Snippets.BrushBuilders}\n\n{Snippets.BrushTwins}";
     }
 
     /// <summary>The looping compositor animations on the real controls, which the transport drives.</summary>
     public IReadOnlyList<CompositorAnimation> Motions => _motions;
+
+    /// <summary>The brush lane's compositor animations, which the transport leaves alone so they stay in step with their UI-thread twins.</summary>
+    public IReadOnlyList<CompositorAnimation> BrushMotions => _brushMotions;
 
     /// <summary>What each thread-mode lane reports: the fitting builder first, each in UIThread, Compositor, PreferCompositor order.</summary>
     public IReadOnlyList<string?> ThreadReadouts => [.. _lanes.Select(lane => lane.Readout.Text)];
@@ -89,6 +120,13 @@ public partial class CompositorPage : ShowcasePage
             Gear.AnimateOnCompositor(new() { ["Rotate"] = 360, Duration = 2400, Ease = Eases.None, Loop = true }),
             BreatheToggle.AnimateOnCompositor(new() { ["Opacity"] = .3, Duration = 1100, Ease = Eases.InOutSine, Loop = true, Alternate = true }),
         ];
+
+        #region snippet BrushTwins
+        _brushMotions = [SolidSwatch.AnimateOnCompositor(Recolor), ConicSwatch.AnimateOnCompositor(Sweep), RadialSwatch.AnimateOnCompositor(Drift)];
+        Presto.Animate(UiSolidSwatch, Recolor.ToParams());
+        Presto.Animate(UiConicSwatch, Sweep.ToParams());
+        Presto.Animate(UiRadialSwatch, Drift.ToParams());
+        #endregion
 
         foreach (var (dot, readout, builder, thread) in _lanes)
         {

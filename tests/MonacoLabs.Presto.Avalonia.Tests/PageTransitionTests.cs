@@ -366,6 +366,20 @@ public sealed class PageTransitionTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AutoFallsBackToTheUIThreadForABrushAHostCannotCarry()
+    {
+        var (from, to) = ShowPair();
+        to.Background = new ImageBrush();
+        var transition = new PrestoPageTransition { Enter = Presto.Build().Property("Background", to: "#ff0000", from: "#00ff00").Duration(100).Ease("linear"), Exit = FadeOut };
+
+        _ = transition.Start(from, to, true, CancellationToken.None);
+
+        Assert.NotEmpty(Presto.GetAnimations(from, "Opacity"));
+        Assert.Null(CompositorRegistry.Holder(from, CompositorTrackKind.Opacity));
+        Assert.Null(CompositorRegistry.Holder(to, CompositorTrackKind.Brush, Border.BackgroundProperty));
+    }
+
+    [AvaloniaFact]
     public void ForcingTheCompositorWithBlurThrows()
     {
         var (from, to) = ShowPair();
@@ -440,6 +454,25 @@ public sealed class PageTransitionTests : CompositorTestBase
         Settle(() => second.IsCompleted);
         await second;
         AssertNothingAnimated(page);
+    }
+
+    [AvaloniaFact]
+    public void AUIThreadRunTakesOverACompositorBrushFromWhereItsMirrorStood()
+    {
+        var page = ShowPage();
+        var recolor = new PrestoPageTransition { Enter = Presto.Build().Property("Background", "#0000ff").Duration(100).Ease("linear") };
+        using var first = new CancellationTokenSource();
+        _ = recolor.Start(null, page, true, first.Token);
+        Frames.Advance(50);
+        var stood = Assert.IsType<SolidColorBrush>(CompositorScratch.Mirrored(page, Border.BackgroundProperty)).Color;
+
+        first.Cancel();
+        _ = new PrestoPageTransition { Exit = Presto.Build().Blur(2).Duration(100).Ease("linear") }.Start(page, null, true, CancellationToken.None);
+
+        Assert.NotEqual(Colors.Red, stood);
+        Assert.NotEqual(Colors.Blue, stood);
+        Assert.Equal(stood, Assert.IsAssignableFrom<ISolidColorBrush>(page.Background).Color);
+        Assert.Null(CompositorRegistry.Holder(page, CompositorTrackKind.Brush, Border.BackgroundProperty));
     }
 
     [AvaloniaFact]

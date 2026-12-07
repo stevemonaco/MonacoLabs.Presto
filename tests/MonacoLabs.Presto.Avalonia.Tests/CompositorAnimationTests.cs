@@ -312,6 +312,115 @@ public sealed class CompositorAnimationTests : CompositorTestBase
         Assert.False(animation.Began);
     }
 
+    [AvaloniaFact]
+    public void ASolidRecolorDrawsThePremultipliedMidpointAtHalfTime()
+    {
+        var bar = ShowBar();
+        var reference = new Border { Background = Brushes.Red };
+        Presto.Animate(reference, new AnimationParams { ["Background"] = "#800000ff", Duration = 1000, Ease = "linear", Autoplay = false }).Seek(500);
+        _ = bar.AnimateOnCompositor(new() { ["Background"] = "#800000ff", Duration = 1000, Ease = "linear" });
+
+        Tick();
+        Tick(500);
+
+        var midway = ((ISolidColorBrush)reference.Background!).Color;
+        AssertNear(OverWhite(midway), Center(bar), 1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompletionLeavesTheCodecsEndBrushOnTheProperty(bool gradient)
+    {
+        var bar = ShowBar();
+        TweenValue end = gradient
+            ? TweenValue.Of(new LinearGradientBrush { GradientStops = [new GradientStop(Colors.Blue, 0), new GradientStop(Colors.Blue, 1)] })
+            : "#0000ff";
+        _ = bar.AnimateOnCompositor(new() { ["Background"] = end, Duration = 200, Ease = "linear" });
+        Tick();
+        Assert.IsAssignableFrom<CompositionBrush>(bar.Background);
+
+        Frames.Advance(400);
+
+        if (gradient) Assert.IsType<LinearGradientBrush>(bar.Background);
+        else Assert.Equal(Colors.Blue, Assert.IsType<SolidColorBrush>(bar.Background).Color);
+        Assert.True(Pump(() => Center(bar) == Colors.Blue), "the end brush was not drawn");
+    }
+
+    [AvaloniaFact]
+    public void RevertDrawsTheControlsOwnBrushAgain()
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["Background"] = "#0000ff", Duration = 2000, Ease = "linear" });
+        Assert.True(Pump(() => Center(bar) != Colors.Red), "the recolor never started");
+
+        _ = animation.Revert();
+
+        Assert.Same(Brushes.Red, bar.Background);
+        Assert.True(Pump(() => Center(bar) == Colors.Red), "the control's own brush was not drawn");
+    }
+
+    [AvaloniaFact]
+    public void CancelLeavesTheBrushPixelsWhereTheyStand()
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["Background"] = "#0000ff", Duration = 2000, Ease = "linear" });
+        Run(30);
+        var moving = Center(bar);
+
+        _ = animation.Cancel();
+        Tick();
+        var frozen = Center(bar);
+
+        AssertNear(moving, frozen, 6);
+        Assert.IsType<SolidColorBrush>(bar.Background);
+        Assert.False(Pump(() => Center(bar) != frozen, rounds: 8), "the canceled recolor kept running");
+        Assert.False(animation.Then().IsCompleted);
+    }
+
+    [AvaloniaFact]
+    public void ADetachedTargetsBrushStopsTickingAndResumesFromTheMirrorOnAttach()
+    {
+        var bar = ShowBar();
+        var canvas = (Canvas)bar.Parent!;
+        _ = bar.AnimateOnCompositor(new() { ["Background"] = "#0000ff", Duration = 2000, Ease = "linear", Loop = LoopCount.Infinite });
+        Run(5);
+        Assert.True(CompositorClock.IsAnimating());
+
+        canvas.Children.Remove(bar);
+        Tick();
+        Assert.False(CompositorClock.IsAnimating());
+
+        Frames.Advance(1000);
+        canvas.Children.Add(bar);
+        Tick();
+
+        Assert.True(CompositorClock.IsAnimating());
+        AssertNear(((ISolidColorBrush)PrestoAvalonia.Get(bar, "Background")!).Color, Center(bar), 4);
+    }
+
+    [AvaloniaFact]
+    public void GetReadsABrushPropertyFromTheMirror()
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["Background"] = "#0000ff", Duration = 1000, Ease = "linear" });
+        Frames.Advance(500);
+        var reference = new Border { Background = Brushes.Red };
+        Presto.Animate(reference, new AnimationParams { ["Background"] = "#0000ff", Duration = 1000, Ease = "linear", Autoplay = false }).Seek(animation.CurrentTime);
+
+        var read = Assert.IsType<SolidColorBrush>(PrestoAvalonia.Get(bar, "Background"));
+
+        Assert.IsType<CompositionSolidColorBrush>(bar.Background);
+        Assert.Equal(((ISolidColorBrush)reference.Background!).Color, read.Color);
+        Assert.NotEqual(Colors.Red, read.Color);
+    }
+
+    private static Color OverWhite(Color color)
+    {
+        byte Over(byte channel) => (byte)Math.Round((channel * color.A / 255d) + (255 - color.A));
+        return Color.FromRgb(Over(color.R), Over(color.G), Over(color.B));
+    }
+
     private static Border[] ShowBars()
     {
         var bars = new[] { new Border(), new Border(), new Border() };

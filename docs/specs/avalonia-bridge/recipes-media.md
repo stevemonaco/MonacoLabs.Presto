@@ -30,6 +30,7 @@ depends:
   - BRIDGE-SHAPES
   - BRIDGE-PARTICLES
   - BRIDGE-FRAMES
+  - BRIDGE-THREAD
 ---
 
 # Media recipes (draws, particles, sprites, tints)
@@ -87,6 +88,8 @@ The recipe families that drive a medium rather than a transform: stroke drawing 
   - Tests: `RecipeTests.RecolorStartsEachElementFromItsOwnColorAndStaggers`
 - **BRIDGE-RECIPES-MEDIA-018** — `Recolor` shall carry itself as its reduced form, so it is the same while `ReducedMotion` is set and `ReduceAll` leaves it alone, since a color change is not motion.
   - Tests: `RecipeTests.RecolorIsTheSameUnderReducedMotionAndFromXaml`, `RecipeTests.RecolorIsLeftAloneByReduceAll`
+- **BRIDGE-RECIPES-MEDIA-023** — When `property` is a brush property other than `OpacityMask`, `Recolor` shall pass `CanAnimateOnCompositor`, so it runs on the compositor through `AnimateOnCompositor` or `PreferCompositor` (BRIDGE-THREAD), ending exactly on `to`.
+  - Tests: `RecipeTests.RecolorOfABrushPropertyRunsOnTheCompositorEndingExactlyOnTo`
 
 ### Defaults
 
@@ -102,7 +105,7 @@ The recipe families that drive a medium rather than a transform: stroke drawing 
 ## Invariants
 
 - Every draw, sprite and tint call returns a new builder; every particle call returns a new effect (or the shared completed one).
-- No recipe here runs on the compositor: draws, tints and frames are UI-thread properties, and particles draw on their own render-thread scene.
+- Only a tint of a brush property can run on the compositor (BRIDGE-RECIPES-MEDIA-023): draws and frames are UI-thread properties, and particles draw on their own render-thread scene.
 
 ## Edge cases
 

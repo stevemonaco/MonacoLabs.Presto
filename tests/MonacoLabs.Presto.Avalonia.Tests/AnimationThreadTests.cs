@@ -1,3 +1,5 @@
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 
@@ -13,6 +15,9 @@ public sealed class AnimationThreadTests : CompositorTestBase
         "property" => Presto.Build().X(20).Property("Width", 60).Duration(100).Ease("linear"),
         "setting" => Presto.Build().X(20).Opacity(0.5).Duration(100).Ease("linear").OnUpdate(_ => { }),
         "keyframes" => Presto.Build().Keyframes(k => k.Frame(f => f.X(10))).Duration(100),
+        "recolor" => Presto.Build().Property("Background", "#0000ff").Duration(100).Ease("linear"),
+        "mask" => Presto.Build().Property("OpacityMask", "#0000ff").Duration(100).Ease("linear"),
+        "image" => Presto.Build().Property("Background", TweenValue.Of(new ImageBrush())).Duration(100).Ease("linear"),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -24,6 +29,7 @@ public sealed class AnimationThreadTests : CompositorTestBase
     [InlineData("property", AnimationThread.PreferCompositor, false)]
     [InlineData("setting", AnimationThread.UIThread, false)]
     [InlineData("setting", AnimationThread.PreferCompositor, false)]
+    [InlineData("recolor", AnimationThread.PreferCompositor, true)]
     public void TheHandleReportsTheThreadTheModePicked(string kind, AnimationThread thread, bool onCompositor)
     {
         var animation = ShowBar().Animate(Builder(kind), thread);
@@ -33,8 +39,9 @@ public sealed class AnimationThreadTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData("property", "'Width' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY and Opacity only.")]
+    [InlineData("property", "'Width' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity and brush properties only.")]
     [InlineData("setting", "OnUpdate has no counterpart on the compositor.")]
+    [InlineData("mask", "'OpacityMask' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity and brush properties only.")]
     public void ForcingTheCompositorThrowsWhatAnimateOnCompositorThrows(string kind, string message)
     {
         var forced = Assert.Throws<NotSupportedException>(() => ShowBar().Animate(Builder(kind), AnimationThread.Compositor));
@@ -160,9 +167,33 @@ public sealed class AnimationThreadTests : CompositorTestBase
     [InlineData("property", "Width")]
     [InlineData("setting", "OnUpdate")]
     [InlineData("keyframes", "Keyframes")]
+    [InlineData("recolor", null)]
+    [InlineData("mask", "OpacityMask")]
+    [InlineData("image", "Background")]
     public void CanAnimateOnCompositorNamesWhatDoesNotFit(string kind, string? reason)
     {
         Assert.Equal(reason == null, PrestoAvalonia.CanAnimateOnCompositor(Builder(kind), out var actual));
         Assert.Equal(reason, actual);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("mask")]
+    [InlineData("image")]
+    public async Task PreferringTheCompositorFallsBackForABrushItCannotCarryAndEndsWhereAnimateEnds(string kind)
+    {
+        var expected = ShowBar();
+        var actual = ShowBar();
+        if (kind == "image") expected.Background = actual.Background = new ImageBrush();
+        var property = kind == "mask" ? Visual.OpacityMaskProperty : Border.BackgroundProperty;
+        var recolor = Recipes.Recolor(Colors.Blue, PrestoKeys.Of(property), duration: 100, ease: "linear");
+
+        _ = expected.Animate(recolor);
+        var fallback = PrestoAvalonia.Animate(actual, recolor, AnimationThread.PreferCompositor);
+        Frames.Advance(200);
+
+        Assert.False(fallback.OnCompositor);
+        Assert.Same(fallback, await fallback);
+        Assert.Equal(Colors.Blue, Assert.IsType<SolidColorBrush>(actual.GetValue(property)).Color);
+        Assert.Equal(((SolidColorBrush)expected.GetValue(property)!).Color, ((SolidColorBrush)actual.GetValue(property)!).Color);
     }
 }

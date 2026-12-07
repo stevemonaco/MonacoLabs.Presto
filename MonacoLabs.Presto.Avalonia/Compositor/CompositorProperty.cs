@@ -1,3 +1,8 @@
+using System.Runtime.CompilerServices;
+using Avalonia;
+using Avalonia.Media;
+using MonacoLabs.Presto.Targets;
+
 namespace MonacoLabs.Presto.Compositor;
 
 /// <summary>The composition properties Presto compiles animations into (COMPOSITOR-PLAN §2.2), one key frame track each.</summary>
@@ -7,17 +12,54 @@ internal enum CompositorTrackKind
     Scale,
     RotationAngle,
     Opacity,
+    Brush,
 }
 
-/// <summary>An animated property name resolved to the composition property it feeds and the channel it drives there.</summary>
-internal readonly record struct CompositorProperty(CompositorTrackKind Kind, string Channel)
+/// <summary>
+/// An animated property name resolved to the composition property it feeds and the mirror member it drives there; a
+/// brush property also carries the <see cref="AvaloniaProperty"/> whose composition brush it animates.
+/// </summary>
+internal readonly record struct CompositorProperty(CompositorTrackKind Kind, string Channel, AvaloniaProperty? Brush = null)
 {
+    /// <summary>Resolves <paramref name="property"/> on <paramref name="target"/>, a brush property by its key or name.</summary>
     /// <exception cref="NotSupportedException">The property has no composition counterpart, so it can only be animated on the UI thread.</exception>
-    public static CompositorProperty Parse(string property) =>
-        Find(property) ?? throw new NotSupportedException(
-            $"'{property}' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY and Opacity only.");
+    public static CompositorProperty Parse(string property, Visual target) => Resolve(property, target) ?? throw Unsupported(property);
 
-    /// <summary>The composition property <paramref name="property"/> feeds, or null when it has none.</summary>
+    /// <summary>Resolves <paramref name="property"/> on <paramref name="target"/> as <see cref="Parse"/> does, or null when it has no composition counterpart.</summary>
+    public static CompositorProperty? Resolve(string property, Visual target)
+    {
+        if (Find(property) is { } found) return found;
+        // An opacity mask is converted to an immutable brush, which a composition brush is not.
+        if (AvaloniaObjectTargetAdapter.ResolveProperty(target.GetType(), property) is { } brush
+            && brush.PropertyType == typeof(IBrush)
+            && brush != Visual.OpacityMaskProperty)
+            return new(CompositorTrackKind.Brush, AvaloniaObjectTargetAdapter.Encode(brush), brush);
+        return null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="property"/>, a plain or owner-qualified name, names a registered brush property other than
+    /// <c>OpacityMask</c> on some type, which is all a check without a target can know.
+    /// </summary>
+    public static bool NamesBrush(string property)
+    {
+        var dot = property.IndexOf('.');
+        var name = property.AsSpan(dot + 1);
+        // DrawingGroup registers a brush property named OpacityMask too.
+        if (name.SequenceEqual(Visual.OpacityMaskProperty.Name)) return false;
+        foreach (var registered in RegisteredProperties(AvaloniaPropertyRegistry.Instance))
+        {
+            if (registered.PropertyType == typeof(IBrush) && name.SequenceEqual(registered.Name)
+                && (dot < 0 || property.AsSpan(0, dot).SequenceEqual(registered.OwnerType.Name)))
+                return true;
+        }
+        return false;
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_Properties")]
+    private static extern IReadOnlyCollection<AvaloniaProperty> RegisteredProperties(AvaloniaPropertyRegistry registry);
+
+    /// <summary>The composition property <paramref name="property"/> feeds among the transform and opacity keys, or null when it is not one.</summary>
     public static CompositorProperty? Find(string property) => property switch
     {
         "X" or "Y" => new(CompositorTrackKind.Translation, property),
@@ -26,4 +68,7 @@ internal readonly record struct CompositorProperty(CompositorTrackKind Kind, str
         "Opacity" or "Visual.Opacity" => new(CompositorTrackKind.Opacity, "Opacity"),
         _ => null,
     };
+
+    public static NotSupportedException Unsupported(string property) => new(
+        $"'{property}' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity and brush properties only.");
 }

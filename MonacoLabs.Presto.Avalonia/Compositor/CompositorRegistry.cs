@@ -8,8 +8,8 @@ namespace MonacoLabs.Presto.Compositor;
 
 /// <summary>
 /// Upstream's <c>WAAPIAnimationsLookups</c>: which <see cref="ICompositorTrackOwner"/> drives each composition property of
-/// each visual. Starting a track takes the property over from whoever held it, exactly as <c>addWAAPIAnimation</c> removes
-/// the animation it replaces, and an animation left with no tracks cancels.
+/// each visual, a brush property counting as one property of its own. Starting a track takes the property over from whoever
+/// held it, exactly as <c>addWAAPIAnimation</c> removes the animation it replaces, and an animation left with no tracks cancels.
 /// </summary>
 /// <remarks>
 /// Compositor-only, as upstream's lookups are: UI-thread tweens compose through the core's own replace lookups and know
@@ -18,35 +18,38 @@ namespace MonacoLabs.Presto.Compositor;
 /// </remarks>
 internal static class CompositorRegistry
 {
-    private static readonly int s_kinds = Enum.GetValues<CompositorTrackKind>().Length;
-    private static readonly ConditionalWeakTable<Visual, ICompositorTrackOwner?[]> s_held = new();
+    private static readonly ConditionalWeakTable<Visual, Dictionary<(CompositorTrackKind Kind, AvaloniaProperty? Brush), ICompositorTrackOwner>> s_held = new();
 
-    /// <summary>Hands <paramref name="kind"/> on <paramref name="visual"/> to <paramref name="owner"/>, releasing whoever held it.</summary>
-    public static void Take(Visual visual, CompositorTrackKind kind, ICompositorTrackOwner owner)
+    /// <summary>Hands <paramref name="kind"/> (the composition brush of <paramref name="brush"/>) on <paramref name="visual"/> to <paramref name="owner"/>, releasing whoever held it.</summary>
+    public static void Take(Visual visual, CompositorTrackKind kind, ICompositorTrackOwner owner, AvaloniaProperty? brush = null)
     {
-        var held = s_held.GetValue(visual, static _ => new ICompositorTrackOwner?[s_kinds]);
+        var held = s_held.GetValue(visual, static _ => []);
         // A layout transition retakes the property it already holds on every layout pass, which must not release itself.
-        if (!ReferenceEquals(held[(int)kind], owner)) held[(int)kind]?.Release(visual, kind);
-        held[(int)kind] = owner;
+        if (held.TryGetValue((kind, brush), out var holder) && !ReferenceEquals(holder, owner)) holder.Release(visual, kind, brush);
+        held[(kind, brush)] = owner;
     }
 
-    /// <summary>Whoever drives <paramref name="kind"/> on <paramref name="visual"/>, if anyone.</summary>
-    public static ICompositorTrackOwner? Holder(Visual visual, CompositorTrackKind kind) =>
-        s_held.TryGetValue(visual, out var held) ? held[(int)kind] : null;
+    /// <summary>Whoever drives <paramref name="kind"/> (the composition brush of <paramref name="brush"/>) on <paramref name="visual"/>, if anyone.</summary>
+    public static ICompositorTrackOwner? Holder(Visual visual, CompositorTrackKind kind, AvaloniaProperty? brush = null) =>
+        s_held.TryGetValue(visual, out var held) ? held.GetValueOrDefault((kind, brush)) : null;
 
-    /// <summary>Drops <paramref name="owner"/>'s claim on <paramref name="kind"/>, if it still holds it.</summary>
-    public static void Drop(Visual visual, CompositorTrackKind kind, ICompositorTrackOwner owner)
+    /// <summary>Drops <paramref name="owner"/>'s claim on <paramref name="kind"/> (the composition brush of <paramref name="brush"/>), if it still holds it.</summary>
+    public static void Drop(Visual visual, CompositorTrackKind kind, ICompositorTrackOwner owner, AvaloniaProperty? brush = null)
     {
-        if (s_held.TryGetValue(visual, out var held) && held[(int)kind] == owner) held[(int)kind] = null;
+        if (s_held.TryGetValue(visual, out var held) && held.TryGetValue((kind, brush), out var holder) && holder == owner) held.Remove((kind, brush));
     }
 
-    /// <summary>Releases every compositor animation driving <paramref name="visual"/>, or only <paramref name="kind"/> when one is named.</summary>
-    public static void Release(Visual visual, CompositorTrackKind? kind)
+    /// <summary>
+    /// Releases every compositor animation driving <paramref name="visual"/>, or only the one driving <paramref name="kind"/>
+    /// (the composition brush of <paramref name="brush"/>) when one is named.
+    /// </summary>
+    public static void Release(Visual visual, CompositorTrackKind? kind, AvaloniaProperty? brush = null)
     {
         if (!s_held.TryGetValue(visual, out var held)) return;
-        for (var i = 0; i < held.Length; i++)
+        // Releasing drops the claim, so the entries are copied first.
+        foreach (var ((heldKind, heldBrush), owner) in held.ToArray())
         {
-            if (kind == null || (int)kind == i) held[i]?.Release(visual, (CompositorTrackKind)i);
+            if (kind == null || (heldKind == kind && heldBrush == brush)) owner.Release(visual, heldKind, heldBrush);
         }
     }
 
@@ -54,7 +57,7 @@ internal static class CompositorRegistry
     [Conditional("DEBUG")]
     public static void WarnIfShorthandsDrive(Visual visual, CompositorTrackKind kind)
     {
-        if (kind != CompositorTrackKind.Opacity && RenderTransformComposer.Animates(visual)) Warn(visual, kind.ToString());
+        if (IsTransform(kind) && RenderTransformComposer.Animates(visual)) Warn(visual, kind.ToString());
     }
 
     /// <summary>Warns when <paramref name="shorthand"/> starts on a visual a compositor animation already drives.</summary>
@@ -67,12 +70,14 @@ internal static class CompositorRegistry
     private static bool DrivesTransform(Visual visual)
     {
         if (!s_held.TryGetValue(visual, out var held)) return false;
-        for (var i = 0; i < held.Length; i++)
+        foreach (var (key, _) in held)
         {
-            if (held[i] != null && (CompositorTrackKind)i != CompositorTrackKind.Opacity) return true;
+            if (IsTransform(key.Kind)) return true;
         }
         return false;
     }
+
+    private static bool IsTransform(CompositorTrackKind kind) => kind is not (CompositorTrackKind.Opacity or CompositorTrackKind.Brush);
 
     private static void Warn(Visual visual, string property) =>
         Logger.TryGet(LogEventLevel.Warning, LogArea.Animations)?.Log(

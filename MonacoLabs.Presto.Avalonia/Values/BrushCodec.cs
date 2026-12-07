@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
 using MonacoLabs.Presto.Targets;
 
 namespace MonacoLabs.Presto.Values;
@@ -21,16 +22,16 @@ internal sealed class BrushCodec : IReconcilingValueCodec
 {
     private const int Kind = 0;
     private const int Spread = 1;
-    private const int Units = 2;
-    private const int Opacity = 3;
-    private const int Geometry = 4;
-    private const int Stops = 10;
-    private const int StopSize = 5;
+    internal const int Units = 2;
+    internal const int Opacity = 3;
+    internal const int Geometry = 4;
+    internal const int Stops = 10;
+    internal const int StopSize = 5;
 
-    private const int Solid = 0;
-    private const int Linear = 1;
-    private const int Radial = 2;
-    private const int Conic = 3;
+    internal const int Solid = 0;
+    internal const int Linear = 1;
+    internal const int Radial = 2;
+    internal const int Conic = 3;
 
     private readonly ConditionalWeakTable<Tween, IBrush> _brushes = new();
 
@@ -83,16 +84,39 @@ internal sealed class BrushCodec : IReconcilingValueCodec
         var numbers = tween._numbers;
         if (tween._valueType == ValueKind.Color) return SolidBrush(tween, PrestoColor.FromChannels(numbers).ToAvalonia());
 
-        var kind = (int)tween._toNumbers[Kind];
-        if (kind == Solid)
+        if ((int)tween._toNumbers[Kind] == Solid && tween._currentTime >= tween._changeDuration)
         {
-            if (tween._currentTime >= tween._changeDuration)
-            {
-                return SolidBrush(tween, PrestoColor.FromChannels(numbers.AsSpan(Stops + 1)).ToAvalonia());
-            }
-            kind = (int)tween._fromNumbers[Kind];
+            return SolidBrush(tween, PrestoColor.FromChannels(numbers.AsSpan(Stops + 1)).ToAvalonia());
         }
-        return GradientBrush(tween, kind);
+        return GradientBrush(tween, DrawnKind(tween)!.Value);
+    }
+
+    /// <summary>
+    /// The kind <paramref name="tween"/> draws until its last frame, or null when it tweens no brush: a gradient eased to a
+    /// solid brush draws the gradient.
+    /// </summary>
+    internal static int? DrawnKind(Tween tween)
+    {
+        if (tween._valueType == ValueKind.Color) return Solid;
+        if (tween._valueType != ValueKind.Complex || tween._toNumbers.Length < Stops) return null;
+        var kind = (int)tween._toNumbers[Kind];
+        return kind == Solid ? (int)tween._fromNumbers[Kind] : kind;
+    }
+
+    /// <summary>How many stops a gradient tween's reconciled numbers carry, or 0 for a color.</summary>
+    internal static int StopCount(Tween tween) =>
+        tween._valueType == ValueKind.Complex ? (tween._toNumbers.Length - Stops) / StopSize : 0;
+
+    /// <summary>Gives <paramref name="brush"/> the spread method and transforms of <paramref name="tween"/>'s end value, which never interpolate.</summary>
+    internal static void ApplyDiscrete(Tween tween, CompositionBrush brush)
+    {
+        if (tween._toObject is BrushTransforms transforms)
+        {
+            brush.Transform = transforms.Transform;
+            brush.TransformOrigin = transforms.Origin;
+            brush.RelativeTransform = transforms.Relative;
+        }
+        if (brush is CompositionGradientBrush gradient) gradient.SpreadMethod = (GradientSpreadMethod)(int)tween._toNumbers[Spread];
     }
 
     private IBrush SolidBrush(Tween tween, Color color)
@@ -286,7 +310,7 @@ internal sealed class BrushCodec : IReconcilingValueCodec
 
     private static int Mask(RelativeUnit unit, int bit) => unit == RelativeUnit.Absolute ? 1 << bit : 0;
 
-    private static RelativeUnit Unit(int units, int bit) => (units & (1 << bit)) != 0 ? RelativeUnit.Absolute : RelativeUnit.Relative;
+    internal static RelativeUnit Unit(int units, int bit) => (units & (1 << bit)) != 0 ? RelativeUnit.Absolute : RelativeUnit.Relative;
 
     private static RelativePoint Point(double[] numbers, int at, int units, int bit) => new(numbers[at], numbers[at + 1], Unit(units, bit));
 

@@ -878,6 +878,23 @@ public sealed class RecipeTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void RecolorOfABrushPropertyRunsOnTheCompositorEndingExactlyOnTo()
+    {
+        var bar = ShowBar();
+        var amber = Color.Parse("#f59e0b");
+        var recolor = Recipes.Recolor(amber, duration: 200, ease: "linear");
+
+        Assert.True(PrestoAvalonia.CanAnimateOnCompositor(recolor, out var reason), reason);
+        var animation = bar.Animate(recolor, AnimationThread.PreferCompositor);
+        Tick();
+        Frames.Advance(400);
+
+        Assert.True(animation.OnCompositor);
+        Assert.True(animation.Compositor!.Completed);
+        Assert.Equal(amber, Background(bar));
+    }
+
+    [AvaloniaFact]
     public void RecolorIsTheSameUnderReducedMotionAndFromXaml()
     {
         var plain = Recipes.Recolor(Colors.Gold).Resolve();

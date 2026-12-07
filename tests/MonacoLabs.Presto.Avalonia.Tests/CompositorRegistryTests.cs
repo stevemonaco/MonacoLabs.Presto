@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Logging;
@@ -53,6 +54,73 @@ public sealed class CompositorRegistryTests : CompositorTestBase
         Assert.True(
             Pump(() => Extent(bar, Colors.Red) is { Height: > 24 } turning && turning.Center.X > 52),
             "the translation and the rotation did not run at once");
+    }
+
+    [AvaloniaFact]
+    public async Task ASecondAnimationOnABrushTakesItOverFromWhereTheFirstsMirrorStands()
+    {
+        var bar = ShowBar();
+        var first = bar.AnimateOnCompositor(new() { ["Background"] = "#0000ff", Duration = 1000, Ease = "linear" });
+        Frames.Advance(500);
+        var standing = ((ISolidColorBrush)PrestoAvalonia.Get(bar, "Background")!).Color;
+        var replaced = first.Then();
+
+        var second = bar.AnimateOnCompositor(new() { ["Background"] = "#00ff00", Duration = 1000, Ease = "linear" });
+        Tick();
+
+        AssertNear(standing, Center(bar), 3);
+        Assert.True(Pump(() => Center(bar) == Colors.Lime), "the pixels did not follow the second animation");
+        Frames.Advance(2000);
+        Assert.Same(second, await second.Then());
+        Assert.False(first.Completed, "the replaced animation kept running");
+        Assert.False(replaced.IsCompleted, "the replaced animation resolved its Then");
+    }
+
+    [AvaloniaFact]
+    public void ABrushAndATranslationOnOneControlRunSideBySide()
+    {
+        var bar = ShowBar();
+
+        var move = bar.AnimateOnCompositor(new() { ["X"] = 40, Duration = 200, Ease = "linear" });
+        var recolor = bar.AnimateOnCompositor(new() { ["Background"] = "#0000ff", Duration = 200, Ease = "linear" });
+        Frames.Advance(400);
+
+        Assert.True(move.Completed && recolor.Completed, "one animation canceled the other");
+        Assert.True(Pump(() => Extent(bar, Colors.Blue)?.Left == 70), "the bar did not end moved and recolored");
+    }
+
+    [AvaloniaFact]
+    public void TwoBrushPropertiesOfOneControlRunSideBySide()
+    {
+        var bar = ShowBar();
+        bar.BorderBrush = Brushes.Lime;
+        bar.BorderThickness = new Thickness(4);
+        Tick();
+
+        var background = bar.AnimateOnCompositor(new() { ["Background"] = "#0000ff", Duration = 200, Ease = "linear" });
+        var border = bar.AnimateOnCompositor(new() { ["BorderBrush"] = "#ffff00", Duration = 200, Ease = "linear" });
+        Frames.Advance(400);
+
+        Assert.True(background.Completed && border.Completed, "one brush animation canceled the other");
+        Assert.True(Pump(() => Row(bar, 50) is var row && row[31] == Colors.Yellow && row[50] == Colors.Blue), "the brushes did not both end recolored");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RemovingABrushPropertyCancelsOnlyItsTrack(bool typed)
+    {
+        var bar = ShowBar();
+        _ = bar.AnimateOnCompositor(new() { ["X"] = 40, ["Background"] = "#0000ff", Duration = 2000, Ease = "linear" });
+        Run(30);
+        Assert.NotEqual(Colors.Red, Center(bar));
+
+        _ = typed ? PrestoAvalonia.Remove(bar, Border.BackgroundProperty) : PrestoAvalonia.Remove(bar, property: "Background");
+        Tick();
+        var left = Extent(bar, Colors.Red)!.Value.Left;
+
+        Assert.Same(Brushes.Red, bar.Background);
+        Assert.True(Pump(() => Extent(bar, Colors.Red)?.Left > left + 2), "removing Background stopped the move too");
     }
 
     [AvaloniaFact]

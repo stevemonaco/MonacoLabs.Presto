@@ -41,6 +41,11 @@
         <Style Selector="Border.dot.unfit">
             <Setter Property="Background" Value="{x:Static showcase:Palette.Coral}" />
         </Style>
+        <Style Selector="Border.swatch">
+            <Setter Property="Width" Value="64" />
+            <Setter Property="Height" Value="64" />
+            <Setter Property="CornerRadius" Value="10" />
+        </Style>
     </showcase:ShowcasePage.Styles>
 
     <StackPanel Spacing="16">
@@ -119,6 +124,32 @@
             <Slider Width="120" Minimum="0.25" Maximum="3" Value="1"
                     VerticalAlignment="Center" ValueChanged="SpeedChanged" />
         </WrapPanel>
+
+        <TextBlock Text="Brushes" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="A recolor, a conic angle sweep and a radial center drift on Background, each built once and run on both threads. The transport leaves them alone; freeze the UI thread and only the render-thread swatches keep moving." />
+        <Border Classes="stage">
+            <WrapPanel ItemSpacing="32" LineSpacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="eyebrow showcase" Text="RENDER THREAD" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Border x:Name="SolidSwatch" Classes="swatch" Background="{x:Static showcase:Palette.Accent}" />
+                        <Border x:Name="ConicSwatch" Classes="swatch" />
+                        <Border x:Name="RadialSwatch" Classes="swatch" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="eyebrow showcase" Text="UI THREAD" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Border x:Name="UiSolidSwatch" Classes="swatch" Background="{x:Static showcase:Palette.Accent}" />
+                        <Border x:Name="UiConicSwatch" Classes="swatch" />
+                        <Border x:Name="UiRadialSwatch" Classes="swatch" />
+                    </StackPanel>
+                </StackPanel>
+            </WrapPanel>
+        </Border>
+        <showcase:CodePanel x:Name="BrushCode" />
 
         <TextBlock Text="Choosing the thread" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
         <TextBlock Classes="caption" TextWrapping="Wrap"

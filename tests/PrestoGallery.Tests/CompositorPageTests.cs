@@ -2,6 +2,8 @@ using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
+using Avalonia.Rendering.Composition;
 using MonacoLabs.Presto.Compositor;
 using PrestoGallery.Pages;
 
@@ -24,6 +26,25 @@ public sealed class CompositorPageTests
 
         Assert.True(head.RenderTransform?.Value.IsIdentity ?? true, "the UI-thread comet kept its animated transform");
         Assert.All(page.Motions, motion => Assert.Equal(0, motion.CurrentTime));
+    }
+
+    [AvaloniaFact]
+    public void TheBrushLaneRunsOnTheCompositorAndShowsEachSwatchsOwnBrushOnDetach()
+    {
+        var page = new CompositorPage();
+        Border[] swatches = [.. new[] { "SolidSwatch", "ConicSwatch", "RadialSwatch", "UiSolidSwatch", "UiConicSwatch", "UiRadialSwatch" }.Select(page.GetControl<Border>)];
+        IBrush?[] own = [.. swatches.Select(swatch => swatch.Background)];
+        Assert.DoesNotContain(null, own);
+        var window = SceneHarness.Show(page, 900, 900);
+        TestFrames.Tick(30);
+
+        Assert.Equal(3, page.BrushMotions.Count);
+        Assert.All(page.BrushMotions, motion => Assert.False(motion.Completed, "a looping brush animation completed"));
+        Assert.All(swatches[..3], swatch => Assert.IsAssignableFrom<CompositionBrush>(swatch.Background));
+
+        SceneHarness.Close(window);
+
+        Assert.All(swatches.Zip(own), pair => Assert.Same(pair.Second, pair.First.Background));
     }
 
     [AvaloniaFact]

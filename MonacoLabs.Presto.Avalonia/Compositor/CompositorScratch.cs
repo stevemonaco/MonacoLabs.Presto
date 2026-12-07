@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Media;
 using MonacoLabs.Presto.Transforms;
 using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Targets;
@@ -7,7 +8,7 @@ using MonacoLabs.Presto.Values;
 namespace MonacoLabs.Presto.Compositor;
 
 /// <summary>
-/// The transform and opacity a compiled animation's mirror writes to instead of the control (COMPOSITOR-PLAN §4.3 step 1),
+/// The transform, opacity and brushes a compiled animation's mirror writes to instead of the control (COMPOSITOR-PLAN §4.3 step 1),
 /// seeded from where the control stands so a relative or inherited value starts where the UI thread would have started it.
 /// </summary>
 internal sealed class CompositorScratch : IMemberTarget
@@ -22,6 +23,8 @@ internal sealed class CompositorScratch : IMemberTarget
         [nameof(ScaleY)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.ScaleY, (scratch, value) => scratch.ScaleY = value),
         [nameof(Opacity)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.Opacity, (scratch, value) => scratch.Opacity = value),
     };
+
+    private Dictionary<string, IPropertyAccessor>? _members;
 
     public double X { get; set; }
 
@@ -41,7 +44,26 @@ internal sealed class CompositorScratch : IMemberTarget
     internal (double X, double Y, double Rotate, double Scale, double ScaleX, double ScaleY, double Opacity) Key =>
         (X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity);
 
-    IReadOnlyDictionary<string, IPropertyAccessor> IMemberTarget.Members => s_members;
+    IReadOnlyDictionary<string, IPropertyAccessor> IMemberTarget.Members => _members ?? s_members;
+
+    /// <summary>
+    /// Adds a member mirroring <paramref name="property"/> of <paramref name="visual"/>, named as the target adapter encodes it,
+    /// seeded as <see cref="Seed"/> seeds the transform and tweened through the registered brush codec, as the UI thread tweens it.
+    /// </summary>
+    internal BrushSlot AddBrush(Visual visual, AvaloniaProperty property)
+    {
+        var channel = AvaloniaObjectTargetAdapter.Encode(property);
+        _members ??= new(s_members);
+        if (_members.TryGetValue(channel, out var existing)) return (BrushSlot)existing;
+        var slot = new BrushSlot(property, StartOf(visual, property));
+        _members[channel] = slot;
+        return slot;
+    }
+
+    /// <summary>The slot mirroring <paramref name="property"/>.</summary>
+    internal BrushSlot Brush(AvaloniaProperty property) => (BrushSlot)_members![AvaloniaObjectTargetAdapter.Encode(property)];
+
+    internal IEnumerable<BrushSlot> Brushes => _members?.Values.OfType<BrushSlot>() ?? [];
 
     /// <remarks>A property another compositor animation drives starts from where that animation's mirror stands, as upstream reads a running WAAPI animation's computed style.</remarks>
     public static CompositorScratch Seed(Visual visual)
@@ -63,8 +85,62 @@ internal sealed class CompositorScratch : IMemberTarget
         return scratch;
     }
 
-    private static CompositorScratch? Held(Visual visual, CompositorTrackKind kind) =>
-        (CompositorRegistry.Holder(visual, kind) as CompositorAnimation)?.ScratchOf(visual);
+    /// <summary>The brush the mirror driving <paramref name="property"/> of <paramref name="visual"/> stands on, or null when no compositor animation drives it.</summary>
+    internal static IBrush? Mirrored(Visual visual, AvaloniaProperty property) =>
+        Held(visual, CompositorTrackKind.Brush, property)?.Brush(property).Value;
+
+    /// <summary>The brush a compositor animation of <paramref name="property"/> on <paramref name="visual"/> would start from.</summary>
+    internal static IBrush? StartOf(Visual visual, AvaloniaProperty property) => Mirrored(visual, property) ?? (IBrush?)visual.GetValue(property);
+
+    private static CompositorScratch? Held(Visual visual, CompositorTrackKind kind, AvaloniaProperty? brush = null) =>
+        (CompositorRegistry.Holder(visual, kind, brush) as CompositorAnimation)?.ScratchOf(visual);
+
+    /// <summary>
+    /// One brush property's mirror: the tween whose numbers it last rendered, encoded by the brush codec only when
+    /// <see cref="Value"/> is read, since the render thread draws the brush and sampling reads <see cref="Rendered"/>.
+    /// </summary>
+    internal sealed class BrushSlot(AvaloniaProperty property, IBrush? seed) : IPropertyAccessor
+    {
+        private IBrush? _value = seed;
+        private double _number;
+        private bool _stale;
+
+        public AvaloniaProperty Property => property;
+
+        public IBrush? Value
+        {
+            get
+            {
+                if (_stale)
+                {
+                    _value = (IBrush?)Codec.Encode(_number, Rendered!);
+                    _stale = false;
+                }
+                return _value;
+            }
+        }
+
+        public Tween? Rendered { get; private set; }
+
+        public IValueCodec Codec { get; } = Presto.Codecs[typeof(IBrush)];
+
+        public object? GetValue(object target) => Value;
+
+        public void SetValue(object target, double number, Tween tween)
+        {
+            Rendered = tween;
+            _number = number;
+            _stale = true;
+            // A keyframe rewind resets an ended tween's time without rendering, and the codec reads it to end on a solid brush.
+            if (tween._currentTime >= tween._changeDuration) _ = Value;
+        }
+
+        public void Revert(object target, object? originalValue)
+        {
+            _value = (IBrush?)originalValue;
+            _stale = false;
+        }
+    }
 
     private sealed class AngleAccessor : IPropertyAccessor
     {

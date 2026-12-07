@@ -144,6 +144,7 @@ The codecs (CORE-TARGETS `IValueCodec`, `IReconcilingValueCodec`) that turn Aval
 ## Threading and lifetime
 
 - UI thread only. Per-tween brushes, and a variations tween's resolved axes and last settings, live in `ConditionalWeakTable`s keyed by the tween, so they go with it.
+- A compositor animation on a brush property samples these brush codecs through its mirror (BRIDGE-THREAD), so a change to brush reconciliation or interpolation also changes what the compositor draws.
 
 ## Reduced motion
 

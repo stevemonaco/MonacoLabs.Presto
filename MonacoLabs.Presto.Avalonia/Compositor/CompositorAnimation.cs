@@ -7,7 +7,7 @@ namespace MonacoLabs.Presto.Compositor;
 
 /// <summary>
 /// A <see cref="CompositorAnimationParams"/> compiled into composition key frame
-/// animations and started on each target's own composition visual, so it keeps running while the UI thread is busy.
+/// animations and started on each target's own composition visual and brushes, so it keeps running while the UI thread is busy.
 /// </summary>
 /// <remarks>
 /// The paused Presto <see cref="Animation"/> the key frames were sampled from runs alongside as the playback model, so the
@@ -141,7 +141,8 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
 
     /// <summary>
     /// Detaches the animation from the render thread, leaving every property it animated where it stands, and releases its
-    /// hold on <see cref="Visual.Opacity"/>, so the control's own opacity applies again.
+    /// hold on <see cref="Visual.Opacity"/>, so the control's own opacity applies again; a brush property keeps the brush it
+    /// stands on until the animation is reverted or replaced.
     /// </summary>
     public CompositorAnimation Cancel()
     {
@@ -193,9 +194,9 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     /// upstream's <c>_completed</c> counter reaching <c>animations.length</c> does; being replaced is a cancellation rather
     /// than a completion, so <see cref="Then"/> stays unresolved.
     /// </summary>
-    void ICompositorTrackOwner.Release(Visual visual, CompositorTrackKind kind)
+    void ICompositorTrackOwner.Release(Visual visual, CompositorTrackKind kind, AvaloniaProperty? brush)
     {
-        foreach (var target in _targets) target.Release(visual, kind);
+        foreach (var target in _targets) target.Release(visual, kind, brush);
         foreach (var target in _targets)
         {
             if (target.Running) return;
@@ -239,6 +240,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     {
         private static readonly Vector3D s_one = new(1, 1, 1);
 
+        private readonly List<CompositorBrush> _brushes = [];
         private CompositionVisual? _element;
         private AnimatedValue<double>? _opacity;
         private bool _centered;
@@ -270,13 +272,23 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             {
                 CompositorRegistry.WarnIfShorthandsDrive(visual, track.Kind);
                 // Taking the property over stops whoever held it, which has to happen before this one starts.
-                CompositorRegistry.Take(visual, track.Kind, owner);
+                CompositorRegistry.Take(visual, track.Kind, owner, track.Address.Brush);
                 if (track.Kind == CompositorTrackKind.Opacity) Own();
-                element.StartAnimation(track.Kind.ToString(), CompositorTracks.Build(element, track));
+                if (track.Kind == CompositorTrackKind.Brush)
+                {
+                    if (!_brushes.Exists(held => held.Property == track.Address.Brush)) _brushes.Add(new CompositorBrush(visual, mirror, track.Address.Brush!));
+                    Drive(track, playing: true);
+                }
+                else element.StartAnimation(track.Kind.ToString(), CompositorTracks.Build(element, track));
                 _running |= 1 << (int)track.Kind;
                 _centered |= track.Kind is CompositorTrackKind.Scale or CompositorTrackKind.RotationAngle;
             }
 
+            if (_brushes.Count > 0)
+            {
+                visual.DetachedFromVisualTree -= OnDetachedWithBrushes;
+                visual.DetachedFromVisualTree += OnDetachedWithBrushes;
+            }
             if (_centered)
             {
                 Pivot(element);
@@ -306,6 +318,9 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
 
         public void Cancel()
         {
+            // The mirror's brush draws what the render thread stands on, and keeps the property held, as a canceled UI-thread tween does.
+            foreach (var brush in _brushes) brush.Settle();
+            _running &= ~(1 << (int)CompositorTrackKind.Brush);
             Stop();
             mirror.Cancel();
         }
@@ -313,6 +328,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         public void Revert()
         {
             Stop();
+            Release(CompositorTrackKind.Brush);
             if (_element is { } element) Restore(element);
             // Timer.Revert would leave the playhead at minus the delay; the scratch it restores is never read again.
             mirror.Seek(0, muteCallbacks: true).Cancel();
@@ -323,13 +339,15 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         {
             // A finished instance holds its last key frame, which the mirror has just rendered, so pushing it hands ownership over without a jump.
             _opacity?.Push(Math.Clamp(((CompositorScratch)mirror._headTween!.Target).Opacity, 0, 1));
+            // A composition brush is never deactivated, so its finished animations would keep the compositor clock busy.
+            foreach (var brush in _brushes) brush.Settle();
             owner.OnTargetComplete(finished);
         }
 
-        /// <summary>Lets go of <paramref name="kind"/> on <paramref name="target"/>, which another animation is taking over.</summary>
-        public void Release(Visual target, CompositorTrackKind kind)
+        /// <summary>Lets go of <paramref name="kind"/> (the composition brush of <paramref name="brush"/>) on <paramref name="target"/>, which another animation is taking over.</summary>
+        public void Release(Visual target, CompositorTrackKind kind, AvaloniaProperty? brush)
         {
-            if (ReferenceEquals(target, visual)) Release(kind);
+            if (ReferenceEquals(target, visual)) Release(kind, brush);
         }
 
         /// <summary>
@@ -356,6 +374,11 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             foreach (var track in CompositorCompiler.CompileFrom(mirror, tracks))
             {
                 if ((_running & (1 << (int)track.Kind)) == 0) continue;
+                if (track.Kind == CompositorTrackKind.Brush)
+                {
+                    Drive(track, playing);
+                    continue;
+                }
                 element.StopAnimation(track.Kind.ToString());
                 if (playing) element.StartAnimation(track.Kind.ToString(), CompositorTracks.Build(element, track));
                 else Write(element, track.Kind, track.Values[0]);
@@ -366,6 +389,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         {
             foreach (var track in tracks)
             {
+                if (track.Kind == CompositorTrackKind.Brush) continue;
                 // The binding is already gone, so the control's own opacity goes back through the composition visual.
                 CompositorTracks.Write(element, track.Kind, track.Kind switch
                 {
@@ -394,17 +418,45 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             _opacity.Push(visual.Opacity);
         }
 
+        private void Drive(CompiledTrack track, bool playing)
+        {
+            // A brush property another animation has taken over is no longer this one's to draw.
+            if (_brushes.Find(held => held.Property == track.Address.Brush) is not { } brush) return;
+            if (mirror.Completed) brush.Settle();
+            else if (ElementComposition.GetElementVisual(visual) is { } element) brush.Play(element.Compositor, track, playing);
+        }
+
         private void Stop()
         {
             visual.AttachedToVisualTree -= OnAttachedToVisualTree;
             visual.PropertyChanged -= OnPropertyChanged;
+            visual.DetachedFromVisualTree -= OnDetachedWithBrushes;
+            visual.AttachedToVisualTree -= OnAttachedWithBrushes;
             if (_element is not { } element) return;
-            foreach (var track in tracks) Release(track.Kind);
+            foreach (var track in tracks)
+            {
+                if (track.Kind != CompositorTrackKind.Brush) Release(track.Kind);
+            }
             if (_centered) element.StopAnimation("CenterPoint");
         }
 
-        private void Release(CompositorTrackKind kind)
+        private void Release(CompositorTrackKind kind, AvaloniaProperty? brush = null)
         {
+            if (kind == CompositorTrackKind.Brush)
+            {
+                // Cancel clears the brush bit but keeps the holds, so a brush release goes by _brushes rather than _running.
+                for (var i = _brushes.Count - 1; i >= 0; i--)
+                {
+                    // A null brush releases every brush property.
+                    if (brush != null && _brushes[i].Property != brush) continue;
+                    _brushes[i].Release();
+                    CompositorRegistry.Drop(visual, kind, owner, _brushes[i].Property);
+                    _brushes.RemoveAt(i);
+                }
+                if (_brushes.Count == 0) _running &= ~(1 << (int)kind);
+                return;
+            }
+
             if ((_running & (1 << (int)kind)) == 0) return;
             _running &= ~(1 << (int)kind);
             _element!.StopAnimation(kind.ToString());
@@ -432,6 +484,22 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         {
             visual.AttachedToVisualTree -= OnAttachedToVisualTree;
             Start();
+        }
+
+        private void OnDetachedWithBrushes(object? sender, VisualTreeAttachmentEventArgs e)
+        {
+            foreach (var brush in _brushes) brush.Stop();
+            visual.AttachedToVisualTree -= OnAttachedWithBrushes;
+            visual.AttachedToVisualTree += OnAttachedWithBrushes;
+        }
+
+        private void OnAttachedWithBrushes(object? sender, VisualTreeAttachmentEventArgs e)
+        {
+            visual.AttachedToVisualTree -= OnAttachedWithBrushes;
+            foreach (var track in CompositorCompiler.CompileFrom(mirror, tracks))
+            {
+                if (track.Kind == CompositorTrackKind.Brush) Drive(track, !mirror.Paused);
+            }
         }
     }
 }

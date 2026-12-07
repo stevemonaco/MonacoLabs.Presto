@@ -30,6 +30,7 @@ internal static partial class Program
         Case("timeline-sync-timer", SyncTimer);
         Case("timeline-sync-animation", SyncAnimation);
         Case("compositor-animation", CompositorAnimation);
+        Case("compositor-recolor", CompositorRecolor);
         Case("layout-transition", LayoutTransition);
         Case("pager-travel", PagerTravel);
         Case("draggable", Draggable);

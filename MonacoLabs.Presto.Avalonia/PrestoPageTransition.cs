@@ -3,9 +3,11 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Data;
+using Avalonia.Media;
 using Avalonia.Threading;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Diagnostics;
+using MonacoLabs.Presto.Targets;
 
 namespace MonacoLabs.Presto;
 
@@ -87,7 +89,8 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
         {
             AnimationThread.UIThread => false,
             AnimationThread.Compositor => true,
-            _ => (enter == null || PrestoAvalonia.CanAnimateOnCompositor(enter, out _)) && (exit == null || PrestoAvalonia.CanAnimateOnCompositor(exit, out _)),
+            _ => (enter == null || (PrestoAvalonia.CanAnimateOnCompositor(enter, out _) && PrestoAvalonia.FitsEveryTarget(to, enter)))
+                && (exit == null || (PrestoAvalonia.CanAnimateOnCompositor(exit, out _) && PrestoAvalonia.FitsEveryTarget(from, exit))),
         };
         bool? incomingAbove = Stacking switch
         {
@@ -178,6 +181,11 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
                         ["ScaleY"] = mirror.ScaleY,
                         ["Opacity"] = mirror.Opacity,
                     };
+                    foreach (var slot in mirror.Brushes)
+                    {
+                        // Snapshotted, since the codec reuses the mirror's brush and the revert winds it back.
+                        if (slot.Value is { } brush) stood.Properties[AvaloniaObjectTargetAdapter.Encode(slot.Property)] = TweenValue.Of(brush.ToImmutable());
+                    }
                     // Read before the revert, which winds the mirror back to its start.
                     otherThread.Revert();
                     _stood = Presto.Set(host, stood);

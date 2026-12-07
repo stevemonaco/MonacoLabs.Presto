@@ -11,8 +11,8 @@ namespace MonacoLabs.Presto.Prebuilt;
 /// <remarks>
 /// Arguments left null come from <see cref="Recipes.Tokens"/>, read when the recipe is called: the duration is
 /// <see cref="MotionTokens.Medium"/> and the ease <see cref="MotionTokens.Ease"/>. <c>stagger</c> delays each element of a
-/// batch by <see cref="MotionTokens.StaggerStep"/> more than the one before. UI thread only, since the compositor cannot
-/// animate a brush.
+/// batch by <see cref="MotionTokens.StaggerStep"/> more than the one before. A recolor of a brush property also runs on the
+/// compositor.
 /// </remarks>
 public static class Tints
 {

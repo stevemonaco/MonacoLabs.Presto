@@ -67,6 +67,17 @@ internal static partial class Program
         Check(animation.Completed && At(window, 10, 10) == Colors.White && At(window, 70, 10) == Colors.Red, "the bar never moved 60 to the right");
     }
 
+    private static void CompositorRecolor()
+    {
+        var bar = new Border { Background = Brushes.Red, Width = 40, Height = 20 };
+        Show(new Canvas { Children = { bar } }, 100, 100);
+
+        var animation = bar.AnimateOnCompositor(new() { ["Background"] = "#0000ff", Duration = 200, Ease = "linear" });
+        Advance(300);
+
+        Check(animation.Completed && bar.Background is SolidColorBrush { Color: var color } && color == Colors.Blue, $"the background ended as {bar.Background}");
+    }
+
     private static void LayoutTransition()
     {
         var spacer = new Border { Height = 10 };

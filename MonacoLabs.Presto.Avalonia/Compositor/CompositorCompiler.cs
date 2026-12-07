@@ -1,13 +1,16 @@
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
+using Avalonia.Media;
+using MonacoLabs.Presto.Targets;
+using MonacoLabs.Presto.Values;
 using SeedKey = (double X, double Y, double Rotate, double Scale, double ScaleX, double ScaleY, double Opacity);
 
 namespace MonacoLabs.Presto.Compositor;
 
 /// <summary>
 /// Compiles <see cref="CompositorAnimationParams"/> into <see cref="CompiledTrack"/>s (COMPOSITOR-PLAN §4.3 steps 1-3): a
-/// normal Presto <see cref="Animation"/> runs over a scratch mirror of the control's transform and opacity, and sampling its
+/// normal Presto <see cref="Animation"/> runs over a scratch mirror of the control's transform, opacity and brushes, and sampling its
 /// <see cref="Timer.Seek"/> gives keyframes, per-keyframe eases, modifiers and springs for free.
 /// </summary>
 internal static class CompositorCompiler
@@ -25,9 +28,9 @@ internal static class CompositorCompiler
 
     /// <summary>
     /// Compiles every target of <paramref name="targets"/> in order. When nothing but the delay varies per target, targets
-    /// seeded alike share one set of sampled tracks, each with its own delay.
+    /// seeded alike share one set of sampled tracks, each with its own delay, unless they animate a brush.
     /// </summary>
-    /// <exception cref="NotSupportedException">A property has no composition counterpart.</exception>
+    /// <exception cref="NotSupportedException">A property has no composition counterpart, or a brush cannot be decoded.</exception>
     public static (Animation Mirror, CompiledTrack[] Tracks)[] Compile(IReadOnlyList<object> targets, CompositorAnimationParams parameters)
     {
         var cache = targets.Count > 1 && IsUniform(parameters) ? new Dictionary<SeedKey, CompiledTrack[]>() : null;
@@ -41,7 +44,7 @@ internal static class CompositorCompiler
     /// function values and staggers resolve against — and samples it. The mirror is paused: it writes only to its own scratch
     /// object, and the caller starts it alongside the composition animations it drives.
     /// </summary>
-    /// <exception cref="NotSupportedException">A property has no composition counterpart.</exception>
+    /// <exception cref="NotSupportedException">A property has no composition counterpart, or a brush cannot be decoded.</exception>
     public static (Animation Mirror, CompiledTrack[] Tracks) Compile(
         int index,
         IReadOnlyList<object> targets,
@@ -67,21 +70,34 @@ internal static class CompositorCompiler
             IsReducedMotion = parameters.IsReducedMotion,
         };
 
-        var kinds = new List<CompositorTrackKind>();
+        var scratch = CompositorScratch.Seed(visual);
+        var channels = new List<TrackAddress>();
+        var brushes = new List<CompositorScratch.BrushSlot>();
         foreach (var (name, value) in parameters.Properties)
         {
-            var property = CompositorProperty.Parse(name);
-            mirrorParams.Properties[property.Channel] = Resolve(value, visual, index, targets);
-            if (!kinds.Contains(property.Kind)) kinds.Add(property.Kind);
+            var property = CompositorProperty.Parse(name, visual);
+            var to = Resolve(value, visual, index, targets);
+            mirrorParams.Properties[property.Channel] = to;
+            if (property.Brush is { } brush)
+            {
+                var slot = scratch.AddBrush(visual, brush);
+                // The core would reject an undecodable brush naming its type; the compositor names the property instead.
+                if (!Decodes(slot.Value, slot.Codec) || !Decodes(to.Raw, slot.Codec)) throw CompositorProperty.Unsupported(name);
+                if (!brushes.Contains(slot)) brushes.Add(slot);
+            }
+            else if (!channels.Contains(new(property.Kind)))
+            {
+                channels.Add(new(property.Kind));
+            }
         }
 
-        var scratch = CompositorScratch.Seed(visual);
         var seed = scratch.Key;
         var mirror = Presto.Animate(scratch, mirrorParams);
-        if (cache == null) return (mirror, Build(mirror, scratch, kinds));
+        foreach (var slot in brushes) AddBrushChannels(channels, mirror, slot);
+        if (cache == null || brushes.Count > 0) return (mirror, Build(mirror, scratch, channels));
         if (!cache.TryGetValue(seed, out var cached))
         {
-            cached = Build(mirror, scratch, kinds);
+            cached = Build(mirror, scratch, channels);
             cache[seed] = cached;
             return (mirror, cached);
         }
@@ -127,6 +143,59 @@ internal static class CompositorCompiler
 
     private static bool IsPerTarget(EaseValue? ease) => ease?.Raw is FunctionValue;
 
+    /// <summary>Whether every brush <paramref name="value"/> gives, through its keyframes and from/to, is one <paramref name="codec"/> decodes; a value that is not a brush passes.</summary>
+    internal static bool Decodes(object? value, IValueCodec codec)
+    {
+        switch (value)
+        {
+            case TweenValue[] frames:
+                foreach (var frame in frames)
+                {
+                    if (!Decodes(frame.Raw, codec)) return false;
+                }
+                return true;
+            case TweenParams key:
+                return Decodes(key.From?.Raw, codec) && Decodes(key.To?.Raw, codec);
+            case IBrush brush:
+                return codec.TryDecode(brush, new DecomposedValue());
+            default:
+                return true;
+        }
+    }
+
+    /// <summary>
+    /// Adds the channels of the composition brush <paramref name="slot"/> draws: its kind and stop count are fixed for the
+    /// run, so every tween of the property has to draw the same kind with the same reconciled stops.
+    /// </summary>
+    private static void AddBrushChannels(List<TrackAddress> channels, Animation mirror, CompositorScratch.BrushSlot slot)
+    {
+        int? kind = null;
+        var stops = 0;
+        for (var tween = mirror._headTween; tween != null; tween = tween._next)
+        {
+            if (tween.Accessor != slot) continue;
+            var drawn = BrushCodec.DrawnKind(tween);
+            var count = BrushCodec.StopCount(tween);
+            if (drawn == null || (kind != null && (drawn != kind || count != stops))) throw CompositorProperty.Unsupported(slot.Property.Name);
+            (kind, stops) = (drawn, count);
+        }
+
+        string[] members = kind switch
+        {
+            BrushCodec.Solid => ["Color"],
+            BrushCodec.Linear => ["Opacity", "StartPoint", "EndPoint"],
+            BrushCodec.Radial => ["Opacity", "Center", "GradientOrigin", "RadiusX", "RadiusY"],
+            BrushCodec.Conic => ["Opacity", "Angle", "Center"],
+            _ => [],
+        };
+        foreach (var member in members) channels.Add(new(CompositorTrackKind.Brush, slot.Property, member));
+        for (var stop = 0; stop < stops; stop++)
+        {
+            channels.Add(new(CompositorTrackKind.Brush, slot.Property, "Color", stop));
+            channels.Add(new(CompositorTrackKind.Brush, slot.Property, "Offset", stop));
+        }
+    }
+
     /// <summary>
     /// Re-samples <paramref name="mirror"/> from where its playhead stands (COMPOSITOR-PLAN §4.3 step 6), so that starting
     /// the composition animations again carries on instead of jumping back to the beginning: a finite animation compiles
@@ -143,8 +212,8 @@ internal static class CompositorCompiler
     {
         if (mirror._headTween is not { } head) return [];
 
-        var kinds = new CompositorTrackKind[tracks.Length];
-        for (var k = 0; k < tracks.Length; k++) kinds[k] = tracks[k].Kind;
+        var kinds = new TrackAddress[tracks.Length];
+        for (var k = 0; k < tracks.Length; k++) kinds[k] = tracks[k].Address;
 
         var forever = double.IsPositiveInfinity(mirror.IterationCount);
         var position = mirror.CurrentTime;
@@ -161,7 +230,7 @@ internal static class CompositorCompiler
     private static CompiledTrack[] Sample(
         Animation mirror,
         CompositorScratch scratch,
-        IReadOnlyList<CompositorTrackKind> kinds,
+        IReadOnlyList<TrackAddress> kinds,
         double start,
         double span,
         double delay,
@@ -212,7 +281,7 @@ internal static class CompositorCompiler
         var duration = TimeSpan.FromMilliseconds(mirror.IterationDuration * timeScale);
         var delay = TimeSpan.FromMilliseconds(mirror._delay * timeScale);
         if (eases.All(ease => ease == eases[0]))
-            return new(kind, [0, 1], [from, to], [s_linear, new PrestoEasing(eases[0])], duration, delay, 1, false, PlaybackDirection.Normal);
+            return new(new(kind), [0, 1], [from, to], [s_linear, new PrestoEasing(eases[0])], duration, delay, 1, false, PlaybackDirection.Normal);
 
         var keys = new float[SamplesPerIteration + 1];
         var values = new double[SamplesPerIteration + 1][];
@@ -226,13 +295,13 @@ internal static class CompositorCompiler
             for (var c = 0; c < from.Length; c++)
                 values[s][c] = from[c] + ((to[c] - from[c]) * eases[Math.Min(c, eases.Length - 1)](progress));
         }
-        return new(kind, keys, values, easings, duration, delay, 1, false, PlaybackDirection.Normal);
+        return new(new(kind), keys, values, easings, duration, delay, 1, false, PlaybackDirection.Normal);
     }
 
     // Wall-clock ms per mirror ms, the scale Timer.ResetTime rebases on; the engine's own rate already carries the time unit.
     private static double WallClock(Animation mirror) => 1 / (mirror._speed * mirror.OwnerEngine._speed);
 
-    private static CompiledTrack[] Build(Animation mirror, CompositorScratch scratch, List<CompositorTrackKind> kinds)
+    private static CompiledTrack[] Build(Animation mirror, CompositorScratch scratch, List<TrackAddress> kinds)
     {
         var iteration = mirror.IterationDuration;
         var loops = mirror.IterationCount > 1;
@@ -326,12 +395,17 @@ internal static class CompositorCompiler
         mirror.Seek(mirror.IterationCount > 1 && time >= iteration ? Math.BitDecrement(iteration) : time, muteCallbacks: true);
     }
 
-    private static Tween? ExactTween(Animation mirror, CompositorTrackKind kind)
+    private static Tween? ExactTween(Animation mirror, TrackAddress address)
     {
+        // The composition color interpolator lerps straight-alpha sRGB bytes, which Presto's color interpolation does not.
+        if (address.Member == "Color") return null;
         Tween? only = null;
         for (var tween = mirror._headTween; tween != null; tween = tween._next)
         {
-            if (CompositorProperty.Parse(tween.Property).Kind != kind) continue;
+            var feeds = address.Brush is { } brush
+                ? (tween.Accessor as CompositorScratch.BrushSlot)?.Property == brush
+                : CompositorProperty.Find(tween.Property)?.Kind == address.Kind;
+            if (!feeds) continue;
             if (only != null) return null;
             only = tween;
         }
@@ -340,7 +414,7 @@ internal static class CompositorCompiler
             && only._changeDuration == mirror.IterationDuration
             && only._textModifier == null
             && ReferenceEquals(only._modifier, s_noModifier)
-            && (kind != CompositorTrackKind.Opacity || StaysInRange(only._ease))
+            && (address is not ({ Kind: CompositorTrackKind.Opacity } or { Member: "Opacity" }) || StaysInRange(only._ease))
                 ? only
                 : null;
     }
@@ -355,14 +429,40 @@ internal static class CompositorCompiler
         return true;
     }
 
-    private static double[] Read(CompositorScratch scratch, CompositorTrackKind kind) => kind switch
+    private static double[] Read(CompositorScratch scratch, TrackAddress address) => address.Kind switch
     {
         CompositorTrackKind.Translation => [scratch.X, scratch.Y, 0],
         // The uniform scale multiplies the per axis ones, as RenderTransformComposer does on the UI thread.
         CompositorTrackKind.Scale => [scratch.Scale * scratch.ScaleX, scratch.Scale * scratch.ScaleY, 1],
         CompositorTrackKind.RotationAngle => [scratch.Rotate * Math.PI / 180],
+        CompositorTrackKind.Brush => ReadBrush(scratch.Brush(address.Brush!).Rendered!, address),
         _ => [Math.Clamp(scratch.Opacity, 0, 1)],
     };
+
+    // From the tween's numbers rather than the encoded brush, so a gradient eased to a solid ends as the gradient it draws.
+    private static double[] ReadBrush(Tween tween, TrackAddress address)
+    {
+        var numbers = tween._numbers;
+        var at = BrushCodec.Stops + (address.Stop * BrushCodec.StopSize);
+        return address.Member switch
+        {
+            "Color" => [PrestoColor.FromChannels(numbers.AsSpan(address.Stop < 0 ? 0 : at + 1)).ToAvalonia().ToUInt32()],
+            "Offset" => [numbers[at]],
+            "Opacity" => [Math.Clamp(numbers[BrushCodec.Opacity], 0, 1)],
+            "StartPoint" or "Center" => Relative(tween, BrushCodec.Geometry, 0, true),
+            "EndPoint" or "GradientOrigin" => Relative(tween, BrushCodec.Geometry + 2, 1, true),
+            "RadiusX" => Relative(tween, BrushCodec.Geometry + 4, 2, false),
+            "RadiusY" => Relative(tween, BrushCodec.Geometry + 5, 3, false),
+            _ => [numbers[BrushCodec.Geometry + 2]],
+        };
+    }
+
+    // Units are discrete, so they come from the end value.
+    private static double[] Relative(Tween tween, int at, int unitBit, bool point)
+    {
+        var unit = (double)BrushCodec.Unit((int)tween._toNumbers[BrushCodec.Units], unitBit);
+        return point ? [tween._numbers[at], tween._numbers[at + 1], unit] : [tween._numbers[at], unit];
+    }
 
     private static TweenValue? Resolve(TweenValue? value, object target, int index, IReadOnlyList<object> targets)
     {

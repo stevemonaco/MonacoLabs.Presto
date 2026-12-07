@@ -37,6 +37,42 @@ public sealed class CompositorPlaybackTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void PauseFreezesARecolorsPixelsAndResumeCarriesOnFromThere()
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["Background"] = "#0000ff", Duration = 2000, Ease = "linear" });
+        Run();
+        var moving = Center(bar);
+        Assert.True(moving.B > 20, "the recolor never started");
+
+        _ = animation.Pause();
+        Tick();
+        var frozen = Center(bar);
+
+        AssertNear(moving, frozen, 6);
+        Assert.False(Pump(() => Center(bar) != frozen, rounds: 8), "the paused recolor kept running");
+
+        _ = animation.Resume();
+
+        Assert.True(Pump(() => Center(bar).B > frozen.B), "the resumed recolor never moved on");
+        Assert.True(Center(bar).B < frozen.B + 20, "the resumed recolor jumped ahead instead of carrying on");
+    }
+
+    [AvaloniaFact]
+    public void SeekingARecolorToHalfLandsOnTheHalfwayColor()
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["Background"] = "#0000ff", Duration = 2000, Ease = "linear" }).Pause();
+        var reference = new Border { Background = Brushes.Red };
+        Presto.Animate(reference, new AnimationParams { ["Background"] = "#0000ff", Duration = 2000, Ease = "linear", Autoplay = false }).Seek(1000);
+
+        animation.Seek(1000);
+        Tick();
+
+        AssertNear(((ISolidColorBrush)reference.Background!).Color, Center(bar), 1);
+    }
+
+    [AvaloniaFact]
     public void SeekingToHalfLandsOnTheHalfwayValue()
     {
         var bar = ShowBar();
@@ -73,6 +109,20 @@ public sealed class CompositorPlaybackTests : CompositorTestBase
         _ = animation.Reverse();
 
         Assert.True(Pump(() => Left(bar) < forward - 1), "the reversed animation did not walk back");
+    }
+
+    [AvaloniaFact]
+    public void ReversingARecolorMidFlightWalksTheColorBackTowardsTheStart()
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["Background"] = "#0000ff", Duration = 2000, Ease = "linear" });
+        Run();
+        var forward = Center(bar);
+        Assert.True(forward.B > 20, "the recolor never started");
+
+        _ = animation.Reverse();
+
+        Assert.True(Pump(() => Center(bar).R > forward.R + 2), "the reversed recolor did not walk back");
     }
 
     [AvaloniaFact]

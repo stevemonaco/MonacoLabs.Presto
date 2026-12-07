@@ -108,16 +108,12 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
     /// <summary>Cancels the compositor animations of <paramref name="targets"/>, which no tween removal reaches.</summary>
     public void Removed(IReadOnlyList<object> targets, string? property)
     {
-        CompositorTrackKind? kind = null;
-        if (property != null)
-        {
-            if (CompositorProperty.Find(property) is not { } resolved) return;
-            kind = resolved.Kind;
-        }
-
         for (var i = 0; i < targets.Count; i++)
         {
-            if (targets[i] is Visual visual) CompositorRegistry.Release(visual, kind);
+            if (targets[i] is not Visual visual) continue;
+            // A brush property resolves per target, since Background is a different property on a Border than on a Panel.
+            if (property == null) CompositorRegistry.Release(visual, null);
+            else if (CompositorProperty.Resolve(property, visual) is { } resolved) CompositorRegistry.Release(visual, resolved.Kind, resolved.Brush);
         }
     }
 
@@ -267,6 +263,7 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
         private readonly bool _isOpacity;
         private readonly bool _isSize;
         private readonly bool _isString;
+        private readonly bool _isBrush;
         private readonly ConditionalWeakTable<AvaloniaObject, IDisposable> _animated;
         private readonly ConditionalWeakTable<AvaloniaObject, StrongBox<object?>>? _original;
 
@@ -280,6 +277,7 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
             _isOpacity = property == Visual.OpacityProperty;
             _isSize = property == Layoutable.WidthProperty || property == Layoutable.HeightProperty;
             var type = property.PropertyType;
+            _isBrush = type == typeof(IBrush);
             if (type == typeof(double)) _isDouble = true;
             else if (type == typeof(float)) _number = static n => (float)n;
             else if (type == typeof(int)) _number = static n => (int)Helpers.Round(n, 0);
@@ -293,7 +291,11 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
         public bool CodecIsCurrent =>
             Codec == null || (Presto.Codecs.TryGetValue(_property.PropertyType, out var registered) ? ReferenceEquals(registered, Codec) : Codec is DiscreteCodec);
 
-        public object? GetValue(object target) => ((AvaloniaObject)target).GetValue(_property);
+        // A composition brush's client values are where it started, so a brush a compositor animation drives reads from its mirror.
+        public object? GetValue(object target) =>
+            _isBrush && target is Visual visual && CompositorScratch.Mirrored(visual, _property) is { } mirrored
+                ? mirrored
+                : ((AvaloniaObject)target).GetValue(_property);
 
         public void SetValue(object target, double number, Tween tween)
         {

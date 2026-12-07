@@ -3,6 +3,7 @@ using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto.Tests;
@@ -295,13 +296,128 @@ public sealed class CompositorCompileTests : BridgeTestBase
 
     [AvaloniaTheory]
     [InlineData("Width")]
-    [InlineData("Background")]
     [InlineData("SkewX")]
     public void APropertyWithNoCompositionCounterpartThrows(string property)
     {
         var exception = Assert.Throws<NotSupportedException>(() => Compile(new Border(), new() { [property] = 10, Duration = 400 }));
 
-        Assert.Contains("X, Y, Rotate, Scale, ScaleX, ScaleY and Opacity", exception.Message);
+        Assert.Equal(
+            $"'{property}' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity and brush properties only.",
+            exception.Message);
+    }
+
+    [AvaloniaFact]
+    public void OpacityMaskAndAnUndecodableBrushAreRejectedNamingTheProperty()
+    {
+        var mask = Assert.Throws<NotSupportedException>(() => Compile(new Border(), new() { ["OpacityMask"] = "#000000", Duration = 400 }));
+        var image = Assert.Throws<NotSupportedException>(() =>
+            Compile(new Border(), new() { [Border.BackgroundProperty] = TweenValue.Of(new ImageBrush()), Duration = 400 }));
+
+        Assert.StartsWith("'OpacityMask' has no composition property.", mask.Message);
+        Assert.StartsWith("'Border.Background' has no composition property.", image.Message);
+    }
+
+    [AvaloniaFact]
+    public void KeyframesDrawingDifferentBrushKindsAreRejected()
+    {
+        GradientStops Stops() => [new GradientStop(Colors.Red, 0), new GradientStop(Colors.Blue, 1)];
+        TweenValue[] frames = [TweenValue.Of(Brushes.Red), TweenValue.Of(new LinearGradientBrush { GradientStops = Stops() }), TweenValue.Of(new ConicGradientBrush { GradientStops = Stops() })];
+
+        var exception = Assert.Throws<NotSupportedException>(() => Compile(new Border(), new() { ["Background"] = frames, Duration = 400 }));
+
+        Assert.StartsWith("'Background' has no composition property.", exception.Message);
+    }
+
+    [AvaloniaFact]
+    public void UniformTargetsAnimatingABrushCompileOnTheirOwn()
+    {
+        object[] targets = [new Border { Background = Brushes.Red }, new Border { Background = Brushes.Lime }];
+
+        var compiled = CompositorCompiler.Compile(targets, new CompositorAnimationParams { ["Background"] = "#0000ff", Duration = 400, Delay = Presto.Stagger(100) });
+
+        Assert.Equal(Colors.Red.ToUInt32(), compiled[0].Tracks[0].Values[0][0]);
+        Assert.Equal(Colors.Lime.ToUInt32(), compiled[1].Tracks[0].Values[0][0]);
+    }
+
+    [AvaloniaFact]
+    public void ASolidRecolorCompilesToOneSampledColorTrack()
+    {
+        var parameters = new CompositorAnimationParams { ["Background"] = "#0000ff", Duration = 400, Ease = "linear" };
+        var border = new Border { Background = new SolidColorBrush(Colors.Red) };
+        var animation = Presto.Animate(border, new AnimationParams { ["Background"] = "#0000ff", Duration = 400, Ease = "linear", Autoplay = false });
+
+        var track = Assert.Single(Compile(new Border { Background = new SolidColorBrush(Colors.Red) }, parameters));
+        animation.Seek(200);
+
+        Assert.Equal(new TrackAddress(CompositorTrackKind.Brush, Border.BackgroundProperty, "Color"), track.Address);
+        Assert.Equal(101, track.Keys.Length);
+        Assert.Equal(Colors.Red.ToUInt32(), track.Values[0][0]);
+        Assert.Equal(((ISolidColorBrush)border.Background!).Color.ToUInt32(), track.Values[50][0]);
+        Assert.Equal(Colors.Blue.ToUInt32(), track.Values[^1][0]);
+    }
+
+    [AvaloniaFact]
+    public void AGradientToGradientRunCompilesOneStopPerUnionOffset()
+    {
+        var border = new Border { Background = Linear(new GradientStop(Colors.Red, 0), new GradientStop(Colors.Lime, .3), new GradientStop(Colors.Blue, 1)) };
+        var to = Linear(new GradientStop(Colors.Blue, 0), new GradientStop(Colors.Yellow, .6), new GradientStop(Colors.Red, 1));
+
+        var tracks = Compile(border, new() { [Border.BackgroundProperty] = TweenValue.Of(to), Duration = 400 });
+
+        var offsets = tracks.Where(t => t.Address.Member == "Offset").ToArray();
+        Assert.Equal([0, 1, 2, 3], offsets.Select(t => t.Address.Stop));
+        Assert.Equal([0, .3, .6, 1], offsets.Select(t => t.Values[^1][0]));
+        Assert.Equal([0, 1, 2, 3], tracks.Where(t => t.Address is { Member: "Color", Stop: >= 0 }).Select(t => t.Address.Stop));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Linear", new[] { "Opacity", "StartPoint", "EndPoint" }, "EndPoint", new[] { 1d, 0, (int)RelativeUnit.Relative })]
+    [InlineData("Radial", new[] { "Opacity", "Center", "GradientOrigin", "RadiusX", "RadiusY" }, "RadiusX", new[] { .3, (int)RelativeUnit.Relative })]
+    [InlineData("Conic", new[] { "Opacity", "Angle", "Center" }, "Angle", new[] { 90d })]
+    public void EachGradientKindCompilesItsGeometryTracks(string kind, string[] members, string member, double[] end)
+    {
+        GradientBrush to = kind switch
+        {
+            "Linear" => new LinearGradientBrush { StartPoint = new(0, 0, RelativeUnit.Relative), EndPoint = new(1, 0, RelativeUnit.Relative) },
+            "Radial" => new RadialGradientBrush { RadiusX = new(.3, RelativeUnit.Relative) },
+            _ => new ConicGradientBrush { Angle = 90 },
+        };
+        to.GradientStops = [new GradientStop(Colors.Red, 0), new GradientStop(Colors.Blue, 1)];
+
+        var tracks = Compile(new Border(), new() { ["Background"] = TweenValue.Of(to), Duration = 400 });
+
+        Assert.Equal(members, tracks.Where(t => t.Address.Stop < 0).Select(t => t.Address.Member));
+        Assert.Equal(end, tracks.Single(t => t.Address.Member == member).Values[^1]);
+    }
+
+    [AvaloniaFact]
+    public void ASinglePlainConicAngleTweenCompilesToTwoExactKeyFramesWhileColorsAreSampled()
+    {
+        GradientStops Stops() => [new GradientStop(Colors.Red, 0), new GradientStop(Colors.Blue, 1)];
+        var border = new Border { Background = new ConicGradientBrush { GradientStops = Stops() } };
+        var to = new ConicGradientBrush { Angle = 90, GradientStops = Stops() };
+
+        var tracks = Compile(border, new() { ["Background"] = TweenValue.Of(to), Duration = 400, Ease = Eases.InOutQuad });
+
+        var angle = tracks.Single(t => t.Address.Member == "Angle");
+        Assert.Equal([0f, 1f], angle.Keys);
+        Assert.Equal(new double[][] { [0], [90] }, angle.Values);
+        Assert.Equal(Eases.InOutQuad(.3), Assert.IsType<PrestoEasing>(angle.Easings[1]).Ease(.3), 1e-9);
+        Assert.All(tracks.Where(t => t.Address.Member == "Color"), color => Assert.Equal(101, color.Keys.Length));
+    }
+
+    [AvaloniaFact]
+    public void AGradientToSolidRunDrawsAGradientEndingOnTheColor()
+    {
+        var border = new Border { Background = Linear(new GradientStop(Colors.Red, 0), new GradientStop(Colors.Blue, 1)) };
+
+        var tracks = Compile(border, new() { ["Background"] = "#00ff00", Duration = 400 });
+
+        Assert.DoesNotContain(tracks, t => t.Address is { Member: "Color", Stop: < 0 });
+        Assert.Contains(tracks, t => t.Address.Member == "StartPoint");
+        var colors = tracks.Where(t => t.Address.Member == "Color").ToArray();
+        Assert.Equal(2, colors.Length);
+        Assert.All(colors, color => Assert.Equal(Colors.Lime.ToUInt32(), color.Values[^1][0]));
     }
 
     [AvaloniaFact]
@@ -344,4 +460,6 @@ public sealed class CompositorCompileTests : BridgeTestBase
 
     private static CompiledTrack[] Compile(Visual visual, CompositorAnimationParams parameters) =>
         CompositorCompiler.Compile(0, [visual], parameters).Tracks;
+
+    private static LinearGradientBrush Linear(params GradientStop[] stops) => new() { GradientStops = [.. stops] };
 }

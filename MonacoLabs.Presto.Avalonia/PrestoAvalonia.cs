@@ -119,11 +119,12 @@ public static class PrestoAvalonia
     }
 
     /// <summary>
-    /// Animates the transform and opacity of <paramref name="targets"/> on the render thread,
+    /// Animates the transform, opacity and brushes of <paramref name="targets"/> on the render thread,
     /// so the animation carries on while the UI thread is busy.
     /// </summary>
     /// <remarks>
-    /// Only "X", "Y", "Rotate", "Scale", "ScaleX", "ScaleY" and "Opacity" have composition counterparts; anything else throws.
+    /// Only "X", "Y", "Rotate", "Scale", "ScaleX", "ScaleY", "Opacity" and brush properties other than <c>OpacityMask</c> have
+    /// composition counterparts; anything else, and an image, visual or drawing brush, throws.
     /// Every target has to be a <see cref="Visual"/>, or this throws <see cref="NotSupportedException"/>, and one outside the visual tree starts when it is attached to one.
     /// Each target gets its own playback mirror and composition animations, so this is meant for a handful of visuals, not
     /// thousands.
@@ -142,16 +143,20 @@ public static class PrestoAvalonia
 
     /// <summary>
     /// Whether the animation can run on the render thread: no setting the compositor lacks and a composition counterpart for
-    /// every property. Otherwise the reason names the first setting (<c>"Keyframes"</c>, <c>"OnUpdate"</c>…) or property (<c>"Width"</c>) it lacks.
+    /// every property, a brush property counting when its end value is one the brush codec decodes. Otherwise the reason names
+    /// the first setting (<c>"Keyframes"</c>, <c>"OnUpdate"</c>…) or property (<c>"Width"</c>, <c>"OpacityMask"</c>) it lacks.
     /// </summary>
     public static bool CanAnimateOnCompositor(AnimationParams parameters, [NotNullWhen(false)] out string? reason)
     {
+        EnsureInitialized();
         var p = parameters.Resolve(Engine.Current);
         reason = UnsupportedOnCompositor(p);
         if (reason != null) return false;
-        foreach (var name in p.Properties.Keys)
+        foreach (var (name, value) in p.Properties)
         {
-            if (CompositorProperty.Find(name) != null) continue;
+            if (CompositorProperty.Find(name) != null
+                || (CompositorProperty.NamesBrush(name) && CompositorCompiler.Decodes(value.Raw, Presto.Codecs[typeof(IBrush)])))
+                continue;
             reason = name;
             return false;
         }
@@ -163,12 +168,15 @@ public static class PrestoAvalonia
         CanAnimateOnCompositor(builder.ToParams(), out reason);
 
     /// <summary>Animates <paramref name="targets"/> on the thread <paramref name="thread"/> picks.</summary>
-    /// <remarks><see cref="AnimationThread.PreferCompositor"/> also falls back when any target is not a <see cref="Visual"/>.</remarks>
+    /// <remarks>
+    /// <see cref="AnimationThread.PreferCompositor"/> also falls back when any target is not a <see cref="Visual"/>, or a brush
+    /// key is not a brush property of a target or names one whose current brush the codec cannot decode.
+    /// </remarks>
     /// <exception cref="NotSupportedException"><paramref name="thread"/> is <see cref="AnimationThread.Compositor"/> and the compositor has no counterpart for a property or setting, or a target is not a <see cref="Visual"/>.</exception>
     public static ThreadedAnimation Animate(object? targets, AnimationParams parameters, AnimationThread thread)
     {
         EnsureInitialized();
-        return thread == AnimationThread.Compositor || (thread == AnimationThread.PreferCompositor && CanAnimateOnCompositor(parameters, out _) && AllVisuals(targets))
+        return thread == AnimationThread.Compositor || (thread == AnimationThread.PreferCompositor && CanAnimateOnCompositor(parameters, out _) && FitsEveryTarget(targets, parameters))
             ? new ThreadedAnimation(null, RunOnCompositor(targets, parameters))
             : new ThreadedAnimation(Presto.Animate(targets, parameters), null);
     }
@@ -206,11 +214,19 @@ public static class PrestoAvalonia
         return AnimateOnCompositor(targets, parameters);
     }
 
-    private static bool AllVisuals(object? targets)
+    internal static bool FitsEveryTarget(object? targets, AnimationParams parameters)
     {
+        var properties = parameters.Resolve(Engine.Current).Properties;
+        var codec = Presto.Codecs[typeof(IBrush)];
         foreach (var target in TargetParser.Parse(targets))
         {
-            if (target is not Visual) return false;
+            if (target is not Visual visual) return false;
+            foreach (var name in properties.Keys)
+            {
+                if (CompositorProperty.Find(name) != null) continue;
+                if (CompositorProperty.Resolve(name, visual) is not { Brush: { } brush } || !CompositorCompiler.Decodes(CompositorScratch.StartOf(visual, brush), codec))
+                    return false;
+            }
         }
         return true;
     }

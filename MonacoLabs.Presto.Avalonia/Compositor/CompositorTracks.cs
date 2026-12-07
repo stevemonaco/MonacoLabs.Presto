@@ -1,33 +1,56 @@
 using Avalonia;
+using Avalonia.Media;
 using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.Composition.Animations;
 
 namespace MonacoLabs.Presto.Compositor;
 
-/// <summary>Puts a <see cref="CompiledTrack"/> on a composition visual, either as a running animation or as one direct write.</summary>
+/// <summary>Puts a <see cref="CompiledTrack"/> on a composition visual or brush, either as a running animation or as one direct write.</summary>
 internal static class CompositorTracks
 {
     private static readonly TimeSpan s_minimumDuration = TimeSpan.FromMilliseconds(1);
 
     /// <summary>Builds the composition animation <paramref name="track"/> compiles into, typed after the property it drives.</summary>
-    public static KeyFrameAnimation Build(CompositionVisual element, CompiledTrack track)
+    public static KeyFrameAnimation Build(CompositionObject target, CompiledTrack track)
     {
+        var compositor = target.Compositor;
         KeyFrameAnimation animation;
-        if (track.Kind is CompositorTrackKind.Translation or CompositorTrackKind.Scale)
+        switch (track.Address.Member)
         {
-            var vector = element.Compositor.CreateVector3DKeyFrameAnimation();
-            for (var i = 0; i < track.Keys.Length; i++)
-            {
-                var value = track.Values[i];
-                vector.InsertKeyFrame(track.Keys[i], new Vector3D(value[0], value[1], value[2]), track.Easings[i]);
-            }
-            animation = vector;
-        }
-        else
-        {
-            var scalar = element.Compositor.CreateScalarKeyFrameAnimation();
-            for (var i = 0; i < track.Keys.Length; i++) scalar.InsertKeyFrame(track.Keys[i], (float)track.Values[i][0], track.Easings[i]);
-            animation = scalar;
+            case null when track.Kind is CompositorTrackKind.Translation or CompositorTrackKind.Scale:
+                var vector = compositor.CreateVector3DKeyFrameAnimation();
+                for (var i = 0; i < track.Keys.Length; i++)
+                {
+                    var value = track.Values[i];
+                    vector.InsertKeyFrame(track.Keys[i], new Vector3D(value[0], value[1], value[2]), track.Easings[i]);
+                }
+                animation = vector;
+                break;
+            case null:
+                var scalar = compositor.CreateScalarKeyFrameAnimation();
+                for (var i = 0; i < track.Keys.Length; i++) scalar.InsertKeyFrame(track.Keys[i], (float)track.Values[i][0], track.Easings[i]);
+                animation = scalar;
+                break;
+            case "Color":
+                var color = compositor.CreateColorKeyFrameAnimation();
+                for (var i = 0; i < track.Keys.Length; i++) color.InsertKeyFrame(track.Keys[i], ColorOf(track.Values[i], 0), track.Easings[i]);
+                animation = color;
+                break;
+            case "StartPoint" or "EndPoint" or "Center" or "GradientOrigin":
+                var point = compositor.CreateRelativePointKeyFrameAnimation();
+                for (var i = 0; i < track.Keys.Length; i++) point.InsertKeyFrame(track.Keys[i], PointOf(track.Values[i], 0), track.Easings[i]);
+                animation = point;
+                break;
+            case "RadiusX" or "RadiusY":
+                var radius = compositor.CreateRelativeScalarKeyFrameAnimation();
+                for (var i = 0; i < track.Keys.Length; i++) radius.InsertKeyFrame(track.Keys[i], ScalarOf(track.Values[i], 0), track.Easings[i]);
+                animation = radius;
+                break;
+            default:
+                var number = compositor.CreateDoubleKeyFrameAnimation();
+                for (var i = 0; i < track.Keys.Length; i++) number.InsertKeyFrame(track.Keys[i], track.Values[i][0], track.Easings[i]);
+                animation = number;
+                break;
         }
 
         // The setter validates the duration it is replacing rather than the one coming in, so the 1 ms floor is ours to hold.
@@ -65,4 +88,57 @@ internal static class CompositorTracks
                 break;
         }
     }
+
+    /// <summary>Writes <paramref name="member"/> of a composition brush or gradient stop directly, past the same equality guard.</summary>
+    public static void Write(CompositionObject target, string member, double[] value)
+    {
+        for (var bump = 1; bump >= 0; bump--)
+        {
+            switch (member, target)
+            {
+                case ("Color", CompositionGradientStop stop):
+                    stop.Color = ColorOf(value, bump);
+                    break;
+                case ("Color", _):
+                    ((CompositionSolidColorBrush)target).Color = ColorOf(value, bump);
+                    break;
+                case ("Offset", _):
+                    ((CompositionGradientStop)target).Offset = value[0] + bump;
+                    break;
+                case ("Opacity", _):
+                    ((CompositionBrush)target).Opacity = value[0] + bump;
+                    break;
+                case ("Angle", _):
+                    ((CompositionConicGradientBrush)target).Angle = value[0] + bump;
+                    break;
+                case ("StartPoint", _):
+                    ((CompositionLinearGradientBrush)target).StartPoint = PointOf(value, bump);
+                    break;
+                case ("EndPoint", _):
+                    ((CompositionLinearGradientBrush)target).EndPoint = PointOf(value, bump);
+                    break;
+                case ("Center", CompositionConicGradientBrush conic):
+                    conic.Center = PointOf(value, bump);
+                    break;
+                case ("Center", _):
+                    ((CompositionRadialGradientBrush)target).Center = PointOf(value, bump);
+                    break;
+                case ("GradientOrigin", _):
+                    ((CompositionRadialGradientBrush)target).GradientOrigin = PointOf(value, bump);
+                    break;
+                case ("RadiusX", _):
+                    ((CompositionRadialGradientBrush)target).RadiusX = ScalarOf(value, bump);
+                    break;
+                default:
+                    ((CompositionRadialGradientBrush)target).RadiusY = ScalarOf(value, bump);
+                    break;
+            }
+        }
+    }
+
+    private static Color ColorOf(double[] value, int bump) => Color.FromUInt32((uint)value[0] ^ (uint)bump);
+
+    private static RelativePoint PointOf(double[] value, int bump) => new(value[0] + bump, value[1], (RelativeUnit)value[2]);
+
+    private static RelativeScalar ScalarOf(double[] value, int bump) => new(value[0] + bump, (RelativeUnit)value[1]);
 }
