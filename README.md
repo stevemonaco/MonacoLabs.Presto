@@ -9,6 +9,8 @@
 
 A .NET animation library inspired by [anime.js](https://animejs.com/documentation) with a primary focus on Avalonia.
 
+https://github.com/user-attachments/assets/599dc469-2cf1-4afb-890c-13bf885cf374
+
 ## Project Status
 
 This is an AI-created library with many iterations via prompts, developing challenging samples, and manual testing.
