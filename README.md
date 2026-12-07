@@ -103,7 +103,7 @@ its type once, before its first animation: `Presto.RegisterTarget<Ship>()`. Aval
 
 ## Platforms and status
 
-Version `0.1.0-preview.1`: the API is settled enough to build against but not frozen. Desktop on Windows is the
+Version `0.2.0-preview.1`: the API is settled enough to build against but not frozen. Desktop on Windows is the
 development target and fully exercised; the Browser (WebAssembly) and Android heads run with some pages unchecked; iOS
 compiles but has not run. The guide's [Platforms and status](GUIDE.md#platforms-and-status) says what was verified on
 each.

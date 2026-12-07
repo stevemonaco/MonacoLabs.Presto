@@ -1866,7 +1866,7 @@ NativeAOT buys startup time and no JIT, not size: the gallery's Windows x64 Nati
 
 ## Platforms and status
 
-Version `0.1.0-preview.1`: the API is settled enough to build against but not frozen, and a pass over it is planned
+Version `0.2.0-preview.1`: the API is settled enough to build against but not frozen, and a pass over it is planned
 before 1.0. The timing model is pinned by regression suites ported from anime.js 4.5.0 into
 `tests/MonacoLabs.Presto.Tests` and `tests/MonacoLabs.Presto.Avalonia.Tests`.
 

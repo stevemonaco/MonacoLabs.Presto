@@ -6,6 +6,8 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ## [Unreleased]
 
+## [0.2.0-preview.1] - 2026-12-06
+
 ### Added
 
 - A `BackdropBlur` shorthand (`PrestoKeys.BackdropBlur`, `.BackdropBlur(radius)`) that animates a blur on Avalonia 12.2's `Visual.BackdropEffect`, frosting whatever is drawn behind a visual.
