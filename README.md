@@ -1,5 +1,12 @@
 # MonacoLabs.Presto
 
+[![CI](https://github.com/stevemonaco/MonacoLabs.Presto/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/stevemonaco/MonacoLabs.Presto/actions/workflows/ci.yml)
+[![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto?label=NuGet)](https://www.nuget.org/packages/MonacoLabs.Presto)
+[![NuGet downloads](https://img.shields.io/nuget/dt/MonacoLabs.Presto?label=downloads)](https://www.nuget.org/packages/MonacoLabs.Presto)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/download/dotnet/10.0)
+[![Avalonia 12.2](https://img.shields.io/badge/Avalonia-12.2-8B44AC)](https://avaloniaui.net/)
+
 A .NET animation library inspired by [anime.js](https://animejs.com/documentation) with a primary focus on Avalonia.
 
 ## Project Status
@@ -18,12 +25,12 @@ The GitHub Releases have NativeAOT win-x64 versions, too, but other platforms mu
 
 ## AI-drafted content starts here
 
-| Package | What it is |
-|---|---|
-| `MonacoLabs.Presto` | The engine: clock, timers, animations, timelines, tweens, values, eases, stagger, utils, animatable, scope. No UI dependency. |
-| `MonacoLabs.Presto.Avalonia` | Avalonia adapter: frame pump, `AvaloniaProperty` targets, transform composition, color/brush/struct codecs, draggable, scroll observer, shapes, text, render-thread scenes, controls and recipes. |
-| `MonacoLabs.Presto.Avalonia.Lottie` | Lottie playback through SkiaSharp.Skottie: a `LottieView` whose frame Presto animates. See [Lottie](#lottie). |
-| `MonacoLabs.Presto.Avalonia.DevTools` | An in-app animation inspector for MonacoLabs.Presto on Avalonia: freeze, step and slow the engine and watch what it runs. |
+| Package | NuGet | What it is |
+|---|---|---|
+| `MonacoLabs.Presto` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto?label=)](https://www.nuget.org/packages/MonacoLabs.Presto) | The engine: clock, timers, animations, timelines, tweens, values, eases, stagger, utils, animatable, scope. No UI dependency. |
+| `MonacoLabs.Presto.Avalonia` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto.Avalonia?label=)](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia) | Avalonia adapter: frame pump, `AvaloniaProperty` targets, transform composition, color/brush/struct codecs, draggable, scroll observer, shapes, text, render-thread scenes, controls and recipes. |
+| `MonacoLabs.Presto.Avalonia.Lottie` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto.Avalonia.Lottie?label=)](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia.Lottie) | Lottie playback through SkiaSharp.Skottie: a `LottieView` whose frame Presto animates. See [Lottie](#lottie). |
+| `MonacoLabs.Presto.Avalonia.DevTools` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto.Avalonia.DevTools?label=)](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia.DevTools) | An in-app animation inspector for MonacoLabs.Presto on Avalonia: freeze, step and slow the engine and watch what it runs. |
 
 **The full manual is [GUIDE.md](GUIDE.md)**: every feature with its API and examples, in one file.
 
