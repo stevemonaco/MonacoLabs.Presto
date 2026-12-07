@@ -167,6 +167,7 @@ Each spec's Open items section lists its untested requirements and other loose e
 
 - [BRIDGE-THREAD](specs/avalonia-bridge/animation-thread.md): 0 untested requirements, plus a compositor animation reading as finished before its first start, the manual-only compositor affinity (069), and the brush lane under Freeze UI thread not yet checked by eye on Desktop.
 - [BRIDGE-CONNECTED](specs/avalonia-bridge/connected.md): 1 untested requirement (022, a flight's mirror animation carrying no `"Connected"` origin).
+- [BRIDGE-LAYOUT](specs/avalonia-bridge/layout-transitions.md): 0 untested requirements, plus a mirror that starts before the commit that times the move (as BRIDGE-THREAD-072 fixed for compositor animations).
 - [BRIDGE-CONTENTSIZE](specs/avalonia-bridge/content-size.md): 0 untested requirements, plus a height change landing at once when it shares a layout pass with a stretched-axis change.
 - [BRIDGE-DISTORT](specs/avalonia-bridge/distort.md): 0 untested requirements, plus a brush changed in place in the child not reaching an active effect's snapshot, `Turbulence` fraying display text, and the manual Liquid type hover and Browser frame-rate check.
 - [BRIDGE-DRAGGABLE](specs/avalonia-bridge/draggable.md): 0 untested requirements, plus the release's reduced-motion behavior, the manual Desktop fling-and-re-grab check and whether touch gets its own `DragThreshold`.

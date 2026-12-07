@@ -238,4 +238,4 @@ Eases a control into the place layout gives it instead of letting it jump: where
 
 ## Open items
 
-None.
+- A layout transition's mirror starts at `StartAnimation`, while Avalonia times the move from the batch's commit, so its callbacks and `Then` run early by the rest of that frame; `CompositorAnimation` re-anchors its mirror at the commit (BRIDGE-THREAD-072) and a layout transition does not yet.

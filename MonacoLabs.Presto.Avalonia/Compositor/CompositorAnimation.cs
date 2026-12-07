@@ -95,8 +95,8 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     /// </summary>
     /// <remarks>
     /// A <c>KeyFrameAnimation</c> has no pause, so pausing detaches the server animations and <see cref="Resume"/> starts
-    /// freshly compiled ones. The mirror moves now and the render thread follows at the next commit, so the two are at most
-    /// one frame apart, and the next control operation puts them back in step.
+    /// freshly compiled ones. The mirror moves now and the render thread follows at the next commit, which re-anchors a
+    /// playing mirror so the two carry on in step.
     /// </remarks>
     public CompositorAnimation Pause()
     {
@@ -243,6 +243,9 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         private readonly List<CompositorBrush> _brushes = [];
         private CompositionVisual? _element;
         private AnimatedValue<double>? _opacity;
+        private Action? _anchor;
+        private double _compiledAt;
+        private bool _anchoring;
         private bool _centered;
         private bool _moved;
         private int _running;
@@ -268,6 +271,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             owner._reverted = false;
             // Sampling left the mirror sitting completed at the end of its last iteration, unless playback has since moved it.
             if (!_moved) mirror.Reset();
+            AnchorAtCommit(element);
             foreach (var track in _moved ? CompositorCompiler.CompileFrom(mirror, tracks) : tracks)
             {
                 CompositorRegistry.WarnIfShorthandsDrive(visual, track.Kind);
@@ -371,6 +375,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         private void Recompile(bool playing)
         {
             if (_element is not { } element || _running == 0) return;
+            if (playing) AnchorAtCommit(element);
             foreach (var track in CompositorCompiler.CompileFrom(mirror, tracks))
             {
                 if ((_running & (1 << (int)track.Kind)) == 0) continue;
@@ -409,6 +414,27 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             // Writing the composition visual's own Opacity is what a later property sync would overwrite.
             if (kind == CompositorTrackKind.Opacity) _opacity?.Push(value[0]);
             else CompositorTracks.Write(element, kind, value);
+        }
+
+        /// <summary>
+        /// Re-anchors the mirror, just before the commit carrying the tracks about to be compiled, to the position they are
+        /// compiled from, since the render thread times them from that commit rather than from the call that started them.
+        /// </summary>
+        private void AnchorAtCommit(CompositionVisual element)
+        {
+            _compiledAt = mirror.CurrentTime;
+            if (_anchoring) return;
+            _anchoring = true;
+            element.Compositor.RequestCompositionUpdate(_anchor ??= Anchor);
+        }
+
+        private void Anchor()
+        {
+            _anchoring = false;
+            if (mirror.Paused || mirror.Completed || owner._reverted) return;
+            // An engine tick between the start and its commit moved the mirror on from where the tracks begin.
+            if (mirror.CurrentTime != _compiledAt) mirror.Seek(_compiledAt, muteCallbacks: true);
+            mirror.ResetTime();
         }
 
         private void Own()
@@ -496,6 +522,8 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         private void OnAttachedWithBrushes(object? sender, VisualTreeAttachmentEventArgs e)
         {
             visual.AttachedToVisualTree -= OnAttachedWithBrushes;
+            // Re-anchoring would also move the timing of tracks still running on the visual.
+            if (!mirror.Paused && _running == 1 << (int)CompositorTrackKind.Brush && ElementComposition.GetElementVisual(visual) is { } element) AnchorAtCommit(element);
             foreach (var track in CompositorCompiler.CompileFrom(mirror, tracks))
             {
                 if (track.Kind == CompositorTrackKind.Brush) Drive(track, !mirror.Paused);

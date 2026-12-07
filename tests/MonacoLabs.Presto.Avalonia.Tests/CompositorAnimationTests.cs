@@ -327,6 +327,25 @@ public sealed class CompositorAnimationTests : CompositorTestBase
         AssertNear(OverWhite(midway), Center(bar), 1);
     }
 
+    [AvaloniaFact]
+    public void TheMirrorStartsWithTheCommitThatStartsTheRenderThread()
+    {
+        var bar = ShowBar();
+        var reference = new Border { Background = Brushes.Red };
+        var model = Presto.Animate(reference, new AnimationParams { ["Background"] = "#0000ff", Duration = 400, Ease = "linear", Autoplay = false });
+        var animation = bar.AnimateOnCompositor(new() { ["Background"] = "#0000ff", Duration = 400, Ease = "linear" });
+
+        // The UI thread runs on for 200 ms before the frame carrying the start commits.
+        Frames.Advance(200);
+        Tick();
+        Run(12);
+
+        Assert.False(animation.Completed, "the mirror finished while the render thread was halfway");
+        Assert.InRange(animation.CurrentTime, 180, 210);
+        model.Seek(animation.CurrentTime);
+        AssertNear(((ISolidColorBrush)reference.Background!).Color, Center(bar), 8);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
