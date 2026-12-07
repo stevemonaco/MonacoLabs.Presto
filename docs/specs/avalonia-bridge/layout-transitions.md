@@ -89,6 +89,8 @@ Eases a control into the place layout gives it instead of letting it jump: where
   - Tests: `LayoutTransitionTests.AReducedOrZeroDurationMoveLandsInOneFrame`
 - **BRIDGE-LAYOUT-016** — `Then` shall resolve with the transition when the move in flight completes, and at once when no move has started, except that a one-shot awaited before its first layout pass shall wait for that pass and then for the move it starts.
   - Tests: `LayoutTransitionTests.ThenResolvesWhenTheMoveCompletes`, `LayoutTransitionTests.ThenOnAFreshFlightWaitsForItsMove`
+- **BRIDGE-LAYOUT-050** — When a move starts, the transition shall re-anchor its mirror, just before the commit that carries the move, to where the move begins, so `Progress`, `Then`, the corrected children's release and an interrupted move's invert follow the render thread's clock (BRIDGE-THREAD-072).
+  - Tests: `LayoutTransitionTests.TheMoveIsTimedFromTheCommitThatStartsIt`
 - **BRIDGE-LAYOUT-017** — A move in flight shall keep running and complete after its control leaves the visual tree.
   - Tests: `WhenDetachedTests.ALayoutTransitionFinishesWhenItsControlDetaches`
 
@@ -238,4 +240,4 @@ Eases a control into the place layout gives it instead of letting it jump: where
 
 ## Open items
 
-- A layout transition's mirror starts at `StartAnimation`, while Avalonia times the move from the batch's commit, so its callbacks and `Then` run early by the rest of that frame; `CompositorAnimation` re-anchors its mirror at the commit (BRIDGE-THREAD-072) and a layout transition does not yet.
+None.

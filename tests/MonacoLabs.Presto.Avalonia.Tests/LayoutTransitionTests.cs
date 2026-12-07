@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
 using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto.Tests;
@@ -130,6 +131,22 @@ public sealed class LayoutTransitionTests : CompositorTestBase
         Tick();
 
         Assert.InRange(Top(bar), start + (Shift / 2) - 3, start + (Shift / 2) + 3);
+    }
+
+    [AvaloniaFact]
+    public void TheMoveIsTimedFromTheCommitThatStartsIt()
+    {
+        var (spacer, bar) = ShowStack();
+        var transition = bar.AnimateLayout(400, Eases.None);
+
+        spacer.Height += Shift;
+        // The UI thread runs on for 200 ms between the layout pass that starts the move and the commit carrying it.
+        ElementComposition.GetElementVisual(bar)!.Compositor.RequestCompositionUpdate(() => Frames.Advance(200));
+        Tick();
+        Run(12);
+
+        Assert.False(transition.Completed, "the mirror finished while the render thread was halfway");
+        Assert.InRange(transition.Progress, .44, .52);
     }
 
     [AvaloniaFact]

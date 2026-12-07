@@ -359,6 +359,7 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
             Cancel();
             return;
         }
+        CommitAnchor.AtNextCommit(element.Compositor, mirror);
         Start(element, move, ref _translating);
         if (!scaled) return;
         // The inverse scale is anchored on the corner the offset math used, not on the middle a §4.3 rotation centers on.

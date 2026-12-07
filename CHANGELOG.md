@@ -8,7 +8,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ### Fixed
 
-- A compositor animation's timing (`CurrentTime`, `OnComplete`, `Then`) now runs from the frame that starts it drawing rather than from the call, which on a page whose first layout and render took 100–200 ms had made callbacks fire early, cut off the end of brush and opacity runs, and jumped the drawing forward at the next pause or seek.
+- A compositor animation's and a layout transition's timing (`CurrentTime`, `Progress`, `OnComplete`, `Then`) now runs from the frame that starts it drawing rather than from the call, which on a page whose first layout and render took 100–200 ms had made callbacks fire early, cut off the end of brush and opacity runs, and jumped the drawing forward at the next pause or seek.
 
 ## [0.2.0-preview.1] - 2026-12-06
 
