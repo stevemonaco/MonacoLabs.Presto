@@ -59,7 +59,7 @@ public static AppBuilder BuildAvaloniaApp()
 | Feature | What it does |
 |---|---|
 | [Timers](GUIDE.md#timers) and [playback control](GUIDE.md#playback-control) | Play, pause, seek, reverse, stretch and await anything that runs |
-| [Values](GUIDE.md#values) and [keyframes](GUIDE.md#keyframes) | Numbers, colors, brushes, gradients, units and relative values; per-property keyframes |
+| [Values](GUIDE.md#values) and [keyframes](GUIDE.md#keyframes) | Numbers, colors, brushes, gradients, variable-font axes, units and relative values; per-property keyframes |
 | [Timelines](GUIDE.md#timelines) | Sequence children with anime.js positions, labels and callbacks |
 | [Stagger](GUIDE.md#stagger) | Offset delays and values across many targets, in a line or a grid |
 | [Eases](GUIDE.md#eases) | The full anime.js set, springs, and a string parser for XAML |
@@ -70,10 +70,10 @@ public static AppBuilder BuildAvaloniaApp()
 | [onScroll](GUIDE.md#onscroll) | Drive or trigger animations from a `ScrollViewer` |
 | [Shapes](GUIDE.md#shapes) | Stroke drawing, motion paths and path morphing |
 | [Split and scramble text](GUIDE.md#split-and-scramble-text) and [Marquee](GUIDE.md#marquee) | Lines, words and characters as targets; scrambled and morphing text; a scrolling marquee |
-| [Render thread](GUIDE.md#render-thread) | Composition animations, scenes and layout animations that keep running when the UI thread is busy |
+| [Render thread](GUIDE.md#render-thread) | Composition animations of transforms, opacity and brushes, scenes and layout animations that keep running when the UI thread is busy |
 | [Lifecycle animations](GUIDE.md#lifecycle-animations) | Entrances, scroll reveals and exits from XAML |
 | [State motion](GUIDE.md#state-motion) | Hover, press, focus and view-model states, Framer Motion style |
-| [Effects](GUIDE.md#effects) | Blur, shadows, 3D rotation, clips and masks, image filters and pixel transitions |
+| [Effects](GUIDE.md#effects) | Blur and backdrop blur, shadows, 3D rotation, clips and masks, image filters and pixel transitions |
 | [Recipes](GUIDE.md#recipes) | Motion tokens, page transitions, ripples, confetti, sprite sheets and Lottie |
 | [Reduced motion](GUIDE.md#reduced-motion) | Each builder states what it becomes when the user asks for less motion |
 

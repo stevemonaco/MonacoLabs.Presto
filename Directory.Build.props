@@ -15,7 +15,7 @@
     <Product>MonacoLabs.Presto</Product>
     <RepositoryUrl>https://github.com/stevemonaco/MonacoLabs.Presto</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <VersionPrefix>0.2.0</VersionPrefix>
+    <VersionPrefix>0.3.0</VersionPrefix>
     <VersionSuffix>preview.1</VersionSuffix>
     <VersionSuffix Condition="'$(PrestoCiBuild)' != '' and '$(VersionSuffix)' != ''">$(VersionSuffix).ci.$(PrestoCiBuild)</VersionSuffix>
     <VersionSuffix Condition="'$(PrestoCiBuild)' != '' and '$(VersionSuffix)' == ''">ci.$(PrestoCiBuild)</VersionSuffix>
@@ -36,7 +36,7 @@
 
   <PropertyGroup Condition="'$(IsPackable)' != 'false'">
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>0.1.0-preview.1</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.2.0-preview.1</PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(IsPackable)' != 'false'">
