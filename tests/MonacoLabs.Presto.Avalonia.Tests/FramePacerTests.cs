@@ -103,4 +103,55 @@ public sealed class FramePacerTests
             last = frame;
         }
     }
+
+    [Fact]
+    public void ZeroAndNegativeIntervalsDoNotPoisonFrameTimeOrThrow()
+    {
+        var pacer = new FramePacer();
+        Assert.Equal(0, pacer.Frame(double.NaN));
+        Assert.Equal(0, pacer.Frame(double.PositiveInfinity));
+        Assert.Equal(0, pacer.Frame(double.NegativeInfinity));
+        Assert.False(pacer.IsSettled);
+        Assert.True(double.IsNaN(pacer.Interval));
+
+        var last = pacer.Frame(10);
+        Assert.Equal(10, last);
+
+        double[] unsettledInputs =
+        [
+            10, 10, 10, 5, 0, -25,
+            10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 11.0,
+            double.NaN, double.PositiveInfinity, double.NegativeInfinity,
+        ];
+        foreach (var input in unsettledInputs) Step(input);
+        Assert.False(pacer.IsSettled);
+        Assert.True(double.IsNaN(pacer.Interval));
+
+        var now = 20.0;
+        for (var i = 0; i < 40; i++) Step(now += 16.67);
+        Assert.True(pacer.IsSettled);
+        var settledInterval = pacer.Interval;
+        Assert.InRange(settledInterval, 16.67 - 0.01, 16.67 + 0.01);
+
+        for (var i = 0; i < 40; i++) Step(now);
+        Step(now - 10);
+        Step(now - 500);
+        for (var i = 0; i < 40; i++) Step(now + 0.1 * (i + 1));
+        Step(double.NaN);
+        Step(double.PositiveInfinity);
+        Step(double.NegativeInfinity);
+
+        Assert.Equal(settledInterval, pacer.Interval);
+
+        now += 100;
+        for (var i = 0; i < 10; i++) Step(now += 16.67);
+
+        void Step(double input)
+        {
+            var frame = pacer.Frame(input);
+            Assert.True(double.IsFinite(frame), $"non-finite frame {frame} for input {input}");
+            Assert.True(frame >= last, $"frame {frame} decreased below {last} for input {input}");
+            last = frame;
+        }
+    }
 }

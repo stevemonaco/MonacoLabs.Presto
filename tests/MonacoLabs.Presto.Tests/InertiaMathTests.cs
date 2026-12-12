@@ -193,4 +193,28 @@ public sealed class InertiaMathTests : EngineTestBase
         Assert.Null(plan.Then);
         Assert.Equal(1, plan.Ease(1), 12);
     }
+
+    [Fact]
+    public void DecayNormalizationUnderflowProducesFiniteValues()
+    {
+        var clampedTau = InertiaSolver.Resolve(0, 1, new Inertia(1) { TimeConstant = 1e22, RestDelta = 0.5 });
+        var tinyDuration = InertiaSolver.Resolve(0, 1, new Inertia(1)
+        {
+            TimeConstant = 1e-315,
+            RestDelta = 0.5,
+            ModifyTarget = _ => Math.BitIncrement(0.5),
+        });
+
+        foreach (var plan in new[] { clampedTau, tinyDuration })
+        {
+            Assert.True(double.IsFinite(plan.Duration) && plan.Duration > 0);
+            Assert.True(double.IsFinite(plan.To));
+            for (var i = 0; i <= 10; i++)
+            {
+                var value = plan.Ease(i / 10.0);
+                Assert.True(double.IsFinite(value));
+            }
+            Assert.Equal(1, plan.Ease(1));
+        }
+    }
 }

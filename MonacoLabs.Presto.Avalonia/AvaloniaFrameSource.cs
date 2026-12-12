@@ -1,7 +1,9 @@
+using System.Diagnostics.CodeAnalysis;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto.Platform;
 
 namespace MonacoLabs.Presto;
@@ -23,12 +25,23 @@ public sealed class AvaloniaFrameSource : IFrameSource
     private static WeakReference<Visual>? s_animated;
     private static WeakReference<TopLevel>? s_lastTopLevel;
 
+    /// <summary>The desktop lifetime's main window and open windows by default; headless tests, which have no lifetime, substitute theirs.</summary>
+    internal static Func<(Window? Main, IReadOnlyList<Window> Windows)?> DesktopWindows = static () =>
+        Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
+            ? (desktop.MainWindow, desktop.Windows)
+            : null;
+
     private readonly TimeProvider _timeProvider;
     private readonly long _origin;
-    private readonly Action<TimeSpan> _requestedFrame;
+    private readonly EventHandler _requestedClosed;
+    private readonly EventHandler<VisualTreeAttachmentEventArgs> _requestedDetached;
     private readonly FramePacer _pacer = new();
+    private Action<TimeSpan> _requestedFrame;
     private Action? _onFrame;
     private DispatcherTimer? _timer;
+    private TopLevel? _trackedTopLevel;
+    private WeakReference<TopLevel>? _stoppedTopLevel;
+    private int _requestGeneration;
     private bool _requested;
     private bool _paced = true;
     private bool _inFrame;
@@ -44,7 +57,9 @@ public sealed class AvaloniaFrameSource : IFrameSource
     {
         _timeProvider = timeProvider;
         _origin = timeProvider.GetTimestamp();
-        _requestedFrame = RequestedFrame;
+        _requestedFrame = NextRequestFrame();
+        _requestedClosed = HandleRequestedTopLevelGone;
+        _requestedDetached = HandleRequestedTopLevelGone;
     }
 
     /// <summary>
@@ -71,6 +86,9 @@ public sealed class AvaloniaFrameSource : IFrameSource
 
     /// <summary>True while frames come from the <see cref="DispatcherTimer"/> fallback instead of a <see cref="TopLevel"/>.</summary>
     internal bool IsUsingFallbackTimer => _timer is not null;
+
+    /// <summary>The <see cref="TopLevel"/> currently holding an outstanding frame request, if any.</summary>
+    internal TopLevel? RequestedTopLevel => _requested ? _trackedTopLevel : null;
 
     /// <summary>Remembers a visual the bridge animates, so a <see cref="TopLevel"/> is reachable even when the lifetime exposes no window.</summary>
     internal static void Seed(Visual visual)
@@ -101,25 +119,54 @@ public sealed class AvaloniaFrameSource : IFrameSource
         _onFrame = null;
         _timer?.Stop();
         _timer = null;
+        if (_requested && _trackedTopLevel is { } topLevel)
+            _stoppedTopLevel = new WeakReference<TopLevel>(topLevel);
+        _requested = false;
+        Untrack();
     }
 
-    private void Pump()
+    private void Pump(TopLevel? exclude = null)
     {
         // A request Stop() left queued still calls back and resumes the chain, so a restart must not add a second one.
         if (_requested) return;
-        if (FindTopLevel() is { } topLevel)
+        if (_stoppedTopLevel is { } stopped)
         {
+            _stoppedTopLevel = null;
+            if (stopped.TryGetTarget(out var pending) && IsLive(pending, exclude))
+            {
+                Track(pending);
+                _requested = true;
+                return;
+            }
+            _requestedFrame = NextRequestFrame();
+        }
+        if (FindTopLevel(exclude) is { } topLevel)
+        {
+            Track(topLevel);
             _requested = true;
             topLevel.RequestAnimationFrame(_requestedFrame);
             return;
         }
+        Untrack();
         _timer ??= new DispatcherTimer(s_fallbackInterval, DispatcherPriority.Render, Dispatcher.UIThread, (_, _) => FallbackFrame());
     }
 
-    private void RequestedFrame(TimeSpan _)
+    private Action<TimeSpan> NextRequestFrame()
     {
+        var generation = ++_requestGeneration;
+        return _ => RequestedFrame(generation);
+    }
+
+    private void RequestedFrame(int generation)
+    {
+        if (generation != _requestGeneration) return;
         _requested = false;
-        if (_onFrame is not { } onFrame) return;
+        _stoppedTopLevel = null;
+        if (_onFrame is not { } onFrame)
+        {
+            Untrack();
+            return;
+        }
         var wall = Wall;
         BeginFrame(_paced ? _pacer.Frame(wall) : wall);
         var completed = false;
@@ -136,6 +183,10 @@ public sealed class AvaloniaFrameSource : IFrameSource
             {
                 if (completed) Pump();
                 else Rebuild();
+            }
+            else
+            {
+                Untrack();
             }
         }
     }
@@ -177,6 +228,7 @@ public sealed class AvaloniaFrameSource : IFrameSource
     /// </summary>
     private void Rebuild()
     {
+        Untrack();
         _timer?.Stop();
         _timer = null;
         Dispatcher.UIThread.Post(() =>
@@ -185,26 +237,84 @@ public sealed class AvaloniaFrameSource : IFrameSource
         }, DispatcherPriority.Render);
     }
 
-    private static TopLevel? FindTopLevel() => Application.Current?.ApplicationLifetime switch
+    private void Track(TopLevel topLevel)
     {
-        IClassicDesktopStyleApplicationLifetime desktop => desktop.MainWindow ?? FirstWindow(desktop),
-        ISingleViewApplicationLifetime singleView => TopLevel.GetTopLevel(singleView.MainView),
-        _ => null,
-    } ?? AnimatedTopLevel();
+        if (ReferenceEquals(_trackedTopLevel, topLevel)) return;
+        Untrack();
+        _trackedTopLevel = topLevel;
+        topLevel.Closed += _requestedClosed;
+        topLevel.DetachedFromVisualTree += _requestedDetached;
+    }
 
-    private static Window? FirstWindow(IClassicDesktopStyleApplicationLifetime desktop) =>
-        desktop.Windows.Count > 0 ? desktop.Windows[0] : null;
+    private void Untrack()
+    {
+        if (_trackedTopLevel is not { } topLevel) return;
+        _trackedTopLevel = null;
+        topLevel.Closed -= _requestedClosed;
+        topLevel.DetachedFromVisualTree -= _requestedDetached;
+    }
 
-    private static TopLevel? AnimatedTopLevel()
+    private void HandleRequestedTopLevelGone(object? sender, EventArgs e)
+    {
+        if (_trackedTopLevel is not { } gone || !ReferenceEquals(sender, gone)) return;
+        var wasRequested = _requested;
+        _requested = false;
+        Untrack();
+        if (s_lastTopLevel is { } last && last.TryGetTarget(out var remembered) && ReferenceEquals(remembered, gone))
+            s_lastTopLevel = null;
+        if (!wasRequested) return;
+        _requestedFrame = NextRequestFrame();
+        if (_onFrame is not null) Pump(exclude: gone);
+    }
+
+    internal static TopLevel? FindTopLevel(TopLevel? exclude = null)
+    {
+        if (DesktopWindows() is { } desktop)
+            return SelectDesktopWindow(desktop.Main, desktop.Windows, exclude) ?? AnimatedTopLevel(exclude);
+        if (Application.Current?.ApplicationLifetime is ISingleViewApplicationLifetime singleView
+            && TopLevel.GetTopLevel(singleView.MainView) is { } singleTop
+            && IsLive(singleTop, exclude))
+            return singleTop;
+        return AnimatedTopLevel(exclude);
+    }
+
+    private static Window? SelectDesktopWindow(Window? main, IReadOnlyList<Window> windows, TopLevel? exclude)
+    {
+        Window? fallback = null;
+        if (IsLive(main, exclude))
+        {
+            if (main.WindowState != WindowState.Minimized) return main;
+            fallback = main;
+        }
+        for (var i = 0; i < windows.Count; i++)
+        {
+            var window = windows[i];
+            if (!IsLive(window, exclude)) continue;
+            if (window.WindowState != WindowState.Minimized) return window;
+            fallback ??= window;
+        }
+        return fallback;
+    }
+
+    private static TopLevel? AnimatedTopLevel(TopLevel? exclude)
     {
         // The last animated visual may be detached (a measuring TextBlock, a page navigated away from); falling back to the
         // timer then starves Android's Input-priority jobs, scroll inertia among them, so the last top level found is kept.
-        if (s_animated is { } animated && animated.TryGetTarget(out var visual) && TopLevel.GetTopLevel(visual) is { } topLevel)
+        if (s_animated is { } animated && animated.TryGetTarget(out var visual)
+            && TopLevel.GetTopLevel(visual) is { } topLevel && IsLive(topLevel, exclude))
         {
             if (s_lastTopLevel is { } last) last.SetTarget(topLevel);
             else s_lastTopLevel = new WeakReference<TopLevel>(topLevel);
             return topLevel;
         }
-        return s_lastTopLevel is { } remembered && remembered.TryGetTarget(out var found) ? found : null;
+        if (s_lastTopLevel is { } remembered)
+        {
+            if (remembered.TryGetTarget(out var found) && IsLive(found, exclude)) return found;
+            s_lastTopLevel = null;
+        }
+        return null;
     }
+
+    private static bool IsLive([NotNullWhen(true)] TopLevel? topLevel, TopLevel? exclude = null) =>
+        topLevel is { PlatformImpl: not null } && !ReferenceEquals(topLevel, exclude) && topLevel.IsAttachedToVisualTree();
 }

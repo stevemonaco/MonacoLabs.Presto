@@ -48,6 +48,10 @@ A row of character cells that flip like a departures board: when `Text` changes,
   - Tests: `SplitFlapTests.ATextChangeMidFlipCarriesOnFromWhatTheCellShows`
 - **BRIDGE-SPLITFLAP-007** — A `Text` change mid-flip shall retarget each cell from the character it shows, without restarting its current step or a pending stagger.
   - Tests: `SplitFlapTests.ATextChangeMidFlipCarriesOnFromWhatTheCellShows`
+- **BRIDGE-SPLITFLAP-015** — Duplicate characters in `Charset` shall be deduplicated keeping the first occurrence, and setting `Charset` to null shall behave as an empty charset.
+  - Tests: `SplitFlapTests.DuplicateCharsetCharactersDoNotHang`, `SplitFlapTests.NullCharsetDoesNotThrow`
+- **BRIDGE-SPLITFLAP-016** — Lowering `FlipDuration` to `<= 0` mid-flip shall snap active cells to their targets on the next tick without hanging.
+  - Tests: `SplitFlapTests.ZeroFlipDurationMidFlipSnapsWithoutHanging`
 
 ### Lifetime and accessibility
 
@@ -111,6 +115,7 @@ A row of character cells that flip like a departures board: when `Text` changes,
 - **`SplitFlap` upper-cases when its charset has no lowercase.** Reason: that is what a real board does, and lowercase input would otherwise flip in one step.
 - **The flaps own their transforms.** Each flap carries its own `Rotate3DTransform` with depth `Recipes.FlipPerspective` instead of going through the `RotateX`/`Perspective` shorthands. Reason: the flaps are the control's private visuals that nothing else animates, so composing is not needed, and a direct angle write keeps the tick within one property change per cell.
 - **A control, not a recipe.** Reason: it owns per-cell state and draws tiles a `TextBlock` cannot (from the kinetic typography proposal's "Recipes vs. not").
+- **`SplitFlap` deduplicates `Charset` and treats `FlipDuration <= 0` mid-flip as an instant snap.** Duplicate characters in `Charset` are ignored (first occurrence wins) and lowering `FlipDuration` to `<= 0` mid-flip snaps active cells to their targets on the next tick. Reason: duplicate entries otherwise trap stepping in a loop and non-positive durations divide into an unbounded loop or stall. Rejected: throwing on duplicate `Charset` characters, which would break XAML strings with accidental repeats.
 
 ## Non-goals
 

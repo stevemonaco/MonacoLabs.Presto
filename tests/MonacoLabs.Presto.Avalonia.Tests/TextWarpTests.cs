@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -298,5 +299,97 @@ public sealed class TextWarpTests : BridgeTestBase
     {
         Assert.Equal("Warp", Presto.Canonicalize(new TextBlock(), "Warp"));
         Assert.Throws<ArgumentException>(() => Presto.Set(new Border(), new AnimationParams { ["Warp"] = 1 }));
+    }
+
+    [AvaloniaFact]
+    public void JellySurvivesALargeTimeJumpWithoutHanging()
+    {
+        var block = Split(TextWarpKind.Jelly);
+        var outlines = Outlines(block);
+        Presto.Set(block, new AnimationParams { ["WarpOrigin"] = TweenValue.Of(new Point(0, 20)) });
+        Presto.Set(block, new AnimationParams { ["Warp"] = 1, ["WarpRadius"] = 150 });
+        Frames.Advance(16);
+        Presto.Set(block, new AnimationParams { ["WarpOrigin"] = TweenValue.Of(new Point(100, 20)) });
+        Frames.Advance(16);
+        Assert.NotSame(outlines[1], Piece(block, 1).Data);
+
+        var started = Stopwatch.GetTimestamp();
+        Frames.Advance(60_000_000);
+        var elapsed = Stopwatch.GetElapsedTime(started);
+
+        Assert.True(elapsed < TimeSpan.FromSeconds(5), $"large time jump took {elapsed}");
+        for (var i = 0; i < outlines.Length; i++)
+        {
+            var bounds = Piece(block, i).Data!.Bounds;
+            Assert.True(double.IsFinite(bounds.Left) && double.IsFinite(bounds.Top) && double.IsFinite(bounds.Width) && double.IsFinite(bounds.Height),
+                $"piece {i} bounds were not finite: {bounds}");
+        }
+
+        for (var i = 0; i < 300; i++) Frames.Advance(16);
+
+        Assert.Equal(outlines, Outlines(block));
+    }
+
+    [AvaloniaFact]
+    public void ZeroWarpRadiusProducesFiniteGeometry()
+    {
+        var sample = new Point(60, 40);
+        var origin = new Point(50, 50);
+        foreach (var kind in new[] { TextWarpKind.Wave, TextWarpKind.Twist, TextWarpKind.Bulge })
+        {
+            foreach (var radius in new[] { 0d, -10d, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+            {
+                var warped = Warp(kind, sample, 1, phase: 0.5, origin: origin, radius: radius);
+                AssertPoint(sample, warped);
+            }
+
+            var block = Split(kind);
+            var split = TextSplitter.Of(block)!;
+            var expected = Enumerable.Range(0, split.Chars.Count)
+                .Select(i => TextSplitter.ContoursOf(Piece(block, i))!.Contours.SelectMany(c => c.Points).ToArray())
+                .ToArray();
+            Presto.Set(block, new AnimationParams { ["Warp"] = 1, ["WarpPhase"] = 0.5 });
+            Presto.Animate(block, new AnimationParams { ["WarpRadius"] = 0, Duration = 100, Ease = "linear" });
+            Frames.Advance(100);
+            Frames.Advance(16);
+            Assert.Equal(0d, PrestoAvalonia.Get(block, "WarpRadius"));
+            AssertUnwarpedAndFinite(block, expected);
+
+            Presto.Set(block, new AnimationParams { ["WarpRadius"] = -10 });
+            Frames.Advance(16);
+            AssertUnwarpedAndFinite(block, expected);
+
+            Presto.Set(block, new AnimationParams { ["WarpRadius"] = double.PositiveInfinity });
+            Frames.Advance(16);
+            AssertUnwarpedAndFinite(block, expected);
+        }
+
+        var jelly = Split(TextWarpKind.Jelly);
+        var outlines = Outlines(jelly);
+        foreach (var radius in new[] { 0d, -10d, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+        {
+            Presto.Set(jelly, new AnimationParams { ["WarpOrigin"] = TweenValue.Of(new Point(0, 20)) });
+            Presto.Set(jelly, new AnimationParams { ["Warp"] = 1, ["WarpRadius"] = radius });
+            Frames.Advance(16);
+            Presto.Set(jelly, new AnimationParams { ["WarpOrigin"] = TweenValue.Of(new Point(100, 20)) });
+            Frames.Advance(16);
+            Frames.Advance(16);
+
+            Assert.Equal(outlines, Outlines(jelly));
+        }
+    }
+
+    private static void AssertUnwarpedAndFinite(TextBlock block, Point[][] expected)
+    {
+        for (var i = 0; i < expected.Length; i++)
+        {
+            var data = Piece(block, i).Data!;
+            var bounds = data.Bounds;
+            Assert.All(Points(data), p => Assert.True(double.IsFinite(p.X) && double.IsFinite(p.Y)));
+            Assert.Equal(expected[i].Min(p => p.X), bounds.Left, 0.01);
+            Assert.Equal(expected[i].Min(p => p.Y), bounds.Top, 0.01);
+            Assert.Equal(expected[i].Max(p => p.X), bounds.Right, 0.01);
+            Assert.Equal(expected[i].Max(p => p.Y), bounds.Bottom, 0.01);
+        }
     }
 }

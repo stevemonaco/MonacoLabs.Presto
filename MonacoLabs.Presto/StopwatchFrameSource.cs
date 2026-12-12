@@ -83,8 +83,14 @@ public sealed class StopwatchFrameSource : IFrameSource
 
         private void PostedFrame(object? _)
         {
-            if (_owner._pump == this) _onFrame();
-            Volatile.Write(ref _posted, 0);
+            try
+            {
+                if (_owner._pump == this) _onFrame();
+            }
+            finally
+            {
+                Volatile.Write(ref _posted, 0);
+            }
         }
     }
 }

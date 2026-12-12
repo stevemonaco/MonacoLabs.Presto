@@ -19,6 +19,7 @@ public sealed class MotionValue
     private VelocityTracker? _tracker;
     private MotionValue? _velocityOf;
     private Action<MotionValue>? _changed;
+    private Action? _onSettled;
     private double _value;
     private double _flushedValue;
     private double _sampledValue;
@@ -270,9 +271,14 @@ public sealed class MotionValue
     }
 
     /// <summary>A follower released at <paramref name="from"/> with <paramref name="velocity"/> per second towards a fixed <paramref name="target"/>, stepping from the next frame.</summary>
-    internal static MotionValue Release(Engine engine, Spring spring, double from, double velocity, double target)
+    internal static MotionValue Release(Engine engine, Spring spring, double from, double velocity, double target, Action onSettled)
     {
-        var follower = new MotionValue(engine, [new MotionValue(engine, [], target)], from) { _spring = spring, _springVelocity = velocity };
+        var follower = new MotionValue(engine, [new MotionValue(engine, [], target)], from)
+        {
+            _spring = spring,
+            _springVelocity = velocity,
+            _onSettled = onSettled,
+        };
         follower.Activate();
         return follower;
     }
@@ -280,6 +286,8 @@ public sealed class MotionValue
     /// <summary>Takes a stepping value out of the engine's active list; nothing steps it again until it is activated.</summary>
     internal void Stop()
     {
+        _onSettled = null;
+        _queued = false;
         if (!_active) return;
         _active = false;
         _engine._activeValues.Remove(this);
@@ -305,10 +313,20 @@ public sealed class MotionValue
 
     internal void Flush()
     {
-        var value = Value;
-        if (_changed == null || value == _flushedValue) return;
-        _flushedValue = value;
-        _changed(this);
+        if (_changed != null)
+        {
+            var value = Value;
+            if (value != _flushedValue)
+            {
+                _flushedValue = value;
+                _changed(this);
+            }
+        }
+        if (!_active && _onSettled is { } onSettled)
+        {
+            _onSettled = null;
+            onSettled();
+        }
     }
 
     /// <summary>The index of the breakpoint ending <paramref name="v"/>'s segment, with the eased progress through that segment.</summary>
@@ -371,6 +389,7 @@ public sealed class MotionValue
         {
             _springVelocity = 0;
             Assign(target);
+            if (_onSettled != null) Enqueue();
             return false;
         }
         _springVelocity = velocity;

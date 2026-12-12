@@ -10,6 +10,7 @@ internal sealed class FramePacer
     private const int SettledAfter = 8;
     private const double OutlierFactor = 1.5;
     private const double GapIntervals = 4;
+    private const double MinInterval = 0.5;
 
     private readonly double[] _intervals = new double[Window];
     private int _next;
@@ -27,13 +28,14 @@ internal sealed class FramePacer
     /// <summary>Returns the paced time of a frame whose callback ran at <paramref name="now"/> on the wall clock.</summary>
     public double Frame(double now)
     {
-        if (!_restart) Record(now - _previousNow);
-        _previousNow = now;
+        if (!double.IsFinite(now)) return double.IsFinite(_last) ? _last : 0;
         var restart = _restart;
         _restart = false;
+        if (!restart) Record(now - _previousNow);
+        if (restart || now > _previousNow) _previousNow = now;
 
-        if (!IsSettled || restart) return _last = Math.Max(now, _last);
         var interval = Interval;
+        if (!IsSettled || restart || !double.IsFinite(interval)) return _last = Math.Max(now, _last);
         var elapsed = now - _last;
         if (elapsed > GapIntervals * interval) return _last = now;
         var n = Math.Max(1, Math.Round(elapsed / interval));
@@ -46,6 +48,7 @@ internal sealed class FramePacer
 
     private void Record(double interval)
     {
+        if (!double.IsFinite(interval) || interval < MinInterval) return;
         if (IsSettled && interval > OutlierFactor * Interval)
         {
             // A cadence that stays this slow is a new refresh rate, not a run of hitches.

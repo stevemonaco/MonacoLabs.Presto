@@ -7,8 +7,6 @@ namespace MonacoLabs.Presto.Core;
 internal static class InertiaSolver
 {
     private const double MaxDurationMs = 60000;
-    private const double MaxSpringVelocity = Constants.K * 10;
-    private const double PeakStep = 1e-3;
 
     /// <summary>A resolved tween, followed by <see cref="Then"/> when the motion needs a second keyframe.</summary>
     internal sealed record Plan(double To, double Duration, Ease Ease, Plan? Then = null);
@@ -40,6 +38,7 @@ internal static class InertiaSolver
         {
             var duration = Math.Clamp(tau * Math.Log(Math.Abs(travel) / restDelta), 0, MaxDurationMs * Globals.TimeScale);
             var norm = 1 - Math.Exp(-duration / tau);
+            if (!(norm > 0)) return new(target, Math.Max(duration, Constants.MinValue), Eases.None);
             return new(target, duration, u => (1 - Math.Exp(-u * duration / tau)) / norm);
         }
 
@@ -47,7 +46,7 @@ internal static class InertiaSolver
         var crossingVelocity = (travel - distance) / tau;
         var solverVelocity = crossingVelocity * solverScale / distance;
         var rest = new Spring(stiffness: bounceStiffness, damping: bounceDamping);
-        if (Math.Abs(solverVelocity) > MaxSpringVelocity) return Rebound(bound, crossingVelocity * solverScale, rest, solverScale);
+        if (distance == 0 || !double.IsFinite(solverVelocity)) return Rebound(bound, crossingVelocity * solverScale, rest, solverScale);
 
         var crossing = -tau * Math.Log(1 - distance / travel);
         var thrown = new Spring(stiffness: bounceStiffness, damping: bounceDamping, velocity: solverVelocity);
@@ -67,9 +66,26 @@ internal static class InertiaSolver
     {
         var unit = new Spring(stiffness: rest.Stiffness, damping: rest.Damping, velocity: 1);
         double Impulse(double s) => unit.Solve(s) - rest.Solve(s);
-        var peak = 0.0;
-        while (Impulse(peak + PeakStep) > Impulse(peak)) peak += PeakStep;
+        var w0 = Math.Sqrt(rest.Stiffness);
+        var zeta = rest.DampingRatio;
+        double peak;
+        if (zeta < 1)
+        {
+            var wd = w0 * Math.Sqrt(1 - zeta * zeta);
+            peak = Math.Atan2(wd, zeta * w0) / wd;
+        }
+        else if (zeta == 1)
+        {
+            peak = 1 / w0;
+        }
+        else
+        {
+            var wd = w0 * Math.Sqrt(zeta * zeta - 1);
+            peak = Math.Acosh(zeta) / wd;
+        }
+        peak = Math.Min(peak, MaxDurationMs / Constants.K);
         var reach = Impulse(peak);
+        if (!(reach > 0) || !double.IsFinite(reach)) return new(bound, Constants.MinValue, Eases.None);
         var back = new Plan(bound, rest.SettlingDuration, rest.PureEase);
         return new(bound + speed * reach, peak * solverScale, u => u >= 1 ? 1 : Impulse(u * peak) / reach, back);
     }

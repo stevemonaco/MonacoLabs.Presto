@@ -339,4 +339,25 @@ public sealed class EasesTests : EngineTestBase
     [Fact]
     public void IrregularDefaultsToTenStopsAndFullRandomness()
         => AssertSameCurve(Eases.Irregular(10, 1, new Random(7)), Eases.Irregular(random: new Random(7)));
+
+    [Fact]
+    public void BounceEasesTerminateForOutOfRangeInputs()
+    {
+        Ease[] eases = [Eases.InBounce, Eases.OutBounce, Eases.InOutBounce, Eases.OutInBounce];
+        double[] belowZero = [-1, -0.1, -1.0 / 11.0];
+        double[] aboveOne = [1.1, 12.0 / 11.0, 2.0];
+
+        foreach (var ease in eases)
+        {
+            foreach (var t in belowZero)
+            {
+                Assert.Equal(0, ease(t));
+            }
+
+            foreach (var t in aboveOne)
+            {
+                Assert.Equal(1, ease(t));
+            }
+        }
+    }
 }

@@ -236,6 +236,8 @@ public static partial class Eases
 
     private static double Bounce(double t)
     {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
         double pow2;
         var b = 4;
         while (t < ((pow2 = Math.Pow(2, --b)) - 1) / 11) { }

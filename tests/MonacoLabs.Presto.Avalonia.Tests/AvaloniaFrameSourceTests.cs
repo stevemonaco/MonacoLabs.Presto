@@ -306,6 +306,95 @@ public sealed class AvaloniaFrameSourceTests : BridgeTestBase
         source.Stop();
     }
 
+    [AvaloniaFact]
+    public async Task ClosingTheRequestedTopLevelReArmsThePumpOnAnotherWindowOrFallback()
+    {
+        var previousDesktop = AvaloniaFrameSource.DesktopWindows;
+        Window? first = null;
+        Window? second = null;
+        var source = new AvaloniaFrameSource();
+        try
+        {
+            AvaloniaFrameSource.Forget();
+            var border = new Border();
+            first = Show(border);
+            second = Show(new Border());
+            AvaloniaFrameSource.Seed(border);
+            AvaloniaFrameSource.DesktopWindows = () => (first, [first, second]);
+
+            var frames = 0;
+            source.Start(() => frames++);
+            Assert.False(source.IsUsingFallbackTimer);
+            Assert.Same(first, source.RequestedTopLevel);
+
+            first.Close();
+            Assert.False(source.IsUsingFallbackTimer);
+            Assert.Same(second, source.RequestedTopLevel);
+            for (var i = 0; i < 4; i++)
+            {
+                var before = frames;
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+                Assert.InRange(frames - before, 0, 1);
+            }
+            Assert.True(await Pump(() => frames > 0), "no frame arrived after re-arming on the second window");
+
+            Assert.Same(second, source.RequestedTopLevel);
+            var delivered = frames;
+            second.Close();
+            Assert.True(source.IsUsingFallbackTimer);
+            Assert.Null(source.RequestedTopLevel);
+            Assert.True(await Pump(() => frames > delivered), "no frame arrived after falling back to the timer");
+        }
+        finally
+        {
+            source.Stop();
+            AvaloniaFrameSource.DesktopWindows = previousDesktop;
+            AvaloniaFrameSource.Forget();
+            first?.Close();
+            second?.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void MultiWindowDesktopPrefersAnOpenNonMinimizedWindow()
+    {
+        var previousDesktop = AvaloniaFrameSource.DesktopWindows;
+        Window? main = null;
+        Window? second = null;
+        try
+        {
+            AvaloniaFrameSource.Forget();
+            main = Show(new Border());
+            second = Show(new Border());
+            AvaloniaFrameSource.DesktopWindows = () => (main, [main, second]);
+
+            Assert.Same(main, AvaloniaFrameSource.FindTopLevel());
+
+            main.WindowState = WindowState.Minimized;
+            Assert.Same(second, AvaloniaFrameSource.FindTopLevel());
+
+            second.WindowState = WindowState.Minimized;
+            var minimizedPick = AvaloniaFrameSource.FindTopLevel();
+            Assert.NotNull(minimizedPick);
+            Assert.True(ReferenceEquals(minimizedPick, main) || ReferenceEquals(minimizedPick, second));
+
+            second.WindowState = WindowState.Normal;
+            main.Close();
+            Assert.Same(second, AvaloniaFrameSource.FindTopLevel());
+
+            second.Close();
+            Assert.Null(AvaloniaFrameSource.FindTopLevel());
+        }
+        finally
+        {
+            AvaloniaFrameSource.DesktopWindows = previousDesktop;
+            AvaloniaFrameSource.Forget();
+            main?.Close();
+            second?.Close();
+        }
+    }
+
     /// <summary>Pumps as <see cref="Pump"/> does, swallowing the fault a frame callback deliberately throws through the tick.</summary>
     private static async Task<bool> PumpThroughFaults(Func<bool> until, int rounds = 120)
     {

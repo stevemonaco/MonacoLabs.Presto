@@ -6,7 +6,9 @@ internal sealed class TimerSettle
     private readonly Timer _timer;
     private readonly double _target;
     private readonly MotionValue? _spring;
+    private readonly Action<MotionValue>? _onChanged;
     private readonly TaskCompletionSource<double> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private bool _seekedTarget;
 
     public TimerSettle(Timer timer, Spring spring, double target, double velocityPerSecond)
     {
@@ -19,8 +21,9 @@ internal sealed class TimerSettle
             _completion.SetResult(target);
             return;
         }
-        _spring = MotionValue.Release(timer.Engine, spring, from, velocityPerSecond, target);
-        _spring.Changed += OnChanged;
+        _onChanged = OnChanged;
+        _spring = MotionValue.Release(timer.Engine, spring, from, velocityPerSecond, target, OnSettled);
+        _spring.Changed += _onChanged;
     }
 
     public Task<double> Task => _completion.Task;
@@ -78,7 +81,7 @@ internal sealed class TimerSettle
     {
         if (_spring != null)
         {
-            _spring.Changed -= OnChanged;
+            _spring.Changed -= _onChanged;
             _spring.Stop();
         }
         _completion.TrySetResult(progress);
@@ -87,7 +90,13 @@ internal sealed class TimerSettle
     private void OnChanged(MotionValue spring)
     {
         var value = spring.Value;
+        _seekedTarget = value == _target;
         _timer.SeekTime(Math.Clamp(value, 0, 1) * _timer.Duration);
-        if (value == _target) End(_target);
+    }
+
+    private void OnSettled()
+    {
+        if (!_seekedTarget) _timer.SeekTime(_target * _timer.Duration);
+        End(_target);
     }
 }

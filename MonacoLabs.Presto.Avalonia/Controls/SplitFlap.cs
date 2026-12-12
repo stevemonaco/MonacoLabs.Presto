@@ -65,7 +65,7 @@ public sealed class SplitFlap : Control
 
     private readonly StackPanel _row = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
     private readonly Dictionary<char, int> _index = [];
-    private string[] _glyphs = [];
+    private readonly List<string> _glyphs = [];
     private bool _upper;
     private Cell[] _cells = [];
     private Timer? _timer;
@@ -224,22 +224,23 @@ public sealed class SplitFlap : Control
 
     private void IndexCharset()
     {
-        var charset = Charset;
+        var charset = Charset ?? "";
         _index.Clear();
-        _glyphs = new string[charset.Length];
+        _glyphs.Clear();
         _upper = true;
         for (var i = 0; i < charset.Length; i++)
         {
-            _index.TryAdd(charset[i], i);
-            _glyphs[i] = charset[i].ToString();
-            if (char.IsLower(charset[i])) _upper = false;
+            var c = charset[i];
+            if (!_index.TryAdd(c, _glyphs.Count)) continue;
+            _glyphs.Add(c.ToString());
+            if (char.IsLower(c)) _upper = false;
         }
     }
 
     private string Glyph(char c) => _index.TryGetValue(c, out var i) ? _glyphs[i] : c.ToString();
 
     private string Next(string shown, string target) =>
-        _index.TryGetValue(shown[0], out var from) && _index.ContainsKey(target[0]) ? _glyphs[(from + 1) % _glyphs.Length] : target;
+        _index.TryGetValue(shown[0], out var from) && _index.ContainsKey(target[0]) ? _glyphs[(from + 1) % _glyphs.Count] : target;
 
     private void Retarget()
     {
@@ -290,15 +291,12 @@ public sealed class SplitFlap : Control
     private void Advance(Cell cell, double now, double duration)
     {
         if (now < cell.Start) return;
-        if (!cell.Flipping)
+        if (!(duration > 0) || (!cell.Flipping && cell.Shown == cell.Target))
         {
-            if (cell.Shown == cell.Target || duration <= 0)
-            {
-                Rest(cell, cell.Target);
-                return;
-            }
-            Begin(cell);
+            Rest(cell, cell.Target);
+            return;
         }
+        if (!cell.Flipping) Begin(cell);
         var progress = (now - cell.Start) / duration;
         while (progress >= 1)
         {

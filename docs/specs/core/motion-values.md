@@ -213,6 +213,10 @@ A `MotionValue` is a `double` cell that derived values follow through `Map`, `Sn
   - Tests: `SettleTests.LabelsBecomeRestingPointsOnATimeline`, `SettleTests.PointsAreClampedToTheUnitRange`
 - **CORE-MOTIONVALUE-049** — When `Points` is empty or contains a non-finite value, or `Projection` or `FlickVelocity` is negative or non-finite, `Settle` shall throw `ArgumentException`.
   - Tests: `SettleTests.InvalidParamsThrow`
+- **CORE-MOTIONVALUE-075** — When `Settle` starts at its chosen target with any velocity (including a non-zero velocity below the spring rest threshold), its task shall always resolve with the target and the engine shall go idle once settled.
+  - Tests: `SettleTests.SettleAtTargetWithSmallVelocityResolves`
+- **CORE-MOTIONVALUE-076** — When a settle uses an underdamped spring, its task shall resolve only once the spring settles, not on an intermediate crossing of the target.
+  - Tests: `SettleTests.UnderdampedSettleDoesNotAbortOnFirstTargetCrossing`
 
 ### Defaults
 
@@ -298,6 +302,7 @@ A `MotionValue` is a `double` cell that derived values follow through `Map`, `Sn
 - **Any playhead control ends the settle.** `Scrub`, `Seek`, `Play`, `Resume`, `Reverse`, `Restart`, `Pause`, `Cancel`, `Revert`, `Complete` and a new `Settle` end it first; the engine's own cancel of a completed timer goes through an internal pause that does not, so a settle passing 1 keeps running. Reason: the last caller wins, as with a new `Scrub` (CORE-MOTIONVALUE-041).
 - **Reduced motion lands at once.** When `ReducedMotion` is set on the timer's engine at the call, the target is still chosen from the velocity, and the timer is seeked to it in one call. Reason: the destination is meaningful (open or closed), the travel is not; this matches `Inertia` under `ReduceAll` (CORE-INERTIA-030).
 - **Labels are opt-in and live in time, not eased progress.** Labels are raw timeline times (CORE-TIMELINE), and the settle seeks in time, so a label resolves to `time ÷ Duration` and lands exactly on it whatever `PlaybackEase` does. Rejected: always including labels, which would surprise a timeline using labels only for layout.
+- **`TimerSettle` completes from spring settlement rather than raw equality `value == _target`.** `MotionValue.Release` takes an internal `onSettled` callback that `StepSpring` enqueues on settlement even when `Assign(target)` was a no-op because `_value == target`, and `Flush` invokes it once the spring is inactive; `Stop` clears the callback and dequeues so cancellation never fires it. Reason: checking `value == _target` in `Changed` hangs when `from == target` settles on step 1 without raising `Changed`, and aborts early when an underdamped spring crosses `_target` exactly while still carrying velocity. Rejected: only special-casing `from == target` in the constructor, which still aborts on underdamped target crossings.
 
 ## Non-goals
 

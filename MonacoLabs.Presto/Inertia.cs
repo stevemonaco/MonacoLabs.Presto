@@ -21,10 +21,28 @@ public sealed record Inertia
     public double Power { get; init; } = 1;
 
     /// <summary>The decay's time constant in engine-time units; larger values coast further and longer.</summary>
-    public double TimeConstant { get; init; } = 350;
+    /// <exception cref="ArgumentOutOfRangeException">The value is not positive or not finite.</exception>
+    public double TimeConstant
+    {
+        get;
+        init
+        {
+            if (!double.IsFinite(value) || value <= 0) throw new ArgumentOutOfRangeException(nameof(value), value, "TimeConstant must be positive and finite.");
+            field = value;
+        }
+    } = 350;
 
     /// <summary>The distance from the target at which the motion counts as settled.</summary>
-    public double RestDelta { get; init; } = 0.5;
+    /// <exception cref="ArgumentOutOfRangeException">The value is not positive or not finite.</exception>
+    public double RestDelta
+    {
+        get;
+        init
+        {
+            if (!double.IsFinite(value) || value <= 0) throw new ArgumentOutOfRangeException(nameof(value), value, "RestDelta must be positive and finite.");
+            field = value;
+        }
+    } = 0.5;
 
     /// <summary>Maps the ideal target to the one landed on, such as <see cref="Utils.Snap(double)"/>.</summary>
     public Func<double, double>? ModifyTarget { get; init; }

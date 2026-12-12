@@ -148,6 +148,33 @@ public sealed class FrameSourceTests
         Assert.Equal(framesAtStop, frames);
     }
 
+    [Fact]
+    public void AThrowingCallbackOnASynchronizationContextDoesNotStallSubsequentFrames()
+    {
+        using var context = new PumpingSynchronizationContext();
+        var source = new StopwatchFrameSource();
+        var frames = 0;
+        source.Start(() =>
+        {
+            if (++frames == 1) throw new InvalidOperationException("frame boom");
+        });
+
+        try
+        {
+            var ex = Assert.Throws<InvalidOperationException>(
+                () => context.RunUntil(() => frames >= 3, TimeSpan.FromMilliseconds(250)));
+            Assert.Equal("frame boom", ex.Message);
+
+            context.RunUntil(() => frames >= 3, TimeSpan.FromMilliseconds(250));
+        }
+        finally
+        {
+            source.Stop();
+        }
+
+        Assert.True(frames >= 3, $"Expected at least 3 frames within 250 ms, got {frames}.");
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-16)]

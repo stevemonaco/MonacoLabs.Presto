@@ -3,6 +3,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Controls;
 
@@ -150,6 +151,60 @@ public sealed class SplitFlapTests : BridgeTestBase
         Presto.Engine.Hidden = false;
         Frames.Advance(5000, 10);
         Assert.Equal("ZZZZ", Shown(board));
+    }
+
+    [AvaloniaFact]
+    public void DuplicateCharsetCharactersDoNotHang()
+    {
+        var board = Board("A", "AABBC");
+
+        board.Text = "C";
+
+        Assert.Equal("ABC", string.Concat(Steps(board)));
+        Assert.True(Frames.Now < 500, $"took {Frames.Now} ms");
+        Frames.Advance(10);
+        Assert.Null(Presto.Engine._head);
+        Assert.False(Frames.IsRunning);
+    }
+
+    [AvaloniaFact]
+    public void NullCharsetDoesNotThrow()
+    {
+        var board = Board("A");
+
+        board.Charset = null!;
+        board.Text = "BC";
+        Dispatcher.UIThread.RunJobs();
+        Frames.Advance(200, 10);
+
+        Assert.Equal("BC", Shown(board));
+        Assert.Null(Presto.Engine._head);
+        Assert.False(Frames.IsRunning);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(-10)]
+    public void ZeroFlipDurationMidFlipSnapsWithoutHanging(double loweredDuration)
+    {
+        var board = Board("A");
+        var cell = CellsOf(board)[0];
+
+        board.FlipDuration = 100;
+        board.Text = "Z";
+        Frames.Advance(40, 10);
+        Assert.True(Flipping(cell));
+
+        board.FlipDuration = loweredDuration;
+        Frames.Advance(10);
+
+        Assert.Equal("Z", Shown(board));
+        Assert.Equal("Z", Half(cell, 0));
+        Assert.False(Flipping(cell));
+        Assert.True(Presto.Engine._head!.Paused);
+        Frames.Advance(20, 10);
+        Assert.Null(Presto.Engine._head);
+        Assert.False(Frames.IsRunning);
     }
 
     private static SplitFlap Board(string text, string? charset = null, int cells = 0)

@@ -199,6 +199,8 @@ The engine is the root clock: it owns the linked list of running root timers and
   - Tests: `FrameSourceTests.StopwatchPostsFramesThroughTheStartingThreadsSynchronizationContext`
 - **CORE-ENGINE-060** (inherited) — When `Stop` and then `Start` are called from inside a `StopwatchFrameSource` callback, the old pump loop shall retire instead of running beside the new one.
   - Tests: `FrameSourceTests.StopwatchStopAndStartFromInsideTheCallbackRetiresTheOldPump`
+- **CORE-ENGINE-072** — When a `StopwatchFrameSource` frame callback running on a `SynchronizationContext` throws, the exception shall propagate without stalling subsequent posted frames.
+  - Tests: `FrameSourceTests.AThrowingCallbackOnASynchronizationContextDoesNotStallSubsequentFrames`
 
 ### Defaults
 
@@ -275,6 +277,7 @@ The engine is the root clock: it owns the linked list of running root timers and
 - **Defaults, scope and composition state are per engine; a few statics are process-wide and documented, not locked.** See CORE-THREADING.
 - **Sinks flush from an engine after-update list, not as tickables.** See CORE-MOTIONVALUE.
 - **`Engine.Speed` clamps instead of throwing.** Reason: it matches `Clock.Speed` and `Timer.Speed`, which every slider-driven caller already relies on, and a speed of 0 is a natural slider end. Deviates from upstream, whose engine setter skips the clock's clamp. Rejected: throwing (the only speed setter in the library that would).
+- **A throwing `StopwatchFrameSource` callback propagates without stalling the pump.** When a callback posted through a `SynchronizationContext` throws, the source clears its in-flight flag in a `finally` block and lets the exception propagate to the context (CORE-ENGINE-072). Reason: swallowing exceptions hides caller bugs, while leaving the in-flight flag set stalls the pump permanently even when the host catches and recovers from callback faults. Rejected: catching and swallowing exceptions, or stopping the pump on the first fault.
 - **Time is `double` milliseconds; seconds mode is a scale factor.** A project-wide decision, recorded in [docs/ARCHITECTURE.md §4](../../ARCHITECTURE.md#4-project-wide-decisions).
 
 ## Non-goals

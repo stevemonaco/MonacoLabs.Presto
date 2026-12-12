@@ -25,6 +25,7 @@ internal sealed class WarpComposer
     private const double Damping = 0.008;
     private const double Kick = 0.01;
     private const double MaxStep = 4;
+    private const double MaxElapsed = 100;
     private const double Rest = 0.01;
 
     private static readonly ConditionalWeakTable<TextBlock, WarpComposer> s_composers = new();
@@ -137,6 +138,7 @@ internal sealed class WarpComposer
         switch (kind)
         {
             case TextWarpKind.Wave:
+                if (!double.IsFinite(radius) || radius <= 0) return point;
                 return new Point(x, y + amount * fontSize / 2 * Math.Sin(2 * Math.PI * x / radius - phase));
             case TextWarpKind.Bend:
             {
@@ -150,6 +152,7 @@ internal sealed class WarpComposer
             }
             case TextWarpKind.Bulge:
             {
+                if (!double.IsFinite(radius) || radius <= 0) return point;
                 var distance = Point.Distance(point, origin);
                 if (distance >= radius) return point;
                 var falloff = 1 - distance / radius;
@@ -157,6 +160,7 @@ internal sealed class WarpComposer
             }
             case TextWarpKind.Twist:
             {
+                if (!double.IsFinite(radius) || radius <= 0) return point;
                 var (sin, cos) = Math.SinCos(amount * Point.Distance(point, origin) / radius);
                 var (dx, dy) = (x - origin.X, y - origin.Y);
                 return new Point(origin.X + dx * cos - dy * sin, origin.Y + dx * sin + dy * cos);
@@ -302,7 +306,7 @@ internal sealed class WarpComposer
 
     private void Excite(Vector moved)
     {
-        if (!IsJelly || _warp == 0 || moved == default || TextSplitter.Of(_block) is not { } split || !Sync(split)) return;
+        if (!IsJelly || _warp == 0 || !double.IsFinite(_radius) || _radius <= 0 || moved == default || TextSplitter.Of(_block) is not { } split || !Sync(split)) return;
         var origin = Origin + moved;
         var index = 0;
         foreach (var piece in _pieces)
@@ -337,8 +341,9 @@ internal sealed class WarpComposer
     private void Step()
     {
         var now = Engine.Current.Now;
-        var elapsed = now - _stepped;
-        _stepped = now;
+        var raw = now - _stepped;
+        var elapsed = double.IsFinite(raw) ? Math.Clamp(raw, 0, MaxElapsed) : 0;
+        if (double.IsFinite(now)) _stepped = now;
         var moving = false;
         for (var i = 0; i < _offsets.Length; i++)
         {

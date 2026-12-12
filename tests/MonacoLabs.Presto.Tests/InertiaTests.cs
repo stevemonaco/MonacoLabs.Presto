@@ -190,4 +190,82 @@ public sealed class InertiaTests : EngineTestBase
         Assert.True(peak > 300);
         Assert.Equal(300, target.X);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void InvalidTimeConstantOrRestDeltaThrows(double bad)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Inertia(1) { TimeConstant = bad });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Inertia(1) { RestDelta = bad });
+    }
+
+    [Theory]
+    [InlineData(1e-6, 10)]
+    [InlineData(1e-11, 10)]
+    [InlineData(1e-6, 1e-6)]
+    [InlineData(1e-11, 1e-11)]
+    public void VeryLowBounceStiffnessDoesNotHang(double stiffness, double damping)
+    {
+        var inertia = new Inertia(1) { Max = 300, BounceStiffness = stiffness, BounceDamping = damping };
+        var plan = InertiaSolver.Resolve(300, 1, inertia);
+
+        Assert.True(double.IsFinite(plan.To));
+        Assert.True(double.IsFinite(plan.Duration) && plan.Duration > 0);
+        Assert.NotNull(plan.Then);
+        Assert.True(double.IsFinite(plan.Then.Duration) && plan.Then.Duration > 0);
+
+        var target = new StyleTarget { X = 300 };
+        var animation = Presto.Animate(target, new() { ["X"] = inertia });
+        RunUntil(() => animation.Completed, step: 100, max: 130000);
+
+        Assert.True(animation.Completed);
+        Assert.Equal(300, target.X);
+    }
+
+    [Fact]
+    public void HighVelocityApproachPreservesTravelTimeBeforeRebound()
+    {
+        const double from = 0;
+        const double bound = 100;
+        const double velocity = 2000;
+        const double tau = 350;
+        var inertia = new Inertia(velocity) { Max = bound, TimeConstant = tau };
+        var travel = velocity * tau;
+        var distance = bound - from;
+        var crossingVelocity = (travel - distance) / tau;
+        Assert.True(Math.Abs(crossingVelocity * Constants.K / distance) > 10 * Constants.K);
+
+        var crossing = -tau * Math.Log(1 - distance / travel);
+        var target = new StyleTarget { X = from };
+        var animation = Presto.Animate(target, new() { ["X"] = inertia, Autoplay = false });
+
+        Assert.Equal(1, TestHelpers.GetTweenCount(animation));
+        Assert.Equal(bound, TestHelpers.GetTweenAtIndex(animation, 0)!._toNumber);
+
+        var previous = from;
+        foreach (var fraction in new[] { 0.25, 0.5, 0.75 })
+        {
+            var t = crossing * fraction;
+            animation.Seek(t);
+            Assert.True(target.X > previous);
+            Assert.True(target.X < bound);
+            Assert.Equal(travel * (1 - Math.Exp(-t / tau)), target.X, 1e-2);
+            previous = target.X;
+        }
+
+        var peak = bound;
+        for (var t = crossing + 1; t < animation.Duration; t += 5)
+        {
+            animation.Seek(t);
+            peak = Math.Max(peak, target.X);
+        }
+        Assert.True(peak > bound);
+
+        animation.Seek(animation.Duration);
+        Assert.Equal(bound, target.X);
+    }
 }

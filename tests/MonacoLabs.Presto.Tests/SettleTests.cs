@@ -433,6 +433,47 @@ public sealed class SettleTests : EngineTestBase
         Assert.Equal(.5, animation.Progress);
     }
 
+    [Fact]
+    public async Task SettleAtTargetWithSmallVelocityResolves()
+    {
+        var animation = Card(500);
+
+        var task = animation.Settle(new() { Points = [0, .5, 1], Velocity = 1e-6 });
+        Frames.Advance(16);
+
+        Assert.True(task.IsCompleted);
+        Assert.Equal(.5, await task);
+        Assert.Equal(.5, animation.Progress);
+        Frames.Advance(16);
+        Assert.False(Frames.IsRunning);
+    }
+
+    [Fact]
+    public async Task UnderdampedSettleDoesNotAbortOnFirstTargetCrossing()
+    {
+        var spring = new Spring(stiffness: 100, damping: 2);
+        var w0 = Math.Sqrt(spring.Stiffness / spring.Mass);
+        var zeta = spring.Damping / (2 * Math.Sqrt(spring.Stiffness * spring.Mass));
+        var wd = w0 * Math.Sqrt(1 - zeta * zeta);
+        var crossingMs = Math.Atan2(wd, -zeta * w0) / wd * 1000;
+        var animation = Card(0);
+
+        var task = animation.Settle(new() { Points = [.5], Spring = spring });
+        Frames.Advance(crossingMs);
+
+        Assert.Equal(.5, animation.Progress);
+        Assert.False(task.IsCompleted);
+
+        Frames.Advance(16);
+        Assert.True(animation.Progress > .5);
+        Assert.False(task.IsCompleted);
+
+        RunUntil(() => task.IsCompleted);
+        Assert.True(task.IsCompleted);
+        Assert.Equal(.5, await task);
+        Assert.Equal(.5, animation.Progress);
+    }
+
     private static Animation Card(double time = 0)
     {
         var animation = Presto.Animate(new TestObject(), new() { ["PlainValue"] = 110, Duration = 1000, Ease = "linear" });

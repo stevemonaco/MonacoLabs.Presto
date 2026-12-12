@@ -76,6 +76,10 @@ With `a` the `Warp` amount, `R` the `WarpRadius`, `o` the `WarpOrigin`, `W` × `
   - Tests: `TextWarpTests.JellyWobblesWhileTheOriginMovesAndSettlesBackToTheOutlines`
 - **BRIDGE-WARP-017** — When every Jelly offset is below 0.01 DIPs and every velocity below 0.01 DIPs per second, the springs shall stop stepping and the pieces shall show their own outlines until the origin moves again.
   - Tests: `TextWarpTests.JellyWobblesWhileTheOriginMovesAndSettlesBackToTheOutlines`
+- **BRIDGE-WARP-019** — `Jelly` shall clamp its spring step's elapsed time to at most 100 ms per engine tick, so a long stall or clock jump advances bounded work without hanging the UI thread.
+  - Tests: `TextWarpTests.JellySurvivesALargeTimeJumpWithoutHanging`
+- **BRIDGE-WARP-020** — When `WarpRadius` is less than or equal to 0 (or non-finite), `Wave`, `Twist`, `Bulge`, and `Jelly` shall act as a no-op without producing `NaN` or infinite geometry coordinates.
+  - Tests: `TextWarpTests.ZeroWarpRadiusProducesFiniteGeometry`
 
 ### Reduced motion
 
@@ -120,6 +124,7 @@ With `a` the `Warp` amount, `R` the `WarpRadius`, `o` the `WarpOrigin`, `W` × `
 - **Warp sizes come from the text.** `Wave` and `Melt` scale with the font size, and `Wave` takes its wavelength and `Twist` its rate from `WarpRadius`. Reason: one strength reads alike across font sizes, and the radius is the one length the shorthands already carry.
 - **A warp writes once per frame, at the frame's end.** Each shorthand only records its value, and a motion-value sink writes the geometry after every timer has ticked, as `TextPath` places its characters. Reason: four shorthands moving in one frame cost one geometry per piece, not four.
 - **Reduced motion holds the identities.** Under `ReducedMotion` the shorthands stay at their identities and the text stays straight. Reason: warps are large, continuous motions, which is what reduced motion opts out of.
+- **Jelly clamps each tick's elapsed time to 100 ms.** `WarpComposer.Step` caps the elapsed delta per frame to 100 ms (at most 25 substeps of 4 ms per coordinate), matching `ParticleFormation.Step`. Reason: after a suspend, stall, or debugger pause, skipping ahead visually keeps the UI thread responsive instead of freezing it with millions of substeps. Rejected: switching `Jelly` to a closed-form analytical spring solver.
 
 ## Non-goals
 

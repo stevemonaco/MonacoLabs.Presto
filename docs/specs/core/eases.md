@@ -78,6 +78,8 @@ The `Ease` delegate and the `Eases` catalog: the anime.js 4.5.0 built-in eases w
   - Tests: `EasesTests.FixedEasesAreSingletons`
 - **CORE-EASES-011** — Each call of a parameterized factory shall return a new delegate, except where a requirement below says it returns `None`.
   - Tests: `EasesTests.EachFactoryCallReturnsANewDelegate`
+- **CORE-EASES-079** — `InBounce`, `OutBounce`, `InOutBounce` and `OutInBounce` shall terminate for every finite t, including t < 0 and t > 1, returning 0 for t ≤ 0 and 1 for t ≥ 1.
+  - Tests: `EasesTests.BounceEasesTerminateForOutOfRangeInputs`
 
 ### Composition
 
@@ -243,7 +245,7 @@ The `Ease` delegate and the `Eases` catalog: the anime.js 4.5.0 built-in eases w
 ## Invariants
 
 - Every ease is a pure function of t once created, `Spring.Ease` excepted (CORE-SPRING): randomness is drawn at creation.
-- Ease delegates other than `Steps` do not clamp t; callers pass progress in [0, 1].
+- Ease delegates other than `Steps` (and `Bounce`'s [0, 1] domain guard) do not clamp t; callers pass progress in [0, 1].
 - The name registry holds eases weakly and never keeps one alive.
 
 ## Edge cases
@@ -291,6 +293,7 @@ The `Ease` delegate and the `Eases` catalog: the anime.js 4.5.0 built-in eases w
 - **Counts are validated.** `Steps`, `Wiggle` and `Rough` throw `ArgumentOutOfRangeException` for a count below 1, and `Wiggle` for an undefined `WiggleType` (CORE-EASES-050, 056, 077). Reason: such a count is a caller's bug, and upstream's NaN would surface far from it.
 - **An ease function must return an ease.** No value means `None`, as a default `EaseValue` does; any other value throws (CORE-EASES-066, 078). Reason: a function returning the wrong thing is a bug, and silently animating linearly hid it. Rejected: resolving every unknown result to `None`.
 - **Ease names are registered only while diagnostics are active.** Fixed eases register at static initialization; parameterized factories register only while diagnostics are active, in a weak table. Reason: those factories mint a delegate per call, often in loops, and must not pay a locked table insert in a release app; an overlay can always draw the sampled curve.
+- **`Bounce` guards its [0, 1] domain before the loop.** `Bounce` returns 0 for t ≤ 0 and 1 for t ≥ 1 before entering its piecewise parabola loop. Reason: the piecewise parabola is defined on [0, 1] and diverges into an infinite loop at t ≤ −1/11 (and at t ≥ 12/11 through `OutBounce`), while short-circuiting at the exact endpoints keeps every sample in [0, 1] bit-identical to upstream fixtures. Rejected: capping the loop counter at an arbitrary negative integer, which still returns garbage below −1/11.
 
 ## Non-goals
 
