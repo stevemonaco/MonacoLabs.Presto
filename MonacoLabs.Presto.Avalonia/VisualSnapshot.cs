@@ -17,9 +17,17 @@ internal static class VisualSnapshot
         using var rendered = new RenderTargetBitmap(pixels, new Vector(96, 96) * scaling);
         rendered.Render(visual);
         var bitmap = new WriteableBitmap(pixels, new Vector(96, 96), rendered.Format ?? PixelFormat.Bgra8888, rendered.AlphaFormat ?? AlphaFormat.Premul);
-        using var locked = bitmap.Lock();
-        rendered.CopyPixels(new PixelRect(pixels), locked.Address, locked.RowBytes * pixels.Height, locked.RowBytes);
-        return bitmap;
+        try
+        {
+            using var locked = bitmap.Lock();
+            rendered.CopyPixels(new PixelRect(pixels), locked.Address, locked.RowBytes * pixels.Height, locked.RowBytes);
+            return bitmap;
+        }
+        catch
+        {
+            bitmap.Dispose();
+            throw;
+        }
     }
 
     /// <summary>The size in DIPs that draws <paramref name="bitmap"/> one device pixel per pixel.</summary>

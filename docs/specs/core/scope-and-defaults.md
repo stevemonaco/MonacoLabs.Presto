@@ -36,6 +36,7 @@ depends:
   - CORE-ANIMATION
   - CORE-TIMELINE
   - CORE-ANIMATABLE
+  - CORE-MOTIONVALUE
   - CORE-UTILS
   - CORE-REDUCED
   - CORE-DIAGNOSTICS
@@ -103,8 +104,8 @@ depends:
 
 ### Registration
 
-- **CORE-SCOPE-021** — Every timer, animation, animatable and scope constructed while a scope is its engine's current scope shall register with it.
-  - Tests: `ScopeTests.RevertsEverythingCreatedInside`, `ScopeTests.RevertsNestedScopes`
+- **CORE-SCOPE-021** — Every timer, animation, animatable, scope, and time-driven or velocity-tracked `MotionValue` (`Spring`, `Lag`, `Trail`, `VelocityOf`) constructed while a scope is its engine's current scope shall register with it.
+  - Tests: `ScopeTests.RevertsEverythingCreatedInside`, `ScopeTests.RevertsNestedScopes`, `ScopeTests.RevertingAScopeDisposesTimeDrivenMotionValuesCreatedInsideIt`
 - **CORE-SCOPE-022** — `Register` shall record a timer's scope in its diagnostics when diagnostics are enabled (CORE-DIAGNOSTICS).
   - Tests: `OriginTests.TheScopeIsRecorded`
 - **CORE-SCOPE-023** — After an `AddOnce` or `KeepTime` call and until the next `Add`, registrations shall go to the scope's once-list, which `Refresh` does not revert.
@@ -113,8 +114,8 @@ depends:
   - Tests: `ScopeTests.ReplacedAnimationsDoNotAccumulateAndRevertStillRestoresTheOriginal`, `ScopeTests.ReAnimatingATargetThatFinishesEachTimeStaysBounded`
 - **CORE-SCOPE-025** — Pruning shall keep a completed animation that holds an original no later animation can take, so its targets are still restored on revert.
   - Tests: `ScopeTests.CompletedAnimationsStayRegistered`
-- **CORE-SCOPE-048** — A registered entry shall be released when reverting it again would restore nothing: a timer reverted and not revived since, a canceled and paused timer with no tweens, no children, no revert hook and no scrub or settle running, an animatable after its `Revert`, a nested scope reverted with nothing registered or added since, or a library revertible after its own `Revert` and until it is used again (a compositor animation driving its visual again, `Enable`, a re-split).
-  - Tests: `ScopeTests.RevertedTimersArePrunedAndNotRevertedAgain`, `ScopeTests.AReusedPrunedNestedScopeIsRevertedByItsParent`
+- **CORE-SCOPE-048** — A registered entry shall be released when reverting it again would restore nothing: a timer reverted and not revived since, a canceled and paused timer with no tweens, no children, no revert hook and no scrub or settle running, an animatable after its `Revert`, a `MotionValue` after its `Dispose`, a nested scope reverted with nothing registered or added since, or a library revertible after its own `Revert` and until it is used again (a compositor animation driving its visual again, `Enable`, a re-split).
+  - Tests: `ScopeTests.RevertedTimersArePrunedAndNotRevertedAgain`, `ScopeTests.AReusedPrunedNestedScopeIsRevertedByItsParent`, `ScopeTests.RevertingAScopeDisposesTimeDrivenMotionValuesCreatedInsideIt`
 - **CORE-SCOPE-049** — `Revert` and `Refresh` shall skip released entries.
   - Tests: `ScopeTests.RevertDoesNotRewriteAValueSetAfterTheAnimationsOwnRevert`, `ScopeTests.RevertedTimersArePrunedAndNotRevertedAgain`
 - **CORE-SCOPE-050** — When a prune runs, the scope shall drop every released entry.

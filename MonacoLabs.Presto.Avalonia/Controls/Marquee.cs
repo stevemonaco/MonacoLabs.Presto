@@ -161,6 +161,24 @@ public sealed class Marquee : ContentControl
         {
             Run();
         }
+        else if (change.Property == ContentProperty)
+        {
+            _content.Content = Content;
+            if (Content is not Control)
+            {
+                for (var i = 1; i < _strip.Children.Count; i++)
+                {
+                    if (_strip.Children[i] is ContentPresenter presenter) presenter.Content = Content;
+                }
+            }
+        }
+        else if (change.Property == ContentTemplateProperty)
+        {
+            foreach (var child in _strip.Children)
+            {
+                if (child is ContentPresenter presenter) presenter.ContentTemplate = ContentTemplate;
+            }
+        }
     }
 
     /// <inheritdoc/>
@@ -178,6 +196,10 @@ public sealed class Marquee : ContentControl
         base.OnDetachedFromVisualTree(e);
         _attached = false;
         _timer?.Pause();
+        if (_speed is not null)
+        {
+            foreach (var animation in _speed.Animations.Values) animation.Pause();
+        }
     }
 
     /// <inheritdoc/>
@@ -231,6 +253,13 @@ public sealed class Marquee : ContentControl
         {
             _speed.Set(nameof(Velocity.Value), target, Recipes.Tokens.Medium * Globals.TimeScale, Recipes.Tokens.Ease);
         }
+        else if (_velocity.Value != target)
+        {
+            foreach (var animation in _speed.Animations.Values)
+            {
+                if (animation.Paused && !animation.Completed) animation.Resume();
+            }
+        }
         _target = target;
         if (!_scrolling || _reduced)
         {
@@ -282,11 +311,8 @@ public sealed class Marquee : ContentControl
         Run();
     }
 
-    private ContentPresenter CreatePresenter() => new()
-    {
-        [!ContentPresenter.ContentProperty] = this[!ContentProperty],
-        [!ContentPresenter.ContentTemplateProperty] = this[!ContentTemplateProperty],
-    };
+    private ContentPresenter CreatePresenter() =>
+        new() { Content = Content, ContentTemplate = ContentTemplate };
 
     private void SetCopies(int count)
     {

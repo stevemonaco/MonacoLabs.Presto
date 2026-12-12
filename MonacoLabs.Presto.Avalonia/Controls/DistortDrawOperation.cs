@@ -22,6 +22,7 @@ internal sealed class DistortDrawOperation : ICustomDrawOperation
     private readonly (double Turbulence, double Scale, double Phase, double Goo, double Glitch) _effect;
     private readonly IDisposable _owner;
     private readonly SKPaint _layerPaint;
+    private int _disposed;
 
     public DistortDrawOperation(Bitmap bitmap, Rect destination, Rect bounds,
         (double Turbulence, double Scale, double Phase, double Goo, double Glitch) effect, IDisposable owner)
@@ -36,13 +37,19 @@ internal sealed class DistortDrawOperation : ICustomDrawOperation
 
     public Rect Bounds { get; }
 
+    /// <summary>Whether <see cref="Render"/> has run, which it does synchronously inside an immediate context's <c>Custom</c>.</summary>
+    public bool Rendered { get; private set; }
+
     public bool HitTest(Point p) => Bounds.Contains(p);
 
     public bool Equals(ICustomDrawOperation? other) =>
         other is DistortDrawOperation o && o._bitmap == _bitmap && o._destination == _destination && o.Bounds == Bounds && o._effect == _effect;
 
-    public void Render(ImmediateDrawingContext context) =>
+    public void Render(ImmediateDrawingContext context)
+    {
+        Rendered = true;
         ImageEffectDrawOperation.DrawInLayer(context, _bitmap, new Rect(_bitmap.Size), _destination, Bounds, _layerPaint);
+    }
 
     private static SKImageFilter? CreateFilter((double Turbulence, double Scale, double Phase, double Goo, double Glitch) effect, SKRect bounds)
     {
@@ -105,6 +112,7 @@ internal sealed class DistortDrawOperation : ICustomDrawOperation
 
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _layerPaint.ImageFilter?.Dispose();
         _layerPaint.Dispose();
         _owner.Dispose();

@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -365,5 +366,29 @@ public sealed class DistortTests : CompositorTestBase
         var distort = new Distort();
 
         Assert.Equal((0d, 32d, 0d, 0d, 0d), (distort.Turbulence, distort.TurbulenceScale, distort.TurbulencePhase, distort.Goo, distort.Glitch));
+    }
+
+    [AvaloniaFact]
+    public void RenderingDistortIntoAnOffscreenBitmapReleasesItsSnapshotRefCount()
+    {
+        var (distort, _) = ShowDistort();
+        distort.Glitch = 6;
+
+        using (var snapshot = VisualSnapshot.Render(distort, 1))
+        {
+            Assert.Equal(new PixelSize(80, 60), snapshot.PixelSize);
+            using var locked = snapshot.Lock();
+            Assert.NotEqual(0, Marshal.ReadInt32(locked.Address, (30 * locked.RowBytes) + (40 * 4)));
+        }
+        Assert.Equal(1, distort.Snapshots);
+        Assert.Equal(1, distort.SnapshotReferences);
+
+        using (var target = new RenderTargetBitmap(new PixelSize(80, 60)))
+            target.Render(distort);
+        Assert.Equal(1, distort.SnapshotReferences);
+
+        WindowOf(distort).Content = null;
+        Assert.Equal(0, distort.SnapshotReferences);
+        Assert.Null(distort.SnapshotSize);
     }
 }

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -986,6 +987,35 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
         Tick();
 
         Assert.Single(OverlayLayer.GetOverlayLayer(tree)!.Children.OfType<Canvas>());
+    }
+
+    [AvaloniaFact]
+    public void PanelDetachedBeforeLayoutDoesNotLeakInPresenceBatches()
+    {
+        var host = new Border();
+        var window = new Window { Content = host, Background = Brushes.White, Width = 100, Height = 100 };
+        window.Show();
+        Tick();
+
+        var detached = AttachAndDetachBeforeLayout(host);
+        Frames.Advance(16);
+        Tick();
+        FlushAndCollect(window);
+
+        Assert.False(detached.IsAlive, "Presence.s_batches kept a panel detached before layout alive");
+        GC.KeepAlive(window);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference AttachAndDetachBeforeLayout(Border host)
+    {
+        var panel = new StackPanel { Children = { Arriving(initial: FadeIn) } };
+        host.Child = panel;
+        Assert.True(Presence.HasPendingBatch(panel));
+
+        host.Child = null;
+        Assert.False(Presence.HasPendingBatch(panel));
+        return new WeakReference(panel);
     }
 
     private sealed record Section(string Name, ObservableCollection<string> Pages);

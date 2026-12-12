@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -957,5 +958,51 @@ public sealed class MotionStateTests : BridgeTestBase
         {
             Presto.Engine.Diagnostics.TimerCreated -= created.Add;
         }
+    }
+
+    [AvaloniaFact]
+    public void DetachedControlWithSharedMotionStatesIsCollectable()
+    {
+        var sharedStates = States(".selected", Linear().Opacity(0.4));
+        var sharedLocalStates = States(".selected", Linear().Scale(1.2));
+        var panel = new StackPanel();
+        var window = Show(panel);
+
+        var detached = AttachAndRemove(panel, sharedStates, sharedLocalStates);
+        Dispatcher.UIThread.RunJobs();
+        FlushAndCollect(window);
+
+        Assert.False(detached.IsAlive, "a shared MotionStates list kept a detached control alive");
+
+        var other = Box();
+        Motion.SetStates(other, sharedStates);
+        Motion.SetLocalStates(other, sharedLocalStates);
+        panel.Children.Add(other);
+        panel.Children.Remove(other);
+
+        sharedStates.Add(new MotionState { When = ".warm", Motion = Linear().X(30) });
+        other.Classes.Add("warm");
+        panel.Children.Add(other);
+
+        Assert.Equal(30, Get(other, "X"), 6);
+        Assert.Empty(Presto.GetAnimations(other));
+
+        sharedLocalStates.Add(new MotionState { When = ".warm", Motion = Linear().Y(20) });
+        Frames.Advance(200, 10);
+
+        Assert.Equal(20, Get(other, "Y"), 6);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private WeakReference AttachAndRemove(Panel panel, MotionStates states, MotionStates localStates)
+    {
+        var box = Box();
+        Motion.SetStates(box, states);
+        Motion.SetLocalStates(box, localStates);
+        panel.Children.Add(box);
+        box.Classes.Add("selected");
+        Frames.Advance(200, 10);
+        panel.Children.Remove(box);
+        return new WeakReference(box);
     }
 }

@@ -43,6 +43,7 @@ depends:
   - CORE-ANIMATABLE
   - CORE-SCOPE
   - CORE-STAGGER
+  - CORE-TIMER
   - CORE-TIMELINE
   - BRIDGE-INIT
   - BRIDGE-TARGETS
@@ -152,6 +153,8 @@ The everyday C# surface of the bridge: `control.Animate(...)` and the other `Ani
   - Tests: `WhenDetachedTests.AnExitGhostRunsToCompletionWhenItsWindowCloses`, `WhenDetachedTests.APresenceEnterOnADetachingControlIsRevertedByPresenceNotHeldPaused`, `WhenDetachedTests.AMotionStateAnimationIsLeftToMotion`, `WhenDetachedTests.APageTransitionFinishesWhenItsPagesDetach`, `WhenDetachedTests.ALayoutTransitionFinishesWhenItsControlDetaches`
 - **BRIDGE-HELPERS-033** (inherited) — An animation already completed when created (a `Set`) shall not be tracked.
   - Tests: `WhenDetachedTests.ASetIsNotTracked`
+- **BRIDGE-HELPERS-039** — Completed zero-duration animations, including repeated `Presto.Set` calls and paused-then-resumed zero-duration animations, shall be skipped or dropped as ended by `DetachTracker` rather than accumulating on a long-lived visual until detach.
+  - Tests: `WhenDetachedTests.RepeatedPrestoSetCallsDoNotAccumulateInDetachTracker`
 
 ## Invariants
 
@@ -204,6 +207,7 @@ The everyday C# surface of the bridge: `control.Animate(...)` and the other `Ani
 - **Params overloads keep priority over builder overloads.** See CORE-BUILDER.
 - **Lambdas are `Action<AnimationBuilder>`.** See CORE-BUILDER.
 - **Auto grids measure through a coordinates provider.** See CORE-STAGGER.
+- **Zero-duration `Resume()` detaches tweens immediately.** See CORE-TIMER.
 
 ## Non-goals
 

@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace MonacoLabs.Presto.Tests;
 
 public sealed class MotionValueDynamicsTests : EngineTestBase
@@ -462,5 +464,108 @@ public sealed class MotionValueDynamicsTests : EngineTestBase
         second.Set(.6);
         Frames.Advance(16);
         Assert.Equal(600, animation.CurrentTime);
+    }
+
+    [Fact]
+    public void DisposingASpringLagOrVelocityValueDetachesItFromItsSourceAndAllowsCollection()
+    {
+        var source = Presto.CreateMotionValue();
+        var raisedAfterDispose = 0;
+        var followers = CreateAndDisposeFollowers(source, () => raisedAfterDispose++);
+
+        Frames.Advance(16);
+        Assert.False(Frames.IsRunning);
+        Assert.Empty(Presto.Engine.Diagnostics.ActiveValues);
+
+        source.Set(200);
+        Frames.Advance(32, 16);
+        Assert.Equal(0, raisedAfterDispose);
+        Assert.False(source.IsAnimating);
+        Assert.False(Frames.IsRunning);
+
+        for (var i = 0; i < 10 && followers.Any(r => r.IsAlive); i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+        Assert.All(followers, r => Assert.False(r.IsAlive));
+
+        // Calling VelocityOf() again after disposal re-attaches cleanly.
+        var velocityAgain = source.VelocityOf();
+        source.Set(300);
+        Frames.Advance(20);
+        Assert.NotEqual(0, velocityAgain.Value);
+        velocityAgain.Dispose();
+        GC.KeepAlive(source);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private WeakReference[] CreateAndDisposeFollowers(MotionValue source, Action onRaisedAfterDispose)
+    {
+        var spring = source.Spring(new Spring(stiffness: 120, damping: 12));
+        var lag = source.Lag(100);
+        var trail = source.Trail(2, new Spring(stiffness: 120, damping: 12));
+        var velocity = source.VelocityOf();
+        var disposed = false;
+        Action<MotionValue> handler = _ =>
+        {
+            if (disposed) onRaisedAfterDispose();
+        };
+        spring.Changed += handler;
+        lag.Changed += handler;
+        trail[0].Changed += handler;
+        trail[1].Changed += handler;
+        velocity.Changed += handler;
+
+        source.Set(100);
+        Frames.Advance(32, 16);
+        Assert.True(spring.IsAnimating);
+        Assert.True(lag.IsAnimating);
+        Assert.True(trail[0].IsAnimating);
+        Assert.True(trail[1].IsAnimating);
+        Assert.True(source.IsAnimating);
+
+        var lastSpring = spring.Value;
+        var lastLag = lag.Value;
+        var lastTrail0 = trail[0].Value;
+        var lastTrail1 = trail[1].Value;
+        var lastVelocity = velocity.Value;
+
+        disposed = true;
+        spring.Dispose();
+        lag.Dispose();
+        trail[0].Dispose();
+        trail[1].Dispose();
+        velocity.Dispose();
+
+        // Repeated Dispose calls are safe no-ops.
+        spring.Dispose();
+        lag.Dispose();
+        trail[0].Dispose();
+        trail[1].Dispose();
+        velocity.Dispose();
+
+        Assert.False(spring.IsAnimating);
+        Assert.Null(spring.FollowSpring);
+        Assert.Null(spring.SpringTarget);
+        Assert.False(lag.IsAnimating);
+        Assert.False(trail[0].IsAnimating);
+        Assert.False(trail[1].IsAnimating);
+        Assert.False(velocity.IsAnimating);
+        Assert.False(source.IsAnimating);
+
+        Assert.Equal(lastSpring, spring.Value);
+        Assert.Equal(lastLag, lag.Value);
+        Assert.Equal(lastTrail0, trail[0].Value);
+        Assert.Equal(lastTrail1, trail[1].Value);
+        Assert.Equal(lastVelocity, velocity.Value);
+
+        // Subscribing after disposal is a no-op.
+        spring.Changed += handler;
+        lag.Changed += handler;
+        velocity.Changed += handler;
+
+        return [new WeakReference(spring), new WeakReference(lag), new WeakReference(trail[0]), new WeakReference(trail[1]), new WeakReference(velocity)];
     }
 }

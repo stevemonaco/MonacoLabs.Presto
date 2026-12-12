@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -377,6 +378,33 @@ public sealed class FilteredImageTests : CompositorTestBase
 
         Assert.Equal(2, image.Rasterizations);
         AssertNear(Colors.Cyan, Row(image, 20)[20]);
+    }
+
+    [AvaloniaFact]
+    public void RenderingFilteredImageIntoAnOffscreenBitmapReleasesItsRasterRefCount()
+    {
+        var drawing = new DrawingImage(new GeometryDrawing { Brush = Brushes.Red, Geometry = new RectangleGeometry(new Rect(0, 0, 20, 20)) });
+        var image = Place(new FilteredImage { Source = drawing, Stretch = Stretch.Fill, Width = 40, Height = 40 });
+        image.Invert = 1;
+
+        using (var target = new RenderTargetBitmap(new PixelSize(40, 40)))
+            target.Render(image);
+        Assert.Equal(1, image.Rasterizations);
+        Assert.Equal(1, image.TotalRasterReferences);
+
+        using (var snapshot = VisualSnapshot.Render(image, 1))
+        {
+            Assert.Equal(new PixelSize(40, 40), snapshot.PixelSize);
+            using var locked = snapshot.Lock();
+            var at = (20 * locked.RowBytes) + (20 * 4);
+            var (b0, b1, b2) = (Marshal.ReadByte(locked.Address, at), Marshal.ReadByte(locked.Address, at + 1), Marshal.ReadByte(locked.Address, at + 2));
+            var pixel = snapshot.Format == PixelFormat.Bgra8888 ? Color.FromRgb(b2, b1, b0) : Color.FromRgb(b0, b1, b2);
+            AssertNear(Colors.Cyan, pixel);
+        }
+        Assert.Equal(1, image.TotalRasterReferences);
+
+        WindowOf(image).Content = null;
+        Assert.Equal(0, image.TotalRasterReferences);
     }
 
     [AvaloniaFact]

@@ -172,6 +172,8 @@ State motion for any `Control`: while a condition holds on an element (hover, pr
   - Tests: `MotionStateTests.NothingIsTrackedInDesignMode`
 - **BRIDGE-MOTION-041** — One `MotionStates` list shared by a style across controls, through `States` or `LocalStates`, shall keep separate runtime state per control.
   - Tests: `MotionStateTests.AStyleSharedStatesListKeepsSeparateStatePerControl`
+- **BRIDGE-MOTION-070** — When an element with `States` or `LocalStates` detaches from the visual tree, the tracker shall unsubscribe from `MotionStates.CollectionChanged` so a shared `MotionStates` does not retain detached controls; when the element attaches again, the tracker shall re-subscribe and rebuild its state entries before snapping active states (BRIDGE-MOTION-034/035).
+  - Tests: `MotionStateTests.DetachedControlWithSharedMotionStatesIsCollectable`
 
 ### Code API
 
@@ -253,7 +255,7 @@ State motion for any `Control`: while a condition holds on an element (hover, pr
 ## Threading and lifetime
 
 - UI thread only, like every bridge type; animations run on the element's engine (`Presto.Engine` via `Presto.Animate`).
-- The tracker subscribes to the element's `Classes`, attach/detach and, only while needed, pointer and top-level events; `Release` unsubscribes them all. The element's attached property keeps the tracker alive; the tracker holds the element strongly.
+- The tracker subscribes to the element's `Classes`, attach/detach and, only while needed, pointer and top-level events; `MotionStates.CollectionChanged` is subscribed only while the element is attached to the visual tree, so a shared `MotionStates` does not keep detached controls alive. `Release` unsubscribes them all. The element's attached property keeps the tracker alive; the tracker holds the element strongly.
 - A code-added handle keeps its state until disposed; it does not hold the tracker beyond the element.
 
 ## Reduced motion
@@ -289,6 +291,7 @@ State motion for any `Control`: while a condition holds on an element (hover, pr
 - **Values in a state are absolute.** Relative values and from-only tweens throw in a state. Reason: a relative value would accumulate on every re-entry, and a from-only tween is meaningless as a target.
 - **A property with no rest throws when the state is set.** The tracker checks each property's rest as it reads a state. Reason: the return used to find the gap only when it started, throwing from an input or class-change handler with no caller to catch it.
 - **Arrival snaps; detach reverts.** On attach the holding states are applied with `Presto.Set`; detach cancels and reverts every state animation while the definitions stay. Reason: a recycled container or a view shown again arrives in its state instead of replaying it. Rejected: an opt-in to animate initial states.
+- **Shared `MotionStates` subscriptions live only while attached.** The tracker validates a `MotionStates` list synchronously when set (BRIDGE-MOTION-025), but subscribes to its `CollectionChanged` only while the control is attached to the visual tree, rebuilding its entries on attach before snapping active states. Reason: a style or `StaticResource` `MotionStates` outlives the controls that share it, so keeping `CollectionChanged` subscribed after detach rooted every detached control forever. Rejected: weak event wrappers per control, which add per-subscription indirection and allocation when visual-tree attach/detach already bounds active lifetime.
 - **State animations compose by replace.** Each transition plays one animation per entering and per leaving state, covering only the properties whose winner changed, from where they stand. Reason: a hover during an entrance goes straight to the lift while the entrance keeps its other properties, the look the recipes are designed around.
 - **Interrupted state springs restart at rest velocity.** States do not reuse `Animatable`'s velocity preservation. Reason: not recorded; only `Animatable` measures velocity. Rejected: a `MotionState.PreserveVelocity` option, or running states on an `Animatable`.
 - **Every state plays on the UI thread.** States never play through the compositor, even transform- and opacity-only ones. Reason: input arrives on the UI thread anyway, so the gain would be smoothness under load, not responsiveness; left out unless a sample shows the need.

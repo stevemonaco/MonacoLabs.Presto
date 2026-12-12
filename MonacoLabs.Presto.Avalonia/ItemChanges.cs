@@ -84,9 +84,19 @@ internal sealed class ItemChanges
         void Handle(object? sender, EventArgs e)
         {
             target.LayoutUpdated -= Handle;
+            target.DetachedFromVisualTree -= OnDetached;
             Dispatcher.UIThread.Post(action, DispatcherPriority.Background);
         }
+
+        void OnDetached(object? sender, VisualTreeAttachmentEventArgs e)
+        {
+            target.LayoutUpdated -= Handle;
+            target.DetachedFromVisualTree -= OnDetached;
+            action();
+        }
+
         target.LayoutUpdated += Handle;
+        target.DetachedFromVisualTree += OnDetached;
     }
 
     private void OnLayoutUpdated(object? sender, EventArgs e)

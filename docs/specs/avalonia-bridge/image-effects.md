@@ -79,6 +79,8 @@ depends:
   - Tests: `FilteredImageTests.ASubclassDrawsCellsThroughTheFilters`
 - **BRIDGE-IMAGE-016** — When the drawing context offers no Skia API lease, a filtered draw shall draw the bitmap unfiltered and not throw.
   - Tests: `FilteredImageTests.WithoutASkiaLeaseAFilteredDrawDrawsTheBitmapUnfilteredAndDoesNotThrow`
+- **BRIDGE-IMAGE-069** — When the control renders into an offscreen `RenderTargetBitmap` or snapshot, it shall dispose the draw operation immediately after the synchronous draw so the retained raster and native filters are released.
+  - Tests: `FilteredImageTests.RenderingFilteredImageIntoAnOffscreenBitmapReleasesItsRasterRefCount`
 
 ### Color filters
 
@@ -264,6 +266,7 @@ depends:
 - **Exit ghosts do not carry pixel effects.** An exit cannot dissolve or pixelate; the documented route is to animate the live `FilteredImage`, await it, then remove it. Reason: the `Presence` exit ghost is a plain `Image` snapshot.
 - **Tint defaults to white, Duotone to black and white.** An unset `TintColor` is white, and unset `DuotoneShadow` and `DuotoneHighlight` are black and white. Reason: a white tint is a plain monotone gray, and black-to-white duotone is the identity mapping of luminance.
 - **Builder methods write the typed property key.** See BRIDGE-HELPERS.
+- **Offscreen draws dispose the operation when `operation.Rendered` is set.** `ImageEffectDrawOperation` records `Rendered` at the start of `Render` and makes `Dispose` idempotent; `PrestoImageBase.Draw` disposes it right after `context.Custom(operation)` whenever `Rendered` is true, replacing the control-local offscreen flag, and `Raster` carries a finalizer fallback suppressed when its reference count reaches zero. Reason: any external offscreen `RenderTargetBitmap` (such as a `Presence` exit ghost or `VisualSnapshot`) runs `Render` synchronously and never calls `Dispose`, whereas a control-local flag only covered `PrestoImageBase.Snapshot`. Rejected: keeping a control-local `_offscreen` flag or inspecting the `DrawingContext` concrete type.
 
 ## Non-goals
 

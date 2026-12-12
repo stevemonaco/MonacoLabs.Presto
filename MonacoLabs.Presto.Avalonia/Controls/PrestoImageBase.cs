@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Rendering.SceneGraph;
 using Avalonia.Threading;
 
 namespace MonacoLabs.Presto.Controls;
@@ -267,7 +266,6 @@ public abstract class PrestoImageBase : Control
     private readonly List<Raster> _rasters = [];
     private bool _sweepPending;
     private Action? _dropUnusedRasters;
-    private bool _offscreen;
 
     internal bool IsFiltering => !ImageEffect.IsIdentity;
 
@@ -342,6 +340,8 @@ public abstract class PrestoImageBase : Control
     /// <summary>How many times a non-bitmap source has been rasterized for filtering.</summary>
     internal int Rasterizations { get; private set; }
 
+    internal int TotalRasterReferences => _rasters.Sum(static r => r.References);
+
     // Rasters not drawn in a render are dropped once it is over, so every source drawn each frame keeps its own.
     private Raster Rasterize(IImage image, Rect source, Size size)
     {
@@ -383,24 +383,15 @@ public abstract class PrestoImageBase : Control
         var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
         var size = Bounds.Size;
         var bitmap = new RenderTargetBitmap(PixelSize.FromSize(size, scaling), new Vector(96, 96) * scaling);
-        _offscreen = true;
-        try
-        {
-            using var context = bitmap.CreateDrawingContext();
-            Render(context);
-        }
-        finally
-        {
-            _offscreen = false;
-        }
+        using (var context = bitmap.CreateDrawingContext()) Render(context);
         return new Raster(bitmap, bitmap, new Rect(size), size, scaling);
     }
 
     // An offscreen context renders custom operations synchronously and never disposes them.
-    private protected void Draw(DrawingContext context, ICustomDrawOperation operation)
+    private static void Draw(DrawingContext context, ImageEffectDrawOperation operation)
     {
         context.Custom(operation);
-        if (_offscreen) operation.Dispose();
+        if (operation.Rendered) operation.Dispose();
     }
 
     private void OnRasterSourceInvalidated(object? sender, EventArgs e)
@@ -430,12 +421,15 @@ public abstract class PrestoImageBase : Control
     {
         private int _references = 1;
 
+        ~Raster() => bitmap.Dispose();
+
         public RenderTargetBitmap Bitmap => bitmap;
         public IImage Image => image;
         public Rect Source => source;
         public Size Size => size;
         public double Scaling => scaling;
         public bool Used { get; set; }
+        public int References => Volatile.Read(ref _references);
 
         public Raster Retain()
         {
@@ -446,7 +440,9 @@ public abstract class PrestoImageBase : Control
         // Draw operations are released on the render thread.
         public void Dispose()
         {
-            if (Interlocked.Decrement(ref _references) == 0) bitmap.Dispose();
+            if (Interlocked.Decrement(ref _references) != 0) return;
+            GC.SuppressFinalize(this);
+            bitmap.Dispose();
         }
     }
 

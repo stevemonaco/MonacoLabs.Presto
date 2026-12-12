@@ -408,6 +408,12 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         if (Duration <= Constants.MinValue && _delay <= Constants.MinValue && !_hasChildren)
         {
             Renderer.Tick(this, Constants.MinValue, false, false, TickMode.Force);
+            Announce();
+            if (Completed && !_canceled)
+            {
+                DetachTweens();
+                if (Parent == null) OwnerEngine.Diagnostics.Ended(this);
+            }
         }
         else
         {
@@ -422,8 +428,8 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
             // Forces the timer to advance by at least one frame when the next tick occurs.
             _startTime -= 12;
             engine.Wake();
+            Announce();
         }
-        Announce();
         return this;
     }
 

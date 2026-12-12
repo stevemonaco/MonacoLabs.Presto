@@ -56,6 +56,8 @@ Two value-and-state prebuilts. `ProgressRing` is a determinate ring, whole or se
   - Tests: `ProgressRingTests.ItMeasuresToZeroAndTakesTheSizeItIsArrangedAt`
 - **BRIDGE-SUBMIT-009** (inherited) — The ring shall be hit anywhere in its bounds, its hole included.
   - Tests: `ProgressRingTests.AHoldFillsTheRingAndConfirmsAtOneThenRewindsOnRelease`
+- **BRIDGE-SUBMIT-049** — The ring shall propagate `Thickness` directly to its arcs with no per-arc bindings, so replaced arcs are never retained when rebuilding and `Thickness` stays in sync across detach and re-attach.
+  - Tests: `ProgressRingTests.RebuildingArcsDisposesPreviousThicknessBindingsSoOldPathsAreCollectable`
 
 ### Progress ring: hold to confirm
 
@@ -166,7 +168,7 @@ Two value-and-state prebuilts. `ProgressRing` is a determinate ring, whole or se
 
 ## Threading and lifetime
 
-- UI thread only. The ring's hold and rewind are bridge animations on the ring's `Value`; the ring subscribes to its `Command`'s `CanExecuteChanged` only while attached to the visual tree; the submit button's parts and its latest run's token live in private attached properties on the button for its lifetime. `Run`'s continuations resume on the caller's synchronization context.
+- UI thread only. The ring's hold and rewind are bridge animations on the ring's `Value`; the ring subscribes to its `Command`'s `CanExecuteChanged` only while attached to the visual tree and propagates `Thickness` directly to its arcs with no per-arc bindings (so replaced arcs are never retained and detach/reattach keeps `Thickness` in sync); the submit button's parts and its latest run's token live in private attached properties on the button for its lifetime. `Run`'s continuations resume on the caller's synchronization context.
 
 ## Reduced motion
 
@@ -196,6 +198,7 @@ Two value-and-state prebuilts. `ProgressRing` is a determinate ring, whole or se
 - **`HoldCanceled` fires only for a hold that ends short.** It is raised as the rewind starts, before `Value` moves back. Reason: an early release is the moment to react, and a release after `Confirmed` is not a cancel. Rejected: a `HoldEnded` with a confirmed flag, which every handler would have to filter.
 - **The latest `Run` owns the button.** Each run takes a token, and a run whose token is stale writes no `State`; it still awaits its work, holds for its outcome and returns its own result. Reason: the work has already started when `Run` is called, so refusing the second run would lose its outcome, and with no guard the first run's late `Idle` collapses the second's spinner. Rejected: throwing `InvalidOperationException` (the caller's task is already running); queueing the second run (the button would show a stale outcome first).
 - **The outcome hold runs on engine time.** `Run` waits with `Presto.Delay`, while `work` keeps whatever clock the caller gave it. Reason: the hold is a beat between the mark drawing in and the expand, so it scales with the animations around it under the engine's speed or a DevTools slow-motion. Rejected: `Task.Delay`, which would leave the hold at full length while the animations slow.
+- **The ring propagates `Thickness` directly to its arcs with no per-arc bindings.** Each arc sets `StrokeThickness = Thickness` when built, and `OnPropertyChanged` updates `StrokeThickness` on every child arc when `ThicknessProperty` changes. Reason: Avalonia's property observable roots subscribers on the ring, so per-arc `GetObservable(ThicknessProperty)` bindings would retain replaced `Path`s unless tracked and disposed across rebuild, detach, and re-attach; direct propagation keeps unattached, rebuilt, and detached/re-attached rings in sync with no subscriptions or tracking state. Rejected: per-arc observable bindings with manual disposal tracking (extra machinery for a property `OnPropertyChanged` already handles); binding only while attached (breaks unattached `Arrange` behavior).
 
 ## Non-goals
 

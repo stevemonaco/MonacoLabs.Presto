@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Threading;
@@ -118,12 +117,7 @@ public sealed class ScopePruningTests : BridgeTestBase
         var swappedOut = SwapOut(scope, slot, window);
         Frames.Advance(400, 16);
         Dispatcher.UIThread.RunJobs();
-        // The compositor holds removed visuals until a frame it renders has committed their removal.
-        window.CaptureRenderedFrame()?.Dispose();
-        window.CaptureRenderedFrame()?.Dispose();
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
+        FlushAndCollect(window);
 
         Assert.All(swappedOut, reference => Assert.False(reference.IsAlive, "the scope kept a swapped-out block or ghost alive"));
         GC.KeepAlive(scope);

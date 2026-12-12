@@ -132,6 +132,8 @@ depends:
   - Tests: `SheetPresentationTests.WithoutAVisibleAnchorItOpensAtItsEdge`, `SheetPresentationTests.AStyleHidingTheAnchorWhileOpenMovesTheSheetToItsEdge`
 - **BRIDGE-SHEET-046** — While its content is in its flyout, the sheet shall not take Escape or back through `Dismissal`: as the newest open overlay it lets both pass, closing no earlier overlay, and its flyout's own dismissal closes it.
   - Tests: `SheetPresentationTests.EscapeOnAnAnchoredSheetIsLeftToItsFlyout`
+- **BRIDGE-SHEET-048** — When a sheet detaches from the visual tree while presented anchored, it shall drop any active drag, unsubscribe its flyout's `Closed` handler and its anchor's visibility handler, return `Content` to its panel, and hide the flyout.
+  - Tests: `SheetPresentationTests.DetachingAnOpenAnchoredSheetClosesItsFlyoutAndReleasesAnchorHandlers`, `SheetPresentationTests.ClosingTheWindowOverAnOpenFlyoutWithAnAnchoredPopoverCloseDoesNotThrow`
 
 ### Reduced motion
 
@@ -179,7 +181,7 @@ depends:
 
 ## Threading and lifetime
 
-- UI thread only. The animatable on the panel's axis shorthand is created on first move or arrange, and reverted on an `Edge` change; the next arrange rebuilds it at the detent, leaving a shown panel shown. An open sheet is tracked on its top level while in a visual tree, and moves with it. While presented anchored, the sheet subscribes to its flyout's `Closed` and its anchor's internal `IsEffectivelyVisibleChanged` (through `[UnsafeAccessor]`), and drops both once the flyout has closed.
+- UI thread only. The animatable on the panel's axis shorthand is created on first move or arrange, and reverted on an `Edge` change; the next arrange rebuilds it at the detent, leaving a shown panel shown. An open sheet is tracked on its top level while in a visual tree, and moves with it. While presented anchored, the sheet subscribes to its flyout's `Closed` and its anchor's internal `IsEffectivelyVisibleChanged` (through `[UnsafeAccessor]`), and drops both once the flyout has closed or when the sheet detaches from the visual tree (also dropping any active drag, returning `Content` to the panel and hiding the flyout so neither `Flyout` nor `Anchor` keeps a detached sheet rooted).
 
 ## Reduced motion
 
@@ -210,6 +212,7 @@ depends:
 - **An anchored sheet needs two detents, like an edge sheet.** A single-detent sheet stays closed when anchored too (BRIDGE-SHEET-038); the default `"0,Auto"` already has two. Reason: it keeps BRIDGE-SHEET-010's coercion whole for every presentation. Rejected: ignoring the detent count when anchored and setting `DetentIndex` to 1 past the coercion, which breaks BRIDGE-SHEET-010 for one state.
 - **`Sheet.Flyout` is a `Flyout`, not any `PopupFlyoutBase`.** Reason: the sheet moves its content into the flyout's `Content`, which only `Flyout` has. Rejected: `PopupFlyoutBase`, whose subtypes build their presenter differently.
 - **`TimeConstant` on `Sheet`, not a duration.** The settle's speed is set by a `TimeConstant` styled property. Reason: the settle is inertia, so its knob is the inertia's time constant, which keeps the fling physics: a shorter one settles sooner while a fast fling still projects from its release velocity. Rejected: a `Duration`; a shared `Inertia` property, which would expose the internal `ModifyTarget` and bounds.
+- **Detaching an open anchored sheet closes its flyout and releases its handlers immediately.** `OnDetachedFromVisualTree` drops any active drag, unsubscribes `Flyout.Closed` and the anchor's visibility handler, returns `Content` to the panel, and calls `Flyout.Hide()`. Reason: a detached `Sheet` whose `Anchor` or `Flyout` stays alive in the window would otherwise stay rooted by those handlers and leave an orphaned flyout open. Rejected: waiting for `Flyout.Closed` after detach (leaves handlers attached to `Anchor` and `Flyout`).
 
 ## Non-goals
 

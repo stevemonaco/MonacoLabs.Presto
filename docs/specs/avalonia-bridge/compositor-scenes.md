@@ -114,6 +114,8 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
   - Tests: `SceneTextTests.GlyphsLandInsideTheMeasuredBoxAndAnEmptyStringLeavesItUntouched`
 - **BRIDGE-SCENES-030** — `Draw` shall draw each character with the box's top-left at `origin`, advancing by its own width with no kerning or shaping, skip characters outside the range without advancing, and draw nothing for an empty string.
   - Tests: `SceneTextTests.GlyphsLandInsideTheMeasuredBoxAndAnEmptyStringLeavesItUntouched`, `SceneTextTests.TheReadoutFollowsTheStringTheSceneHolds`
+- **BRIDGE-SCENES-033** — `SceneText` shall implement `IDisposable`, idempotently disposing its cached `IImmutableGlyphRunReference` instances so that subsequent `Draw` calls draw nothing without throwing.
+  - Tests: `SceneTextTests.DisposingSceneTextReleasesRunsAndDrawBecomesANoOp`
 
 ### Defaults
 
@@ -163,6 +165,7 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 - **Browser's blocked-UI-thread limitation is documented, not worked around.** See BRIDGE-THREAD.
 - **Hidden pauses the engine.** See CORE-ENGINE.
 - **A scene has one canvas at a time.** A canvas claims its scene on the UI thread when it attaches it and gives it up on detach, and a second attached canvas taking the scene throws; on detach the handler lets go of the scene, so `Now`, `Size` and `Invalidate` throw as they do before the first attach. Reason: the scene holds a single handler, so a second attach overwrote the one the first canvas's callbacks read, and a stray callback after detach read a dead handler instead of failing. Rejected: rendering one scene on two canvases, which would need one engine per canvas and so per-canvas scene state.
+- **`SceneText.Dispose()` makes subsequent `Draw` a no-op.** Disposing atomically swaps each cached glyph-run slot to null and disposes it, and `Draw` reads each slot into a local before drawing. Reason: disposing a `SceneText` from a scene's cleanup hook can race with a final render pass, so drawing nothing avoids crashing the render thread while still freeing native glyph runs. Rejected: throwing `ObjectDisposedException` on the render thread.
 
 ## Non-goals
 

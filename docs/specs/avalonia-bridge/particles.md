@@ -88,6 +88,12 @@ depends:
   - Tests: `ParticleSceneTests.AGlyphOutsidePrintableAsciiIsRejected`
 - **BRIDGE-PARTICLES-016** — `ParticleShape.FromGeometry(geometry, size)` shall rasterize the geometry once, filled white in a box of `size`, and draw it as a `Bitmap` shape.
   - Tests: `ParticleSceneTests.EveryShapeDraws`
+- **BRIDGE-PARTICLES-053** — `ParticleShape.Glyph` shall share one cached `SceneText` at `GlyphFontSize` across calls instead of allocating a new glyph run cache per call.
+  - Tests: `ParticleSceneTests.ParticleShapeGlyphReusesASharedSceneText`
+- **BRIDGE-PARTICLES-054** — `ParticleShape.FromGeometry` shall throw `ArgumentOutOfRangeException` when `size`'s width or height is not positive and finite.
+  - Tests: `ParticleSceneTests.DisposingFromGeometryShapeDisposesOwnedBitmapWithoutDisposingCallerBitmap`
+- **BRIDGE-PARTICLES-055** — `ParticleShape` shall implement `IDisposable`, idempotently disposing the bitmap created by `FromGeometry` while leaving caller-supplied `Bitmap` instances and the shared glyph cache untouched.
+  - Tests: `ParticleSceneTests.DisposingFromGeometryShapeDisposesOwnedBitmapWithoutDisposingCallerBitmap`
 
 ### Window overlay
 
@@ -234,6 +240,8 @@ depends:
 - **`ParticleShape.Bitmap` takes a `Bitmap`, not an `IImage`.** Reason: the shape draws through the render thread's immediate context, which draws bitmaps; an `IImage` such as a `DrawingImage` would have to be rasterized first, as `FromGeometry` does.
 - **`Retarget` pairs greedily by nearest particle.** Each point in order takes the nearest free particle; spawned particles fade in on their point and surplus particles fade out where they head. Reason: simple, and close enough to the optimal assignment for word-to-word moves. Rejected: optimal assignment (Hungarian algorithm), cubic in the particle count.
 - **`Disintegrate` and `Assemble` return a `ParticleEffect`.** Reason: their particles are a render-thread simulation that cannot be sought or reversed, like the other particle recipes, and the effect is awaitable and cancelable as theirs is. Rejected: a `Timeline`, which would promise seeking. Their particles tile the letters: one per fill point at a spacing of `FontSize / 24` (at least 2 DIPs), as wide as the spacing, so a letter has about the same number of particles at any size. Their reduced form fades the block, since disintegrating is the explosive motion reduced motion opts out of.
+- **`ParticleShape.Glyph` shares a static `SceneText` cache.** `Glyph` accepts only printable ASCII `'!'..'~'` at fixed `GlyphFontSize` in `Typeface.Default`, so one lazily created `SceneText` serves every glyph shape in the process without rebuilding 95 glyph runs per call. Rejected: a per-character `IImmutableGlyphRunReference` array, which still caches the same characters with extra code.
+- **`ParticleShape.Dispose()` disposes only bitmaps created by `FromGeometry`.** Callers passing an existing `Bitmap` to `ParticleShape.Bitmap` retain ownership of it, and shared static shapes and the shared glyph cache are never disposed or mutated; `FromGeometry` validates positive finite sizes and disposes its temporary bitmap if rasterizing throws. Rejected: leaving `FromGeometry` bitmaps undisposable or disposing caller-owned bitmaps.
 
 ## Non-goals
 

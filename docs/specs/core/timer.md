@@ -151,6 +151,8 @@ depends:
   - Tests: `EngineTimeTests.ATimerCreatedWhileFrozenStartsFromFrozenTime`, `EnginesTests.ResumingAfterTheBlockEndsReRegistersWithTheEngineTheTimerWasCreatedUnder`, `IntrospectionTests.TimerGettersMatchTheParameters`
 - **CORE-TIMER-038** — When `Resume` is called on a paused zero-duration timer without a delay or children, it shall render to its end synchronously, without linking into the engine; with a delay it plays through CORE-TIMER-037 and lands when the delay ends.
   - Tests: `CallbacksTests.AllCallbacksButOnLoopTriggerOnZeroDurationAnimation`, `ParametersTests.ZeroDurationAnimation`, `ParametersTests.ZeroDurationAnimationWaitsOutItsDelay`
+- **CORE-TIMER-075** — When a zero-duration timer completes synchronously inside `Resume` (including `Presto.Set`), it shall detach its tweens from composition siblings, mark itself `Canceled` without firing `OnPause`, and report completion to its engine's diagnostics (see "Zero-duration `Resume()` detaches tweens immediately").
+  - Tests: `TimingsTests.ZeroDurationAnimationAndSetDetachTweens`, `EngineDiagnosticsTests.ZeroDurationAnimationAndSetEndInDiagnostics`
 - **CORE-TIMER-039** — `Seek(time)` shall revive a canceled timer, clear `Completed`, render at `time + Delay` and leave the timer playing or paused as it was.
   - Tests: `ControlsTests.SeekATimer`, `ControlsTests.ResetAPlayingTimer`
 - **CORE-TIMER-040** — When `Seek` is called with `muteCallbacks`, it shall fire no callback, including those of iterations skipped over; with `internalRender`, it shall update timing state without writing to targets.
@@ -255,6 +257,7 @@ depends:
 - `Stretch` leaves a root timer's offset unchanged: scaling the creation-time offset lost precision when stretching a setter (see "Stretch keeps a root timer's offset").
 - A repeat `Cancel` leaves composition alone: upstream's double removal corrupted the sibling lists (see CORE-COMPOSITION, "Sibling removal is idempotent").
 - A zero-duration timer with a delay waits it out on `Resume`, where upstream renders it once inside the delay and never links it into the engine (see CORE-ANIMATION, "A zero-duration animation honors its delay").
+- A zero-duration timer that completes synchronously in `Resume` detaches its tweens and marks itself canceled, where upstream leaves it uncanceled with its tweens still in sibling lookups (see "Zero-duration `Resume()` detaches tweens immediately").
 - `Complete()` never fires `OnPause`, where upstream's seek resumes a playing timer and its cancel then pauses it, firing `onPause` after `onComplete` (see "`Complete()` does not fire `OnPause`").
 - `FrameRate` of zero or less is uncapped, where upstream clamps it to a rate that never renders, because there was otherwise no way to ask for every frame.
 - A function-based default delay gives a plain timer a delay of 0; `Duration` and `Delay` are numbers, not function values.
@@ -274,6 +277,7 @@ depends:
 - **Sibling removal is idempotent.** See CORE-COMPOSITION.
 - **`Complete()` does not fire `OnPause`.** `Complete` pauses the timer silently before seeking to the end, so neither the seek nor the cancel that follows fires `OnPause`; a plain `Pause` or `Cancel` still does. Reason: a completion is not a pause, and a handler that resumes or saves state on pause would misfire. Rejected: upstream's order (`OnComplete`, then `OnPause`).
 - **`Presto.Delay` is the idiomatic wait; awaiting a timer stays supported.** `Then` and `GetAwaiter` still complete when the timer does, but a hold between animations is written `await Presto.Delay(ms)` (CORE-PRESTO). Reason: `Task.Delay` ignores engine time, so a hold would desync under DevTools dilation and never complete in headless tests driven by `Frames.Advance`, and a named wait says what it is. Rejected: keeping `await Presto.CreateTimer(...)` as the documented wait, which reads as a workaround.
+- **Zero-duration `Resume()` detaches tweens immediately.** When a zero-duration, zero-delay childless timer completes synchronously inside `Resume()`, it calls `Announce()`, detaches its tweens from composition siblings (marking itself `Canceled`), and reports completion to `EngineDiagnostics` for root timers, without linking into the engine or waking the frame pump. Reason: because the fast-path never links into the engine's child list, `Engine.Update()` never ran its completion cleanup, leaving zero-duration `Replace` tweens in sibling lookups, omitting them from `RecentlyEnded`, and leaving `Canceled` false for hosts that drop ended timers. Rejected: linking zero-duration timers into the engine to prune on the next frame (would flip `IsScheduled` true and wake the frame pump unnecessarily).
 
 ## Non-goals
 

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto.Text;
 using MonacoLabs.Presto.Transforms;
 
@@ -89,15 +90,16 @@ public static class TextPath
         private readonly MotionValue _requests = new(0);
         private readonly Action<MotionValue> _place;
         private Rect[] _slots = [];
+        private bool _subscribed;
 
         public Placer(TextBlock block, Shape shape)
         {
             _block = block;
             _shape = shape;
             _place = _ => Place();
-            _requests.Changed += _place;
-            shape.PropertyChanged += HandleChanged;
-            block.LayoutUpdated += HandleChanged;
+            block.AttachedToVisualTree += HandleAttached;
+            block.DetachedFromVisualTree += HandleDetached;
+            if (block.IsAttachedToVisualTree()) Subscribe(true);
             _split = PrestoAvalonia.SplitText(block, new() { Words = null, Chars = new(), IncludeSpaces = true });
             _split.AddEffect(_ => { Place(); return (Action?)null; });
         }
@@ -106,11 +108,37 @@ public static class TextPath
 
         public void Release()
         {
-            _requests.Changed -= _place;
-            _shape.PropertyChanged -= HandleChanged;
-            _block.LayoutUpdated -= HandleChanged;
+            _block.AttachedToVisualTree -= HandleAttached;
+            _block.DetachedFromVisualTree -= HandleDetached;
+            Subscribe(false);
             _split.Revert();
         }
+
+        private void Subscribe(bool subscribe)
+        {
+            if (subscribe == _subscribed) return;
+            _subscribed = subscribe;
+            if (subscribe)
+            {
+                _requests.Changed += _place;
+                _shape.PropertyChanged += HandleChanged;
+                _block.LayoutUpdated += HandleChanged;
+            }
+            else
+            {
+                _requests.Changed -= _place;
+                _shape.PropertyChanged -= HandleChanged;
+                _block.LayoutUpdated -= HandleChanged;
+            }
+        }
+
+        private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e)
+        {
+            Subscribe(true);
+            Request();
+        }
+
+        private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e) => Subscribe(false);
 
         private void HandleChanged(object? sender, EventArgs e) => Request();
 

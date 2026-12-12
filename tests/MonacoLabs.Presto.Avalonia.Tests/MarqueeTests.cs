@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -450,6 +451,70 @@ public sealed class MarqueeTests : CompositorTestBase
 
         Assert.False(Presto.Engine.IsRunning);
         Assert.Equal(0, Offset(marquee));
+    }
+
+    [AvaloniaFact]
+    public void TrimmedCopyPresentersAreCollectableAndDetachingPausesSpeedAnimation()
+    {
+        var marquee = new Marquee
+        {
+            Content = "Go",
+            ContentTemplate = new FuncDataTemplate<string>((_, _) => Bar(50)),
+        };
+        var window = new Window { Content = marquee, Width = 400, Height = 200 };
+        window.Show();
+        Tick();
+
+        var removed = TrimAndSwitchCopies(marquee, window);
+        Tick();
+        FlushAndCollect(window);
+
+        Assert.NotEmpty(removed);
+        Assert.All(removed, presenter => Assert.False(presenter.IsAlive, "a removed Marquee copy presenter stayed rooted by its Content/ContentTemplate bindings"));
+
+        marquee.Gap = 950;
+        Tick();
+        Frames.Advance(16);
+        marquee.Speed = 120;
+        Frames.Advance(100, 16);
+        var midway = Velocity(marquee);
+        Assert.InRange(midway, 70, 115);
+
+        window.Content = null;
+        Tick();
+        Frames.Advance(32, 16);
+        Assert.False(Frames.IsRunning);
+        Assert.False(Presto.Engine.IsRunning);
+        var pausedOffset = Offset(marquee);
+        Frames.Advance(500, 16);
+        Assert.Equal(pausedOffset, Offset(marquee));
+
+        window.Content = marquee;
+        Tick();
+        Assert.True(Frames.IsRunning);
+        Frames.Advance(500, 16);
+        Assert.Equal(120, Velocity(marquee), 3);
+        GC.KeepAlive(marquee);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static List<WeakReference> TrimAndSwitchCopies(Marquee marquee, Window window)
+    {
+        var removed = new List<WeakReference>();
+        var beforeNarrow = Instances(marquee);
+        Assert.True(beforeNarrow.Count > 3);
+        foreach (var copy in beforeNarrow.Skip(3)) removed.Add(new WeakReference(Assert.IsType<ContentPresenter>(copy)));
+
+        window.Width = 100;
+        Tick();
+        var afterNarrow = Instances(marquee);
+        Assert.Equal(3, afterNarrow.Count);
+        foreach (var copy in afterNarrow.Skip(1)) removed.Add(new WeakReference(Assert.IsType<ContentPresenter>(copy)));
+
+        marquee.Content = Bar(50);
+        Tick();
+        window.CaptureRenderedFrame()?.Dispose();
+        return removed;
     }
 
     private static Border Bar(double width) => new() { Width = width, Background = Brushes.Red };
