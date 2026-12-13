@@ -77,12 +77,19 @@ public sealed class FilteredImage : PrestoImageBase
     // Source has already changed, so a snapshot draws the composite from _incoming.
     private Animation Begin(IImage? previous, ImageTransition transition)
     {
-        _animation?.Cancel();
         var snapshot = _transition is not null && Bounds.Width > 0 && Bounds.Height > 0 ? Snapshot() : null;
         var outgoing = snapshot?.Bitmap ?? previous;
+        var prior = _animation;
+        _animation = null;
+        prior?.Cancel();
         Release();
         (_incoming, _outgoing, _snapshot, _transition) = (Source, outgoing, snapshot, transition);
-        return _animation = this.Animate(transition.Timing.With(b => b.Property(TransitionProgressProperty, from: 0.0, to: 1.0)));
+        var animation = this.Animate(transition.Timing.With(b => b.Property(TransitionProgressProperty, from: 0.0, to: 1.0)));
+        _animation = animation;
+        animation.Then(_ => { if (ReferenceEquals(_animation, animation)) Release(); });
+        animation._onRevert += _ => { if (ReferenceEquals(_animation, animation)) Release(); };
+        animation._onCancel += _ => { if (ReferenceEquals(_animation, animation)) Release(); };
+        return animation;
     }
 
     /// <inheritdoc/>
@@ -91,13 +98,14 @@ public sealed class FilteredImage : PrestoImageBase
     /// <inheritdoc/>
     public override void Render(DrawingContext context)
     {
-        if (_transition is not { } transition || TransitionProgress >= 1)
+        if (_transition is not { } transition)
         {
             base.Render(context);
             return;
         }
 
         var p = TransitionProgress;
+        var clamped = Math.Clamp(p, 0, 1);
         var incoming = ImageEffect;
         // A snapshot already shows the filters it was taken with.
         var outgoing = _snapshot is null ? incoming
@@ -106,25 +114,25 @@ public sealed class FilteredImage : PrestoImageBase
         {
             case ImageTransitionKind.Dissolve:
                 DrawOutgoing(context, outgoing);
-                DrawIncoming(context, incoming with { Dissolve = 1 - p });
+                DrawIncoming(context, incoming with { Dissolve = 1 - clamped });
                 break;
             case ImageTransitionKind.Wipe:
                 DrawOutgoing(context, outgoing);
-                DrawIncoming(context, incoming with { Wipe = p, WipeAngle = transition.Angle, WipeFeather = transition.Feather });
+                DrawIncoming(context, incoming with { Wipe = clamped, WipeAngle = transition.Angle, WipeFeather = transition.Feather });
                 break;
             case ImageTransitionKind.Pixelate:
-                var blocks = 1 + (transition.PeakPixelate - 1) * (1 - Math.Abs(2 * p - 1));
+                var blocks = Math.Max(1, 1 + (transition.PeakPixelate - 1) * (1 - Math.Abs(2 * p - 1)));
                 if (p < 0.5) DrawOutgoing(context, outgoing with { Pixelate = blocks });
                 else DrawIncoming(context, incoming with { Pixelate = blocks });
                 break;
             default:
                 if (transition.Kind == ImageTransitionKind.Ripple)
                 {
-                    var ripple = transition.PeakRipple * Math.Sin(Math.PI * p);
+                    var ripple = transition.PeakRipple * double.SinPi(p);
                     (outgoing, incoming) = (outgoing with { Ripple = ripple }, incoming with { Ripple = ripple });
                 }
                 DrawOutgoing(context, outgoing);
-                using (context.PushOpacity(p)) DrawIncoming(context, incoming);
+                using (context.PushOpacity(clamped)) DrawIncoming(context, incoming);
                 break;
         }
     }
@@ -146,8 +154,7 @@ public sealed class FilteredImage : PrestoImageBase
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == TransitionProgressProperty && TransitionProgress >= 1) Release();
-        else if (change.Property == SourceProperty && !_swapping)
+        if (change.Property == SourceProperty && !_swapping)
         {
             if (SourceTransition is { } transition && change.OldValue is IImage previous && this.IsAttachedToVisualTree()) Begin(previous, transition);
             else _incoming = Source;
@@ -158,12 +165,15 @@ public sealed class FilteredImage : PrestoImageBase
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        if (_transition is not null) _animation?.Complete();
+        _animation?.Complete();
+        Release();
     }
 
     private void Release()
     {
+        var hadTransition = _transition is not null;
         _snapshot?.Dispose();
-        (_outgoing, _snapshot, _transition) = (null, null, null);
+        (_outgoing, _snapshot, _transition, _animation) = (null, null, null, null);
+        if (hadTransition) InvalidateVisual();
     }
 }

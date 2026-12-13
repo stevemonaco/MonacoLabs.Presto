@@ -91,25 +91,32 @@ public class Scope : IRevertible, IReleasable
 
     /// <summary>Runs <paramref name="callback"/> with this scope current, its defaults in force and its engine ambient.</summary>
     /// <remarks>All three are restored even when the callback throws.</remarks>
-    public T Execute<T>(Func<Scope, T> callback)
+    public T Execute<T>(Func<Scope, T> callback) => Execute(callback, _once);
+
+    /// <inheritdoc cref="Execute{T}(Func{Scope, T})"/>
+    public void Execute(Action<Scope> callback) => Execute(callback, _once);
+
+    private T Execute<T>(Func<Scope, T> callback, bool once)
     {
         var activeScope = _engine.CurrentScope;
         var activeDefaults = _engine.Defaults;
+        var previousOnce = _once;
         _engine.CurrentScope = this;
         _engine.Defaults = Defaults;
+        _once = once;
         try
         {
             using (_engine.MakeCurrent()) return callback(this);
         }
         finally
         {
+            _once = previousOnce;
             _engine.CurrentScope = activeScope;
             _engine.Defaults = activeDefaults;
         }
     }
 
-    /// <inheritdoc cref="Execute{T}(Func{Scope, T})"/>
-    public void Execute(Action<Scope> callback) => Execute(AsConstructor(callback));
+    private void Execute(Action<Scope> callback, bool once) => Execute(AsConstructor(callback), once);
 
     /// <summary>Runs <paramref name="constructor"/> inside the scope and keeps it to be re-run by <see cref="Refresh"/>.</summary>
     public Scope Add(Action<Scope> constructor) => Add(AsConstructor(constructor));
@@ -119,12 +126,11 @@ public class Scope : IRevertible, IReleasable
     public Scope Add(Func<Scope, Action?> constructor)
     {
         Reuse();
-        _once = false;
         _constructors.Add(constructor);
         Execute(scope =>
         {
             if (constructor(scope) is { } cleanup) _revertConstructors.Add(cleanup);
-        });
+        }, once: false);
         return this;
     }
 
@@ -132,7 +138,6 @@ public class Scope : IRevertible, IReleasable
     public Scope Add(string name, Action method)
     {
         Reuse();
-        _once = false;
         Methods[name] = () => Execute(_ => method());
         return this;
     }
@@ -146,13 +151,12 @@ public class Scope : IRevertible, IReleasable
     public Scope AddOnce(Func<Scope, Action?> constructor)
     {
         Reuse();
-        _once = true;
         if (_onceIndex++ < _constructorsOnce.Count) return this;
         _constructorsOnce.Add(constructor);
         Execute(scope =>
         {
             if (constructor(scope) is { } cleanup) _revertConstructorsOnce.Add(cleanup);
-        });
+        }, once: true);
         return this;
     }
 
@@ -162,12 +166,12 @@ public class Scope : IRevertible, IReleasable
     /// </summary>
     public Timer KeepTime(Func<Scope, Timer> constructor)
     {
-        _once = true;
+        Reuse();
         var index = _onceIndex++;
-        if (index < _constructorsOnce.Count) return ((Func<Scope, Timer>)_constructorsOnce[index])(this);
+        if (index < _constructorsOnce.Count) return Execute((Func<Scope, Timer>)_constructorsOnce[index], once: true);
         var timekeeper = Utils.KeepTime(constructor);
         _constructorsOnce.Add(timekeeper);
-        return Execute(timekeeper);
+        return Execute(timekeeper, once: true);
     }
 
     /// <summary>Reverts everything the constructors created, then runs them again.</summary>
@@ -185,7 +189,7 @@ public class Scope : IRevertible, IReleasable
             {
                 if (_constructors[i](this) is { } cleanup) _revertConstructors.Add(cleanup);
             }
-        });
+        }, once: false);
         return this;
     }
 

@@ -128,6 +128,8 @@ Shorthands a `Visual` resolves (BRIDGE-TARGETS-002) that animate a bridge-owned 
   - Tests: `TiltTests.ReducedMotionLeavesTheElementFlat`
 - **BRIDGE-EFFECTS-032** (inherited) — In design mode, setting `Tilt.Enabled` shall do nothing.
   - Tests: `TiltTests.DoesNothingInDesignMode`
+- **BRIDGE-EFFECTS-045** — While the control's bounds have non-positive width or height, `Tilt` shall ignore pointer moves so `RotateX` and `RotateY` never receive `NaN`.
+  - Tests: `TiltTests.TiltIgnoresPointerMoveOnZeroSizedControl`
 
 ### Defaults
 
@@ -158,6 +160,7 @@ Shorthands a `Visual` resolves (BRIDGE-TARGETS-002) that animate a bridge-owned 
 - A blur removed at radius 0 mid-tween comes back on the next frame above 0; a shadow is removed only when its opacity tween has ended at 0.
 - Changing `Tilt.Strength` while hovering takes effect on the next pointer move; turning reduced motion on while tilted leaves the tilt until the pointer leaves.
 - Tilt sets `Perspective` on attach, so an enabled, attached control carries a transform group even before the pointer enters.
+- A pointer move arriving while a `Tilt`-enabled control has zero width or height is ignored rather than dividing by zero (BRIDGE-EFFECTS-045).
 
 ## Threading and lifetime
 

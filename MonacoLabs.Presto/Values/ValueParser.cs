@@ -19,9 +19,6 @@ public static partial class ValueParser
     [GeneratedRegex(@"[-+]?\d*\.?\d+(?:e[-+]?\d+)?", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
     private static partial Regex DigitWithExponent();
 
-    [GeneratedRegex(@"\)\s*[-.\d]", RegexOptions.ECMAScript)]
-    private static partial Regex ValidRgbHsl();
-
     /// <summary>
     /// Resets <paramref name="into"/> and fills it from <paramref name="raw"/>: null, empty, 0 and false are the number 0;
     /// numeric primitives are numbers; a <see cref="PrestoColor"/> is a color; a <c>double[]</c> is a space-separated complex
@@ -84,7 +81,7 @@ public static partial class ValueParser
             into.Number = num;
             return;
         }
-        if (str.Length > 1 && str[1] == '=')
+        if (str.Length > 1 && str[1] == '=' && str[0] is '+' or '-' or '*')
         {
             into.Operator = str[0];
             str = str[2..];
@@ -146,9 +143,12 @@ public static partial class ValueParser
         op == '+' ? x + y :
         x * y;
 
-    /// <summary>Whether <paramref name="s"/> is a hex color, or an <c>rgb</c>/<c>hsl</c> string that is not followed by more values.</summary>
+    /// <summary>Whether <paramref name="s"/> is a hex color, or an <c>rgb</c>/<c>rgba</c>/<c>hsl</c>/<c>hsla</c> call not followed by more text.</summary>
     public static bool IsColor(string s) =>
         PrestoColor.IsHex(s) ||
-        ((s.StartsWith("rgb", StringComparison.Ordinal) || s.StartsWith("hsl", StringComparison.Ordinal)) &&
-         (s[^1] == ')' || !ValidRgbHsl().IsMatch(s)));
+        ((s.StartsWith("rgb(", StringComparison.OrdinalIgnoreCase) ||
+          s.StartsWith("rgba(", StringComparison.OrdinalIgnoreCase) ||
+          s.StartsWith("hsl(", StringComparison.OrdinalIgnoreCase) ||
+          s.StartsWith("hsla(", StringComparison.OrdinalIgnoreCase)) &&
+         s.IndexOf(')') == s.Length - 1);
 }

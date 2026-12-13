@@ -178,6 +178,31 @@ public sealed class ImageTransitionTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [MemberData(nameof(Kinds))]
+    public void SpringSourceTransitionCompletesWithOvershootWithoutPrematureRelease(ImageTransitionKind kind)
+    {
+        var image = Place(new FilteredImage { Source = Solid(Colors.Red), Stretch = Stretch.Fill, Width = 60, Height = 60, DissolveScale = 8 });
+        var animation = image.TransitionTo(Solid(Colors.Blue), kind, Presto.Build().Ease(Springs.Bouncy));
+
+        var sawOvershoot = false;
+        for (var i = 0; i < 200 && !animation.Completed; i++)
+        {
+            Frames.Advance(16);
+            Tick();
+            if (!animation.Completed && image.TransitionProgress > 1)
+            {
+                sawOvershoot = true;
+                Assert.NotNull(image.Outgoing);
+            }
+        }
+
+        Assert.True(sawOvershoot, "spring transition never overshot 1");
+        Assert.True(animation.Completed);
+        Assert.Null(image.Outgoing);
+        Assert.All(Pixels(image), pixel => AssertNear(Colors.Blue, pixel, 3));
+    }
+
+    [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void AnInterruptionStartsFromTheCompositeOnScreenAndEndsOnTheNewSource(bool viaSource)
@@ -236,6 +261,44 @@ public sealed class ImageTransitionTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void CancelingOrMutedCompletionReleasesOutgoingAndDrawsNewSourceAlone()
+    {
+        var (canceledImage, canceledAnimation) = RedToBlue(ImageTransitionKind.Crossfade);
+        Frames.Advance(50, 10);
+        Tick();
+        Assert.NotNull(canceledImage.Outgoing);
+
+        canceledAnimation.Cancel();
+        Tick();
+
+        Assert.Null(canceledImage.Outgoing);
+        Assert.All(Pixels(canceledImage), pixel => AssertNear(Colors.Blue, pixel, 3));
+
+        var (removedImage, _) = RedToBlue(ImageTransitionKind.Crossfade);
+        Frames.Advance(50, 10);
+        Tick();
+        Assert.NotNull(removedImage.Outgoing);
+
+        Presto.Remove(removedImage);
+        Tick();
+
+        Assert.Null(removedImage.Outgoing);
+        Assert.All(Pixels(removedImage), pixel => AssertNear(Colors.Blue, pixel, 3));
+
+        var (mutedImage, mutedAnimation) = RedToBlue(ImageTransitionKind.Crossfade);
+        Frames.Advance(50, 10);
+        Tick();
+        Assert.NotNull(mutedImage.Outgoing);
+
+        mutedAnimation.Complete(muteCallbacks: true);
+        Tick();
+
+        Assert.Null(mutedImage.Outgoing);
+        Assert.Equal(1, mutedImage.TransitionProgress);
+        Assert.All(Pixels(mutedImage), pixel => AssertNear(Colors.Blue, pixel, 3));
+    }
+
+    [AvaloniaFact]
     public void TheSameSourceWithNoTransitionRunningChangesNothingButStillRunsTheTiming()
     {
         var image = Place(new FilteredImage { Source = Solid(Colors.Red), Stretch = Stretch.Fill, Width = 60, Height = 60 });
@@ -267,7 +330,7 @@ public sealed class ImageTransitionTests : CompositorTestBase
         Assert.All(Pixels(image), pixel => AssertNear(Colors.Blue, pixel, 3));
     }
 
-    [Theory]
+    [AvaloniaTheory]
     [InlineData("3")]
     [InlineData("1 800")]
     [InlineData("Swirl")]

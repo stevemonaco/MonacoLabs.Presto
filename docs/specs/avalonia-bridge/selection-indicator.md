@@ -19,6 +19,7 @@ depends:
   - CORE-BUILDER
   - CORE-SPRING
   - CORE-REDUCED
+  - BRIDGE-INIT
   - BRIDGE-TOKENS
 ---
 
@@ -38,6 +39,8 @@ One indicator per list, a pill behind the selected item (`Fill`) or a bar along 
   - Tests: `SelectionIndicatorTests.ReplacingTheTemplateSwapsTheIndicatorAndANullTemplateOrBuildLeavesNone`
 - **BRIDGE-SELECTION-003** (inherited) — While in design mode, setting `Indicator` shall do nothing.
   - Tests: `SelectionIndicatorTests.InDesignModeSettingTheIndicatorDoesNothing`
+- **BRIDGE-SELECTION-035** — When `Indicator` is set to a template that builds an indicator outside design mode, `Selection` shall ensure the bridge is initialized (`PrestoAvalonia.EnsureInitialized`, BRIDGE-INIT) before attaching its tracker.
+  - Tests: `SelectionIndicatorTests.SelectionInitializesBridgeOnFirstUse`, `SelectionIndicatorTests.InDesignModeSettingTheIndicatorDoesNothing`
 - **BRIDGE-SELECTION-004** — The indicator shall be a visual and logical child of the list's `ItemsPresenter`, inserted behind the items panel, and shall not be hit-testable.
   - Tests: `SelectionIndicatorTests.TheIndicatorLivesInThePresenterBehindThePanelAndIsNotHitTestable`
 - **BRIDGE-SELECTION-005** — When the list's presenter is replaced or rebuilds its panel and drops the indicator, the indicator shall be re-inserted on the next `LayoutUpdated`.
@@ -155,6 +158,7 @@ One indicator per list, a pill behind the selected item (`Fill`) or a bar along 
 - **`Stretch` follows Material's elastic tab indicator.** The leading edge runs ahead and the trailing edge follows on the elastic interpolator. Reason: not recorded. Rejected: the earlier two-step reach-and-contract stretch.
 - **`Motion` takes timing and ease only, validated where it is set.** A builder with any property, the layout parser's ease-only `X`, `Y` and `Scale` included, or any other setting throws `NotSupportedException` when assigned; the default glide reads the current `Recipes.Tokens`, so a replaced token set changes it. Reason: the glide has no per-axis eases to give those properties, so accepting and ignoring them hid the mistake, and an exception from the `SelectionChanged` handler points nowhere near it. `Animate.Layout` and `Connected` keep their per-axis eases.
 - **The clip check is the far corner, with 0.5 DIP tolerance.** The indicator hides only when the container's right or bottom corner lies more than 0.5 DIP outside a clipping ancestor below the presenter. Reason: a folding section clips from its far edge, which is what the check exists for, and the tolerance absorbs layout rounding; a container clipped at its near edge still shows the indicator.
+- **`Selection.Indicator` self-initializes the bridge.** When `HandleIndicatorChanged` builds an indicator outside design mode, it calls `PrestoAvalonia.EnsureInitialized()` before attaching the tracker. Reason: `Selection` drives glides through `Presto.Animate`, so attaching `Selection.Indicator` before `UsePresto()` otherwise lacks the bridge frame source and hooks.
 
 ## Non-goals
 

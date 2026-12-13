@@ -77,14 +77,14 @@ depends:
   - Tests: `ValuesTests.NumberTypeValuesFromNumbersAndStrings`
 - **CORE-VALUES-012** — When the raw value is a string that converts to a number by JavaScript unary `+` rules (invariant culture, exponents allowed, whitespace-only as 0), the parser shall produce that number.
   - Tests: `ValuesTests.NumberTypeValuesFromNumbersAndStrings`, `ValuesTests.NumberTypeTweenValuesFromNumbersAndStrings`
-- **CORE-VALUES-013** — When a non-numeric string's second character is `=`, the parser shall take its first character as the relative operator and parse the rest of the string.
-  - Tests: `ValuesTests.RelativeValueOperators`
+- **CORE-VALUES-013** — When a non-numeric string starts with `+=`, `-=` or `*=`, the parser shall take its first character as the relative operator and parse the rest of the string; other `x=` prefixes shall not be treated as relative operators.
+  - Tests: `ValuesTests.RelativeValueOperators`, `ValuesTests.NonOperatorEqualsStringIsNotTreatedAsRelativeMultiply`
 - **CORE-VALUES-014** — When the (operator-stripped) string has no space and is a number immediately followed by letters or `%`, the parser shall produce a `Unit` value with that number and unit, keeping the unit's case.
   - Tests: `ValuesTests.UnitTypeValues`, `ValuesTests.UnitParsingShouldMatch`, `ValuesTests.UnitParsingShouldNotMatch`
 - **CORE-VALUES-015** — When a relative string has no unit, the parser shall produce a `Number` value from the rest of the string, NaN when it does not parse.
   - Tests: `ValuesTests.RelativeValueOperators`
-- **CORE-VALUES-016** — When an absolute string is a color by `ValueParser.IsColor` (a hex color, or one starting with `rgb` or `hsl` that ends in `)` or is not followed by more values), the parser shall produce a `Color` value with the four channels CORE-COLORS parses.
-  - Tests: `ValuesTests.ColorTypeValues`, `ColorsTests.BoxShadowShouldNotBeParsedAsColorValue`
+- **CORE-VALUES-016** — When an absolute string is a color by `ValueParser.IsColor` (a hex color, or one starting case-insensitively with `rgb(`, `rgba(`, `hsl(` or `hsla(` whose single closing `)` is its last character), the parser shall produce a `Color` value with the four channels CORE-COLORS parses.
+  - Tests: `ValuesTests.ColorTypeValues`, `ColorsTests.BoxShadowShouldNotBeParsedAsColorValue`, `ValuesTests.NonOperatorEqualsStringIsNotTreatedAsRelativeMultiply`
 - **CORE-VALUES-017** — Otherwise the parser shall produce a `Complex` value: every embedded number in `Numbers` and the text between them in `Strings`, which has one more entry than `Numbers`.
   - Tests: `ValuesTests.ComplexWhiteSpaceValues`, `ValuesTests.ComplexMixedTypeValues`, `ValuesTests.ComplexCssFilterValues`
 - **CORE-VALUES-018** — When a complex string has no numbers, the parser shall produce empty `Numbers` and the whole string as the single entry of `Strings`.
@@ -182,11 +182,11 @@ depends:
 
 ## Edge cases
 
-- Any character before `=` in the second position is taken as an operator (`"a=5"` multiplies, since every operator other than `+` and `-` multiplies); kept from upstream.
+- Only `+=`, `-=` and `*=` are relative operators; strings like `"a=5"` or `"x=10px"` decompose as complex values.
 - `"+="` with nothing after it is the relative number 0.
 - Strings that .NET cannot parse but JavaScript can (`"0x10"`) are not numbers here; they decompose as complex values.
 - A `"rgb(...)"` or `"hsl(...)"` string that `IsColor` accepts but `PrestoColor` cannot parse throws `FormatException` when decomposed (CORE-COLORS).
-- Only lower-case `rgb`/`hsl` prefixes count as colors; `"RGB(1,2,3)"` is a complex value.
+- Color detection in `IsColor` is case-insensitive on `rgb(`, `rgba(`, `hsl(` and `hsla(` and requires the first `)` to be the final character, so bare `"rgb"`, `"rgb-mode"` and `"rgb(255, 0, 0) foo"` decompose as complex values while `"RGB(255, 0, 0)"` is a color.
 - A unit string containing a space (`"42px "`) is not a unit value; it is a complex value.
 - A unit value written to a numeric member writes the number alone, dropping the unit (CORE-TARGETS).
 
@@ -206,6 +206,7 @@ depends:
 ## Provenance
 
 - A complex string's exponents keep every digit, where upstream's pattern reads one (see "Complex exponents keep every digit").
+- Relative operators are restricted to `+=`, `-=` and `*=`, and `IsColor` requires a case-insensitive parenthesized `rgb`/`rgba`/`hsl`/`hsla` call with no trailing text, where upstream matched any `x=` prefix and any lowercase `rgb`/`hsl` prefix without trailing numbers (see "Relative operators and color detection reject false positives").
 - Units other than `deg`, `rad` and `turn` are adopted 1:1 rather than measured against a DOM clone; there is no layout to measure.
 - Upstream converts from any angle unit (yielding NaN for a non-angle target) and leaves the value's type unchanged through a no-op comparison; here only angle-to-angle pairs are scaled and the value always becomes a `Unit` value.
 - No CSS variable (`var(--x)`) resolution.
@@ -216,6 +217,7 @@ depends:
 ## Decisions
 
 - **Complex exponents keep every digit.** The complex-string number pattern reads `e[-+]?\d+`, as the unit pattern already does. Reason: upstream's single digit, with the full pattern commented out beside it, split `"1e10"` into `1e1` and `0`, so a path or shadow written with an exponent animated the wrong numbers and changed shape. Rejected: upstream's single digit.
+- **Relative operators and color detection reject false positives.** `Decompose` recognizes only `+=`, `-=` and `*=` as relative operators, and `IsColor` matches hex strings or case-insensitive `rgb(`/`rgba(`/`hsl(`/`hsla(` calls whose first `)` is the last character. Reason: upstream treated `"a=5"` as a relative multiply and bare `"rgb-mode"` or `"rgb(255, 0, 0) foo"` as colors that then threw or mis-parsed, while rejecting uppercase CSS colors like `"RGB(255, 0, 0)"`; keeping malformed parenthesized calls like `"rgb(red, 0, 0)"` in `IsColor` preserves the fail-fast `FormatException` (CORE-COLORS). Rejected: upstream's `str[1] === '='` check and `validRgbHslRgx` heuristic.
 - **`TweenValue` is a small struct holding the raw value.** It converts implicitly from numbers, strings, `TweenParams`, `FunctionValue` and the other value types, takes any other object through `Of`, and is decoded by the target adapter against the property's current value. Reason: a property value of any accepted shape is then written as a literal in the params initializer, and only the adapter knows the property's type to decode it against.
 - **No implicit conversion from `object`.** An arbitrary object, such as a bridge-typed color or thickness, goes through `TweenValue.Of`. Reason: C# forbids a user-defined conversion from `object`, and `Of` also normalizes the numeric types. Rejected: the original design's implicit conversion from any object.
 - **A refresh keeps the tween's unit for a unitless end.** A refreshed to value without a unit lands in the unit the tween was built with, and the from value is converted into it before a relative to value applies. Reason: kept from upstream `refresh()` and pinned by the ported `ControlsTests.RefreshAnAnimationWithFromToUnitConversionAndRelativeOperator`; the build would instead give the end the from value's unit. Rejected: reconciling a refresh exactly as a fresh build.

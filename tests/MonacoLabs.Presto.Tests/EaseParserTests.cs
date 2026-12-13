@@ -194,9 +194,17 @@ public sealed class EaseParserTests
     [InlineData("wiggle(0)")]
     [InlineData("rough(0)")]
     [InlineData("expoScale(1, 1)")]
-    public void FactoryRangeErrorsPropagate(string ease)
-    {
+    public void FactoryRangeErrorsPropagate(string ease) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => EaseParser.Parse(ease));
-        Assert.Throws<ArgumentOutOfRangeException>(() => EaseParser.TryParse(ease, out _));
+
+    [Theory]
+    [InlineData("wiggle(0)")]
+    [InlineData("rough(0)")]
+    [InlineData("expoScale(1, 1)")]
+    [InlineData("fromPath(M0,0 L0,1)")]
+    public void TryParseReturnsFalseForInvalidEaseArguments(string ease)
+    {
+        Assert.False(EaseParser.TryParse(ease, out var result));
+        Assert.Null(result);
     }
 }

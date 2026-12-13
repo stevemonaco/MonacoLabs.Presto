@@ -13,16 +13,16 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
     [GeneratedRegex(@"(^#([\da-f]{3}){1,2}$)|(^#([\da-f]{4}){1,2}$)", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
     private static partial Regex HexTest();
 
-    [GeneratedRegex(@"rgb\(\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*\)", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^rgb\(\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
     private static partial Regex RgbExec();
 
-    [GeneratedRegex(@"rgba\(\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(-?\d*\.?\d+%?)\s*\)", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^rgba\(\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(-?\d*\.?\d+%?)\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
     private static partial Regex RgbaExec();
 
-    [GeneratedRegex(@"hsl\(\s*(-?\d+|-?\d*.\d+)\s*,\s*(-?\d+|-?\d*.\d+)%\s*,\s*(-?\d+|-?\d*.\d+)%\s*\)", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^hsl\(\s*(-?\d+|-?\d*\.\d+)\s*,\s*(-?\d+|-?\d*\.\d+)%\s*,\s*(-?\d+|-?\d*\.\d+)%\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
     private static partial Regex HslExec();
 
-    [GeneratedRegex(@"hsla\(\s*(-?\d+|-?\d*.\d+)\s*,\s*(-?\d+|-?\d*.\d+)%\s*,\s*(-?\d+|-?\d*.\d+)%\s*,\s*(-?\d+|-?\d*.\d+)\s*\)", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^hsla\(\s*(-?\d+|-?\d*\.\d+)\s*,\s*(-?\d+|-?\d*\.\d+)%\s*,\s*(-?\d+|-?\d*\.\d+)%\s*,\s*(-?\d+|-?\d*\.\d+)\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
     private static partial Regex HslaExec();
 
     internal static bool IsHex(string s) => HexTest().IsMatch(s);
@@ -35,13 +35,13 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
     /// <summary>Parses a color string, returning false for anything that is not one of the recognized hex, <c>rgb</c> or <c>hsl</c> forms.</summary>
     public static bool TryParse(string s, out PrestoColor color)
     {
-        if (s.StartsWith("rgb", StringComparison.Ordinal)) return TryParseRgb(s, out color);
+        if (s.StartsWith("rgb", StringComparison.OrdinalIgnoreCase)) return TryParseRgb(s, out color);
         if (IsHex(s))
         {
             color = ParseHex(s);
             return true;
         }
-        if (s.StartsWith("hsl", StringComparison.Ordinal)) return TryParseHsl(s, out color);
+        if (s.StartsWith("hsl", StringComparison.OrdinalIgnoreCase)) return TryParseHsl(s, out color);
         color = default;
         return false;
     }
@@ -207,7 +207,7 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
             color = default;
             return false;
         }
-        var h = Num(m.Groups[1]) / 360;
+        var h = ((Num(m.Groups[1]) / 360) % 1 + 1) % 1;
         var sat = Num(m.Groups[2]) / 100;
         var l = Num(m.Groups[3]) / 100;
         var a = m.Groups[4].Success ? Num(m.Groups[4]) : 1;

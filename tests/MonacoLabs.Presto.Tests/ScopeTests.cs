@@ -190,8 +190,10 @@ public sealed class ScopeTests : EngineTestBase
         Assert.Equal(0, target.X);
     }
 
-    [Fact]
-    public void AReusedPrunedNestedScopeIsRevertedByItsParent()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AReusedPrunedNestedScopeIsRevertedByItsParent(bool keepTime)
     {
         var target = new StyleTarget();
         var parent = Presto.CreateScope();
@@ -204,7 +206,8 @@ public sealed class ScopeTests : EngineTestBase
         });
         Assert.Equal(31, parent.RevertibleCount);
 
-        nested.Add(_ => Presto.Animate(target, new() { ["X"] = 100, Duration = 100 }));
+        if (keepTime) nested.KeepTime(_ => Presto.Animate(target, new() { ["X"] = 100, Duration = 100 }));
+        else nested.Add(_ => Presto.Animate(target, new() { ["X"] = 100, Duration = 100 }));
         Frames.Advance(200, 16);
         Assert.Equal(100, target.X);
         Assert.Equal(32, parent.RevertibleCount);
@@ -456,32 +459,73 @@ public sealed class ScopeTests : EngineTestBase
     }
 
     [Fact]
-    public void RegistrationsAfterAddOnceSurviveRefreshUntilTheNextAdd()
+    public void AnimationsAfterAddOnceAreRevertedOnRefresh()
     {
+        var target = new StyleTarget();
         var scope = Presto.CreateScope();
-        scope.AddOnce(_ => { });
-        var once = scope.Execute(_ => Presto.CreateTimer(new() { Duration = 100 }));
-        scope.Add(_ => { });
-        var refreshed = scope.Execute(_ => Presto.CreateTimer(new() { Duration = 100 }));
+        Timer? insideOnce = null;
+        Timer? nestedAddTimer = null;
+        Timer? afterNestedAdd = null;
+        Timer? afterOnceInAdd = null;
+
+        scope.Add(inner =>
+        {
+            inner.AddOnce(onceScope =>
+            {
+                insideOnce = Presto.Animate(target, new() { ["X"] = 100, Duration = 100 });
+                onceScope.Add(_ => nestedAddTimer = Presto.CreateTimer(new() { Duration = 100 }));
+                afterNestedAdd = Presto.CreateTimer(new() { Duration = 100 });
+            });
+            afterOnceInAdd = Presto.Animate(target, new() { ["Y"] = 50, Duration = 100 });
+        });
+        var afterTopLevelOnce = scope.Execute(_ => Presto.CreateTimer(new() { Duration = 100 }));
+        var firstNested = nestedAddTimer!;
+        var firstAfterOnce = afterOnceInAdd!;
 
         scope.Refresh();
 
-        Assert.False(once.Canceled);
-        Assert.True(refreshed.Canceled);
+        Assert.False(insideOnce!.Canceled);
+        Assert.False(afterNestedAdd!.Canceled);
+        Assert.True(firstNested.Canceled);
+        Assert.True(firstAfterOnce.Canceled);
+        Assert.True(afterTopLevelOnce.Canceled);
+
         scope.Revert();
-        Assert.True(once.Canceled);
+        Assert.True(insideOnce.Canceled);
+        Assert.True(afterNestedAdd.Canceled);
+
+        // Refresh invoked while _once is true still registers regular constructors into _revertibles.
+        var refreshDuringOnce = Presto.CreateScope();
+        Timer? refreshedTimer = null;
+        refreshDuringOnce.Add(_ => refreshedTimer = Presto.CreateTimer(new() { Duration = 100 }));
+        refreshDuringOnce.AddOnce(s => s.Refresh());
+        var createdDuringOnceRefresh = refreshedTimer!;
+
+        refreshDuringOnce.Refresh();
+
+        Assert.True(createdDuringOnceRefresh.Canceled);
     }
 
     [Fact]
-    public void RegistrationsAfterKeepTimeSurviveRefresh()
+    public void KeepTimeRestoresOnceAndRunsInsideExecute()
     {
-        var scope = Presto.CreateScope();
-        scope.KeepTime(_ => Presto.CreateTimer(new() { Duration = 100 }));
-        var once = scope.Execute(_ => Presto.CreateTimer(new() { Duration = 100 }));
+        var scope = Presto.CreateScope(new() { Defaults = defaults => defaults.Duration = 500 });
+        var first = scope.KeepTime(_ => Presto.Animate(new StyleTarget(), new() { ["X"] = 100 }));
+        var afterKeepTime = scope.Execute(_ => Presto.CreateTimer(new() { Duration = 100 }));
 
         scope.Refresh();
 
-        Assert.False(once.Canceled);
+        Assert.True(afterKeepTime.Canceled);
+        Assert.False(first.Canceled);
+
+        // Repeat KeepTime pass runs its stored wrapper inside Execute, keeping scope defaults and registration.
+        var second = scope.KeepTime(_ => Presto.Animate(new StyleTarget(), new() { ["X"] = 200 }));
+        Assert.NotSame(first, second);
+        Assert.True(first.Canceled);
+        Assert.Equal(500, second.Duration);
+
+        scope.Revert();
+        Assert.True(second.Canceled);
     }
 
     [Fact]

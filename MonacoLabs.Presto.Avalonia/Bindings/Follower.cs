@@ -42,6 +42,7 @@ internal sealed class Follower : INotifyPropertyChanged, IDisposable
     /// <param name="initial">The property's value before the binding, which the first value eases from when <see cref="FollowParams.AnimateInitial"/> is set.</param>
     public Follower(Type type, FollowParams parameters, object? initial)
     {
+        PrestoAvalonia.EnsureInitialized();
         _type = type;
         _parameters = parameters;
         _timing = FollowTiming.Resolve(parameters, reduced: false);

@@ -44,10 +44,10 @@ depends:
   - Tests: `ColorsTests.ConvertsFromToColorPairs`, `ColorsTests.AnimatesATypedColorMemberToTheParsedChannels`
 - **CORE-COLORS-002** — When a hex color carries alpha, the parser shall take it as the byte over 255, rounded to 3 decimals; otherwise alpha shall be 1.
   - Tests: `ColorsTests.ConvertsFromToColorPairs`
-- **CORE-COLORS-003** — When the string starts with `rgb`, the parser shall read `rgb(r, g, b)` with alpha 1 or `rgba(r, g, b, a)`, each channel a non-negative decimal or a percentage of 255 and alpha a decimal or a percentage of 1, whitespace allowed around each.
-  - Tests: `ColorsTests.ConvertsFromToColorPairs`, `ColorsTests.AnimatesATypedColorMemberToTheParsedChannels`, `ColorsTests.ParsesDecimalAndPercentageRgbChannels`
-- **CORE-COLORS-004** — When the string starts with `hsl`, the parser shall read `hsl(h, s%, l%)` or `hsla(h, s%, l%, a)` and convert it to RGB channels rounded to integers.
-  - Tests: `ColorsTests.ConvertsFromToColorPairs`, `ColorsTests.AnimatesATypedColorMemberToTheParsedChannels`
+- **CORE-COLORS-003** — When the whole string matches `rgb(r, g, b)` (alpha 1) or `rgba(r, g, b, a)` in either case, the parser shall read each channel as a non-negative decimal or a percentage of 255 and alpha as a decimal or a percentage of 1, whitespace allowed around each, rejecting leading or trailing text.
+  - Tests: `ColorsTests.ConvertsFromToColorPairs`, `ColorsTests.AnimatesATypedColorMemberToTheParsedChannels`, `ColorsTests.ParsesDecimalAndPercentageRgbChannels`, `ColorsTests.ColorParsingRejectsMalformedHslAndWrapsLargeHues`
+- **CORE-COLORS-004** — When the whole string matches `hsl(h, s%, l%)` or `hsla(h, s%, l%, a)` in either case with decimal numbers (an actual decimal point), the parser shall wrap `h` modulo 360° and convert it to RGB channels rounded to integers, rejecting leading or trailing text.
+  - Tests: `ColorsTests.ConvertsFromToColorPairs`, `ColorsTests.AnimatesATypedColorMemberToTheParsedChannels`, `ColorsTests.ColorParsingRejectsMalformedHslAndWrapsLargeHues`
 - **CORE-COLORS-005** — When an `hsl` color's saturation is 0, the parser shall set R, G and B to the lightness times 255, rounded to an integer.
   - Tests: `ColorsTests.AchromaticHslScalesToByteChannels`
 - **CORE-COLORS-006** — When the string is none of these forms, `TryParse` shall return false and `Parse` shall throw `FormatException`, so a tween to a string `ValueParser.IsColor` accepts but the parser does not fails when it is created.
@@ -153,7 +153,8 @@ depends:
 ## Edge cases
 
 - Decimal and percentage `rgb` channels may be mixed in one color and are neither clamped nor rounded, so `"rgb(300, 0, 0)"` parses to R 300.
-- The `rgb` and `hsl` prefixes are matched case-sensitively, while the patterns after them are case-insensitive and unanchored, so trailing text after a well-formed color is ignored by `Parse`.
+- The `rgb`, `rgba`, `hsl` and `hsla` forms are matched case-insensitively across the whole string, so leading or trailing text fails `TryParse` and throws `FormatException` in `Parse`.
+- Arbitrary positive and negative HSL hue angles (such as `720` or `-120`) wrap modulo 360° before conversion.
 - `rgb(r, g, b, a)` (four values without `rgba`) does not parse.
 - Interpolated alpha below 0 from an overshooting ease is written as is; only `Mix` clamps alpha.
 - `FromOklab`/`FromOklch` do not clamp `alpha`.
@@ -178,7 +179,7 @@ depends:
 
 ## Decisions
 
-- **Color strings parse as CSS does, or throw.** `rgb` channels accept decimals and percentages, achromatic `hsl` scales to 0–255 like the chromatic branch, and `Parse` throws `FormatException` on anything else. Reason: CSS accepts these forms, and upstream's achromatic branch is a bug that renders grays near black; a silent opaque black hid typos until they showed on screen. Rejected: upstream parity on either (it throws a `TypeError` on the `rgb` forms and keeps the unscaled grays); returning opaque black.
+- **Color strings parse as CSS does, or throw.** `rgb`/`hsl` forms match case-insensitively across the whole string with escaped decimal points, `rgb` channels accept decimals and percentages, HSL hues wrap modulo 360°, achromatic `hsl` scales to 0–255 like the chromatic branch, and `Parse` throws `FormatException` on anything else. Reason: CSS accepts these forms and wraps arbitrary hue angles, while upstream's unescaped dot matched non-digits, unanchored patterns accepted trailing garbage, and achromatic grays stayed near black; a silent opaque black hid typos until they showed on screen. Rejected: upstream parity (throws `TypeError` on decimal/percentage `rgb`, accepts malformed HSL/trailing text, wraps hue by at most one turn, and keeps unscaled grays); returning opaque black.
 - **Colors interpolate with premultiplied alpha.** A color tween mixes RGB as `sqrt(lerp(a₀·c₀², a₁·c₁², p) / lerp(a₀, a₁, p))` with alpha linear, as CSS Color 4 does; equal alphas take the original expression, ends are exact and a lerped alpha of 0 or below falls back to the straight lerp. `Additive` composition and color slots inside complex values stay straight; `Mix` premultiplies the same way in every space (hue excluded). Reason: with straight alpha a fade from transparent shows the transparent color's RGB (transparent teal to gray flashed green); equal alphas stay bit-identical, so upstream tests and opaque tweens are unchanged. Rejected: anime.js's straight-alpha mix.
 - **The core parses colors.** `PrestoColor` parses `#rgb`, `#rrggbb(aa)`, `rgb(a)()` and `hsl(a)()`; typed structs decompose through their codec as complex values. Reason: color strings are part of the value syntax on every target, including plain objects with no UI framework to parse them; it also lets upstream `colors.test.js` run against the core.
 - **Color spaces are a utility, not a per-tween setting.** The CSS Color 4 math lives on `PrestoColor` (`Mix` in four spaces) and reaches tweens only as keyframes through CORE-KEYFRAMES's `Color` expander; tweens, the renderer, codecs, composition, `Animatable` and the compositor are unchanged, and gradients and shadows keep lerping color slots in plain sRGB. Reason: measured, the default premultiplied blend already matches OKLab lightness (midpoints within .01 L) and complementary pairs go gray in every straight-line space, so the real new capability is the hue path (OKLCH arcs, even-lightness sweeps), which keyframes express; existing tests and fixtures stay untouched. Rejected: a color space on every tween (per-tween space buffers, blending, `Animatable` retargets and codec color slots in the space), designed first and dropped once measured as buying little for its cost.

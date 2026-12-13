@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Metadata;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Gestures;
 
@@ -395,6 +396,7 @@ public class Sheet : Control, IGestureMember
     // A scroller that can still scroll the way the pointer moves keeps the drag, unless it opens the sheet further.
     private bool TakesFromScroller(double along)
     {
+        if (_stops.Length == 0) return false;
         if (_scroller is not { } scroller) return true;
         var (offset, end) = Horizontal
             ? (scroller.Offset.X, scroller.Extent.Width - scroller.Viewport.Width)
@@ -405,6 +407,11 @@ public class Sheet : Control, IGestureMember
 
     void IGestureMember.Won()
     {
+        if (_stops.Length == 0)
+        {
+            _pointer = null;
+            return;
+        }
         _dragging = true;
         foreach (var animation in Animator().Animations.Values) animation.Pause();
         Show(true);
@@ -434,10 +441,10 @@ public class Sheet : Control, IGestureMember
     // Cleared first: dropping the capture raises PointerCaptureLost, which would lift again.
     private void Drop()
     {
-        var pointer = _pointer!;
+        var pointer = _pointer;
         _pointer = null;
         _dragging = false;
-        if (ReferenceEquals(pointer.Captured, this)) pointer.Capture(null);
+        if (pointer is not null && ReferenceEquals(pointer.Captured, this)) pointer.Capture(null);
     }
 
     private static int CoerceDetentIndex(AvaloniaObject sheet, int index) =>
@@ -480,7 +487,7 @@ public class Sheet : Control, IGestureMember
         var anchored = IsOpen && Anchored;
         if (_held is { } held)
         {
-            if (!anchored && !_hiding)
+            if ((!anchored || !ReferenceEquals(Anchor, _heldAt)) && !_hiding)
             {
                 _hiding = true;
                 held.Hide();
@@ -525,11 +532,22 @@ public class Sheet : Control, IGestureMember
         var hiding = _hiding;
         ReleaseFlyout();
         if (!hiding) IsOpen = false;
-        _scrim.IsHitTestVisible = IsOpen;
+        _scrim.IsHitTestVisible = IsOpen && !Anchored;
         if (!IsOpen) return;
         if (Anchored)
         {
-            Present();
+            // Avalonia clears Flyout.Target after raising Closed, so reopening waits until Hide finishes.
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!this.IsAttachedToVisualTree() || !IsOpen) return;
+                if (Anchored) Present();
+                else
+                {
+                    _scrim.IsHitTestVisible = true;
+                    _stops = [];
+                    InvalidateMeasure();
+                }
+            });
             return;
         }
         // Cleared so the next arrange lands the panel open at once.

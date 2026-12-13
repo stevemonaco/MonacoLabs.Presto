@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Core;
 
@@ -39,6 +40,7 @@ public sealed class Transformable : IRevertible, IReleasable
     private Vector _rest;
     private double _restScale;
     private double _restRotation;
+    private TopLevel? _pendingRoot;
     private bool _reverted;
 
     internal Transformable(Control target, TransformableParams parameters)
@@ -150,6 +152,7 @@ public sealed class Transformable : IRevertible, IReleasable
     public Transformable Enable()
     {
         if (_enabled) return this;
+        if (_reverted) GestureOwners.Claim(_target, this);
         _enabled = true;
         _reverted = false;
         _trigger.PointerPressed += HandlePressed;
@@ -245,6 +248,7 @@ public sealed class Transformable : IRevertible, IReleasable
 
     private void Grab(Visual parent)
     {
+        UnwatchPending();
         Stop();
         IsManipulating = true;
         for (var i = 0; i < _count; i++) _pointers[i]!.Capture(_trigger);
@@ -294,9 +298,11 @@ public sealed class Transformable : IRevertible, IReleasable
     private void HandlePressed(object? sender, PointerPressedEventArgs e)
     {
         var pointer = e.Pointer;
-        if (_count == 2 || _target.GetVisualParent() is not { } parent) return;
+        if (_count == 2 || IndexOf(pointer) >= 0 || _target.GetVisualParent() is not { } parent) return;
         if (pointer.Type == PointerType.Mouse && (_count != 0 || !e.GetCurrentPoint(null).Properties.IsLeftButtonPressed)) return;
         if (_count == 1 && _pointers[0]!.Type == PointerType.Mouse) return;
+        var canGrab = _count == 1 || (_parameters.Pan && (_settling || _parameters.PanAtRest || Scale > _parameters.MinScale));
+        if (!canGrab && pointer.Type == PointerType.Mouse) return;
         _pointers[_count] = pointer;
         _positions[_count] = e.GetPosition(parent);
         _count++;
@@ -305,16 +311,31 @@ public sealed class Transformable : IRevertible, IReleasable
             pointer.Capture(_trigger);
             ResetVelocity();
         }
-        else if (_count == 2 || (_parameters.Pan && (_settling || _parameters.PanAtRest || Scale > _parameters.MinScale)))
+        else if (canGrab)
         {
             Grab(parent);
         }
         else
         {
+            WatchPending();
             return;
         }
         e.Handled = true;
         e.PreventGestureRecognition();
+    }
+
+    private void WatchPending()
+    {
+        if (TopLevel.GetTopLevel(_trigger) is not { } root) return;
+        _pendingRoot = root;
+        root.AddHandler(InputElement.PointerReleasedEvent, HandleReleased, handledEventsToo: true);
+    }
+
+    private void UnwatchPending()
+    {
+        if (_pendingRoot is not { } root) return;
+        _pendingRoot = null;
+        root.RemoveHandler(InputElement.PointerReleasedEvent, HandleReleased);
     }
 
     private void HandleMoved(object? sender, PointerEventArgs e)
@@ -389,6 +410,7 @@ public sealed class Transformable : IRevertible, IReleasable
         _pointers[index] = _pointers[_count];
         _positions[index] = _positions[_count];
         _pointers[_count] = null;
+        if (_count == 0) UnwatchPending();
         if (!IsManipulating) return;
         if (ReferenceEquals(pointer.Captured, _trigger)) pointer.Capture(null);
         if (_count > 0)

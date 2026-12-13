@@ -168,8 +168,8 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
 
 - **BRIDGE-SCROLLOBSERVER-047** — When `Snap` is set, every offset change the snap did not write shall cancel a running snap and restart the wait, and the snap shall start once the offset has not changed for `Delay` (default 150 ms × `Globals.TimeScale`).
   - Tests: `ScrollSnapTests.AnIncrementSnapEasesToTheNearestStepOnceSettledLandsExactlyAndLetsTheEngineIdle`, `ScrollSnapTests.AUserScrollMidSnapStopsItAndANewSnapStartsFromThereOnceSettled`
-- **BRIDGE-SCROLLOBSERVER-048** — The snap shall not start while a pointer is pressed on the scroller, scrollbars included, and the pointer's release shall restart the wait.
-  - Tests: `ScrollSnapTests.TheSnapWaitsWhileAPointerIsPressedOnTheScroller`
+- **BRIDGE-SCROLLOBSERVER-048** — The snap shall not start while any pointer pressed on the scroller (scrollbars included) remains down; releasing the last pressed pointer, even outside the scroller, shall clear the pressed state and restart the snap wait.
+  - Tests: `ScrollSnapTests.TheSnapWaitsWhileAPointerIsPressedOnTheScroller`, `ScrollSnapTests.ScrollContainerPointerDownDoesNotStickWhenReleasedOutside`
 - **BRIDGE-SCROLLOBSERVER-049** — The snap shall not start while the offset lies outside `[OffsetStart, OffsetEnd]`, while `Distance` is 0, or while a `"ScrollX"`/`"ScrollY"` tween holds the observer's axis (see BRIDGE-SCROLL).
   - Tests: `ScrollSnapTests.NothingSnapsOutsideTheThresholds`, `ScrollToTests.ASnapWaitsForTheScrollToAndSnapsAfterItsDelayOnceItEnds`
 - **BRIDGE-SCROLLOBSERVER-050** — The snap target shall be `OffsetStart + map(progress) × Distance` clamped to the scrollable range, with progress taken from the unrounded offset; a double maps to its nearest multiple, a function or `ChainedUtil` to what it returns.
@@ -201,6 +201,10 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
   - Tests: `ScrollObserverTests.ReattachingResumesAndReportsTheCrossingTheNewPositionImpliesWithNoCallbackAtTheDetach`, `ScrollObserverTests.ReattachingUnderAnotherScrollViewerWatchesTheNewOne`, `ScrollPinTests.DetachingRestoresTheTransformAndMarginAndReturningPinsAgain`, `ScrollObserverTests.RevertWhileSuspendedEndsTheObserverAndALaterLoadDoesNothing`
 - **BRIDGE-SCROLLOBSERVER-064** — A target detached for good shall be collectable with its suspended observer and its linked object.
   - Tests: `ScrollObserverTests.ATargetDetachedForGoodIsCollectedWithItsObserverAndLinkedAnimation`
+- **BRIDGE-SCROLLOBSERVER-065** — While notifying scroll values, parallax elements or edge cues of an offset, viewport or extent change, removing or detaching an entry from inside its notification shall not throw and shall continue notifying the remaining entries.
+  - Tests: `ScrollObserverTests.MutatingScrollContainerListsDuringUpdatesDoesNotThrow`
+- **BRIDGE-SCROLLOBSERVER-066** — Removing a scroll value that is no longer registered on the container shall be a no-op rather than throw.
+  - Tests: `ScrollObserverTests.RemoveValueIsIdempotentOnMissingValues`
 
 ### Defaults
 
@@ -220,7 +224,8 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
 
 - A target created during the layout pass of the frame the observer resolves in waits for `Loaded` (007).
 - Completing the container's resize ticker before the observer resolves does not throw (`ScrollObserverTests.CompletingTheResizeTickerBeforeTheObserverResolvesDoesNotThrow`).
-- An observer can revert itself from inside a callback; the container's loop re-reads its list, so no observer is skipped or run twice.
+- An observer can revert itself from inside a callback; the container's loop re-reads its list, so no observer is skipped or run twice. Scroll value, parallax and edge-cue loops use the same index-safe traversal (065), and removing an unregistered scroll value is a no-op (066).
+- A non-capturing pointer pressed inside the scroller and released outside it still clears `PointerDown` via the `TopLevel` release/capture-loss handlers and restarts the snap wait (048).
 - Thresholds that cross give `Distance` 0, so `Progress` is 0 and no snap runs.
 - Linking a `Timeline` that has no children yet throws from `Link` (008), since its first control is read then.
 - A suspended target loaded again outside any `ScrollViewer`, with no `Container` set, throws from its `Loaded` (008, 063).
@@ -267,6 +272,8 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
 - **A detached observer suspends rather than reverts.** On its target's detach it leaves its container, lifts its pin and spacer, cancels its snap and clears `Ready` and `Container`. Reason: detaches are often brief (a reparent, a page host swapping views), and BRIDGE-HELPERS already chose pause-and-resume over revert for animations for this reason; suspending also stops the per-frame cost and lets go of the scroller. Rejected: reverting on detach (irreversible on a brief detach, and it would break the link); keeping the observer in its container with an early return in `HandleScroll` (the container and scroller stay held, and a reparent into another scroller would watch the wrong one).
 - **Suspending runs no callbacks; resuming re-evaluates.** Reason: a detach is not a scroll, so an `OnLeave` there would misreport what the user did; on return the observer evaluates against the new position, so a crossing that really happened is reported once. Rejected: firing `OnLeave` on detach.
 - **The observer resumes on `Loaded`, not `AttachedToVisualTree`.** Reason: measuring needs layout, and first resolution already waits for `Loaded` (007) for the same reason. Rejected: resuming on `AttachedToVisualTree`, before the target has bounds.
+- **Pressed pointers are tracked per pointer and watched on the scroller's `TopLevel` while any remain down.** `ScrollContainer` keeps the set of pressed `IPointer`s, attaches `PointerReleased` and `PointerCaptureLost` handlers on `TopLevel` when the first pointer presses, and removes them when the last pointer releases or when the container reverts. Reason: a single boolean left `PointerDown` stuck whenever a non-capturing press inside the scroller released outside it, permanently blocking `ScrollSnap`, and multi-touch presses cleared it on the first finger's release; detaching the `TopLevel` handlers when no pointer is down avoids rooting the container on the window while idle. Rejected: keeping permanent `TopLevel` handlers; tracking only a boolean on the scroller.
+- **Scroll value, parallax and edge-cue updates iterate with index-safe loops.** Reason: disposing a `ScrollValue` or detaching a parallax or cue from inside its notification would otherwise throw `InvalidOperationException` on `foreach`, while snapshot arrays would allocate on every scroll frame. Rejected: `foreach` over the live list; copying the list to an array each update.
 
 ## Non-goals
 

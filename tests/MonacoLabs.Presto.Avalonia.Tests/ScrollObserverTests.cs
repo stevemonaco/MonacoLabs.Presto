@@ -852,4 +852,119 @@ public sealed class ScrollObserverTests : BridgeTestBase
         Assert.Equal(1000d, animation.CurrentTime);
         Assert.Equal(1d, target.Opacity, 3);
     }
+
+    [AvaloniaFact]
+    public void RemoveValueIsIdempotentOnMissingValues()
+    {
+        var (_, scroller, _) = Show();
+        var value = PrestoAvalonia.ScrollValue(scroller);
+        Assert.True(ScrollContainer.Containers.TryGetValue(scroller, out var container));
+
+        container!.RemoveValue(new MotionValue(Presto.Engine, [], 0));
+        container.RemoveValue(value);
+        container.RemoveValue(value);
+
+        Assert.False(ScrollContainer.Containers.TryGetValue(scroller, out _));
+    }
+
+    [AvaloniaFact]
+    public void MutatingScrollContainerListsDuringUpdatesDoesNotThrow()
+    {
+        var (window, scroller, target) = Show();
+        var cue1 = new Border();
+        var cue2 = new Border();
+        window.Content = null;
+        window.Content = new Panel { Children = { scroller, cue1, cue2 } };
+        Dispatcher.UIThread.RunJobs();
+
+        var scope = Presto.CreateScope();
+        MotionValue? v1 = null;
+        scope.Add(_ => v1 = PrestoAvalonia.ScrollValue(scroller));
+        var v2 = PrestoAvalonia.ScrollValue(scroller);
+        v1!.Changed += _ => { };
+
+        var p1 = target;
+        var p2 = (Border)Panel(scroller).Children[2];
+        Scroll.SetSpeed(p1, 0.5);
+        Scroll.SetSpeed(p2, 0.5);
+        Scroll.SetCueFor(cue1, scroller);
+        Scroll.SetCueFor(cue2, scroller);
+
+        // Let the engine idle so UpdateValues's first Assign wakes the frame source synchronously.
+        Frames.Advance(WakeWindow * 2, 16);
+        Assert.False(Presto.Engine.IsRunning);
+
+        var valuesMutated = false;
+        var parallaxUpdateMutated = false;
+        var parallaxMeasureMutated = false;
+        var cueMutated = false;
+
+        var originalFrames = Presto.Engine.FrameSource;
+        Presto.Engine.FrameSource = new StartCallbackFrameSource(originalFrames, () =>
+        {
+            if (valuesMutated) return;
+            valuesMutated = true;
+            scope.Revert();
+        });
+
+        var p1Translate = ((TransformGroup)p1.RenderTransform!).Children.OfType<TranslateTransform>().Single();
+        p1Translate.PropertyChanged += (_, _) =>
+        {
+            if (parallaxUpdateMutated) return;
+            parallaxUpdateMutated = true;
+            Scroll.SetSpeed(p1, 1);
+        };
+        cue1.PropertyChanged += (_, e) =>
+        {
+            if (cueMutated || e.Property != Visual.OpacityProperty) return;
+            cueMutated = true;
+            Scroll.SetCueFor(cue1, null);
+        };
+
+        try
+        {
+            scroller.Offset = new Vector(0, 250);
+            Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            Presto.Engine.FrameSource = originalFrames;
+        }
+
+        Assert.True(valuesMutated);
+        Assert.True(parallaxUpdateMutated);
+        Assert.True(cueMutated);
+        Assert.Equal(250d, v2.Value);
+        Assert.Equal(1d, cue2.Opacity);
+
+        // Viewport change triggers parallax.Measure() across _parallaxes; detaching mid-loop must not throw.
+        var p3 = (Border)Panel(scroller).Children[0];
+        Scroll.SetSpeed(p3, 0.5);
+        var p2Translate = ((TransformGroup)p2.RenderTransform!).Children.OfType<TranslateTransform>().Single();
+        p2Translate.PropertyChanged += (_, _) =>
+        {
+            if (parallaxMeasureMutated) return;
+            parallaxMeasureMutated = true;
+            Scroll.SetSpeed(p2, 1);
+        };
+
+        scroller.Height = 150;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(parallaxMeasureMutated);
+        Assert.NotNull(p3.RenderTransform);
+    }
+
+    private sealed class StartCallbackFrameSource(IFrameSource inner, Action onStart) : IFrameSource
+    {
+        public double Now => inner.Now;
+
+        public void Start(Action onFrame)
+        {
+            inner.Start(onFrame);
+            onStart();
+        }
+
+        public void Stop() => inner.Stop();
+    }
 }

@@ -83,6 +83,36 @@ public sealed class ScrollSnapTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void ScrollContainerPointerDownDoesNotStickWhenReleasedOutside()
+    {
+        var (window, scroller, target, _) = ScrollStage.Show();
+        var observer = Observe(new ScrollObserverParams { Target = target, Snap = .25 });
+
+        window.MouseDown(new Point(100, 100), MouseButton.Left);
+        Assert.True(observer.Container!.PointerDown);
+        window.MouseMove(new Point(250, 250));
+        window.MouseUp(new Point(250, 250), MouseButton.Left);
+        Assert.False(observer.Container.PointerDown);
+
+        ScrollStage.ScrollTo(scroller, 130);
+        Frames.Advance(SettleAndSnap, 16);
+        Assert.Equal(100, scroller.Offset.Y);
+
+        // Releasing outside while already scrolled also restarts the snap wait.
+        window.MouseDown(new Point(100, 100), MouseButton.Left);
+        ScrollStage.ScrollTo(scroller, 160);
+        Frames.Advance(SettleAndSnap, 16);
+        Assert.Equal(160, scroller.Offset.Y);
+
+        window.MouseMove(new Point(250, 250));
+        window.MouseUp(new Point(250, 250), MouseButton.Left);
+        Assert.False(observer.Container.PointerDown);
+
+        Frames.Advance(SettleAndSnap, 16);
+        Assert.Equal(175, scroller.Offset.Y);
+    }
+
+    [AvaloniaFact]
     public void AFunctionSnapLandsOnWhatTheFunctionReturns()
     {
         var (_, scroller, target, _) = ScrollStage.Show();

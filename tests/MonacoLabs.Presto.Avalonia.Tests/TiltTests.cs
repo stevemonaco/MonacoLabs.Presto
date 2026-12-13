@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Media;
 
 namespace MonacoLabs.Presto.Tests;
@@ -123,6 +124,24 @@ public sealed class TiltTests : BridgeTestBase
         Frames.Advance(2000, 16);
 
         Assert.Null(box.RenderTransform);
+    }
+
+    [AvaloniaFact]
+    public void TiltIgnoresPointerMoveOnZeroSizedControl()
+    {
+        var box = Box();
+        box.Width = 0;
+        box.Height = 0;
+        Tilt.SetEnabled(box, true);
+        var window = Show(box);
+
+        box.RaiseEvent(new PointerEventArgs(
+            InputElement.PointerMovedEvent, box, new Pointer(1, PointerType.Mouse, true), window,
+            new Point(0, 0), 0, new PointerPointProperties(), KeyModifiers.None));
+        Frames.Advance(2000, 16);
+
+        Assert.Equal(0, Value(box, "RotateX"));
+        Assert.Equal(0, Value(box, "RotateY"));
     }
 
     private static double Value(Visual visual, string property) => Convert.ToDouble(Presto.Get(visual, property, withUnit: false));

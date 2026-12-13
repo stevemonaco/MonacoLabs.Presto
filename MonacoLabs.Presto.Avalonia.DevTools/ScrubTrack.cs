@@ -91,7 +91,7 @@ internal sealed class ScrubTrack : Control
 
     public override void Render(DrawingContext context)
     {
-        if (_root is not { } root) return;
+        if (_root is not { } root || Bounds.Width <= 0) return;
         var (start, end) = Window(root);
         var scale = Bounds.Width / Math.Max(end - start, 1e-6);
         var height = Bounds.Height;
@@ -101,11 +101,14 @@ internal sealed class ScrubTrack : Control
 
         Span(s_delay, -root.Delay, 0, 0, BarHeight);
         var cycle = root.IterationDuration + root.LoopDelay;
-        for (var i = Math.Max(0, Math.Floor(start / cycle)); i < root.IterationCount && i * cycle < end; i++)
+        if (cycle > 0)
         {
-            var iteration = i * cycle;
-            Span(s_iteration, iteration, iteration + root.IterationDuration, 0, BarHeight);
-            if (root.LoopDelay > 0) Span(s_delay, iteration + root.IterationDuration, iteration + cycle, 0, BarHeight);
+            for (var i = Math.Max(0, Math.Floor(start / cycle)); i < root.IterationCount && i * cycle < end; i++)
+            {
+                var iteration = i * cycle;
+                Span(s_iteration, iteration, iteration + root.IterationDuration, 0, BarHeight);
+                if (root.LoopDelay > 0) Span(s_delay, iteration + root.IterationDuration, iteration + cycle, 0, BarHeight);
+            }
         }
 
         var origin = root.CurrentIteration * cycle;
@@ -140,6 +143,7 @@ internal sealed class ScrubTrack : Control
     private double TimeAt(double x)
     {
         var (start, end) = Window(_root!);
+        if (Bounds.Width <= 0) return start;
         return start + (Math.Clamp(x / Bounds.Width, 0, 1) * (end - start));
     }
 }

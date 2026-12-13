@@ -92,7 +92,11 @@ public static class Ripple
     {
         if (Design.IsDesignMode) return;
         control.GetValue(TrackerProperty)?.Release();
-        if (e.NewValue is true) control.SetValue(TrackerProperty, new Tracker(control));
+        if (e.NewValue is true)
+        {
+            PrestoAvalonia.EnsureInitialized();
+            control.SetValue(TrackerProperty, new Tracker(control));
+        }
         else control.ClearValue(TrackerProperty);
     }
 

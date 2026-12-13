@@ -142,6 +142,39 @@ public sealed class CompositionTests : EngineTestBase
     }
 
     [Fact]
+    public void DistinctAnimationsWithSameIdOverrideLoopedSiblings()
+    {
+        var target = new StyleTarget();
+        var first = Presto.Animate(target, new()
+        {
+            Id = "shared",
+            ["X"] = new TweenParams[]
+            {
+                new() { To = 50, Duration = 25 },
+                new() { To = 100, Duration = 25 },
+            },
+            Loop = 1,
+        });
+        var firstKeyframe = TestHelpers.GetTweenAtIndex(first, 0)!;
+        var secondKeyframe = TestHelpers.GetTweenAtIndex(first, 1)!;
+
+        Frames.Advance(60, 10);
+
+        var second = Presto.Animate(target, new()
+        {
+            Id = "shared",
+            ["X"] = 200,
+            Duration = 20,
+        });
+
+        Assert.Equal(first.Id, second.Id);
+        Assert.True(firstKeyframe._isOverridden);
+        Assert.True(secondKeyframe._isOverridden);
+        Assert.True(first.Canceled);
+        Assert.False(second.Canceled);
+    }
+
+    [Fact]
     public void AdditiveTweensShareOneLookupTweenPerProperty()
     {
         var target = CreateTarget();
@@ -155,14 +188,23 @@ public sealed class CompositionTests : EngineTestBase
         Assert.Equal(-100, first._fromNumber);
         Assert.Equal(0, first._toNumber);
         Assert.Same(first, siblings._tail);
+        TweenList.CheckIntact(siblings);
+        TweenList.CheckIntact(Presto.Engine.Additive.Animation!);
 
         var second = AddTween(CreateAnimation(), target, "x", 0, 100, Composition.Additive, toNumber: 50);
+        AddTween(CreateAnimation(), target, "y", 0, 100, Composition.Additive, toNumber: 25);
+        var ySiblings = Composer.GetTweenSiblings(target, "y", Presto.Engine.Additive);
 
         Assert.Same(lookupTween, siblings._head);
         Assert.Equal(50, lookupTween._fromNumber);
         Assert.Equal(50, second._fromNumber);
         Assert.Equal(0, second._toNumber);
         Assert.Same(second, siblings._tail);
+        Assert.Null(lookupTween._prevAdd);
+        Assert.Same(first, lookupTween._nextAdd);
+        TweenList.CheckIntact(siblings);
+        TweenList.CheckIntact(ySiblings);
+        TweenList.CheckIntact(Presto.Engine.Additive.Animation!);
     }
 
     [Fact]

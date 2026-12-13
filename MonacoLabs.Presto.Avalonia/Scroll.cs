@@ -246,6 +246,7 @@ public static class Scroll
             _shorthand = shorthand;
             // TranslatePoint includes the render transform, so the parallax is lifted while measuring.
             RenderTransformComposer.Set(_control, shorthand, 0);
+            if (_container == null) return;
             var origin = _control.TranslatePoint(default, scroller) ?? default;
             var offset = scroller.Offset;
             // An element already in view at the top enters at a scroll of 0, so it starts at its layout position.

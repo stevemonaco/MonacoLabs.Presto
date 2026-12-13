@@ -135,7 +135,7 @@ public sealed class Engine : Clock
     /// <summary>True while the frame source is pumping frames.</summary>
     public bool IsRunning { get; private set; }
 
-    /// <summary>The defaults every timer created on this engine inherits; <see cref="Scope.Execute{T}"/> swaps in the scope's own while it runs.</summary>
+    /// <summary>The defaults every timer created on this engine inherits; <see cref="Scope.Execute{T}(Func{Scope, T})"/> swaps in the scope's own while it runs.</summary>
     public PrestoDefaults Defaults { get; internal set; }
 
     /// <summary>Raised on the writer's thread, right after <see cref="PrestoDefaults.ReducedMotion"/> or <see cref="PrestoDefaults.ReduceAll"/> of this engine's own defaults changes value; never for a copy of them.</summary>

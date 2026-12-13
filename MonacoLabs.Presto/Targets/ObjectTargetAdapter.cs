@@ -77,7 +77,9 @@ public sealed class ObjectTargetAdapter : ITargetAdapter
             AssertNotLibraryType(type);
             MemberInfo? member = type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance) is { CanRead: true, CanWrite: true } property
                 ? property
-                : type.GetField(name, BindingFlags.Public | BindingFlags.Instance);
+                : type.GetField(name, BindingFlags.Public | BindingFlags.Instance) is { IsInitOnly: false } field
+                    ? field
+                    : null;
             if (member is null) throw new ArgumentException($"{type} has no public readable and writable property or field named '{name}'. In a trimmed or NativeAOT app, call Presto.RegisterTarget<T>() for this type or register an ITargetAdapter.", nameof(name));
 
             var memberType = member is PropertyInfo info ? info.PropertyType : ((FieldInfo)member).FieldType;
@@ -119,7 +121,11 @@ public sealed class ObjectTargetAdapter : ITargetAdapter
             {
                 Action<TTarget, double> write => (target, number) => write((TTarget)target, number),
                 Action<TTarget, float> write => (target, number) => write((TTarget)target, (float)number),
+                Action<TTarget, decimal> write => (target, number) => write((TTarget)target, (decimal)number),
                 Action<TTarget, int> write => (target, number) => write((TTarget)target, (int)Helpers.Round(number, 0)),
+                Action<TTarget, long> write => (target, number) => write((TTarget)target, (long)Helpers.Round(number, 0)),
+                Action<TTarget, short> write => (target, number) => write((TTarget)target, (short)Helpers.Round(number, 0)),
+                Action<TTarget, byte> write => (target, number) => write((TTarget)target, (byte)Helpers.Round(number, 0)),
                 _ => null,
             },
             (object)set is Action<TTarget, PrestoColor> writeColor ? (target, color) => writeColor((TTarget)target, color) : null,

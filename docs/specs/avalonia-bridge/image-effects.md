@@ -151,8 +151,8 @@ depends:
   - Tests: `ImageTransitionTests.PixelateBlocksTheOldImageThenTheNewOne`, `ImageTransitionTests.APixelateTransitionNeverDarkensTheEdgeBlocks`
 - **BRIDGE-IMAGE-045** — The control's color filters shall apply to both images during a transition, and its noise tuning (`Seed`, `DissolveScale`, `DissolveSoftness`, `RippleScale`) shall come from the control.
   - Tests: `ImageTransitionTests.ColorFiltersApplyToBothImagesMidTransition`
-- **BRIDGE-IMAGE-046** — When a transition completes, the control shall release the outgoing image and draw the new source alone.
-  - Tests: `ImageTransitionTests.CompletingReleasesTheOutgoingImage`
+- **BRIDGE-IMAGE-046** — The control shall release the outgoing image and snapshot and draw the new source alone on transition completion, revert, cancellation (interruption), or detach, never prematurely when `TransitionProgress` crosses 1 during an overshooting ease or spring.
+  - Tests: `ImageTransitionTests.CompletingReleasesTheOutgoingImage`, `ImageTransitionTests.SpringSourceTransitionCompletesWithOvershootWithoutPrematureRelease`, `ImageTransitionTests.CancelingOrMutedCompletionReleasesOutgoingAndDrawsNewSourceAlone`
 - **BRIDGE-IMAGE-047** — When the transition's animation is reverted, the control shall snap to the new source and release the outgoing image.
   - Tests: `ImageTransitionTests.RevertSnapsToTheNewSource`
 - **BRIDGE-IMAGE-048** — When a new transition starts while one is running, the control shall cancel the running animation and use a snapshot of the composite on screen, the size of the control, as the outgoing image, drawn filling the control with no color filters of its own.
@@ -207,7 +207,7 @@ depends:
 ## Invariants
 
 - At rest (every property at identity, no transition running) the control draws exactly what `Image` draws.
-- The internal transition progress is 1 whenever no transition is running; the outgoing image and its snapshot are held only while progress is below 1.
+- The internal transition progress is 1 whenever no transition is running; the outgoing image and its snapshot are held for the lifetime of the active transition animation and released on completion, revert, cancellation, or detach (never prematurely on `TransitionProgress >= 1` during overshoot).
 - Each draw operation retains the raster or snapshot it draws, and the last holder disposes it, so the render thread never draws a disposed bitmap.
 
 ## Edge cases
@@ -266,6 +266,7 @@ depends:
 - **Exit ghosts do not carry pixel effects.** An exit cannot dissolve or pixelate; the documented route is to animate the live `FilteredImage`, await it, then remove it. Reason: the `Presence` exit ghost is a plain `Image` snapshot.
 - **Tint defaults to white, Duotone to black and white.** An unset `TintColor` is white, and unset `DuotoneShadow` and `DuotoneHighlight` are black and white. Reason: a white tint is a plain monotone gray, and black-to-white duotone is the identity mapping of luminance.
 - **Builder methods write the typed property key.** See BRIDGE-HELPERS.
+- **`FilteredImage` cleanup hooks animation completion/cancellation, not `TransitionProgress >= 1`.** Release runs from the active transition animation's completion (`Then`), revert (`_onRevert`), and cancel (`_onCancel`) callbacks, on interruption in `Begin`, and directly on visual-tree detach, with `Render` clamping progress safely where Avalonia or Skia expect bounded ranges (`PushOpacity`, `Dissolve`, `Wipe`, and `Pixelate` block size). Reason: an overshooting ease (`Eases.OutBack`) or bouncy `Spring` crosses `TransitionProgress >= 1` mid-flight; releasing on the property change destroyed the outgoing image and snapped rendering before the animation settled. Rejected: releasing when `TransitionProgress >= 1` in `OnPropertyChanged`.
 - **Offscreen draws dispose the operation when `operation.Rendered` is set.** `ImageEffectDrawOperation` records `Rendered` at the start of `Render` and makes `Dispose` idempotent; `PrestoImageBase.Draw` disposes it right after `context.Custom(operation)` whenever `Rendered` is true, replacing the control-local offscreen flag, and `Raster` carries a finalizer fallback suppressed when its reference count reaches zero. Reason: any external offscreen `RenderTargetBitmap` (such as a `Presence` exit ghost or `VisualSnapshot`) runs `Render` synchronously and never calls `Dispose`, whereas a control-local flag only covered `PrestoImageBase.Snapshot`. Rejected: keeping a control-local `_offscreen` flag or inspecting the `DrawingContext` concrete type.
 
 ## Non-goals

@@ -97,6 +97,7 @@ public static class Tilt
             // Measured against the untransformed layout slot, since the element's own tilt would skew a position relative to it.
             if (_animatable is null || Engine.Current.Defaults.ReducedMotion || _control.GetVisualParent() is not { } parent) return;
             var bounds = _control.Bounds;
+            if (bounds.Width <= 0 || bounds.Height <= 0) return;
             var position = e.GetPosition(parent);
             var strength = GetStrength(_control);
             _animatable

@@ -200,6 +200,37 @@ public sealed class CodecTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void BrushCodecHandlesZeroStopGradientAndNullEndpoints()
+    {
+        var emptyA = Linear(new(0, 0), new(1, 0));
+        var emptyB = Linear(new(0, 0), new(0, 1));
+
+        var toSolidMid = Assert.IsType<LinearGradientBrush>(Tweened<IBrush>(emptyA, "#c80000", .5));
+        var toSolidEnd = Assert.IsType<SolidColorBrush>(Tweened<IBrush>(emptyA, "#c80000"));
+        Assert.Equal(Color.FromRgb(200, 0, 0), toSolidEnd.Color);
+        Assert.Single(toSolidMid.GradientStops);
+
+        var fromSolidMid = Assert.IsType<LinearGradientBrush>(Tweened<IBrush>(new SolidColorBrush(Color.FromRgb(200, 0, 0)), TweenValue.Of(emptyA), .5));
+        var fromSolidEnd = Assert.IsType<LinearGradientBrush>(Tweened<IBrush>(new SolidColorBrush(Color.FromRgb(200, 0, 0)), TweenValue.Of(emptyA)));
+        Assert.Single(fromSolidMid.GradientStops);
+        Assert.Equal(0, fromSolidEnd.GradientStops[0].Color.A);
+
+        var emptyToEmpty = Assert.IsType<LinearGradientBrush>(Tweened<IBrush>(emptyA, TweenValue.Of(emptyB), .5));
+        Assert.Empty(emptyToEmpty.GradientStops);
+
+        var emptyToNullMid = Assert.IsType<LinearGradientBrush>(Tweened<IBrush>(emptyA, TweenValue.Of((IBrush?)null), .5));
+        var emptyToNullEnd = Assert.IsType<SolidColorBrush>(Tweened<IBrush>(emptyA, TweenValue.Of((IBrush?)null)));
+        Assert.Empty(emptyToNullMid.GradientStops);
+        Assert.Equal(Colors.Transparent, emptyToNullEnd.Color);
+
+        var nullToNull = Assert.IsType<SolidColorBrush>(Tweened<IBrush>(null!, TweenValue.Of((IBrush?)null), .5));
+        Assert.Equal(Colors.Transparent, nullToNull.Color);
+
+        var nonDecodable = Assert.IsType<SolidColorBrush>(Tweened<IBrush>(null!, "10 20", .5));
+        Assert.Equal(Colors.Transparent, nonDecodable.Color);
+    }
+
+    [AvaloniaFact]
     public void RadialAndConicGradientsInterpolateTheirGeometry()
     {
         var radial = Assert.IsType<RadialGradientBrush>(Tweened<IBrush>(

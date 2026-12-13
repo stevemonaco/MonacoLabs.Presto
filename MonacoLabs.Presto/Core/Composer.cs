@@ -157,13 +157,13 @@ internal static class Composer
         var prevAbsEndTime = prevSibling._absoluteEndTime;
 
         // A looped previous animation renders its remaining iterations over the new tween, so its whole keyframe chain goes.
-        if (tween.Parent.Id != prevParent.Id &&
+        if (tween.Parent != prevParent &&
             prevParent.IterationCount > 1 &&
             prevAbsEndTime + (prevParent.Duration - prevParent.IterationDuration) > tweenAbsStartTime)
         {
             OverrideTween(prevSibling);
             var prevPrevSibling = prevSibling._prevRep;
-            while (prevPrevSibling != null && prevPrevSibling.Parent.Id == prevParent.Id)
+            while (prevPrevSibling != null && prevPrevSibling.Parent == prevParent)
             {
                 OverrideTween(prevPrevSibling);
                 prevPrevSibling = prevPrevSibling._prevRep;
@@ -221,7 +221,7 @@ internal static class Composer
             lookupTween._number = 0;
             lookupTween._prev = null;
             lookupTween._next = null;
-            TweenList.AddChild(additiveSiblings, lookupTween, TweenLink.Parent);
+            TweenList.AddChild(additiveSiblings, lookupTween, TweenLink.Additive);
             TweenList.AddChild(additiveAnimation, lookupTween);
         }
 

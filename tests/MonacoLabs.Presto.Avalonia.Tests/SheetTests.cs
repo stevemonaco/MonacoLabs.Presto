@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Gestures;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -469,6 +470,27 @@ public sealed class SheetTests : CompositorTestBase
 
         Assert.True(sheet.IsOpen);
         Assert.NotSame(Scrim(sheet), window.InputHitTest(new Point(100, 40)));
+    }
+
+    [AvaloniaFact]
+    public void SheetDragBeforeArrangeDoesNotThrow()
+    {
+        var unarranged = new Sheet { Content = new Border { Background = Brushes.Red } };
+        ((IGestureMember)unarranged).Won();
+        Assert.False(unarranged.IsOpen);
+
+        // Clearing _stops via Detents before layout runs leaves the arranged panel hit-testable with empty _stops.
+        var scroller = new ScrollViewer { Content = new Border { Height = 1000, Background = Brushes.Blue } };
+        var (window, sheet) = Stage(scroller);
+        sheet.IsOpen = true;
+        Frames.Advance(3000, 20);
+        Tick();
+
+        sheet.Detents = SheetDetents.Parse("0,0.4,0.8");
+        new Touch(window).Drag(Frames, new Point(100, 150), new Vector(0, -40));
+
+        window.UpdateLayout();
+        Assert.True(sheet.IsOpen);
     }
 
     private static Border Scrim(Sheet sheet) => sheet.GetVisualChildren().OfType<Border>().First();

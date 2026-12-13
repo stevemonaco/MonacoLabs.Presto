@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
 using Avalonia.Media;
+using MonacoLabs.Presto.Targets;
 using Path = Avalonia.Controls.Shapes.Path;
 
 namespace MonacoLabs.Presto.Tests;
@@ -317,5 +319,125 @@ public sealed class FollowTests : BridgeTestBase
         border.DataContext = new LevelViewModel { Level = 90 };
 
         Assert.Equal(90, Part<TranslateTransform>(border).Y);
+    }
+
+    [AvaloniaFact]
+    public void FollowBindInitializesBridgeBeforeUsePresto()
+    {
+        static void ResetBridge()
+        {
+            PrestoAvalonia.Initialized = false;
+            for (var i = Presto.Adapters.Count - 1; i >= 0; i--)
+            {
+                if (Presto.Adapters[i] is AvaloniaObjectTargetAdapter) Presto.Adapters.RemoveAt(i);
+            }
+            Presto.Codecs.Remove(typeof(CornerRadius));
+        }
+
+        try
+        {
+            var border = Box();
+            Show(border);
+            var source = new Border { CornerRadius = new CornerRadius(0) };
+
+            ResetBridge();
+            using var cornerBinding = Follow.Bind(
+                border,
+                Border.CornerRadiusProperty,
+                new Binding(nameof(Border.CornerRadius)) { Source = source },
+                new FollowParams { Duration = 100, Ease = "linear" });
+
+            Assert.True(PrestoAvalonia.Initialized);
+            Assert.True(Presto.Codecs.ContainsKey(typeof(CornerRadius)));
+            Assert.Contains(Presto.Adapters, a => a is AvaloniaObjectTargetAdapter);
+
+            Presto.Engine.FrameSource = Frames;
+            Presto.Engine._timeOffset = 0;
+            source.CornerRadius = new CornerRadius(10);
+            Frames.Advance(48, 16);
+            Assert.InRange(border.CornerRadius.TopLeft, 1, 9);
+            Frames.Advance(100, 16);
+            Assert.Equal(new CornerRadius(10), border.CornerRadius);
+
+            ResetBridge();
+            var motion = Presto.CreateMotionValue(25);
+            using var motionBinding = Follow.Bind(border, Layoutable.WidthProperty, motion);
+            Assert.True(PrestoAvalonia.Initialized);
+            Assert.Equal(25, border.Width);
+
+            ResetBridge();
+            Follow.SetTiming(border, Presto.Build().Duration(100).Ease("linear"));
+            Follow.SetX(border, 10);
+            Assert.True(PrestoAvalonia.Initialized);
+            Assert.Equal(10, Part<TranslateTransform>(border).X);
+            Presto.Engine.FrameSource = Frames;
+            Presto.Engine._timeOffset = 0;
+            Follow.SetX(border, 50);
+            Frames.Advance(48, 16);
+            Assert.InRange(Part<TranslateTransform>(border).X, 15, 45);
+            Frames.Advance(100, 16);
+            Assert.Equal(50, Part<TranslateTransform>(border).X);
+
+            ResetBridge();
+            var provided = new FollowExtension(new Binding(nameof(LevelViewModel.Level)))
+                .ProvideValue(new ProvidedTarget(border, Layoutable.HeightProperty));
+            Assert.True(PrestoAvalonia.Initialized);
+            Assert.NotNull(provided);
+        }
+        finally
+        {
+            PrestoAvalonia.EnsureInitialized();
+            Presto.Engine.FrameSource = Frames;
+            Presto.Engine._timeOffset = 0;
+            Presto.Engine.TimerCreated = DetachTracker.Track;
+        }
+    }
+
+    [AvaloniaFact]
+    public void CompanionPropertiesDoNotCollideAcrossNamespaces()
+    {
+        var firstModel = new LevelViewModel { Level = 10 };
+        var secondModel = new LevelViewModel { Level = 20 };
+        var first = new FirstCollisionHolder.CollisionControl { DataContext = firstModel };
+        var second = new SecondCollisionHolder.CollisionControl { DataContext = secondModel };
+
+        Show(new StackPanel { Children = { first, second } });
+        using var firstBinding = Follow.Bind(first, FirstCollisionHolder.CollisionControl.LevelProperty, new Binding(nameof(LevelViewModel.Level)), new FollowParams { Duration = 100, Ease = "linear" });
+        using var secondBinding = Follow.Bind(second, SecondCollisionHolder.CollisionControl.LevelProperty, new Binding(nameof(LevelViewModel.Level)), new FollowParams { Duration = 100, Ease = "linear" });
+
+        Assert.Equal(10, first.GetValue(FirstCollisionHolder.CollisionControl.LevelProperty));
+        Assert.Equal(20, second.GetValue(SecondCollisionHolder.CollisionControl.LevelProperty));
+
+        firstModel.Level = 110;
+        secondModel.Level = 220;
+        Frames.Advance(48, 16);
+
+        var firstMid = first.GetValue(FirstCollisionHolder.CollisionControl.LevelProperty);
+        var secondMid = second.GetValue(SecondCollisionHolder.CollisionControl.LevelProperty);
+        Assert.InRange(firstMid, 20, 100);
+        Assert.InRange(secondMid, 40, 200);
+        Assert.True(secondMid > firstMid);
+
+        Frames.Advance(100, 16);
+        Assert.Equal(110, first.GetValue(FirstCollisionHolder.CollisionControl.LevelProperty));
+        Assert.Equal(220, second.GetValue(SecondCollisionHolder.CollisionControl.LevelProperty));
+    }
+
+    private sealed class FirstCollisionHolder
+    {
+        public sealed class CollisionControl : Control
+        {
+            public static readonly StyledProperty<double> LevelProperty =
+                AvaloniaProperty.Register<CollisionControl, double>("Level");
+        }
+    }
+
+    private sealed class SecondCollisionHolder
+    {
+        public sealed class CollisionControl : Control
+        {
+            public static readonly StyledProperty<double> LevelProperty =
+                AvaloniaProperty.Register<CollisionControl, double>("Level");
+        }
     }
 }

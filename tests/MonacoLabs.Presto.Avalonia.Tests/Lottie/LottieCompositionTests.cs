@@ -71,6 +71,11 @@ public sealed class LottieCompositionTests
     [InlineData("""{"w":10,"h":10,"ip":0,"op":10,"layers":[]}""")]
     [InlineData("""{"w":10,"h":10,"fr":0,"ip":0,"op":10,"layers":[]}""")]
     [InlineData("""{"w":10,"h":10,"fr":-30,"ip":0,"op":10,"layers":[]}""")]
+    [InlineData("""{"w":0,"h":10,"fr":30,"ip":0,"op":10,"layers":[]}""")]
+    [InlineData("""{"w":-10,"h":10,"fr":30,"ip":0,"op":10,"layers":[]}""")]
+    [InlineData("""{"w":10,"h":0,"fr":30,"ip":0,"op":10,"layers":[]}""")]
+    [InlineData("""{"w":10,"h":-10,"fr":30,"ip":0,"op":10,"layers":[]}""")]
+    [InlineData("""{"w":10,"h":10,"fr":30,"ip":10,"op":5,"layers":[]}""")]
     public void InvalidInputThrowsFormatException(string json) =>
         Assert.Throws<FormatException>(() => LottieComposition.FromJson(json));
 }

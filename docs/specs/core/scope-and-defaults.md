@@ -108,8 +108,8 @@ depends:
   - Tests: `ScopeTests.RevertsEverythingCreatedInside`, `ScopeTests.RevertsNestedScopes`, `ScopeTests.RevertingAScopeDisposesTimeDrivenMotionValuesCreatedInsideIt`
 - **CORE-SCOPE-022** — `Register` shall record a timer's scope in its diagnostics when diagnostics are enabled (CORE-DIAGNOSTICS).
   - Tests: `OriginTests.TheScopeIsRecorded`
-- **CORE-SCOPE-023** — After an `AddOnce` or `KeepTime` call and until the next `Add`, registrations shall go to the scope's once-list, which `Refresh` does not revert.
-  - Tests: `ScopeTests.RegistrationsAfterAddOnceSurviveRefreshUntilTheNextAdd`, `ScopeTests.RegistrationsAfterKeepTimeSurviveRefresh`
+- **CORE-SCOPE-023** — While `AddOnce` or `KeepTime` executes, registrations shall go to the scope's once-list, which `Refresh` does not revert; exiting `AddOnce` or `KeepTime` shall restore the previous registration list, and `Add` and `Refresh` shall register into the regular list while they run and restore the previous list on exit.
+  - Tests: `ScopeTests.AnimationsAfterAddOnceAreRevertedOnRefresh`, `ScopeTests.KeepTimeRestoresOnceAndRunsInsideExecute`
 - **CORE-SCOPE-024** — When a registration brings a list to a power-of-two count of at least 32, the scope shall drop each canceled root animation, completed or not, with no bridge revert hook, whose every captured original value it can hand to a later registered animation of the same target and property, and hand them over.
   - Tests: `ScopeTests.ReplacedAnimationsDoNotAccumulateAndRevertStillRestoresTheOriginal`, `ScopeTests.ReAnimatingATargetThatFinishesEachTimeStaysBounded`
 - **CORE-SCOPE-025** — Pruning shall keep a completed animation that holds an original no later animation can take, so its targets are still restored on revert.
@@ -122,7 +122,7 @@ depends:
   - Tests: `ScopeTests.RevertedTimersArePrunedAndNotRevertedAgain`
 - **CORE-SCOPE-051** — When a prune runs, the scope shall drop a canceled timeline together with its child animations when each child is registered after it and is released or can hand over its originals.
   - Tests: `ScopeTests.ReplayedTimelinesInsideAScopeStayBounded`
-- **CORE-SCOPE-052** — When a timer or scope dropped by a prune is revived (`Reset`, `Seek`, `Restart`, `Resume` or `Play`) or used again (`Register`, `Add`, `AddOnce`), it shall register again with the scope that dropped it, unless that scope has since cleared the list by `Revert` or `Refresh`.
+- **CORE-SCOPE-052** — When a timer or scope dropped by a prune is revived (`Reset`, `Seek`, `Restart`, `Resume` or `Play`) or used again (`Register`, `Add`, `AddOnce`, `KeepTime`), it shall register again with the scope that dropped it, unless that scope has since cleared the list by `Revert` or `Refresh`.
   - Tests: `ScopeTests.ARevivedPrunedTimerIsRevertedByItsScope`, `ScopeTests.AReusedPrunedNestedScopeIsRevertedByItsParent`
 - **CORE-SCOPE-053** — An `IRevertible` from outside the library shall never be released.
   - Tests: `ScopeTests.ARevertibleFromOutsideTheLibraryIsNeverPruned`
@@ -137,8 +137,8 @@ depends:
   - Tests: `ScopeTests.AddOnceRunsOnceAcrossRefreshes`
 - **CORE-SCOPE-029** — A cleanup returned by an `AddOnce` constructor shall run on `Revert` only.
   - Tests: `ScopeTests.AddOnceCleanupsAndTimersAreLeftByRefreshAndUndoneByRevert`
-- **CORE-SCOPE-030** — `KeepTime` shall, the first time its position is reached, wrap `constructor` with `Utils.KeepTime`, run it inside `Execute` and return its timer; on later passes it shall call the stored wrapper, which reverts the previous timer and hands its iteration and progress to the new one.
-  - Tests: `ScopeTests.KeepTimeKeepsThePlaybackPositionAcrossARefresh`
+- **CORE-SCOPE-030** — `KeepTime` shall, the first time its position is reached, wrap `constructor` with `Utils.KeepTime`, run it inside `Execute` and return its timer; on later passes it shall call the stored wrapper inside `Execute`, which reverts the previous timer and hands its iteration and progress to the new one.
+  - Tests: `ScopeTests.KeepTimeKeepsThePlaybackPositionAcrossARefresh`, `ScopeTests.KeepTimeRestoresOnceAndRunsInsideExecute`
 
 ### Refresh and revert
 
@@ -215,6 +215,7 @@ depends:
 - Registration prunes released entries, and canceled animations and timelines, completed or not, whose originals later animations take over; upstream lets the list grow and reverts reverted entries again. Reason: retargeting repeatedly inside a scope (a live feed, hover in and out) grew its list without bound (Prune by released, not by finished).
 - `Methods` take no arguments; upstream's take any. Reason not recorded.
 - Cleanups receive no scope argument. Reason not recorded.
+- `AddOnce`, `KeepTime`, `Add` and `Refresh` save and restore the once-registration flag in a `finally` block, and `KeepTime` runs its stored wrapper inside `Execute` on repeat passes; upstream leaves `this.once = true` after `addOnce`/`keepTime` until the next `add` and calls repeat `keepTime` wrappers outside `execute` (see "Once-registration is scoped to `AddOnce` and `KeepTime`").
 - `Revert` returns the scope and is virtual, so a host scope can extend it.
 
 ## Decisions
@@ -228,6 +229,7 @@ depends:
 - **The handover prune extends to completed animations.** Revert runs newest first, so the oldest original of a property is the one left written, whether the completed animation reverts itself or hands its original to its successor. Only root animations hand over; a timeline's children go with their timeline, and only when every child is registered after it. An animation with a bridge revert hook is never handed over, because its revert does more than write values. Reason: repeated retargeting that lets each animation finish (hover in, hover out) grew the list exactly as superseded retargeting did before CORE-SCOPE-024.
 - **A dropped entry that comes back registers again with the scope that dropped it.** A timer or scope keeps a reference to the scope that dropped it and the list generation it was dropped from; `Revert` and `Refresh` start a new generation, so entries they cleared are not re-registered, as before. Resuming counts as reviving, since `Play` after a cancel resumes without a reset. Reason: any reverted timer can be revived (`Restart` after `Revert`), and a scope can be reused after `Revert` (CORE-SCOPE-036); without re-registration the parent's `Revert` would silently miss it.
 - **Bridge revertibles that come back are live again but not re-registered.** A compositor animation, draggable, transformable or text splitter used after its `Revert` stops reporting released, so an unpruned scope reverts it again; one a prune already dropped stays dropped. Reason: these are reused after `Revert` rarely, and each would otherwise need the timer's drop back-reference. Rejected: carrying a `PruneMark` in every bridge revertible.
+- **Once-registration is scoped to `AddOnce` and `KeepTime`.** `AddOnce` and `KeepTime` route registrations to the once-list only while they execute, restoring the previous flag in a `finally` block; `Add` and `Refresh` force regular registration while they run and restore the previous flag on exit, and repeat `KeepTime` passes run inside `Execute` (CORE-SCOPE-023, 030). Reason: leaving the once flag set after `AddOnce`/`KeepTime` caused subsequent animations created in the same `Add` callback or via `Execute` to silently leak into the once-list and survive `Refresh`, and skipping `Execute` on repeat `KeepTime` passes dropped scoped defaults and registration. Rejected: upstream's sticky `this.once` flag and unwrapped repeat `keepTime` call.
 - **"Released" is internal to the library.** Core and bridge revertibles report it through an internal interface; an `IRevertible` from outside the library is never released and stays until `Revert` (CORE-SCOPE-053). Reason: no consumer has asked, and a default interface member can add it later without a break. Rejected: a public `IRevertible.IsReleased` now.
 
 ## Non-goals
