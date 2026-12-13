@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -57,4 +58,14 @@ public abstract class BridgeTestBase : MonacoLabs.Presto.Tests.EngineTestBase
 
     protected static Point Center(Control control, Window window) =>
         control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+
+    /// <summary>Renders two frames so the compositor commits removed visuals, then forces a full GC cycle.</summary>
+    protected static void FlushAndCollect(Window window)
+    {
+        window.CaptureRenderedFrame()?.Dispose();
+        window.CaptureRenderedFrame()?.Dispose();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+    }
 }

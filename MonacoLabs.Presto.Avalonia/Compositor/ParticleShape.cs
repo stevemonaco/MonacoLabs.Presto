@@ -6,9 +6,12 @@ namespace MonacoLabs.Presto.Compositor;
 
 /// <summary>What a <see cref="ParticleScene"/> draws for each particle, set as <see cref="EmitterParams.Shape"/>; unset draws a <see cref="Circle"/>.</summary>
 /// <remarks>A particle's size is the shape's width, the diameter of a circle and the font size of a glyph.</remarks>
-public sealed record ParticleShape
+public sealed record ParticleShape : IDisposable
 {
     internal const double GlyphFontSize = 32;
+
+    private static SceneText? s_glyphText;
+    private RenderTargetBitmap? _ownedImage;
 
     private ParticleShape(ShapeKind kind) => Kind = kind;
 
@@ -39,7 +42,7 @@ public sealed record ParticleShape
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(glyph, '!');
         ArgumentOutOfRangeException.ThrowIfGreaterThan(glyph, '~');
-        return new(ShapeKind.Glyph) { Text = new SceneText(GlyphFontSize), Character = glyph.ToString() };
+        return new(ShapeKind.Glyph) { Text = s_glyphText ??= new SceneText(GlyphFontSize), Character = glyph.ToString() };
     }
 
     /// <summary>A bitmap scaled to the particle's size, keeping its aspect ratio; opacity applies, color does not.</summary>
@@ -48,10 +51,38 @@ public sealed record ParticleShape
     /// <summary>Rasterizes <paramref name="geometry"/>, in a box of <paramref name="size"/>, once and draws it as a <see cref="Bitmap"/>; call on the UI thread.</summary>
     public static ParticleShape FromGeometry(Geometry geometry, Size size)
     {
+        if (!(size.Width > 0 && double.IsFinite(size.Width)) || !(size.Height > 0 && double.IsFinite(size.Height)))
+            throw new ArgumentOutOfRangeException(nameof(size), size, "The size must be positive and finite.");
         var bitmap = new RenderTargetBitmap(PixelSize.FromSize(size, 1));
-        using (var context = bitmap.CreateDrawingContext()) context.DrawGeometry(Brushes.White, null, geometry);
-        return Bitmap(bitmap);
+        try
+        {
+            using (var context = bitmap.CreateDrawingContext()) context.DrawGeometry(Brushes.White, null, geometry);
+        }
+        catch
+        {
+            bitmap.Dispose();
+            throw;
+        }
+        return new(ShapeKind.Bitmap) { Image = bitmap, _ownedImage = bitmap };
     }
+
+    /// <summary>Disposes the rasterized bitmap owned by a <see cref="FromGeometry"/> shape; leaves caller-supplied bitmaps and shared resources untouched.</summary>
+    public void Dispose()
+    {
+        if (_ownedImage is not null) Interlocked.Exchange(ref _ownedImage, null)?.Dispose();
+    }
+
+    /// <inheritdoc/>
+    public bool Equals(ParticleShape? other) =>
+        other is not null &&
+        Kind == other.Kind &&
+        Radius.Equals(other.Radius) &&
+        Equals(Text, other.Text) &&
+        Character == other.Character &&
+        Equals(Image, other.Image);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Kind, Radius, Text, Character, Image);
 
     internal enum ShapeKind
     {

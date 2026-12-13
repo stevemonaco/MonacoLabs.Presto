@@ -455,4 +455,34 @@ public sealed class TimingsTests : EngineTestBase
         animation.Seek(60);
         Assert.Equal(60, target.X);
     }
+
+    [Fact]
+    public void ZeroDurationAnimationAndSetDetachTweens()
+    {
+        var target = new StyleTarget { X = 10, Y = 20 };
+
+        var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 0 });
+        Assert.Equal(100, target.X);
+        Assert.True(animation.Completed);
+        Assert.True(animation.Canceled);
+        Assert.False(animation.IsScheduled);
+        Assert.False(Frames.IsRunning);
+        Assert.True(Presto.Engine.ReplaceLookups.TryGetValue(target, out var props));
+        Assert.Null(props["X"]._head);
+        Assert.Null(props["X"]._tail);
+
+        var set = Presto.Set(target, new() { ["Y"] = 50, Composition = Composition.Replace });
+        Assert.Equal(50, target.Y);
+        Assert.True(set.Completed);
+        Assert.True(set.Canceled);
+        Assert.False(set.IsScheduled);
+        Assert.False(Frames.IsRunning);
+        Assert.Null(props["Y"]._head);
+        Assert.Null(props["Y"]._tail);
+
+        animation.Revert();
+        set.Revert();
+        Assert.Equal(10, target.X);
+        Assert.Equal(20, target.Y);
+    }
 }

@@ -56,6 +56,8 @@ depends:
   - Tests: `MarqueeTests.TheMarqueeMeasuresAsItsContentCappedAlongTheAxis`
 - **BRIDGE-MARQUEE-010** — When `ClipToBounds` is not set, the marquee shall clip its content to its bounds.
   - Tests: `MarqueeTests.TheDefaults`
+- **BRIDGE-MARQUEE-036** — The marquee shall assign `Content` and `ContentTemplate` directly to its presenters with no per-presenter bindings, so removed copy presenters (when shrinking the copy count or switching `Content` kind) are never retained.
+  - Tests: `MarqueeTests.TrimmedCopyPresentersAreCollectableAndDetachingPausesSpeedAnimation`
 
 ### Motion
 
@@ -120,6 +122,8 @@ depends:
   - Tests: `MarqueeTests.DetachAndReattachKeepThePhase`
 - **BRIDGE-MARQUEE-029** — While the engine is hidden or frozen, the phase shall not advance, and it shall continue without a jump afterwards; the first frame after the marquee's timer resumes only takes the time.
   - Tests: `MarqueeTests.HiddenAndFrozenHoldThePhaseAndResumeWithoutAJump`
+- **BRIDGE-MARQUEE-037** — When the marquee is detached mid-ease, it shall pause its speed channel's animation so the engine can idle; when attached again, it shall resume easing toward the target speed.
+  - Tests: `MarqueeTests.TrimmedCopyPresentersAreCollectableAndDetachingPausesSpeedAnimation`
 
 ### Defaults
 
@@ -146,8 +150,8 @@ depends:
 
 ## Threading and lifetime
 
-- UI thread only. The copy hosts live as long as the marquee and are reused across layouts.
-- The speed channel (an `Animatable` over a private one-property target, resolved through its member table rather than reflection, CORE-TARGETS) is created at the first attach, and the endless engine timer at the first start; both live as long as the marquee. The timer runs only while attached, scrolling and not settled at speed 0; detaching pauses it and keeps the phase.
+- UI thread only. Active copy hosts are reused across layouts; `Content` and `ContentTemplate` are forwarded directly to presenters in `CreatePresenter` and `OnPropertyChanged` with no per-presenter bindings, so removed copy presenters are never retained by the marquee.
+- The speed channel (an `Animatable` over a private one-property target, resolved through its member table rather than reflection, CORE-TARGETS) is created at the first attach, and the endless engine timer at the first start; both live as long as the marquee. The timer runs only while attached, scrolling and not settled at speed 0; detaching pauses both the timer and the speed channel's animation, keeping the phase and current velocity until re-attach.
 - Engine time stops while `Engine.Hidden` or `Frozen`, so the phase holds and resumes from where it was; `Engine.Resume` rebases the timer, and the marquee ignores the frame its own resume skips ahead (BRIDGE-MARQUEE-029).
 
 ## Reduced motion
@@ -182,6 +186,8 @@ depends:
 - **Speed 0 eases to rest like a pause.** Reason: a `Speed` binding driven to 0 should decelerate as any other speed change does; only a period of 0, where nothing can scroll, rests at once.
 - **The defaults are `Speed` 60 DIPs per second and `Gap` 24 DIPs**, kept after the gallery's Marquee page. Reason: at 60 a 16 DIP title and a row of pill buttons stay readable while they move, and 24 is about one and a half ems at body size, enough to mark where the loop restarts without leaving a hole.
 - **The first attach starts at speed.** Reason: a marquee that appears already moving reads as continuous; easing up from 0 on every page load would be a start-up flourish nobody asked for.
+- **Presenters receive `Content` and `ContentTemplate` directly rather than through bindings.** `CreatePresenter` initializes both properties from the marquee, and `OnPropertyChanged` forwards `Content` to `_content` (and to copy `ContentPresenter`s when `Content` is not a `Control`) and `ContentTemplate` to every `ContentPresenter` in the strip. Reason: binding copy presenters to `GetObservable(ContentProperty)`/`GetObservable(ContentTemplateProperty)` would root removed presenters on the marquee unless tracked and disposed, and pushing a new `Control` content through a binding would touch stale data-copy presenters before `SetCopies` replaces them; direct forwarding keeps everything in sync with no subscriptions or parallel tracking list. Rejected: per-presenter observable bindings with manual disposal tracking (extra machinery for properties `OnPropertyChanged` already handles); rebuilding `_strip` on every resize (breaks copy reuse in BRIDGE-MARQUEE-007).
+- **Detaching pauses the speed channel's animation and re-attaching resumes it.** `OnDetachedFromVisualTree` pauses `_speed`'s animations alongside `_timer`, and `Run()` resumes any paused unfinished speed animation when the target is unchanged while `_velocity.Value != target`. Reason: `_speed` animates a private non-visual `Velocity` target that `DetachTracker` does not watch, so an in-flight speed ease or pause deceleration would otherwise keep ticking `Presto.Engine` while detached, and without resuming on re-attach the speed would stick at its mid-ease value. Rejected: reverting `_speed` on detach (would lose the current eased velocity and break BRIDGE-MARQUEE-028).
 
 ## Non-goals
 

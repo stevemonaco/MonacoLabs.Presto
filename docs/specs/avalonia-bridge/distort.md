@@ -49,6 +49,8 @@ depends:
   - Tests: `DistortTests.ANewChildDropsTheSnapshotAndShowsThePreviousChildAgain`
 - **BRIDGE-DISTORT-010** (inherited) — When the drawing context offers no Skia API lease, the control shall draw the snapshot unfiltered and not throw.
   - Tests: `DistortTests.WithoutASkiaLeaseTheSnapshotDrawsUnfiltered`
+- **BRIDGE-DISTORT-021** — When the control renders into an offscreen `RenderTargetBitmap` or snapshot, it shall dispose the draw operation immediately after the synchronous draw so the retained snapshot and native filters are released.
+  - Tests: `DistortTests.RenderingDistortIntoAnOffscreenBitmapReleasesItsSnapshotRefCount`
 
 ### Effects
 
@@ -127,6 +129,7 @@ depends:
 - **`Goo` is a blur radius followed by the SVG goo threshold.** The radius converts as `BlurEffect`'s does, and alpha maps to `19·a − 9`. Reason: the well-known metaball look, with a radius that reads like Avalonia's own blur.
 - **`Glitch` is seeded by its own value.** Reason: no extra property; a held strength holds still and an animated one flickers, which is what a glitch does. Rejected: a `GlitchSeed` property.
 - **Reduced motion draws identity.** Reason: distortion is a large, continuous motion, which is what reduced motion opts out of.
+- **Offscreen draws dispose the operation when `operation.Rendered` is set.** `DistortDrawOperation` records `Rendered` at the start of `Render` and makes `Dispose` idempotent; `Distort.Render` disposes it right after `context.Custom(operation)` whenever `Rendered` is true, and `Snapshot` carries a finalizer fallback suppressed when its reference count reaches zero. Reason: Avalonia's immediate offscreen `DrawingContext` (`RenderTargetBitmap`, `VisualSnapshot`, `Presence` exit ghosts, `Recipes.ThemeReveal`, nested `Distort`) runs `Render` synchronously and never calls `Dispose`, which otherwise leaks the retained snapshot bitmap and native Skia paint/filters; the compositor defers `Render` and disposes the operation itself. Rejected: inspecting the `DrawingContext` concrete type via reflection or `[UnsafeAccessor]`.
 
 ## Non-goals
 

@@ -282,6 +282,14 @@ public class Sheet : Control, IGestureMember
     }
 
     /// <inheritdoc/>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (_dragging) Drop();
+        if (_held is not null) ReleaseFlyout().Hide();
+    }
+
+    /// <inheritdoc/>
     protected override Size MeasureOverride(Size availableSize)
     {
         _scrim.Measure(availableSize);
@@ -499,16 +507,23 @@ public class Sheet : Control, IGestureMember
         _held.ShowAt(_heldAt);
     }
 
-    private void HandleFlyoutClosed(object? sender, EventArgs e)
+    private Flyout ReleaseFlyout()
     {
-        var (held, hiding) = (_held!, _hiding);
+        var held = _held!;
         held.Closed -= HandleFlyoutClosed;
         Animate.RemoveVisibilityHandler(_heldAt!, HandleAnchorVisibility);
         _heldAt = null;
-        held.Content = null;
         _held = null;
         _hiding = false;
+        held.Content = null;
         _panel.Child = Content;
+        return held;
+    }
+
+    private void HandleFlyoutClosed(object? sender, EventArgs e)
+    {
+        var hiding = _hiding;
+        ReleaseFlyout();
         if (!hiding) IsOpen = false;
         _scrim.IsHitTestVisible = IsOpen;
         if (!IsOpen) return;

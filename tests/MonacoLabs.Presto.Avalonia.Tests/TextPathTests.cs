@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
@@ -18,17 +19,24 @@ public sealed class TextPathTests : BridgeTestBase
     private (TextBlock Block, Canvas Canvas) Laid(string data, Action<TextBlock>? configure = null)
     {
         var path = new Path { Data = Geometry.Parse(data), Stroke = Brushes.Black };
+        var canvas = new Canvas { Width = 500, Height = 400, Children = { path } };
+        new Window { Content = canvas, Width = 600, Height = 500 }.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (AddBlock(canvas, path, configure), canvas);
+    }
+
+    private TextBlock AddBlock(Canvas canvas, Path path, Action<TextBlock>? configure = null)
+    {
         var block = new TextBlock { Text = "Presto", FontSize = 16 };
         Canvas.SetLeft(block, 30);
         Canvas.SetTop(block, 20);
-        var canvas = new Canvas { Width = 500, Height = 400, Children = { path, block } };
-        new Window { Content = canvas, Width = 600, Height = 500 }.Show();
+        canvas.Children.Add(block);
         Dispatcher.UIThread.RunJobs();
         configure?.Invoke(block);
         TextPath.SetPath(block, path);
         Dispatcher.UIThread.RunJobs();
         Frames.Advance(16);
-        return (block, canvas);
+        return block;
     }
 
     private static IReadOnlyList<Control> Chars(TextBlock block) => TextSplitter.Of(block)!.Chars;
@@ -162,5 +170,57 @@ public sealed class TextPathTests : BridgeTestBase
         Assert.Equal("Presto", block.Text);
         Assert.Null(TextSplitter.Of(block));
         Assert.True(block.Inlines is null or { Count: 0 });
+    }
+
+    [AvaloniaFact]
+    public void DetachingUnsubscribesFromTheShapeAndReattachingRestoresUpdates()
+    {
+        var path = new Path { Data = Geometry.Parse("M0,50 L400,50"), Stroke = Brushes.Black };
+        var canvas = new Canvas { Width = 500, Height = 400, Children = { path } };
+        var window = new Window { Content = canvas, Width = 600, Height = 500 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var detached = AttachAndRemove(canvas, path);
+        Dispatcher.UIThread.RunJobs();
+        Frames.Advance(16);
+        FlushAndCollect(window);
+
+        Assert.False(detached.IsAlive, "a live Shape kept a detached TextPath block alive");
+
+        var block = AddBlock(canvas, path);
+
+        var piece = Chars(block)[0];
+        var translate = ((TransformGroup)piece.RenderTransform!).Children.OfType<TranslateTransform>().Single();
+        var placements = 0;
+        translate.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TranslateTransform.YProperty) placements++;
+        };
+
+        canvas.Children.Remove(block);
+        path.Data = Geometry.Parse("M0,80 L400,80");
+        Frames.Advance(16);
+        Assert.Equal(0, placements);
+
+        canvas.Children.Add(block);
+        Dispatcher.UIThread.RunJobs();
+        Frames.Advance(16);
+        Assert.Equal(80, CenterIn(piece, canvas).Y, Tolerance);
+
+        placements = 0;
+        path.Data = Geometry.Parse("M0,110 L400,110");
+        Frames.Advance(16);
+        Assert.Equal(110, CenterIn(piece, canvas).Y, Tolerance);
+        Assert.Equal(1, placements);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private WeakReference AttachAndRemove(Canvas canvas, Path path)
+    {
+        var block = AddBlock(canvas, path);
+        Assert.Equal(50, CenterIn(Chars(block)[0], canvas).Y, Tolerance);
+        canvas.Children.Remove(block);
+        return new WeakReference(block);
     }
 }

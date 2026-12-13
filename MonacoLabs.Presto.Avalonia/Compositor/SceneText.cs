@@ -14,7 +14,7 @@ namespace MonacoLabs.Presto.Compositor;
 /// nothing but the cache. Characters outside U+0020..U+007E are skipped, and each character is advanced by its own
 /// width, so there is no kerning or shaping.
 /// </remarks>
-public sealed class SceneText
+public sealed class SceneText : IDisposable
 {
     private const char First = ' ';
     private const char Last = '~';
@@ -38,6 +38,23 @@ public sealed class SceneText
 
     /// <summary>The line height, which is also the height of the box <see cref="Draw"/> fills.</summary>
     public double Height { get; }
+
+    internal int RunCount
+    {
+        get
+        {
+            var count = 0;
+            foreach (var run in _runs)
+                if (run is not null) count++;
+            return count;
+        }
+    }
+
+    /// <summary>Disposes the cached glyph runs; later <see cref="Draw"/> calls draw nothing.</summary>
+    public void Dispose()
+    {
+        for (var i = 0; i < _runs.Length; i++) Interlocked.Exchange(ref _runs[i], null)?.Dispose();
+    }
 
     /// <summary>The width <paramref name="text"/> takes when drawn.</summary>
     public double Measure(string text)

@@ -7,6 +7,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 
@@ -313,6 +314,115 @@ public sealed class PresenceTests : CompositorTestBase
         Tick();
 
         Assert.Empty(Ghosts(window));
+    }
+
+    [AvaloniaFact]
+    public void ExitGhostDisposesBitmapWhenOverlayIsClearedBeforeDismiss()
+    {
+        var host = new ContentControl { Content = Leaving() };
+        Presence.SetMode(host, PresenceMode.Wait);
+        var (window, _) = Show(host);
+        var incoming = new Border { Width = 40, Height = 20, Background = Brushes.Blue };
+
+        host.Content = incoming;
+        Tick();
+
+        Assert.Equal(0, incoming.Opacity);
+        var ghost = Assert.IsType<Image>(Assert.Single(((Canvas)Assert.Single(Ghosts(window)).Children[0]).Children));
+        var bitmap = Assert.IsType<WriteableBitmap>(ghost.Source);
+
+        OverlayLayer.GetOverlayLayer(window)!.Children.Clear();
+        Frames.Advance(250, 16);
+        Tick();
+
+        Assert.Null(ghost.Source);
+        Assert.Throws<ObjectDisposedException>(() => bitmap.Lock());
+        Assert.Equal(1, incoming.Opacity);
+    }
+
+    [AvaloniaFact]
+    public void ExitGhostStartExceptionDisposesBitmapRemovesHostAndReleasesWait()
+    {
+        var badExit = Presto.Build().Property("NoSuchProperty", 1).Duration(100);
+        var leaving = new Border { Width = 40, Height = 20, Background = Brushes.Red, HorizontalAlignment = HorizontalAlignment.Left };
+        Presence.SetExit(leaving, badExit);
+        var host = new ContentControl { Content = leaving };
+        Presence.SetMode(host, PresenceMode.Wait);
+        var (window, _) = Show(host);
+        var incoming = new Border { Width = 40, Height = 20, Background = Brushes.Blue };
+
+        host.Content = incoming;
+
+        Assert.Equal(0, incoming.Opacity);
+        var ghost = Assert.IsType<Image>(Assert.Single(((Canvas)Assert.Single(Ghosts(window)).Children[0]).Children));
+        var bitmap = Assert.IsType<WriteableBitmap>(ghost.Source);
+
+        Assert.ThrowsAny<Exception>(() => Dispatcher.UIThread.RunJobs());
+
+        Assert.Empty(Ghosts(window));
+        Assert.Null(ghost.Source);
+        Assert.Throws<ObjectDisposedException>(() => bitmap.Lock());
+        Assert.Equal(1, incoming.Opacity);
+    }
+
+    [AvaloniaFact]
+    public void MultiGhostBatchStartExceptionStartsRemainingGhostsReleasesWaitAndRunsShown()
+    {
+        var badExit = Presto.Build().Property("NoSuchProperty", 1).Duration(100);
+        var enter = Presto.Build().Opacity(from: 0).Duration(100).Ease("linear");
+        var bad = new Border { Width = 40, Height = 20, Background = Brushes.Red, HorizontalAlignment = HorizontalAlignment.Left };
+        Presence.SetExit(bad, badExit);
+        var good = Leaving();
+        var shown = new Border { Width = 40, Height = 20, Background = Brushes.Green, IsVisible = false };
+        Presence.SetEnter(shown, enter);
+        var otherShown = new Border { Width = 40, Height = 20, Background = Brushes.Yellow, IsVisible = false };
+        Presence.SetEnter(otherShown, enter);
+        var otherHost = new Border { Child = otherShown };
+        Presence.SetMode(otherHost, PresenceMode.Wait);
+        var secondBatchGood = Leaving();
+        var secondPanel = new StackPanel { Children = { secondBatchGood } };
+        var (window, panel) = Show(bad, good, shown, otherHost, secondPanel);
+        Presence.SetMode(panel, PresenceMode.Wait);
+
+        // Queue shown entries before any exit runs so both land in s_shown for EndTurn().
+        shown.IsVisible = true;
+        otherShown.IsVisible = true;
+        panel.Children.Remove(bad);
+        panel.Children.Remove(good);
+        secondPanel.Children.Remove(secondBatchGood);
+
+        var ghosts = Ghosts(window).Select(host => Assert.IsType<Image>(Assert.Single(((Canvas)host.Children[0]).Children))).ToArray();
+        Assert.Equal(3, ghosts.Length);
+        var bitmaps = ghosts.Select(ghost => Assert.IsType<WriteableBitmap>(ghost.Source)).ToArray();
+
+        Assert.ThrowsAny<Exception>(() => Dispatcher.UIThread.RunJobs());
+
+        // The throwing first ghost was dismissed; remaining ghosts in this batch and the next batch still started.
+        Assert.Equal(2, Ghosts(window).Count);
+        Assert.Null(ghosts[0].Source);
+        Assert.Throws<ObjectDisposedException>(() => bitmaps[0].Lock());
+        Assert.NotNull(ghosts[1].Source);
+        Assert.NotNull(ghosts[2].Source);
+        Assert.Equal(0, shown.Opacity);
+        // EndTurn() still drained s_shown: otherShown (under a host with no exits) started its entrance.
+        Assert.Equal(0, otherShown.Opacity);
+        Frames.Advance(100, 16);
+        Assert.Equal(1, otherShown.Opacity);
+        // good is halfway through its 200ms fade, so Wait on panel is still active.
+        Assert.Equal(0, shown.Opacity);
+
+        // Once the remaining exits finish, their ghosts and bitmaps are cleaned up, Wait releases, and shown enters.
+        Frames.Advance(150, 16);
+        Tick();
+
+        Assert.Empty(Ghosts(window));
+        Assert.Null(ghosts[1].Source);
+        Assert.Throws<ObjectDisposedException>(() => bitmaps[1].Lock());
+        Assert.Null(ghosts[2].Source);
+        Assert.Throws<ObjectDisposedException>(() => bitmaps[2].Lock());
+        Frames.Advance(120, 16);
+        Tick();
+        Assert.Equal(1, shown.Opacity);
     }
 
     private static Border Leaving()

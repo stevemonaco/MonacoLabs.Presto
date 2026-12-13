@@ -55,6 +55,11 @@ depends:
 - **BRIDGE-TEXTPATH-008** — Every split and re-split shall place the new characters at once.
   - Tests: `TextPathTests.CharactersSitOnAStraightPathAtTheirAdvances`
 
+### Lifetime
+
+- **BRIDGE-TEXTPATH-010** — When the block detaches from the visual tree, the placer shall unsubscribe from the shape's `PropertyChanged`, the block's `LayoutUpdated` and its per-frame request sink so a live shape does not retain a detached block; when the block attaches again, it shall re-subscribe without duplicating handlers and re-place onto the shape's current contour.
+  - Tests: `TextPathTests.DetachingUnsubscribesFromTheShapeAndReattachingRestoresUpdates`
+
 ### Defaults
 
 - **BRIDGE-TEXTPATH-009** — When not set, `Offset` shall be 0, `Align` `Start` and `Shift` 0.
@@ -75,7 +80,7 @@ depends:
 
 ## Threading and lifetime
 
-- UI thread only. A placer hangs off the block in a private attached value while `Path` is set. It holds the splitter, a `MotionValue` whose `Changed` sink is the per-frame request, and handlers on the shape's `PropertyChanged` and the block's `LayoutUpdated`. Clearing `Path` removes all of them.
+- UI thread only. A placer hangs off the block in a private attached value while `Path` is set. It holds the splitter, a `MotionValue` whose `Changed` sink is the per-frame request, and attach/detach handlers on the block. The shape's `PropertyChanged`, the block's `LayoutUpdated` and the request sink's `Changed` handler are subscribed only while the block is attached to the visual tree, so a live shape does not retain a detached block. Clearing `Path` removes all of them and reverts the split.
 
 ## Reduced motion
 
@@ -98,6 +103,7 @@ depends:
 - **Re-placement is a `MotionValue` sink.** Each request bumps a private value whose `Changed` handler places, so requests coalesce to one placement flushed after every timer has ticked. Reason: an animation that moves the shape or `Offset` is followed in the same frame, without a lagging frame or a timer. Rejected: a zero-duration timer, which completes a frame later.
 - **Spaces join the previous character.** The split uses `IncludeSpaces`, so the advance formula counts word gaps. Reason: without it, spaces are not characters and the words would run together on the contour.
 - **Positive `Shift` moves towards the characters' tops.** Reason: lifting text off its line is the common use, and on a left-to-right path it reads as "up".
+- **Placer subscriptions live only while the block is attached.** The placer listens to the shape's `PropertyChanged`, the block's `LayoutUpdated` and its request sink only while the block is in the visual tree, queueing a re-placement on attach. Reason: a shared or longer-lived `Shape` otherwise keeps every detached `TextBlock` rooted through `PropertyChanged`, and a pending sink would still run on a detached block. Rejected: weak event wrappers on the shape, which add indirection and allocation when visual-tree attach and detach already bound live placement.
 
 ## Non-goals
 

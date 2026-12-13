@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -404,6 +405,8 @@ public static class Presence
     /// <summary>The items of <paramref name="list"/> whose rows have been shown, which <see cref="RevealOnceProperty"/> does not reveal again.</summary>
     internal static IReadOnlySet<object> Seen(ItemsControl list) => ItemChanges.For(list).Seen;
 
+    internal static bool HasPendingBatch(Visual key) => s_batches.ContainsKey(key);
+
     /// <summary>Reveals <paramref name="row"/>, which its list held from its realization until a layout pass showed it.</summary>
     internal static void RevealHeld(Control row) => row.GetValue(TrackerProperty)?.Reveal();
 
@@ -450,10 +453,16 @@ public static class Presence
     private static void EndTurn()
     {
         s_endingTurn = false;
-        ExitGhost.StartBatches();
-        var shown = s_shown.ToArray();
-        s_shown.Clear();
-        foreach (var tracker in shown) tracker.EnterShown();
+        try
+        {
+            ExitGhost.StartBatches();
+        }
+        finally
+        {
+            var shown = s_shown.ToArray();
+            s_shown.Clear();
+            foreach (var tracker in shown) tracker.EnterShown();
+        }
     }
 
     private static bool IsUnused(Control control) =>
@@ -488,11 +497,16 @@ public static class Presence
         {
             s_batches[key] = batch = [];
             // Called from LayoutUpdated, AfterLayout would keep the batch open until the next pass.
-            if (laidOut) Dispatcher.UIThread.Post(() => s_batches.Remove(key), DispatcherPriority.Background);
-            else ItemChanges.AfterLayout((Layoutable)key, () => s_batches.Remove(key));
+            if (laidOut) Dispatcher.UIThread.Post(() => RemoveBatch(key, batch), DispatcherPriority.Background);
+            else ItemChanges.AfterLayout((Layoutable)key, () => RemoveBatch(key, batch));
         }
         batch.Add(control);
         return new Animation(control, parameters, null, 0, index: batch.Count - 1, allTargets: batch.ToArray()).Init();
+    }
+
+    private static void RemoveBatch(Visual key, List<object> batch)
+    {
+        if (s_batches.TryGetValue(key, out var current) && ReferenceEquals(current, batch)) s_batches.Remove(key);
     }
 
     /// <summary>Owns an element's lifecycle animations, so a departure snapshots its exit before reverting its entrance.</summary>
@@ -727,7 +741,16 @@ public static class Presence
         private ExitGhost? PlayGhost(Visual anchor, Point position, AnimationBuilder exit, bool batched)
         {
             var waiting = ModeHost(anchor) is { } host && GetMode(host) == PresenceMode.Wait ? Waiting.Start(host, anchor) : null;
-            var ghost = ExitGhost.Place(_control, anchor, position, exit, waiting is null ? null : waiting.Ended);
+            ExitGhost? ghost;
+            try
+            {
+                ghost = ExitGhost.Place(_control, anchor, position, exit, waiting is null ? null : waiting.Ended);
+            }
+            catch
+            {
+                waiting?.Ended();
+                throw;
+            }
             if (ghost is null) waiting?.Ended();
             else if (batched && ghost.Batches) ghost.Join(anchor, position);
             else ghost.Start(0, null);
@@ -1022,22 +1045,23 @@ public static class Presence
         private readonly Image[] _ghosts;
         private readonly AnimationParams _parameters;
         private readonly bool _split;
-        private readonly Action? _dismissed;
+        private readonly Action? _onDismissed;
         private readonly Scope? _scope = Engine.Current.CurrentScope;
         private Animation? _animation;
         private List<ExitGhost>? _batch;
         private Point _at;
         private bool _rightToLeft;
         private int _order;
+        private bool _dismissed;
 
-        private ExitGhost(OverlayLayer overlay, Canvas host, Image[] ghosts, AnimationParams parameters, bool split, Action? dismissed)
+        private ExitGhost(OverlayLayer overlay, Canvas host, Image[] ghosts, AnimationParams parameters, bool split, Action? onDismissed)
         {
             _overlay = overlay;
             _host = host;
             _ghosts = ghosts;
             _parameters = parameters;
             _split = split;
-            _dismissed = dismissed;
+            _onDismissed = onDismissed;
         }
 
         /// <summary>
@@ -1064,45 +1088,53 @@ public static class Presence
             Control ghost = null!;
             Image[] ghosts = [];
             var split = false;
-            Styled(element, anchor, () =>
+            try
             {
-                if (element is TextBlock block && TextReveal.GetPieces(block) is var pieces and not TextPieces.None && !parameters.IsReducedMotion &&
-                    PieceGhosts.Snapshot(block, pieces, top.RenderScaling) is { } pieceGhosts)
+                Styled(element, anchor, () =>
                 {
-                    (ghost, ghosts) = pieceGhosts;
-                    split = true;
-                    return;
+                    if (element is TextBlock block && TextReveal.GetPieces(block) is var pieces and not TextPieces.None && !parameters.IsReducedMotion &&
+                        PieceGhosts.Snapshot(block, pieces, top.RenderScaling) is { } pieceGhosts)
+                    {
+                        (ghost, ghosts) = pieceGhosts;
+                        split = true;
+                        return;
+                    }
+                    var whole = Snapshot(element, top.RenderScaling);
+                    (ghost, ghosts) = (whole, [whole]);
+                });
+                foreach (var image in ghosts) image.DataContext = context;
+
+                // An item container leaves with its item, or is recycled for another, so only what is outside it clips the ghost.
+                var clipping = ItemContainerOf(anchor)?.GetVisualParent() ?? anchor;
+                var from = clipping.TranslatePoint(default, top) ?? default;
+                var clips = Clips(clipping);
+                var box = new Canvas { ClipToBounds = true, Children = { ghost } };
+                // A zero-size canvas draws its children unclipped, so this host lays out the same whether or not the overlay positions it.
+                var host = new Canvas { IsHitTestVisible = false, Children = { box } };
+                Place(from);
+                // A scroll moves the anchor and its clip by a layout pass, so the ghost follows; the handler leaves with the host.
+                host.LayoutUpdated += (_, _) =>
+                {
+                    if (clipping.TranslatePoint(default, top) is { } at) Place(at);
+                };
+                overlay.Children.Add(host);
+                return new ExitGhost(overlay, host, ghosts, parameters, split, dismissed);
+
+                void Place(Point at)
+                {
+                    var clip = Clip(clips, top);
+                    Canvas.SetLeft(ghost, position.X + at.X - from.X - clip.X);
+                    Canvas.SetTop(ghost, position.Y + at.Y - from.Y - clip.Y);
+                    box.Width = clip.Width;
+                    box.Height = clip.Height;
+                    Canvas.SetLeft(box, clip.X - overlayOrigin.X);
+                    Canvas.SetTop(box, clip.Y - overlayOrigin.Y);
                 }
-                var whole = Snapshot(element, top.RenderScaling);
-                (ghost, ghosts) = (whole, [whole]);
-            });
-            foreach (var image in ghosts) image.DataContext = context;
-
-            // An item container leaves with its item, or is recycled for another, so only what is outside it clips the ghost.
-            var clipping = ItemContainerOf(anchor)?.GetVisualParent() ?? anchor;
-            var from = clipping.TranslatePoint(default, top) ?? default;
-            var clips = Clips(clipping);
-            var box = new Canvas { ClipToBounds = true, Children = { ghost } };
-            // A zero-size canvas draws its children unclipped, so this host lays out the same whether or not the overlay positions it.
-            var host = new Canvas { IsHitTestVisible = false, Children = { box } };
-            Place(from);
-            // A scroll moves the anchor and its clip by a layout pass, so the ghost follows; the handler leaves with the host.
-            host.LayoutUpdated += (_, _) =>
+            }
+            catch
             {
-                if (clipping.TranslatePoint(default, top) is { } at) Place(at);
-            };
-            overlay.Children.Add(host);
-            return new ExitGhost(overlay, host, ghosts, parameters, split, dismissed);
-
-            void Place(Point at)
-            {
-                var clip = Clip(clips, top);
-                Canvas.SetLeft(ghost, position.X + at.X - from.X - clip.X);
-                Canvas.SetTop(ghost, position.Y + at.Y - from.Y - clip.Y);
-                box.Width = clip.Width;
-                box.Height = clip.Height;
-                Canvas.SetLeft(box, clip.X - overlayOrigin.X);
-                Canvas.SetTop(box, clip.Y - overlayOrigin.Y);
+                DisposeBitmaps(ghosts);
+                throw;
             }
         }
 
@@ -1123,6 +1155,7 @@ public static class Presence
         {
             var batches = s_open.Values.ToArray();
             s_open.Clear();
+            ExceptionDispatchInfo? failure = null;
             foreach (var batch in batches)
             {
                 batch.Sort(InPosition);
@@ -1131,9 +1164,17 @@ public static class Presence
                 for (var i = 0; i < batch.Count; i++)
                 {
                     batch[i]._batch = null;
-                    batch[i].Start(i, targets);
+                    try
+                    {
+                        batch[i].Start(i, targets);
+                    }
+                    catch (Exception ex)
+                    {
+                        failure ??= ExceptionDispatchInfo.Capture(ex);
+                    }
                 }
             }
+            failure?.Throw();
         }
 
         private static int InPosition(ExitGhost a, ExitGhost b)
@@ -1157,10 +1198,13 @@ public static class Presence
             {
                 animation = _animation = (Animation)new Animation(_ghosts, _parameters, null, 0, index: index, allTargets: allTargets).Init();
             }
-            finally
+            catch
             {
                 engine.CurrentScope = scope;
+                Dismiss();
+                throw;
             }
+            engine.CurrentScope = scope;
             var completed = animation.OnComplete;
             var paused = animation.OnPause;
             animation.OnComplete = timer =>
@@ -1194,9 +1238,23 @@ public static class Presence
         private void Dismiss()
         {
             if (_animation is not null) _animation._released = true;
-            if (!_overlay.Children.Remove(_host)) return;
-            foreach (var ghost in _ghosts) ((Bitmap)ghost.Source!).Dispose();
-            _dismissed?.Invoke();
+            if (_dismissed) return;
+            _dismissed = true;
+            _overlay.Children.Remove(_host);
+            DisposeBitmaps(_ghosts);
+            _onDismissed?.Invoke();
+        }
+
+        private static void DisposeBitmaps(Image[] ghosts)
+        {
+            foreach (var ghost in ghosts)
+            {
+                if (ghost.Source is Bitmap bitmap)
+                {
+                    ghost.Source = null;
+                    bitmap.Dispose();
+                }
+            }
         }
     }
 

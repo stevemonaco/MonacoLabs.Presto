@@ -595,4 +595,68 @@ public sealed class ScopeTests : EngineTestBase
         Assert.Same(empty.Defaults, bare.Defaults);
         Assert.Equal(2, parent.RevertibleCount);
     }
+
+    [Fact]
+    public void RevertingAScopeDisposesTimeDrivenMotionValuesCreatedInsideIt()
+    {
+        var source = Presto.CreateMotionValue();
+        var scope = Presto.CreateScope();
+        MotionValue spring = null!;
+        MotionValue lag = null!;
+        MotionValue[] trail = null!;
+        MotionValue velocity = null!;
+
+        scope.Execute(s =>
+        {
+            // Plain sources and pure lazy combinators do not register with the scope.
+            var plain = Presto.CreateMotionValue(1);
+            _ = source.Map(v => v * 2);
+            _ = source.Snap(5);
+            _ = source.Resist(0, 100);
+            _ = MotionValue.Combine(source, plain, (a, b) => a + b);
+            Assert.Equal(0, s.RevertibleCount);
+
+            spring = source.Spring(new Spring(stiffness: 120, damping: 12));
+            lag = source.Lag(100);
+            trail = source.Trail(2, 50);
+            velocity = source.VelocityOf();
+        });
+
+        Assert.Equal(5, scope.RevertibleCount);
+        source.Set(100);
+        Frames.Advance(64, 16);
+        Assert.True(spring.IsAnimating);
+        Assert.True(lag.IsAnimating);
+        Assert.True(trail[0].IsAnimating);
+        Assert.True(trail[1].IsAnimating);
+        Assert.True(source.IsAnimating);
+
+        var lastSpring = spring.Value;
+        var lastLag = lag.Value;
+        scope.Revert();
+
+        Assert.False(spring.IsAnimating);
+        Assert.False(lag.IsAnimating);
+        Assert.False(trail[0].IsAnimating);
+        Assert.False(trail[1].IsAnimating);
+        Assert.False(source.IsAnimating);
+        Frames.Advance(16);
+        Assert.False(Frames.IsRunning);
+        Assert.Empty(Presto.Engine.Diagnostics.ActiveValues);
+
+        source.Set(200);
+        Frames.Advance(32, 16);
+        Assert.Equal(lastSpring, spring.Value);
+        Assert.Equal(lastLag, lag.Value);
+        Assert.False(Frames.IsRunning);
+
+        // Already-disposed MotionValues are pruned by Scope via IReleasable when the list crosses a power-of-two threshold.
+        scope.Execute(_ =>
+        {
+            for (var i = 0; i < 31; i++) source.Spring(new Spring(stiffness: 120, damping: 12)).Dispose();
+            source.Spring(new Spring(stiffness: 120, damping: 12));
+        });
+        Assert.Equal(1, scope.RevertibleCount);
+        scope.Revert();
+    }
 }

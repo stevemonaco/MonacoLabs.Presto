@@ -6,20 +6,17 @@ namespace MonacoLabs.Presto.Diagnostics;
 public sealed class EngineDiagnostics
 {
     private const int RecentlyEndedCapacity = 32;
+    private const int InitialCompactThreshold = 64;
     private readonly Engine _engine;
     private readonly List<WeakReference<Timer>> _roots = [];
     private readonly List<WeakReference<Animatable>> _animatables = [];
     private readonly List<Timer> _recentlyEnded = [];
+    private int _rootsCompactThreshold = InitialCompactThreshold;
+    private int _animatablesCompactThreshold = InitialCompactThreshold;
     private FrameStats _lastFrame;
     private bool _enabled;
 
     internal EngineDiagnostics(Engine engine) => _engine = engine;
-
-    /// <summary>Stops counting a collected engine that was still enabled toward <see cref="PrestoDiagnostics.Active"/>.</summary>
-    ~EngineDiagnostics()
-    {
-        if (_enabled) PrestoDiagnostics.EngineToggled(false);
-    }
 
     /// <summary>Whether the engine registers its roots and records <see cref="LastFrame"/>; enabling picks up the roots already running, disabling forgets everything.</summary>
     public bool Enabled
@@ -30,7 +27,7 @@ public sealed class EngineDiagnostics
             _engine.AssertThreadAffinity();
             if (_enabled == value) return;
             _enabled = value;
-            PrestoDiagnostics.EngineToggled(value);
+            PrestoDiagnostics.EngineToggled(this, value);
             if (value)
             {
                 for (var root = _engine._head; root != null; root = root._next) Register(root).Announced = true;
@@ -38,16 +35,18 @@ public sealed class EngineDiagnostics
             }
             _roots.Clear();
             _animatables.Clear();
+            _rootsCompactThreshold = InitialCompactThreshold;
+            _animatablesCompactThreshold = InitialCompactThreshold;
             _recentlyEnded.Clear();
             _lastFrame = default;
         }
     }
 
     /// <summary>Live root timers in any state, held weakly so the registry never extends a lifetime; each read returns a new list.</summary>
-    public IReadOnlyList<Timer> Roots => Live(_roots);
+    public IReadOnlyList<Timer> Roots => Live(_roots, ref _rootsCompactThreshold);
 
     /// <summary>Live <see cref="Animatable"/>s created while enabled, held weakly; each read returns a new list.</summary>
-    public IReadOnlyList<Animatable> Animatables => Live(_animatables);
+    public IReadOnlyList<Animatable> Animatables => Live(_animatables, ref _animatablesCompactThreshold);
 
     /// <summary>The engine's moving <see cref="MotionValue"/>s.</summary>
     public IReadOnlyList<MotionValue> ActiveValues => _engine._activeValues;
@@ -61,13 +60,17 @@ public sealed class EngineDiagnostics
     /// <summary>Raised once per root timer created while enabled, after a factory has initialized it.</summary>
     public event Action<Timer>? TimerCreated;
 
+    internal int RootSlotCount => _roots.Count;
+
+    internal int AnimatableSlotCount => _animatables.Count;
+
     internal TimerDiagnostics Register(Timer root)
     {
-        _roots.Add(new(root));
+        Add(_roots, ref _rootsCompactThreshold, root);
         return root._diagnostics ??= new();
     }
 
-    internal void Register(Animatable animatable) => _animatables.Add(new(animatable));
+    internal void Register(Animatable animatable) => Add(_animatables, ref _animatablesCompactThreshold, animatable);
 
     internal void Announce(Timer root)
     {
@@ -103,7 +106,17 @@ public sealed class EngineDiagnostics
         return count;
     }
 
-    private static List<T> Live<T>(List<WeakReference<T>> references) where T : class
+    private static void Add<T>(List<WeakReference<T>> references, ref int compactThreshold, T item) where T : class
+    {
+        if (references.Count >= compactThreshold)
+        {
+            references.RemoveAll(static r => !r.TryGetTarget(out _));
+            compactThreshold = Math.Max(InitialCompactThreshold, references.Count * 2);
+        }
+        references.Add(new(item));
+    }
+
+    private static List<T> Live<T>(List<WeakReference<T>> references, ref int compactThreshold) where T : class
     {
         var live = new List<T>(references.Count);
         var kept = 0;
@@ -113,7 +126,8 @@ public sealed class EngineDiagnostics
             live.Add(target);
             references[kept++] = references[i];
         }
-        references.RemoveRange(kept, references.Count - kept);
+        if (kept < references.Count) references.RemoveRange(kept, references.Count - kept);
+        compactThreshold = Math.Max(InitialCompactThreshold, kept * 2);
         return live;
     }
 }

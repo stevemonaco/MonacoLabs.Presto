@@ -412,6 +412,31 @@ public sealed class WhenDetachedTests : BridgeTestBase
         Assert.NotNull(box.GetValue(trackers));
     }
 
+    [AvaloniaFact]
+    public void RepeatedPrestoSetCallsDoNotAccumulateInDetachTracker()
+    {
+        var trackers = AvaloniaPropertyRegistry.Instance.GetRegisteredAttached(typeof(Border)).Single(p => p.Name == "Trackers");
+        var box = Attached();
+
+        for (var i = 0; i < 50; i++)
+        {
+            Presto.Set(box, new AnimationParams { ["Opacity"] = i / 50.0 });
+        }
+        Assert.Null(box.GetValue(trackers));
+
+        for (var i = 0; i < 50; i++)
+        {
+            var animation = Presto.Animate(box, new AnimationParams { ["Opacity"] = i / 50.0, Duration = 0, Autoplay = false });
+            animation.Resume();
+            Assert.True(animation.Completed);
+            Assert.True(animation.Canceled);
+        }
+        Assert.Single(Assert.IsAssignableFrom<System.Collections.IEnumerable>(box.GetValue(trackers)));
+
+        Detach(box);
+        Assert.Null(box.GetValue(trackers));
+    }
+
     private Timeline LoopOver(Border first, Border second) =>
         Presto.CreateTimeline(new TimelineParams { Loop = true })
             .Add(first, new AnimationParams { ["Opacity"] = 0, Duration = 1000, Ease = "linear" })

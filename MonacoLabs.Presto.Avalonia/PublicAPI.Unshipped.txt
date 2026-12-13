@@ -1,1 +1,4 @@
 #nullable enable
+MonacoLabs.Presto.Compositor.ParticleShape.Dispose() -> void
+MonacoLabs.Presto.Compositor.SceneText.Dispose() -> void
+override MonacoLabs.Presto.Controls.Sheet.OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs! e) -> void

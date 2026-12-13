@@ -158,7 +158,12 @@ public sealed class ProgressRing : Control, ICustomHitTest
         base.OnPropertyChanged(change);
         if (change.Property == ValueProperty) Draw();
         else if (change.Property == SegmentsProperty || change.Property == FillProperty || change.Property == TrackProperty) Build();
-        else if (change.Property == GapProperty || change.Property == ThicknessProperty) Reshape();
+        else if (change.Property == GapProperty) Reshape();
+        else if (change.Property == ThicknessProperty)
+        {
+            foreach (var child in VisualChildren) ((Path)child).StrokeThickness = Thickness;
+            Reshape();
+        }
         else if (change.Property == HoldDurationProperty) Focusable = HoldDuration > 0;
         else if (change.Property == CommandProperty)
         {
@@ -267,12 +272,8 @@ public sealed class ProgressRing : Control, ICustomHitTest
         InvalidateArrange();
     }
 
-    private Path Arc(IBrush brush)
-    {
-        var arc = new Path { Stroke = brush, StrokeLineCap = PenLineCap.Round };
-        arc.Bind(Shape.StrokeThicknessProperty, this.GetObservable(ThicknessProperty));
-        return arc;
-    }
+    private Path Arc(IBrush brush) =>
+        new() { Stroke = brush, StrokeThickness = Thickness, StrokeLineCap = PenLineCap.Round };
 
     private void ShapeArcs()
     {

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
@@ -659,6 +660,61 @@ public sealed class SwipeTests : CompositorTestBase
         Tick();
 
         Assert.Equal(150 - Open, action.TranslatePoint(default, window)!.Value.X, 3);
+    }
+
+    [AvaloniaFact]
+    public void DetachingAnOpenRowReleasesTopLevelHandlersAndAReleasedTrackerCannotWinTheArena()
+    {
+        var panel = new StackPanel();
+        var window = ShowWindow(panel);
+
+        var detached = OpenAndDetachRow(panel);
+        var escape = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = window };
+        window.RaiseEvent(escape);
+        Assert.False(escape.Handled);
+        Press(window, new Point(100, 160));
+
+        Frames.Advance(16);
+        Tick();
+        FlushAndCollect(window);
+
+        Assert.False(detached.IsAlive, "a detached open swipe row stayed rooted by TopLevel handlers or s_open");
+
+        var row = SwipeRow();
+        panel.Children.Add(row);
+        Tick();
+        var touch = new Touch(window);
+        var from = Center(row, window);
+
+        touch.Press(1, from);
+        Frames.Advance(20);
+        Swipe.SetLeading(row, null);
+        Swipe.SetTrailing(row, null);
+        touch.Move(1, from + new Vector(-40, 0));
+        touch.Up(1, from + new Vector(-40, 0));
+        Frames.Advance(3000, 20);
+
+        Assert.Equal(0, X(row), 3);
+        Assert.Empty(row.GetVisualChildren());
+        var afterReleaseEscape = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = window };
+        window.RaiseEvent(afterReleaseEscape);
+        Assert.False(afterReleaseEscape.Handled);
+        GC.KeepAlive(window);
+        GC.KeepAlive(panel);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private WeakReference OpenAndDetachRow(StackPanel panel)
+    {
+        var row = SwipeRow();
+        panel.Children.Add(row);
+        Tick();
+        row.RaiseEvent(new ContextRequestedEventArgs());
+        Frames.Advance(3000, 20);
+        Assert.Equal(-Open, X(row), 3);
+        panel.Children.Remove(row);
+        Tick();
+        return new WeakReference(row);
     }
 
     private static FuncControlTemplate Plain(IBrush background) => new((_, _) => new Border { Background = background });

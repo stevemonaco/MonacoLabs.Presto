@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -251,6 +252,62 @@ public sealed class SheetPresentationTests : CompositorTestBase
         Assert.Same(Panel(stage.Sheet), stage.Content.Parent);
         Assert.Equal(100, stage.Sheet.Position.Value, 1);
         AssertSynced(stage.Sheet);
+    }
+
+    [AvaloniaFact]
+    public void DetachingAnOpenAnchoredSheetClosesItsFlyoutAndReleasesAnchorHandlers()
+    {
+        var (window, anchor) = PopupStage();
+
+        var (detachedSheet, detachedFlyout) = OpenAndDetachAnchoredSheet(window, anchor);
+
+        Frames.Advance(16);
+        Tick();
+        FlushAndCollect(window);
+
+        Assert.False(detachedSheet.IsAlive, "a detached open anchored Sheet stayed rooted by its Anchor, Flyout, or TopLevel");
+        Assert.False(detachedFlyout.IsAlive, "the detached Sheet's Flyout stayed rooted");
+        GC.KeepAlive(window);
+        GC.KeepAlive(anchor);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (WeakReference Sheet, WeakReference Flyout) OpenAndDetachAnchoredSheet(Window window, Button anchor)
+    {
+        var flyout = new Flyout();
+        var content = Lime();
+        var sheet = new Sheet
+        {
+            Detents = SheetDetents.Parse("0,0.5,1"),
+            EdgeSwipe = 20,
+            Content = content,
+            Presentation = SheetPresentation.Anchored,
+            Anchor = anchor,
+            Flyout = flyout,
+        };
+        var host = (Panel)window.Content!;
+        host.Children.Add(sheet);
+        Tick();
+
+        sheet.IsOpen = true;
+        Tick();
+        Assert.True(flyout.IsOpen);
+        Assert.Same(content, flyout.Content);
+
+        host.Children.Remove(sheet);
+        Tick();
+
+        Assert.False(flyout.IsOpen);
+        Assert.Null(flyout.Content);
+        Assert.Same(Panel(sheet), content.Parent);
+
+        anchor.IsVisible = false;
+        window.UpdateLayout();
+        anchor.IsVisible = true;
+        window.UpdateLayout();
+        Assert.False(flyout.IsOpen);
+
+        return (new WeakReference(sheet), new WeakReference(flyout));
     }
 
     private sealed record Staged(Window Window, Button Anchor, Sheet Sheet, Flyout? Flyout, Border Content);

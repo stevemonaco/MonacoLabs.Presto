@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -309,5 +310,55 @@ public sealed class ProgressRingTests : BridgeTestBase
         Assert.Null(ring.CommandParameter);
         Assert.True(ring.IsEffectivelyEnabled);
         Assert.True(confirmed);
+    }
+
+    [AvaloniaFact]
+    public void RebuildingArcsDisposesPreviousThicknessBindingsSoOldPathsAreCollectable()
+    {
+        var ring = Ring();
+        var window = Show(ring);
+
+        var dropped = CaptureAndRebuild(ring, window);
+        Dispatcher.UIThread.RunJobs();
+        FlushAndCollect(window);
+
+        Assert.All(dropped, path => Assert.False(path.IsAlive, "a replaced ProgressRing arc stayed rooted by its Thickness binding"));
+
+        window.Content = null;
+        Dispatcher.UIThread.RunJobs();
+        ring.Thickness = 9;
+        window.Content = ring;
+        Dispatcher.UIThread.RunJobs();
+        Assert.All(ring.GetVisualChildren().Cast<Path>(), arc => Assert.Equal(9, arc.StrokeThickness));
+
+        ring.Thickness = 12;
+        Dispatcher.UIThread.RunJobs();
+        Assert.All(ring.GetVisualChildren().Cast<Path>(), arc => Assert.Equal(12, arc.StrokeThickness));
+        GC.KeepAlive(ring);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static List<WeakReference> CaptureAndRebuild(ProgressRing ring, Window window)
+    {
+        var dropped = new List<WeakReference>();
+        void Record()
+        {
+            foreach (var child in ring.GetVisualChildren()) dropped.Add(new WeakReference(child));
+        }
+
+        Record();
+        ring.Segments = 3;
+        Dispatcher.UIThread.RunJobs();
+
+        Record();
+        ring.Fill = Brushes.Green;
+        Dispatcher.UIThread.RunJobs();
+
+        Record();
+        ring.Track = Brushes.Gray;
+        Dispatcher.UIThread.RunJobs();
+
+        window.CaptureRenderedFrame()?.Dispose();
+        return dropped;
     }
 }

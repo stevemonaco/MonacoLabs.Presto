@@ -176,6 +176,46 @@ public sealed class ParticleSceneTests : CompositorTestBase
     public void AGlyphOutsidePrintableAsciiIsRejected(char glyph) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => ParticleShape.Glyph(glyph));
 
+    [AvaloniaFact]
+    public void ParticleShapeGlyphReusesASharedSceneText()
+    {
+        var a = ParticleShape.Glyph('A');
+        var z = ParticleShape.Glyph('Z');
+
+        Assert.NotNull(a.Text);
+        Assert.Same(a.Text, z.Text);
+        Assert.Equal(ParticleShape.Glyph('A'), a);
+
+        a.Dispose();
+        Assert.True(z.Text!.RunCount > 0);
+    }
+
+    [AvaloniaFact]
+    public void DisposingFromGeometryShapeDisposesOwnedBitmapWithoutDisposingCallerBitmap()
+    {
+        var triangle = Geometry.Parse("M 0,0 L 10,0 L 5,10 Z");
+        foreach (var bad in (Size[])[new(0, 10), new(10, 0), new(-4, 10), new(10, -4), new(double.NaN, 10), new(10, double.PositiveInfinity)])
+            Assert.Throws<ArgumentOutOfRangeException>(() => ParticleShape.FromGeometry(triangle, bad));
+
+        var owned = ParticleShape.FromGeometry(triangle, new Size(10, 10));
+        var ownedBitmap = Assert.IsType<RenderTargetBitmap>(owned.Image);
+        var hashBefore = owned.GetHashCode();
+
+        owned.Dispose();
+        owned.Dispose();
+
+        Assert.Equal(hashBefore, owned.GetHashCode());
+        Assert.Throws<ObjectDisposedException>(() => ownedBitmap.CreateDrawingContext());
+
+        using var callerBitmap = WhiteSquare();
+        var wrapped = ParticleShape.Bitmap(callerBitmap);
+        wrapped.Dispose();
+        wrapped.Dispose();
+
+        using (var context = callerBitmap.CreateDrawingContext()) context.FillRectangle(Brushes.White, new Rect(0, 0, 8, 8));
+        ParticleShape.Rect.Dispose();
+    }
+
     private static Rect Drawn(Visual visual)
     {
         double left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;

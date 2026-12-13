@@ -33,7 +33,7 @@ internal static class Dismissal
     {
         var overlay = new Overlay(owner, isOpen, dismissible);
         owner.AttachedToVisualTree += (_, _) => overlay.Track();
-        owner.DetachedFromVisualTree += (_, _) => overlay.Track();
+        owner.DetachedFromVisualTree += (_, _) => overlay.Untrack();
         owner.PropertyChanged += (_, e) =>
         {
             if (e.Property == isOpen) overlay.Track();
@@ -54,10 +54,16 @@ internal static class Dismissal
 
         public bool Dismissible => dismissible?.Invoke() ?? true;
 
+        public void Untrack()
+        {
+            if (_root != null && s_open.TryGetValue(_root, out var previous)) previous.Remove(this);
+            _root = null;
+        }
+
         // Re-adding moves a reopened overlay to the end, so the list stays in opening order.
         public void Track()
         {
-            if (_root != null && s_open.TryGetValue(_root, out var previous)) previous.Remove(this);
+            Untrack();
             _root = TopLevel.GetTopLevel(owner);
             if (_root != null && owner.GetValue(isOpen)) s_open.GetOrCreateValue(_root).Add(this);
         }

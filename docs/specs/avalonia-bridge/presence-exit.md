@@ -97,6 +97,8 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
   - Tests: `PresenceGhostScrollTests.ScrollingMidExitMovesTheGhostWithItsAnchorAndReclipsIt`
 - **BRIDGE-PRESENCE-EXIT-020** — When the exit completes or is canceled, `Presence` shall remove the ghost's host from the overlay and dispose every ghost bitmap exactly once; an exit that completes inside its creation (as under `ReduceAll`) shall do so in the same call.
   - Tests: `PresenceTests.ARemovedPanelChildLeavesAGhostInItsSlotUntilItsExitEnds`, `PresenceTests.CancelingTheExitRemovesTheGhost`, `PresenceTextExitTests.TheHostIsDismissedWhenTheLastGhostEnds`, `PresenceTextExitTests.ReduceAllLeavesNoGhost`
+- **BRIDGE-PRESENCE-EXIT-047** — Dismissing an exit ghost shall be idempotent and shall dispose its snapshot `WriteableBitmap`s and release any `PresenceMode.Wait` barrier even when its host was already removed from the overlay or when creating or starting the exit animation throws (in which case the ghost's host is removed from the overlay before the exception propagates).
+  - Tests: `PresenceTests.ExitGhostDisposesBitmapWhenOverlayIsClearedBeforeDismiss`, `PresenceTests.ExitGhostStartExceptionDisposesBitmapRemovesHostAndReleasesWait`
 - **BRIDGE-PRESENCE-EXIT-021** — A ghost's exit shall use `WhenDetached.Continue`, so it runs to completion even when its window closes.
   - Tests: `WhenDetachedTests.AnExitGhostRunsToCompletionWhenItsWindowCloses`
 - **BRIDGE-PRESENCE-EXIT-037** — Once an exit's ghosts are dismissed, its ghost animation shall count as released to the scope it registered with (CORE-SCOPE).
@@ -175,7 +177,7 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 
 - UI thread only. The ghost host's `LayoutUpdated` handler lives as long as the host and leaves with it.
 - Open exit batches are a static, process-wide map keyed by visual, emptied by the job that starts them.
-- Exits run with `WhenDetached.Continue` on the current engine; the bitmaps are disposed on dismissal.
+- Exits run with `WhenDetached.Continue` on the current engine; dismissal is idempotent and always disposes the snapshot bitmaps and releases any `PresenceMode.Wait` barrier, even if the overlay was already cleared or starting the exit threw.
 
 ## Reduced motion
 
@@ -213,6 +215,7 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 - **An element attaching again before its batch starts leaves the batch.** Its ghost is dismissed with no exit played, the `Wait` it started ends, and the other members keep their order. Reason: a remove-then-insert in one turn is not a departure, as BRIDGE-PRESENCE-EXIT-010 says for a ghost that has started.
 - **A confirmed transfer dismisses the leaver's ghost; the ghost is still made.** A row leaving a grouped list is ghosted at its detach as any removed row is, and the transfer's confirmation, in the arriving container's first layout pass, dismisses the ghost the way an element attaching again does (BRIDGE-PRESENCE-EXIT-010, -042). Reason: the removal detaches the row before the matching add is known, and confirmation needs the arriving container laid out, after the batch job has already started the exit; layout comes before render, so the ghost is never drawn, and a declined transfer keeps it, so a row never vanishes without motion. Rejected: deferring a grouped list's ghosts to its next layout pass, which would leave every ordinary removal in a grouped list a frame late.
 - **Batched exits register with the scope of their departure.** The job makes the scope current at each departure current while it creates that exit. Reason: the job runs outside the code that removed the element, and BRIDGE-PRESENCE-EXIT-037 ties an exit to that scope.
+- **Ghost dismissal is idempotent and never gates bitmap disposal or `Wait` release on overlay removal.** `ExitGhost.Dismiss` tracks a `_dismissed` flag, removes the host from the overlay without returning early when it is already absent, clears each ghost's `Source` and disposes its bitmap, and invokes the wait-release callback; `ExitGhost.Place` disposes snapshot bitmaps on exception and `ExitGhost.Start` calls `Dismiss` on exception after restoring `CurrentScope`. Reason: gating cleanup on `_overlay.Children.Remove(_host)` leaked native `WriteableBitmap`s and wedged `PresenceMode.Wait` whenever the overlay was cleared first, and a bad exit property (such as a non-`Image` property) threw out of `Start` leaving an orphaned ghost, live bitmap, and permanent wait hold.
 - **A leaving block exits as one ghost per piece.** See BRIDGE-TEXTREVEAL.
 - **One overlay host per text exit.** See BRIDGE-TEXTREVEAL.
 - **Hiding split text follows `HideMode`.** See BRIDGE-TEXTREVEAL.

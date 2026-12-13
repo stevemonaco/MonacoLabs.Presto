@@ -35,6 +35,7 @@ internal sealed class MotionTracker
     private Dictionary<Entry, List<string>>? _leaving;
     private MotionStates? _states;
     private MotionStates? _localStates;
+    private bool _subscribedToStates;
     private bool _listening;
     private bool _pressed;
     private bool _hoverable;
@@ -52,6 +53,7 @@ internal sealed class MotionTracker
         control.Classes.CollectionChanged += HandleClassesChanged;
         control.AttachedToVisualTree += HandleAttached;
         control.DetachedFromVisualTree += HandleDetached;
+        _subscribedToStates = control.IsAttachedToVisualTree();
         ResolveSource();
         ReadTokens();
         Rebuild();
@@ -64,8 +66,7 @@ internal sealed class MotionTracker
         _control.Classes.CollectionChanged -= HandleClassesChanged;
         _control.AttachedToVisualTree -= HandleAttached;
         _control.DetachedFromVisualTree -= HandleDetached;
-        if (_states != null) _states.CollectionChanged -= HandleStatesChanged;
-        if (_localStates != null) _localStates.CollectionChanged -= HandleStatesChanged;
+        SubscribeStates(false);
         Listen(false);
         ListenForHover(false);
         Stop();
@@ -74,6 +75,12 @@ internal sealed class MotionTracker
 
     /// <summary>Re-reads the sugar properties, <see cref="Motion.StatesProperty"/> and <see cref="Motion.LocalStatesProperty"/> into the ordered state list.</summary>
     public void Rebuild()
+    {
+        RebuildEntries();
+        Evaluate();
+    }
+
+    private void RebuildEntries()
     {
         foreach (var entry in _entries) entry.Active = false;
         _entries.Clear();
@@ -84,18 +91,31 @@ internal sealed class MotionTracker
         AddList(ref _localStates, Motion.GetLocalStates(_control));
         _entries.AddRange(_added);
         ListenIfPressable();
-        Evaluate();
     }
 
     private void AddList(ref MotionStates? field, MotionStates? list)
     {
-        if (list != field)
-        {
-            if (field != null) field.CollectionChanged -= HandleStatesChanged;
-            if (list != null) list.CollectionChanged += HandleStatesChanged;
-            field = list;
-        }
         if (list != null) foreach (var state in list) _entries.Add(Create(state));
+        if (list == field) return;
+        if (_subscribedToStates && field != null) field.CollectionChanged -= HandleStatesChanged;
+        if (_subscribedToStates && list != null) list.CollectionChanged += HandleStatesChanged;
+        field = list;
+    }
+
+    private void SubscribeStates(bool subscribe)
+    {
+        if (subscribe == _subscribedToStates) return;
+        _subscribedToStates = subscribe;
+        if (subscribe)
+        {
+            if (_states != null) _states.CollectionChanged += HandleStatesChanged;
+            if (_localStates != null) _localStates.CollectionChanged += HandleStatesChanged;
+        }
+        else
+        {
+            if (_states != null) _states.CollectionChanged -= HandleStatesChanged;
+            if (_localStates != null) _localStates.CollectionChanged -= HandleStatesChanged;
+        }
     }
 
     /// <summary>The ancestor whose <c>Motion.State</c> this element follows, if any.</summary>
@@ -549,6 +569,8 @@ internal sealed class MotionTracker
     /// </summary>
     private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e)
     {
+        RebuildEntries();
+        SubscribeStates(true);
         _hovered = _hoverable && _control.IsPointerOver;
         ResolveSource();
         ReadTokens();
@@ -571,6 +593,7 @@ internal sealed class MotionTracker
 
     private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e)
     {
+        SubscribeStates(false);
         Watch(null);
         Stop();
         Source = null;

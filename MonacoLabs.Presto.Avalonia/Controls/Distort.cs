@@ -100,6 +100,8 @@ public sealed class Distort : Decorator
 
     internal PixelSize? SnapshotSize => _snapshot?.Bitmap.PixelSize;
 
+    internal int SnapshotReferences => _snapshot?.References ?? 0;
+
     private bool IsIdentity => (Turbulence == 0 && Goo <= 0 && Glitch == 0) || Engine.Current.Defaults.ReducedMotion;
 
     /// <inheritdoc/>
@@ -114,8 +116,11 @@ public sealed class Distort : Decorator
         if (_snapshot?.Scaling != scaling) Take(child, scaling);
         Hide(child);
         var bitmap = _snapshot!.Bitmap;
-        context.Custom(new DistortDrawOperation(bitmap, new Rect(child.Bounds.Position, VisualSnapshot.SizeOf(bitmap, scaling)),
-            new Rect(Bounds.Size), (Turbulence, TurbulenceScale, TurbulencePhase, Goo, Glitch), _snapshot.Retain()));
+        var operation = new DistortDrawOperation(bitmap, new Rect(child.Bounds.Position, VisualSnapshot.SizeOf(bitmap, scaling)),
+            new Rect(Bounds.Size), (Turbulence, TurbulenceScale, TurbulencePhase, Goo, Glitch), _snapshot.Retain());
+        context.Custom(operation);
+        // An immediate context, such as a RenderTargetBitmap or VisualSnapshot, renders synchronously and never disposes.
+        if (operation.Rendered) operation.Dispose();
     }
 
     private void Take(Control child, double scaling)
@@ -216,8 +221,11 @@ public sealed class Distort : Decorator
     {
         private int _references = 1;
 
+        ~Snapshot() => bitmap.Dispose();
+
         public WriteableBitmap Bitmap => bitmap;
         public double Scaling => scaling;
+        public int References => Volatile.Read(ref _references);
 
         public Snapshot Retain()
         {
@@ -227,7 +235,9 @@ public sealed class Distort : Decorator
 
         public void Dispose()
         {
-            if (Interlocked.Decrement(ref _references) == 0) bitmap.Dispose();
+            if (Interlocked.Decrement(ref _references) != 0) return;
+            GC.SuppressFinalize(this);
+            bitmap.Dispose();
         }
     }
 }

@@ -47,7 +47,7 @@ Opt-in, pay-for-play observability of what an engine runs, for inspectors such a
   - Tests: `EngineDiagnosticsTests.EnablingRegistersTheRunningRoots`
 - **CORE-DIAGNOSTICS-003** — When `Enabled` turns off, the registry shall forget its roots, animatables and recently ended roots and reset `LastFrame` to its default.
   - Tests: `EngineDiagnosticsTests.DisablingClearsEverything`
-- **CORE-DIAGNOSTICS-004** — `PrestoDiagnostics.Active` shall be true while any engine has diagnostics enabled; an engine dropped while enabled keeps it on until its `EngineDiagnostics` is finalized.
+- **CORE-DIAGNOSTICS-004** — `PrestoDiagnostics.Active` shall be true while any live engine has diagnostics enabled; once a dropped enabled engine is collected, `PrestoDiagnostics.Active` shall return false without relying on a finalizer.
   - Tests: `EngineDiagnosticsTests.DisablingClearsEverything`, `EngineDiagnosticsTests.ACollectedEnabledEngineStopsCountingAsActive`
 - **CORE-DIAGNOSTICS-005** (inherited) — Setting `Enabled` to its current value shall do nothing.
   - Tests: `EngineDiagnosticsTests.SettingEnabledToItsCurrentValueDoesNothing`
@@ -60,6 +60,8 @@ Opt-in, pay-for-play observability of what an engine runs, for inspectors such a
   - Tests: `AllocationTests.CreatingATimerWithDiagnosticsOffNeverTouchesTheRegistry`, `EngineDiagnosticsTests.EnablingRegistersTheRunningRoots`
 - **CORE-DIAGNOSTICS-008** — `Roots` and `Animatables` shall hold their entries weakly, dropping collected ones, and return a new list on each read.
   - Tests: `EngineDiagnosticsTests.CollectedRootsDropOut`
+- **CORE-DIAGNOSTICS-030** — While enabled, registering new roots or animatables shall compact dead weak references as the lists grow so registry memory stays bounded even when `Roots` and `Animatables` are never read.
+  - Tests: `EngineDiagnosticsTests.RegisteringManyShortLivedRootsAndAnimatablesCompactsDeadEntriesWithoutReadingProperties`
 - **CORE-DIAGNOSTICS-009** — While enabled, every animatable created on the engine shall be listed in `Animatables` (see CORE-ANIMATABLE).
   - Tests: `EngineDiagnosticsTests.DisablingClearsEverything`
 - **CORE-DIAGNOSTICS-010** — `ActiveValues` shall be the engine's list of moving motion values (stepping springs and velocity samples), enabled or not.
@@ -71,6 +73,8 @@ Opt-in, pay-for-play observability of what an engine runs, for inspectors such a
 
 - **CORE-DIAGNOSTICS-012** — When a registered root completes and leaves the engine, is canceled, or is reverted, it shall be appended to `RecentlyEnded`.
   - Tests: `EngineDiagnosticsTests.CompletedCanceledAndRevertedRootsEnd`
+- **CORE-DIAGNOSTICS-029** — When a registered root timer completes synchronously inside `Resume` (zero-duration, zero-delay, childless timers and `Presto.Set`), `TimerCreated` shall fire before it is appended to `RecentlyEnded`.
+  - Tests: `EngineDiagnosticsTests.ZeroDurationAnimationAndSetEndInDiagnostics`
 - **CORE-DIAGNOSTICS-013** — `RecentlyEnded` shall keep the latest 32 roots, oldest first, dropping the oldest.
   - Tests: `EngineDiagnosticsTests.RecentlyEndedKeepsTheLatestInOrder`
 - **CORE-DIAGNOSTICS-014** — When a root that is already listed ends again, it shall move to the end rather than appear twice.
@@ -123,7 +127,7 @@ Opt-in, pay-for-play observability of what an engine runs, for inspectors such a
 
 - `Roots` never extends a timer's lifetime; `RecentlyEnded` holds at most 32 strong references.
 - A timer has diagnostics state (origin, trace, scope) only if it was registered as a root while enabled.
-- `PrestoDiagnostics.Active` equals "the number of enabled engines is positive".
+- `PrestoDiagnostics.Active` equals "at least one live engine has diagnostics enabled".
 
 ## Edge cases
 
@@ -136,7 +140,7 @@ Opt-in, pay-for-play observability of what an engine runs, for inspectors such a
 
 - `EngineDiagnostics` is single-threaded like its engine; `Enabled`'s setter asserts thread affinity in debug builds.
 - The origin tag is per thread (`[ThreadStatic]`); `Active` and `CaptureCreationTrace` are process-wide.
-- An engine dropped while enabled stops counting toward `Active` only when the finalizer of its `EngineDiagnostics` runs, using nothing but the interlocked counter.
+- Enabled `EngineDiagnostics` instances are tracked weakly by `PrestoDiagnostics` under a lock behind a volatile fast-path flag; `EngineDiagnostics` has no finalizer, and a dropped enabled engine stops counting toward `Active` as soon as it is collected and `Active` or `EngineToggled` compacts the weak list.
 
 ## Reduced motion
 
@@ -154,12 +158,14 @@ Opt-in, pay-for-play observability of what an engine runs, for inspectors such a
 ## Decisions
 
 - **Diagnostics are opt-in and pay-for-play.** With diagnostics off, the hot path gains one branch in the timer constructor and one in the engine update, no allocation and no thread-static read; a timer's origin, creation trace and scope live in one lazily created side object behind a single field (8 bytes per timer). Reason: a release app must not pay for the inspector, and the tick stays allocation-free with diagnostics on or off.
-- **Weak registry of roots plus a strong recently-ended ring.** Only root timers are registered (children are reached through `Timer.Children`), held weakly and compacted lazily; a ring of 32 strong references keeps roots that completed, were canceled or reverted, and is cleared on disable. Enabling discovers only what is in the engine list at that moment. Reason: weak so the inspector never extends a lifetime; the ring keeps short animations inspectable after they finish.
+- **Weak registry of roots plus a strong recently-ended ring.** Only root timers are registered (children are reached through `Timer.Children`), held weakly and compacted both on read and at a growing threshold during registration; a ring of 32 strong references keeps roots that completed, were canceled or reverted, and is cleared on disable. Enabling discovers only what is in the engine list at that moment. Reason: weak so the inspector never extends a lifetime; the ring keeps short animations inspectable after they finish.
 - **Inspectors poll state instead of receiving per-frame events.** `LastFrame` is a struct filled by the engine update while enabled, and timer state changes are read by polling public flags, not hooked into the renderer's tick; a later break-on-event feature would add one internal notification behind the enabled branch. Reason: the overlay redraws every frame anyway, and polling keeps the tick allocation-free, avoids callbacks inside the update, and leaves the tick code that the ported regression suites pin untouched.
 - **Origins are tagged through an ambient scope.** `PrestoDiagnostics.Origin(tag)` is a disposable scope shaped like `Engine.MakeCurrent()`; bridge features tag their timers, the core tags the additive animation, and untagged means app code. `CaptureCreationTrace` is off by default and honored only while enabled. Reason: without an origin, library timers flood the list indistinguishably from the app's; an inactive `Origin()` returns an empty struct so release apps pay nothing; stack traces are expensive by design.
 - **Frame cost is measured on real time.** The update cost in `LastFrame` is read from a `Stopwatch`, not from the frame source's `TimeProvider`. Reason: diagnostics measure real cost, not animation time.
-- **A dropped enabled engine is released by a finalizer.** `EngineDiagnostics` decrements the enabled-engine count from its finalizer when still enabled. Reason: engines are retired by being dropped, not disposed, and a count that never fell kept `Active` and ease naming on for the rest of the process; the finalizer touches only the interlocked counter, so running on the finalizer thread is safe. Rejected: making `Engine` disposable.
+- **Enabled engines are tracked weakly without a finalizer.** `PrestoDiagnostics` holds weak references to enabled `EngineDiagnostics` instances behind a volatile fast-path flag and compacts dead entries when toggled or when `Active` is checked while the flag is set. Reason: engines are retired by being dropped rather than disposed, so tracking them weakly lets `Active` return false after GC without placing every `EngineDiagnostics` on the finalizer queue, while keeping the disabled `Active` check a single volatile read with zero locks or allocations. Rejected: an interlocked counter decremented by a finalizer (puts every engine on the finalizer queue), making `Engine` disposable.
+- **Registry weak lists compact on registration at a growing threshold.** `Register(Timer)` and `Register(Animatable)` compact dead weak references in place when their list reaches a threshold starting at 64 and set the next threshold to `max(64, remaining * 2)` (reset on disable). Reason: an app with diagnostics enabled that rarely or never reads `Roots` or `Animatables` would otherwise grow the backing weak-reference lists without bound, while a doubling threshold keeps registration amortized O(1). Rejected: compacting only on property reads (leaks dead `WeakReference` slots when properties are unread), compacting on every registration (O(n) per registration when many roots stay live).
 - **Ease names are registered only while diagnostics are active.** See CORE-EASES.
+- **Zero-duration `Resume()` detaches tweens immediately.** See CORE-TIMER.
 
 ## Non-goals
 

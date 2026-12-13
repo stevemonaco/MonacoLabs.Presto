@@ -40,6 +40,8 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
   - Tests: `SwipeTests.APartialRevealSnapsOpen`
 - **BRIDGE-SWIPE-002** (inherited) — When `Leading`, `Trailing` and `Dismiss` are all cleared, the element shall stop handling input, drop its action layers and revert its X animation.
   - Tests: `SwipeTests.ClearingEveryActionStopsTheSwipeDropsTheLayersAndRevertsX`
+- **BRIDGE-SWIPE-049** — When `Leading`, `Trailing` and `Dismiss` are all cleared while a press is armed in the gesture arena, the released tracker shall ignore later arena callbacks (`Won`, `Lost`, `EndedWithoutClaim`) and shall not host layers, start a drag or attach window handlers.
+  - Tests: `SwipeTests.DetachingAnOpenRowReleasesTopLevelHandlersAndAReleasedTrackerCannotWinTheArena`
 - **BRIDGE-SWIPE-003** (inherited) — When `Leading`, `Trailing` or `Dismiss` changes on a swipeable element, the element shall snap closed and drop its action layers, rebuilding them on the next reveal.
   - Tests: untested
 - **BRIDGE-SWIPE-004** (inherited) — While in design mode, setting the properties shall do nothing.
@@ -123,6 +125,8 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
   - Tests: `SwipeTests.EscapeOrATapClosesTheOpenRow`
 - **BRIDGE-SWIPE-032** — When an element closes, it shall coast to 0 and release its open-element slot and its window handlers.
   - Tests: `SwipeTests.ASecondRowOpeningClosesTheFirst`
+- **BRIDGE-SWIPE-048** — When an open or dragging swipeable element detaches from the visual tree, it shall cancel any in-flight drag capture and release its open-element slot and its `TopLevel` handlers without resetting X.
+  - Tests: `SwipeTests.DetachingAnOpenRowReleasesTopLevelHandlersAndAReleasedTrackerCannotWinTheArena`
 
 ### Context request
 
@@ -176,7 +180,7 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 
 ## Threading and lifetime
 
-- UI thread only. The tracker lives in a private attached property and holds the element's handlers; open elements are kept in a `ConditionalWeakTable` keyed by list scope, so a collected list releases its entry. Window handlers exist only while open.
+- UI thread only. The tracker lives in a private attached property and holds the element's handlers; open elements are kept in a `ConditionalWeakTable` keyed by list scope, so a collected list releases its entry. Detaching from the visual tree cancels any active drag capture and releases both the open-element slot and the `TopLevel` handlers, so a detached open element is collectable while its list and window stay alive. Window handlers exist only while open and attached. A tracker released by clearing the swipe properties ignores any remaining callbacks from an in-flight `GestureArena`.
 
 ## Reduced motion
 
@@ -206,6 +210,8 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 - **Swipe claims `GestureOwners`.** A `Draggable` or `Transformable` on the same element throws. Reason: one live gesture per control (see BRIDGE-DRAGGABLE).
 - **One element is open per list.** A grab or open closes the list's other open element. Reason: not recorded.
 - **The accessible path is the context request.** `ContextRequested` (the menu key, Shift+F10, a right-click or a touch hold) cycles trailing, leading, closed. Reason: the actions must be reachable without swiping. Rejected: keyboard-only swiping.
+- **Detaching releases the open slot and window handlers without resetting X.** Detaching cancels any active drag capture and removes the element's open-element slot and `TopLevel` handlers, leaving X untouched until re-attach (`HandleAttached` snaps closed). Reason: `Presence.Exit` snapshots a dismissed row during detach, so resetting X there would snap the row back before the ghost is captured, while releasing the slot and window handlers prevents a detached open row from staying rooted by its list or window. Rejected: calling `Reset()` on detach (breaks dismissed-row exit snapshots).
+- **A released tracker ignores later gesture-arena callbacks.** Clearing the swipe properties marks the tracker released so `Won`, `Lost` and `EndedWithoutClaim` are no-ops. Reason: a press already armed in `GestureArena` can still resolve after the tracker is released, and without the guard `Won()` would re-host layers, start dragging and attach `TopLevel` handlers on an unswipeable element. Rejected: removing the entry from `GestureArena` (adds coupling across the arena for a rare transition).
 
 ## Non-goals
 

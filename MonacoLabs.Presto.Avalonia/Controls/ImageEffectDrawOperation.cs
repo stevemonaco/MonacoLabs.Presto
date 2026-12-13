@@ -21,6 +21,7 @@ internal sealed class ImageEffectDrawOperation : ICustomDrawOperation
     private readonly ImageEffect _effect;
     private readonly IDisposable? _owner;
     private readonly SKPaint _layerPaint;
+    private int _disposed;
 
     public ImageEffectDrawOperation(Bitmap bitmap, Rect source, Rect destination, in ImageEffect effect, IDisposable? owner = null)
     {
@@ -34,12 +35,19 @@ internal sealed class ImageEffectDrawOperation : ICustomDrawOperation
 
     public Rect Bounds { get; }
 
+    /// <summary>Whether <see cref="Render"/> has run, which it does synchronously inside an immediate context's <c>Custom</c>.</summary>
+    public bool Rendered { get; private set; }
+
     public bool HitTest(Point p) => Bounds.Contains(p);
 
     public bool Equals(ICustomDrawOperation? other) =>
         other is ImageEffectDrawOperation o && o._bitmap == _bitmap && o._source == _source && o.Bounds == Bounds && o._effect.Equals(_effect);
 
-    public void Render(ImmediateDrawingContext context) => DrawInLayer(context, _bitmap, _source, Bounds, Bounds, _layerPaint);
+    public void Render(ImmediateDrawingContext context)
+    {
+        Rendered = true;
+        DrawInLayer(context, _bitmap, _source, Bounds, Bounds, _layerPaint);
+    }
 
     /// <summary>Draws <paramref name="bitmap"/> into a Skia layer over <paramref name="layer"/> painted by <paramref name="paint"/>, or plainly without a Skia lease.</summary>
     internal static void DrawInLayer(ImmediateDrawingContext context, Bitmap bitmap, Rect source, Rect destination, Rect layer, SKPaint paint)
@@ -153,6 +161,7 @@ internal sealed class ImageEffectDrawOperation : ICustomDrawOperation
 
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _layerPaint.ImageFilter?.Dispose();
         _layerPaint.Dispose();
         _owner?.Dispose();

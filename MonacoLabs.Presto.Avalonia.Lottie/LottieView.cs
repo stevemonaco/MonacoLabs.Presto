@@ -166,7 +166,7 @@ public sealed class LottieView : PrestoImageBase
         if (composition is null || bounds.Width <= 0 || bounds.Height <= 0) return;
         _player ??= new LottiePlayerHandle(composition);
         var operation = new LottieDrawOperation(_player.Retain(), Frame, placed, bounds, ImageEffect);
-        Draw(context, operation);
+        context.Custom(operation);
         // An immediate context, such as a Presence ghost's RenderTargetBitmap, renders synchronously and never disposes.
         if (operation.Rendered) operation.Dispose();
     }

@@ -45,6 +45,24 @@ public sealed class SceneTextTests : CompositorTestBase
         Assert.True(Pump(() => !Capture(canvas).AsSpan().SequenceEqual(first)), "the readout never changed");
     }
 
+    [AvaloniaFact]
+    public void DisposingSceneTextReleasesRunsAndDrawBecomesANoOp()
+    {
+        var (canvas, scene) = ShowText("1024 fps");
+        Assert.True(Pump(() => scene.Renders > 0), "the scene never rendered");
+        Assert.True(scene.Text.RunCount > 0);
+        Assert.True(CountPixels(canvas, new Rect(canvas.Bounds.Size), Colors.Black) > 0);
+
+        scene.Text.Dispose();
+        scene.Text.Dispose();
+        Assert.Equal(0, scene.Text.RunCount);
+
+        var renders = scene.Renders;
+        canvas.Post("1024 fps");
+        Assert.True(Pump(() => scene.Renders > renders), "the scene never re-rendered after disposal");
+        Assert.Equal(0, CountPixels(canvas, new Rect(canvas.Bounds.Size), Colors.Black));
+    }
+
     private static (CompositorCanvas Canvas, TextScene Scene) ShowText(string text)
     {
         var scene = new TextScene(text);
@@ -59,6 +77,8 @@ public sealed class SceneTextTests : CompositorTestBase
         private readonly SceneText _text = new(FontSize);
 
         private string _value = text;
+
+        public SceneText Text => _text;
 
         public int Renders { get; private set; }
 

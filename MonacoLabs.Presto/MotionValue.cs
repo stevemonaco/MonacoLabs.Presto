@@ -7,7 +7,7 @@ namespace MonacoLabs.Presto;
 /// and <see cref="Combine(MotionValue, MotionValue, Func{double, double, double})"/>. Reading a derived value evaluates it lazily,
 /// and <see cref="Changed"/> is raised from the engine frame, at most once per frame, however many sources moved.
 /// </summary>
-public sealed class MotionValue
+public sealed class MotionValue : IDisposable, IRevertible, IReleasable
 {
     private readonly Engine _engine;
     private readonly MotionValue[] _sources;
@@ -18,6 +18,7 @@ public sealed class MotionValue
     private Spring? _spring;
     private VelocityTracker? _tracker;
     private MotionValue? _velocityOf;
+    private MotionValue? _velocityOwner;
     private Action<MotionValue>? _changed;
     private Action? _onSettled;
     private double _value;
@@ -34,6 +35,8 @@ public sealed class MotionValue
     private int _version;
     private int _observedDependents;
     private bool _dirty;
+    private bool _velocityTracked;
+    private bool _disposed;
     internal bool _queued;
     internal bool _active;
 
@@ -70,7 +73,7 @@ public sealed class MotionValue
     {
         get
         {
-            if (_compute != null && (_dirty || !IsAttached)) Refresh();
+            if (!_disposed && _compute != null && (_dirty || !IsAttached)) Refresh();
             return _value;
         }
     }
@@ -83,7 +86,7 @@ public sealed class MotionValue
     {
         add
         {
-            if (value == null) return;
+            if (value == null || _disposed) return;
             if (!IsObserved) Attach();
             // Reading cleans the chain Attach marked dirty, so the next Set reaches this sink.
             if (_changed == null) _flushedValue = Value;
@@ -107,6 +110,8 @@ public sealed class MotionValue
     {
         get
         {
+            if (_disposed) return 0;
+            _velocityTracked = true;
             if (_tracker == null) Track();
             return _tracker!.Velocity / Globals.TimeScale;
         }
@@ -220,6 +225,7 @@ public sealed class MotionValue
         follower.Attach();
         // As in Changed: reading cleans the chain Attach marked dirty, so the next Set activates the follower.
         _ = Value;
+        _engine.CurrentScope?.Register(follower);
         return follower;
     }
 
@@ -238,6 +244,7 @@ public sealed class MotionValue
         lag.Attach();
         _ = Value;
         lag._lagSeen = _version;
+        _engine.CurrentScope?.Register(lag);
         return lag;
     }
 
@@ -294,7 +301,57 @@ public sealed class MotionValue
     }
 
     /// <summary>A value carrying this one's <see cref="Velocity"/>, updated every frame while it is non-zero.</summary>
-    public MotionValue VelocityOf() => _velocityOf ??= new(_engine, [], Velocity);
+    public MotionValue VelocityOf()
+    {
+        if (_velocityOf != null) return _velocityOf;
+        if (_disposed) return new(_engine, [], 0) { _disposed = true };
+        if (_tracker == null) Track();
+        var velocity = new MotionValue(_engine, [], _tracker!.Velocity / Globals.TimeScale) { _velocityOwner = this };
+        _velocityOf = velocity;
+        _engine.CurrentScope?.Register(velocity);
+        return velocity;
+    }
+
+    /// <summary>
+    /// Detaches this value from its sources, clears its <see cref="Changed"/> subscribers and stops it stepping in the engine.
+    /// Safe to call more than once; after disposal, reading <see cref="Value"/> returns the last value and subscribing is a no-op.
+    /// </summary>
+    public void Dispose()
+    {
+        if (_disposed) return;
+        var wasObserved = IsObserved;
+        _disposed = true;
+        Stop();
+        _changed = null;
+        _spring = null;
+        _lagTimes = null;
+        _lagValues = null;
+        _tracker = null;
+        _velocityOf = null;
+        if (wasObserved) Detach();
+        if (_velocityOwner is { } owner)
+        {
+            _velocityOwner = null;
+            if (ReferenceEquals(owner._velocityOf, this))
+            {
+                owner._velocityOf = null;
+                if (!owner._velocityTracked)
+                {
+                    owner._tracker = null;
+                    if (!owner.IsTimeDriven && owner._active)
+                    {
+                        owner._active = false;
+                        owner._engine._activeValues.Remove(owner);
+                    }
+                    if (!owner.IsObserved) owner.Detach();
+                }
+            }
+        }
+    }
+
+    void IRevertible.Revert() => Dispose();
+
+    bool IReleasable.IsReleased => _disposed;
 
     /// <summary>Advances a spring, lag or velocity sample to <paramref name="now"/>, and says whether it still needs frames.</summary>
     internal bool Step(double now)
@@ -475,7 +532,7 @@ public sealed class MotionValue
     {
         var value = Value;
         if (_tracker!.AddDisplacement(value - _sampledValue, now)) _sampledValue = value;
-        _velocityOf?.Assign(Velocity);
+        _velocityOf?.Assign(_tracker.Velocity / Globals.TimeScale);
         return _tracker.Velocity != 0 || value != _sampledValue;
     }
 
@@ -490,7 +547,7 @@ public sealed class MotionValue
 
     private void Activate()
     {
-        if (_active) return;
+        if (_disposed || _active) return;
         _active = true;
         var now = _time = _engine.Now;
         // Rebased to now: the value sat still until this change, however long the engine slept.
@@ -532,7 +589,7 @@ public sealed class MotionValue
     // Only observed values link into their sources, so an unobserved chain is collectable and never queued.
     private void Attach()
     {
-        if (_sources.Length == 0) return;
+        if (_disposed || _sources.Length == 0) return;
         _dirty = true;
         foreach (var source in _sources)
         {
@@ -547,7 +604,7 @@ public sealed class MotionValue
     {
         foreach (var source in _sources)
         {
-            source._dependents!.Remove(this);
+            if (source._dependents == null || !source._dependents.Remove(this)) continue;
             source._observedDependents--;
             if (!source.IsObserved) source.Detach();
         }

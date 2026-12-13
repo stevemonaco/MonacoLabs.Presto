@@ -231,6 +231,59 @@ public sealed class EngineDiagnosticsTests : EngineTestBase
         Assert.Null(timer.CreationTrace);
     }
 
+    [Fact]
+    public void ZeroDurationAnimationAndSetEndInDiagnostics()
+    {
+        Diagnostics.Enabled = true;
+        var created = new List<Timer>();
+        void OnCreated(Timer timer)
+        {
+            Assert.DoesNotContain(timer, Diagnostics.RecentlyEnded);
+            created.Add(timer);
+        }
+        Diagnostics.TimerCreated += OnCreated;
+        try
+        {
+            var target = new StyleTarget();
+            var timer = Presto.CreateTimer(new() { Duration = 0 });
+            var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 0 });
+            var set = Presto.Set(target, new() { ["Y"] = 50 });
+
+            Assert.Equal(new Timer[] { timer, animation, set }, created);
+            Assert.Equal(new Timer[] { timer, animation, set }, Diagnostics.RecentlyEnded);
+        }
+        finally
+        {
+            Diagnostics.TimerCreated -= OnCreated;
+        }
+    }
+
+    [Fact]
+    public void RegisteringManyShortLivedRootsAndAnimatablesCompactsDeadEntriesWithoutReadingProperties()
+    {
+        Diagnostics.Enabled = true;
+        for (var batch = 0; batch < 25; batch++)
+        {
+            CreateShortLivedBatch(20);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+
+        Assert.True(Diagnostics.RootSlotCount <= 64, $"expected compacted root slots, got {Diagnostics.RootSlotCount}");
+        Assert.True(Diagnostics.AnimatableSlotCount <= 64, $"expected compacted animatable slots, got {Diagnostics.AnimatableSlotCount}");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void CreateShortLivedBatch(int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            Presto.CreateTimer(new() { Autoplay = false });
+            Presto.CreateAnimatable(new TestObject(), new() { ["PlainValue"] = new() });
+        }
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void EnableDiagnosticsOnADroppedEngine()
     {

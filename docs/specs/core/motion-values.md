@@ -20,6 +20,7 @@ tests:
   - MotionValueTests
   - MotionValueDynamicsTests
   - SettleTests
+  - ScopeTests
   - AllocationTests
   - EngineHiddenTests
   - EngineTimeTests
@@ -34,6 +35,7 @@ depends:
   - CORE-VALUES
   - CORE-TARGETS
   - CORE-UTILS
+  - CORE-SCOPE
 ---
 
 # Motion values
@@ -159,6 +161,15 @@ A `MotionValue` is a `double` cell that derived values follow through `Map`, `Sn
 - **CORE-MOTIONVALUE-034** — When a measured value starts moving again, sampling shall rebase to now, so time spent asleep does not count.
   - Tests: `MotionValueDynamicsTests.VelocityRebasesToNowWhenAMeasuredValueStartsMovingAgain`
 
+### Disposal and scope
+
+- **CORE-MOTIONVALUE-077** — `MotionValue` shall implement `IDisposable` and `IRevertible`, with `IRevertible.Revert()` delegating to `Dispose()`. Calling `Dispose()` shall be idempotent, stop active stepping in the engine, clear `Changed` subscribers, detach the value from its upstream sources, and for a `VelocityOf()` value clear its owner's cached velocity value and stop and detach the owner's tracker when the owner has no direct `Velocity` tracking or other observers.
+  - Tests: `MotionValueDynamicsTests.DisposingASpringLagOrVelocityValueDetachesItFromItsSourceAndAllowsCollection`
+- **CORE-MOTIONVALUE-078** — After a `MotionValue` is disposed, subscribing to `Changed`, attaching and activating shall be no-ops, `IsAnimating` shall be false, `FollowSpring` and `SpringTarget` shall be null, and reading `Value` shall return the last value.
+  - Tests: `MotionValueDynamicsTests.DisposingASpringLagOrVelocityValueDetachesItFromItsSourceAndAllowsCollection`
+- **CORE-MOTIONVALUE-079** — When `Spring`, `Lag`, `Trail` or `VelocityOf` creates a new time-driven or velocity-tracked `MotionValue`, it shall register that value with its engine's `CurrentScope`, if any; plain sources and lazy combinators (`Map`, `Snap`, `Resist`, `Combine`) shall not register.
+  - Tests: `ScopeTests.RevertingAScopeDisposesTimeDrivenMotionValuesCreatedInsideIt`
+
 ### Engine time
 
 - **CORE-MOTIONVALUE-035** — When the engine resumes after a pause or after being hidden, moving values, a lag's recorded samples included, shall be rebased by the paused interval and continue without a jump.
@@ -250,7 +261,7 @@ A `MotionValue` is a `double` cell that derived values follow through `Map`, `Sn
 ## Threading and lifetime
 
 - Engine thread only: a value belongs to the engine current when it was created, and `Set` from another thread fails the engine's Debug thread pin and is undefined in Release.
-- Unobserved derived values hold no reference from their sources and are collectable. An observed value is referenced by its sources' dependent lists until its last handler is removed; a spring follower, a lag and a value whose `Velocity` was read stay linked for the source's lifetime.
+- Unobserved derived values hold no reference from their sources and are collectable. An observed value is referenced by its sources' dependent lists until its last handler is removed or it is disposed; a spring follower, a lag and a `VelocityOf()` value stay linked until disposed (explicitly or through their `Scope`'s `Revert`), after which they are collectable while their source stays alive.
 - `Engine` retirement drops queued sinks and moving values.
 
 ## Reduced motion
@@ -303,6 +314,7 @@ A `MotionValue` is a `double` cell that derived values follow through `Map`, `Sn
 - **Reduced motion lands at once.** When `ReducedMotion` is set on the timer's engine at the call, the target is still chosen from the velocity, and the timer is seeked to it in one call. Reason: the destination is meaningful (open or closed), the travel is not; this matches `Inertia` under `ReduceAll` (CORE-INERTIA-030).
 - **Labels are opt-in and live in time, not eased progress.** Labels are raw timeline times (CORE-TIMELINE), and the settle seeks in time, so a label resolves to `time ÷ Duration` and lands exactly on it whatever `PlaybackEase` does. Rejected: always including labels, which would surprise a timeline using labels only for layout.
 - **`TimerSettle` completes from spring settlement rather than raw equality `value == _target`.** `MotionValue.Release` takes an internal `onSettled` callback that `StepSpring` enqueues on settlement even when `Assign(target)` was a no-op because `_value == target`, and `Flush` invokes it once the spring is inactive; `Stop` clears the callback and dequeues so cancellation never fires it. Reason: checking `value == _target` in `Changed` hangs when `from == target` settles on step 1 without raising `Changed`, and aborts early when an underdamped spring crosses `_target` exactly while still carrying velocity. Rejected: only special-casing `from == target` in the constructor, which still aborts on underdamped target crossings.
+- **`MotionValue` implements `IDisposable`, `IRevertible` and internal `IReleasable`, and time-driven/tracked values register with `CurrentScope`.** Explicit `Dispose()` detaches from sources, clears `Changed` and stops active stepping, and registering `Spring`, `Lag`, `Trail` and `VelocityOf` with the engine's current scope lets control and scene scopes clean them up on revert without extra boilerplate; plain sources, lazy combinators and internal `MotionValue.Release` followers (owned by `TimerSettle`) do not register. `VelocityOf()` keeps a reference to its owner and tracks direct `Velocity` reads separately so disposing a `VelocityOf()` value stops an otherwise-untracked owner while leaving direct `Velocity` readers (such as `Timer.Scrub`) intact. Rejected: weak references from source `_dependents` to followers (allocates a weak reference per link and lets an active spring be collected while still animating).
 
 ## Non-goals
 

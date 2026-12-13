@@ -40,6 +40,7 @@ internal sealed class SwipeTracker : IGestureMember
     private Visual? _scope;
     private TopLevel? _root;
     private Action? _then;
+    private bool _released;
 
     public SwipeTracker(Control row)
     {
@@ -51,6 +52,7 @@ internal sealed class SwipeTracker : IGestureMember
         row.PointerCaptureLost += HandleCaptureLost;
         row.ContextRequested += HandleContextRequested;
         row.AttachedToVisualTree += HandleAttached;
+        row.DetachedFromVisualTree += HandleDetached;
         row.DataContextChanged += HandleDataContextChanged;
         row.PropertyChanged += HandlePropertyChanged;
         row.SizeChanged += HandleSizeChanged;
@@ -73,15 +75,19 @@ internal sealed class SwipeTracker : IGestureMember
 
     public void Release()
     {
+        _released = true;
         _row.RemoveHandler(InputElement.PointerPressedEvent, HandlePressed);
         _row.RemoveHandler(InputElement.PointerMovedEvent, HandleMoved);
         _row.RemoveHandler(InputElement.PointerReleasedEvent, HandleReleased);
         _row.PointerCaptureLost -= HandleCaptureLost;
         _row.ContextRequested -= HandleContextRequested;
         _row.AttachedToVisualTree -= HandleAttached;
+        _row.DetachedFromVisualTree -= HandleDetached;
         _row.DataContextChanged -= HandleDataContextChanged;
         _row.PropertyChanged -= HandlePropertyChanged;
         _row.SizeChanged -= HandleSizeChanged;
+        CancelDrag();
+        _pointer = null;
         Rebuild();
         _animate?.Revert();
         GestureOwners.Release(_row, this);
@@ -177,6 +183,12 @@ internal sealed class SwipeTracker : IGestureMember
 
     private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e) => Reset();
 
+    private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        CancelDrag();
+        Open(false);
+    }
+
     private void HandleDataContextChanged(object? sender, EventArgs e) => Reset();
 
     // Shown again after a dismiss hid it, by anything but Presence's own hold.
@@ -189,6 +201,7 @@ internal sealed class SwipeTracker : IGestureMember
 
     public void Won()
     {
+        if (_released) return;
         _dragging = true;
         var animate = Animator();
         _then = null;
@@ -202,12 +215,25 @@ internal sealed class SwipeTracker : IGestureMember
         Open(true);
     }
 
-    public void Lost() => Forget();
+    public void Lost()
+    {
+        if (!_released) Forget();
+    }
 
     public void EndedWithoutClaim()
     {
+        if (_released) return;
         Forget();
         if (X != 0) Close();
+    }
+
+    // Forgotten first: dropping the capture raises PointerCaptureLost, which lands back here.
+    private void CancelDrag()
+    {
+        if (!_dragging) return;
+        var pointer = Forget();
+        _dragging = false;
+        if (ReferenceEquals(pointer.Captured, _row)) pointer.Capture(null);
     }
 
     private IPointer Forget()
@@ -220,10 +246,7 @@ internal sealed class SwipeTracker : IGestureMember
 
     private void Lift()
     {
-        // Forgotten first: dropping the capture raises PointerCaptureLost, which lands back here.
-        var pointer = Forget();
-        _dragging = false;
-        if (ReferenceEquals(pointer.Captured, _row)) pointer.Capture(null);
+        CancelDrag();
         var x = X;
         var side = Math.Sign(x);
         if (side != 0 && Commits(side) && Math.Abs(x) > CommitAt * _row.Bounds.Width)
