@@ -59,6 +59,8 @@ depends:
   - Tests: `RippleTests.TheInkIsClippedToTheHostOnlyWhenBounded`
 - **BRIDGE-RIPPLE-010** — The radius shall grow over `Recipes.Tokens.Medium` with `Recipes.Tokens.Ease`, read at the press.
   - Tests: `RippleTests.TheInkGrowsFromThePressPoint`
+- **BRIDGE-RIPPLE-033** — When `Recipes.Tokens.Ease` is a `Spring`, the render-thread ripple shall evaluate `Spring.PureEase`, neither mutating `Spring.Completed` nor invoking `Spring.OnComplete` on the render thread.
+  - Tests: `RippleTests.SpringTokenEaseDoesNotMutateSpringOrInvokeOnCompleteOnRenderThread`
 - **BRIDGE-RIPPLE-011** — While the press is held, a grown ripple shall cover the control and stay.
   - Tests: `RippleTests.AHeldRippleCoversTheHostAndStaysThenReleaseFadesItAndTheHandlerIdles`
 - **BRIDGE-RIPPLE-012** — When the pressing pointer is released, the ink shall fade linearly over `Recipes.Tokens.Short` while its radius keeps growing.
@@ -131,6 +133,7 @@ depends:
 ## Threading and lifetime
 
 - Attached-property handlers and input run on the UI thread; each host's `RippleHandler` runs on the render thread with the compositor's clock.
+- The ease sent with a press is pure: the render thread samples it every frame without touching UI-thread state (BRIDGE-RIPPLE-033).
 - The tracker is held by the control through a private attached property and released when `Enabled` turns false; detaching drops the visual but keeps the tracker for the next attach.
 
 ## Reduced motion
@@ -154,6 +157,7 @@ depends:
 - **Input sees handled events; touch in a scroller waits for the tap timeout; the reduced form only tints.** Pointer and key events are handled with `handledEventsToo`, Enter and Space ripple from the center, leaving the host or losing capture cancels, and a touch press inside a `ScrollViewer` waits 100 ms before showing ink (mouse and pen never wait). Under reduced motion there is no ink, the pressed tint shows at once and the state layer changes without fading. Reason: `Button` marks its presses handled; 100 ms is Android's (and Compose's) tap timeout, so a fling does not ripple, and a touch scroll takes the capture from the pressed child.
 - **The signal is an event on `Engine`, not on `PrestoDefaults`.** See CORE-REDUCED.
 - **`Ripple.Enabled` self-initializes the bridge.** When `HandleEnabledChanged` enables a tracker outside design mode, it calls `PrestoAvalonia.EnsureInitialized()`. Reason: `Ripple` schedules its scroller touch tap timeout through `Presto.CreateTimer` and reads reduced motion from `Engine.Current`, so enabling `Ripple.Enabled` before `UsePresto()` otherwise lacks the bridge frame source and hooks.
+- **A spring token ease is sent as `PureEase`.** Matches the compositor path's rule (BRIDGE-THREAD): render-thread easing must never mutate a UI-thread `Spring` or fire its `OnComplete` off the UI thread. Rejected: cloning the `Spring` per press (a full solver allocated per tap).
 
 ## Non-goals
 

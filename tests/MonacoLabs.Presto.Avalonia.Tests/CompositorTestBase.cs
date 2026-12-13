@@ -359,6 +359,8 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
 
         public int Attachments { get; private set; }
 
+        public double Delay { get; set; }
+
         public Size? Rendered { get; private set; }
 
         public void RelayToUI(Action action) => PostToUI(action);
@@ -367,7 +369,7 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
         {
             Attachments++;
             AmbientEngine = Engine.Current;
-            Presto.Animate(Target, new() { ["Opacity"] = 0, Duration = duration, Ease = "linear" });
+            Presto.Animate(Target, new() { ["Opacity"] = 0, Duration = duration, Delay = Delay, Ease = "linear" });
             if (throwOnAttached) throw new InvalidOperationException(Boom);
         }
 

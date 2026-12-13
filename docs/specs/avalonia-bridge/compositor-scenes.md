@@ -44,18 +44,20 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
   - Tests: `CompositorSceneTests.AttachCreatesTheChildVisualAndRunsOnAttachedOnTheSceneEngine`
 - **BRIDGE-SCENES-002** — When the canvas's bounds change while attached, the scene's `Size` shall follow them.
   - Tests: `CompositorSceneTests.TheSceneRendersAtTheCanvasSizeAndFollowsItWhenItChanges`
-- **BRIDGE-SCENES-003** (inherited) — When `Scene` changes while the canvas is attached, the old scene shall be detached as on detach and the new one, if not null, attached.
-  - Tests: `CompositorSceneTests.ReplacingTheSceneWhileAttachedDetachesTheOldOneAndAttachesTheNew`
+- **BRIDGE-SCENES-003** (inherited) — When `Scene` changes while the canvas is attached, the old scene shall be detached as on detach and the new one, if not null, attached; when the new scene cannot be claimed (BRIDGE-SCENES-032), the swap shall throw and the previous scene shall stay attached and running.
+  - Tests: `CompositorSceneTests.ReplacingTheSceneWhileAttachedDetachesTheOldOneAndAttachesTheNew`, `CompositorSceneTests.FailedSceneSwapLeavesPreviousSceneAttached`
 - **BRIDGE-SCENES-004** — When the canvas detaches, the render thread shall revert the scene's `Scope`, pause its engine and drop its children, and the canvas shall remove its child visual.
   - Tests: `CompositorSceneTests.DetachRevertsTheSceneScopeAndEmptiesItsEngine`, `CompositorPageTests.ThePageRunsAndRevertsEverythingOnDetach`
 - **BRIDGE-SCENES-005** — When a canvas attaches again, its scene shall get a new engine and scope and `OnAttached` shall run again.
   - Tests: `CompositorSceneTests.AttachingAgainGivesTheSceneANewEngineAndScope`
-- **BRIDGE-SCENES-032** — When a canvas attaches with, or is given while attached, a scene another attached canvas holds, it shall throw `InvalidOperationException` and leave the scene with the first canvas.
-  - Tests: `CompositorSceneTests.ASceneAttachedToOneCanvasCannotBeAttachedToAnother`
+- **BRIDGE-SCENES-032** — When a canvas attaches with, or is given while attached, a scene another attached canvas holds, it shall throw `InvalidOperationException` and leave the scene with the first canvas, and the throwing canvas shall keep the scene it held.
+  - Tests: `CompositorSceneTests.ASceneAttachedToOneCanvasCannotBeAttachedToAnother`, `CompositorSceneTests.FailedSceneSwapLeavesPreviousSceneAttached`
+- **BRIDGE-SCENES-034** — When a scene is attached through another canvas before its former canvas's detach reaches the render thread, the former handler shall neither revert, tick, render nor deliver messages to the scene, and shall still pause its own engine and drop its children.
+  - Tests: `CompositorSceneTests.ALateDetachFromTheFormerCanvasLeavesTheTransferredSceneAlone`
 - **BRIDGE-SCENES-006** — `Post` on an attached canvas shall deliver the message to `OnMessage` on the render thread, in posting order, on the compositor frame after it was posted.
   - Tests: `CompositorMessagingTests.MessagesArriveInOrderIncludingTheOnesPostedBeforeAttach`
-- **BRIDGE-SCENES-007** (inherited) — `Post` on a canvas outside the visual tree shall queue the message and send the queue, in order, right behind the attach message.
-  - Tests: `CompositorMessagingTests.MessagesArriveInOrderIncludingTheOnesPostedBeforeAttach`
+- **BRIDGE-SCENES-007** (inherited) — `Post` on a canvas outside the visual tree shall queue the message and send the queue, in order, right behind the attach message; a change of `Scene` while the canvas is outside the visual tree shall clear the queue, so messages posted for the old scene never reach the new one.
+  - Tests: `CompositorMessagingTests.MessagesArriveInOrderIncludingTheOnesPostedBeforeAttach`, `CompositorMessagingTests.ReplacingDetachedSceneClearsQueuedMessages`
 - **BRIDGE-SCENES-008** — `Post` called off the UI thread shall fail a `Debug.Assert`.
   - Tests: `CompositorMessagingTests.PostingOffTheUIThreadFailsAnAssertion`
 - **BRIDGE-SCENES-009** — `Invoke<TScene>` shall run the action against the live scene on the render thread when the scene is a `TScene`, do nothing otherwise, and never reach `OnMessage`.
@@ -67,8 +69,8 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 
 - **BRIDGE-SCENES-011** — `OnAttached` shall run on the render thread with the scene's engine as `Engine.Current` and its `Scope` current, so animations it creates register with both.
   - Tests: `CompositorSceneTests.AttachCreatesTheChildVisualAndRunsOnAttachedOnTheSceneEngine`
-- **BRIDGE-SCENES-012** — The scene engine shall start with a copy of `Presto.Defaults` taken when the scene attaches.
-  - Tests: `CompositorSceneTests.TheSceneEngineStartsFromACopyOfTheDefaultsTakenAtAttach`
+- **BRIDGE-SCENES-012** — The scene engine shall start with a copy of the main engine's own defaults, taken on the UI thread when the scene attaches and handed to the render thread; a `Scope`'s temporary defaults active at that moment are not copied.
+  - Tests: `CompositorSceneTests.TheSceneEngineStartsFromACopyOfTheDefaultsTakenAtAttach`, `CompositorSceneTests.AttachingASceneInsideAScopeSnapshotsMainOwnDefaults`
 - **BRIDGE-SCENES-013** — The scene engine's time shall be the compositor clock in milliseconds, advanced by the render loop whether or not the main engine ticks.
   - Tests: `CompositorSceneTests.TheSceneAdvancesWhileTheMainEngineNeverTicks`
 - **BRIDGE-SCENES-014** — `OnMessage` and `Invoke` actions shall run under the scene's engine and scope, as `OnAttached` does.
@@ -84,8 +86,8 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 
 ### Drawing
 
-- **BRIDGE-SCENES-019** — After every frame in which the scene engine ticked, the scene shall be redrawn: `OnRender` runs with the canvas size, clipped to it.
-  - Tests: `CompositorRenderTests.AnAnimatingSceneRedrawsItselfEveryFrame`, `CompositorSceneTests.TheSceneRendersAtTheCanvasSizeAndFollowsItWhenItChanges`
+- **BRIDGE-SCENES-019** — After every frame in which the scene engine ticked, the scene shall be redrawn: `OnRender` runs with the canvas size, clipped to it, and with the scene's engine as `Engine.Current`, as `OnAttached`, `OnMessage` and `Invoke` do.
+  - Tests: `CompositorRenderTests.AnAnimatingSceneRedrawsItselfEveryFrame`, `CompositorSceneTests.TheSceneRendersAtTheCanvasSizeAndFollowsItWhenItChanges`, `CompositorSceneTests.OnRenderSeesTheSceneEngineAsCurrent`
 - **BRIDGE-SCENES-020** — While the scene engine is idle and nothing calls `Invalidate`, the scene's pixels shall stay unchanged.
   - Tests: `CompositorRenderTests.ASceneThatNeverInvalidatesLeavesThePixelsAlone`
 - **BRIDGE-SCENES-021** — `Invalidate` shall redraw an idle scene once.
@@ -133,19 +135,21 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 
 - A canvas attached with `Scene` null drops messages it receives; messages are queued only while the canvas itself is outside the visual tree.
 - A canvas without a composition visual on attach (no compositor) does nothing and queues posts.
+- Messages posted to a canvas outside the visual tree before its `Scene` is first set are cleared with the rest of the queue when it is set.
+- After a rejected swap the `Scene` property names the rejected scene while the canvas keeps running the previous one: setting `Scene` back to the previous scene changes nothing, any other value swaps as usual, and detaching releases the previous scene. If the canvas later attaches again it attaches what `Scene` names.
 - After detach, `Scene.Engine` and `Scope` still name the reverted engine and scope until the next attach.
 - A plain object a scene animates by name is reached by reflection; in a trimmed or NativeAOT app its type is passed to `Presto.RegisterTarget<T>()` (CORE-TARGETS).
 
 ## Threading and lifetime
 
-- The scene is constructed on the UI thread (in code or XAML) and handed over untouched at attach; the compositor's batch queue publishes it.
+- The scene is constructed on the UI thread (in code or XAML) and handed over untouched at attach, together with a copy of the main engine's own defaults taken on the UI thread; the compositor's batch queue publishes both, and the render thread never reads `Presto.Defaults`.
 - The render loop drives frames only while the engine has children; idle scenes cost nothing.
 - Survives a blocked UI thread wherever the render loop has its own thread; Browser and headless render on the UI thread, a documented limitation (see BRIDGE-THREAD). Freeze-proofing is checked by hand on the sample's Compositor page with its freeze button.
 - `SceneText` is built on the UI thread (the scene's constructor) and drawn only from the render thread.
 
 ## Reduced motion
 
-- Not affected by the bridge: the scene engine copies `PrestoDefaults`, `ReducedMotion` included, at attach, and the scene's animations follow the core rules (CORE-REDUCED) on that copy. A later change of the main engine's flag does not reach an attached scene, whose engine ticks off the UI thread (see Compositor scenes keep their snapshot, BRIDGE-REDUCED).
+- Not affected by the bridge: the scene engine starts from the copy of the main engine's own `PrestoDefaults`, `ReducedMotion` included, that the canvas takes on the UI thread at attach, and the scene's animations follow the core rules (CORE-REDUCED) on that copy. A later change of the main engine's flag does not reach an attached scene, whose engine ticks off the UI thread (see Compositor scenes keep their snapshot, BRIDGE-REDUCED).
 
 ## Allocation
 
@@ -162,9 +166,11 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 - **The scene tick is wrapped in a try/catch that logs.** Reason: Avalonia does not catch exceptions from the animation-frame callback, so one would take the render thread down; message and render exceptions Avalonia already catches.
 - **The bridge stays Skia-free; scenes draw with `ImmediateDrawingContext`.** Scenes cache immutable brushes and pens, and path drawing is the scene's own business through the Skia lease feature. Reason: `ImmediateDrawingContext` has no geometry drawing, and keeping Skia out of the bridge keeps it backend-neutral.
 - **After attach a scene belongs to the render thread.** The UI thread reaches it only through `Post` and `Invoke`, the scene reaches back with `PostToUI`, callbacks must not touch controls, and `Then()` on a scene timer completes on the thread pool; a scene built on the UI thread (in XAML) is handed over untouched at attach. Reason: the render thread has no synchronization context, and handing over at attach is safe because the composition batch queue publishes the object.
+- **The scene engine's defaults are snapshotted on the UI thread at attach.** `Presto.Engine.OwnDefaults with { }` is taken in the canvas and sent with the attach message. Reason: it satisfies "taken when the scene attaches" literally, never reads `Presto.Engine.Defaults` from the render thread, and cannot capture an active `Scope`'s temporary defaults. Rejected: locking around `Presto.Defaults`, which breaks the lock-free design.
 - **Browser's blocked-UI-thread limitation is documented, not worked around.** See BRIDGE-THREAD.
 - **Hidden pauses the engine.** See CORE-ENGINE.
 - **A scene has one canvas at a time.** A canvas claims its scene on the UI thread when it attaches it and gives it up on detach, and a second attached canvas taking the scene throws; on detach the handler lets go of the scene, so `Now`, `Size` and `Invalidate` throw as they do before the first attach. Reason: the scene holds a single handler, so a second attach overwrote the one the first canvas's callbacks read, and a stray callback after detach read a dead handler instead of failing. Rejected: rendering one scene on two canvases, which would need one engine per canvas and so per-canvas scene state.
+- **Claim the new scene before detaching the old one, and check handler ownership in `Detach`/`OnRender`.** The canvas tracks the scene it holds rather than reading `Scene`, and a handler whose scene another handler has attached also skips its tick and its messages. Reason: a rejected swap leaves the previous scene intact, and a delayed detach from the old handler cannot revert or draw a scene another handler already attached; the styled property has already changed when the swap is rejected, so only the tracked scene says what to release. Rejected: blocking the UI thread until the render thread has processed the detach (deadlock and stall risk); writing the previous scene back into `Scene` after a rejected swap, which re-enters the change handler.
 - **`SceneText.Dispose()` makes subsequent `Draw` a no-op.** Disposing atomically swaps each cached glyph-run slot to null and disposes it, and `Draw` reads each slot into a local before drawing. Reason: disposing a `SceneText` from a scene's cleanup hook can race with a final render pass, so drawing nothing avoids crashing the render thread while still freeing native glyph runs. Rejected: throwing `ObjectDisposedException` on the render thread.
 
 ## Non-goals

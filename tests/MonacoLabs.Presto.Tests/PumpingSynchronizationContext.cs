@@ -3,7 +3,7 @@ using System.Diagnostics;
 
 namespace MonacoLabs.Presto.Tests;
 
-/// <summary>Installs itself on the current thread for its lifetime; posted callbacks run on whichever thread calls <see cref="RunUntil"/>.</summary>
+/// <summary>Installs itself on the current thread for its lifetime; posted and sent callbacks run on whichever thread calls <see cref="RunUntil"/>.</summary>
 internal sealed class PumpingSynchronizationContext : SynchronizationContext, IDisposable
 {
     private readonly BlockingCollection<(SendOrPostCallback Callback, object? State)> _queue = new();
@@ -12,6 +12,17 @@ internal sealed class PumpingSynchronizationContext : SynchronizationContext, ID
     public PumpingSynchronizationContext() => SetSynchronizationContext(this);
 
     public override void Post(SendOrPostCallback d, object? state) => _queue.Add((d, state));
+
+    public override void Send(SendOrPostCallback d, object? state)
+    {
+        using var sent = new ManualResetEventSlim();
+        _queue.Add((s =>
+        {
+            d(s);
+            sent.Set();
+        }, state));
+        sent.Wait();
+    }
 
     /// <summary>Runs posted callbacks on the calling thread until <paramref name="condition"/> holds or <paramref name="timeout"/> elapses.</summary>
     public void RunUntil(Func<bool> condition, TimeSpan timeout)

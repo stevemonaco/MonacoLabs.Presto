@@ -26,19 +26,27 @@ public sealed class Cue<T> : IObservable<T>, ICueSource
 
     private Subscription Add(Subscription subscription)
     {
-        _subscriptions = [.. _subscriptions, subscription];
+        Subscription[] current;
+        do
+            current = _subscriptions;
+        while (Interlocked.CompareExchange(ref _subscriptions, [.. current, subscription], current) != current);
         return subscription;
     }
 
     private void Remove(Subscription subscription)
     {
-        var index = Array.IndexOf(_subscriptions, subscription);
-        if (index < 0)
-            return;
-        var next = new Subscription[_subscriptions.Length - 1];
-        Array.Copy(_subscriptions, next, index);
-        Array.Copy(_subscriptions, index + 1, next, index, next.Length - index);
-        _subscriptions = next;
+        Subscription[] current, next;
+        do
+        {
+            current = _subscriptions;
+            var index = Array.IndexOf(current, subscription);
+            if (index < 0)
+                return;
+            next = new Subscription[current.Length - 1];
+            Array.Copy(current, next, index);
+            Array.Copy(current, index + 1, next, index, next.Length - index);
+        }
+        while (Interlocked.CompareExchange(ref _subscriptions, next, current) != current);
     }
 
     private sealed class Subscription(Cue<T> cue, IObserver<T> observer) : IDisposable

@@ -29,6 +29,24 @@ public sealed class CompositorMessagingTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void ReplacingDetachedSceneClearsQueuedMessages()
+    {
+        var replaced = new ProbeScene(4000);
+        var scene = new ProbeScene(4000);
+        var canvas = new CompositorCanvas { Scene = replaced, Width = 64, Height = 64 };
+        canvas.Post("stale");
+
+        canvas.Scene = scene;
+        canvas.Post("a");
+        Show(canvas);
+        canvas.Post("b");
+        Tick();
+
+        Assert.Equal<object>(["a", "b"], scene.Messages);
+        Assert.Empty(replaced.Messages);
+    }
+
+    [AvaloniaFact]
     public void InvokeReachesTheTypedSceneOnItsOwnEngine()
     {
         var scene = new ProbeScene(4000);

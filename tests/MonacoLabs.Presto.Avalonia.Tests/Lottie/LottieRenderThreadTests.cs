@@ -135,6 +135,22 @@ public sealed class LottieRenderThreadTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void RenderThreadPlaybackUsesDefaultsSnapshottedOnTheUIThread()
+    {
+        Presto.Defaults.Duration = 123;
+        var scope = Presto.CreateScope(new() { Defaults = defaults => defaults.Duration = 500 });
+
+        // Placing ticks inside the scope, while Presto.Defaults are the scope's.
+        var view = scope.Execute(_ => Playing());
+        Presto.Defaults.Duration = 456;
+
+        Assert.True(Pump(() => view.Handler!.Engine is not null), "the render-thread engine was never created");
+        var defaults = view.Handler!.Engine!.Defaults;
+        Assert.NotSame(Presto.Defaults, defaults);
+        Assert.Equal((TweenValue)123, defaults.Duration);
+    }
+
+    [AvaloniaFact]
     public void SeekingReusesTheLayerPaintUntilAFilterOrTheBoundsChange()
     {
         var view = LottieViewTests.Place(new LottieView { Composition = LottieViewTests.Bar(), RenderThread = true, Grayscale = 1 });

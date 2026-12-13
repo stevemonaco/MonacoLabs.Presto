@@ -107,6 +107,55 @@ public sealed class CompositorSceneTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void FailedSceneSwapLeavesPreviousSceneAttached()
+    {
+        var held = new ProbeScene(4000);
+        var (panel, _) = ShowScene(held);
+        var previous = new ProbeScene(4000);
+        var canvas = new CompositorCanvas { Scene = previous, Width = 64, Height = 64 };
+        panel.Children.Add(canvas);
+        Assert.True(Pump(() => previous.Target.Opacity < 1), "the previous scene never advanced");
+
+        Assert.Throws<InvalidOperationException>(() => canvas.Scene = held);
+        Tick();
+
+        Assert.Equal(1, held.Attachments);
+        Assert.Equal(1, previous.Attachments);
+        var advanced = previous.Target.Opacity;
+        Assert.True(advanced < 1, "the previous scene was reverted");
+        Assert.True(Pump(() => previous.Target.Opacity < advanced), "the previous scene stopped advancing");
+
+        panel.Children.Remove(canvas);
+        Tick();
+        Assert.Equal(1, previous.Target.Opacity);
+        panel.Children.Add(new CompositorCanvas { Scene = previous });
+        Tick();
+        Assert.Equal(2, previous.Attachments);
+    }
+
+    [AvaloniaFact]
+    public void ALateDetachFromTheFormerCanvasLeavesTheTransferredSceneAlone()
+    {
+        var scene = new ProbeScene(4000);
+        var (panel, former) = ShowScene(scene);
+        Assert.True(Pump(() => scene.Target.Opacity < 1), "the scene never advanced");
+        var advanced = scene.Target.Opacity;
+        scene.Delay = 100;
+
+        // A visual's messages travel together, so posting first puts the new canvas's attach ahead of the former canvas's detach.
+        var canvas = new CompositorCanvas { Width = 64, Height = 64 };
+        panel.Children.Add(canvas);
+        canvas.Post("first");
+        panel.Children.Remove(former);
+        canvas.Scene = scene;
+        Tick();
+
+        Assert.Equal(2, scene.Attachments);
+        Assert.Equal(advanced, scene.Target.Opacity);
+        Assert.True(Pump(() => scene.Target.Opacity < advanced), "the transferred scene never advanced");
+    }
+
+    [AvaloniaFact]
     public void TheHandlerMembersThrowBeforeAttachAndAfterDetach()
     {
         var scene = new HandlerScene();
@@ -172,6 +221,37 @@ public sealed class CompositorSceneTests : CompositorTestBase
 
         Assert.NotSame(Presto.Defaults, scene.Engine.Defaults);
         Assert.Equal((TweenValue)123, scene.Engine.Defaults.Duration);
+    }
+
+    [AvaloniaFact]
+    public void AttachingASceneInsideAScopeSnapshotsMainOwnDefaults()
+    {
+        var scene = new ProbeScene();
+        Presto.Defaults.Duration = 123;
+        var scope = Presto.CreateScope(new() { Defaults = defaults => defaults.Duration = 500 });
+
+        scope.Execute(_ => ShowScene(scene));
+
+        Assert.NotSame(Presto.Defaults, scene.Engine.Defaults);
+        Assert.Equal((TweenValue)123, scene.Engine.Defaults.Duration);
+    }
+
+    [AvaloniaFact]
+    public void OnRenderSeesTheSceneEngineAsCurrent()
+    {
+        var scene = new RenderEngineScene();
+
+        ShowScene(scene);
+
+        Assert.True(Pump(() => scene.RenderedOn is not null), "the scene never rendered");
+        Assert.Same(scene.Engine, scene.RenderedOn);
+    }
+
+    private sealed class RenderEngineScene : CompositorScene
+    {
+        public Engine? RenderedOn { get; private set; }
+
+        protected override void OnRender(ImmediateDrawingContext context, Size size) => RenderedOn = Engine.Current;
     }
 
     [AvaloniaFact]
