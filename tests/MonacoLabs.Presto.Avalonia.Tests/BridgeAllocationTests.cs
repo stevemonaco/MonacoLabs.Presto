@@ -594,6 +594,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     /// <remarks>
     /// Drawing is priced as a frame with 500 live particles minus a frame with none, in alternating blocks with the median
     /// kept as above; each block re-adds the same seeded burst, so the brush cache is warm from the second block on.
+    /// A paused system with no particles keeps the scene stepping and drawing through the frames with none.
     /// </remarks>
     [AvaloniaTheory]
     [InlineData(false)]
@@ -614,6 +615,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
             Seed = 3,
         };
         var (_, canvas) = ShowScene(new ParticleScene());
+        canvas.Invoke<ParticleScene>(scene => scene.Add(burst with { Burst = 0 }, default).Paused = true);
         ParticleSystem? system = null;
 
         var differences = new double[blocks + 1];
@@ -638,6 +640,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         const int blocks = 11;
         var points = Enumerable.Range(0, 500).Select(i => new Point(i % 25 * 2.5, i / 25 * 3)).ToArray();
         var (_, canvas) = ShowScene(new ParticleScene());
+        canvas.Invoke<ParticleScene>(scene => scene.Add(new EmitterParams(), default).Paused = true);
         ParticleFormation? formation = null;
 
         var differences = new double[blocks + 1];

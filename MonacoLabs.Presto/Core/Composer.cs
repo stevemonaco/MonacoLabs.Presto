@@ -247,6 +247,8 @@ internal static class Composer
                 tween._toNumbers[i] = 0;
             }
             lookupTween._fromNumbers = toNumbers;
+            // The lookup tween is a clone, so without its own sum buffer Additive.Update would write into the first additive tween's to values.
+            lookupTween._toNumbers = new double[toNumbers.Length];
         }
         tween._numbers = Helpers.CloneNumbers(tween._fromNumbers);
 

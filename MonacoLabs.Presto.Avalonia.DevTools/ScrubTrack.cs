@@ -27,6 +27,8 @@ internal sealed class ScrubTrack : Control
 
     private readonly RootInspector _owner;
     private Timer? _root;
+    private IBrush? _labelBrush;
+    private int _drawn;
     private bool _scrubbing;
 
     static ScrubTrack() => AffectsRender<ScrubTrack>(TextElement.ForegroundProperty);
@@ -40,16 +42,27 @@ internal sealed class ScrubTrack : Control
     /// <summary>The selected child's or tween's span, in time from the start of the root's iteration.</summary>
     internal (double Start, double End)? Highlight { get; private set; }
 
+    /// <summary>The label texts drawn so far, by label name, kept until the root or the foreground changes.</summary>
+    internal Dictionary<string, FormattedText> LabelTexts { get; } = [];
+
     /// <summary>Where <paramref name="timer"/>'s iteration starts in its root's iteration time.</summary>
     internal static double Origin(Timer timer) => timer.Parent is { } parent ? Origin(parent) + timer.Offset + timer.Delay : 0;
 
-    internal void Update(Timer root, (double Start, double End)? highlight)
+    /// <returns>True when what the track draws has changed since the last call, so it repaints.</returns>
+    internal bool Update(Timer root, (double Start, double End)? highlight)
     {
-        var shapeChanged = root != _root;
-        _root = root;
+        if (root != _root)
+        {
+            _root = root;
+            LabelTexts.Clear();
+            InvalidateMeasure();
+        }
         Highlight = highlight;
-        if (shapeChanged) InvalidateMeasure();
+        var drawn = Drawn(root);
+        if (drawn == _drawn) return false;
+        _drawn = drawn;
         InvalidateVisual();
+        return true;
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -120,17 +133,55 @@ internal sealed class ScrubTrack : Control
         }
         if (root is Timeline { Labels.Count: > 0 } timeline && TextElement.GetForeground(this) is { } foreground)
         {
+            if (foreground != _labelBrush)
+            {
+                _labelBrush = foreground;
+                LabelTexts.Clear();
+            }
             foreach (var (name, time) in timeline.Labels)
             {
                 var x = X(origin + time);
                 context.DrawLine(s_label, new Point(x, 0), new Point(x, height));
-                var text = new FormattedText(name, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 9, foreground);
+                if (!LabelTexts.TryGetValue(name, out var text))
+                {
+                    LabelTexts[name] = text = new FormattedText(name, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 9, foreground);
+                }
                 context.DrawText(text, new Point(x + 2, height - LabelHeight));
             }
         }
         if (Highlight is var (from, to)) context.DrawRectangle(null, s_highlight, new Rect(X(origin + from), 0, Math.Max(X(origin + to) - X(origin + from), 1), height));
         var playhead = X(root.CurrentTime);
         context.DrawLine(s_playhead, new Point(playhead, 0), new Point(playhead, height));
+    }
+
+    private int Drawn(Timer root)
+    {
+        var hash = new HashCode();
+        hash.Add(root);
+        hash.Add(root.CurrentTime);
+        hash.Add(root.CurrentIteration);
+        hash.Add(root.Delay);
+        hash.Add(root.Duration);
+        hash.Add(root.IterationDuration);
+        hash.Add(root.LoopDelay);
+        hash.Add(root.IterationCount);
+        foreach (var child in root.Children)
+        {
+            hash.Add(child.Offset);
+            hash.Add(child.Delay);
+            hash.Add(child.Duration);
+            hash.Add(child.Speed);
+        }
+        if (root is Timeline timeline)
+        {
+            foreach (var (name, time) in timeline.Labels)
+            {
+                hash.Add(name);
+                hash.Add(time);
+            }
+        }
+        hash.Add(Highlight);
+        return hash.ToHashCode();
     }
 
     private static (double Start, double End) Window(Timer root)

@@ -78,6 +78,8 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
   - Tests: `DevToolsShellTests.TheCloseButtonClosesTheOverlay`
 - **DEVTOOLS-OVERLAY-013** — The overlay shall refresh once per frame from `TopLevel.RequestAnimationFrame` and run no Presto animations, so it stays responsive while the engine is frozen and never lists itself.
   - Tests: `DevToolsShellTests.TheOverlayRespondsToInputWhileFrozen`
+- **DEVTOOLS-OVERLAY-063** — While what a part shows is unchanged since its last refresh, as when the engine is frozen or idle, the overlay shall not repaint the scrub track or the target outlines or rebuild a row's value, iteration or time text, and the scrub track shall reuse each label's text until its root or foreground changes; a step, seek, scrub, selection change or moved target shall show on the next refresh.
+  - Tests: `DevToolsInspectorTests.FrozenDevToolsSkipsRedundantVisualInvalidations`, `DevToolsInspectorTests.TheTrackReusesItsLabelTextUntilTheForegroundChanges`
 - **DEVTOOLS-OVERLAY-014** (inherited) — The overlay shall use a light and a dark palette for its background and border, following the theme variant.
   - Tests: `DevToolsShellTests.ThePaletteFollowsTheThemeVariant`
 
@@ -212,6 +214,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - A root with an `Origin` that the app also wants to inspect needs "Hide bridge-internal" unchecked.
 - Reviving lasts for the root last revived: selecting another root and back keeps it revived, but resets the conflict warning.
 - In a trimmed or AOT app a frame without method metadata is skipped, so the created at line may be missing (DEVTOOLS-OVERLAY-039).
+- A tween's from → current → to text is rebuilt when its parent's iteration time changes, so a from or to changed in place with time standing still (`Refresh`, or `Animatable.Set` twice while frozen) shows at the next step, seek or thaw (DEVTOOLS-OVERLAY-063).
 
 ## Threading and lifetime
 
@@ -224,7 +227,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 
 ## Allocation
 
-- Not on the Presto tick path: the overlay polls after the engine's frame. Rows are reused, but each refresh formats strings for visible rows and takes snapshots for the tween table's rows in view and every expanded tween row; target summaries and property lists are recomputed only when a timer's shape changes.
+- Not on the Presto tick path: the overlay polls after the engine's frame. Rows are reused, and a refresh formats strings and takes snapshots only for rows whose observed values changed, among the tween table's rows in view, the expanded tween rows and the springs; an unchanged row formats nothing, the scrub track and the target outlines repaint only when what they draw changed, and the track's label text is cached per label (DEVTOOLS-OVERLAY-063). Target summaries and property lists are recomputed only when a timer's shape changes.
 
 ## Provenance
 
@@ -243,6 +246,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **Closing restores the settings the overlay changed, not the edits made with it.** The last close sets `CaptureCreationTrace` back to its value at the first open, and each close sets the root speeds its inspector changed back to their first values; pauses, seeks and reverts stay. Reason: a trace or speed setting left behind is invisible once the overlay is gone and keeps the app slower or costlier than before, while a seek or revert is a visible, deliberate edit of app state.
 - **`PrestoDevTools` hooks overlay detach to guarantee `Close(top)`.** `DevToolsOverlay` stores its close callback and invokes it from `OnDetachedFromVisualTree` after unhooking its layer and hiding the highlighter. Reason: a `Window` closing, a single-view `TopLevel` unloading, or manual overlay removal previously bypassed `PrestoDevTools.Close`, leaking the open count and leaving diagnostics enabled or the engine frozen/dilated; because `Close` removes the `TopLevel` from the open table before removing the overlay from the layer, the detach callback is idempotent for explicit closes.
 - **The tween table snapshots only the rows in view.** Reason: `GetFrom`, `GetCurrent` and `GetTo` allocate and a timeline can have hundreds of tweens; the list snapshots only the tween rows of expanded timers, and the table, which has no expansion, limits itself to what can be seen.
+- **The overlay compares what it polls instead of stopping the poll.** Each part keeps the values it last showed (a tween row its parent's iteration time, a timer row its iteration and count, the header its time and duration, a spring its value and target, the scrub track a hash of everything it draws, the highlighter its outline rectangles) and formats or repaints only when they differ. Reason: the overlay polls every frame by design (DEVTOOLS-OVERLAY-013), which is what keeps it responsive while the engine is frozen, so the saving has to come from the refresh doing nothing when nothing moved; the outlines are compared as rectangles, not by engine time, because layout can move a target while the engine is frozen. A tween's values are keyed on its parent's iteration time because the public snapshots allocate and the overlay reads the core only through its public surface. Rejected: refreshing only on new engine frames, which misses seeks, scrubs and layout while frozen.
 - **The tickable list's cells are compiled bindings, not reflection bindings.** Each cell binds a `TickableRow` property through `CompiledBinding.Create`, and the creation frame is read through `DiagnosticMethodInfo`. Reason: the package is trimmable and AOT-compatible, and a reflection `Binding` by name loses its property under trimming. Rejected: writing the cells from `TickableRow.PropertyChanged`, which needs a handler per cell.
 - **Each engine owns its time base, and dilation is separate from `Speed`.** See CORE-ENGINE.
 - **Animations pause when their controls leave the tree.** See BRIDGE-HELPERS.

@@ -59,6 +59,37 @@ public sealed class FilteredImageTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void DefaultFiltersComposeExactlyTheIdentity()
+    {
+        var image = new Cells();
+        var composed = ColorMatrix.Compose(1, 1, 1, 0, 0, 0, 0, Colors.White, 0, Colors.Black, Colors.White, 0);
+
+        Assert.True(image.Composed.AsSpan().SequenceEqual(ColorMatrix.Identity.AsSpan()));
+        Assert.True(image.Composed.AsSpan().SequenceEqual(composed.AsSpan()));
+        Assert.False(image.IsFiltering);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Brightness", 0.5)]
+    [InlineData("Contrast", 0.5)]
+    [InlineData("Saturate", 0.5)]
+    [InlineData("Grayscale", 0.5)]
+    [InlineData("Sepia", 0.5)]
+    [InlineData("HueRotate", 90)]
+    [InlineData("Tint", 0.5)]
+    [InlineData("Duotone", 0.5)]
+    [InlineData("Invert", 0.5)]
+    public void AnySingleFilterOffItsDefaultStillFilters(string property, double value)
+    {
+        var image = new FilteredImage { Source = Solid(Colors.Red), TintColor = Colors.Blue, DuotoneHighlight = Colors.Blue };
+        image.SetValue(AvaloniaPropertyRegistry.Instance.FindRegistered(image, property)!, value);
+        Place(image);
+
+        Assert.True(image.IsFiltering);
+        Assert.NotEqual(Colors.Red, Row(image, 5)[5]);
+    }
+
+    [AvaloniaFact]
     public void GrayscaleRendersTheSpecLuminance() =>
         AssertNear(Color.FromRgb(54, 54, 54), Filtered(Colors.Red, image => image.Grayscale = 1));
 
@@ -589,6 +620,8 @@ public sealed class FilteredImageTests : CompositorTestBase
     // Draws the left half of the source over the left half of the control and the right half over the right.
     private sealed class Cells : PrestoImageBase
     {
+        internal ColorMatrix Composed => ImageEffect.Matrix;
+
         public override void Render(DrawingContext context)
         {
             if (Source is not { } source) return;

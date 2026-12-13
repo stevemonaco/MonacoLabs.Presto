@@ -201,7 +201,8 @@ public static class Selection
                 ["Bottom"] = Edge(target.Bottom, horizontal ? ease : end),
                 Duration = spring?.SettlingDuration ?? motion.Duration,
                 Delay = motion.Delay,
-                OnRender = _ => _layer.InvalidateArrange(),
+                // Arranged in place: a layout pass per frame would only re-measure the selected row to find it unmoved.
+                OnRender = _ => Indicator.Arrange(_layer.Slot),
             });
         }
 

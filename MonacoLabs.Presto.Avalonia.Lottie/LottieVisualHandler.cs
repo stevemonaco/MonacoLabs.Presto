@@ -21,12 +21,17 @@ internal sealed class LottieVisualHandler : CompositionCustomVisualHandler, IFra
 
     internal static readonly object StopMessage = new(), DetachMessage = new();
 
+    private static int s_layerPaintBuilds;
+
     private Engine? _engine;
     private Animation? _playback;
     private Action? _onFrame;
     private SceneMessage? _scene;
     private LottiePlayerHandle? _player;
     private SKPaint? _layerPaint;
+
+    /// <summary>Times any handler has built its layer paint, for a new scene, effect or bounds.</summary>
+    internal static int LayerPaintBuilds => Volatile.Read(ref s_layerPaintBuilds);
 
     /// <summary>The composition frame drawn, which render-thread playback tweens.</summary>
     public double Frame { get; set; }
@@ -87,8 +92,12 @@ internal sealed class LottieVisualHandler : CompositionCustomVisualHandler, IFra
             if (_scene is not null) _playback?.Pause();
             Frame = scene.Frame;
         }
-        LottieDrawOperation.DisposeLayerPaint(_layerPaint);
-        _layerPaint = LottieDrawOperation.LayerPaint(scene.Effect, scene.Bounds);
+        if (_scene is not { } shown || shown.Bounds != scene.Bounds || !shown.Effect.Equals(scene.Effect))
+        {
+            LottieDrawOperation.DisposeLayerPaint(_layerPaint);
+            _layerPaint = LottieDrawOperation.LayerPaint(scene.Effect, scene.Bounds);
+            Interlocked.Increment(ref s_layerPaintBuilds);
+        }
         _scene = scene;
         Invalidate();
     }

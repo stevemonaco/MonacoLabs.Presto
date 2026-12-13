@@ -287,6 +287,7 @@ Everything that moves a `ScrollViewer`'s content apart from observing it: `Scrol
 ## Allocation
 
 - A `"ScrollY"` tween ticks within the allocation budget (`BridgeAllocationTests.AScrollYTweenTicksWithinBudget`). Parallax updates allocate nothing per notification.
+- Parallax, edge cues and masks are written inside the offset notification and start no timer: a scroller watched only by them, or by a `ScrollValue`, does not open its container's wake window when it scrolls (BRIDGE-SCROLLOBSERVER-024).
 - An edge-cue update allocates nothing per notification beyond the property changes it raises (`BridgeAllocationTests.EdgeCuesAddOnlyTheirPropertyChangesToAnOffsetWrite`).
 
 ## Provenance

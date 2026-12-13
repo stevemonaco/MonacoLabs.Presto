@@ -1,3 +1,4 @@
+using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto.Tests;
@@ -39,21 +40,30 @@ public sealed class AllocationTests : EngineTestBase
     }
 
     [Fact]
-    public void AdditivePassOfNumberTweensAllocatesNothing()
+    public void AdditiveNumberColorAndComplexTweensTickWithoutAllocating()
     {
-        var targets = new StyleTarget[10];
-        for (var i = 0; i < targets.Length; i++) targets[i] = new StyleTarget();
-        Presto.Animate(targets, new() { ["X"] = 100, Duration = 400, Loop = true, Alternate = true, Composition = Composition.Additive });
-        Presto.Animate(targets, new() { ["Y"] = 50, Duration = 300, Loop = true, Composition = Composition.Additive });
-        Frames.Advance(160, 16);
+        Presto.Codecs[typeof(Pair)] = new PairCodec();
+        try
+        {
+            var number = new TestObject();
+            var color = new ColorTarget();
+            var complex = new PairTarget();
+            foreach (var duration in (double[])[400, 300])
+            {
+                Presto.Animate(number, new() { ["PlainValue"] = duration, Duration = duration, Loop = true, Alternate = true, Composition = Composition.Additive });
+                Presto.Animate(color, new() { ["Background"] = duration == 400 ? "#FF4B4B" : "#2563EB", Duration = duration, Loop = true, Alternate = true, Composition = Composition.Additive });
+                Presto.Animate(complex, new() { ["Size"] = TweenValue.Of(new Pair { X = duration, Y = 50 }), Duration = duration, Loop = true, Alternate = true, Composition = Composition.Additive });
+            }
 
-        var additive = Presto.Engine.Additive;
-        additive.Update();
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 200; i++) additive.Update();
-        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            var bytes = BytesPerTick();
 
-        Assert.True(bytes <= 0, $"{bytes} bytes over 200 additive passes");
+            Assert.NotEqual(0, complex.Size.X);
+            Assert.True(bytes <= 0, $"{bytes:0.##} bytes per tick");
+        }
+        finally
+        {
+            Presto.Codecs.Remove(typeof(Pair));
+        }
     }
 
     [Theory]
@@ -316,6 +326,37 @@ public sealed class AllocationTests : EngineTestBase
         public void OnNext(T value) { }
         public void OnCompleted() { }
         public void OnError(Exception error) { }
+    }
+
+    private sealed class Pair
+    {
+        public double X { get; set; }
+        public double Y { get; set; }
+    }
+
+    private sealed class PairTarget
+    {
+        public Pair Size { get; set; } = new();
+    }
+
+    /// <summary>Encodes into one reused <see cref="Pair"/>, so writing a complex value costs nothing.</summary>
+    private sealed class PairCodec : IValueCodec
+    {
+        private readonly Pair _encoded = new();
+
+        public bool TryDecode(object value, DecomposedValue into)
+        {
+            if (value is not Pair pair) return false;
+            ValueParser.Decompose(new[] { pair.X, pair.Y }, into);
+            return true;
+        }
+
+        public object Encode(double number, Tween tween)
+        {
+            _encoded.X = tween._numbers[0];
+            _encoded.Y = tween._numbers[1];
+            return _encoded;
+        }
     }
 
     private sealed class ToggleTarget

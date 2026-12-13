@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using MonacoLabs.Presto.Events;
+using MonacoLabs.Presto.Transforms;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -643,6 +644,30 @@ public sealed class ScrollObserverTests : BridgeTestBase
         Assert.True(Presto.Engine.IsRunning);
         Assert.True(observer.Backward);
         Assert.True(observer.Velocity > 0);
+    }
+
+    [AvaloniaFact]
+    public void ScrollingWithoutObserversDoesNotWakeTheEngine()
+    {
+        var (_, scroller, target) = Show();
+        var value = PrestoAvalonia.ScrollValue(scroller);
+        Scroll.SetSpeed(target, .5);
+        var earlier = Observe(new ScrollObserverParams { Target = target });
+        Frames.Advance(WakeWindow * 2, 16);
+        earlier.Revert();
+        Assert.False(Presto.Engine.IsRunning);
+
+        scroller.Offset = new Vector(0, 250);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(250d, value.Value);
+        Assert.Equal(.5 * (250 - (Lead - ViewportSize)), RenderTransformComposer.Get(target, TransformShorthand.Y), 6);
+        Assert.False(Presto.Engine.IsRunning);
+
+        var observer = Observe(new ScrollObserverParams { Target = target });
+
+        Assert.True(Presto.Engine.IsRunning);
+        Assert.Equal(0d, observer.Velocity);
     }
 
     [AvaloniaFact]

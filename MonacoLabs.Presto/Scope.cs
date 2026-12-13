@@ -9,6 +9,7 @@ namespace MonacoLabs.Presto;
 /// <remarks>Upstream's media queries and their <c>handleEvent</c> refresh are DOM specific and are left to the bridge.</remarks>
 public class Scope : IRevertible, IReleasable
 {
+    private const int FirstPrune = 32;
     private readonly List<Func<Scope, Action?>> _constructors = [];
     private readonly List<Action> _revertConstructors = [];
     private readonly List<IRevertible> _revertibles = [];
@@ -22,6 +23,8 @@ public class Scope : IRevertible, IReleasable
     // A prune ticket names the list and its generation (once-list negative); clearing a list bumps its generation, retiring the tickets.
     private int _generation = 1;
     private int _onceGeneration = 1;
+    private int _nextPrune = FirstPrune;
+    private int _nextOncePrune = FirstPrune;
     internal PruneMark _pruned;
 
     /// <summary>
@@ -76,9 +79,11 @@ public class Scope : IRevertible, IReleasable
     {
         var revertibles = once ? _revertiblesOnce : _revertibles;
         revertibles.Add(revertible);
-        var count = revertibles.Count;
-        // Pruning only at powers of two keeps registration amortized constant time.
-        if (count >= 32 && (count & (count - 1)) == 0) Prune(revertibles, once ? -_onceGeneration : _generation);
+        ref var nextPrune = ref once ? ref _nextOncePrune : ref _nextPrune;
+        if (revertibles.Count < nextPrune) return;
+        Prune(revertibles, once ? -_onceGeneration : _generation);
+        // Doubling what the prune kept keeps registration amortized constant time however many entries stay live.
+        nextPrune = Math.Max(FirstPrune, revertibles.Count * 2);
     }
 
     private void Reuse()
@@ -184,6 +189,7 @@ public class Scope : IRevertible, IReleasable
             for (var i = _revertConstructors.Count - 1; i >= 0; i--) _revertConstructors[i]();
             _revertibles.Clear();
             _generation++;
+            _nextPrune = FirstPrune;
             _revertConstructors.Clear();
             for (var i = 0; i < _constructors.Count; i++)
             {
@@ -208,6 +214,8 @@ public class Scope : IRevertible, IReleasable
         _constructorsOnce.Clear();
         _generation++;
         _onceGeneration++;
+        _nextPrune = FirstPrune;
+        _nextOncePrune = FirstPrune;
         _onceIndex = 0;
         Methods.Clear();
         Data.Clear();

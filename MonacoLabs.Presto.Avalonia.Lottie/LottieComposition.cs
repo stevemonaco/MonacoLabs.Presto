@@ -26,12 +26,13 @@ namespace MonacoLabs.Presto.Lottie;
 public sealed class LottieComposition : IImage
 {
     private readonly byte[] _json;
+    private SkottieAnimation? _initial;
+    private int _builds;
 
     private LottieComposition(byte[] json, IReadOnlyList<string>? animationIds = null)
     {
         _json = json;
         AnimationIds = animationIds ?? [];
-        CreateAnimation().Dispose();
         try
         {
             using var document = JsonDocument.Parse(json);
@@ -59,7 +60,11 @@ public sealed class LottieComposition : IImage
         {
             throw new FormatException($"Invalid Lottie JSON: {e.Message}", e);
         }
+        _initial = CreateAnimation();
     }
+
+    /// <summary>Skottie animations built from this composition so far, the one that validated it included.</summary>
+    internal int Builds => Volatile.Read(ref _builds);
 
     /// <summary>The composition width (<c>w</c>).</summary>
     public double Width { get; }
@@ -172,9 +177,15 @@ public sealed class LottieComposition : IImage
         return false;
     }
 
-    /// <summary>Builds a new Skottie animation, which belongs to the one thread that seeks and renders it.</summary>
-    internal SkottieAnimation CreateAnimation()
+    /// <summary>
+    /// Hands the first caller the animation that validated the JSON and builds a new one for every later caller; either
+    /// belongs to the caller, on the one thread that seeks and renders it.
+    /// </summary>
+    internal SkottieAnimation TakeAnimation() => Interlocked.Exchange(ref _initial, null) ?? CreateAnimation();
+
+    private SkottieAnimation CreateAnimation()
     {
+        Interlocked.Increment(ref _builds);
         using var data = SKData.CreateCopy(_json);
         using var resources = new DataUriResourceProvider(preDecode: true);
         using var builder = SkottieAnimation.CreateBuilder(AnimationBuilderFlags.None).SetResourceProvider(resources);

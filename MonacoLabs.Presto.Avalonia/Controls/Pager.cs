@@ -51,6 +51,7 @@ public sealed class Pager : Control
     private Animation? _travel;
     private Timer? _autoplay;
     private double _width;
+    private double _arrangedSlots;
     private bool _dragging;
     private bool _settling;
     private bool _keyboardFocus;
@@ -237,7 +238,15 @@ public sealed class Pager : Control
     private void Moved()
     {
         _position.Assign(_width > 0 ? -_drag!.X / _width : 0);
-        if (Loop) _strip.InvalidateArrange();
+        if (Loop && Slots(_position.Value) != _arrangedSlots) _strip.InvalidateArrange();
+    }
+
+    // The sum of the columns, which are whole and each step the same way with the page, changes when any of them does.
+    private double Slots(double page)
+    {
+        var sum = 0d;
+        for (var i = 0; i < Slides.Count; i++) sum += Slot(i, page);
+        return sum;
     }
 
     private void Select(int index)
@@ -344,6 +353,7 @@ public sealed class Pager : Control
         protected override Size ArrangeOverride(Size finalSize)
         {
             var page = pager._position.Value;
+            pager._arrangedSlots = pager.Slots(page);
             for (var i = 0; i < Children.Count; i++)
             {
                 Children[i].Arrange(new Rect(pager.Slot(i, page) * finalSize.Width, 0, finalSize.Width, finalSize.Height));
