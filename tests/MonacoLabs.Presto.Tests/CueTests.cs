@@ -86,6 +86,40 @@ public sealed class CueTests
         Assert.Equal(0, observer.Errors);
     }
 
+    [Fact]
+    public void ConcurrentSubscribeAndDisposeDoNotLoseObservers()
+    {
+        const int threadCount = 8, perThread = 500;
+        var cue = new Cue<int>();
+        var observers = new Observer<int>[threadCount * perThread];
+        for (var i = 0; i < observers.Length; i++)
+            observers[i] = new Observer<int>(_ => { });
+        using var barrier = new Barrier(threadCount);
+        var threads = new Thread[threadCount];
+        for (var t = 0; t < threadCount; t++)
+        {
+            var first = t * perThread;
+            threads[t] = new Thread(() =>
+            {
+                barrier.SignalAndWait();
+                for (var i = first; i < first + perThread; i++)
+                {
+                    var subscription = cue.Subscribe(observers[i]);
+                    if (i % 2 == 1)
+                        subscription.Dispose();
+                }
+            });
+            threads[t].Start();
+        }
+        foreach (var thread in threads)
+            thread.Join();
+
+        cue.Raise(1);
+
+        for (var i = 0; i < observers.Length; i++)
+            Assert.Equal(i % 2 == 0 ? 1 : 0, observers[i].Values.Count);
+    }
+
     private sealed class Observer<T>(Action<T> onNext) : IObserver<T>
     {
         public List<T> Values { get; } = [];

@@ -19,6 +19,7 @@ public sealed class CompositorCanvas : Control
 
     private CompositionCustomVisual? _visual;
     private List<object>? _queued;
+    private CompositorScene? _held;
 
     /// <summary>Creates an empty canvas; a <see cref="Scene"/> is handed to the render thread once the canvas enters the visual tree.</summary>
     public CompositorCanvas() => PrestoAvalonia.EnsureInitialized();
@@ -63,7 +64,7 @@ public sealed class CompositorCanvas : Control
         _visual.Size = new Vector(Bounds.Width, Bounds.Height);
         HiddenSignal.Changed += SendHidden;
         if (HiddenSignal.Hidden) SendHidden();
-        if (scene != null) _visual.SendHandlerMessage(new CompositorSceneHandler.AttachMessage(scene));
+        if (scene != null) _visual.SendHandlerMessage(new CompositorSceneHandler.AttachMessage(scene, Presto.Engine.OwnDefaults with { }));
         if (_queued is not { } queued) return;
         foreach (var message in queued) _visual.SendHandlerMessage(message);
         _queued = null;
@@ -75,7 +76,7 @@ public sealed class CompositorCanvas : Control
         base.OnDetachedFromVisualTree(e);
         HiddenSignal.Changed -= SendHidden;
         _visual?.SendHandlerMessage(CompositorSceneHandler.DetachMessage);
-        Release(Scene);
+        Release();
         ElementComposition.SetElementChildVisual(this, null);
         _visual = null;
     }
@@ -84,11 +85,13 @@ public sealed class CompositorCanvas : Control
     {
         if (scene.Canvas is { } other && other != this) throw new InvalidOperationException("The scene is already attached to another CompositorCanvas.");
         scene.Canvas = this;
+        _held = scene;
     }
 
-    private void Release(CompositorScene? scene)
+    private void Release()
     {
-        if (scene?.Canvas == this) scene.Canvas = null;
+        _held?.Canvas = null;
+        _held = null;
     }
 
     private void SendHidden() => _visual?.SendHandlerMessage(new CompositorSceneHandler.HiddenMessage(HiddenSignal.Hidden));
@@ -97,20 +100,26 @@ public sealed class CompositorCanvas : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (_visual is not { } visual) return;
+        if (_visual is not { } visual)
+        {
+            if (change.Property == SceneProperty) _queued = null;
+            return;
+        }
         if (change.Property == BoundsProperty)
         {
             visual.Size = new Vector(Bounds.Width, Bounds.Height);
         }
         else if (change.Property == SceneProperty)
         {
+            // After a rejected swap Scene names the rejected scene, so the scene to detach is the one held, not the old value.
+            var scene = change.GetNewValue<CompositorScene?>();
+            if (scene == _held) return;
+            var old = _held;
+            if (scene != null) Claim(scene);
             visual.SendHandlerMessage(CompositorSceneHandler.DetachMessage);
-            Release(change.GetOldValue<CompositorScene?>());
-            if (change.GetNewValue<CompositorScene?>() is { } scene)
-            {
-                Claim(scene);
-                visual.SendHandlerMessage(new CompositorSceneHandler.AttachMessage(scene));
-            }
+            old?.Canvas = null;
+            _held = scene;
+            if (scene != null) visual.SendHandlerMessage(new CompositorSceneHandler.AttachMessage(scene, Presto.Engine.OwnDefaults with { }));
         }
     }
 }

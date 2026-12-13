@@ -200,6 +200,8 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
   - Tests: `LottieRenderThreadTests.NonLoopingRenderThreadPlaybackRendersItsFinalFrame`
 - **LOTTIE-PLAYBACK-074** — The render-thread visual shall keep its layer paint across scenes whose effect and bounds are unchanged, such as a seek, and replace it when either changes.
   - Tests: `LottieRenderThreadTests.SeekingReusesTheLayerPaintUntilAFilterOrTheBoundsChange`
+- **LOTTIE-PLAYBACK-075** — The render-thread visual shall start its engine from a copy of the main engine's own defaults that the view takes on the UI thread when it creates the visual, and shall not read `Presto.Defaults` on the render thread.
+  - Tests: `LottieRenderThreadTests.RenderThreadPlaybackUsesDefaultsSnapshottedOnTheUIThread`
 - **LOTTIE-PLAYBACK-068** (inherited) — Any change of `Frame`, `Progress` or `Composition` shall drop the kept play request, even one made while detached or with `RenderThread` off that has not started; detaching shall not drop it.
   - Tests: `LottieRenderThreadTests.WritingFrameProgressOrCompositionDropsARequestNotYetStarted`, `LottieRenderThreadTests.TheKeptRequestStartsWhenRenderThreadTurnsOnAndAgainOnReattach`
 
@@ -249,13 +251,14 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
 ## Threading and lifetime
 
 - Compositions are shareable across views and threads. Seek and render of one player are serialized under a lock, because an offscreen snapshot may render on the UI thread while the render thread draws.
-- `Play`, `PlaySegment` and the recipe tween on the current engine (normally `Presto.Engine` on the UI thread), so they follow DevTools' freeze and time dilation. Render-thread playback tweens the visual handler's `Frame` through its member table rather than reflection (CORE-TARGETS), on an engine owned by the visual, driven by the compositor's animation frames, and ignores the main engine's freeze and dilation.
+- `Play`, `PlaySegment` and the recipe tween on the current engine (normally `Presto.Engine` on the UI thread), so they follow DevTools' freeze and time dilation. Render-thread playback tweens the visual handler's `Frame` through its member table rather than reflection (CORE-TARGETS), on an engine owned by the visual, driven by the compositor's animation frames, and ignores the main engine's freeze and dilation. That engine is built on the render thread from defaults the view copied on the UI thread when it created the visual (LOTTIE-PLAYBACK-075), so the render thread never reads `Presto.Defaults`.
 - The UI-thread player is released on detach and on a composition change; the render-thread player on detach, on `RenderThread` turning off and on a composition change.
 - The animation a composition built at load passes to one player through an atomic exchange, because UI-thread snapshots and the render thread can both reach a composition; that player disposes it. A composition that is loaded but never drawn keeps it until the composition is collected (SkiaSharp's finalizer).
 
 ## Reduced motion
 
 - The reduced form lands on the segment's end frame (its start when reversed), duration 0, no loop. This deviates from `PlayFrames` (BRIDGE-FRAMES), which holds frame 0, because a Lottie segment ends on the state it plays into.
+- Render-thread playback reads `ReducedMotion` from the defaults copied when the visual was created (LOTTIE-PLAYBACK-075): a later change of the main engine's flag reaches it when the visual is next recreated, on reattach or when `RenderThread` turns on again.
 
 ## Allocation
 
@@ -275,6 +278,7 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
 - **Reduced Lottie playback lands on the segment's end.** Under reduced motion `PlayLottie` and the view's play methods jump to the segment's end frame and hold it, without looping. Reason: a Lottie segment ends on the state it plays into (a toggle's "on"); a sprite loop has no such state, which is why `PlayFrames` holds frame 0 instead.
 - **dotLottie is one animation, with images inlined.** A composition reads one animation (the manifest's initial or active one, else the first, or one by id); referenced images are rewritten to base64 `data:` URIs and every composition builds through `DataUriResourceProvider(preDecode: true)`; themes and state machines are not read. Reason: Skottie's `ResourceProvider` is abstract with no public constructor, so it cannot be subclassed from C# to serve images straight from the zip.
 - **Render-thread playback is opt-in.** `LottieView.RenderThread` plays through a `CompositionCustomVisual` on its own engine with the same frame tween as `Play`, so loop, speed and reduced motion match; it does not write `Frame` back, writing `Frame` or `Composition` stops it, and a play request replays on attach. Reason: for spinners that must survive UI-thread stalls, as `CompositorScene` offers.
+- **The render-thread engine's defaults are snapshotted once per visual.** `LottieView` takes `Presto.Engine.OwnDefaults with { }` when it creates the visual and gives it to the handler, as BRIDGE-SCENES does at attach (see The scene engine's defaults are snapshotted on the UI thread at attach). Reason: the handler builds one engine per visual, so a snapshot per play message would be ignored after the first; a recreated visual picks up current defaults, reduced motion included, as a reattached `CompositorScene` does.
 - **`SkiaSharp.Skottie` is pinned to Avalonia's SkiaSharp.** It is pinned to the exact SkiaSharp version Avalonia resolves, re-checked on every `AvaloniaVersion` bump. Reason: Skottie P/Invokes into that same `libSkiaSharp`.
 - **No per-layer recoloring, expressions, or text and effects beyond Skottie.** Reason: Skottie's property observers are not in SkiaSharp's public API, and Skottie does not run expressions.
 - **Lottie speed is rejected, not clamped.** `speed` not above 0 throws `ArgumentOutOfRangeException`, unlike `Engine.Speed`, which clamps. Reason: it is a method argument, not a live property, so a bad value is a caller bug; a negative speed would otherwise read as "reverse", which `reverse` already says.

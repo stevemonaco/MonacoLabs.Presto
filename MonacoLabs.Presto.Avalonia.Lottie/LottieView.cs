@@ -32,6 +32,8 @@ public sealed class LottieView : PrestoImageBase
     private LottiePlayerHandle? _player;
     private CompositionCustomVisual? _visual;
     private LottieVisualHandler.PlayMessage? _playRequest;
+
+    internal LottieVisualHandler? Handler { get; private set; }
     private bool _syncing;
 
     static LottieView()
@@ -215,7 +217,8 @@ public sealed class LottieView : PrestoImageBase
     {
         if (ElementComposition.GetElementVisual(this) is not { } element) return;
         ReleasePlayer();
-        _visual = element.Compositor.CreateCustomVisual(new LottieVisualHandler());
+        Handler = new(Presto.Engine.OwnDefaults with { });
+        _visual = element.Compositor.CreateCustomVisual(Handler);
         _visual.Size = new Vector(Bounds.Width, Bounds.Height);
         ElementComposition.SetElementChildVisual(this, _visual);
         if (_playRequest is { } play) _visual.SendHandlerMessage(play);
@@ -228,6 +231,7 @@ public sealed class LottieView : PrestoImageBase
         visual.SendHandlerMessage(LottieVisualHandler.DetachMessage);
         ElementComposition.SetElementChildVisual(this, null);
         _visual = null;
+        Handler = null;
         InvalidateVisual();
     }
 

@@ -98,6 +98,31 @@ public sealed class RippleTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void SpringTokenEaseDoesNotMutateSpringOrInvokeOnCompleteOnRenderThread()
+    {
+        var completions = 0;
+        var spring = new Spring(duration: 100, onComplete: _ => completions++);
+        var tokens = Recipes.Tokens;
+        Recipes.Tokens = tokens with { Ease = spring };
+        try
+        {
+            var host = ShowHost(new Size(60, 40));
+
+            WindowOf(host).MouseDown(new Point(10, 10), MouseButton.Left);
+            TickFor(640);
+
+            Assert.Equal(new Rect(0, 0, 60, 40), Box(host));
+            Assert.Equal(1, Ripple.HandlerOf(host)!.Live);
+            Assert.False(spring.Completed);
+            Assert.Equal(0, completions);
+        }
+        finally
+        {
+            Recipes.Tokens = tokens;
+        }
+    }
+
+    [AvaloniaFact]
     public void SeveralRipplesRunAtOnce()
     {
         var host = ShowHost(new Size(100, 60));

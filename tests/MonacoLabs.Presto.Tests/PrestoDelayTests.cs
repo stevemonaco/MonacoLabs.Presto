@@ -47,6 +47,28 @@ public sealed class PrestoDelayTests : EngineTestBase
         Assert.Null(Presto.Engine._head);
     }
 
+    [Fact]
+    public void CancelAfterMarshalsCancellationToTheCapturedSynchronizationContext()
+    {
+        using var context = new PumpingSynchronizationContext();
+        using var source = new CancellationTokenSource();
+        var delay = Presto.Delay(100, source.Token);
+        Frames.Advance(16);
+
+        var canceling = new Thread(source.Cancel);
+        canceling.Start();
+
+        // An inline cancel would let the thread finish; a marshaled one holds it until the context pumps.
+        Assert.False(canceling.Join(100));
+        Assert.False(delay.IsCompleted);
+
+        context.RunUntil(() => delay.IsCompleted, TimeSpan.FromSeconds(5));
+        Assert.True(delay.IsCanceled);
+        Assert.True(canceling.Join(TimeSpan.FromSeconds(5)));
+        Frames.Advance(16);
+        Assert.Null(Presto.Engine._head);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-50)]

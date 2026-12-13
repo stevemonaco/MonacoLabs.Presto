@@ -119,6 +119,7 @@ The core is single-threaded per engine, like anime.js, but a process may run sev
 
 - `EngineScope.Dispose` restores the engine it recorded without checking order, so disposing nested scopes out of order leaves a stale engine current; disposing the same scope twice restores the same engine twice.
 - A timer created on the main engine and touched from a worker thread is not marshaled; in Debug it fails the pin, in Release it races.
+- A change to the time scale, precision or tick threshold made while another engine ticks lands mid-frame.
 
 ## Threading and lifetime
 
@@ -142,7 +143,7 @@ The core is single-threaded per engine, like anime.js, but a process may run sev
 ## Decisions
 
 - **The engine is ambient, captured per timer.** `Engine.Current` is thread-static and falls back to `Presto.Engine`, `MakeCurrent()` installs another engine for a block, and every timer captures its engine at construction (its parent's, else the ambient one) and uses it afterwards; there is one engine per ticking thread and no locks. Reason: whoever owns a thread sets its engine, as `Scope.Execute` installs defaults, so the factories keep anime.js's call shape, and capturing at construction means a call from another thread on a timer never resolves to the wrong clock. Rejected: an engine parameter on every factory, which breaks the anime.js call shape.
-- **Defaults, scope and composition state are per engine; a few statics are process-wide and documented, not locked.** Each engine owns its `Defaults` (a copy of the main engine's at construction, the snapshot rule `Scope` applies), current scope, children, replace-composition lookups and additive table. The time scale, precision, tick threshold and `Presto.Adapters`/`Presto.Codecs` are process-wide, to be configured before a second engine exists. The time scale is set through the main engine's `TimeUnit` only (see "TimeUnit is set on the main engine only"). Reason: the process-wide values are read on hot and construction paths and written once at initialization; composition is per engine because its start-time offsets are on each engine's own clock and a replace that cancels another engine's timer would do so from the wrong thread. Rejected: process-wide replace lookups, as upstream's single engine has.
+- **Defaults, scope and composition state are per engine; a few statics are process-wide and documented, not locked.** Each engine owns its `Defaults` (a copy of the main engine's at construction, the snapshot rule `Scope` applies), current scope, children, replace-composition lookups and additive table. The time scale, precision, tick threshold and `Presto.Adapters`/`Presto.Codecs` are process-wide, to be configured before a second engine exists. The first three are read and written atomically (`Volatile`), so a render-thread engine never reads a torn value, but they stay unlocked. The time scale is set through the main engine's `TimeUnit` only (see "TimeUnit is set on the main engine only"). Reason: the process-wide values are read on hot and construction paths and written once at initialization; composition is per engine because its start-time offsets are on each engine's own clock and a replace that cancels another engine's timer would do so from the wrong thread. Rejected: process-wide replace lookups, as upstream's single engine has.
 - **TimeUnit is set on the main engine only.** Setting `TimeUnit` on any other engine throws, even to the unit already in force. Reason: it changes the process-wide time scale but rescaled only the engine it was set on, leaving the main engine's speed and default duration out of step; throwing on every set catches the misuse wherever it is written. Rejected: a silent no-op for the unit already in force, which would hide the misuse until the unit changes.
 - **Other shared statics are made thread-safe.** Scratch decomposition values are thread-static, id counters are interlocked, the accessor and ease-parser caches are locked or concurrent, and a `Spring` stays single-threaded (one animation each). Reason: a second ticking thread now reaches these statics.
 - **Each engine pins its thread in Debug.** An engine arms a Debug-only thread pin on its first `Update`. Reason: not recorded.
@@ -151,7 +152,7 @@ The core is single-threaded per engine, like anime.js, but a process may run sev
 
 ## Non-goals
 
-- No locking or marshaling of calls between threads.
+- No locking or marshaling of calls between threads, except `Presto.Delay`'s token cancellation (CORE-PRESTO-058).
 - No engine parameter on the `Presto` factories.
 - No per-engine `TimeUnit` or `Precision`.
 

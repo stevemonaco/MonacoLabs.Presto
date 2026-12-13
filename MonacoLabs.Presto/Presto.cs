@@ -41,8 +41,8 @@ public static class Presto
     /// follows <see cref="Engine.Speed"/> and a manually advanced frame source.
     /// </summary>
     /// <remarks>
-    /// Cancel <paramref name="cancellationToken"/> on the engine's thread, as with every other control. The task is also canceled when
-    /// its timer is, as when the scope it was created in reverts.
+    /// Canceling <paramref name="cancellationToken"/> cancels the timer on the <see cref="SynchronizationContext"/> current at the call, or
+    /// inline on the canceling thread when there is none. The task is also canceled when its timer is, as when the scope it was created in reverts.
     /// </remarks>
     public static Task Delay(double duration, CancellationToken cancellationToken = default)
     {
@@ -52,8 +52,9 @@ public static class Presto
         var wait = timer.ThenOrCancel();
         if (cancellationToken.CanBeCanceled)
         {
-            var registration = cancellationToken.Register(static timer => ((Timer)timer!).Cancel(), timer);
-            wait.ContinueWith(_ => registration.Dispose(), TaskScheduler.Default);
+            var registration = cancellationToken.Register(static timer => ((Timer)timer!).Cancel(), timer, useSynchronizationContext: true);
+            // Unregister, not Dispose, which would block a pool thread on a cancel in flight to the context.
+            wait.ContinueWith(static (_, registration) => ((CancellationTokenRegistration)registration!).Unregister(), registration, TaskScheduler.Default);
         }
         return wait;
     }

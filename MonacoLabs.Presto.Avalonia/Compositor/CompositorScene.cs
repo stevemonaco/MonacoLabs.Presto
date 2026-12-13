@@ -26,7 +26,7 @@ public abstract class CompositorScene
 
     private CompositorSceneHandler? _handler;
 
-    /// <summary>The engine the render loop ticks this scene with, started from a copy of <see cref="Presto.Defaults"/>.</summary>
+    /// <summary>The engine the render loop ticks this scene with, started from a copy of the main engine's defaults taken on the UI thread at attach.</summary>
     public Engine Engine { get; private set; } = null!;
 
     /// <summary>The scope everything created in <see cref="OnAttached"/> registers with; the canvas reverts it on detach.</summary>
@@ -100,6 +100,8 @@ public abstract class CompositorScene
         Engine = engine;
         Scope = scope;
     }
+
+    internal bool IsHeldBy(CompositorSceneHandler handler) => _handler == handler;
 
     // Another canvas may already have attached the scene to its own handler.
     internal void Detach(CompositorSceneHandler handler)

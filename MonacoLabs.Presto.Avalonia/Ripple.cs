@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Rendering.Composition;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Core;
 
 namespace MonacoLabs.Presto;
@@ -284,7 +285,7 @@ public static class Ripple
                 bounded ? new RoundedRect(box, Corners(_host)) : null,
                 InkColor(_host),
                 tokens.Medium,
-                tokens.Ease.Resolve(_host, 0, 1, out _),
+                CompositorCompiler.Pure(tokens.Ease, _host, 0, 1, out _),
                 tokens.Short));
         }
 

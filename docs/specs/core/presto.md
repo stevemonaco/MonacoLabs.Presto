@@ -189,10 +189,12 @@ depends:
   - Tests: `PrestoDelayTests.AnAlreadyCanceledTokenReturnsACanceledTaskWithoutATimer`
 - **CORE-PRESTO-053** — Canceling the token mid-wait shall `Cancel()` the underlying timer, so the engine releases it on its next frame, and complete the task as canceled, so awaiting it throws `OperationCanceledException`.
   - Tests: `PrestoDelayTests.CancelingMidWaitCancelsTheTaskAndReleasesTheTimer`
-- **CORE-PRESTO-054** — `Delay` shall dispose its token registration when the timer completes or is interrupted, and its continuations shall never run inline in the engine tick.
+- **CORE-PRESTO-054** — `Delay` shall release its token registration when the timer completes or is interrupted, without blocking the engine's thread, and its continuations shall never run inline in the engine tick.
   - Tests: `PrestoDelayTests.TheRegistrationIsDisposedWhenTheTimerIsInterrupted`, `PrestoDelayTests.CompletingReleasesTheTokenRegistration`, `PrestoDelayTests.ContinuationsNeverRunInsideTheEngineTick`
 - **CORE-PRESTO-057** — When `Delay`'s timer is canceled or reverted before it completes (as by the scope it was created in), the task shall complete as canceled.
   - Tests: `PrestoDelayTests.TheRegistrationIsDisposedWhenTheTimerIsInterrupted`
+- **CORE-PRESTO-058** — When `Delay` is called on a thread with a `SynchronizationContext`, canceling the token from any thread shall run the timer's `Cancel()` through that context; with no context it shall run inline on the canceling thread.
+  - Tests: `PrestoDelayTests.CancelAfterMarshalsCancellationToTheCapturedSynchronizationContext`, `PrestoDelayTests.CancelingMidWaitCancelsTheTaskAndReleasesTheTimer`
 
 ## Invariants
 
@@ -212,7 +214,7 @@ depends:
 - Every member acts on `Engine.Current` (or the main engine for `Engine`/`Defaults`) and must be called on the thread that ticks that engine (see CORE-THREADING).
 - `Adapters` and `Codecs` are plain, unsynchronized collections read from every engine's thread; populate them before any animation starts.
 - The `Get` scratch value is thread-static.
-- `Delay`'s token must be canceled on the engine's thread, as with every other control: its registration cancels the timer inline.
+- `Delay`'s token may be canceled from any thread when `Delay` was called with a `SynchronizationContext` current (the UI context in an app): the registration sends the timer's `Cancel()` to that context, and the canceling thread waits for it. With no context (a headless host, a render-thread engine) the registration cancels the timer inline, so the token must be canceled on the engine's thread, as with every other control.
 
 ## Reduced motion
 
@@ -220,7 +222,7 @@ depends:
 
 ## Allocation
 
-- Not on the tick path. `Get`, `Remove` and `GetAnimations` allocate a parsed target list and, for `GetAnimations`, the result list. `Delay` allocates its timer, its `ThenOrCancel` task completion source and, given a cancelable token, the token registration and the continuation that disposes it.
+- Not on the tick path. `Get`, `Remove` and `GetAnimations` allocate a parsed target list and, for `GetAnimations`, the result list. `Delay` allocates its timer, its `ThenOrCancel` task completion source and, given a cancelable token, the token registration, a boxed copy of it and the continuation task that unregisters it (no closure; one thread-pool work item when the timer ends).
 
 ## Provenance
 
@@ -237,6 +239,8 @@ depends:
 - **The params overloads win over their lambda twins.** The `AnimationParams` overloads of `Animate` and `Set` carry `[OverloadResolutionPriority(1)]`. Reason: a target-typed `new() { … }` argument then keeps binding to the params overload beside the `Action<AnimationBuilder>` one.
 - **`GetAnimations` omits paused animations.** Reason: the engine drops paused tickables from its children, so listing them would need a per-target registry maintained by every state change, and code that pauses already holds the handle. Rejected: a per-target registry of paused animations.
 - **`Delay` waits on a plain timer.** `Presto.Delay` is backed by a `CreateTimer` and returns its `ThenOrCancel` task; why an engine-time wait exists is in CORE-TIMER's Decisions. Rejected: a dedicated engine-side delay list, which would duplicate timer scheduling.
+- **Token cancellation is marshaled through `SynchronizationContext.Current` when present.** `Delay` registers on the token with the context current at the call, so `Timer.Cancel()` runs there whichever thread cancels. Reason: `CancellationTokenSource.CancelAfter` fires on the thread pool and must not touch an engine's lists. With no context, as in a headless host or a manually clocked test, there is nothing to marshal to and cancellation runs inline on the canceling thread, as before. Rejected: a dispatcher abstraction in core `Engine`, since the core stays UI-framework-agnostic.
+- **`Delay` unregisters from a queued continuation, not at a synchronous point.** The registration is passed as state to a static continuation of the `ThenOrCancel` task, which calls `Unregister()`. Reason: that task runs continuations asynchronously (CORE-CALLBACKS), so any continuation of it is queued, `ExecuteSynchronously` or not, and the one cleanup costs a thread-pool work item; `Unregister()` rather than `Dispose()` because `Dispose()` waits for a running callback, which under a context is waiting to be sent to the engine's thread. Rejected: a synchronous release from the timer's resolve and cancel paths, which needs a field on every `Timer` for one caller; completing the task synchronously, which would run awaiters inside the tick (CORE-PRESTO-054).
 - **Library code that must finish on interruption waits with `ThenOrCancel`.** This covers `Delay`, and the bridge's `ThemeReveal` and page-transition host run. Reason: each runs cleanup or completes a caller's task, and none of them could tell an interruption from a completion. A token cancel completes `Delay`'s task through the timer's cancel, so the exception carries no token.
 - **`Remove` without a property removes them all.** Reason: removing a target is the cleanup before discarding it, which must stop everything animating it; the property argument narrows that.
 - **`$` and `cleanInlineStyles` are not ported.** Reason: there are no selectors, and animated writes leave no inline styles to clean.

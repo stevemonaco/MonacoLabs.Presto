@@ -41,6 +41,11 @@ depends: []
 - **CORE-CUE-005** — `Cue` shall implement `IObservable<object?>` and `Cue<T>` shall implement `IObservable<T>`; neither shall call `OnError` or `OnCompleted`.
   - Tests: `CueTests.CuesWorkAsObservablesAndNeverCompleteOrFail`
 
+### Threading
+
+- **CORE-CUE-006** — Concurrent `Subscribe` and subscription `Dispose` calls on one cue, from any threads, shall lose no update: every subscription not yet disposed stays subscribed and every disposed one is removed, while `Raise` stays allocation-free for no or one typed subscriber.
+  - Tests: `CueTests.ConcurrentSubscribeAndDisposeDoNotLoseObservers`, `AllocationTests.RaisingACueWithNoneOrOneSubscriberAllocatesNothing`
+
 ## Invariants
 
 - A cue stores only its subscriber list, never a raised value.
@@ -56,7 +61,8 @@ depends: []
 
 ## Threading and lifetime
 
-- Single-threaded like the rest of the core, with no locks: raise, subscribe and dispose on one thread.
+- Subscribe and dispose may come from any thread, with no locks: each swaps the subscriber array with a compare-and-swap and retries when another thread won.
+- A raise notifies the array it read when it started, on the raising thread, so observers are called on whichever thread raises.
 - A subscription holds its observer strongly until it is disposed; the cue does not end subscriptions itself.
 
 ## Reduced motion
@@ -78,10 +84,11 @@ depends: []
 - **Subscribe while attached, not while the property is set.** A view subscribes to a cue only while its element is attached (BRIDGE-ATTACH). Reason: a view model often outlives its view, so a subscription made when the property is set would keep a detached view alive through the cue. Rejected: weak subscriptions, which add a weak-reference type to the core for what attachment already bounds.
 - **One internal hook for both cue types.** `Cue` and `Cue<T>` implement an internal interface whose `Subscribe` takes an object-valued sink, exposed to the bridge through `InternalsVisibleTo`. Reason: the bridge accepts any cue with one type check and no reflection, and a value-type `Cue<T>` is not an `IObservable<object?>`. Rejected: a public non-generic base, a public type only the bridge would read.
 - **A raise notifies a snapshot.** Reason: copy-on-write makes the snapshot free, so a raise allocates nothing, and subscribing or disposing from a handler cannot disturb the iteration. Rejected: checking each subscriber is still present before notifying it, which costs a search per subscriber for a case no known caller has.
+- **Use `Interlocked.CompareExchange` on the subscriber array.** Reason: view-model background threads may subscribe to or dispose cues, and a compare-and-swap costs no extra allocation and nothing on `Raise`. Rejected: a `lock` on every `Raise`, which hurts the hot single-threaded raise.
 
 ## Non-goals
 
-- Thread safety.
+- Marshaling observers to a thread, or an ordering guarantee between a raise and a concurrent subscribe or dispose.
 - Replay, a current value, completion or errors.
 - Weak subscriptions.
 

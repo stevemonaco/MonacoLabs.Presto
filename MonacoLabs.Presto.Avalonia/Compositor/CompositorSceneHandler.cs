@@ -16,6 +16,8 @@ internal sealed class CompositorSceneHandler : CompositionCustomVisualHandler, I
     private Action? _onFrame;
     private bool _hidden;
 
+    private bool OwnsScene => _scene?.IsHeldBy(this) == true;
+
     /// <inheritdoc/>
     public double Now => CompositionNow.TotalMilliseconds;
 
@@ -35,7 +37,7 @@ internal sealed class CompositorSceneHandler : CompositionCustomVisualHandler, I
     /// <inheritdoc/>
     public override void OnMessage(object message)
     {
-        if (message is AttachMessage attach) Attach(attach.Scene);
+        if (message is AttachMessage attach) Attach(attach);
         else if (ReferenceEquals(message, DetachMessage)) Detach();
         else if (message is HiddenMessage hidden) Hide(hidden.Hidden);
         else Dispatch(message);
@@ -45,7 +47,7 @@ internal sealed class CompositorSceneHandler : CompositionCustomVisualHandler, I
     /// <remarks>Avalonia does not catch what this throws, so a faulted tick would take the render thread down with it.</remarks>
     public override void OnAnimationFrameUpdate()
     {
-        if (_engine is not { } engine || _onFrame is not { } onFrame) return;
+        if (_engine is not { } engine || _onFrame is not { } onFrame || !OwnsScene) return;
         try
         {
             using (engine.MakeCurrent()) onFrame();
@@ -64,15 +66,16 @@ internal sealed class CompositorSceneHandler : CompositionCustomVisualHandler, I
     /// <inheritdoc/>
     public override void OnRender(ImmediateDrawingContext drawingContext)
     {
-        if (_scene is { } scene) scene.Render(drawingContext);
+        if (_scene is not { } scene || _engine is not { } engine || !OwnsScene) return;
+        using (engine.MakeCurrent()) scene.Render(drawingContext);
     }
 
     internal void InvalidateScene() => Invalidate();
 
-    private void Attach(CompositorScene scene)
+    private void Attach(AttachMessage attach)
     {
-        _scene = scene;
-        var engine = _engine = new Engine(this) { Hidden = _hidden };
+        var scene = _scene = attach.Scene;
+        var engine = _engine = new Engine(this, attach.Defaults) { Hidden = _hidden };
         using (engine.MakeCurrent())
         {
             var scope = _scope = new Scope();
@@ -85,7 +88,7 @@ internal sealed class CompositorSceneHandler : CompositionCustomVisualHandler, I
     // scene leaves nothing behind; Avalonia's DispatchMessages logs it and carries on with the rest of the batch.
     private void Dispatch(object message)
     {
-        if (_scene is not { } scene || _scope is not { } scope) return;
+        if (_scene is not { } scene || _scope is not { } scope || !OwnsScene) return;
         if (message is Action<CompositorScene> invoke) scope.Execute(_ => invoke(scene));
         else scope.Execute(_ => scene.RaiseMessage(message));
     }
@@ -101,7 +104,7 @@ internal sealed class CompositorSceneHandler : CompositionCustomVisualHandler, I
         if (_engine is not { } engine || _scope is not { } scope) return;
         using (engine.MakeCurrent())
         {
-            scope.Revert();
+            if (OwnsScene) scope.Revert();
             engine.Pause();
             // Nothing will tick this engine again, so the timers the revert canceled have to be pruned here.
             engine.DropChildren();
@@ -112,7 +115,7 @@ internal sealed class CompositorSceneHandler : CompositionCustomVisualHandler, I
         _engine = null;
     }
 
-    internal sealed record AttachMessage(CompositorScene Scene);
+    internal sealed record AttachMessage(CompositorScene Scene, PrestoDefaults Defaults);
 
     internal sealed record HiddenMessage(bool Hidden);
 }

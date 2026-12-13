@@ -12,7 +12,7 @@ namespace MonacoLabs.Presto.Lottie;
 /// Owns a <see cref="LottieView"/>'s Skottie animation on the render thread while <see cref="LottieView.RenderThread"/> is set,
 /// and plays it there on an engine of its own, so it keeps moving while the UI thread is blocked.
 /// </summary>
-internal sealed class LottieVisualHandler : CompositionCustomVisualHandler, IFrameSource, IMemberTarget
+internal sealed class LottieVisualHandler(PrestoDefaults defaults) : CompositionCustomVisualHandler, IFrameSource, IMemberTarget
 {
     private static readonly Dictionary<string, IPropertyAccessor> s_members = new()
     {
@@ -32,6 +32,8 @@ internal sealed class LottieVisualHandler : CompositionCustomVisualHandler, IFra
 
     /// <summary>Times any handler has built its layer paint, for a new scene, effect or bounds.</summary>
     internal static int LayerPaintBuilds => Volatile.Read(ref s_layerPaintBuilds);
+
+    internal Engine? Engine => _engine;
 
     /// <summary>The composition frame drawn, which render-thread playback tweens.</summary>
     public double Frame { get; set; }
@@ -105,7 +107,7 @@ internal sealed class LottieVisualHandler : CompositionCustomVisualHandler, IFra
     private void Play(PlayMessage play)
     {
         _playback?.Pause();
-        var engine = _engine ??= new Engine(this);
+        var engine = _engine ??= new Engine(this, defaults);
         using (engine.MakeCurrent()) _playback = LottieRecipes.Frames(play.From, play.To, play.Duration, play.Loop).Animate(this);
     }
 
