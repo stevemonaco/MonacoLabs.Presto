@@ -18,6 +18,7 @@ internal sealed class RootInspector : DockPanel
     private readonly StackPanel _controls;
     private readonly TextBlock _time = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private readonly ConditionalWeakTable<Timer, StrongBox<double>> _speeds = new();
+    private (double Time, double Duration, double Count) _shownTime;
     private Timer? _revived;
     private Timer? _scrubbedRoot;
     private bool _warned;
@@ -104,6 +105,7 @@ internal sealed class RootInspector : DockPanel
         if (root != Root)
         {
             Root = root;
+            _shownTime = (double.NaN, 0, 0);
             _warned = false;
             Warning.IsVisible = false;
             Revive.Content = "Revive";
@@ -117,8 +119,12 @@ internal sealed class RootInspector : DockPanel
         var blocked = Blocked;
         _controls.IsEnabled = !blocked;
         Revive.IsVisible = blocked;
-        var duration = double.IsPositiveInfinity(root.IterationCount) ? "∞" : root.Duration.ToString("0", CultureInfo.InvariantCulture);
-        _time.Text = $"#{root.Id}  {root.CurrentTime:0} / {duration} ms";
+        if (_shownTime != (root.CurrentTime, root.Duration, root.IterationCount))
+        {
+            _shownTime = (root.CurrentTime, root.Duration, root.IterationCount);
+            var duration = double.IsPositiveInfinity(root.IterationCount) ? "∞" : root.Duration.ToString("0", CultureInfo.InvariantCulture);
+            _time.Text = $"#{root.Id}  {root.CurrentTime:0} / {duration} ms";
+        }
         Track.Update(root, tween != null ? Span(ScrubTrack.Origin(tween.Parent) + tween.StartTime, tween.Duration)
             : selected != root ? Span(ScrubTrack.Origin(selected!.Parent!) + selected.Offset, (selected.Delay + selected.Duration) / selected.Speed)
             : null);

@@ -284,6 +284,30 @@ public sealed class CompositionTests : EngineTestBase
         Assert.Equal(firstPlay, target.BackgroundColor);
     }
 
+    [Theory]
+    [InlineData("BackgroundColor", "rgb(155,200,255)", "rgb(55,100,255)")]
+    [InlineData("TranslateX", "10px 20px", "30px 5px")]
+    public void AdditiveColorAndComplexSumsAreTheBasePlusTheDeltasOnEveryFrame(string property, string firstTo, string secondTo)
+    {
+        var target = new StyleTarget { TranslateX = "0px 0px" };
+        var first = Presto.Animate(target, new() { [property] = firstTo, Duration = 400, Loop = true, Alternate = true, Composition = Composition.Additive })._headTween!;
+        var second = Presto.Animate(target, new() { [property] = secondTo, Duration = 300, Loop = true, Composition = Composition.Additive })._headTween!;
+        var lookupTween = Composer.GetTweenSiblings(target, first.Property, Presto.Engine.Additive)._head!;
+        var from = Helpers.CloneNumbers(lookupTween._fromNumbers);
+
+        for (var frame = 0; frame < 60; frame++)
+        {
+            Frames.Advance(16);
+            for (var i = 0; i < from.Length; i++)
+            {
+                Assert.Equal(from[i] + second._numbers[i] + first._numbers[i], lookupTween._toNumbers[i]);
+            }
+        }
+
+        Assert.Equal(from, lookupTween._fromNumbers);
+        Assert.All(first._toNumbers, to => Assert.Equal(0, to));
+    }
+
     [Fact]
     public void RemoveTweenSiblingsDropsTheLookupTweenWithTheLastAdditiveTween()
     {

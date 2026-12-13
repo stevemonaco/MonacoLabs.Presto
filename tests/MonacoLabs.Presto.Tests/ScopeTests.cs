@@ -235,6 +235,58 @@ public sealed class ScopeTests : EngineTestBase
         Assert.Equal(2, outside.Reverts);
     }
 
+    [Fact]
+    public void RegisteringAtPowerOfTwoBoundaryDoesNotPruneOnEveryCall()
+    {
+        var scope = Presto.CreateScope();
+        for (var i = 0; i < 30; i++) scope.Register(new CountingRevertible());
+
+        // 30 live entries and one released: each registration reaches 32 and, were 32 still the trigger, would prune one entry.
+        scope.Execute(_ =>
+        {
+            for (var i = 0; i < 2; i++) Presto.CreateTimer(new() { Duration = 100 }).Revert();
+            Assert.Equal(31, scope.RevertibleCount);
+
+            for (var i = 0; i < 30; i++) Presto.CreateTimer(new() { Duration = 100 }).Revert();
+            Assert.Equal(61, scope.RevertibleCount);
+
+            Presto.CreateTimer(new() { Duration = 100 }).Revert();
+            Assert.Equal(31, scope.RevertibleCount);
+        });
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void ClearingAListReturnsItsPruneThresholdToTheFirst(bool refresh, bool once)
+    {
+        var scope = Presto.CreateScope();
+
+        // 30 live entries and two released: the second reaches 32 and prunes the first, leaving 31 and a threshold of 62.
+        void Fill()
+        {
+            for (var i = 0; i < 30; i++) scope.Register(new CountingRevertible());
+            for (var i = 0; i < 2; i++) Presto.CreateTimer(new() { Duration = 100 }).Revert();
+        }
+
+        void FillList()
+        {
+            if (once) scope.AddOnce(_ => Fill());
+            else scope.Execute(_ => Fill());
+        }
+
+        FillList();
+        Assert.Equal(31, scope.RevertibleCount);
+
+        if (refresh) scope.Refresh();
+        else scope.Revert();
+        Assert.Equal(0, scope.RevertibleCount);
+
+        FillList();
+        Assert.Equal(31, scope.RevertibleCount);
+    }
+
     private sealed class CountingRevertible : IRevertible
     {
         public int Reverts { get; private set; }
@@ -694,7 +746,7 @@ public sealed class ScopeTests : EngineTestBase
         Assert.Equal(lastLag, lag.Value);
         Assert.False(Frames.IsRunning);
 
-        // Already-disposed MotionValues are pruned by Scope via IReleasable when the list crosses a power-of-two threshold.
+        // Already-disposed MotionValues are pruned by Scope via IReleasable when the list reaches its prune threshold.
         scope.Execute(_ =>
         {
             for (var i = 0; i < 31; i++) source.Spring(new Spring(stiffness: 120, damping: 12)).Dispose();

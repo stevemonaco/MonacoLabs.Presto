@@ -135,6 +135,32 @@ public sealed class LottieRenderThreadTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void SeekingReusesTheLayerPaintUntilAFilterOrTheBoundsChange()
+    {
+        var view = LottieViewTests.Place(new LottieView { Composition = LottieViewTests.Bar(), RenderThread = true, Grayscale = 1 });
+        Tick();
+        var built = LottieVisualHandler.LayerPaintBuilds;
+
+        for (var frame = 1; frame <= 5; frame++)
+        {
+            view.Frame = frame;
+            Tick();
+            Tick();
+        }
+        Assert.Equal(built, LottieVisualHandler.LayerPaintBuilds);
+
+        view.Grayscale = 0.5;
+        Tick();
+        Tick();
+        Assert.Equal(built + 1, LottieVisualHandler.LayerPaintBuilds);
+
+        view.Width = 50;
+        Tick();
+        Tick();
+        Assert.Equal(built + 2, LottieVisualHandler.LayerPaintBuilds);
+    }
+
+    [AvaloniaFact]
     public void NonLoopingRenderThreadPlaybackRendersItsFinalFrame()
     {
         var expected = LottieViewTests.Place(new LottieView { Composition = LottieViewTests.Bar(), Frame = 10 });

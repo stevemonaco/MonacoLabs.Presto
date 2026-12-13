@@ -269,9 +269,15 @@ public abstract class PrestoImageBase : Control
 
     internal bool IsFiltering => !ImageEffect.IsIdentity;
 
-    private protected ImageEffect ImageEffect => new(ColorMatrix.Compose(Brightness, Contrast, Saturate, Grayscale, Sepia, HueRotate,
-        Tint, TintColor, Duotone, DuotoneShadow, DuotoneHighlight, Invert), Ripple, RippleScale, Pixelate, Dissolve, DissolveScale,
+    private protected ImageEffect ImageEffect => new(FilterMatrix, Ripple, RippleScale, Pixelate, Dissolve, DissolveScale,
         DissolveSoftness, Seed);
+
+    private ColorMatrix FilterMatrix =>
+        Brightness == 1 && Contrast == 1 && Saturate == 1 && Grayscale == 0 && Sepia == 0 && HueRotate == 0 && Tint == 0
+        && Duotone == 0 && Invert == 0
+            ? ColorMatrix.Identity
+            : ColorMatrix.Compose(Brightness, Contrast, Saturate, Grayscale, Sepia, HueRotate, Tint, TintColor, Duotone,
+                DuotoneShadow, DuotoneHighlight, Invert);
 
     /// <summary>The image drawn now; <see cref="Source"/> unless a subclass shows something else.</summary>
     protected virtual IImage? CurrentImage => Source;

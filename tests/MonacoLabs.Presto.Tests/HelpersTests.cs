@@ -26,6 +26,22 @@ public sealed class HelpersTests
     public void RoundWithNegativeDecimalsReturnsValueUnchanged() => Assert.Equal(1.23456, Helpers.Round(1.23456, -1));
 
     [Fact]
+    public void RoundMatchesThePowerOfTenFormInsideAndBeyondItsTable()
+    {
+        double[] values = [1.2345678901234567, -98765.43210987654, 0.000123456789, 123456789.98765433, 0.5];
+        for (var decimals = 0; decimals <= 20; decimals++)
+        {
+            var p = Math.Pow(10, decimals);
+            foreach (var value in values)
+            {
+                var floor = Math.Floor(value * p);
+                var expected = (value * p - floor >= 0.5 ? floor + 1 : floor) / p;
+                Assert.Equal(BitConverter.DoubleToInt64Bits(expected), BitConverter.DoubleToInt64Bits(Helpers.Round(value, decimals)));
+            }
+        }
+    }
+
+    [Fact]
     public void ClampClampsToBounds()
     {
         Assert.Equal(0, Helpers.Clamp(-1, 0, 1));

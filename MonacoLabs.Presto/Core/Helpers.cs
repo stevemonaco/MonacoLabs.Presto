@@ -7,11 +7,13 @@ internal static class Helpers
     public static double ClampInfinity(double v) =>
         double.IsPositiveInfinity(v) ? Constants.MaxValue : double.IsNegativeInfinity(v) ? -Constants.MaxValue : v;
 
+    private static readonly double[] s_powersOfTen = [1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15];
+
     public static double Round(double v, int decimals)
     {
         if (decimals < 0) return v;
         if (decimals == 0) return RoundHalfUp(v);
-        var p = Math.Pow(10, decimals);
+        var p = decimals < s_powersOfTen.Length ? s_powersOfTen[decimals] : Math.Pow(10, decimals);
         return RoundHalfUp(v * p) / p;
     }
 

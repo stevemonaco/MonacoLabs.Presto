@@ -4,7 +4,7 @@ using SkottieAnimation = SkiaSharp.Skottie.Animation;
 namespace MonacoLabs.Presto.Lottie;
 
 /// <summary>
-/// One view's Skottie animation, built on first render and disposed once the view and every draw operation still holding
+/// One view's Skottie animation, taken from the composition on first render and disposed once the view and every draw operation still holding
 /// it let go.
 /// </summary>
 internal sealed class LottiePlayerHandle : IDisposable
@@ -38,7 +38,7 @@ internal sealed class LottiePlayerHandle : IDisposable
         var size = _composition.Size;
         lock (_gate)
         {
-            _animation ??= _composition.CreateAnimation();
+            _animation ??= _composition.TakeAnimation();
             // Skottie seeks relative to the in point, and its own destination scaling keeps the aspect ratio.
             _animation.SeekFrame(frame - _composition.InPoint);
             canvas.Translate(destination.Left, destination.Top);

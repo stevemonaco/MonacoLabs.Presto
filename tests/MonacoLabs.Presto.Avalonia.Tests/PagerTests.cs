@@ -119,6 +119,35 @@ public sealed class PagerTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void LoopingPagerInvalidatesArrangeOnlyOnSlotBoundary()
+    {
+        var (_, pager) = Stage();
+        pager.Slides.RemoveAt(3);
+        pager.Loop = true;
+        Tick();
+        var strip = (Layoutable)pager.GetVisualChildren().Single();
+        var rearranged = 0;
+        Assert.Equal(-200, pager.Slides[2].Bounds.X);
+
+        pager.GoTo(1);
+        for (var frame = 0; frame < 120; frame++)
+        {
+            Frames.Advance(16);
+            if (!strip.IsArrangeValid) rearranged++;
+            Tick();
+            var page = pager.Position.Value;
+            for (var i = 0; i < 3; i++)
+            {
+                Assert.Equal(200 * (i - (3 * Math.Floor(((i - page) / 3) + .5))), pager.Slides[i].Bounds.X);
+            }
+        }
+
+        Assert.Equal(1, pager.Position.Value, 3);
+        Assert.Equal(1, rearranged);
+        Assert.Equal(400, pager.Slides[2].Bounds.X);
+    }
+
+    [AvaloniaFact]
     public void ASelectedIndexPastTheSlidesIsClampedAndTheStripRestsOnTheLast()
     {
         var (_, pager) = Stage();

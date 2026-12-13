@@ -10,7 +10,7 @@ namespace MonacoLabs.Presto.Events;
 
 /// <summary>
 /// The scroll state one <see cref="ScrollViewer"/>'s observers share —
-/// offset, velocity and direction — sampled by tickers that only run while the scroller is moving.
+/// offset, velocity and direction — sampled by tickers that only run while the scroller is moving and an observer watches it.
 /// </summary>
 /// <remarks>
 /// One container exists per scroller for as long as an observer, a <see cref="PrestoAvalonia.ScrollValue"/>, a
@@ -77,7 +77,6 @@ public sealed class ScrollContainer
         });
 
         UpdateScrollCoords();
-        HandleScroll();
         scroller.PropertyChanged += HandlePropertyChanged;
         scroller.AddHandler(InputElement.PointerPressedEvent, HandlePointerPressed, PointerRoutes, handledEventsToo: true);
         scroller.AddHandler(InputElement.PointerReleasedEvent, HandlePointerReleased, PointerRoutes, handledEventsToo: true);
@@ -123,6 +122,7 @@ public sealed class ScrollContainer
     {
         var container = Get(scroller);
         container._observers.Add(observer);
+        if (container._observers.Count == 1) container.WakeForFirstObserver();
         return container;
     }
 
@@ -204,6 +204,14 @@ public sealed class ScrollContainer
     internal void HandleScroll()
     {
         UpdateScrollCoords();
+        if (_observers.Count > 0) WakeTicker.Restart();
+    }
+
+    // Nothing sampled the offset while no observer watched, so the first sample must not read the whole gap as one movement.
+    private void WakeForFirstObserver()
+    {
+        _prevScrollX = ScrollX;
+        _prevScrollY = ScrollY;
         WakeTicker.Restart();
     }
 

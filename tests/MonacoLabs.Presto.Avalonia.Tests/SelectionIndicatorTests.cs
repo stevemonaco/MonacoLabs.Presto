@@ -67,6 +67,39 @@ public sealed class SelectionIndicatorTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void AGlideFrameMovesTheIndicatorWithoutInvalidatingLayout()
+    {
+        var list = ShowList(Orientation.Vertical);
+        var indicator = Indicator(list);
+        list.SelectedIndex = 3;
+        Layout(list);
+
+        for (var frame = 0; frame < 5; frame++)
+        {
+            var before = indicator.Bounds;
+            Frames.Advance(16);
+            Assert.NotEqual(before, indicator.Bounds);
+            Assert.True(indicator.GetVisualParent<Layoutable>()!.IsArrangeValid);
+        }
+
+        Assert.InRange(indicator.Bounds.Y, Slot(list, 0).Y + 1, Slot(list, 3).Y - 1);
+    }
+
+    [AvaloniaFact]
+    public void AResizeMidGlideLandsOnTheRowsNewRectAtOnce()
+    {
+        var list = ShowList(Orientation.Vertical);
+        list.SelectedIndex = 3;
+        Tick(list, 100);
+
+        ((Border)list.Items[0]!).Height = 90;
+        Layout(list);
+
+        Assert.Equal(0, Running());
+        Assert.Equal(Slot(list, 3), Indicator(list).Bounds);
+    }
+
+    [AvaloniaFact]
     public void ItSnapsOntoASelectionScrolledIntoView()
     {
         var stage = VirtualListStage.Show(_ => 20);

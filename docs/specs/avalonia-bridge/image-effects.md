@@ -98,6 +98,8 @@ depends:
   - Tests: `ColorMatrixTests.TheMixingAmountsClampToZeroThroughOneAndTheMultipliersDoNot`
 - **BRIDGE-IMAGE-023** — Color matrix offsets shall be applied in normalized 0..1 units.
   - Tests: `FilteredImageTests.InvertTurnsRedCyan`
+- **BRIDGE-IMAGE-070** — While the nine filter amounts are at their defaults, the control shall take the identity matrix without composing, the same matrix composing them gives; with any one amount off its default it shall compose and filter.
+  - Tests: `FilteredImageTests.DefaultFiltersComposeExactlyTheIdentity`, `FilteredImageTests.AnySingleFilterOffItsDefaultStillFilters`
 
 ### Effects
 
@@ -230,6 +232,7 @@ depends:
 
 - A running filter or effect tween holds the `double`-property budget on the managed side; native filters are created per render and are not budgeted.
   - Pinned by `BridgeAllocationTests.AnImageFilterTweenTicksWithinBudget`.
+- A render with every filter amount at its default reads the nine amounts and builds no color matrix beyond the identity (BRIDGE-IMAGE-070); any other render composes nine matrices on the stack.
 
 ## Provenance
 
@@ -242,6 +245,7 @@ depends:
 - **Filters compose into one matrix in a fixed order.** Brightness → Contrast → Saturate → Grayscale → Sepia → HueRotate → Tint → Duotone → Invert, whatever order they are set in. Reason: CSS chains are user-ordered but properties cannot be; a fixed order lets each filter animate on its own. Rejected: a CSS-syntax `Filter` string.
 - **Saturate uses the `grayscale()` luminance weights.** `Saturate` uses 0.2126/0.7152/0.0722 rather than `feColorMatrix`'s rounded 0.213/0.715/0.072; `HueRotate` keeps the published matrix. Reason: so `Grayscale(a)` equals `Saturate(1 − a)` exactly.
 - **Identity draws plain.** When every filter and effect is at identity, the image is drawn directly with no layer. Reason: effects are removed at rest.
+- **Default filter amounts skip the matrix math.** Before composing, the control compares the nine filter amounts with their exact defaults (`Brightness`, `Contrast` and `Saturate` 1; `Grayscale`, `Sepia`, `HueRotate`, `Tint`, `Duotone` and `Invert` 0) and takes `ColorMatrix.Identity` when they all match; the three colors do not matter at amount 0. Reason: the effect is read on every render and by `IsFiltering`, and composing costs nine matrices, a `Sin`/`Cos` and eight 4×5 multiplications to arrive at the same bits. Rejected: a dirty flag across all 12 properties (more state for negligible gain over nine comparisons).
 - **The draw interleaves the Skia lease with Avalonia's bitmap draw.** A custom draw operation leases the canvas to push the effect layer, releases it, draws through `ImmediateDrawingContext.DrawBitmap`, then leases again to restore. Reason: Avalonia's own sampling, interpolation mode and opacity apply to the bitmap, and ancestor opacity, clip and transforms still apply. Rejected: copying the bitmap into a cached `SKImage` drawn inside the lease (not needed).
 - **Without a Skia lease, draw unfiltered.** Reason: non-Skia backends and headless drawing must still show the image, and nothing should throw.
 - **The bridge references `Avalonia.Skia`.** Reason: it provides the lease feature and SkiaSharp, Skia is the renderer on every head the repo ships, and every head already carries it.

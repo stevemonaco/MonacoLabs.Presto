@@ -68,6 +68,8 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
   - Tests: `LottieCompositionTests.TheTypeConverterLoadsAUriString`, `LottieRecipeTests.TheMarkupExtensionPlaysItsSegmentOnAttach`
 - **LOTTIE-PLAYBACK-007** (inherited) — As an `IImage`, the composition shall report `Size` for layout and draw nothing; only a `LottieView` draws it.
   - Tests: `LottieViewTests.AsAnImageTheCompositionReportsItsSizeAndDrawsNothing`
+- **LOTTIE-PLAYBACK-073** — The factory shall build one Skottie animation to validate the input and hand it to the first player that draws the composition, so loading and showing one view builds once; every later player shall build its own.
+  - Tests: `LottieCompositionTests.TheFirstPlayerTakesTheAnimationLoadingBuiltAndALaterOneBuildsItsOwn`
 - **LOTTIE-PLAYBACK-008** (inherited) — A composition read from plain JSON shall have empty `AnimationIds`.
   - Tests: `DotLottieTests.TheFirstAnimationIsReadByDefaultAndTheManifestIdsAreListed`
 
@@ -196,6 +198,8 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
   - Tests: untested
 - **LOTTIE-PLAYBACK-072** — When non-looping render-thread playback completes on its final tick, the visual shall invalidate and draw the final frame before stopping animation frame requests.
   - Tests: `LottieRenderThreadTests.NonLoopingRenderThreadPlaybackRendersItsFinalFrame`
+- **LOTTIE-PLAYBACK-074** — The render-thread visual shall keep its layer paint across scenes whose effect and bounds are unchanged, such as a seek, and replace it when either changes.
+  - Tests: `LottieRenderThreadTests.SeekingReusesTheLayerPaintUntilAFilterOrTheBoundsChange`
 - **LOTTIE-PLAYBACK-068** (inherited) — Any change of `Frame`, `Progress` or `Composition` shall drop the kept play request, even one made while detached or with `RenderThread` off that has not started; detaching shall not drop it.
   - Tests: `LottieRenderThreadTests.WritingFrameProgressOrCompositionDropsARequestNotYetStarted`, `LottieRenderThreadTests.TheKeptRequestStartsWhenRenderThreadTurnsOnAndAgainOnReattach`
 
@@ -229,7 +233,7 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
 
 ## Invariants
 
-- A `LottieComposition` never changes after construction; it holds only the JSON bytes and metadata, and each view (and each render-thread visual) builds its own Skottie animation from it.
+- A `LottieComposition` never changes after construction; it holds the JSON bytes, the metadata and, until a player takes it, the Skottie animation that validated it; each view (and each render-thread visual) owns its own Skottie animation, the first taking that one and the rest building from the JSON.
 - With a composition set, `InPoint <= Frame <= OutPoint` and `0 <= Progress <= 1` after every write.
 - The live player count (`LottiePlayerHandle.Live`) returns to its earlier value once every view that drew is detached.
 
@@ -247,6 +251,7 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
 - Compositions are shareable across views and threads. Seek and render of one player are serialized under a lock, because an offscreen snapshot may render on the UI thread while the render thread draws.
 - `Play`, `PlaySegment` and the recipe tween on the current engine (normally `Presto.Engine` on the UI thread), so they follow DevTools' freeze and time dilation. Render-thread playback tweens the visual handler's `Frame` through its member table rather than reflection (CORE-TARGETS), on an engine owned by the visual, driven by the compositor's animation frames, and ignores the main engine's freeze and dilation.
 - The UI-thread player is released on detach and on a composition change; the render-thread player on detach, on `RenderThread` turning off and on a composition change.
+- The animation a composition built at load passes to one player through an atomic exchange, because UI-thread snapshots and the render thread can both reach a composition; that player disposes it. A composition that is loaded but never drawn keeps it until the composition is collected (SkiaSharp's finalizer).
 
 ## Reduced motion
 
@@ -254,7 +259,7 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
 
 ## Allocation
 
-- Not on the core tick path. Each UI-thread render allocates one draw operation, plus a filter paint while a color filter is active; each render-thread scene message allocates a filter paint the same way. The recipe's per-target function values allocate a segment lookup per call.
+- Not on the core tick path. Each UI-thread render allocates one draw operation, plus a filter paint while a color filter is active; a render-thread scene message allocates a filter paint only when its effect or bounds differ from the last scene's (LOTTIE-PLAYBACK-074). Loading parses the JSON once for metadata and builds one Skottie animation, which the first player reuses (LOTTIE-PLAYBACK-073). The recipe's per-target function values allocate a segment lookup per call.
 
 ## Provenance
 
@@ -265,7 +270,8 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
 - **Lottie plays through Skottie; it is not interpreted.** A Presto-driven control draws through Skia's Skottie, with dotLottie folded in. Reason: Skottie costs about as much as sprite playback, and `SkiaSharp.Skottie` matches the SkiaSharp Avalonia resolves; dotLottie proved cheap in the spike. Rejected: a native interpreter (layers to Presto tweens and Avalonia shapes, as big as writing a renderer); `Avalonia.Skia.Lottie` (Avalonia 11 only, not a drop-in).
 - **Lottie is a separate package sharing the XAML namespace.** `MonacoLabs.Presto.Avalonia.Lottie` maps into the bridge's XAML namespace, so one `presto:` prefix reaches it; the recipe lives in `LottieRecipes`, and an `extension(Recipes)` block makes `Recipes.PlayLottie` work. Reason: the bridge takes no Skottie dependency, and the bridge's static `Recipes` cannot see the package.
 - **`Frame` is drawn as given and clamped.** `Frame` is a `double` that is not floored, coerced to `InPoint`..`OutPoint`; `Progress` mirrors it both ways, and a new `Composition` resets it to `InPoint`. Reason: Lottie is vector, unlike `SpriteSheet`'s cells.
-- **An immutable, shared composition and a player per view.** `LottieView.Composition` takes a `LottieComposition` holding only the JSON bytes and metadata, read by `FromJson`, `FromStream`, `FromDotLottie`, `Load(Uri)` or the XAML converter; the inherited `Source` is unused. Each view builds its Skottie animation lazily in its draw operation, held by a ref-counted handle that serializes seek and render under a lock. Reason: views share one parse; offscreen snapshots and exit ghosts render the same operation synchronously on the UI thread while the render thread may draw. Rejected: a `Source` property (a URI, stream or JSON), as first sketched.
+- **An immutable, shared composition and a player per view.** `LottieView.Composition` takes a `LottieComposition` holding the JSON bytes and metadata, read by `FromJson`, `FromStream`, `FromDotLottie`, `Load(Uri)` or the XAML converter; the inherited `Source` is unused. Each view gets its Skottie animation lazily in its draw operation, held by a ref-counted handle that serializes seek and render under a lock. Reason: views share one parse; offscreen snapshots and exit ghosts render the same operation synchronously on the UI thread while the render thread may draw. Rejected: a `Source` property (a URI, stream or JSON), as first sketched.
+- **The animation built to validate a composition is handed to its first player.** The factory checks the metadata with `JsonDocument` first, then builds the Skottie animation once and keeps it; the first `LottiePlayerHandle` to render takes it through `Interlocked.Exchange` and disposes it on release, and later players build their own. Reason: LOTTIE-PLAYBACK-002 still throws at load, while the common single-view case parses the JSON and decodes its base64 images once instead of twice. Rejected: deferring Skottie validation to first render (breaks LOTTIE-PLAYBACK-002).
 - **Reduced Lottie playback lands on the segment's end.** Under reduced motion `PlayLottie` and the view's play methods jump to the segment's end frame and hold it, without looping. Reason: a Lottie segment ends on the state it plays into (a toggle's "on"); a sprite loop has no such state, which is why `PlayFrames` holds frame 0 instead.
 - **dotLottie is one animation, with images inlined.** A composition reads one animation (the manifest's initial or active one, else the first, or one by id); referenced images are rewritten to base64 `data:` URIs and every composition builds through `DataUriResourceProvider(preDecode: true)`; themes and state machines are not read. Reason: Skottie's `ResourceProvider` is abstract with no public constructor, so it cannot be subclassed from C# to serve images straight from the zip.
 - **Render-thread playback is opt-in.** `LottieView.RenderThread` plays through a `CompositionCustomVisual` on its own engine with the same frame tween as `Play`, so loop, speed and reduced motion match; it does not write `Frame` back, writing `Frame` or `Composition` stops it, and a play request replays on attach. Reason: for spinners that must survive UI-thread stalls, as `CompositorScene` offers.

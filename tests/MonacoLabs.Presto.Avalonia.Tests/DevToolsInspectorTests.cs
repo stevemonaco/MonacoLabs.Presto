@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -389,6 +390,93 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
         Assert.True(IsGray(gap[x(0.375)]), $"{gap[x(0.375)]}");
         Assert.False(IsGray(gap[x(0.45)]));
         Assert.True(IsGold(TrackRow(track, 0)[x(0.5)]), $"{TrackRow(track, 0)[x(0.5)]}");
+    }
+
+    [AvaloniaFact]
+    public void FrozenDevToolsSkipsRedundantVisualInvalidations()
+    {
+        var overlay = OverlayLayer.GetOverlayLayer(_window)!.Children.OfType<DevToolsOverlay>().Single();
+        var formats = 0;
+        var width = new TweenParams
+        {
+            To = 100,
+            TextModifier = value =>
+            {
+                formats++;
+                return value.ToString(CultureInfo.InvariantCulture);
+            },
+        };
+        var timeline = Presto.CreateTimeline(new TimelineParams())
+            .Add(_box, new AvaloniaAnimationParams { ["Width"] = width, Duration = 1000, Ease = Eases.None })
+            .Label("mid", 500);
+        var other = new Border { Width = 20, Height = 20 };
+        ((Panel)_window.Content!).Children.Add(other);
+        var second = Presto.Animate(other, new AvaloniaAnimationParams { ["Opacity"] = 0, Duration = 1000 });
+        Frames.Advance(100);
+        Timer child = null!;
+        foreach (var each in timeline.Children) child = each;
+        Select(child);
+        Assert.Single(_list.Items, row => row.Timer == child).IsExpanded = true;
+        Select(timeline);
+        var (track, highlighter) = (_inspector.Track, overlay.Highlighter);
+        var values = Assert.Single(_inspector.Tweens.Rows).Values;
+        var listed = Assert.Single(_list.Items, row => row.Tween != null);
+
+        Presto.Engine.Freeze();
+        Render();
+        var (shown, time, detail) = (values.Text, TimeText, listed.Detail);
+        formats = 0;
+        for (var i = 0; i < 5; i++) Render();
+
+        Assert.Equal(0, formats);
+        Assert.False(track.Update(timeline, null));
+        Assert.False(highlighter.Update(_window, null, _list.SelectedRow));
+
+        overlay.Transport.Step.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(track.Update(timeline, null));
+        _window.UpdateLayout();
+        Assert.True(highlighter.Update(_window, null, _list.SelectedRow));
+        Render();
+        Assert.NotEqual(shown, values.Text);
+        Assert.NotEqual(detail, listed.Detail);
+        Assert.NotEqual(time, TimeText);
+
+        Assert.True(_inspector.BeginScrub());
+        _inspector.ScrubTo(600);
+        _inspector.EndScrub();
+        Assert.True(track.Update(timeline, null));
+        Render();
+        Assert.Equal("50 → 80 → 100", values.Text);
+        Assert.Equal($"#{timeline.Id}  600 / 1000 ms", TimeText);
+
+        _box.Margin = new Thickness(40, 0, 0, 0);
+        _window.UpdateLayout();
+        Assert.True(highlighter.Update(_window, null, _list.SelectedRow));
+        Assert.False(highlighter.Update(_window, null, _list.SelectedRow));
+
+        Assert.True(highlighter.Update(_window, null, Assert.Single(_list.Items, row => row.Timer == second)));
+        Assert.True(track.Update(timeline, (0, 500)));
+        Assert.False(track.Update(timeline, (0, 500)));
+    }
+
+    [AvaloniaFact]
+    public void TheTrackReusesItsLabelTextUntilTheForegroundChanges()
+    {
+        var timeline = Presto.CreateTimeline(new TimelineParams { Autoplay = false })
+            .Add(_box, new AvaloniaAnimationParams { ["Opacity"] = 0, Duration = 500 })
+            .Label("mid", 125);
+        Select(timeline);
+        var track = _inspector.Track;
+        var text = track.LabelTexts["mid"];
+
+        timeline.Seek(100);
+        Assert.True(track.Update(timeline, null));
+        Render();
+        Assert.Same(text, track.LabelTexts["mid"]);
+
+        TextElement.SetForeground(track, Brushes.Red);
+        Render();
+        Assert.NotSame(text, track.LabelTexts["mid"]);
     }
 
     [AvaloniaFact]

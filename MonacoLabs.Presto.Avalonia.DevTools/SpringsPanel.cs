@@ -22,18 +22,31 @@ internal sealed class SpringsPanel : StackPanel
         _generation++;
         foreach (var value in diagnostics.ActiveValues)
         {
-            var target = value.SpringTarget is { } settling ? Format(settling) : "";
-            Show(value, value.FollowSpring != null ? "spring" : "velocity", Format(value.Value), value.Value, target, now);
+            var entry = Find(value) ?? Add(value, value.FollowSpring != null ? "spring" : "velocity");
+            var polled = (value.Value, value.SpringTarget);
+            if (entry.Polled != polled)
+            {
+                entry.Polled = polled;
+                entry.Value.Text = Format(value.Value);
+                entry.Target.Text = value.SpringTarget is { } settling ? Format(settling) : "";
+            }
+            entry.Sample(value.Value, now);
         }
         foreach (var animatable in diagnostics.Animatables)
         {
-            var name = animatable.Targets.Count > 0 ? TickableRow.Summarize(animatable.Targets[0]) : "";
             foreach (var (property, animation) in animatable.Animations)
             {
-                var first = FirstTween(animation);
-                var current = first?.GetCurrent();
-                var number = current is { Channels.Length: 0 } numeric ? numeric.Number : double.NaN;
-                Show(animation, $"{name}.{property}", current is { } shown ? TickableRow.Display(shown) : "", number, first is { } to ? TickableRow.Display(to.GetTo()) : "", now);
+                var entry = Find(animation) ?? Add(animation, $"{(animatable.Targets.Count > 0 ? TickableRow.Summarize(animatable.Targets[0]) : "")}.{property}");
+                var polled = (animation.IterationTime, (double?)null);
+                if (entry.Polled != polled && FirstTween(animation) is { } first)
+                {
+                    entry.Polled = polled;
+                    var current = first.GetCurrent();
+                    entry.Value.Text = TickableRow.Display(current);
+                    entry.Target.Text = TickableRow.Display(first.GetTo());
+                    entry.Number = current.Channels.Length == 0 ? current.Number : double.NaN;
+                }
+                entry.Sample(entry.Number, now);
             }
         }
         foreach (var (key, entry) in _entries)
@@ -45,21 +58,17 @@ internal sealed class SpringsPanel : StackPanel
         IsVisible = _entries.Count > 0;
     }
 
-    private void Show(object key, string label, string text, double number, string target, double now)
+    private Entry? Find(object key)
     {
-        if (!_entries.TryGetValue(key, out var entry))
-        {
-            _entries[key] = entry = new Entry(label, number, now);
-            Children.Add(entry.Row);
-        }
-        entry.Generation = _generation;
-        entry.Value.Text = text;
-        entry.Target.Text = target;
-        if (double.IsFinite(number) && now > entry.Time)
-        {
-            entry.Speed.Push(Math.Abs(number - entry.Last) / (now - entry.Time));
-            (entry.Last, entry.Time) = (number, now);
-        }
+        if (_entries.TryGetValue(key, out var entry)) entry.Generation = _generation;
+        return entry;
+    }
+
+    private Entry Add(object key, string label)
+    {
+        var entry = _entries[key] = new Entry(label) { Generation = _generation };
+        Children.Add(entry.Row);
+        return entry;
     }
 
     private static Tween? FirstTween(Animation animation)
@@ -72,9 +81,11 @@ internal sealed class SpringsPanel : StackPanel
 
     private sealed class Entry
     {
-        internal Entry(string label, double value, double now)
+        private double _last = double.NaN;
+        private double _time;
+
+        internal Entry(string label)
         {
-            (Last, Time) = (value, now);
             var name = DevToolsOverlay.Cell();
             name.Text = label;
             Row = new Grid
@@ -93,10 +104,21 @@ internal sealed class SpringsPanel : StackPanel
 
         internal Sparkline Speed { get; } = new() { Height = 14, VerticalAlignment = VerticalAlignment.Center };
 
-        internal double Last { get; set; }
+        /// <summary>What the texts were last built from: a motion value's value and spring target, or an animation's iteration time.</summary>
+        internal (double, double?) Polled { get; set; } = (double.NaN, null);
 
-        internal double Time { get; set; }
+        /// <summary>An animation's current number, NaN for a color or complex one, as of <see cref="Polled"/>.</summary>
+        internal double Number { get; set; } = double.NaN;
 
         internal int Generation { get; set; }
+
+        internal void Sample(double number, double now)
+        {
+            if (!double.IsFinite(number)) return;
+            if (double.IsNaN(_last)) (_last, _time) = (number, now);
+            if (now <= _time) return;
+            Speed.Push(Math.Abs(number - _last) / (now - _time));
+            (_last, _time) = (number, now);
+        }
     }
 }

@@ -3,6 +3,7 @@ using System.Text;
 using Avalonia;
 using Avalonia.Headless.XUnit;
 using MonacoLabs.Presto.Lottie;
+using SkiaSharp;
 
 namespace MonacoLabs.Presto.Tests.Lottie;
 
@@ -78,4 +79,20 @@ public sealed class LottieCompositionTests
     [InlineData("""{"w":10,"h":10,"fr":30,"ip":10,"op":5,"layers":[]}""")]
     public void InvalidInputThrowsFormatException(string json) =>
         Assert.Throws<FormatException>(() => LottieComposition.FromJson(json));
+
+    [Fact]
+    public void TheFirstPlayerTakesTheAnimationLoadingBuiltAndALaterOneBuildsItsOwn()
+    {
+        var composition = LottieComposition.FromJson(Json());
+        using var bitmap = new SKBitmap(12, 8);
+        using var canvas = new SKCanvas(bitmap);
+        using var first = new LottiePlayerHandle(composition);
+        using var second = new LottiePlayerHandle(composition);
+
+        first.Render(canvas, 5, new SKRect(0, 0, 12, 8));
+        Assert.Equal(1, composition.Builds);
+
+        second.Render(canvas, 5, new SKRect(0, 0, 12, 8));
+        Assert.Equal(2, composition.Builds);
+    }
 }

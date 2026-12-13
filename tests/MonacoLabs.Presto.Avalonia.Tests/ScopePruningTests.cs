@@ -136,7 +136,7 @@ public sealed class ScopePruningTests : BridgeTestBase
             foreach (var ghost in Ghosts(window)) references.Add(new WeakReference(ghost));
             Frames.Advance(400, 16);
         }
-        // Released entries leave at the next prune, which runs once the list reaches a power of two.
+        // Released entries leave at the next prune, which runs once the list reaches its prune threshold.
         for (int i = 4, before = 0; i < 100 && scope.RevertibleCount >= before; i++)
         {
             before = scope.RevertibleCount;

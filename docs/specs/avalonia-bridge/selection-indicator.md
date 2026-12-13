@@ -87,11 +87,13 @@ One indicator per list, a pill behind the selected item (`Fill`) or a bar along 
 - **BRIDGE-SELECTION-021** (inherited) — A `SelectionChanged` event bubbling from a nested selecting control shall be ignored.
   - Tests: `SelectionIndicatorTests.ASelectionChangeBubblingFromANestedListDoesNotMoveTheIndicator`
 - **BRIDGE-SELECTION-022** — When the selected rect changes for any reason other than a selection change (a resize, a scroll into view, a `TreeView` section expanding), the indicator shall snap to it without easing, canceling any running glide.
-  - Tests: `SelectionIndicatorTests.ItSnapsWhenTheSelectedItemMovesOnAResize`, `SelectionIndicatorTests.ItSnapsOntoASelectionScrolledIntoView`, `SelectionIndicatorTests.CollapsingATreeViewSectionHidesItAndExpandingPlacesItWithoutEasing`
+  - Tests: `SelectionIndicatorTests.ItSnapsWhenTheSelectedItemMovesOnAResize`, `SelectionIndicatorTests.ItSnapsOntoASelectionScrolledIntoView`, `SelectionIndicatorTests.CollapsingATreeViewSectionHidesItAndExpandingPlacesItWithoutEasing`, `SelectionIndicatorTests.AResizeMidGlideLandsOnTheRowsNewRectAtOnce`
 - **BRIDGE-SELECTION-023** (inherited) — When the indicator is hidden at a selection change, the next placement shall snap rather than glide.
   - Tests: `SelectionIndicatorTests.ASelectionMadeWhileHiddenSnaps`
 - **BRIDGE-SELECTION-024** (inherited) — When a glide starts while another is running, the running glide shall be canceled and the new one shall start from the indicator's current edges.
   - Tests: `SelectionIndicatorTests.ANewGlideTakesOverFromWhereTheRunningOneHasGot`
+- **BRIDGE-SELECTION-036** — Each frame of a glide shall arrange the indicator at the glide's current edges without invalidating layout.
+  - Tests: `SelectionIndicatorTests.AGlideFrameMovesTheIndicatorWithoutInvalidatingLayout`
 - **BRIDGE-SELECTION-025** — While `Motion` is null, the glide shall last `Recipes.Tokens.Medium` and ease with `Recipes.Tokens.Ease`, read at the selection change.
   - Tests: `SelectionIndicatorTests.ItGlidesToANewSelectionOverTime`
 - **BRIDGE-SELECTION-026** — When `Motion` is set, the glide shall take its `Duration` (or `Presto.Defaults.Duration` when it has none), its `Delay` and its `Ease` (or `Tokens.Ease` when it has none).
@@ -146,7 +148,7 @@ One indicator per list, a pill behind the selected item (`Fill`) or a bar along 
 
 ## Allocation
 
-- Not on the tick path beyond the glide's own animation; a placement allocates nothing on the steady `LayoutUpdated` path except the `TreeView` part lookup after a selection change.
+- Not on the tick path beyond the glide's own animation, whose frames arrange the indicator alone and queue no layout pass (BRIDGE-SELECTION-036); a placement allocates nothing on the steady `LayoutUpdated` path except the `TreeView` part lookup after a selection change.
 
 ## Provenance
 
@@ -158,6 +160,7 @@ One indicator per list, a pill behind the selected item (`Fill`) or a bar along 
 - **`Stretch` follows Material's elastic tab indicator.** The leading edge runs ahead and the trailing edge follows on the elastic interpolator. Reason: not recorded. Rejected: the earlier two-step reach-and-contract stretch.
 - **`Motion` takes timing and ease only, validated where it is set.** A builder with any property, the layout parser's ease-only `X`, `Y` and `Scale` included, or any other setting throws `NotSupportedException` when assigned; the default glide reads the current `Recipes.Tokens`, so a replaced token set changes it. Reason: the glide has no per-axis eases to give those properties, so accepting and ignoring them hid the mistake, and an exception from the `SelectionChanged` handler points nowhere near it. `Animate.Layout` and `Connected` keep their per-axis eases.
 - **The clip check is the far corner, with 0.5 DIP tolerance.** The indicator hides only when the container's right or bottom corner lies more than 0.5 DIP outside a clipping ancestor below the presenter. Reason: a folding section clips from its far edge, which is what the check exists for, and the tolerance absorbs layout rounding; a container clipped at its near edge still shows the indicator.
+- **A glide frame arranges the indicator directly.** The glide's render calls `Arrange` on the indicator with the current edges instead of invalidating its layer. Reason: an invalidated layer queued a layout pass per frame, whose `LayoutUpdated` looked the selected row up, walked its clipping ancestors and translated its rect only to find it unmoved; an arrange outside a pass applies the indicator's `Margin` and bounds as one inside does, and a pass with any other cause still re-places the indicator, so a resize or scroll during a glide snaps as before. Rejected: keeping the invalidation and skipping the placement while gliding, which misses a resize during the glide.
 - **`Selection.Indicator` self-initializes the bridge.** When `HandleIndicatorChanged` builds an indicator outside design mode, it calls `PrestoAvalonia.EnsureInitialized()` before attaching the tracker. Reason: `Selection` drives glides through `Presto.Animate`, so attaching `Selection.Indicator` before `UsePresto()` otherwise lacks the bridge frame source and hooks.
 
 ## Non-goals

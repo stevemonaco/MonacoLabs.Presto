@@ -44,8 +44,8 @@ depends:
   - Tests: `PagerTests.AnInfiniteMeasureTakesTheLargestSlideAndAFiniteOneTheAvailableSize`
 - **BRIDGE-PAGER-003** — When the pager is attached to a visual tree, or arranged at a width different from the last one, it shall refresh the drag bounds and place the strip on `SelectedIndex` at once, without animation.
   - Tests: `PagerTests.TheBoundsFollowAResize`
-- **BRIDGE-PAGER-004** — While `Loop` is true, the pager shall arrange each slide at the copy of its column nearest the page shown, re-arranging on every move, so a drag past the last slide reveals the first.
-  - Tests: `PagerTests.LoopingWrapsOnToTheFirstSlideAndBackToTheLast`
+- **BRIDGE-PAGER-004** — While `Loop` is true, the pager shall arrange each slide at the copy of its column nearest the page shown, re-arranging the strip only when a move changes some slide's nearest copy, so a drag past the last slide reveals the first.
+  - Tests: `PagerTests.LoopingWrapsOnToTheFirstSlideAndBackToTheLast`, `PagerTests.LoopingPagerInvalidatesArrangeOnlyOnSlotBoundary`
 - **BRIDGE-PAGER-005** (inherited) — When `Loop` changes, the pager shall refresh the drag bounds and re-arrange the strip.
   - Tests: `PagerTests.TurningLoopOnAndOffAtRuntimeReArrangesTheStripAndItsBounds`
 
@@ -191,7 +191,7 @@ depends:
 
 ## Allocation
 
-- A travel allocates one `Animation`; a selection change in `Dots` mode allocates one staggered animation over the dots. A looping drag re-arranges the strip each frame without allocating. Not otherwise on the tick path.
+- A travel allocates one `Animation`; a selection change in `Dots` mode allocates one staggered animation over the dots. A looping move sums the slides' columns each frame and re-arranges the strip only when the sum differs from the last arrange's, neither allocating. Not otherwise on the tick path.
 
 ## Provenance
 
@@ -201,7 +201,7 @@ depends:
 
 - **`Pager` is its own control, not an attached form on `Carousel`.** Reason: Avalonia 12's `Carousel` pages through a virtualizing panel with its own swipe and page transition, realizes only the slides it shows and exposes no continuous offset, so a drag with inertia, a parallax value per slide and a looping strip would replace the whole control; the name avoids a clash with `Avalonia.Controls.Carousel`. Rejected: an attached form on Avalonia's `Carousel`.
 - **The slides sit on a private strip moved by a `Draggable` the pager triggers.** The pager is untemplated, like `Sheet`, and the strip moves through its X shorthand. Reason: the slides give the look, and triggering from the pager keeps a press on a button inside a slide the button's.
-- **A looping pager places each slide at its nearest column copy.** The strip is re-arranged on every move. Reason: not recorded. Rejected: cloning slides.
+- **A looping pager places each slide at its nearest column copy.** The strip is re-arranged only when a move changes a slide's column: each arrange records the sum of the columns it used, and a move invalidates the arrange when the sum at the new page differs. Reason for the nearest copy: not recorded. Reason for the sum: the columns are whole and all step the same way as the page moves, so the sum changes exactly when one of them does, and it comes from the expression the arrange uses, so rounding at a boundary cannot disagree with it; an arrange for any other cause (slides, width, `Loop`) records its own sum. Rejected: cloning slides; re-arranging on every move, a layout pass per frame that moves nothing between boundaries.
 - **`Position` is set from the strip's render.** Reason: `OffsetOf` then moves parallax layers in the same frame as the strip. Rejected: following `XValue.Changed`.
 - **`SelectedIndex` is coerced on the property.** It wraps or clamps like `GoTo`, is re-coerced when `Slides` or `Loop` change, and passes through while there are no slides. Reason: bindings, the indicator dots and anything watching the property read it, so it must read in range. Rejected: normalizing only at travel, which leaves the index and dots wrong while the view is right.
 - **Autoplay holds for keyboard focus within, not any focus.** It also holds while the pointer is over the pager and while it is dragged, and restarts when the user pages. Reason: a click focuses the pager, so pausing on any focus would stop autoplay for good after the first drag.

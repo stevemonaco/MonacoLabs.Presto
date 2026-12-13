@@ -20,6 +20,8 @@ public sealed class ParticleScene : CompositorScene
 
     private readonly List<(ParticleSystem System, Action? Finished)> _systems = [];
     private readonly List<(ParticleFormation Formation, Action? Finished)> _formations = [];
+    private Timer? _timer;
+    private bool _woke;
 
     /// <summary>The most particles alive across every system at once; further spawns are dropped.</summary>
     public int MaxLive { get; init; } = OperatingSystem.IsBrowser() || OperatingSystem.IsAndroid() || OperatingSystem.IsIOS() ? 1000 : 4000;
@@ -50,7 +52,8 @@ public sealed class ParticleScene : CompositorScene
     public ParticleFormation AddFormation(IReadOnlyList<Point> points, Color color, double size = 3) => AddFormation(points, null, color, size, null, null);
 
     /// <inheritdoc/>
-    protected override void OnAttached() => Presto.CreateTimer(new TimerParams { OnUpdate = Step });
+    protected override void OnAttached() =>
+        _timer = Presto.CreateTimer(new TimerParams { Autoplay = _systems.Count > 0 || _formations.Count > 0, OnUpdate = Step });
 
     /// <inheritdoc/>
     protected override void OnRender(ImmediateDrawingContext context, Size size)
@@ -86,6 +89,7 @@ public sealed class ParticleScene : CompositorScene
     {
         var formation = new ParticleFormation(this, points, starts, color, size, settled);
         _formations.Add((formation, finished));
+        Wake();
         return formation;
     }
 
@@ -94,12 +98,22 @@ public sealed class ParticleScene : CompositorScene
         var system = new ParticleSystem(parameters, origin.X, origin.Y) { SpawnBudget = MaxLive - Live };
         system.Start();
         _systems.Add((system, finished));
+        Wake();
         return system;
+    }
+
+    private void Wake()
+    {
+        if (_timer is not { Paused: true } timer) return;
+        _woke = true;
+        timer.Resume();
     }
 
     private void Step(Timer timer)
     {
-        var dt = Engine.DeltaTime;
+        // The engine slept while the scene was empty, so its delta on the first frame after a wake spans the whole idle gap.
+        var dt = _woke ? 0 : Engine.DeltaTime;
+        _woke = false;
         var live = Live;
         for (var i = 0; i < _systems.Count; i++)
         {
@@ -122,6 +136,7 @@ public sealed class ParticleScene : CompositorScene
             if (finished is not null) PostToUI(finished);
         }
         Invalidate();
+        if (_systems.Count == 0 && _formations.Count == 0) timer.Pause();
     }
 
     private static Matrix Placement(Kind kind, in ParticleState particle, bool flutter)

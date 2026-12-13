@@ -19,6 +19,8 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
     private bool _isEnded;
     private bool _isExpanded;
     private int _shape = -1;
+    private double _valuesAt = double.NaN;
+    private (int Current, double Count) _iterationOf = (-1, 0);
 
     internal TickableRow(Timer timer, int depth)
     {
@@ -120,7 +122,7 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
         if (Tween is { } tween)
         {
             Progress = ProgressOf(tween);
-            Detail = Values(tween);
+            if (ValuesMoved(tween, ref _valuesAt)) Detail = Values(tween);
             return;
         }
         var timer = Timer!;
@@ -132,8 +134,12 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
             : timer.CurrentTime < 0 || (parent is null && timer.Delay > 0) ? TickableState.Delay
             : TickableState.Pending;
         Progress = timer.Progress;
-        var count = double.IsPositiveInfinity(timer.IterationCount) ? "∞" : timer.IterationCount.ToString();
-        Iteration = $"{timer.CurrentIteration + 1}/{count}";
+        if (_iterationOf != (timer.CurrentIteration, timer.IterationCount))
+        {
+            _iterationOf = (timer.CurrentIteration, timer.IterationCount);
+            var count = double.IsPositiveInfinity(timer.IterationCount) ? "∞" : timer.IterationCount.ToString();
+            Iteration = $"{timer.CurrentIteration + 1}/{count}";
+        }
         var shape = Shape(timer);
         if (shape != _shape)
         {
@@ -147,6 +153,15 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
     {
         var time = tween.Parent.IterationTime - tween.StartTime;
         return tween.Duration > 0 ? Math.Clamp(time / tween.Duration, 0, 1) : time >= 0 ? 1 : 0;
+    }
+
+    /// <summary>True when <paramref name="tween"/>'s parent has moved since <paramref name="shownAt"/>, which it then updates; a tween renders new values only as its parent's iteration time changes.</summary>
+    internal static bool ValuesMoved(Tween tween, ref double shownAt)
+    {
+        var time = tween.Parent.IterationTime;
+        if (time == shownAt) return false;
+        shownAt = time;
+        return true;
     }
 
     internal static string Values(Tween tween) => $"{Display(tween.GetFrom())} → {Display(tween.GetCurrent())} → {Display(tween.GetTo())}";

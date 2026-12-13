@@ -85,7 +85,7 @@ internal sealed class Additive(Engine engine)
     public void Update()
     {
         var animation = Animation;
-        if (animation == null) return;
+        if (animation == null || Lookups.Count == 0) return;
 
         foreach (var properties in Lookups.Values)
         {
@@ -95,7 +95,8 @@ internal sealed class Additive(Engine engine)
                 if (lookupTween == null) continue;
 
                 var valueType = lookupTween._valueType;
-                var additiveNumbers = valueType is ValueKind.Complex or ValueKind.Color ? Helpers.CloneNumbers(lookupTween._fromNumbers) : null;
+                var additiveNumbers = valueType is ValueKind.Complex or ValueKind.Color ? lookupTween._toNumbers : null;
+                if (additiveNumbers != null) Array.Copy(lookupTween._fromNumbers, additiveNumbers, additiveNumbers.Length);
                 var additiveNumber = lookupTween._fromNumber;
 
                 var tween = siblings._tail;
@@ -113,7 +114,6 @@ internal sealed class Additive(Engine engine)
                 }
 
                 lookupTween._toNumber = additiveNumber;
-                lookupTween._toNumbers = additiveNumbers ?? [];
             }
         }
 

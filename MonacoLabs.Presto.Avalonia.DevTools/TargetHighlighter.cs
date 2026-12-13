@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -13,7 +14,8 @@ internal sealed class TargetHighlighter : Control
     private static readonly Pen s_selected = new(Brushes.Orange, 2, DashStyle.Dash);
 
     private readonly List<Visual> _visuals = [];
-    private readonly List<Rect> _outlines = [];
+    private List<Rect> _outlines = [];
+    private List<Rect> _previous = [];
     private int _hoveredCount;
 
     internal TargetHighlighter() => IsHitTestVisible = false;
@@ -22,8 +24,11 @@ internal sealed class TargetHighlighter : Control
     internal IReadOnlyList<Rect> Outlines => _outlines;
 
     /// <summary>Re-measures the outlines; the overlay calls it once per frame, since animated targets move.</summary>
-    internal void Update(TopLevel? top, TickableRow? hovered, TickableRow? selected)
+    /// <returns>True when the outlines have changed since the last call, so the highlighter repaints.</returns>
+    internal bool Update(TopLevel? top, TickableRow? hovered, TickableRow? selected)
     {
+        var previousHovered = _hoveredCount;
+        (_outlines, _previous) = (_previous, _outlines);
         _visuals.Clear();
         _outlines.Clear();
         if (top != null)
@@ -34,7 +39,9 @@ internal sealed class TargetHighlighter : Control
         }
         if (_outlines.Count > 0) Show(top!);
         else Hide();
+        if (_hoveredCount == previousHovered && CollectionsMarshal.AsSpan(_outlines).SequenceEqual(CollectionsMarshal.AsSpan(_previous))) return false;
         InvalidateVisual();
+        return true;
     }
 
     internal void Hide() => (Parent as AdornerLayer)?.Children.Remove(this);

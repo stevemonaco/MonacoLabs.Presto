@@ -40,6 +40,30 @@ public sealed class ParticleSceneTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void EmptyParticleSceneStopsRequestingRenderFrames()
+    {
+        var scene = new ParticleScene();
+        var canvas = ShowParticles(scene);
+        Pump(static () => false, 3);
+        Assert.False(scene.Engine.IsRunning);
+
+        TickFor(5000);
+        canvas.Invoke<ParticleScene>(s => s.Add(Still with { Burst = 12, Lifetime = (100, 100) }, Origin));
+        Assert.True(Pump(() => CountPixels(canvas, new Rect(28, 28, 8, 8), Colors.Black) > 0, 3), "a burst after an idle gap aged by the whole gap");
+        Assert.True(scene.Engine.IsRunning);
+
+        Assert.True(Pump(() => !scene.Engine.IsRunning, 30), "the scene kept ticking after its burst finished");
+        Assert.Equal(0, CountPixels(canvas, new Rect(canvas.Bounds.Size), Colors.Black));
+        var idle = scene.Engine._lastTickTime;
+        Pump(static () => false, 5);
+        Assert.Equal(idle, scene.Engine._lastTickTime);
+
+        canvas.Invoke<ParticleScene>(s => s.AddFormation([Origin], Colors.White, 8));
+        Assert.True(Pump(() => CountPixels(canvas, new Rect(28, 28, 8, 8), Colors.Black) > 0, 3), "the formation never drew");
+        Assert.True(scene.Engine.IsRunning);
+    }
+
+    [AvaloniaFact]
     public void SeveralSystemsNeverExceedTheSceneCap()
     {
         var scene = new ParticleScene { MaxLive = 50 };
