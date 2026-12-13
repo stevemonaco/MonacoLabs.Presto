@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using MonacoLabs.Presto.Diagnostics;
 
 namespace MonacoLabs.Presto.DevTools;
@@ -51,7 +52,7 @@ public static class PrestoDevTools
     public static void Open(TopLevel top)
     {
         if (IsOpen(top) || OverlayLayer.GetOverlayLayer(top) is not { } layer) return;
-        var overlay = new DevToolsOverlay(() => Close(top));
+        var overlay = new DevToolsOverlay(() => Close(top), () => Close(top, detaching: true));
         layer.Children.Add(overlay);
         s_open.Add(top, overlay);
         if (s_openCount++ > 0) return;
@@ -60,11 +61,15 @@ public static class PrestoDevTools
     }
 
     /// <summary>Removes the overlay from <paramref name="top"/>.</summary>
-    public static void Close(TopLevel top)
+    public static void Close(TopLevel top) => Close(top, detaching: false);
+
+    private static void Close(TopLevel top, bool detaching)
     {
         if (!s_open.TryGetValue(top, out var overlay)) return;
         s_open.Remove(top);
-        (overlay.Parent as Panel)?.Children.Remove(overlay);
+        // Removing a visual from inside its own detach runs the detach a second time, so that removal waits for the dispatcher.
+        if (detaching) Dispatcher.UIThread.Post(() => Remove(overlay));
+        else Remove(overlay);
         overlay.Inspector.RestoreSpeeds();
         if (--s_openCount > 0) return;
         var engine = Presto.Engine;
@@ -73,6 +78,8 @@ public static class PrestoDevTools
         engine.TimeDilation = 1;
         PrestoDiagnostics.CaptureCreationTrace = s_captureTraces;
     }
+
+    private static void Remove(DevToolsOverlay overlay) => (overlay.Parent as Panel)?.Children.Remove(overlay);
 
     /// <summary>Opens the overlay on <paramref name="top"/> when it is closed, and closes it otherwise.</summary>
     public static void Toggle(TopLevel top)

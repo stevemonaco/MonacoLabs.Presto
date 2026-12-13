@@ -106,6 +106,28 @@ public sealed class DevToolsHighlightTests : BridgeTestBase, IDisposable
     }
 
     [AvaloniaFact]
+    public void AnAnimatableRetargetedWhileFrozenShowsItsNewTarget()
+    {
+        var animatable = _box.CreateAnimatable(new AvaloniaAnimatableParams { ["Width"] = 500 });
+        Tween tween = null!;
+        foreach (var each in animatable.Animations.Values.Single().Tweens) tween = each;
+        Presto.Engine.Freeze();
+        animatable.Set("Width", 80);
+        int? shown = null;
+        Assert.True(TickableRow.ValuesMoved(tween, ref shown));
+        Assert.False(TickableRow.ValuesMoved(tween, ref shown));
+        _overlay.Springs.Refresh();
+
+        animatable.Set("Width", 120);
+        _overlay.Springs.Refresh();
+
+        Assert.True(TickableRow.ValuesMoved(tween, ref shown));
+        Assert.EndsWith("→ 120", TickableRow.Values(tween));
+        var row = Assert.IsType<Grid>(Assert.Single(_overlay.Springs.Children));
+        Assert.Equal("120", row.Children.OfType<TextBlock>().ElementAt(2).Text);
+    }
+
+    [AvaloniaFact]
     public void TargetsThatDoNotResolveToAVisualGetNoOutline()
     {
         var brush = new SolidColorBrush(Colors.Red);

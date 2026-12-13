@@ -25,6 +25,9 @@ namespace MonacoLabs.Presto.Lottie;
 [TypeConverter(typeof(LottieCompositionConverter))]
 public sealed class LottieComposition : IImage
 {
+    /// <summary>How long the animation that validated the JSON waits for a first player before it is released.</summary>
+    internal static readonly TimeSpan UnclaimedLifetime = TimeSpan.FromSeconds(5);
+
     private readonly byte[] _json;
     private SkottieAnimation? _initial;
     private int _builds;
@@ -61,6 +64,7 @@ public sealed class LottieComposition : IImage
             throw new FormatException($"Invalid Lottie JSON: {e.Message}", e);
         }
         _initial = CreateAnimation();
+        Task.Delay(UnclaimedLifetime).ContinueWith(static (_, composition) => ((LottieComposition)composition!).ReleaseUnclaimed(), this, TaskScheduler.Default);
     }
 
     /// <summary>Skottie animations built from this composition so far, the one that validated it included.</summary>
@@ -177,11 +181,17 @@ public sealed class LottieComposition : IImage
         return false;
     }
 
+    /// <summary>True until a player takes the animation that validated the JSON or <see cref="ReleaseUnclaimed"/> disposes it.</summary>
+    internal bool HoldsAnimation => Volatile.Read(ref _initial) is not null;
+
     /// <summary>
-    /// Hands the first caller the animation that validated the JSON and builds a new one for every later caller; either
-    /// belongs to the caller, on the one thread that seeks and renders it.
+    /// Hands the first caller the animation that validated the JSON, while it is still held, and builds a new one for every
+    /// other caller; either belongs to the caller, on the one thread that seeks and renders it.
     /// </summary>
     internal SkottieAnimation TakeAnimation() => Interlocked.Exchange(ref _initial, null) ?? CreateAnimation();
+
+    /// <summary>Disposes the validating animation no player took, so a composition loaded ahead of use holds only its JSON.</summary>
+    internal void ReleaseUnclaimed() => Interlocked.Exchange(ref _initial, null)?.Dispose();
 
     private SkottieAnimation CreateAnimation()
     {

@@ -283,6 +283,14 @@ public class Sheet : Control, IGestureMember
     }
 
     /// <inheritdoc/>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        // Posted: the anchor may attach after the sheet, and a flyout cannot open at a target outside the tree.
+        if (IsOpen && _held is null && Presentation == SheetPresentation.Anchored) Dispatcher.UIThread.Post(PresentAgain);
+    }
+
+    /// <inheritdoc/>
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
@@ -537,22 +545,25 @@ public class Sheet : Control, IGestureMember
         if (Anchored)
         {
             // Avalonia clears Flyout.Target after raising Closed, so reopening waits until Hide finishes.
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (!this.IsAttachedToVisualTree() || !IsOpen) return;
-                if (Anchored) Present();
-                else
-                {
-                    _scrim.IsHitTestVisible = true;
-                    _stops = [];
-                    InvalidateMeasure();
-                }
-            });
+            Dispatcher.UIThread.Post(PresentAgain);
             return;
         }
         // Cleared so the next arrange lands the panel open at once.
         _stops = [];
         InvalidateMeasure();
+    }
+
+    // Presents a sheet that stayed open while its flyout was closed under it, at the anchor again or at the edge without one.
+    private void PresentAgain()
+    {
+        if (!this.IsAttachedToVisualTree() || !IsOpen) return;
+        if (Anchored) Present();
+        else
+        {
+            _scrim.IsHitTestVisible = true;
+            _stops = [];
+            InvalidateMeasure();
+        }
     }
 
     private void HandleAnchorVisibility(object? sender, EventArgs e) => Present();

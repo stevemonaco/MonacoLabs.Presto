@@ -19,7 +19,7 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
     private bool _isEnded;
     private bool _isExpanded;
     private int _shape = -1;
-    private double _valuesAt = double.NaN;
+    private int? _valuesStamp;
     private (int Current, double Count) _iterationOf = (-1, 0);
 
     internal TickableRow(Timer timer, int depth)
@@ -122,7 +122,7 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
         if (Tween is { } tween)
         {
             Progress = ProgressOf(tween);
-            if (ValuesMoved(tween, ref _valuesAt)) Detail = Values(tween);
+            if (ValuesMoved(tween, ref _valuesStamp)) Detail = Values(tween);
             return;
         }
         var timer = Timer!;
@@ -155,12 +155,12 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
         return tween.Duration > 0 ? Math.Clamp(time / tween.Duration, 0, 1) : time >= 0 ? 1 : 0;
     }
 
-    /// <summary>True when <paramref name="tween"/>'s parent has moved since <paramref name="shownAt"/>, which it then updates; a tween renders new values only as its parent's iteration time changes.</summary>
-    internal static bool ValuesMoved(Tween tween, ref double shownAt)
+    /// <summary>True when <paramref name="tween"/>'s from, current or to value differs from what <paramref name="shown"/> stamps, which it then updates.</summary>
+    internal static bool ValuesMoved(Tween tween, ref int? shown)
     {
-        var time = tween.Parent.IterationTime;
-        if (time == shownAt) return false;
-        shownAt = time;
+        var stamp = TweenStamp.Of(tween);
+        if (stamp == shown) return false;
+        shown = stamp;
         return true;
     }
 

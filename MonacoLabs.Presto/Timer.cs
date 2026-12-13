@@ -409,6 +409,8 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         if (Duration <= Constants.MinValue && _delay <= Constants.MinValue && !_hasChildren)
         {
             Renderer.Tick(this, Constants.MinValue, false, false, TickMode.Force);
+            // This timer never joins the engine, whose update would otherwise be the additive pass that writes this render.
+            OwnerEngine.Additive.Update();
             Announce();
             if (Completed && !_canceled)
             {

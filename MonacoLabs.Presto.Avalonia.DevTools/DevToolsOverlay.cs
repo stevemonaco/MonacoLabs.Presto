@@ -17,7 +17,7 @@ internal sealed class DevToolsOverlay : Panel
 {
     private const double MinDockHeight = 80;
 
-    private readonly Action _close;
+    private readonly Action _detached;
     private readonly Border _dock;
     private readonly Border _grip;
     private readonly Action<TimeSpan> _onFrame;
@@ -25,9 +25,11 @@ internal sealed class DevToolsOverlay : Panel
     private Control? _layer;
     private TopLevel? _top;
 
-    internal DevToolsOverlay(Action close)
+    /// <param name="close">Closes DevTools from the Close button.</param>
+    /// <param name="detached">Told the overlay left the visual tree, which must not remove it again from inside that detach.</param>
+    internal DevToolsOverlay(Action close, Action detached)
     {
-        _close = close;
+        _detached = detached;
         _onFrame = OnFrame;
         ZIndex = int.MaxValue;
         Resources.ThemeDictionaries[ThemeVariant.Light] = Palette("#F3F3F3", "#D0D0D0");
@@ -130,7 +132,7 @@ internal sealed class DevToolsOverlay : Panel
         Highlighter.Hide();
         _layer = null;
         _top = null;
-        _close();
+        _detached();
     }
 
     private void Collapse(bool collapsed)

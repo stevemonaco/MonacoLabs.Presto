@@ -41,8 +41,9 @@ public static class Presto
     /// follows <see cref="Engine.Speed"/> and a manually advanced frame source.
     /// </summary>
     /// <remarks>
-    /// Canceling <paramref name="cancellationToken"/> cancels the timer on the <see cref="SynchronizationContext"/> current at the call, or
-    /// inline on the canceling thread when there is none. The task is also canceled when its timer is, as when the scope it was created in reverts.
+    /// Canceling <paramref name="cancellationToken"/> from the calling thread cancels the timer at once. From another thread the cancel is posted to
+    /// the <see cref="SynchronizationContext"/> current at the call, without waiting for it, or runs inline when there was none. The task is also
+    /// canceled when its timer is, as when the scope it was created in reverts.
     /// </remarks>
     public static Task Delay(double duration, CancellationToken cancellationToken = default)
     {
@@ -52,8 +53,13 @@ public static class Presto
         var wait = timer.ThenOrCancel();
         if (cancellationToken.CanBeCanceled)
         {
-            var registration = cancellationToken.Register(static timer => ((Timer)timer!).Cancel(), timer, useSynchronizationContext: true);
-            // Unregister, not Dispose, which would block a pool thread on a cancel in flight to the context.
+            var registration = cancellationToken.Register(static state =>
+            {
+                var (timer, context, thread) = ((Timer, SynchronizationContext?, int))state!;
+                // Posted, never sent: the engine's thread may be blocked waiting on the canceling one.
+                if (context is null || thread == Environment.CurrentManagedThreadId) timer.Cancel();
+                else context.Post(static posted => ((Timer)posted!).Cancel(), timer);
+            }, (timer, SynchronizationContext.Current, Environment.CurrentManagedThreadId));
             wait.ContinueWith(static (_, registration) => ((CancellationTokenRegistration)registration!).Unregister(), registration, TaskScheduler.Default);
         }
         return wait;

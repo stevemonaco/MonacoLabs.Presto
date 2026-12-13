@@ -81,7 +81,7 @@ public sealed class ShapesTests : BridgeTestBase
     }
 
     [AvaloniaFact]
-    public void ReversedOrOvershootingDrawProducesNonNegativeDashes()
+    public void ReversedOrOvershootingDrawKeepsOneDashInsideTheContour()
     {
         var path = CreatePath();
         var length = path.RenderedGeometry!.ContourLength;
@@ -97,9 +97,9 @@ public sealed class ShapesTests : BridgeTestBase
         Assert.Equal(.6 * length / thickness, path.StrokeDashArray[0], 3);
         Assert.Equal((.4 * length + 10) / thickness, path.StrokeDashArray[1], 3);
 
+        var (undershot, overshot) = (false, false);
         foreach (var ease in (Ease[])[Eases.OutBack(), Eases.InOutBack(), Eases.Spring(bounce: .5)])
         {
-            var overshot = false;
             var animation = PrestoAvalonia.CreateDrawable(path).Animate(new()
             {
                 ["Draw"] = TweenValue.FromTo("0 0", "0 1"),
@@ -110,12 +110,20 @@ public sealed class ShapesTests : BridgeTestBase
             for (var time = 0d; time <= animation.Duration; time += 10)
             {
                 animation.Seek(time);
-                Assert.True(path.StrokeDashArray[0] >= 0, $"negative dash {path.StrokeDashArray[0]} at {time}");
-                Assert.True(path.StrokeDashArray[1] >= 0, $"negative gap {path.StrokeDashArray[1]} at {time}");
-                if (path.StrokeDashArray[0] > length / thickness) overshot = true;
+                var (dash, gap, start) = (path.StrokeDashArray[0], path.StrokeDashArray[1], -path.StrokeDashOffset);
+                Assert.True(dash >= 0, $"negative dash {dash} at {time}");
+                Assert.True(gap >= 0, $"negative gap {gap} at {time}");
+                // The dash starts on the contour and the pattern's next repeat starts past its end, so nothing wraps onto either end.
+                Assert.True(start >= 0 && start + dash <= length / thickness + 1e-9, $"dash {start}..{start + dash} leaves the contour at {time}");
+                Assert.True(dash == 0 || start + dash + gap >= length / thickness, $"the pattern repeats inside the contour at {time}");
+                var end = DrawAccessor.End(path);
+                undershot |= end < 0;
+                overshot |= end > 1;
+                if (end <= 0) Assert.Equal(0, dash);
+                if (end >= 1) Assert.Equal(length / thickness, dash, 9);
             }
-            Assert.True(overshot);
         }
+        Assert.True(undershot && overshot, "the eases never left 0..1");
     }
 
     [AvaloniaFact]

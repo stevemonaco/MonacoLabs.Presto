@@ -48,7 +48,7 @@ public sealed class PrestoDelayTests : EngineTestBase
     }
 
     [Fact]
-    public void CancelAfterMarshalsCancellationToTheCapturedSynchronizationContext()
+    public void CancelingFromAnotherThreadPostsToTheCapturedSynchronizationContextWithoutWaiting()
     {
         using var context = new PumpingSynchronizationContext();
         using var source = new CancellationTokenSource();
@@ -58,15 +58,27 @@ public sealed class PrestoDelayTests : EngineTestBase
         var canceling = new Thread(source.Cancel);
         canceling.Start();
 
-        // An inline cancel would let the thread finish; a marshaled one holds it until the context pumps.
-        Assert.False(canceling.Join(100));
+        // The context is not pumping, as when its thread waits on the canceling one: a sent cancel would never return.
+        Assert.True(canceling.Join(TimeSpan.FromSeconds(5)), "the canceling thread waited on the context");
         Assert.False(delay.IsCompleted);
 
         context.RunUntil(() => delay.IsCompleted, TimeSpan.FromSeconds(5));
         Assert.True(delay.IsCanceled);
-        Assert.True(canceling.Join(TimeSpan.FromSeconds(5)));
         Frames.Advance(16);
         Assert.Null(Presto.Engine._head);
+    }
+
+    [Fact]
+    public void CancelingOnTheCallingThreadCancelsInlineUnderASynchronizationContext()
+    {
+        using var context = new PumpingSynchronizationContext();
+        using var source = new CancellationTokenSource();
+        var delay = Presto.Delay(100, source.Token);
+        Frames.Advance(16);
+
+        source.Cancel();
+
+        Assert.True(delay.IsCanceled);
     }
 
     [Theory]

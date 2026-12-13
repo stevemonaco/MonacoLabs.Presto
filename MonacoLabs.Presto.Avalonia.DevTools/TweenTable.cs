@@ -45,7 +45,7 @@ internal sealed class TweenTable : StackPanel
     {
         private static readonly IBrush s_selected = new SolidColorBrush(Colors.SteelBlue, 0.25);
 
-        private double _valuesAt = double.NaN;
+        private int? _valuesStamp;
 
         internal Row(Tween tween)
         {
@@ -77,7 +77,7 @@ internal sealed class TweenTable : StackPanel
         internal void Update(Tween? selected, bool inView)
         {
             Background = Tween == selected ? s_selected : null;
-            if (inView && TickableRow.ValuesMoved(Tween, ref _valuesAt)) Values.Text = TickableRow.Values(Tween);
+            if (inView && TickableRow.ValuesMoved(Tween, ref _valuesStamp)) Values.Text = TickableRow.Values(Tween);
             Thumbnail.Progress = TickableRow.ProgressOf(Tween);
             if (Marker.IsVisible == Tween.IsOverridden) return;
             Marker.IsVisible = Tween.IsOverridden;

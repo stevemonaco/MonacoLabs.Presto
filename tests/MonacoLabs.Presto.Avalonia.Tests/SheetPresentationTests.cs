@@ -304,6 +304,45 @@ public sealed class SheetPresentationTests : CompositorTestBase
         GC.KeepAlive(anchor);
     }
 
+    [AvaloniaFact]
+    public void AnOpenAnchoredSheetPresentsAgainWhenItIsAttachedAgain()
+    {
+        var (window, anchor) = PopupStage();
+        var flyout = new Flyout();
+        var content = Lime();
+        var sheet = new Sheet
+        {
+            Detents = SheetDetents.Parse("0,0.5,1"),
+            Content = content,
+            Presentation = SheetPresentation.Anchored,
+            Anchor = anchor,
+            Flyout = flyout,
+        };
+        var host = (Panel)window.Content!;
+        host.Children.Add(sheet);
+        Tick();
+        sheet.IsOpen = true;
+        Tick();
+
+        host.Children.Remove(sheet);
+        Tick();
+        Assert.True(sheet.IsOpen);
+        Assert.False(flyout.IsOpen);
+
+        host.Children.Add(sheet);
+        Tick();
+
+        Assert.True(sheet.IsOpen);
+        Assert.True(flyout.IsOpen);
+        Assert.Same(content, flyout.Content);
+        Assert.False(Panel(sheet).IsVisible);
+
+        sheet.IsOpen = false;
+        Tick();
+        Assert.False(flyout.IsOpen);
+        Assert.Same(Panel(sheet), content.Parent);
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (WeakReference Sheet, WeakReference Flyout) OpenAndDetachAnchoredSheet(Window window, Button anchor)
     {

@@ -21,6 +21,7 @@ public sealed class SceneText : IDisposable
 
     private readonly IImmutableGlyphRunReference?[] _runs = new IImmutableGlyphRunReference?[Last - First + 1];
     private readonly double[] _advances = new double[Last - First + 1];
+    private readonly Lock _gate = new();
 
     /// <summary>Builds the glyph runs for the default typeface at <paramref name="fontSize"/>.</summary>
     public SceneText(double fontSize)
@@ -50,10 +51,17 @@ public sealed class SceneText : IDisposable
         }
     }
 
-    /// <summary>Disposes the cached glyph runs; later <see cref="Draw"/> calls draw nothing.</summary>
+    /// <summary>Disposes the cached glyph runs, from any thread, once a <see cref="Draw"/> in flight has finished; later <see cref="Draw"/> calls draw nothing.</summary>
     public void Dispose()
     {
-        for (var i = 0; i < _runs.Length; i++) Interlocked.Exchange(ref _runs[i], null)?.Dispose();
+        lock (_gate)
+        {
+            for (var i = 0; i < _runs.Length; i++)
+            {
+                _runs[i]?.Dispose();
+                _runs[i] = null;
+            }
+        }
     }
 
     /// <summary>The width <paramref name="text"/> takes when drawn.</summary>
@@ -68,15 +76,19 @@ public sealed class SceneText : IDisposable
     public void Draw(ImmediateDrawingContext context, string text, Point origin, IImmutableBrush foreground)
     {
         var x = origin.X;
-        foreach (var c in text)
+        // Held across the draw: a run read here must not be disposed by another thread before it is drawn.
+        lock (_gate)
         {
-            var index = c - First;
-            if ((uint)index >= (uint)_runs.Length) continue;
-            if (_runs[index] is { } run)
+            foreach (var c in text)
             {
-                using (context.PushPreTransform(Matrix.CreateTranslation(x, origin.Y))) context.DrawGlyphRun(foreground, run);
+                var index = c - First;
+                if ((uint)index >= (uint)_runs.Length) continue;
+                if (_runs[index] is { } run)
+                {
+                    using (context.PushPreTransform(Matrix.CreateTranslation(x, origin.Y))) context.DrawGlyphRun(foreground, run);
+                }
+                x += _advances[index];
             }
-            x += _advances[index];
         }
     }
 

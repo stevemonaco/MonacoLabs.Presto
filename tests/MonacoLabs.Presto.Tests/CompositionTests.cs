@@ -395,6 +395,21 @@ public sealed class CompositionTests : EngineTestBase
     }
 
     [Fact]
+    public void AZeroDurationAdditiveSetWritesItsValueBeforeItDetaches()
+    {
+        var target = new StyleTarget();
+
+        var set = Presto.Set(target, new() { ["X"] = 100, Composition = Composition.Additive });
+
+        Assert.Equal(100, target.X);
+        Assert.True(set.Canceled);
+        Assert.Empty(Presto.Engine.Additive.Lookups);
+
+        Presto.Animate(target, new() { ["X"] = 250, Duration = 0, Composition = Composition.Additive });
+        Assert.Equal(250, target.X);
+    }
+
+    [Fact]
     public void AnAdditiveTweenOverridesTheReplaceSiblingsAtOrAfterItsStart()
     {
         var target = CreateTarget();

@@ -763,6 +763,8 @@ public sealed class ValuesTests : EngineTestBase
         Assert.False(ValueParser.IsColor("rgb(255, 0, 0) foo"));
         Assert.True(ValueParser.IsColor("RGB(255, 0, 0)"));
         Assert.True(ValueParser.IsColor("HSL(180, 100%, 50%)"));
+        Assert.True(ValueParser.IsColor("rgb(255, 0, 0) "));
+        Assert.True(ValueParser.IsColor(" #ff0000"));
 
         var rgbMode = Decompose("rgb-mode");
         Assert.Equal(ValueKind.Complex, rgbMode.Kind);

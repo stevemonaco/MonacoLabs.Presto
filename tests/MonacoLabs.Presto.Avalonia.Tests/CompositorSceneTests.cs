@@ -134,12 +134,20 @@ public sealed class CompositorSceneTests : CompositorTestBase
     }
 
     [AvaloniaFact]
-    public void ALateDetachFromTheFormerCanvasLeavesTheTransferredSceneAlone()
+    public void ASceneTransferredAheadOfItsFormerCanvasDetachIsRevertedFirst()
     {
         var scene = new ProbeScene(4000);
         var (panel, former) = ShowScene(scene);
         Assert.True(Pump(() => scene.Target.Opacity < 1), "the scene never advanced");
-        var advanced = scene.Target.Opacity;
+        var formerEngine = scene.Engine;
+        var cleanedUp = 0;
+        Task wait = null!;
+        former.Invoke<ProbeScene>(attached =>
+        {
+            attached.Scope.Add(_ => () => cleanedUp++);
+            wait = Presto.Delay(60000);
+        });
+        Tick();
         scene.Delay = 100;
 
         // A visual's messages travel together, so posting first puts the new canvas's attach ahead of the former canvas's detach.
@@ -151,8 +159,13 @@ public sealed class CompositorSceneTests : CompositorTestBase
         Tick();
 
         Assert.Equal(2, scene.Attachments);
-        Assert.Equal(advanced, scene.Target.Opacity);
-        Assert.True(Pump(() => scene.Target.Opacity < advanced), "the transferred scene never advanced");
+        Assert.NotSame(formerEngine, scene.Engine);
+        Assert.Null(formerEngine._head);
+        Assert.Equal(1, cleanedUp);
+        Assert.True(wait.IsCanceled, "the former engine's delay was left pending");
+        Assert.Equal(1, scene.Target.Opacity);
+        Assert.True(Pump(() => scene.Target.Opacity < 1), "the transferred scene never advanced");
+        Assert.Equal(1, cleanedUp);
     }
 
     [AvaloniaFact]
