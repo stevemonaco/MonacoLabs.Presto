@@ -742,4 +742,32 @@ public sealed class ValuesTests : EngineTestBase
         Assert.Equal("0.4156px", target.TranslateX);
         Assert.Equal("blur(0.3333px)", filters["Filter"]);
     }
+
+    [Fact]
+    public void NonOperatorEqualsStringIsNotTreatedAsRelativeMultiply()
+    {
+        var simple = Decompose("a=5");
+        Assert.Equal(ValueKind.Complex, simple.Kind);
+        Assert.Equal('\0', simple.Operator);
+        Assert.Equal(new double[] { 5 }, simple.Numbers);
+        Assert.Equal(new[] { "a=", "" }, simple.Strings);
+
+        var withUnit = Decompose("x=10px");
+        Assert.Equal(ValueKind.Complex, withUnit.Kind);
+        Assert.Equal('\0', withUnit.Operator);
+        Assert.Equal(new double[] { 10 }, withUnit.Numbers);
+        Assert.Equal(new[] { "x=", "px" }, withUnit.Strings);
+
+        Assert.False(ValueParser.IsColor("rgb"));
+        Assert.False(ValueParser.IsColor("rgb-mode"));
+        Assert.False(ValueParser.IsColor("rgb(255, 0, 0) foo"));
+        Assert.True(ValueParser.IsColor("RGB(255, 0, 0)"));
+        Assert.True(ValueParser.IsColor("HSL(180, 100%, 50%)"));
+
+        var rgbMode = Decompose("rgb-mode");
+        Assert.Equal(ValueKind.Complex, rgbMode.Kind);
+
+        var trailingText = Decompose("rgb(255, 0, 0) foo");
+        Assert.Equal(ValueKind.Complex, trailingText.Kind);
+    }
 }

@@ -17,6 +17,7 @@ internal sealed class DevToolsOverlay : Panel
 {
     private const double MinDockHeight = 80;
 
+    private readonly Action _close;
     private readonly Border _dock;
     private readonly Border _grip;
     private readonly Action<TimeSpan> _onFrame;
@@ -26,6 +27,7 @@ internal sealed class DevToolsOverlay : Panel
 
     internal DevToolsOverlay(Action close)
     {
+        _close = close;
         _onFrame = OnFrame;
         ZIndex = int.MaxValue;
         Resources.ThemeDictionaries[ThemeVariant.Light] = Palette("#F3F3F3", "#D0D0D0");
@@ -52,11 +54,21 @@ internal sealed class DevToolsOverlay : Panel
         };
         _dock.Bind(Border.BackgroundProperty, _dock.GetResourceObservable("PrestoDevToolsBackground"));
         _dock.Bind(Border.BorderBrushProperty, _dock.GetResourceObservable("PrestoDevToolsBorder"));
+        _grip.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(_grip).Properties.IsLeftButtonPressed) return;
+            e.Pointer.Capture(_grip);
+            e.Handled = true;
+        };
         _grip.PointerMoved += (_, e) =>
         {
             if (!e.GetCurrentPoint(_grip).Properties.IsLeftButtonPressed) return;
             _dockHeight = Math.Clamp(Bounds.Height - e.GetPosition(this).Y, MinDockHeight, Math.Max(MinDockHeight, Bounds.Height));
             _dock.Height = _dockHeight;
+        };
+        _grip.PointerReleased += (_, e) =>
+        {
+            if (ReferenceEquals(e.Pointer.Captured, _grip)) e.Pointer.Capture(null);
         };
         Inspector.Width = 560;
         List.ClipToBounds = true;
@@ -118,6 +130,7 @@ internal sealed class DevToolsOverlay : Panel
         Highlighter.Hide();
         _layer = null;
         _top = null;
+        _close();
     }
 
     private void Collapse(bool collapsed)

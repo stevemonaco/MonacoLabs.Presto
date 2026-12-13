@@ -83,12 +83,16 @@ internal sealed class BrushCodec : IReconcilingValueCodec
     {
         var numbers = tween._numbers;
         if (tween._valueType == ValueKind.Color) return SolidBrush(tween, PrestoColor.FromChannels(numbers).ToAvalonia());
+        if (DrawnKind(tween) is not { } kind) return SolidBrush(tween, Colors.Transparent);
 
         if ((int)tween._toNumbers[Kind] == Solid && tween._currentTime >= tween._changeDuration)
         {
-            return SolidBrush(tween, PrestoColor.FromChannels(numbers.AsSpan(Stops + 1)).ToAvalonia());
+            var color = numbers.Length >= Stops + StopSize
+                ? PrestoColor.FromChannels(numbers.AsSpan(Stops + 1, 4)).ToAvalonia()
+                : Colors.Transparent;
+            return SolidBrush(tween, color);
         }
-        return GradientBrush(tween, DrawnKind(tween)!.Value);
+        return GradientBrush(tween, kind);
     }
 
     /// <summary>
@@ -221,8 +225,16 @@ internal sealed class BrushCodec : IReconcilingValueCodec
 
     private static void Shape(DecomposedValue value, DecomposedValue gradient)
     {
-        var numbers = (double[])gradient.Numbers!.Clone();
         var color = value.Kind == ValueKind.Color ? value.Numbers : null;
+        if (gradient.Numbers!.Length < Stops + StopSize && color != null)
+        {
+            var padded = new double[Stops + StopSize];
+            Array.Copy(gradient.Numbers, padded, Stops);
+            color.CopyTo(padded, Stops + 1);
+            padded[Stops + 4] = 0;
+            ValueParser.Decompose(padded, gradient);
+        }
+        var numbers = (double[])gradient.Numbers!.Clone();
         // the solid's opacity is already in its folded alpha
         if (color != null) numbers[Opacity] = 1;
         for (var at = Stops; at < numbers.Length; at += StopSize)

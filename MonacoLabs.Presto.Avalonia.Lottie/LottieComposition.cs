@@ -37,12 +37,18 @@ public sealed class LottieComposition : IImage
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
             Width = Number(root, "w");
+            if (!(Width > 0))
+                throw new FormatException($"Lottie JSON 'w' must be above 0, not {Width}.");
             Height = Number(root, "h");
+            if (!(Height > 0))
+                throw new FormatException($"Lottie JSON 'h' must be above 0, not {Height}.");
             FrameRate = Number(root, "fr");
             if (!(FrameRate > 0))
                 throw new FormatException($"Lottie JSON 'fr' must be above 0, not {FrameRate}.");
             InPoint = Number(root, "ip");
             OutPoint = Number(root, "op");
+            if (!(OutPoint >= InPoint))
+                throw new FormatException($"Lottie JSON 'op' ({OutPoint}) must not be below 'ip' ({InPoint}).");
             var markers = root.TryGetProperty("markers", out var array) && array.ValueKind == JsonValueKind.Array
                 ? array.EnumerateArray().ToArray()
                 : [];

@@ -242,19 +242,40 @@ public sealed class SelectionIndicatorTests : BridgeTestBase
         var list = ShowList(Orientation.Vertical);
         var indicator = Indicator(list);
         var other = new ListBox();
+        PrestoAvalonia.Initialized = false;
         isDesignMode.SetValue(null, true);
         try
         {
             Selection.SetIndicator(list, null);
             Selection.SetIndicator(other, Template());
+            Assert.False(PrestoAvalonia.Initialized);
         }
         finally
         {
             isDesignMode.SetValue(null, false);
+            PrestoAvalonia.Initialized = true;
         }
 
         Assert.Same(indicator, Selection.IndicatorOf(list));
         Assert.Null(Selection.IndicatorOf(other));
+    }
+
+    [AvaloniaFact]
+    public void SelectionInitializesBridgeOnFirstUse()
+    {
+        PrestoAvalonia.Initialized = false;
+        try
+        {
+            Selection.SetIndicator(new ListBox(), Template());
+
+            Assert.True(PrestoAvalonia.Initialized);
+            Assert.IsType<AvaloniaFrameSource>(Presto.Engine.FrameSource);
+        }
+        finally
+        {
+            PrestoAvalonia.EnsureInitialized();
+            Presto.Engine.FrameSource = Frames;
+        }
     }
 
     [AvaloniaFact]

@@ -65,10 +65,12 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
   - Tests: untested
 - **DEVTOOLS-OVERLAY-009** — The gesture shall work when pressed by hand on the Desktop head.
   - Tests: manual — press Ctrl+Shift+F12 in `samples/PrestoGallery/PrestoGallery.Desktop`; DevTools input cannot send modifier chords (Phase 48 open check).
+- **DEVTOOLS-OVERLAY-060** — When a `TopLevel` closes or detaches, or the overlay is detached from the visual tree while open, `PrestoDevTools` shall close DevTools for that `TopLevel`, restoring its root speeds and—when it was the last open overlay—disabling diagnostics, thawing the engine, resetting `TimeDilation` to 1, and restoring `PrestoDiagnostics.CaptureCreationTrace`.
+  - Tests: `DevToolsShellTests.ClosingWindowWhileDevToolsIsOpenRestoresDiagnosticsAndEngineState`
 
 ### Panel
 
-- **DEVTOOLS-OVERLAY-010** — The overlay shall fill its layer, dock its panel to the bottom at 260 px tall, resizable by dragging its top edge between 80 px and the layer's height, and follow the layer's size.
+- **DEVTOOLS-OVERLAY-010** — The overlay shall fill its layer, dock its panel to the bottom at 260 px tall, resizable by dragging its top edge (capturing the pointer on left press and releasing on release) between 80 px and the layer's height, and follow the layer's size.
   - Tests: `DevToolsShellTests.ThePanelDocksAtTheBottomAndResizesFromItsTopEdgeWithinTheLayer`
 - **DEVTOOLS-OVERLAY-011** — When Collapse is checked, the overlay shall hide everything below the transport bar and the resize grip, size the panel to its content, remove target outlines, and stop refreshing the hidden parts; unchecking shall restore the last height.
   - Tests: `DevToolsShellTests.CollapsingHidesAndStopsRefreshingTheBodyAndUncollapsingRestoresTheLastHeight`
@@ -141,11 +143,15 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
   - Tests: `DevToolsInspectorTests.RevertAsksForConfirmationInAFlyout`
 - **DEVTOOLS-OVERLAY-039** — When the root has a creation trace, the inspector shall show the first stack frame outside the `MonacoLabs.Presto` namespaces as `created at Type.Method (file:line)`, with the whole trace as its tooltip.
   - Tests: `DevToolsInspectorTests.TheCreationTraceShowsItsFirstAppFrameWithTheWholeTraceAsTooltip`
+- **DEVTOOLS-OVERLAY-061** — When no root is selected, invoking the inspector's playback, seek, speed, revert or revive controls shall do nothing.
+  - Tests: `DevToolsInspectorTests.ZeroWidthScrubTrackDoesNotSeekNaN`
 
 ### Scrubbing
 
-- **DEVTOOLS-OVERLAY-040** — Pressing the track shall pause the root and seek it to the time under the pointer, dragging shall keep seeking, and releasing shall resume it only if it was playing when the scrub began.
-  - Tests: `DevToolsInspectorTests.ScrubbingAPlayingRootSeeksItAndResumesOnRelease`, `DevToolsInspectorTests.ScrubbingAPausedRootLeavesItPaused`
+- **DEVTOOLS-OVERLAY-040** — Pressing the track shall pause the root and seek it to the time under the pointer, dragging shall keep seeking that scrubbed root, and releasing shall resume the originally scrubbed root only if it was playing when the scrub began, even if the selection changed or cleared mid-scrub.
+  - Tests: `DevToolsInspectorTests.ScrubbingAPlayingRootSeeksItAndResumesOnRelease`, `DevToolsInspectorTests.ScrubbingAPausedRootLeavesItPaused`, `DevToolsInspectorTests.ScrubbingAcrossSelectionChangeResumesOriginalRoot`
+- **DEVTOOLS-OVERLAY-062** — When the scrub track has non-positive width, scrubbing shall seek to the track window's start rather than `NaN`, and rendering a zero-width track or a zero-cycle root shall complete without dividing by zero or looping indefinitely.
+  - Tests: `DevToolsInspectorTests.ZeroWidthScrubTrackDoesNotSeekNaN`
 - **DEVTOOLS-OVERLAY-041** — Scrubbing shall seek only the root, never a timeline child on its own.
   - Tests: `DevToolsInspectorTests.SelectingATimelineChildSeeksOnlyTheRoot`
 - **DEVTOOLS-OVERLAY-042** — The track shall span the root's delay through its duration, or only the current iteration for an infinitely looping root, and draw the delay, each iteration and loop delay, a timeline's child spans as a Gantt and its labels, the selection's span and the playhead.
@@ -235,6 +241,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **Targets map back to visuals through `TargetOwner`.** Bridge-made brushes and composer-owned transforms map to their visual, split-text pieces resolve to themselves, and anything else (plain objects, view models) gets no outline, only a type name; pick mode searches the registry. Reason: highlighting and pick mode need a visual, and the registry includes paused and pending animations, unlike `Presto.GetAnimations`.
 - **Non-Presto motion is out of scope.** Avalonia `Transitions` and `Animation`s are not made to obey freeze or dilation; `FramePlayer` and `LottieView.Play`/`PlaySegment` tween on the main engine and obey both, while `LottieView.PlayOnRenderThread` does not. Reason: not recorded.
 - **Closing restores the settings the overlay changed, not the edits made with it.** The last close sets `CaptureCreationTrace` back to its value at the first open, and each close sets the root speeds its inspector changed back to their first values; pauses, seeks and reverts stay. Reason: a trace or speed setting left behind is invisible once the overlay is gone and keeps the app slower or costlier than before, while a seek or revert is a visible, deliberate edit of app state.
+- **`PrestoDevTools` hooks overlay detach to guarantee `Close(top)`.** `DevToolsOverlay` stores its close callback and invokes it from `OnDetachedFromVisualTree` after unhooking its layer and hiding the highlighter. Reason: a `Window` closing, a single-view `TopLevel` unloading, or manual overlay removal previously bypassed `PrestoDevTools.Close`, leaking the open count and leaving diagnostics enabled or the engine frozen/dilated; because `Close` removes the `TopLevel` from the open table before removing the overlay from the layer, the detach callback is idempotent for explicit closes.
 - **The tween table snapshots only the rows in view.** Reason: `GetFrom`, `GetCurrent` and `GetTo` allocate and a timeline can have hundreds of tweens; the list snapshots only the tween rows of expanded timers, and the table, which has no expansion, limits itself to what can be seen.
 - **The tickable list's cells are compiled bindings, not reflection bindings.** Each cell binds a `TickableRow` property through `CompiledBinding.Create`, and the creation frame is read through `DiagnosticMethodInfo`. Reason: the package is trimmable and AOT-compatible, and a reflection `Binding` by name loses its property under trimming. Rejected: writing the cells from `TickableRow.PropertyChanged`, which needs a handler per cell.
 - **Each engine owns its time base, and dilation is separate from `Speed`.** See CORE-ENGINE.

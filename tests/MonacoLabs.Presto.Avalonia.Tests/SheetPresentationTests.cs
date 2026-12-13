@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -123,8 +124,10 @@ public sealed class SheetPresentationTests : CompositorTestBase
 
         stage.Sheet.IsOpen = true;
         RunUntil(() => closed == 1);
+        Tick();
 
         Assert.True(flyout.IsOpen);
+        Assert.Same(stage.Anchor, flyout.Target);
         Assert.True(stage.Sheet.IsOpen);
         Assert.NotNull(stage.Content.FindAncestorOfType<FlyoutPresenter>());
         Assert.False(Panel(stage.Sheet).IsVisible);
@@ -251,6 +254,36 @@ public sealed class SheetPresentationTests : CompositorTestBase
         Assert.True(stage.Sheet.IsOpen);
         Assert.Same(Panel(stage.Sheet), stage.Content.Parent);
         Assert.Equal(100, stage.Sheet.Position.Value, 1);
+        AssertSynced(stage.Sheet);
+    }
+
+    [AvaloniaFact]
+    public void ChangingSheetAnchorWhileOpenMovesFlyout()
+    {
+        var flyout = new Flyout();
+        var stage = Stage(flyout);
+        var anchorB = new Button
+        {
+            Width = 60,
+            Height = 30,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Bottom,
+        };
+        ((Panel)stage.Window.Content!).Children.Add(anchorB);
+        Tick();
+
+        stage.Sheet.IsOpen = true;
+        Tick();
+        Assert.True(flyout.IsOpen);
+        Assert.Same(stage.Anchor, flyout.Target);
+
+        stage.Sheet.Anchor = anchorB;
+        Tick();
+
+        Assert.True(stage.Sheet.IsOpen);
+        Assert.True(flyout.IsOpen);
+        Assert.Same(anchorB, flyout.Target);
+        Assert.Same(stage.Content, flyout.Content);
         AssertSynced(stage.Sheet);
     }
 

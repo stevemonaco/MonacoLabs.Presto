@@ -35,6 +35,7 @@ depends:
   - CORE-ANIMATABLE
   - CORE-SPRING
   - CORE-SCOPE
+  - BRIDGE-INIT
   - BRIDGE-TRANSFORMS
   - BRIDGE-EFFECTS
   - BRIDGE-SHAPES
@@ -113,6 +114,10 @@ Makes a bound property ease to each new value instead of jumping to it (≈ Comp
   - Tests: `FollowBindingTests.DetachLandsOnTheLatestTargetAndReattachSnaps`, `FollowBindingTests.BeforeTheFirstAttachALaterValueSnaps`, `FollowerTests.StopLandsOnTheLatestTargetAndStopsTicking`
 - **BRIDGE-FOLLOW-023** — When the returned `IDisposable` (or the binding expression) is disposed, the follow shall stop ticking, remove the companion binding and stop following the source, so the property falls back to its lower-priority value; a `ClearValue` or local write shall not end it.
   - Tests: `FollowBindingTests.DisposingRestoresThePropertyAndStopsTicking`, `FollowBindingPlumbingTests.OnlyRemovingTheBindingExpressionUnsubscribesTheFollower`
+- **BRIDGE-FOLLOW-078** — When `Follow.Bind`, `{presto:Follow}` (`FollowExtension.ProvideValue`), a non-null `Follow.*` attached shorthand, or `Follower` is used before `UsePresto()` or `PrestoAvalonia.EnsureInitialized()`, it shall initialize the bridge automatically (BRIDGE-INIT) before any codec lookup or binding runs.
+  - Tests: `FollowTests.FollowBindInitializesBridgeBeforeUsePresto`
+- **BRIDGE-FOLLOW-079** — Each animated `AvaloniaProperty` shall register a distinct companion attached property so two controls with the same short class name and property name in different namespaces bind and ease independently without colliding in Avalonia's property registry.
+  - Tests: `FollowTests.CompanionPropertiesDoNotCollideAcrossNamespaces`
 
 ### Motion value sinks
 
@@ -298,6 +303,8 @@ Makes a bound property ease to each new value instead of jumping to it (≈ Comp
 - **Edge distance by default, `fromCenter` as an opt-in `bool`.** Reason: for a wide button, edge distance makes the whole perimeter equally sensitive, while center distance suits small dots and letters; a `bool` matches `ScrollValue`'s `progress` and `PointerValue`'s `relativeToBounds`.
 - **`ScrollRemainingValue` is a new method, not a third mode on `ScrollValue`.** Its requirements live here beside `ScrollValue`'s (BRIDGE-FOLLOW-047/048/053/057), not with the edge cues in BRIDGE-SCROLL, which consume it. Reason: `ScrollValue`'s `bool progress` cannot take a third mode without a breaking change or an awkward pair of flags, and the scroll values share their tests and lifetime. Rejected: a `ScrollMeasure` enum overload (more surface for one case); leaving remaining distance out (code cues would recompute it from extent, viewport and offset by hand).
 - **Pointer proximity keeps tracking a pointer captured elsewhere.** A `Draggable` drag elsewhere still drives the values, since its moves still tunnel through the surface; relaxing them during another element's drag is not built.
+- **Companion property names include a unique registration suffix.** `CompanionProperties.For` registers each hidden attached property with the companion registry's current count appended (`{OwnerType.Name}{Name}_{count}`). Reason: Avalonia's property registry keys attached properties by `(ownerType, name)` on `CompanionProperties`, so omitting a unique suffix throws `ArgumentException` when two controls in different namespaces share a short class name and property name; `AvaloniaProperty.Id` is internal in Avalonia 12, and the append-only dictionary count is guaranteed unique without touching Avalonia internals. Rejected: using `OwnerType.FullName` (contains dots and generic punctuation unsuitable for Avalonia property names) or reaching `AvaloniaProperty.Id` via `[UnsafeAccessor]` (unnecessary internal coupling).
+- **Follow entry points self-initialize the bridge.** `Follower`'s constructor, `Follow.Bind(MotionValue)` (for the unboxed `MotionValueBinding` fast path), and `Follow.HandleValueChanged` for non-null values call `PrestoAvalonia.EnsureInitialized()`. Reason: XAML bindings and `Follow.*` attached properties can run before `UsePresto()` or any `PrestoAvalonia` factory call; without auto-initialization, codec-backed properties throw `KeyNotFoundException` on `Presto.Codecs` and motion-value sinks lack the bridge frame source.
 
 ## Non-goals
 

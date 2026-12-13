@@ -19,32 +19,34 @@ internal sealed class RootInspector : DockPanel
     private readonly TextBlock _time = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private readonly ConditionalWeakTable<Timer, StrongBox<double>> _speeds = new();
     private Timer? _revived;
+    private Timer? _scrubbedRoot;
     private bool _warned;
     private bool _resumeAfterScrub;
 
     internal RootInspector()
     {
         Track = new ScrubTrack(this) { Margin = new Thickness(6, 2) };
-        Play.Click += (_, _) => Root!.Play();
-        Pause.Click += (_, _) => Root!.Pause();
-        Reverse.Click += (_, _) => Root!.Reverse();
-        Restart.Click += (_, _) => Root!.Restart();
+        Play.Click += (_, _) => Root?.Play();
+        Pause.Click += (_, _) => Root?.Pause();
+        Reverse.Click += (_, _) => Root?.Reverse();
+        Restart.Click += (_, _) => Root?.Restart();
         Revive.Click += (_, _) => ConfirmRevive();
         ConfirmRevert.Click += (_, _) =>
         {
-            Root!.Revert();
-            Revert.Flyout!.Hide();
+            if (Root is not { } root) return;
+            root.Revert();
+            Revert.Flyout?.Hide();
         };
         Revert.Flyout = new Flyout { Content = ConfirmRevert };
         Seek.KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Enter && TryParse(Seek, out var time)) Root!.Seek(time);
+            if (e.Key == Key.Enter && Root is { } root && TryParse(Seek, out var time)) root.Seek(time);
         };
         Speed.KeyDown += (_, e) =>
         {
-            if (e.Key != Key.Enter || !TryParse(Speed, out var speed) || speed <= 0) return;
-            _speeds.TryAdd(Root!, new StrongBox<double>(Root!.Speed));
-            Root.Speed = speed;
+            if (e.Key != Key.Enter || Root is not { } root || !TryParse(Speed, out var speed) || speed <= 0) return;
+            _speeds.TryAdd(root, new StrongBox<double>(root.Speed));
+            root.Speed = speed;
         };
 
         _controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { Play, Pause, Reverse, Restart, Seek, Speed, Revert } };
@@ -126,13 +128,14 @@ internal sealed class RootInspector : DockPanel
     /// <summary>Pauses the root for scrubbing, remembering whether to resume it; false while the root is ended and not revived.</summary>
     internal bool BeginScrub()
     {
-        if (Root is null || Blocked) return false;
-        _resumeAfterScrub = !Root.Paused;
-        Root.Pause();
+        if (Root is not { } root || Blocked) return false;
+        _scrubbedRoot = root;
+        _resumeAfterScrub = !root.Paused;
+        root.Pause();
         return true;
     }
 
-    internal void ScrubTo(double time) => Root?.Seek(time);
+    internal void ScrubTo(double time) => _scrubbedRoot?.Seek(time);
 
     internal void RestoreSpeeds()
     {
@@ -141,7 +144,8 @@ internal sealed class RootInspector : DockPanel
 
     internal void EndScrub()
     {
-        if (_resumeAfterScrub) Root?.Resume();
+        if (_resumeAfterScrub) _scrubbedRoot?.Resume();
+        _scrubbedRoot = null;
         _resumeAfterScrub = false;
     }
 
@@ -149,7 +153,8 @@ internal sealed class RootInspector : DockPanel
 
     private void ConfirmRevive()
     {
-        if (!_warned && Conflicts(Root!) is { Length: > 0 } conflicts)
+        if (Root is not { } root) return;
+        if (!_warned && Conflicts(root) is { Length: > 0 } conflicts)
         {
             _warned = true;
             Warning.Text = $"Reviving overrides live tweens: {conflicts}";
@@ -157,7 +162,7 @@ internal sealed class RootInspector : DockPanel
             Revive.Content = "Revive anyway";
             return;
         }
-        _revived = Root;
+        _revived = root;
         Warning.IsVisible = false;
     }
 

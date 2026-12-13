@@ -95,7 +95,11 @@ public static class Selection
     {
         if (Design.IsDesignMode) return;
         list.GetValue(TrackerProperty)?.Release();
-        if (GetIndicator(list)?.Build() is { } indicator) list.SetValue(TrackerProperty, new Tracker(list, indicator));
+        if (GetIndicator(list)?.Build() is { } indicator)
+        {
+            PrestoAvalonia.EnsureInitialized();
+            list.SetValue(TrackerProperty, new Tracker(list, indicator));
+        }
         else list.ClearValue(TrackerProperty);
     }
 

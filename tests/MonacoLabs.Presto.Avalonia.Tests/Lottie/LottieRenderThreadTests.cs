@@ -133,4 +133,17 @@ public sealed class LottieRenderThreadTests : CompositorTestBase
 
         Assert.Equal(before, LottiePlayerHandle.Live);
     }
+
+    [AvaloniaFact]
+    public void NonLoopingRenderThreadPlaybackRendersItsFinalFrame()
+    {
+        var expected = LottieViewTests.Place(new LottieView { Composition = LottieViewTests.Bar(), Frame = 10 });
+        var view = new LottieView { Composition = LottieViewTests.Bar(), RenderThread = true };
+        view.PlayOnRenderThread(loop: false, speed: 4);
+        LottieViewTests.Place(view);
+
+        Assert.True(Pump(() => Left(view) == 80), $"non-looping render-thread playback stopped at left={Left(view)} instead of 80");
+        Assert.Equal(Capture(expected), Capture(view));
+        Assert.Equal(80, Holds(view));
+    }
 }

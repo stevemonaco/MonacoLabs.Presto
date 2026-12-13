@@ -81,6 +81,44 @@ public sealed class ShapesTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void ReversedOrOvershootingDrawProducesNonNegativeDashes()
+    {
+        var path = CreatePath();
+        var length = path.RenderedGeometry!.ContourLength;
+        var thickness = path.StrokeThickness;
+
+        PrestoAvalonia.CreateDrawable(path, 1, 0);
+        Assert.Equal(0, path.StrokeDashOffset, 3);
+        Assert.Equal(length / thickness, path.StrokeDashArray![0], 3);
+        Assert.Equal(0, path.StrokeDashArray[1], 3);
+
+        PrestoAvalonia.CreateDrawable(path, .8, .2);
+        Assert.Equal(-.2 * length / thickness, path.StrokeDashOffset, 3);
+        Assert.Equal(.6 * length / thickness, path.StrokeDashArray[0], 3);
+        Assert.Equal((.4 * length + 10) / thickness, path.StrokeDashArray[1], 3);
+
+        foreach (var ease in (Ease[])[Eases.OutBack(), Eases.InOutBack(), Eases.Spring(bounce: .5)])
+        {
+            var overshot = false;
+            var animation = PrestoAvalonia.CreateDrawable(path).Animate(new()
+            {
+                ["Draw"] = TweenValue.FromTo("0 0", "0 1"),
+                Duration = 500,
+                Ease = ease,
+                Autoplay = false,
+            });
+            for (var time = 0d; time <= animation.Duration; time += 10)
+            {
+                animation.Seek(time);
+                Assert.True(path.StrokeDashArray[0] >= 0, $"negative dash {path.StrokeDashArray[0]} at {time}");
+                Assert.True(path.StrokeDashArray[1] >= 0, $"negative gap {path.StrokeDashArray[1]} at {time}");
+                if (path.StrokeDashArray[0] > length / thickness) overshot = true;
+            }
+            Assert.True(overshot);
+        }
+    }
+
+    [AvaloniaFact]
     public void AThicknessChangeAfterADrawKeepsOneDashPerContour()
     {
         var path = CreatePath();

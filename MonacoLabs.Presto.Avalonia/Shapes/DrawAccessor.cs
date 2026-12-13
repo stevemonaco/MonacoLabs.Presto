@@ -52,11 +52,13 @@ internal sealed class DrawAccessor : IPropertyAccessor
         var thickness = shape.StrokeThickness;
         if (length <= 0 || thickness <= 0) return;
 
-        var offset = -start * length;
-        var dash = (end * length) + offset;
-        var whole = (start == 0 && end == 1) || (start == 1 && end == 0);
+        var lo = Math.Min(start, end);
+        var hi = Math.Max(start, end);
+        var offset = -lo * length;
+        var dash = (hi - lo) * length;
+        var whole = lo == 0 && hi == 1;
         // The spare gap keeps the pattern longer than the contour, so a partial dash cannot wrap onto itself.
-        var gap = length + (whole ? 0 : 10) - dash;
+        var gap = Math.Max(0, length + (whole ? 0 : 10) - dash);
         shape.StrokeDashOffset = offset / thickness;
         // Written in place rather than as a fresh list per frame; AffectsRender listens to the list's own change notification.
         state.Dashes[0] = dash / thickness;

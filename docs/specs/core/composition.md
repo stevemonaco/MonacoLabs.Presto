@@ -61,8 +61,8 @@ Composition decides what happens when a new tween animates a target property tha
   - Tests: `CompositionTests.OverlappedSiblingIsTruncatedToTheNewTweenStart`, `AnimationsTests.CanceledTweenShouldUpdate`
 - **CORE-COMPOSITION-006** — When the truncation leaves the sibling shorter than `Constants.MinValue`, the sibling shall be overridden.
   - Tests: `CompositionTests.OverlappedSiblingIsOverriddenWhenTruncatedToNothing`
-- **CORE-COMPOSITION-007** — When the previous sibling belongs to another animation with more than one iteration still running at the new tween's start, that sibling and every earlier sibling of the same animation shall be overridden.
-  - Tests: `CompositionTests.LoopedPreviousAnimationIsOverriddenWithItsKeyframeChain`, `TweensTests.ProperlyOverrideLoopedTween`
+- **CORE-COMPOSITION-007** — When the previous sibling belongs to another animation instance (regardless of whether both share a `Timer.Id`) with more than one iteration still running at the new tween's start, that sibling and every earlier sibling of the same animation instance shall be overridden.
+  - Tests: `CompositionTests.LoopedPreviousAnimationIsOverriddenWithItsKeyframeChain`, `CompositionTests.DistinctAnimationsWithSameIdOverrideLoopedSiblings`, `TweensTests.ProperlyOverrideLoopedTween`
 - **CORE-COMPOSITION-008** — When every tween of the previous sibling's top-level animation is overlapped, that animation shall be canceled, which pauses it and fires `OnPause`.
   - Tests: `CompositionTests.PreviousAnimationIsCanceledOnlyOnceAllItsTweensAreOverlapped`, `CallbacksTests.OnPauseOnAnimationTweenOverride`
 - **CORE-COMPOSITION-009** — While an animation still has a tween that is not overlapped, a newer animation shall not cancel it.
@@ -195,6 +195,7 @@ Composition decides what happens when a new tween animates a target property tha
 - A seek runs the additive pass itself, where upstream runs it only in the engine update, which a paused timer has left (see "A seek shows additive values").
 - An additive tween recomposes from its own values and starts its delta at its from value, where upstream recomposes from the delta and starts it at 0 (see "A revived additive tween recomposes from its own values").
 - Parking additive entries has no upstream counterpart; upstream's lookups are one global strong map, so a paused animation holds its targets for good (see "Additive entries are parked by the detach tracker, not on every pause").
+- Looped-sibling composition identifies animations by instance reference rather than `Id`, and additive composition links the lookup tween into its additive sibling list with the additive link pair rather than the parent link pair (see "Reference equality for `Composer` animation identity").
 - Additive color tweens keep straight alpha while other color tweens are premultiplied; the premultiplied-alpha decision exempts `Additive` without a recorded reason (see CORE-COLORS, "Colors interpolate with premultiplied alpha").
 
 ## Decisions
@@ -212,6 +213,7 @@ Composition decides what happens when a new tween animates a target property tha
 - **Discrete values reject relative values and `Additive`.** See CORE-TARGETS.
 - **Colors interpolate with premultiplied alpha.** See CORE-COLORS.
 - **The modes are `Replace`, `Overlap` and `Additive`.** Reason: `None` read as "no animation" rather than "tweens overlap without composing", and `Additive` is the standard term for summed animation. Rejected: keeping the upstream names `none` and `blend`.
+- **Reference equality for `Composer` animation identity.** `ComposeReplacedTween` compares `tween.Parent != prevParent` and `prevPrevSibling.Parent == prevParent` by object reference rather than comparing `Timer.Id` (CORE-COMPOSITION-007). Reason: `Timer.Id` is a user-assignable string that two distinct animations may share; comparing by `Id` prevented a newer animation from overriding a looped sibling given the same `Id`. Rejected: upstream's `id` string comparison.
 - **Unset composition replaces.** With no `Composition` set anywhere, a tween composes with `Replace` (CORE-COMPOSITION-034). Reason: a new animation of a property then takes it over from the running one, so the latest call wins without the caller canceling anything; `Overlap` and `Additive` are opt-ins for effects that want both.
 
 ## Non-goals

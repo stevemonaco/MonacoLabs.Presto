@@ -147,4 +147,23 @@ public sealed class ColorsTests : EngineTestBase
         Assert.Equal(new double[] { 1, 2, 3, .5 }, color.ToChannels());
         Assert.Equal(color, PrestoColor.FromChannels(color.ToChannels()));
     }
+
+    [Fact]
+    public void ColorParsingRejectsMalformedHslAndWrapsLargeHues()
+    {
+        foreach (var malformed in new[] { "hsl(1a2, 50%, 50%)", "hsla(1a2, 50%, 50%, 0.5)", "rgb(1, 2, 3) extra", "hsl(0, 100%, 50%) extra" })
+        {
+            Assert.False(PrestoColor.TryParse(malformed, out _));
+            Assert.Throws<FormatException>(() => PrestoColor.Parse(malformed));
+        }
+
+        Assert.Equal(new PrestoColor(255, 0, 0, 1), PrestoColor.Parse("hsl(720, 100%, 50%)"));
+        Assert.Equal(new PrestoColor(255, 0, 0, 1), PrestoColor.Parse("hsl(-720, 100%, 50%)"));
+        Assert.Equal(new PrestoColor(0, 0, 255, 1), PrestoColor.Parse("hsl(-120, 100%, 50%)"));
+        Assert.Equal(new PrestoColor(0, 255, 255, 1), PrestoColor.Parse("hsl(540, 100%, 50%)"));
+        Assert.Equal(new PrestoColor(0, 255, 0, 1), PrestoColor.Parse("hsl(480, 100%, 50%)"));
+
+        Assert.Equal(new PrestoColor(255, 0, 0, 1), PrestoColor.Parse("RGB(255, 0, 0)"));
+        Assert.Equal(new PrestoColor(0, 255, 255, 1), PrestoColor.Parse("HSL(180, 100%, 50%)"));
+    }
 }

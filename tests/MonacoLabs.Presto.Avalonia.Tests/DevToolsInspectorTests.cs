@@ -70,6 +70,72 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
     }
 
     [AvaloniaFact]
+    public void ScrubbingAcrossSelectionChangeResumesOriginalRoot()
+    {
+        var a = Animate(new() { ["Opacity"] = 0, Duration = 1000, Ease = Eases.None });
+        var b = Animate(new() { ["Width"] = 100, Duration = 1000, Ease = Eases.None }).Pause();
+        Frames.Advance(100);
+        _inspector.Refresh(a, null);
+
+        Assert.True(_inspector.BeginScrub());
+        Assert.True(a.Paused);
+
+        _inspector.Refresh(b, null);
+        _inspector.ScrubTo(400);
+        Assert.Equal(400, a.CurrentTime);
+        Assert.Equal(0, b.CurrentTime);
+
+        _inspector.EndScrub();
+        Assert.False(a.Paused);
+        Assert.True(b.Paused);
+    }
+
+    [AvaloniaFact]
+    public void ZeroWidthScrubTrackDoesNotSeekNaN()
+    {
+        var animation = Animate(new() { ["Opacity"] = 0, Duration = 1000, Delay = 50 }).Pause();
+        animation.Seek(200);
+        _inspector.Refresh(animation, null);
+        var track = _inspector.Track;
+        track.Width = 0;
+        _window.UpdateLayout();
+        Assert.Equal(0, track.Bounds.Width);
+
+        var pointer = new Pointer(1, PointerType.Mouse, true);
+        track.RaiseEvent(new PointerPressedEventArgs(
+            track, pointer, _window, new Point(0, 0), 0,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
+            KeyModifiers.None));
+        track.RaiseEvent(new PointerEventArgs(
+            InputElement.PointerMovedEvent, track, pointer, _window, new Point(10, 0), 0,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other),
+            KeyModifiers.None));
+        track.RaiseEvent(new PointerReleasedEventArgs(
+            track, pointer, _window, new Point(10, 0), 0,
+            new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased),
+            KeyModifiers.None, MouseButton.Left));
+
+        Assert.True(double.IsFinite(animation.CurrentTime));
+        Assert.Equal(-50, animation.CurrentTime);
+
+        track.Width = double.NaN;
+        var zero = Presto.CreateTimer(new TimerParams { Duration = 0, Autoplay = false });
+        _inspector.Refresh(zero, null);
+        Render();
+
+        _inspector.Refresh(null, null);
+        Assert.Null(_inspector.Root);
+        Click(_inspector.Play);
+        Click(_inspector.Pause);
+        Click(_inspector.Reverse);
+        Click(_inspector.Restart);
+        Click(_inspector.Revive);
+        Click(_inspector.ConfirmRevert);
+        Enter(_inspector.Seek, "100");
+        Enter(_inspector.Speed, "2");
+    }
+
+    [AvaloniaFact]
     public void SelectingATimelineChildSeeksOnlyTheRoot()
     {
         var timeline = Presto.CreateTimeline(new TimelineParams())

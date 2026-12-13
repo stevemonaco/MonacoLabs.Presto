@@ -84,16 +84,17 @@ public static class EaseParser
         return _cache.GetOrAdd(key, created);
     }
 
-    /// <summary>Resolves <paramref name="ease"/> as <see cref="Parse"/> does, returning false where it would throw <see cref="FormatException"/>.</summary>
+    /// <summary>Resolves <paramref name="ease"/> as <see cref="Parse"/> does, returning false where it would throw <see cref="FormatException"/> or <see cref="ArgumentException"/>.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="ease"/> is null.</exception>
     public static bool TryParse(string ease, [NotNullWhen(true)] out Ease? result)
     {
+        ArgumentNullException.ThrowIfNull(ease);
         try
         {
             result = Parse(ease);
             return true;
         }
-        catch (FormatException)
+        catch (Exception ex) when (ex is FormatException or ArgumentException)
         {
             result = null;
             return false;

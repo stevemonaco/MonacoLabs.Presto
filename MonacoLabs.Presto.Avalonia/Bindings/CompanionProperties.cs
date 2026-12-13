@@ -20,7 +20,7 @@ internal sealed class CompanionProperties
         {
             // Registered on first use, since the animated properties are not known up front.
 #pragma warning disable AVP1001
-            s_companions[property] = companion = AvaloniaProperty.RegisterAttached<CompanionProperties, AvaloniaObject, object?>($"{property.OwnerType.Name}{property.Name}");
+            s_companions[property] = companion = AvaloniaProperty.RegisterAttached<CompanionProperties, AvaloniaObject, object?>($"{property.OwnerType.Name}{property.Name}_{s_companions.Count}");
 #pragma warning restore AVP1001
         }
         return companion;

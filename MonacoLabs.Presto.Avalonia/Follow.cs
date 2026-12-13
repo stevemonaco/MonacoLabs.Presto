@@ -187,10 +187,13 @@ public static class Follow
     /// </summary>
     /// <returns>The binding; disposing it unsubscribes from <paramref name="source"/> and removes the binding.</returns>
     /// <exception cref="ArgumentException">The timing conflicts.</exception>
-    public static IDisposable Bind(AvaloniaObject target, AvaloniaProperty property, MotionValue source, FollowParams? options = null) =>
-        options == null && property is StyledProperty<double> number
+    public static IDisposable Bind(AvaloniaObject target, AvaloniaProperty property, MotionValue source, FollowParams? options = null)
+    {
+        PrestoAvalonia.EnsureInitialized();
+        return options == null && property is StyledProperty<double> number
             ? target.Bind(number, new MotionValueBinding(target, source), BindingPriority.LocalValue)
             : BindCell(target, property, source, options);
+    }
 
     /// <inheritdoc cref="Bind(AvaloniaObject, AvaloniaProperty, MotionValue, FollowParams?)"/>
     public static IDisposable Bind(AvaloniaObject target, AvaloniaProperty property, MotionObjectValue source, FollowParams? options = null) =>
@@ -210,6 +213,7 @@ public static class Follow
             followed?.Release(index);
             return;
         }
+        PrestoAvalonia.EnsureInitialized();
         var value = e.NewValue is string text ? ToNumber(index, text) : e.NewValue;
         if (followed is null) visual.SetValue(FollowedProperty, followed = new Followed(visual));
         followed.Target(index, value);

@@ -43,6 +43,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     internal Action<Timer>? _onRender;
     // Upstream reverts the ScrollObserver passed as `autoplay` from revert(); Presto's observer hooks itself here instead.
     internal Action<Timer>? _onRevert;
+    internal Action<Timer>? _onCancel;
     internal bool _released;
     internal PruneMark _pruned;
     internal MotionValue? _progressValue;
@@ -516,6 +517,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     /// <summary>The engine's cancel of a completed timer, which leaves a <see cref="Scrub"/> running so it can seek back.</summary>
     internal Timer DetachTweens()
     {
+        var wasCanceled = _canceled;
         if (_orCancel is { } orCancel)
         {
             _orCancel = null;
@@ -531,6 +533,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
             TweenList.ForEachChildren(this, Composer.RemoveTweenSiblings);
         }
         _canceled = true;
+        if (!wasCanceled) _onCancel?.Invoke(this);
         return PauseTimer();
     }
 

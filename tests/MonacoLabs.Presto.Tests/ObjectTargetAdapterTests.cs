@@ -291,6 +291,27 @@ public sealed class ObjectTargetAdapterTests : EngineTestBase
     }
 
     [Fact]
+    public void MemberAccessorOfSupportsAllIntegralAndDecimalTypes()
+    {
+        var typed = new TypedPoco();
+        var longTween = CreateTween("Long", target: typed);
+        var shortTween = CreateTween("Short", target: typed);
+        var byteTween = CreateTween("Byte", target: typed);
+        var decimalTween = CreateTween("Decimal", target: typed);
+
+        longTween.Accessor.SetValue(typed, 2.5, longTween);
+        shortTween.Accessor.SetValue(typed, -1.5, shortTween);
+        byteTween.Accessor.SetValue(typed, 42.5, byteTween);
+        decimalTween.Accessor.SetValue(typed, 12.25, decimalTween);
+
+        Assert.Equal(3L, typed.Long);
+        Assert.Equal((short)-1, typed.Short);
+        Assert.Equal((byte)43, typed.Byte);
+        Assert.Equal(12.25m, typed.Decimal);
+        Assert.Throws<ArgumentException>(() => Presto.ResolveAccessor(_target, nameof(Poco.ReadOnlyField)));
+    }
+
+    [Fact]
     public void ACodecRegisteredAfterAMemberTableIsBuiltAppliesToItsEntries()
     {
         var typed = new TypedPoco();
@@ -356,6 +377,7 @@ public sealed class ObjectTargetAdapterTests : EngineTestBase
     private sealed class Poco
     {
         public double X = 1;
+        public readonly double ReadOnlyField = 1;
         public double Opacity { get; set; }
         public float Scale { get; set; }
         public int Count { get; set; }
@@ -375,6 +397,10 @@ public sealed class ObjectTargetAdapterTests : EngineTestBase
         {
             ["Opacity"] = ObjectTargetAdapter.MemberAccessor.Of<TypedPoco, double>(t => t.Opacity, (t, v) => t.Opacity = v),
             ["Count"] = ObjectTargetAdapter.MemberAccessor.Of<TypedPoco, int>(t => t.Count, (t, v) => t.Count = v),
+            ["Long"] = ObjectTargetAdapter.MemberAccessor.Of<TypedPoco, long>(t => t.Long, (t, v) => t.Long = v),
+            ["Short"] = ObjectTargetAdapter.MemberAccessor.Of<TypedPoco, short>(t => t.Short, (t, v) => t.Short = v),
+            ["Byte"] = ObjectTargetAdapter.MemberAccessor.Of<TypedPoco, byte>(t => t.Byte, (t, v) => t.Byte = v),
+            ["Decimal"] = ObjectTargetAdapter.MemberAccessor.Of<TypedPoco, decimal>(t => t.Decimal, (t, v) => t.Decimal = v),
             ["Size"] = ObjectTargetAdapter.MemberAccessor.Of<TypedPoco, string>(t => t.Size, (t, v) => t.Size = v),
             ["Tint"] = ObjectTargetAdapter.MemberAccessor.Of<TypedPoco, PrestoColor>(t => t.Tint, (t, v) => t.Tint = v),
             ["Value"] = ObjectTargetAdapter.MemberAccessor.Of<TypedPoco, object?>(t => t.Value, (t, v) => t.Value = v),
@@ -385,6 +411,10 @@ public sealed class ObjectTargetAdapterTests : EngineTestBase
 
         public double Opacity { get; set; }
         public int Count { get; set; }
+        public long Long { get; set; }
+        public short Short { get; set; }
+        public byte Byte { get; set; }
+        public decimal Decimal { get; set; }
         public string Size { get; set; } = "";
         public PrestoColor Tint { get; set; }
         public object? Value { get; set; }

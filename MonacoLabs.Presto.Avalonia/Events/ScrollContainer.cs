@@ -32,8 +32,10 @@ public sealed class ScrollContainer
     private readonly List<(MotionValue Value, bool Horizontal, ScrollMeasure Measure)> _values = [];
     private readonly List<Scroll.Parallax> _parallaxes = [];
     private readonly List<ScrollCue> _cues = [];
+    private readonly HashSet<IPointer> _pressedPointers = [];
     private readonly Timer _scrollTicker;
     private readonly Timer _dataTimer;
+    private TopLevel? _pointerRoot;
     private double _prevScrollX;
     private double _prevScrollY;
 
@@ -50,7 +52,7 @@ public sealed class ScrollContainer
         _scrollTicker = Presto.CreateTimer(new TimerParams
         {
             Autoplay = false,
-            OnUpdate = _ => ForEachObserver(static observer => observer.HandleScroll(), BackwardX || BackwardY),
+            OnUpdate = _ => ForEach(_observers, static observer => observer.HandleScroll(), BackwardX || BackwardY),
         });
         ResizeTicker = Presto.CreateTimer(new TimerParams
         {
@@ -79,7 +81,7 @@ public sealed class ScrollContainer
         scroller.PropertyChanged += HandlePropertyChanged;
         scroller.AddHandler(InputElement.PointerPressedEvent, HandlePointerPressed, PointerRoutes, handledEventsToo: true);
         scroller.AddHandler(InputElement.PointerReleasedEvent, HandlePointerReleased, PointerRoutes, handledEventsToo: true);
-        scroller.AddHandler(InputElement.PointerCaptureLostEvent, HandlePointerReleased, PointerRoutes, handledEventsToo: true);
+        scroller.AddHandler(InputElement.PointerCaptureLostEvent, HandlePointerCaptureLost, PointerRoutes, handledEventsToo: true);
     }
 
     /// <summary>The scroller this state is sampled from.</summary>
@@ -101,7 +103,7 @@ public sealed class ScrollContainer
     public bool BackwardY { get; private set; }
 
     /// <summary>Whether a pointer is pressed on the scroller, its scrollbars included.</summary>
-    internal bool PointerDown { get; private set; }
+    internal bool PointerDown => _pressedPointers.Count > 0;
 
     /// <summary>Debounces the observer refresh after the scroller's viewport or content size changes.</summary>
     internal Timer ResizeTicker { get; }
@@ -169,7 +171,8 @@ public sealed class ScrollContainer
 
     internal void RemoveValue(MotionValue value)
     {
-        _values.RemoveAt(_values.FindIndex(entry => entry.Value == value));
+        var index = _values.FindIndex(entry => entry.Value == value);
+        if (index >= 0) _values.RemoveAt(index);
         RevertIfUnused();
     }
 
@@ -181,7 +184,9 @@ public sealed class ScrollContainer
         Scroller.PropertyChanged -= HandlePropertyChanged;
         Scroller.RemoveHandler(InputElement.PointerPressedEvent, HandlePointerPressed);
         Scroller.RemoveHandler(InputElement.PointerReleasedEvent, HandlePointerReleased);
-        Scroller.RemoveHandler(InputElement.PointerCaptureLostEvent, HandlePointerReleased);
+        Scroller.RemoveHandler(InputElement.PointerCaptureLostEvent, HandlePointerCaptureLost);
+        UnwatchPointerRoot();
+        _pressedPointers.Clear();
         _scrollTicker.Cancel();
         _dataTimer.Cancel();
         ResizeTicker.Cancel();
@@ -189,7 +194,7 @@ public sealed class ScrollContainer
         Containers.Remove(Scroller);
     }
 
-    internal void RefreshObservers() => ForEachObserver(static observer =>
+    internal void RefreshObservers() => ForEach(_observers, static observer =>
     {
         if (!observer.Ready) return;
         observer.Refresh();
@@ -202,15 +207,15 @@ public sealed class ScrollContainer
         WakeTicker.Restart();
     }
 
-    private void ForEachObserver(Action<ScrollObserver> action, bool reverse = false)
+    private static void ForEach<T>(List<T> items, Action<T> action, bool reverse = false) where T : class
     {
-        // An observer can revert itself from inside the action, so the index is re-read instead of cached.
-        for (var i = reverse ? _observers.Count - 1 : 0; i >= 0 && i < _observers.Count;)
+        // An item can remove itself from inside the action, so the index is re-read instead of cached.
+        for (var i = reverse ? items.Count - 1 : 0; i >= 0 && i < items.Count;)
         {
-            var observer = _observers[i];
-            action(observer);
+            var item = items[i];
+            action(item);
             if (reverse) i--;
-            else if (i < _observers.Count && ReferenceEquals(_observers[i], observer)) i++;
+            else if (i < items.Count && ReferenceEquals(items[i], item)) i++;
         }
     }
 
@@ -220,8 +225,8 @@ public sealed class ScrollContainer
         {
             HandleScroll();
             // Pins, parallax and cues move in this notification rather than on the next tick, so they never trail the scroll by a frame.
-            ForEachObserver(static observer => observer.HandleOffsetChanged());
-            foreach (var parallax in _parallaxes) parallax.Update();
+            ForEach(_observers, static observer => observer.HandleOffsetChanged());
+            ForEach(_parallaxes, static parallax => parallax.Update());
             UpdateCues();
         }
         else if (e.Property == ScrollViewer.ViewportProperty || e.Property == ScrollViewer.ExtentProperty)
@@ -229,26 +234,45 @@ public sealed class ScrollContainer
             ResizeTicker.Restart();
             UpdateValues();
             // Unlike observers, parallax elements are visible before the debounced refresh, so they measure the viewport they get now.
-            foreach (var parallax in _parallaxes) parallax.Measure();
+            ForEach(_parallaxes, static parallax => parallax.Measure());
             UpdateCues();
         }
     }
 
-    internal void UpdateCues()
+    internal void UpdateCues() => ForEach(_cues, static cue => cue.Update());
+
+    private void HandlePointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        foreach (var cue in _cues) cue.Update();
+        if (!_pressedPointers.Add(e.Pointer)) return;
+        if (_pressedPointers.Count == 1) WatchPointerRoot();
     }
 
-    private void HandlePointerPressed(object? sender, PointerPressedEventArgs e) => PointerDown = true;
+    private void HandlePointerReleased(object? sender, PointerReleasedEventArgs e) => ReleasePointer(e.Pointer);
 
-    private void HandlePointerReleased(object? sender, RoutedEventArgs e)
+    private void HandlePointerCaptureLost(object? sender, PointerCaptureLostEventArgs e) => ReleasePointer(e.Pointer);
+
+    private void ReleasePointer(IPointer pointer)
     {
-        if (!PointerDown) return;
-        PointerDown = false;
+        if (!_pressedPointers.Remove(pointer) || _pressedPointers.Count > 0) return;
+        UnwatchPointerRoot();
         WaitToSnap();
     }
 
-    internal void WaitToSnap() => ForEachObserver(static observer => observer.WaitToSnap());
+    private void WatchPointerRoot()
+    {
+        if (_pointerRoot != null || TopLevel.GetTopLevel(Scroller) is not { } root) return;
+        _pointerRoot = root;
+        root.AddHandler(InputElement.PointerReleasedEvent, HandlePointerReleased, PointerRoutes, handledEventsToo: true);
+    }
+
+    private void UnwatchPointerRoot()
+    {
+        if (_pointerRoot is not { } root) return;
+        _pointerRoot = null;
+        root.RemoveHandler(InputElement.PointerReleasedEvent, HandlePointerReleased);
+    }
+
+    internal void WaitToSnap() => ForEach(_observers, static observer => observer.WaitToSnap());
 
     private void UpdateScrollCoords()
     {
@@ -260,7 +284,12 @@ public sealed class ScrollContainer
 
     private void UpdateValues()
     {
-        foreach (var (value, horizontal, measure) in _values) value.Assign(Read(horizontal, measure));
+        for (var i = 0; i < _values.Count;)
+        {
+            var (value, horizontal, measure) = _values[i];
+            value.Assign(Read(horizontal, measure));
+            if (i < _values.Count && ReferenceEquals(_values[i].Value, value)) i++;
+        }
     }
 
     private double Read(bool horizontal, ScrollMeasure measure)

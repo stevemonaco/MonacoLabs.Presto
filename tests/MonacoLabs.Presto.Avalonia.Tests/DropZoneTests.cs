@@ -502,6 +502,38 @@ public sealed class DropZoneTests : BridgeTestBase
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void ExceptionInOnDropStillClearsZoneAndUnsubscribes()
+    {
+        var (window, target, zones) = ShowBoard(new Rect(100, 0, 100, 100));
+        var changes = new List<Control?>();
+        var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams
+        {
+            DropGroup = "lanes",
+            OnZoneChange = d => changes.Add(d.Zone),
+            OnDrop = _ => throw new InvalidOperationException("drop failed"),
+        });
+
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        DragTo(window, new Point(125, 25));
+        Frames.Advance(100, 20);
+        Assert.Same(zones[0], draggable.Zone);
+        Assert.Contains(":dragover", zones[0].Classes);
+
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            window.MouseUp(new Point(125, 25), MouseButton.Left);
+            Frames.Advance(2000, 20);
+        });
+
+        Assert.Null(draggable.Zone);
+        Assert.DoesNotContain(":dragover", zones[0].Classes);
+
+        // Detaching the zone afterwards must not trigger HandleZoneLeft on the settled draggable.
+        ((Canvas)zones[0].Parent!).Children.Remove(zones[0]);
+        Assert.Equal([zones[0]], changes);
+    }
+
     /// <summary>A 50x50 target at the origin of a canvas, with a "lanes" zone at each of <paramref name="zones"/> beneath it.</summary>
     private static (Window Window, Border Target, Border[] Zones) ShowBoard(params Rect[] zones)
     {

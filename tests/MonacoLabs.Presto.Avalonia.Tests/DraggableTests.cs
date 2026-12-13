@@ -1234,4 +1234,50 @@ public sealed class DraggableTests : BridgeTestBase
         Assert.Equal(0d, draggable.Y);
         Assert.Equal(0d, PrestoAvalonia.Get(target, "Y"));
     }
+
+    [AvaloniaFact]
+    public void SecondFingerReleaseDoesNotAbortActiveDrag()
+    {
+        var (window, _, target) = Show();
+        var releases = 0;
+        var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams { OnRelease = _ => releases++ });
+        var touch = new Touch(window);
+
+        touch.Press(1, new Point(25, 25));
+        touch.Move(1, new Point(55, 25));
+        Frames.Advance(16);
+        Assert.Equal(30d, draggable.X);
+
+        touch.Press(2, new Point(55, 25));
+        touch.Up(2, new Point(55, 25));
+
+        touch.Move(1, new Point(85, 25));
+        Frames.Advance(16);
+
+        Assert.Equal(0, releases);
+        Assert.Equal(60d, draggable.X);
+
+        touch.Up(1, new Point(85, 25));
+        Assert.Equal(1, releases);
+    }
+
+    [AvaloniaFact]
+    public void RightClickDoesNotStartDrag()
+    {
+        var (window, _, target) = Show();
+        var grabs = 0;
+        var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams { OnGrab = _ => grabs++ });
+
+        foreach (var button in new[] { MouseButton.Right, MouseButton.Middle })
+        {
+            window.MouseDown(new Point(25, 25), button);
+            window.MouseMove(new Point(75, 55));
+            Frames.Advance(16);
+            window.MouseUp(new Point(75, 55), button);
+
+            Assert.Equal(0, grabs);
+            Assert.Equal(0d, draggable.X);
+            Assert.Equal(0d, draggable.Y);
+        }
+    }
 }

@@ -217,14 +217,17 @@ public sealed class RippleTests : CompositorTestBase
         var host = new Border { Width = 60, Height = 40, Background = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left };
         Ripple.SetColor(host, Colors.Red);
         ShowWhite(host);
+        PrestoAvalonia.Initialized = false;
         isDesignMode.SetValue(null, true);
         try
         {
             Ripple.SetEnabled(host, true);
+            Assert.False(PrestoAvalonia.Initialized);
         }
         finally
         {
             isDesignMode.SetValue(null, false);
+            PrestoAvalonia.Initialized = true;
         }
 
         WindowOf(host).MouseDown(new Point(30, 20), MouseButton.Left);
@@ -233,6 +236,24 @@ public sealed class RippleTests : CompositorTestBase
         Assert.Null(Ripple.HandlerOf(host));
         Assert.Null(ElementComposition.GetElementChildVisual(host));
         Assert.Null(Extent(host, Colors.Red));
+    }
+
+    [AvaloniaFact]
+    public void RippleInitializesBridgeOnFirstUse()
+    {
+        PrestoAvalonia.Initialized = false;
+        try
+        {
+            Ripple.SetEnabled(new Border(), true);
+
+            Assert.True(PrestoAvalonia.Initialized);
+            Assert.IsType<AvaloniaFrameSource>(Presto.Engine.FrameSource);
+        }
+        finally
+        {
+            PrestoAvalonia.EnsureInitialized();
+            Presto.Engine.FrameSource = Frames;
+        }
     }
 
     /// <summary>Shows a white host with red ink at the top left of a white window, ticked once.</summary>

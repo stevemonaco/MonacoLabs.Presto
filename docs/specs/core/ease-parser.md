@@ -100,8 +100,8 @@ depends:
   - Tests: `EaseParserTests.StepsAndCubicBezierParseToTheirFactories`, `EaseParserTests.UnknownNamesAndCodeOnlyFormsThrow`
 - **CORE-EASEPARSER-034** — When the `steps` count is below 1 after truncation, `Parse` shall throw `FormatException`, so `TryParse` returns false (see Decisions).
   - Tests: `EaseParserTests.ParsedStepsBelowOneIsAFormatError`
-- **CORE-EASEPARSER-033** — `TryParse` shall return what `Parse` returns, or false with a null ease where `Parse` would throw `FormatException`.
-  - Tests: `EaseParserTests.UnknownNamesAndCodeOnlyFormsThrow`, `EaseParserTests.StepsAndCubicBezierParseToTheirFactories`
+- **CORE-EASEPARSER-033** — `TryParse` shall return what `Parse` returns, or false with a null ease where `Parse` would throw `FormatException` or `ArgumentException` (including `ArgumentOutOfRangeException`).
+  - Tests: `EaseParserTests.UnknownNamesAndCodeOnlyFormsThrow`, `EaseParserTests.StepsAndCubicBezierParseToTheirFactories`, `EaseParserTests.TryParseReturnsFalseForInvalidEaseArguments`
 - **CORE-EASEPARSER-035** — When the string is null, `Parse` and `TryParse` shall throw `ArgumentNullException`.
   - Tests: `EaseParserTests.NullEaseStringThrowsArgumentNull`
 
@@ -127,7 +127,7 @@ depends:
 - `""` and whitespace-only strings resolve to `Eases.None`.
 - Only the first letter is lowered: `"INOUTQUAD"` is unknown and throws.
 - `"in2)"` has no `(`, so it is an unknown name and throws; `"in(2))"` throws because `"2)"` is not a number.
-- `TryParse` catches `FormatException` only; a factory's `ArgumentOutOfRangeException` (028), as from `wiggle(0)`, still propagates.
+- `TryParse` catches `FormatException` and `ArgumentException` (including `ArgumentOutOfRangeException` from factories such as `wiggle(0)` or `ArgumentException` from `fromPath`), returning false with a null ease; a `null` input still throws `ArgumentNullException` (035).
 - `"in(1,)"` parses: the empty second token is never read.
 - `wiggle` accepts numeric type names that are defined values, so `"wiggle(4, 1)"` is `EaseInOut`.
 - `"wiggle(2.7)"` is `Wiggle(2)`; `"wiggle(0.5)"` truncates to 0 and throws `ArgumentOutOfRangeException`.
@@ -162,6 +162,7 @@ depends:
 - **Parsed random eases are seeded.** Parsed `rough` and `wiggle(n, random)` draw from `new Random(1)`, where code defaults to `Random.Shared`. Reason: the parser caches what it returns, so a string must always parse to the same curve.
 - **Ease strings fail loudly; steps and cubicBezier parse.** An unknown name, `irregular(…)` and `linear(…)` throw `FormatException`, the code-only two naming their `Eases` factory; `steps(n, fromStart)` and `cubicBezier(x1, y1, x2, y2)` parse to their factories; an empty string is `None`; `TryParse` serves callers that probe a string, as `ScrollObserver`'s `Sync` does to tell an ease from method names. Reason: in XAML a string is the only way to give an ease, so a typo or a removed form silently going linear could not be noticed, and a cubic Bézier or a stepped ease could not be written at all; both take a few plain numbers, while `irregular` is random and `linear` takes a list of stops. Rejected: upstream's silent `none`; throwing for all four removed forms.
 - **A parsed `steps(0)` is a `FormatException`.** A `steps` count below 1 after truncation, `steps(0.5)` and `steps(NaN)` included, throws `FormatException` rather than letting `Eases.Steps`' `ArgumentOutOfRangeException` through. Reason: the parser's contract is that a bad string throws `FormatException` and `TryParse` returns false.
+- **`TryParse` returns false for invalid factory arguments.** `TryParse` validates `null` before catching `FormatException` and `ArgumentException` (including `ArgumentOutOfRangeException`). Reason: callers probing arbitrary strings expect `TryParse` to return false for invalid ease arguments rather than crashing on factory validation, while keeping `ArgumentNullException` for `null` and leaving `Parse`'s thrown exceptions unchanged. Rejected: catching only `FormatException`, which let `wiggle(0)`, `rough(0)`, `expoScale(1, 1)` and invalid `fromPath(...)` escape `TryParse`.
 - **Missing trailing arguments take the factory defaults.** Reason: `"out"` and `"out(2)"` then mean what `Eases.Out()` and `Eases.Out(2)` do, so a string and the call it names agree.
 - **The ease parser cache is bounded.** Past 256 entries it is cleared before inserting. Reason: callers building strings from varying numbers grew it without limit; clear-on-full stays simple, lock-free and allocation-light. Rejected: an LRU, more state for a cache of cheap parses.
 - **Ease names are registered only while diagnostics are active.** See CORE-EASES.

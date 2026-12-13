@@ -66,8 +66,8 @@ Direct manipulation of one control: one pointer pans it, two pan, pinch-zoom and
   - Tests: `TransformableTests.AMouseDragPansOnceZoomedIn`
 - **BRIDGE-TRANSFORMABLE-009** — When a second pointer lands, or a single pointer lands while `Pan` is on and the transform is settling, `PanAtRest` is on, or `Scale` exceeds `MinScale`, the transformable shall grab: stop running animations, set `IsManipulating`, capture every tracked pointer to the trigger, reset velocity and invoke `OnGrab` once.
   - Tests: `TransformableTests.SpreadingTwoFingersDoublesTheScaleAndKeepsTheirMidpointFixed`, `TransformableTests.OnceZoomedInAOneFingerDragPansRatherThanSwipingAnEnclosingCarousel`
-- **BRIDGE-TRANSFORMABLE-010** — While `PanAtRest` is false and `Scale` is at `MinScale` with nothing settling, a single pointer's press and moves shall be neither handled nor captured, so ancestors receive them.
-  - Tests: `TransformableTests.AtRestAOneFingerDragIsLeftToAncestors`
+- **BRIDGE-TRANSFORMABLE-010** — While `PanAtRest` is false and `Scale` is at `MinScale` with nothing settling, a single pointer's press and moves shall be neither handled nor captured, so ancestors receive them; a mouse press at rest shall not be tracked (so releasing outside the trigger never locks out later panning or pinching), and a pending single touch or pen press shall be cleared if released or capture-lost anywhere in its `TopLevel` (including handled events).
+  - Tests: `TransformableTests.AtRestAOneFingerDragIsLeftToAncestors`, `TransformableTests.UncapturedMousePressAtRestDoesNotLockOutSubsequentPan`, `TransformableTests.UncapturedTouchReleasedOutsideTriggerDoesNotCausePhantomPinch`
 - **BRIDGE-TRANSFORMABLE-011** — When a pointer press or move is taken by the transformable, it shall mark the event handled and call `PreventGestureRecognition()`, so an ancestor's swipe recognizer (e.g. a `Carousel`) does not steal the capture.
   - Tests: `TransformableTests.OnceZoomedInAOneFingerDragPansRatherThanSwipingAnEnclosingCarousel`
 - **BRIDGE-TRANSFORMABLE-012** — When a pointer touches the target during a release or settle, the transformable shall stop it where it is, grab (even at `MinScale` with `PanAtRest` off) and not invoke `OnSettle` for the interrupted release.
@@ -164,8 +164,8 @@ Direct manipulation of one control: one pointer pans it, two pan, pinch-zoom and
   - Tests: `TransformableTests.RefreshClampsTheScaleAndTheTranslationAtOnceWhenNotSettling`
 - **BRIDGE-TRANSFORMABLE-049** — While settling, `Refresh` shall re-aim the pan's coast at the new bounds from its current value and velocity only when the planned rest point falls outside them.
   - Tests: `TransformableTests.RefreshDuringACoastReAimsItAtTheNewBounds`
-- **BRIDGE-TRANSFORMABLE-050** — `Disable` shall detach every handler from the trigger and drop the gesture in progress without a release, leaving the target where it is; `Enable` shall reattach them and be a no-op while enabled.
-  - Tests: `TransformableTests.DisableDropsTheGestureAndStopsListeningUntilEnabled`
+- **BRIDGE-TRANSFORMABLE-050** — `Disable` shall detach every handler from the trigger (and any pending `TopLevel` release watcher) and drop the gesture in progress without a release, leaving the target where it is; `Enable` shall reattach them, re-claim target ownership via `GestureOwners` when called after `Revert` (throwing `InvalidOperationException` if another gesture now owns the target), and be a no-op while enabled.
+  - Tests: `TransformableTests.DisableDropsTheGestureAndStopsListeningUntilEnabled`, `TransformableTests.EnableAfterRevertReclaimsOwnership`
 - **BRIDGE-TRANSFORMABLE-051** — `Revert` shall disable, revert the animatable so the transform returns to what it was before, and release the target's gesture ownership.
   - Tests: `TransformableTests.ADraggableAndATransformableCannotShareATargetUntilOneIsReverted`
 - **BRIDGE-TRANSFORMABLE-067** — Once reverted, the transformable shall count as released to the scope it registered with (CORE-SCOPE).
@@ -271,6 +271,7 @@ Direct manipulation of one control: one pointer pans it, two pan, pinch-zoom and
 - **Draggable reads engine time.** See BRIDGE-DRAGGABLE.
 - **Capture loss is a release.** Losing the last pointer's capture runs the full release (coast, `OnRelease`, `OnSettle`), not a drop. Reason: a `Draggable`'s does the same (BRIDGE-DRAGGABLE edge cases), and the target must still settle into its limits and bounds.
 - **A horizontal-only wheel is not a zoom.** Under a zooming mode a wheel with no vertical delta is left unhandled. Reason: zoom reads only `Delta.Y`, so handling it changed nothing while blocking an ancestor's horizontal scroll.
+- **`Transformable` only adds a pointer to `_pointers` when it captures it (or when a second touch arrives to start a pinch).** A mouse press at rest is returned before touching `_pointers`/`_count` because a mouse can never combine with a second pointer; a single uncaptured touch or pen press at rest stays pending only so a second touch can start a pinch, and subscribes to `PointerReleased` and `PointerCaptureLost` on the `TopLevel` (`handledEventsToo: true`) until captured (`Grab`), lifted (`Lift`) or dropped (`Drop`/`Disable`). Reason: an uncaptured pointer released outside the trigger never raises `PointerReleased` on the trigger, which otherwise left `_count == 1` stranded and permanently locked out panning or caused a phantom pinch on the next touch. Rejected: capturing the first pointer at rest, which would block ancestor `ScrollViewer` or `Carousel` drags.
 
 ## Non-goals
 

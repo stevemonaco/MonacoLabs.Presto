@@ -127,6 +127,31 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
     }
 
     [AvaloniaFact]
+    public void ClosingWindowWhileDevToolsIsOpenRestoresDiagnosticsAndEngineState()
+    {
+        Open();
+        var overlay = Overlay;
+        var timer = Presto.CreateTimer(new TimerParams { Duration = 1000 });
+        overlay.List.CaptureTraces.IsChecked = true;
+        overlay.Inspector.Refresh(timer, null);
+        overlay.Inspector.Speed.Text = "2";
+        overlay.Inspector.Speed.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+        Presto.Engine.Freeze();
+        Presto.Engine.TimeDilation = 0.25;
+        Assert.True(PrestoDevTools.IsOpen(_window));
+
+        _window.Close();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(PrestoDevTools.IsOpen(_window));
+        Assert.False(Presto.Engine.Diagnostics.Enabled);
+        Assert.False(Presto.Engine.Frozen);
+        Assert.Equal(1, Presto.Engine.TimeDilation);
+        Assert.False(PrestoDiagnostics.CaptureCreationTrace);
+        Assert.Equal(1, timer.Speed);
+    }
+
+    [AvaloniaFact]
     public void TheOverlayRespondsToInputWhileFrozen()
     {
         var bar = Open();
@@ -165,7 +190,20 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
         Assert.Equal(260, dock.Bounds.Height);
         Assert.Equal(500, dock.Bounds.Bottom);
 
-        var grip = Center(GripOf(Overlay), _window);
+        var gripControl = GripOf(Overlay);
+        var grip = Center(gripControl, _window);
+        var pointer = new Pointer(1, PointerType.Mouse, true);
+        gripControl.RaiseEvent(new PointerPressedEventArgs(
+            gripControl, pointer, _window, grip, 0,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
+            KeyModifiers.None));
+        Assert.Same(gripControl, pointer.Captured);
+        gripControl.RaiseEvent(new PointerReleasedEventArgs(
+            gripControl, pointer, _window, grip, 0,
+            new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased),
+            KeyModifiers.None, MouseButton.Left));
+        Assert.Null(pointer.Captured);
+
         _window.MouseDown(grip, MouseButton.Left);
         Drag(grip.X, 100);
         Assert.Equal(400, dock.Bounds.Height);

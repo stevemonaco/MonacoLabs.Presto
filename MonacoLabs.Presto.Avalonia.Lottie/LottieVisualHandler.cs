@@ -61,9 +61,9 @@ internal sealed class LottieVisualHandler : CompositionCustomVisualHandler, IFra
     {
         if (_engine is not { } engine || _onFrame is not { } onFrame) return;
         using (engine.MakeCurrent()) onFrame();
+        Invalidate();
         // The engine stops its own frame source once it runs out of children, which is the signal to let the render loop sleep.
         if (_onFrame is null) return;
-        Invalidate();
         RegisterForNextAnimationFrameUpdate();
     }
 
@@ -106,6 +106,8 @@ internal sealed class LottieVisualHandler : CompositionCustomVisualHandler, IFra
         _player?.Dispose();
         _player = null;
         LottieDrawOperation.DisposeLayerPaint(_layerPaint);
+        _layerPaint = null;
+        _scene = null;
     }
 
     internal sealed record SceneMessage(LottieComposition? Composition, double Frame, Rect Placed, Rect Bounds, ImageEffect Effect);

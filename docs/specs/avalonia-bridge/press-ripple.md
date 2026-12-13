@@ -17,6 +17,7 @@ tests:
   - RipplePageTests
 upstream: []
 depends:
+  - BRIDGE-INIT
   - BRIDGE-TOKENS
   - BRIDGE-REDUCED
   - CORE-REDUCED
@@ -41,6 +42,8 @@ depends:
   - Tests: `RippleTests.DisablingOrDetachingRemovesTheInk`
 - **BRIDGE-RIPPLE-004** (inherited) — In design mode, `Ripple.Enabled` shall have no effect.
   - Tests: `RippleTests.EnabledHasNoEffectInDesignMode`
+- **BRIDGE-RIPPLE-032** — When `Ripple.Enabled` becomes true outside design mode, `Ripple` shall ensure the bridge is initialized (`PrestoAvalonia.EnsureInitialized`, BRIDGE-INIT) before attaching its tracker.
+  - Tests: `RippleTests.RippleInitializesBridgeOnFirstUse`, `RippleTests.EnabledHasNoEffectInDesignMode`
 
 ### Pressing
 
@@ -150,6 +153,7 @@ depends:
 - **Switches, color, geometry and timing.** An explicit `Ripple.Enabled` (default false) turns ripples on and `Ripple.Color` overrides a theme-accent default (`SystemAccentColor`, `SystemAccentColorLight2` on dark, looked up per press; ink at 24 % alpha, state layer at Material 3's 8/10/10 %). Bounded ink grows from the fixed press point to the farthest corner, unbounded ink from the center to half the diagonal with only ancestor clips; growth takes `Medium` and `Ease`, the release fade `Short`, linear. Reason: `Enabled` lets a style turn ripples on without picking a color, the lighter shade reads on dark surfaces, and the per-press lookup applies a theme switch on the next press.
 - **Input sees handled events; touch in a scroller waits for the tap timeout; the reduced form only tints.** Pointer and key events are handled with `handledEventsToo`, Enter and Space ripple from the center, leaving the host or losing capture cancels, and a touch press inside a `ScrollViewer` waits 100 ms before showing ink (mouse and pen never wait). Under reduced motion there is no ink, the pressed tint shows at once and the state layer changes without fading. Reason: `Button` marks its presses handled; 100 ms is Android's (and Compose's) tap timeout, so a fling does not ripple, and a touch scroll takes the capture from the pressed child.
 - **The signal is an event on `Engine`, not on `PrestoDefaults`.** See CORE-REDUCED.
+- **`Ripple.Enabled` self-initializes the bridge.** When `HandleEnabledChanged` enables a tracker outside design mode, it calls `PrestoAvalonia.EnsureInitialized()`. Reason: `Ripple` schedules its scroller touch tap timeout through `Presto.CreateTimer` and reads reduced motion from `Engine.Current`, so enabling `Ripple.Enabled` before `UsePresto()` otherwise lacks the bridge frame source and hooks.
 
 ## Non-goals
 

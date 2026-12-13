@@ -56,7 +56,7 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
 
 - **LOTTIE-PLAYBACK-001** (inherited) — The composition shall read `Width`, `Height`, `FrameRate`, `InPoint` and `OutPoint` from the top-level `w`, `h`, `fr`, `ip` and `op`, and report `Size` as `Width` by `Height` and `Duration` as `(OutPoint - InPoint) / FrameRate * 1000` milliseconds.
   - Tests: `LottieCompositionTests.MetadataComesFromTheTopLevelFields`
-- **LOTTIE-PLAYBACK-002** — When the input is not JSON, Skottie cannot build an animation from it, any of `w`, `h`, `fr`, `ip`, `op` is missing or not a number, or `fr` is not above 0, the factory shall throw `FormatException`, so `Duration` is always finite.
+- **LOTTIE-PLAYBACK-002** — When the input is not JSON, Skottie cannot build an animation from it, any of `w`, `h`, `fr`, `ip`, `op` is missing or not a number, any of `w`, `h` or `fr` is not above 0, or `op` is below `ip`, the factory shall throw `FormatException`, so `Size` is positive and `Duration` is always finite and non-negative.
   - Tests: `LottieCompositionTests.InvalidInputThrowsFormatException`
 - **LOTTIE-PLAYBACK-003** (inherited) — When `FromStream` reads JSON that starts with a UTF-8 byte order mark, the composition shall drop the mark before parsing.
   - Tests: `LottieCompositionTests.LoadsAFileUriOrPathWithAByteOrderMark`
@@ -190,10 +190,12 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
   - Tests: `LottieRenderThreadTests.WritingFrameSeeksAndStopsPlayback`
 - **LOTTIE-PLAYBACK-054** (inherited) — When `RenderThread` turns off, the view shall remove the visual and return to drawing its own `Frame`.
   - Tests: `LottieRenderThreadTests.TogglingOffReturnsToFrameDrivenDrawing`
-- **LOTTIE-PLAYBACK-055** (inherited) — When the view is detached, the render-thread visual shall pause its engine and release its player.
+- **LOTTIE-PLAYBACK-055** (inherited) — When the view is detached, the render-thread visual shall pause its engine, release its player and layer paint, and clear its cached scene and paint references so subsequent renders or scenes cannot touch disposed state.
   - Tests: `LottieRenderThreadTests.DetachingReleasesTheRenderThreadPlayer`
 - **LOTTIE-PLAYBACK-056** (inherited) — When the visual's engine runs out of children, it shall stop requesting render-thread animation frames.
   - Tests: untested
+- **LOTTIE-PLAYBACK-072** — When non-looping render-thread playback completes on its final tick, the visual shall invalidate and draw the final frame before stopping animation frame requests.
+  - Tests: `LottieRenderThreadTests.NonLoopingRenderThreadPlaybackRendersItsFinalFrame`
 - **LOTTIE-PLAYBACK-068** (inherited) — Any change of `Frame`, `Progress` or `Composition` shall drop the kept play request, even one made while detached or with `RenderThread` off that has not started; detaching shall not drop it.
   - Tests: `LottieRenderThreadTests.WritingFrameProgressOrCompositionDropsARequestNotYetStarted`, `LottieRenderThreadTests.TheKeptRequestStartsWhenRenderThreadTurnsOnAndAgainOnReattach`
 

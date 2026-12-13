@@ -969,4 +969,68 @@ public sealed class TransformableTests : BridgeTestBase
 
         Assert.Equal(60, transformable.Rotation, 3);
     }
+
+    [AvaloniaFact]
+    public void UncapturedMousePressAtRestDoesNotLockOutSubsequentPan()
+    {
+        var target = Box();
+        var parent = new Panel { Background = Brushes.Transparent, Children = { target } };
+        var window = Show(parent);
+        var transformable = target.CreateTransformable(s_free);
+
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        window.MouseUp(new Point(150, 150), MouseButton.Left);
+        Assert.False(transformable.IsManipulating);
+
+        // Press at a distinct point (> DoubleClickSize away) so Avalonia does not treat it as a double-tap.
+        transformable.Animate.Set("Scale", 2, 0);
+        window.MouseDown(new Point(10, 10), MouseButton.Left);
+        window.MouseMove(new Point(30, 20));
+        window.MouseUp(new Point(30, 20), MouseButton.Left);
+        Assert.Equal(20, transformable.X, 3);
+        Assert.Equal(10, transformable.Y, 3);
+    }
+
+    [AvaloniaFact]
+    public void UncapturedTouchReleasedOutsideTriggerDoesNotCausePhantomPinch()
+    {
+        var target = Box();
+        var parent = new Panel { Background = Brushes.Transparent, Children = { target } };
+        parent.PointerReleased += (_, e) => e.Handled = true;
+        var window = Show(parent);
+        var transformable = target.CreateTransformable(s_free);
+        var touch = new Touch(window);
+
+        Assert.False(touch.Down(1, new Point(25, 25)).Handled);
+        touch.Up(1, new Point(150, 150));
+
+        var next = touch.Down(2, new Point(30, 25));
+        touch.Move(2, new Point(45, 25));
+
+        Assert.False(next.Handled);
+        Assert.False(transformable.IsManipulating);
+        Assert.Equal(1, transformable.Scale, 3);
+        Assert.Equal(0, transformable.X, 3);
+        touch.Up(2, new Point(45, 25));
+    }
+
+    [AvaloniaFact]
+    public void EnableAfterRevertReclaimsOwnership()
+    {
+        var (_, _, target) = Scene();
+        var transformable = target.CreateTransformable(s_free);
+        transformable.Revert();
+
+        var draggable = PrestoAvalonia.CreateDraggable(target);
+        var error = Assert.Throws<InvalidOperationException>(() => transformable.Enable());
+        Assert.Contains(nameof(Draggable), error.Message);
+        Assert.Contains(nameof(Transformable), error.Message);
+
+        draggable.Revert();
+        transformable.Enable();
+        Assert.Throws<InvalidOperationException>(() => PrestoAvalonia.CreateDraggable(target));
+
+        transformable.Revert();
+        PrestoAvalonia.CreateDraggable(target).Revert();
+    }
 }

@@ -670,8 +670,14 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget
             return;
         }
         Zone = zone;
-        _parameters.OnDrop?.Invoke(this);
-        MoveZone(null);
+        try
+        {
+            _parameters.OnDrop?.Invoke(this);
+        }
+        finally
+        {
+            MoveZone(null);
+        }
     }
 
     private void HandleSizeChanged(object? sender, SizeChangedEventArgs e) => _resizeTicker.Restart();
@@ -689,6 +695,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget
     private void HandlePressed(object? sender, PointerPressedEventArgs e)
     {
         if (_grabbed) return;
+        if (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(null).Properties.IsLeftButtonPressed) return;
         e.Handled = true;
         _pointer = e.Pointer;
         e.Pointer.Capture(_trigger);
@@ -736,9 +743,15 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget
         _parameters.OnDrag?.Invoke(this);
     }
 
-    private void HandleReleased(object? sender, PointerReleasedEventArgs e) => Release();
+    private void HandleReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (ReferenceEquals(e.Pointer, _pointer)) Release();
+    }
 
-    private void HandleCaptureLost(object? sender, PointerCaptureLostEventArgs e) => Release();
+    private void HandleCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (ReferenceEquals(e.Pointer, _pointer)) Release();
+    }
 
     private void HandleKeyDown(object? sender, KeyEventArgs e)
     {

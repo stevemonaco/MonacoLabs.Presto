@@ -106,6 +106,8 @@ depends:
   - Tests: `GesturesPageTests.AFlickUpCoastsTheSheetOpenPastItsStopAndBouncesBackOntoIt`
 - **BRIDGE-SHEET-023** (inherited) — When a release follows an actual drag, the sheet shall mark the release handled; a press that never became a drag shall leave the release unhandled.
   - Tests: `SheetTests.AReleaseIsHandledOnlyAfterADrag`
+- **BRIDGE-SHEET-049** — While the sheet has no resolved stops (before its first arrange, or after `Detents` or `Edge` clears them before the next arrange), pointer drags shall be ignored without throwing.
+  - Tests: `SheetTests.SheetDragBeforeArrangeDoesNotThrow`
 
 ### Edge swipe and drawer
 
@@ -126,8 +128,8 @@ depends:
   - Tests: `SheetPresentationTests.ClosingTheFlyoutClosesTheSheetAndReturnsTheContentToThePanel`, `SheetPresentationTests.APopoverCloseOnTheFlyoutPlaysWithTheContentBeforeItReturns`
 - **BRIDGE-SHEET-043** — Setting `IsOpen` false on an anchored open sheet shall hide its flyout, so a `Popover.Close` on it plays; set true again before the flyout has closed, the sheet shall show the flyout again once it has.
   - Tests: `SheetPresentationTests.ClosingTheFlyoutClosesTheSheetAndReturnsTheContentToThePanel`, `SheetPresentationTests.APopoverCloseOnTheFlyoutPlaysWithTheContentBeforeItReturns`, `SheetPresentationTests.ReopenedWhileItsFlyoutClosesItShowsTheFlyoutAgainOnceClosed`
-- **BRIDGE-SHEET-044** — When `Presentation` or `Anchor` changes while the sheet is open, the sheet shall stay open: to anchored, its panel shall hide at once, `DetentIndex` become 1 and its flyout open; to the edge, its flyout shall close and, once it has closed, the panel land open on `DetentIndex`'s detent at once.
-  - Tests: `SheetPresentationTests.AnOpenSheetMovesBetweenItsEdgeAndItsFlyoutWhenThePresentationFlips`
+- **BRIDGE-SHEET-044** — When `Presentation` or `Anchor` changes while the sheet is open, the sheet shall stay open: to anchored, its panel shall hide at once, `DetentIndex` become 1 and its flyout open; to another visible `Anchor` while already anchored, its flyout shall close and reopen at the new anchor once closed; to the edge, its flyout shall close and, once it has closed, the panel land open on `DetentIndex`'s detent at once.
+  - Tests: `SheetPresentationTests.AnOpenSheetMovesBetweenItsEdgeAndItsFlyoutWhenThePresentationFlips`, `SheetPresentationTests.ChangingSheetAnchorWhileOpenMovesFlyout`
 - **BRIDGE-SHEET-045** — While `Presentation` is `Anchored` and `Anchor` is null or not effectively visible, the sheet shall open at its edge; when the anchor of an open anchored sheet stops being effectively visible, its flyout shall close and the sheet land open at its edge.
   - Tests: `SheetPresentationTests.WithoutAVisibleAnchorItOpensAtItsEdge`, `SheetPresentationTests.AStyleHidingTheAnchorWhileOpenMovesTheSheetToItsEdge`
 - **BRIDGE-SHEET-046** — While its content is in its flyout, the sheet shall not take Escape or back through `Dismissal`: as the newest open overlay it lets both pass, closing no earlier overlay, and its flyout's own dismissal closes it.
@@ -178,6 +180,7 @@ depends:
 - An anchored sheet with a single detent stays closed, as at an edge (BRIDGE-SHEET-038; `SheetPresentationTests.AnAnchoredSheetWithASingleDetentStaysClosed`).
 - A style that hides `Anchor` while the anchored flyout is open: Avalonia leaves a flyout open at a hidden target, so the sheet closes it and lands open at its edge (BRIDGE-SHEET-045).
 - A sheet flipped back to anchored while its flyout is still closing waits for `Closed`, then shows it again.
+- A drag starting while `_stops` is empty (before first arrange, or after `Detents`/`Edge` changed before the next arrange) is ignored without throwing (BRIDGE-SHEET-049).
 
 ## Threading and lifetime
 
@@ -213,6 +216,8 @@ depends:
 - **`Sheet.Flyout` is a `Flyout`, not any `PopupFlyoutBase`.** Reason: the sheet moves its content into the flyout's `Content`, which only `Flyout` has. Rejected: `PopupFlyoutBase`, whose subtypes build their presenter differently.
 - **`TimeConstant` on `Sheet`, not a duration.** The settle's speed is set by a `TimeConstant` styled property. Reason: the settle is inertia, so its knob is the inertia's time constant, which keeps the fling physics: a shorter one settles sooner while a fast fling still projects from its release velocity. Rejected: a `Duration`; a shared `Inertia` property, which would expose the internal `ModifyTarget` and bounds.
 - **Detaching an open anchored sheet closes its flyout and releases its handlers immediately.** `OnDetachedFromVisualTree` drops any active drag, unsubscribes `Flyout.Closed` and the anchor's visibility handler, returns `Content` to the panel, and calls `Flyout.Hide()`. Reason: a detached `Sheet` whose `Anchor` or `Flyout` stays alive in the window would otherwise stay rooted by those handlers and leave an orphaned flyout open. Rejected: waiting for `Flyout.Closed` after detach (leaves handlers attached to `Anchor` and `Flyout`).
+- **Changing `Anchor` while open hides the flyout and reopens it on `Closed` at the new anchor.** `Present` hides `_held` whenever `!ReferenceEquals(Anchor, _heldAt)`, and `HandleFlyoutClosed` keeps `IsOpen` true and posts reopening to the UI dispatcher so it runs right after `Hide()` finishes. Reason: Avalonia's `Flyout.ShowAt` returns early while the flyout is still open or closing, and Avalonia clears `Flyout.Target` after raising `Closed`, so synchronous reopening inside `Closed` leaves `Target` null; hiding first also preserves `Popover.Close` before showing at the new target. Rejected: leaving the flyout on the old anchor; calling `ShowAt` synchronously inside `Closed`.
+- **Drags with empty resolved stops are ignored.** `TakesFromScroller` and `Won` guard `_stops.Length == 0`. Reason: `_stops` is empty before the first `ArrangeOverride` and after `Detents` or `Edge` clears it ahead of the next layout pass, so indexing `_stops[0]` or `_stops[^1]` would throw `IndexOutOfRangeException`. Rejected: synthesizing fake stops before arrange.
 
 ## Non-goals
 

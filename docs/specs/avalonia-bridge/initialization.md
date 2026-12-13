@@ -24,6 +24,9 @@ tests:
   - InertiaWakeTests
   - AnimationBuilderBridgeTests
   - CodecTests
+  - FollowTests
+  - SelectionIndicatorTests
+  - RippleTests
   - WhenDetachedTests
 upstream:
   - src/engine/engine.js
@@ -58,8 +61,8 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
   - Tests: `LifetimeHiddenTests.MinimizingTheOnlyWindowPausesAndRestoringResumesAtTheSameProgress`
 - **BRIDGE-INIT-006** — The first call shall set the engine's internal timer-created hook to the detach tracker, replacing any hook set before, so `WhenDetached` applies to animations created afterwards (BRIDGE-HELPERS).
   - Tests: `WhenDetachedTests.ADetachedLoopPausesAndTheEngineIdles`
-- **BRIDGE-INIT-007** — The bridge shall call `EnsureInitialized` itself from the `AvaloniaAnimationParams` and `AvaloniaAnimatableParams` constructors, every `AnimateExtensions` entry point, every `PropertyBuilderExtensions` method and the `PrestoAvalonia` factories, so no explicit setup is needed.
-  - Tests: `AnimationBuilderBridgeTests.AnimatingAControlWithACoreOnlyBuilderInstallsTheBridge`
+- **BRIDGE-INIT-007** — The bridge shall call `EnsureInitialized` itself from the `AvaloniaAnimationParams` and `AvaloniaAnimatableParams` constructors, every `AnimateExtensions` entry point, every `PropertyBuilderExtensions` method, the `PrestoAvalonia` factories, the `Follow` / `FollowExtension` entry points (`Follow.Bind`, `Follow.*` attached shorthands, `FollowExtension.ProvideValue`, and `Follower`), and attaching a `Selection` indicator or enabling `Ripple` outside design mode, so no explicit setup is needed.
+  - Tests: `AnimationBuilderBridgeTests.AnimatingAControlWithACoreOnlyBuilderInstallsTheBridge`, `FollowTests.FollowBindInitializesBridgeBeforeUsePresto`, `SelectionIndicatorTests.SelectionInitializesBridgeOnFirstUse`, `RippleTests.RippleInitializesBridgeOnFirstUse`
 - **BRIDGE-INIT-008** (inherited) — `EnsureInitialized` shall configure only `Presto.Engine`; an `Engine` constructed by the application keeps the frame source it was given.
   - Tests: `PrestoAvaloniaTests.EnsureInitializedLeavesAnApplicationsOwnEngineOnItsFrameSource`
 - **BRIDGE-INIT-009** — `UsePresto` shall register an `AfterSetup` callback that calls `EnsureInitialized`, and return the same `AppBuilder` for chaining.
