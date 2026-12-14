@@ -37,6 +37,19 @@ if (queryPermission)
 window.addEventListener('error', e => onUnhandledError(e.error ?? e.message));
 window.addEventListener('unhandledrejection', e => onUnhandledError(e.reason));
 
+// Avalonia asks for these attributes too, and draws with its software renderer when both contexts are refused.
+function hasWebGL() {
+    const canvas = document.createElement('canvas');
+    const attributes = { failIfMajorPerformanceCaveat: true };
+    try { return Boolean(canvas.getContext('webgl2', attributes) ?? canvas.getContext('webgl', attributes)); }
+    catch { return false; }
+}
+
+const softwareRendering = !hasWebGL();
+const renderNotice = document.querySelector('.render-notice');
+renderNotice.hidden = !softwareRendering;
+renderNotice.querySelector('button').addEventListener('click', () => renderNotice.hidden = true);
+
 const rootStyle = document.documentElement.style;
 let shownFraction = 0;
 
@@ -140,4 +153,4 @@ document.addEventListener('visibilitychange', () => {
         exports.Tempo.Browser.Program.Flush();
 });
 
-await dotnetRuntime.runMain(config.mainAssemblyName, [globalThis.location.href]);
+await dotnetRuntime.runMain(config.mainAssemblyName, softwareRendering ? [globalThis.location.href, '--software-rendering'] : [globalThis.location.href]);

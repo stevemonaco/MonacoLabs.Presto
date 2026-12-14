@@ -221,7 +221,6 @@
         <Setter Property="Background" Value="#991A1C22" />
         <Setter Property="BorderBrush" Value="{DynamicResource TempoGlassEdge}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="BoxShadow" Value="0 12 32 0 #59000000" />
         <Setter Property="CornerRadius" Value="14" />
         <Setter Property="Padding" Value="16" />
     </Style>

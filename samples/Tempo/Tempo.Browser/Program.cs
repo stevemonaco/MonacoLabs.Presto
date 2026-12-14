@@ -10,6 +10,7 @@ internal sealed partial class Program
     private static Task Main(string[] args)
     {
         App.Storage = new BrowserTempoStorage();
+        App.Launch = new LaunchOptions(SoftwareRendering: args.Contains("--software-rendering"));
         return BuildAvaloniaApp()
             .WithInterFont()
             .StartBrowserAppAsync("out");

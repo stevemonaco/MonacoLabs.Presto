@@ -127,17 +127,28 @@ public partial class ShellView : UserControl
     private void Drift()
     {
         _drift?.Revert();
-        _drift = PrestoAvalonia.AnimateOnCompositor(Blobs.Children, TempoMotion.BlobDrift);
+        _drift = App.Launch.SoftwareRendering ? null : PrestoAvalonia.AnimateOnCompositor(Blobs.Children, TempoMotion.BlobDrift);
     }
 
     // Code-only: a proximity value has no XAML spelling. The scope reverts with the blobs, stopping the values.
     private void Swell()
     {
         _swell?.Revert();
+        var blobs = Blobs.Children.Select(slot => ((Panel)slot).Children[0]);
+        // Any backdrop motion repaints most of the window, more than a software renderer can do each frame.
+        if (App.Launch.SoftwareRendering)
+        {
+            foreach (var blob in blobs)
+            {
+                Magnetic.SetEnabled(blob, false);
+                blob.Opacity = TempoMotion.BlobGlow(0);
+            }
+            return;
+        }
         _swell = PrestoAvalonia.CreateScope(Blobs);
         _swell.Execute(_ =>
         {
-            foreach (var blob in Blobs.Children.Select(slot => ((Panel)slot).Children[0]))
+            foreach (var blob in blobs)
             {
                 var near = PrestoAvalonia.PointerProximityValue(blob, TempoMotion.BlobReach, fromCenter: true)
                     .Map(p => Presto.Defaults.ReducedMotion ? 0 : p)

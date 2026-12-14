@@ -4,7 +4,8 @@ using Avalonia;
 namespace Tempo;
 
 /// <summary>Command-line options that start Tempo in a known state.</summary>
-public sealed record LaunchOptions(bool SkipIntro = false, Size? Size = null)
+/// <param name="SoftwareRendering">Set by the Browser head when the page has no WebGL, never parsed: the backdrop then holds still.</param>
+public sealed record LaunchOptions(bool SkipIntro = false, Size? Size = null, bool SoftwareRendering = false)
 {
     public static string Usage =>
         """

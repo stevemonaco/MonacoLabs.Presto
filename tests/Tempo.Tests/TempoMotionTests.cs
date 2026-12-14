@@ -152,6 +152,34 @@ public sealed class TempoMotionTests : TempoTestBase
         await vm.FlushAsync();
     }
 
+    [AvaloniaFact]
+    public async Task TheBackdropBlobsHoldStillAtRestUnderTheSoftwareRenderer()
+    {
+        App.Launch = new LaunchOptions(SoftwareRendering: true);
+        try
+        {
+            var (window, vm) = await ShowAsync(reduced: false);
+            var blobs = window.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("blob")).ToList();
+
+            window.MouseMove(new Point(200, 200));
+            TestFrames.Tick(150);
+
+            Assert.Equal(4, blobs.Count);
+            Assert.All(blobs, blob =>
+            {
+                Assert.Equal(0, Convert.ToDouble(Presto.Get(blob, "X", withUnit: false)));
+                Assert.Equal(1, Convert.ToDouble(Presto.Get(blob, "Scale", withUnit: false)));
+                Assert.Equal(TempoMotion.BlobGlow(0), blob.Opacity);
+            });
+            window.Close();
+            await vm.FlushAsync();
+        }
+        finally
+        {
+            App.Launch = new LaunchOptions();
+        }
+    }
+
     private static Color Color(IBrush? brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
 
     private static IEnumerable<(Type Target, MotionStates States)> StyleStates(IEnumerable<IStyle> styles) => styles.SelectMany(style => style switch
