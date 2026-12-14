@@ -29,7 +29,7 @@ internal sealed class ScrubTrack : Control
     private Timer? _root;
     private IBrush? _labelBrush;
     private int _drawn;
-    private bool _scrubbing;
+    private Timer? _scrubbed;
 
     static ScrubTrack() => AffectsRender<ScrubTrack>(TextElement.ForegroundProperty);
 
@@ -75,17 +75,17 @@ internal sealed class ScrubTrack : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (_root is null || !_owner.BeginScrub()) return;
-        _scrubbing = true;
+        if (_root is not { } root || !_owner.BeginScrub()) return;
+        _scrubbed = root;
         e.Pointer.Capture(this);
-        _owner.ScrubTo(TimeAt(e.GetPosition(this).X));
+        _owner.ScrubTo(TimeAt(root, e.GetPosition(this).X));
         e.Handled = true;
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (_scrubbing) _owner.ScrubTo(TimeAt(e.GetPosition(this).X));
+        if (_scrubbed is { } root) _owner.ScrubTo(TimeAt(root, e.GetPosition(this).X));
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -97,8 +97,8 @@ internal sealed class ScrubTrack : Control
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
-        if (!_scrubbing) return;
-        _scrubbing = false;
+        if (_scrubbed is null) return;
+        _scrubbed = null;
         _owner.EndScrub();
     }
 
@@ -191,9 +191,9 @@ internal sealed class ScrubTrack : Control
         return (root.CurrentIteration == 0 ? -root.Delay : iteration, iteration + root.IterationDuration);
     }
 
-    private double TimeAt(double x)
+    private double TimeAt(Timer root, double x)
     {
-        var (start, end) = Window(_root!);
+        var (start, end) = Window(root);
         if (Bounds.Width <= 0) return start;
         return start + (Math.Clamp(x / Bounds.Width, 0, 1) * (end - start));
     }

@@ -17,8 +17,9 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     private readonly bool _derived;
     private Spring? _spring;
     private VelocityTracker? _tracker;
-    private MotionValue? _velocityOf;
+    private List<MotionValue>? _velocities;
     private MotionValue? _velocityOwner;
+    private Scope? _velocityScope;
     private Action<MotionValue>? _changed;
     private Action? _onSettled;
     private double _value;
@@ -301,14 +302,22 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     }
 
     /// <summary>A value carrying this one's <see cref="Velocity"/>, updated every frame while it is non-zero.</summary>
+    /// <remarks>Calls made in the same <see cref="Scope"/>, or all those made outside any, share one value, so a scope's revert disposes only its own.</remarks>
     public MotionValue VelocityOf()
     {
-        if (_velocityOf != null) return _velocityOf;
         if (_disposed) return new(_engine, [], 0) { _disposed = true };
+        var scope = _engine.CurrentScope;
+        if (_velocities != null)
+        {
+            foreach (var shared in _velocities)
+            {
+                if (shared._velocityScope == scope) return shared;
+            }
+        }
         if (_tracker == null) Track();
-        var velocity = new MotionValue(_engine, [], _tracker!.Velocity / Globals.TimeScale) { _velocityOwner = this };
-        _velocityOf = velocity;
-        _engine.CurrentScope?.Register(velocity);
+        var velocity = new MotionValue(_engine, [], _tracker!.Velocity / Globals.TimeScale) { _velocityOwner = this, _velocityScope = scope };
+        (_velocities ??= []).Add(velocity);
+        scope?.Register(velocity);
         return velocity;
     }
 
@@ -327,14 +336,15 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
         _lagTimes = null;
         _lagValues = null;
         _tracker = null;
-        _velocityOf = null;
+        _velocities = null;
         if (wasObserved) Detach();
         if (_velocityOwner is { } owner)
         {
             _velocityOwner = null;
-            if (ReferenceEquals(owner._velocityOf, this))
+            _velocityScope = null;
+            if (owner._velocities is { } velocities && velocities.Remove(this) && velocities.Count == 0)
             {
-                owner._velocityOf = null;
+                owner._velocities = null;
                 if (!owner._velocityTracked)
                 {
                     owner._tracker = null;
@@ -532,7 +542,11 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     {
         var value = Value;
         if (_tracker!.AddDisplacement(value - _sampledValue, now)) _sampledValue = value;
-        _velocityOf?.Assign(_tracker.Velocity / Globals.TimeScale);
+        if (_velocities is { } velocities)
+        {
+            var velocity = _tracker.Velocity / Globals.TimeScale;
+            for (var i = 0; i < velocities.Count; i++) velocities[i].Assign(velocity);
+        }
         return _tracker.Velocity != 0 || value != _sampledValue;
     }
 

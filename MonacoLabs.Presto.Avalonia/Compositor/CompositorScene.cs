@@ -101,13 +101,9 @@ public abstract class CompositorScene
         Scope = scope;
     }
 
-    internal bool IsHeldBy(CompositorSceneHandler handler) => _handler == handler;
+    internal CompositorSceneHandler? Holder => _handler;
 
-    // Another canvas may already have attached the scene to its own handler.
-    internal void Detach(CompositorSceneHandler handler)
-    {
-        if (_handler == handler) _handler = null;
-    }
+    internal void Detach() => _handler = null;
 
     internal void RaiseAttached() => OnAttached();
 

@@ -500,6 +500,40 @@ public sealed class MotionValueDynamicsTests : EngineTestBase
         GC.KeepAlive(source);
     }
 
+    [Fact]
+    public void AScopeRevertLeavesTheVelocityValueOfAnotherConsumerRunning()
+    {
+        var source = Presto.CreateMotionValue();
+        var scope = Presto.CreateScope();
+        var (scoped, scopedAgain) = scope.Execute(_ => (source.VelocityOf(), source.VelocityOf()));
+        var outside = source.VelocityOf();
+        var (raisedInScope, raisedOutside) = (0, 0);
+        scoped.Changed += _ => raisedInScope++;
+        outside.Changed += _ => raisedOutside++;
+        Assert.Same(scoped, scopedAgain);
+        Assert.Same(outside, source.VelocityOf());
+        Assert.NotSame(scoped, outside);
+
+        source.Set(100);
+        Frames.Advance(32, 16);
+        Assert.Equal(outside.Value, scoped.Value);
+        Assert.NotEqual(0, outside.Value);
+        Assert.True(raisedInScope > 0 && raisedOutside > 0);
+
+        scope.Revert();
+        (raisedInScope, raisedOutside) = (0, 0);
+        source.Set(300);
+        Frames.Advance(32, 16);
+
+        Assert.Equal(0, raisedInScope);
+        Assert.True(raisedOutside > 0, "the value held outside the scope stopped");
+        Assert.NotEqual(0, outside.Value);
+
+        outside.Dispose();
+        Frames.Advance(200, 16);
+        Assert.False(source.IsAnimating);
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private WeakReference[] CreateAndDisposeFollowers(MotionValue source, Action onRaisedAfterDispose)
     {

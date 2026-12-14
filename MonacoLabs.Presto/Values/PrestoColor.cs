@@ -25,16 +25,17 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
     [GeneratedRegex(@"^hsla\(\s*(-?\d+|-?\d*\.\d+)\s*,\s*(-?\d+|-?\d*\.\d+)%\s*,\s*(-?\d+|-?\d*\.\d+)%\s*,\s*(-?\d+|-?\d*\.\d+)\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
     private static partial Regex HslaExec();
 
-    internal static bool IsHex(string s) => HexTest().IsMatch(s);
+    internal static bool IsHex(ReadOnlySpan<char> s) => HexTest().IsMatch(s);
 
     /// <summary>Parses a color string.</summary>
     /// <exception cref="FormatException"><paramref name="s"/> is not one of the forms <see cref="TryParse"/> recognizes.</exception>
     public static PrestoColor Parse(string s) =>
         TryParse(s, out var color) ? color : throw new FormatException($"'{s}' is not a hex, rgb() or hsl() color.");
 
-    /// <summary>Parses a color string, returning false for anything that is not one of the recognized hex, <c>rgb</c> or <c>hsl</c> forms.</summary>
+    /// <summary>Parses a color string, returning false for anything that is not one of the recognized hex, <c>rgb</c> or <c>hsl</c> forms; whitespace around the color is ignored.</summary>
     public static bool TryParse(string s, out PrestoColor color)
     {
+        s = s.Trim();
         if (s.StartsWith("rgb", StringComparison.OrdinalIgnoreCase)) return TryParseRgb(s, out color);
         if (IsHex(s))
         {

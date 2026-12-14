@@ -95,4 +95,35 @@ public sealed class LottieCompositionTests
         second.Render(canvas, 5, new SKRect(0, 0, 12, 8));
         Assert.Equal(2, composition.Builds);
     }
+
+    [Fact]
+    public void AValidatingAnimationNoPlayerTookIsReleasedAndTheFirstPlayerBuildsItsOwn()
+    {
+        var composition = LottieComposition.FromJson(Json());
+        Assert.True(composition.HoldsAnimation);
+
+        composition.ReleaseUnclaimed();
+        composition.ReleaseUnclaimed();
+        Assert.False(composition.HoldsAnimation);
+
+        using var bitmap = new SKBitmap(12, 8);
+        using var canvas = new SKCanvas(bitmap);
+        using var player = new LottiePlayerHandle(composition);
+        player.Render(canvas, 5, new SKRect(0, 0, 12, 8));
+        Assert.Equal(2, composition.Builds);
+    }
+
+    [Fact]
+    public async Task AnUnclaimedValidatingAnimationIsReleasedOnItsOwn()
+    {
+        var composition = LottieComposition.FromJson(Json());
+
+        var deadline = LottieComposition.UnclaimedLifetime + TimeSpan.FromSeconds(10);
+        for (var waited = TimeSpan.Zero; composition.HoldsAnimation && waited < deadline; waited += TimeSpan.FromMilliseconds(100))
+        {
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+
+        Assert.False(composition.HoldsAnimation);
+    }
 }

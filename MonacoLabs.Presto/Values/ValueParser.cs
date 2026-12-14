@@ -143,12 +143,15 @@ public static partial class ValueParser
         op == '+' ? x + y :
         x * y;
 
-    /// <summary>Whether <paramref name="s"/> is a hex color, or an <c>rgb</c>/<c>rgba</c>/<c>hsl</c>/<c>hsla</c> call not followed by more text.</summary>
-    public static bool IsColor(string s) =>
-        PrestoColor.IsHex(s) ||
-        ((s.StartsWith("rgb(", StringComparison.OrdinalIgnoreCase) ||
-          s.StartsWith("rgba(", StringComparison.OrdinalIgnoreCase) ||
-          s.StartsWith("hsl(", StringComparison.OrdinalIgnoreCase) ||
-          s.StartsWith("hsla(", StringComparison.OrdinalIgnoreCase)) &&
-         s.IndexOf(')') == s.Length - 1);
+    /// <summary>Whether <paramref name="s"/>, ignoring whitespace around it, is a hex color or an <c>rgb</c>/<c>rgba</c>/<c>hsl</c>/<c>hsla</c> call not followed by more text.</summary>
+    public static bool IsColor(string s)
+    {
+        var color = s.AsSpan().Trim();
+        return PrestoColor.IsHex(color) ||
+               ((color.StartsWith("rgb(", StringComparison.OrdinalIgnoreCase) ||
+                 color.StartsWith("rgba(", StringComparison.OrdinalIgnoreCase) ||
+                 color.StartsWith("hsl(", StringComparison.OrdinalIgnoreCase) ||
+                 color.StartsWith("hsla(", StringComparison.OrdinalIgnoreCase)) &&
+                color.IndexOf(')') == color.Length - 1);
+    }
 }

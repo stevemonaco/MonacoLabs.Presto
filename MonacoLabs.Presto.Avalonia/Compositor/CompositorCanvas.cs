@@ -102,7 +102,7 @@ public sealed class CompositorCanvas : Control
         base.OnPropertyChanged(change);
         if (_visual is not { } visual)
         {
-            if (change.Property == SceneProperty) _queued = null;
+            if (change.Property == SceneProperty && change.OldValue is not null) _queued = null;
             return;
         }
         if (change.Property == BoundsProperty)

@@ -240,6 +240,47 @@ public sealed class ParticleSceneTests : CompositorTestBase
         ParticleShape.Rect.Dispose();
     }
 
+    [AvaloniaFact]
+    public void ADisposedFromGeometryShapeAndItsCopiesDrawNothing()
+    {
+        var shape = ParticleShape.FromGeometry(Geometry.Parse("M 0,0 L 10,0 L 5,10 Z"), new Size(10, 10));
+        var scene = new ShapeScene(shape with { });
+        var canvas = new CompositorCanvas { Scene = scene, Width = 64, Height = 64 };
+        new Window { Content = canvas, Background = Brushes.Black, Width = 64, Height = 64 }.Show();
+        Tick();
+        Assert.True(Pump(() => scene.Draws > 0), "the scene never rendered");
+        Assert.True(CountPixels(canvas, new Rect(canvas.Bounds.Size), Colors.Black) > 0);
+
+        shape.Dispose();
+        var draws = scene.Draws;
+        Assert.True(Pump(() => scene.Draws > draws), "the scene never rendered after the dispose");
+
+        Assert.Null(scene.Failure);
+        Assert.Equal(0, CountPixels(canvas, new Rect(canvas.Bounds.Size), Colors.Black));
+    }
+
+    private sealed class ShapeScene(ParticleShape shape) : CompositorScene
+    {
+        public int Draws { get; private set; }
+
+        public Exception? Failure { get; private set; }
+
+        protected override void OnAttached() => Presto.CreateTimer(new() { Duration = 600000 });
+
+        protected override void OnRender(ImmediateDrawingContext context, Size size)
+        {
+            try
+            {
+                using (context.PushPreTransform(Matrix.CreateTranslation(size.Width / 2, size.Height / 2))) shape.DrawImage(context, 20, 1);
+            }
+            catch (Exception e)
+            {
+                Failure = e;
+            }
+            Draws++;
+        }
+    }
+
     private static Rect Drawn(Visual visual)
     {
         double left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;

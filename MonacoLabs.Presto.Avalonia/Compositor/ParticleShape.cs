@@ -11,7 +11,8 @@ public sealed record ParticleShape : IDisposable
     internal const double GlyphFontSize = 32;
 
     private static SceneText? s_glyphText;
-    private RenderTargetBitmap? _ownedImage;
+    // Shared by "with" copies, so disposing any of them is seen by all.
+    private Rasterized? _owned;
 
     private ParticleShape(ShapeKind kind) => Kind = kind;
 
@@ -63,13 +64,40 @@ public sealed record ParticleShape : IDisposable
             bitmap.Dispose();
             throw;
         }
-        return new(ShapeKind.Bitmap) { Image = bitmap, _ownedImage = bitmap };
+        return new(ShapeKind.Bitmap) { Image = bitmap, _owned = new Rasterized { Bitmap = bitmap } };
     }
 
     /// <summary>Disposes the rasterized bitmap owned by a <see cref="FromGeometry"/> shape; leaves caller-supplied bitmaps and shared resources untouched.</summary>
+    /// <remarks>Safe from any thread: it waits for a draw in flight, and the shape and its <c>with</c> copies draw nothing afterwards.</remarks>
     public void Dispose()
     {
-        if (_ownedImage is not null) Interlocked.Exchange(ref _ownedImage, null)?.Dispose();
+        if (_owned is not { } owned) return;
+        lock (owned.Gate)
+        {
+            owned.Bitmap?.Dispose();
+            owned.Bitmap = null;
+        }
+    }
+
+    /// <summary>Draws the bitmap centered on the origin, <paramref name="size"/> wide, or nothing once a <see cref="FromGeometry"/> shape is disposed.</summary>
+    internal void DrawImage(ImmediateDrawingContext context, double size, double opacity)
+    {
+        if (_owned is not { } owned)
+        {
+            DrawImage(context, Image!, size, opacity);
+            return;
+        }
+        lock (owned.Gate)
+        {
+            if (owned.Bitmap is { } bitmap) DrawImage(context, bitmap, size, opacity);
+        }
+    }
+
+    private static void DrawImage(ImmediateDrawingContext context, Bitmap image, double size, double opacity)
+    {
+        var height = size * image.Size.Height / image.Size.Width;
+        var bounds = new Rect(-size / 2, -height / 2, size, height);
+        using (context.PushOpacity(opacity, bounds)) context.DrawBitmap(image, bounds);
     }
 
     /// <inheritdoc/>
@@ -83,6 +111,13 @@ public sealed record ParticleShape : IDisposable
 
     /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(Kind, Radius, Text, Character, Image);
+
+    private sealed class Rasterized
+    {
+        public Lock Gate { get; } = new();
+
+        public RenderTargetBitmap? Bitmap { get; set; }
+    }
 
     internal enum ShapeKind
     {

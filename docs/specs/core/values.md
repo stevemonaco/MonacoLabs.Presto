@@ -83,7 +83,7 @@ depends:
   - Tests: `ValuesTests.UnitTypeValues`, `ValuesTests.UnitParsingShouldMatch`, `ValuesTests.UnitParsingShouldNotMatch`
 - **CORE-VALUES-015** — When a relative string has no unit, the parser shall produce a `Number` value from the rest of the string, NaN when it does not parse.
   - Tests: `ValuesTests.RelativeValueOperators`
-- **CORE-VALUES-016** — When an absolute string is a color by `ValueParser.IsColor` (a hex color, or one starting case-insensitively with `rgb(`, `rgba(`, `hsl(` or `hsla(` whose single closing `)` is its last character), the parser shall produce a `Color` value with the four channels CORE-COLORS parses.
+- **CORE-VALUES-016** — When an absolute string is a color by `ValueParser.IsColor` (ignoring whitespace around it, a hex color, or one starting case-insensitively with `rgb(`, `rgba(`, `hsl(` or `hsla(` whose single closing `)` is its last character), the parser shall produce a `Color` value with the four channels CORE-COLORS parses.
   - Tests: `ValuesTests.ColorTypeValues`, `ColorsTests.BoxShadowShouldNotBeParsedAsColorValue`, `ValuesTests.NonOperatorEqualsStringIsNotTreatedAsRelativeMultiply`
 - **CORE-VALUES-017** — Otherwise the parser shall produce a `Complex` value: every embedded number in `Numbers` and the text between them in `Strings`, which has one more entry than `Numbers`.
   - Tests: `ValuesTests.ComplexWhiteSpaceValues`, `ValuesTests.ComplexMixedTypeValues`, `ValuesTests.ComplexCssFilterValues`
@@ -186,7 +186,7 @@ depends:
 - `"+="` with nothing after it is the relative number 0.
 - Strings that .NET cannot parse but JavaScript can (`"0x10"`) are not numbers here; they decompose as complex values.
 - A `"rgb(...)"` or `"hsl(...)"` string that `IsColor` accepts but `PrestoColor` cannot parse throws `FormatException` when decomposed (CORE-COLORS).
-- Color detection in `IsColor` is case-insensitive on `rgb(`, `rgba(`, `hsl(` and `hsla(` and requires the first `)` to be the final character, so bare `"rgb"`, `"rgb-mode"` and `"rgb(255, 0, 0) foo"` decompose as complex values while `"RGB(255, 0, 0)"` is a color.
+- Color detection in `IsColor` is case-insensitive on `rgb(`, `rgba(`, `hsl(` and `hsla(` and, once the whitespace around the string is trimmed, requires the first `)` to be the final character, so bare `"rgb"`, `"rgb-mode"` and `"rgb(255, 0, 0) foo"` decompose as complex values while `"RGB(255, 0, 0)"` is a color.
 - A unit string containing a space (`"42px "`) is not a unit value; it is a complex value.
 - A unit value written to a numeric member writes the number alone, dropping the unit (CORE-TARGETS).
 

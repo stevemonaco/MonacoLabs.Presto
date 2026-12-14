@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using MonacoLabs.Presto.Targets;
 
 namespace MonacoLabs.Presto.DevTools;
 
@@ -37,10 +38,9 @@ internal sealed class SpringsPanel : StackPanel
             foreach (var (property, animation) in animatable.Animations)
             {
                 var entry = Find(animation) ?? Add(animation, $"{(animatable.Targets.Count > 0 ? TickableRow.Summarize(animatable.Targets[0]) : "")}.{property}");
-                var polled = (animation.IterationTime, (double?)null);
-                if (entry.Polled != polled && FirstTween(animation) is { } first)
+                if (FirstTween(animation) is { } first && entry.Polled != (TweenStamp.Of(first), null))
                 {
-                    entry.Polled = polled;
+                    entry.Polled = (TweenStamp.Of(first), null);
                     var current = first.GetCurrent();
                     entry.Value.Text = TickableRow.Display(current);
                     entry.Target.Text = TickableRow.Display(first.GetTo());
@@ -104,7 +104,7 @@ internal sealed class SpringsPanel : StackPanel
 
         internal Sparkline Speed { get; } = new() { Height = 14, VerticalAlignment = VerticalAlignment.Center };
 
-        /// <summary>What the texts were last built from: a motion value's value and spring target, or an animation's iteration time.</summary>
+        /// <summary>What the texts were last built from: a motion value's value and spring target, or the <see cref="TweenStamp"/> of an animation's first tween.</summary>
         internal (double, double?) Polled { get; set; } = (double.NaN, null);
 
         /// <summary>An animation's current number, NaN for a color or complex one, as of <see cref="Polled"/>.</summary>

@@ -45,20 +45,21 @@ internal sealed class DrawAccessor : IPropertyAccessor
         var state = State(shape);
         state.Values[0] = start;
         state.Values[1] = end;
-        if (state.LineCap != PenLineCap.Flat) shape.StrokeLineCap = start == end ? PenLineCap.Flat : state.LineCap;
+        // An ease that undershoots 0 or overshoots 1 would shift the dash pattern until its next repeat shows on the far end.
+        var lo = Math.Clamp(Math.Min(start, end), 0, 1);
+        var hi = Math.Clamp(Math.Max(start, end), 0, 1);
+        if (state.LineCap != PenLineCap.Flat) shape.StrokeLineCap = lo == hi ? PenLineCap.Flat : state.LineCap;
 
         // Skia restarts the dash on every figure, so an outline piece's longest figure is the one that must finish drawing.
         var length = TextSplitter.ContoursOf(shape)?.LongestLength ?? shape.RenderedGeometry?.ContourLength ?? 0;
         var thickness = shape.StrokeThickness;
         if (length <= 0 || thickness <= 0) return;
 
-        var lo = Math.Min(start, end);
-        var hi = Math.Max(start, end);
         var offset = -lo * length;
         var dash = (hi - lo) * length;
         var whole = lo == 0 && hi == 1;
         // The spare gap keeps the pattern longer than the contour, so a partial dash cannot wrap onto itself.
-        var gap = Math.Max(0, length + (whole ? 0 : 10) - dash);
+        var gap = length + (whole ? 0 : 10) - dash;
         shape.StrokeDashOffset = offset / thickness;
         // Written in place rather than as a fresh list per frame; AffectsRender listens to the list's own change notification.
         state.Dashes[0] = dash / thickness;

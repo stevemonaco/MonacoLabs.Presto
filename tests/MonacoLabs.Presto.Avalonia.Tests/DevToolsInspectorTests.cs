@@ -92,6 +92,36 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
     }
 
     [AvaloniaFact]
+    public void DraggingTheTrackAcrossASelectionChangeKeepsTheScrubbedRootsTimeWindow()
+    {
+        var a = Animate(new() { ["Opacity"] = 0, Duration = 1000, Ease = Eases.None }).Pause();
+        var b = Animate(new() { ["Width"] = 100, Duration = 4000, Ease = Eases.None }).Pause();
+        _inspector.Refresh(a, null);
+        _window.UpdateLayout();
+        var track = _inspector.Track;
+        var start = track.TranslatePoint(new Point(0, 1), _window)!.Value;
+        var middle = track.TranslatePoint(new Point(track.Bounds.Width / 2, 1), _window)!.Value;
+        var pointer = new Pointer(1, PointerType.Mouse, true);
+        track.RaiseEvent(new PointerPressedEventArgs(
+            track, pointer, _window, start, 0,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
+            KeyModifiers.None));
+
+        _inspector.Refresh(b, null);
+        track.RaiseEvent(new PointerEventArgs(
+            InputElement.PointerMovedEvent, track, pointer, _window, middle, 0,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other),
+            KeyModifiers.None));
+        track.RaiseEvent(new PointerReleasedEventArgs(
+            track, pointer, _window, middle, 0,
+            new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased),
+            KeyModifiers.None, MouseButton.Left));
+
+        Assert.Equal(500, a.CurrentTime, 1d);
+        Assert.Equal(0, b.CurrentTime);
+    }
+
+    [AvaloniaFact]
     public void ZeroWidthScrubTrackDoesNotSeekNaN()
     {
         var animation = Animate(new() { ["Opacity"] = 0, Duration = 1000, Delay = 50 }).Pause();

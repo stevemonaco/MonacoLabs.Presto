@@ -173,10 +173,7 @@ public sealed class ParticleScene : CompositorScene
                 text.Draw(context, shape.Character, new Point(-text.Measure(shape.Character) / 2, -text.Height / 2), brush);
                 break;
             case Kind.Bitmap:
-                var image = shape.Image!;
-                var height = size * image.Size.Height / image.Size.Width;
-                var bounds = new Rect(-size / 2, -height / 2, size, height);
-                using (context.PushOpacity(particle.Opacity, bounds)) context.DrawBitmap(image, bounds);
+                shape.DrawImage(context, size, particle.Opacity);
                 break;
         }
     }

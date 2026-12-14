@@ -47,6 +47,21 @@ public sealed class CompositorMessagingTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void MessagesPostedBeforeTheFirstSceneIsSetReachIt()
+    {
+        var scene = new ProbeScene(4000);
+        var canvas = new CompositorCanvas { Width = 64, Height = 64 };
+        canvas.Post("early");
+
+        canvas.Scene = scene;
+        canvas.Post("a");
+        Show(canvas);
+        Tick();
+
+        Assert.Equal<object>(["early", "a"], scene.Messages);
+    }
+
+    [AvaloniaFact]
     public void InvokeReachesTheTypedSceneOnItsOwnEngine()
     {
         var scene = new ProbeScene(4000);

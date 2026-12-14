@@ -152,6 +152,23 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
     }
 
     [AvaloniaFact]
+    public void ClosingTheWindowDetachesTheOverlayOnceAndThenRemovesItFromItsLayer()
+    {
+        Open();
+        var overlay = Overlay;
+        var layer = OverlayLayer.GetOverlayLayer(_window)!;
+        var detached = 0;
+        overlay.DetachedFromVisualTree += (_, _) => detached++;
+
+        _window.Close();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(1, detached);
+        Assert.DoesNotContain(overlay, layer.Children);
+        Assert.False(PrestoDevTools.IsOpen(_window));
+    }
+
+    [AvaloniaFact]
     public void TheOverlayRespondsToInputWhileFrozen()
     {
         var bar = Open();

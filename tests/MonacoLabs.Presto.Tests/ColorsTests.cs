@@ -95,6 +95,21 @@ public sealed class ColorsTests : EngineTestBase
         Assert.Throws<FormatException>(() => PrestoColor.Parse("red"));
     }
 
+    [Theory]
+    [InlineData("rgb(255, 0, 0) ")]
+    [InlineData(" rgba(255, 0, 0, 1)\n")]
+    [InlineData("\t#f00 ")]
+    [InlineData("hsl(0, 100%, 50%)  ")]
+    public void WhitespaceAroundAColorStringIsIgnored(string padded)
+    {
+        Assert.Equal(new PrestoColor(255, 0, 0), PrestoColor.Parse(padded));
+
+        var value = new DecomposedValue();
+        ValueParser.Decompose(padded, value);
+        Assert.Equal(ValueKind.Color, value.Kind);
+        Assert.Equal(new double[] { 255, 0, 0, 1 }, value.Numbers);
+    }
+
     [Fact]
     public void TweeningToAnUnparsableColorThrows() =>
         Assert.Throws<FormatException>(() => Presto.Animate(new Dictionary<string, object?>(), new() { ["Color"] = "rgb(red, 0, 0)", Autoplay = false }));
