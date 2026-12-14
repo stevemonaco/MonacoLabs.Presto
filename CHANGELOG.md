@@ -6,8 +6,42 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ## [Unreleased]
 
+## [0.3.0-preview.1] - 2026-12-13
+
+A hardening release: fixes from a review of all four packages for hangs, leaks, state and input defects, allocations and cross-thread safety.
+
+### Added
+
+- `MotionValue`, `ParticleShape` and `SceneText` implement `IDisposable`. A time-driven `MotionValue` registers with the current scope and is released with it; disposing a `ParticleShape` frees only a bitmap `FromGeometry` made.
+
+### Changed
+
+- `Inertia` throws `ArgumentOutOfRangeException` for a `TimeConstant` or `RestDelta` that is zero, negative or not finite.
+- `LottieComposition` rejects a file with a non-positive width or height, or an out point before its in point, with `FormatException`.
+- A `SplitFlap` `Charset` keeps the first of any repeated character, and a null `Charset` reads as empty.
+- `Draggable` starts a mouse drag from the left button only.
+- `EaseParser.TryParse` returns `false` for an ease whose arguments are out of range instead of throwing.
+- Additive number, color and complex tweens tick without allocating; an empty `ParticleScene` and a `ScrollViewer` with no observers let the engine sleep; Lottie builds one Skottie animation per load; a looping `Pager` re-arranges only when a slide changes column; the DevTools overlay repaints only when what it polled changed.
+
 ### Fixed
 
+- Hangs: the bounce eases given a time outside 0–1 (an overshooting ease composed with one, an unclamped `Map`), a jelly text warp after a long stall or suspend, an inertia rebound with a very low `BounceStiffness`, and a `SplitFlap` with repeated `Charset` characters or a `FlipDuration` lowered to zero mid-flip.
+- `Timer.Settle` always resolves its task, including from the target with a small velocity, and an underdamped settle ends when the spring settles rather than at its first crossing of the target.
+- The Avalonia frame source no longer stalls when the window holding the pending frame request closes, prefers an open window that is not minimized, and ignores zero, negative and non-finite frame intervals. `StopwatchFrameSource` keeps pumping after a frame callback throws.
+- Leaks of native bitmaps, draw operations and subscriptions in `Distort`, the image controls, visual snapshots, exit ghosts, presence batches, `MotionTracker`, `ProgressRing`, `Marquee`, `Sheet`, text on a path and swipe tracking. A zero-duration animation or `Presto.Set` that completes inside the call detaches its tweens and reports its end to diagnostics.
+- Animations created in a `Scope` after `AddOnce` or `KeepTime` are reverted on `Refresh`, and two animations sharing an `Id` compose as separate animations.
+- Color strings: HSL hues outside 0–360 wrap, `rgb`/`hsl` prefixes match in any case, surrounding whitespace is ignored and malformed strings are rejected; a string containing `=` is no longer read as a relative value unless it starts with `+=`, `-=` or `*=`.
+- Plain-object targets animate `long`, `short`, `byte` and `decimal` members, and a zero-duration additive animation writes its value.
+- `Transformable` no longer locks out mouse panning, or starts a phantom pinch, after a press at rest released elsewhere. `Draggable` keeps its drag when a second finger lifts.
+- A `ScrollViewer` observer no longer sticks in the pressed state when a press is released outside it, or throws when an observer is removed during an update.
+- `Sheet` no longer throws when dragged before its first arrange, follows an `Anchor` changed while open, and presents again when attached while open.
+- A stroke drawn in reverse (`"1 0"`) or past its ends by an overshooting ease stays dashed instead of flashing the whole contour.
+- A `FilteredImage` source transition runs to the end of its animation rather than stopping the first time an overshooting ease passes 1.
+- Brush tweens accept a gradient with no stops and an endpoint that is not a brush; `Tilt` ignores a zero-sized control.
+- `Follow`, `Selection` and `Ripple` work before `UsePresto()` has run.
+- Non-looping render-thread Lottie playback draws its last frame.
+- Compositor scenes run under their own engine with defaults captured on the UI thread, revert their scope on a late detach, and survive scene swaps and moves between canvases. `Cue<T>` subscriptions and `Presto.Delay` cancellation are safe across threads.
+- DevTools closes with its window, restoring diagnostics and engine speed; scrubbing across a selection change resumes the root it paused; values follow in-place retargets.
 - A compositor animation's and a layout transition's timing (`CurrentTime`, `Progress`, `OnComplete`, `Then`) now runs from the frame that starts it drawing rather than from the call, which on a page whose first layout and render took 100–200 ms had made callbacks fire early, cut off the end of brush and opacity runs, and jumped the drawing forward at the next pause or seek.
 
 ## [0.2.0-preview.1] - 2026-12-06

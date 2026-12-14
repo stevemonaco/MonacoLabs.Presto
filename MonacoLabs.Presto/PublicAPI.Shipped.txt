@@ -1373,3 +1373,4 @@ virtual MonacoLabs.Presto.TimerParams.PrintMembers(System.Text.StringBuilder! bu
 ~override MonacoLabs.Presto.Values.OklchColor.Equals(object obj) -> bool
 ~override MonacoLabs.Presto.Values.OklchColor.ToString() -> string
 ~override MonacoLabs.Presto.Values.PrestoColor.Equals(object obj) -> bool
+MonacoLabs.Presto.MotionValue.Dispose() -> void
