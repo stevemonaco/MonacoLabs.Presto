@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Lottie;
 using PrestoGallery.Showcase;
@@ -9,14 +10,23 @@ using PrestoGallery.Showcase;
 namespace PrestoGallery.Pages;
 
 /// <summary>
-/// Lottie playback through <see cref="LottieView"/>: a spinner looped from XAML, marker segments played by buttons and on
-/// hover, a player scrubbed through Progress with speed, direction and inherited filters, a timeline that plays a segment
-/// beside a sibling, and render-thread playback that survives a frozen UI thread.
+/// Lottie playback through <see cref="LottieView"/>: spinners looped from XAML on the render thread and on the UI thread, a
+/// view that plays whichever file it is given, a one-shot that reports its end, marker segments played by buttons and on
+/// hover, a player scrubbed through Progress with speed, direction and inherited filters, and a timeline that plays a
+/// segment beside a sibling.
 /// </summary>
 public partial class LottiePage : ShowcasePage
 {
+    // No platform registers .lottie, so Android and iOS also need the generic types such a file falls back to.
+    private static readonly FilePickerFileType LottieFiles = new("Lottie")
+    {
+        Patterns = ["*.json", "*.lottie"],
+        MimeTypes = ["application/json", "application/zip+dotlottie", "application/octet-stream"],
+        AppleUniformTypeIdentifiers = ["public.json", "public.data"],
+    };
+
     private Animation? _run;
-    private Animation? _spin;
+    private int _completions;
 
     public LottiePage()
     {
@@ -30,9 +40,14 @@ public partial class LottiePage : ShowcasePage
         }
         MarkerList.Text = string.Join("   ", Toggle.Composition.Segments.Select(s => $"{s.Name} {s.From}–{s.To}"));
         #endregion
+        #region snippet LottieCompleted
+        OneShot.PlaybackCompleted += (_, _) => Completions.Text = $"Completed {++_completions}×";
+        Replay.Click += (_, _) => OneShot.RestartPlayback();
+        #endregion
+        SourceCode.CSharp = $"{Snippets.LottiePick}\n\n{Snippets.LottieOpen}";
+        OneShotCode.CSharp = Snippets.LottieCompleted;
         MarkerCode.CSharp = Snippets.LottieMarkers;
         TimelineCode.CSharp = Snippets.LottieTimeline;
-        RenderThreadCode.CSharp = Snippets.LottieRenderThread;
         Scrub.AddHandler(PointerPressedEvent, (_, _) => _run?.Pause(), RoutingStrategies.Tunnel, handledEventsToo: true);
         Scrub.AddHandler(PointerReleasedEvent, (_, _) => Run(), RoutingStrategies.Tunnel, handledEventsToo: true);
     }
@@ -40,7 +55,6 @@ public partial class LottiePage : ShowcasePage
     protected override void OnAttached()
     {
         Run();
-        Spin();
         #region snippet LottieTimeline
         Presto.CreateTimeline(new() { Loop = !Presto.Defaults.ReducedMotion, Alternate = true, LoopDelay = 800 })
             .Add(Switch, Recipes.PlayLottie("on", loop: false), 0)
@@ -64,30 +78,47 @@ public partial class LottiePage : ShowcasePage
             """;
     }
 
-    private void Spin()
+    private void Freeze(object? sender, RoutedEventArgs e) => UiThread.Freeze(TimeSpan.FromSeconds(2));
+
+    #region snippet LottiePick
+    private void FilePicked(object? sender, SelectionChangedEventArgs e)
     {
-        _spin?.Revert();
-        _spin = null;
-        if (RenderToggle.IsChecked == true)
+        if (FilePicker.SelectedItem is not string file) return;
+        Picked.Composition = LottieComposition.Load(new Uri($"avares://PrestoGallery/Assets/Lottie/{file}"));
+        FileError.Text = null;
+    }
+    #endregion
+
+    private async void OpenFile(object? sender, RoutedEventArgs e)
+    {
+        var files = await TopLevel.GetTopLevel(this)!.StorageProvider.OpenFilePickerAsync(new() { FileTypeFilter = [LottieFiles] });
+        if (files is [var file]) await Open(file.OpenReadAsync);
+    }
+
+    #region snippet LottieOpen
+    internal async Task Open(Func<Task<Stream>> openRead)
+    {
+        try
         {
-            #region snippet LottieRenderThread
-            RenderSpinner.RenderThread = true;
-            RenderSpinner.PlayOnRenderThread();
-            #endregion
+            await using var stream = await openRead();
+            // The browser's file streams only read asynchronously, and FromStream does not.
+            using var copy = new MemoryStream();
+            await stream.CopyToAsync(copy);
+            copy.Position = 0;
+            Picked.Composition = LottieComposition.FromStream(copy);
+            FilePicker.SelectedItem = null;
+            FileError.Text = null;
         }
-        else
+        // Not only FormatException: an unreadable file fails with whatever its platform throws.
+        catch (Exception e)
         {
-            RenderSpinner.RenderThread = false;
-            _spin = Scope.Execute(_ => RenderSpinner.Play(loop: true));
+            FileError.Text = e.Message;
         }
     }
+    #endregion
 
     private void PlaybackChanged(object? sender, RoutedEventArgs e)
     {
         if (_run is not null) Run();
     }
-
-    private void RenderThreadChanged(object? sender, RoutedEventArgs e) => Spin();
-
-    private void FreezeClicked(object? sender, RoutedEventArgs e) => UiThread.Freeze(TimeSpan.FromSeconds(2));
 }

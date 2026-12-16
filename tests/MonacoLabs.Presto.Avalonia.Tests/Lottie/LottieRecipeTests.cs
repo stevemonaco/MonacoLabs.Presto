@@ -81,6 +81,38 @@ public sealed class LottieRecipeTests : BridgeTestBase
         Assert.Throws<ArgumentException>(() => builder.Animate(new LottieView { Composition = LottieSegmentTests.Composition() }));
     }
 
+    [AvaloniaTheory]
+    [InlineData(null, 0)]
+    [InlineData("idle", 20)]
+    public void ACompositionSetAfterTheAttachPlays(string? segment, double start)
+    {
+        var view = new LottieView();
+        Animate.SetOnAttached(view, Recipes.PlayLottie(segment));
+        Show(view);
+        Frames.Advance(100, 10);
+
+        view.Composition = LottieSegmentTests.Composition();
+        Frames.Advance(1000, 10);
+
+        Assert.Equal(start + 10, view.Frame, tolerance: 0.5);
+    }
+
+    [AvaloniaFact]
+    public void AChangedCompositionPlaysItsOwnRangeAndDuration()
+    {
+        var view = new LottieView { Composition = LottieSegmentTests.Composition() };
+        Animate.SetOnAttached(view, Recipes.PlayLottie(loop: false));
+        Show(view);
+        Frames.Advance(3000, 10);
+
+        view.Composition = LottieSegmentTests.Composition(frameRate: 30, outPoint: 90);
+
+        Assert.Equal(0, view.Frame);
+        Assert.Equal(3000, Assert.Single(Presto.GetAnimations(view)).Duration, 6);
+        Frames.Advance(3100, 10);
+        Assert.Equal(90, view.Frame);
+    }
+
     [AvaloniaFact]
     public void WithoutADelayTheRecipeLeavesDelayUnset() => Assert.Null(Recipes.PlayLottie().ToParams().Delay);
 

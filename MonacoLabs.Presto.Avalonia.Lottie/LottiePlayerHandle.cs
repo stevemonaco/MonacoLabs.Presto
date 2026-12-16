@@ -4,8 +4,8 @@ using SkottieAnimation = SkiaSharp.Skottie.Animation;
 namespace MonacoLabs.Presto.Lottie;
 
 /// <summary>
-/// One view's Skottie animation, taken from the composition on first render and disposed once the view and every draw operation still holding
-/// it let go.
+/// One view's Skottie animation, taken from the composition on first render and disposed once the view, its composition visual
+/// and every draw operation still holding it let go.
 /// </summary>
 internal sealed class LottiePlayerHandle : IDisposable
 {

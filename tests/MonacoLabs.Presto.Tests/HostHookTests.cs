@@ -47,6 +47,27 @@ public sealed class HostHookTests : EngineTestBase
     }
 
     [Fact]
+    public void ReplayOnSurvivesBuilderCloneWithAndToParams()
+    {
+        var builder = Presto.Build().Property("X", 100).ReplayOn("Source");
+
+        Assert.Equal("Source", builder.ToParams().ReplayOn);
+        Assert.Equal("Source", builder.Clone().ToParams().ReplayOn);
+        Assert.Equal("Source", builder.With(b => b.Duration(200)).ToParams().ReplayOn);
+    }
+
+    [Fact]
+    public void ReducedFormInheritsReplayOn()
+    {
+        Presto.Defaults.ReducedMotion = true;
+        var inherits = Presto.Build().Property("X", 100).ReplayOn("Source").WhenReduced(r => r.Property("Opacity", 1));
+        var reducedParams = new AnimationParams { ["X"] = 100, ReplayOn = "Source", WhenReduced = new() { ["Opacity"] = 1 } };
+
+        Assert.Equal("Source", inherits.Resolve().ReplayOn);
+        Assert.Equal("Source", reducedParams.Resolve(Presto.Engine).ReplayOn);
+    }
+
+    [Fact]
     public void TimerCreatedFiresOncePerRootAndPerTimelineChild()
     {
         var created = new List<Timer>();

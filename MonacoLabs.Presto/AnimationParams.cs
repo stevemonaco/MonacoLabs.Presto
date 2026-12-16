@@ -55,6 +55,9 @@ public record AnimationParams : TimerParams
     /// <summary>Set on params built from a <see cref="AnimationBuilder.WhenReduced"/> alternative, which <see cref="PrestoDefaults.ReduceAll"/> leaves alone.</summary>
     internal bool IsReducedMotion { get; init; }
 
+    /// <summary>What a host replays the animation for when it changes, opaque to the core.</summary>
+    internal object? ReplayOn { get; init; }
+
     /// <summary>
     /// The params to play on <paramref name="engine"/>: these, or merged with <see cref="WhenReduced"/> while its defaults ask for
     /// reduced motion, with deferred color keyframes expanded against <paramref name="defaults"/> (the engine's when null).

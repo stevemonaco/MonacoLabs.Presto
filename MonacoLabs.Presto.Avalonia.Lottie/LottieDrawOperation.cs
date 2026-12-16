@@ -9,7 +9,8 @@ namespace MonacoLabs.Presto.Lottie;
 
 /// <summary>
 /// Renders one frame of a view's Skottie animation into the leased Skia canvas, through a layer filtered by the view's
-/// <see cref="ImageEffect"/> when it has one, so Avalonia's opacity, clip and transform still apply.
+/// <see cref="ImageEffect"/> when it has one, so Avalonia's opacity, clip and transform still apply. Once disposed
+/// it draws nothing but still takes hit tests.
 /// </summary>
 internal sealed class LottieDrawOperation : ICustomDrawOperation
 {
@@ -40,10 +41,11 @@ internal sealed class LottieDrawOperation : ICustomDrawOperation
 
     public bool Equals(ICustomDrawOperation? other) =>
         other is LottieDrawOperation o && o._player == _player && o._frame == _frame && o._placed == _placed && o.Bounds == Bounds
-        && o._effect.Equals(_effect);
+        && o._effect.Equals(_effect) && o._disposed == _disposed;
 
     public void Render(ImmediateDrawingContext context)
     {
+        if (_disposed != 0) return;
         Rendered = true;
         Draw(context, _player, _frame, _placed, Bounds, _layerPaint);
     }

@@ -638,6 +638,64 @@ public sealed class AnimateAttachedTests : BridgeTestBase
         Assert.False(animation.Paused);
     }
 
+    [AvaloniaTheory]
+    [InlineData(50)]
+    [InlineData(200)]
+    public void ABuilderNamingAPropertyReplaysWhenItChangesRunningOrCompleted(int elapsed)
+    {
+        var border = AddBorder(ShowPanel());
+        Animate.SetOnAttached(border, SlideX(100).ReplayOn(Control.TagProperty));
+        var first = Assert.Single(Presto.GetAnimations(border));
+        Frames.Advance(elapsed, 10);
+        var reached = X(border);
+
+        border.Height = 10;
+        Assert.Equal(reached, X(border));
+        border.Tag = 1;
+
+        Assert.Equal(0d, X(border));
+        var second = Assert.Single(Presto.GetAnimations(border));
+        Assert.NotSame(first, second);
+        border.Tag = 2;
+        Assert.NotSame(second, Assert.Single(Presto.GetAnimations(border)));
+        Frames.Advance(200, 10);
+        Assert.Equal(100d, X(border));
+    }
+
+    [AvaloniaFact]
+    public void ABuilderNamingAPropertyDoesNotReplayAfterADetach()
+    {
+        var panel = ShowPanel();
+        var border = AddBorder(panel);
+        Animate.SetOnAttached(border, SlideX(100).ReplayOn(Control.TagProperty));
+        panel.Children.Remove(border);
+
+        border.Tag = 1;
+
+        Assert.Empty(Presto.GetAnimations(border));
+    }
+
+    [AvaloniaFact]
+    public void OneShotTriggersDoNotReplayOnAPropertyTheirBuilderNames()
+    {
+        var border = AddHitBorder(ShowPanel());
+        var cue = new Cue();
+        Animate.SetCue(border, cue);
+        Animate.SetOnTapped(border, SlideX(100).ReplayOn(Control.TagProperty));
+        Animate.SetOnChanged(border, Presto.Build().Y(100).Duration(100).ReplayOn(Control.TagProperty));
+        Animate.SetOnCue(border, Presto.Build().Opacity(0).Duration(100).ReplayOn(Control.TagProperty));
+        Animate.SetWatch(border, 1);
+        Tap(border);
+        Animate.SetWatch(border, 2);
+        cue.Raise();
+        var running = Presto.GetAnimations(border);
+        Assert.Equal(3, running.Count);
+
+        border.Tag = 1;
+
+        Assert.Equal(running, Presto.GetAnimations(border));
+    }
+
     private static AnimationBuilder BounceOrFade() => LoopX().WhenReduced(reduced => reduced.Opacity(0).Loop(false));
 
     [AvaloniaFact]

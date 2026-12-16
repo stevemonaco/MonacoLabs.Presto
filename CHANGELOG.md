@@ -6,6 +6,20 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ## [Unreleased]
 
+### Added
+
+- `LottieView.Playback` says what the view plays by itself while it is attached: a `LottiePlayback` (`{presto:LottiePlayback}` in XAML) with `Segment`, `Loop`, `Reverse`, `Speed` and `Thread`. It runs on the render thread by default, starts over when `Playback` or `Composition` changes, and pauses while hidden. `RestartPlayback` replays it, and `PlaybackCompleted` reports its end.
+
+### Removed
+
+- `LottieView.RenderThread` and `LottieView.PlayOnRenderThread`: set `LottieView.Playback`, which plays on the render thread by default.
+- `LottieView.StopRenderThread`: set `LottieView.Playback` to null, which holds the frame reached.
+
+### Fixed
+
+- `{presto:PlayLottie}` on `Animate.OnAttached` plays a composition that arrives after the attach or changes later, and one with a `Segment` no longer throws when the view has no composition.
+- A `.lottie` archive whose manifest names an initial or active animation it does not list throws `FormatException`, as other invalid files do, not `ArgumentException`.
+
 ## [0.3.0-preview.1] - 2026-12-13
 
 A hardening release: fixes from a review of all four packages for hangs, leaks, state and input defects, allocations and cross-thread safety.

@@ -844,7 +844,7 @@ public sealed class ReferencePagesTests
     public void LottieRunsAndReverts()
     {
         var page = new LottiePage();
-        var window = SceneHarness.Show(page, 1100, 2000, frames: 20);
+        var window = SceneHarness.Show(page, 1100, 2800, frames: 20);
         var player = page.GetControl<LottieView>("Player");
         var toggle = page.GetControl<LottieView>("Toggle");
         Assert.InRange(player.Frame, 1, 59);
@@ -866,25 +866,6 @@ public sealed class ReferencePagesTests
 
         Assert.Empty(Presto.GetAnimations(player));
         Assert.Empty(Presto.GetAnimations(toggle));
-    }
-
-    [AvaloniaFact]
-    public void TheLottieRenderThreadToggleHandsTheSpinnerToTheRenderThreadAndBack()
-    {
-        var page = new LottiePage();
-        var window = SceneHarness.Show(page, 1100, 2000);
-        var spinner = page.GetControl<LottieView>("RenderSpinner");
-        var toggle = page.GetControl<ToggleSwitch>("RenderToggle");
-        Assert.NotEmpty(Presto.GetAnimations(spinner));
-
-        toggle.IsChecked = true;
-        Assert.True(spinner.RenderThread);
-        Assert.Empty(Presto.GetAnimations(spinner));
-
-        toggle.IsChecked = false;
-        Assert.False(spinner.RenderThread);
-        Assert.NotEmpty(Presto.GetAnimations(spinner));
-        SceneHarness.Close(window);
     }
 
     [AvaloniaFact]

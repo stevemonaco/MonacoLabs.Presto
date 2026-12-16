@@ -128,7 +128,7 @@ public sealed class LottieComposition : IImage
     /// </summary>
     /// <param name="stream">The archive.</param>
     /// <param name="animationId">The manifest id to read; by default the manifest's initial animation, or else its first.</param>
-    /// <exception cref="FormatException">The archive has no manifest, or the animation is not Lottie Skottie can play.</exception>
+    /// <exception cref="FormatException">The archive has no manifest, its default animation is not listed, or the animation is not Lottie Skottie can play.</exception>
     /// <exception cref="ArgumentException">The manifest lists no animation <paramref name="animationId"/>.</exception>
     public static LottieComposition FromDotLottie(Stream stream, string? animationId = null)
     {
@@ -137,12 +137,15 @@ public sealed class LottieComposition : IImage
             using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
             var manifest = Parse(zip.GetEntry("manifest.json") ?? throw new FormatException("dotLottie archive has no manifest.json."));
             var ids = manifest["animations"]?.AsArray().Select(a => (string)a!["id"]!).ToArray() ?? [];
-            animationId ??= (string?)manifest["initial"]?["animation"] ?? (string?)manifest["activeAnimationId"] ?? ids.FirstOrDefault()
+            var id = animationId ?? (string?)manifest["initial"]?["animation"] ?? (string?)manifest["activeAnimationId"] ?? ids.FirstOrDefault()
                 ?? throw new FormatException("dotLottie manifest lists no animations.");
-            if (!ids.Contains(animationId))
-                throw new ArgumentException($"dotLottie has no animation '{animationId}'. Available: {string.Join(", ", ids)}.", nameof(animationId));
-            var animation = Parse(zip.GetEntry($"animations/{animationId}.json") ?? zip.GetEntry($"a/{animationId}.json")
-                ?? throw new FormatException($"dotLottie archive has no JSON for animation '{animationId}'."));
+            if (!ids.Contains(id))
+            {
+                var message = $"dotLottie has no animation '{id}'. Available: {string.Join(", ", ids)}.";
+                throw animationId is null ? new FormatException(message) : new ArgumentException(message, nameof(animationId));
+            }
+            var animation = Parse(zip.GetEntry($"animations/{id}.json") ?? zip.GetEntry($"a/{id}.json")
+                ?? throw new FormatException($"dotLottie archive has no JSON for animation '{id}'."));
             if (animation["assets"] is JsonArray assets)
                 foreach (var asset in assets) EmbedImage(zip, asset!);
             var json = new ArrayBufferWriter<byte>();

@@ -86,6 +86,8 @@ depends:
   - Tests: `AnimationBuilderTests.SetWritesImmediately`
 - **CORE-BUILDER-023** (inherited) — The builder's internal host lifetime shall survive `ToParams`, `Clone` and `With`.
   - Tests: `HostHookTests.HostLifetimeSurvivesBuilderCloneWithAndToParams`
+- **CORE-BUILDER-029** — The builder's internal `ReplayOn`, which names what a host replays the animation for and is opaque to the core, shall survive `ToParams`, `Clone` and `With`.
+  - Tests: `HostHookTests.ReplayOnSurvivesBuilderCloneWithAndToParams`
 
 ### Clone and With
 

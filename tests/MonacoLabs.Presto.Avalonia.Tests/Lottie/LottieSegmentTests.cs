@@ -127,7 +127,6 @@ public sealed class LottieSegmentTests : BridgeTestBase
         Assert.Equal("speed", Assert.Throws<ArgumentOutOfRangeException>(() => view.Play(speed: speed)).ParamName);
         Assert.Throws<ArgumentOutOfRangeException>(() => view.Play("missing", speed: speed));
         Assert.Throws<ArgumentOutOfRangeException>(() => view.PlaySegment(0, 10, speed: speed));
-        Assert.Throws<ArgumentOutOfRangeException>(() => view.PlayOnRenderThread(speed: speed));
     }
 
     [AvaloniaFact]

@@ -262,6 +262,11 @@ public sealed class ReferencePageCodeTests
         var window = SceneHarness.Show(page, 1100, 2000);
 
         var player = page.GetControl<CodeTabs>("PlayerCode");
+        var oneShot = page.GetControl<CodeTabs>("OneShotCode");
+
+        Assert.Contains("OneShot.RestartPlayback()", oneShot.CSharp);
+        Assert.Contains("{presto:LottiePlayback Segment=on, Loop=False, Speed=0.5}", oneShot.Xaml);
+        Assert.Contains("LottieComposition.FromStream(", page.GetControl<CodeTabs>("SourceCode").CSharp);
 
         page.GetControl<Slider>("SpeedSlider").Value = 1.5;
         page.GetControl<ToggleSwitch>("ReverseToggle").IsChecked = true;

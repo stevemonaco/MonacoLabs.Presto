@@ -99,8 +99,13 @@ public sealed class SnippetCompileTests
 
     [AvaloniaFact]
     public void LottiePrintsCompilingPlayback() => AssertCompiles(
-        "LottieView Toggle, Switch, RenderSpinner; TextBlock SwitchLabel, MarkerList; StackPanel MarkerButtons; ControlScope Scope;",
-        $"{Snippets.LottieMarkers}\n{Snippets.LottieTimeline}\n{Snippets.LottieRenderThread}");
+        $"""
+        LottieView Toggle, Switch, Picked, OneShot; TextBlock SwitchLabel, MarkerList, FileError, Completions;
+        StackPanel MarkerButtons; ControlScope Scope; ComboBox FilePicker; Button Replay; int _completions;
+        {Snippets.LottiePick}
+        {Snippets.LottieOpen}
+        """,
+        $"{Snippets.LottieCompleted}\n{Snippets.LottieMarkers}\n{Snippets.LottieTimeline}");
 
     private static string Printed(Control page, Func<CodePanel, bool> panel)
     {
@@ -116,7 +121,9 @@ public sealed class SnippetCompileTests
             using System;
             using System.Collections.Generic;
             using System.Globalization;
+            using System.IO;
             using System.Linq;
+            using System.Threading.Tasks;
             using Avalonia.Controls;
             using MonacoLabs.Presto;
             using MonacoLabs.Presto;

@@ -1,10 +1,11 @@
 # MonacoLabs.Presto.Avalonia.Lottie
 
 Lottie playback for [MonacoLabs.Presto.Avalonia](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia), drawn
-through SkiaSharp.Skottie. `LottieView` shows one frame of its `Composition`; Presto drives the frame and does not
-interpret Lottie itself. `Frame` and `Progress` are ordinary styled properties, so a tween, a timeline, `Seek`, a
-scroll-synced animation or a binding drives them like any other. It reads JSON and dotLottie (`.lottie`) files, plays
-named marker segments, and can play on the render thread so a spinner keeps moving while the UI thread is blocked.
+through SkiaSharp.Skottie. `LottieView` shows a `Composition`, and its `Playback` says what it plays by itself: on the
+render thread by default, so a spinner keeps moving while the UI thread is blocked. `Frame` and `Progress` are ordinary
+styled properties, so a tween, a timeline, `Seek`, a scroll-synced animation or a binding drives them like any other. It
+reads JSON and dotLottie (`.lottie`) files and plays named marker segments. Presto drives the frame and does not
+interpret Lottie itself.
 
 ## Install
 
@@ -18,10 +19,14 @@ Targets **net10.0**; the bridge and core packages come with it.
 
 ```xml
 <presto:LottieView Composition="avares://MyApp/Assets/Lottie/spinner.json" Width="120" Height="120"
-                   presto:Animate.OnAttached="{presto:PlayLottie}" />
+                   Playback="{presto:LottiePlayback}" />
 ```
 
-`xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"` covers this package too. From code:
+`xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"` covers this package too. `LottiePlayback` takes
+`Segment`, `Loop`, `Reverse`, `Speed` and `Thread`, and playback starts over when `Playback` or `Composition` changes.
+`RestartPlayback()` plays it again, and `PlaybackCompleted` reports its end.
+
+Timelines, triggers and seeking drive `Frame` on the UI thread instead, through `Play` and the `PlayLottie` recipe:
 
 ```csharp
 using MonacoLabs.Presto;
@@ -45,8 +50,8 @@ section.
 
 ## More
 
-- [Lottie documentation](https://github.com/stevemonaco/MonacoLabs.Presto#lottie): segments, recipe, dotLottie,
-  render thread and what is out of scope
+- [Lottie documentation](https://github.com/stevemonaco/MonacoLabs.Presto#lottie): playback, threads, segments,
+  recipe, dotLottie and what is out of scope
 - [Documentation and feature tour](https://github.com/stevemonaco/MonacoLabs.Presto#readme)
 - [Changelog](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/CHANGELOG.md)
 

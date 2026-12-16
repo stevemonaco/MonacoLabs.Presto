@@ -137,6 +137,10 @@ Rules: you are the only agent editing this working tree, so never run two builds
 
 const READ_ONLY_RULES = ` Do not edit files, build, or run tests.`
 
+// Not `dotnet test --solution`, which stops at the Android heads to ask for a device when several are available.
+const ALL_TESTS = ['MonacoLabs.Presto.Tests', 'MonacoLabs.Presto.Avalonia.Tests', 'PrestoGallery.Tests', 'Tempo.Tests']
+  .map(project => `\`dotnet test --project tests/${project}\``).join(', ')
+
 const HOT_RELOAD = `
 Visual verification (this item changes what the sample shows):
 - Load the avalonia_devtools tools with ToolSearch("+avalonia").
@@ -186,7 +190,7 @@ How to work:
 1. Read the feature's spec in docs/specs/ and the existing code you are extending before writing anything.
 2. Implement only this item, minimally: no abstractions with one implementation, no options nothing uses, no helper types for one call site, no comments that restate code. Match the surrounding style.
 3. \`dotnet build MonacoLabs.Presto.slnx\` must succeed with no new warnings.
-4. Port/write the tests the brief names and run the affected test project (\`dotnet test --project tests/MonacoLabs.Presto.Tests\`, or \`dotnet test --solution MonacoLabs.Presto.slnx\` when more than one is affected); they must pass. If the item has no testable behavior, say so in \`verified\`.
+4. Port/write the tests the brief names and run the affected test project (\`dotnet test --project tests/MonacoLabs.Presto.Tests\`, or each affected one in turn when there are several: ${ALL_TESTS}); they must pass. If the item has no testable behavior, say so in \`verified\`.
 5. Update the spec in the same item (docs/specs/README.md has the format): add or change requirements for the behavior you changed, cite the tests that pin them, strike requirements that no longer hold, add new public types to its \`types\`, and record each design decision the item made in the spec's Decisions section with its reason. Mark a requirement \`(inherited)\` when it records a choice nobody asked for. \`SpecTests\` and \`SpecCoverageTests\` must pass.
 6. If part of the item is impossible or conflicts with what exists, do the rest and list the gap in \`blockers\` — never silently narrow it.
 ${item.visual ? HOT_RELOAD : ''}${priorWork}${EDIT_RULES}`
@@ -231,12 +235,12 @@ function tightenPrompt(findings, context) {
 
 ${list}
 
-Apply each one unless it would remove behavior the plan requires or break a test; then skip it and say why. Make no unrelated changes. When done, \`dotnet build MonacoLabs.Presto.slnx\` and \`dotnet test --solution MonacoLabs.Presto.slnx\` must pass — if a fix breaks them and cannot be repaired within the finding's scope, undo that fix and mark it skipped.${EDIT_RULES}`
+Apply each one unless it would remove behavior the plan requires or break a test; then skip it and say why. Make no unrelated changes. When done, \`dotnet build MonacoLabs.Presto.slnx\` and the four test suites (${ALL_TESTS}) must pass — if a fix breaks them and cannot be repaired within the finding's scope, undo that fix and mark it skipped.${EDIT_RULES}`
 }
 
-const TEST_PROMPT = `Run the full verification for MonacoLabs.Presto and report the results exactly as observed.${READ_ONLY_RULES}
+const TEST_PROMPT = `Run the full verification for MonacoLabs.Presto and report the results exactly as observed. Do not edit files.
 1. \`dotnet build MonacoLabs.Presto.slnx\` — record every error and every warning.
-2. \`dotnet test --solution MonacoLabs.Presto.slnx\` — record passed/failed/skipped counts and, for each failure, the test name and its assertion message.
+2. Each of ${ALL_TESTS}, one after another, even when an earlier one fails — record the passed/failed/skipped counts summed over the four and, for each failure, the test name and its assertion message.
 3. \`git status --porcelain\` — record the changed files.
 If the build fails, skip step 2 but still do step 3.${priorWork}`
 
@@ -249,7 +253,7 @@ function testFixPrompt(tests, plan) {
 ${tests.buildOk ? 'Failing tests' : 'Build errors'}:
 ${problems}
 
-For each failure decide whether the implementation or the test is wrong by checking the plan and the specs (upstream anime.js only for behavior a ported test pins), then fix that side. Never delete, skip or loosen a test to make it pass unless it asserts something the plan or a spec contradicts, and say so in \`skipped\` if you do. Finish with \`dotnet build MonacoLabs.Presto.slnx\` and \`dotnet test --solution MonacoLabs.Presto.slnx\` green.${priorWork}${EDIT_RULES}`
+For each failure decide whether the implementation or the test is wrong by checking the plan and the specs (upstream anime.js only for behavior a ported test pins), then fix that side. Never delete, skip or loosen a test to make it pass unless it asserts something the plan or a spec contradicts, and say so in \`skipped\` if you do. Finish with \`dotnet build MonacoLabs.Presto.slnx\` and the four test suites (${ALL_TESTS}) green.${priorWork}${EDIT_RULES}`
 }
 
 function closePrompt(plan) {

@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Lottie;
 using MonacoLabs.Presto.Platform;
 
 namespace MonacoLabs.Presto.Tests;
@@ -237,28 +238,61 @@ public sealed class LifetimeHiddenTests : CompositorTestBase
     }
 
     [AvaloniaFact]
-    public void ACanvasDetachedWhileHiddenIsCollectable()
+    public void RenderThreadLottiePlaybackPausesWhileHiddenAndResumesWhereItWas()
     {
-        var canvas = DetachWhileHidden();
+        var view = ShowLottie();
+        var window = WindowOf(view);
+        _windows.Add(window);
+        TickFor(800);
+        var handler = view.Handler!;
+
+        window.WindowState = WindowState.Minimized;
+        Tick();
+        var hidden = handler.Frame;
+        TickFor(500);
+
+        Assert.False(handler.Engine!.IsRunning);
+        Assert.InRange(hidden, 7, 9);
+        Assert.Equal(hidden, handler.Frame);
+
+        window.WindowState = WindowState.Normal;
+        TickFor(160);
+
+        Assert.Equal(hidden + 1.6, handler.Frame, tolerance: 0.3);
+    }
+
+    [AvaloniaFact]
+    public void ACanvasDetachedWhileHiddenIsCollectable() => AssertCollectable(() => ShowScene(new ProbeScene()).Canvas);
+
+    [AvaloniaFact]
+    public void ALottieViewDetachedWhileHiddenIsCollectable() => AssertCollectable(ShowLottie);
+
+    // 60 frames at 10 fps.
+    private static LottieView ShowLottie() =>
+        Lottie.LottieViewTests.Place(new LottieView { Composition = Lottie.LottieSegmentTests.Composition(), Playback = new() });
+
+    private void AssertCollectable(Func<Control> show)
+    {
+        var control = DetachWhileHidden(show);
 
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
 
-        Assert.False(canvas.IsAlive);
+        Assert.False(control.IsAlive);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private WeakReference DetachWhileHidden()
+    private WeakReference DetachWhileHidden(Func<Control> show)
     {
-        var (panel, canvas) = ShowScene(new ProbeScene());
-        var window = WindowOf(canvas);
+        var control = show();
+        var window = WindowOf(control);
         _windows.Add(window);
         window.WindowState = WindowState.Minimized;
         Tick();
-        panel.Children.Remove(canvas);
+        window.Content = null;
         Tick();
-        return new WeakReference(canvas);
+        return new WeakReference(control);
     }
 
     [AvaloniaTheory]

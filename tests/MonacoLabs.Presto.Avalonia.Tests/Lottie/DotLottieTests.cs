@@ -122,6 +122,19 @@ public sealed class DotLottieTests : CompositorTestBase
         Assert.Contains("manifest.json", error.Message);
     }
 
+    [AvaloniaTheory]
+    [InlineData(""" "initial":{"animation":"missing"} """)]
+    [InlineData(""" "activeAnimationId":"missing" """)]
+    public void ADefaultAnimationTheManifestDoesNotListThrowsFormatException(string chosen)
+    {
+        var manifest = $$"""{"animations":[{"id":"badge"},{"id":"blank"}],{{chosen}}}""";
+
+        var error = Assert.Throws<FormatException>(() => LottieComposition.FromStream(Archive(manifest)));
+
+        Assert.Contains("'missing'", error.Message);
+        Assert.Contains("badge, blank", error.Message);
+    }
+
     [AvaloniaFact]
     public void AnUnknownAnimationIdThrowsListingTheAvailableIds()
     {

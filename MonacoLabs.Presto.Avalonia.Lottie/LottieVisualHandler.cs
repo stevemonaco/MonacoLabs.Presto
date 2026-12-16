@@ -1,42 +1,52 @@
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
+using Avalonia.Threading;
 using MonacoLabs.Presto.Controls;
-using MonacoLabs.Presto.Lottie.Prebuilt;
 using MonacoLabs.Presto.Targets;
 using SkiaSharp;
 
 namespace MonacoLabs.Presto.Lottie;
 
 /// <summary>
-/// Owns a <see cref="LottieView"/>'s Skottie animation on the render thread while <see cref="LottieView.RenderThread"/> is set,
-/// and plays it there on an engine of its own, so it keeps moving while the UI thread is blocked.
+/// Plays one <see cref="LottieView.Playback"/> on the render thread, on an engine of its own and through the view's Skottie
+/// player, so it keeps moving while the UI thread is blocked.
 /// </summary>
-internal sealed class LottieVisualHandler(PrestoDefaults defaults) : CompositionCustomVisualHandler, IFrameSource, IMemberTarget
+/// <param name="player">A reference of the handler's own to the view's player, which detaching releases.</param>
+/// <param name="frame">What <see cref="DrawnFrame"/> reads until a frame is drawn.</param>
+/// <param name="defaults">The engine's own copy of the defaults, taken on the UI thread.</param>
+/// <param name="completed">Run on the UI thread with the frame reached when the playback ends.</param>
+internal sealed class LottieVisualHandler(LottiePlayerHandle player, double frame, PrestoDefaults defaults, Action<LottieVisualHandler, double> completed)
+    : CompositionCustomVisualHandler, IFrameSource, IMemberTarget
 {
     private static readonly Dictionary<string, IPropertyAccessor> s_members = new()
     {
         [nameof(Frame)] = ObjectTargetAdapter.MemberAccessor.Of<LottieVisualHandler, double>(handler => handler.Frame, (handler, frame) => handler.Frame = frame),
     };
 
-    internal static readonly object StopMessage = new(), DetachMessage = new();
+    internal static readonly object DetachMessage = new();
 
     private static int s_layerPaintBuilds;
 
     private Engine? _engine;
     private Animation? _playback;
+    private bool _hidden;
     private Action? _onFrame;
     private SceneMessage? _scene;
-    private LottiePlayerHandle? _player;
+    private LottiePlayerHandle? _player = player;
     private SKPaint? _layerPaint;
+    private double _drawnFrame = frame;
 
     /// <summary>Times any handler has built its layer paint, for a new scene, effect or bounds.</summary>
     internal static int LayerPaintBuilds => Volatile.Read(ref s_layerPaintBuilds);
 
     internal Engine? Engine => _engine;
 
-    /// <summary>The composition frame drawn, which render-thread playback tweens.</summary>
+    /// <summary>The composition frame to draw, which the playback tweens.</summary>
     public double Frame { get; set; }
+
+    /// <summary>The last composition frame drawn, readable from any thread.</summary>
+    internal double DrawnFrame => Volatile.Read(ref _drawnFrame);
 
     /// <inheritdoc/>
     public double Now => CompositionNow.TotalMilliseconds;
@@ -58,9 +68,9 @@ internal sealed class LottieVisualHandler(PrestoDefaults defaults) : Composition
     public override void OnMessage(object message)
     {
         if (message is SceneMessage scene) Show(scene);
-        else if (message is PlayMessage play) Play(play);
+        else if (message is HiddenMessage hidden) Hide(hidden.Hidden);
+        else if (message is AnimationBuilder play) Play(play);
         else if (ReferenceEquals(message, DetachMessage)) Detach();
-        else _playback?.Pause();
     }
 
     /// <inheritdoc/>
@@ -77,23 +87,13 @@ internal sealed class LottieVisualHandler(PrestoDefaults defaults) : Composition
     /// <inheritdoc/>
     public override void OnRender(ImmediateDrawingContext drawingContext)
     {
-        if (_player is { } player && _scene is { } scene)
-            LottieDrawOperation.Draw(drawingContext, player, Frame, scene.Placed, scene.Bounds, _layerPaint);
+        if (_player is not { } shared || _scene is not { } scene) return;
+        LottieDrawOperation.Draw(drawingContext, shared, Frame, scene.Placed, scene.Bounds, _layerPaint);
+        Volatile.Write(ref _drawnFrame, Frame);
     }
 
-    // A changed frame or composition is a UI-thread seek, which stops playback; the first scene only sets where a queued play starts.
     private void Show(SceneMessage scene)
     {
-        if (scene.Composition != _scene?.Composition)
-        {
-            _player?.Dispose();
-            _player = scene.Composition is { } composition ? new LottiePlayerHandle(composition) : null;
-        }
-        if (_scene is null || scene.Composition != _scene.Composition || scene.Frame != _scene.Frame)
-        {
-            if (_scene is not null) _playback?.Pause();
-            Frame = scene.Frame;
-        }
         if (_scene is not { } shown || shown.Bounds != scene.Bounds || !shown.Effect.Equals(scene.Effect))
         {
             LottieDrawOperation.DisposeLayerPaint(_layerPaint);
@@ -104,11 +104,25 @@ internal sealed class LottieVisualHandler(PrestoDefaults defaults) : Composition
         Invalidate();
     }
 
-    private void Play(PlayMessage play)
+    private void Play(AnimationBuilder play)
     {
-        _playback?.Pause();
-        var engine = _engine ??= new Engine(this, defaults);
-        using (engine.MakeCurrent()) _playback = LottieRecipes.Frames(play.From, play.To, play.Duration, play.Loop).Animate(this);
+        _engine = new Engine(this, defaults);
+        // A zero-length playback completes as it starts, even on a hidden engine, so one that starts hidden is held by Autoplay.
+        using (_engine.MakeCurrent()) _playback = play.Autoplay(!_hidden).OnComplete(_ => Complete()).Animate(this);
+    }
+
+    private void Hide(bool hidden)
+    {
+        _hidden = hidden;
+        if (_engine is not { } engine) return;
+        engine.Hidden = hidden;
+        if (!hidden) _playback!.Resume();
+    }
+
+    private void Complete()
+    {
+        var reached = Frame;
+        Dispatcher.UIThread.Post(() => completed(this, reached));
     }
 
     private void Detach()
@@ -121,7 +135,7 @@ internal sealed class LottieVisualHandler(PrestoDefaults defaults) : Composition
         _scene = null;
     }
 
-    internal sealed record SceneMessage(LottieComposition? Composition, double Frame, Rect Placed, Rect Bounds, ImageEffect Effect);
+    internal sealed record SceneMessage(Rect Placed, Rect Bounds, ImageEffect Effect);
 
-    internal sealed record PlayMessage(double From, double To, double Duration, bool Loop);
+    internal sealed record HiddenMessage(bool Hidden);
 }

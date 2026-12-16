@@ -51,7 +51,7 @@ depends:
   - Tests: `AnimateAttachedTests.DetachingRevertsAndReattachingPlaysFromTheStart`
 - **BRIDGE-ATTACH-005** — The `OnAttached` trigger shall play on every attach, unclassified, including a virtualizing panel re-attaching a recycled row's content as it scrolls.
   - Tests: `ActivityFeedPageTests.UseOnAttachedReplaysOnScrollingBackOverSeenRows`
-- **BRIDGE-ATTACH-006** — While the visual stays attached, an `OnAttached` animation shall keep its end values when it completes; it is reverted only by a detach, a new value or `null`.
+- **BRIDGE-ATTACH-006** — While the visual stays attached, an `OnAttached` animation shall keep its end values when it completes; it is reverted only by a detach, a new value, `null` or a replay (-037, -046).
   - Tests: `AnimateAttachedTests.SettingOnAnAttachedControlPlaysOneAnimationToItsEnd`
 - **BRIDGE-ATTACH-007** — When `OnAttached` changes from one builder to another on an attached visual, `Animate` shall revert (cancel) the previous animation and play the new builder.
   - Tests: `AnimateAttachedTests.ChangingTheValueRevertsTheFirstAnimationAndPlaysTheSecond`
@@ -71,6 +71,8 @@ depends:
   - Tests: `AnimateAttachedTests.VisibilityDoesNotAffectOnTappedOrOnChanged`
 - **BRIDGE-ATTACH-037** — When the flags change while the visual is attached, `OnAttached` shall revert its animation, whether running or holding its end values, and play the current builder from its start, when Following a change (BRIDGE-REDUCED) asks for a replay.
   - Tests: `AnimateAttachedTests.ALoopingOnAttachedReplaysItsReducedFormWhenTheFlagIsSet`, `AnimateAttachedTests.ASettledReducedFormLoopsAgainWhenTheFlagClears`, `AnimateAttachedTests.AReduceAllFlipReplaysALoopCollapsed`
+- **BRIDGE-ATTACH-046** — When the `OnAttached` builder names a property it depends on (its internal `ReplayOn`, CORE-BUILDER-029) and that property changes on the attached visual, `Animate` shall revert the animation, whether running or completed, and play the builder from its start. `OnTapped`, `OnChanged` and `OnCue` shall not.
+  - Tests: `AnimateAttachedTests.ABuilderNamingAPropertyReplaysWhenItChangesRunningOrCompleted`, `AnimateAttachedTests.ABuilderNamingAPropertyDoesNotReplayAfterADetach`, `AnimateAttachedTests.OneShotTriggersDoNotReplayOnAPropertyTheirBuilderNames`
 
 ### OnTapped
 
@@ -168,7 +170,7 @@ depends:
 
 - UI thread only, like the rest of the bridge. Animations run on the current engine (CORE-SCOPE).
 - The trigger object lives in a private attached property on the visual and holds the visual's events; it is released when the property becomes `null`. A visual that is collected takes its trigger with it.
-- Each `OnAttached` trigger adds one `IsEffectivelyVisibleChanged` handler to its visual, removed with the trigger; following visibility costs nothing per frame.
+- Each `OnAttached` trigger adds one `IsEffectivelyVisibleChanged` handler to its visual, removed with the trigger; following visibility costs nothing per frame. One whose builder names a property also listens to the visual's `PropertyChanged` while its animation lives.
 - Cues are raised on the UI thread, like the rest of the core (CORE-CUE); `Animate` does not marshal a raise from another thread. The cue listener lives in a private attached property and holds the cue subscription only while the visual is attached.
 
 ## Reduced motion

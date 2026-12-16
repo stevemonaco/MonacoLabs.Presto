@@ -7,14 +7,65 @@
                        mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="1800"
                        x:Class="PrestoGallery.Pages.LottiePage">
     <StackPanel Spacing="12">
-        <TextBlock Classes="caption" Text="A spinner looped from XAML alone" />
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="Playback loops a spinner from XAML alone, on the render thread by default: freeze the UI thread and the left one keeps turning while the right one stops (not in the browser, which renders on the UI thread)" />
         <Border Classes="stage" MinHeight="0">
-            <!-- snippet: LottieSpinner -->
-            <presto:LottieView Composition="avares://PrestoGallery/Assets/Lottie/spinner.json" Width="120" Height="120"
-                               presto:Animate.OnAttached="{presto:PlayLottie}" />
-            <!-- /snippet -->
+            <StackPanel Spacing="12">
+                <WrapPanel ItemSpacing="24" LineSpacing="6">
+                    <!-- snippet: LottieSpinner -->
+                    <StackPanel Spacing="4">
+                        <presto:LottieView x:Name="RenderSpinner" Composition="avares://PrestoGallery/Assets/Lottie/spinner.json" Width="120" Height="120"
+                                           Playback="{presto:LottiePlayback}" />
+                        <TextBlock Classes="caption" Text="Render thread" HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Spacing="4">
+                        <presto:LottieView x:Name="UiSpinner" Composition="avares://PrestoGallery/Assets/Lottie/spinner.json" Width="120" Height="120"
+                                           Playback="{presto:LottiePlayback Thread=UIThread}" />
+                        <TextBlock Classes="caption" Text="UI thread" HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <!-- /snippet -->
+                </WrapPanel>
+                <Button Classes="accent" Content="Freeze UI thread for 2 s" Click="Freeze" />
+            </StackPanel>
         </Border>
-        <showcase:CodeTabs x:Name="SpinnerCode" SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.LottieSpinner}" />
+        <showcase:CodeTabs SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.LottieSpinner}" />
+
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="A view plays whatever Composition it is given, from its start, while its Playback never changes: pick a bundled file, then the other, or open a .json or .lottie of your own" />
+        <Border Classes="stage" MinHeight="0">
+            <WrapPanel ItemSpacing="24" LineSpacing="6">
+                <!-- snippet: LottieSource -->
+                <presto:LottieView x:Name="Picked" Width="120" Height="120" Playback="{presto:LottiePlayback}" />
+                <!-- /snippet -->
+                <StackPanel Spacing="8" VerticalAlignment="Center">
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                        <ComboBox x:Name="FilePicker" PlaceholderText="Pick a file" Width="150" SelectionChanged="FilePicked">
+                            <x:String>spinner.json</x:String>
+                            <x:String>toggle.json</x:String>
+                        </ComboBox>
+                        <Button Content="Open file…" Click="OpenFile" />
+                    </WrapPanel>
+                    <TextBlock x:Name="FileError" TextWrapping="Wrap" Foreground="{x:Static showcase:Palette.Coral}" />
+                </StackPanel>
+            </WrapPanel>
+        </Border>
+        <showcase:CodeTabs x:Name="SourceCode" SelectedLanguage="CSharp" Xaml="{x:Static showcase:Snippets.LottieSource}" />
+
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="A one-shot of the on marker at half speed: PlaybackCompleted counts each end, and RestartPlayback plays it again" />
+        <Border Classes="stage" MinHeight="0">
+            <WrapPanel ItemSpacing="24" LineSpacing="6">
+                <!-- snippet: LottieOneShot -->
+                <presto:LottieView x:Name="OneShot" Composition="avares://PrestoGallery/Assets/Lottie/toggle.json" Width="120" Height="120"
+                                   Playback="{presto:LottiePlayback Segment=on, Loop=False, Speed=0.5}" />
+                <!-- /snippet -->
+                <StackPanel Spacing="8" VerticalAlignment="Center">
+                    <Button x:Name="Replay" Content="Replay" />
+                    <TextBlock x:Name="Completions" Classes="caption" Text="Not completed yet" />
+                </StackPanel>
+            </WrapPanel>
+        </Border>
+        <showcase:CodeTabs x:Name="OneShotCode" SelectedLanguage="CSharp" Xaml="{x:Static showcase:Snippets.LottieOneShot}" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
                    Text="The markers in the JSON are named segments: a button per marker plays it on the left icon, and hovering the right icon plays its hover segment" />
@@ -68,18 +119,5 @@
             </WrapPanel>
         </Border>
         <showcase:CodeTabs x:Name="TimelineCode" SelectedLanguage="CSharp" />
-
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="RenderThread draws and plays the spinner on the render thread: turn it on, then freeze the UI thread and the spinner keeps turning (not in the browser, which renders on the UI thread)" />
-        <Border Classes="stage" MinHeight="0">
-            <WrapPanel ItemSpacing="24" LineSpacing="6">
-                <presto:LottieView x:Name="RenderSpinner" Composition="avares://PrestoGallery/Assets/Lottie/spinner.json" Width="120" Height="120" />
-                <StackPanel Spacing="8" VerticalAlignment="Center">
-                    <ToggleSwitch x:Name="RenderToggle" OnContent="Render thread" OffContent="UI thread" IsCheckedChanged="RenderThreadChanged" />
-                    <Button Classes="accent" Content="Freeze UI thread for 2 s" Click="FreezeClicked" />
-                </StackPanel>
-            </WrapPanel>
-        </Border>
-        <showcase:CodeTabs x:Name="RenderThreadCode" SelectedLanguage="CSharp" />
     </StackPanel>
 </showcase:ShowcasePage>

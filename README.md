@@ -88,13 +88,15 @@ public static AppBuilder BuildAvaloniaApp()
 
 ## Lottie
 
-Lottie files play through a separate package. `LottieView` shows one
-frame of a composition drawn by SkiaSharp.Skottie, and Presto drives that frame like any other property:
+Lottie files play through a separate package. `LottieView` draws a composition through SkiaSharp.Skottie, and `Playback`
+plays it on the render thread, so a spinner keeps moving while the UI thread is busy:
 
 ```xml
 <presto:LottieView Composition="avares://MyApp/Assets/Lottie/spinner.json" Width="120" Height="120"
-                   presto:Animate.OnAttached="{presto:PlayLottie}" />
+                   Playback="{presto:LottiePlayback}" />
 ```
+
+In a timeline or a trigger, the `PlayLottie` recipe tweens the view's `Frame` like any other property.
 
 See [Lottie](GUIDE.md#lottie) in the guide.
 

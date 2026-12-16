@@ -39,7 +39,7 @@ ${problems}
 
 Files changed in this run: ${changed.join(', ') || 'see git status'}
 
-Finish with the probe publishing with no IL warnings and exiting 0, and \`dotnet build MonacoLabs.Presto.slnx\` and \`dotnet test --solution MonacoLabs.Presto.slnx\` green. ${RULES}`
+Finish with the probe publishing with no IL warnings and exiting 0, and \`dotnet build MonacoLabs.Presto.slnx\` and the four test suites (\`dotnet test --project tests/<name>\` for MonacoLabs.Presto.Tests, MonacoLabs.Presto.Avalonia.Tests, PrestoGallery.Tests and Tempo.Tests) green. ${RULES}`
 }
 
 phase('Changes')

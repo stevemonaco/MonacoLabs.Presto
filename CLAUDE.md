@@ -25,7 +25,7 @@ Build configuration is shared through root `Directory.Build.props` (language/nul
 ```powershell
 dotnet build MonacoLabs.Presto.slnx
 dotnet test --project tests/MonacoLabs.Presto.Tests          # MTP mode (global.json); note --project, not a bare path
-dotnet test --solution MonacoLabs.Presto.slnx
+'MonacoLabs.Presto.Tests', 'MonacoLabs.Presto.Avalonia.Tests', 'PrestoGallery.Tests', 'Tempo.Tests' | ForEach-Object { dotnet test --project tests/$_ }   # all four suites; --solution stops at the Android heads to ask for a device
 tests/PrestoGallery.Tests/bin/Debug/net11.0/PrestoGallery.Tests.exe --report-xunit --results-directory <dir>   # per-test times (after a build)
 dotnet run --project samples/PrestoGallery/PrestoGallery.Desktop
 dotnet watch --project samples/PrestoGallery/PrestoGallery.Desktop      # hot reload (see below)

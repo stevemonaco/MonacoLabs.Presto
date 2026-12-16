@@ -75,6 +75,8 @@ Reduced motion in the core is two app-set flags on `PrestoDefaults`. `ReducedMot
   - Tests: `AnimationBuilderTests.SettingsChainedAfterWhenReducedCarryIntoTheReducedFormButMainPropertiesDoNot`, `ReducedMotionTests.ReduceAllLeavesAReducedAlternativeAndAPlainTimerAlone`
 - **CORE-REDUCED-007** — The reduced form shall inherit the builder's host lifetime unless the action sets its own.
   - Tests: `HostHookTests.ReducedFormInheritsHostLifetimeUnlessItSetsItsOwn`
+- **CORE-REDUCED-040** — The reduced form shall inherit the builder's `ReplayOn` (CORE-BUILDER-029).
+  - Tests: `HostHookTests.ReducedFormInheritsReplayOn`
 - **CORE-REDUCED-008** — The action shall run on every `ToParams` call, on a fresh builder each time.
   - Tests: `AnimationBuilderTests.TheReducedActionRunsOnAFreshBuilderOnEveryToParams`
 - **CORE-REDUCED-009** — A second `WhenReduced` call shall replace the first action.

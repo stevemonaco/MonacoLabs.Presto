@@ -853,7 +853,8 @@ An animation fits when every property is one of `X`, `Y`, `Rotate`, `Scale`, `Sc
 brush property other than `OpacityMask` whose brushes the brush codec decodes, and it sets none of `Keyframes`, `FrameRate`, `PlaybackEase`, `Composition`, `Modifier`, `Id`, `Priority`,
 `OnBeforeUpdate`, `OnUpdate`, `OnLoop`, `OnPause` or `OnRender`. `CanAnimateOnCompositor` answers without running
 anything and names the first property or setting that fails. The XAML entry points (`Animate.OnAttached`, `Presence`,
-recipes) stay on the UI thread; [page transitions](#page-transitions) default to `PreferCompositor`.
+recipes) stay on the UI thread; [page transitions](#page-transitions) and a `LottieView`'s [`Playback`](#lottie)
+default to `PreferCompositor`.
 
 The same composition transform eases a control into its new place whenever layout moves it, as FLIP:
 
@@ -1622,17 +1623,49 @@ Lottie files play through a separate package, so the bridge itself takes no Skot
 dotnet add package MonacoLabs.Presto.Avalonia.Lottie
 ```
 
-`LottieView` shows one frame of its `Composition`, drawn by SkiaSharp.Skottie; Presto drives the frame and does not
-interpret Lottie itself. `Frame` is a `double` drawn as given, not floored, since Lottie is vector, and is clamped to
-`InPoint`..`OutPoint`. `Progress` follows it from 0 to 1 and can be written instead. Both are ordinary styled
-properties, so a tween, a timeline child, `Seek`, `Reverse`, a scroll-synced animation, a binding or a `MotionValue`
-(through `Follow.Bind`) drives them like any other. The view sizes and stretches like an image and inherits the
-[image filters](#image-filters).
+`LottieView` shows a `Composition`, drawn by SkiaSharp.Skottie; Presto drives its frame and does not interpret Lottie
+itself. The view sizes and stretches like an image and inherits the [image filters](#image-filters). `Playback` says what
+it plays by itself:
 
 ```xml
 <presto:LottieView Composition="avares://MyApp/Assets/Lottie/spinner.json" Width="120" Height="120"
-                   presto:Animate.OnAttached="{presto:PlayLottie}" />
+                   Playback="{presto:LottiePlayback}" />
+<presto:LottieView Composition="{Binding Icon}" Width="120" Height="120"
+                   Playback="{presto:LottiePlayback Segment=on, Loop=False}" />
 ```
+
+| `LottiePlayback` | Default | |
+|---|---|---|
+| `Segment` | null | the marker to play, ignoring case; null is the whole composition |
+| `Loop` | true | repeats forever |
+| `Reverse` | false | plays from the segment's end to its start |
+| `Speed` | 1 | a multiple of the composition's frame rate; must be above 0 |
+| `Thread` | `PreferCompositor` | the render thread, or a tween of `Frame` with `UIThread` |
+
+```csharp
+view.Playback = new LottiePlayback { Segment = "on", Loop = false };
+view.PlaybackCompleted += (_, _) => Log("done");
+view.RestartPlayback();   // again from its start
+view.Playback = null;     // stops and holds the frame reached
+```
+
+**Playback.** It starts over when the view attaches and when `Playback` or `Composition` changes, so the two can be set in
+any order and a composition that arrives late plays. `LottiePlayback` is an immutable record, so assigning an equal one
+changes nothing; `RestartPlayback()` replays a one-shot. `PlaybackCompleted` is raised on the UI thread when a playback
+reaches its end, not when it is stopped, replaced or detached. A `Segment` the composition has no marker for logs a warning
+listing the markers there are and holds `InPoint`. Playback pauses while the view or the app is hidden, then resumes where
+it was. Under [reduced motion](#reduced-motion) it jumps to the segment's end frame and completes, a loop too.
+
+**Threads.** On the render thread, the default, a spinner keeps moving while the UI thread is blocked, except in the
+Browser, where the render loop is the UI thread ([Platforms and status](#platforms-and-status)). The one difference between
+the threads is `Frame` and `Progress`: during render-thread playback they stand still, and are set to the frame reached when
+it ends or stops, so a view with a scrub bar or a frame readout asks for `Thread=UIThread`. Writing either during
+render-thread playback stops it at the frame written; on the UI thread the next tick overwrites the write.
+
+**Driving the frame.** For a timeline, a trigger, scroll sync or seeking, drive `Frame` yourself instead. It is a `double`
+drawn as given, not floored, since Lottie is vector, and is clamped to `InPoint`..`OutPoint`. `Progress` follows it from 0
+to 1 and can be written instead. Both are ordinary styled properties, so a tween, a timeline child, `Seek`, `Reverse`, a
+scroll-synced animation, a binding or a `MotionValue` (through `Follow.Bind`) drives them like any other.
 
 ```csharp
 toggle.Composition = LottieComposition.Load(new Uri("avares://MyApp/Assets/Lottie/toggle.json"));
@@ -1650,27 +1683,22 @@ timeline.Add(toggle, Recipes.PlayLottie("on", loop: false), 0);
 
 **Segments.** Each JSON marker (`cm` name, `tm` start, `dr` length) is a named segment in `Segments`; a marker of length
 0 runs to the next marker or to `OutPoint`. `Play()`, `Play(marker)` and `PlaySegment(from, to)` tween `Frame` linearly
-over |to − from| / `FrameRate` × 1000 / `speed` ms and return the `Animation`; a new play replaces a running one. An
-unknown marker throws `ArgumentException` listing the markers there are.
+on the UI thread over |to − from| / `FrameRate` × 1000 / `speed` ms and return the `Animation`; a new play replaces a
+running one, or the view's `Playback`. An unknown marker throws `ArgumentException` listing the markers there are.
 
 **Recipe.** `Recipes.PlayLottie(segment, loop, reverse, speed, delay)` is the same as a builder, reading each target's
 composition; with `using MonacoLabs.Presto.Lottie;` it is an extension member of `Recipes`, and otherwise
 `LottieRecipes.PlayLottie` in `MonacoLabs.Presto.Lottie.Prebuilt`. It loops by default, and a target that is
-not a `LottieView` plays nothing. `{presto:PlayLottie}` adds `Segment`, `Loop`, `Reverse` and `Speed`, and an explicit
-`Duration` or `Ease` replaces the frame timing. Reduced, it jumps to the segment's end frame and holds it, unlike `PlayFrames`' frame 0: a
-segment ends on the state it plays into, such as a toggle's "on".
+not a `LottieView`, or has no composition, plays nothing. `{presto:PlayLottie}` adds `Segment`, `Loop`, `Reverse` and
+`Speed`, and an explicit `Duration` or `Ease` replaces the frame timing. On `Animate.OnAttached` it replays when
+`Composition` changes; played by any other trigger, it reads the composition when it plays. Reduced, it jumps to the
+segment's end frame and holds it, unlike `PlayFrames`' frame 0: a segment ends on the state it plays into, such as a
+toggle's "on".
 
 **dotLottie.** `FromStream`, `Load` and the XAML converter recognize a `.lottie` archive and read its default animation:
 the manifest's initial or active one, otherwise the first. `FromDotLottie(stream, animationId)` picks another, and
 `AnimationIds` lists them. Images the animation references in the archive are embedded, so they draw. One composition
 holds one animation.
-
-**Render thread.** With `RenderThread="True"` the view draws on the render thread, and `PlayOnRenderThread(segment,
-loop, speed)` plays it there on its own engine, timed as `Play` is, so a spinner keeps moving while the UI thread is
-blocked. `StopRenderThread()` holds the frame reached. `Frame` is not updated while the render thread plays, and writing
-`Frame` or `Composition` seeks the drawing and stops that playback. A request made before the view is attached starts
-when it is. In the Browser the render loop is the UI thread, so nothing survives a blocked UI thread there
-([Platforms and status](#platforms-and-status)).
 
 **Out of scope:** recoloring single layers (Skottie's property observers are not in SkiaSharp's public API; the
 filters recolor the whole view), expressions (Skottie does not run them), dotLottie themes and state machines, and text
@@ -1714,9 +1742,10 @@ PrestoAvalonia.MotionPreference = MotionPreference.System;   // or Full, Reduced
 core `MotionPreference` enum, so it needs no Avalonia reference.
 
 When either flag of an engine's own defaults changes, the engine raises `ReducedMotionChanged`. The bridge's own triggers
-(`Animate.OnAttached`, a running `OnTapped`/`OnChanged`) and `Motion` states replay in their new form when it differs and
-either form loops forever, so an endless loop on screen switches at once; `PullToRefresh` and `Distort` follow it too. Animations you start yourself, timelines and
-compositor scenes keep their form; subscribe to the event to restart them:
+(`Animate.OnAttached`, a running `OnTapped`/`OnChanged`), `Motion` states and a `LottieView`'s `Playback` replay in their
+new form when it differs and either form loops forever, so an endless loop on screen switches at once; `PullToRefresh`
+and `Distort` follow it too. Animations you start yourself, timelines and compositor scenes keep their form; subscribe to
+the event to restart them:
 
 ```csharp
 Presto.Engine.ReducedMotionChanged += _ => StartDrift();
@@ -1877,7 +1906,7 @@ items in [docs/BACKLOG.md](docs/BACKLOG.md).
 | Head | Verified |
 |------|----------|
 | **Desktop** — `net11.0`, Windows | Runs on Windows, the one desktop OS driven; macOS and Linux are expected to work but have not been run. The development target: every gallery page is driven here, and it is what the bridge is written against. Lottie parse and render costs were measured here. The AOT probe (`tests/MonacoLabs.Presto.AotProbe`) passes locally as a Windows x64 NativeAOT publish and is wired into the CI `aot` job, which has not yet run on GitHub (`[PLATFORM]`), and a NativeAOT gallery passed the smoke run: all 81 pages opened with no exception or binding error. |
-| **Browser** — `net11.0-browser`, WebAssembly | On `net11.0-browser`, where Avalonia 12.2 runs SkiaSharp 4 and Skottie 4.151.2, the Lottie page was driven in Chrome under `dotnet run`: the XAML-looped spinner, the marker segment buttons, the player's frame counter and its HueRotate and Grayscale filters, the timeline lane and the render-thread lane all play, with no console errors. Everything else below was checked on `net10.0-browser` with Avalonia 12.1 and SkiaSharp 3 and is not yet rechecked (`[PLATFORM]`). It ran, with one caveat (below): the 15 gallery pages that predate the compositor one were stepped through in Chrome — the timer tracks wall-clock time, the draggable cards take pointer capture, the scroll observer follows the `ScrollViewer` offsets, the animatable grid follows the cursor, and split/scramble text, motion paths and stroke drawing all render. Lottie works with no extra flags: a startup probe loaded, parsed and rendered a composition through Skottie under `dotnet run` and a trimmed Release publish (full trim mode, trimmable packages), which reports no trim warnings. Not yet checked there: the `Compositor` page and the trimmed publish in a browser (`[PLATFORM]`), the showcase pages (`[PLATFORM]`), blur cost (`[BRIDGE-EFFECTS]`), filtered images and pixel transitions (`[BRIDGE-IMAGE]`), and the hidden signal pausing the engine in a hidden tab (`[BRIDGE-INIT]`). |
+| **Browser** — `net11.0-browser`, WebAssembly | On `net11.0-browser`, where Avalonia 12.2 runs SkiaSharp 4 and Skottie 4.151.2, the Lottie page, before its `Playback` lanes were added, was driven in Chrome under `dotnet run`: the XAML-looped spinner, the marker segment buttons, the player's frame counter and its HueRotate and Grayscale filters, the timeline lane and the render-thread lane it had then all played, with no console errors. Everything else below was checked on `net10.0-browser` with Avalonia 12.1 and SkiaSharp 3 and is not yet rechecked (`[PLATFORM]`). It ran, with one caveat (below): the 15 gallery pages that predate the compositor one were stepped through in Chrome — the timer tracks wall-clock time, the draggable cards take pointer capture, the scroll observer follows the `ScrollViewer` offsets, the animatable grid follows the cursor, and split/scramble text, motion paths and stroke drawing all render. Lottie works with no extra flags: a startup probe loaded, parsed and rendered a composition through Skottie under `dotnet run` and a trimmed Release publish (full trim mode, trimmable packages), which reports no trim warnings. Not yet checked there: the Lottie page's `Playback` lanes (`[PLATFORM]`), the `Compositor` page and the trimmed publish in a browser (`[PLATFORM]`), the showcase pages (`[PLATFORM]`), blur cost (`[BRIDGE-EFFECTS]`), filtered images and pixel transitions (`[BRIDGE-IMAGE]`), and the hidden signal pausing the engine in a hidden tab (`[BRIDGE-INIT]`). |
 | **Android** — `net11.0-android` | Builds, installs and launches on a device (arm64, Android 16): the activity comes up with no startup exception. On an emulator (Pixel 7, Android 15) the gallery opens in its compact layout: Home fits the screen, tapping a row or a search result opens the page, the system back button returns Home, on Gestures an open sheet closes on the first back, and back at Home leaves the app. Other pages' rendering and touch gestures beyond those are unverified: the showcase pages (`[PLATFORM]`), filtered images and pixel transitions (`[BRIDGE-IMAGE]`), `Transformable` touch (`[BRIDGE-TRANSFORMABLE]`) and the hidden signal when backgrounded (`[BRIDGE-INIT]`). |
 | **iOS** — `net11.0-ios` | Compiles for `iossimulator-x64` only. Signing, packaging and running need a macOS build host, so nothing has been run (`[PLATFORM]`). |
 
@@ -1886,8 +1915,8 @@ Six platform notes:
 - **The gallery's Browser, Android and iOS heads have their own launch screens**: the Presto mark on its always-dark
   background (on the web with a download progress bar). They have not yet been watched on a device or in a browser.
 - **On WebAssembly the render loop is not a thread.** `BrowserRenderTimer` drives the compositor from the single WASM
-  thread that also runs the UI, so a `CompositorScene` or a `LottieView` with `RenderThread` set runs and draws there
-  but does **not** survive a blocked UI thread — the busy-indicator guarantee is a desktop and mobile one. The same
+  thread that also runs the UI, so a `CompositorScene` or a `LottieView`'s render-thread `Playback`, the default, runs
+  and draws there but does **not** survive a blocked UI thread — the busy-indicator guarantee is a desktop and mobile one. The same
   goes for any platform that opts into `ShouldRenderOnUIThread` (a Win32 and X11 option). Everywhere else the render loop has a thread of its own: on Windows, and by
   Avalonia's design rather than from a run on macOS, Linux X11, Android (`ChoreographerTimer`) and iOS
   (`DisplayLinkTimer`), which has never run.
@@ -1919,13 +1948,14 @@ dotnet watch --project samples/PrestoGallery/PrestoGallery.Desktop        # hot 
 
 dotnet test --project tests/MonacoLabs.Presto.Tests            # note --project, not a bare path
 dotnet test --project tests/MonacoLabs.Presto.Avalonia.Tests
-dotnet test --solution MonacoLabs.Presto.slnx
+dotnet test --project tests/PrestoGallery.Tests
+dotnet test --project tests/Tempo.Tests
 ```
 
 Below 720 DIP the gallery switches to a compact layout: the nav fills the window as Home, and a page opens over it with
 a back button (`dotnet run --project samples/PrestoGallery/PrestoGallery.Desktop -- --size 400x850` to try it). Alt+Left, the mouse
 back button and the platform back request (Android's back button, compact layout only) go back.
 
-Tests use xunit v3 on Microsoft.Testing.Platform, which the .NET 10 SDK requires — hence `--project`.
+Tests use xunit v3 on Microsoft.Testing.Platform, which the .NET 10 SDK requires — hence `--project`. Run the suites one by one: `dotnet test --solution` also tries the Android heads, and stops to ask for a device when several are available.
 
 The architecture and the anime.js provenance map live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), each feature's behavior and design decisions in the [feature specs](docs/specs/README.md), and open work in [docs/BACKLOG.md](docs/BACKLOG.md).

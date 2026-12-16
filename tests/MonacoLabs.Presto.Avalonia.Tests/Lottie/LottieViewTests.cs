@@ -14,14 +14,14 @@ namespace MonacoLabs.Presto.Tests.Lottie;
 public sealed class LottieViewTests : CompositorTestBase
 {
     // A red 20x100 bar on a 100x100 composition, its left edge moving linearly from 0 at the in point to 80 at the out point.
-    internal static LottieComposition Bar(double inPoint = 0) => LottieComposition.FromJson($$$"""
+    internal static LottieComposition Bar(double inPoint = 0, double opacity = 100) => LottieComposition.FromJson($$$"""
         {"v":"5.7.0","fr":10,"ip":{{{inPoint}}},"op":{{{inPoint + 10}}},"w":100,"h":100,"layers":[
         {"ty":4,"ind":1,"ip":{{{inPoint}}},"op":{{{inPoint + 20}}},"st":0,
         "ks":{"o":{"a":0,"k":100},"r":{"a":0,"k":0},"p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]}},
         "shapes":[
         {"ty":"rc","d":1,"s":{"a":0,"k":[20,100]},"r":{"a":0,"k":0},"p":{"a":1,"k":[
         {"t":{{{inPoint}}},"s":[10,50],"o":{"x":[0],"y":[0]},"i":{"x":[1],"y":[1]}},{"t":{{{inPoint + 10}}},"s":[90,50]}]}},
-        {"ty":"fl","c":{"a":0,"k":[1,0,0,1]},"o":{"a":0,"k":100}}]}]}
+        {"ty":"fl","c":{"a":0,"k":[1,0,0,1]},"o":{"a":0,"k":{{{opacity}}}}}]}]}
         """);
 
     internal static LottieView Place(LottieView view, double width = 100, double height = 100)

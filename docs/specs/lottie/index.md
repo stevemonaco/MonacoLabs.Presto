@@ -6,5 +6,5 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 
 | Spec | Id | Owns |
 |---|---|---|
-| [Lottie playback](lottie.md) | LOTTIE-PLAYBACK | `LottieComposition`, `LottieCompositionConverter`, `LottieSegment`, `LottieView`, `PlayLottieExtension`, `LottieRecipes`, `RecipesExtensions` |
+| [Lottie playback](lottie.md) | LOTTIE-PLAYBACK | `LottieComposition`, `LottieCompositionConverter`, `LottieSegment`, `LottieView`, `LottiePlayback`, `LottiePlaybackExtension`, `PlayLottieExtension`, `LottieRecipes`, `RecipesExtensions` |
 

@@ -539,6 +539,7 @@ public static class Animate
         private bool _pausedHidden;
         private Engine? _engine;
         private ReducedMotionFollowers.Form _form;
+        private AvaloniaProperty? _replayOn;
 
         public Trigger(Visual visual, AttachedProperty<AnimationBuilder?> builder)
         {
@@ -582,7 +583,10 @@ public static class Animate
                 ? reveal
                 : Presto.Animate(_visual, parameters);
             _engine = ReducedMotionFollowers.Add(_follow);
-            if (_builder == OnAttachedProperty) FollowVisibility();
+            if (_builder != OnAttachedProperty) return;
+            FollowVisibility();
+            _replayOn = parameters.ReplayOn as AvaloniaProperty;
+            if (_replayOn != null) _visual.PropertyChanged += HandlePropertyChanged;
         }
 
         public void Release()
@@ -599,6 +603,7 @@ public static class Animate
             _animation?.Revert();
             _animation = null;
             _pausedHidden = false;
+            _visual.PropertyChanged -= HandlePropertyChanged;
             if (_engine == null) return;
             ReducedMotionFollowers.Remove(_engine, _follow);
             _engine = null;
@@ -635,6 +640,11 @@ public static class Animate
         private void HandleTapped(object? sender, TappedEventArgs e) => Play();
 
         private void HandleVisibilityChanged(object? sender, EventArgs e) => FollowVisibility();
+
+        private void HandlePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == _replayOn) Play();
+        }
 
         private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e) => Stop();
     }

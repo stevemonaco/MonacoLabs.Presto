@@ -81,6 +81,8 @@ public sealed class AnimationBuilder : PropertyBuilder<AnimationBuilder>
 
     internal AnimationBuilder HostLifetime(object? lifetime) { _settings = _settings with { HostLifetime = lifetime }; return this; }
 
+    internal AnimationBuilder ReplayOn(object? dependency) { _settings = _settings with { ReplayOn = dependency }; return this; }
+
     /// <summary>Sets the animation-level keyframes <paramref name="keyframes"/> adds, replacing any set before.</summary>
     public AnimationBuilder Keyframes(Action<KeyframesBuilder> keyframes)
     {
