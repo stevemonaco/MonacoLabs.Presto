@@ -41,7 +41,7 @@ public sealed class LottiePageTests
         picker.SelectedItem = "toggle.json";
         TestFrames.Tick(10);
         Assert.NotEmpty(view.Composition.Segments);
-        Assert.InRange(Reached(view), 5, 10);
+        Assert.InRange(Reached(view), 5, 11);
         SceneHarness.Close(window);
     }
 
@@ -66,7 +66,7 @@ public sealed class LottiePageTests
         Assert.Null(picker.SelectedItem);
         TestFrames.Tick(10);
         Assert.NotEmpty(view.Composition!.Segments);
-        Assert.InRange(Reached(view), 5, 10);
+        Assert.InRange(Reached(view), 5, 11);
         SceneHarness.Close(window);
     }
 
@@ -96,6 +96,7 @@ public sealed class LottiePageTests
     }
 
     // Render-thread playback moves Frame only when it stops.
+    // Ten ticks reach 9.36, or 10.32 when the headless render timer, on real time, starts the playback a tick early.
     private static double Reached(LottieView view)
     {
         var playback = view.Playback;
