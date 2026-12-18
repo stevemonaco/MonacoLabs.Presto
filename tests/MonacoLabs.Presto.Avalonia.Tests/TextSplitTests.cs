@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Text;
@@ -26,6 +27,39 @@ public sealed class TextSplitTests : BridgeTestBase
         new Window { Content = new Decorator { Child = block }, Width = width, Height = 400 }.Show();
         Dispatcher.UIThread.RunJobs();
         return block;
+    }
+
+    /// <summary>A block typed by an <c>h4</c> class under an app-wide <c>TextBlock</c> font size, as a themed app sets them.</summary>
+    private static TextBlock ShowStyledText(string text = Sentence, double width = 260)
+    {
+        var block = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Classes = { "h4" } };
+        var window = new Window { Content = new Decorator { Child = block }, Width = width, Height = 400 };
+        window.Styles.Add(new Style(x => x.OfType<TextBlock>()) { Setters = { new Setter(TextBlock.FontSizeProperty, 16d) } });
+        window.Styles.Add(new Style(x => x.OfType<TextBlock>().Class("h4"))
+        {
+            Setters =
+            {
+                new Setter(TextBlock.FontSizeProperty, 18d),
+                new Setter(TextBlock.FontWeightProperty, FontWeight.Bold),
+                new Setter(TextBlock.LetterSpacingProperty, 1.5),
+            },
+        });
+        window.Styles.Add(new Style(x => x.OfType<TextBlock>().Class("h4").Class("display")) { Setters = { new Setter(TextBlock.FontSizeProperty, 30d) } });
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return block;
+    }
+
+    private static void AssertTypographyMatches(TextBlock host, IEnumerable<Control> pieces)
+    {
+        var blocks = pieces.SelectMany(piece => piece.GetSelfAndLogicalDescendants().OfType<TextBlock>()).ToArray();
+        Assert.NotEmpty(blocks);
+        Assert.All(blocks, piece =>
+        {
+            Assert.Equal(host.FontSize, piece.FontSize);
+            Assert.Equal(host.FontWeight, piece.FontWeight);
+            Assert.Equal(host.LetterSpacing, piece.LetterSpacing);
+        });
     }
 
     private static StackPanel Root(TextBlock block) =>
@@ -244,6 +278,130 @@ public sealed class TextSplitTests : BridgeTestBase
         block.UpdateLayout();
 
         Assert.Equal(plain, block.Bounds.Height, tolerance: 0.5);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PiecesTakeTheHostsTypographyOverAnAppWideTextBlockStyle(bool chars)
+    {
+        var block = ShowStyledText();
+        Assert.Equal(18, block.FontSize);
+
+        PrestoAvalonia.SplitText(block, new() { Lines = new(), Chars = chars ? new() : null });
+
+        AssertTypographyMatches(block, Root(block).Children);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStyledSplitIsAsWideAsItsWholeText(bool chars)
+    {
+        var block = ShowStyledText("Split at the hosts own size", width: 400);
+        block.TextWrapping = TextWrapping.NoWrap;
+        block.UpdateLayout();
+        var whole = block.TextLayout.WidthIncludingTrailingWhitespace;
+
+        PrestoAvalonia.SplitText(block, new() { Chars = chars ? new() : null });
+        block.UpdateLayout();
+
+        // Pieces measured one by one lose kerning, a far smaller gap than the 18/16 of a wrong font size.
+        Assert.Equal(whole, Root(block).Bounds.Width, whole * 0.01);
+    }
+
+    [AvaloniaFact]
+    public void ATypographyChangeWhileSplitSplitsAgainAtTheNewSize()
+    {
+        var block = ShowStyledText();
+        var calls = 0;
+        var split = PrestoAvalonia.SplitText(block, new() { Lines = new(), Chars = new() }).AddEffect(_ =>
+        {
+            calls++;
+            return (Action?)null;
+        });
+        var lines = split.Lines.Count;
+
+        block.Classes.Add("display");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(30, block.FontSize);
+        Assert.Equal(2, calls);
+        Assert.True(split.Lines.Count > lines);
+        AssertTypographyMatches(block, Root(block).Children);
+
+        block.FontSize = 12;
+        block.FontWeight = FontWeight.Light;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(3, calls);
+        AssertTypographyMatches(block, Root(block).Children);
+    }
+
+    [AvaloniaFact]
+    public void AStyledBlockMovedOutOfTheTreeAndBackKeepsItsPiecesUnlessItsFontChanged()
+    {
+        var block = ShowStyledText();
+        var parent = (Decorator)block.Parent!;
+        var calls = 0;
+        var split = PrestoAvalonia.SplitText(block, new() { Chars = new() }).AddEffect(_ =>
+        {
+            calls++;
+            return (Action?)null;
+        });
+        var first = split.Chars[0];
+
+        parent.Child = null;
+        parent.Child = block;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(1, calls);
+        Assert.Same(first, split.Chars[0]);
+
+        parent.Child = null;
+        block.Classes.Add("display");
+        Assert.Equal(1, calls);
+        parent.Child = block;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(2, calls);
+        AssertTypographyMatches(block, Root(block).Children);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SplitLinesSitOnTheWholeBlocksBaselinesAtItsLineHeight(bool chars)
+    {
+        var block = ShowStyledText(width: 200);
+        // An app-wide line height the pieces would take over the host's, as with the font size.
+        TopLevel.GetTopLevel(block)!.Styles.Insert(0, new Style(x => x.OfType<TextBlock>()) { Setters = { new Setter(TextBlock.LineHeightProperty, 20d) } });
+        block.LineHeight = 30;
+        block.VerticalAlignment = VerticalAlignment.Top;
+        block.UpdateLayout();
+        var baselines = new List<double>();
+        var top = block.Padding.Top;
+        foreach (var line in block.TextLayout.TextLines)
+        {
+            baselines.Add(top + line.Baseline);
+            top += line.Height;
+        }
+        var height = block.Bounds.Height;
+
+        var split = PrestoAvalonia.SplitText(block, new() { Lines = new(), Chars = chars ? new() : null });
+        block.UpdateLayout();
+
+        Assert.True(baselines.Count > 2);
+        Assert.Equal(30, split.LineHeight, 0.01);
+        Assert.Equal(baselines, split.Lines.Select(line =>
+        {
+            var first = line.GetLogicalDescendants().OfType<TextBlock>().First();
+            return split.SlotOf(line).Y + first.TranslatePoint(default, line)!.Value.Y + first.TextLayout.TextLines[0].Baseline;
+        }), (a, b) => Math.Abs(a - b) < 0.5);
+        Assert.Equal(height, block.Bounds.Height, 0.5);
+
+        split.Revert();
+        Assert.Equal(30, block.LineHeight);
     }
 
     private static double DelayOf(FunctionValue delay, Control piece) => (double)delay(piece, 0, 0).Raw!;

@@ -6,6 +6,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Diagnostics;
@@ -24,11 +25,22 @@ namespace MonacoLabs.Presto.Text;
 /// and the text is left to automation through <see cref="AutomationProperties.NameProperty"/> on the block where
 /// anime.js leaves a visually hidden copy. While split, the block's <see cref="Visual.ClipToBounds"/> is off so pieces
 /// animated past its edges stay visible.
+/// <para>
+/// Text pieces take the block's font settings and line height as local values, so an app-wide <c>TextBlock</c> style does
+/// not override them, and the block splits again when one of its font settings changes. The foreground is still
+/// inherited from the block, so a style that sets every <c>TextBlock</c>'s foreground colors the pieces too.
+/// </para>
 /// </remarks>
 public sealed class TextSplitter : IRevertible, IReleasable
 {
     private const double ResizeDebounce = 150;
     private const string Nbsp = " ";
+
+    private static readonly AvaloniaProperty[] Typography =
+    [
+        TextBlock.FontFamilyProperty, TextBlock.FontSizeProperty, TextBlock.FontStyleProperty, TextBlock.FontWeightProperty,
+        TextBlock.FontStretchProperty, TextBlock.LetterSpacingProperty, TextBlock.FontFeaturesProperty, TextBlock.FontVariationsProperty,
+    ];
 
     private readonly TextBlock _host;
     private readonly SplitTextParams _parameters;
@@ -40,12 +52,16 @@ public sealed class TextSplitter : IRevertible, IReleasable
     private readonly List<Control> _lines = [];
     private readonly List<Control> _words = [];
     private readonly List<Control> _chars = [];
+    private readonly object?[] _typography = new object?[Typography.Length];
     private StackPanel? _root;
     private IDisposable? _unclip;
+    private IDisposable? _lineHeightCover;
+    private double _hostLineHeight = double.NaN;
     private double _width;
     private double _splitWidth;
     private bool _ready;
     private bool _writing;
+    private bool _typographyCheck;
     private bool _reverted;
 
     internal TextSplitter(TextBlock host, SplitTextParams parameters)
@@ -67,7 +83,8 @@ public sealed class TextSplitter : IRevertible, IReleasable
         });
 
         host.SizeChanged += HandleSizeChanged;
-        host.PropertyChanged += HandleTextChanged;
+        host.PropertyChanged += HandleHostChanged;
+        host.AttachedToVisualTree += HandleAttached;
         if (host.Bounds.Width > 0) Split();
     }
 
@@ -199,7 +216,8 @@ public sealed class TextSplitter : IRevertible, IReleasable
     public TextSplitter Revert()
     {
         _host.SizeChanged -= HandleSizeChanged;
-        _host.PropertyChanged -= HandleTextChanged;
+        _host.PropertyChanged -= HandleHostChanged;
+        _host.AttachedToVisualTree -= HandleAttached;
         _resize.Revert();
         RunCleanups(true);
         _lines.Clear();
@@ -212,6 +230,8 @@ public sealed class TextSplitter : IRevertible, IReleasable
         if (Of(_host) == this) _host.ClearValue(SplitProperty);
         _unclip?.Dispose();
         _unclip = null;
+        _lineHeightCover?.Dispose();
+        _lineHeightCover = null;
         _width = 0;
         _ready = false;
         _reverted = true;
@@ -234,11 +254,35 @@ public sealed class TextSplitter : IRevertible, IReleasable
         if (_ready) _resize.Restart(); else Split();
     }
 
-    private void HandleTextChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    private void HandleHostChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
+        if (Array.IndexOf(Typography, e.Property) >= 0) CheckTypographySoon();
         if (e.Property != TextBlock.TextProperty || _writing) return;
         _text = _host.Text ?? "";
         if (_ready) Split();
+    }
+
+    private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e) => CheckTypographySoon();
+
+    // Deferred because a block moved out of the tree and back loses its inherited and style values and regains them.
+    private void CheckTypographySoon()
+    {
+        if (!_ready || _typographyCheck) return;
+        _typographyCheck = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _typographyCheck = false;
+            if (_ready && _host.IsAttachedToVisualTree() && TypographyChanged()) Split();
+        });
+    }
+
+    private bool TypographyChanged()
+    {
+        for (var i = 0; i < Typography.Length; i++)
+        {
+            if (!Equals(_host.GetValue(Typography[i]), _typography[i])) return true;
+        }
+        return false;
     }
 
     private TextSplitter Register(Func<TextSplitter, object?> effect)
@@ -257,6 +301,11 @@ public sealed class TextSplitter : IRevertible, IReleasable
         _chars.Clear();
 
         _width = _host.Bounds.Width;
+        for (var i = 0; i < Typography.Length; i++) _typography[i] = _host.GetValue(Typography[i]);
+        // The host's line height would be forced on the one line holding every row, so the text pieces take it instead.
+        _lineHeightCover?.Dispose();
+        _hostLineHeight = _host.LineHeight;
+        _lineHeightCover = double.IsNaN(_hostLineHeight) ? null : _host.SetValue(TextBlock.LineHeightProperty, double.NaN, BindingPriority.Animation);
         // Without this every piece is snapped to a whole pixel and a line ends up wider than the text it was measured from.
         var root = _root = new StackPanel { UseLayoutRounding = false };
         var lines = MeasureLines(out var baseline);
@@ -303,6 +352,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
         var measure = Copy(_text);
         measure.TextWrapping = _host.TextWrapping;
         measure.Padding = _host.Padding;
+        measure.LineHeight = _hostLineHeight;
         measure.Measure(new Size(_width, double.PositiveInfinity));
         LineHeight = measure.TextLayout.TextLines[0].Height;
         baseline = measure.TextLayout.TextLines[0].Baseline;
@@ -317,19 +367,14 @@ public sealed class TextSplitter : IRevertible, IReleasable
         return lines;
     }
 
-    private TextBlock Copy(string text) => new()
+    private TextBlock Copy(string text) => MatchTypography(new TextBlock { Text = text, UseLayoutRounding = false });
+
+    // Local values, because an app's TextBlock style outranks what a piece would inherit from the host.
+    private TextBlock MatchTypography(TextBlock block)
     {
-        Text = text,
-        FontFamily = _host.FontFamily,
-        FontSize = _host.FontSize,
-        FontStyle = _host.FontStyle,
-        FontWeight = _host.FontWeight,
-        FontStretch = _host.FontStretch,
-        LetterSpacing = _host.LetterSpacing,
-        FontFeatures = _host.FontFeatures,
-        FontVariations = _host.FontVariations,
-        UseLayoutRounding = false,
-    };
+        for (var i = 0; i < Typography.Length; i++) block.SetValue(Typography[i], _typography[i]);
+        return block;
+    }
 
     private Control BuildLine(string text, int index)
     {
@@ -413,9 +458,9 @@ public sealed class TextSplitter : IRevertible, IReleasable
         return true;
     }
 
-    private static TextBlock Piece(string text)
+    private TextBlock Piece(string text)
     {
-        var piece = new TextBlock { Text = text };
+        var piece = MatchTypography(new TextBlock { Text = text, LineHeight = _hostLineHeight });
         AutomationProperties.SetAccessibilityView(piece, AccessibilityView.Raw);
         return piece;
     }
