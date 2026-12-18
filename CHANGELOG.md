@@ -6,9 +6,18 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ## [Unreleased]
 
+## [0.4.0-preview.1] - 2026-12-18
+
+Lottie playback declared on the view and run on the render thread by default, and split text laid out in lighter controls.
+
 ### Added
 
+- `TextPiece` (`MonacoLabs.Presto.Text`), the control a split lays out the text of each line, word, space and character in.
 - `LottieView.Playback` says what the view plays by itself while it is attached: a `LottiePlayback` (`{presto:LottiePlayback}` in XAML) with `Segment`, `Loop`, `Reverse`, `Speed` and `Thread`. It runs on the render thread by default, starts over when `Playback` or `Composition` changes, and pauses while hidden. `RestartPlayback` replays it, and `PlaybackCompleted` reports its end.
+
+### Changed
+
+- Split text is laid out in `TextPiece` controls instead of `TextBlock`s. They draw the same, but shape once per change and share one shaped layout among identical pieces: splitting 2,300 characters by character and laying them out takes well under half the time it did, a resize re-split about half, and the split holds about 40% less memory. Code that cast pieces to `TextBlock`, and styles that reached them through a `TextBlock` selector, now target `TextPiece` (`presto|TextPiece` in XAML).
 
 ### Removed
 
@@ -19,6 +28,9 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 - `{presto:PlayLottie}` on `Animate.OnAttached` plays a composition that arrives after the attach or changes later, and one with a `Segment` no longer throws when the view has no composition.
 - A `.lottie` archive whose manifest names an initial or active animation it does not list throws `FormatException`, as other invalid files do, not `ArgumentException`.
+- Split text pieces draw at the block's own size, weight and color under an app-wide `TextBlock` style instead of the style's, which had made the text jump at revert.
+- A split block with a `LineHeight` keeps its height instead of collapsing to one line's, and its lines keep the block's baselines.
+- A split block splits again when its font changes, as by a class swap, so its line breaks follow; moving it out of the visual tree and back does not split it again.
 
 ## [0.3.0-preview.1] - 2026-12-13
 

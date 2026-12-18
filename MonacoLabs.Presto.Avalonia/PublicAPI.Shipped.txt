@@ -2330,3 +2330,39 @@ MonacoLabs.Presto.Compositor.ParticleShape.Dispose() -> void
 MonacoLabs.Presto.Compositor.SceneText.Dispose() -> void
 override MonacoLabs.Presto.Controls.Sheet.OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs! e) -> void
 override MonacoLabs.Presto.Controls.Sheet.OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs! e) -> void
+MonacoLabs.Presto.Text.TextPiece
+MonacoLabs.Presto.Text.TextPiece.Background.get -> Avalonia.Media.IBrush?
+MonacoLabs.Presto.Text.TextPiece.Background.set -> void
+MonacoLabs.Presto.Text.TextPiece.FontFamily.get -> Avalonia.Media.FontFamily!
+MonacoLabs.Presto.Text.TextPiece.FontFamily.set -> void
+MonacoLabs.Presto.Text.TextPiece.FontFeatures.get -> Avalonia.Media.FontFeatureCollection?
+MonacoLabs.Presto.Text.TextPiece.FontFeatures.set -> void
+MonacoLabs.Presto.Text.TextPiece.FontSize.get -> double
+MonacoLabs.Presto.Text.TextPiece.FontSize.set -> void
+MonacoLabs.Presto.Text.TextPiece.FontStretch.get -> Avalonia.Media.FontStretch
+MonacoLabs.Presto.Text.TextPiece.FontStretch.set -> void
+MonacoLabs.Presto.Text.TextPiece.FontStyle.get -> Avalonia.Media.FontStyle
+MonacoLabs.Presto.Text.TextPiece.FontStyle.set -> void
+MonacoLabs.Presto.Text.TextPiece.FontVariations.get -> Avalonia.Media.FontVariationSettings?
+MonacoLabs.Presto.Text.TextPiece.FontVariations.set -> void
+MonacoLabs.Presto.Text.TextPiece.FontWeight.get -> Avalonia.Media.FontWeight
+MonacoLabs.Presto.Text.TextPiece.FontWeight.set -> void
+MonacoLabs.Presto.Text.TextPiece.Foreground.get -> Avalonia.Media.IBrush?
+MonacoLabs.Presto.Text.TextPiece.Foreground.set -> void
+MonacoLabs.Presto.Text.TextPiece.LetterSpacing.get -> double
+MonacoLabs.Presto.Text.TextPiece.LetterSpacing.set -> void
+MonacoLabs.Presto.Text.TextPiece.Text.get -> string!
+MonacoLabs.Presto.Text.TextPiece.TextDecorations.get -> Avalonia.Media.TextDecorationCollection?
+MonacoLabs.Presto.Text.TextPiece.TextDecorations.set -> void
+override MonacoLabs.Presto.Text.TextPiece.Render(Avalonia.Media.DrawingContext! context) -> void
+static readonly MonacoLabs.Presto.Text.TextPiece.BackgroundProperty -> Avalonia.StyledProperty<Avalonia.Media.IBrush?>!
+static readonly MonacoLabs.Presto.Text.TextPiece.FontFamilyProperty -> Avalonia.StyledProperty<Avalonia.Media.FontFamily!>!
+static readonly MonacoLabs.Presto.Text.TextPiece.FontFeaturesProperty -> Avalonia.StyledProperty<Avalonia.Media.FontFeatureCollection?>!
+static readonly MonacoLabs.Presto.Text.TextPiece.FontSizeProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Text.TextPiece.FontStretchProperty -> Avalonia.StyledProperty<Avalonia.Media.FontStretch>!
+static readonly MonacoLabs.Presto.Text.TextPiece.FontStyleProperty -> Avalonia.StyledProperty<Avalonia.Media.FontStyle>!
+static readonly MonacoLabs.Presto.Text.TextPiece.FontVariationsProperty -> Avalonia.StyledProperty<Avalonia.Media.FontVariationSettings?>!
+static readonly MonacoLabs.Presto.Text.TextPiece.FontWeightProperty -> Avalonia.StyledProperty<Avalonia.Media.FontWeight>!
+static readonly MonacoLabs.Presto.Text.TextPiece.ForegroundProperty -> Avalonia.StyledProperty<Avalonia.Media.IBrush?>!
+static readonly MonacoLabs.Presto.Text.TextPiece.LetterSpacingProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Text.TextPiece.TextDecorationsProperty -> Avalonia.StyledProperty<Avalonia.Media.TextDecorationCollection?>!
