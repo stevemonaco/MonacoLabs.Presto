@@ -7,15 +7,19 @@ namespaces:
   - MonacoLabs.Presto
 sources:
   - MonacoLabs.Presto.Avalonia/Text/TextSplitter.cs
+  - MonacoLabs.Presto.Avalonia/Text/TextPiece.cs
+  - MonacoLabs.Presto.Avalonia/Text/TextPieceLayouts.cs
   - MonacoLabs.Presto.Avalonia/Text/SplitTextParams.cs
   - MonacoLabs.Presto.Avalonia/Text/SplitPieceParams.cs
   - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
 types:
   - TextSplitter
+  - TextPiece
   - SplitTextParams
   - SplitPieceParams
 tests:
   - TextSplitTests
+  - TextPieceTests
   - TextRevealTests
   - ScopePruningTests
 upstream:
@@ -52,8 +56,12 @@ Initially ported from anime.js `splitText`. A `TextSplitter` takes a `TextBlock`
   - Tests: `TextSplitTests.EffectRunsOnceAfterTheSplit`
 - **BRIDGE-TEXT-004** — The splitter shall break the text into lines by measuring a copy of the block with its font family, size, style, weight, stretch, letter spacing, font features, font variations, line height, wrapping and padding at the block's width, trimming trailing whitespace from each line.
   - Tests: `TextSplitTests.SplitsLinesOnly`, `TextSplitTests.SplitsWordsAndLines`, `TextSplitTests.ATabularBlockSplitsOnTabularSlots`, `TextSplitTests.SplitLinesSitOnTheWholeBlocksBaselinesAtItsLineHeight`
-- **BRIDGE-TEXT-064** — Every text piece shall take the block's font family, size, style, weight, stretch, letter spacing, font features, font variations and line height as local values, so a style that sets every `TextBlock` does not change them; its foreground stays inherited from the block.
-  - Tests: `TextSplitTests.PiecesTakeTheHostsTypographyOverAnAppWideTextBlockStyle`, `TextSplitTests.AStyledSplitIsAsWideAsItsWholeText`, `TextSplitTests.SplitLinesSitOnTheWholeBlocksBaselinesAtItsLineHeight`
+- **BRIDGE-TEXT-064** — Every line, word, space and character holding text shall be a `TextPiece` that inherits the block's font family, size, style, weight, stretch, letter spacing, font features, font variations, foreground and text decorations, takes the block's line height as a local value, and is not reached by styles that target `TextBlock`.
+  - Tests: `TextPieceTests.APieceTakesTheSplitBlocksTypographyButNotAnAppWideTextBlockStyle`, `TextSplitTests.PiecesTakeTheHostsTypographyOverAnAppWideTextBlockStyle`, `TextSplitTests.AStyledSplitIsAsWideAsItsWholeText`, `TextSplitTests.SplitLinesSitOnTheWholeBlocksBaselinesAtItsLineHeight`
+- **BRIDGE-TEXT-067** — A `TextPiece` shall measure and draw as a `TextBlock` with the same text and text properties draws an unwrapped, left-aligned line.
+  - Tests: `TextPieceTests.APieceMeasuresAndDrawsLikeATextBlockWithTheSameTextAndProperties`
+- **BRIDGE-TEXT-068** — The text pieces of one split with the same text and text properties shall share one shaped layout, which a piece lets go of when a property it was shaped with changes.
+  - Tests: `TextPieceTests.IdenticalPiecesOfASplitShareOneShapedLayout`, `TextPieceTests.APieceWhoseFontKeepsChangingHoldsOnlyItsCurrentLayout`
 - **BRIDGE-TEXT-065** — While split, a block whose `LineHeight` is set shall have it covered with NaN at `Animation` priority, so the split keeps the block's height and every line's baseline, and the cover shall be removed on revert.
   - Tests: `TextSplitTests.SplitLinesSitOnTheWholeBlocksBaselinesAtItsLineHeight`
 - **BRIDGE-TEXT-005** — `LineHeight` shall be the height of the first measured line, available inside an effect before the pieces are laid out.
@@ -185,7 +193,7 @@ Initially ported from anime.js `splitText`. A `TextSplitter` takes a `TextBlock`
 
 ## Allocation
 
-- Not on the tick path, except that an outline piece whose `FontVariations` change redraws: one shaped outline, one measured copy and one parsed geometry per change.
+- Not on the tick path, except that an outline piece whose `FontVariations` change redraws: one shaped outline, one measured copy and one parsed geometry per change, and a text piece whose font or foreground changes shapes one layout per change, as a `TextBlock` does.
 
 ## Provenance
 
@@ -207,8 +215,9 @@ Initially ported from anime.js `splitText`. A `TextSplitter` takes a `TextBlock`
 - **A block that resizes to its own split is not split again.** A width change landing on the split's own laid-out width is taken as the block's width rather than starting the re-split debounce (BRIDGE-TEXT-061). Reason: pieces measured one by one lose kerning, so a block sized to its text (Title sequence's centered PRESTO) widened by 2 DIPs from its own split, re-split itself once and left a timeline animating the pieces it had replaced. Rejected: ignoring every size change in the layout pass after a split, which also swallowed a real resize made in the same frame.
 - **Font features reach the splitter and outlines.** The measuring copy and every outline take the block's `FontFeatures`. Reason: with features ignored, a `+tnum` block split on proportional slots and jumped at revert, in every split recipe.
 - **Font variations reach the splitter, and outline pieces follow their own.** The measuring copy takes the block's `FontVariations`, and an outline piece redraws whenever its own `TextElement.FontVariations` changes, through a class handler on `Path`. Reason: Avalonia 12.2's Skia backend draws a text piece in the font's default glyph shapes at the instance's advances, so a variable weight wave over text pieces only changes their spacing, while an outline piece is read at the instance (BRIDGE-GLYPHS-018) and shows it. Rejected: a splitter mode re-reading every piece each frame, which would redraw pieces nothing animates.
-- **Text pieces carry the block's typography as local values.** Each text piece, and the measuring copy, takes the block's font settings from one shared list (BRIDGE-TEXT-064). Reason: a style setter outranks an inherited value, so under an app style giving every `TextBlock` a font size, pieces drew at that size instead of the block's own, broke lines measured at the block's size and jumped to it on revert. Rejected: relying on inheritance from the block.
-- **The foreground stays inherited.** Text pieces do not copy the block's `Foreground`. Reason: a copy would stop following a theme change or an animation of the block's foreground while split, and effects that color pieces animate above any local value anyway. Known limitation: a style setting every `TextBlock`'s foreground overrides the block's on the pieces.
+- **Text pieces are `TextPiece` controls, not `TextBlock`s.** A `TextPiece` draws one unwrapped line exactly as a `TextBlock` would (BRIDGE-TEXT-067), using the same property objects, so styles, bindings and animations by name reach it as they reached a block piece; it shapes once per change rather than in both measure and arrange, and identical pieces of a split share one shaped layout (BRIDGE-TEXT-068). Reason: on 2,303 characters split into characters, the split fell from 26 ms to 15 ms, its layout pass from 17 ms to 2 ms, a re-split from 56 ms to 24 ms and the memory held from 22 MB to 15 MB. Rejected: a bare `Visual` per piece, which is not an input element (TypeLab's draggable letters, pointer proximity, hit-testing styles), cannot sit in a `Panel` or in `Chars`, and measured the same per-frame cost as a control; composition visuals, whose glyphs cannot be what pieces are today and which are proposed for a separate control.
+- **Text pieces inherit the block's typography.** Reason: an app style giving every `TextBlock` a font size or foreground outranked the inherited value while pieces were `TextBlock`s, so pieces drew at the style's size and jumped to the block's on revert; `TextPiece`s are reached only by styles that target them, so inheritance gives the block's own values and follows its changes live. The measuring copy, outside the tree, still takes them as local values. Rejected: copying every font value onto each piece, which cost nine local values per piece.
+- **The foreground stays inherited.** Text pieces do not copy the block's `Foreground`. Reason: a copy would stop following a theme change or an animation of the block's foreground while split, and effects that color pieces animate above any local value anyway.
 - **A font change re-splits on the next dispatcher turn.** Copied font values do not follow the block, so a change to any of them (a responsive class swap) splits again, which also redoes the line breaks. The check waits one dispatcher turn, before the next layout, and compares with the values of the last split. Reason: a block moved out of the tree and back loses its inherited and style font values and regains them, which re-split it at once and replaced the pieces a `TextPath` held; waiting also folds a class swap's several changes into one split. Consequence: animating the block's own font size or variations while it is split re-splits every frame; animate the pieces instead. Rejected: splitting at once, and debouncing like a resize, which leaves the pieces at the old size for the debounce.
 - **The block's line height moves to the pieces while split.** Avalonia applies a `TextBlock`'s `LineHeight` to each of its lines, and a split block has one line holding every row, so a block with a line height collapsed to one line's height. The split covers it with NaN (BRIDGE-TEXT-065) and gives it to the text pieces and the measuring copy, so rows, baselines and `LineHeight` match the whole block. Reason: found by the line-position test written with the typography fix.
 - **An outline piece is sized by measuring its text.** Its `Width` and `Height` come from measuring the piece's text in the block's font, so its slot is exactly the text piece's, trailing no-break space included. Reason: an outline's bounds are its ink, not the advance and line box that layout needs.

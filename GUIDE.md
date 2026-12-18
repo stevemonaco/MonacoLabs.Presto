@@ -625,6 +625,10 @@ PrestoAvalonia.SplitText(Headline, new SplitTextParams
 Transmission.Animate(b => b.Text(Presto.ScrambleText(new ScrambleTextParams { Text = "Signal acquired", From = ScrambleFrom.Center })));
 ```
 
+The text of each line, word, space and character is a `TextPiece`, a light control that draws like a one-line
+`TextBlock` and inherits the block's typography and foreground. Styles for `TextBlock` do not reach it; style pieces
+through their class, as in `<Style Selector="presto|TextPiece.split-char">`.
+
 #### Text reveals
 
 `TextReveal.Pieces` (`None`, `Lines`, `Words`, `Chars`) on a `TextBlock` turns any builder into a text reveal:

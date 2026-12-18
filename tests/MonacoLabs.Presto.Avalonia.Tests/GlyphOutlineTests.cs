@@ -40,7 +40,7 @@ public sealed class GlyphOutlineTests : BridgeTestBase
 
         for (var i = 0; i < split.Chars.Count; i++)
         {
-            var piece = Assert.IsType<TextBlock>(split.Chars[i]);
+            var piece = Assert.IsType<TextPiece>(split.Chars[i]);
             var outline = PrestoAvalonia.GlyphOutline(block, i).Bounds;
             var slot = split.SlotOf(piece);
 

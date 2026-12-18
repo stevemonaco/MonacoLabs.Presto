@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Text;
 using PrestoGallery.Showcase.Pages;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -271,11 +272,11 @@ public sealed class TypeLabPageTests
         .Select(cell => ((TextBlock)((Border)((Panel)cell).Children[1]).Child!).Text));
 
     private static Control[] Letters(TextBlock block) => [.. block.GetVisualDescendants().OfType<Control>()
-        .Where(piece => piece is Path || (piece is TextBlock { Text: { } text } && !string.IsNullOrWhiteSpace(text)))];
+        .Where(piece => piece is Path || (piece is TextPiece { Text: var text } && !string.IsNullOrWhiteSpace(text)))];
 
     private static double Value(Control letter, string property) => Convert.ToDouble(Presto.Get(letter, property, false));
 
-    private static Control[] Pieces(TextBlock block) =>[.. block.GetVisualDescendants().OfType<TextBlock>().Where(piece => !string.IsNullOrWhiteSpace(piece.Text))];
+    private static Control[] Pieces(TextBlock block) =>[.. block.GetVisualDescendants().OfType<TextPiece>().Where(piece => !string.IsNullOrWhiteSpace(piece.Text))];
 
     private static Point[] Centers(TextBlock ribbon, Visual curve) => [.. Pieces(ribbon).Select(letter => CenterIn(letter, curve))];
 
@@ -293,7 +294,7 @@ public sealed class TypeLabPageTests
         foreach (var letter in letters.Where(letter => letter.Opacity > 0))
         {
             var distance = DistanceToContour(curve, CenterIn(letter, curve));
-            Assert.True(distance is > Shift - 2 and < Shift + 0.5, $"'{((TextBlock)letter).Text}' sits {distance:0.##} off the contour, not {Shift}");
+            Assert.True(distance is > Shift - 2 and < Shift + 0.5, $"'{((TextPiece)letter).Text}' sits {distance:0.##} off the contour, not {Shift}");
         }
     }
 

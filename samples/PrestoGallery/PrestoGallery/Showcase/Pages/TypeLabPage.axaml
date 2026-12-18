@@ -27,7 +27,7 @@
             <Setter Property="TextAlignment" Value="Center" />
         </Style>
 
-        <Style Selector="TextBlock.elastic TextBlock">
+        <Style Selector="TextBlock.elastic presto|TextPiece">
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="TextBlock#ShatterWord">

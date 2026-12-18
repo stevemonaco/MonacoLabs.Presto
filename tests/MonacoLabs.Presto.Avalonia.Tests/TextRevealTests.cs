@@ -35,8 +35,8 @@ public sealed class TextRevealTests : BridgeTestBase
     private static StackPanel Root(TextBlock block) =>
         Assert.IsType<StackPanel>(Assert.IsType<InlineUIContainer>(Assert.Single(block.Inlines!)).Child);
 
-    private static TextBlock[] Words(TextBlock block) =>
-        Root(block).GetVisualDescendants().OfType<TextBlock>().Where(piece => !string.IsNullOrWhiteSpace(piece.Text)).ToArray();
+    private static TextPiece[] Words(TextBlock block) =>
+        Root(block).GetVisualDescendants().OfType<TextPiece>().Where(piece => !string.IsNullOrWhiteSpace(piece.Text)).ToArray();
 
     private static void Tap(TextBlock block, Point? at = null)
     {
@@ -342,7 +342,7 @@ public sealed class TextRevealTests : BridgeTestBase
         Dispatcher.UIThread.RunJobs();
 
         var words = Words(block);
-        var pieces = seen.Where(call => call.Target is TextBlock).ToArray();
+        var pieces = seen.Where(call => call.Target is TextPiece).ToArray();
         Assert.Equal(words.Length, pieces.Length);
         Assert.Equal(Enumerable.Range(0, words.Length), pieces.Select(call => call.Index));
         Assert.All(pieces, call => Assert.Equal(words.Length, call.Total));

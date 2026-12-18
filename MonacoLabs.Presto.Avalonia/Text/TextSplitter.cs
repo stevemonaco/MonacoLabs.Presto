@@ -17,7 +17,8 @@ namespace MonacoLabs.Presto.Text;
 /// <summary>
 /// A <see cref="TextBlock"/>'s text taken apart into per-line, per-word and
 /// per-character pieces that are animated individually. The pieces are <see cref="Control"/>s laid out inside the block
-/// itself, one row per wrapped line, and the split is redone whenever the block's width changes.
+/// itself, one row per wrapped line, with the text in <see cref="TextPiece"/>s, and the split is redone whenever the
+/// block's width changes.
 /// </summary>
 /// <remarks>
 /// anime.js's <c>clone</c> and <c>debug</c> options and its HTML templates have no counterpart; the piece tree is built from
@@ -26,9 +27,9 @@ namespace MonacoLabs.Presto.Text;
 /// anime.js leaves a visually hidden copy. While split, the block's <see cref="Visual.ClipToBounds"/> is off so pieces
 /// animated past its edges stay visible.
 /// <para>
-/// Text pieces take the block's font settings and line height as local values, so an app-wide <c>TextBlock</c> style does
-/// not override them, and the block splits again when one of its font settings changes. The foreground is still
-/// inherited from the block, so a style that sets every <c>TextBlock</c>'s foreground colors the pieces too.
+/// Text pieces inherit the block's font settings and foreground; being <see cref="TextPiece"/>s, they are not reached by
+/// an app-wide <c>TextBlock</c> style, only by styles that target them. The block splits again when one of its font
+/// settings changes.
 /// </para>
 /// </remarks>
 public sealed class TextSplitter : IRevertible, IReleasable
@@ -54,6 +55,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
     private readonly List<Control> _chars = [];
     private readonly object?[] _typography = new object?[Typography.Length];
     private StackPanel? _root;
+    private TextPieceLayouts _layouts = new();
     private IDisposable? _unclip;
     private IDisposable? _lineHeightCover;
     private double _hostLineHeight = double.NaN;
@@ -155,7 +157,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
     public static double LineHeightOf(Control piece) => piece.GetValue(OwnerProperty)?.LineHeight ?? piece.GetValue(LineHeightProperty);
 
     /// <summary>The text a character piece stands for, an outline piece's included.</summary>
-    internal static string GraphemeOf(Control piece) => piece is TextBlock text ? text.Text! : piece.GetValue(GraphemeProperty)!;
+    internal static string GraphemeOf(Control piece) => piece is TextPiece text ? text.Text : piece.GetValue(GraphemeProperty)!;
 
     /// <summary>The flattened outline an outline piece draws, or null for any other control.</summary>
     internal static GlyphContours? ContoursOf(Control piece) => piece.GetValue(ContoursProperty);
@@ -301,6 +303,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
         _chars.Clear();
 
         _width = _host.Bounds.Width;
+        _layouts = new TextPieceLayouts();
         for (var i = 0; i < Typography.Length; i++) _typography[i] = _host.GetValue(Typography[i]);
         // The host's line height would be forced on the one line holding every row, so the text pieces take it instead.
         _lineHeightCover?.Dispose();
@@ -369,7 +372,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
 
     private TextBlock Copy(string text) => MatchTypography(new TextBlock { Text = text, UseLayoutRounding = false });
 
-    // Local values, because an app's TextBlock style outranks what a piece would inherit from the host.
+    // The measuring copy is outside the tree, so it inherits nothing from the host.
     private TextBlock MatchTypography(TextBlock block)
     {
         for (var i = 0; i < Typography.Length; i++) block.SetValue(Typography[i], _typography[i]);
@@ -458,9 +461,11 @@ public sealed class TextSplitter : IRevertible, IReleasable
         return true;
     }
 
-    private TextBlock Piece(string text)
+    private TextPiece Piece(string text)
     {
-        var piece = MatchTypography(new TextBlock { Text = text, LineHeight = _hostLineHeight });
+        // The block's line height is covered while split; the rest of its typography is inherited.
+        var piece = new TextPiece(text, _layouts);
+        if (!double.IsNaN(_hostLineHeight)) piece.SetValue(TextBlock.LineHeightProperty, _hostLineHeight);
         AutomationProperties.SetAccessibilityView(piece, AccessibilityView.Raw);
         return piece;
     }

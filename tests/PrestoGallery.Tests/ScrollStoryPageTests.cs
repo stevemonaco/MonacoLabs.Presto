@@ -220,7 +220,7 @@ public sealed class ScrollStoryPageTests
         }
 
         Assert.Contains("chapter 1 enter forward", page.Crossings);
-        Assert.Contains(heading.GetVisualDescendants().OfType<Border>(), mask => mask.ClipToBounds && mask.Child is TextBlock);
+        Assert.Contains(heading.GetVisualDescendants().OfType<Border>(), mask => mask.ClipToBounds && mask.Child is MonacoLabs.Presto.Text.TextPiece);
 
         TestFrames.Tick(60);
         Assert.Equal(text, heading.Text);

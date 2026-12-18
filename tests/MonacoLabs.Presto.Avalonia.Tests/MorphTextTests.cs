@@ -156,7 +156,7 @@ public sealed class MorphTextTests : BridgeTestBase
         Assert.Equal("world", block.Text);
         Assert.Null(block.Inlines);
         Assert.Null(TextSplitter.Of(block));
-        Assert.Empty(block.GetVisualDescendants().OfType<TextBlock>());
+        Assert.Empty(block.GetVisualDescendants().OfType<TextPiece>());
         Assert.Empty(OverlayLayer.GetOverlayLayer(block)!.Children);
     }
 
@@ -271,7 +271,7 @@ public sealed class MorphTextTests : BridgeTestBase
     {
         var split = TextSplitter.Of(block)!;
         var origin = (Vector)block.TranslatePoint(default, TopLevel.GetTopLevel(block)!)!.Value;
-        return split.Chars.Select(c => (((TextBlock)c).Text!, split.SlotOf(c).Position + origin + new Vector(Value(c, "X"), Value(c, "Y")))).ToArray();
+        return split.Chars.Select(c => (((TextPiece)c).Text, split.SlotOf(c).Position + origin + new Vector(Value(c, "X"), Value(c, "Y")))).ToArray();
     }
 
     private static (string Text, Point At)[] OldPlaces(TextBlock block)

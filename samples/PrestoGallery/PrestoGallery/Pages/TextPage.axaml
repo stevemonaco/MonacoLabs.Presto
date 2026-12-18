@@ -11,7 +11,7 @@
     </showcase:ShowcasePage.Resources>
 
     <showcase:ShowcasePage.Styles>
-        <Style Selector="TextBlock.split-char">
+        <Style Selector="presto|TextPiece.split-char">
             <Setter Property="Foreground" Value="#4c8dff" />
         </Style>
         <Style Selector="TextBlock.paragraph">

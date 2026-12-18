@@ -141,7 +141,7 @@ public sealed class TypographyPageTests
         var slot = page.GetControl<Border>("Slot");
         var outgoing = (TextBlock)slot.Child!;
         var last = new Dictionary<Visual, double>();
-        var arrived = new List<TextBlock>();
+        var arrived = new List<TextPiece>();
         var dropped = false;
 
         for (var frame = 0; frame < 160; frame++)
@@ -334,13 +334,13 @@ public sealed class TypographyPageTests
         letter.GetValue(TextElement.FontVariationsProperty)!.TryGetValue(OpenTypeTag.Parse(tag), out var value) ? value : double.NaN;
 
     private static Control[] WordmarkLetters(TypographyPage page) =>
-        [.. page.GetControl<TextBlock>("Wordmark").GetVisualDescendants().OfType<TextBlock>().Where(text => text.Text?.Length == 1)];
+        [.. page.GetControl<TextBlock>("Wordmark").GetVisualDescendants().OfType<TextPiece>().Where(text => text.Text.Length == 1)];
 
     private static Path[] Outlines(TextBlock wordmark) => [.. wordmark.GetVisualDescendants().OfType<Path>()];
 
     private static Canvas[] GhostHosts(Window window) => [.. OverlayLayer.GetOverlayLayer(window)!.Children.OfType<Canvas>()];
 
-    private static TextBlock[] Pieces(TextBlock block) => [.. block.GetVisualDescendants().OfType<TextBlock>()];
+    private static TextPiece[] Pieces(TextBlock block) => [.. block.GetVisualDescendants().OfType<TextPiece>()];
 
     private static void AssertUnclipped(Control letter)
     {
@@ -348,7 +348,7 @@ public sealed class TypographyPageTests
         {
             var drawn = new Rect(letter.Bounds.Size).TransformToAABB(letter.TransformToVisual(ancestor)!.Value);
             Assert.True(new Rect(ancestor.Bounds.Size).Contains(drawn),
-                $"'{((TextBlock)letter).Text}' is drawn at {drawn}, outside the {ancestor.GetType().Name} clipping it at {ancestor.Bounds.Size}");
+                $"'{((TextPiece)letter).Text}' is drawn at {drawn}, outside the {ancestor.GetType().Name} clipping it at {ancestor.Bounds.Size}");
         }
     }
 

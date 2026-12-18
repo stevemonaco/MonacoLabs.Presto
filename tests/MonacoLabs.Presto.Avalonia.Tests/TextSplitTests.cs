@@ -52,7 +52,7 @@ public sealed class TextSplitTests : BridgeTestBase
 
     private static void AssertTypographyMatches(TextBlock host, IEnumerable<Control> pieces)
     {
-        var blocks = pieces.SelectMany(piece => piece.GetSelfAndLogicalDescendants().OfType<TextBlock>()).ToArray();
+        var blocks = pieces.SelectMany(piece => piece.GetSelfAndLogicalDescendants().OfType<TextPiece>()).ToArray();
         Assert.NotEmpty(blocks);
         Assert.All(blocks, piece =>
         {
@@ -67,7 +67,7 @@ public sealed class TextSplitTests : BridgeTestBase
 
     private static string TextOf(Control piece) => piece switch
     {
-        TextBlock text => text.Text ?? "",
+        TextPiece text => text.Text,
         Border border => TextOf((Control)border.Child!),
         Panel panel => string.Concat(panel.Children.Select(TextOf)),
         _ => "",
@@ -395,7 +395,7 @@ public sealed class TextSplitTests : BridgeTestBase
         Assert.Equal(30, split.LineHeight, 0.01);
         Assert.Equal(baselines, split.Lines.Select(line =>
         {
-            var first = line.GetLogicalDescendants().OfType<TextBlock>().First();
+            var first = line.GetSelfAndLogicalDescendants().OfType<TextPiece>().First();
             return split.SlotOf(line).Y + first.TranslatePoint(default, line)!.Value.Y + first.TextLayout.TextLines[0].Baseline;
         }), (a, b) => Math.Abs(a - b) < 0.5);
         Assert.Equal(height, block.Bounds.Height, 0.5);
@@ -677,7 +677,7 @@ public sealed class TextSplitTests : BridgeTestBase
         var split = PrestoAvalonia.SplitText(block, new() { Words = null, Chars = new(), Outlines = true });
 
         Assert.IsType<Path>(split.Chars[0]);
-        Assert.Equal("😀", Assert.IsType<TextBlock>(split.Chars[1]).Text);
+        Assert.Equal("😀", Assert.IsType<TextPiece>(split.Chars[1]).Text);
         Assert.IsType<Path>(split.Chars[2]);
         Assert.Equal(["a", "😀", "b"], split.Chars.Select(TextSplitter.GraphemeOf));
     }

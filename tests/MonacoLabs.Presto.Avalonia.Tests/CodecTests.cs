@@ -481,8 +481,8 @@ public sealed class CodecTests : BridgeTestBase
         Assert.Equal(1 - easing.Ease(.25), box.Opacity, 9);
     }
 
-    private static double Axis(TextBlock block, string tag) =>
-        block.FontVariations is { } settings && settings.TryGetValue(Avalonia.Media.Fonts.OpenTypeTag.Parse(tag), out var value) ? value : double.NaN;
+    private static double Axis(Control target, string tag) =>
+        target.GetValue(Avalonia.Controls.Documents.TextElement.FontVariationsProperty) is { } settings && settings.TryGetValue(Avalonia.Media.Fonts.OpenTypeTag.Parse(tag), out var value) ? value : double.NaN;
 
     private static TextBlock Variable(string? variations = null) =>
         new() { Text = "Wave", FontFamily = ArchivoVariable, FontVariations = variations is null ? null : FontVariationSettings.Parse(variations) };
@@ -559,7 +559,7 @@ public sealed class CodecTests : BridgeTestBase
         var animation = Presto.Animate(split.Chars, new() { ["FontVariations"] = "wght=900", Duration = 100, Delay = Presto.Stagger(100), Ease = "linear", Autoplay = false });
         animation.Seek(150);
 
-        var weights = split.Chars.Select(c => Axis((TextBlock)c, "wght")).ToArray();
+        var weights = split.Chars.Select(c => Axis(c, "wght")).ToArray();
         Assert.Equal(900, weights[0]);
         Assert.Equal(750, weights[1]);
         Assert.True(double.IsNaN(weights[2]) || weights[2] == 600, $"the third piece moved early: {weights[2]}");

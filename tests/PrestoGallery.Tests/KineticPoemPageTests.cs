@@ -3,6 +3,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
+using MonacoLabs.Presto.Text;
 using PrestoGallery.Showcase;
 using PrestoGallery.Showcase.Pages;
 using Path = Avalonia.Controls.Shapes.Path;
@@ -141,7 +142,7 @@ public sealed class KineticPoemPageTests
 
     private static List<Control> Pieces(KineticPoemPage page, string phrase) =>
         page.GetControl<TextBlock>(phrase).GetVisualDescendants().OfType<Control>()
-            .Where(piece => piece is Path || (piece is TextBlock text && !string.IsNullOrWhiteSpace(text.Text))).ToList();
+            .Where(piece => piece is Path || (piece is TextPiece text && !string.IsNullOrWhiteSpace(text.Text))).ToList();
 
     private static Timeline Timeline(KineticPoemPage page) =>
         (Timeline)page.GetControl<TransportBar>("Bar").Timer!;

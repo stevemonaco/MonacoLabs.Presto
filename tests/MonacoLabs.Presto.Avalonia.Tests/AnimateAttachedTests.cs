@@ -610,7 +610,7 @@ public sealed class AnimateAttachedTests : BridgeTestBase
         block.IsVisible = true;
         Dispatcher.UIThread.RunJobs();
         Frames.Advance(500, 50);
-        var word = block.GetVisualDescendants().OfType<TextBlock>().First(piece => !string.IsNullOrWhiteSpace(piece.Text));
+        var word = block.GetVisualDescendants().OfType<TextPiece>().First(piece => !string.IsNullOrWhiteSpace(piece.Text));
         var animation = Assert.Single(Presto.GetAnimations(word));
         Assert.InRange(word.Opacity, 0.1, 0.4);
 
