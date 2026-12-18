@@ -6,6 +6,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Core;
@@ -54,13 +55,15 @@ public sealed class TextSplitter : IRevertible, IReleasable
     private readonly List<Control> _words = [];
     private readonly List<Control> _chars = [];
     private readonly object?[] _typography = new object?[Typography.Length];
+    private readonly List<(Control Piece, string Text)> _row = [];
+    // The width of a text piece's text shaped alone in the block's typography, for the current split.
+    private readonly Dictionary<string, double> _widths = [];
     private StackPanel? _root;
     private TextPieceLayouts _layouts = new();
     private IDisposable? _unclip;
     private IDisposable? _lineHeightCover;
     private double _hostLineHeight = double.NaN;
     private double _width;
-    private double _splitWidth;
     private bool _ready;
     private bool _writing;
     private bool _typographyCheck;
@@ -247,12 +250,6 @@ public sealed class TextSplitter : IRevertible, IReleasable
     private void HandleSizeChanged(object? sender, SizeChangedEventArgs e)
     {
         if (e.NewSize.Width == _width) return;
-        // Pieces measured one by one lose kerning, so a block sized to its text widens to its own split.
-        if (_ready && Math.Abs(e.NewSize.Width - _splitWidth) < 1)
-        {
-            _width = e.NewSize.Width;
-            return;
-        }
         if (_ready) _resize.Restart(); else Split();
     }
 
@@ -304,6 +301,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
 
         _width = _host.Bounds.Width;
         _layouts = new TextPieceLayouts();
+        _widths.Clear();
         for (var i = 0; i < Typography.Length; i++) _typography[i] = _host.GetValue(Typography[i]);
         // The host's line height would be forced on the one line holding every row, so the text pieces take it instead.
         _lineHeightCover?.Dispose();
@@ -314,7 +312,12 @@ public sealed class TextSplitter : IRevertible, IReleasable
         var lines = MeasureLines(out var baseline);
         // An embedded control sits on the baseline by its bottom edge, which would add a descent below the last line.
         TextBlock.SetBaselineOffset(root, baseline);
-        for (var i = 0; i < lines.Count; i++) root.Children.Add(BuildLine(lines[i].TrimEnd(), i));
+        for (var i = 0; i < lines.Count; i++)
+        {
+            _row.Clear();
+            root.Children.Add(BuildLine(lines[i].TrimEnd(), i));
+            Kern();
+        }
 
         _writing = true;
         _host.SetCurrentValue(TextBlock.TextProperty, null);
@@ -327,8 +330,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
         // Laid out where the host's arrange will put it, so slots exist before the host's next layout pass.
         root.Measure(Size.Infinity);
         var padding = _host.Padding;
-        _splitWidth = root.DesiredSize.Width + padding.Left + padding.Right;
-        var free = Math.Max(0, _width - _splitWidth);
+        var free = Math.Max(0, _width - root.DesiredSize.Width - padding.Left - padding.Right);
         root.Arrange(new Rect(new Point(padding.Left + free * AlignmentFactor(), padding.Top), root.DesiredSize));
         _ready = true;
 
@@ -441,6 +443,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
         if (!Draw(piece, text, _host.FontVariations)) return Piece(text);
         piece.SetValue(GraphemeProperty, text);
         AutomationProperties.SetAccessibilityView(piece, AccessibilityView.Raw);
+        _row.Add((piece, text));
         return piece;
     }
 
@@ -467,8 +470,94 @@ public sealed class TextSplitter : IRevertible, IReleasable
         var piece = new TextPiece(text, _layouts);
         if (!double.IsNaN(_hostLineHeight)) piece.SetValue(TextBlock.LineHeightProperty, _hostLineHeight);
         AutomationProperties.SetAccessibilityView(piece, AccessibilityView.Raw);
+        _row.Add((piece, text));
         return piece;
     }
+
+    /// <summary>
+    /// Gives each piece of the row just built the advance the row's text has shaped whole, through a right margin of the
+    /// difference from its own width, so the pieces sit where the unsplit line draws them while each still draws at its own origin.
+    /// </summary>
+    private void Kern()
+    {
+        if (_row.Count < 2) return;
+        var starts = new int[_row.Count + 1];
+        for (var i = 0; i < _row.Count; i++) starts[i + 1] = starts[i] + _row[i].Text.Length;
+        var text = string.Concat(_row.Select(piece => piece.Text));
+
+        var own = new double[_row.Count];
+        for (var i = 0; i < _row.Count; i++)
+        {
+            var (piece, pieceText) = _row[i];
+            if (piece is Path path) own[i] = path.Width;
+            else if (_widths.TryGetValue(pieceText, out var width)) own[i] = width;
+            else
+            {
+                using var layout = TextPieceLayouts.Create(ShapingKey(pieceText));
+                own[i] = _widths[pieceText] = layout.WidthIncludingTrailingWhitespace;
+            }
+        }
+
+        var shares = new double[_row.Count];
+        var (advances, clusterStarts) = ShapeClusters(text);
+        var first = 0;
+        for (var c = 0; c < text.Length; c++)
+        {
+            if (!clusterStarts[c]) continue;
+            var end = c + 1;
+            while (end < text.Length && !clusterStarts[end]) end++;
+            while (starts[first + 1] <= c) first++;
+            var last = first;
+            while (starts[last + 1] < end) last++;
+            // A cluster shaped across pieces (a ligature) is shared among them by their own widths.
+            var weight = 0d;
+            for (var i = first; i <= last; i++) weight += own[i];
+            for (var i = first; i <= last; i++) shares[i] += advances[c] * (weight > 0 ? own[i] / weight : 1d / (last - first + 1));
+        }
+
+        for (var i = 0; i < _row.Count; i++)
+        {
+            var kerning = shares[i] - own[i];
+            if (Math.Abs(kerning) > 1e-6) _row[i].Piece.Margin = new Thickness(0, 0, kerning, 0);
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> shaped as one line: per character, the advance of the glyph cluster it starts and whether it
+    /// starts one.
+    /// </summary>
+    private (double[] Advances, bool[] ClusterStarts) ShapeClusters(string text)
+    {
+        var advances = new double[text.Length];
+        var clusterStarts = new bool[text.Length];
+        using var layout = TextPieceLayouts.Create(ShapingKey(text));
+        var offset = 0;
+        foreach (var line in layout.TextLines)
+        {
+            foreach (var run in line.TextRuns)
+            {
+                if (run is ShapedTextRun shaped)
+                {
+                    // A run's clusters count from its first character, its lowest cluster in either direction.
+                    var origin = int.MaxValue;
+                    foreach (var glyph in shaped.ShapedBuffer) origin = Math.Min(origin, glyph.GlyphCluster);
+                    foreach (var glyph in shaped.ShapedBuffer)
+                    {
+                        var index = offset + glyph.GlyphCluster - origin;
+                        if (index >= text.Length) continue;
+                        advances[index] += glyph.GlyphAdvance;
+                        clusterStarts[index] = true;
+                    }
+                }
+                offset += run.Length;
+            }
+        }
+        return (advances, clusterStarts);
+    }
+
+    private TextPieceLayouts.Key ShapingKey(string text) =>
+        new(text, new Typeface(_host.FontFamily, _host.FontStyle, _host.FontWeight, _host.FontStretch, _host.FontVariations), _host.FontSize,
+            null, null, _host.FontFeatures, _host.LetterSpacing, double.NaN, 0, _host.FlowDirection);
 
     private static List<string> Tokenize(string text)
     {

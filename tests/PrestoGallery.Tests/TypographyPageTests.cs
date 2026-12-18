@@ -303,8 +303,8 @@ public sealed class TypographyPageTests
         Assert.Equal(8, letters.Length);
         var rest = letters[0].Data!.Bounds.Width;
 
-        TestFrames.Tick(40);
-        // The first layout re-splits the word, so the letters waving now are new pieces.
+        // The V's peak, before the E's stagger has started it.
+        TestFrames.Tick(24);
         letters = Outlines(page.GetControl<TextBlock>("VariableWord"));
 
         Assert.True(Axis(letters[0], "wght") > 700 && Axis(letters[0], "wdth") > 105, $"the V only reached {letters[0].GetValue(TextElement.FontVariationsProperty)}");

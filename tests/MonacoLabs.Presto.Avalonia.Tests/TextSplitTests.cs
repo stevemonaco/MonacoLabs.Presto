@@ -306,8 +306,103 @@ public sealed class TextSplitTests : BridgeTestBase
         PrestoAvalonia.SplitText(block, new() { Chars = chars ? new() : null });
         block.UpdateLayout();
 
-        // Pieces measured one by one lose kerning, a far smaller gap than the 18/16 of a wrong font size.
-        Assert.Equal(whole, Root(block).Bounds.Width, whole * 0.01);
+        Assert.Equal(whole, Root(block).Bounds.Width, 0.01);
+    }
+
+    private const string Kerned = "AVATAR To WAVY Pe";
+
+    /// <summary>Inter at 40 kerns "AV", "To", "WA" and "Pe" by up to a few DIPs, well past the tolerance of the position checks.</summary>
+    private static (TextBlock Block, Rect[] Carets) ShowKerned(string text = Kerned, double width = 800)
+    {
+        var block = new TextBlock { Text = text, FontFamily = Inter, FontSize = 40, TextWrapping = TextWrapping.Wrap };
+        new Window { Content = new Decorator { Child = block }, Width = width, Height = 400 }.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (block, Enumerable.Range(0, text.Length + 1).Select(block.TextLayout.HitTestTextPosition).ToArray());
+    }
+
+    /// <summary>Every text piece sits in the split root where the unsplit layout put the caret before its first character.</summary>
+    private static void AssertPiecesSitOnTheirCarets(TextBlock block, string text, Rect[] carets)
+    {
+        block.UpdateLayout();
+        var root = Root(block);
+        var pieces = root.GetLogicalDescendants().OfType<TextPiece>().ToArray();
+        Assert.True(pieces.Length > 1);
+        var start = 0;
+        foreach (var piece in pieces)
+        {
+            var index = text.IndexOf(piece.Text, start, StringComparison.Ordinal);
+            var at = piece.TranslatePoint(default, root)!.Value;
+            Assert.True(Math.Abs(carets[index].X - at.X) < 0.01, $"'{piece.Text}' at {index} sits at {at.X}, the line puts it at {carets[index].X}");
+            Assert.Equal(carets[index].Y, at.Y, 0.5);
+            start = index + piece.Text.Length;
+        }
+    }
+
+    [AvaloniaFact]
+    public void CharPiecesSitWhereTheWholeLineShapesThem()
+    {
+        var (block, carets) = ShowKerned();
+
+        PrestoAvalonia.SplitText(block, new() { Words = null, Chars = new() });
+
+        AssertPiecesSitOnTheirCarets(block, Kerned, carets);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WordAndSpacePiecesSitWhereTheWholeLineShapesThem(bool chars)
+    {
+        var (block, carets) = ShowKerned();
+
+        PrestoAvalonia.SplitText(block, new() { Chars = chars ? new() : null });
+
+        AssertPiecesSitOnTheirCarets(block, Kerned, carets);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASplitRowIsExactlyAsWideAsTheLineItWasMeasuredFrom(bool chars)
+    {
+        var (block, _) = ShowKerned();
+        var whole = block.TextLayout.WidthIncludingTrailingWhitespace;
+
+        PrestoAvalonia.SplitText(block, new() { Chars = chars ? new() : null });
+        block.UpdateLayout();
+
+        Assert.Equal(whole, Root(block).Bounds.Width, 0.01);
+    }
+
+    [AvaloniaFact]
+    public void EveryWrappedLinesPiecesSitWhereThatLineShapesThem()
+    {
+        const string text = Kerned + " " + Kerned + " " + Kerned;
+        var (block, carets) = ShowKerned(text, width: 420);
+        Assert.True(block.TextLayout.TextLines.Count > 2);
+
+        PrestoAvalonia.SplitText(block, new() { Lines = new(), Chars = new() });
+
+        AssertPiecesSitOnTheirCarets(block, text, carets);
+    }
+
+    [AvaloniaFact]
+    public void CharsSplitOutOfALigatureShareItsAdvanceInOrder()
+    {
+        const string text = "office fluff";
+        using (var fi = new TextLayout("fi", new Typeface(ArchivoVariable), 40, null))
+            Assert.Single(Assert.IsType<ShapedTextRun>(fi.TextLines[0].TextRuns[0]).ShapedBuffer);
+        var block = new TextBlock { Text = text, FontFamily = ArchivoVariable, FontSize = 40 };
+        new Window { Content = new Decorator { Child = block }, Width = 800, Height = 400 }.Show();
+        Dispatcher.UIThread.RunJobs();
+        var whole = block.TextLayout.WidthIncludingTrailingWhitespace;
+
+        var split = PrestoAvalonia.SplitText(block, new() { Words = null, Chars = new() });
+        block.UpdateLayout();
+
+        Assert.Equal(whole, Root(block).Bounds.Width, 0.01);
+        var lefts = split.Chars.Select(c => split.SlotOf(c).X).ToArray();
+        Assert.All(lefts.Zip(lefts.Skip(1)), pair => Assert.True(pair.Second - pair.First > 5, $"{pair.First} then {pair.Second}"));
     }
 
     [AvaloniaFact]
@@ -775,15 +870,17 @@ public sealed class TextSplitTests : BridgeTestBase
         Assert.Equal(2, calls);
     }
 
-    [AvaloniaFact]
-    public void ASizeToContentBlockWidenedByItsOwnSplitIsNotSplitAgain()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASizeToContentBlockKeepsItsWidthWhenSplitAndIsNotSplitAgain(bool outlines)
     {
         var block = new TextBlock { Text = "AVATAR To WAVY", FontSize = 68, LetterSpacing = 12, HorizontalAlignment = HorizontalAlignment.Left };
         new Window { Content = new Decorator { Child = block }, Width = 1200, Height = 400 }.Show();
         Dispatcher.UIThread.RunJobs();
         var width = block.Bounds.Width;
         var calls = 0;
-        var split = PrestoAvalonia.SplitText(block, new() { Words = null, Chars = new() }).AddEffect(_ =>
+        var split = PrestoAvalonia.SplitText(block, new() { Words = null, Chars = new(), Outlines = outlines }).AddEffect(_ =>
         {
             calls++;
             return () => { };
@@ -793,7 +890,7 @@ public sealed class TextSplitTests : BridgeTestBase
         Dispatcher.UIThread.RunJobs();
         Frames.Advance(400, 16);
 
-        Assert.NotEqual(width, block.Bounds.Width);
+        Assert.Equal(width, block.Bounds.Width);
         Assert.Equal(1, calls);
         Assert.Same(first, split.Chars[0]);
     }
