@@ -430,6 +430,41 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         Assert.True(idle == 0 && tilted == 0, $"{idle:0.##} bytes per tick idle, {tilted:0.##} tilted and still");
     }
 
+    [AvaloniaFact]
+    public void ATiltValueAddsNothingToALeaningFrame()
+    {
+        var box = Box();
+        Tilt.SetEnabled(box, true);
+        var window = Show(box);
+        double Leaning(double x)
+        {
+            window.MouseMove(new Point(x, 10));
+            return BytesPerTick();
+        }
+        Leaning(40);
+        var bare = Leaning(10);
+        var value = PrestoAvalonia.TiltValue(box, Avalonia.Layout.Orientation.Horizontal);
+        var read = 0d;
+        value.Changed += v => read = v.Value;
+        Leaning(40);
+        var observed = Leaning(10);
+
+        Assert.NotEqual(0, read);
+        Assert.True(observed <= bare + 1, $"{observed:0.##} bytes per tick with a value, {bare:0.##} without");
+    }
+
+    [AvaloniaFact]
+    public void AMovingShineTicksWithinBudget()
+    {
+        var shine = new MonacoLabs.Presto.Controls.Shine { Width = 100, Height = 50 };
+        Show(shine);
+        shine.Animate(new() { [MonacoLabs.Presto.Controls.Shine.PositionProperty] = TweenValue.FromTo(0, 1), Duration = 400, Loop = true, Alternate = true });
+
+        var bytes = BytesPerTick();
+
+        // measured 304: the changes Position and the brush's two ends raise.
+        Assert.True(bytes <= 320, $"{bytes:0.##} bytes per tick");
+    }
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

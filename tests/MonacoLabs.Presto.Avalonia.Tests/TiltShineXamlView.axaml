@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+             x:Class="MonacoLabs.Presto.Tests.TiltShineXamlView">
+    <UserControl.Resources>
+        <StreamGeometry x:Key="Copy">M16,1 L4,1 C2.9,1 2,1.9 2,3 L2,17 L4,17 L4,3 L16,3 Z M19,5 L8,5 C6.9,5 6,5.9 6,7 L6,21 C6,22.1 6.9,23 8,23 L19,23 C20.1,23 21,22.1 21,21 L21,7 C21,5.9 20.1,5 19,5 Z M19,21 L8,21 L8,7 L19,7 Z</StreamGeometry>
+        <GradientStops x:Key="FoilStops">
+            <GradientStop Offset="0" Color="Red" />
+            <GradientStop Offset="1" Color="Blue" />
+        </GradientStops>
+    </UserControl.Resources>
+    <Panel x:Name="Host" Background="Transparent">
+        <Panel x:Name="Card" presto:Tilt.Enabled="True" presto:Tilt.Over="{Binding #Host}">
+            <presto:Shine x:Name="Foil" TiltOf="{Binding #Card}" Stops="{StaticResource FoilStops}" SpreadMethod="Repeat" RestOpacity="1" CornerRadius="12" />
+        </Panel>
+        <Path x:Name="Cued" Fill="Black" Data="{StaticResource Copy}"
+              presto:Animate.DoOnCue="{presto:MorphIcon To={x:Static presto:Draws.FilledCheck}, Hold=300}" />
+        <Path x:Name="Watched" Fill="Black" Data="{StaticResource Copy}"
+              presto:Animate.DoOnChanged="{presto:MorphIcon To={x:Static presto:Draws.FilledCheck}}" />
+        <Path x:Name="Given" Fill="Black" Data="{StaticResource Copy}"
+              presto:Animate.DoOnChanged="{presto:MorphIcon Fit=False}" />
+    </Panel>
+</UserControl>

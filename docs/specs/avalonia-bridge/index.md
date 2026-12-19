@@ -80,7 +80,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 
 | Spec | Id | Owns |
 |---|---|---|
-| [Recipes](recipes.md) | BRIDGE-RECIPES | `Recipes`, `Attention`, `Entrances`, `Exits`, `Interactions`, `Layouts`, `Loading`, `Loops`, `Pages`, `Popovers`, `Reveals`, `TextReveals`, `Edge`, `FadeDirection`, `MorphGlyphsExtension` |
+| [Recipes](recipes.md) | BRIDGE-RECIPES | `Recipes`, `Attention`, `Entrances`, `Exits`, `Interactions`, `Layouts`, `Loading`, `Loops`, `Pages`, `Popovers`, `Reveals`, `TextReveals`, `Edge`, `FadeDirection`, `MorphGlyphsExtension`, `MorphIconExtension`, `DigitRoll`, `DigitColumn` |
 | [Media recipes (draws, particles, sprites, tints)](recipes-media.md) | BRIDGE-RECIPES-MEDIA | `Draws`, `Particles`, `Sprites`, `Tints` |
 | [Recipe markup extensions](markup-extensions.md) | BRIDGE-MARKUP | `RecipeExtension`, `BlurExtension`, `CharCascadeExtension`, `FadeExtension`, `GlowExtension`, `LiftExtension`, `LineMaskExtension`, `LineRiseExtension`, `LineWipeExtension`, `PageBloomExtension`, `PageFadeExtension`, `PageFadeThroughExtension`, `PagePushExtension`, `PageSharedAxisExtension`, `PageSlideExtension`, `PlayFramesExtension`, `PopExtension`, `PopoverExtension`, `PressInExtension`, `RecolorExtension`, `ReflowExtension`, `ScaleExtension`, `ScatterExtension`, `ShakeExtension`, `ShimmerExtension`, `SlideExtension`, `WordBlurExtension`, `WordFadeExtension` |
 | [Motion tokens](motion-tokens.md) | BRIDGE-TOKENS | `MotionTokens` |
@@ -109,6 +109,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | [Swipe actions and swipe-to-dismiss](swipe-actions.md) | BRIDGE-SWIPE | `Swipe` |
 | [Pull to refresh](pull-to-refresh.md) | BRIDGE-PULL | `PullToRefresh` |
 | [Flip card](flip-card.md) | BRIDGE-FLIP | `Flip` |
+| [Shine (glints and foils)](shine.md) | BRIDGE-SHINE | `Shine` |
 | [Split-flap display](split-flap.md) | BRIDGE-SPLITFLAP | `SplitFlap` |
 | [Progress ring and submit button](progress-and-submit.md) | BRIDGE-SUBMIT | `ProgressRing`, `SubmitButton`, `SubmitState` |
 | [Marquee](marquee.md) | BRIDGE-MARQUEE | `Marquee`, `MarqueeDirection`, `MarqueeMode` |

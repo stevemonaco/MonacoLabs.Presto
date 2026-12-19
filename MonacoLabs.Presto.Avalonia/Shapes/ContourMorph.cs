@@ -20,10 +20,23 @@ internal static class ContourMorph
     {
         if (GlyphContours.From(from)?.Contours is not { } a || GlyphContours.From(to)?.Contours is not { } b) return null;
         if (a.Length < 2 && b.Length < 2) return null;
-        var (boundsA, boundsB) = (BoundsOf(a), BoundsOf(b));
         var (fromData, toData) = (new StringBuilder(), new StringBuilder());
-        var (outersA, outersB) = (Outers(a), Outers(b));
         var total = 0;
+        foreach (var (source, destination) in Pairs(a, b, precision))
+        {
+            Append(fromData, source);
+            Append(toData, destination);
+            total += source.Length;
+        }
+        return (fromData.ToString(), toData.ToString(), total);
+    }
+
+    /// <summary>The points of both ends of each contour pair, wound by role and aligned, both ends of a pair having one point count.</summary>
+    public static List<(Point[] From, Point[] To)> Pairs(Contour[] a, Contour[] b, double precision)
+    {
+        var (boundsA, boundsB) = (BoundsOf(a), BoundsOf(b));
+        var (outersA, outersB) = (Outers(a), Outers(b));
+        var pairs = new List<(Point[], Point[])>();
         foreach (var (outerA, outerB) in Match(outersA, boundsA, outersB, boundsB))
         {
             // An outer contour without a partner collapses to, or grows from, the centroid of the contour its group morphs with.
@@ -39,18 +52,15 @@ internal static class ContourMorph
                 Add(holeA, inkA, holeB, inkB, hole: true);
             }
         }
-        return (fromData.ToString(), toData.ToString(), total);
+        return pairs;
 
         void Add(Contour? source, Point sourceAnchor, Contour? destination, Point destinationAnchor, bool hole)
         {
             var count = GeometryCodec.PointCount(Math.Max(source?.Length ?? 0, destination?.Length ?? 0), precision);
             var sourcePoints = Wind(Sample(source, sourceAnchor, count), hole);
-            Append(fromData, sourcePoints);
-            Append(toData, Align(sourcePoints, Wind(Sample(destination, destinationAnchor, count), hole)));
-            total += count;
+            pairs.Add((sourcePoints, Align(sourcePoints, Wind(Sample(destination, destinationAnchor, count), hole))));
         }
     }
-
     private static List<Contour> Outers(Contour[] contours) => contours.Where(c => !c.IsHole).ToList();
 
     private static List<Contour> HolesOf(Contour? outer, Contour[] contours) =>

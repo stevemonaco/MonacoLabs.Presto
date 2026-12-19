@@ -163,7 +163,7 @@ stops listening. Nothing runs in design mode on either.
 For a moment rather than a state, such as a failed save or a finished session, the view model exposes a core `Cue` (or
 `Cue<T>`, which carries a value) and calls `Raise()`; it binds no event by name and needs no reflection. `Animate.Cue`
 listens while the element is attached, `Animate.OnCue` plays a builder each time it is raised, and `Animate.DoOnCue` runs a
-`CueAction`: `{presto:Burst}`, `{presto:ShowToast}`, `{presto:ScrollToItem}` or `{presto:MorphGlyphs}`, or your own
+`CueAction`: `{presto:Burst}`, `{presto:ShowToast}`, `{presto:ScrollToItem}`, `{presto:MorphGlyphs}` or `{presto:MorphIcon}`, or your own
 subclass. `Animate.DoOnChanged` runs the same actions when `Animate.Watch` changes.
 
 ```xml
@@ -611,6 +611,21 @@ The point-list overload runs a Catmull-Rom spline through the points at constant
 polyline, 1 the standard curve, and higher values loosen it. `closed: true` joins the last point back to the first.
 `autoRotate` adds degrees to the tangent angle on either overload. The rider sits at the origin of the container the
 points are in, and the core `MotionPath.Through` gives the same spline without Avalonia.
+
+`Recipes.MorphIcon` is `MorphTo` for small icons, filled or stroked. It ends on the icon's exact geometry, scaled into the
+first one's bounds (`fit: false` for icons that share a box), and with a `hold` it morphs back:
+
+```csharp
+Recipes.MorphIcon(CopyIcon, Draws.FilledCheck, hold: 1200);      // "Copied!"; again meanwhile, it holds longer
+```
+
+```xml
+<Path Data="{StaticResource CopyIcon}" Fill="White" presto:Animate.Cue="{Binding Copied}"
+      presto:Animate.DoOnCue="{presto:MorphIcon To={x:Static presto:Draws.FilledCheck}, Hold=1200}" />
+```
+
+A filled icon needs a filled mark (`Draws.FilledCheck`, `FilledCross`) and a stroked one a stroked mark (`Draws.Check`,
+`Cross`). On `Animate.DoOnChanged`, a watched `bool` shows `To` while true and the path's own icon while false.
 
 ### Split and scramble text
 
@@ -1538,6 +1553,26 @@ reduced motion.
 <Image Source="{Binding Photo}" presto:Tilt.Enabled="True" presto:Tilt.Strength="8" />
 ```
 
+A tilt lasts until the pointer has left the element's layout slot, so an edge that turns away does not end it. For a card
+its own transform moves, such as one in a fanned hand, set `Tilt.Over` to a still wrapper with a background.
+`PrestoAvalonia.TiltValue(card, axis, relative: true)` is the lean as a `MotionValue`, −1 to 1, for anything that should
+move with it.
+
+`Shine` lays a band of light over other content. `TiltOf` has a tilted control move it:
+
+```xml
+<Panel x:Name="Card" presto:Tilt.Enabled="True">
+    <Image Source="{Binding Art}" />
+    <presto:Shine TiltOf="{Binding #Card}" Stops="{StaticResource Rainbow}" SpreadMethod="Repeat" RestOpacity="1" />   <!-- a foil -->
+    <presto:Shine TiltOf="{Binding #Card}" CornerRadius="12" />                                                         <!-- a glint -->
+</Panel>
+```
+
+With no `Stops` it is a soft white glint that shows only while the card leans. A foil repeats translucent stops and sets
+`RestOpacity`, how much of it shows on a flat card, to 1. `Data` fills a shape instead of the bounds: opaque gold stops
+over line art read as metal ink. Without a tilt, drive `Position` (0 and 1 are just outside the edges) with a tween or
+`Follow.Bind`. The gallery's Foil cards page stacks all three.
+
 ```csharp
 Recipes.Typewriter(headline);                    // each character fades in StaggerStep ms after the last
 Recipes.CountUp(total, 1280, format: "C0");      // from the number shown, or 0, over Long
@@ -1552,6 +1587,10 @@ formats each value in the current culture (default `"N0"`); reduced, the text is
 text up from the right. Each changed character rolls out upwards under a clip as its replacement rolls in from below,
 or the other way when counting down, staggered right to left by `StaggerStep`. The plain text comes back at the end,
 and calling it again mid-roll finishes the running roll first. Reduced, it sets the text as `CountUp` does.
+
+Content that draws its own digits rolls a `DigitRoll` instead: `RollDigits(roll, 1290)` plays it, `Changed` says when to
+redraw, and each of its `Columns` has the `Leaving` and `Entering` characters, their offsets in line heights and the
+eased `Progress` to fade by.
 
 #### Ripple
 

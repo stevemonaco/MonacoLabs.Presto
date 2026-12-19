@@ -862,6 +862,21 @@ public static class PrestoAvalonia
         return PointerTracker.Track(control, over, axis);
     }
 
+    /// <summary>
+    /// A <see cref="MotionValue"/> holding how far <see cref="Tilt"/> leans <paramref name="control"/> towards the pointer along
+    /// <paramref name="axis"/> as it is drawn, springs included: in degrees, or with <paramref name="relative"/> set, as a share
+    /// of <see cref="Tilt.StrengthProperty"/>.
+    /// </summary>
+    /// <remarks>
+    /// Positive towards the right and the bottom, as <see cref="PointerOffsetValue"/> is, and 0 while the control is flat or
+    /// does not tilt. It stops and is not revived as <see cref="ScrollValue"/> describes.
+    /// </remarks>
+    public static MotionValue TiltValue(Control control, Orientation axis, bool relative = false)
+    {
+        EnsureInitialized();
+        return Tilt.Track(control, axis, relative);
+    }
+
     /// <summary>A <see cref="MotionValue"/> holding <paramref name="target"/>'s <paramref name="property"/>, which must convert to <c>double</c>.</summary>
     /// <remarks>
     /// Updated whenever the property changes; it stops and is not revived as <see cref="ScrollValue"/> describes, a target

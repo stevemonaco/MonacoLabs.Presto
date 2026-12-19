@@ -23,6 +23,10 @@ sources:
   - MonacoLabs.Presto.Avalonia/FadeDirection.cs
   - MonacoLabs.Presto.Avalonia/ReducedMorph.cs
   - MonacoLabs.Presto.Avalonia/MorphGlyphsExtension.cs
+  - MonacoLabs.Presto.Avalonia/MorphIconExtension.cs
+  - MonacoLabs.Presto.Avalonia/Shapes/IconMorph.cs
+  - MonacoLabs.Presto.Avalonia/DigitRoll.cs
+  - MonacoLabs.Presto.Avalonia/DigitColumn.cs
 types:
   - Recipes
   - Attention
@@ -40,6 +44,9 @@ types:
   - FadeDirection
   - ReducedMorph
   - MorphGlyphsExtension
+  - MorphIconExtension
+  - DigitRoll
+  - DigitColumn
 tests:
   - RecipeTests
   - PageTransitionTests
@@ -48,6 +55,8 @@ tests:
   - TextRevealTests
   - PresenceTextExitTests
   - RollDigitsTests
+  - DigitRollTests
+  - MorphIconTests
   - MorphTextTests
   - GlyphRecipeTests
   - ShatterTests
@@ -317,6 +326,34 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - **BRIDGE-RECIPES-095** — With both `explode` and `shape`, each old character `MorphText` leaves over with an outline shall leave as the shards of `GlyphShards.Of(outline, 8, index)` at its old slot, filled with the block's `Foreground`, instead of a snapshot, playing `Scatter()` with the snapshots and removed with them when the morph completes.
   - Tests: `MorphTextTests.ExplodingShapeMorphShattersTheLeftoverOldLettersIntoShards`
 
+### Digits without a block
+
+- **BRIDGE-RECIPES-106** — `RollDigits` on a `DigitRoll` shall pair, stagger, time and restart as it does on a block (-062, -064), each column that changes going from `Leaving` to `Entering` with its eased `Progress`, and end with one column at rest per character.
+  - Tests: `DigitRollTests.OnlyTheChangedColumnsRollAndTheyEndSettled`, `DigitRollTests.ItPairsAndStaggersAsTheTextBlockFormDoes`, `DigitRollTests.BothCharactersMoveOneLineInTheDirectionItCounts`, `DigitRollTests.ALostDigitLeavesAndItsColumnGoes`, `DigitRollTests.RollingAgainMidRollStartsFromTheFirstEnd`, `DigitRollTests.RollingToTheSameNumberCompletes`
+- **BRIDGE-RECIPES-107** — A `DigitRoll` shall raise `Changed` at most once per frame, and only when its columns changed.
+  - Tests: `DigitRollTests.ChangedIsRaisedOncePerFrameAndNotAtRest`
+- **BRIDGE-RECIPES-108** — When `ReducedMotion` is set as `RollDigits` is called on a `DigitRoll`, it shall land on the end value on the first frame.
+  - Tests: `DigitRollTests.ReducedLandsOnTheFirstFrame`
+
+### Icon morphs
+
+- **BRIDGE-RECIPES-109** — `MorphIcon` shall draw a path with a `Fill` through contours paired as BRIDGE-SHAPES-032 to -036 pair them, whatever the number of figures, its frames next to either end matching that icon.
+  - Tests: `MorphIconTests.AFilledIconLeavesAndArrivesExactlyAndNeverLosesItsInk`
+- **BRIDGE-RECIPES-110** — On a path with only a `Stroke`, `MorphIcon` shall morph the stroke when both icons have one figure, and otherwise the outlines the path's pen draws of both, filled with the `Stroke` until the morph ends.
+  - Tests: `MorphIconTests.AStrokedIconLeavesAndArrivesExactly`, `MorphIconTests.AStrokeBetweenSingleFiguresStaysAStroke`, `MorphIconTests.AStrokeOfSeveralFiguresIsFilledWhileItMorphsAndGetsItsPaintBack`
+- **BRIDGE-RECIPES-111** — When it completes, `MorphIcon` shall leave the path on the icon's own geometry, written with `SetCurrentValue` so a binding on `Data` survives, unless `Data` was set meanwhile, which wins.
+  - Tests: `MorphIconTests.ItEndsOnTheGeometryItselfAndKeepsTheBinding`, `MorphIconTests.DataSetMidMorphWins`
+- **BRIDGE-RECIPES-112** — With `hold`, `MorphIcon` shall show the icon for that many milliseconds, morph back and release `Data`. Called again with the same icon meanwhile, it shall carry on from where it stands and hold again in full.
+  - Tests: `MorphIconTests.HoldShowsTheIconThenMorphsBackAndLetsGo`, `MorphIconTests.PlayingAgainWhileHeldHoldsItLonger`
+- **BRIDGE-RECIPES-113** — When `MorphIcon` is called with the icon a running morph started from, it shall turn back from where it stands; with any other icon it shall complete the running one first.
+  - Tests: `MorphIconTests.GoingBackMidMorphTurnsAroundFromWhereItStands`
+- **BRIDGE-RECIPES-114** — With `fit`, the icon shall be scaled evenly and centered into the bounds of the path's first icon, which later morphs of the path keep to.
+  - Tests: `MorphIconTests.TheIconIsFittedIntoTheBoundsOfTheFirst`
+- **BRIDGE-RECIPES-115** — When `ReducedMotion` is set as it is called, `MorphIcon` shall swap the icon on the first frame and keep the hold. On a path that has no `Data` or is not in a window, and when the path leaves it, it shall complete at once.
+  - Tests: `MorphIconTests.ReducedItSwapsAtOnceAndKeepsTheHold`, `MorphIconTests.APathWithNoIconTakesItAtOnce`, `MorphIconTests.OutsideAWindowOrLeavingOneItCompletesAtOnce`
+- **BRIDGE-RECIPES-116** — `{presto:MorphIcon}` shall provide a `CueAction` on a `Path` that calls `MorphIcon` with a value that is a `Geometry`, with the path's own icon for `false`, and with `To` otherwise, at once for a first value. A first value other than `true` or a `Geometry` shall do nothing. On any other target it shall throw `InvalidOperationException`.
+  - Tests: `MorphIconTests.OnACueTheExtensionMorphsThereAndBack`, `MorphIconTests.OnAWatchedBoolTheExtensionShowsToWhileTrue`, `MorphIconTests.AFirstWatchedTrueIsShownAtOnceAndAGeometryIsMorphedTo`, `MorphIconTests.OffAPathTheExtensionThrows`
+
 ### Defaults
 
 - **BRIDGE-RECIPES-066** (inherited) — When `angle` is not given, `FlipIn` shall start `RotateX` at 90 degrees.
@@ -340,13 +377,14 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 
 - `Recipes.Tokens = MotionTokens.Reduced` gives zero travel and linear timing without setting `ReducedMotion`.
 - `Dots` and `Indeterminate` take no `stagger`/need a `distance` respectively; `Dots`' `delay` becomes its stagger start.
-- `RollDigits`, `Typewriter`, `MorphText`, `WriteIn`, `MorphGlyphs` and `Shatter` need a laid-out block: `RollDigits` reads `TextLayout.TextLines[0]`, `MorphGlyphs` reads its slots and outlines from `TextLayout`, the others split by wrapped lines.
+- `RollDigits`, `Typewriter`, `MorphText`, `WriteIn`, `MorphGlyphs` and `Shatter` need a laid-out block, which a `DigitRoll` does not: `RollDigits` reads `TextLayout.TextLines[0]`, `MorphGlyphs` reads its slots and outlines from `TextLayout`, the others split by wrapped lines.
 - A stretched block whose container resizes mid-morph keeps its width until the morph completes, then takes the new one (081). A block in no window morphs without ghosts and without the window-position correction.
 - `PageBloom` with no `Panel` in the incoming page reveals the page and animates no children.
 
 ## Threading and lifetime
 
 - UI thread only, like all bridge calls. Builders hold no element; the stateful text recipes and `ThemeReveal` return a playing `Animation` (`MorphText`, `MorphGlyphs`, `WriteIn` and `Shatter` a `Timeline`) on the target's engine.
+- `MorphIcon` needs a path that does not stretch its `Data`, as `MorphTo` does. It tracks the running morph and the path's first icon per path in weak tables, and plays on until it ends whether or not the path is visible.
 - `PageBloom` installs one tunneling `PointerPressed`/`KeyDown` class handler on `TopLevel` on first use, process-wide, and keys the last press per window in a weak table.
 - `RollDigits`, `ThemeReveal` and the text morphs (`MorphText`, `MorphGlyphs`, `WriteIn` and `Shatter`, one table for the four) track the running animation per block/surface in a weak table. A playing `MorphGlyphs` also holds a `PropertyChanged` handler on its block until it completes.
 
@@ -377,6 +415,11 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - **The image recipes follow their families and have no markup extensions.** `Colorize` is an interaction, `Develop` an entrance that also fades in over `Long`, and `FlashTint` an attention recipe that sets `TintColor` with a zero-duration tween; reduced, `FlashTint` keeps the attention blink and `Colorize` its color change. Reason: interactions keep color when reduced like the others; no family has an extension for every recipe (`Grow`, `Dim`, `FlipIn`, `Pulse` have none).
 - **`Typewriter` reads the reduced flag at call time.** It plays `Fade` on the whole block when reduced instead of using `WhenReduced`; `CountUp` uses `WhenReduced`. Reason: `Typewriter`'s reduced form animates the block rather than the split characters.
 - **`Typewriter` stays the code-first form.** It keeps returning an `Animation` on a laid-out block, with `CharCascade` as the trigger form. Reason: rebuilding it on the retargeting machinery would change its return type.
+- **A `DigitRoll` is state, and `RollDigits` plays it.** It pairs its characters with the code the block form uses. Reason: content that draws its own text cannot embed a block or a control, and one verb for both keeps their timing and reduced form alike; it lives in the bridge because the recipe's defaults come from `Recipes.Tokens`. Rejected: a drawing control; a `MotionValue` of the number, which counts through the values between.
+- **`MorphIcon` cuts icons finer than `MorphTo`.** It flattens curves in steps of 1/64 of the icon's box and samples 48 points per box length. Reason: `MorphTo`'s defaults (3-unit steps, .33 points per unit) suit display text; on a 24-unit icon they cut corners on the first frame and left an overlap with the exact check of only 0.82 to 0.91 on the last, against 0.99 at the finer setting, so the swap to the exact geometry does not show. A frame costs 10 to 58 µs and about 1 KB.
+- **`MorphIcon` always pairs contours of a filled icon, and outlines a stroke of several figures.** Reason: `MorphTo` morphs two single figures as an open polyline, which shrank a filled play icon midway and notched the check, and closes every figure when there are several, which ended a stroked copy icon on a triangle instead of a check. A stroke between two single figures stays a stroke, since a chevron then stays a clean line.
+- **`MorphIcon` fits by default.** Reason: `Draws.Check` sits in a 20-unit box and icon sets use 16 or 24. `fit` is an option because icons of one set already share a box, where scaling a small check up to the first icon's bounds would be wrong.
+- **An icon morph called again carries on from where it stands.** Reason: a second copy while the check shows should keep it there rather than replay it, and a toggle flipped back mid-morph should turn around rather than jump.
 - **`RollDigits` builds its own column row.** It builds clipped columns inside one `InlineUIContainer`, with margins from the first line's metrics so the line box matches the plain text, and rolls straight from old to new. Reason: a `TextSplitter` piece holds a single glyph and cannot gain or lose a column; without the margins Consolas drew 3 px taller on desktop. Rejected: `TextSplitter`; counting through the values between, as `CountUp` does.
 - **`Reflow` is a `Layouts` family of its own and takes no `stagger`.** Reason: the `Interactions` family's "short, reduced keeps color" shape does not fit, and a stagger makes the delay per-target, which `LayoutMotion.From` rejects. Rejected: placing it in `Interactions`.
 - **Page recipes are transform and opacity only.** They live in `Prebuilt.Pages` and return a new transition reading the tokens when called. Reason: so they run on the compositor.

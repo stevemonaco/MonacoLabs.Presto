@@ -1,0 +1,206 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       xmlns:cards="clr-namespace:PrestoGallery.Showcase.Cards"
+                       mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="760"
+                       x:Class="PrestoGallery.Showcase.Pages.FoilCardsPage">
+    <showcase:ShowcasePage.Styles>
+        <Style Selector="Panel.foilcard">
+            <Setter Property="Width" Value="260" />
+            <Setter Property="Height" Value="364" />
+            <Setter Property="presto:Tilt.Enabled" Value="True" />
+            <Setter Property="presto:Tilt.Strength" Value="{Binding #Strength.Value}" />
+        </Style>
+        <Style Selector="Border.aura">
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Background" Value="#0A0E18" />
+        </Style>
+        <Style Selector="presto|Shine.ink">
+            <Setter Property="Angle" Value="62" />
+            <Setter Property="Band" Value="0.85" />
+            <Setter Property="SpreadMethod" Value="Repeat" />
+            <Setter Property="RestOpacity" Value="1" />
+        </Style>
+        <Style Selector="presto|Shine.wing">
+            <Setter Property="Angle" Value="35" />
+            <Setter Property="Band" Value="1.15" />
+        </Style>
+        <Style Selector="presto|Shine.foil">
+            <Setter Property="Angle" Value="28" />
+            <Setter Property="Band" Value="0.7" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="SpreadMethod" Value="Repeat" />
+            <Setter Property="RestOpacity" Value="{Binding #Rest.Value}" />
+        </Style>
+        <Style Selector="presto|Shine.glint">
+            <Setter Property="Angle" Value="18" />
+            <Setter Property="Band" Value="0.55" />
+            <Setter Property="CornerRadius" Value="16" />
+        </Style>
+        <Style Selector="TextBlock.print">
+            <Setter Property="FontFamily" Value="{StaticResource SerifDisplayFont}" />
+            <Setter Property="Foreground" Value="#EAF4FF" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <Style Selector="TextBlock.stat">
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="LetterSpacing" Value="1.2" />
+            <Setter Property="Foreground" Value="#9FD8E8" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.figure">
+            <Setter Property="FontFeatures" Value="lnum" />
+            <Setter Property="FontFamily" Value="{StaticResource SerifDisplayFont}" />
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="#FFF3D0" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+    </showcase:ShowcasePage.Styles>
+
+    <StackPanel Spacing="12">
+        <Border Classes="stage" Padding="16,28">
+            <StackPanel Spacing="28">
+                <WrapPanel ItemSpacing="36" LineSpacing="32" ItemsAlignment="Center">
+                    <StackPanel Spacing="14">
+                        <!-- snippet: FoilCardsAce -->
+                        <Panel x:Name="Ace" Classes="foilcard">
+                            <Border x:Name="AceAura" Classes="aura" />
+                            <cards:AceArt />
+                            <!-- The colored foil fills only the engraving; opaque gold fills the line art. -->
+                            <presto:Shine Classes="foil" TiltOf="{Binding #Ace}" Data="{x:Static cards:AceArt.Engraving}" />
+                            <presto:Shine Classes="ink" TiltOf="{Binding #Ace}" Data="{x:Static cards:AceArt.Ink}" Stops="{x:Static cards:Foils.Gold}" />
+                            <Canvas x:Name="AceStars" IsHitTestVisible="False" />
+                            <!-- With its default stops a Shine is a white glint, hidden while the card is flat. -->
+                            <presto:Shine Classes="glint" TiltOf="{Binding #Ace}" />
+                        </Panel>
+                        <!-- /snippet -->
+                        <TextBlock Classes="caption" Text="Ace of spades · gold ink, engraved foil" HorizontalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="14">
+                        <Panel x:Name="Moth" Classes="foilcard">
+                            <Border x:Name="MothAura" Classes="aura" />
+                            <cards:MothArt />
+                            <presto:Shine Classes="foil" TiltOf="{Binding #Moth}" OpacityMask="{x:Static cards:Foils.StarMask}" />
+                            <Panel x:Name="Figure" Width="230" Height="200" VerticalAlignment="Top" Margin="0,56,0,0" IsHitTestVisible="False">
+                                <cards:MothFigure />
+                                <presto:Shine Classes="ink" TiltOf="{Binding #Moth}" Data="{x:Static cards:MothFigure.Dust}" Stops="{x:Static cards:Foils.Moonsilver}" />
+                            </Panel>
+                            <Canvas x:Name="MothStars" IsHitTestVisible="False" />
+                            <presto:Shine Classes="ink" TiltOf="{Binding #Moth}" Data="{x:Static cards:MothArt.Ink}" Stops="{x:Static cards:Foils.Moonsilver}" />
+                            <StackPanel Margin="20,15,20,0" VerticalAlignment="Top" IsHitTestVisible="False">
+                                <DockPanel>
+                                    <TextBlock Classes="print" DockPanel.Dock="Right" Text="dusk" FontStyle="Italic" VerticalAlignment="Center" Opacity="0.8" />
+                                    <TextBlock Classes="print" Text="Lumen Moth" FontSize="20" FontWeight="Bold" />
+                                </DockPanel>
+                            </StackPanel>
+                            <StackPanel Margin="20,0,20,15" VerticalAlignment="Bottom" Spacing="5" IsHitTestVisible="False">
+                                <UniformGrid Columns="3">
+                                    <StackPanel>
+                                        <TextBlock Classes="stat" Text="GLOW" />
+                                        <TextBlock Classes="figure" Text="70" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Classes="stat" Text="DRIFT" />
+                                        <TextBlock Classes="figure" Text="45" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Classes="stat" Text="HUSH" />
+                                        <TextBlock Classes="figure" Text="60" />
+                                    </StackPanel>
+                                </UniformGrid>
+                                <TextBlock Classes="print" TextWrapping="Wrap" FontSize="10.5">
+                                    <Run FontWeight="Bold" Text="Afterglow" />
+                                    <Run Text=" It carries home whatever light the day forgot." />
+                                </TextBlock>
+                            </StackPanel>
+                            <presto:Shine Classes="glint" TiltOf="{Binding #Moth}" />
+                        </Panel>
+                        <TextBlock Classes="caption" Text="Lumen moth · a layer that floats, star-masked foil" HorizontalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="14">
+                        <Panel x:Name="Moonbell" Classes="foilcard">
+                            <Border x:Name="MoonbellAura" Classes="aura" />
+                            <cards:MoonbellArt />
+                            <presto:Shine Classes="foil" TiltOf="{Binding #Moonbell}" Data="{x:Static cards:MoonbellArt.Halo}" />
+                            <presto:Shine Classes="ink" TiltOf="{Binding #Moonbell}" Data="{x:Static cards:MoonbellArt.Ink}" Stops="{x:Static cards:Foils.Pearl}" />
+                            <!-- The wings' blue is all foil, so it runs from ultramarine to ice as the card turns. -->
+                            <Panel x:Name="Morpho" IsHitTestVisible="False">
+                                <cards:MorphoFigure />
+                                <presto:Shine Classes="ink wing" TiltOf="{Binding #Moonbell}" Data="{x:Static cards:MorphoFigure.Blue}" Stops="{x:Static cards:Foils.Morpho}" />
+                                <presto:Shine Classes="ink" TiltOf="{Binding #Moonbell}" Data="{x:Static cards:MorphoFigure.Dust}" Stops="{x:Static cards:Foils.Pearl}" />
+                                <cards:MorphoBody />
+                            </Panel>
+                            <Canvas x:Name="MoonbellStars" IsHitTestVisible="False" />
+                            <presto:Shine Classes="glint" TiltOf="{Binding #Moonbell}" />
+                        </Panel>
+                        <TextBlock Classes="caption" Text="Moonbell morpho · wings that are all foil, pearl ink" HorizontalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="14">
+                        <Panel x:Name="Aries" Classes="foilcard">
+                            <Border x:Name="AriesAura" Classes="aura" />
+                            <cards:AriesArt />
+                            <presto:Shine Classes="foil" TiltOf="{Binding #Aries}" Data="{x:Static cards:AriesArt.Embers}" />
+                            <presto:Shine Classes="ink" TiltOf="{Binding #Aries}" Data="{x:Static cards:AriesArt.Ink}" Stops="{x:Static cards:Foils.Ember}" />
+                            <Panel x:Name="Ram" IsHitTestVisible="False">
+                                <cards:RamFigure />
+                                <presto:Shine Classes="ink" TiltOf="{Binding #Aries}" Data="{x:Static cards:RamFigure.Ink}" Stops="{x:Static cards:Foils.Ember}" />
+                            </Panel>
+                            <Canvas x:Name="AriesStars" IsHitTestVisible="False" />
+                            <presto:Shine Classes="glint" TiltOf="{Binding #Aries}" />
+                        </Panel>
+                        <TextBlock Classes="caption" Text="Aries · copper ink, a zodiac ring in foil" HorizontalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="14">
+                        <Panel x:Name="Eclipse" Classes="foilcard">
+                            <Border x:Name="EclipseAura" Classes="aura" />
+                            <cards:EclipseArt />
+                            <presto:Shine Classes="foil" TiltOf="{Binding #Eclipse}" Data="{x:Static cards:EclipseArt.Corona}" />
+                            <presto:Shine Classes="ink" TiltOf="{Binding #Eclipse}" Data="{x:Static cards:EclipseArt.Ink}" Stops="{x:Static cards:Foils.Gold}" />
+                            <Canvas x:Name="EclipseStars" IsHitTestVisible="False" />
+                            <presto:Shine Classes="glint" TiltOf="{Binding #Eclipse}" />
+                        </Panel>
+                        <TextBlock Classes="caption" Text="The eclipse · gilding, foiled corona" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Classes="stage compact" Padding="20,16">
+            <WrapPanel ItemSpacing="32" LineSpacing="18" ItemsAlignment="Center">
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="eyebrow showcase" Text="FOIL" />
+                    <StackPanel Orientation="Horizontal" Spacing="14">
+                        <RadioButton x:Name="RainbowFoil" GroupName="foil" Content="Rainbow" IsChecked="True" IsCheckedChanged="PickFoil" />
+                        <RadioButton x:Name="SunlitFoil" GroupName="foil" Content="Sunlit" IsCheckedChanged="PickFoil" />
+                        <RadioButton x:Name="FrostFoil" GroupName="foil" Content="Frost" IsCheckedChanged="PickFoil" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel Spacing="2" Width="150">
+                    <TextBlock Classes="eyebrow showcase" Text="FOIL AT REST" />
+                    <Slider x:Name="Rest" Minimum="0" Maximum="1" Value="0.7" />
+                </StackPanel>
+                <StackPanel Spacing="2" Width="150">
+                    <TextBlock Classes="eyebrow showcase" Text="TILT" />
+                    <Slider x:Name="Strength" Minimum="0" Maximum="28" Value="16" />
+                </StackPanel>
+                <StackPanel Spacing="4" MinWidth="150">
+                    <TextBlock Classes="eyebrow showcase" Text="APPRAISED AT" />
+                    <cards:DigitReadout x:Name="Price" HorizontalAlignment="Left" />
+                </StackPanel>
+                <Button x:Name="AppraiseButton" Content="Appraise" VerticalAlignment="Center" Click="Appraise" />
+            </WrapPanel>
+        </Border>
+
+        <showcase:CodeTabs x:Name="FoilCode" Header="How it's built" IsExpanded="False" />
+
+    </StackPanel>
+</showcase:ShowcasePage>

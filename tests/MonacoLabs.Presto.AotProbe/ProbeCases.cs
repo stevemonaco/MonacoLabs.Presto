@@ -361,4 +361,41 @@ internal static partial class Program
 
         public void Dispose() => _observer = null;
     }
+
+    private static void ShineSweep()
+    {
+        var shine = new Shine { Width = 100, Height = 50 };
+        Show(shine);
+
+        shine.Animate(new() { ["Position"] = TweenValue.FromTo(0, 1), Duration = 100 });
+        Advance(200);
+
+        Check(shine.Position == 1, $"the shine stopped at {shine.Position}");
+    }
+
+    private static void DigitRollLands()
+    {
+        var roll = new DigitRoll(9, "0");
+
+        var animation = Recipes.RollDigits(roll, 10, duration: 100);
+        Advance(50);
+        var rolling = roll.Columns[0].Progress;
+        Advance(300);
+
+        Check(rolling is > 0 and < 1 && animation.Completed && roll.Columns.Count == 2 && roll.Columns[1].IsAtRest, $"the units column was at {rolling} halfway");
+    }
+
+    private static void IconMorph()
+    {
+        var path = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M4,4 L20,12 L4,20 Z"), Fill = Brushes.Red };
+        Show(path);
+        var check = Geometry.Parse("M4,4 L20,4 L20,20 Z");
+
+        var animation = Recipes.MorphIcon(path, check, fit: false, duration: 100);
+        Advance(50);
+        var between = path.Data;
+        Advance(200);
+
+        Check(between != check && animation.Completed && path.Data == check, "the icon never landed on the second one");
+    }
 }

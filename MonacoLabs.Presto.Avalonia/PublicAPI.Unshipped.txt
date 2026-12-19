@@ -1,1 +1,63 @@
 #nullable enable
+MonacoLabs.Presto.Controls.Shine
+MonacoLabs.Presto.Controls.Shine.Angle.get -> double
+MonacoLabs.Presto.Controls.Shine.Angle.set -> void
+MonacoLabs.Presto.Controls.Shine.Band.get -> double
+MonacoLabs.Presto.Controls.Shine.Band.set -> void
+MonacoLabs.Presto.Controls.Shine.CornerRadius.get -> Avalonia.CornerRadius
+MonacoLabs.Presto.Controls.Shine.CornerRadius.set -> void
+MonacoLabs.Presto.Controls.Shine.Data.get -> Avalonia.Media.Geometry?
+MonacoLabs.Presto.Controls.Shine.Data.set -> void
+MonacoLabs.Presto.Controls.Shine.Position.get -> double
+MonacoLabs.Presto.Controls.Shine.Position.set -> void
+MonacoLabs.Presto.Controls.Shine.RestOpacity.get -> double
+MonacoLabs.Presto.Controls.Shine.RestOpacity.set -> void
+MonacoLabs.Presto.Controls.Shine.Shine() -> void
+MonacoLabs.Presto.Controls.Shine.SpreadMethod.get -> Avalonia.Media.GradientSpreadMethod
+MonacoLabs.Presto.Controls.Shine.SpreadMethod.set -> void
+MonacoLabs.Presto.Controls.Shine.Stops.get -> Avalonia.Media.GradientStops?
+MonacoLabs.Presto.Controls.Shine.Stops.set -> void
+MonacoLabs.Presto.Controls.Shine.TiltOf.get -> Avalonia.Controls.Control?
+MonacoLabs.Presto.Controls.Shine.TiltOf.set -> void
+MonacoLabs.Presto.DigitColumn
+MonacoLabs.Presto.DigitColumn.DigitColumn() -> void
+MonacoLabs.Presto.DigitColumn.Direction.get -> int
+MonacoLabs.Presto.DigitColumn.Entering.get -> char?
+MonacoLabs.Presto.DigitColumn.EnteringOffset.get -> double
+MonacoLabs.Presto.DigitColumn.IsAtRest.get -> bool
+MonacoLabs.Presto.DigitColumn.Leaving.get -> char?
+MonacoLabs.Presto.DigitColumn.LeavingOffset.get -> double
+MonacoLabs.Presto.DigitColumn.Progress.get -> double
+MonacoLabs.Presto.DigitRoll
+MonacoLabs.Presto.DigitRoll.Changed -> System.Action<MonacoLabs.Presto.DigitRoll!>?
+MonacoLabs.Presto.DigitRoll.Columns.get -> System.Collections.Generic.IReadOnlyList<MonacoLabs.Presto.DigitColumn>!
+MonacoLabs.Presto.DigitRoll.DigitRoll(double value = 0, string? format = null) -> void
+MonacoLabs.Presto.DigitRoll.Text.get -> string!
+MonacoLabs.Presto.DigitRoll.Value.get -> double
+MonacoLabs.Presto.MorphIconExtension
+MonacoLabs.Presto.MorphIconExtension.Fit.get -> bool
+MonacoLabs.Presto.MorphIconExtension.Fit.set -> void
+MonacoLabs.Presto.MorphIconExtension.Hold.get -> double
+MonacoLabs.Presto.MorphIconExtension.Hold.set -> void
+MonacoLabs.Presto.MorphIconExtension.MorphIconExtension() -> void
+MonacoLabs.Presto.MorphIconExtension.To.get -> Avalonia.Media.Geometry?
+MonacoLabs.Presto.MorphIconExtension.To.set -> void
+override MonacoLabs.Presto.Controls.Shine.Render(Avalonia.Media.DrawingContext! context) -> void
+override MonacoLabs.Presto.MorphIconExtension.ProvideValue(System.IServiceProvider! serviceProvider) -> object!
+static MonacoLabs.Presto.Prebuilt.Draws.FilledCheck.get -> Avalonia.Media.Geometry!
+static MonacoLabs.Presto.Prebuilt.Draws.FilledCross.get -> Avalonia.Media.Geometry!
+static MonacoLabs.Presto.PrestoAvalonia.TiltValue(Avalonia.Controls.Control! control, Avalonia.Layout.Orientation axis, bool relative = false) -> MonacoLabs.Presto.MotionValue!
+static MonacoLabs.Presto.Recipes.MorphIcon(Avalonia.Controls.Shapes.Path! path, Avalonia.Media.Geometry! to, double? hold = null, bool fit = true, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!
+static MonacoLabs.Presto.Recipes.RollDigits(MonacoLabs.Presto.DigitRoll! roll, double to, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!
+static MonacoLabs.Presto.Tilt.GetOver(Avalonia.Controls.Control! control) -> Avalonia.Input.InputElement?
+static MonacoLabs.Presto.Tilt.SetOver(Avalonia.Controls.Control! control, Avalonia.Input.InputElement? value) -> void
+static readonly MonacoLabs.Presto.Controls.Shine.AngleProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Controls.Shine.BandProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Controls.Shine.CornerRadiusProperty -> Avalonia.StyledProperty<Avalonia.CornerRadius>!
+static readonly MonacoLabs.Presto.Controls.Shine.DataProperty -> Avalonia.StyledProperty<Avalonia.Media.Geometry?>!
+static readonly MonacoLabs.Presto.Controls.Shine.PositionProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Controls.Shine.RestOpacityProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Controls.Shine.SpreadMethodProperty -> Avalonia.StyledProperty<Avalonia.Media.GradientSpreadMethod>!
+static readonly MonacoLabs.Presto.Controls.Shine.StopsProperty -> Avalonia.StyledProperty<Avalonia.Media.GradientStops?>!
+static readonly MonacoLabs.Presto.Controls.Shine.TiltOfProperty -> Avalonia.StyledProperty<Avalonia.Controls.Control?>!
+static readonly MonacoLabs.Presto.Tilt.OverProperty -> Avalonia.AttachedProperty<Avalonia.Input.InputElement?>!

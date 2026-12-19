@@ -45,6 +45,9 @@ internal static partial class Program
         Case("dot-lottie", DotLottie);
         Case("devtools-row", DevToolsRow);
         Case("registered-target", RegisteredTarget);
+        Case("shine-sweep", ShineSweep);
+        Case("digit-roll", DigitRollLands);
+        Case("icon-morph", IconMorph);
         return s_failures;
     }
 

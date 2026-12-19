@@ -17,7 +17,7 @@ namespace MonacoLabs.Presto;
 /// <summary>
 /// The recipe catalog in one place: each builder recipe forwards to its family in <see cref="Prebuilt"/> and returns a new
 /// <see cref="AnimationBuilder"/>, so chaining onto one never touches another caller's copy. The text reveals are builders
-/// played on the pieces <see cref="TextReveal"/> splits a block into; <see cref="Typewriter"/>, <see cref="CountUp"/>, <see cref="RollDigits"/>,
+/// played on the pieces <see cref="TextReveal"/> splits a block into; <see cref="Typewriter"/>, <see cref="CountUp"/>, <see cref="RollDigits(TextBlock, double, string?, double?, double?, EaseValue?)"/>,
 /// <see cref="MorphText"/>, <see cref="WriteIn"/>, <see cref="MorphGlyphs"/> and <see cref="Shatter"/> need the <see cref="TextBlock"/> itself, so they play at once
 /// and return the <see cref="Animation"/> or <see cref="Timeline"/>.
 /// </summary>
@@ -394,26 +394,21 @@ public static partial class Recipes
         if (Rolls.TryGetValue(textBlock, out var running)) running.Complete();
         if (Engine.Current.Defaults.ReducedMotion) return CountUp(textBlock, to, format, delay: delay);
 
-        format ??= "N0";
         var from = double.TryParse(textBlock.Text, NumberStyles.Any, CultureInfo.CurrentCulture, out var shown) ? shown : 0;
-        var oldText = from.ToString(format, CultureInfo.CurrentCulture);
-        var newText = to.ToString(format, CultureInfo.CurrentCulture);
+        var newText = DigitRoll.Format(to, format);
+        var pairs = DigitRoll.Pair(DigitRoll.Format(from, format), newText);
         var line = textBlock.TextLayout.TextLines[0];
         var travel = to >= from ? line.Height : -line.Height;
         var tokens = Tokens;
 
-        var width = Math.Max(oldText.Length, newText.Length);
-        var columns = new Control[width];
+        var columns = new Control[pairs.Length];
         var glyphs = new List<Control>();
         var incoming = new List<bool>();
         var delays = new List<double>();
         var start = delay ?? 0;
-        for (var c = width - 1; c >= 0; c--)
+        for (var c = pairs.Length - 1; c >= 0; c--)
         {
-            var o = c - (width - oldText.Length);
-            var n = c - (width - newText.Length);
-            char? leaving = o >= 0 ? oldText[o] : null;
-            char? entering = n >= 0 ? newText[n] : null;
+            var (leaving, entering) = pairs[c];
             if (leaving == entering)
             {
                 columns[c] = new TextBlock { Text = entering.ToString() };
@@ -456,6 +451,51 @@ public static partial class Recipes
             .Animate(glyphs);
         Rolls.AddOrUpdate(textBlock, roll);
         return roll;
+    }
+
+    /// <summary>
+    /// Rolls <paramref name="roll"/> to <paramref name="to"/> as <see cref="RollDigits(TextBlock, double, string?, double?, double?, EaseValue?)"/>
+    /// rolls a block, for content that draws the digits itself. Reduced, it lands on the first frame.
+    /// </summary>
+    public static Animation RollDigits(DigitRoll roll, double to, double? duration = null, double? delay = null, EaseValue? ease = null)
+    {
+        roll.Running?.Complete();
+        var tokens = Tokens;
+        var start = delay ?? 0;
+        var reduced = Engine.Current.Defaults.ReducedMotion;
+        var cells = roll.RollTo(to);
+        using var origin = PrestoDiagnostics.Origin("Recipe");
+        // With no column to move, one that stands still carries the completion.
+        var animation = Presto.Animate(cells.Count > 0 ? cells : new DigitRoll.Cell(roll, 0), new AnimationParams
+        {
+            [nameof(DigitRoll.Cell.Progress)] = 1,
+            Duration = reduced || cells.Count == 0 ? 0 : duration ?? tokens.Medium,
+            Ease = ease ?? tokens.Ease,
+            Delay = (FunctionValue)((_, i, _) => start + (reduced ? 0 : i * tokens.StaggerStep)),
+            OnRender = _ => roll.Raise(),
+            OnComplete = _ => roll.Settle(),
+            Autoplay = true,
+        });
+        if (!animation.Completed) roll.Track(animation);
+        roll.Raise();
+        return animation;
+    }
+
+    /// <summary>
+    /// Morphs <paramref name="path"/>'s icon into <paramref name="to"/> over <paramref name="duration"/> (default
+    /// <see cref="MotionTokens.Medium"/>). With <paramref name="hold"/> it shows <paramref name="to"/> for that many milliseconds
+    /// and morphs back, as a button's "Copied!" does; calling it again meanwhile holds it longer. Reduced, the icon is swapped at once.
+    /// </summary>
+    /// <remarks>
+    /// The path must not stretch its data. <paramref name="to"/> is drawn with the path's own paint, so a filled path needs a
+    /// filled mark such as <see cref="Draws.FilledCheck"/>, and a stroked one a stroked mark such as <see cref="Draws.Check"/>.
+    /// With <paramref name="fit"/>, the default, it is scaled and centered into the first icon's bounds; turn it off for icons
+    /// drawn in one box. A path outside a window, or with no <c>Data</c>, takes the icon at once.
+    /// </remarks>
+    public static Animation MorphIcon(Path path, Geometry to, double? hold = null, bool fit = true, double? duration = null, EaseValue? ease = null)
+    {
+        using var origin = PrestoDiagnostics.Origin("Recipe");
+        return Shapes.IconMorph.Play(path, to, hold, fit, duration ?? Tokens.Medium, ease ?? Tokens.Ease);
     }
 
     /// <summary>

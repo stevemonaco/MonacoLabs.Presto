@@ -6,6 +6,16 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ## [Unreleased]
 
+### Added
+
+- `Shine` (`MonacoLabs.Presto.Controls`), a band of light over other content: a white glint by default, a foil or metal ink with other `Stops`. `Position` moves it, `TiltOf` has a tilted control move it, and `RestOpacity` says how much shows while that control is flat.
+- `PrestoAvalonia.TiltValue`, how far `Tilt` leans a control as a `MotionValue`, and `Tilt.Over`, another element to follow the pointer over.
+- `DigitRoll`, a rolling number for content that draws its own text, played by a new `Recipes.RollDigits` overload.
+- `Recipes.MorphIcon` and `{presto:MorphIcon}`, which morph a `Path`'s icon into another and, with a hold, back, and the filled marks `Draws.FilledCheck` and `Draws.FilledCross`.
+
+### Fixed
+
+- `Tilt` no longer flickers with the pointer near an edge, where the tilt turned the control out from under it.
 ## [0.4.0-preview.1] - 2026-12-18
 
 Lottie playback declared on the view and run on the render thread by default, and split text laid out in lighter controls.

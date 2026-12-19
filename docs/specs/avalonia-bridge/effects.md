@@ -118,10 +118,14 @@ Shorthands a `Visual` resolves (BRIDGE-TARGETS-002) that animate a bridge-owned 
 
 - **BRIDGE-EFFECTS-027** — While `Tilt.Enabled` is true and the control is in the visual tree, the bridge shall keep an `Animatable` over the control's `RotateX` and `RotateY` (springs with bounce 0.25 over 500 ms, preserving velocity) and set its `Perspective` to 800.
   - Tests: `TiltTests.PointerMovesTurnTheElementTowardsThePointerWithinTheStrength`
-- **BRIDGE-EFFECTS-028** — When the pointer moves over the control, `RotateY` shall go to `clamp((x − centerX) / (width / 2), −1, 1) × Strength` and `RotateX` to the negated equivalent for y, both measured in the parent against the control's untransformed layout slot.
-  - Tests: `TiltTests.PointerMovesTurnTheElementTowardsThePointerWithinTheStrength`
-- **BRIDGE-EFFECTS-029** — When the pointer leaves, both angles shall spring back to 0.
-  - Tests: `TiltTests.LeavingSpringsBothAxesBackToZero`
+- **BRIDGE-EFFECTS-028** — When the pointer moves over the control, or over `Tilt.Over` when it is set, `RotateY` shall go to `clamp((x − centerX) / (width / 2), −1, 1) × Strength` and `RotateX` to the negated equivalent for y, both measured in the parent against the control's untransformed layout slot.
+  - Tests: `TiltTests.PointerMovesTurnTheElementTowardsThePointerWithinTheStrength`, `TiltTests.OverFollowsThePointerOnAnotherElementMeasuredFromTheCard`
+- **BRIDGE-EFFECTS-029** — When the pointer is over neither the element it is followed over nor that element's layout slot, or leaves the top level, both angles shall spring back to 0.
+  - Tests: `TiltTests.LeavingSpringsBothAxesBackToZero`, `TiltTests.LeavingTheSlotAfterTheEdgeTurnedAwaySpringsFlat`, `TiltTests.LeavingTheWindowFromTheSlotSpringsFlat`, `TiltTests.OverFollowsThePointerOnAnotherElementMeasuredFromTheCard`
+- **BRIDGE-EFFECTS-046** — A pointer resting or moving inside the layout slot shall hold a tilt it started, even where the tilt has turned the control out from under it; it shall not start one on a control that something covers.
+  - Tests: `TiltTests.APointerAtTheEdgeHoldsTheTiltWhileTheEdgeTurnsAway`, `TiltTests.ACoveredElementDoesNotStartToTilt`
+- **BRIDGE-EFFECTS-047** — When `Tilt.Over` changes, is cleared or leaves the visual tree, both angles shall spring back to 0, and the pointer shall be followed over the new element, or over the control when there is none.
+  - Tests: `TiltTests.ChangingOrClearingOverMovesTheListeners`, `TiltTests.DetachingTheOverElementSpringsTheCardFlat`
 - **BRIDGE-EFFECTS-030** — When the control detaches or `Enabled` turns false, the bridge shall revert the `Animatable`, restoring the control's own render transform; reattaching while enabled creates a new one.
   - Tests: `TiltTests.DetachingOrDisablingRevertsToTheElementsOwnRenderTransform`
 - **BRIDGE-EFFECTS-031** — While `PrestoDefaults.ReducedMotion` is set on `Engine.Current`, pointer moves shall be ignored, so nothing tilts.
@@ -160,12 +164,14 @@ Shorthands a `Visual` resolves (BRIDGE-TARGETS-002) that animate a bridge-owned 
 - A blur removed at radius 0 mid-tween comes back on the next frame above 0; a shadow is removed only when its opacity tween has ended at 0.
 - Changing `Tilt.Strength` while hovering takes effect on the next pointer move; turning reduced motion on while tilted leaves the tilt until the pointer leaves.
 - Tilt sets `Perspective` on attach, so an enabled, attached control carries a transform group even before the pointer enters.
+- A control that its own `RenderTransform` moves off its layout slot tilts by hit testing alone, measured from the slot; put the transform on a wrapper and set `Tilt.Over` to it. `Tilt.Over` needs a background to be hit where nothing covers it.
+- A held tilt goes on while the pointer, still in the slot, crosses something that covers the control.
 - A pointer move arriving while a `Tilt`-enabled control has zero width or height is ignored rather than dividing by zero (BRIDGE-EFFECTS-045).
 
 ## Threading and lifetime
 
 - UI thread only. Composers live in `ConditionalWeakTable`s keyed by the visual and are removed when their last shorthand is released.
-- A `Tilt` tracker hangs off the control in a private attached value; its `Animatable` lives only while the control is attached.
+- A `Tilt` tracker hangs off the control in a private attached value; its `Animatable` lives only while the control is attached. It listens on the top level only while a tilt it started lasts.
 
 ## Reduced motion
 
@@ -190,6 +196,8 @@ Shorthands a `Visual` resolves (BRIDGE-TARGETS-002) that animate a bridge-owned 
 - **Reveals are shorthands with companion shorthands.** `ClipInset` and `ClipCircle` drive a bridge-owned geometry on `Clip` and `MaskSweep` an `OpacityMask`; their extra parameters (`ClipCircleCenter`, default the center; `MaskSweepAngle`; `MaskSweepFeather`, default 0.2) are shorthands of their own, each with builder methods, an identity and a revert. A reveal starts from its identity, never the user's `Clip` or `OpacityMask`, and each `ClipInset` side takes its end value's unit without converting the start. Reason: one scalar cannot carry a reveal's extra parameters.
 - **`MaskSweep` owns a two-stop brush.** One `LinearGradientBrush` with fixed opaque and transparent stops has its start and end points moved each frame; `Shimmer` is a `MaskSweep` loop for the same reason. Reason: Skia clamps stop offsets to 0–1, and the soft edge has to run past both ends of the visual. Rejected: animating stops through the gradient codec.
 - **`Tilt` is an attached property over real 3D rotation.** It springs `RotateX`/`RotateY` (bounce 0.25, 500 ms, velocity preserved) at `Perspective` 800 through an `Animatable`, on the UI thread only, ignoring pointer moves under reduced motion. Reason: tilt needs the pointer position, so it cannot be a builder recipe. Rejected: a compositor skew-and-scale approximation.
+- **Tilt holds on to the pointer through the layout slot.** Hit testing starts a tilt; after that it ends only when the pointer is outside both the element and its slot. Reason: the edge nearest the pointer always recedes, so with the pointer within about 4 DIPs of an edge of a 200 DIP control (10 at `Strength` 20) the control turned out from under it, sprang flat, was hit again and turned again on every move. The slot does not move with the tilt and is what the angle is measured against. Rejected: a still `Tilt.Over` as the fix, which leaves the default broken; following the slot alone, as `Magnetic` does, which would tilt covered controls and ignore the visible part of a control moved off its slot.
+- **`Tilt.Over` is for hit areas, and is optional.** Reason: a card fanned or lifted by its own transform needs a still surface the slot cannot give. The name matches the `over` argument of `PointerProximityValue`.
 - **Shorthands are followed through attached properties, as a base layer.** See BRIDGE-FOLLOW.
 - **Backdrop blur is a separate shorthand, not a second mode of `Blur`.** `BackdropBlur` drives a bridge-owned `BlurEffect` on `Visual.BackdropEffect` (Avalonia 12.2), starting from the user's own backdrop blur and removed at radius 0, as `Blur` does on `Visual.Effect`. Reason: it is a different property with its own user value, and a visual can carry both, a blurred self over a blurred backdrop. Rejected: a `Blur` argument choosing the property, which would make `Presto.Get(visual, "Blur")` ambiguous.
 - **A backdrop blur's radius animates on the UI thread.** Avalonia's composition-side backdrop properties are internal and not `Animated`, so each frame costs one `ImmutableBlurEffect` and a re-filter of the visual's area; only Avalonia.Skia draws it, and headless drawing does not. Reason: there is no render-thread path to drive. Measured on the Windows Desktop gallery (Debug, the Effects page's backdrop stage over drifting content, Avalonia's render-time overlay): 0.70 ms a frame with no blur, 0.81 ms with a radius-16 `Blur` on the 400×220 scene, 1.24 ms (4.5 ms peak) with a radius-16 `BackdropBlur` on the 420×132 card, and 2.0 ms (7.3 ms peak) with the `Retained` backdrop cache, whose snapshot a moving backdrop dirties every frame; the Browser head is unmeasured (BACKLOG).
