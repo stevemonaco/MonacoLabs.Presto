@@ -12,6 +12,7 @@ types:
   - CueAction
 tests:
   - AnimateAttachedTests
+  - TriggerThreadTests
   - TextRevealTests
   - BuilderPagesTests
   - BuilderRecipePagesTests
@@ -24,6 +25,7 @@ depends:
   - BRIDGE-DECLLAYOUT
   - BRIDGE-CONTENTSIZE
   - BRIDGE-PRESENCE
+  - BRIDGE-THREAD
   - CORE-BUILDER
   - CORE-ANIMATION
   - CORE-SCOPE
@@ -139,8 +141,20 @@ depends:
   - Tests: `AnimateAttachedTests.ATriggerInitializesTheBridgeBeforePlaying`
 - **BRIDGE-ATTACH-028** — Every animation a trigger creates shall carry the diagnostics origin `"Animate"` (CORE-DIAGNOSTICS).
   - Tests: `AnimateAttachedTests.EveryTriggerAnimationCarriesTheAnimateOriginAndRunsOnTheUIThread`
-- **BRIDGE-ATTACH-029** — Trigger animations shall run on the UI thread through `Presto.Animate`; the triggers take no `AnimationThread` (see The thread is an argument on bridge entry points).
-  - Tests: `AnimateAttachedTests.EveryTriggerAnimationCarriesTheAnimateOriginAndRunsOnTheUIThread`
+- **BRIDGE-ATTACH-029** — A trigger animation shall run on the thread `PrestoAvalonia.Thread` (BRIDGE-THREAD-073) asks for on its visual when the trigger plays, which is the UI thread when nothing sets it; a text reveal on pieces (-024) shall run on the UI thread whatever the thread.
+  - Tests: `TriggerThreadTests.EveryTriggerPlaysOnTheThreadItsElementAsksFor`, `TriggerThreadTests.ATextRevealStaysOnTheUIThread`, `AnimateAttachedTests.EveryTriggerAnimationCarriesTheAnimateOriginAndRunsOnTheUIThread`
+- **BRIDGE-ATTACH-047** — A change of `PrestoAvalonia.Thread` shall take effect at the trigger's next play and leave a running animation on its thread.
+  - Tests: `TriggerThreadTests.AThreadChangeTakesEffectAtTheNextPlayAndLeavesARunningAnimationAlone`
+- **BRIDGE-ATTACH-048** — An `OnAttached` animation on the compositor shall pause while hidden, resume when shown, replay on a flag change and on its `ReplayOn` property, and revert on a detach, a new value and `null`, as one on the UI thread does (-003, -006 to -008, -032 to -035, -037, -046).
+  - Tests: `TriggerThreadTests.DetachingRevertsAndReattachingPlaysFromTheStart`, `TriggerThreadTests.ANewValueOrNullRevertsTheAnimation`, `TriggerThreadTests.ALoopPausesWhileHiddenAndResumesWhereItWas`, `TriggerThreadTests.AttachingHiddenStartsPausedAndPlaysWhenShown`, `TriggerThreadTests.ACompletedAnimationKeepsItsEndAndIsLeftAloneByVisibility`, `TriggerThreadTests.ShowingDoesNotResumeAPauseTheTriggerDidNotMake`, `TriggerThreadTests.ALoopReplaysInItsOtherFormWhenTheFlagFlips`, `TriggerThreadTests.ABuilderNamingAPropertyReplaysWhenItChanges`
+- **BRIDGE-ATTACH-049** — A one-shot trigger's animation on the compositor shall restart on a new tap, change or raise and revert when it completes, as one on the UI thread does.
+  - Tests: `TriggerThreadTests.AOneShotRestartsOnEachRaiseAndRevertsWhenItCompletes`
+- **BRIDGE-ATTACH-050** — When the thread is `Compositor` and the compositor cannot carry the builder, the trigger shall throw `NotSupportedException` when it plays.
+  - Tests: `TriggerThreadTests.ForcingTheCompositorThrowsWhenATriggerPlaysWhatItCannotCarry`
+- **BRIDGE-ATTACH-051** — In a Debug build, a trigger animation that `PreferCompositor` plays on the UI thread shall log one Avalonia `Animations` warning per builder and reason, naming the element type, the origin and the reason.
+  - Tests: `TriggerThreadTests.AFallbackIsNotedOncePerBuilderAndReason`
+- **BRIDGE-ATTACH-052** — When a one-shot trigger's animation completes inside its creation, as under `ReduceAll`, `Animate` shall revert it at once, on either thread.
+  - Tests: `TriggerThreadTests.AOneShotUnderReduceAllRevertsAtOnce`
 
 ### Builder sources
 
@@ -213,13 +227,12 @@ depends:
 - **`DoOnChanged` runs on the first value; `OnChanged` still does not.** Reason: an action that owns the property it writes, as a morph owns `Text`, must set the initial value, and actions that only make a moment skip it through `first`. Rejected: changing -015, which pulsing counters rely on.
 - **`DoOnChanged` treats a change while the `DataContext` is dropped, and the change that restores it, as a rebind.** Both pass `first` true, so an action that owns its property sets it at once. Reason: a surface move drops and restores the `DataContext` while loaded, which a `Watch` would otherwise see as a change to the default and back. A drop counts only once the visual has had a `DataContext`, read at each change, so a `Watch` set from code on a visual that never has one keeps `first` false after its first value. Rejected: treating every change under a null `DataContext` as a rebind, which made every code-set value first.
 - **Persistent motion follows a flag change; finite motion finishes in its form.** See BRIDGE-REDUCED.
-- **The thread is an argument on bridge entry points.** See BRIDGE-THREAD.
+- **The triggers read their thread from `PrestoAvalonia.Thread`.** See "XAML reads the thread from an inherited property" in BRIDGE-THREAD.
 
 ## Non-goals
 
 - Classifying arrivals (initial load, enter, scroll reveal) or playing exits: that is `Presence` (BRIDGE-PRESENCE). `OnAttached` is deliberately unclassified (see `OnAttached` is the "while attached" trigger).
 - State triggers (hover, press, classes): that is `Motion` (BRIDGE-MOTION).
-- A thread choice for trigger animations (see The thread is an argument on bridge entry points).
 
 ## Open items
 

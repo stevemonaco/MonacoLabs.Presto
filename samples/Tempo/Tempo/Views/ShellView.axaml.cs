@@ -4,7 +4,6 @@ using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using MonacoLabs.Presto;
-using MonacoLabs.Presto.Compositor;
 using Tempo.Motion;
 using Tempo.ViewModels;
 
@@ -17,13 +16,13 @@ public partial class ShellView : UserControl
     public static readonly StyledProperty<Thickness> SafeAreaProperty = AvaloniaProperty.Register<ShellView, Thickness>(nameof(SafeArea));
 
     private MainViewModel? _viewModel;
-    private CompositorAnimation? _drift;
     private ControlScope? _swell;
     private bool? _compact;
 
     public ShellView()
     {
         InitializeComponent();
+        Blobs.Classes.Set("drifting", !App.Launch.SoftwareRendering);
         // Code-only: the Tasks page adopts the one TasksPane, so the column and the page never hold two lists' state.
         // Not on null: the template reaches nested presenters, and a typed FuncDataTemplate matches null content.
         PageHost.DataTemplates.Add(new FuncDataTemplate<MainViewModel>(vm => vm is not null, (_, _) => TasksPage()));
@@ -75,17 +74,7 @@ public partial class ShellView : UserControl
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        Drift();
         Swell();
-        Presto.Engine.ReducedMotionChanged += Redrift;
-    }
-
-    protected override void OnUnloaded(RoutedEventArgs e)
-    {
-        base.OnUnloaded(e);
-        Presto.Engine.ReducedMotionChanged -= Redrift;
-        _drift?.Revert();
-        _drift = null;
     }
 
     // The base spacing is the styles' and the XAML's. Compact's bottom bar takes the bottom inset; wide, the panels and toasts do.
@@ -123,13 +112,6 @@ public partial class ShellView : UserControl
         to.Child = child;
     }
 
-    // Code-only: XAML entry points stay on the UI thread (BRIDGE-THREAD), and the drift must not cost UI-thread work.
-    private void Drift()
-    {
-        _drift?.Revert();
-        _drift = App.Launch.SoftwareRendering ? null : PrestoAvalonia.AnimateOnCompositor(Blobs.Children, TempoMotion.BlobDrift);
-    }
-
     // Code-only: a proximity value has no XAML spelling. The scope reverts with the blobs, stopping the values.
     private void Swell()
     {
@@ -158,9 +140,6 @@ public partial class ShellView : UserControl
             }
         });
     }
-
-    // A caller-owned compositor loop keeps the form it started with (BRIDGE-REDUCED).
-    private void Redrift(Engine engine) => Drift();
 
     private void ShowConfirm(object? sender, EventArgs e) => Dialog.Reset();
 }

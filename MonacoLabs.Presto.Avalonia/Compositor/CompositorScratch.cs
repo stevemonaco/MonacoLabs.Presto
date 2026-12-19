@@ -85,6 +85,39 @@ internal sealed class CompositorScratch : IMemberTarget
         return scratch;
     }
 
+    /// <summary>
+    /// Runs <paramref name="revert"/>, which takes the compositor animation off <paramref name="visual"/>, and stands the
+    /// visual's own properties where this mirror was, so a UI-thread animation starts from there.
+    /// </summary>
+    /// <returns>The set values, to revert later, or null when the visual already stands there.</returns>
+    internal Animation? HandOver(Visual visual, Action revert)
+    {
+        // Read before the revert, which winds the mirror back to its start.
+        var stood = Key;
+        var stand = new AnimationParams();
+        foreach (var slot in Brushes)
+        {
+            // Snapshotted, since the codec reuses the mirror's brush.
+            if (slot.Value is { } brush) stand.Properties[AvaloniaObjectTargetAdapter.Encode(slot.Property)] = TweenValue.Of(brush.ToImmutable());
+        }
+        revert();
+
+        var own = Seed(visual).Key;
+        Stand(nameof(X), stood.X, own.X);
+        Stand(nameof(Y), stood.Y, own.Y);
+        Stand(nameof(Rotate), stood.Rotate, own.Rotate);
+        Stand(nameof(Scale), stood.Scale, own.Scale);
+        Stand(nameof(ScaleX), stood.ScaleX, own.ScaleX);
+        Stand(nameof(ScaleY), stood.ScaleY, own.ScaleY);
+        Stand(nameof(Opacity), stood.Opacity, own.Opacity);
+        return stand.Properties.Count == 0 ? null : Presto.Set(visual, stand);
+
+        void Stand(string property, double at, double from)
+        {
+            if (at != from) stand.Properties[property] = at;
+        }
+    }
+
     /// <summary>The brush the mirror driving <paramref name="property"/> of <paramref name="visual"/> stands on, or null when no compositor animation drives it.</summary>
     internal static IBrush? Mirrored(Visual visual, AvaloniaProperty property) =>
         Held(visual, CompositorTrackKind.Brush, property)?.Brush(property).Value;

@@ -172,23 +172,29 @@ public sealed class MainWindowTests : TempoTestBase
     [AvaloniaFact]
     public async Task AnOsChangeUnderSystemRedriftsTheBackdrop()
     {
+        var drifts = new List<MonacoLabs.Presto.Timer>();
+        Presto.Engine.Diagnostics.Enabled = true;
+        Presto.Engine.Diagnostics.TimerCreated += Record;
         var (window, vm) = await ShowAsync(reduced: false);
+        Presto.Engine.Diagnostics.TimerCreated -= Record;
         vm.Motion = MotionPreference.System;
-        var shell = window.GetVisualDescendants().OfType<ShellView>().Single();
-        var drift = Drift(shell);
-        Assert.NotNull(drift);
+        TestFrames.Tick(2);
+        Assert.Equal([26000, 33000, 39000, 21000], drifts.Select(drift => drift.IterationDuration));
+        Assert.All(drifts, drift => Assert.False(drift.Canceled));
 
         TestApp.SystemReducedMotion = true;
         PrestoAvalonia.RefreshSystemReducedMotion();
 
         Assert.True(Presto.Defaults.ReducedMotion);
-        Assert.NotSame(drift, Drift(shell));
+        Assert.All(drifts, drift => Assert.True(drift.Canceled));
         window.Close();
         await vm.FlushAsync();
-    }
 
-    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_drift")]
-    private static extern ref CompositorAnimation? Drift(ShellView shell);
+        void Record(MonacoLabs.Presto.Timer timer)
+        {
+            if (timer is MonacoLabs.Presto.Animation { Origin: "Animate" } drift && drift.IterationDuration > 20000) drifts.Add(drift);
+        }
+    }
 
     // Wide has no Tasks page: the list sits beside every page.
     private static void Navigate(Window window, MainViewModel vm, AppView view)

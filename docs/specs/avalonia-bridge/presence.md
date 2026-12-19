@@ -17,6 +17,7 @@ types:
   - PresenceMode
 tests:
   - PresenceLifecycleTests
+  - PresenceThreadTests
   - PresenceModeTests
   - PresenceVisibilityTests
   - PresenceEnterOnShowTests
@@ -37,6 +38,7 @@ depends:
   - BRIDGE-TARGETS
   - BRIDGE-HELPERS
   - BRIDGE-TEXTREVEAL
+  - BRIDGE-THREAD
   - BRIDGE-PAGES
   - BRIDGE-DECLLAYOUT
   - CORE-BUILDER
@@ -106,6 +108,17 @@ depends:
   - Tests: `TextRevealTests.InitialWordsAnimateEveryWordAndNotTheBlockWhichWaitsHiddenForTheSplit`
 - **BRIDGE-PRESENCE-019** — Every animation `Presence` creates shall carry the diagnostics origin `"Presence"` and initialize the bridge first.
   - Tests: `PresenceLifecycleTests.EveryPresenceAnimationCarriesThePresenceOrigin`
+
+### The thread of an arrival
+
+- **BRIDGE-PRESENCE-062** — An arrival (`Initial`, `Enter`, `Arrive` or `Reveal`) shall play on the thread `PrestoAvalonia.Thread` (BRIDGE-THREAD-073) asks for on the element, with its batch index and targets, so a stagger resolves as on the UI thread; a text reveal (BRIDGE-PRESENCE-018) shall play on the UI thread whatever the thread.
+  - Tests: `PresenceThreadTests.AnArrivalPlaysOnTheThreadItsElementAsksFor`, `PresenceThreadTests.AListStaggersByArrivalOrderOnEitherThread`, `PresenceThreadTests.AScrollRevealFadesInOnTheRenderThread`, `PresenceThreadTests.AnEntranceHeldByWaitFadesInOnceReleased`, `PresenceThreadTests.ATextRevealArrivalStaysOnTheUIThread`
+- **BRIDGE-PRESENCE-063** — A compositor arrival shall be reverted by a departure and by a replay, and canceled by `Presto.Remove`, as a UI-thread one is.
+  - Tests: `PresenceThreadTests.LeavingOrReplayingRevertsTheArrivalAndRemoveCancelsIt`
+- **BRIDGE-PRESENCE-064** — When an exit takes over an element with a compositor arrival, running or completed, the element shall first stand where the arrival drew it, so the exit starts from there.
+  - Tests: `PresenceThreadTests.AHeldExitStartsWhereTheArrivalWasDrawn`, `PresenceThreadTests.AnExitAfterACompletedArrivalStartsFromWhereItEnded`, `PresenceThreadTests.AGhostIsDrawnWhereTheArrivalWasDrawn`
+- **BRIDGE-PRESENCE-065** — In a Debug build, an arrival that `PreferCompositor` plays on the UI thread shall log the BRIDGE-ATTACH-051 warning with the origin `Presence`.
+  - Tests: `PresenceThreadTests.AnArrivalTheCompositorCannotCarryFallsBackAndIsNotedAsPresence`
 
 ### Batches and order staggers
 
@@ -258,7 +271,10 @@ depends:
 - **Shown again mid-exit plays the exit back.** Under `Hold` the held exit reverses from where it stands (hidden again, it plays forward); under `Ghost` the ghost is dismissed and `Enter` plays; a held hide starts no `Wait`. Reason: an entrance with a `from` would snap and a from-less one would land on the mid-exit value, while reversing lands on the exit's start.
 - **No `AutoAlpha` shorthand; `VisibilityHold` stays.** A GSAP-style `AutoAlpha` was built and removed, and the internal owner-keyed hold backs the held hide. Reason: `IsVisible = false` takes the element out of layout, unlike CSS `visibility: hidden`, so a fade ending hidden jumps; `HideMode.Hold` covers the need. Rejected: `AutoAlpha`.
 - **A builder change restarts a running arrival.** Changing or clearing `Initial`, `Enter`, `Arrive` or `Reveal` while the element stays tracked reverts a running arrival and replays its moment from the builders now set; a finished arrival is left alone, and `Exit` or `EnterOnShow` changes restart nothing. Reason: a replaced surface follows its latest input; before, only clearing every builder reverted the arrival, so a cleared or swapped `Enter` kept playing the old one.
-- **Lifecycle animations run on the UI thread.** A compositor option for arrivals (`AnimateOnCompositor`, as `Connected` anchors use) is deferred, and the XAML entry points have no thread mode yet. Reason: not recorded.
+- **Arrivals take `PrestoAvalonia.Thread`; exits stay on the UI thread.** Reason: an entrance is what stalls while content loads on the UI thread. A held exit polls the base `IsVisible` through its `OnUpdate` and ends on a cancel through `OnPause`, neither of which the compositor carries, and a ghost's exit ends on a cancel the same way. Rejected: moving exits in the same change, which needs that bookkeeping off the callbacks first.
+- **Each compositor arrival is its own animation, with its batch index.** Reason: each tracker keeps one handle to revert, and staggers resolve exactly as on the UI thread. Cost: a batch's targets do not share sampled tracks (BRIDGE-THREAD-025). Rejected: collecting a batch and starting one animation once layout finishes, which delays every arrival by a pass and reverts a whole batch when one element leaves.
+- **A compositor arrival carries no `WhenDetached`.** Reason: its mirror targets a scratch object, so a detach never pauses it, which is what `Continue` asks for on the UI thread; a set `WhenDetached` would make every arrival fall back.
+- **An exit takes over from the arrival's mirror; a replay does not.** Before an exit the element's own properties are set to the mirror's values and the arrival is reverted, in one commit, as `PrestoPageTransition` does between threads. Reason: the snapshot and the exit's start values are read from the element, which the render thread never writes. A replay reverts the arrival first on the UI thread too, so it starts from the element's base on both.
 - **Features that manage their own lifetimes pass `WhenDetached.Continue`.** See BRIDGE-HELPERS.
 - **A stagger rebuilds when the target count changes.** See CORE-STAGGER.
 - **Exits play on a ghost.** See BRIDGE-PRESENCE-EXIT.
@@ -268,7 +284,7 @@ depends:
 
 - A Motion-style `popLayout` mode: a ghost never holds layout, so it would equal `Sync` (`PresenceMode` remarks).
 - Reveal mirroring by scroll direction.
-- A thread choice for lifecycle animations: they run on the UI thread (see Decisions).
+- A thread choice for exits: they run on the UI thread (see Decisions).
 
 ## Open items
 

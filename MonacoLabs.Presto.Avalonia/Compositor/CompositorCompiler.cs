@@ -332,7 +332,11 @@ internal static class CompositorCompiler
         {
             SeekSample(mirror, iteration * s / segments);
             samples[s] = new double[kinds.Count][];
-            for (var k = 0; k < kinds.Count; k++) samples[s][k] = Read(scratch, kinds[k]);
+            for (var k = 0; k < kinds.Count; k++)
+            {
+                // An exact track keeps only its ends.
+                if (exact[k] == null || s == 0 || s == segments) samples[s][k] = Read(scratch, kinds[k]);
+            }
         }
         // A key frame instance ends on its last frame in any direction, so a reversed run plays mirrored frames forwards.
         if (mirror._reversed) Array.Reverse(samples);

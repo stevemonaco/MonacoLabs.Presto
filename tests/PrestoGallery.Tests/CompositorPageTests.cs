@@ -63,6 +63,27 @@ public sealed class CompositorPageTests
     }
 
     [AvaloniaFact]
+    public void TheXamlLanesAndRowsPlayOnTheThreadTheirParentSets()
+    {
+        var page = new CompositorPage();
+        var window = SceneHarness.Show(page, 900, 1900);
+        TestFrames.Tick(10);
+
+        Assert.False(page.GetControl<Border>("XamlUi").RenderTransform!.Value.IsIdentity, "the UI-thread lane never moved");
+        Assert.All(new[] { "XamlCompositor", "XamlPrefer" }, name => Assert.True(page.GetControl<Border>(name).RenderTransform?.Value.IsIdentity ?? true, $"{name} moved on the UI thread"));
+        Assert.All(Rows("UiRows"), row => Assert.False(row.RenderTransform?.Value.IsIdentity ?? true, "a UI-thread row never moved"));
+        Assert.All(Rows("RenderRows"), row => Assert.True(row.RenderTransform?.Value.IsIdentity ?? true, "a render-thread row moved on the UI thread"));
+        SceneHarness.Close(window);
+
+        Border[] Rows(string list)
+        {
+            Border[] rows = [.. page.GetControl<ItemsControl>(list).GetLogicalDescendants().OfType<Border>().Where(b => b.Classes.Contains("row"))];
+            Assert.Equal(4, rows.Length);
+            return rows;
+        }
+    }
+
+    [AvaloniaFact]
     public async Task AStaleHeartbeatShowsTheUIThreadFrozenAndAFreshOneClearsIt()
     {
         var canvas = new CompositorCanvas { Scene = new OrbitScene(), Width = OrbitScene.Extent, Height = OrbitScene.Extent };

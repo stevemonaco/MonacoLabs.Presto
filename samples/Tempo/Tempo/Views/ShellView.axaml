@@ -10,9 +10,9 @@
              presto:Motion.StaggerChildren="40">
     <Grid Classes="shell" RowDefinitions="Auto,*,Auto">
         <Border Grid.RowSpan="3" Classes="backdrop accent-bg handoff" />
-        <!-- Each blob's slot drifts on the compositor from code-behind, in BlobDrift's order, while the blob inside leans towards
+        <!-- Each blob's slot drifts on the compositor (BlobDrift, off under a software renderer), while the blob inside leans towards
              the pointer, and swells and brightens as it nears (Swell); the strengths differ so the blobs part like layers. -->
-        <Panel x:Name="Blobs" Grid.RowSpan="3" Classes="blobs handoff">
+        <Panel x:Name="Blobs" Grid.RowSpan="3" Classes="blobs handoff" presto:PrestoAvalonia.Thread="PreferCompositor">
             <Panel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-160,-120,0,0">
                 <Border Classes="blob accent-bg" presto:Magnetic.Strength="0.16" />
             </Panel>

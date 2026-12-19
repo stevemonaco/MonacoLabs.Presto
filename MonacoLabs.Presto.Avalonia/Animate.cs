@@ -581,9 +581,15 @@ public static class Animate
             using var origin = PrestoDiagnostics.Origin("Animate");
             _animation = (_builder == OnAttachedProperty || _builder == OnTappedProperty) && PieceTargets.Play(_visual, parameters) is { } reveal
                 ? reveal
+                : ThreadChoice.IsCompositor(_visual, builder, parameters, "Animate") ? PrestoAvalonia.RunOnCompositor(_visual, parameters)
                 : Presto.Animate(_visual, parameters);
             _engine = ReducedMotionFollowers.Add(_follow);
-            if (_builder != OnAttachedProperty) return;
+            if (_builder != OnAttachedProperty)
+            {
+                // ReduceAll completes a one-shot inside its creation, before there was a handle to revert.
+                if (_animation is Animation { Completed: true } or CompositorAnimation { Completed: true }) Stop();
+                return;
+            }
             FollowVisibility();
             _replayOn = parameters.ReplayOn as AvaloniaProperty;
             if (_replayOn != null) _visual.PropertyChanged += HandlePropertyChanged;
@@ -622,6 +628,7 @@ public static class Animate
                 if (!_pausedHidden) return;
                 _pausedHidden = false;
                 if (_animation is PieceTargets pieces) pieces.Paused = false;
+                else if (_animation is CompositorAnimation compositor) compositor.Resume();
                 else (_animation as Timer)?.Resume();
             }
             else if (_animation is PieceTargets { Paused: false, Animation: not { Paused: true } } pieces)
@@ -631,6 +638,11 @@ public static class Animate
             else if (_animation is Timer { Paused: false } timer)
             {
                 timer.Pause();
+                _pausedHidden = true;
+            }
+            else if (_animation is CompositorAnimation { Paused: false } compositor)
+            {
+                compositor.Pause();
                 _pausedHidden = true;
             }
         }

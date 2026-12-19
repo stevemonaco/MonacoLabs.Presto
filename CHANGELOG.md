@@ -11,11 +11,16 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `Shine` (`MonacoLabs.Presto.Controls`), a band of light over other content: a white glint by default, a foil or metal ink with other `Stops`. `Position` moves it, `TiltOf` has a tilted control move it, and `RestOpacity` says how much shows while that control is flat.
 - `PrestoAvalonia.TiltValue`, how far `Tilt` leans a control as a `MotionValue`, and `Tilt.Over`, another element to follow the pointer over.
 - `DigitRoll`, a rolling number for content that draws its own text, played by a new `Recipes.RollDigits` overload.
+- `PrestoAvalonia.Thread`, an inherited attached property that has the `Animate` triggers and `Presence` arrivals under an element play on the render thread (`PreferCompositor` or `Compositor`). The default stays the UI thread.
+- `PrestoAvalonia.WarmUpCompositor`, which pays the first compositor animation's one-off cost up front, such as behind a splash.
 - `Recipes.MorphIcon` and `{presto:MorphIcon}`, which morph a `Path`'s icon into another and, with a hold, back, and the filled marks `Draws.FilledCheck` and `Draws.FilledCross`.
 
 ### Fixed
 
 - `Tilt` no longer flickers with the pointer near an edge, where the tilt turned the control out from under it.
+- A compositor fade started as its control attaches, or as it comes out of an opacity hold, is no longer dropped when the control has an opacity of its own.
+- `Animate.OnTapped`, `OnChanged` and `OnCue` return the element to its base values under `PrestoDefaults.ReduceAll`, where they left it at the animation's end.
+
 ## [0.4.0-preview.1] - 2026-12-18
 
 Lottie playback declared on the view and run on the render thread by default, and split text laid out in lighter controls.

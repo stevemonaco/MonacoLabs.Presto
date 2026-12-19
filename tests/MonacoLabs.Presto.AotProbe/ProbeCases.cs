@@ -67,6 +67,24 @@ internal static partial class Program
         Check(animation.Completed && At(window, 10, 10) == Colors.White && At(window, 70, 10) == Colors.Red, "the bar never moved 60 to the right");
     }
 
+    private static void CompositorTrigger()
+    {
+        var bar = new Border { Background = Brushes.Red, Width = 40, Height = 20 };
+        Animate.SetOnAttached(bar, Presto.Build().X(60).Duration(200).Ease("linear"));
+        var panel = new Canvas { Children = { bar } };
+        PrestoAvalonia.SetThread(panel, AnimationThread.Compositor);
+        var window = Show(panel, 100, 100);
+        PrestoAvalonia.WarmUpCompositor(window);
+        Advance(300);
+        for (var i = 0; i < 60 && At(window, 70, 10) != Colors.Red; i++)
+        {
+            Thread.Sleep(16);
+            Render();
+        }
+
+        Check(bar.RenderTransform == null && At(window, 10, 10) == Colors.White && At(window, 70, 10) == Colors.Red, "the trigger never moved the bar 60 to the right on the render thread");
+    }
+
     private static void CompositorRecolor()
     {
         var bar = new Border { Background = Brushes.Red, Width = 40, Height = 20 };

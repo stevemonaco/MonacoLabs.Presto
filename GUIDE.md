@@ -158,7 +158,8 @@ for their own moment of an element's lifecycle ([Lifecycle animations](#lifecycl
 there. `Animate.OnAttached` plays each time the visual attaches to the visual tree, including a virtualizing list's
 recycling, and is reverted on detach, so it is the trigger for loops and timers tied to being on screen, such as a
 skeleton shimmer or a countdown; a new value reverts the old animation and plays the new one, and `null` reverts and
-stops listening. Nothing runs in design mode on either.
+stops listening. Nothing runs in design mode on either. Both can play on the render thread: see
+[Choosing the thread](#choosing-the-thread).
 
 For a moment rather than a state, such as a failed save or a finished session, the view model exposes a core `Cue` (or
 `Cue<T>`, which carries a value) and calls `Raise()`; it binds no event by name and needs no reflection. `Animate.Cue`
@@ -871,9 +872,30 @@ bool fits = PrestoAvalonia.CanAnimateOnCompositor(builder, out var reason);   //
 An animation fits when every property is one of `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY` and `Opacity`, or a
 brush property other than `OpacityMask` whose brushes the brush codec decodes, and it sets none of `Keyframes`, `FrameRate`, `PlaybackEase`, `Composition`, `Modifier`, `Id`, `Priority`,
 `OnBeforeUpdate`, `OnUpdate`, `OnLoop`, `OnPause` or `OnRender`. `CanAnimateOnCompositor` answers without running
-anything and names the first property or setting that fails. The XAML entry points (`Animate.OnAttached`, `Presence`,
-recipes) stay on the UI thread; [page transitions](#page-transitions) and a `LottieView`'s [`Playback`](#lottie)
-default to `PreferCompositor`.
+anything and names the first property or setting that fails. [Page transitions](#page-transitions) and a `LottieView`'s [`Playback`](#lottie) default to `PreferCompositor`.
+
+From XAML, `PrestoAvalonia.Thread` picks the thread for the `Animate` triggers (`OnAttached`, `OnTapped`, `OnChanged`,
+`OnCue`) and the `Presence` arrivals (`Initial`, `Enter`, `Arrive`, `Reveal`). It is inherited, so it covers everything
+under the element it is set on, up to a whole `Window`, and it is read each time an animation plays:
+
+```xml
+<Border presto:PrestoAvalonia.Thread="PreferCompositor" presto:Animate.OnAttached="{x:Static local:Splash.Pulse}" />
+<ItemsControl presto:PrestoAvalonia.Thread="PreferCompositor" presto:Presence.Arrive="{x:Static local:Cards.Rise}" />
+```
+
+The pulse keeps moving and entrances keep arriving while the UI thread loads content. The default is `UIThread`. Before
+setting it on a whole window, know that on the render thread a control's `Opacity` and transform read their resting
+values while the animation runs, that a `Motion` hover scale on the same element multiplies with a running entrance, and
+that a start with an overshooting ease or `X` and `Y` together costs several times a UI-thread one. Text reveals,
+`Presence.Exit` and `Motion` states stay on the UI thread. What `PreferCompositor` cannot carry plays on the UI thread; a
+Debug build of the bridge logs why to Avalonia's `Animations` log area, once per builder.
+
+The first compositor animation of a process costs 15 to 25 ms of one-off work on the UI thread. Pay it where nobody is
+looking, such as behind a splash:
+
+```csharp
+PrestoAvalonia.WarmUpCompositor(window);   // any visual of the window; draws nothing
+```
 
 The same composition transform eases a control into its new place whenever layout moves it, as FLIP:
 

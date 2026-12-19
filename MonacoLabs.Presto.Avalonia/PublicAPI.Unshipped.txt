@@ -46,7 +46,10 @@ override MonacoLabs.Presto.Controls.Shine.Render(Avalonia.Media.DrawingContext! 
 override MonacoLabs.Presto.MorphIconExtension.ProvideValue(System.IServiceProvider! serviceProvider) -> object!
 static MonacoLabs.Presto.Prebuilt.Draws.FilledCheck.get -> Avalonia.Media.Geometry!
 static MonacoLabs.Presto.Prebuilt.Draws.FilledCross.get -> Avalonia.Media.Geometry!
+static MonacoLabs.Presto.PrestoAvalonia.GetThread(Avalonia.Visual! visual) -> MonacoLabs.Presto.AnimationThread
+static MonacoLabs.Presto.PrestoAvalonia.SetThread(Avalonia.Visual! visual, MonacoLabs.Presto.AnimationThread value) -> void
 static MonacoLabs.Presto.PrestoAvalonia.TiltValue(Avalonia.Controls.Control! control, Avalonia.Layout.Orientation axis, bool relative = false) -> MonacoLabs.Presto.MotionValue!
+static MonacoLabs.Presto.PrestoAvalonia.WarmUpCompositor(Avalonia.Visual! visual) -> void
 static MonacoLabs.Presto.Recipes.MorphIcon(Avalonia.Controls.Shapes.Path! path, Avalonia.Media.Geometry! to, double? hold = null, bool fit = true, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!
 static MonacoLabs.Presto.Recipes.RollDigits(MonacoLabs.Presto.DigitRoll! roll, double to, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!
 static MonacoLabs.Presto.Tilt.GetOver(Avalonia.Controls.Control! control) -> Avalonia.Input.InputElement?
@@ -60,4 +63,5 @@ static readonly MonacoLabs.Presto.Controls.Shine.RestOpacityProperty -> Avalonia
 static readonly MonacoLabs.Presto.Controls.Shine.SpreadMethodProperty -> Avalonia.StyledProperty<Avalonia.Media.GradientSpreadMethod>!
 static readonly MonacoLabs.Presto.Controls.Shine.StopsProperty -> Avalonia.StyledProperty<Avalonia.Media.GradientStops?>!
 static readonly MonacoLabs.Presto.Controls.Shine.TiltOfProperty -> Avalonia.StyledProperty<Avalonia.Controls.Control?>!
+static readonly MonacoLabs.Presto.PrestoAvalonia.ThreadProperty -> Avalonia.AttachedProperty<MonacoLabs.Presto.AnimationThread>!
 static readonly MonacoLabs.Presto.Tilt.OverProperty -> Avalonia.AttachedProperty<Avalonia.Input.InputElement?>!

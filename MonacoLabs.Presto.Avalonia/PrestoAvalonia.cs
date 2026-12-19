@@ -39,6 +39,25 @@ public static class PrestoAvalonia
     public static WhenDetached WhenDetached { get; set; } = WhenDetached.Pause;
 
     /// <summary>
+    /// The thread the <see cref="MonacoLabs.Presto.Animate"/> triggers and <see cref="Presence"/> arrivals of an element and everything under it
+    /// play on, read each time one plays. Defaults to <see cref="AnimationThread.UIThread"/>.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="AnimationThread.PreferCompositor"/> plays what the compositor cannot carry on the UI thread, and a Debug build
+    /// of the bridge logs why once per builder; <see cref="AnimationThread.Compositor"/> throws
+    /// <see cref="NotSupportedException"/> when it plays. Text reveals, <see cref="Presence.ExitProperty"/> and
+    /// <see cref="Motion"/> states stay on the UI thread.
+    /// </remarks>
+    public static readonly AttachedProperty<AnimationThread> ThreadProperty =
+        AvaloniaProperty.RegisterAttached<Visual, AnimationThread>("Thread", typeof(PrestoAvalonia), inherits: true);
+
+    /// <summary>Gets the thread the triggers and arrivals of <paramref name="visual"/> play on.</summary>
+    public static AnimationThread GetThread(Visual visual) => visual.GetValue(ThreadProperty);
+
+    /// <summary>Sets the thread the triggers and arrivals of <paramref name="visual"/> and everything under it play on.</summary>
+    public static void SetThread(Visual visual, AnimationThread value) => visual.SetValue(ThreadProperty, value);
+
+    /// <summary>
     /// Points the engine at an <see cref="AvaloniaFrameSource"/>, registers the Avalonia adapter and codecs, starts
     /// setting <see cref="Engine.Hidden"/> while the app cannot be seen, keeps touch scroll inertia running on Android and
     /// applies <see cref="WhenDetached"/>, the first time it is called; later calls do nothing.
@@ -142,6 +161,17 @@ public static class PrestoAvalonia
         RunOnCompositor(targets, builder.ToParams());
 
     /// <summary>
+    /// Runs the first-use work of compositor animations (the compiler, the key frame animations and the brushes) without
+    /// drawing anything, so an app can pay it behind a splash instead of on its first animated interaction.
+    /// </summary>
+    /// <param name="visual">Any visual of the window to animate in, such as the window itself; outside the visual tree the work waits for its attach.</param>
+    public static void WarmUpCompositor(Visual visual)
+    {
+        EnsureInitialized();
+        CompositorWarmUp.Run(visual);
+    }
+
+    /// <summary>
     /// Whether the animation can run on the render thread: no setting the compositor lacks and a composition counterpart for
     /// every property, a brush property counting when its end value is one the brush codec decodes. Otherwise the reason names
     /// the first setting (<c>"Keyframes"</c>, <c>"OnUpdate"</c>…) or property (<c>"Width"</c>, <c>"OpacityMask"</c>) it lacks.
@@ -176,7 +206,7 @@ public static class PrestoAvalonia
     public static ThreadedAnimation Animate(object? targets, AnimationParams parameters, AnimationThread thread)
     {
         EnsureInitialized();
-        return thread == AnimationThread.Compositor || (thread == AnimationThread.PreferCompositor && CanAnimateOnCompositor(parameters, out _) && FitsEveryTarget(targets, parameters))
+        return thread == AnimationThread.Compositor || (thread == AnimationThread.PreferCompositor && FallbackReason(targets, parameters) == null)
             ? new ThreadedAnimation(null, RunOnCompositor(targets, parameters))
             : new ThreadedAnimation(Presto.Animate(targets, parameters), null);
     }
@@ -190,7 +220,17 @@ public static class PrestoAvalonia
     public static ThreadedAnimation Animate(object? targets, Action<AnimationBuilder> build, AnimationThread thread) =>
         Animate(targets, Presto.Build(build), thread);
 
-    internal static CompositorAnimation RunOnCompositor(object? targets, AnimationParams p)
+    internal static CompositorAnimation RunOnCompositor(object? targets, AnimationParams parameters) =>
+        AnimateOnCompositor(targets, ForCompositor(parameters));
+
+    /// <summary>Runs <paramref name="parameters"/> on <paramref name="target"/> as member <paramref name="index"/> of <paramref name="allTargets"/>, which function values and staggers resolve against.</summary>
+    internal static CompositorAnimation RunOnCompositor(Visual target, AnimationParams parameters, int index, IReadOnlyList<object> allTargets)
+    {
+        EnsureInitialized();
+        return new CompositorAnimation(target, index, allTargets, ForCompositor(parameters));
+    }
+
+    internal static CompositorAnimationParams ForCompositor(AnimationParams p)
     {
         p = p.Resolve(Engine.Current);
         if (UnsupportedOnCompositor(p) is { } unsupported) throw new NotSupportedException($"{unsupported} has no counterpart on the compositor.");
@@ -211,24 +251,30 @@ public static class PrestoAvalonia
             IsReducedMotion = p.IsReducedMotion,
         };
         foreach (var (name, value) in p.Properties) parameters.Properties[name] = value;
-        return AnimateOnCompositor(targets, parameters);
+        return parameters;
     }
 
-    internal static bool FitsEveryTarget(object? targets, AnimationParams parameters)
+    /// <summary>
+    /// Why <see cref="AnimationThread.PreferCompositor"/> plays <paramref name="parameters"/> on the UI thread: the reason
+    /// <see cref="CanAnimateOnCompositor(AnimationParams, out string?)"/> gives, the type of a target that is not a
+    /// <see cref="Visual"/>, or a brush property a target cannot carry. Null when the render thread plays them.
+    /// </summary>
+    internal static string? FallbackReason(object? targets, AnimationParams parameters)
     {
+        if (!CanAnimateOnCompositor(parameters, out var reason)) return reason;
         var properties = parameters.Resolve(Engine.Current).Properties;
         var codec = Presto.Codecs[typeof(IBrush)];
         foreach (var target in TargetParser.Parse(targets))
         {
-            if (target is not Visual visual) return false;
+            if (target is not Visual visual) return target.GetType().Name;
             foreach (var name in properties.Keys)
             {
                 if (CompositorProperty.Find(name) != null) continue;
                 if (CompositorProperty.Resolve(name, visual) is not { Brush: { } brush } || !CompositorCompiler.Decodes(CompositorScratch.StartOf(visual, brush), codec))
-                    return false;
+                    return name;
             }
         }
-        return true;
+        return null;
     }
 
     private static string? UnsupportedOnCompositor(AnimationParams p) =>
@@ -251,12 +297,13 @@ public static class PrestoAvalonia
     private static readonly AnimationParams s_uncarried = new();
     private static AvaloniaAnimationParams? s_uncarriedAvalonia;
 
-    // A whitelist of what RunOnCompositor copies, so a setting added later is rejected until it is carried.
+    // A whitelist of what ForCompositor copies, so a setting added later is rejected until it is carried. ReplayOn is the trigger's own.
     private static bool CarriesEverySetting(AnimationParams p) =>
         p with
         {
             Properties = s_uncarried.Properties, Duration = null, Delay = null, Ease = null, Loop = null, LoopDelay = null, Alternate = null,
             Reversed = null, Autoplay = null, PlaybackRate = null, OnBegin = null, OnComplete = null, WhenReduced = null, IsReducedMotion = false,
+            ReplayOn = null,
         } == (p is AvaloniaAnimationParams ? s_uncarriedAvalonia ??= new() { Properties = s_uncarried.Properties } : s_uncarried);
 
     /// <inheritdoc cref="AnimateOnCompositor(object?, AnimationBuilder)"/>

@@ -18,6 +18,11 @@ public partial class CompositorPage : ShowcasePage
     private static readonly AnimationBuilder Unfit = Presto.Build().X(150).Blur(3).Duration(1000).Ease(Eases.InOutSine).Loop().Alternate();
     #endregion
 
+    #region snippet XamlBuilders
+    public static readonly AnimationBuilder Sway = Presto.Build().X(150).Duration(1000).Ease(Eases.InOutSine).Loop().Alternate();
+    public static readonly AnimationBuilder Deal = Presto.Build().X(from: 60, to: 0).Opacity(from: 0, to: 1).Duration(700).Delay(Presto.Stagger(250)).Ease(Eases.OutQuint);
+    #endregion
+
     #region snippet BrushBuilders
     private static readonly AnimationBuilder Recolor = Presto.Build().Background(TweenValue.Of(Palette.Coral)).Duration(1400).Ease(Eases.InOutSine).Loop().Alternate();
     private static readonly AnimationBuilder Sweep = Presto.Build().Background(TweenValue.Of(Conic(360))).Duration(3000).Ease(Eases.None).Loop();
@@ -95,6 +100,8 @@ public partial class CompositorPage : ShowcasePage
         RadialSwatch.Background = Radial(.3);
         UiRadialSwatch.Background = Radial(.3);
         BrushCode.Code = $"{Snippets.BrushBuilders}\n\n{Snippets.BrushTwins}";
+        XamlCode.Code = $"{Snippets.ThreadTrigger}\n\n{Snippets.ThreadArrivals}\n\n{Snippets.XamlBuilders}";
+        DealRows();
     }
 
     /// <summary>The looping compositor animations on the real controls, which the transport drives.</summary>
@@ -145,6 +152,22 @@ public partial class CompositorPage : ShowcasePage
     }
 
     private void Freeze(object? sender, RoutedEventArgs e) => UiThread.Freeze(TimeSpan.FromSeconds(2));
+
+    private void DealRows()
+    {
+        foreach (var rows in new[] { RenderRows, UiRows })
+        {
+            rows.Items.Clear();
+            foreach (var row in new[] { "Queen of cups", "Two of wands", "The lantern", "Nine of coins" }) rows.Items.Add(row);
+        }
+    }
+
+    private void DealAndFreeze(object? sender, RoutedEventArgs e)
+    {
+        DealRows();
+        // The rows attach in this frame's layout, so the freeze waits for the frame that commits them.
+        TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_ => UiThread.Freeze(TimeSpan.FromSeconds(2)));
+    }
 
     private void PauseMotions(object? sender, RoutedEventArgs e)
     {

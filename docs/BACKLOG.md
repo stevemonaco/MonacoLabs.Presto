@@ -82,6 +82,8 @@ When an item is closed, its line is deleted.
 - [CORE-INERTIA] Inertia-driven `ScrollViewer` flinging in place of `ScrollGestureRecognizer`'s own inertia (`IsScrollInertiaEnabled`) is unbuilt and would be a control-level change; done when built because a sample needs it, or recorded as a CORE-INERTIA non-goal.
 - [BRIDGE-DRAGGABLE] Let a Draggable join the gesture arena (BRIDGE-GESTURES) and claim after its threshold instead of capturing on press, so a touch on a Draggable inside a ScrollViewer can still scroll; done when a vertical touch drag on a horizontal-only Draggable in a ScrollViewer scrolls it.
 - [BRIDGE-MOTION] Play transform/opacity-only `Motion.*` states through the compositor, if a sample shows the need for smoothness under load.
+- [BRIDGE-PRESENCE] Play `Presence` exits on the compositor: a held exit first needs its base-visibility poll (`OnUpdate`) and its cancel (`OnPause`) moved off the animation's callbacks, and a ghost its cancel.
+- [BRIDGE-PRESENCE] Share sampled compositor tracks across an arrival batch (each arrival compiles alone, up to 63 KB with a sampled track), if a profile of a long list shows the compile.
 - [BRIDGE-MOTION] Looping `Motion` states keep running while their element is hidden.
 - [CORE-SCOPE] A bridge revertible (`CompositorAnimation`, `TextSplitter` via `Refresh`) restarted after its own `Revert` and a prune escapes its scope's `Revert`, since bridge revertibles do not re-register when revived (core timers do); only `LayoutTransition.Rearm` is handled.
 - [BRIDGE-*] `ThenOrCancel` for the bridge handles (`ThreadedAnimation`, `LayoutTransition`, `ContentSizeTransition`, `CompositorAnimation`, `ParticleEffect`).

@@ -26,19 +26,25 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     private bool _reverted;
 
     internal CompositorAnimation(object? targets, CompositorAnimationParams parameters)
+        : this(Visuals(targets), null, parameters)
+    {
+    }
+
+    /// <summary>Animates <paramref name="target"/> alone, resolving function values and staggers as member <paramref name="index"/> of <paramref name="allTargets"/>.</summary>
+    internal CompositorAnimation(Visual target, int index, IReadOnlyList<object> allTargets, CompositorAnimationParams parameters)
+        : this([target], [CompositorCompiler.Compile(index, allTargets, parameters)], parameters)
+    {
+    }
+
+    private CompositorAnimation(IReadOnlyList<object> targets, (Animation Mirror, CompiledTrack[] Tracks)[]? compiled, CompositorAnimationParams parameters)
     {
         _onComplete = parameters.OnComplete;
-        var parsed = TargetParser.Parse(targets);
-        foreach (var target in parsed)
-        {
-            if (target is not Visual) throw new NotSupportedException($"{target.GetType().Name} is not a Visual. The compositor animates Visuals only.");
-        }
-        _targets = new TargetAnimation[parsed.Count];
-        var compiled = CompositorCompiler.Compile(parsed, parameters);
-        for (var i = 0; i < parsed.Count; i++)
+        _targets = new TargetAnimation[targets.Count];
+        compiled ??= CompositorCompiler.Compile(targets, parameters);
+        for (var i = 0; i < targets.Count; i++)
         {
             var (mirror, tracks) = compiled[i];
-            _targets[i] = new TargetAnimation(this, (Visual)parsed[i], mirror, tracks);
+            _targets[i] = new TargetAnimation(this, (Visual)targets[i], mirror, tracks);
             // Upstream reports the timing of the animation that finishes last, its controlAnimation.
             if (_control == null || mirror._delay + mirror.Duration > _control._delay + _control.Duration) _control = mirror;
         }
@@ -77,6 +83,19 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             foreach (var target in _targets)
             {
                 if (!target.Mirror.Completed) return false;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>Whether no target is playing: paused, completed or not started.</summary>
+    internal bool Paused
+    {
+        get
+        {
+            foreach (var target in _targets)
+            {
+                if (!target.Mirror.Paused) return false;
             }
             return true;
         }
@@ -202,6 +221,16 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             if (target.Running) return;
         }
         Cancel();
+    }
+
+    private static IReadOnlyList<object> Visuals(object? targets)
+    {
+        var parsed = TargetParser.Parse(targets);
+        foreach (var target in parsed)
+        {
+            if (target is not Visual) throw new NotSupportedException($"{target.GetType().Name} is not a Visual. The compositor animates Visuals only.");
+        }
+        return parsed;
     }
 
     private CompositorAnimation Move(Action<Animation> move)
@@ -418,6 +447,8 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             // Avalonia syncs Visual.Opacity to the server every dirty pass; holding it stops a real change removing the animation.
             _opacity = new AnimatedValue<double>(visual, Visual.OpacityProperty);
             _opacity.Push(visual.Opacity);
+            // A visual just attached or shown has not synced its opacity, and that sync would be the real change.
+            _element!.Opacity = (float)visual.Opacity;
         }
 
         private void Drive(CompiledTrack track, bool playing)

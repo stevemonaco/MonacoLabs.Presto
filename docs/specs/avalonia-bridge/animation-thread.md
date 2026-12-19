@@ -8,6 +8,7 @@ namespaces:
 sources:
   - MonacoLabs.Presto.Avalonia/AnimationThread.cs
   - MonacoLabs.Presto.Avalonia/ThreadedAnimation.cs
+  - MonacoLabs.Presto.Avalonia/ThreadChoice.cs
   - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
   - MonacoLabs.Presto.Avalonia/AnimateExtensions.cs
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorAnimation.cs
@@ -20,6 +21,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorRegistry.cs
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorScratch.cs
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorTracks.cs
+  - MonacoLabs.Presto.Avalonia/Compositor/CompositorWarmUp.cs
   - MonacoLabs.Presto.Avalonia/Compositor/ICompositorTrackOwner.cs
 types:
   - AnimationThread
@@ -38,6 +40,8 @@ tests:
   - DiscretePropertyTests
   - CompositorPageTests
   - ScopePruningTests
+  - TriggerThreadTests
+  - PresenceThreadTests
 upstream:
   - src/waapi/waapi.js
   - src/waapi/composition.js
@@ -88,6 +92,9 @@ Runs an animation's transform, opacity and brush properties on Avalonia's render
 - **BRIDGE-THREAD-009** — `ThreadedAnimation.Then()` and `await` shall complete with the handle itself once the live animation completes.
   - Tests: `AnimationThreadTests.ACompositorHandleResolvesWithItsAnimation`, `AnimationThreadTests.AFallbackEndsWhereAnimateEnds`
 
+- **BRIDGE-THREAD-073** — The attached property `PrestoAvalonia.Thread` shall be inherited and default to `UIThread`. The `Animate` triggers (BRIDGE-ATTACH-029) and `Presence` arrivals (BRIDGE-PRESENCE-062) read it.
+  - Tests: `TriggerThreadTests.TheThreadIsInheritedAndDefaultsToTheUIThread`
+
 ### What the compositor can carry
 
 - **BRIDGE-THREAD-010** — The compositor animation shall map the keys given to the `CompositorAnimationParams` `PropertyKey` indexer as follows: `"X"` and `"Y"` to the composition `Translation`, `"Scale"`, `"ScaleX"` and `"ScaleY"` to `Scale` with the uniform scale multiplying each axis scale, `"Rotate"` to `RotationAngle` in radians, `"Opacity"` or `Visual.OpacityProperty` to `Opacity`, and a brush property of the target (an `AvaloniaProperty` of type `IBrush`, by key or name) to the composition brush the animation creates for it.
@@ -96,7 +103,7 @@ Runs an animation's transform, opacity and brush properties on Avalonia's render
   - Tests: `CompositorCompileTests.APropertyWithNoCompositionCounterpartThrows`, `DiscretePropertyTests.ABoolHasNoCompositorCounterpart`, `AnimationThreadTests.ForcingTheCompositorThrowsWhatAnimateOnCompositorThrows`
 - **BRIDGE-THREAD-065** — When the property is `OpacityMask`, when the start or an end brush is one the brush codec cannot decode (an image, visual or drawing brush; a null start decodes, BRIDGE-CODECS-014), or when a brush property's keyframes do not all draw the same kind with the same reconciled stop count, the compositor animation shall throw the BRIDGE-THREAD-011 exception naming the property.
   - Tests: `CompositorCompileTests.OpacityMaskAndAnUndecodableBrushAreRejectedNamingTheProperty`, `CompositorCompileTests.KeyframesDrawingDifferentBrushKindsAreRejected`
-- **BRIDGE-THREAD-012** — When `AnimationParams` or a builder run on the compositor set any setting other than the properties, `Duration`, `Delay`, `Ease`, `Loop`, `LoopDelay`, `Alternate`, `Reversed`, `Autoplay`, `PlaybackRate`, `OnBegin`, `OnComplete` and `WhenReduced` (resolved first), the call shall throw `NotSupportedException` with the message `<reason> has no counterpart on the compositor.`, the reason being the one BRIDGE-THREAD-005 gives.
+- **BRIDGE-THREAD-012** — When `AnimationParams` or a builder run on the compositor set any setting other than the properties, `Duration`, `Delay`, `Ease`, `Loop`, `LoopDelay`, `Alternate`, `Reversed`, `Autoplay`, `PlaybackRate`, `OnBegin`, `OnComplete` and `WhenReduced` (resolved first), or the builder's internal `ReplayOn`, which only a trigger acts on, the call shall throw `NotSupportedException` with the message `<reason> has no counterpart on the compositor.`, the reason being the one BRIDGE-THREAD-005 gives.
   - Tests: `AnimationBuilderBridgeTests.KeyframesAreNotSupportedOnTheCompositor`, `AnimationBuilderBridgeTests.OnUpdateIsNotSupportedOnTheCompositor`, `AnimationThreadTests.ForcingTheCompositorThrowsWhatAnimateOnCompositorThrows`, `AnimationThreadTests.EverySettingTheCompositorDoesNotCarryIsRejected`
 - **BRIDGE-THREAD-013** — A rotation given with an angle unit shall compile to the same angle the UI thread would render.
   - Tests: `CompositorCompileTests.AnAngleUnitConvertsTheSameWayItDoesOnTheUIThread`
@@ -117,6 +124,8 @@ Runs an animation's transform, opacity and brush properties on Avalonia's render
   - Tests: `CompositorCompileTests.ASolidRecolorCompilesToOneSampledColorTrack`, `CompositorCompileTests.ASinglePlainConicAngleTweenCompilesToTwoExactKeyFramesWhileColorsAreSampled`
 - **BRIDGE-THREAD-017** — Any other track shall be sampled from the mirror at 100 linear segments per iteration.
   - Tests: `CompositorCompileTests.XAndYCompileIntoOneSampledTranslationTrack`, `CompositorCompileTests.AnOvershootingEaseCompilesOpacityInsideZeroToOne`
+- **BRIDGE-THREAD-074** — When some tracks of a compositor animation compile exactly (BRIDGE-THREAD-016) and others are sampled, only the sampled ones shall be read at the intermediate sample points.
+  - Tests: `BridgeAllocationTests.ACompileOfExactAndSampledTracksReadsOnlyTheSampledOnes`, `CompositorCompileTests.ASinglePlainConicAngleTweenCompilesToTwoExactKeyFramesWhileColorsAreSampled`
 - **BRIDGE-THREAD-018** (inherited) — Sampled opacity values, a brush's included, shall be clamped to 0..1.
   - Tests: `CompositorCompileTests.AnOvershootingEaseCompilesOpacityInsideZeroToOne`
 - **BRIDGE-THREAD-019** — When the ease is a spring, the compiled duration shall be the spring's settling duration and the render thread shall evaluate only its pure solver, so sampling never completes the spring.
@@ -144,6 +153,8 @@ Runs an animation's transform, opacity and brush properties on Avalonia's render
   - Tests: `CompositorAnimationTests.RotationTurnsAboutTheCenterOfTheResizedControl`, `CompositorAnimationTests.AScalePivotsOnTheRenderTransformOrigin`, `CompositorAnimationTests.ChangingTheOriginMidAnimationMovesThePivotAtTheNextFrame`
 - **BRIDGE-THREAD-028** — While an `Opacity` track runs, the compositor animation shall hold `Visual.Opacity` at `Animation` priority, so a re-sync of the control (an `InvalidateVisual`) does not stop the fade.
   - Tests: `CompositorAnimationTests.InvalidateVisualDoesNotStopACompositorFade`
+- **BRIDGE-THREAD-075** — When an `Opacity` track starts on a visual whose current opacity Avalonia has not synced to the render thread yet (one just attached, or just released from a hold at opacity 0), that sync shall not stop the fade.
+  - Tests: `TriggerThreadTests.AFadeStartedInTheAttachDrawsOverAControlsOwnOpacity`, `PresenceThreadTests.AnEntranceHeldByWaitFadesInOnceReleased`, `PresenceThreadTests.AScrollRevealFadesInOnTheRenderThread`
 - **BRIDGE-THREAD-029** — When a target's mirror completes, its end opacity, clamped to 0..1, shall be pushed through that hold so the control reports what is drawn.
   - Tests: `CompositorAnimationTests.EveryCompletionHandsTheDrawnOpacityBackToTheControl`
 - **BRIDGE-THREAD-066** — While a brush property's tracks run, the compositor animation shall hold the property at `Animation` priority with a composition brush it creates on the target's compositor, of the drawn kind (BRIDGE-THREAD-062), with one gradient stop per reconciled stop and the end value's spread method and brush transforms.
@@ -162,6 +173,13 @@ Runs an animation's transform, opacity and brush properties on Avalonia's render
   - Tests: `CompositorAnimationTests.TheMirrorStartsWithTheCommitThatStartsTheRenderThread`
 - **BRIDGE-THREAD-031** — When `Autoplay` resolves to false, nothing shall start until `Play` or `Resume`.
   - Tests: `CompositorPlaybackTests.SeekingBeforeTheFirstResumeCarriesOnFromThere`
+
+### Warm-up
+
+- **BRIDGE-THREAD-076** — `PrestoAvalonia.WarmUpCompositor(visual)` shall run the first-use work of compositor animations on the visual's compositor (compiling exact, sampled and brush tracks, building and starting their key frame animations and the pivot expression) on objects that are never drawn, changing nothing on screen and leaving nothing running.
+  - Tests: `TriggerThreadTests.WarmingUpDrawsNothingAndLeavesNothingRunning`
+- **BRIDGE-THREAD-077** — When the visual is outside the visual tree, `WarmUpCompositor` shall do that work once, when the visual attaches.
+  - Tests: `TriggerThreadTests.WarmingUpOutsideTheTreeWaitsForTheAttach`
 
 ### Playback control
 
@@ -250,6 +268,7 @@ Runs an animation's transform, opacity and brush properties on Avalonia's render
 - A shorthand and a compositor transform on one control multiply on the server (render transform, then composition transform): the compositor track also seeds from the shorthand's value, so the two offsets add.
 - `Seek` mutes nothing unless asked; `Restart` always mutes.
 - A plain brush name passes `CanAnimateOnCompositor` only once a type registering a brush property of that name has loaded; a target's type always has, so `PreferCompositor` is unaffected.
+- While a compositor animation fades a control, `Visual.Opacity` reads the control's own value, and so does everything that reads it (`Presto.Get`, bindings, `PrestoAvalonia.AnimateExit`'s snapshot).
 - A UI-thread brush tween and a compositor brush animation on one property are unsupported: each holds the property at `Animation` priority, and nothing arbitrates between the two holds.
 - A base-value change on a brush property with a `BrushTransition` starts the transition under the hold, and it replaces the composition brush a compositor animation holds there until completion or `Cancel` pushes a brush through the hold (`CompositionBrushSpikeTests.ABaseValueChangeUnderTheHoldStartsABrushTransitionThatReplacesTheHeldBrush`); the property's transitions are not lifted for the run.
 
@@ -267,6 +286,7 @@ Runs an animation's transform, opacity and brush properties on Avalonia's render
 
 ## Allocation
 
+- A compile of exact `Y` and `Rotate` tracks and a sampled `Opacity` one allocates about 23.6 KB, down from 31.3 KB before BRIDGE-THREAD-074 (Release, headless). Its time did not change measurably (about 60 µs): most of it is the mirror's 101 seeks, not the reads.
 - Creating and every control call (pause, seek, speed…) allocate: they sample the mirror and build composition animations. Starting a brush run also creates a composition brush and its stops, and completing it the codec's end brush. Between calls the render thread runs Avalonia's key frame animations and the UI thread ticks only the mirror, on the core's allocation-free tick; a brush mirror encodes its brush only when read, so its tick allocates nothing either (`BridgeAllocationTests.ACompositorGradientsMirrorTicksWithoutAllocating`).
 
 ## Provenance
@@ -292,7 +312,21 @@ Runs an animation's transform, opacity and brush properties on Avalonia's render
 - **Opacity is held and playback is emulated by recompiling.** `Visual.Opacity` is held by an `Animation`-priority binding for the life of a compositor opacity track; `Pause`, `Resume`, `Seek`, `Reverse` and speed stop and recompile from the mirror's position (rotating the cycle for infinite loops), and the mirror supplies time, progress, callbacks and `Then`, up to one frame apart from the render thread. `Cancel` releases the hold, as `Revert` and a hand-over do, so the control's own opacity applies again: the frozen pixels stay until it differs from the last value the hold pushed, and a later local write is drawn. Reason: the server animation dies the moment `Visual.Opacity` changes, and `KeyFrameAnimation` has no pause, seek, rate, completion event or readback; a hold kept after `Cancel` had no owner left to release it, so `Visual.Opacity` reported a stale value and masked local writes. The skew between a call and its commit, once visible, is removed by "A compositor animation starts at the commit that carries it". Rejected: compensating it through `CompositionBatch.Processed`, which completes after the render thread has already timed the tracks.
 - **One owner per composition property.** Compositor animations register per (visual, composition property) with replace semantics, as `waapi/composition.js` does, `Presto.Remove(control)` reaches them, and layout transitions share the registry. Mixing a UI-thread transform shorthand and a compositor animation on one control is unsupported and only gets a Debug warning. Reason: the two compose multiplicatively on the server, and additive composition and per-frame callbacks do not exist there.
 - **Each brush property is an owner slot of its own.** The registry keys a brush by (visual, `AvaloniaProperty`), so `Background` and `BorderBrush` are independent while a second animation on `Background` takes it over, starting from the first's mirror brush; releasing one brush leaves the target's other tracks running. `Presto.Remove(control, "Background")` releases the brush's hold, drawing the control's own brush, rather than freezing it as a transform freezes. Reason: each brush property gets its own composition brush and hold, so nothing is shared between them that one kind slot would protect; and a frozen brush needs a hold someone keeps, so a removal that kept the claim would leave the property held with nothing able to remove it again. Rejected: one `Brush` slot per visual, under which animating `BorderBrush` canceled a running `Background`.
-- **The thread is an argument on bridge entry points.** `AnimationThread { UIThread, Compositor, PreferCompositor }` is taken by `PrestoAvalonia.Animate` and `control.Animate`, which return a `ThreadedAnimation`; `PreferCompositor` falls back, all targets together, when `CanAnimateOnCompositor` fails or a target is not a `Visual`, and `Compositor` throws as `AnimateOnCompositor` does. XAML entry points stay on the UI thread, except `PrestoPageTransition.Thread` and the `Thread` of `LottieView.Playback` (LOTTIE-PLAYBACK), which default to `PreferCompositor`. Reason: the core stays Avalonia-free, `Presto.Animate` could not honor a setting it cannot act on, and one handle holds one animation, so mixed targets cannot split across threads. `CanAnimateOnCompositor` stays target-agnostic, since it answers for the params alone, so a brush key passes when some registered brush property carries its name; `PreferCompositor` also checks each target, falling back when a brush key is not a brush property of the target or its current brush does not decode, since only a target knows its property and its start. Rejected: a setting on the params or the builder.
+- **The thread is an argument on bridge entry points.** `AnimationThread { UIThread, Compositor, PreferCompositor }` is taken by `PrestoAvalonia.Animate` and `control.Animate`, which return a `ThreadedAnimation`; `PreferCompositor` falls back, all targets together, when `CanAnimateOnCompositor` fails or a target is not a `Visual`, and `Compositor` throws as `AnimateOnCompositor` does. XAML supplies the argument through a bridge attached property: the `Animate` triggers and `Presence` arrivals read the inherited `PrestoAvalonia.Thread` from their element (see "XAML reads the thread from an inherited property"), while `PrestoPageTransition.Thread` and the `Thread` of `LottieView.Playback` (LOTTIE-PLAYBACK) are settings of their own, which default to `PreferCompositor`. Reason: the core stays Avalonia-free, `Presto.Animate` could not honor a setting it cannot act on, and one handle holds one animation, so mixed targets cannot split across threads. `CanAnimateOnCompositor` stays target-agnostic, since it answers for the params alone, so a brush key passes when some registered brush property carries its name; `PreferCompositor` also checks each target, falling back when a brush key is not a brush property of the target or its current brush does not decode, since only a target knows its property and its start. Rejected: a setting on the params or the builder.
+- **XAML reads the thread from an inherited property.** `PrestoAvalonia.Thread` is read when a trigger or arrival plays and passed on as the thread argument, so the core and the params stay thread-free, a change takes effect at the next play, and a running animation keeps its thread. It sits on `PrestoAvalonia`, beside the argument it feeds, because both `Animate` and `Presence` read it. Reason: one trigger has one target, so the mixed-target objection does not apply, and one setter on a list, a page or a `Window` covers everything under it. Two apps had written their own workaround for the missing spelling (Tempo's backdrop drift and an outside app's splash pulse and item entrances). Rejected: a second set of compositor trigger properties, which doubles each one and has no answer for `Presence`; `Animate.Thread`, which `Presence` would seem to borrow.
+- **`PrestoAvalonia.Thread` defaults to `UIThread`.** An app opts in with one setter on its `Window`. The fallback check is not the reason, at 1.6 µs and 656 B per start. Measured per start (headless, Release, one warm target, without the render thread's own work):
+
+  | Start | exact tracks (`Y`, `Opacity`) | with a sampled track (`X`, `Y`, `Opacity`, `OutBack`) |
+  |---|---:|---:|
+  | `UIThread` | 12 µs, 5.6 KB | 15 µs, 6.6 KB |
+  | `Compositor` | 19 µs, 9.2 KB | 88 µs, 63 KB |
+  | `PreferCompositor` | 20 µs, 10 KB | 97 µs, 63 KB |
+
+  Reason: a sampled start costs about six times a UI-thread one, which a long list multiplies; reads of a control's transform and opacity stop matching the screen; a UI-thread shorthand and a compositor transform on one element multiply; Browser gains nothing; and existing apps would change behavior on upgrade. A trial run of the gallery's tests with the default flipped bore this out. All 170 page runs passed, but 23 of the other 724 tests failed, each reading `GetAnimations`, a transform or an opacity that no longer reports the motion, and the mixing warning (BRIDGE-THREAD-049) was logged 330 times, nearly all from cards whose entrance had moved to the compositor while hover motion stayed on the UI thread. 180 plays fell back, 155 of them the mask shimmer. Rejected: defaulting to `PreferCompositor`.
+- **A fallback from XAML is noted in Debug builds.** Under `PreferCompositor` a trigger or arrival that plays on the UI thread logs one `Animations` warning per builder and reason. Reason: XAML has no `ThreadedAnimation` to ask, so an app could not learn that its render-thread animation is not one; a list sharing a builder logs once. A text reveal, which always plays on the UI thread, is not a fallback. Rejected: a Release log, noise for an app that expects the fallback; a CORE-DIAGNOSTICS counter, which the core cannot attribute to a thread.
+- **Warm-up takes a visual and is never automatic.** `WarmUpCompositor(visual)` uses the visual's compositor and waits for its attach. Reason: the first compositor animation of a process pays 15–21 ms of first-use work (Release, JIT, headless; about 2 ms after a warm-up, which itself takes about 37 ms with brushes included), and only the app knows when that is cheap, such as behind its splash. Rejected: an opt-in on `UsePresto` that runs at the first window, which adds the cost to the very frame an app wants fast; a `TopLevel` parameter, which any visual of the window replaces.
+- **The mirror still seeks every sample.** A compile with one sampled track renders the exact tweens at all 100 points although only their ends are read. Reason: skipping them would change how the core's `Seek` renders, for tens of microseconds per start. Rejected for now: a seek that renders chosen tweens only.
+- **The opacity hold writes the composition value first.** Starting an opacity track writes `Visual.Opacity` to the composition visual before starting the animation. Reason: Avalonia syncs opacity on the next dirty pass and a changed value removes the running animation, so a fade started in the attach of a control with an opacity of its own, or just after a `Presence` hold at 0, drew no fade.
 - **The render thread is named after the compositor.** The API says `Compositor` (`AnimateOnCompositor`, `CompositorAnimation`, `AnimationThread.Compositor`, `Thread="PreferCompositor"` in XAML) and `ThreadedAnimation.OnCompositor` reports the thread obtained. Reason: consistency with the existing compositor types, so that "render thread" in prose only ever means where frames are drawn; "Prefer" signals that fallback is expected, not an error.
 - **Browser's blocked-UI-thread limitation is documented, not worked around.** Browser runs compositor animations but its render loop is on the UI thread, so they stop with it; nothing is built for that. The Avalonia internals the compositor path rests on (client setter equality guard, a set removing the running server animation, `Offset + Translation` composition) are pinned by `CompositorAnimationTests.InvalidateVisualDoesNotStopACompositorFade`, which is re-run on every `AvaloniaVersion` bump. Reason: single-threaded WebAssembly has no separate render thread, and the internals are not public contract.
 - **Finite expanded compositor loops are unrolled into one sampled track.** A finite alternating loop with a `LoopDelay` samples the mirror over its whole duration (loop delays and reversal included) into one track played once; `Forever` keeps the forward-and-back cycle. Reason: `KeyFrameAnimation` has no loop delay and cannot play half a cycle, so ⌈n/2⌉ cycles played an extra iteration on odd counts and an invisible trailing hold on even ones, while one track over the mirror's exact duration ends where the mirror ends. Rejected: falling back to the UI thread (loses render-thread smoothness for a common case), and stopping at the mirror's end (lands mid-cycle and flashes, as "Reversal is compiled into the key frames" found). Cost: samples are capped at 1000, so a large count loses per-iteration easing precision. A non-alternating finite loop keeps its cycles and their trailing hold, since every cycle ends on the end value the mirror ends on, so the hold is invisible and its exact two-key-frame compile is kept.
@@ -312,7 +346,7 @@ Runs an animation's transform, opacity and brush properties on Avalonia's render
 ## Non-goals
 
 - Timelines on the compositor; per-frame callbacks; additive composition; reading live server values back (`Get` returns the UI-side value).
-- A thread mode on the other XAML entry points (`Animate.OnAttached`, `Presence`, recipes): they stay on the UI thread (see "The thread is an argument on bridge entry points").
+- A thread mode for `Presence` exits and `Motion` states: they stay on the UI thread (BRIDGE-PRESENCE, BRIDGE-MOTION). Recipes are builders and take the thread of whatever plays them.
 - Thousands of targets: each target gets its own mirror and composition animations.
 
 ## Open items

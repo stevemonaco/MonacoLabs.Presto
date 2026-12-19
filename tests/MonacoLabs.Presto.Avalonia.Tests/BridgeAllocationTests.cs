@@ -351,6 +351,21 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void ACompileOfExactAndSampledTracksReadsOnlyTheSampledOnes()
+    {
+        var bar = ShowBar();
+        CompositorAnimationParams Deal() => new() { ["Y"] = 100, ["Rotate"] = 20, ["Opacity"] = .9, Duration = 400, Ease = Eases.OutBack() };
+        for (var i = 0; i < 20; i++) CompositorCompiler.Compile(0, [bar], Deal());
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++) CompositorCompiler.Compile(0, [bar], Deal());
+        var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / 100;
+
+        // measured about 23,600, down from 31,300 when the exact Y and Rotate tracks were read at every sample too.
+        Assert.True(bytes <= 27000, $"{bytes} bytes per compile");
+    }
+
+    [AvaloniaFact]
     public void ACompositorGradientsMirrorTicksWithoutAllocating()
     {
         var bar = ShowBar();

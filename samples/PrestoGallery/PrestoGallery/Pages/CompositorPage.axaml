@@ -4,6 +4,7 @@
                        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                        xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
                        xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       xmlns:pages="clr-namespace:PrestoGallery.Pages"
                        mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="640"
                        x:Class="PrestoGallery.Pages.CompositorPage">
     <showcase:ShowcasePage.Styles>
@@ -40,6 +41,16 @@
         </Style>
         <Style Selector="Border.dot.unfit">
             <Setter Property="Background" Value="{x:Static showcase:Palette.Coral}" />
+        </Style>
+        <Style Selector="Border.row">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="{x:Static showcase:Palette.SurfaceHigh}" />
+        </Style>
+        <Style Selector="Border.row > TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style Selector="Border.swatch">
             <Setter Property="Width" Value="64" />
@@ -166,5 +177,57 @@
             </Viewbox>
         </Border>
         <showcase:CodePanel x:Name="ThreadCode" />
+
+        <TextBlock Text="From XAML" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="PrestoAvalonia.Thread is inherited, so one setter moves the triggers and arrivals of everything under it. Deal and freeze adds the same rows to both lists and then blocks the UI thread: the render-thread rows arrive through the freeze, the others after it." />
+        <Border Classes="stage">
+            <StackPanel Spacing="20">
+                <WrapPanel ItemSpacing="20" LineSpacing="12" HorizontalAlignment="Center">
+                    <StackPanel Classes="lane">
+                        <TextBlock Classes="eyebrow showcase" Text="UIThread" />
+                        <Border Classes="orbit lane">
+                            <Border x:Name="XamlUi" Classes="dot" presto:Animate.OnAttached="{x:Static pages:CompositorPage.Sway}" />
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Classes="lane">
+                        <TextBlock Classes="eyebrow showcase" Text="Compositor" />
+                        <Border Classes="orbit lane" presto:PrestoAvalonia.Thread="Compositor">
+                            <Border x:Name="XamlCompositor" Classes="dot" presto:Animate.OnAttached="{x:Static pages:CompositorPage.Sway}" />
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Classes="lane">
+                        <TextBlock Classes="eyebrow showcase" Text="PreferCompositor" />
+                        <!-- snippet: ThreadTrigger -->
+                        <Border Classes="orbit lane" presto:PrestoAvalonia.Thread="PreferCompositor">
+                            <Border x:Name="XamlPrefer" Classes="dot" presto:Animate.OnAttached="{x:Static pages:CompositorPage.Sway}" />
+                        </Border>
+                        <!-- /snippet -->
+                    </StackPanel>
+                </WrapPanel>
+                <WrapPanel ItemSpacing="20" LineSpacing="12" HorizontalAlignment="Center">
+                    <StackPanel Classes="lane">
+                        <TextBlock Classes="eyebrow showcase" Text="RENDER THREAD" />
+                        <!-- snippet: ThreadArrivals -->
+                        <ItemsControl x:Name="RenderRows" presto:PrestoAvalonia.Thread="PreferCompositor" Height="158">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Border Classes="row" presto:Presence.Arrive="{x:Static pages:CompositorPage.Deal}">
+                                        <TextBlock Text="{Binding}" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <!-- /snippet -->
+                    </StackPanel>
+                    <StackPanel Classes="lane">
+                        <TextBlock Classes="eyebrow showcase" Text="UI THREAD" />
+                        <ItemsControl x:Name="UiRows" ItemTemplate="{Binding #RenderRows.ItemTemplate}" Height="158" />
+                    </StackPanel>
+                </WrapPanel>
+                <Button Classes="accent" Content="Deal and freeze" HorizontalAlignment="Center" Click="DealAndFreeze" />
+            </StackPanel>
+        </Border>
+        <showcase:CodePanel x:Name="XamlCode" />
     </StackPanel>
 </showcase:ShowcasePage>

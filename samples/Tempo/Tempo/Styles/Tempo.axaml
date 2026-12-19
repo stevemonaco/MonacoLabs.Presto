@@ -201,6 +201,9 @@
         <Setter Property="IsHitTestVisible" Value="False" />
         <Setter Property="ClipToBounds" Value="True" />
     </Style>
+    <Style Selector="Panel.blobs.drifting > Panel">
+        <Setter Property="presto:Animate.OnAttached" Value="{x:Static m:TempoMotion.BlobDrift}" />
+    </Style>
     <!-- A slow, soft spring and a reach well past the edge, so the backdrop drifts after the pointer rather than snapping to it. -->
     <Style Selector="Border.blob">
         <Setter Property="Width" Value="560" />

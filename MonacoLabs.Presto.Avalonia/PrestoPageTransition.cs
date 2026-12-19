@@ -89,8 +89,7 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
         {
             AnimationThread.UIThread => false,
             AnimationThread.Compositor => true,
-            _ => (enter == null || (PrestoAvalonia.CanAnimateOnCompositor(enter, out _) && PrestoAvalonia.FitsEveryTarget(to, enter)))
-                && (exit == null || (PrestoAvalonia.CanAnimateOnCompositor(exit, out _) && PrestoAvalonia.FitsEveryTarget(from, exit))),
+            _ => (enter == null || PrestoAvalonia.FallbackReason(to, enter) == null) && (exit == null || PrestoAvalonia.FallbackReason(from, exit) == null),
         };
         bool? incomingAbove = Stacking switch
         {
@@ -168,28 +167,7 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
             else
             {
                 // The UI thread reads its start values from the host, so the host has to stand where the compositor left it.
-                if (otherThread != null)
-                {
-                    var mirror = otherThread._compositorAnimation!.ScratchOf(host)!;
-                    var stood = new AnimationParams
-                    {
-                        ["X"] = mirror.X,
-                        ["Y"] = mirror.Y,
-                        ["Rotate"] = mirror.Rotate,
-                        ["Scale"] = mirror.Scale,
-                        ["ScaleX"] = mirror.ScaleX,
-                        ["ScaleY"] = mirror.ScaleY,
-                        ["Opacity"] = mirror.Opacity,
-                    };
-                    foreach (var slot in mirror.Brushes)
-                    {
-                        // Snapshotted, since the codec reuses the mirror's brush and the revert winds it back.
-                        if (slot.Value is { } brush) stood.Properties[AvaloniaObjectTargetAdapter.Encode(slot.Property)] = TweenValue.Of(brush.ToImmutable());
-                    }
-                    // Read before the revert, which winds the mirror back to its start.
-                    otherThread.Revert();
-                    _stood = Presto.Set(host, stood);
-                }
+                if (otherThread != null) _stood = otherThread._compositorAnimation!.ScratchOf(host)!.HandOver(host, otherThread.Revert);
                 _animation = Presto.Animate(host, parameters with { Autoplay = seekable ? false : parameters.Autoplay, HostLifetime = WhenDetached.Continue });
                 _ = _animation.ThenOrCancel().ContinueWith(_ => _done.TrySetResult(), TaskScheduler.FromCurrentSynchronizationContext());
             }

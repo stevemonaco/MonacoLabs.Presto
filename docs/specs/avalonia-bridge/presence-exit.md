@@ -13,6 +13,7 @@ types: []
 tests:
   - PresenceTests
   - PresenceLifecycleTests
+  - PresenceThreadTests
   - PresencePageTransitionTests
   - PresenceGhostScrollTests
   - PresenceTextExitTests
@@ -72,6 +73,8 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
   - Tests: `PresenceVisibilityTests.DetachingMidHoldReleasesTheHoldAndCancelsTheExit`
 - **BRIDGE-PRESENCE-EXIT-009** — When an element exits, `Presence` shall snapshot it before reverting its arrival, so the ghost shows it as drawn mid-entrance and the element itself returns to its base values.
   - Tests: `PresenceLifecycleTests.ALeavingElementIsGhostedAsDrawnMidEntranceAndThenReverted`
+- **BRIDGE-PRESENCE-EXIT-048** — When the element's arrival runs on the compositor, the ghost shall show it where the arrival's mirror stands (BRIDGE-PRESENCE-064).
+  - Tests: `PresenceThreadTests.AGhostIsDrawnWhereTheArrivalWasDrawn`
 - **BRIDGE-PRESENCE-EXIT-010** — When an element attaches again while its ghost is still exiting, or before its batch has started, `Presence` shall cancel the ghost's animation or dismiss the waiting ghost, removing it, and classify the new arrival.
   - Tests: `PresenceLifecycleTests.AnElementAddedBackWhileItsGhostExitsDismissesTheGhostAndEnters`, `PresenceExitBatchTests.AnElementRemovedAndInsertedAgainInOneJobLeavesNoGhostAndTheOthersKeepTheirIndices`
 

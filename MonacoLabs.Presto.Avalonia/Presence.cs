@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Events;
 using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Text;
@@ -492,6 +493,9 @@ public static class Presence
         var parameters = builder.Resolve() with { HostLifetime = WhenDetached.Continue };
         using var origin = PrestoDiagnostics.Origin("Presence");
         if (PieceTargets.Play(control, parameters) is { } reveal) return reveal;
+        // A compositor animation never pauses on a detach, so it has no lifetime to carry.
+        var carried = parameters with { HostLifetime = null };
+        var compositor = ThreadChoice.IsCompositor(control, builder, carried, "Presence");
         var key = batchKey ?? control.FindAncestorOfType<Panel>() ?? (Visual?)TopLevel.GetTopLevel(control) ?? control;
         if (!s_batches.TryGetValue(key, out var batch))
         {
@@ -501,7 +505,9 @@ public static class Presence
             else ItemChanges.AfterLayout((Layoutable)key, () => RemoveBatch(key, batch));
         }
         batch.Add(control);
-        return new Animation(control, parameters, null, 0, index: batch.Count - 1, allTargets: batch.ToArray()).Init();
+        return compositor
+            ? PrestoAvalonia.RunOnCompositor(control, carried, batch.Count - 1, batch.ToArray())
+            : new Animation(control, parameters, null, 0, index: batch.Count - 1, allTargets: batch.ToArray()).Init();
     }
 
     private static void RemoveBatch(Visual key, List<object> batch)
@@ -640,7 +646,7 @@ public static class Presence
         /// <summary>Replays a running arrival from the builders now set, or reverts it when its moment has none left.</summary>
         public void Restart()
         {
-            if (_arrival is not (Animation { Completed: false } or PieceTargets { Animation.Completed: false })) return;
+            if (_arrival is not (Animation { Completed: false } or CompositorAnimation { Completed: false } or PieceTargets { Animation.Completed: false })) return;
             _arrival.Revert();
             _arrival = ArrivalBuilder(_control, _moment) is { } builder ? Arrive(_control, builder) : null;
         }
@@ -711,7 +717,7 @@ public static class Presence
             if (_list is not { } list) return;
             list.Held.Remove(_control);
             // A panel re-estimating for the scroll anchor recycles rows the reader has not seen revealed.
-            if (list.Anchoring && _arrival is Animation { Completed: false } && _control.DataContext is { } item) list.Seen.Remove(item);
+            if (list.Anchoring && _arrival is Animation { Completed: false } or CompositorAnimation { Completed: false } && _control.DataContext is { } item) list.Seen.Remove(item);
             _list = null;
         }
 
@@ -724,7 +730,9 @@ public static class Presence
             Leave();
             var withdrawn = Withdrawn;
             Withdrawn = null;
-            if (_baseVisible && (GetExit(_control) ?? withdrawn) is { } exit && ClassifyDeparture(_control, e.AttachmentPoint) is (PresenceMoment.Exit, var position))
+            var leaving = _baseVisible ? GetExit(_control) ?? withdrawn : null;
+            if (leaving is not null) StandWhereDrawn();
+            if (leaving is { } exit && ClassifyDeparture(_control, e.AttachmentPoint) is (PresenceMoment.Exit, var position))
             {
                 _ghost = PlayGhost(e.AttachmentPoint!, _slot ?? position, exit, batched: true);
                 if (_ghost is { } ghost && _control.DataContext is { } item && OwnerOfItem(e.AttachmentPoint) is { } owner && Animate.GetItemGroup(owner) is not null)
@@ -770,9 +778,21 @@ public static class Presence
             _baseVisible = visible;
             CancelShown();
             if (!_control.IsAttachedToVisualTree()) return;
-            if (visible) Show();
+            if (visible)
+            {
+                Show();
+                return;
+            }
+            if (GetExit(_control) is not { } exit) return;
+            StandWhereDrawn();
             // A hide plays only when the element was drawn.
-            else if (GetExit(_control) is { } exit && _control.IsLoaded && _control.Opacity != 0 && _control.GetVisualParent() is { } parent && IsOnScreen(parent)) Hide(exit);
+            if (_control.IsLoaded && _control.Opacity != 0 && _control.GetVisualParent() is { } parent && IsOnScreen(parent)) Hide(exit);
+        }
+
+        // Exits run on the UI thread, whose snapshot and start values cannot see what the render thread draws.
+        private void StandWhereDrawn()
+        {
+            if (_arrival is CompositorAnimation arrival && arrival.ScratchOf(_control) is { } mirror) _arrival = mirror.HandOver(_control, () => arrival.Revert());
         }
 
         private void Show()

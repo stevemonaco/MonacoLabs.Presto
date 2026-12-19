@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
@@ -264,16 +265,20 @@ public static class TempoMotion
     /// </summary>
     public static double BlobGlow(double proximity) => Math.Pow(.8 + .2 * proximity, 2);
 
-    /// <summary>The backdrop blobs' drift, each blob on its own period so they never line up. Runs on the compositor; reduced, the blobs hold still.</summary>
+    /// <summary>The drift of one of the backdrop's blob slots, each on its own period by its place among them so they never line up. Runs on the compositor; reduced, the blobs hold still.</summary>
     public static readonly AnimationBuilder BlobDrift = Presto.Build()
-        .X((FunctionValue)((_, i, _) => s_blobDrifts[i].X))
-        .Y((FunctionValue)((_, i, _) => s_blobDrifts[i].Y))
-        .Scale((FunctionValue)((_, i, _) => s_blobDrifts[i].Scale))
-        .Duration((FunctionValue)((_, i, _) => s_blobDrifts[i].Duration))
+        .X((FunctionValue)((slot, _, _) => DriftOf(slot).X))
+        .Y((FunctionValue)((slot, _, _) => DriftOf(slot).Y))
+        .Scale((FunctionValue)((slot, _, _) => DriftOf(slot).Scale))
+        .Duration((FunctionValue)((slot, _, _) => DriftOf(slot).Duration))
         .Ease(Eases.InOutSine)
         .Loop()
         .Alternate()
         .WhenReduced(reduced => reduced.Loop(false).Alternate(false));
+
+    // Each slot plays the builder alone, so its place comes from its panel rather than the target index.
+    private static (double X, double Y, double Scale, double Duration) DriftOf(object? slot) =>
+        s_blobDrifts[((Panel)((Control)slot!).Parent!).Children.IndexOf((Control)slot)];
 
     public static readonly AnimationBuilder FlyoutOpen = Recipes.PopoverIn(duration: 220);
 
