@@ -145,6 +145,39 @@ internal static partial class Program
         Check(halfway is > 0 and < 1 && transition.Completed, $"the layout transition was at {halfway} halfway");
     }
 
+    private static void ConnectedHandoff()
+    {
+        var host = new ContentControl { Content = new Canvas { Children = { Ring(ConnectedRole.Source, 0) } } };
+        var window = Show(host, 200, 100);
+
+        var part = new Border { Background = Brushes.Lime, Width = 40, Height = 20 };
+        var view = new Canvas { Children = { Ring(ConnectedRole.Destination, 60), part } };
+        Canvas.SetTop(part, 60);
+        Connected.SetAnchorAround(view, "ring");
+        Connected.SetMotion(view, Presto.Build().Opacity(from: 0).Duration(200));
+        host.Content = view;
+        Render();
+        var entering = Count(window, Colors.Lime) == 0;
+        Advance(300);
+        for (var i = 0; i < 60 && Count(window, Colors.Lime) != 800; i++)
+        {
+            Thread.Sleep(16);
+            Render();
+        }
+
+        Check(entering && Count(window, Colors.Lime) == 800 && MovedOnScreen(window), $"the part {(entering ? "or the ring never came to rest" : "showed at rest before it entered")}");
+    }
+
+    private static Border Ring(ConnectedRole role, double x)
+    {
+        var ring = new Border { Background = Brushes.Red, Width = 40, Height = 20 };
+        Canvas.SetLeft(ring, x);
+        Connected.SetKey(ring, "ring");
+        Connected.SetRole(ring, role);
+        Connected.SetMotionOut(ring, Presto.Build().Duration(200));
+        return ring;
+    }
+
     private static void PagerTravel()
     {
         var pager = new Pager();

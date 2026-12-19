@@ -15,6 +15,9 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `PrestoAvalonia.TiltValue`, how far `Tilt` leans a control as a `MotionValue`, and `Tilt.Over`, another element to follow the pointer over.
 - `DigitRoll`, a rolling number for content that draws its own text, played by a new `Recipes.RollDigits` overload.
 - `PrestoAvalonia.Thread`, an inherited attached property that has the `Animate` triggers, `Presence` arrivals and exits (held hides too), `PrestoAvalonia.AnimateExit` and `Motion` states under an element play on the render thread (`PreferCompositor` or `Compositor`). Elements arriving or leaving together with one builder share its compiled tracks. An element's states share one thread: the render thread only if it can carry all of them. The default stays the UI thread, where split text and `Popover` always play.
+- `Connected.Role` (`ConnectedRole`: `Both`, `Source` or `Destination`), which makes a key fly one way, as from a splash into the app, so a rebuilt destination shows at rest.
+- `Connected.MotionOut`, the flight out of a leaving element when the arriving one sets no `Motion`.
+- `Connected.AnchorAround`, which has everything in a container enter alongside a keyed flight, except the elements that are flying.
 - `PrestoAvalonia.WarmUpCompositor`, which pays the first compositor animation's one-off cost up front, such as behind a splash.
 - `Recipes.MorphIcon` and `{presto:MorphIcon}`, which morph a `Path`'s icon into another and, with a hold, back, and the filled marks `Draws.FilledCheck` and `Draws.FilledCross`.
 
@@ -22,6 +25,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 - `PrestoAvalonia.AnimateExit` returns a `ThreadedAnimation?` instead of an `Animation?`, since the exit can play on either thread. Code that only keeps, cancels or awaits it recompiles unchanged; reach the other members through its `UIThread`.
 - The Avalonia packages build against Avalonia 12.2.2 and depend on Avalonia >= 12.2.2.
+- A layout transition's timer carries the diagnostics origin it was started under, so DevTools shows a `Connected` flight as `Connected`.
 - `Motion` states that loop forever pause while their element is hidden and resume where they stood when it shows.
 - `Scroll.Smooth` eases mouse-wheel notches on macOS, Linux, Android and Firefox too, not only on Windows. Chromium browsers and Safari report a wheel as they do a touchpad, so there it keeps its native steps.
 

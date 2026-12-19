@@ -419,6 +419,9 @@ public static class Presence
         foreach (var child in container.GetVisualChildren()) EnterDeclined(child);
     }
 
+    /// <summary>Reverts the arrival of <paramref name="control"/>, for another entrance to play instead.</summary>
+    internal static void RevertArrival(Control control) => control.GetValue(TrackerProperty)?.RevertArrival();
+
     private static void HandleChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
         if (Design.IsDesignMode) return;
@@ -561,8 +564,7 @@ public static class Presence
             EndHide();
             Leave();
             StopRecording();
-            _arrival?.Revert();
-            _arrival = null;
+            RevertArrival();
         }
 
         /// <summary>
@@ -597,8 +599,7 @@ public static class Presence
             // The ghost stood in for this control, which is back.
             _ghost?.Cancel();
             _ghost = null;
-            _arrival?.Revert();
-            _arrival = null;
+            RevertArrival();
 
             var changes = _control.DataContext is not null && OwnerOfItem(_control.GetVisualParent()) is { } owner ? ItemChanges.For(owner) : null;
             var moment = ClassifyArrival(_control);
@@ -640,6 +641,12 @@ public static class Presence
             PlayArrival(laidOut: true);
         }
 
+        public void RevertArrival()
+        {
+            _arrival?.Revert();
+            _arrival = null;
+        }
+
         public void Reveal()
         {
             if (GetReveal(_control) is not { } builder) return;
@@ -679,8 +686,7 @@ public static class Presence
         {
             s_scrolledIn.Remove(this);
             if (_unseen is not null) return;
-            _arrival?.Revert();
-            _arrival = null;
+            RevertArrival();
             _unseen = Unseen(_control);
         }
 
@@ -743,8 +749,7 @@ public static class Presence
                     ItemTransfers.Claim(owner, item, ghost);
             }
             StopRecording();
-            _arrival?.Revert();
-            _arrival = null;
+            RevertArrival();
             if (!IsUnused(_control)) return;
             Release();
             _control.ClearValue(TrackerProperty);
@@ -828,8 +833,7 @@ public static class Presence
             }
             _ghost?.Cancel();
             _ghost = null;
-            _arrival?.Revert();
-            _arrival = null;
+            RevertArrival();
             _moment = LoadMoment(_control);
             if (ArrivalBuilder(_control, _moment) is { } builder)
             {
@@ -911,8 +915,7 @@ public static class Presence
                 var parent = _control.GetVisualParent()!;
                 if (parent.TranslatePoint(_control.Bounds.Position, TopLevel.GetTopLevel(_control)!) is { } position) _ghost = PlayGhost(parent, position, exit, batched: false);
                 VisibilityHold.Release(_control, this);
-                _arrival?.Revert();
-                _arrival = null;
+                RevertArrival();
                 Motion.TrackerOf(_control)?.TakeBack();
                 return;
             }
@@ -993,8 +996,7 @@ public static class Presence
             }
             hide.Revert();
             if (_baseVisible) return;
-            _arrival?.Revert();
-            _arrival = null;
+            RevertArrival();
         }
     }
 

@@ -8,9 +8,14 @@
     <Border x:Name="Photo" Background="Red" Width="40" Height="20" HorizontalAlignment="Left" VerticalAlignment="Top"
             Margin="{Binding PhotoMargin}"
             presto:Connected.Key="{Binding Id, StringFormat=photo-{0}}"
-            presto:Connected.Motion="{x:Static local:ConnectedRecipes.Held}" />
+            presto:Connected.Role="{Binding Role}"
+            presto:Connected.Motion="{x:Static local:ConnectedRecipes.Held}"
+            presto:Connected.MotionOut="{x:Static local:ConnectedRecipes.Held}" />
     <Border x:Name="Caption" Background="Lime" Width="40" Height="20" HorizontalAlignment="Left" VerticalAlignment="Top"
             Margin="100,20,0,0"
             presto:Connected.Anchor="{Binding Id, StringFormat=photo-{0}}" />
+    <Panel presto:Connected.AnchorAround="{Binding Id, StringFormat=photo-{0}}">
+      <Border x:Name="Aside" Background="Magenta" Width="40" Height="20" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    </Panel>
   </Panel>
 </UserControl>

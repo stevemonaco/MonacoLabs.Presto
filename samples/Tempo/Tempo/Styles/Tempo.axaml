@@ -913,11 +913,6 @@
             </presto:MotionStates>
         </Setter>
     </Style>
-    <!-- Whatever does not fly enters with the intro's ring flight: an ancestor's fade would fade the flight too. -->
-    <Style Selector=":is(Control).handoff">
-        <Setter Property="presto:Connected.Anchor" Value="ring" />
-        <Setter Property="presto:Connected.Motion" Value="{x:Static m:TempoMotion.HandoffFade}" />
-    </Style>
     <Style Selector=":is(Control).break-dim">
         <Setter Property="presto:Motion.States">
             <presto:MotionStates>

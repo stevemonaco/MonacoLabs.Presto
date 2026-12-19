@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Rendering.Composition;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Diagnostics;
 
 namespace MonacoLabs.Presto.Compositor;
 
@@ -23,7 +24,7 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     // Matches the Toolkit's ConnectedAnimationService, which discards a prepared animation not started within about three seconds.
     private static readonly TimeSpan s_preparedLifetime = TimeSpan.FromSeconds(3);
     private static readonly ConditionalWeakTable<Control, LayoutTransition> s_live = new();
-    private static readonly Dictionary<string, (Rect OnScreen, long At)> s_prepared = new();
+    private static readonly Dictionary<string, (Rect OnScreen, AnimationBuilder? Motion, long At)> s_prepared = new();
     private static readonly Vector3D s_one = new(1, 1, 1);
 
     internal static TimeProvider TimeProvider { get; set; } = TimeProvider.System;
@@ -31,6 +32,7 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     private readonly Control _control;
     private readonly LayoutMotion _motion;
     private readonly LayoutAnimateMode _mode;
+    private readonly string? _origin = PrestoDiagnostics.CurrentOrigin;
     private readonly CompositorScratch _scratch = new() { Scale = 1, ScaleX = 1, ScaleY = 1 };
 
     private Rect? _first;
@@ -76,6 +78,13 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
 
     /// <summary>True from creation until the first move it plays has finished, unlike <see cref="Completed"/>, which is true until that move starts.</summary>
     internal bool InFlight => _armed || _mirror is { Completed: false };
+
+    /// <summary>Handles the layout pass being reported now if no pass has been handled yet, and returns whether a move is under way.</summary>
+    internal bool Settle()
+    {
+        if (_armed) OnLayoutUpdated(null, EventArgs.Empty);
+        return _mirror is { Completed: false };
+    }
 
     /// <summary>How far from its slot the move has the control.</summary>
     internal (double X, double Y) Offset => (_scratch.X, _scratch.Y);
@@ -194,16 +203,19 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     }
 
     /// <summary>Records <paramref name="drawn"/> under <paramref name="key"/>, replacing any earlier entry and dropping expired ones.</summary>
-    internal static void Prepare(string key, Rect drawn)
+    internal static void Prepare(string key, Rect drawn, AnimationBuilder? motion = null)
     {
         foreach (var (other, prepared) in s_prepared)
         {
             if (TimeProvider.GetElapsedTime(prepared.At) > s_preparedLifetime) s_prepared.Remove(other);
         }
-        s_prepared[key] = (drawn, TimeProvider.GetTimestamp());
+        s_prepared[key] = (drawn, motion, TimeProvider.GetTimestamp());
     }
 
     internal static bool IsPrepared(string key) => s_prepared.ContainsKey(key);
+
+    /// <summary>The motion the element that prepared <paramref name="key"/> asked for, if any; the entry stays until it is taken.</summary>
+    internal static AnimationBuilder? PreparedMotion(string key) => s_prepared.GetValueOrDefault(key).Motion;
 
     /// <summary>Removes and returns the rect prepared under <paramref name="key"/>, unless there is none or it has expired.</summary>
     internal static Rect? TakePrepared(string key)
@@ -353,7 +365,9 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
         }
 
         _mirror?.Cancel();
-        var mirror = _mirror = Presto.Animate(_scratch, mirrorParams);
+        // This pass may run inside another feature's origin, so a null one is restored too.
+        using (PrestoDiagnostics.Origin(_origin!)) _mirror = Presto.Animate(_scratch, mirrorParams);
+        var mirror = _mirror;
 
         var move = CompositorCompiler.Segment(CompositorTrackKind.Translation, translation, [0, 0, 0], mirror, [easeX, easeY]);
         // A zero-length compositor animation can still draw its first key for a frame, so an instant move is not started.

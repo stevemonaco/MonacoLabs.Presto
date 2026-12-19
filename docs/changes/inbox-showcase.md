@@ -14,7 +14,7 @@ A Showcase page, **Inbox** (`--page inbox`): a mail client with 2,000 seeded mes
 |---|---|
 | Swipes a row to archive or snooze, then scrolls it out of sight and back | `Swipe` on recycled rows, `Presence.Exit`, `ItemLayout` |
 | Scrolls with a finger that starts on a row's avatar, or rests on it and drags the message to a folder | `draggable-touch-scroll.md`, `Drop` zones |
-| Opens a message: the avatar and subject fly into the reader and the rest arrives around them | `connected-handoffs.md` |
+| Opens a message: the avatar and subject fly into the reader and the rest arrives around them | `Connected.AnchorAround` (BRIDGE-CONNECTED-030) |
 | Selects several and archives them: the list empties outward from the row that was clicked | `stagger-origins.md` |
 | Opens the folder menu and picks: the items leave before the menu does | `exit-on-hide.md` |
 | Presses Escape on a half-written reply: the card shakes and stays | `overlay-dismissal.md` |

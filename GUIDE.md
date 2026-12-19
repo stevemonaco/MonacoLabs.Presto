@@ -1071,14 +1071,40 @@ the prepare and start calls can move into markup, and neither view needs code:
 | Property | Type | Question | Where |
 |---|---|---|---|
 | `Key` | `string?` | Which element is the same thing in both views? | The matching element in both views |
-| `Motion` | `AnimationBuilder?` | How does this element arrive? | A keyed element (its flight) or an anchored one (its entrance) |
+| `Role` | `ConnectedRole` | Which way does it fly: `Both` (the default), only out (`Source`) or only in (`Destination`)? | A keyed element |
+| `Motion` | `AnimationBuilder?` | How does this element arrive? | A keyed element (its flight), an anchored one (its entrance) or an `AnchorAround` container (its parts' entrance) |
+| `MotionOut` | `AnimationBuilder?` | How does the flight out of this element move, when the arriving one sets no `Motion`? | A keyed element that leaves |
 | `Anchor` | `string?` | Which keyed flight does this element arrive with, without flying itself? | Elements around the destination |
+| `AnchorAround` | `string?` | Which keyed flight does everything in here arrive with, except what is flying? | A container around the destination |
 
 Arrival is attachment to the visual tree: a keyed element flies from another attached element with its key, or else
-from where the last one to leave was drawn, and otherwise shows normally. The arriving element's `Motion` wins; the
-leaving element's is never used. Without one, flights use `Connected.DefaultMotion` (500 ms, `OutQuint`) and anchored
-entrances `Connected.DefaultAnchorMotion` (rise 24 px and fade in over 400 ms, `OutQuart`, 150 ms delay); both are
-settable.
+from where the last one to leave was drawn, and otherwise shows normally. The arriving element's `Motion` wins,
+then the leaving element's `MotionOut`; the leaving element's `Motion` is never used. With neither, flights use
+`Connected.DefaultMotion` (500 ms, `OutQuint`), and anchored entrances with no `Motion` use
+`Connected.DefaultAnchorMotion` (rise 24 px and fade in over 400 ms, `OutQuart`, 150 ms delay); both are settable.
+
+A splash, a login or an onboarding screen hands over once. Give its element the `Source` role and the app's the
+`Destination` role, and the app's view shows at rest whenever it is rebuilt later:
+
+```xml
+<!-- The intro -->
+<Panel presto:Connected.Key="ring" presto:Connected.Role="Source"
+       presto:Connected.MotionOut="{x:Static local:Motions.IntroFlight}" />
+
+<!-- The app -->
+<Grid presto:Connected.AnchorAround="ring" presto:Connected.Motion="{x:Static local:Motions.HandoffFade}">
+    <local:TitleBar />
+    <Panel presto:Connected.Key="ring" presto:Connected.Role="Destination" />
+    <local:Controls />
+</Grid>
+```
+
+`AnchorAround` animates the largest pieces of the container that hold no flying element, since fading an ancestor would
+fade the flight with it: here the title bar and the controls, or the title bar's own parts if a wordmark in it flies under
+another key. They are one animation in visual-tree order, so a `Presto.Stagger` delay in `Motion` cascades them, and it
+replaces a `Presence` arrival or an `Anchor` entrance of their own. The container enters once, as it arrives: with no
+flight on its key it shows normally, and swapping a view inside it later does not replay it. A flight that lands in one
+frame plays nothing around it either, so give a reduced flight a duration if the container should still fade.
 
 ### Lifecycle animations
 

@@ -26,7 +26,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | Spec | Id | Owns |
 |---|---|---|
 | [Layout transitions (FLIP on the compositor)](layout-transitions.md) | BRIDGE-LAYOUT | `LayoutTransition`, `LayoutAnimateMode` |
-| [Connected animations from XAML](connected.md) | BRIDGE-CONNECTED | `Connected` |
+| [Connected animations from XAML](connected.md) | BRIDGE-CONNECTED | `Connected`, `ConnectedRole` |
 | [Content size transitions](content-size.md) | BRIDGE-CONTENTSIZE | `ContentSizeTransition` |
 | [Declarative layout animation](declarative-layout.md) | BRIDGE-DECLLAYOUT | — |
 

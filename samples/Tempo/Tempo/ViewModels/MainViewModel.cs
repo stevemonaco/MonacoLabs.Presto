@@ -301,11 +301,7 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSelectedTaskChanged(TaskItemViewModel? value) => Focus.SelectedTask = value;
 
     // Before CurrentPage changes, so the page host reads the direction for the swap.
-    partial void OnCurrentViewChanging(AppView oldValue, AppView newValue)
-    {
-        Focus.RingKey = null;
-        IsBack = _goingBack || Order(newValue) < Order(oldValue);
-    }
+    partial void OnCurrentViewChanging(AppView oldValue, AppView newValue) => IsBack = _goingBack || Order(newValue) < Order(oldValue);
 
     private static int Order(AppView view) => view == AppView.Tasks ? -1 : (int)view;
 

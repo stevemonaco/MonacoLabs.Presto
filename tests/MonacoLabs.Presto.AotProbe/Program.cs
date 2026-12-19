@@ -35,6 +35,7 @@ internal static partial class Program
         Case("compositor-ghost", CompositorGhost);
         Case("compositor-state", CompositorState);
         Case("layout-transition", LayoutTransition);
+        Case("connected-handoff", ConnectedHandoff);
         Case("pager-travel", PagerTravel);
         Case("draggable", Draggable);
         Case("draggable-auto-scroll", DraggableAutoScroll);

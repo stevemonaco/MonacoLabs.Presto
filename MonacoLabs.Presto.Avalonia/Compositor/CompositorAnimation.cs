@@ -16,7 +16,7 @@ namespace MonacoLabs.Presto.Compositor;
 /// </remarks>
 public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorTrackOwner
 {
-    private readonly TargetAnimation[] _targets;
+    private TargetAnimation[] _targets;
     private readonly Animation? _control;
     private readonly Action<Timer>? _onComplete;
     private TaskCompletionSource<CompositorAnimation>? _completion;
@@ -217,6 +217,18 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         Cancel();
         foreach (var target in _targets) target.Mirror._released = true;
         _released = true;
+    }
+
+    /// <summary>Reverts <paramref name="visual"/> alone and lets go of it, which a finished animation would otherwise keep alive.</summary>
+    internal void Drop(Visual visual)
+    {
+        foreach (var target in _targets)
+        {
+            if (target.Visual != visual) continue;
+            target.Revert();
+            target.Mirror.OnComplete = null;
+        }
+        _targets = Array.FindAll(_targets, target => target.Visual != visual);
     }
 
     bool IReleasable.IsReleased => _released;
