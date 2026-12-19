@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Core;
@@ -36,8 +37,9 @@ public static class Scroll
 
     /// <summary>Whether mouse-wheel notches ease the scroller's offset to where they add up to instead of jumping 50 units each.</summary>
     /// <remarks>
-    /// Only Win32 tells a notch (a whole multiple of 120) apart from precision-touchpad deltas, so elsewhere this does nothing.
-    /// Touchpad, touch, scrollbar and keyboard input pass through, and any offset change the ease did not write stops it.
+    /// A notch is a wheel event the platform reports in lines or pages, or a whole number of detents; the Chromium and Safari
+    /// browsers report a wheel in pixels, as they do a touchpad, so there it keeps its native steps. Touchpad, touch,
+    /// scrollbar and keyboard input pass through, and any offset change the ease did not write stops it.
     /// Under <see cref="PrestoDefaults.ReducedMotion"/>, read at each notch, the wheel takes its native steps.
     /// </remarks>
     public static readonly AttachedProperty<bool> SmoothProperty =
@@ -118,7 +120,7 @@ public static class Scroll
 
     private static void HandleSmoothChanged(ScrollViewer scroller, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode || !OperatingSystem.IsWindows()) return;
+        if (Design.IsDesignMode) return;
         if (e.NewValue is true) scroller.SetValue(SmootherProperty, new Smoother(scroller));
         else
         {
@@ -323,8 +325,8 @@ public static class Scroll
             if (Engine.Current.Defaults.ReducedMotion) return;
             // Ctrl/Cmd+wheel is the zoom gesture; on the tunnel pass this would take it from zoomable content inside.
             if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0) return;
+            if (!IsNotch(e)) return;
             var delta = e.Delta;
-            if (delta.X != Math.Round(delta.X) || delta.Y != Math.Round(delta.Y)) return;
             // Mirrors ScrollContentPresenter: Shift turns a vertical wheel horizontal.
             if (e.KeyModifiers == KeyModifiers.Shift && delta.X == 0) delta = new Vector(delta.Y, 0);
             for (var visual = e.Source as Visual; visual != null && visual != _scroller; visual = visual.GetVisualParent())
@@ -349,6 +351,14 @@ public static class Scroll
             // Rebasing drops Resume's head start; mid-ease, _from is the last frame's offset, so it times from that frame.
             _ease.Restart().ResetTime(easing ? _ease.Engine._currentTime : _ease.Engine.Now);
         }
+
+        // macOS accelerates a wheel's lines into fractions of a notch; iOS reports its simulated inertia in detents.
+        private static bool IsNotch(PointerWheelEventArgs e) => e.PlatformDeltaInfo switch
+        {
+            { Unit: PointerWheelPlatformDeltaUnit.Lines or PointerWheelPlatformDeltaUnit.Pages } => true,
+            { Unit: PointerWheelPlatformDeltaUnit.Pixels } or { Format: KnownPointerWheelPlatformDeltaFormats.iOS } => false,
+            _ => e.Delta.X == Math.Round(e.Delta.X) && e.Delta.Y == Math.Round(e.Delta.Y),
+        };
 
         // ScrollContentPresenter's test: without chaining it keeps every notch while its range scrolls, at its end too.
         private static bool WouldMove(ScrollViewer scroller, Vector delta)

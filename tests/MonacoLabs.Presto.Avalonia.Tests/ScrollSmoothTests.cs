@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -122,6 +123,46 @@ public sealed class ScrollSmoothTests : BridgeTestBase
         window.MouseWheel(Inside, new Vector(0, -.3));
 
         Assert.Equal(15, scroller.Offset.Y);
+    }
+
+    private static void Wheel(ScrollStage stage, string format, PointerWheelPlatformDeltaUnit unit, double delta) =>
+        stage.Panel.RaiseEvent(new PointerWheelEventArgs(stage.Panel, new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true), stage.Window,
+            Inside, 0, PointerPointProperties.None, KeyModifiers.None, new Vector(0, delta))
+        {
+            PlatformDeltaInfo = new PointerWheelPlatformDeltaInfo(format, new Vector(0, delta), unit),
+        });
+
+    [AvaloniaTheory]
+    [InlineData(KnownPointerWheelPlatformDeltaFormats.MacOS, PointerWheelPlatformDeltaUnit.Lines, -.2)]
+    [InlineData(KnownPointerWheelPlatformDeltaFormats.Browser, PointerWheelPlatformDeltaUnit.Lines, -1.2)]
+    [InlineData(KnownPointerWheelPlatformDeltaFormats.Browser, PointerWheelPlatformDeltaUnit.Pages, -4.5)]
+    [InlineData(KnownPointerWheelPlatformDeltaFormats.X11, PointerWheelPlatformDeltaUnit.Detents, -1)]
+    [InlineData(KnownPointerWheelPlatformDeltaFormats.X11, PointerWheelPlatformDeltaUnit.DeviceUnits, -1)]
+    [InlineData(KnownPointerWheelPlatformDeltaFormats.Wayland, PointerWheelPlatformDeltaUnit.Value120, -1)]
+    public void AWheelReportedInLinesPagesOrWholeDetentsEases(string format, PointerWheelPlatformDeltaUnit unit, double delta)
+    {
+        var stage = Show();
+
+        Wheel(stage, format, unit, delta);
+        Assert.Equal(0, stage.Scroller.Offset.Y);
+
+        Frames.Advance(Ease + 100, 16);
+        Assert.Equal(-delta * 50, stage.Scroller.Offset.Y, 6);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(KnownPointerWheelPlatformDeltaFormats.MacOS, PointerWheelPlatformDeltaUnit.Pixels, -1)]
+    [InlineData(KnownPointerWheelPlatformDeltaFormats.Browser, PointerWheelPlatformDeltaUnit.Pixels, -2)]
+    [InlineData(KnownPointerWheelPlatformDeltaFormats.iOS, PointerWheelPlatformDeltaUnit.Detents, -1)]
+    [InlineData(KnownPointerWheelPlatformDeltaFormats.X11, PointerWheelPlatformDeltaUnit.DeviceUnits, -.3)]
+    [InlineData(KnownPointerWheelPlatformDeltaFormats.Win32, PointerWheelPlatformDeltaUnit.Value120, -.3)]
+    public void AWheelReportedInPixelsPartDetentsOrIosInertiaScrollsAtOnce(string format, PointerWheelPlatformDeltaUnit unit, double delta)
+    {
+        var stage = Show();
+
+        Wheel(stage, format, unit, delta);
+
+        Assert.Equal(-delta * 50, stage.Scroller.Offset.Y, 6);
     }
 
     [AvaloniaFact]

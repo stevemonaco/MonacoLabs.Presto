@@ -589,8 +589,8 @@ PrestoAvalonia.OnScroll(new()
   `Sync`.
 - **`Scroll.Speed`** moves an element by `(1 − speed) ×` the scroll since it entered the viewport: below 1 it lags,
   above 1 it leads.
-- **`Scroll.Smooth`** eases mouse-wheel notches instead of jumping. It works on Windows only, where a notch can be
-  told apart from touchpad input. Elsewhere it does nothing.
+- **`Scroll.Smooth`** eases mouse-wheel notches instead of jumping, and leaves touchpads and touch alone. In Chromium
+  browsers and Safari it does nothing, because they report a wheel the same way as a touchpad.
 - **Scroll velocity as a value** is `PrestoAvalonia.ScrollValue(scroller).VelocityOf()`.
 
 ### Shapes

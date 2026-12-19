@@ -55,7 +55,7 @@
                            Text="Everything below is driven by the scroll: observers seek animations to its position or start them at a threshold, and the rail across the top follows it as a MotionValue." />
 
                 <ToggleSwitch x:Name="SmoothWheel" IsChecked="True">
-                    <TextBlock TextWrapping="Wrap" Text="Smooth mouse-wheel scrolling (Scroll.Smooth, Windows only)" />
+                    <TextBlock TextWrapping="Wrap" Text="Smooth mouse-wheel scrolling (Scroll.Smooth)" />
                 </ToggleSwitch>
 
                 <Border x:Name="Chapter1" Classes="stage" presto:Presence.RevealThreshold="bottom-=120 top"

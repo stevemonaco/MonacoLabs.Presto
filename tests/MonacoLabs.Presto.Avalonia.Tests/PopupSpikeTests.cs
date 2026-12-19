@@ -321,7 +321,7 @@ public sealed class PopupSpikeTests : CompositorTestBase
     }
 
     [AvaloniaFact]
-    public void AClosedToolTipIsDetachedAtOpacityZeroWithItsBoundsKeptAndRaisesNoClosingEvent()
+    public void AClosedToolTipIsDetachedAtOpacityZeroWithItsBoundsKeptAndRaisesOneClosingEvent()
     {
         var (_, anchor) = PopupStage();
         var tip = Lime();
@@ -341,9 +341,8 @@ public sealed class PopupSpikeTests : CompositorTestBase
 
         ToolTip.SetIsOpen(anchor, false);
 
-        // Open closes the previous popup first, which is the only path that raises ToolTipClosing.
-        Assert.Equal(1, opened);
-        Assert.Equal(opened, closings);
+        Assert.Equal(0, opened);
+        Assert.Equal(1, closings);
         Assert.Equal((false, size, 0d), seen);
         Assert.True(size.Width > 0);
     }

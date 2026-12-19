@@ -15,6 +15,11 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `PrestoAvalonia.WarmUpCompositor`, which pays the first compositor animation's one-off cost up front, such as behind a splash.
 - `Recipes.MorphIcon` and `{presto:MorphIcon}`, which morph a `Path`'s icon into another and, with a hold, back, and the filled marks `Draws.FilledCheck` and `Draws.FilledCross`.
 
+### Changed
+
+- The Avalonia packages build against Avalonia 12.2.2 and depend on Avalonia >= 12.2.2.
+- `Scroll.Smooth` eases mouse-wheel notches on macOS, Linux, Android and Firefox too, not only on Windows. Chromium browsers and Safari report a wheel as they do a touchpad, so there it keeps its native steps.
+
 ### Fixed
 
 - `Tilt` no longer flickers with the pointer near an edge, where the tilt turned the control out from under it.
