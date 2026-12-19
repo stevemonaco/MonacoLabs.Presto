@@ -367,6 +367,26 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void ABatchOfFortyCompilesItsSampledTracksOnce()
+    {
+        object[] rows = [.. Enumerable.Range(0, 40).Select(_ => new Border())];
+        var builder = Presto.Build().X(100).Y(50).Duration(400).Ease(Eases.OutBack()).Delay(Presto.Stagger(40));
+        void Batch()
+        {
+            var tracks = new TrackCache();
+            for (var i = 0; i < rows.Length; i++) CompositorCompiler.Compile(i, rows, PrestoAvalonia.ForCompositor(builder.ToParams()), tracks, builder);
+        }
+        for (var i = 0; i < 5; i++) Batch();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 10; i++) Batch();
+        var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / 10;
+
+        // measured about 239,000, where compiling each member alone took 882,000.
+        Assert.True(bytes <= 280000, $"{bytes} bytes per batch");
+    }
+
+    [AvaloniaFact]
     public void ACompositorGradientsMirrorTicksWithoutAllocating()
     {
         var bar = ShowBar();

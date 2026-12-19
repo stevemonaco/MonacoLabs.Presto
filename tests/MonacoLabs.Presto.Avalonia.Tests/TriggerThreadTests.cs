@@ -22,9 +22,6 @@ public sealed class TriggerThreadTests : CompositorTestBase
     private static CompositorAnimation? OnCompositor(Visual visual) =>
         CompositorRegistry.Holder(visual, CompositorTrackKind.Translation) as CompositorAnimation;
 
-    /// <summary>Where the animation of <paramref name="visual"/> has moved it, on whichever thread it runs.</summary>
-    private static double At(Visual visual) => OnCompositor(visual)?.ScratchOf(visual)?.X ?? X(visual);
-
     // The engine stops listing a paused animation, so it is found while it still plays.
     private static Func<bool> PausedOf(Visual visual)
     {
@@ -95,7 +92,7 @@ public sealed class TriggerThreadTests : CompositorTestBase
             AssertThread(thread, bar);
         }
         Run(3);
-        Assert.All(new[] { attached, tapped, changed, cued }, bar => Assert.InRange(At(bar), 5, 39));
+        Assert.All(new[] { attached, tapped, changed, cued }, bar => Assert.InRange(XOf(bar), 5, 39));
     }
 
     [AvaloniaFact]
@@ -155,7 +152,7 @@ public sealed class TriggerThreadTests : CompositorTestBase
         var canvas = (Canvas)bar.Parent!;
         Animate.SetOnAttached(bar, SlideX());
         Run(4);
-        Assert.InRange(At(bar), 5, 39);
+        Assert.InRange(XOf(bar), 5, 39);
 
         canvas.Children.Remove(bar);
         Tick();
@@ -181,7 +178,7 @@ public sealed class TriggerThreadTests : CompositorTestBase
 
         Animate.SetOnAttached(bar, Presto.Build().Opacity(0).Duration(100).Ease(Eases.None));
         Tick();
-        Assert.Equal(0, At(bar));
+        Assert.Equal(0, XOf(bar));
         AssertNear(Colors.Red, Row(bar, 50)[31], 4);
         Run(3);
 
@@ -202,18 +199,18 @@ public sealed class TriggerThreadTests : CompositorTestBase
         Animate.SetOnAttached(bar, LoopX());
         var paused = PausedOf(bar);
         Run(3);
-        var hiddenAt = At(bar);
+        var hiddenAt = XOf(bar);
 
         bar.IsVisible = false;
         Run(30);
         Assert.True(paused());
-        Assert.Equal(hiddenAt, At(bar));
+        Assert.Equal(hiddenAt, XOf(bar));
 
         bar.IsVisible = true;
         Assert.False(paused());
         Run(1);
-        Assert.InRange(At(bar), hiddenAt, hiddenAt + 15);
-        Assert.Equal(30 + At(bar), Extent(bar, Colors.Red)!.Value.Left, 8d);
+        Assert.InRange(XOf(bar), hiddenAt, hiddenAt + 15);
+        Assert.Equal(30 + XOf(bar), Extent(bar, Colors.Red)!.Value.Left, 8d);
     }
 
     [AvaloniaTheory]
@@ -229,11 +226,11 @@ public sealed class TriggerThreadTests : CompositorTestBase
         var paused = PausedOf(added);
         Run(20);
         Assert.True(paused());
-        Assert.Equal(0, At(added));
+        Assert.Equal(0, XOf(added));
 
         added.IsVisible = true;
         Run(3);
-        Assert.InRange(At(added), 5, 39);
+        Assert.InRange(XOf(added), 5, 39);
     }
 
     [AvaloniaTheory]
@@ -250,7 +247,7 @@ public sealed class TriggerThreadTests : CompositorTestBase
         bar.IsVisible = true;
         Run(5);
 
-        Assert.Equal(40, At(bar));
+        Assert.Equal(40, XOf(bar));
         Assert.Equal(70, Box(bar).Left, 1d);
     }
 
@@ -282,7 +279,7 @@ public sealed class TriggerThreadTests : CompositorTestBase
         Run(3);
 
         Presto.Defaults.ReducedMotion = true;
-        Assert.Equal(0, At(bar));
+        Assert.Equal(0, XOf(bar));
         Run(20);
         Assert.Equal(.5, bar.Opacity);
 
@@ -290,7 +287,7 @@ public sealed class TriggerThreadTests : CompositorTestBase
         Assert.Equal(1, bar.Opacity);
         AssertThread(thread, bar);
         Run(3);
-        Assert.InRange(At(bar), 5, 39);
+        Assert.InRange(XOf(bar), 5, 39);
     }
 
     [AvaloniaTheory]
@@ -306,10 +303,10 @@ public sealed class TriggerThreadTests : CompositorTestBase
 
         bar.Tag = 1;
 
-        Assert.Equal(0, At(bar));
+        Assert.Equal(0, XOf(bar));
         AssertThread(thread, bar);
         Run(20);
-        Assert.Equal(40, At(bar));
+        Assert.Equal(40, XOf(bar));
     }
 
     [AvaloniaTheory]
@@ -324,12 +321,12 @@ public sealed class TriggerThreadTests : CompositorTestBase
         Animate.SetOnCue(bar, SlideX().OnComplete(_ => completed++));
         cue.Raise();
         Run(4);
-        var reached = At(bar);
+        var reached = XOf(bar);
         Assert.InRange(reached, 10, 39);
 
         cue.Raise();
         Run(1);
-        Assert.InRange(At(bar), 0, reached - 1);
+        Assert.InRange(XOf(bar), 0, reached - 1);
         Run(20);
 
         Assert.Equal(1, completed);

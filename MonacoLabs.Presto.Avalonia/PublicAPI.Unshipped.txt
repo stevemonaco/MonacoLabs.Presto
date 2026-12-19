@@ -1,4 +1,6 @@
 #nullable enable
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateExit(Avalonia.Controls.Control! control, MonacoLabs.Presto.AnimationBuilder! exit) -> MonacoLabs.Presto.Animation?
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateExit(Avalonia.Controls.Control! control, System.Action<MonacoLabs.Presto.AnimationBuilder!>! exit) -> MonacoLabs.Presto.Animation?
 MonacoLabs.Presto.Controls.Shine
 MonacoLabs.Presto.Controls.Shine.Angle.get -> double
 MonacoLabs.Presto.Controls.Shine.Angle.set -> void
@@ -98,6 +100,8 @@ static MonacoLabs.Presto.Prebuilt.Draws.FilledCross.get -> Avalonia.Media.Geomet
 static MonacoLabs.Presto.Prebuilt.Entrances.DepthIn(double? distance = null, double? scale = null, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
 static MonacoLabs.Presto.Prebuilt.Exits.DepthOut(double? distance = null, double? scale = null, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
 static MonacoLabs.Presto.Prebuilt.Loops.KenBurns(double intensity = 1, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
+static MonacoLabs.Presto.PrestoAvalonia.AnimateExit(Avalonia.Controls.Control! control, MonacoLabs.Presto.AnimationBuilder! exit) -> MonacoLabs.Presto.ThreadedAnimation?
+static MonacoLabs.Presto.PrestoAvalonia.AnimateExit(Avalonia.Controls.Control! control, System.Action<MonacoLabs.Presto.AnimationBuilder!>! exit) -> MonacoLabs.Presto.ThreadedAnimation?
 static MonacoLabs.Presto.PrestoAvalonia.GetThread(Avalonia.Visual! visual) -> MonacoLabs.Presto.AnimationThread
 static MonacoLabs.Presto.PrestoAvalonia.ParallaxValue(Avalonia.Controls.Control! host, Avalonia.Layout.Orientation axis) -> MonacoLabs.Presto.MotionValue!
 static MonacoLabs.Presto.PrestoAvalonia.SetThread(Avalonia.Visual! visual, MonacoLabs.Presto.AnimationThread value) -> void

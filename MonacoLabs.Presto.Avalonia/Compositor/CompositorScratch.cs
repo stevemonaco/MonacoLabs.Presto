@@ -87,10 +87,11 @@ internal sealed class CompositorScratch : IMemberTarget
 
     /// <summary>
     /// Runs <paramref name="revert"/>, which takes the compositor animation off <paramref name="visual"/>, and stands the
-    /// visual's own properties where this mirror was, so a UI-thread animation starts from there.
+    /// visual's own properties where this mirror was, so a UI-thread animation starts from there. With
+    /// <paramref name="onCompositor"/> its composition properties stand there instead, where the next compositor animation seeds from.
     /// </summary>
     /// <returns>The set values, to revert later, or null when the visual already stands there.</returns>
-    internal Animation? HandOver(Visual visual, Action revert)
+    internal IRevertible? HandOver(Visual visual, Action revert, bool onCompositor = false)
     {
         // Read before the revert, which winds the mirror back to its start.
         var stood = Key;
@@ -98,7 +99,7 @@ internal sealed class CompositorScratch : IMemberTarget
         foreach (var slot in Brushes)
         {
             // Snapshotted, since the codec reuses the mirror's brush.
-            if (slot.Value is { } brush) stand.Properties[AvaloniaObjectTargetAdapter.Encode(slot.Property)] = TweenValue.Of(brush.ToImmutable());
+            if (slot.Value is { } brush) stand.Properties[AvaloniaObjectTargetAdapter.Encode(slot.Property)] = At(TweenValue.Of(brush.ToImmutable()));
         }
         revert();
 
@@ -110,12 +111,16 @@ internal sealed class CompositorScratch : IMemberTarget
         Stand(nameof(ScaleX), stood.ScaleX, own.ScaleX);
         Stand(nameof(ScaleY), stood.ScaleY, own.ScaleY);
         Stand(nameof(Opacity), stood.Opacity, own.Opacity);
-        return stand.Properties.Count == 0 ? null : Presto.Set(visual, stand);
+        if (stand.Properties.Count == 0) return null;
+        return onCompositor ? PrestoAvalonia.RunOnCompositor(visual, stand with { Duration = 0 }) : Presto.Set(visual, stand);
 
         void Stand(string property, double at, double from)
         {
-            if (at != from) stand.Properties[property] = at;
+            if (at != from) stand.Properties[property] = At(at);
         }
+
+        // A track lasts at least 1 ms, so it needs the value at both ends.
+        TweenValue At(TweenValue value) => onCompositor ? TweenValue.FromTo(value, value) : value;
     }
 
     /// <summary>The brush the mirror driving <paramref name="property"/> of <paramref name="visual"/> stands on, or null when no compositor animation drives it.</summary>

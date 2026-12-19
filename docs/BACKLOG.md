@@ -84,8 +84,6 @@ When an item is closed, its line is deleted.
 - [CORE-INERTIA] Inertia-driven `ScrollViewer` flinging in place of `ScrollGestureRecognizer`'s own inertia (`IsScrollInertiaEnabled`) is unbuilt and would be a control-level change; done when built because a sample needs it, or recorded as a CORE-INERTIA non-goal.
 - [BRIDGE-DRAGGABLE] Let a Draggable join the gesture arena (BRIDGE-GESTURES) and claim after its threshold instead of capturing on press, so a touch on a Draggable inside a ScrollViewer can still scroll; done when a vertical touch drag on a horizontal-only Draggable in a ScrollViewer scrolls it.
 - [BRIDGE-MOTION] Play transform/opacity-only `Motion.*` states through the compositor, if a sample shows the need for smoothness under load.
-- [BRIDGE-PRESENCE] Play `Presence` exits on the compositor: a held exit first needs its base-visibility poll (`OnUpdate`) and its cancel (`OnPause`) moved off the animation's callbacks, and a ghost its cancel.
-- [BRIDGE-PRESENCE] Share sampled compositor tracks across an arrival batch (each arrival compiles alone, up to 63 KB with a sampled track), if a profile of a long list shows the compile.
 - [BRIDGE-MOTION] Looping `Motion` states keep running while their element is hidden.
 - [CORE-SCOPE] A bridge revertible (`CompositorAnimation`, `TextSplitter` via `Refresh`) restarted after its own `Revert` and a prune escapes its scope's `Revert`, since bridge revertibles do not re-register when revived (core timers do); only `LayoutTransition.Rearm` is handled.
 - [BRIDGE-*] `ThenOrCancel` for the bridge handles (`ThreadedAnimation`, `LayoutTransition`, `ContentSizeTransition`, `CompositorAnimation`, `ParticleEffect`).
@@ -178,7 +176,7 @@ Each spec's Open items section lists its untested requirements and other loose e
 - [BRIDGE-MOTION](specs/avalonia-bridge/motion-states.md): 0 untested requirements, plus half of 026 (hover listened for only while a `When` names `:pointerover`).
 - [BRIDGE-PARALLAX](specs/avalonia-bridge/parallax.md): 0 untested requirements, plus the by-hand mouse, wheel and touchpad checks and the Browser frame rate.
 - [BRIDGE-PARTICLES](specs/avalonia-bridge/particles.md): 0 untested requirements, plus the unmeasured 1 000 cap on Browser, Android and iOS, single-color formations, and the manual Particle type Browser frame-rate check.
-- [BRIDGE-PRESENCE-EXIT](specs/avalonia-bridge/presence-exit.md): 0 untested requirements, plus the no-overlay-layer half of 022.
+- [BRIDGE-PRESENCE-EXIT](specs/avalonia-bridge/presence-exit.md): 0 untested requirements, plus the no-overlay-layer half of 022 and an exit that does not autoplay, whose ghost the compositor dismisses at once.
 - [BRIDGE-REVEAL](specs/avalonia-bridge/presence-reveal.md): 0 untested requirements, plus the manual Activity feed check.
 - [BRIDGE-PRESENCE](specs/avalonia-bridge/presence.md): 0 untested requirements, plus the initialize-first half of 019.
 - [BRIDGE-RIPPLE](specs/avalonia-bridge/press-ripple.md): 0 untested requirements, plus a truly missing accent resource (023) and the Browser/Android measurement.

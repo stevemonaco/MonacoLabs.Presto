@@ -105,6 +105,11 @@ depends:
 - **BRIDGE-POPOVER-025** — When the popup has left the logical tree (its anchor left), the window has no overlay layer, or no position was recorded, a ghosting close shall close with no ghost.
   - Tests: `PopoverPopupTests.AToolTipWhoseAnchorLeavesClosesWithoutAGhost`
 
+### The thread of a ghost
+
+- **BRIDGE-POPOVER-033** — The ghost a tooltip or a popup closed past its hold leaves shall play `Close` on the UI thread, whatever `PrestoAvalonia.Thread` its presenter inherits.
+  - Tests: `PopoverPopupTests.AToolTipsGhostPlaysOnTheUIThreadWhateverItsThread`
+
 ### Reduced motion
 
 - **BRIDGE-POPOVER-026** — When `PrestoDefaults.ReducedMotion` is true as the popup closes, it shall close at once with no `Close` and no ghost.
@@ -160,6 +165,7 @@ depends:
 - **Flyouts and context menus close by cancel-and-replay.** The first `Closing` is canceled, `Close` plays on the live presenter, then `Popup.Close()` lets the second through; a detached placement target or presenter closes at once. Reason: a detached presenter has no screen position, so `Close` could not find its edge; also, after Escape or a canceled `ContextMenu.Close()`, `IsOpen` is already false, so `Hide()` or `Close()` would write nothing.
 - **A `Popup` is held open by an `IsOpen` hold polled on a dispatcher timer.** The hold is pushed at `Animation` priority as the popup opens and the base value read every 30 ms, so the popup is closed by writing false. Reason: a hold taken in `IsOpen`'s change notification comes too late (class handlers have already closed the popup), writes under a hold raise nothing, so the base must be polled, and a dispatcher timer lets the engine idle. Rejected: an engine timer for the poll.
 - **Popups that cannot be held close at once and play `Close` on a ghost.** A `ToolTip` and a light-dismissed held `Popup` are snapshotted (with `Opacity` held at 1) at their recorded position in the anchor window's overlay. Reason: `ToolTipClosing` cannot cancel, `ToolTipService` clears `IsOpen`, and light dismiss calls the popup's close directly, past any hold; earlier, light dismiss closed with no motion, replaced so it closes like a tooltip.
+- **`Popover` does not take `PrestoAvalonia.Thread`.** `Open`, `Close` and the ghost play on the UI thread. Reason: a presenter often sits in a native popup with its own lifetime, so it waits until `Presence` exits on the compositor have settled, when it can adopt the same end callback.
 - **Only a `ContextMenu` plays `Close` back when reopened mid-close.** On a flyout, `ShowAt` on the same target or `Hide()` mid-close counts as a repeated close, and `ShowAt` on another target ends the run and replays `Open`. Reason: `ShowAt` returns early while the flyout is open, and only `ContextMenu` raises `Opening` again.
 - **A plain `Popup`'s child is its presenter, builders included.** Builders set only on the child start a run, held open as on the `Popup`; a `FlyoutPresenter`, `MenuFlyoutPresenter` or `ContextMenu` child belongs to its flyout or menu, which plays them. Reason: the presenter fallback promised it, while a run started only from the `Popup`, so builders on a plain popup's child did nothing; the presenter types tell another owner's popup apart without tracking which popups flyouts and menus create.
 - **Presenter `Opacity` transitions are lifted while open.** Reason: the Fluent `ToolTip`'s own opacity transition would fight the builder.

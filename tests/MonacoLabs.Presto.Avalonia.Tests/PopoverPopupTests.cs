@@ -259,6 +259,22 @@ public sealed class PopoverPopupTests : CompositorTestBase
         Assert.Single(tip.Transitions!);
     }
 
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.PreferCompositor)]
+    [InlineData(AnimationThread.Compositor)]
+    public void AToolTipsGhostPlaysOnTheUIThreadWhateverItsThread(AnimationThread thread)
+    {
+        var (window, anchor) = PopupStage();
+        PrestoAvalonia.SetThread(window, thread);
+        window.Styles.Add(new Style(x => x.OfType<ToolTip>()) { Setters = { new Setter(Popover.CloseProperty, FadeOut) } });
+        var tip = Hover(window, anchor);
+        Assert.Equal(thread, PrestoAvalonia.GetThread(tip));
+
+        CloseTip(window, anchor, "local");
+
+        ExitOf(Assert.Single(GhostImages(window)), AnimationThread.UIThread);
+    }
+
     [AvaloniaFact]
     public void AToolTipWhoseAnchorLeavesClosesWithoutAGhost()
     {

@@ -187,7 +187,7 @@ internal sealed class PopoverRun
             Presto.Defaults.ReducedMotion || _drawnAt is not { } position || TopLevel.GetTopLevel(_popup.PlacementTarget ?? _popup) is not { } top) return;
         // Losing :open has dropped the Fluent tooltip's opacity to 0.
         using var opaque = _presenter is ToolTip ? _presenter.SetValue(Visual.OpacityProperty, 1d, BindingPriority.Animation) : null;
-        Presence.Ghost(_presenter, top, position, close);
+        Presence.Ghost(_presenter, top, position, close, AnimationThread.UIThread);
     }
 
     private Animation Play(AnimationParams parameters)

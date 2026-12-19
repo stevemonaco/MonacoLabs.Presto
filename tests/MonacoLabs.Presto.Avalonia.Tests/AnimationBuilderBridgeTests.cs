@@ -340,7 +340,7 @@ public sealed class AnimationBuilderBridgeTests : CompositorTestBase
         var actual = PrestoAvalonia.AnimateExit(ShowBar(), b => b.Opacity(to: 0).Duration(200));
 
         Assert.NotNull(expected);
-        Assert.Equal(expected.Duration, Assert.IsType<Animation>(actual).Duration);
+        Assert.Equal(expected.UIThread!.Duration, actual!.UIThread!.Duration);
         expected.Cancel();
         actual.Cancel();
     }

@@ -13,9 +13,9 @@ internal sealed class PieceTargets : IRevertible
     private IDisposable? _hold;
     private TextSplitter? _split;
 
-    private PieceTargets(TextBlock block, TextPieces pieces, AnimationParams parameters, bool exit)
+    private PieceTargets(TextBlock block, TextPieces pieces, AnimationParams parameters, Action? ended)
     {
-        if (!exit)
+        if (ended is null)
         {
             _hold = block.SetValue(Visual.OpacityProperty, 0d, BindingPriority.Animation);
             var completed = parameters.OnComplete;
@@ -52,6 +52,7 @@ internal sealed class PieceTargets : IRevertible
             if (Paused) animation.Pause();
             _hold?.Dispose();
             _hold = null;
+            if (ended is not null) animation.WhenEnded(() => { if (Animation == animation) ended(); });
             return animation;
         });
     }
@@ -73,11 +74,12 @@ internal sealed class PieceTargets : IRevertible
 
     /// <summary>
     /// Plays <paramref name="parameters"/> on <paramref name="target"/>'s pieces; null when it is not a <see cref="TextBlock"/> asking
-    /// for pieces, or the parameters are a reduced form. An exit splits at once with no hold and keeps the split until <see cref="Revert"/>.
+    /// for pieces, or the parameters are a reduced form. An exit, which passes <paramref name="ended"/>, splits
+    /// at once with no hold and keeps the split until <see cref="Revert"/>; <paramref name="ended"/> runs when its animation ends, not when a re-split replaces it.
     /// </summary>
-    public static PieceTargets? Play(Visual target, AnimationParams parameters, bool exit = false) =>
+    public static PieceTargets? Play(Visual target, AnimationParams parameters, Action? ended = null) =>
         target is TextBlock block && TextReveal.GetPieces(block) is var pieces and not TextPieces.None && !parameters.IsReducedMotion
-            ? new PieceTargets(block, pieces, parameters, exit)
+            ? new PieceTargets(block, pieces, parameters, ended)
             : null;
 
     public void Revert()

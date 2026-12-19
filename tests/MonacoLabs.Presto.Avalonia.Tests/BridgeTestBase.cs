@@ -1,9 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Targets;
 
 namespace MonacoLabs.Presto.Tests;
@@ -40,6 +43,24 @@ public abstract class BridgeTestBase : MonacoLabs.Presto.Tests.EngineTestBase
         Dispatcher.UIThread.RunJobs();
         return window;
     }
+
+    /// <summary>The compositor animation driving the opacity of <paramref name="visual"/>, or null while the UI thread owns it.</summary>
+    internal static CompositorAnimation? FadeOf(Visual visual) => CompositorRegistry.Holder(visual, CompositorTrackKind.Opacity) as CompositorAnimation;
+
+    /// <summary>The opacity of <paramref name="visual"/> on either thread, read from the mirror while the compositor fades it.</summary>
+    protected static double OpacityOf(Visual visual) => FadeOf(visual)?.ScratchOf(visual)?.Opacity ?? visual.Opacity;
+
+    /// <summary>The animation fading <paramref name="ghost"/>, its mirror on the compositor, asserting it plays on <paramref name="thread"/>.</summary>
+    protected static Animation ExitOf(Visual ghost, AnimationThread thread)
+    {
+        var compositor = FadeOf(ghost);
+        Assert.Equal(thread != AnimationThread.UIThread, compositor is not null);
+        return Assert.Single(Presto.GetAnimations(compositor is null ? ghost : compositor.ScratchOf(ghost)!));
+    }
+
+    /// <summary>The images of the exit ghosts over the window holding <paramref name="visual"/>.</summary>
+    protected static List<Image> GhostImages(Visual visual) =>
+        OverlayLayer.GetOverlayLayer(visual)!.Children.OfType<Canvas>().SelectMany(host => host.GetVisualDescendants().OfType<Image>()).ToList();
 
     /// <summary>A red 50x50 border pinned to the top left.</summary>
     protected static Border Box() => new()

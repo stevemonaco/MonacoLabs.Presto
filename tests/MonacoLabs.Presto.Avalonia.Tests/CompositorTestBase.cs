@@ -71,6 +71,9 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
 
     protected static double X(Visual visual) => Convert.ToDouble(PrestoAvalonia.Get(visual, "X"));
 
+    /// <summary>The X of <paramref name="visual"/> on either thread, read from the mirror while the compositor moves it.</summary>
+    protected static double XOf(Visual visual) => CompositorScratch.Seed(visual).X;
+
     /// <summary>Advances frames, running the dispatcher's jobs after each, until <paramref name="done"/> holds.</summary>
     protected void Settle(Func<bool> done) => RunUntil(() =>
     {

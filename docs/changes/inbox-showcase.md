@@ -18,7 +18,7 @@ A Showcase page, **Inbox** (`--page inbox`): a mail client with 2,000 seeded mes
 | Selects several and archives them: the list empties outward from the row that was clicked | `stagger-origins.md` |
 | Opens the folder menu and picks: the items leave before the menu does | `exit-on-hide.md` |
 | Presses Escape on a half-written reply: the card shakes and stays | `overlay-dismissal.md` |
-| Turns on "Busy UI thread": the list keeps arriving, leaving and reacting | `compositor-exits.md`, `compositor-motion-states.md` |
+| Turns on "Busy UI thread": the list keeps arriving, leaving and reacting | exits on the render thread (BRIDGE-PRESENCE-EXIT-050), `compositor-motion-states.md` |
 
 Undo through a toast restores an archived message to its place. Wide windows show the list beside the reader; compact ones push the reader as a page.
 

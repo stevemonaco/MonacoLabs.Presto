@@ -1,9 +1,11 @@
 using System.Diagnostics;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
 using PrestoGallery.Pages;
 
@@ -81,6 +83,35 @@ public sealed class CompositorPageTests
             Assert.Equal(4, rows.Length);
             return rows;
         }
+    }
+
+    [AvaloniaFact]
+    public async Task ClearingPlaysEachListsExitsOnItsThreadAndADealBringsTheRowsBack()
+    {
+        var page = new CompositorPage();
+        var window = SceneHarness.Show(page, 900, 1900);
+        TestFrames.Tick(100);
+        Assert.Empty(SceneHarness.Ghosts(page));
+        var ui = page.GetControl<ItemsControl>("UiRows");
+        var render = page.GetControl<ItemsControl>("RenderRows");
+
+        page.ClearRows();
+        TestFrames.Tick(60);
+
+        Assert.Equal((0, 0), (render.ItemCount, ui.ItemCount));
+        var ghosts = SceneHarness.Ghosts(page).SelectMany(host => host.GetVisualDescendants().OfType<Image>())
+            .ToLookup(ghost => ghost.GetVisualParent()!.TranslatePoint(new(Canvas.GetLeft(ghost), 0), window)!.Value.X >= SceneHarness.Slot(ui, window).X);
+        Assert.Contains(ghosts[true], ghost => ghost.Opacity < 1);
+        Assert.NotEmpty(ghosts[false]);
+        Assert.All(ghosts[false], ghost => Assert.Equal((1, true), (ghost.Opacity, ghost.RenderTransform?.Value.IsIdentity ?? true)));
+        Assert.True(await SceneHarness.Pump(() => !SceneHarness.Ghosts(page).Any()), "a ghost never left the overlay");
+
+        page.DealRows();
+        TestFrames.Tick();
+
+        Assert.Equal((4, 4), (render.GetRealizedContainers().Count(), ui.GetRealizedContainers().Count()));
+        Assert.Empty(SceneHarness.Ghosts(page));
+        SceneHarness.Close(window);
     }
 
     [AvaloniaFact]

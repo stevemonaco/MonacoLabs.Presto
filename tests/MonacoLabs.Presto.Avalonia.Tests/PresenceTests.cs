@@ -21,18 +21,21 @@ public sealed class PresenceTests : CompositorTestBase
 {
     private static readonly AnimationBuilder Fade = Presto.Build().Opacity(to: 0).Duration(200).Ease("linear");
 
-    [AvaloniaFact]
-    public void ARemovedPanelChildLeavesAGhostInItsSlotUntilItsExitEnds()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ARemovedPanelChildLeavesAGhostInItsSlotUntilItsExitEnds(AnimationThread thread)
     {
         var item = Leaving();
         var (window, panel) = Show(new Border { Height = 30 }, item);
+        PrestoAvalonia.SetThread(panel, thread);
         var slot = SlotOf(item);
 
         panel.Children.Remove(item);
         Tick();
 
         Assert.Equal(slot, Box(window));
-        Assert.Single(Ghosts(window));
+        ExitOf(Assert.Single(GhostImages(window)), thread);
 
         Frames.Advance(250, 16);
         Tick();
@@ -178,31 +181,46 @@ public sealed class PresenceTests : CompositorTestBase
         Assert.Empty(Ghosts(window));
     }
 
-    [AvaloniaFact]
-    public void CancelingTheExitRemovesTheGhost()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void CancelingTheExitRemovesTheGhost(AnimationThread thread)
     {
         var item = new Border { Width = 40, Height = 20, Background = Brushes.Red };
         var (window, _) = Show(item);
 
-        PrestoAvalonia.AnimateExit(item, Fade)!.Cancel();
+        PrestoAvalonia.SetThread(item, thread);
+        var exit = PrestoAvalonia.AnimateExit(item, Fade)!;
+        var ghost = Assert.Single(GhostImages(window));
+        Assert.Equal(thread == AnimationThread.PreferCompositor, exit.OnCompositor);
+        ExitOf(ghost, thread);
+
+        exit.Cancel();
         Tick();
 
         Assert.Empty(Ghosts(window));
+        Assert.Null(ghost.Source);
+        Assert.Null(FadeOf(ghost));
+        Assert.False(exit.Then().IsCompleted);
     }
 
-    [AvaloniaFact]
-    public void TheExitPlaysOnTheGhost()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void TheExitPlaysOnTheGhost(AnimationThread thread)
     {
         var item = Leaving();
         var (window, panel) = Show(item);
 
+        PrestoAvalonia.SetThread(panel, thread);
         panel.Children.Remove(item);
-        Dispatcher.UIThread.RunJobs();
-        Frames.Advance(100, 16);
         Tick();
+        Run(6);
 
-        var ghost = Assert.IsType<Image>(Assert.Single(((Canvas)Assert.Single(Ghosts(window)).Children[0]).Children));
-        Assert.InRange(ghost.Opacity, .3, .7);
+        var ghost = Assert.Single(GhostImages(window));
+        ExitOf(ghost, thread);
+        Assert.InRange(OpacityOf(ghost), .3, .7);
+        Assert.InRange(Row(window, 10)[10].G, 80, 180);
         Assert.Equal(1, item.Opacity);
     }
 
@@ -216,7 +234,7 @@ public sealed class PresenceTests : CompositorTestBase
         Frames.Advance(100, 16);
         Tick();
 
-        var ghost = Assert.IsType<Image>(Assert.Single(((Canvas)Assert.Single(Ghosts(window)).Children[0]).Children));
+        var ghost = Assert.Single(GhostImages(window));
         Assert.InRange(Assert.IsType<BlurEffect>(ghost.Effect).Radius, 3, 7);
         Assert.Null(item.Effect);
     }
@@ -316,22 +334,80 @@ public sealed class PresenceTests : CompositorTestBase
         Assert.Empty(Ghosts(window));
     }
 
-    [AvaloniaFact]
-    public void ExitGhostDisposesBitmapWhenOverlayIsClearedBeforeDismiss()
+    public static MatrixTheoryData<string, AnimationThread> EndsAndThreads =>
+        new(["complete", "muted", "cancel", "revert", "takeover"], [AnimationThread.UIThread, AnimationThread.PreferCompositor]);
+
+    [AvaloniaTheory]
+    [MemberData(nameof(EndsAndThreads))]
+    public void AGhostIsDismissedOnceHoweverItsExitEnds(string how, AnimationThread thread)
     {
-        var host = new ContentControl { Content = Leaving() };
+        var leaving = Leaving();
+        var slower = Leaving();
+        Presence.SetExit(slower, Fade.With(b => b.Duration(1000)));
+        var host = new StackPanel { [PrestoAvalonia.ThreadProperty] = thread, Children = { leaving, slower } };
+        Presence.SetMode(host, PresenceMode.Wait);
+        var (window, _) = Show(host);
+        var incoming = new Border { Width = 40, Height = 20, Background = Brushes.Blue };
+        Presence.SetEnter(incoming, Presto.Build().Opacity(from: 0).Duration(100));
+        host.Children.Clear();
+        host.Children.Add(incoming);
+        Tick();
+        var ghost = GhostImages(window)[0];
+        var bitmap = Assert.IsType<WriteableBitmap>(ghost.Source);
+        var exit = ExitOf(ghost, thread);
+        var compositor = FadeOf(ghost);
+        Frames.Advance(100, 16);
+        Assert.Equal(2, Ghosts(window).Count);
+
+        switch (how)
+        {
+            case "complete": Frames.Advance(150, 16); break;
+            case "muted" when compositor is not null:
+                compositor.Seek(200, muteCallbacks: true);
+                Frames.Advance(16);
+                break;
+            case "muted": exit.Complete(muteCallbacks: true); break;
+            case "cancel": new ThreadedAnimation(exit, compositor).Cancel(); break;
+            case "revert": new ThreadedAnimation(exit, compositor).Revert(); break;
+            default: PrestoAvalonia.Animate(ghost, new AnimationParams { ["Opacity"] = 1, Duration = 100 }, thread); break;
+        }
+        new ThreadedAnimation(exit, compositor).Cancel();
+
+        Assert.Single(Ghosts(window));
+        Assert.Throws<ObjectDisposedException>(() => bitmap.Lock());
+        Assert.Equal(0, incoming.Opacity);
+        RunUntil(() => Ghosts(window).Count == 0);
+        Frames.Advance(200, 16);
+        Assert.Equal(1, OpacityOf(incoming));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread, false)]
+    [InlineData(AnimationThread.PreferCompositor, false)]
+    [InlineData(AnimationThread.UIThread, true)]
+    [InlineData(AnimationThread.PreferCompositor, true)]
+    public void ExitGhostDisposesBitmapWhenOverlayIsClearedBeforeDismiss(AnimationThread thread, bool beforeItStarts)
+    {
+        var host = new ContentControl { Content = Leaving(), [PrestoAvalonia.ThreadProperty] = thread };
         Presence.SetMode(host, PresenceMode.Wait);
         var (window, _) = Show(host);
         var incoming = new Border { Width = 40, Height = 20, Background = Brushes.Blue };
 
         host.Content = incoming;
-        Tick();
+        if (!beforeItStarts) Tick();
 
         Assert.Equal(0, incoming.Opacity);
-        var ghost = Assert.IsType<Image>(Assert.Single(((Canvas)Assert.Single(Ghosts(window)).Children[0]).Children));
+        var ghost = Assert.Single(GhostImages(window));
         var bitmap = Assert.IsType<WriteableBitmap>(ghost.Source);
 
+        if (!beforeItStarts) ExitOf(ghost, thread);
+
         OverlayLayer.GetOverlayLayer(window)!.Children.Clear();
+        if (beforeItStarts)
+        {
+            Tick();
+            ExitOf(ghost, AnimationThread.UIThread);
+        }
         Frames.Advance(250, 16);
         Tick();
 
@@ -340,13 +416,16 @@ public sealed class PresenceTests : CompositorTestBase
         Assert.Equal(1, incoming.Opacity);
     }
 
-    [AvaloniaFact]
-    public void ExitGhostStartExceptionDisposesBitmapRemovesHostAndReleasesWait()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    [InlineData(AnimationThread.Compositor)]
+    public void ExitGhostStartExceptionDisposesBitmapRemovesHostAndReleasesWait(AnimationThread thread)
     {
         var badExit = Presto.Build().Property("NoSuchProperty", 1).Duration(100);
         var leaving = new Border { Width = 40, Height = 20, Background = Brushes.Red, HorizontalAlignment = HorizontalAlignment.Left };
         Presence.SetExit(leaving, badExit);
-        var host = new ContentControl { Content = leaving };
+        var host = new ContentControl { Content = leaving, [PrestoAvalonia.ThreadProperty] = thread };
         Presence.SetMode(host, PresenceMode.Wait);
         var (window, _) = Show(host);
         var incoming = new Border { Width = 40, Height = 20, Background = Brushes.Blue };
@@ -354,7 +433,7 @@ public sealed class PresenceTests : CompositorTestBase
         host.Content = incoming;
 
         Assert.Equal(0, incoming.Opacity);
-        var ghost = Assert.IsType<Image>(Assert.Single(((Canvas)Assert.Single(Ghosts(window)).Children[0]).Children));
+        var ghost = Assert.Single(GhostImages(window));
         var bitmap = Assert.IsType<WriteableBitmap>(ghost.Source);
 
         Assert.ThrowsAny<Exception>(() => Dispatcher.UIThread.RunJobs());
@@ -391,9 +470,9 @@ public sealed class PresenceTests : CompositorTestBase
         panel.Children.Remove(good);
         secondPanel.Children.Remove(secondBatchGood);
 
-        var ghosts = Ghosts(window).Select(host => Assert.IsType<Image>(Assert.Single(((Canvas)host.Children[0]).Children))).ToArray();
-        Assert.Equal(3, ghosts.Length);
-        var bitmaps = ghosts.Select(ghost => Assert.IsType<WriteableBitmap>(ghost.Source)).ToArray();
+        var ghosts = GhostImages(window);
+        Assert.Equal(3, ghosts.Count);
+        var bitmaps = ghosts.ConvertAll(ghost => Assert.IsType<WriteableBitmap>(ghost.Source));
 
         Assert.ThrowsAny<Exception>(() => Dispatcher.UIThread.RunJobs());
 
@@ -423,6 +502,34 @@ public sealed class PresenceTests : CompositorTestBase
         Frames.Advance(120, 16);
         Tick();
         Assert.Equal(1, shown.Opacity);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread, false)]
+    [InlineData(AnimationThread.PreferCompositor, false)]
+    [InlineData(AnimationThread.UIThread, true)]
+    [InlineData(AnimationThread.PreferCompositor, true)]
+    public void ClosingTheWindowMidExitOrBeforeItStartsStillDismissesTheGhost(AnimationThread thread, bool beforeItStarts)
+    {
+        var item = Leaving();
+        var (window, panel) = Show(item);
+        PrestoAvalonia.SetThread(panel, thread);
+        panel.Children.Remove(item);
+        var ghost = Assert.Single(GhostImages(window));
+        if (!beforeItStarts)
+        {
+            Tick();
+            Run(3);
+            ExitOf(ghost, thread);
+        }
+
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+        if (beforeItStarts) ExitOf(ghost, AnimationThread.UIThread);
+        Frames.Advance(250, 16);
+
+        Assert.Null(ghost.Source);
+        Assert.Null(FadeOf(ghost));
     }
 
     private static Border Leaving()

@@ -938,19 +938,20 @@ brush property other than `OpacityMask` whose brushes the brush codec decodes, a
 anything and names the first property or setting that fails. [Page transitions](#page-transitions) and a `LottieView`'s [`Playback`](#lottie) default to `PreferCompositor`.
 
 From XAML, `PrestoAvalonia.Thread` picks the thread for the `Animate` triggers (`OnAttached`, `OnTapped`, `OnChanged`,
-`OnCue`) and the `Presence` arrivals (`Initial`, `Enter`, `Arrive`, `Reveal`). It is inherited, so it covers everything
-under the element it is set on, up to a whole `Window`, and it is read each time an animation plays:
+`OnCue`), the `Presence` arrivals (`Initial`, `Enter`, `Arrive`, `Reveal`), `Presence.Exit` with its held hides
+(`Presence.HideMode="Hold"`), and `AnimateExit`. It is inherited, so it covers everything under the element it is set
+on, up to a whole `Window`, and it is read each time an animation plays:
 
 ```xml
 <Border presto:PrestoAvalonia.Thread="PreferCompositor" presto:Animate.OnAttached="{x:Static local:Splash.Pulse}" />
 <ItemsControl presto:PrestoAvalonia.Thread="PreferCompositor" presto:Presence.Arrive="{x:Static local:Cards.Rise}" />
 ```
 
-The pulse keeps moving and entrances keep arriving while the UI thread loads content. The default is `UIThread`. Before
+The pulse keeps moving, and rows keep arriving and leaving, while the UI thread loads content. The default is `UIThread`. Before
 setting it on a whole window, know that on the render thread a control's `Opacity` and transform read their resting
 values while the animation runs, that a `Motion` hover scale on the same element multiplies with a running entrance, and
-that a start with an overshooting ease or `X` and `Y` together costs several times a UI-thread one. Text reveals,
-`Presence.Exit` and `Motion` states stay on the UI thread. What `PreferCompositor` cannot carry plays on the UI thread; a
+that a start with an overshooting ease or `X` and `Y` together costs several times a UI-thread one. Text reveals and
+exits, `Popover` closes and `Motion` states stay on the UI thread. What `PreferCompositor` cannot carry plays on the UI thread; a
 Debug build of the bridge logs why to Avalonia's `Animations` log area, once per builder.
 
 The first compositor animation of a process costs 15 to 25 ms of one-off work on the UI thread. Pay it where nobody is
@@ -1134,7 +1135,9 @@ and clipped as it was. The ghost is an `Image`, so an exit animates the transfor
 element's styles and resources, and a transform the shorthands held moves onto it; content that was animating inside the
 element holds still. The snapshot is taken before the element's own entrance is reverted, so a row removed mid-entrance
 leaves from where it was drawn. An element added back while its ghost is still exiting dismisses the ghost. Code that
-removes a control itself can call `PrestoAvalonia.AnimateExit(control, builder)` first, in the same frame.
+removes a control itself can call `PrestoAvalonia.AnimateExit(control, builder)` first, in the same frame. It plays on the
+control's [`PrestoAvalonia.Thread`](#choosing-the-thread) and returns a `ThreadedAnimation?`, `null` when the control is
+not on screen.
 
 Because a ghost leaves layout at once, an enter normally plays alongside the exit (`Presence.Mode`'s default `Sync`, which
 is why there is no Motion-style `popLayout`). `Presence.Mode="Wait"` on a content host or list plays the exit first, like Motion's

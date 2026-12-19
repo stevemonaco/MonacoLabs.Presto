@@ -21,18 +21,19 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     private readonly Action<Timer>? _onComplete;
     private TaskCompletionSource<CompositorAnimation>? _completion;
     private Action<CompositorAnimation>? _onResolve;
+    private Action? _onEnd;
     private bool _moving;
     private Timer? _finishedWhileMoving;
-    private bool _reverted;
+    private bool _released;
 
     internal CompositorAnimation(object? targets, CompositorAnimationParams parameters)
         : this(Visuals(targets), null, parameters)
     {
     }
 
-    /// <summary>Animates <paramref name="target"/> alone, resolving function values and staggers as member <paramref name="index"/> of <paramref name="allTargets"/>.</summary>
-    internal CompositorAnimation(Visual target, int index, IReadOnlyList<object> allTargets, CompositorAnimationParams parameters)
-        : this([target], [CompositorCompiler.Compile(index, allTargets, parameters)], parameters)
+    /// <summary>Animates <paramref name="target"/> alone, resolving function values and staggers as member <paramref name="index"/> of <paramref name="allTargets"/>, and sharing tracks through <paramref name="tracks"/>.</summary>
+    internal CompositorAnimation(Visual target, int index, IReadOnlyList<object> allTargets, CompositorAnimationParams parameters, AnimationBuilder builder, TrackCache? tracks)
+        : this([target], [CompositorCompiler.Compile(index, allTargets, parameters, tracks, builder)], parameters)
     {
     }
 
@@ -166,6 +167,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     public CompositorAnimation Cancel()
     {
         foreach (var target in _targets) target.Cancel();
+        End();
         return this;
     }
 
@@ -173,13 +175,25 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     public CompositorAnimation Revert()
     {
         foreach (var target in _targets) target.Revert();
-        _reverted = true;
+        _released = true;
+        End();
         return this;
     }
 
     void IRevertible.Revert() => Revert();
 
-    bool IReleasable.IsReleased => _reverted;
+    /// <summary>
+    /// Cancels the animation and counts it as released to its scope, for targets that are gone for good. Unlike
+    /// <see cref="Revert"/> it leaves a completed animation completed, so <see cref="Then"/> still resolves.
+    /// </summary>
+    internal void Discard()
+    {
+        Cancel();
+        foreach (var target in _targets) target.Mirror._released = true;
+        _released = true;
+    }
+
+    bool IReleasable.IsReleased => _released;
 
     /// <summary>Completes when the target that finishes last in the current direction finishes; an already completed animation resolves immediately.</summary>
     /// <inheritdoc cref="Timer.Then" path="/param"/>
@@ -197,6 +211,16 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
 
     /// <inheritdoc cref="Timer.GetAwaiter"/>
     public TaskAwaiter<CompositorAnimation> GetAwaiter() => Then().GetAwaiter();
+
+    /// <summary>
+    /// Runs <paramref name="ended"/> once, after <see cref="CompositorAnimationParams.OnComplete"/> and <see cref="Then"/>, when the
+    /// animation completes, is canceled or reverted, or loses its last track; at once when it already completed.
+    /// </summary>
+    internal void WhenEnded(Action ended)
+    {
+        if (Completed) ended();
+        else _onEnd = ended;
+    }
 
     /// <summary>Where the playback mirror of <paramref name="visual"/> stands, or null when the animation does not drive it.</summary>
     internal CompositorScratch? ScratchOf(Visual visual)
@@ -257,12 +281,19 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         if (!Completed) return;
         _onComplete?.Invoke(mirror);
         var completion = _completion;
-        if (completion == null) return;
         var onResolve = _onResolve;
         _completion = null;
         _onResolve = null;
         onResolve?.Invoke(this);
-        completion.SetResult(this);
+        completion?.SetResult(this);
+        End();
+    }
+
+    private void End()
+    {
+        var onEnd = _onEnd;
+        _onEnd = null;
+        onEnd?.Invoke();
     }
 
     private sealed class TargetAnimation(CompositorAnimation owner, Visual visual, Animation mirror, CompiledTrack[] tracks)
@@ -294,7 +325,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             }
 
             _element = element;
-            owner._reverted = false;
+            owner._released = false;
             // Sampling left the mirror sitting completed at the end of its last iteration, unless playback has since moved it.
             if (!_moved) mirror.Reset();
             CommitAnchor.AtNextCommit(element.Compositor, mirror);
@@ -420,7 +451,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         {
             foreach (var track in tracks)
             {
-                if (track.Kind == CompositorTrackKind.Brush) continue;
+                if (track.Kind == CompositorTrackKind.Brush || Taken(track.Kind)) continue;
                 // The binding is already gone, so the control's own opacity goes back through the composition visual.
                 CompositorTracks.Write(element, track.Kind, track.Kind switch
                 {
@@ -430,7 +461,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
                 });
             }
 
-            if (!_centered) return;
+            if (!_centered || PivotTaken) return;
             element.CenterPoint = s_one;
             element.CenterPoint = default;
         }
@@ -470,8 +501,13 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             {
                 if (track.Kind != CompositorTrackKind.Brush) Release(track.Kind);
             }
-            if (_centered) element.StopAnimation("CenterPoint");
+            if (_centered && !PivotTaken) element.StopAnimation("CenterPoint");
         }
+
+        // Read once this animation's own claims are dropped.
+        private bool Taken(CompositorTrackKind kind) => CompositorRegistry.Holder(visual, kind) != null;
+
+        private bool PivotTaken => Taken(CompositorTrackKind.Scale) || Taken(CompositorTrackKind.RotationAngle);
 
         private void Release(CompositorTrackKind kind, AvaloniaProperty? brush = null)
         {

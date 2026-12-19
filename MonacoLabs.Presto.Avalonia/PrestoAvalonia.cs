@@ -39,22 +39,22 @@ public static class PrestoAvalonia
     public static WhenDetached WhenDetached { get; set; } = WhenDetached.Pause;
 
     /// <summary>
-    /// The thread the <see cref="MonacoLabs.Presto.Animate"/> triggers and <see cref="Presence"/> arrivals of an element and everything under it
-    /// play on, read each time one plays. Defaults to <see cref="AnimationThread.UIThread"/>.
+    /// The thread the <see cref="MonacoLabs.Presto.Animate"/> triggers, <see cref="Presence"/> arrivals and exits, and <see cref="AnimateExit(Control, AnimationBuilder)"/>
+    /// of an element and everything under it play on, read each time one plays. Defaults to <see cref="AnimationThread.UIThread"/>.
     /// </summary>
     /// <remarks>
     /// <see cref="AnimationThread.PreferCompositor"/> plays what the compositor cannot carry on the UI thread, and a Debug build
     /// of the bridge logs why once per builder; <see cref="AnimationThread.Compositor"/> throws
-    /// <see cref="NotSupportedException"/> when it plays. Text reveals, <see cref="Presence.ExitProperty"/> and
-    /// <see cref="Motion"/> states stay on the UI thread.
+    /// <see cref="NotSupportedException"/> when it plays. Split text, <see cref="Popover"/> and <see cref="Motion"/> states
+    /// stay on the UI thread.
     /// </remarks>
     public static readonly AttachedProperty<AnimationThread> ThreadProperty =
         AvaloniaProperty.RegisterAttached<Visual, AnimationThread>("Thread", typeof(PrestoAvalonia), inherits: true);
 
-    /// <summary>Gets the thread the triggers and arrivals of <paramref name="visual"/> play on.</summary>
+    /// <summary>Gets the thread the triggers, arrivals and exits of <paramref name="visual"/> play on.</summary>
     public static AnimationThread GetThread(Visual visual) => visual.GetValue(ThreadProperty);
 
-    /// <summary>Sets the thread the triggers and arrivals of <paramref name="visual"/> and everything under it play on.</summary>
+    /// <summary>Sets the thread the triggers, arrivals and exits of <paramref name="visual"/> and everything under it play on.</summary>
     public static void SetThread(Visual visual, AnimationThread value) => visual.SetValue(ThreadProperty, value);
 
     /// <summary>
@@ -223,11 +223,12 @@ public static class PrestoAvalonia
     internal static CompositorAnimation RunOnCompositor(object? targets, AnimationParams parameters) =>
         AnimateOnCompositor(targets, ForCompositor(parameters));
 
-    /// <summary>Runs <paramref name="parameters"/> on <paramref name="target"/> as member <paramref name="index"/> of <paramref name="allTargets"/>, which function values and staggers resolve against.</summary>
-    internal static CompositorAnimation RunOnCompositor(Visual target, AnimationParams parameters, int index, IReadOnlyList<object> allTargets)
+    /// <summary>Runs <paramref name="parameters"/> on <paramref name="target"/> as member <paramref name="index"/> of <paramref name="allTargets"/>, which function values and staggers resolve against and which share the tracks <paramref name="builder"/> compiles to through <paramref name="tracks"/>.</summary>
+    internal static CompositorAnimation RunOnCompositor(
+        Visual target, AnimationParams parameters, int index, IReadOnlyList<object> allTargets, AnimationBuilder builder, TrackCache? tracks)
     {
         EnsureInitialized();
-        return new CompositorAnimation(target, index, allTargets, ForCompositor(parameters));
+        return new CompositorAnimation(target, index, allTargets, ForCompositor(parameters), builder, tracks);
     }
 
     internal static CompositorAnimationParams ForCompositor(AnimationParams p)
@@ -492,10 +493,10 @@ public static class PrestoAvalonia
     /// <summary>
     /// Plays <paramref name="exit"/> on a ghost of <paramref name="control"/> drawn where the control is now, so code that
     /// removes the control itself can do so in the same frame: <see cref="Presence.ExitProperty"/> for imperative removal.
-    /// The exit starts at once and joins no batch.
+    /// The exit starts at once, on the thread <see cref="ThreadProperty"/> asks for on the control, and joins no batch.
     /// </summary>
-    /// <returns>The ghost's animation, whose completion or cancellation removes the ghost; <c>null</c> when <paramref name="control"/> is not on screen, as when it or an ancestor is hidden or at opacity 0.</returns>
-    public static Animation? AnimateExit(Control control, AnimationBuilder exit)
+    /// <returns>The ghost's animation on the thread it got, whose completion or cancellation removes the ghost; <c>null</c> when <paramref name="control"/> is not on screen, as when it or an ancestor is hidden or at opacity 0.</returns>
+    public static ThreadedAnimation? AnimateExit(Control control, AnimationBuilder exit)
     {
         EnsureInitialized();
         if (control.GetVisualParent() is not { } parent || TopLevel.GetTopLevel(control) is not { } top || !Presence.IsOnScreen(control)) return null;
@@ -503,7 +504,7 @@ public static class PrestoAvalonia
     }
 
     /// <inheritdoc cref="AnimateExit(Control, AnimationBuilder)"/>
-    public static Animation? AnimateExit(Control control, Action<AnimationBuilder> exit) => AnimateExit(control, Presto.Build(exit));
+    public static ThreadedAnimation? AnimateExit(Control control, Action<AnimationBuilder> exit) => AnimateExit(control, Presto.Build(exit));
 
     /// <inheritdoc cref="Presto.Remove"/>
     public static IReadOnlyList<object> Remove(object? targets, Timer? renderable = null, PropertyKey? property = null)

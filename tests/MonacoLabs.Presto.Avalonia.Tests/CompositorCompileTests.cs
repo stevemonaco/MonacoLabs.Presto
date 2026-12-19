@@ -294,6 +294,64 @@ public sealed class CompositorCompileTests : BridgeTestBase
         Assert.Equal(compiled[0].Mirror.Completed, compiled[1].Mirror.Completed);
     }
 
+    [AvaloniaFact]
+    public void APropertyWithItsOwnDelayKeepsItsDistanceFromAStaggeredOne()
+    {
+        object[] targets = [new Border(), new Border(), new Border()];
+        var parameters = new CompositorAnimationParams
+        {
+            ["X"] = new TweenParams { To = 100, Delay = 0, Duration = 1000 }, ["Rotate"] = 90, Duration = 100, Delay = Presto.Stagger(50),
+        };
+
+        var compiled = CompositorCompiler.Compile(targets, parameters);
+
+        for (var i = 0; i < targets.Length; i++)
+            Assert.Equal(CompositorCompiler.Compile(i, targets, parameters).Tracks[1].Values, compiled[i].Tracks[1].Values);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("nothing", true)]
+    [InlineData("delay", true)]
+    [InlineData("seed", false)]
+    [InlineData("builder", false)]
+    [InlineData("value", false)]
+    [InlineData("function value", false)]
+    [InlineData("duration", false)]
+    [InlineData("ease", false)]
+    [InlineData("rate", false)]
+    [InlineData("engine speed", false)]
+    [InlineData("default modifier", false)]
+    [InlineData("reduced form", false)]
+    public void ABatchMemberSharesTracksOnlyWhileItsBuilderValuesAndTimingAgree(string changed, bool shares)
+    {
+        object[] targets = [new Border(), new Border()];
+        var cache = new TrackCache();
+        var builder = Presto.Build().X(100).Y(50).Duration(400).Ease("outBack").Delay(Presto.Stagger(100)).WhenReduced(b => b.X(10));
+        CompiledTrack Member(int index) =>
+            Assert.Single(CompositorCompiler.Compile(index, targets, PrestoAvalonia.ForCompositor(builder.ToParams()), cache, builder).Tracks);
+
+        var first = Member(0);
+        switch (changed)
+        {
+            case "delay": builder.Delay(100); break;
+            case "seed": PrestoAvalonia.Set(targets[1], new() { ["X"] = 20 }); break;
+            case "builder": builder = builder.Clone(); break;
+            case "value": builder.X(200); break;
+            case "function value": builder.X((_, _, _) => 100); break;
+            case "duration": builder.Duration(200); break;
+            case "ease": builder.Ease("inBack"); break;
+            case "rate": builder.PlaybackRate(2); break;
+            case "engine speed": Presto.Engine.Speed = 2; break;
+            case "default modifier": Presto.Defaults.Modifier = Math.Round; break;
+            case "reduced form": Presto.Defaults.ReducedMotion = true; break;
+        }
+        var second = Member(1);
+
+        Assert.Equal(shares, ReferenceEquals(first.Values, second.Values));
+        Assert.Equal(TimeSpan.Zero, first.Delay);
+        Assert.Equal(TimeSpan.FromMilliseconds(changed is "rate" or "engine speed" ? 50 : 100), second.Delay);
+    }
+
     [AvaloniaTheory]
     [InlineData("Width")]
     [InlineData("SkewX")]

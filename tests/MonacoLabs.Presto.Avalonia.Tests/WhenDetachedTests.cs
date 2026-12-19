@@ -329,7 +329,7 @@ public sealed class WhenDetachedTests : BridgeTestBase
         Dispatcher.UIThread.RunJobs();
         Frames.Advance(300, 16);
 
-        Assert.True(ghost.Completed);
+        Assert.True(ghost.UIThread!.Completed);
     }
 
     [AvaloniaFact]

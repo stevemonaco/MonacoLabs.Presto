@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
@@ -204,7 +205,7 @@ public static class Presence
         AvaloniaProperty.RegisterAttached<Control, Waiting?>("Waiting", typeof(Presence));
 
     // Arrivals under one panel in one pass; cleared once the pass has rendered.
-    private static readonly Dictionary<Visual, List<object>> s_batches = [];
+    private static readonly Dictionary<Visual, (List<object> Elements, TrackCache Tracks)> s_batches = [];
 
     // EnterOnShow hosts shown and waiting for the layout pass that reveals their descendants.
     private static readonly HashSet<Control> s_revealing = [];
@@ -499,20 +500,21 @@ public static class Presence
         var key = batchKey ?? control.FindAncestorOfType<Panel>() ?? (Visual?)TopLevel.GetTopLevel(control) ?? control;
         if (!s_batches.TryGetValue(key, out var batch))
         {
-            s_batches[key] = batch = [];
+            s_batches[key] = batch = ([], []);
             // Called from LayoutUpdated, AfterLayout would keep the batch open until the next pass.
-            if (laidOut) Dispatcher.UIThread.Post(() => RemoveBatch(key, batch), DispatcherPriority.Background);
-            else ItemChanges.AfterLayout((Layoutable)key, () => RemoveBatch(key, batch));
+            if (laidOut) Dispatcher.UIThread.Post(() => RemoveBatch(key, batch.Elements), DispatcherPriority.Background);
+            else ItemChanges.AfterLayout((Layoutable)key, () => RemoveBatch(key, batch.Elements));
         }
-        batch.Add(control);
+        var elements = batch.Elements;
+        elements.Add(control);
         return compositor
-            ? PrestoAvalonia.RunOnCompositor(control, carried, batch.Count - 1, batch.ToArray())
-            : new Animation(control, parameters, null, 0, index: batch.Count - 1, allTargets: batch.ToArray()).Init();
+            ? PrestoAvalonia.RunOnCompositor(control, carried, elements.Count - 1, elements.ToArray(), builder, batch.Tracks)
+            : new Animation(control, parameters, null, 0, index: elements.Count - 1, allTargets: elements.ToArray()).Init();
     }
 
-    private static void RemoveBatch(Visual key, List<object> batch)
+    private static void RemoveBatch(Visual key, List<object> elements)
     {
-        if (s_batches.TryGetValue(key, out var current) && ReferenceEquals(current, batch)) s_batches.Remove(key);
+        if (s_batches.TryGetValue(key, out var current) && ReferenceEquals(current.Elements, elements)) s_batches.Remove(key);
     }
 
     /// <summary>Owns an element's lifecycle animations, so a departure snapshots its exit before reverting its entrance.</summary>
@@ -526,8 +528,9 @@ public static class Presence
         private Point? _slot;
         private bool _recording;
         private bool _baseVisible;
-        // The held exit: an Animation of the element, or one of its split pieces.
+        // The held exit: an Animation or CompositorAnimation of the element, or a PieceTargets of its split pieces.
         private IRevertible? _hide;
+        private Timer? _baseWatcher;
         // A show's entrance queued for the end of the turn under a Wait host.
         private AnimationBuilder? _shown;
         private ScrollObserver? _watch;
@@ -770,7 +773,7 @@ public static class Presence
             if (e.Property == Visual.IsVisibleProperty && e.Priority != BindingPriority.Animation) Sync();
         }
 
-        // A hold hides base flips from notifications, so the held exit's OnUpdate calls this each frame.
+        // A hold hides base flips from notifications, so the base watcher calls this each frame.
         private void Sync()
         {
             var visible = BaseVisible(_control);
@@ -784,12 +787,11 @@ public static class Presence
                 return;
             }
             if (GetExit(_control) is not { } exit) return;
-            StandWhereDrawn();
-            // A hide plays only when the element was drawn.
-            if (_control.IsLoaded && _control.Opacity != 0 && _control.GetVisualParent() is { } parent && IsOnScreen(parent)) Hide(exit);
+            // A hide plays only when the element was drawn, which the mirror knows and the control does not during a compositor fade.
+            if (_control.IsLoaded && CompositorScratch.Seed(_control).Opacity != 0 && _control.GetVisualParent() is { } parent && IsOnScreen(parent)) Hide(exit);
         }
 
-        // Exits run on the UI thread, whose snapshot and start values cannot see what the render thread draws.
+        // A ghost's snapshot and a UI-thread exit read the element's own properties, which a compositor arrival never writes.
         private void StandWhereDrawn()
         {
             if (_arrival is CompositorAnimation arrival && arrival.ScratchOf(_control) is { } mirror) _arrival = mirror.HandOver(_control, () => arrival.Revert());
@@ -800,7 +802,10 @@ public static class Presence
             if (_hide is not null)
             {
                 VisibilityHold.Release(_control, this);
-                HideAnimation?.Reverse();
+                // Reversed inside its delay, a timer completes and then plays on over the reverted values.
+                if (_hide is CompositorAnimation { Began: false } || HideAnimation is { Began: false }) EndHide();
+                else if (_hide is CompositorAnimation exit) exit.Reverse();
+                else HideAnimation?.Reverse();
                 return;
             }
             _ghost?.Cancel();
@@ -883,6 +888,7 @@ public static class Presence
             VisibilityHold.Hold(_control, this, true);
             if (GetHideMode(_control) == PresenceHideMode.Ghost)
             {
+                StandWhereDrawn();
                 // Held for the snapshot only, since a hidden element draws nothing.
                 var parent = _control.GetVisualParent()!;
                 if (parent.TranslatePoint(_control.Bounds.Position, TopLevel.GetTopLevel(_control)!) is { } position) _ghost = PlayGhost(parent, position, exit, batched: false);
@@ -893,44 +899,61 @@ public static class Presence
             }
             if (_hide is not null)
             {
-                HideAnimation?.Play();
+                if (_hide is CompositorAnimation held) held.Play();
+                else HideAnimation?.Play();
                 return;
             }
 
             using var origin = PrestoDiagnostics.Origin("Presence");
             PrestoAvalonia.EnsureInitialized();
-            var parameters = exit.Resolve();
-            var updated = parameters.OnUpdate;
-            var completed = parameters.OnComplete;
-            var paused = parameters.OnPause;
-            parameters = parameters with
-            {
-                HostLifetime = WhenDetached.Continue,
-                OnUpdate = timer =>
-                {
-                    updated?.Invoke(timer);
-                    Sync();
-                },
-                OnComplete = timer =>
-                {
-                    completed?.Invoke(timer);
-                    if (timer == HideAnimation) EndHide();
-                },
-                OnPause = timer =>
-                {
-                    paused?.Invoke(timer);
-                    if (timer.Canceled && timer == HideAnimation) EndHide();
-                },
-            };
+            var parameters = exit.Resolve() with { HostLifetime = WhenDetached.Continue };
             // A block still split by its reveal would split its emptied text again.
             if (_arrival is PieceTargets)
             {
                 _arrival.Revert();
                 _arrival = null;
             }
-            _hide = (IRevertible?)PieceTargets.Play(_control, parameters, exit: true) ?? Presto.Animate(_control, parameters);
-            // An instant exit, as PrestoDefaults.ReduceAll makes every one, completes inside Animate.
-            if (HideAnimation is not { Completed: false }) EndHide();
+            try
+            {
+                _hide = PieceTargets.Play(_control, parameters, EndHide) ?? PlayHeld(exit, parameters);
+            }
+            catch
+            {
+                VisibilityHold.Release(_control, this);
+                throw;
+            }
+            (_hide as Animation)?.WhenEnded(EndHide);
+            (_hide as CompositorAnimation)?.WhenEnded(EndHide);
+            // An instant exit on a split, as PrestoDefaults.ReduceAll makes every one, ends before _hide is set.
+            if (_hide is PieceTargets { Animation: not { Completed: false } }) EndHide();
+            if (_hide is not null) WatchBase();
+        }
+
+        private IRevertible PlayHeld(AnimationBuilder exit, AnimationParams parameters)
+        {
+            // As in Arrive, a compositor animation has no lifetime to carry.
+            var carried = parameters with { HostLifetime = null };
+            if (ThreadChoice.IsCompositor(_control, exit, carried, "Presence")) return PrestoAvalonia.RunOnCompositor(_control, carried);
+            StandWhereDrawn();
+            return Presto.Animate(_control, parameters);
+        }
+
+        private void WatchBase()
+        {
+            // Outside the caller's scope, whose revert would stop the watcher under a hold that is still on.
+            var engine = Engine.Current;
+            var scope = engine.CurrentScope;
+            engine.CurrentScope = null;
+            _baseWatcher = Presto.CreateTimer(new TimerParams
+            {
+                OnUpdate = _ =>
+                {
+                    // A re-split replaces the animation within its call, so one still gone was reverted with its scope.
+                    if (_hide is PieceTargets { Animation: null }) EndHide();
+                    else Sync();
+                },
+            });
+            engine.CurrentScope = scope;
         }
 
         private Animation? HideAnimation => _hide as Animation ?? (_hide as PieceTargets)?.Animation;
@@ -939,7 +962,15 @@ public static class Presence
         {
             if (_hide is not { } hide) return;
             _hide = null;
+            _baseWatcher?.Cancel();
+            _baseWatcher = null;
             VisibilityHold.Release(_control, this);
+            if (_baseVisible && hide is CompositorAnimation && _arrival is CompositorAnimation { Completed: true } arrival && arrival.ScratchOf(_control) is { } mirror)
+            {
+                // The exit took the arrival's properties, so reverting it alone would leave the element at its base values.
+                _arrival = mirror.HandOver(_control, () => { hide.Revert(); arrival.Revert(); }, onCompositor: true);
+                return;
+            }
             hide.Revert();
             if (_baseVisible) return;
             _arrival?.Revert();
@@ -1045,11 +1076,11 @@ public static class Presence
 
     /// <summary>
     /// Snapshots <paramref name="element"/> into the overlay of <paramref name="anchor"/>'s window at <paramref name="position"/>
-    /// and plays <paramref name="exit"/> on it at once, in no batch; see <see cref="ExitGhost.Place"/>.
+    /// and plays <paramref name="exit"/> on it at once, in no batch, on <paramref name="thread"/>; see <see cref="ExitGhost.Place"/>.
     /// </summary>
     /// <returns>The exit animation, whose completion or cancellation removes the ghost; null when there is nothing to draw or nowhere to draw it.</returns>
-    internal static Animation? Ghost(Control element, Visual anchor, Point position, AnimationBuilder exit) =>
-        ExitGhost.Place(element, anchor, position, exit, null)?.Start(0, null);
+    internal static ThreadedAnimation? Ghost(Control element, Visual anchor, Point position, AnimationBuilder exit, AnimationThread? thread = null) =>
+        ExitGhost.Place(element, anchor, position, exit, null, thread)?.Start(0, null);
 
     /// <summary>
     /// A ghost standing in the overlay, and the exit that plays on it once started. Departures under one panel in one
@@ -1063,24 +1094,28 @@ public static class Presence
         private readonly OverlayLayer _overlay;
         private readonly Canvas _host;
         private readonly Image[] _ghosts;
+        private readonly AnimationBuilder _exit;
         private readonly AnimationParams _parameters;
         private readonly bool _split;
+        private readonly bool _onCompositor;
         private readonly Action? _onDismissed;
         private readonly Scope? _scope = Engine.Current.CurrentScope;
-        private Animation? _animation;
+        private ThreadedAnimation? _animation;
         private List<ExitGhost>? _batch;
         private Point _at;
         private bool _rightToLeft;
         private int _order;
         private bool _dismissed;
 
-        private ExitGhost(OverlayLayer overlay, Canvas host, Image[] ghosts, AnimationParams parameters, bool split, Action? onDismissed)
+        private ExitGhost(OverlayLayer overlay, Canvas host, Image[] ghosts, AnimationBuilder exit, AnimationParams parameters, bool split, bool onCompositor, Action? onDismissed)
         {
             _overlay = overlay;
             _host = host;
             _ghosts = ghosts;
+            _exit = exit;
             _parameters = parameters;
             _split = split;
+            _onCompositor = onCompositor;
             _onDismissed = onDismissed;
         }
 
@@ -1095,15 +1130,16 @@ public static class Presence
         /// clipped to the boxes of <paramref name="anchor"/> and its ancestors that clip, where it stands until started.
         /// A <see cref="TextBlock"/> with <see cref="TextReveal.PiecesProperty"/> leaves as one ghost per piece, the exit's
         /// targets in reading order, unless <paramref name="exit"/> is a reduced form or there are more than <see cref="PieceGhosts.Max"/>.
+        /// The exit plays on <paramref name="thread"/>, or the one <paramref name="element"/> asks for when null, but always on the UI thread for pieces.
         /// </summary>
         /// <returns>Null when there is nothing to draw or nowhere to draw it.</returns>
-        public static ExitGhost? Place(Control element, Visual anchor, Point position, AnimationBuilder exit, Action? dismissed)
+        public static ExitGhost? Place(Control element, Visual anchor, Point position, AnimationBuilder exit, Action? dismissed, AnimationThread? thread = null)
         {
             var size = element.Bounds.Size;
             if (size.Width <= 0 || size.Height <= 0 || TopLevel.GetTopLevel(anchor) is not { } top || OverlayLayer.GetOverlayLayer(anchor) is not { } overlay) return null;
             if (overlay.TranslatePoint(default, top) is not { } overlayOrigin) return null;
 
-            var parameters = exit.Resolve() with { HostLifetime = WhenDetached.Continue };
+            var parameters = exit.Resolve() with { HostLifetime = null };
             var context = element.DataContext;
             var depth = 0d;
             Control ghost = null!;
@@ -1114,6 +1150,7 @@ public static class Presence
                 Styled(element, anchor, () =>
                 {
                     depth = Parallax.GetDepth(element);
+                    thread ??= PrestoAvalonia.GetThread(element);
                     if (element is TextBlock block && TextReveal.GetPieces(block) is var pieces and not TextPieces.None && !parameters.IsReducedMotion &&
                         PieceGhosts.Snapshot(block, pieces, top.RenderScaling) is { } pieceGhosts)
                     {
@@ -1129,6 +1166,7 @@ public static class Presence
                     image.DataContext = context;
                     image.SetValue(Parallax.GhostDepthProperty, depth);
                 }
+                var onCompositor = !split && ThreadChoice.IsCompositor(thread!.Value, element, ghosts[0], exit, parameters, "Presence");
 
                 // An item container leaves with its item, or is recycled for another, so only what is outside it clips the ghost.
                 var clipping = ItemContainerOf(anchor)?.GetVisualParent() ?? anchor;
@@ -1144,7 +1182,7 @@ public static class Presence
                     if (clipping.TranslatePoint(default, top) is { } at) Place(at);
                 };
                 overlay.Children.Add(host);
-                return new ExitGhost(overlay, host, ghosts, parameters, split, dismissed);
+                return new ExitGhost(overlay, host, ghosts, exit, parameters, split, onCompositor, dismissed);
 
                 void Place(Point at)
                 {
@@ -1187,12 +1225,13 @@ public static class Presence
                 batch.Sort(InPosition);
                 var targets = new object[batch.Count];
                 for (var i = 0; i < batch.Count; i++) targets[i] = batch[i]._ghosts[0];
+                var tracks = batch.Count > 1 ? new TrackCache() : null;
                 for (var i = 0; i < batch.Count; i++)
                 {
                     batch[i]._batch = null;
                     try
                     {
-                        batch[i].Start(i, targets);
+                        batch[i].Start(i, targets, tracks);
                     }
                     catch (Exception ex)
                     {
@@ -1210,8 +1249,8 @@ public static class Presence
             return a._order.CompareTo(b._order);
         }
 
-        /// <summary>Starts the exit as member <paramref name="index"/> of <paramref name="allTargets"/>, or of its own ghosts when null.</summary>
-        public Animation Start(int index, IReadOnlyList<object>? allTargets)
+        /// <summary>Starts the exit as member <paramref name="index"/> of <paramref name="allTargets"/>, or of its own ghosts when null, sharing compiled tracks through <paramref name="tracks"/>.</summary>
+        public ThreadedAnimation Start(int index, IReadOnlyList<object>? allTargets, TrackCache? tracks = null)
         {
             PrestoAvalonia.EnsureInitialized();
             using var origin = PrestoDiagnostics.Origin("Presence");
@@ -1219,10 +1258,13 @@ public static class Presence
             var engine = Engine.Current;
             var scope = engine.CurrentScope;
             engine.CurrentScope = _scope;
-            Animation animation;
+            ThreadedAnimation animation;
             try
             {
-                animation = _animation = (Animation)new Animation(_ghosts, _parameters, null, 0, index: index, allTargets: allTargets).Init();
+                // Outside the tree, as when its window has closed, a compositor animation would wait for an attach that never comes.
+                animation = _animation = _onCompositor && ElementComposition.GetElementVisual(_ghosts[0]) is not null
+                    ? new ThreadedAnimation(null, PrestoAvalonia.RunOnCompositor(_ghosts[0], _parameters, index, allTargets ?? _ghosts, _exit, tracks))
+                    : new ThreadedAnimation((Animation)new Animation(_ghosts, _parameters with { HostLifetime = WhenDetached.Continue }, null, 0, index: index, allTargets: allTargets).Init(), null);
             }
             catch
             {
@@ -1231,20 +1273,8 @@ public static class Presence
                 throw;
             }
             engine.CurrentScope = scope;
-            var completed = animation.OnComplete;
-            var paused = animation.OnPause;
-            animation.OnComplete = timer =>
-            {
-                completed?.Invoke(timer);
-                Dismiss();
-            };
-            animation.OnPause = timer =>
-            {
-                paused?.Invoke(timer);
-                if (timer.Canceled) Dismiss();
-            };
-            // An instant exit, as PrestoDefaults.ReduceAll makes every one, completes inside Init.
-            if (animation.Completed) Dismiss();
+            animation.UIThread?.WhenEnded(Dismiss);
+            animation.Compositor?.WhenEnded(Dismiss);
             return animation;
         }
 
@@ -1263,7 +1293,8 @@ public static class Presence
 
         private void Dismiss()
         {
-            if (_animation is not null) _animation._released = true;
+            _animation?.UIThread?._released = true;
+            _animation?.Compositor?.Discard();
             if (_dismissed) return;
             _dismissed = true;
             _overlay.Children.Remove(_host);

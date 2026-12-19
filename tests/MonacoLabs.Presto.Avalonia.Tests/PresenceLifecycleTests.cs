@@ -781,21 +781,30 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
         Assert.True(CountPixels(panel, slot, Colors.White) > 0, "the ghost is not drawn where the row was");
     }
 
-    [AvaloniaFact]
-    public void AnElementAddedBackWhileItsGhostExitsDismissesTheGhostAndEnters()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AnElementAddedBackWhileItsGhostExitsDismissesTheGhostAndEnters(AnimationThread thread)
     {
         var panel = Show();
+        PrestoAvalonia.SetThread(panel, thread);
         var row = Arriving(enter: FadeIn, exit: FadeOut);
         row.Background = Brushes.Red;
         panel.Children.Add(row);
+        Tick();
         Frames.Advance(250, 16);
 
         panel.Children.Remove(row);
+        Tick();
         Frames.Advance(50, 16);
+        var ghost = Assert.Single(GhostImages(panel));
+        ExitOf(ghost, thread);
         panel.Children.Add(row);
 
         Assert.DoesNotContain(OverlayLayer.GetOverlayLayer(panel)!.Children, child => child is Canvas);
-        Assert.Equal(0, row.Opacity);
+        Assert.Null(ghost.Source);
+        Assert.Null(FadeOf(ghost));
+        Assert.Equal(0, OpacityOf(row));
     }
 
     [AvaloniaFact]
@@ -900,7 +909,7 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
             panel.Children.Remove(gone);
             Tick();
 
-            Assert.Equal(3, created.Count);
+            Assert.Equal(3, created.OfType<Animation>().Count());
             Assert.All(created, timer => Assert.Equal("Presence", timer.Origin));
         }
         finally

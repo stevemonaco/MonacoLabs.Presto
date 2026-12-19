@@ -43,6 +43,71 @@ public sealed class CompositorRegistryTests : CompositorTestBase
         Assert.Equal(0d, X(bar));
     }
 
+    [AvaloniaTheory]
+    [InlineData("complete")]
+    [InlineData("cancel")]
+    [InlineData("revert")]
+    [InlineData("takeover")]
+    [InlineData("remove")]
+    public async Task TheEndCallbackRunsOnceAfterOnCompleteHoweverTheAnimationEnds(string how)
+    {
+        var bar = ShowBar();
+        var log = new List<string>();
+        var animation = bar.AnimateOnCompositor(new() { ["X"] = 40, ["Background"] = "#0000ff", Duration = 200, Ease = "linear", OnComplete = _ => log.Add("complete") });
+        var then = animation.Then();
+        animation.WhenEnded(() =>
+        {
+            log.Add("end");
+            animation.Revert();
+        });
+        Frames.Advance(50);
+        Assert.Empty(log);
+
+        switch (how)
+        {
+            case "complete": break;
+            case "cancel": _ = animation.Cancel(); break;
+            case "revert": _ = animation.Revert(); break;
+            case "takeover":
+                _ = bar.AnimateOnCompositor(new() { ["X"] = 0, Duration = 200 });
+                Assert.Empty(log);
+                _ = bar.AnimateOnCompositor(new() { ["Background"] = "#00ff00", Duration = 200 });
+                break;
+            default: Presto.Remove(bar); break;
+        }
+        Frames.Advance(200);
+        _ = animation.Cancel();
+
+        Assert.Equal(how == "complete" ? ["complete", "end"] : ["end"], log);
+        Assert.Equal(how == "complete", then.IsCompleted);
+        if (how == "complete") Assert.Same(animation, await then);
+    }
+
+    [AvaloniaFact]
+    public void TheEndCallbackOfAnAnimationThatCompletedInsideItsCreationRunsAtOnce()
+    {
+        Presto.Defaults.ReduceAll = true;
+        var ended = 0;
+
+        ShowBar().AnimateOnCompositor(new() { ["X"] = 40, Duration = 200 }).WhenEnded(() => ended++);
+
+        Assert.Equal(1, ended);
+    }
+
+    [AvaloniaFact]
+    public void RevertingAnAnimationLeavesThePropertiesAnotherHasTakenOver()
+    {
+        var bar = ShowBar();
+        var first = bar.AnimateOnCompositor(new() { ["X"] = 10, ["Scale"] = 1.5, Duration = 2000, Ease = "linear" });
+        Frames.Advance(50);
+        _ = bar.AnimateOnCompositor(new() { ["X"] = 20, ["Scale"] = 0.5, Duration = 200, Ease = "linear" });
+        Tick();
+
+        first.Revert();
+
+        Assert.True(Pump(() => Extent(bar, Colors.Red) == new Rect(60, 45, 20, 10)), "the revert stopped the animation that took the properties over");
+    }
+
     [AvaloniaFact]
     public void AnimationsOnDifferentPropertiesOfOneControlCoexist()
     {

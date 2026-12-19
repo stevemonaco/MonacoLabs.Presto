@@ -5,7 +5,7 @@ using Avalonia.Logging;
 
 namespace MonacoLabs.Presto;
 
-/// <summary>Reads <see cref="PrestoAvalonia.ThreadProperty"/> for a trigger or arrival about to play.</summary>
+/// <summary>Reads <see cref="PrestoAvalonia.ThreadProperty"/> for a trigger, arrival or exit about to play.</summary>
 internal static class ThreadChoice
 {
     private static readonly ConditionalWeakTable<AnimationBuilder, HashSet<string>> s_noted = new();
@@ -14,12 +14,15 @@ internal static class ThreadChoice
     /// Whether <paramref name="target"/> asks for the render thread and, under <see cref="AnimationThread.PreferCompositor"/>,
     /// the compositor carries <paramref name="parameters"/>, which <paramref name="builder"/> resolved to.
     /// </summary>
-    public static bool IsCompositor(Visual target, AnimationBuilder builder, AnimationParams parameters, string origin)
+    public static bool IsCompositor(Visual target, AnimationBuilder builder, AnimationParams parameters, string origin) =>
+        IsCompositor(PrestoAvalonia.GetThread(target), target, target, builder, parameters, origin);
+
+    /// <summary>The same for an exit on <paramref name="ghost"/>, with the <paramref name="thread"/> read from <paramref name="element"/> as it left, which the fallback note names.</summary>
+    public static bool IsCompositor(AnimationThread thread, Visual element, Visual ghost, AnimationBuilder builder, AnimationParams parameters, string origin)
     {
-        var thread = PrestoAvalonia.GetThread(target);
         if (thread != AnimationThread.PreferCompositor) return thread == AnimationThread.Compositor;
-        if (PrestoAvalonia.FallbackReason(target, parameters) is not { } reason) return true;
-        NoteFallback(target, builder, origin, reason);
+        if (PrestoAvalonia.FallbackReason(ghost, parameters) is not { } reason) return true;
+        NoteFallback(element, builder, origin, reason);
         return false;
     }
 

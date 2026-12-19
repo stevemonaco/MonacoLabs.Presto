@@ -68,7 +68,7 @@ A batch knows its members up front, so a stagger from the last row works from co
 7. **Gallery.** The Popups page's menu and the Lifecycle page's host card get the switch, with the order picker.
 8. **Docs.** `PublicAPI.Unshipped.txt`, the guide's Presence section beside `EnterOnShow`, CHANGELOG.
 
-If `compositor-exits.md` lands first, the content exits take the host's thread through its end callback. If not, they run on the UI thread like every held exit.
+Held exits follow `PrestoAvalonia.Thread` (BRIDGE-PRESENCE-062), so the content exits take the host's thread and end through the same end callback (BRIDGE-PRESENCE-EXIT, "One end callback ends an exit").
 
 ## Open questions
 

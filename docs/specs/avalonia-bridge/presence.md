@@ -109,16 +109,20 @@ depends:
 - **BRIDGE-PRESENCE-019** — Every animation `Presence` creates shall carry the diagnostics origin `"Presence"` and initialize the bridge first.
   - Tests: `PresenceLifecycleTests.EveryPresenceAnimationCarriesThePresenceOrigin`
 
-### The thread of an arrival
+### The thread of an arrival or held hide
 
-- **BRIDGE-PRESENCE-062** — An arrival (`Initial`, `Enter`, `Arrive` or `Reveal`) shall play on the thread `PrestoAvalonia.Thread` (BRIDGE-THREAD-073) asks for on the element, with its batch index and targets, so a stagger resolves as on the UI thread; a text reveal (BRIDGE-PRESENCE-018) shall play on the UI thread whatever the thread.
-  - Tests: `PresenceThreadTests.AnArrivalPlaysOnTheThreadItsElementAsksFor`, `PresenceThreadTests.AListStaggersByArrivalOrderOnEitherThread`, `PresenceThreadTests.AScrollRevealFadesInOnTheRenderThread`, `PresenceThreadTests.AnEntranceHeldByWaitFadesInOnceReleased`, `PresenceThreadTests.ATextRevealArrivalStaysOnTheUIThread`
+- **BRIDGE-PRESENCE-062** — An arrival (`Initial`, `Enter`, `Arrive` or `Reveal`) shall play on the thread `PrestoAvalonia.Thread` (BRIDGE-THREAD-073) asks for on the element, with its batch index and targets, so a stagger resolves as on the UI thread. An exit held by `HideMode.Hold` (BRIDGE-PRESENCE-036) shall play on that thread too. A text reveal (BRIDGE-PRESENCE-018) or a held exit on split text (BRIDGE-PRESENCE-043) shall play on the UI thread whatever the thread, which is no fallback.
+  - Tests: `PresenceThreadTests.AnArrivalPlaysOnTheThreadItsElementAsksFor`, `PresenceThreadTests.AListStaggersByArrivalOrderOnEitherThread`, `PresenceThreadTests.AScrollRevealFadesInOnTheRenderThread`, `PresenceThreadTests.AnEntranceHeldByWaitFadesInOnceReleased`, `PresenceThreadTests.ATextRevealArrivalStaysOnTheUIThread`, `PresenceVisibilityTests.ABoundHidePlaysTheExitOnTheLiveElementInItsSlotAndThenHides`, `PresenceThreadTests.AHeldTextExitStaysOnTheUIThread`
 - **BRIDGE-PRESENCE-063** — A compositor arrival shall be reverted by a departure and by a replay, and canceled by `Presto.Remove`, as a UI-thread one is.
   - Tests: `PresenceThreadTests.LeavingOrReplayingRevertsTheArrivalAndRemoveCancelsIt`
-- **BRIDGE-PRESENCE-064** — When an exit takes over an element with a compositor arrival, running or completed, the element shall first stand where the arrival drew it, so the exit starts from there.
-  - Tests: `PresenceThreadTests.AHeldExitStartsWhereTheArrivalWasDrawn`, `PresenceThreadTests.AnExitAfterACompletedArrivalStartsFromWhereItEnded`, `PresenceThreadTests.AGhostIsDrawnWhereTheArrivalWasDrawn`
-- **BRIDGE-PRESENCE-065** — In a Debug build, an arrival that `PreferCompositor` plays on the UI thread shall log the BRIDGE-ATTACH-051 warning with the origin `Presence`.
-  - Tests: `PresenceThreadTests.AnArrivalTheCompositorCannotCarryFallsBackAndIsNotedAsPresence`
+- **BRIDGE-PRESENCE-064** — When an exit takes over an element with a compositor arrival, running or completed, the exit shall start where the arrival drew it. When the exit plays on the UI thread or on a ghost, the element itself shall first stand there; a compositor exit shall take the properties it animates over from the arrival (BRIDGE-THREAD-046), which keeps the rest until the element hides.
+  - Tests: `PresenceThreadTests.AHeldExitStartsWhereTheArrivalWasDrawn`, `PresenceThreadTests.AnExitAfterACompletedArrivalStartsFromWhereItEnded`, `PresenceThreadTests.AnExitOfSomePropertiesLeavesTheRestToTheArrivalUntilTheElementHides`, `PresenceThreadTests.AGhostIsDrawnWhereTheArrivalWasDrawn`
+- **BRIDGE-PRESENCE-065** — In a Debug build, an arrival, held hide or ghost's exit that `PreferCompositor` plays on the UI thread shall log the BRIDGE-ATTACH-051 warning with the origin `Presence`.
+  - Tests: `PresenceThreadTests.AnArrivalTheCompositorCannotCarryFallsBackAndIsNotedAsPresence`, `PresenceThreadTests.AnExitTheCompositorCannotCarryFallsBackAndIsNotedForItsElement`
+- **BRIDGE-PRESENCE-068** — When a compositor exit over a completed compositor arrival is played back (BRIDGE-PRESENCE-039), the element shall rest on the compositor where the arrival had ended, even away from its base values, with no frame drawn elsewhere, and a later hide shall start there.
+  - Tests: `PresenceThreadTests.AHideShownAgainRestsWhereTheArrivalEndedAndCanBeHiddenAgain`
+- **BRIDGE-PRESENCE-069** — When creating a held exit throws, as `AnimationThread.Compositor` does for one the compositor cannot carry, the element shall hide with no visibility hold and no base watcher left.
+  - Tests: `PresenceThreadTests.AStrictThreadThrowsForAHeldExitTheCompositorCannotCarryAndHoldsNothing`
 
 ### Batches and order staggers
 
@@ -164,15 +168,19 @@ depends:
   - Tests: `PresenceVisibilityTests.AnimationPriorityVisibilityHoldsPlayNothing`
 - **BRIDGE-PRESENCE-034** — When an attached element is shown, `Presence` shall play `Initial ?? Arrive` while its view is still loading and `Enter ?? Arrive` otherwise, after reverting its previous arrival.
   - Tests: `PresenceVisibilityTests.HiddenAtLoadAndShownLaterEnters`
-- **BRIDGE-PRESENCE-035** — When an attached element is hidden and has an `Exit`, is loaded, has a non-zero own opacity and its parent chain is effectively visible with no ancestor at opacity 0, `Presence` shall play the exit as `HideMode` says; otherwise it shall hide at once with no exit.
-  - Tests: `PresenceVisibilityTests.AnElementNotDrawnHidesAtOnceWithoutItsExit`, `PresenceVisibilityTests.AnElementWithoutBuildersHidesAtOnce`
-- **BRIDGE-PRESENCE-036** — Under `HideMode.Hold` (the default), the hide shall hold `IsVisible` true at `Animation` priority while the exit plays on the live element in its layout slot, and when the exit ends shall release the hold and revert the exit, so the element hides at its base values.
-  - Tests: `PresenceVisibilityTests.ABoundHidePlaysTheExitOnTheLiveElementInItsSlotAndThenHides`, `VisibilityPageTests.TheBoundToggleHidesTheCardOnlyOnceItsExitHasPlayed`
+- **BRIDGE-PRESENCE-035** — When an attached element is hidden and has an `Exit`, is loaded, has a non-zero own opacity (a compositor animation's, while one drives it) and its parent chain is effectively visible with no ancestor at opacity 0, `Presence` shall play the exit as `HideMode` says; otherwise it shall hide at once with no exit.
+  - Tests: `PresenceVisibilityTests.AnElementNotDrawnHidesAtOnceWithoutItsExit`, `PresenceVisibilityTests.AnElementWithoutBuildersHidesAtOnce`, `PresenceThreadTests.AnElementItsArrivalStillDrawsAtOpacityZeroHidesAtOnce`
+- **BRIDGE-PRESENCE-036** — Under `HideMode.Hold` (the default), the hide shall hold `IsVisible` true at `Animation` priority while the exit plays on the live element in its layout slot, and when the exit ends shall release the hold and revert the exit in one commit, so the element hides at its base values and no frame shows it at rest.
+  - Tests: `PresenceVisibilityTests.ABoundHidePlaysTheExitOnTheLiveElementInItsSlotAndThenHides`, `PresenceThreadTests.NoFrameShowsTheElementAtRestWhenItsHeldExitEnds`, `VisibilityPageTests.TheBoundToggleHidesTheCardOnlyOnceItsExitHasPlayed`
 - **BRIDGE-PRESENCE-037** — When a held exit ends, layout shall close the slot, which `Animate.ItemLayout` or `Animate.ContentSize` can ease (BRIDGE-DECLLAYOUT).
   - Tests: `PresenceVisibilityTests.ItemLayoutClosesTheSlotOnceTheHeldExitEnds`
-- **BRIDGE-PRESENCE-038** — While a held exit plays, `Presence` shall read the base `IsVisible` on every frame of the exit, since the hold hides base changes from notifications.
-  - Tests: `PresenceVisibilityTests.ShownAgainMidExitPlaysBackFromWhereItStands`
-- **BRIDGE-PRESENCE-039** — When an element is shown again mid held exit, `Presence` shall release the hold and play the exit back from where it stands (`Reverse`) instead of its entrance; hidden again mid-way, it shall play the exit forward.
+- **BRIDGE-PRESENCE-038** — While a held exit plays, `Presence` shall read the base `IsVisible` on every engine frame, since the hold hides base changes from notifications.
+  - Tests: `PresenceVisibilityTests.ShownAgainMidExitPlaysBackFromWhereItStands`, `PresenceVisibilityTests.ABaseChangeUnderTheHoldIsNoticedWithinAFrameEvenBeforeADelayedExitBegins`
+- **BRIDGE-PRESENCE-066** — When a hold ends by any route (completion, a playback after a re-show, a cancel, a scope revert, a detach, cleared builders), the per-frame read shall stop with it, so the engine can idle.
+  - Tests: `PresenceVisibilityTests.TheBaseWatcherStopsWithTheHoldSoTheEngineIdles`, `PresenceVisibilityTests.RevertingTheScopeOfAHideReleasesTheHoldAndStopsTheWatcher`
+- **BRIDGE-PRESENCE-067** — When an element is shown again before its held exit has begun (inside its delay), `Presence` shall end the hold and revert the exit at once.
+  - Tests: `PresenceVisibilityTests.ABaseChangeUnderTheHoldIsNoticedWithinAFrameEvenBeforeADelayedExitBegins`
+- **BRIDGE-PRESENCE-039** — When an element is shown again mid held exit, `Presence` shall release the hold and play the exit back from where it stands (`Reverse`) instead of its entrance; hidden again mid-way, it shall play the exit forward. Both shall keep the exit's thread.
   - Tests: `PresenceVisibilityTests.ShownAgainMidExitPlaysBackFromWhereItStands`, `PresenceTextExitTests.ShownAgainMidHeldHideThePieceExitPlaysBack`
 - **BRIDGE-PRESENCE-040** — Under `HideMode.Ghost`, the hide shall let layout close the slot at once and play the exit on a ghost (BRIDGE-PRESENCE-EXIT) snapshotted under a momentary visibility hold, then revert the arrival.
   - Tests: `PresenceVisibilityTests.GhostModeClosesTheSlotAtOnceWhileAGhostExits`, `VisibilityPageTests.TheGhostCardLeavesTheLayoutAtOnce`, `PresenceTextExitTests.AGhostHideCollapsesAtOnceAndGhostsPerPieceInOneHost`
@@ -180,8 +188,8 @@ depends:
   - Tests: `PresenceVisibilityTests.GhostModeShownAgainMidExitDismissesTheGhostAndEnters`
 - **BRIDGE-PRESENCE-042** — When an element detaches mid held exit, `Presence` shall release the hold, cancel and revert the exit, and play no departure exit, since its base is hidden.
   - Tests: `PresenceVisibilityTests.DetachingMidHoldReleasesTheHoldAndCancelsTheExit`, `PresenceTextExitTests.DetachingMidHeldHideReleasesTheHoldAndRevertsTheSplit`
-- **BRIDGE-PRESENCE-043** — When a split `TextBlock` is hidden under `Hold`, the exit shall play on its live pieces with no ghost and the block shall be whole again once hidden; its reduced form plays on the unsplit block.
-  - Tests: `PresenceTextExitTests.AHeldHidePlaysOnTheLiveCharsAndHidesWholeOnceItEnds`, `PresenceTextExitTests.AReducedHeldHidePlaysOnTheUnsplitBlock`
+- **BRIDGE-PRESENCE-043** — When a split `TextBlock` is hidden under `Hold`, the exit shall play on its live pieces with no ghost and the block shall be whole again once hidden; its reduced form plays on the unsplit block. A re-split mid-exit shall carry the exit on over the new pieces without ending the hide.
+  - Tests: `PresenceTextExitTests.AHeldHidePlaysOnTheLiveCharsAndHidesWholeOnceItEnds`, `PresenceTextExitTests.AReducedHeldHidePlaysOnTheUnsplitBlock`, `PresenceVisibilityTests.AReSplitKeepsTheHideHeldUntilItsNewPiecesHaveLeft`
 - **BRIDGE-PRESENCE-044** — When an exit completes inside its creation, as under `ReduceAll`, the hide shall end in the same call, and a show shall land at once.
   - Tests: `PresenceVisibilityTests.UnderReduceAllAHideAndAShowAreInstant`, `PresenceTextExitTests.UnderReduceAllAHideIsInstantAndLeavesNoSplit`, `PresenceModeTests.UnderReduceAllAShowUnderAWaitHostLandsInTheSameCall`
 - **BRIDGE-PRESENCE-056** (inherited) — When the element's base `IsVisible` changes while it is detached, `Presence` shall record the new value and play nothing.
@@ -227,12 +235,15 @@ depends:
 - A list is watched from the first lifecycle arrival in it with a `DataContext`; until the first layout pass after that ends, its rows are classified by the general walk (BRIDGE-PRESENCE-006/007).
 - An item container with lifecycle builders of its own (a `TreeViewItem` styled with `Presence.Exit`) is classified by its list like row content, top-level containers included.
 - A host whose nearest `Mode` setter is `Sync` shadows a `Wait` further up.
+- When a compositor exit animates a transform that a UI-thread arrival (one the compositor could not carry) is still moving, or has left away from its base value, the two offsets add (BRIDGE-THREAD, Edge cases).
+- A held exit over a running arrival, once played back, leaves the properties both animate at their base values, on either thread. Over a completed arrival the UI thread does the same, and only the compositor keeps the arrival's end values (BRIDGE-PRESENCE-068).
+- A template that creates a builder per item, as a recipe markup extension (`{presto:Lift}`) set directly on an element inside a `DataTemplate` does, gives each member of a batch its own, so none share compiled tracks (BRIDGE-THREAD-079); a builder resource, or a style setter, is one instance for every row. A `WhenReduced` form is built again for each play, so its members share only bare values, not a `from`, keyframes or per-property settings.
 - An element hidden by its parent (not its own `IsVisible`) plays nothing; only `EnterOnShow` on the parent replays it.
 
 ## Threading and lifetime
 
 - UI thread only. Batches, pending `EnterOnShow` hosts and pending scroll crossings are static, process-wide collections keyed by visual; each is cleared after the pass or frame that filled it, and a pending arrival batch host is also removed synchronously if it detaches before layout runs.
-- The tracker lives in a private attached property and holds the control's events; it is released when every builder is cleared, or on a detach that leaves no builder. Arrivals and held hides use `WhenDetached.Continue`; `Presence` reverts them itself.
+- The tracker lives in a private attached property and holds the control's events; it is released when every builder is cleared, or on a detach that leaves no builder. UI-thread arrivals and held hides use `WhenDetached.Continue`, and compositor ones carry no lifetime, since their mirror animates a scratch object; `Presence` reverts them itself.
 - Per-list state (`ItemChanges`) is kept in a `ConditionalWeakTable`, so a collected list takes it along.
 
 ## Reduced motion
@@ -241,7 +252,7 @@ depends:
 
 ## Allocation
 
-- Not on the tick path, except a held exit's per-frame base-visibility read (`OnUpdate`), which allocates nothing. Each arrival allocates its params, animation and a copy of its batch's targets.
+- Not on the tick path, except a held exit's per-frame base-visibility read, which allocates nothing (`PresenceVisibilityTests.TheBaseWatcherAllocatesNothingPerFrame`); each held hide allocates one timer for it. Each arrival allocates its params, animation and a copy of its batch's targets.
 
 ## Provenance
 
@@ -267,14 +278,17 @@ depends:
 - **An element's own `IsVisible` flip is a lifecycle moment, played on the live element.** A show plays its arrival and a hide its `Exit`. Reason: most apps and Fluent templates show and hide through `IsVisible`, and a fade-out otherwise needed a `Motion` state plus code.
 - **`HideMode` defaults to `Hold`.** The exit plays on the live element under a `VisibilityHold` taken in the `IsVisible` notification, keeping its slot; `Ghost` (layout collapses at once, the snapshot taken under a momentary hold) is opt-in and the one exception to "an element leaving invisible is never ghosted". Reason: the spike found the live path workable, and a snapshot of an invisible element draws nothing. Rejected: `Ghost` as the default.
 - **Base flips are told from Presto's writes by base value plus priority.** The tracker records `GetBaseValue(IsVisible)`, skips changes at `Animation` priority, acts only when the base differs, and re-reads the base each frame while holding its own exit. Reason: neither test works alone (a hold's release carries the uncovered value's priority, and a hold pushed inside a template-priority flip still reads the old base), and nothing reports a base change under a hold.
+- **The base watcher is an engine timer, one per held hide.** It is created with the hold, outside the caller's scope, and canceled when the hold ends; it runs on while the exit plays backwards. Reason: nothing reports a base change under a hold, so something must poll, and the exit's own `OnUpdate` is silent through its delay and has no compositor counterpart; a second hide has to be noticed during the playback; registered with the caller's scope, a revert would stop it. A UI thread too busy to poll is also too busy to have shown the element again. Rejected: a dispatcher timer like `Popover`'s, which would notice a re-show up to 30 ms late in the middle of a fade.
 - **Ancestor reveal is opt-in `EnterOnShow`.** A shown host replays its effectively visible descendants' `Enter ?? Arrive` as one batch in visual-tree order, laid out; a nested host shown in the same pass joins the outer batch, and hiding plays only the host's `Exit`. Reason: expanding a deep subtree should not replay everything by default, one batch in tree order keeps order staggers working, and joining avoids a double replay.
 - **Shown again mid-exit plays the exit back.** Under `Hold` the held exit reverses from where it stands (hidden again, it plays forward); under `Ghost` the ghost is dismissed and `Enter` plays; a held hide starts no `Wait`. Reason: an entrance with a `from` would snap and a from-less one would land on the mid-exit value, while reversing lands on the exit's start.
 - **No `AutoAlpha` shorthand; `VisibilityHold` stays.** A GSAP-style `AutoAlpha` was built and removed, and the internal owner-keyed hold backs the held hide. Reason: `IsVisible = false` takes the element out of layout, unlike CSS `visibility: hidden`, so a fade ending hidden jumps; `HideMode.Hold` covers the need. Rejected: `AutoAlpha`.
 - **A builder change restarts a running arrival.** Changing or clearing `Initial`, `Enter`, `Arrive` or `Reveal` while the element stays tracked reverts a running arrival and replays its moment from the builders now set; a finished arrival is left alone, and `Exit` or `EnterOnShow` changes restart nothing. Reason: a replaced surface follows its latest input; before, only clearing every builder reverted the arrival, so a cleared or swapped `Enter` kept playing the old one.
-- **Arrivals take `PrestoAvalonia.Thread`; exits stay on the UI thread.** Reason: an entrance is what stalls while content loads on the UI thread. A held exit polls the base `IsVisible` through its `OnUpdate` and ends on a cancel through `OnPause`, neither of which the compositor carries, and a ghost's exit ends on a cancel the same way. Rejected: moving exits in the same change, which needs that bookkeeping off the callbacks first.
-- **Each compositor arrival is its own animation, with its batch index.** Reason: each tracker keeps one handle to revert, and staggers resolve exactly as on the UI thread. Cost: a batch's targets do not share sampled tracks (BRIDGE-THREAD-025). Rejected: collecting a batch and starting one animation once layout finishes, which delays every arrival by a pass and reverts a whole batch when one element leaves.
+- **Arrivals and exits take `PrestoAvalonia.Thread`.** Held hides are covered here, ghosts by BRIDGE-PRESENCE-EXIT-050. Reason: an entrance stalls while content loads on the UI thread, and an exit while the view replacing it is built. The compositor carries neither `OnUpdate` nor `OnPause`, so a hide tracks the base `IsVisible` through the base watcher and its end through the end callback (BRIDGE-PRESENCE-EXIT). Split text stays on the UI thread in both directions: it has up to hundreds of pieces, and its recipes blur and mask.
+- **A hide that is shown again reverses on its own thread.** `CompositorAnimation.Reverse` recompiles from the mirror, so BRIDGE-PRESENCE-039 reads the same on both threads.
+- **A played-back compositor exit leaves the arrival's end values on the compositor.** The exit took the composition properties, so reverting it writes identity; the arrival's mirror then stands the element where it ended through an instant compositor animation, in the same commit. Reason: a completed arrival rests there. Rejected: standing the element's own properties there, as a UI-thread exit needs, since the render transform and the next compositor exit's translation would add up.
+- **Each compositor arrival is its own animation, with its batch index.** Reason: each tracker keeps one handle to revert, and staggers resolve exactly as on the UI thread. The batch's arrivals share compiled tracks (BRIDGE-THREAD-079), so what is left per arrival is its mirror and its key frame animations. Rejected: collecting a batch and starting one animation once layout finishes, which delays every arrival by a pass and reverts a whole batch when one element leaves.
 - **A compositor arrival carries no `WhenDetached`.** Reason: its mirror targets a scratch object, so a detach never pauses it, which is what `Continue` asks for on the UI thread; a set `WhenDetached` would make every arrival fall back.
-- **An exit takes over from the arrival's mirror; a replay does not.** Before an exit the element's own properties are set to the mirror's values and the arrival is reverted, in one commit, as `PrestoPageTransition` does between threads. Reason: the snapshot and the exit's start values are read from the element, which the render thread never writes. A replay reverts the arrival first on the UI thread too, so it starts from the element's base on both.
+- **An exit takes over from the arrival's mirror; a replay does not.** Before a UI-thread exit or a ghost's snapshot, the element's own properties are set to the mirror's values and the arrival is reverted, in one commit, as `PrestoPageTransition` does between threads. Reason: the snapshot and the exit's start values are read from the element, which the render thread never writes. A compositor exit needs none of it: it seeds from the mirror and takes the properties over in the registry (BRIDGE-THREAD-046). A replay reverts the arrival first on the UI thread too, so it starts from the element's base on both.
 - **Features that manage their own lifetimes pass `WhenDetached.Continue`.** See BRIDGE-HELPERS.
 - **A stagger rebuilds when the target count changes.** See CORE-STAGGER.
 - **Exits play on a ghost.** See BRIDGE-PRESENCE-EXIT.
@@ -284,7 +298,6 @@ depends:
 
 - A Motion-style `popLayout` mode: a ghost never holds layout, so it would equal `Sync` (`PresenceMode` remarks).
 - Reveal mirroring by scroll direction.
-- A thread choice for exits: they run on the UI thread (see Decisions).
 
 ## Open items
 
