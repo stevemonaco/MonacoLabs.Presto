@@ -426,12 +426,15 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AHoverAllocatesOnlyAtItsTransitions(bool diagnostics)
+    [InlineData(false, AnimationThread.UIThread)]
+    [InlineData(true, AnimationThread.UIThread)]
+    [InlineData(false, AnimationThread.Compositor)]
+    [InlineData(true, AnimationThread.Compositor)]
+    public void AHoverAllocatesOnlyAtItsTransitions(bool diagnostics, AnimationThread thread)
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;
         var box = Box();
+        PrestoAvalonia.SetThread(box, thread);
         Motion.SetHover(box, Presto.Build().Scale(1.1).Duration(100));
         var window = Show(box);
         Tick();

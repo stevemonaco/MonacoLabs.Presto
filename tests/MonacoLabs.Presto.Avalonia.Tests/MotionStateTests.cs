@@ -13,7 +13,7 @@ using Path = Avalonia.Controls.Shapes.Path;
 namespace MonacoLabs.Presto.Tests;
 
 /// <summary><see cref="Motion"/> states: entering and leaving, layering, token sources, arrival snaps and detach (MOTION-KIT-PLAN §2.5).</summary>
-public sealed class MotionStateTests : BridgeTestBase
+public sealed class MotionStateTests : CompositorTestBase
 {
     private enum FormState
     {
@@ -30,7 +30,14 @@ public sealed class MotionStateTests : BridgeTestBase
     private static MotionStates States(string when, AnimationBuilder motion, AnimationBuilder? leave = null) =>
         [new MotionState { When = when, Motion = motion, Leave = leave }];
 
-    private static double Get(Visual visual, string property) => (double)PrestoAvalonia.Get(visual, property)!;
+    private static Border Box(AnimationThread thread)
+    {
+        var box = Box();
+        PrestoAvalonia.SetThread(box, thread);
+        return box;
+    }
+
+    private static double Get(Visual visual, string property) => (double)Presto.Get(MirrorOf(visual), property)!;
 
     private static void Click(Window window, Point point)
     {
@@ -38,125 +45,136 @@ public sealed class MotionStateTests : BridgeTestBase
         window.MouseUp(point, MouseButton.Left);
     }
 
-    [AvaloniaFact]
-    public void HoverEasesToTheTargetAndBackToRest()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void HoverEasesToTheTargetAndBackToRest(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         var window = Show(box);
         Motion.SetHover(box, Linear().Scale(1.2));
 
         window.MouseMove(Inside);
-        Frames.Advance(50, 10);
+        Play(50);
         Assert.InRange(Get(box, "Scale"), 1.05, 1.15);
-        Frames.Advance(100, 10);
+        Play(100);
         Assert.Equal(1.2, Get(box, "Scale"), 6);
 
         window.MouseMove(Outside);
-        Frames.Advance(50, 10);
+        Play(50);
         Assert.InRange(Get(box, "Scale"), 1.05, 1.15);
-        Frames.Advance(100, 10);
+        Play(100);
         Assert.Equal(1, Get(box, "Scale"), 6);
-        Assert.Empty(Presto.GetAnimations(box));
-        Assert.Null(box.RenderTransform);
+        AssertNothingLeft(box);
     }
 
-    [AvaloniaFact]
-    public void AHoverLiftingTheElementFromUnderThePointerHoldsUntilThePointerLeavesItsSlot()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AHoverLiftingTheElementFromUnderThePointerHoldsUntilThePointerLeavesItsSlot(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         var window = Show(box);
         Motion.SetHover(box, Linear().Y(-10));
 
         window.MouseMove(new Point(25, 45));
-        Frames.Advance(150, 10);
+        Play(150);
         window.MouseMove(new Point(26, 46));
-        Frames.Advance(150, 10);
+        Play(150);
 
         Assert.False(box.IsPointerOver);
         Assert.Equal(-10, Get(box, "Y"), 6);
 
         window.MouseMove(new Point(26, 60));
-        Frames.Advance(150, 10);
+        Play(150);
         Assert.Equal(0, Get(box, "Y"), 6);
     }
 
-    [AvaloniaFact]
-    public void TheReturnUsesLeaveTiming()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void TheReturnUsesLeaveTiming(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         var window = Show(box);
         Motion.SetStates(box, States(":pointerover", Linear().Opacity(0.5), Presto.Build().Duration(400).Ease(Eases.None)));
         window.MouseMove(Inside);
-        Frames.Advance(200, 10);
-        Assert.Equal(0.5, box.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.5, OpacityOf(box), 6);
 
         window.MouseMove(Outside);
-        Frames.Advance(200, 10);
-        Assert.InRange(box.Opacity, 0.7, 0.8);
-        Frames.Advance(250, 10);
-        Assert.Equal(1, box.Opacity, 6);
+        Play(200);
+        Assert.InRange(OpacityOf(box), 0.7, 0.8);
+        Play(250);
+        Assert.Equal(1, OpacityOf(box), 6);
     }
 
-    [AvaloniaFact]
-    public void RestFollowsALocalValueChangedMidHover()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void RestFollowsALocalValueChangedMidHover(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         var window = Show(box);
         Motion.SetHover(box, Linear().Opacity(0.5));
         window.MouseMove(Inside);
-        Frames.Advance(200, 10);
+        Play(200);
 
         box.Opacity = 0.8;
-        Assert.Equal(0.5, box.Opacity, 6);
+        Assert.Equal(0.5, OpacityOf(box), 6);
 
         window.MouseMove(Outside);
-        Frames.Advance(200, 10);
-        Assert.Equal(0.8, box.Opacity, 6);
-        Assert.Empty(Presto.GetAnimations(box));
+        Play(200);
+        Assert.Equal(0.8, OpacityOf(box), 6);
+        Assert.Empty(PlayingOn(box));
         Assert.Equal(0.8, (double)box.GetBaseValue((AvaloniaProperty)Visual.OpacityProperty)!, 6);
     }
 
-    [AvaloniaFact]
-    public void PressLayersOverHoverOnASharedScale()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void PressLayersOverHoverOnASharedScale(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         var window = Show(box);
         Motion.SetHover(box, Linear().Scale(1.2).Opacity(0.5));
         Motion.SetPress(box, Linear().Scale(0.9));
         window.MouseMove(Inside);
-        Frames.Advance(200, 10);
+        Play(200);
 
         window.MouseDown(Inside, MouseButton.Left);
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Equal(0.9, Get(box, "Scale"), 6);
-        Assert.Equal(0.5, box.Opacity, 6);
+        Assert.Equal(0.5, OpacityOf(box), 6);
 
         window.MouseUp(Inside, MouseButton.Left);
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Equal(1.2, Get(box, "Scale"), 6);
 
         Click(window, Inside);
-        Frames.Advance(200, 10);
+        Play(200);
         window.MouseMove(Outside);
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Equal(1, Get(box, "Scale"), 6);
-        Assert.Equal(1, box.Opacity, 6);
-        Assert.Empty(Presto.GetAnimations(box));
+        Assert.Equal(1, OpacityOf(box), 6);
+        AssertNothingLeft(box);
     }
 
-    [AvaloniaFact]
-    public void LeavingMidEnterReturnsFromTheCurrentValue()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void LeavingMidEnterReturnsFromTheCurrentValue(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         var window = Show(box);
         Motion.SetHover(box, Linear().X(100));
         window.MouseMove(Inside);
-        Frames.Advance(50, 10);
+        Play(50);
         var midway = Get(box, "X");
         Assert.InRange(midway, 30, 70);
 
         window.MouseMove(Outside);
-        Frames.Advance(10);
+        Play(10);
         Assert.InRange(Get(box, "X"), midway - 15, midway - 1);
     }
 
@@ -168,12 +186,12 @@ public sealed class MotionStateTests : BridgeTestBase
         Motion.SetStates(box, States(".selected", Linear().Opacity(0.4)));
 
         box.Classes.Add("selected");
-        Frames.Advance(200, 10);
-        Assert.Equal(0.4, box.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.4, OpacityOf(box), 6);
 
         box.Classes.Remove("selected");
-        Frames.Advance(200, 10);
-        Assert.Equal(1, box.Opacity, 6);
+        Play(200);
+        Assert.Equal(1, OpacityOf(box), 6);
     }
 
     // A plain geometry tween resamples a two-figure shape as one polyline, which loses the bar until the return settles.
@@ -185,13 +203,13 @@ public sealed class MotionStateTests : BridgeTestBase
         Show(path);
         Motion.SetStates(path, States(".on", Linear().Data(PrestoAvalonia.MorphTo(Geometry.Parse("M6,5 L12.5,12 L6,19 Z M12.5,5 L19,12 L12.5,19 Z")))));
         path.Classes.Add("on");
-        Frames.Advance(200, 10);
+        Play(200);
 
         path.Classes.Remove("on");
-        Frames.Advance(50, 10);
+        Play(50);
         Assert.True(path.Data!.FillContains(new Point(18, 12)));
         Assert.True(path.Data.FillContains(new Point(7, 12)));
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Same(rest, path.Data);
     }
 
@@ -203,28 +221,30 @@ public sealed class MotionStateTests : BridgeTestBase
         Show(path);
         Motion.SetStates(path, States(".on", Linear().Data(PrestoAvalonia.MorphTo(Geometry.Parse("M6,5 L12.5,12 L6,19 Z M12.5,5 L19,12 L12.5,19 Z"))), Presto.Build().Duration(0)));
         path.Classes.Add("on");
-        Frames.Advance(200, 10);
+        Play(200);
 
         path.Classes.Remove("on");
-        Frames.Advance(16);
+        Play(16);
 
         Assert.Same(rest, path.Data);
     }
 
-    [AvaloniaFact]
-    public void AZeroDurationReturnToRestSettles()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AZeroDurationReturnToRestSettles(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         Show(box);
         Motion.SetStates(box, States(".on", Linear().Opacity(0.4), Presto.Build().Duration(0)));
         box.Classes.Add("on");
-        Frames.Advance(200, 10);
+        Play(200);
 
         box.Classes.Remove("on");
-        Frames.Advance(16);
+        Play(16);
         box.Opacity = 0.8;
 
-        Assert.Equal(0.8, box.Opacity, 6);
+        Assert.Equal(0.8, OpacityOf(box), 6);
     }
 
     [AvaloniaFact]
@@ -239,7 +259,7 @@ public sealed class MotionStateTests : BridgeTestBase
         panel.Children.Add(path);
 
         Assert.True(path.Data!.FillContains(new Point(2, 18)));
-        Frames.Advance(16);
+        Play(16);
         Assert.Empty(Presto.GetAnimations(path));
     }
 
@@ -251,11 +271,11 @@ public sealed class MotionStateTests : BridgeTestBase
         Motion.SetStates(toggle, States(":checked", Linear().X(10)));
 
         toggle.IsChecked = true;
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Equal(10, Get(toggle, "X"), 6);
 
         toggle.IsChecked = false;
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Equal(0, Get(toggle, "X"), 6);
     }
 
@@ -271,65 +291,71 @@ public sealed class MotionStateTests : BridgeTestBase
         ]);
 
         Motion.SetState(box, FormState.Error);
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Equal(10, Get(box, "X"), 6);
         Assert.Equal(0, Get(box, "Y"), 6);
 
         Motion.SetState(box, "Error, Busy");
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Equal(10, Get(box, "X"), 6);
         Assert.Equal(5, Get(box, "Y"), 6);
 
         Motion.SetState(box, FormState.Idle);
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Equal(0, Get(box, "X"), 6);
         Assert.Equal(0, Get(box, "Y"), 6);
     }
 
-    [AvaloniaFact]
-    public void AReattachedElementSnapsToItsActiveStates()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AReattachedElementSnapsToItsActiveStates(AnimationThread thread)
     {
         var panel = new StackPanel();
         Show(panel);
-        var box = Box();
+        var box = Box(thread);
         panel.Children.Add(box);
         Motion.SetStates(box, States(".selected", Linear().Opacity(0.4)));
         box.Classes.Add("selected");
-        Frames.Advance(200, 10);
+        Play(200);
 
         panel.Children.Remove(box);
-        Assert.Equal(1, box.Opacity, 6);
+        Assert.Equal(1, OpacityOf(box), 6);
         panel.Children.Add(box);
 
-        Assert.Equal(0.4, box.Opacity, 6);
-        Frames.Advance(16);
-        Assert.Empty(Presto.GetAnimations(box));
-        Assert.Equal(0.4, box.Opacity, 6);
+        Assert.Equal(0.4, OpacityOf(box), 6);
+        Play(16);
+        Assert.Empty(PlayingOn(box));
+        Assert.Equal(0.4, OpacityOf(box), 6);
     }
 
-    [AvaloniaFact]
-    public void ALoopingStateActiveAtAttachKeepsLooping()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ALoopingStateActiveAtAttachKeepsLooping(AnimationThread thread)
     {
         var panel = new StackPanel();
         Show(panel);
-        var box = Box();
+        var box = Box(thread);
         box.Classes.Add("busy");
         Motion.SetStates(box, States(".busy", Presto.Build().Ease(Eases.None).Loop()
             .Keyframes(k => k.Frame(f => f.X(20).Duration(100)).Frame(f => f.X(0).Duration(100)))));
 
         panel.Children.Add(box);
-        Frames.Advance(50, 10);
+        Play(50);
 
         Assert.InRange(Get(box, "X"), 5, 15);
-        Assert.Single(Presto.GetAnimations(box));
+        Assert.Single(PlayingOn(box));
     }
 
-    [AvaloniaFact]
-    public void DetachRevertsEveryStateAnimation()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void DetachRevertsEveryStateAnimation(AnimationThread thread)
     {
         var panel = new StackPanel();
         Show(panel);
-        var box = Box();
+        var box = Box(thread);
         panel.Children.Add(box);
         Motion.SetStates(box,
         [
@@ -337,43 +363,47 @@ public sealed class MotionStateTests : BridgeTestBase
             new MotionState { When = ".busy", Motion = Linear().X(20) },
         ]);
         box.Classes.Add("selected");
-        Frames.Advance(200, 10);
+        Play(200);
         box.Classes.Add("busy");
-        Frames.Advance(50, 10);
+        Play(50);
 
         panel.Children.Remove(box);
 
-        Assert.Empty(Presto.GetAnimations(box));
-        Assert.Equal(1, box.Opacity, 6);
+        Assert.Empty(PlayingOn(box));
+        Assert.Equal(1, OpacityOf(box), 6);
         Assert.Equal(0, Get(box, "X"), 6);
     }
 
-    [AvaloniaFact]
-    public void AKeyframedLoopingStateLoopsWhileActiveAndReturnsToRest()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AKeyframedLoopingStateLoopsWhileActiveAndReturnsToRest(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         Show(box);
         var wobble = Presto.Build().Ease(Eases.None).Loop()
             .Keyframes(k => k.Frame(f => f.X(20).Duration(100)).Frame(f => f.X(0).Duration(100)));
         Motion.SetStates(box, States(".busy", wobble, Presto.Build().Duration(100)));
 
         box.Classes.Add("busy");
-        Frames.Advance(100, 10);
+        Play(100);
         Assert.InRange(Get(box, "X"), 15, 20);
-        Frames.Advance(750, 10);
+        Play(750);
         Assert.InRange(Get(box, "X"), 5, 15);
-        Assert.Single(Presto.GetAnimations(box));
+        Assert.Single(PlayingOn(box));
 
         box.Classes.Remove("busy");
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Equal(0, Get(box, "X"), 6);
-        Assert.Empty(Presto.GetAnimations(box));
+        Assert.Empty(PlayingOn(box));
     }
 
-    [AvaloniaFact]
-    public void ReturningToALowerLoopingStateResumesItsLoop()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ReturningToALowerLoopingStateResumesItsLoop(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         Show(box);
         Motion.SetStates(box,
         [
@@ -381,89 +411,95 @@ public sealed class MotionStateTests : BridgeTestBase
             new MotionState { When = ".lifted", Motion = Linear().X(40) },
         ]);
         box.Classes.Add("busy");
-        Frames.Advance(50, 10);
+        Play(50);
         box.Classes.Add("lifted");
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Equal(40, Get(box, "X"), 6);
 
         box.Classes.Remove("lifted");
-        Frames.Advance(250, 10);
+        Play(250);
         var x = Get(box, "X");
-        Frames.Advance(50, 10);
+        Play(50);
 
         Assert.NotEqual(x, Get(box, "X"), 3);
-        Assert.Single(Presto.GetAnimations(box));
+        Assert.Single(PlayingOn(box));
     }
 
-    [AvaloniaFact]
-    public void AHeldLoopingStateReplaysInItsNewFormWhenTheFlagFlips()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AHeldLoopingStateReplaysInItsNewFormWhenTheFlagFlips(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         Show(box);
         Motion.SetStates(box, States(".busy", Linear().Loop().Alternate().X(20).WhenReduced(reduced => reduced.Opacity(0.5).Loop(false).Alternate(false))));
         box.Classes.Add("busy");
-        Frames.Advance(50, 10);
+        Play(50);
         Assert.InRange(Get(box, "X"), 1, 19);
 
         Presto.Defaults.ReducedMotion = true;
-        Frames.Advance(200, 10);
+        Play(200);
 
         Assert.Equal(0, Get(box, "X"), 6);
-        Assert.Equal(0.5, box.Opacity, 6);
+        Assert.Equal(0.5, OpacityOf(box), 6);
 
         Presto.Defaults.ReducedMotion = false;
-        Frames.Advance(150, 10);
+        Play(150);
         var x = Get(box, "X");
-        Frames.Advance(30, 10);
+        Play(30);
 
-        Assert.Equal(1, box.Opacity, 6);
+        Assert.Equal(1, OpacityOf(box), 6);
         Assert.NotEqual(x, Get(box, "X"), 3);
     }
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AHeldLoopWhoseReducedFormIsEmptyLoopsOnceTheFlagClears(bool enteredReduced)
+    [InlineData(false, AnimationThread.UIThread)]
+    [InlineData(true, AnimationThread.UIThread)]
+    [InlineData(false, AnimationThread.PreferCompositor)]
+    [InlineData(true, AnimationThread.PreferCompositor)]
+    public void AHeldLoopWhoseReducedFormIsEmptyLoopsOnceTheFlagClears(bool enteredReduced, AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         if (enteredReduced) Presto.Defaults.ReducedMotion = true;
         Show(box);
         Motion.SetStates(box, States(".busy", Linear().Loop().Alternate().X(20).WhenReduced(reduced => reduced.Loop(false).Alternate(false))));
         box.Classes.Add("busy");
-        Frames.Advance(50, 10);
+        Play(50);
 
         Presto.Defaults.ReducedMotion = true;
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Equal(0, Get(box, "X"), 6);
 
         Presto.Defaults.ReducedMotion = false;
-        Frames.Advance(50, 10);
+        Play(50);
 
         Assert.InRange(Get(box, "X"), 1, 19);
     }
 
-    [AvaloniaFact]
-    public void AHeldFiniteStateKeepsItsValuesUntilLeft()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AHeldFiniteStateKeepsItsValuesUntilLeft(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         Show(box);
         Motion.SetStates(box, States(".on", Linear().X(20).WhenReduced(reduced => reduced.Opacity(0.5))));
         box.Classes.Add("on");
-        Frames.Advance(150, 10);
+        Play(150);
 
         Presto.Defaults.ReducedMotion = true;
-        Frames.Advance(150, 10);
+        Play(150);
 
         Assert.Equal(20, Get(box, "X"), 6);
-        Assert.Equal(1, box.Opacity, 6);
+        Assert.Equal(1, OpacityOf(box), 6);
 
         box.Classes.Remove("on");
-        Frames.Advance(150, 10);
+        Play(150);
         box.Classes.Add("on");
-        Frames.Advance(150, 10);
+        Play(150);
 
         Assert.Equal(0, Get(box, "X"), 6);
-        Assert.Equal(0.5, box.Opacity, 6);
+        Assert.Equal(0.5, OpacityOf(box), 6);
     }
 
     [AvaloniaFact]
@@ -478,20 +514,22 @@ public sealed class MotionStateTests : BridgeTestBase
         ]);
         box.Classes.Add("busy");
         box.Classes.Add("on");
-        Frames.Advance(150, 10);
+        Play(150);
 
         Presto.Defaults.ReducedMotion = true;
-        Frames.Advance(200, 10);
+        Play(200);
 
         Assert.Equal(10, Get(box, "X"), 6);
         Assert.Equal(30, Get(box, "Y"), 6);
-        Assert.Equal(1, box.Opacity, 6);
+        Assert.Equal(1, OpacityOf(box), 6);
     }
 
-    [AvaloniaFact]
-    public void ReturningToALowerKeyframedStateReplaysItsKeyframes()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ReturningToALowerKeyframedStateReplaysItsKeyframes(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         Show(box);
         Motion.SetStates(box,
         [
@@ -504,13 +542,13 @@ public sealed class MotionStateTests : BridgeTestBase
         ]);
         box.Classes.Add("busy");
         box.Classes.Add("lifted");
-        Frames.Advance(300, 10);
+        Play(300);
         Assert.Equal(40, Get(box, "X"), 6);
 
         box.Classes.Remove("lifted");
-        Frames.Advance(100, 10);
+        Play(100);
         Assert.InRange(Get(box, "X"), 15, 25);
-        Frames.Advance(150, 10);
+        Play(150);
         Assert.Equal(0, Get(box, "X"), 6);
     }
 
@@ -534,8 +572,8 @@ public sealed class MotionStateTests : BridgeTestBase
         }
 
         window.MouseMove(Inside);
-        Frames.Advance(200, 10);
-        Assert.Empty(Presto.GetAnimations(box));
+        Play(200);
+        Assert.Empty(PlayingOn(box));
         handle.Dispose();
     }
 
@@ -551,13 +589,13 @@ public sealed class MotionStateTests : BridgeTestBase
         Motion.SetPress(box, Linear().Opacity(0.5));
 
         window.MouseDown(Inside, MouseButton.Left);
-        Frames.Advance(200, 10);
-        Assert.Equal(0.5, box.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.5, OpacityOf(box), 6);
         Assert.DoesNotContain(":pressed", box.Classes);
 
         window.MouseUp(Inside, MouseButton.Left);
-        Frames.Advance(200, 10);
-        Assert.Equal(1, box.Opacity, 6);
+        Play(200);
+        Assert.Equal(1, OpacityOf(box), 6);
     }
 
     [AvaloniaFact]
@@ -568,8 +606,8 @@ public sealed class MotionStateTests : BridgeTestBase
         Motion.SetStates(box, States(":pressed", Linear().Opacity(0.5)));
 
         window.MouseDown(Inside, MouseButton.Right);
-        Frames.Advance(200, 10);
-        Assert.Equal(1, box.Opacity, 6);
+        Play(200);
+        Assert.Equal(1, OpacityOf(box), 6);
     }
 
     [AvaloniaFact]
@@ -580,12 +618,12 @@ public sealed class MotionStateTests : BridgeTestBase
         Motion.SetPress(button, Linear().Opacity(0.5));
 
         window.MouseDown(Center(button, window), MouseButton.Left);
-        Frames.Advance(200, 10);
-        Assert.Equal(0.5, button.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.5, OpacityOf(button), 6);
 
         window.MouseUp(Center(button, window), MouseButton.Left);
-        Frames.Advance(200, 10);
-        Assert.Equal(1, button.Opacity, 6);
+        Play(200);
+        Assert.Equal(1, OpacityOf(button), 6);
     }
 
     [AvaloniaFact]
@@ -598,12 +636,12 @@ public sealed class MotionStateTests : BridgeTestBase
         box.PointerPressed += (_, e) => pointer = e.Pointer;
 
         window.MouseDown(Inside, MouseButton.Left);
-        Frames.Advance(200, 10);
-        Assert.Equal(0.5, box.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.5, OpacityOf(box), 6);
 
         pointer!.Capture(window);
-        Frames.Advance(200, 10);
-        Assert.Equal(1, box.Opacity, 6);
+        Play(200);
+        Assert.Equal(1, OpacityOf(box), 6);
     }
 
     [AvaloniaFact]
@@ -615,17 +653,17 @@ public sealed class MotionStateTests : BridgeTestBase
         Motion.SetFocus(first, Linear().Opacity(0.5));
 
         window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "	");
-        Frames.Advance(200, 10);
-        Assert.Equal(0.5, first.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.5, OpacityOf(first), 6);
 
         Click(window, Center(second, window));
-        Frames.Advance(200, 10);
-        Assert.Equal(1, first.Opacity, 6);
+        Play(200);
+        Assert.Equal(1, OpacityOf(first), 6);
 
         Click(window, Center(first, window));
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.True(first.IsFocused);
-        Assert.Equal(1, first.Opacity, 6);
+        Assert.Equal(1, OpacityOf(first), 6);
     }
 
     [AvaloniaFact]
@@ -637,16 +675,16 @@ public sealed class MotionStateTests : BridgeTestBase
         Motion.SetStates(first, States(":focus", Linear().Opacity(0.5)));
 
         window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "	");
-        Frames.Advance(200, 10);
-        Assert.Equal(0.5, first.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.5, OpacityOf(first), 6);
 
         Click(window, Center(second, window));
-        Frames.Advance(200, 10);
-        Assert.Equal(1, first.Opacity, 6);
+        Play(200);
+        Assert.Equal(1, OpacityOf(first), 6);
 
         Click(window, Center(first, window));
-        Frames.Advance(200, 10);
-        Assert.Equal(0.5, first.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.5, OpacityOf(first), 6);
     }
 
     [AvaloniaFact]
@@ -661,49 +699,53 @@ public sealed class MotionStateTests : BridgeTestBase
 
         cardWindow.MouseMove(Inside);
         twinWindow.MouseMove(Inside);
-        Frames.Advance(100, 10);
+        Play(100);
         Assert.InRange(Get(card, "Y"), -3.99, -0.01);
         Assert.Equal(Get(twin, "Y"), Get(card, "Y"), 6);
         Assert.Equal(Get(twin, "Scale"), Get(card, "Scale"), 6);
 
-        Frames.Advance(2000, 10);
+        Play(2000);
         Assert.Equal(-4, Get(card, "Y"), 6);
         Assert.Equal(1.02, Get(card, "Scale"), 6);
     }
 
-    [AvaloniaFact]
-    public void ACodeStateWinsOverADeclaredStateForASharedProperty()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ACodeStateWinsOverADeclaredStateForASharedProperty(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         Show(box);
         box.While(".selected", Linear().Opacity(0.7));
         Motion.SetStates(box, States(".selected", Linear().Opacity(0.4).X(10)));
 
         box.Classes.Add("selected");
-        Frames.Advance(200, 10);
-        Assert.Equal(0.7, box.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.7, OpacityOf(box), 6);
         Assert.Equal(10, Get(box, "X"), 6);
     }
 
-    [AvaloniaFact]
-    public void DisposingMidStateReturnsToRest()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void DisposingMidStateReturnsToRest(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         Show(box);
         var handle = box.While(".selected", Linear().Opacity(0.5));
         box.Classes.Add("selected");
-        Frames.Advance(50, 10);
+        Play(50);
 
         handle.Dispose();
         handle.Dispose();
-        Frames.Advance(200, 10);
-        Assert.Equal(1, box.Opacity, 6);
-        Assert.Empty(Presto.GetAnimations(box));
+        Play(200);
+        Assert.Equal(1, OpacityOf(box), 6);
+        Assert.Empty(PlayingOn(box));
 
         box.Classes.Remove("selected");
         box.Classes.Add("selected");
-        Frames.Advance(200, 10);
-        Assert.Equal(1, box.Opacity, 6);
+        Play(200);
+        Assert.Equal(1, OpacityOf(box), 6);
     }
 
     [AvaloniaFact]
@@ -718,18 +760,18 @@ public sealed class MotionStateTests : BridgeTestBase
         Assert.Same(Motion.GetStates(first), Motion.GetStates(third));
 
         first.Classes.Add("selected");
-        Frames.Advance(200, 10);
+        Play(200);
         second.Classes.Add("selected");
-        Frames.Advance(50, 10);
-        Assert.Equal(0.4, first.Opacity, 6);
-        Assert.InRange(second.Opacity, 0.6, 0.8);
-        Assert.Equal(1, third.Opacity, 6);
+        Play(50);
+        Assert.Equal(0.4, OpacityOf(first), 6);
+        Assert.InRange(OpacityOf(second), 0.6, 0.8);
+        Assert.Equal(1, OpacityOf(third), 6);
 
         first.Classes.Remove("selected");
-        Frames.Advance(200, 10);
-        Assert.Equal(1, first.Opacity, 6);
-        Assert.Equal(0.4, second.Opacity, 6);
-        Assert.Equal(1, third.Opacity, 6);
+        Play(200);
+        Assert.Equal(1, OpacityOf(first), 6);
+        Assert.Equal(0.4, OpacityOf(second), 6);
+        Assert.Equal(1, OpacityOf(third), 6);
     }
 
     [AvaloniaFact]
@@ -745,17 +787,17 @@ public sealed class MotionStateTests : BridgeTestBase
         Assert.NotNull(Motion.GetStates(tile));
 
         tile.Classes.Add("selected");
-        Frames.Advance(200, 10);
-        Assert.Equal(0.4, tile.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.4, OpacityOf(tile), 6);
         Assert.Equal(1.2, Get(tile, "Scale"), 6);
 
         tile.Classes.Add("hot");
-        Frames.Advance(200, 10);
-        Assert.Equal(0.7, tile.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.7, OpacityOf(tile), 6);
 
         tile.Classes.Remove("hot");
-        Frames.Advance(200, 10);
-        Assert.Equal(0.4, tile.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.4, OpacityOf(tile), 6);
     }
 
     [AvaloniaFact]
@@ -768,75 +810,80 @@ public sealed class MotionStateTests : BridgeTestBase
         Motion.SetLocalStates(box, States(".selected", Linear().Opacity(0.7)));
 
         box.Classes.Add("selected");
-        Frames.Advance(200, 10);
-        Assert.Equal(0.9, box.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.9, OpacityOf(box), 6);
     }
 
-    [AvaloniaFact]
-    public void ClearingLocalStatesReturnsItsPropertiesToRestWhileStatesHold()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ClearingLocalStatesReturnsItsPropertiesToRestWhileStatesHold(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         Show(box);
         Motion.SetStates(box, States(".selected", Linear().Opacity(0.4)));
         Motion.SetLocalStates(box, States(".selected", Linear().Scale(1.2)));
         box.Classes.Add("selected");
-        Frames.Advance(200, 10);
+        Play(200);
 
         Motion.SetLocalStates(box, null);
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Equal(1, Get(box, "Scale"), 6);
-        Assert.Equal(0.4, box.Opacity, 6);
+        Assert.Equal(0.4, OpacityOf(box), 6);
     }
 
-    [AvaloniaFact]
-    public void ClearingEveryStatePropertyReleasesTheTrackerAndRevertsAtOnce()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ClearingEveryStatePropertyReleasesTheTrackerAndRevertsAtOnce(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         Show(box);
         Motion.SetHover(box, Linear().X(10));
-        Motion.SetPress(box, Linear().Y(10));
+        Motion.SetPress(box, Linear().X(5));
         Motion.SetFocus(box, Linear().Rotate(10));
         Motion.SetStates(box, States(".selected", Linear().Opacity(0.4)));
         Motion.SetLocalStates(box, States(".selected", Linear().Scale(1.2)));
         box.Classes.Add("selected");
-        Frames.Advance(50, 10);
+        Play(50);
 
         Motion.SetHover(box, null);
         Motion.SetPress(box, null);
         Motion.SetFocus(box, null);
         Motion.SetStates(box, null);
         Motion.SetLocalStates(box, null);
-        Assert.Empty(Presto.GetAnimations(box));
-        Assert.Equal(1, box.Opacity, 6);
-        Assert.Null(box.RenderTransform);
+        Tick();
+        AssertNothingLeft(box);
 
         box.Classes.Remove("selected");
         box.Classes.Add("selected");
-        Frames.Advance(200, 10);
-        Assert.Empty(Presto.GetAnimations(box));
+        Play(200);
+        Assert.Empty(PlayingOn(box));
     }
 
-    [AvaloniaFact]
-    public void AStatesListChangeRebuildsAndAnimatesToTheNewWinners()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AStatesListChangeRebuildsAndAnimatesToTheNewWinners(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         Show(box);
         var states = States(".selected", Linear().Opacity(0.4));
         var localStates = States(".selected", Linear().Scale(1.2));
         Motion.SetStates(box, states);
         Motion.SetLocalStates(box, localStates);
         box.Classes.Add("selected");
-        Frames.Advance(200, 10);
+        Play(200);
 
         localStates.Add(new MotionState { When = ".selected", Motion = Linear().Scale(0.8) });
-        Frames.Advance(50, 10);
+        Play(50);
         Assert.InRange(Get(box, "Scale"), 0.9, 1.1);
-        Frames.Advance(150, 10);
+        Play(150);
         Assert.Equal(0.8, Get(box, "Scale"), 6);
 
         states.Clear();
-        Frames.Advance(200, 10);
-        Assert.Equal(1, box.Opacity, 6);
+        Play(200);
+        Assert.Equal(1, OpacityOf(box), 6);
         Assert.Equal(0.8, Get(box, "Scale"), 6);
     }
 
@@ -849,32 +896,34 @@ public sealed class MotionStateTests : BridgeTestBase
         var arrow = view.FindControl<Path>("Arrow")!;
 
         window.MouseMove(Center(card, window));
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Equal("hot", Motion.GetState(arrow));
         Assert.Equal(10, Get(arrow, "X"), 6);
 
         window.MouseMove(Outside);
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Null(Motion.GetState(arrow));
         Assert.Equal(0, Get(arrow, "X"), 6);
     }
 
-    [AvaloniaFact]
-    public void ALeavePerPropertyDelayHoldsThatPropertyBeforeItReturns()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ALeavePerPropertyDelayHoldsThatPropertyBeforeItReturns(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         var window = Show(box);
         Motion.SetStates(box, States(":pointerover", Linear().Opacity(0.5).X(20), Linear().Property("Opacity", delay: 100)));
         window.MouseMove(Inside);
-        Frames.Advance(200, 10);
+        Play(200);
 
         window.MouseMove(Outside);
-        Frames.Advance(80, 10);
-        Assert.Equal(0.5, box.Opacity, 6);
+        Play(80);
+        Assert.Equal(0.5, OpacityOf(box), 6);
         Assert.InRange(Get(box, "X"), 1, 8);
-        Frames.Advance(170, 10);
-        Assert.Equal(1, box.Opacity, 6);
-        Assert.Empty(Presto.GetAnimations(box));
+        Play(170);
+        Assert.Equal(1, OpacityOf(box), 6);
+        Assert.Empty(PlayingOn(box));
     }
 
     [AvaloniaFact]
@@ -886,21 +935,23 @@ public sealed class MotionStateTests : BridgeTestBase
         Assert.Throws<NotSupportedException>(() => Box().While(".busy", Presto.Build().Property("NoSuchProperty", 1)));
     }
 
-    [AvaloniaFact]
-    public void TwoSpellingsOfOnePropertyShareAWinner()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void TwoSpellingsOfOnePropertyShareAWinner(AnimationThread thread)
     {
-        var box = Box();
+        var box = Box(thread);
         var window = Show(box);
         Motion.SetHover(box, Linear().Opacity(0.5));
         Motion.SetStates(box, States(".selected", Linear().Property("Visual.Opacity", 0.3)));
         window.MouseMove(Inside);
         box.Classes.Add("selected");
-        Frames.Advance(200, 10);
-        Assert.Equal(0.3, box.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.3, OpacityOf(box), 6);
 
         box.Classes.Remove("selected");
-        Frames.Advance(200, 10);
-        Assert.Equal(0.5, box.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.5, OpacityOf(box), 6);
     }
 
     [AvaloniaFact]
@@ -912,44 +963,48 @@ public sealed class MotionStateTests : BridgeTestBase
         Assert.True(box.IsPointerOver);
 
         Motion.SetHover(box, Linear().Scale(1.2));
-        Frames.Advance(200, 10);
+        Play(200);
 
         Assert.Equal(1.2, Get(box, "Scale"), 6);
     }
 
-    [AvaloniaFact]
-    public void AConditionChangeWhileDetachedPlaysNothing()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AConditionChangeWhileDetachedPlaysNothing(AnimationThread thread)
     {
         var panel = new StackPanel();
         Show(panel);
-        var box = Box();
+        var box = Box(thread);
         panel.Children.Add(box);
         Motion.SetStates(box, States(".selected", Linear().Opacity(0.4)));
         panel.Children.Remove(box);
 
         box.Classes.Add("selected");
-        Frames.Advance(200, 10);
+        Play(200);
 
-        Assert.Empty(Presto.GetAnimations(box));
-        Assert.Equal(1, box.Opacity, 6);
+        Assert.Empty(PlayingOn(box));
+        Assert.Equal(1, OpacityOf(box), 6);
     }
 
-    [AvaloniaFact]
-    public void StateAnimationsCarryTheMotionOrigin()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void StateAnimationsCarryTheMotionOrigin(AnimationThread thread)
     {
         List<Timer> created = [];
         Presto.Engine.Diagnostics.Enabled = true;
         Presto.Engine.Diagnostics.TimerCreated += created.Add;
         try
         {
-            var box = Box();
+            var box = Box(thread);
             var window = Show(box);
             Motion.SetHover(box, Linear().Opacity(0.5));
 
             window.MouseMove(Inside);
-            Frames.Advance(200, 10);
+            Play(200);
             window.MouseMove(Outside);
-            Frames.Advance(16);
+            Play(16);
 
             Assert.Equal(2, created.Count);
             Assert.All(created, timer => Assert.Equal("Motion", timer.Origin));
@@ -988,7 +1043,7 @@ public sealed class MotionStateTests : BridgeTestBase
         Assert.Empty(Presto.GetAnimations(other));
 
         sharedLocalStates.Add(new MotionState { When = ".warm", Motion = Linear().Y(20) });
-        Frames.Advance(200, 10);
+        Play(200);
 
         Assert.Equal(20, Get(other, "Y"), 6);
     }
@@ -1001,7 +1056,7 @@ public sealed class MotionStateTests : BridgeTestBase
         Motion.SetLocalStates(box, localStates);
         panel.Children.Add(box);
         box.Classes.Add("selected");
-        Frames.Advance(200, 10);
+        Play(200);
         panel.Children.Remove(box);
         return new WeakReference(box);
     }

@@ -12,6 +12,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/MotionState.cs
   - MonacoLabs.Presto.Avalonia/MotionStates.cs
   - MonacoLabs.Presto.Avalonia/MotionTracker.cs
+  - MonacoLabs.Presto.Avalonia/StateDriver.cs
   - MonacoLabs.Presto.Avalonia/StateTokensExtension.cs
 types:
   - Motion
@@ -25,6 +26,9 @@ tests:
   - MotionStateTokensTests
   - MotionConditionTests
   - MotionStateValidationTests
+  - MotionThreadTests
+  - MotionVisibilityTests
+  - MotionPresenceTests
   - MotionPropagationTests
   - MotionOrchestrationTests
   - BridgeAllocationTests
@@ -45,6 +49,8 @@ depends:
   - BRIDGE-TRANSFORMS
   - BRIDGE-EFFECTS
   - BRIDGE-HELPERS
+  - BRIDGE-THREAD
+  - BRIDGE-ATTACH
 ---
 
 # Motion states and orchestration
@@ -102,8 +108,8 @@ State motion for any `Control`: while a condition holds on an element (hover, pr
   - Tests: `MotionStateTests.PressLayersOverHoverOnASharedScale`, `BridgeAllocationTests.AHoverAllocatesOnlyAtItsTransitions`
 - **BRIDGE-MOTION-015** — State animations shall compose by `Composition.Replace`, so a property is taken over from where it stands with no jump.
   - Tests: `MotionStateTests.LeavingMidEnterReturnsFromTheCurrentValue`
-- **BRIDGE-MOTION-016** — When a property is retargeted while the animation that last drove it has not yet begun (still in its delay), that animation shall be removed from the property rather than left to start later.
-  - Tests: `MotionOrchestrationTests.ReturningMidStaggerNeverStartsTheWaitingChildrenAndReturnsTheOthersFromWhereTheyStand`
+- **BRIDGE-MOTION-016** — When a state takes a property or returns it while an animation of it has not yet begun (still in its delay), a staggered `Presence` arrival's included, that animation shall be removed from the property rather than left to start later.
+  - Tests: `MotionOrchestrationTests.ReturningMidStaggerNeverStartsTheWaitingChildrenAndReturnsTheOthersFromWhereTheyStand`, `MotionPresenceTests.AHoverDuringTheEntranceDrawsOneScaleAndLeavesTheRestToTheArrival`
 
 ### Rest
 
@@ -156,13 +162,15 @@ State motion for any `Control`: while a condition holds on an element (hover, pr
 
 - **BRIDGE-MOTION-033** (inherited) — While the element is detached, condition changes shall play nothing.
   - Tests: `MotionStateTests.AConditionChangeWhileDetachedPlaysNothing`
-- **BRIDGE-MOTION-034** — When the element attaches, the states that hold shall be applied instantly with `Presto.Set` at their final values, with no animation left running.
-  - Tests: `MotionStateTests.AReattachedElementSnapsToItsActiveStates`, `MotionStateTests.AMorphingStateActiveAtAttachSnapsToItsShape`, `MotionPropagationTests.AChildAddedUnderAnOpenParentArrivesSnapped`
+- **BRIDGE-MOTION-034** — When the element attaches, the states that hold shall be applied instantly at their final values, in the first frame that draws the element, with no animation left running.
+  - Tests: `MotionStateTests.AReattachedElementSnapsToItsActiveStates`, `MotionThreadTests.AStateThatHoldsAtTheAttachIsDrawnInTheFirstFrameAndPlaysNothing`, `MotionStateTests.AMorphingStateActiveAtAttachSnapsToItsShape`, `MotionPropagationTests.AChildAddedUnderAnOpenParentArrivesSnapped`
+- **BRIDGE-MOTION-079** — When the element attaches with a `Presence` arrival, the states that hold shall keep the properties they name and the arrival shall play the others, whichever of the two was set first.
+  - Tests: `MotionPresenceTests.AStateThatHoldsAsTheElementArrivesKeepsItsPropertiesFromTheArrival`
 - **BRIDGE-MOTION-035** (inherited) — When a state that holds at attach loops, it shall also be played from the snapped value, so it keeps looping.
   - Tests: `MotionStateTests.ALoopingStateActiveAtAttachKeepsLooping`
 - **BRIDGE-MOTION-036** — When the element detaches, every state animation shall be canceled and its properties reverted; the definitions stay.
-  - Tests: `MotionStateTests.DetachRevertsEveryStateAnimation`, `MotionPropagationTests.DetachingTheParentRevertsTheChildren`
-- **BRIDGE-MOTION-037** — State animations shall run with `HostLifetime = WhenDetached.Continue`, leaving detach handling to the tracker.
+  - Tests: `MotionStateTests.DetachRevertsEveryStateAnimation`, `MotionPropagationTests.DetachingTheParentRevertsTheChildren`, `MotionVisibilityTests.DetachingWhileHiddenRevertsTheLoop`
+- **BRIDGE-MOTION-037** — On the UI thread, state animations shall run with `HostLifetime = WhenDetached.Continue`; a compositor one carries no lifetime, as its mirror targets a scratch object. Either way detach handling is left to the tracker.
   - Tests: `WhenDetachedTests.AMotionStateAnimationIsLeftToMotion`
 - **BRIDGE-MOTION-038** — When `Hover`, `Press`, `Focus`, `States` and `LocalStates` are all cleared and no code state remains, the tracker shall be released, canceling and reverting its animations at once.
   - Tests: `MotionStateTests.ClearingEveryStatePropertyReleasesTheTrackerAndRevertsAtOnce`
@@ -206,11 +214,43 @@ State motion for any `Control`: while a condition holds on an element (hover, pr
 - **BRIDGE-MOTION-052** — With `Order = Together`, the source's own state animations shall start with no added delay, alongside its followers.
   - Tests: `MotionOrchestrationTests.TogetherStartsTheParentAtOnceAlongsideItsDelayedChildren`
 - **BRIDGE-MOTION-053** — With `Order = BeforeChildren`, the end of the source's own state animations (delay plus duration) shall be added to every follower's delay.
-  - Tests: `MotionOrchestrationTests.BeforeChildrenStartsTheChildrenWhenTheParentsOwnAnimationEnds`, `ReferencePagesTests.TheStatesMenuStaggersItsItemsInAfterThePanelAndClosesToRest`
+  - Tests: `MotionOrchestrationTests.BeforeChildrenStartsTheChildrenWhenTheParentsOwnAnimationEnds`, `MotionOrchestrationTests.AParentsSpringEndsWhenItSettles`, `ReferencePagesTests.TheStatesMenuStaggersItsItemsInAfterThePanelAndClosesToRest`
 - **BRIDGE-MOTION-054** — With `Order = AfterChildren`, the source's own state animations shall be delayed until the last follower's animation ends.
   - Tests: `MotionOrchestrationTests.AfterChildrenStartsTheParentWhenTheLastChildEnds`
 - **BRIDGE-MOTION-055** — When the source's state changes again mid-stagger, followers still waiting shall never start their old animation, and the others shall return from where they stand.
   - Tests: `MotionOrchestrationTests.ReturningMidStaggerNeverStartsTheWaitingChildrenAndReturnsTheOthersFromWhereTheyStand`
+- **BRIDGE-MOTION-080** — The source and each follower shall be timed as above whichever threads they play on, the same or not, a compositor animation ending when its mirror does, a spring's settling time included.
+  - Tests: `MotionOrchestrationTests.StaggerChildrenBeginsEachChildItsAmountAfterThePrevious`, `MotionOrchestrationTests.AParentsSpringEndsWhenItSettles`, `MotionOrchestrationTests.AfterChildrenStartsTheParentWhenTheLastChildEnds`, `MotionOrchestrationTests.AZeroDurationReturnWaitsOutDelayChildren`, `MotionPropagationTests.AParentStatePlaysTheChildrensStatesAndClearingItReturnsThemToRest`
+
+### Thread
+
+- **BRIDGE-MOTION-071** — An element's states shall play on the thread `PrestoAvalonia.Thread` (BRIDGE-THREAD-073) asks for on it when its state list is built (a property set, a list change or a code-added state) and when it attaches: under `PreferCompositor`, all on the compositor when it can carry every state's motion, `WhenReduced` form and `Leave` and can bring each property to its rest value, and all on the UI thread otherwise. What the tracker replaces itself does not count: `Keyframes`, `Composition` and `WhenDetached`.
+  - Tests: `MotionThreadTests.StatesPlayOnTheThreadTheirElementAsksFor`, `MotionThreadTests.OneStateTheCompositorCannotCarryMovesEveryStateToTheUIThreadAndIsNotedOnce`, `MotionThreadTests.ABaseBrushTheCompositorCannotReachWhenTheStateIsSetKeepsTheUIThread`, `MotionThreadTests.AStateAddedFromCodeOrAThreadSetLaterMovesTheHeldStatesAtTheNextRebuild`, `ReferencePagesTests.TheRenderThreadSwitchMovesTheStagesStatesToTheCompositorWhereTheyReturnToRest`
+- **BRIDGE-MOTION-072** — Under `Compositor`, a state the compositor cannot carry shall throw `NotSupportedException` naming what it lacks where the state is set, or at the attach when the thread is only inherited then. A declared list that throws shall play nothing; a code-added state that throws shall leave the other states as they were.
+  - Tests: `MotionThreadTests.AStrictThreadThrowsWhereTheStateIsSet`, `MotionThreadTests.AStrictThreadInheritedAtTheAttachThrowsThere`, `MotionThreadTests.AStrictThreadThrowsForACodeStateAndLeavesTheOthersPlaying`
+- **BRIDGE-MOTION-073** — In a Debug build, a list `PreferCompositor` plays on the UI thread shall log the BRIDGE-ATTACH-051 warning with the origin `Motion`, once per builder and reason, for its first state the compositor cannot carry.
+  - Tests: `MotionThreadTests.OneStateTheCompositorCannotCarryMovesEveryStateToTheUIThreadAndIsNotedOnce`
+- **BRIDGE-MOTION-074** — On the compositor, a property changing winner or returning to rest shall start from where it is drawn, by a layout transition's move (BRIDGE-LAYOUT) too.
+  - Tests: `MotionThreadTests.AWinnerChangeStartsWhereTheElementIsDrawn`, `MotionStateTests.LeavingMidEnterReturnsFromTheCurrentValue`, `MotionPresenceTests.AStateAndALayoutMoveTakeTheTranslationFromEachOther`
+- **BRIDGE-MOTION-075** — When a return to rest ends on the compositor, no track, hold, composition transform or `CenterPoint` shall remain for the properties it returned, so the element's own values apply, while a property the same `Leave` handed to a lower state shall stay held.
+  - Tests: `MotionThreadTests.AFinishedReturnLeavesNothingAndTheElementsOwnValuesApply`, `MotionThreadTests.AReturnOfSomePropertiesLeavesTheLowerStatesHeld`
+- **BRIDGE-MOTION-076** — When a state on the compositor takes only some channels of a composition property (`X` or `Y` of `Translation`; `Scale`, `ScaleX` or `ScaleY` of `Scale`), its animation shall bring the others to rest with it, and a looping one shall put them at rest at once.
+  - Tests: `MotionThreadTests.AStateTakingPartOfACompositionPropertyBringsTheRestOfItToRest`, `MotionThreadTests.AListSwapToAnotherPartOfACompositionPropertyReturnsTheOldPart`, `MotionPresenceTests.AHoverTakingOneChannelOfTheArrivalsMoveLeavesNothingStuckAndDoesNotJump`
+- **BRIDGE-MOTION-077** — When a rebuild changes the thread while states hold or return, every property they move shall go on from where it is drawn to its new winner or to rest. While one the compositor cannot carry still has to return, the element shall stay on the UI thread.
+  - Tests: `MotionThreadTests.ARebuildThatChangesTheThreadGoesOnFromWhereTheElementIsDrawn`, `MotionThreadTests.AnUncarriablePropertyLeftByARemovedStateReturnsOnTheUIThread`
+- **BRIDGE-MOTION-078** — When the base value of a brush property has become a brush that cannot be tweened to (an image, visual or drawing brush) by the time it returns to rest, the base shall show at once, on either thread, without throwing.
+  - Tests: `MotionThreadTests.ABaseBrushThatCannotBeTweenedIsShownAtOnce`, `MotionThreadTests.ABaseBrushThatCannotBeTweenedIsShownAtOnceWhenItsStateIsReplacedByOneForTheOtherThread`
+- **BRIDGE-MOTION-081** — When a layout transition takes `Translation` from a state on the compositor, the state's animation shall neither settle nor revert the move, and the state's next transition shall play as usual; a state on `Scale` shall play beside a `Position` move.
+  - Tests: `MotionPresenceTests.AStateAndALayoutMoveTakeTheTranslationFromEachOther`, `MotionPresenceTests.APressOnScaleRunsBesideALayoutMove`
+
+### Visibility
+
+- **BRIDGE-MOTION-082** — While an element is not effectively visible (as BRIDGE-ATTACH-032 reads it), its looping states shall be paused, and shall resume where they stood when it is, unless something else paused them. One entered, resumed, replayed or attached meanwhile shall start paused.
+  - Tests: `MotionVisibilityTests.HidingTheElementOrAnAncestorPausesTheLoopAndShowingResumesItFromItsPhase`, `MotionVisibilityTests.ALoopStartedWhileHiddenWaitsUntilShown`, `MotionVisibilityTests.ShowingDoesNotResumeAPauseMadeElsewhere`, `MotionVisibilityTests.ShowingDoesNotReviveALoopCanceledWhileHidden`
+- **BRIDGE-MOTION-083** — Visibility shall not pause an animation that ends: a finite state, the finite form of a builder whose other form loops, or a return, which shall reach rest while hidden and stay there once shown.
+  - Tests: `MotionVisibilityTests.AFiniteStateFinishesWhileHidden`, `MotionVisibilityTests.OnlyAFormThatLoopsPauses`, `MotionVisibilityTests.LeavingALoopWhileHiddenReachesRestAndStaysThere`
+- **BRIDGE-MOTION-084** — The tracker shall watch visibility only while either form of some state loops forever.
+  - Tests: `MotionVisibilityTests.VisibilityIsWatchedOnlyWhileAStateCanLoop`
 
 ### Reduced motion and diagnostics
 
@@ -237,7 +277,7 @@ State motion for any `Control`: while a condition holds on an element (hover, pr
 ## Invariants
 
 - At most one tracker per element, held in a private attached property; all runtime state lives there, never in `MotionState` or `MotionStates`.
-- The tracker acts only on condition changes (classes, synthesized hover/press, `Motion.State`, list changes, attach/detach), never per frame; an idle or settled hover allocates nothing per tick.
+- The tracker acts only on condition changes (classes, synthesized hover/press, `Motion.State`, list changes, attach/detach, and visibility for a looping state), never per frame; an idle or settled hover allocates nothing per tick.
 - After a return to rest settles, the element carries no Presto animation and no animation-priority value for the returned properties.
 - Each property has at most one winner; a transition never plays an animation for a property whose winner did not change.
 
@@ -248,23 +288,43 @@ State motion for any `Control`: while a condition holds on an element (hover, pr
 - A follower whose state does not change is not counted in the stagger, so stagger indices skip unaffected children.
 - With no followers, `AfterChildren` plays the source at once; `BeforeChildren` with no own states adds nothing.
 - Clearing a source's `Motion.State` releases followers through the same orchestration walk, so they return on its stagger.
+- On the compositor a transition takes its properties over when it is created, delay included, and holds them where they stand until the delay ends (BRIDGE-THREAD-024). On the UI thread the animation it replaces plays on until then. So a property retargeted with a delay mid-flight, by `Leave` or a stagger, pauses on the compositor and keeps moving on the UI thread; both then go to the same value.
+- A follower on the UI thread begins up to a frame before one on the compositor with the same delay, which counts from the commit that carries it (BRIDGE-THREAD-072).
+- A state that took a property from a `Presence` arrival returns it to rest, the element's base, even where the arrival ended elsewhere.
+- An arrival that starts after a state has taken hold (a show, a scroll reveal, an entrance held by `Wait`) takes the properties both name, which stay where it ends until the state next changes.
+- A layout transition that takes `Translation` from a state starts from the element's slot, so a held lift is dropped at once and is back only when the state is next entered.
+- While its states are on the compositor, an element's `Opacity`, transform shorthands and `Presto.GetAnimations` do not show them (BRIDGE-THREAD, Edge cases).
+- A state that stays on the UI thread for a removed one's sake (BRIDGE-MOTION-077) moves to the compositor at the next rebuild or attach. Disposing a code-added state is not a rebuild, so it never moves the others.
+- A `Leave` counts for the thread by every setting it has, although only its timing plays.
 - Press stays on while the pointer is dragged off the element, until release or capture loss.
 - A `StateTokens` flag and an enum value with the same name give one token.
 - `StateTokens` as a style `Setter` value throws (BRIDGE-MOTION-069), since its target is the setter, not `Motion.State`; set it on the element.
 
 ## Threading and lifetime
 
-- UI thread only, like every bridge type; animations run on the element's engine (`Presto.Engine` via `Presto.Animate`).
-- The tracker subscribes to the element's `Classes`, attach/detach and, only while needed, pointer and top-level events; `MotionStates.CollectionChanged` is subscribed only while the element is attached to the visual tree, so a shared `MotionStates` does not keep detached controls alive. `Release` unsubscribes them all. The element's attached property keeps the tracker alive; the tracker holds the element strongly.
+- UI thread only, like every bridge type; animations run on the element's engine (`Presto.Engine` via `Presto.Animate`), or on the compositor with their mirrors on that engine (BRIDGE-MOTION-071).
+- The tracker subscribes to the element's `Classes`, attach/detach and, only while needed, pointer and top-level events and `IsEffectivelyVisibleChanged` (through BRIDGE-ATTACH's `UnsafeAccessor`); `MotionStates.CollectionChanged` is subscribed only while the element is attached to the visual tree, so a shared `MotionStates` does not keep detached controls alive. `Release` unsubscribes them all. The element's attached property keeps the tracker alive; the tracker holds the element strongly.
 - A code-added handle keeps its state until disposed; it does not hold the tracker beyond the element.
 
 ## Reduced motion
 
-- Per builder: `WhenReduced` forms are honored, read at each transition. Without one, `ReduceAll` collapses state animations, including orchestration delays, so they land at once (CORE-REDUCED).
+- Per builder: `WhenReduced` forms are honored, read at each transition. Without one, `ReduceAll` collapses state animations, including orchestration delays, so they land at once (CORE-REDUCED). Only a form that loops pauses while hidden (BRIDGE-MOTION-083).
 
 ## Allocation
 
-- No per-frame work of its own. Transitions allocate their animations and small grouping dictionaries; the settled and idle states allocate nothing per tick (`BridgeAllocationTests.AHoverAllocatesOnlyAtItsTransitions`).
+- No per-frame work of its own; a list with a looping state adds one visibility handler, and a paused loop leaves the engine and the render loop idle. Transitions allocate their animations and small grouping dictionaries; the settled and idle states allocate nothing per tick (`BridgeAllocationTests.AHoverAllocatesOnlyAtItsTransitions`).
+- What a transition costs on the compositor, measured by hovering 50 cards in and out ten times a second with `PrestoAvalonia.Animate(card, builder, thread)` (Release, headless, fully warmed up, without the render thread's own work). The last column reuses the compiled tracks of each card's two directions:
+
+  | Start, per transition | `UIThread` | `Compositor` | `Compositor`, cached tracks |
+  |---|---:|---:|---:|
+  | exact `Y`, `Opacity` | 1.0 µs, 2.8 KB | 3.4 µs, 9.3 KB | 2.2 µs, 8.2 KB |
+  | sampled `X`, `Y` | 0.9 µs, 2.7 KB | 10 µs, 39 KB | 3.9 µs, 23 KB |
+  | sampled `Opacity`, `OutBack` | 0.7 µs, 2.1 KB | 6.2 µs, 29 KB | 2.6 µs, 14 KB |
+  | exact, interrupted mid-flight | 1.1 µs, 2.8 KB | 3.6 µs, 9.3 KB | 3.7 µs, 9.2 KB |
+  | sampled `X`, `Y`, interrupted mid-flight | 0.9 µs, 2.7 KB | 10 µs, 39 KB | 11 µs, 39 KB |
+
+  The six frames after a start then cost about 1 µs and 1 KB on the UI thread, and 0.3 µs and at most 0.1 KB for the mirror. The start times are below those in BRIDGE-THREAD's `UIThread` default decision.
+- Sampling dominates a sampled start, but no per-state track cache is needed. The 1000 sampled transitions a second above take about 10 ms and 39 MB, 1% of the UI thread, and a real pointer makes a few a second. A cache would save 6 µs and 16 KB per settled transition, nothing for an interrupted one, whose seed is new each time, and would keep each element's compiled tracks alive.
 
 ## Provenance
 
@@ -294,7 +354,20 @@ State motion for any `Control`: while a condition holds on an element (hover, pr
 - **Shared `MotionStates` subscriptions live only while attached.** The tracker validates a `MotionStates` list synchronously when set (BRIDGE-MOTION-025), but subscribes to its `CollectionChanged` only while the control is attached to the visual tree, rebuilding its entries on attach before snapping active states. Reason: a style or `StaticResource` `MotionStates` outlives the controls that share it, so keeping `CollectionChanged` subscribed after detach rooted every detached control forever. Rejected: weak event wrappers per control, which add per-subscription indirection and allocation when visual-tree attach/detach already bounds active lifetime.
 - **State animations compose by replace.** Each transition plays one animation per entering and per leaving state, covering only the properties whose winner changed, from where they stand. Reason: a hover during an entrance goes straight to the lift while the entrance keeps its other properties, the look the recipes are designed around.
 - **Interrupted state springs restart at rest velocity.** States do not reuse `Animatable`'s velocity preservation. Reason: not recorded; only `Animatable` measures velocity. Rejected: a `MotionState.PreserveVelocity` option, or running states on an `Animatable`.
-- **Every state plays on the UI thread.** States never play through the compositor, even transform- and opacity-only ones. Reason: input arrives on the UI thread anyway, so the gain would be smoothness under load, not responsiveness; left out unless a sample shows the need.
+- **An element's states share one thread.** The tracker checks every state's motion, reduced form and `Leave` when its list is built, and uses the compositor only if all of them fit. Reason: states hand properties to each other, and a property handed between threads would be driven twice or jump. Rejected: choosing per state, which mixes threads on one property; choosing per property, which splits one builder into two animations with two clocks; keeping every state on the UI thread (the earlier position), which multiplied a hover's transform with that of an arrival on the compositor.
+- **`Compositor` throws where a state is set, `PreferCompositor` notes the fallback once.** Reason: states are already validated at the setter, and the note is the one arrivals log.
+- **A transition starts from the mirror.** An entering state takes the property from the running animation inside the compositor registry, so it starts where the element is drawn. Reason: this is BRIDGE-MOTION-015's "no jump" on the other thread.
+- **A layout move is taken over from a stand.** A state moving `X` or `Y` first stands the element, on the compositor, where the layout transition has it. Reason: a transition has no mirror animation the registry can seed from, so the state began at the slot and the element jumped there. Rejected: seeding every compositor animation from the move, since one that animates `X` alone would leave `Y` stuck mid-way; states bring it to rest (BRIDGE-MOTION-076).
+- **States handle an attach and a detach after `Presence`.** The tracker subscribes again behind a lifecycle tracker created later, and ignores the style setters an element loses as it leaves the logical tree. Reason: the order used to follow the order the properties were set in, so an arrival could take a held state's properties, and the states were reverted before the exit's snapshot, whose ghost then popped to rest.
+- **States lend the element's own properties to an exit.** While `Presence` or `PrestoAvalonia.AnimateExit` snapshots the element, or `Presence` plays an exit on it on the UI thread, states on the compositor stand still on its own properties, and a transition meanwhile plays on the UI thread; they then move back as a rebuild does. Reason: both read the element, which the compositor never writes, and a compositor state beside a UI-thread exit would multiply with it. Rejected: reverting the states, which would lose the ones that still hold when the element is shown again.
+- **At rest nothing is held.** When a return to rest completes, its tracks and holds are released and the composition properties are identity, for the returned properties alone. Reason: BRIDGE-MOTION-019 promises no residue, and a local transform set later must apply.
+- **Rest for an opacity or brush property is the base value on the compositor too, read as the return starts.** The compositor hold sits at `Animation` priority, so the base is readable under it. A base that has become an undecodable brush shows at once on either thread. Reason: the return starts in an input handler, with no caller to catch the codec's throw.
+- **The thread is read when the state list is built and on attach.** A later change applies at the next rebuild. Reason: switching an element whose states are holding needs a handover, for a setting that is written once. A rebuild does that handover in both directions: the element stands where it is drawn, and every property plays again from there, a return cut short included.
+- **States that move different parts of one composition property stay on the UI thread.** With `X` in one state and `Y` in another, the compositor cannot carry the list, and the reason names the property and the channels; the forms of one state count as states of their own. Reason: the registry hands over a whole composition property, while states win per channel, so the second state would freeze the first's channel. Rejected: one animation per composition property fed by several states, since each state has its own clock, ease and loop.
+- **A state brings the channels it takes along to rest.** An animation that is not a state's, such as an arrival still moving `X`, loses the whole `Translation` to a state moving `Y`. The state carries `X` to rest on its own timing; a loop would carry it back and forth, so there it lands at once. Reason: the channel would otherwise freeze mid-way and jump when the state settles.
+- **A state's brush keyframes stay on the UI thread.** Reason: a composition brush draws one kind for the whole run (BRIDGE-THREAD-065), and whether keyframes do depends on the brush the state is entered from, so a list that passed the check could still throw from an input handler.
+- **Hidden loops pause, finite states do not.** Effective visibility and "resume only what was paused here" are BRIDGE-ATTACH's, and the form that plays decides. Reason: a loop nobody sees keeps the engine, and on the compositor the render loop, awake; a finite state ends by itself, and its end value must be there when the element shows again. Rejected: pausing every state, which would show an element mid-transition.
+- **The tracker holds its animations behind an internal `StateDriver`, which releases one property at a time.** Reason: one `Leave` animation can take some properties to rest while it hands others to a lower state that keeps holding them, so reverting the whole animation would drop both; and the tracker's layering and settling read the same on either thread. Rejected: widening the public `ThreadedAnimation`.
 - **The tracker re-reads a state when the reduced flag has flipped.** A state whose values were read under the other setting is re-read at its next transition; a state already held keeps its values until left. Reason: a held finite state rests, so its next transition is soon enough; a looping one is replayed, see BRIDGE-REDUCED.
 - **`Motion.State` propagates by explicit resolution.** A tracker without its own `Motion.State` reads the nearest visual ancestor's, re-resolved on attach and whenever an element sets or clears it; a source's change walks its descendants; classes still come from the follower, and a follower attached under an open source arrives snapped. Reason: one state on a parent then drives its subtree, as Framer Motion variants and Compose `updateTransition` do, where `Motion.States` was per element. Rejected: Avalonia property inheritance.
 - **Orchestration times only followers whose winners change, by layout position.** Followers are ordered by layout-slot origin with render transforms ignored and delayed by `DelayChildren` plus the core `Stagger(StaggerChildren, From = StaggerFrom)`; `BeforeChildren` and `AfterChildren` sequence the source; `StaggerFrom` is a property of its own; under `ReduceAll` all land at once. A state animation still in its delay when retargeted is removed, not trimmed. A function-valued state delay is evaluated for the element before the orchestration delay is added. Reason: replace composition trims only begun tweens, so returning mid-stagger must never start a waiting child.
@@ -311,4 +384,5 @@ State motion for any `Control`: while a condition holds on an element (hover, pr
 
 ## Open items
 
+- Entering a brush state while the element's base brush is an image, visual or drawing brush throws from the handler that entered it, on either thread; `PreferCompositor` falls back for such a base but the UI thread cannot tween from it either.
 - BRIDGE-MOTION-026: only the start-hovered half is pinned; that hover is listened for only while some `When` contains `:pointerover` is not observable without reaching into the tracker.

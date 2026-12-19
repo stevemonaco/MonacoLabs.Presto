@@ -14,7 +14,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `Shine` (`MonacoLabs.Presto.Controls`), a band of light over other content: a white glint by default, a foil or metal ink with other `Stops`. `Position` moves it, `TiltOf` has a tilted control move it, and `RestOpacity` says how much shows while that control is flat.
 - `PrestoAvalonia.TiltValue`, how far `Tilt` leans a control as a `MotionValue`, and `Tilt.Over`, another element to follow the pointer over.
 - `DigitRoll`, a rolling number for content that draws its own text, played by a new `Recipes.RollDigits` overload.
-- `PrestoAvalonia.Thread`, an inherited attached property that has the `Animate` triggers, `Presence` arrivals and exits (held hides too) and `PrestoAvalonia.AnimateExit` under an element play on the render thread (`PreferCompositor` or `Compositor`). Elements arriving or leaving together with one builder share its compiled tracks. The default stays the UI thread, where split text, `Popover` and `Motion` states always play.
+- `PrestoAvalonia.Thread`, an inherited attached property that has the `Animate` triggers, `Presence` arrivals and exits (held hides too), `PrestoAvalonia.AnimateExit` and `Motion` states under an element play on the render thread (`PreferCompositor` or `Compositor`). Elements arriving or leaving together with one builder share its compiled tracks. An element's states share one thread: the render thread only if it can carry all of them. The default stays the UI thread, where split text and `Popover` always play.
 - `PrestoAvalonia.WarmUpCompositor`, which pays the first compositor animation's one-off cost up front, such as behind a splash.
 - `Recipes.MorphIcon` and `{presto:MorphIcon}`, which morph a `Path`'s icon into another and, with a hold, back, and the filled marks `Draws.FilledCheck` and `Draws.FilledCross`.
 
@@ -22,6 +22,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 - `PrestoAvalonia.AnimateExit` returns a `ThreadedAnimation?` instead of an `Animation?`, since the exit can play on either thread. Code that only keeps, cancels or awaits it recompiles unchanged; reach the other members through its `UIThread`.
 - The Avalonia packages build against Avalonia 12.2.2 and depend on Avalonia >= 12.2.2.
+- `Motion` states that loop forever pause while their element is hidden and resume where they stood when it shows.
 - `Scroll.Smooth` eases mouse-wheel notches on macOS, Linux, Android and Firefox too, not only on Windows. Chromium browsers and Safari report a wheel as they do a touchpad, so there it keeps its native steps.
 
 ### Fixed

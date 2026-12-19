@@ -18,6 +18,7 @@ types:
 tests:
   - PresenceLifecycleTests
   - PresenceThreadTests
+  - MotionPresenceTests
   - PresenceModeTests
   - PresenceVisibilityTests
   - PresenceEnterOnShowTests
@@ -39,6 +40,7 @@ depends:
   - BRIDGE-HELPERS
   - BRIDGE-TEXTREVEAL
   - BRIDGE-THREAD
+  - BRIDGE-MOTION
   - BRIDGE-PAGES
   - BRIDGE-DECLLAYOUT
   - CORE-BUILDER
@@ -119,10 +121,14 @@ depends:
   - Tests: `PresenceThreadTests.AHeldExitStartsWhereTheArrivalWasDrawn`, `PresenceThreadTests.AnExitAfterACompletedArrivalStartsFromWhereItEnded`, `PresenceThreadTests.AnExitOfSomePropertiesLeavesTheRestToTheArrivalUntilTheElementHides`, `PresenceThreadTests.AGhostIsDrawnWhereTheArrivalWasDrawn`
 - **BRIDGE-PRESENCE-065** — In a Debug build, an arrival, held hide or ghost's exit that `PreferCompositor` plays on the UI thread shall log the BRIDGE-ATTACH-051 warning with the origin `Presence`.
   - Tests: `PresenceThreadTests.AnArrivalTheCompositorCannotCarryFallsBackAndIsNotedAsPresence`, `PresenceThreadTests.AnExitTheCompositorCannotCarryFallsBackAndIsNotedForItsElement`
-- **BRIDGE-PRESENCE-068** — When a compositor exit over a completed compositor arrival is played back (BRIDGE-PRESENCE-039), the element shall rest on the compositor where the arrival had ended, even away from its base values, with no frame drawn elsewhere, and a later hide shall start there.
-  - Tests: `PresenceThreadTests.AHideShownAgainRestsWhereTheArrivalEndedAndCanBeHiddenAgain`
+- **BRIDGE-PRESENCE-068** — When a compositor exit over a completed compositor arrival is played back (BRIDGE-PRESENCE-039), the element shall rest on the compositor where it was drawn as the exit began, which is where the arrival had ended, even away from its base values, with no frame drawn elsewhere, and a later hide shall start there. What a `Motion` state still holds shall stay with the state.
+  - Tests: `PresenceThreadTests.AHideShownAgainRestsWhereTheArrivalEndedAndCanBeHiddenAgain`, `MotionPresenceTests.AHideShownAgainMidExitKeepsTheStatesThatHold`, `MotionPresenceTests.AHideShownAgainMidExitLeavesALoopingRecolorRunning`
 - **BRIDGE-PRESENCE-069** — When creating a held exit throws, as `AnimationThread.Compositor` does for one the compositor cannot carry, the element shall hide with no visibility hold and no base watcher left.
   - Tests: `PresenceThreadTests.AStrictThreadThrowsForAHeldExitTheCompositorCannotCarryAndHoldsNothing`
+- **BRIDGE-PRESENCE-070** — When an element with `Motion` states leaves or hides, its exit, held or on a ghost, shall start where the states and the arrival have the element, on either thread, whichever of the properties was set first and also when a style set the states.
+  - Tests: `MotionPresenceTests.AnExitStartsWhereTheStateHasTheElement`
+- **BRIDGE-PRESENCE-071** — While an exit plays on an element on the UI thread, its `Motion` states shall play there too. When it ends, or a ghost hide or `PrestoAvalonia.AnimateExit` has taken its snapshot, and when the element attaches again, the states that hold shall be back on their own thread.
+  - Tests: `MotionPresenceTests.AStateLeftDuringAnExitOnTheUIThreadDrawsOneScale`, `MotionPresenceTests.AHideShownAgainMidExitKeepsTheStatesThatHold`, `MotionPresenceTests.AGhostHideLeavesTheStatesHeldOnTheirThread`, `MotionPresenceTests.AnimateExitLeavesTheStatesOfAControlThatStaysOnTheirThread`, `MotionPresenceTests.AnElementThatLeftInAStateAndComesBackIsOnTheCompositorAgain`
 
 ### Batches and order staggers
 
@@ -237,6 +243,8 @@ depends:
 - A host whose nearest `Mode` setter is `Sync` shadows a `Wait` further up.
 - When a compositor exit animates a transform that a UI-thread arrival (one the compositor could not carry) is still moving, or has left away from its base value, the two offsets add (BRIDGE-THREAD, Edge cases).
 - A held exit over a running arrival, once played back, leaves the properties both animate at their base values, on either thread. Over a completed arrival the UI thread does the same, and only the compositor keeps the arrival's end values (BRIDGE-PRESENCE-068).
+- A `Motion` state entered while an arrival runs takes the properties it names from where they stand, and the arrival plays on with the others; on the compositor the state takes each composition property whole and brings the channels it does not name to rest (BRIDGE-MOTION-076). The arrival never gets them back: they return to the element's base.
+- A held exit over a state that still holds, once it ends or is played back, leaves the properties both animate, and on the compositor the composition properties both animate, at their base values until the state next changes, on either thread. After a played-back compositor exit over a completed compositor arrival they stay where the state had them (BRIDGE-PRESENCE-068), and compositor states beside an exit on the UI thread are entered again (BRIDGE-PRESENCE-071).
 - A template that creates a builder per item, as a recipe markup extension (`{presto:Lift}`) set directly on an element inside a `DataTemplate` does, gives each member of a batch its own, so none share compiled tracks (BRIDGE-THREAD-079); a builder resource, or a style setter, is one instance for every row. A `WhenReduced` form is built again for each play, so its members share only bare values, not a `from`, keyframes or per-property settings.
 - An element hidden by its parent (not its own `IsVisible`) plays nothing; only `EnterOnShow` on the parent replays it.
 
@@ -285,10 +293,10 @@ depends:
 - **A builder change restarts a running arrival.** Changing or clearing `Initial`, `Enter`, `Arrive` or `Reveal` while the element stays tracked reverts a running arrival and replays its moment from the builders now set; a finished arrival is left alone, and `Exit` or `EnterOnShow` changes restart nothing. Reason: a replaced surface follows its latest input; before, only clearing every builder reverted the arrival, so a cleared or swapped `Enter` kept playing the old one.
 - **Arrivals and exits take `PrestoAvalonia.Thread`.** Held hides are covered here, ghosts by BRIDGE-PRESENCE-EXIT-050. Reason: an entrance stalls while content loads on the UI thread, and an exit while the view replacing it is built. The compositor carries neither `OnUpdate` nor `OnPause`, so a hide tracks the base `IsVisible` through the base watcher and its end through the end callback (BRIDGE-PRESENCE-EXIT). Split text stays on the UI thread in both directions: it has up to hundreds of pieces, and its recipes blur and mask.
 - **A hide that is shown again reverses on its own thread.** `CompositorAnimation.Reverse` recompiles from the mirror, so BRIDGE-PRESENCE-039 reads the same on both threads.
-- **A played-back compositor exit leaves the arrival's end values on the compositor.** The exit took the composition properties, so reverting it writes identity; the arrival's mirror then stands the element where it ended through an instant compositor animation, in the same commit. Reason: a completed arrival rests there. Rejected: standing the element's own properties there, as a UI-thread exit needs, since the render transform and the next compositor exit's translation would add up.
+- **A played-back compositor exit leaves the arrival's end values on the compositor.** The exit took the composition properties, so reverting it writes identity; the arrival's mirror then stands the element where it ended through an instant compositor animation, in the same commit. Reason: a completed arrival rests there. The end values are read from what is drawn as the playback ends, not from the arrival, since a state may have taken properties over from it. Rejected: standing the element's own properties there, as a UI-thread exit needs, since the render transform and the next compositor exit's translation would add up.
 - **Each compositor arrival is its own animation, with its batch index.** Reason: each tracker keeps one handle to revert, and staggers resolve exactly as on the UI thread. The batch's arrivals share compiled tracks (BRIDGE-THREAD-079), so what is left per arrival is its mirror and its key frame animations. Rejected: collecting a batch and starting one animation once layout finishes, which delays every arrival by a pass and reverts a whole batch when one element leaves.
 - **A compositor arrival carries no `WhenDetached`.** Reason: its mirror targets a scratch object, so a detach never pauses it, which is what `Continue` asks for on the UI thread; a set `WhenDetached` would make every arrival fall back.
-- **An exit takes over from the arrival's mirror; a replay does not.** Before a UI-thread exit or a ghost's snapshot, the element's own properties are set to the mirror's values and the arrival is reverted, in one commit, as `PrestoPageTransition` does between threads. Reason: the snapshot and the exit's start values are read from the element, which the render thread never writes. A compositor exit needs none of it: it seeds from the mirror and takes the properties over in the registry (BRIDGE-THREAD-046). A replay reverts the arrival first on the UI thread too, so it starts from the element's base on both.
+- **An exit takes over from the arrival's mirror; a replay does not.** Before a UI-thread exit or a ghost's snapshot, the element's own properties are set to what is drawn (the arrival's mirror and those of the `Motion` states that took properties over) and the arrival is reverted, in one commit, as `PrestoPageTransition` does between threads. Reason: the snapshot and the exit's start values are read from the element, which the render thread never writes. A compositor exit needs none of it: it seeds from the mirror and takes the properties over in the registry (BRIDGE-THREAD-046). A replay reverts the arrival first on the UI thread too, so it starts from the element's base on both.
 - **Features that manage their own lifetimes pass `WhenDetached.Continue`.** See BRIDGE-HELPERS.
 - **A stagger rebuilds when the target count changes.** See CORE-STAGGER.
 - **Exits play on a ghost.** See BRIDGE-PRESENCE-EXIT.

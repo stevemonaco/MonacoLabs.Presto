@@ -381,6 +381,44 @@ public sealed class ReferencePagesTests
     }
 
     [AvaloniaFact]
+    public void TheRenderThreadSwitchMovesTheStagesStatesToTheCompositorWhereTheyReturnToRest()
+    {
+        var page = new StatesPage();
+        var window = SceneHarness.Show(page, 1100, 1000);
+        var card = page.GetControl<Border>("InboxCard");
+        var chip = page.GetControl<Border>("StatusChip");
+        var panel = page.GetControl<Border>("MenuPanel");
+        page.GetControl<ToggleSwitch>("RenderThread").IsChecked = true;
+        SceneHarness.Flood(card, SceneHarness.Tint(0));
+        TestFrames.Tick();
+        var rest = SceneHarness.Extent(page, SceneHarness.Tint(0))!.Value;
+
+        window.MouseMove(SceneHarness.Center(card, window));
+        page.Status = "Done";
+        page.GetControl<ToggleButton>("MenuToggle").IsChecked = true;
+        TestFrames.Tick(10);
+        Assert.Empty(page.GetControl<Border>("Stage").GetLogicalDescendants().SelectMany(target => Presto.GetAnimations(target)));
+        TestFrames.Tick(60);
+        Assert.Equal(rest.Translate(new Vector(0, -4)), SceneHarness.Extent(page, SceneHarness.Tint(0)));
+        Assert.Null(card.RenderTransform);
+        Assert.Equal(Palette.Aqua.Color, Background(chip));
+        Assert.Equal(1, panel.Opacity);
+
+        window.MouseMove(new Avalonia.Point(1, 1));
+        page.Status = "Idle";
+        page.GetControl<ToggleButton>("MenuToggle").IsChecked = false;
+        TestFrames.Tick(70);
+        Assert.Equal(rest, SceneHarness.Extent(page, SceneHarness.Tint(0)));
+        Assert.Equal(Palette.AccentDeep.Color, Background(chip));
+        Assert.Equal(0, panel.Opacity);
+
+        page.GetControl<TextBox>("SearchBox").Focus();
+        TestFrames.Tick(30);
+        Assert.Equal(280, page.GetControl<TextBox>("SearchBox").Width);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
     public void TheUploadCardFollowsItsViewModelEnumAndClassBinding()
     {
         var page = new StatesPage();
@@ -479,6 +517,7 @@ public sealed class ReferencePagesTests
             Snippets.StatesChip, Snippets.StatesUpload, Snippets.StatesMenu, Snippets.StatesMenuItem];
         Assert.All(snippets, snippet => Assert.Contains(snippet, code.Xaml));
         Assert.Contains(Snippets.StatesBuilders, code.CSharp);
+        Assert.Contains(Snippets.StatesThread, code.CSharp);
         Assert.Equal(Snippets.StatesComposed, page.GetControl<CodePanel>("ComposedCode").Code);
         Assert.Equal(Snippets.StatesLayering, page.GetControl<CodePanel>("LayeringCode").Code);
     }

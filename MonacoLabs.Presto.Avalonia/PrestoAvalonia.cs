@@ -39,22 +39,23 @@ public static class PrestoAvalonia
     public static WhenDetached WhenDetached { get; set; } = WhenDetached.Pause;
 
     /// <summary>
-    /// The thread the <see cref="MonacoLabs.Presto.Animate"/> triggers, <see cref="Presence"/> arrivals and exits, and <see cref="AnimateExit(Control, AnimationBuilder)"/>
-    /// of an element and everything under it play on, read each time one plays. Defaults to <see cref="AnimationThread.UIThread"/>.
+    /// The thread the <see cref="MonacoLabs.Presto.Animate"/> triggers, <see cref="Presence"/> arrivals and exits, <see cref="AnimateExit(Control, AnimationBuilder)"/>
+    /// and <see cref="Motion"/> states of an element and everything under it play on. Defaults to <see cref="AnimationThread.UIThread"/>.
     /// </summary>
     /// <remarks>
     /// <see cref="AnimationThread.PreferCompositor"/> plays what the compositor cannot carry on the UI thread, and a Debug build
     /// of the bridge logs why once per builder; <see cref="AnimationThread.Compositor"/> throws
-    /// <see cref="NotSupportedException"/> when it plays. Split text, <see cref="Popover"/> and <see cref="Motion"/> states
-    /// stay on the UI thread.
+    /// <see cref="NotSupportedException"/> when it plays. It is read each time one plays, except that an element's <see cref="Motion"/>
+    /// states share one thread, picked (or thrown for) when they are set and when the element attaches: the compositor only if it
+    /// can carry all of them. Split text and <see cref="Popover"/> stay on the UI thread.
     /// </remarks>
     public static readonly AttachedProperty<AnimationThread> ThreadProperty =
         AvaloniaProperty.RegisterAttached<Visual, AnimationThread>("Thread", typeof(PrestoAvalonia), inherits: true);
 
-    /// <summary>Gets the thread the triggers, arrivals and exits of <paramref name="visual"/> play on.</summary>
+    /// <summary>Gets the thread the triggers, arrivals, exits and motion states of <paramref name="visual"/> play on.</summary>
     public static AnimationThread GetThread(Visual visual) => visual.GetValue(ThreadProperty);
 
-    /// <summary>Sets the thread the triggers, arrivals and exits of <paramref name="visual"/> and everything under it play on.</summary>
+    /// <summary>Sets the thread the triggers, arrivals, exits and motion states of <paramref name="visual"/> and everything under it play on.</summary>
     public static void SetThread(Visual visual, AnimationThread value) => visual.SetValue(ThreadProperty, value);
 
     /// <summary>
@@ -500,7 +501,21 @@ public static class PrestoAvalonia
     {
         EnsureInitialized();
         if (control.GetVisualParent() is not { } parent || TopLevel.GetTopLevel(control) is not { } top || !Presence.IsOnScreen(control)) return null;
-        return parent.TranslatePoint(control.Bounds.Position, top) is { } position ? Presence.Ghost(control, parent, position, exit) : null;
+        if (parent.TranslatePoint(control.Bounds.Position, top) is not { } position) return null;
+        var states = Motion.TrackerOf(control);
+        var lent = false;
+        // The snapshot reads the control's own properties, which states on the compositor never write.
+        var stand = states is null ? null : CompositorScratch.Seed(control).HandOver(control, () => lent = states.Lend());
+        try
+        {
+            return Presence.Ghost(control, parent, position, exit);
+        }
+        finally
+        {
+            stand?.Revert();
+            // A held hide on the UI thread may have them already, until it ends.
+            if (lent) states!.TakeBack();
+        }
     }
 
     /// <inheritdoc cref="AnimateExit(Control, AnimationBuilder)"/>

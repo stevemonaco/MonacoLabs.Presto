@@ -543,6 +543,7 @@ public static class Presence
             _baseVisible = BaseVisible(control);
             control.AttachedToVisualTree += HandleAttached;
             control.DetachedFromVisualTree += HandleDetached;
+            Motion.TrackerOf(control)?.SubscribeLast();
             control.PropertyChanged += HandleProperty;
         }
 
@@ -791,10 +792,27 @@ public static class Presence
             if (_control.IsLoaded && CompositorScratch.Seed(_control).Opacity != 0 && _control.GetVisualParent() is { } parent && IsOnScreen(parent)) Hide(exit);
         }
 
-        // A ghost's snapshot and a UI-thread exit read the element's own properties, which a compositor arrival never writes.
+        // A ghost's snapshot and a UI-thread exit read the element's own properties, which compositor arrivals and states never write.
         private void StandWhereDrawn()
         {
-            if (_arrival is CompositorAnimation arrival && arrival.ScratchOf(_control) is { } mirror) _arrival = mirror.HandOver(_control, () => arrival.Revert());
+            if (_arrival is CompositorAnimation arrival) HandOver(arrival);
+            else Motion.TrackerOf(_control)?.Lend();
+        }
+
+        private void HandOver(CompositorAnimation arrival, CompositorAnimation? exit = null)
+        {
+            var drawn = CompositorScratch.Seed(_control);
+            // A brush a state took over stays with the state.
+            foreach (var brush in arrival.ScratchOf(_control)?.Brushes ?? [])
+            {
+                if (CompositorRegistry.Holder(_control, CompositorTrackKind.Brush, brush.Property) is { } holder && (holder == arrival || holder == exit)) drawn.AddBrush(_control, brush.Property);
+            }
+            _arrival = drawn.HandOver(_control, () =>
+            {
+                exit?.Revert();
+                arrival.Revert();
+                if (exit is null) Motion.TrackerOf(_control)?.Lend();
+            }, onCompositor: exit is not null);
         }
 
         private void Show()
@@ -895,6 +913,7 @@ public static class Presence
                 VisibilityHold.Release(_control, this);
                 _arrival?.Revert();
                 _arrival = null;
+                Motion.TrackerOf(_control)?.TakeBack();
                 return;
             }
             if (_hide is not null)
@@ -965,10 +984,11 @@ public static class Presence
             _baseWatcher?.Cancel();
             _baseWatcher = null;
             VisibilityHold.Release(_control, this);
-            if (_baseVisible && hide is CompositorAnimation && _arrival is CompositorAnimation { Completed: true } arrival && arrival.ScratchOf(_control) is { } mirror)
+            Motion.TrackerOf(_control)?.TakeBack();
+            if (_baseVisible && hide is CompositorAnimation exit && _arrival is CompositorAnimation { Completed: true } arrival)
             {
                 // The exit took the arrival's properties, so reverting it alone would leave the element at its base values.
-                _arrival = mirror.HandOver(_control, () => { hide.Revert(); arrival.Revert(); }, onCompositor: true);
+                HandOver(arrival, exit);
                 return;
             }
             hide.Revert();

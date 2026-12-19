@@ -14,7 +14,7 @@ namespace PrestoGallery.Pages;
 /// <c>Motion.States</c>, a parent's hover reaching a child through a style setter on <c>Motion.State</c>, a bound status
 /// chip, a card driven by a view model's enum and a class binding, a menu whose items follow the panel's state in a stagger,
 /// a chip composed from three bindings by <c>StateTokens</c>, and <c>Motion.LocalStates</c> layered over a style's
-/// <c>Motion.States</c>. The log is written from the controls' own class and property changes.
+/// <c>Motion.States</c>. A switch moves the stage's states to the render thread. The log is written from the controls' own class and property changes.
 /// </summary>
 public partial class StatesPage : UserControl
 {
@@ -89,7 +89,7 @@ public partial class StatesPage : UserControl
                 if (e.Property == Motion.StateProperty) Record($"{name}  State = {e.NewValue ?? "none"}");
             };
         }
-        Code.CSharp = Snippets.StatesBuilders;
+        Code.CSharp = $"{Snippets.StatesBuilders}\n\n{Snippets.StatesThread}";
         Code.Xaml = string.Join("\n\n", Snippets.StatesButton, Snippets.StatesTextBox, Snippets.StatesCheckBox, Snippets.StatesArrow, Snippets.StatesCard, Snippets.StatesChip, Snippets.StatesUpload, Snippets.StatesMenu, Snippets.StatesMenuItem);
         OrderPicker.SelectedIndex = (int)Motion.GetOrder(MenuPanel);
         FromPicker.SelectedIndex = 0;
@@ -143,6 +143,24 @@ public partial class StatesPage : UserControl
     {
         Motion.SetStaggerFrom(MenuPanel, Froms[FromPicker.SelectedIndex]);
         Record($"MenuPanel  Stagger {((ComboBoxItem)FromPicker.SelectedItem!).Content}");
+    }
+
+    private void ThreadChanged(object? sender, RoutedEventArgs e)
+    {
+        #region snippet StatesThread
+        var demos = Stage.Child;
+        Stage.Child = null;
+        PrestoAvalonia.SetThread(Stage, RenderThread.IsChecked == true ? AnimationThread.PreferCompositor : AnimationThread.UIThread);
+        // States read the thread when they attach.
+        Stage.Child = demos;
+        #endregion
+    }
+
+    private void Freeze(object? sender, RoutedEventArgs e)
+    {
+        Status = "Syncing";
+        MenuToggle.IsChecked = MenuToggle.IsChecked != true;
+        UiThread.FreezeAfterCommit(this, TimeSpan.FromSeconds(2));
     }
 
     private void NextStatus(object? sender, RoutedEventArgs e) => Status = Statuses[(Array.IndexOf(Statuses, Status) + 1) % Statuses.Length];

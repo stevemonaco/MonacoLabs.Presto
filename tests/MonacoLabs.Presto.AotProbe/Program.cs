@@ -33,6 +33,7 @@ internal static partial class Program
         Case("compositor-recolor", CompositorRecolor);
         Case("compositor-trigger", CompositorTrigger);
         Case("compositor-ghost", CompositorGhost);
+        Case("compositor-state", CompositorState);
         Case("layout-transition", LayoutTransition);
         Case("pager-travel", PagerTravel);
         Case("draggable", Draggable);

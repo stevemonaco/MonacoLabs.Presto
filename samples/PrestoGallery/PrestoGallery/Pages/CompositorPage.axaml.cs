@@ -173,17 +173,14 @@ public partial class CompositorPage : ShowcasePage
     private void DealAndFreeze(object? sender, RoutedEventArgs e)
     {
         DealRows();
-        FreezeAfterCommit();
+        UiThread.FreezeAfterCommit(this, TimeSpan.FromSeconds(2));
     }
 
     private void ClearAndFreeze(object? sender, RoutedEventArgs e)
     {
         ClearRows();
-        FreezeAfterCommit();
+        UiThread.FreezeAfterCommit(this, TimeSpan.FromSeconds(2));
     }
-
-    // Arrivals start in this frame's layout and exits just before it, so the freeze waits for the frame that commits them.
-    private void FreezeAfterCommit() => TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_ => UiThread.Freeze(TimeSpan.FromSeconds(2)));
 
     private void PauseMotions(object? sender, RoutedEventArgs e)
     {

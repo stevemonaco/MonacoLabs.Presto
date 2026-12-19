@@ -102,6 +102,22 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         }
     }
 
+    /// <summary>When the target that finishes last ends, its delay included.</summary>
+    internal double End => _control == null ? 0 : _control._delay + _control.Duration;
+
+    /// <summary>Whether any track is still on its composition visual, which a finished one is until it is released.</summary>
+    internal bool Running
+    {
+        get
+        {
+            foreach (var target in _targets)
+            {
+                if (target.Running) return true;
+            }
+            return false;
+        }
+    }
+
     /// <summary>How fast the animation plays (upstream <c>playbackRate</c>); setting it recompiles from the current position.</summary>
     public double Speed
     {
@@ -167,7 +183,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     public CompositorAnimation Cancel()
     {
         foreach (var target in _targets) target.Cancel();
-        End();
+        NotifyEnded();
         return this;
     }
 
@@ -176,11 +192,21 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     {
         foreach (var target in _targets) target.Revert();
         _released = true;
-        End();
+        NotifyEnded();
         return this;
     }
 
     void IRevertible.Revert() => Revert();
+
+    /// <summary>Reverts the track <paramref name="property"/> feeds alone, and with the last track gone the animation.</summary>
+    internal void RevertTrack(string property)
+    {
+        foreach (var target in _targets)
+        {
+            if (CompositorProperty.Resolve(property, target.Visual) is { } resolved) target.RevertTrack(resolved);
+        }
+        if (!Running) Revert();
+    }
 
     /// <summary>
     /// Cancels the animation and counts it as released to its scope, for targets that are gone for good. Unlike
@@ -240,11 +266,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     void ICompositorTrackOwner.Release(Visual visual, CompositorTrackKind kind, AvaloniaProperty? brush)
     {
         foreach (var target in _targets) target.Release(visual, kind, brush);
-        foreach (var target in _targets)
-        {
-            if (target.Running) return;
-        }
-        Cancel();
+        if (!Running) Cancel();
     }
 
     private static IReadOnlyList<object> Visuals(object? targets)
@@ -286,10 +308,10 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         _onResolve = null;
         onResolve?.Invoke(this);
         completion?.SetResult(this);
-        End();
+        NotifyEnded();
     }
 
-    private void End()
+    private void NotifyEnded()
     {
         var onEnd = _onEnd;
         _onEnd = null;
@@ -396,6 +418,12 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             mirror._released = true;
         }
 
+        public void RevertTrack(CompositorProperty property)
+        {
+            Release(property.Kind, property.Brush);
+            if (_element is { } element) Restore(element);
+        }
+
         public void OnComplete(Timer finished)
         {
             // A finished instance holds its last key frame, which the mirror has just rendered, so pushing it hands ownership over without a jump.
@@ -462,6 +490,8 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             }
 
             if (!_centered || PivotTaken) return;
+            visual.PropertyChanged -= OnPropertyChanged;
+            element.StopAnimation("CenterPoint");
             element.CenterPoint = s_one;
             element.CenterPoint = default;
         }

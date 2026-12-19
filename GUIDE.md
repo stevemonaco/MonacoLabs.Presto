@@ -939,8 +939,9 @@ anything and names the first property or setting that fails. [Page transitions](
 
 From XAML, `PrestoAvalonia.Thread` picks the thread for the `Animate` triggers (`OnAttached`, `OnTapped`, `OnChanged`,
 `OnCue`), the `Presence` arrivals (`Initial`, `Enter`, `Arrive`, `Reveal`), `Presence.Exit` with its held hides
-(`Presence.HideMode="Hold"`), and `AnimateExit`. It is inherited, so it covers everything under the element it is set
-on, up to a whole `Window`, and it is read each time an animation plays:
+(`Presence.HideMode="Hold"`), `AnimateExit`, and [`Motion` states](#state-motion). It is inherited, so it covers everything
+under the element it is set on, up to a whole `Window`. It is read each time an animation plays; an element's states read
+it when they are set and when the element attaches:
 
 ```xml
 <Border presto:PrestoAvalonia.Thread="PreferCompositor" presto:Animate.OnAttached="{x:Static local:Splash.Pulse}" />
@@ -949,10 +950,13 @@ on, up to a whole `Window`, and it is read each time an animation plays:
 
 The pulse keeps moving, and rows keep arriving and leaving, while the UI thread loads content. The default is `UIThread`. Before
 setting it on a whole window, know that on the render thread a control's `Opacity` and transform read their resting
-values while the animation runs, that a `Motion` hover scale on the same element multiplies with a running entrance, and
-that a start with an overshooting ease or `X` and `Y` together costs several times a UI-thread one. Text reveals and
-exits, `Popover` closes and `Motion` states stay on the UI thread. What `PreferCompositor` cannot carry plays on the UI thread; a
-Debug build of the bridge logs why to Avalonia's `Animations` log area, once per builder.
+values while the animation runs, and that a start with an overshooting ease or `X` and `Y` together costs several times a
+UI-thread one. Text reveals and exits and `Popover` closes stay on the UI thread. What `PreferCompositor` cannot carry plays
+on the UI thread; a Debug build of the bridge logs why to Avalonia's `Animations` log area, once per builder.
+
+An element's `Motion` states share one thread. If one of them needs something the compositor cannot carry, such as the
+shadow in `Recipes.Lift`, a keyframed brush (`Recipes.Recolor`), or `X` in one state and `Y` in another, they all stay on the
+UI thread, where a hover scale still multiplies with a running render-thread entrance on the same element.
 
 The first compositor animation of a process costs 15 to 25 ms of one-off work on the UI thread. Pay it where nobody is
 looking, such as behind a splash:
@@ -1300,6 +1304,9 @@ and never starts the rest.
     </StackPanel>
 </Border>
 ```
+
+States play on the thread [`PrestoAvalonia.Thread`](#choosing-the-thread) asks for, which is the UI thread unless you set
+it. On either thread, a state that loops forever pauses while its element is hidden.
 
 One-shot triggers are not states and stay on `Animate`. `Animate.OnTapped` plays its builder on each tap, restarting
 it; `Animate.OnChanged` plays each time `Animate.Watch` changes, but not for its first value. Both revert when the

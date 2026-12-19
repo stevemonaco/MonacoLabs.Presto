@@ -97,11 +97,10 @@ public partial class PageTransitionsPage : UserControl
         Host.Content = Card(_page);
     }
 
-    // The sleep waits a frame so the swap has started the transition, and runs below Render priority so that frame is committed first.
     private void FreezeClicked(object? sender, RoutedEventArgs e)
     {
         Go(1);
-        TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_ => UiThread.Freeze(TimeSpan.FromSeconds(2)));
+        UiThread.FreezeAfterCommit(this, TimeSpan.FromSeconds(2));
     }
 
     // Restored at Background priority, after the layout pass that starts the second transition.

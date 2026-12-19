@@ -61,15 +61,15 @@ internal static partial class Program
         Check(animation.Completed && MovedOnScreen(window), "the bar never moved 60 to the right");
     }
 
-    private static bool MovedOnScreen(Window window)
+    private static bool MovedOnScreen(Window window, int from = 10, int to = 70)
     {
         // The render thread reads its own clock, so the move on screen takes real time.
-        for (var i = 0; i < 60 && At(window, 70, 10) != Colors.Red; i++)
+        for (var i = 0; i < 60 && At(window, to, 10) != Colors.Red; i++)
         {
             Thread.Sleep(16);
             Render();
         }
-        return At(window, 10, 10) == Colors.White && At(window, 70, 10) == Colors.Red;
+        return At(window, from, 10) == Colors.White && At(window, to, 10) == Colors.Red;
     }
 
     private static void CompositorTrigger()
@@ -99,6 +99,23 @@ internal static partial class Program
         Advance(300);
 
         Check(moved && Count(window, Colors.Red) == 0, $"the ghost {(moved ? "never left the overlay" : "never moved 60 to the right on the render thread")}");
+    }
+
+    private static void CompositorState()
+    {
+        var bar = new Border { Background = Brushes.Red, Width = 40, Height = 20 };
+        Motion.SetStates(bar, [new MotionState { When = "Open", Motion = Presto.Build().X(60).Duration(200).Ease("linear") }]);
+        var panel = new Canvas { Children = { bar } };
+        PrestoAvalonia.SetThread(panel, AnimationThread.Compositor);
+        var window = Show(panel, 100, 100);
+
+        Motion.SetState(bar, "Open");
+        Advance(300);
+        var moved = bar.RenderTransform == null && MovedOnScreen(window);
+        Motion.SetState(bar, null);
+        Advance(300);
+
+        Check(moved && MovedOnScreen(window, from: 70, to: 10), $"the state {(moved ? "never returned the bar" : "never moved the bar 60 to the right on the render thread")}");
     }
 
     private static void CompositorRecolor()

@@ -347,19 +347,27 @@ public sealed class WhenDetachedTests : BridgeTestBase
         Assert.Equal(1, box.Opacity);
     }
 
-    [AvaloniaFact]
-    public void AMotionStateAnimationIsLeftToMotion()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AMotionStateAnimationIsLeftToMotion(AnimationThread thread)
     {
         var box = Attached();
+        PrestoAvalonia.SetThread(box, thread);
         Motion.SetStates(box, [new MotionState { When = ".selected", Motion = Presto.Build().Opacity(0.4).Duration(100).Ease("linear") }]);
         box.Classes.Add("selected");
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Frames.Advance(50, 10);
+        Assert.Equal(thread == AnimationThread.PreferCompositor, FadeOf(box) is not null);
+        Assert.InRange(OpacityOf(box), 0.6, 0.8);
 
         Detach(box);
+        Assert.Equal(1, OpacityOf(box), 6);
         Attach(box);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Frames.Advance(200, 10);
 
-        Assert.Equal(0.4, box.Opacity, 6);
+        Assert.Equal(0.4, OpacityOf(box), 6);
     }
 
     [AvaloniaFact]

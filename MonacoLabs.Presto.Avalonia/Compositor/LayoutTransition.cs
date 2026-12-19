@@ -77,6 +77,9 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     /// <summary>True from creation until the first move it plays has finished, unlike <see cref="Completed"/>, which is true until that move starts.</summary>
     internal bool InFlight => _armed || _mirror is { Completed: false };
 
+    /// <summary>How far from its slot the move has the control.</summary>
+    internal (double X, double Y) Offset => (_scratch.X, _scratch.Y);
+
     /// <summary>Whether this is a one-shot that stops easing once its first move is under way, such as a shared element flight.</summary>
     internal bool Once { get; }
 

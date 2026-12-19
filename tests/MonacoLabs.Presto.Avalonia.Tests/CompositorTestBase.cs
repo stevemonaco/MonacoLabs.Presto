@@ -8,6 +8,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -71,8 +72,37 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
 
     protected static double X(Visual visual) => Convert.ToDouble(PrestoAvalonia.Get(visual, "X"));
 
-    /// <summary>The X of <paramref name="visual"/> on either thread, read from the mirror while the compositor moves it.</summary>
-    protected static double XOf(Visual visual) => CompositorScratch.Seed(visual).X;
+    /// <summary>Where <paramref name="visual"/> is drawn on either thread, read from the mirror while the compositor moves it.</summary>
+    internal static CompositorScratch MirrorOf(Visual visual) => CompositorScratch.Seed(visual);
+
+    protected static double XOf(Visual visual) => MirrorOf(visual).X;
+
+    /// <summary>The compositor animations holding a composition or brush property of <paramref name="visual"/>, finished ones included.</summary>
+    internal static List<CompositorAnimation> Holders(Visual visual) =>
+    [
+        .. Enum.GetValues<CompositorTrackKind>().Select(kind => CompositorRegistry.Holder(visual, kind))
+            .Append(CompositorRegistry.Holder(visual, CompositorTrackKind.Brush, Border.BackgroundProperty))
+            .OfType<CompositorAnimation>().Distinct(),
+    ];
+
+    /// <summary>The animations playing on <paramref name="visual"/> on either thread.</summary>
+    protected static List<object> PlayingOn(Visual visual) => [.. Presto.GetAnimations(visual), .. Holders(visual).Where(animation => !animation.Paused)];
+
+    /// <summary>Asserts that no animation, hold, render transform or composition transform is left on <paramref name="visual"/>.</summary>
+    protected static void AssertNothingLeft(Visual visual)
+    {
+        Assert.Empty(Presto.GetAnimations(visual));
+        Assert.Empty(Holders(visual));
+        Assert.Null(visual.RenderTransform);
+        Assert.False(visual.IsAnimating(Visual.OpacityProperty));
+        Assert.False(visual.IsAnimating(Border.BackgroundProperty));
+        var element = ElementComposition.GetElementVisual(visual)!;
+        Assert.Equal(default, element.Translation);
+        Assert.Equal(new Vector3D(1, 1, 1), element.Scale);
+        Assert.Equal(0, element.RotationAngle);
+        Assert.Equal(default, element.CenterPoint);
+        Assert.Equal(visual.Opacity, element.Opacity, 5);
+    }
 
     /// <summary>Advances frames, running the dispatcher's jobs after each, until <paramref name="done"/> holds.</summary>
     protected void Settle(Func<bool> done) => RunUntil(() =>
@@ -106,6 +136,17 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
         {
             Frames.Advance(Frame);
             Tick(Frame);
+        }
+    }
+
+    /// <summary>Commits what has just started, then advances the engine and the compositor together through <paramref name="ms"/>.</summary>
+    protected void Play(double ms, double step = 10)
+    {
+        Tick();
+        for (var elapsed = 0d; elapsed < ms; elapsed += step)
+        {
+            Frames.Advance(step);
+            Tick(step);
         }
     }
 

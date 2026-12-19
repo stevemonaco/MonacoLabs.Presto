@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 
 namespace MonacoLabs.Presto;
@@ -161,6 +162,8 @@ public static class Motion
     /// <summary>Sets the app-wide <see cref="PrestoAvalonia.MotionPreference"/> through <paramref name="element"/>; <c>null</c> leaves it as it is.</summary>
     public static void SetPreference(AvaloniaObject element, MotionPreference? value) => element.SetValue(PreferenceProperty, value);
 
+    internal static MotionTracker? TrackerOf(Control control) => control.GetValue(TrackerProperty);
+
     /// <summary>Adds <paramref name="state"/> after every other state of <paramref name="control"/>, until the returned handle is disposed.</summary>
     internal static IDisposable Add(Control control, MotionState state)
     {
@@ -222,6 +225,8 @@ public static class Motion
     {
         if (Design.IsDesignMode) return;
         var tracker = control.GetValue(TrackerProperty);
+        // Leaving the logical tree withdraws style setters before the visual detach, whose exit snapshots the states.
+        if (tracker is not null && control.IsAttachedToVisualTree() && !((ILogical)control).IsAttachedToLogicalTree) return;
         if (GetHover(control) is null && GetPress(control) is null && GetFocus(control) is null && GetStates(control) is null
             && GetLocalStates(control) is null && tracker?.HasAdded != true)
         {

@@ -162,8 +162,8 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 
 ### AnimateExit
 
-- **BRIDGE-PRESENCE-EXIT-030** — `AnimateExit` shall play the exit on a ghost of the control drawn where the control is now, clipped as a departure is, so the caller can remove the control in the same frame.
-  - Tests: `PresenceTests.AnimateExitGhostsAnAttachedControlThatIsThenRemoved`, `BuilderRecipePagesTests.ClosingAToastRemovesItAtOnceAndPlaysItsExitOnAGhost`
+- **BRIDGE-PRESENCE-EXIT-030** — `AnimateExit` shall play the exit on a ghost of the control drawn where the control is now, where its `Motion` states have it on either thread included, clipped as a departure is, so the caller can remove the control in the same frame.
+  - Tests: `PresenceTests.AnimateExitGhostsAnAttachedControlThatIsThenRemoved`, `MotionPresenceTests.AnExitStartsWhereTheStateHasTheElement`, `BuilderRecipePagesTests.ClosingAToastRemovesItAtOnceAndPlaysItsExitOnAGhost`
 - **BRIDGE-PRESENCE-EXIT-031** — `AnimateExit` shall return `null` and play nothing when the control has no visual parent or top level, or no ghost can be drawn (BRIDGE-PRESENCE-EXIT-022).
   - Tests: `PresenceTests.AnimateExitGhostsAnAttachedControlThatIsThenRemoved`
 - **BRIDGE-PRESENCE-EXIT-032** — Canceling the animation `AnimateExit` returns shall remove the ghost.
