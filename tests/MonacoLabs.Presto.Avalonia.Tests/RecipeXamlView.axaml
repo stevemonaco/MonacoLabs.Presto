@@ -20,6 +20,9 @@
     <Border x:Name="Scattered" Height="20"
             presto:Presence.Enter="{presto:Scatter Distance=50, Spin=30, Seed=4}"
             presto:Presence.Exit="{presto:Scatter Distance=50, Spin=30, Seed=4}" />
+    <Border x:Name="Deep" Height="20" presto:Parallax.Depth="-.5"
+            presto:Presence.Enter="{presto:Depth Distance=40, Scale=1.2}"
+            presto:Presence.Exit="{presto:Depth Distance=40, Scale=1.2}" />
     <Border x:Name="Styled" Classes="leaving" Height="20" />
     <Border x:Name="Twin" Height="20" presto:Presence.Enter="{presto:Fade}" />
     <Border x:Name="OtherTwin" Height="20" presto:Presence.Enter="{presto:Fade}" />

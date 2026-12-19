@@ -75,6 +75,10 @@ public static partial class Recipes
     public static AnimationBuilder Gather(double? distance = null, double? spin = null, int? seed = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Entrances.Gather(distance, spin, seed, duration, delay, ease, stagger);
 
+    /// <inheritdoc cref="Entrances.DepthIn"/>
+    public static AnimationBuilder DepthIn(double? distance = null, double? scale = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
+        Entrances.DepthIn(distance, scale, duration, delay, ease, stagger);
+
     /// <inheritdoc cref="Entrances.Develop"/>
     public static AnimationBuilder Develop(double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Entrances.Develop(duration, delay, ease, stagger);
@@ -126,6 +130,10 @@ public static partial class Recipes
     /// <inheritdoc cref="Exits.Fall"/>
     public static AnimationBuilder Fall(double? distance = null, double? spin = null, int? seed = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Exits.Fall(distance, spin, seed, duration, delay, ease, stagger);
+
+    /// <inheritdoc cref="Exits.DepthOut"/>
+    public static AnimationBuilder DepthOut(double? distance = null, double? scale = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
+        Exits.DepthOut(distance, scale, duration, delay, ease, stagger);
 
     /// <inheritdoc cref="Popovers.PopoverIn"/>
     public static AnimationBuilder PopoverIn(double? distance = null, double? scale = null, double? duration = null, double? delay = null, EaseValue? ease = null) =>
@@ -186,6 +194,10 @@ public static partial class Recipes
     /// <inheritdoc cref="Loops.Wave"/>
     public static AnimationBuilder Wave(double? distance = null, double? step = null, double? duration = null, double? delay = null, EaseValue? ease = null) =>
         Loops.Wave(distance, step, duration, delay, ease);
+
+    /// <inheritdoc cref="Loops.KenBurns"/>
+    public static AnimationBuilder KenBurns(double intensity = 1, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
+        Loops.KenBurns(intensity, duration, delay, ease, stagger);
 
     /// <inheritdoc cref="Interactions.Lift"/>
     public static AnimationBuilder Lift(double? distance = null, double intensity = 1, double? duration = null, double? delay = null, EaseValue? ease = null) =>

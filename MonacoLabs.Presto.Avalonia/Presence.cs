@@ -1105,6 +1105,7 @@ public static class Presence
 
             var parameters = exit.Resolve() with { HostLifetime = WhenDetached.Continue };
             var context = element.DataContext;
+            var depth = 0d;
             Control ghost = null!;
             Image[] ghosts = [];
             var split = false;
@@ -1112,6 +1113,7 @@ public static class Presence
             {
                 Styled(element, anchor, () =>
                 {
+                    depth = Parallax.GetDepth(element);
                     if (element is TextBlock block && TextReveal.GetPieces(block) is var pieces and not TextPieces.None && !parameters.IsReducedMotion &&
                         PieceGhosts.Snapshot(block, pieces, top.RenderScaling) is { } pieceGhosts)
                     {
@@ -1122,7 +1124,11 @@ public static class Presence
                     var whole = Snapshot(element, top.RenderScaling);
                     (ghost, ghosts) = (whole, [whole]);
                 });
-                foreach (var image in ghosts) image.DataContext = context;
+                foreach (var image in ghosts)
+                {
+                    image.DataContext = context;
+                    image.SetValue(Parallax.GhostDepthProperty, depth);
+                }
 
                 // An item container leaves with its item, or is recycled for another, so only what is outside it clips the ghost.
                 var clipping = ItemContainerOf(anchor)?.GetVisualParent() ?? anchor;

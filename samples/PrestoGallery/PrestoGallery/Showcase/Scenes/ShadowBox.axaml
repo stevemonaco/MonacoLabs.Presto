@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:scenes="clr-namespace:PrestoGallery.Showcase.Scenes"
+             xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+             x:Class="PrestoGallery.Showcase.Scenes.ShadowBox">
+    <UserControl.Styles>
+        <!-- A cut edge shows the paler core of the paper. -->
+        <Style Selector="Path.paper">
+            <Setter Property="Stroke" Value="#38FFF3DC" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+        </Style>
+    </UserControl.Styles>
+    <Viewbox StretchDirection="DownOnly">
+        <Border CornerRadius="10" ClipToBounds="True">
+            <!-- snippet: ShadowBox -->
+            <Panel x:Name="Wall" Width="1040" Height="520" Background="#F3B877"
+                   presto:Parallax.Scene="{presto:ParallaxScene Pointer=22}">
+                <!-- Negative, so the side under the pointer comes forward, as it must for the sheets behind to go with the pointer. -->
+                <Panel x:Name="Frame" Width="888" Height="448"
+                       presto:Tilt.Enabled="True" presto:Tilt.Strength="-7" presto:Tilt.Over="{Binding #Wall}">
+                    <Border x:Name="WallShadow" Margin="-60" Padding="66">
+                        <Border.CacheMode>
+                            <BitmapCache />
+                        </Border.CacheMode>
+                        <Border Background="#90501410" Effect="blur(30)" />
+                    </Border>
+                    <!-- From the moon, deepest in the box, to the edge of the frame, which stands on the picture plane. -->
+                    <Panel x:Name="Sheets" Margin="23" ClipToBounds="True" Background="#FBEFD9">
+                        <Panel x:Name="Moon" presto:Parallax.Depth="-0.85">
+                            <Path Classes="paper" Data="{x:Static scenes:PaperCuts.Moon}" Fill="#1F6F73" />
+                        </Panel>
+                        <Panel x:Name="Vale" presto:Parallax.Depth="-0.68" presto:Parallax.Cover="True">
+                            <Path Classes="paper" Data="{x:Static scenes:PaperCuts.Vale}" Fill="#F3B877" />
+                        </Panel>
+                        <Panel x:Name="Ridge" presto:Parallax.Depth="-0.51" presto:Parallax.Cover="True">
+                            <Path Classes="paper" Data="{x:Static scenes:PaperCuts.Ridge}" Fill="#E2854E" />
+                        </Panel>
+                        <Panel x:Name="Thicket" presto:Parallax.Depth="-0.34" presto:Parallax.Cover="True">
+                            <Path Classes="paper" Data="{x:Static scenes:PaperCuts.Thicket}" Fill="#BC4B36" />
+                        </Panel>
+                        <Panel x:Name="Fern" presto:Parallax.Depth="-0.17" presto:Parallax.Cover="True">
+                            <Path Classes="paper" Data="{x:Static scenes:PaperCuts.Fern}" Fill="#7E2C2B" />
+                        </Panel>
+                        <Panel x:Name="Mat">
+                            <Path Classes="paper" Data="{x:Static scenes:PaperCuts.Mat}" />
+                        </Panel>
+                    </Panel>
+                    <Border BorderBrush="#FBEFD9" BorderThickness="24" />
+                </Panel>
+            </Panel>
+            <!-- /snippet -->
+        </Border>
+    </Viewbox>
+</UserControl>

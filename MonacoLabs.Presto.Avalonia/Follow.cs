@@ -213,6 +213,7 @@ public static class Follow
             followed?.Release(index);
             return;
         }
+        if (e.Property == XProperty || e.Property == YProperty) Parallax.ThrowIfLayer(visual, $"Follow.{e.Property.Name}");
         PrestoAvalonia.EnsureInitialized();
         var value = e.NewValue is string text ? ToNumber(index, text) : e.NewValue;
         if (followed is null) visual.SetValue(FollowedProperty, followed = new Followed(visual));

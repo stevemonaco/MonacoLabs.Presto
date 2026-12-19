@@ -12,7 +12,7 @@ namespace PrestoGallery.Tests;
 
 /// <summary>
 /// SAMPLES-PLAN §4.7 and GAPS-PLAN §5.3: the pinned scrub is frame-accurate in both directions, holds its stage still and
-/// snaps to its labels, every named threshold reports both crossings each way round, the hero layers move at their speeds,
+/// snaps to its labels, every named threshold reports both crossings each way round, the hero layers move by their depths,
 /// and a resize mid-scroll re-measures without moving the scrub off the scroll position.
 /// </summary>
 /// <remarks>
@@ -156,31 +156,49 @@ public sealed class ScrollStoryPageTests
     }
 
     [AvaloniaFact]
-    public void TheHeroLayersAreTranslatedByTheirSpeeds()
+    public void TheHeroLayersAreTranslatedByTheirDepths()
     {
         var (window, page, scroller) = Show();
+        var hero = page.GetControl<Border>("Hero");
 
         ScrollTo(scroller, 200);
 
-        foreach (var (name, speed) in ((string, double)[])[("HeroSky", .6), ("HeroRidge", .8), ("HeroTitle", 1.3)])
+        var fromCenter = Position(hero, scroller) + ((hero.Bounds.Height - scroller.Viewport.Height) / 2);
+        var camera = 160 * fromCenter / ((hero.Bounds.Height + scroller.Viewport.Height) / 2);
+        Assert.InRange(camera, -80, -40);
+        foreach (var (name, depth) in ((string, double)[])[("HeroSky", -1), ("HeroRidge", -.4), ("HeroTitle", .8)])
         {
-            Assert.Equal((1 - speed) * 200, Convert.ToDouble(PrestoAvalonia.Get(page.GetControl<Control>(name), "Y")), 3);
+            Assert.Equal(depth * camera, Y(page, name), 3);
         }
 
         SceneHarness.Close(window);
     }
 
     [AvaloniaFact]
-    public void UnderReducedMotionTheHeroLayersScrollTogether()
+    public void TheLooseNumeralLagsAtItsSpeed()
+    {
+        var (window, page, scroller) = Show();
+
+        ScrollTo(scroller, 400);
+        var before = Y(page, "Numeral");
+        ScrollTo(scroller, 600);
+
+        Assert.True(before > 0, "the numeral had not come into view");
+        Assert.Equal(before + (.1 * 200), Y(page, "Numeral"), 3);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionTheHeroLayersAndTheNumeralScrollWithThePage()
     {
         using var _ = ReducedMotion.On();
         var (window, page, scroller) = Show();
 
-        ScrollTo(scroller, 200);
+        ScrollTo(scroller, 400);
 
-        foreach (var name in (string[])["HeroSky", "HeroRidge", "HeroTitle"])
+        foreach (var name in (string[])["HeroSky", "HeroRidge", "HeroTitle", "Numeral"])
         {
-            Assert.Equal(0, Convert.ToDouble(PrestoAvalonia.Get(page.GetControl<Control>(name), "Y")), 3);
+            Assert.Equal(0, Y(page, name), 3);
         }
 
         SceneHarness.Close(window);
@@ -262,6 +280,8 @@ public sealed class ScrollStoryPageTests
         // Lets the heading reveals rejoin and the resize debounce re-measure.
         TestFrames.Tick(60);
     }
+
+    private static double Y(ScrollStoryPage page, string name) => Convert.ToDouble(PrestoAvalonia.Get(page.GetControl<Control>(name), "Y"));
 
     private static double Position(Control control, ScrollViewer scroller) => control.TranslatePoint(default, scroller)!.Value.Y;
 

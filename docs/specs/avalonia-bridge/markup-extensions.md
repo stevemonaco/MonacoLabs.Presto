@@ -8,6 +8,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/RecipeExtension.cs
   - MonacoLabs.Presto.Avalonia/BlurExtension.cs
   - MonacoLabs.Presto.Avalonia/CharCascadeExtension.cs
+  - MonacoLabs.Presto.Avalonia/DepthExtension.cs
   - MonacoLabs.Presto.Avalonia/FadeExtension.cs
   - MonacoLabs.Presto.Avalonia/GlowExtension.cs
   - MonacoLabs.Presto.Avalonia/LiftExtension.cs
@@ -37,6 +38,7 @@ types:
   - RecipeExtension
   - BlurExtension
   - CharCascadeExtension
+  - DepthExtension
   - FadeExtension
   - GlowExtension
   - LiftExtension
@@ -129,6 +131,9 @@ The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each ex
 
 - **BRIDGE-MARKUP-026** — `{presto:Scatter Distance=… Spin=… Seed=…}` shall provide `Gather` or, as an exit, `Scatter`, with those members.
   - Tests: `RecipeMarkupTests.ScatterGathersOnEnterAndScattersOnExitOrWithOutTrue`
+
+- **BRIDGE-MARKUP-027** — `{presto:Depth Distance=… Scale=…}` shall provide `DepthIn` or, as an exit, `DepthOut`, with those members.
+  - Tests: `RecipeMarkupTests.DepthSettlesALayerOnEnterAndSendsItBackOnExitOrWithOutTrue`
 
 ### Text reveal extensions
 

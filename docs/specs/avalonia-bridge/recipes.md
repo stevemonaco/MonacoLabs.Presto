@@ -61,6 +61,7 @@ tests:
   - GlyphRecipeTests
   - ShatterTests
   - RecipeMarkupTests
+  - ParallaxTests
   - PopoverFlyoutTests
   - RevealTests
   - BuilderRecipePagesTests
@@ -83,6 +84,8 @@ depends:
   - BRIDGE-MOTION
   - BRIDGE-GLYPHS
   - BRIDGE-SHAPES
+  - BRIDGE-PARALLAX
+  - BRIDGE-PRESENCE-EXIT
 ---
 
 # Recipes
@@ -109,7 +112,7 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
   - Tests: `RecipeTests.IntensityScalesTheTravel`, `RecipeTests.ReorderLiftGrowsOverARaisedShadowWithTheTokenTimingReadAtCallTime`
 - **BRIDGE-RECIPES-007** — Every recipe in this spec that animates shall carry a `WhenReduced` alternative, picked by `ToParams` while `PrestoDefaults.ReducedMotion` is set (CORE-REDUCED), except the stateful text recipes, which read the flag themselves.
   - Tests: `RecipeTests.EachReducedFormOnlyFades`, `RecipeTests.EachReducedFormDropsTravelAndScaleAndOnlyLoadingLoops`
-- **BRIDGE-RECIPES-008** — Recipes that blur, filter, mask, clip, draw a shadow or rotate in 3D (`BlurIn`, `BlurOut`, `FlipIn`, `FlipOut`, `Develop`, `FlashTint`, `Lift`, `ReorderLift`, `Glow`, `Colorize`, `Shimmer`, the reveals, `WordBlur`/`WordBlurOut`, `LineWipe`/`LineWipeOut`) shall be rejected by `AnimateOnCompositor` with `NotSupportedException`; every other entrance, exit, attention, loop, interaction and loading recipe shall run on both the UI thread and the compositor.
+- **BRIDGE-RECIPES-008** — Recipes that blur, filter, mask, clip, draw a shadow or rotate in 3D (`BlurIn`, `BlurOut`, `FlipIn`, `FlipOut`, `Develop`, `FlashTint`, `Lift`, `ReorderLift`, `Glow`, `Colorize`, `Shimmer`, the reveals, `WordBlur`/`WordBlurOut`, `LineWipe`/`LineWipeOut`), and `DepthIn` and `KenBurns`, shall be rejected by `AnimateOnCompositor` with `NotSupportedException`; every other entrance, exit, attention, loop, interaction and loading recipe shall run on both the UI thread and the compositor.
   - Tests: `RecipeTests.EachRecipeRunsOnTheUIThreadAndOnTheCompositorUnlessDocumentedOtherwise`, `RevealTests.TheCompositorRejectsTheShorthandsOnlyTheBridgeRenders`
 - **BRIDGE-RECIPES-009** — `Edge` shall map to a signed offset on one transform shorthand: `Left` → `X` negative, `Right` → `X` positive, `Top` → `Y` negative, `Bottom` → `Y` positive.
   - Tests: `RecipeTests.AnExitEndsAtItsStatedValues`, `RecipeMarkupTests.ARecipeOnAPageTransitionsExitsIsTheExitForm`
@@ -178,6 +181,17 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
   - Tests: `RecipeTests.ASeedReplaysTheSameOffsetsAndGatherStartsWhereScatterEnds`, `RecipeTests.ScatterEndsEachElementWithinItsDistanceAndSpin`
 - **BRIDGE-RECIPES-073** — `Wave` shall alternate `Y` to `-(distance ?? Distance / 2)` forever, each iteration `Tokens.Long` with `InOutSine`, delaying the target at each index by `delay + index × (step ?? StaggerStep)`; it takes no `stagger`.
   - Tests: `RecipeTests.WaveDelaysEachElementByItsIndexTimesTheStep`, `RecipeTests.EachRecipeRunsOnTheUIThreadAndOnTheCompositorUnlessDocumentedOtherwise`, `RecipeTests.EachReducedFormDropsTravelAndScaleAndOnlyLoadingLoops`
+
+### Depth and stills
+
+- **BRIDGE-RECIPES-117** — `DepthIn` shall start a layer of a `Parallax` scene (BRIDGE-PARALLAX) `distance` DIPs times its `Parallax.Depth` below where the camera has it, so a far layer starts above, and enlarged by `scale` − 1 times the size of its depth, `distance` defaulting to `Tokens.Distance` and `scale` to 2 − `Tokens.Scale`, and settle both to nothing while it fades in. An element whose depth is 0 shall only fade.
+  - Tests: `ParallaxTests.DepthInSettlesALayerByItsDepthOverACameraThatGoesOnMovingIt`, `ParallaxTests.DepthInOnlyFadesAtDepthZeroAndLeavesNoTransformOutsideAScene`, `RecipeMarkupTests.DepthSettlesALayerOnEnterAndSendsItBackOnExitOrWithOutTrue`
+- **BRIDGE-RECIPES-118** — While `DepthIn` plays and after it ends, reverted or not, its layer shall go on following the pointer, scroll, drift and shift of its scene and keep its `Cover`, with no jump.
+  - Tests: `ParallaxTests.DepthInSettlesALayerByItsDepthOverACameraThatGoesOnMovingIt`
+- **BRIDGE-RECIPES-119** — `DepthOut` shall end `Y` at `distance` times the target's depth past where it stands, and `Scale` at 1 + (`scale` − 1) times the size of its depth times what it is, with `DepthIn`'s defaults, on the layer itself and on its exit ghost (BRIDGE-PARALLAX-043). An element whose depth is 0 shall only fade.
+  - Tests: `ParallaxTests.DepthOutPlaysOnAGhostFromWhereTheSceneHadTheLayer`, `ParallaxTests.DepthOutOnAHeldHideStartsWhereTheSceneHasTheLayerAndAShowReturnsItToTheScene`, `RecipeTests.AnExitEndsAtItsStatedValues`, `RecipeMarkupTests.DepthSettlesALayerOnEnterAndSendsItBackOnExitOrWithOutTrue`
+- **BRIDGE-RECIPES-120** — `KenBurns` shall alternate `Scale` to 1 + 0.15 × `intensity` and `RenderTransformOrigin` to 20% across and 30% down, each pass twenty times `Tokens.Long`, so the image pans as it zooms, also when started before it has a size, and covers its layout box throughout.
+  - Tests: `RecipeTests.KenBurnsStartedBeforeLayoutPansAndZoomsAndNeverUncoversAnEdge`, `RecipeTests.EachRecipeRunsOnTheUIThreadAndOnTheCompositorUnlessDocumentedOtherwise`
 
 ### Interactions
 
@@ -379,6 +393,9 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - `Dots` and `Indeterminate` take no `stagger`/need a `distance` respectively; `Dots`' `delay` becomes its stagger start.
 - `RollDigits`, `Typewriter`, `MorphText`, `WriteIn`, `MorphGlyphs` and `Shatter` need a laid-out block, which a `DigitRoll` does not: `RollDigits` reads `TextLayout.TextLines[0]`, `MorphGlyphs` reads its slots and outlines from `TextLayout`, the others split by wrapped lines.
 - A stretched block whose container resizes mid-morph keeps its width until the morph completes, then takes the new one (081). A block in no window morphs without ghosts and without the window-position correction.
+- `DepthOut` holds its layer still against the camera while it plays, as every animation of `"Y"` does (BRIDGE-PARALLAX-021).
+- A block that reveals by pieces (BRIDGE-TEXTREVEAL) only fades under `DepthIn` and a held `DepthOut`: they play on its pieces, which have no depth.
+- `KenBurns` with a negative `intensity`, or an ease that undershoots, shrinks the image below its box and shows its edges.
 - `PageBloom` with no `Panel` in the incoming page reveals the page and animates no children.
 
 ## Threading and lifetime
@@ -408,10 +425,14 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - **Recipes are factories that read the tokens at call time.** Each recipe call returns a new `AnimationBuilder` (a page recipe a new `PrestoPageTransition`) reading `Recipes.Tokens` when called; stateful recipes are methods returning the playing `Animation` or small bridge types. Reason: chaining `.Delay(…)` onto one call never touches another caller's copy, and replacing the tokens restyles later calls while builders already made keep their values. Rejected: shared static builders.
 - **The families live in `Prebuilt`, the facade in the root namespace.** The catalog is in the bridge, one class per family in `MonacoLabs.Presto.Prebuilt`; `Recipes` (a forwarding facade), `Edge` and the markup extensions are in the root namespace. Reason: nearly every recipe names a bridge shorthand; a `MonacoLabs.Presto.Recipes` namespace cannot sit beside the `Recipes` type (CS0101), and root placement lets one `using` cover `Recipes.SlideIn(Edge.Left)` and the existing `presto` XAML prefix cover the extensions. Rejected: the namespace `MonacoLabs.Presto.Recipes`.
 - **Entrances state from-values; every other family states to-values.** `Connected.DefaultAnchorMotion` is from-only for the same reason. Reason: a from-only entrance lands on the element's own resting values (a card resting at `Opacity` 0.6 lands on 0.6), and a `Motion` state rejects from-only values.
-- **Entrances and exits are compositor-safe, with documented exceptions.** They use transform, opacity and per-property keyframes only, so they run through `AnimateOnCompositor` as well as `Presence` and `Animate.OnAttached`; `BlurIn`, `BlurOut`, `FlipIn`, `FlipOut` and `Develop` are UI-thread only. Reason: the compositor has no `RotateX`, `Perspective` or filters.
+- **Entrances and exits are compositor-safe, with documented exceptions.** They use transform, opacity and per-property keyframes only, so they run through `AnimateOnCompositor` as well as `Presence` and `Animate.OnAttached`; `BlurIn`, `BlurOut`, `FlipIn`, `FlipOut`, `DepthIn` and `Develop` are UI-thread only. Reason: the compositor has no `RotateX`, `Perspective` or filters, and `DepthIn` moves what the UI thread adds to a layer's camera.
 - **Every recipe takes the same optional arguments, and `stagger` is a bool.** `duration`, `delay`, `ease`, `distance` or `intensity`, and `stagger`, which delays each element by `Tokens.StaggerStep` after `delay`; another step is chained with `.Delay(Presto.Stagger(…))`. Interactions take no `stagger`, and `Dots` staggers itself. Reason: a `Motion` state applies to one element, and `Dots` staggers its batch by a sixth of an iteration. Rejected: `stagger` as a step value.
 - **Every recipe carries its own reduced form.** Entrances and exits become short fades, attention blinks `Opacity` 1 → 0.6 → 1, loops are static, loading indicators become a slow `Opacity` pulse, and interactions keep color and shadow but drop travel and scale. Reason: loading pulses so a wait still shows; otherwise not recorded.
 - **Loops ease with `InOutSine`, not the token ease.** `Loops` and `Loading` iterate over twice `Long` with `InOutSine`, the spins linearly. Reason: the token ease would stall a loop at each turn.
+- **`DepthIn` animates what the scene adds, not the layer's shorthands.** Its values are two internal attached amounts that `Parallax` adds to the layer's own offset and scale, at rest 0. Reason: a finished `Presence` arrival is not reverted, so an animation of `"Y"` or `"Scale"` would hide the scene's base for good, and the camera may move while the entrance plays. Rejected: reverting the entrance when it lands, which jumps by whatever the camera did meanwhile and needs a rule of its own in every trigger.
+- **`DepthOut` animates the shorthands.** Reason: it usually plays on a ghost, which is no layer, and the element is gone or hidden when it ends, so nothing is left frozen; `Y`, `Scale` and `Opacity` also run on the compositor.
+- **Every layer starts enlarged, far ones too.** Reason: a layer that started smaller would show its edges inside the frame until it landed. The travel does have a direction: near layers rise and far ones drop. Rejected: shrinking far layers, as a camera moving in depth would.
+- **`KenBurns` pans by moving the origin of its zoom.** Reason: a scale of at least 1 about a point inside the image can never uncover an edge, and it needs no size, so it can start before the first layout. The cost is that the compositor, which takes the origin as fixed, cannot play it. Rejected: `X` and `Y` computed from `Bounds`.
 - **The image recipes follow their families and have no markup extensions.** `Colorize` is an interaction, `Develop` an entrance that also fades in over `Long`, and `FlashTint` an attention recipe that sets `TintColor` with a zero-duration tween; reduced, `FlashTint` keeps the attention blink and `Colorize` its color change. Reason: interactions keep color when reduced like the others; no family has an extension for every recipe (`Grow`, `Dim`, `FlipIn`, `Pulse` have none).
 - **`Typewriter` reads the reduced flag at call time.** It plays `Fade` on the whole block when reduced instead of using `WhenReduced`; `CountUp` uses `WhenReduced`. Reason: `Typewriter`'s reduced form animates the block rather than the split characters.
 - **`Typewriter` stays the code-first form.** It keeps returning an `Animation` on a laid-out block, with `CharCascade` as the trigger form. Reason: rebuilding it on the retargeting machinery would change its return type.

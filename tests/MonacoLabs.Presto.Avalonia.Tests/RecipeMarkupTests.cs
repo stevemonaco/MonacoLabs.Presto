@@ -69,6 +69,24 @@ public sealed class RecipeMarkupTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void DepthSettlesALayerOnEnterAndSendsItBackOnExitOrWithOutTrue()
+    {
+        var view = new RecipeXamlView();
+        static (double Y, double Scale, double Opacity) At(AnimationBuilder builder, Avalonia.Controls.Control layer, bool atEnd)
+        {
+            var animation = builder.Autoplay(false).Animate(layer);
+            animation.Seek(atEnd ? animation.Duration : 0);
+            var at = (Math.Round((double)Presto.Get(layer, "Y")!, 6), Math.Round((double)Presto.Get(layer, "Scale")!, 6), layer.Opacity);
+            animation.Revert();
+            return at;
+        }
+
+        Assert.Equal((-20, 1.1, 0), At(Presence.GetEnter(view.Deep)!, view.Deep, atEnd: false));
+        Assert.Equal((-20, 1.1, 0), At(Presence.GetExit(view.Deep)!, view.Deep, atEnd: true));
+        Assert.Equal((-12, 1.05, 0), At((AnimationBuilder)new DepthExtension { Out = true }.ProvideValue(null!), view.Deep, atEnd: true));
+    }
+
+    [AvaloniaFact]
     public void PopoverIsAnEntranceOnOpenAndAnExitOnClose()
     {
         var flyout = Assert.IsType<Avalonia.Controls.Flyout>(new RecipeXamlView().Popped.Flyout);

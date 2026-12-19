@@ -1,0 +1,9 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+             x:Class="MonacoLabs.Presto.Tests.ParallaxXamlView">
+  <Panel x:Name="Host" presto:Parallax.Scene="{presto:ParallaxScene Pointer=24, Scroll=90, Drift=5, Shift=10, Spring='0,900'}" presto:Parallax.ShiftX="0.5">
+    <Border x:Name="Far" presto:Parallax.Depth="-1" presto:Parallax.Cover="True" />
+    <Border x:Name="Near" presto:Parallax.Depth=".4" />
+  </Panel>
+</UserControl>

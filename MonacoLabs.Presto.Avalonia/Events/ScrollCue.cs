@@ -62,8 +62,7 @@ internal sealed class ScrollCue
             _element.SetCurrentValue(Visual.OpacityProperty, Strength(scroller, Scroll.GetCueEdge(_element)));
             return;
         }
-        var horizontal = scroller.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled
-            && scroller.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled;
+        var horizontal = ScrollGeometry.IsHorizontal(scroller);
         var length = horizontal ? _target.Bounds.Width : _target.Bounds.Height;
         var ramp = length > 0 ? Math.Min(Scroll.GetFadeEdges(_target), length / 2) / length : 0;
         var stops = _mask.GradientStops;

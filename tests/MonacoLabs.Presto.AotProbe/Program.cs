@@ -49,6 +49,7 @@ internal static partial class Program
         Case("shine-sweep", ShineSweep);
         Case("digit-roll", DigitRollLands);
         Case("icon-morph", IconMorph);
+        Case("parallax", ParallaxLayers);
         return s_failures;
     }
 

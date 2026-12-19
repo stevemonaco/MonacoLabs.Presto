@@ -187,7 +187,7 @@ depends:
 
 ## Reduced motion
 
-- Read at each travel, release, selection change and autoplay update: the strip lands at once, the dots change at once, autoplay pages and its progress stays 0 (BRIDGE-PAGER-035–038). Parallax layers move only as the strip does.
+- Read at each travel, release, selection change and autoplay update: the strip lands at once, the dots change at once, autoplay pages and its progress stays 0 (BRIDGE-PAGER-035–038). The layers of a slide that is a `Parallax` scene shifted by `OffsetOf` stand still in it (BRIDGE-PARALLAX-025, `CarouselPageTests.UnderReducedMotionTheParallaxLayersHoldStillOnTheDraggedStrip`); anything else fed by `OffsetOf` moves as the strip does.
 
 ## Allocation
 

@@ -14,6 +14,7 @@ using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Gestures;
 using MonacoLabs.Presto.Platform;
+using MonacoLabs.Presto.Transforms;
 using Path = Avalonia.Controls.Shapes.Path;
 
 namespace MonacoLabs.Presto.Tests;
@@ -518,8 +519,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
             PrestoAvalonia.PointerProximityValue((Control)box, 40, stage);
             PrestoAvalonia.PointerOffsetValue((Control)box, Orientation.Horizontal, stage);
         }
-        var mouse = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
-        PointerEventArgs[] moves = [Move(new Point(10, 10)), Move(new Point(70, 30))];
+        var moves = MouseMoves(boxes, window, new Point(10, 10), new Point(70, 30));
 
         // Bystander is outside the stage, so raising the same args on it prices Avalonia's routing without the tracker.
         // The median of alternating blocks keeps a one-off allocation in a full run from failing a zero budget.
@@ -529,9 +529,61 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         var bytes = differences[differences.Length / 2];
 
         Assert.True(bytes <= 0, $"{bytes:0.##} bytes per move, median of {string.Join(", ", differences.Select(d => d.ToString("0.##")))}");
+    }
 
-        PointerEventArgs Move(Point point) => new(InputElement.PointerMovedEvent, boxes, mouse, window, point, 0,
-            new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other), KeyModifiers.None);
+    [AvaloniaFact]
+    public void ASceneOfTwentyLayersAllocatesOnlyTheirTransformWrites()
+    {
+        var (plain, scene) = (Stage(null), Stage(new ParallaxScene { Pointer = 20, Scroll = 20 }));
+        Visual[] bare = [.. ((Panel)plain.Target.Child!).Children];
+        var plainMoves = MouseMoves(plain.Target, plain.Window, new Point(50, 20), new Point(150, 80));
+        var sceneMoves = MouseMoves(scene.Target, scene.Window, new Point(50, 20), new Point(150, 80));
+
+        var moves = new double[5];
+        var scrolls = new double[5];
+        for (var i = 0; i < moves.Length; i++)
+        {
+            var write = BytesPerWrite(bare);
+            // The scene's springs outlast its moves, and would be charged to the plain stage.
+            Frames.Advance(3000, 16);
+            var routing = BytesPerMove(plain.Target, plainMoves);
+            // Both axes spring on every frame, and the scroll moves one.
+            moves[i] = BytesPerMove(scene.Target, sceneMoves) - routing - (2 * write);
+            scrolls[i] = BytesPerOffsetWrite(scene.Scroller) - BytesPerOffsetWrite(plain.Scroller) - write;
+        }
+        Array.Sort(moves);
+        Array.Sort(scrolls);
+
+        // A bare write is 80 bytes per layer, the change args Avalonia raises for its transform.
+        Assert.True(moves[2] <= 0 && scrolls[2] <= 0, $"{moves[2]:0.##} bytes per move and {scrolls[2]:0.##} per offset write");
+
+        static ScrollStage Stage(ParallaxScene? scene)
+        {
+            var layers = new Panel();
+            for (var i = 0; i < 20; i++)
+            {
+                var layer = new Border();
+                if (scene != null) Parallax.SetDepth(layer, i + 1);
+                layers.Children.Add(layer);
+            }
+            var host = new Border { Background = Brushes.Red, Child = layers };
+            Parallax.SetScene(host, scene);
+            var stage = ScrollStage.Show(target: host);
+            host.Height = 300;
+            ScrollStage.ScrollTo(stage.Scroller, 480);
+            return stage;
+        }
+
+        static double BytesPerWrite(Visual[] visuals)
+        {
+            var before = 0L;
+            for (var i = 0; i < 110; i++)
+            {
+                if (i == 10) before = GC.GetAllocatedBytesForCurrentThread();
+                foreach (var visual in visuals) RenderTransformComposer.Follow(visual, TransformShorthand.X, i);
+            }
+            return (GC.GetAllocatedBytesForCurrentThread() - before) / 100d;
+        }
     }
 
     [AvaloniaTheory]
@@ -595,6 +647,13 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         window.MouseUp(new Point(40, 25), MouseButton.Left);
         draggable.Revert();
         return bytes;
+    }
+
+    private static PointerEventArgs[] MouseMoves(Interactive source, Window window, params Point[] points)
+    {
+        var mouse = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+        var properties = new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other);
+        return [.. points.Select(point => new PointerEventArgs(InputElement.PointerMovedEvent, source, mouse, window, point, 0, properties, KeyModifiers.None))];
     }
 
     private double BytesPerMove(Interactive on, PointerEventArgs[] moves)

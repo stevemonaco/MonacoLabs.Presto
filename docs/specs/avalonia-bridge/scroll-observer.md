@@ -30,6 +30,7 @@ tests:
   - MotionValueSourceTests
   - ScrollStoryPageTests
   - ScopePruningTests
+  - ParallaxScrollTests
 upstream:
   - src/events/scroll.js
   - tests/suites/scroll.test.js
@@ -50,7 +51,7 @@ depends:
 
 ## Purpose
 
-Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control crossing enter and leave thresholds of its `ScrollViewer`, reports the crossings through callbacks and drives a `Link`ed timer, animation or timeline by playback methods or by seeking it to the scroll progress. On top of that it adds GSAP ScrollTrigger's pin (with spacing) and snap. The observers of one scroller share a `ScrollContainer`, which `Scroll.Speed` parallax, the `Scroll` edge cues, `PrestoAvalonia.ScrollValue` and `PrestoAvalonia.ScrollRemainingValue` also use (BRIDGE-SCROLL, BRIDGE-FOLLOW). Also specifies `PrestoAvalonia.OnScroll` and `PrestoAvalonia.RefreshScroll`.
+Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control crossing enter and leave thresholds of its `ScrollViewer`, reports the crossings through callbacks and drives a `Link`ed timer, animation or timeline by playback methods or by seeking it to the scroll progress. On top of that it adds GSAP ScrollTrigger's pin (with spacing) and snap. The observers of one scroller share a `ScrollContainer`, which `Scroll.Speed` parallax, `Parallax` scenes, the `Scroll` edge cues, `PrestoAvalonia.ScrollValue` and `PrestoAvalonia.ScrollRemainingValue` also use (BRIDGE-SCROLL, BRIDGE-PARALLAX, BRIDGE-FOLLOW). Also specifies `PrestoAvalonia.OnScroll` and `PrestoAvalonia.RefreshScroll`.
 
 ## Requirements
 
@@ -191,8 +192,8 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
   - Tests: `ScrollObserverTests.RevertLeavesTheLinkedAnimationAsItIs`
 - **BRIDGE-SCROLLOBSERVER-060** — Once reverted, the observer shall count as released to the scope it registered with (CORE-SCOPE).
   - Tests: `ScopePruningTests.RevertedBridgeRevertiblesArePrunedFromTheirScope`
-- **BRIDGE-SCROLLOBSERVER-056** — When its last observer, scroll value and parallax element have left, a container shall detach from its scroller, cancel its timers and leave the registry, so the next user creates a fresh one.
-  - Tests: `ScrollObserverTests.RepeatFalseRevertsTheObserverAfterCompletion`, `ScrollObserverTests.RevertingTheLinkedAnimationRevertsTheObserver`
+- **BRIDGE-SCROLLOBSERVER-056** — When its last observer, scroll value, parallax element, parallax scene and edge cue have left, a container shall detach from its scroller, cancel its timers and leave the registry, so the next user creates a fresh one.
+  - Tests: `ScrollObserverTests.RepeatFalseRevertsTheObserverAfterCompletion`, `ScrollObserverTests.RevertingTheLinkedAnimationRevertsTheObserver`, `ParallaxScrollTests.ScrollingASceneDoesNotWakeTheEngineAndDetachingTheHostReleasesTheContainer`
 - **BRIDGE-SCROLLOBSERVER-061** — The scroller-to-container registry shall not keep a scroller alive: a scroller that leaves the tree with unreverted observers shall be collectable with its container and observers.
   - Tests: `ScrollObserverTests.AScrollerDroppedWithAnUnrevertedObserverIsCollectable`
 - **BRIDGE-SCROLLOBSERVER-062** — When its resolved target detaches from the visual tree, the observer shall leave its container, release its pin and spacer, cancel its snap, set `Ready` false and clear `Container`, run no callbacks and leave the linked object as it is.
@@ -201,8 +202,8 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
   - Tests: `ScrollObserverTests.ReattachingResumesAndReportsTheCrossingTheNewPositionImpliesWithNoCallbackAtTheDetach`, `ScrollObserverTests.ReattachingUnderAnotherScrollViewerWatchesTheNewOne`, `ScrollPinTests.DetachingRestoresTheTransformAndMarginAndReturningPinsAgain`, `ScrollObserverTests.RevertWhileSuspendedEndsTheObserverAndALaterLoadDoesNothing`
 - **BRIDGE-SCROLLOBSERVER-064** — A target detached for good shall be collectable with its suspended observer and its linked object.
   - Tests: `ScrollObserverTests.ATargetDetachedForGoodIsCollectedWithItsObserverAndLinkedAnimation`
-- **BRIDGE-SCROLLOBSERVER-065** — While notifying scroll values, parallax elements or edge cues of an offset, viewport or extent change, removing or detaching an entry from inside its notification shall not throw and shall continue notifying the remaining entries.
-  - Tests: `ScrollObserverTests.MutatingScrollContainerListsDuringUpdatesDoesNotThrow`
+- **BRIDGE-SCROLLOBSERVER-065** — While notifying scroll values, parallax elements, parallax scenes or edge cues of an offset, viewport or extent change, removing or detaching an entry from inside its notification shall not throw and shall continue notifying the remaining entries.
+  - Tests: `ScrollObserverTests.MutatingScrollContainerListsDuringUpdatesDoesNotThrow`, `ParallaxScrollTests.ASceneClearedWhileItsLayerScrollsLeavesTheOthersMoving`
 - **BRIDGE-SCROLLOBSERVER-066** — Removing a scroll value that is no longer registered on the container shall be a no-op rather than throw.
   - Tests: `ScrollObserverTests.RemoveValueIsIdempotentOnMissingValues`
 
@@ -224,7 +225,7 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
 
 - A target created during the layout pass of the frame the observer resolves in waits for `Loaded` (007).
 - Completing the container's resize ticker before the observer resolves does not throw (`ScrollObserverTests.CompletingTheResizeTickerBeforeTheObserverResolvesDoesNotThrow`).
-- An observer can revert itself from inside a callback; the container's loop re-reads its list, so no observer is skipped or run twice. Scroll value, parallax and edge-cue loops use the same index-safe traversal (065), and removing an unregistered scroll value is a no-op (066).
+- An observer can revert itself from inside a callback; the container's loop re-reads its list, so no observer is skipped or run twice. Scroll value, parallax, scene and edge-cue loops use the same index-safe traversal (065), and removing an unregistered scroll value is a no-op (066).
 - A non-capturing pointer pressed inside the scroller and released outside it still clears `PointerDown` via the `TopLevel` release/capture-loss handlers and restarts the snap wait (048).
 - Thresholds that cross give `Distance` 0, so `Progress` is 0 and no snap runs.
 - Linking a `Timeline` that has no children yet throws from `Link` (008), since its first control is read then.
@@ -257,7 +258,7 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
 
 - **Pin, spacing and snap follow GSAP ScrollTrigger, layered on the ported observer.** They sit on top of `ScrollObserver` without changing its observer behavior, so the observer tests pass unchanged; `Scroll.Speed` and `Scroll.Smooth` likewise follow ScrollSmoother (BRIDGE-SCROLL). Reason: ScrollTrigger and ScrollSmoother are the established models for pinning, snapping, parallax and wheel smoothing, which the observer lacked.
 - **The data timer pauses with the wake window.** Reason: the engine then has no children and can stop the frame source while an idle observer is alive. Rejected: upstream's always-running data timer.
-- **The wake window opens only for observers.** A container held only by scroll values, parallax elements or edge cues never starts its evaluation ticker or data timer; registering its first observer opens the window and takes the current offset as the data timer's previous sample. Reason: values, parallax and cues are written inside the offset notification and read neither `Velocity` nor the backward flags, which are reachable only through an observer's `Container`, so the tickers kept the engine awake for 500 ms after every scroll for nothing. The previous sample is reset because no sample was taken while no observer watched, and the gap would read as one movement.
+- **The wake window opens only for observers.** A container held only by scroll values, parallax elements, parallax scenes or edge cues never starts its evaluation ticker or data timer; registering its first observer opens the window and takes the current offset as the data timer's previous sample. Reason: values, parallax, scenes and cues are written inside the offset notification and read neither `Velocity` nor the backward flags, which are reachable only through an observer's `Container`, so the tickers kept the engine awake for 500 ms after every scroll for nothing. The previous sample is reset because no sample was taken while no observer watched, and the gap would read as one movement.
 - **The pin writes its own shorthand inside the `Offset` notification.** The pin owns the target's `"Y"` (or `"X"`) shorthand, so a linked animation should drive the target's descendants, and it is lifted while bounds are measured. Reason: written synchronously in the notification rather than on the next scroll tick, it never trails the content by a frame; it is lifted because `TranslatePoint` includes the render transform.
 - **`PinSpacing` is a trailing margin, not a spacer element.** It is recomputed from the margin the target had when pinning began. Reason: the tree is untouched, the margin lies outside `Bounds` so it never moves the thresholds it is sized from, and recomputing keeps a refresh from accumulating it. Rejected: GSAP's spacer element wrapping the target.
 - **The snap eases `Offset` with `SetCurrentValue` after a settle wait.** It starts after `Delay` with no offset change and no pointer down, inside the thresholds, and any offset change it did not write cancels it and restarts the wait. Reason: the write stays at the offset's local priority, below `Animation`, so the scroller's own input still moves it, and restarting on foreign changes means a snap starts only once a smooth scroll settles.
@@ -274,11 +275,11 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
 - **Suspending runs no callbacks; resuming re-evaluates.** Reason: a detach is not a scroll, so an `OnLeave` there would misreport what the user did; on return the observer evaluates against the new position, so a crossing that really happened is reported once. Rejected: firing `OnLeave` on detach.
 - **The observer resumes on `Loaded`, not `AttachedToVisualTree`.** Reason: measuring needs layout, and first resolution already waits for `Loaded` (007) for the same reason. Rejected: resuming on `AttachedToVisualTree`, before the target has bounds.
 - **Pressed pointers are tracked per pointer and watched on the scroller's `TopLevel` while any remain down.** `ScrollContainer` keeps the set of pressed `IPointer`s, attaches `PointerReleased` and `PointerCaptureLost` handlers on `TopLevel` when the first pointer presses, and removes them when the last pointer releases or when the container reverts. Reason: a single boolean left `PointerDown` stuck whenever a non-capturing press inside the scroller released outside it, permanently blocking `ScrollSnap`, and multi-touch presses cleared it on the first finger's release; detaching the `TopLevel` handlers when no pointer is down avoids rooting the container on the window while idle. Rejected: keeping permanent `TopLevel` handlers; tracking only a boolean on the scroller.
-- **Scroll value, parallax and edge-cue updates iterate with index-safe loops.** Reason: disposing a `ScrollValue` or detaching a parallax or cue from inside its notification would otherwise throw `InvalidOperationException` on `foreach`, while snapshot arrays would allocate on every scroll frame. Rejected: `foreach` over the live list; copying the list to an array each update.
+- **Scroll value, parallax, scene and edge-cue updates iterate with index-safe loops.** Reason: disposing a `ScrollValue` or detaching a parallax or cue from inside its notification would otherwise throw `InvalidOperationException` on `foreach`, while snapshot arrays would allocate on every scroll frame. Rejected: `foreach` over the live list; copying the list to an array each update.
 
 ## Non-goals
 
-- Smoothed wheel scrolling and parallax (BRIDGE-SCROLL), scroll reveals (BRIDGE-REVEAL), scroll `MotionValue`s (BRIDGE-FOLLOW).
+- Smoothed wheel scrolling and parallax (BRIDGE-SCROLL), parallax scenes (BRIDGE-PARALLAX), scroll reveals (BRIDGE-REVEAL), scroll `MotionValue`s (BRIDGE-FOLLOW).
 - Observing anything but a `ScrollViewer`.
 
 ## Open items

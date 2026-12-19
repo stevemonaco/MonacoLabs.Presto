@@ -36,10 +36,7 @@ public sealed class SnippetCompileTests
 
     [AvaloniaFact]
     public void CarouselPrintsACompilingParallaxRegion() => AssertCompiles(
-        """
-        const double BackgroundDepth = -.5, ArtDepth = -.2, TitleLead = .35;
-        List<(Control Background, Control Art, Control Title)> _layers = []; Pager Pager;
-        """,
+        "Panel slide, background, art, text; Pager Pager; int index;",
         Printed(new Showcase.Pages.CarouselPage(), panel => panel.Header == "How it's built"));
 
     [AvaloniaFact]

@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
@@ -32,8 +31,8 @@ public static class Scroll
     public static readonly AttachedProperty<double> SpeedProperty =
         AvaloniaProperty.RegisterAttached<Control, double>("Speed", typeof(Scroll), 1);
 
-    private static readonly AttachedProperty<Parallax?> ParallaxProperty =
-        AvaloniaProperty.RegisterAttached<Control, Parallax?>("Parallax", typeof(Scroll));
+    private static readonly AttachedProperty<SpeedLayer?> SpeedLayerProperty =
+        AvaloniaProperty.RegisterAttached<Control, SpeedLayer?>("SpeedLayer", typeof(Scroll));
 
     /// <summary>Whether mouse-wheel notches ease the scroller's offset to where they add up to instead of jumping 50 units each.</summary>
     /// <remarks>
@@ -204,26 +203,26 @@ public static class Scroll
     private static void HandleSpeedChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
         if (Design.IsDesignMode) return;
-        var parallax = control.GetValue(ParallaxProperty);
+        var layer = control.GetValue(SpeedLayerProperty);
         if (e.NewValue is 1d)
         {
-            parallax?.Release();
-            control.ClearValue(ParallaxProperty);
+            layer?.Release();
+            control.ClearValue(SpeedLayerProperty);
         }
-        else if (parallax == null)
+        else if (layer == null)
         {
-            control.SetValue(ParallaxProperty, new Parallax(control));
+            control.SetValue(SpeedLayerProperty, new SpeedLayer(control));
         }
     }
 
-    internal sealed class Parallax
+    internal sealed class SpeedLayer
     {
         private readonly Control _control;
         private ScrollContainer? _container;
         private TransformShorthand _shorthand = TransformShorthand.Y;
         private double _entry;
 
-        public Parallax(Control control)
+        public SpeedLayer(Control control)
         {
             _control = control;
             control.AttachedToVisualTree += HandleAttached;
@@ -241,8 +240,7 @@ public static class Scroll
         public void Measure()
         {
             var scroller = _container!.Scroller;
-            var horizontal = scroller.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled
-                && scroller.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled;
+            var horizontal = ScrollGeometry.IsHorizontal(scroller);
             var shorthand = horizontal ? TransformShorthand.X : TransformShorthand.Y;
             if (shorthand != _shorthand) RenderTransformComposer.Revert(_control, _shorthand);
             _shorthand = shorthand;
@@ -395,8 +393,7 @@ public static class Scroll
 
         public bool Armed { get; private set; }
 
-        private bool Horizontal => _scroller.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled
-            && _scroller.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled;
+        private bool Horizontal => ScrollGeometry.IsHorizontal(_scroller);
 
         private bool Easing => _ease is { Completed: false, Canceled: false };
 

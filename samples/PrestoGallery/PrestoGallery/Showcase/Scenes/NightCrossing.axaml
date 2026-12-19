@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:scenes="clr-namespace:PrestoGallery.Showcase.Scenes"
+             xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+             x:Class="PrestoGallery.Showcase.Scenes.NightCrossing">
+    <StackPanel Spacing="10">
+        <StackPanel.Styles>
+            <Style Selector="Panel#Scene > :is(Control)">
+                <Setter Property="presto:Presence.Initial" Value="{presto:Depth Distance=70, Duration=1400}" />
+            </Style>
+        </StackPanel.Styles>
+        <Viewbox StretchDirection="DownOnly">
+            <Border CornerRadius="10" ClipToBounds="True" Background="#0B0E14">
+                <!-- snippet: NightCrossing -->
+                <Panel x:Name="Scene" Width="1040" Height="520"
+                       presto:Parallax.Scene="{presto:ParallaxScene Pointer=24, Scroll=70, Drift=5}">
+                    <Border x:Name="Sky" presto:Parallax.Depth="-1" presto:Parallax.Cover="True" />
+                    <Path x:Name="Stars" Data="{x:Static scenes:NightLand.Stars}" presto:Parallax.Depth="-0.9" presto:Parallax.Cover="True" />
+                    <Canvas x:Name="Moon" presto:Parallax.Depth="-0.8">
+                        <Ellipse x:Name="Halo" Canvas.Left="684" Canvas.Top="-90" Width="380" Height="380" />
+                        <Ellipse x:Name="Disc" Canvas.Left="834" Canvas.Top="60" Width="80" Height="80" />
+                        <Path Data="{x:Static scenes:NightLand.Maria}" Fill="#16303060" />
+                    </Canvas>
+                    <Path x:Name="Range" Data="{x:Static scenes:NightLand.Range}" presto:Parallax.Depth="-0.6" presto:Parallax.Cover="True" />
+                    <Path x:Name="Hills" Data="{x:Static scenes:NightLand.Hills}" presto:Parallax.Depth="-0.35" presto:Parallax.Cover="True" />
+                    <TextBlock x:Name="Title" Text="Night crossing" FontFamily="{StaticResource SerifDisplayFont}" FontSize="112" FontWeight="Bold"
+                               Foreground="#FFF6E6" Margin="56,196,0,0" />
+                    <Path x:Name="Moor" Data="{x:Static scenes:NightLand.Moor}" presto:Parallax.Depth="0.1" presto:Parallax.Cover="True" />
+                    <Canvas x:Name="Fog" presto:Parallax.Depth="0.2">
+                        <Ellipse Canvas.Left="-220" Canvas.Top="322" Width="760" Height="190" />
+                        <Ellipse Canvas.Left="240" Canvas.Top="352" Width="820" Height="170" />
+                        <Ellipse Canvas.Left="620" Canvas.Top="318" Width="680" Height="200" />
+                    </Canvas>
+                    <Path x:Name="Knoll" Data="{x:Static scenes:NightLand.Knoll}" presto:Parallax.Depth="0.35" presto:Parallax.Cover="True" />
+                    <Canvas x:Name="FarFireflies" presto:Parallax.Depth="0.5" />
+                    <Path x:Name="Grass" Data="{x:Static scenes:NightLand.Grass}" presto:Parallax.Depth="0.8" presto:Parallax.Cover="True" />
+                    <Canvas x:Name="NearFireflies" presto:Parallax.Depth="1" />
+                </Panel>
+                <!-- /snippet -->
+            </Border>
+        </Viewbox>
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" MaxWidth="460">
+            <TextBlock Classes="eyebrow showcase" Text="DUSK" VerticalAlignment="Center" />
+            <Slider x:Name="Night" Grid.Column="1" Maximum="1" Value="0.3" />
+            <TextBlock Grid.Column="2" Classes="eyebrow showcase" Text="NIGHT" VerticalAlignment="Center" />
+        </Grid>
+    </StackPanel>
+</UserControl>

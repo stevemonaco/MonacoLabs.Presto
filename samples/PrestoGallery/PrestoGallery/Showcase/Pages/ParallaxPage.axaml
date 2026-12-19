@@ -1,0 +1,114 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       xmlns:scenes="clr-namespace:PrestoGallery.Showcase.Scenes"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+                       mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="900"
+                       x:Class="PrestoGallery.Showcase.Pages.ParallaxPage" FillsViewport="True"
+                       SizeChanged="Remeasure">
+    <showcase:ShowcasePage.Styles>
+        <Style Selector="WrapPanel > StackPanel">
+            <Setter Property="Width" Value="150" />
+        </Style>
+        <Style Selector="Slider.depth">
+            <Setter Property="Minimum" Value="-1" />
+            <Setter Property="Maximum" Value="1" />
+            <Setter Property="TickFrequency" Value="0.1" />
+            <Setter Property="IsSnapToTickEnabled" Value="True" />
+        </Style>
+        <Style Selector="Slider.amount">
+            <Setter Property="Maximum" Value="60" />
+            <Setter Property="TickFrequency" Value="1" />
+            <Setter Property="IsSnapToTickEnabled" Value="True" />
+        </Style>
+    </showcase:ShowcasePage.Styles>
+
+    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="1040" Spacing="40" Margin="0,0,0,24">
+            <StackPanel Spacing="10">
+                <scenes:NightCrossing x:Name="Crossing" />
+                <TextBlock Classes="eyebrow showcase" Text="NIGHT CROSSING · POINTER, SCROLL AND DRIFT" />
+                <TextBlock Classes="caption"
+                           Text="Nine layers from the sky at -1 to the grasses at 0.8, and fireflies at 0.5 and 1. The title has no Depth and stands on the picture plane between the second and third ridge, so what is behind it goes with the pointer and what is in front cuts into it. Scrolling spreads the land apart, and left alone the camera drifts. The slider mixes every color from dusk to night in Oklch." />
+            </StackPanel>
+            <StackPanel Spacing="10">
+                <scenes:ShadowBox x:Name="Box" />
+                <TextBlock Classes="eyebrow showcase" Text="SHADOW BOX · POINTER AND TILT" />
+                <TextBlock Classes="caption"
+                           Text="Five sheets of cut paper behind a frame, from the moon at -0.85 to the ferns at -0.17. The side of the frame under the pointer tilts forward and the sheets shift inside it, while the light stays above your left shoulder: ParallaxValue slides every shadow the other way, further the higher its sheet, and a longer shadow has a softer edge." />
+            </StackPanel>
+            <StackPanel x:Name="DiveBlock" Spacing="10">
+                <scenes:TheDive x:Name="Dive" />
+                <TextBlock Classes="eyebrow showcase" Text="THE DIVE · PINNED SCROLL" />
+                <TextBlock Classes="caption"
+                           Text="Keep scrolling: the picture stays and the diver goes down 40 meters. A ScrollObserver pins it for 1200px and its ProgressValue, turned into 1 to -1, is the scene's ShiftY, so the far kelp at 0.3 climbs past slowly, the rope and the anchor at 0.5, and the kelp out of focus at 1 fastest. The same observer seeks a timeline that darkens the water, thins the light and turns on the lamp, so scrolling back up replays the dive in reverse." />
+            </StackPanel>
+            <StackPanel Spacing="10">
+                <scenes:ThroughTheLetters x:Name="Letters" />
+                <TextBlock Classes="eyebrow showcase" Text="THROUGH THE LETTERS · POINTER" />
+                <TextBlock Classes="caption"
+                           Text="The word is a hole in the paper and has no Depth, so it never moves. The valley behind it, at -1, goes with the pointer, and the outline in front, at 0.4, goes against it. Cover enlarges the valley so its edges stay behind the paper." />
+            </StackPanel>
+
+            <Border Classes="stage" Padding="20">
+                <StackPanel Spacing="16">
+                    <TextBlock Classes="eyebrow showcase" Text="THREE RECTANGLES · ONE CAMERA" />
+                    <Panel x:Name="Demo" Height="280" ClipToBounds="True">
+                        <Border x:Name="Far">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="28,28" SpreadMethod="Repeat">
+                                    <GradientStop Color="#16305E" Offset="0" />
+                                    <GradientStop Color="#16305E" Offset=".5" />
+                                    <GradientStop Color="#1B3A70" Offset=".5" />
+                                    <GradientStop Color="#1B3A70" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Border x:Name="Middle" Width="200" Height="130" Background="{x:Static showcase:Palette.Accent}" />
+                        <Border x:Name="Near" Width="90" Height="90" Margin="170,90,0,0" Background="{x:Static showcase:Palette.Amber}" />
+                    </Panel>
+                    <WrapPanel x:Name="Knobs" ItemSpacing="28" LineSpacing="10">
+                        <StackPanel>
+                            <TextBlock Classes="mono" Text="{Binding #FarDepth.Value, StringFormat='Far depth {0:0.0}'}" />
+                            <Slider x:Name="FarDepth" Classes="depth" Value="-1" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Classes="mono" Text="{Binding #MiddleDepth.Value, StringFormat='Middle depth {0:0.0}'}" />
+                            <Slider x:Name="MiddleDepth" Classes="depth" Value="0" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Classes="mono" Text="{Binding #NearDepth.Value, StringFormat='Near depth {0:0.0}'}" />
+                            <Slider x:Name="NearDepth" Classes="depth" Value="0.8" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Classes="mono" Text="{Binding #PointerAmount.Value, StringFormat='Pointer {0:0}'}" />
+                            <Slider x:Name="PointerAmount" Classes="amount" Value="20" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Classes="mono" Text="{Binding #ScrollAmount.Value, StringFormat='Scroll {0:0}'}" />
+                            <Slider x:Name="ScrollAmount" Classes="amount" Value="30" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Classes="mono" Text="{Binding #DriftAmount.Value, StringFormat='Drift {0:0}'}" />
+                            <Slider x:Name="DriftAmount" Classes="amount" Value="0" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Classes="mono" Text="{Binding #ShiftAmount.Value, StringFormat='Shift {0:0}'}" />
+                            <Slider x:Name="ShiftAmount" Classes="amount" Value="20" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Classes="mono" Text="{Binding #ShiftX.Value, StringFormat='ShiftX {0:0.0}'}" />
+                            <Slider x:Name="ShiftX" Classes="depth" Value="0" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="CoverFar" IsChecked="True" OnContent="Cover the far layer" OffContent="Cover the far layer" />
+                    </WrapPanel>
+                    <showcase:CodePanel x:Name="LiveCode" Language="Xaml" />
+                </StackPanel>
+            </Border>
+
+            <showcase:CodeTabs x:Name="HowCode" Header="How it's built" IsExpanded="False" SelectedLanguage="Xaml" />
+        </StackPanel>
+    </ScrollViewer>
+</showcase:ShowcasePage>

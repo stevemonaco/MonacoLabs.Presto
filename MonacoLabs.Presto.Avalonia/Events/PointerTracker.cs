@@ -8,8 +8,8 @@ using Avalonia.VisualTree;
 namespace MonacoLabs.Presto.Events;
 
 /// <summary>
-/// The last-moved present pointer over one surface, shared by every <see cref="PrestoAvalonia.PointerProximityValue"/> and
-/// <see cref="PrestoAvalonia.PointerOffsetValue"/> tracked over it, which it recomputes on each move and layout pass.
+/// The last-moved present pointer over one surface, shared by every <see cref="PrestoAvalonia.PointerProximityValue"/>,
+/// <see cref="PrestoAvalonia.PointerOffsetValue"/> and <see cref="Parallax"/> scene tracked over it, which it recomputes on each move and layout pass.
 /// </summary>
 internal sealed class PointerTracker
 {
@@ -35,11 +35,12 @@ internal sealed class PointerTracker
 
     /// <summary>
     /// An offset value along <paramref name="axis"/>, or with no axis a proximity value, tracked over <paramref name="over"/> or
-    /// <paramref name="control"/>'s top level once it has one.
+    /// <paramref name="control"/>'s top level once it has one. A <paramref name="camera"/> value is the negated offset over half the
+    /// control's size, and 0 while the pointer is outside the control or is a touch.
     /// </summary>
-    internal static MotionValue Track(Control control, InputElement? over, Orientation? axis, double radius = 0, bool fromCenter = false)
+    internal static MotionValue Track(Control control, InputElement? over, Orientation? axis, double radius = 0, bool fromCenter = false, bool camera = false)
     {
-        var entry = new Entry(control, over, axis, radius, fromCenter);
+        var entry = new Entry(control, over, axis, radius, fromCenter, camera);
         // A TextBlock re-hosts split pieces on every arrange, so over a surface the value lives as long as the surface.
         return MotionValueSource.Listen(over ?? (AvaloniaObject)control, entry.Value, entry.Stop);
     }
@@ -107,16 +108,18 @@ internal sealed class PointerTracker
         private readonly Orientation? _axis;
         private readonly double _radius;
         private readonly bool _fromCenter;
+        private readonly bool _camera;
         private PointerTracker? _tracker;
         private bool _stopped;
 
-        public Entry(Control control, InputElement? over, Orientation? axis, double radius, bool fromCenter)
+        public Entry(Control control, InputElement? over, Orientation? axis, double radius, bool fromCenter, bool camera)
         {
             _control = control;
             _over = over;
             _axis = axis;
             _radius = radius;
             _fromCenter = fromCenter;
+            _camera = camera;
             Value = new MotionValue(Engine.Current, [], 0);
             if (over != null || control.IsAttachedToVisualTree()) Start();
             else control.AttachedToVisualTree += HandleAttached;
@@ -145,7 +148,11 @@ internal sealed class PointerTracker
             var bounds = _control.Bounds.TransformToAABB(transform);
             if (_axis is { } axis)
             {
-                Value.Assign(axis == Orientation.Horizontal ? position.X - bounds.Center.X : position.Y - bounds.Center.Y);
+                var (offset, size) = axis == Orientation.Horizontal
+                    ? (position.X - bounds.Center.X, bounds.Width)
+                    : (position.Y - bounds.Center.Y, bounds.Height);
+                if (!_camera) Value.Assign(offset);
+                else Value.Assign(size > 0 && tracker._pointer.Type != PointerType.Touch && bounds.Contains(position) ? -offset / (size / 2) : 0);
                 return;
             }
             var nearest = _fromCenter

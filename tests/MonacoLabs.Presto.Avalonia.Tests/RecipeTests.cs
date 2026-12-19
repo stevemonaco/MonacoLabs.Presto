@@ -16,7 +16,7 @@ namespace MonacoLabs.Presto.Tests;
 /// <summary><see cref="Recipes"/> (MOTION-KIT-PLAN §4): every family, their reduced forms and <see cref="Recipes.Tokens"/>.</summary>
 public sealed class RecipeTests : CompositorTestBase
 {
-    private static readonly string[] UIThreadOnly = ["BlurIn", "FlipIn", "BlurOut", "FlipOut", "Lift", "ReorderLift", "Glow", "Shimmer"];
+    private static readonly string[] UIThreadOnly = ["BlurIn", "FlipIn", "BlurOut", "FlipOut", "DepthIn", "KenBurns", "Lift", "ReorderLift", "Glow", "Shimmer"];
 
     private static readonly Dictionary<string, Func<AnimationBuilder>> Entrances = new()
     {
@@ -31,6 +31,7 @@ public sealed class RecipeTests : CompositorTestBase
         ["SlideIn"] = () => Recipes.SlideIn(Edge.Top),
         ["FlipIn"] = () => Recipes.FlipIn(),
         ["Gather"] = () => Recipes.Gather(),
+        ["DepthIn"] = () => Recipes.DepthIn(),
     };
 
     private static readonly Dictionary<string, (Func<AnimationBuilder> Build, string Property, double End)> Exits = new()
@@ -47,6 +48,7 @@ public sealed class RecipeTests : CompositorTestBase
         ["FlipOut"] = (() => Recipes.FlipOut(), "RotateX", -90),
         ["Scatter"] = (() => Recipes.Scatter(), "Scale", 0.6),
         ["Fall"] = (() => Recipes.Fall(), "Y", 144),
+        ["DepthOut"] = (() => Recipes.DepthOut(), "Y", 0),
     };
 
     private static readonly Dictionary<string, Func<double, AnimationBuilder>> Attention = new()
@@ -67,6 +69,7 @@ public sealed class RecipeTests : CompositorTestBase
         ["Breathe"] = () => Recipes.Breathe(),
         ["Blink"] = () => Recipes.Blink(),
         ["Wave"] = () => Recipes.Wave(),
+        ["KenBurns"] = () => Recipes.KenBurns(),
     };
 
     private static readonly Dictionary<string, Func<AnimationBuilder>> Interactions = new()
@@ -595,6 +598,28 @@ public sealed class RecipeTests : CompositorTestBase
         Assert.Equal(-20, Value(cards[0], "Y"), 2d);
         Assert.Equal(5, Value(cards[1], "Y") - Value(cards[0], "Y"), 6);
         Assert.Equal(5, Value(cards[2], "Y") - Value(cards[1], "Y"), 6);
+    }
+
+    [AvaloniaFact]
+    public void KenBurnsStartedBeforeLayoutPansAndZoomsAndNeverUncoversAnEdge()
+    {
+        var image = new Border { Background = Brushes.Red };
+        var frame = new Border { Width = 100, Height = 60, ClipToBounds = true, Child = image };
+        Animate.SetOnAttached(image, Recipes.KenBurns(ease: "linear"));
+        Show(frame);
+
+        var drawn = new List<Rect>();
+        for (var t = 0; t < 26000; t += 500)
+        {
+            Frames.Advance(500, 50);
+            drawn.Add(new Rect(image.Bounds.Size).TransformToAABB(image.TransformToVisual(frame)!.Value));
+        }
+
+        Assert.All(drawn, box => Assert.True(box.Inflate(1e-6).Contains(new Rect(frame.Bounds.Size)), $"{box} uncovers an edge."));
+        var furthest = drawn.MaxBy(box => box.Width);
+        Assert.Equal(115, furthest.Width, 1d);
+        Assert.Equal(54.5, furthest.Center.X, .5);
+        Assert.Equal(31.8, furthest.Center.Y, .5);
     }
 
     [AvaloniaFact]

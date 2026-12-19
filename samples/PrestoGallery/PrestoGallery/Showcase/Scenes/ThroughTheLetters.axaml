@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:scenes="clr-namespace:PrestoGallery.Showcase.Scenes"
+             xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+             x:Class="PrestoGallery.Showcase.Scenes.ThroughTheLetters">
+    <Viewbox StretchDirection="DownOnly">
+        <Border CornerRadius="10" ClipToBounds="True">
+            <!-- snippet: ThroughTheLetters -->
+            <Panel Width="1040" Height="520" Background="#F3ECDD"
+                   presto:Parallax.Scene="{presto:ParallaxScene Pointer=24}">
+                <!-- The cut-out has no depth, so it stays on the picture plane. -->
+                <Panel Clip="{x:Static scenes:ThroughTheLetters.Word}">
+                    <scenes:Valley x:Name="Landscape" presto:Parallax.Depth="-1" presto:Parallax.Cover="True" />
+                    <Path Data="{x:Static scenes:ThroughTheLetters.Shade}" Fill="#70062328" />
+                    <!-- A dark rim, since the sun and the mist are nearly as pale as the paper. -->
+                    <Path Data="{x:Static scenes:ThroughTheLetters.Word}" Stroke="#0F4047" StrokeThickness="5" />
+                </Panel>
+                <Path x:Name="Outline" Data="{x:Static scenes:ThroughTheLetters.Word}"
+                      Stroke="#B5432A" StrokeThickness="1.5" presto:Parallax.Depth="0.4" />
+            </Panel>
+            <!-- /snippet -->
+        </Border>
+    </Viewbox>
+</UserControl>

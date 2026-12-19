@@ -131,6 +131,25 @@ public sealed class CarouselPageTests
     [AvaloniaFact]
     public void DraggingTheStripMovesEachParallaxLayerAtItsOwnRate()
     {
+        var (x, background, art, title) = DragTheStrip();
+
+        Assert.Equal(x * -.5, background, 1);
+        Assert.Equal(x * -.2, art, 1);
+        Assert.Equal(x * .35, title, 1);
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionTheParallaxLayersHoldStillOnTheDraggedStrip()
+    {
+        using var _ = ReducedMotion.On();
+
+        var (_, background, art, title) = DragTheStrip();
+
+        Assert.Equal((0, 0, 0), (background, art, title));
+    }
+
+    private static (double Strip, double Background, double Art, double Title) DragTheStrip()
+    {
         var page = new CarouselPage();
         var window = SceneHarness.Show(page, 1100, 600);
         var grab = SceneHarness.Center(page.GetControl<Border>("Viewport"), window);
@@ -147,11 +166,10 @@ public sealed class CarouselPageTests
         Assert.InRange(x, -110, -50);
         var slide = (Panel)page.GetControl<Pager>("Pager").Slides[0];
         var content = (Grid)slide.Children[1];
-        Assert.Equal(x * -.5, X(slide.Children[0]), 1);
-        Assert.Equal(x * -.2, X(content.Children[1]), 1);
-        Assert.Equal(x * .35, X(content.Children[0]), 1);
+        var layers = (x, X(slide.Children[0]), X(content.Children[1]), X(content.Children[0]));
         window.MouseUp(grab - new Vector(100, 0), MouseButton.Left);
         SceneHarness.Close(window);
+        return layers;
     }
 
     private static double X(Control control) => Convert.ToDouble(PrestoAvalonia.Get(control, "X"));

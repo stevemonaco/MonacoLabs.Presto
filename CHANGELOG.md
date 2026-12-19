@@ -8,6 +8,9 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ### Added
 
+- `Parallax`, layered pictures with depth: a host's `Parallax.Scene` (a `ParallaxScene`, `{presto:ParallaxScene Pointer=24, Scroll=70, Drift=5}` in XAML) says how far the pointer, the scroll, an idle drift and the app's own `ShiftX` and `ShiftY` move the camera, and each control below it sets its `Parallax.Depth`. `Parallax.Cover` enlarges a layer just enough that its edges never show. Under reduced motion every layer stays at its layout position. `Scroll.Speed` remains for a single element.
+- `PrestoAvalonia.ParallaxValue`, the camera of a `Parallax` scene as a `MotionValue`, for shadows and highlights that move with it.
+- `Recipes.DepthIn` and `DepthOut`, with `{presto:Depth}`, which bring the layers of a scene in and out by their depth, and `Recipes.KenBurns`, a slow pan and zoom for a still image.
 - `Shine` (`MonacoLabs.Presto.Controls`), a band of light over other content: a white glint by default, a foil or metal ink with other `Stops`. `Position` moves it, `TiltOf` has a tilted control move it, and `RestOpacity` says how much shows while that control is flat.
 - `PrestoAvalonia.TiltValue`, how far `Tilt` leans a control as a `MotionValue`, and `Tilt.Over`, another element to follow the pointer over.
 - `DigitRoll`, a rolling number for content that draws its own text, played by a new `Recipes.RollDigits` overload.

@@ -10,7 +10,7 @@ version; each feature's full behavior and design decisions are in the [feature s
 - [Feature tour](#feature-tour): [Timers](#timers) · [Playback control](#playback-control) · [Values](#values) ·
   [Keyframes](#keyframes) · [Timelines](#timelines) · [Stagger](#stagger) · [Eases](#eases) ·
   [Animatable](#animatable) · [Scope](#scope) · [Draggable](#draggable) · [Inertia](#inertia) ·
-  [Transformable](#transformable) · [onScroll](#onscroll) · [Shapes](#shapes) ·
+  [Transformable](#transformable) · [onScroll](#onscroll) · [Parallax](#parallax) · [Shapes](#shapes) ·
   [Split and scramble text](#split-and-scramble-text) · [Marquee](#marquee) · [Render thread](#render-thread) ·
   [Lifecycle animations](#lifecycle-animations) · [State motion](#state-motion) · [Effects](#effects) ·
   [Recipes](#recipes) · [Reduced motion](#reduced-motion)
@@ -558,7 +558,7 @@ PrestoAvalonia.OnScroll(new()
 PrestoAvalonia.OnScroll(new() { Target = SyncCard, Sync = true }).Link(timeline);   // scrub with the scroll
 ```
 
-anime.js has no pinning, snapping or parallax. Presto adds them in the shape of GSAP ScrollTrigger and ScrollSmoother:
+anime.js has no pinning, snapping or scroll speeds. Presto adds them in the shape of GSAP ScrollTrigger and ScrollSmoother:
 
 ```csharp
 PrestoAvalonia.OnScroll(new()
@@ -575,7 +575,7 @@ PrestoAvalonia.OnScroll(new()
 ```xml
 <ScrollViewer presto:Scroll.Smooth="True">
     <StackPanel>
-        <Border presto:Scroll.Speed="0.6" />   <!-- parallax: moves at 60% of the scroll once it enters -->
+        <Border presto:Scroll.Speed="0.6" />   <!-- moves at 60% of the scroll once it enters -->
         ...
     </StackPanel>
 </ScrollViewer>
@@ -588,10 +588,73 @@ PrestoAvalonia.OnScroll(new()
   with no pointer down, and any user scroll interrupts it. `ScrollSnap.Labels` lands exactly on a label under a linear
   `Sync`.
 - **`Scroll.Speed`** moves an element by `(1 − speed) ×` the scroll since it entered the viewport: below 1 it lags,
-  above 1 it leads.
+  above 1 it leads. It suits one loose element; layers that make up a picture belong in a [`Parallax`](#parallax) scene.
 - **`Scroll.Smooth`** eases mouse-wheel notches instead of jumping, and leaves touchpads and touch alone. In Chromium
   browsers and Safari it does nothing, because they report a wheel the same way as a touchpad.
 - **Scroll velocity as a value** is `PrestoAvalonia.ScrollValue(scroller).VelocityOf()`.
+
+### Parallax
+
+There are two tools, and which one fits depends on what moves:
+
+- **`Scroll.Speed`**, [above](#onscroll), is for a loose element in an article that should lead or lag the text around
+  it. Its travel counts from where it entered the viewport and has no limit.
+- **`Parallax`** is for a picture made of layers. They move as one under a camera, by a limited travel, and line up as
+  you laid them out whenever the camera rests.
+
+A host says what moves the camera, and each control below it, however deep, says how deep it is in the picture:
+
+```xml
+<Panel ClipToBounds="True" presto:Parallax.Scene="{presto:ParallaxScene Pointer=24, Scroll=70, Drift=5}">
+    <Image presto:Parallax.Depth="-1" presto:Parallax.Cover="True" Source="{StaticResource Sky}" Stretch="UniformToFill" />
+    <Path presto:Parallax.Depth="-0.4" Data="{StaticResource Ridge}" Fill="#2B3A67" />
+    <TextBlock Text="Night crossing" />                               <!-- no depth: stays put -->
+    <Path presto:Parallax.Depth="0.8" Data="{StaticResource Grass}" Fill="#0B0819" />
+</Panel>
+```
+
+`Depth` 0, the default, is the picture plane and never moves; negative is farther away, positive nearer. Each amount of
+the scene is how many DIPs a layer at depth 1 travels at most for that input, and a layer moves by its depth times their
+sum. So a layer at −0.5 goes half as far, the other way:
+
+| Amount | Moves the camera with | A near layer goes | At rest |
+|---|---|---|---|
+| `Pointer` | the pointer over the host, through `Spring` (`Springs.Gentle` unless set) | against the pointer | when the pointer is away |
+| `Scroll` | the host's way through the nearest `ScrollViewer`, on the axis that one scrolls | with the page, but faster | with the host centered in the viewport |
+| `Shift` | `Parallax.ShiftX` and `ShiftY` on the host, each a number or a `MotionValue` from −1 to 1 | right and down for 1 | at 0 |
+| `Drift` | nothing: a slow wander on both axes | either way | at the start, before it eases in |
+
+A host at the top of its page never reaches the center, so its layers start slightly apart. `ShiftX` and `ShiftY` take
+whatever the app has: the slide of a `Pager`, or a pinned scroll, which `Scroll` does not see because a pin leaves the
+layout where it was:
+
+```csharp
+Parallax.SetShiftX(slide, pager.OffsetOf(index));                                       // a carousel with depth
+Parallax.SetShiftY(Scene, pinned.ProgressValue.Map(progress => 1 - (2 * progress)));    // pinned: a ScrollObserver
+```
+
+- **`Parallax.Cover`** enlarges a layer about its center just enough that its edges never enter its layout box, so a sky
+  needs no margins of its own. Let the host clip. The factor counts every amount at once: `Shift` on both axes even when
+  only one of the two is set, so keep the amounts small beside a covered layer's shorter side.
+- **`PrestoAvalonia.ParallaxValue(host, axis)`** is the camera as a `MotionValue` from −1 to 1, positive towards the
+  right and the bottom, for what is not a translation of a layer. Here a shadow slides under a light that stays still:
+
+  ```csharp
+  Follow.SetX(Shadow, PrestoAvalonia.ParallaxValue(Wall, Orientation.Horizontal).Map(lean => 13 + (11 * lean)));
+  Follow.SetY(Shadow, PrestoAvalonia.ParallaxValue(Wall, Orientation.Vertical).Map(lean => 17 + (11 * lean)));
+  ```
+
+  It stops for good when the host leaves the visual tree, so create it each time the host attaches.
+- **Sharing an element.** A layer's offset lies under its `X` and `Y` shorthands, so an entrance or a hover plays over it
+  and returns to it. `Follow.X`, `Follow.Y` and `Magnetic.Enabled` want the same place and throw next to a `Depth`,
+  `Follow.Scale` fights `Cover`, and `Scroll.Speed` hides the scene's movement along the scroll. Put one of the two on a
+  wrapper.
+- **Entrances.** `{presto:Depth}` ([Recipes](#recipes)) brings each layer in from a distance and scale set by its depth,
+  while the scene goes on moving it. `Recipes.KenBurns` pans and zooms a still image that has no layers.
+- **Reduced motion** puts every layer at its layout position and stops the drift. `Cover` keeps its scale, so the picture
+  does not change size.
+- **Touch** has no pointer part: a finger is scrolling or gone. `Scroll`, `Shift` and `Drift` work as ever.
+- **It runs on the UI thread**, and a scene that is scrolled out of view or hidden does no work.
 
 ### Shapes
 
@@ -1437,16 +1500,19 @@ use to-values; attention recipes end back at identity, and loops and loaders run
 | | `BlurIn` | `radius` | no | 〃 |
 | | `SlideIn` | `edge`, `distance` (default 4 × `Distance`) | yes | 〃 |
 | | `Gather`: in from where `Scatter` with the same arguments sends it | `distance`, `spin`, `seed` | yes | 〃 |
+| | `DepthIn`, for a layer of a `Parallax` scene: settles from its `Parallax.Depth` × `distance` lower and enlarged to `scale`, while the scene goes on moving it; an element at depth 0 only fades | `distance`, `scale` (1.1), both per unit of depth | no | 〃 |
 | | `FlipIn` | `angle` (90°) | no | 〃 |
 | | `Develop`, for an [image](#image-filters): settles from `Sepia` 0.8, `Brightness` 1.6 and a `BlurRadius` blur over `Long` | | no | 〃 |
 | `Exits` | `FadeOut`, `FadeOutUp`, `FadeOutDown`, `FadeOutLeft`, `FadeOutRight`, `ScaleOut`, `PopOut`, `BlurOut`, `SlideOut`, `FlipOut` | as the entrance; `FlipOut`'s `angle` is −90° | all but `BlurOut` and `FlipOut` | fade out over `Short` |
 | | `Scatter` (random offset within `distance`, spin within ±`spin`°, `Scale` 0.6), `Fall` (drops `distance`, drifts and spins) | `distance`, `spin`, `seed` | yes | 〃 |
+| | `DepthOut`: back to where `DepthIn` with the same arguments starts | `distance`, `scale` | yes | 〃 |
 | `Attention` | `Shake`, `Pulse`, `Wobble`, `Jelly`, `Heartbeat`, `Tada`, `Bounce` | `intensity` | yes | an Opacity blink, 1 → 0.6 → 1 over `Short` |
 | | `FlashTint`, for an [image](#image-filters): `Tint` up to `intensity` and back | `color` (`DodgerBlue`), `intensity` | no (filter) | 〃 |
 | `Loops` | `Float` | `distance` | yes | static: nothing moves |
 | | `Spin` | | yes | 〃 |
 | | `Breathe`, `Blink` | `intensity` | yes | 〃 |
 | | `Wave` (each element bobs `step` ms after the one before; no `stagger`) | `distance`, `step` | yes | 〃 |
+| | `KenBurns`, for a still image in a clipped frame: pans and zooms to 1.15 over 20 × `Long` and back, never showing an edge | `intensity` | no | 〃 |
 | `Interactions` | `Lift` | `distance`, `intensity` | no (shadow) | the shadow alone |
 | | `Grow` | `intensity` | yes | nothing |
 | | `PressIn` | `intensity` | yes | Opacity to 0.8 |
@@ -1478,7 +1544,7 @@ Recipes.Wave(step: 60).Animate(split.Chars);     // or ripple until canceled
 #### Motion tokens
 
 `Recipes.Tokens` is a `MotionTokens` record read on every call, so replacing it restyles later calls but not builders
-already made. Entrances last `Medium` (`Develop` `Long`), exits and interactions `Short`, attention `Long`, and loops and loaders twice `Long`;
+already made. Entrances last `Medium` (`Develop` `Long`), exits and interactions `Short`, attention `Long`, and loops and loaders twice `Long` (`KenBurns` twenty times);
 pops and flips use `EmphasizedEase`.
 
 ```csharp
@@ -1518,6 +1584,7 @@ Each markup extension provides a new builder per element from its recipe:
 | `{presto:Pop}` | `PopIn` | `Scale` | `PopOut` |
 | `{presto:Blur}` | `BlurIn` | `Radius` | `BlurOut` |
 | `{presto:Slide}` | `SlideIn` | `Edge`, `Distance` | `SlideOut` |
+| `{presto:Depth}` | `DepthIn` | `Distance`, `Scale` | `DepthOut` |
 | `{presto:Shake}` | `Shake` | `Intensity` | |
 | `{presto:Lift}`, `{presto:PressIn}`, `{presto:Glow}` | the same | `Intensity` | |
 | `{presto:Shimmer}` | `Shimmer` | | |
@@ -1808,8 +1875,8 @@ core `MotionPreference` enum, so it needs no Avalonia reference.
 
 When either flag of an engine's own defaults changes, the engine raises `ReducedMotionChanged`. The bridge's own triggers
 (`Animate.OnAttached`, a running `OnTapped`/`OnChanged`), `Motion` states and a `LottieView`'s `Playback` replay in their
-new form when it differs and either form loops forever, so an endless loop on screen switches at once; `PullToRefresh`
-and `Distort` follow it too. Animations you start yourself, timelines and compositor scenes keep their form; subscribe to
+new form when it differs and either form loops forever, so an endless loop on screen switches at once; `PullToRefresh`,
+`Distort` and the layers of a `Parallax` scene follow it too. Animations you start yourself, timelines and compositor scenes keep their form; subscribe to
 the event to restart them:
 
 ```csharp

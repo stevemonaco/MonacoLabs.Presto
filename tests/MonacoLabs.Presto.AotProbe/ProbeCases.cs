@@ -416,4 +416,24 @@ internal static partial class Program
 
         Check(between != check && animation.Completed && path.Data == check, "the icon never landed on the second one");
     }
+
+    private static void ParallaxLayers()
+    {
+        var far = new Border { Width = 100, Height = 100 };
+        Parallax.SetDepth(far, -.5);
+        Parallax.SetCover(far, true);
+        var near = new Border { Width = 100, Height = 100 };
+        Parallax.SetDepth(near, 1);
+        var host = new Panel { Children = { far, near } };
+        var shift = Presto.CreateMotionValue(0);
+        Parallax.SetScene(host, new ParallaxScene { Shift = 20 });
+        Parallax.SetShiftX(host, shift);
+        Show(host);
+
+        shift.Set(1);
+        Advance(32);
+
+        var (back, front) = (far.RenderTransform!.Value, near.RenderTransform!.Value);
+        Check(back.M31 == -10 && back.M11 == 1.2 && front.M31 == 20 && front.M11 == 1, $"the layers stopped at {back} and {front}");
+    }
 }

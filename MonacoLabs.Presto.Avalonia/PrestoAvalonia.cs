@@ -924,6 +924,21 @@ public static class PrestoAvalonia
         return Tilt.Track(control, axis, relative);
     }
 
+    /// <summary>
+    /// A <see cref="MotionValue"/> holding where the camera of <paramref name="host"/>'s <see cref="Parallax.SceneProperty"/> is
+    /// along <paramref name="axis"/>, from −1 to 1: how far near layers have moved, over the furthest the scene's amounts can move them.
+    /// </summary>
+    /// <remarks>
+    /// Positive towards the right and the bottom, and 0 while the host has no scene, its amounts are 0 or
+    /// <see cref="PrestoDefaults.ReducedMotion"/> is set. <see cref="ParallaxScene.Scroll"/> counts only on the axis the scroller
+    /// scrolls. It stops and is not revived as <see cref="ScrollValue"/> describes.
+    /// </remarks>
+    public static MotionValue ParallaxValue(Control host, Orientation axis)
+    {
+        EnsureInitialized();
+        return Parallax.Track(host, axis);
+    }
+
     /// <summary>A <see cref="MotionValue"/> holding <paramref name="target"/>'s <paramref name="property"/>, which must convert to <c>double</c>.</summary>
     /// <remarks>
     /// Updated whenever the property changes; it stops and is not revived as <see cref="ScrollValue"/> describes, a target

@@ -76,6 +76,7 @@ public static class Magnetic
     private static void HandleEnabledChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
         if (Design.IsDesignMode) return;
+        if (e.NewValue is true) Parallax.ThrowIfLayer(control, "Magnetic.Enabled");
         control.GetValue(TrackerProperty)?.Release();
         if (e.NewValue is true) control.SetValue(TrackerProperty, new Tracker(control));
         else control.ClearValue(TrackerProperty);

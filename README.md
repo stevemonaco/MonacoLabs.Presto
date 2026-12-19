@@ -77,6 +77,7 @@ public static AppBuilder BuildAvaloniaApp()
 | [Draggable](GUIDE.md#draggable) and [inertia](GUIDE.md#inertia) | Drag with bounds, snapping, release velocity and drag to reorder |
 | [Transformable](GUIDE.md#transformable) | Pan, pinch-zoom and rotate a control |
 | [onScroll](GUIDE.md#onscroll) | Drive or trigger animations from a `ScrollViewer` |
+| [Parallax](GUIDE.md#parallax) | Pictures in layers that move with depth as the pointer, the scroll or a value moves the camera |
 | [Shapes](GUIDE.md#shapes) | Stroke drawing, motion paths and path morphing |
 | [Split and scramble text](GUIDE.md#split-and-scramble-text) and [Marquee](GUIDE.md#marquee) | Lines, words and characters as targets; scrambled and morphing text; a scrolling marquee |
 | [Render thread](GUIDE.md#render-thread) | Composition animations of transforms, opacity and brushes, scenes and layout animations that keep running when the UI thread is busy |
