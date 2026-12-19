@@ -1,7 +1,7 @@
 export const meta = {
   name: 'implement-changes',
   description: 'Implement several change proposals one after another with implement-plan, then publish and run the NativeAOT probe over the combined tree',
-  whenToUse: 'A long unattended run over several agreed change proposals. args: an ordered array of docs/changes/<name>.md paths, or { changes: [...], reviewEach: true, maxTestRounds: 3, stopWhenRed: true, aotRounds: 2 }',
+  whenToUse: 'A long unattended run over several agreed change proposals. args: an ordered array of docs/changes/<name>.md paths, or { changes: [...], reviewEach: false, maxTestRounds: 3, stopWhenRed: true, aotRounds: 2 }',
   phases: [
     { title: 'Changes', detail: 'one implement-plan run per proposal, in order' },
     { title: 'AOT', detail: 'publish and run the NativeAOT probe, fix rounds until it passes' },

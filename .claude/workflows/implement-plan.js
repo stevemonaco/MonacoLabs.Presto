@@ -1,11 +1,11 @@
 export const meta = {
   name: 'implement-plan',
-  description: 'Implement a change item by item (implement → concision review → tighten, specs updated with the code), then whole-diff review, full test run with fix rounds, and close the change',
-  whenToUse: 'The implementation phase once a change is agreed. args: a change proposal path (docs/changes/<name>.md), a docs/BACKLOG.md item, or the plan text; or { plan, reviewEach: true, maxTestRounds: 3, priorWork }',
+  description: 'Implement a change item by item (specs updated with the code, an early review only for items later ones build on), then one parallel review of everything, one fix pass, a full test run with fix rounds, and close the change',
+  whenToUse: 'The implementation phase once a change is agreed. args: a change proposal path (docs/changes/<name>.md), a docs/BACKLOG.md item, or the plan text; or { plan, reviewEach: false, maxTestRounds: 3, priorWork }',
   phases: [
     { title: 'Decompose', detail: 'read the plan and split it into ordered work items' },
-    { title: 'Implement', detail: 'per item, sequentially: implement → concision review → tighten' },
-    { title: 'Review', detail: 'whole-diff concision + plan-coverage review, then fix' },
+    { title: 'Implement', detail: 'per item, sequentially; foundation items are reviewed and tightened at once' },
+    { title: 'Review', detail: 'in parallel: concision per item and across items, plan coverage; then one fix' },
     { title: 'Test', detail: 'build + full test run, fix rounds until green' },
     { title: 'Report', detail: 'when green, delete the change file and its backlog lines' },
   ],
@@ -13,7 +13,7 @@ export const meta = {
 
 const opts = typeof args === 'string' ? { plan: args } : (args ?? {})
 if (!opts.plan) throw new Error('args must be the change: a docs/changes/<name>.md path, a docs/BACKLOG.md item, or plan text — or { plan, reviewEach, maxTestRounds, priorWork }')
-const reviewEach = opts.reviewEach ?? true
+const reviewEach = opts.reviewEach ?? false
 const maxTestRounds = opts.maxTestRounds ?? 3
 const priorWork = opts.priorWork
   ? `
@@ -46,8 +46,9 @@ const PLAN_SCHEMA = {
           files: STRINGS,
           upstream: { type: 'array', items: { type: 'string' }, description: 'Optional provenance: anime.js 4.5.0 files to read when the item touches a ported module, e.g. src/timer/timer.js, tests/suites/timings.test.js' },
           visual: { type: 'boolean', description: 'true only when the result must be seen in the Desktop sample' },
+          foundation: { type: 'boolean', description: 'true only when later items call or copy what this one introduces, so a mistake in it would spread' },
         },
-        required: ['id', 'title', 'area', 'brief', 'files', 'upstream', 'visual'],
+        required: ['id', 'title', 'area', 'brief', 'files', 'upstream', 'visual', 'foundation'],
       },
     },
   },
@@ -141,6 +142,8 @@ const READ_ONLY_RULES = ` Do not edit files, build, or run tests.`
 const ALL_TESTS = ['MonacoLabs.Presto.Tests', 'MonacoLabs.Presto.Avalonia.Tests', 'PrestoGallery.Tests', 'Tempo.Tests']
   .map(project => `\`dotnet test --project tests/${project}\``).join(', ')
 
+const AFFECTED_TESTS = `the affected test projects, once each, with \`dotnet test --project tests/<name>\`: MonacoLabs.Presto.Tests always (seconds; it holds SpecTests), MonacoLabs.Presto.Avalonia.Tests when the bridge or a spec changed (it holds SpecCoverageTests), PrestoGallery.Tests (90 s) only when the gallery changed, Tempo.Tests only when Tempo changed. Do not run the other suites: a full run of all four follows at the end of the plan`
+
 const HOT_RELOAD = `
 Visual verification (this item changes what the sample shows):
 - Load the avalonia_devtools tools with ToolSearch("+avalonia").
@@ -163,14 +166,14 @@ Resolve the input first:
 - anything else → the input is the plan text itself.
 Copy every docs/BACKLOG.md line the plan resolves into \`backlogItems\`, verbatim. Read docs/ARCHITECTURE.md in full either way for architecture and API conventions, then the feature specs in docs/specs/ (format in docs/specs/README.md; find them through each folder's index.md) for every feature the plan touches, then the parts of the codebase the plan touches (existing types, tests, samples) so items refer to what actually exists. Each \`brief\` names the spec files its item must update, or the draft spec it must create for a new feature.
 
-Produce 3–10 work items in dependency order. Each must be implementable by one agent in one sitting: merge tiny items, split anything touching more than ~8 files. Each \`brief\` is self-contained — what to build, which existing files it extends or must stay consistent with, which upstream anime.js 4.5.0 files (src/...) and test suites (tests/suites/...) to read when it touches a ported module, and concrete acceptance criteria. Tests belong inside the item that implements the behavior. Mark \`visual: true\` only when the result must be seen in the Desktop sample (bridge/sample work); core work is verified by tests.${READ_ONLY_RULES}`
+Produce 3–6 work items in dependency order, more only when the plan cannot fit. Every item costs a fresh agent that rereads the specs and code, so group work that shares files or context (a feature with its markup, its docs and its AOT probe case; sample pages of one kind) and split only where one agent could not finish in one sitting. Each \`brief\` is self-contained — what to build, which existing files it extends or must stay consistent with, which upstream anime.js 4.5.0 files (src/...) and test suites (tests/suites/...) to read when it touches a ported module, and concrete acceptance criteria. Tests belong inside the item that implements the behavior. Mark \`visual: true\` only when the result must be seen in the Desktop sample (bridge/sample work); core work is verified by tests. Mark \`foundation: true\` only when later items call or copy what the item introduces: those are reviewed before the next item starts, everything else at the end.${READ_ONLY_RULES}`
 
 function implementPrompt(plan, item, done, remaining) {
   const doneText = done.length
     ? done.map(d => `- ${d.item.id} ${d.item.title}: ${d.result.summary} (files: ${d.result.filesCreated.concat(d.result.filesModified).join(', ') || 'none'})`).join('\n')
     : '- nothing yet, this is the first item'
   const remainingText = remaining.length ? remaining.map(r => `- ${r.id} ${r.title}`).join('\n') : '- none'
-  return `You are implementing one work item of a plan for MonacoLabs.Presto. A reviewer reads your diff next and flags anything that could be smaller, so build exactly what the item asks for and nothing speculative.
+  return `You are implementing one work item of a plan for MonacoLabs.Presto. A reviewer reads your diff later and flags anything that could be smaller, so build exactly what the item asks for and nothing speculative.
 
 PLAN: ${plan.title}
 ${plan.summary}
@@ -190,7 +193,7 @@ How to work:
 1. Read the feature's spec in docs/specs/ and the existing code you are extending before writing anything.
 2. Implement only this item, minimally: no abstractions with one implementation, no options nothing uses, no helper types for one call site, no comments that restate code. Match the surrounding style.
 3. \`dotnet build MonacoLabs.Presto.slnx\` must succeed with no new warnings.
-4. Port/write the tests the brief names and run the affected test project (\`dotnet test --project tests/MonacoLabs.Presto.Tests\`, or each affected one in turn when there are several: ${ALL_TESTS}); they must pass. If the item has no testable behavior, say so in \`verified\`.
+4. Port/write the tests the brief names. While working, run only the classes you are changing (\`dotnet test --project tests/<name> --filter-class '*SomeTests'\`). When the item is done, run ${AFFECTED_TESTS}. They must pass. If the item has no testable behavior, say so in \`verified\`.
 5. Update the spec in the same item (docs/specs/README.md has the format): add or change requirements for the behavior you changed, cite the tests that pin them, strike requirements that no longer hold, add new public types to its \`types\`, and record each design decision the item made in the spec's Decisions section with its reason. Mark a requirement \`(inherited)\` when it records a choice nobody asked for. \`SpecTests\` and \`SpecCoverageTests\` must pass.
 6. If part of the item is impossible or conflicts with what exists, do the rest and list the gap in \`blockers\` — never silently narrow it.
 ${item.visual ? HOT_RELOAD : ''}${priorWork}${EDIT_RULES}`
@@ -235,7 +238,7 @@ function tightenPrompt(findings, context) {
 
 ${list}
 
-Apply each one unless it would remove behavior the plan requires or break a test; then skip it and say why. Make no unrelated changes. When done, \`dotnet build MonacoLabs.Presto.slnx\` and the four test suites (${ALL_TESTS}) must pass — if a fix breaks them and cannot be repaired within the finding's scope, undo that fix and mark it skipped.${EDIT_RULES}`
+Apply each one unless it would remove behavior the plan requires or break a test; then skip it and say why. Make no unrelated changes. Several reviewers worked independently, so treat findings that overlap as one. When done, \`dotnet build MonacoLabs.Presto.slnx\` must pass, and so must ${AFFECTED_TESTS}. If a fix breaks them and cannot be repaired within the finding's scope, undo that fix and mark it skipped.${EDIT_RULES}`
 }
 
 const TEST_PROMPT = `Run the full verification for MonacoLabs.Presto and report the results exactly as observed. Do not edit files.
@@ -253,7 +256,7 @@ function testFixPrompt(tests, plan) {
 ${tests.buildOk ? 'Failing tests' : 'Build errors'}:
 ${problems}
 
-For each failure decide whether the implementation or the test is wrong by checking the plan and the specs (upstream anime.js only for behavior a ported test pins), then fix that side. Never delete, skip or loosen a test to make it pass unless it asserts something the plan or a spec contradicts, and say so in \`skipped\` if you do. Finish with \`dotnet build MonacoLabs.Presto.slnx\` and the four test suites (${ALL_TESTS}) green.${priorWork}${EDIT_RULES}`
+For each failure decide whether the implementation or the test is wrong by checking the plan and the specs (upstream anime.js only for behavior a ported test pins), then fix that side. Never delete, skip or loosen a test to make it pass unless it asserts something the plan or a spec contradicts, and say so in \`skipped\` if you do. Finish with \`dotnet build MonacoLabs.Presto.slnx\` green, the tests above passing, and the suites they belong to green; a full run of all four suites follows.${priorWork}${EDIT_RULES}`
 }
 
 function closePrompt(plan) {
@@ -270,16 +273,23 @@ function actionable(review, label) {
   return kept
 }
 
+const changedFiles = result => result.filesCreated.concat(result.filesModified)
+
+function itemScope(result) {
+  return `these files: ${changedFiles(result).join(', ')} (read created files in full; for modified ones use \`git diff -- <file>\`)`
+}
+
 // ---------------------------------------------------------------- run
 
 phase('Decompose')
 const plan = await agent(decomposePrompt, { label: 'decompose', phase: 'Decompose', schema: PLAN_SCHEMA })
 if (!plan) throw new Error('Decomposition did not complete; nothing was changed.')
-log(`${plan.title}: ${plan.items.length} item(s) from ${plan.source} — up to ${plan.items.length * (reviewEach ? 3 : 1) + 6} agents, items run one at a time`)
+log(`${plan.title}: ${plan.items.length} item(s) from ${plan.source} — items run one at a time, ${plan.items.filter(i => reviewEach || i.foundation).length} reviewed as they land`)
 
 phase('Implement')
 const done = []
 const tightened = []
+const reviewed = new Set()
 let stoppedAt = null
 for (let i = 0; i < plan.items.length; i++) {
   const item = plan.items[i]
@@ -292,12 +302,10 @@ for (let i = 0; i < plan.items.length; i++) {
   }
   done.push({ item, result })
   if (result.blockers.length) log(`${item.id} blockers: ${result.blockers.join('; ')}`)
-  if (!reviewEach) continue
+  if (!(reviewEach || item.foundation) || !changedFiles(result).length) continue
 
-  const files = result.filesCreated.concat(result.filesModified)
-  if (!files.length) continue
-  const scope = `these files: ${files.join(', ')} (read created files in full; for modified ones use \`git diff -- <file>\`)`
-  const review = await agent(concisionPrompt(scope, item.brief), { label: `review:${item.id}`, phase: 'Implement', schema: FINDINGS_SCHEMA })
+  const review = await agent(concisionPrompt(itemScope(result), item.brief), { label: `review:${item.id}`, phase: 'Implement', schema: FINDINGS_SCHEMA })
+  if (review) reviewed.add(item.id)
   const findings = actionable(review, item.id)
   if (!findings.length) continue
   const fix = await agent(tightenPrompt(findings, ` They concern item "${item.title}" of plan "${plan.title}".`), { label: `tighten:${item.id}`, phase: 'Implement', schema: FIX_SCHEMA })
@@ -310,14 +318,19 @@ if (!done.length) {
 
 phase('Review')
 const wholeTree = 'the whole working tree: `git status --porcelain`, `git diff`, and every untracked file read in full'
-const [concision, coverage] = await parallel([
-  () => agent(concisionPrompt(wholeTree, `${plan.title}\n${plan.summary}\nThis pass looks across items: duplication between files written by different items, helpers that could be merged, surface no item needed.`), { label: 'review:concision', phase: 'Review', schema: FINDINGS_SCHEMA }),
+const unreviewed = done.filter(d => !reviewed.has(d.item.id) && changedFiles(d.result).length)
+const reviews = await parallel([
+  () => agent(concisionPrompt(wholeTree, `${plan.title}\n${plan.summary}\nOther reviewers cover each item on its own. This pass looks across items only: duplication between files written by different items, helpers that could be merged, surface no item needed.`), { label: 'review:concision', phase: 'Review', schema: FINDINGS_SCHEMA }),
   () => agent(coveragePrompt(plan, done), { label: 'review:coverage', phase: 'Review', schema: FINDINGS_SCHEMA }),
+  ...unreviewed.map(d => () => agent(concisionPrompt(`${itemScope(d.result)}. A file may also hold other items' changes; another reviewer covers those`, d.item.brief), { label: `review:${d.item.id}`, phase: 'Review', schema: FINDINGS_SCHEMA })),
 ])
-const finalFindings = actionable(concision, 'concision').concat(actionable(coverage, 'coverage'))
+const reviewLabels = ['concision', 'coverage', ...unreviewed.map(d => d.item.id)]
+const lostReviews = reviewLabels.filter((_, i) => !reviews[i])
+if (lostReviews.length) log(`reviews that did not complete: ${lostReviews.join(', ')}`)
+const finalFindings = reviews.flatMap((review, i) => actionable(review, reviewLabels[i]))
 let finalFix = null
 if (finalFindings.length) {
-  finalFix = await agent(tightenPrompt(finalFindings, ` They come from a whole-diff review of plan "${plan.title}"; coverage gaps mean implementing the missing piece minimally.`), { label: 'fix:final', phase: 'Review', schema: FIX_SCHEMA })
+  finalFix = await agent(tightenPrompt(finalFindings, ` They come from the final reviews of plan "${plan.title}"; coverage gaps mean implementing the missing piece minimally.`), { label: 'fix:final', phase: 'Review', schema: FIX_SCHEMA })
 }
 
 phase('Test')
@@ -349,11 +362,11 @@ if (plan.changeFile || plan.backlogItems.length) {
 
 return {
   plan: { title: plan.title, source: plan.source, items: plan.items.length },
-  implemented: done.map(d => ({ id: d.item.id, title: d.item.title, summary: d.result.summary, files: d.result.filesCreated.concat(d.result.filesModified), tests: d.result.testsAdded, verified: d.result.verified })),
+  implemented: done.map(d => ({ id: d.item.id, title: d.item.title, summary: d.result.summary, files: changedFiles(d.result), tests: d.result.testsAdded, verified: d.result.verified })),
   stoppedAt,
   blockers,
   tightened,
-  finalReview: { findings: finalFindings.length, applied: finalFix?.applied ?? [], unresolved },
+  finalReview: { findings: finalFindings.length, applied: finalFix?.applied ?? [], unresolved, lostReviews },
   tests: tests ? { buildOk: tests.buildOk, passed: tests.passed, failed: tests.failed, failures: tests.failures, warnings: tests.warnings, rounds: testRounds } : 'not run',
   green,
   changedFiles: tests?.changedFiles ?? [],
