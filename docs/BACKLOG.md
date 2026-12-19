@@ -89,6 +89,7 @@ When an item is closed, its line is deleted.
 - [BRIDGE-MOTION] Looping `Motion` states keep running while their element is hidden.
 - [CORE-SCOPE] A bridge revertible (`CompositorAnimation`, `TextSplitter` via `Refresh`) restarted after its own `Revert` and a prune escapes its scope's `Revert`, since bridge revertibles do not re-register when revived (core timers do); only `LayoutTransition.Rearm` is handled.
 - [BRIDGE-*] `ThenOrCancel` for the bridge handles (`ThreadedAnimation`, `LayoutTransition`, `ContentSizeTransition`, `CompositorAnimation`, `ParticleEffect`).
+- [BRIDGE-PRESENCE] Bug: on the UI thread, a held exit played back over a completed arrival loses the arrival's end values. An element whose arrival ended at `X` = 40, hidden by an exit that animates `X` and shown again midway, rests at 0 instead of 40, because reverting a transform shorthand clears it. The compositor rests at 40 (BRIDGE-PRESENCE-068). Done when both threads rest where the arrival ended, one test covers both, and the edge case in the spec that records the difference is gone.
 - [BRIDGE-PRESENCE] Total-aware staggers (`From = Center`/`Last`, grids) in initial-load batches, which would need deferring a batch to the first tick plus a spike on rest-frame flashes.
 - [BRIDGE-SCROLL] A `Scroll.Progress` convenience for a scroll progress bar.
 - [BRIDGE-RECIPES] A one-line `Recipes.ArcFlight` to replace the sample's `Showcase/PhotoFlight.cs`.
