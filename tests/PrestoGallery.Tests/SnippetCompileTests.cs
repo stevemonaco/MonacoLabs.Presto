@@ -104,6 +104,21 @@ public sealed class SnippetCompileTests
         """,
         $"{Snippets.LottieCompleted}\n{Snippets.LottieMarkers}\n{Snippets.LottieTimeline}");
 
+    [AvaloniaFact]
+    public void StickersPrintsACompilingTimelineFlightAndRays() => AssertCompiles(
+        $$"""
+        sealed class Demo : Viewbox
+        {
+            static readonly TimelineLabel s_contact = new("contact"); StickerKind _kind; Scope? _play; Panel Rays, Sparks; Ellipse RingOut;
+            Avalonia.Controls.Shapes.Path Ring, IconStroke, Icon, _fan;
+            Panel Sheet, Places, Flights; ControlScope Scope; Button? _earning; Sticker? _playing;
+            void Finish() { } void NamePlaces() { } static Sticker? Earned(Button place) => null;
+            static class Ornament { public static Point Polar(double x, double y, double radius, double angle) => default; }
+        {{new Showcase.Pages.StickersPage().GetControl<CodeTabs>("StickerCode").CSharp}}
+        }
+        """,
+        "");
+
     private static string Printed(Control page, Func<CodePanel, bool> panel)
     {
         var window = SceneHarness.Show(page, 1280, 900, frames: 5);
@@ -121,9 +136,13 @@ public sealed class SnippetCompileTests
             using System.IO;
             using System.Linq;
             using System.Threading.Tasks;
+            using Avalonia;
             using Avalonia.Controls;
+            using Avalonia.Controls.Shapes;
+            using Avalonia.Layout;
+            using Avalonia.Media;
             using MonacoLabs.Presto;
-            using MonacoLabs.Presto;
+            using MonacoLabs.Presto.Values;
             using MonacoLabs.Presto.Controls;
             using MonacoLabs.Presto.Draggables;
             using MonacoLabs.Presto.Lottie;

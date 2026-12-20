@@ -63,6 +63,32 @@ public sealed class MorphIconTests : BridgeTestBase
         Assert.InRange(Overlap(last, end), .95, 1);
     }
 
+    [AvaloniaTheory]
+    [InlineData(Chevron, Tick, false)]
+    [InlineData(Download, Tick, false)]
+    [InlineData(Heart, Play, true)]
+    [InlineData(Bars, Heart, true)]
+    public void AnIconDrawnInMorphsThereAndBackWithItsStrokeWhole(string from, string to, bool filled)
+    {
+        // Transparent, so the fill cannot hide a gap in the stroke.
+        var path = new Path { Data = Geometry.Parse(from), Fill = filled ? Brushes.Transparent : null, Stroke = Brushes.Black, StrokeThickness = 2, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round };
+        Show(path);
+        var draw = path.Animate(Recipes.DrawIn());
+        RunUntil(() => draw.Completed);
+
+        foreach (var icon in new[] { Geometry.Parse(to), path.Data })
+        {
+            var start = Ink(path);
+            var animation = Recipes.MorphIcon(path, icon, fit: false, duration: 1000, ease: "linear");
+
+            var (first, last, _) = Scrub(path, animation, out var end);
+
+            Assert.InRange(Overlap(first, start), .95, 1);
+            Assert.InRange(Overlap(last, end), .95, 1);
+            Assert.Same(icon, path.Data);
+        }
+    }
+
     [AvaloniaFact]
     public void AStrokeOfSeveralFiguresIsFilledWhileItMorphsAndGetsItsPaintBack()
     {
@@ -331,7 +357,7 @@ public sealed class MorphIconTests : BridgeTestBase
         return path;
     }
 
-    /// <summary>Seeks through the morph: its ink just after the start and just before the end, and the least ink on the way.</summary>
+    /// <summary>Seeks through the morph: its ink just after the start and just before the end, and the least ink on the way. Asserts that the dashes leave no gap in the stroke, on the way or at the end.</summary>
     private static (bool[] First, bool[] Last, int Least) Scrub(Path path, Animation animation, out bool[] end)
     {
         animation.Pause();
@@ -341,12 +367,15 @@ public sealed class MorphIconTests : BridgeTestBase
         for (var ms = 50; ms < 1000; ms += 50)
         {
             animation.Seek(ms);
-            least = Math.Min(least, Count(Ink(path)));
+            var ink = Ink(path);
+            least = Math.Min(least, Count(ink));
+            Assert.InRange(Overlap(ink, Ink(path, dashed: false)), .99, 1);
         }
         animation.Seek(999);
         var last = Ink(path);
         animation.Complete();
         end = Ink(path);
+        Assert.InRange(Overlap(end, Ink(path, dashed: false)), .99, 1);
         return (first, last, least);
     }
 
@@ -354,7 +383,11 @@ public sealed class MorphIconTests : BridgeTestBase
 
     private static double Overlap(bool[] a, bool[] b) => (double)a.Zip(b).Count(p => p.First && p.Second) / a.Zip(b).Count(p => p.First || p.Second);
 
-    private static bool[] Ink(Path path) => Ink(path.Data!, path.Fill, path.Stroke == null ? null : new Pen(path.Stroke, path.StrokeThickness, null, path.StrokeLineCap, path.StrokeJoin));
+    private static bool[] Ink(Path path, bool dashed = true)
+    {
+        var dashes = dashed ? new DashStyle(path.StrokeDashArray, path.StrokeDashOffset) : null;
+        return Ink(path.Data!, path.Fill, path.Stroke == null ? null : new Pen(path.Stroke, path.StrokeThickness, dashes, path.StrokeLineCap, path.StrokeJoin));
+    }
 
     private static bool[] Ink(Geometry geometry, IBrush? fill, IPen? pen)
     {

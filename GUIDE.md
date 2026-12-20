@@ -1580,6 +1580,9 @@ interactions and `Dots` take `stagger: true`, which starts each element of a bat
 before, from `delay`. The families are classes in `MonacoLabs.Presto.Prebuilt`; `Recipes` forwards to them,
 so `using MonacoLabs.Presto;` is enough.
 
+Recipes also stack on one timeline. The gallery's Stickers page is the example: a sticker falls in with `PopIn`, and
+`Pulse`, `DrawIn` and `Shake` all start on the label where it lands.
+
 Entrances state only where the element starts (`.Opacity(from: 0)`), so they land on its own resting values: a card at
 `Opacity` 0.6 fades up to 0.6. Every entrance and exit fades as well as moving. Exits, attention, loops and interactions
 use to-values; attention recipes end back at identity, and loops and loaders run until canceled.

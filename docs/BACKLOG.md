@@ -13,6 +13,7 @@ When an item is closed, its line is deleted.
 - [BRIDGE-TARGETS] Check the size snap at a real 150% Windows scaling on Micro-interactions' "Place order" and Submit flow's "Send message" (only the headless probe covers 1.5).
 - [SAMPLE] By hand in wide Tempo on Desktop: light-dismiss the settings popover (a press outside it, and one on the gear) and confirm the rows leave from the last up before it closes, as they do on Escape and Clear all data (DevTools sends no outside press).
 - [SAMPLE] By hand on the gallery's Popups page on Desktop: close the File menu by picking an item and by a press outside it, and a sketch's context menu by all three ways, and confirm the rows leave one after another before the menu folds away; reopen the context menu midway and watch it all play back (DevTools reaches no native popup and sends no outside press; the File menu's Escape was seen).
+- [SAMPLE] Watch the gallery's Stickers page on the Win32 Desktop head: with `--motion full` a slam (Peak, Flame) feels heavy as it lands, large and on a replay, and nothing jumps as a flight ends and the resting sticker takes over, least of all on Sun and Moon, whose icon starts to morph there; with `--motion reduced` a sticker only fades in (seen as DevTools screenshots only, which show no motion).
 - [DEVTOOLS-OVERLAY] On Desktop, drive by hand the Ctrl+Shift+F12 gesture, hover outlines, drag-scrubbing the track, and freeze/dilation during a `Draggable` or `Transformable` drag (DevTools MCP sends no modifier chords, hover or drags).
 - [BRIDGE-RIPPLE] Measure the per-host render-thread ripple visual on Browser and Android, where a single-threaded Browser build may have no render thread.
 - [BRIDGE-SWIPE] Hand-check the swipe-action, `Sheet` and drawer drags on Desktop.
@@ -99,6 +100,7 @@ When an item is closed, its line is deleted.
 - [BRIDGE-PRESENCE] Total-aware staggers (`From = Center`/`Last`, grids) in initial-load batches, which would need deferring a batch to the first tick plus a spike on rest-frame flashes.
 - [BRIDGE-SCROLL] A `Scroll.Progress` convenience for a scroll progress bar.
 - [BRIDGE-RECIPES] A one-line `Recipes.ArcFlight` to replace the sample's `Showcase/PhotoFlight.cs`.
+- [BRIDGE-RECIPES-MEDIA] `Recipes.Burst` flies about 58 DIP from the anchor's center whatever the anchor's size, so on one wider than about 120 DIP its sparks never leave it; the gallery's grand stickers (`Showcase/Sticker.cs`) tween 14 ellipses instead. Done when `Burst` takes a distance, or starts at the anchor's edge, and the sticker uses it.
 - [BRIDGE-RECIPES] A text-shaped mask reveal and `MorphTo` clip-geometry reveals.
 - [BRIDGE-RECIPES] Recipe extensions (`{presto:Scale}`, `{presto:Fade}`…) take a `Stagger` step but no `From`/`Grid`, so Storefront's center-out card exit is a page builder (`StorefrontPage.CardExit`).
 - [BRIDGE-HELPERS] Lift `AfterFirstArrange` (`Showcase/ShowcasePage.cs`, used by ChatLog, GalleryFlip and Liquid) into a `PrestoAvalonia` utility.

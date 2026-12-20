@@ -355,6 +355,8 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
   - Tests: `MorphIconTests.AFilledIconLeavesAndArrivesExactlyAndNeverLosesItsInk`
 - **BRIDGE-RECIPES-110** — On a path with only a `Stroke`, `MorphIcon` shall morph the stroke when both icons have one figure, and otherwise the outlines the path's pen draws of both, filled with the `Stroke` until the morph ends.
   - Tests: `MorphIconTests.AStrokedIconLeavesAndArrivesExactly`, `MorphIconTests.AStrokeBetweenSingleFiguresStaysAStroke`, `MorphIconTests.AStrokeOfSeveralFiguresIsFilledWhileItMorphsAndGetsItsPaintBack`
+- **BRIDGE-RECIPES-121** — On a path whose stroke `DrawIn` has drawn to its end, with or without a `Fill`, `MorphIcon` shall draw the whole stroke, without gaps, during the morph and on the icon it ends on, also when it morphs back.
+  - Tests: `MorphIconTests.AnIconDrawnInMorphsThereAndBackWithItsStrokeWhole`
 - **BRIDGE-RECIPES-111** — When it completes, `MorphIcon` shall leave the path on the icon's own geometry, written with `SetCurrentValue` so a binding on `Data` survives, unless `Data` was set meanwhile, which wins.
   - Tests: `MorphIconTests.ItEndsOnTheGeometryItselfAndKeepsTheBinding`, `MorphIconTests.DataSetMidMorphWins`
 - **BRIDGE-RECIPES-112** — With `hold`, `MorphIcon` shall show the icon for that many milliseconds, morph back and release `Data`. Called again with the same icon meanwhile, it shall carry on from where it stands and hold again in full.
@@ -396,6 +398,7 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - `DepthOut` holds its layer still against the camera while it plays, as every animation of `"Y"` does (BRIDGE-PARALLAX-021).
 - A block that reveals by pieces (BRIDGE-TEXTREVEAL) only fades under `DepthIn` and a held `DepthOut`: they play on its pieces, which have no depth.
 - `KenBurns` with a negative `intensity`, or an ease that undershoots, shrinks the image below its box and shows its edges.
+- `MorphIcon` on a path drawn only in part leaves gaps in the stroke: the dashes keep the first icon's length (BRIDGE-SHAPES-004) while `Data` changes.
 - `PageBloom` with no `Panel` in the incoming page reveals the page and animates no children.
 
 ## Threading and lifetime
