@@ -14,7 +14,7 @@
         <Border Classes="rail showcase">
             <WrapPanel ItemSpacing="14" LineSpacing="8">
                 <ToggleSwitch x:Name="RenderThread" OnContent="GlyphText on the render thread" OffContent="GlyphText on the UI thread"
-                              IsCheckedChanged="RenderThreadChanged" />
+                              IsChecked="True" IsCheckedChanged="RenderThreadChanged" />
                 <Button Classes="accent" Content="Freeze UI thread for 2 s" Click="Freeze" />
                 <showcase:FpsMeter VerticalAlignment="Center" />
             </WrapPanel>

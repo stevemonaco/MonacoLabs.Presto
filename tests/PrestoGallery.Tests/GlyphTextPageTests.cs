@@ -19,6 +19,7 @@ public sealed class GlyphTextPageTests
         var page = new GlyphTextPage();
         var window = SceneHarness.Show(page, 1100, 1000);
         string[] readouts = ["GlyphCost", "SplitCost"];
+        page.GetControl<ToggleSwitch>("RenderThread").IsChecked = false;
 
         SceneHarness.Click(window, page.GetControl<Button>(button));
         var played = page.Playing!.UIThread!;
@@ -36,30 +37,29 @@ public sealed class GlyphTextPageTests
     }
 
     [AvaloniaFact]
-    public void TheThreadSwitchMovesThePlayingWaveToTheRenderThreadAndBack()
+    public void TheWavePlaysOnTheRenderThreadUntilTheSwitchMovesIt()
     {
         var page = new GlyphTextPage();
         var window = SceneHarness.Show(page, 1100, 1000);
         var renderThread = page.GetControl<ToggleSwitch>("RenderThread");
         var paragraph = page.GetControl<GlyphText>("GlyphParagraph");
         SceneHarness.Click(window, page.GetControl<Button>("GlyphWave"));
-        Assert.False(page.Playing!.OnCompositor);
-
-        renderThread.IsChecked = true;
+        Assert.True(page.Playing!.OnCompositor);
         TestFrames.Tick(20);
         var drawn = Drawn(paragraph, window);
         TestFrames.Tick(20);
 
-        Assert.True(page.Playing.OnCompositor);
         Assert.NotEqual(drawn, Drawn(paragraph, window));
 
         renderThread.IsChecked = false;
         Assert.False(page.Playing.OnCompositor);
+        renderThread.IsChecked = true;
+        Assert.True(page.Playing.OnCompositor);
 
         SceneHarness.Click(window, page.GetControl<Button>("SplitWave"));
         Assert.All(paragraph.Glyphs, glyph => Assert.Equal(0, Y(glyph)));
         var split = page.Playing;
-        renderThread.IsChecked = true;
+        renderThread.IsChecked = false;
         Assert.Same(split, page.Playing);
         SceneHarness.Close(window);
     }
