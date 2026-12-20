@@ -40,9 +40,9 @@ public sealed class GlyphMemberTests : CompositorTestBase
         Tick();
     }
 
-    private static GlyphText ShowGlyphs(string text)
+    private static AnimatedText ShowGlyphs(string text)
     {
-        var glyphs = Styled(new GlyphText(), text);
+        var glyphs = Styled(new AnimatedText(), text);
         ShowOnCanvas((glyphs, At));
         return glyphs;
     }

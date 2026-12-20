@@ -11,7 +11,7 @@ version; each feature's full behavior and design decisions are in the [feature s
   [Keyframes](#keyframes) · [Timelines](#timelines) · [Stagger](#stagger) · [Eases](#eases) ·
   [Animatable](#animatable) · [Scope](#scope) · [Draggable](#draggable) · [Inertia](#inertia) ·
   [Transformable](#transformable) · [onScroll](#onscroll) · [Parallax](#parallax) · [Shapes](#shapes) ·
-  [Split and scramble text](#split-and-scramble-text) · [GlyphText](#glyphtext) · [Marquee](#marquee) ·
+  [Split and scramble text](#split-and-scramble-text) · [AnimatedText](#animatedtext) · [Marquee](#marquee) ·
   [Render thread](#render-thread) ·
   [Lifecycle animations](#lifecycle-animations) · [Modals and sheets](#modals-and-sheets) ·
   [State motion](#state-motion) · [Effects](#effects) · [Recipes](#recipes) · [Reduced motion](#reduced-motion)
@@ -737,7 +737,7 @@ through their class, as in `<Style Selector="presto|TextPiece.split-char">`.
 
 #### Text reveals
 
-`TextReveal.Pieces` (`None`, `Lines`, `Words`, `Chars`) on a `TextBlock`, or on a [`GlyphText`](#glyphtext), which plays
+`TextReveal.Pieces` (`None`, `Lines`, `Words`, `Chars`) on a `TextBlock`, or on an [`AnimatedText`](#animatedtext), which plays
 it on its own pieces without a split, turns any builder into a text reveal:
 `Presence.Initial`/`Enter`/`Arrive`/`Reveal`, `Animate.OnAttached` and `Animate.OnTapped` play it on the block's split
 pieces instead of the block, each piece taking its own index and the piece count for function values and staggers.
@@ -756,7 +756,7 @@ reveal carries on at the same time, and a reveal that completes puts the text ba
 split). Reduced-motion forms play on the block unsplit. `TextSplitter.StaggerByLine(lineStep, pieceStep, start)` is a
 delay function of line index × `lineStep` + index on the line × `pieceStep`, and `TextSplitter.LineHeightOf(piece)` is
 the owning split's line height (0 for a control that is not a piece). Both take the
-pieces of a `GlyphText` too. The ready-made reveals are [recipes](#recipes).
+pieces of an `AnimatedText` too. The ready-made reveals are [recipes](#recipes).
 
 #### Variable fonts
 
@@ -829,14 +829,14 @@ pauses its timer once every cell rests, and reduced motion fades the changed cel
                   CellBackground="#222" CornerRadius="4" CellSpacing="3" />
 ```
 
-### GlyphText
+### AnimatedText
 
-`GlyphText` (`MonacoLabs.Presto.Controls`) is a text control for character effects on long text. It lays out and draws
+`AnimatedText` (`MonacoLabs.Presto.Controls`) is a text control for character effects on long text. It lays out and draws
 its text as a `TextBlock` with the same font, wrapping, alignment, spacing and padding does, but shows each glyph
 through a composition visual rather than a control, so there is nothing to split.
 
 ```xml
-<presto:GlyphText x:Name="Copy" Text="{Binding Body}" FontSize="20" TextWrapping="Wrap" />
+<presto:AnimatedText x:Name="Copy" Text="{Binding Body}" FontSize="20" TextWrapping="Wrap" />
 ```
 
 ```csharp
@@ -872,13 +872,13 @@ Copy.PointerMoved += (_, e) =>
 };
 ```
 
-**GlyphText or `SplitText`?** Glyphs are not controls: they take no style classes, bindings, input or other properties,
+**AnimatedText or `SplitText`?** Glyphs are not controls: they take no style classes, bindings, input or other properties,
 and have no outlines, warps, blur or clip of their own. For any of those, split a `TextBlock`. For a long text that only
-has to move, fade or change color, `GlyphText` costs far less. It has no inlines, text decorations, background or
+has to move, fade or change color, `AnimatedText` costs far less. It has no inlines, text decorations, background or
 trimming, and does not clip glyphs that leave its bounds. With `Y` and `Opacity` animating on every character
 of 2,303 (1,824 without the spaces; Inter 20 px, Release build on headless Skia, Windows):
 
-| | `GlyphText` | `TextBlock` with `SplitText` |
+| | `AnimatedText` | `TextBlock` with `SplitText` |
 |---|---:|---:|
 | Build and layout | 4.4 ms | 24 ms |
 | Memory held | 7.1 MB | 13.0 MB |
@@ -888,7 +888,7 @@ of 2,303 (1,824 without the spaces; Inter 20 px, Release build on headless Skia,
 
 **Text reveals** work on it as on a `TextBlock`: `presto:Presence.Reveal="{presto:CharCascade}"`, or
 `TextReveal.Pieces` with any builder. `LineWipe` and `WordBlur` need a clip and a blur, so they throw as arrivals and
-held exits, as does `TextReveal.Mask` on `Words` or `Chars`. A `GlyphText` leaving the tree can use all of them, as it
+held exits, as does `TextReveal.Mask` on `Words` or `Chars`. An `AnimatedText` leaving the tree can use all of them, as it
 exits through snapshots.
 
 **On the render thread** pieces play with the same [choice of thread](#choosing-the-thread) as controls, every member
@@ -1014,7 +1014,7 @@ spin.Revert();
 ```
 
 It is a reduced model, not a second `Animate`. It animates `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY`,
-`Opacity` and brush properties of a control, and every member of a [`GlyphText`](#glyphtext)'s pieces, and throws for
+`Opacity` and brush properties of a control, and every member of an [`AnimatedText`](#animatedtext)'s pieces, and throws for
 anything else; the animation is compiled up front into composition key
 frames, so there are no per-frame callbacks, no `Additive` composition and no timelines. `Pause`, `Resume`, `Play`,
 `Reverse`, `Alternate`, `Seek`, `Restart`, `Complete`, `Progress` and `Speed` are there, but a composition key frame
@@ -1057,8 +1057,8 @@ bool fits = PrestoAvalonia.CanAnimateOnCompositor(builder, out var reason);   //
 ```
 
 An animation fits when every property is one of `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY` and `Opacity`, or a
-brush property other than `OpacityMask` whose brushes the brush codec decodes (any member, on the pieces of a
-[`GlyphText`](#glyphtext)), and it sets none of `Keyframes`, `FrameRate`, `PlaybackEase`, `Composition`, `Modifier`,
+brush property other than `OpacityMask` whose brushes the brush codec decodes (any member, on the pieces of an
+[`AnimatedText`](#animatedtext)), and it sets none of `Keyframes`, `FrameRate`, `PlaybackEase`, `Composition`, `Modifier`,
 `Id`, `Priority`, `OnBeforeUpdate`, `OnUpdate`, `OnLoop`, `OnPause` or `OnRender`. `CanAnimateOnCompositor` answers without running
 anything and names the first property or setting that fails. [Page transitions](#page-transitions) and a `LottieView`'s [`Playback`](#lottie) default to `PreferCompositor`.
 
@@ -1076,8 +1076,8 @@ it when they are set and when the element attaches:
 The pulse keeps moving, and rows keep arriving and leaving, while the UI thread loads content. The default is `UIThread`. Before
 setting it on a whole window, know that on the render thread a control's `Opacity` and transform read their resting
 values while the animation runs, and that a start with an overshooting ease or `X` and `Y` together costs several times a
-UI-thread one. The text reveals and exits of a `TextBlock` and `Popover` closes stay on the UI thread, while those of a
-[`GlyphText`](#glyphtext) follow the property, except for the snapshots a leaving one exits through. What
+UI-thread one. The text reveals and exits of a `TextBlock` and `Popover` closes stay on the UI thread, while those of an
+[`AnimatedText`](#animatedtext) follow the property, except for the snapshots a leaving one exits through. What
 `PreferCompositor` cannot carry plays on the UI thread; a Debug build of the bridge logs why to Avalonia's `Animations` log area, once per builder.
 
 An element's `Motion` states share one thread. If one of them needs something the compositor cannot carry, such as the
@@ -1873,7 +1873,7 @@ layout as `PrestoAvalonia.Stagger` does. A value with a comma needs quotes. Any 
 <Border presto:Presence.Exit="{presto:Scale From=.8, Stagger=25, StaggerFrom=Last, Grid='7,5'}" />
 ```
 
-Set on a `TextBlock` or a [`GlyphText`](#glyphtext), the text reveal extensions also set the `TextReveal.Pieces` (and
+Set on a `TextBlock` or an [`AnimatedText`](#animatedtext), the text reveal extensions also set the `TextReveal.Pieces` (and
 for `LineMask`, `Mask`) their recipe needs, unless the text sets them itself. From a style `Setter` they cannot reach the text, so set
 `TextReveal.Pieces` there too.
 
@@ -2295,8 +2295,8 @@ A handful of places where the JS shape does not survive the type system:
 ## Trimming and NativeAOT
 
 The four packages are marked `IsTrimmable` and `IsAotCompatible` and build with no trim or AOT warnings. Avalonia
-controls, `AvaloniaProperty` keys, dictionaries and the library's own objects (timers, draggables, the pieces of a
-`GlyphText`, the compositor mirror) never go through reflection, so they need nothing.
+controls, `AvaloniaProperty` keys, dictionaries and the library's own objects (timers, draggables, the pieces of an
+`AnimatedText`, the compositor mirror) never go through reflection, so they need nothing.
 
 A plain object animated by member name does: its members are found by reflection, and in a trimmed or NativeAOT app
 they may have been removed even when the app uses them. Register the type once, before its first animation:

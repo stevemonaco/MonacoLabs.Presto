@@ -5,7 +5,7 @@ using MonacoLabs.Presto.Controls;
 
 namespace MonacoLabs.Presto.Text;
 
-/// <summary>Cuts a laid-out text into the glyphs, words and lines of a <see cref="GlyphText"/>.</summary>
+/// <summary>Cuts a laid-out text into the glyphs, words and lines of an <see cref="AnimatedText"/>.</summary>
 internal static class GlyphCutter
 {
     /// <param name="owner">The control the pieces belong to.</param>
@@ -13,7 +13,7 @@ internal static class GlyphCutter
     /// <param name="layout">The layout, whose shaped runs are copied from, so it may be disposed.</param>
     /// <param name="origin">Where the control draws the layout.</param>
     public static (List<GlyphPiece> Glyphs, List<GlyphPiece> Words, List<GlyphPiece> Lines) Cut(
-        GlyphText owner, string text, TextLayout layout, Point origin)
+        AnimatedText owner, string text, TextLayout layout, Point origin)
     {
         List<GlyphPiece> glyphs = [], words = [], lines = [];
         var clusters = new List<Cluster>();

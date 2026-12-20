@@ -388,7 +388,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     public void AnAnimatedGlyphTicksWithinBudget(string[] members, int budget)
     {
         const int count = 400, frames = 50;
-        GlyphText text = new() { Text = new string('a', count), TextWrapping = TextWrapping.Wrap };
+        AnimatedText text = new() { Text = new string('a', count), TextWrapping = TextWrapping.Wrap };
         ShowWhite(text);
         var parameters = new AnimationParams { Duration = 400, Loop = true, Alternate = true };
         foreach (var member in members) parameters.Properties[member] = member == "Foreground" ? "#ff0000" : .5;
@@ -429,7 +429,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         var frame = (GC.GetAllocatedBytesForCurrentThread() - before) / 50e6;
 
         Assert.Equal(1824, glyphs.Count);
-        // measured 7.3, 7.1 and 0.36 MB on a GlyphText, and 20.7, 13.7 and 1.54 MB on a split TextBlock.
+        // measured 7.3, 7.1 and 0.36 MB on an AnimatedText, and 20.7, 13.7 and 1.54 MB on a split TextBlock.
         Assert.True(built <= buildBudget, $"{built:0.##} MB to build");
         Assert.True(kept <= heldBudget, $"{kept:0.##} MB kept");
         Assert.True(frame <= frameBudget, $"{frame:0.###} MB per frame");
@@ -438,7 +438,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         {
             if (!split)
             {
-                var text = new GlyphText { Text = LongText, FontFamily = Inter, FontSize = 20, TextWrapping = TextWrapping.Wrap };
+                var text = new AnimatedText { Text = LongText, FontFamily = Inter, FontSize = 20, TextWrapping = TextWrapping.Wrap };
                 stage.Children.Add(text);
                 stage.UpdateLayout();
                 return text.Glyphs;
@@ -458,7 +458,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     [InlineData("SkewX Foreground", "linear", 800)]
     public void AWaveOnTheRenderThreadStaysWithinBudget(string members, string ease, int budget)
     {
-        GlyphText text = new() { Text = LongText, TextWrapping = TextWrapping.Wrap };
+        AnimatedText text = new() { Text = LongText, TextWrapping = TextWrapping.Wrap };
         ShowWhite(text);
         var count = text.Glyphs.Count;
         Start(out _).Revert();
@@ -487,7 +487,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     public void GlyphsTakenAlongToTheUIThreadTickWithoutAllocating()
     {
         const int count = 400;
-        GlyphText text = new() { Text = new string('a', count), TextWrapping = TextWrapping.Wrap };
+        AnimatedText text = new() { Text = new string('a', count), TextWrapping = TextWrapping.Wrap };
         ShowWhite(text);
         var wave = new AnimationParams { ["Y"] = 20, ["Rotate"] = 20, ["Opacity"] = .5, Duration = 4000, Delay = Presto.Stagger(1), Ease = "outBack" };
         PrestoAvalonia.Animate(text.Glyphs, wave, AnimationThread.Compositor);

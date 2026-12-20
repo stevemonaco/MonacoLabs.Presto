@@ -33,7 +33,7 @@ public sealed class TargetOwnerTests : BridgeTestBase
     [AvaloniaFact]
     public void AGlyphPieceResolvesToItsControlWhichResolvingItSeedsFramesWith()
     {
-        var text = new GlyphText { Text = "ab" };
+        var text = new AnimatedText { Text = "ab" };
         var window = Show(text);
         AvaloniaFrameSource.Forget();
         Presto.Set(text.Glyphs[0], new() { ["X"] = 1 });

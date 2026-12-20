@@ -47,7 +47,7 @@ public static class PrestoAvalonia
     /// of the bridge logs why once per builder; <see cref="AnimationThread.Compositor"/> throws
     /// <see cref="NotSupportedException"/> when it plays. It is read each time one plays, except that an element's <see cref="Motion"/>
     /// states share one thread, picked (or thrown for) when they are set and when the element attaches: the compositor only if it
-    /// can carry all of them. A <see cref="TextReveal"/> plays there on a <see cref="MonacoLabs.Presto.Controls.GlyphText"/>, but split text, the ghosts of
+    /// can carry all of them. A <see cref="TextReveal"/> plays there on a <see cref="MonacoLabs.Presto.Controls.AnimatedText"/>, but split text, the ghosts of
     /// text pieces and <see cref="Popover"/> stay on the UI thread.
     /// </remarks>
     public static readonly AttachedProperty<AnimationThread> ThreadProperty =
@@ -151,7 +151,7 @@ public static class PrestoAvalonia
     /// Every target has to be a <see cref="Visual"/>, or a <see cref="GlyphPiece"/>, all of whose members play there, or this throws
     /// <see cref="NotSupportedException"/>, and one outside the visual tree starts when it is attached to one.
     /// Each visual gets its own playback mirror and composition animations, so this is meant for a handful of them, not
-    /// thousands. Pieces of a <see cref="MonacoLabs.Presto.Controls.GlyphText"/> keep time together and share their tracks when only their delay differs, so it suits thousands of those.
+    /// thousands. Pieces of a <see cref="MonacoLabs.Presto.Controls.AnimatedText"/> keep time together and share their tracks when only their delay differs, so it suits thousands of those.
     /// </remarks>
     [OverloadResolutionPriority(1)]
     public static CompositorAnimation AnimateOnCompositor(object? targets, CompositorAnimationParams parameters)

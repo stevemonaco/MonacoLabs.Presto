@@ -10,7 +10,7 @@ using MonacoLabs.Presto.Transforms;
 
 namespace MonacoLabs.Presto.Text;
 
-/// <summary>One glyph, word or line of a <see cref="GlyphText"/>, shown by a composition visual rather than a control.</summary>
+/// <summary>One glyph, word or line of an <see cref="AnimatedText"/>, shown by a composition visual rather than a control.</summary>
 /// <remarks>
 /// A glyph is a shaped cluster: one character with its marks, or the several characters of a ligature. A piece animates by
 /// name as a control does, through <c>X</c>, <c>Y</c>, <c>Scale</c>, <c>ScaleX</c>, <c>ScaleY</c>, <c>Rotate</c>, <c>RotateX</c>,
@@ -45,7 +45,7 @@ public sealed class GlyphPiece : IMemberTarget
     private bool _queued;
     private GlyphTrack?[]? _holders; // the compositor animation of each slot
 
-    internal GlyphPiece(GlyphText owner, int index, int wordIndex, int lineIndex, int indexInLine, string text, Rect slot, GlyphPiece[] parts)
+    internal GlyphPiece(AnimatedText owner, int index, int wordIndex, int lineIndex, int indexInLine, string text, Rect slot, GlyphPiece[] parts)
     {
         Owner = owner;
         Index = index;
@@ -76,7 +76,7 @@ public sealed class GlyphPiece : IMemberTarget
     /// <summary>The layout box of the piece in the control's coordinates, which animating it does not move.</summary>
     public Rect Slot { get; }
 
-    internal GlyphText Owner { get; }
+    internal AnimatedText Owner { get; }
 
     /// <summary>What a glyph draws; null for a word or line.</summary>
     internal GlyphDrawing? Drawing { get; init; }
@@ -445,7 +445,7 @@ public sealed class GlyphPiece : IMemberTarget
             return piece.Foreground;
         }
 
-        public void SetValue(object target, double number, Tween tween) => Set((GlyphPiece)target, GlyphText.Immutable((IBrush?)Codec.Encode(number, tween)));
+        public void SetValue(object target, double number, Tween tween) => Set((GlyphPiece)target, AnimatedText.Immutable((IBrush?)Codec.Encode(number, tween)));
 
         public void Revert(object target, object? originalValue)
         {

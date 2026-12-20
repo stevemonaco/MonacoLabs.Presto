@@ -7,7 +7,7 @@ namespace MonacoLabs.Presto;
 /// <summary>
 /// Turns the builder a trigger plays on a <see cref="TextBlock"/> into a text reveal: <see cref="Presence"/>'s arrivals,
 /// <see cref="Animate.OnAttachedProperty"/> and <see cref="Animate.OnTappedProperty"/> play it on the block's split pieces
-/// instead of the block. <see cref="Motion"/> states always animate the block. On a <see cref="GlyphText"/> they play on its
+/// instead of the block. <see cref="Motion"/> states always animate the block. On an <see cref="AnimatedText"/> they play on its
 /// lines, words or glyphs, which need no split; other controls ignore these properties.
 /// </summary>
 /// <remarks>
@@ -23,7 +23,7 @@ public static class TextReveal
 
     /// <summary>
     /// Whether each animated piece is wrapped in a clipping border, so it is masked outside its own box. The triggers throw for
-    /// a <see cref="GlyphText"/> masked with any <see cref="PiecesProperty"/> but <see cref="TextPieces.Lines"/>, as it can clip only whole lines.
+    /// an <see cref="AnimatedText"/> masked with any <see cref="PiecesProperty"/> but <see cref="TextPieces.Lines"/>, as it can clip only whole lines.
     /// </summary>
     public static readonly AttachedProperty<bool> MaskProperty =
         AvaloniaProperty.RegisterAttached<Control, bool>("Mask", typeof(TextReveal));
@@ -41,5 +41,5 @@ public static class TextReveal
     public static void SetMask(Control control, bool value) => control.SetValue(MaskProperty, value);
 
     /// <summary>The pieces the triggers animate instead of <paramref name="target"/>, none when it is not a text control.</summary>
-    internal static TextPieces PiecesOf(Visual target) => target is TextBlock or GlyphText ? target.GetValue(PiecesProperty) : TextPieces.None;
+    internal static TextPieces PiecesOf(Visual target) => target is TextBlock or AnimatedText ? target.GetValue(PiecesProperty) : TextPieces.None;
 }

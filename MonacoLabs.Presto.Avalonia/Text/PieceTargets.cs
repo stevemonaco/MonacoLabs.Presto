@@ -10,7 +10,7 @@ namespace MonacoLabs.Presto.Text;
 /// <summary>
 /// A trigger's animation played on the pieces <see cref="TextReveal.PiecesProperty"/> asks for: the text is held
 /// transparent until they exist, the animation is rebuilt each time they are replaced, and when it completes a split is
-/// reverted and a <see cref="GlyphText"/> is back at rest.
+/// reverted and an <see cref="AnimatedText"/> is back at rest.
 /// </summary>
 internal sealed class PieceTargets : IRevertible, IReleasable
 {
@@ -21,8 +21,8 @@ internal sealed class PieceTargets : IRevertible, IReleasable
     private PieceTargets(Control text, TextPieces pieces, AnimationBuilder builder, AnimationParams parameters, AnimationThread thread, string origin, Action? ended)
     {
         var mask = TextReveal.GetMask(text);
-        if (mask && pieces != TextPieces.Lines && text is GlyphText)
-            throw new InvalidOperationException($"A GlyphText masks only whole lines: set TextReveal.Pieces to Lines instead of {pieces}, or use a TextBlock.");
+        if (mask && pieces != TextPieces.Lines && text is AnimatedText)
+            throw new InvalidOperationException($"An AnimatedText masks only whole lines: set TextReveal.Pieces to Lines instead of {pieces}, or use a TextBlock.");
         if (ended is null)
         {
             _hold = text.SetValue(Visual.OpacityProperty, 0d, BindingPriority.Animation);
@@ -36,7 +36,7 @@ internal sealed class PieceTargets : IRevertible, IReleasable
                 },
             };
         }
-        if (text is GlyphText glyphs) PlayOnGlyphs(glyphs, pieces, mask, builder, parameters, thread, origin, ended);
+        if (text is AnimatedText glyphs) PlayOnGlyphs(glyphs, pieces, mask, builder, parameters, thread, origin, ended);
         else PlayOnSplit((TextBlock)text, pieces, mask, parameters, ended);
     }
 
@@ -59,7 +59,7 @@ internal sealed class PieceTargets : IRevertible, IReleasable
 
     /// <summary>
     /// Plays <paramref name="parameters"/>, which <paramref name="builder"/> resolved to, on <paramref name="target"/>'s pieces; null when it is not a text control asking
-    /// for pieces, or the parameters are a reduced form. Only the pieces of a <see cref="GlyphText"/> play on another <paramref name="thread"/> than the UI thread. An exit, which passes <paramref name="ended"/>, splits
+    /// for pieces, or the parameters are a reduced form. Only the pieces of an <see cref="AnimatedText"/> play on another <paramref name="thread"/> than the UI thread. An exit, which passes <paramref name="ended"/>, splits
     /// at once with no hold and keeps the pieces as it leaves them until <see cref="Revert"/>; <paramref name="ended"/> runs when its animation ends, not when one over new pieces replaces it.
     /// </summary>
     public static PieceTargets? Play(Visual target, AnimationBuilder builder, AnimationParams parameters, AnimationThread thread, string origin, Action? ended = null) =>
@@ -93,7 +93,7 @@ internal sealed class PieceTargets : IRevertible, IReleasable
         }, parameters), null), ended).UIThread!);
     }
 
-    private void PlayOnGlyphs(GlyphText text, TextPieces pieces, bool mask, AnimationBuilder builder, AnimationParams parameters, AnimationThread thread, string origin, Action? ended)
+    private void PlayOnGlyphs(AnimatedText text, TextPieces pieces, bool mask, AnimationBuilder builder, AnimationParams parameters, AnimationThread thread, string origin, Action? ended)
     {
         var build = ThreadedAnimation.KeepTime(text =>
         {
@@ -108,7 +108,7 @@ internal sealed class PieceTargets : IRevertible, IReleasable
             if (thread == AnimationThread.PreferCompositor) ThreadChoice.NoteFallback(text, builder, origin, PrestoAvalonia.FallbackReason(targets, parameters));
             return Started(animation, ended);
         });
-        Func<GlyphText, Action?> effect = text =>
+        Func<AnimatedText, Action?> effect = text =>
         {
             // The animation that new pieces replace is reverted, which does not end the reveal.
             _animation = null;

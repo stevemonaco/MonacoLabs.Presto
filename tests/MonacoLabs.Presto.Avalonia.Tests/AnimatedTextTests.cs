@@ -12,8 +12,8 @@ using MonacoLabs.Presto.Text;
 
 namespace MonacoLabs.Presto.Tests;
 
-/// <summary>Covers <see cref="GlyphText"/> against the <see cref="TextBlock"/> it has to lay out and draw like.</summary>
-public sealed class GlyphTextTests : CompositorTestBase
+/// <summary>Covers <see cref="AnimatedText"/> against the <see cref="TextBlock"/> it has to lay out and draw like.</summary>
+public sealed class AnimatedTextTests : CompositorTestBase
 {
     private const string Sentence = "AVATAR Type, wavy 1180 fit (so)!\nTo. Yes, a wide one!";
 
@@ -84,24 +84,24 @@ public sealed class GlyphTextTests : CompositorTestBase
         return control;
     }
 
-    private static (TextBlock Block, GlyphText Text) Pair(string look)
+    private static (TextBlock Block, AnimatedText Text) Pair(string look)
     {
-        // A text block cuts off the ink that leaves its bounds, which a glyph text never does.
+        // A text block cuts off the ink that leaves its bounds, which an animated text never does.
         TextBlock block = new() { ClipToBounds = false };
-        GlyphText text = new();
+        AnimatedText text = new();
         Configure(block, look);
         Configure(text, look);
         return (Shown(block), Shown(text));
     }
 
-    private static GlyphText ShowSentence()
+    private static AnimatedText ShowSentence()
     {
-        GlyphText text = new();
+        AnimatedText text = new();
         Configure(text, "plain");
         return Shown(text);
     }
 
-    private static void AssertDrawsLike(TextBlock block, GlyphText text)
+    private static void AssertDrawsLike(TextBlock block, AnimatedText text)
     {
         var expected = Capture(block);
         Assert.Contains(expected, channel => channel != 255);
@@ -171,7 +171,7 @@ public sealed class GlyphTextTests : CompositorTestBase
     [AvaloniaFact]
     public void PiecesAreInReadingOrderAndKnowTheirWordAndLine()
     {
-        GlyphText text = new() { Text = "ab  cé\n\nf!" };
+        AnimatedText text = new() { Text = "ab  cé\n\nf!" };
         Shown(text);
 
         Assert.Equal(["a", "b", "c", "é", "f", "!"], text.Glyphs.Select(glyph => glyph.Text));
@@ -192,7 +192,7 @@ public sealed class GlyphTextTests : CompositorTestBase
     [AvaloniaFact]
     public void RightToLeftFlowKeepsReadingOrderWhereItMovesTheGlyphs()
     {
-        GlyphText text = new() { Text = "Hi?!\nyou", FontFamily = Inter, FlowDirection = FlowDirection.RightToLeft };
+        AnimatedText text = new() { Text = "Hi?!\nyou", FontFamily = Inter, FlowDirection = FlowDirection.RightToLeft };
         Shown(text);
 
         Assert.Equal(["H", "i", "?", "!", "y", "o", "u"], text.Glyphs.Select(glyph => glyph.Text));
@@ -203,7 +203,7 @@ public sealed class GlyphTextTests : CompositorTestBase
     [AvaloniaFact]
     public void ALigatureIsOneGlyphWithTheTextOfAllItsCharacters()
     {
-        GlyphText text = new() { Text = "afire", FontFamily = ArchivoVariable };
+        AnimatedText text = new() { Text = "afire", FontFamily = ArchivoVariable };
         Shown(text);
 
         Assert.Equal(["a", "fi", "r", "e"], text.Glyphs.Select(glyph => glyph.Text));
@@ -251,7 +251,7 @@ public sealed class GlyphTextTests : CompositorTestBase
     public void AnEffectAddedBeforeTheFirstLayoutWaitsForTheGlyphs()
     {
         var counts = new List<int>();
-        var text = new GlyphText { Text = "abc" }.AddEffect(control =>
+        var text = new AnimatedText { Text = "abc" }.AddEffect(control =>
         {
             counts.Add(control.Glyphs.Count);
             return (Action?)null;
@@ -430,7 +430,7 @@ public sealed class GlyphTextTests : CompositorTestBase
     [AvaloniaFact]
     public void GlyphAtFindsTheGlyphWhoseSlotHoldsThePoint()
     {
-        GlyphText text = new() { Text = "ab c\nd", FontSize = 30, LineHeight = 50, Padding = new Thickness(10) };
+        AnimatedText text = new() { Text = "ab c\nd", FontSize = 30, LineHeight = 50, Padding = new Thickness(10) };
         Shown(text);
 
         foreach (var glyph in text.Glyphs)

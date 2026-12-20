@@ -8,11 +8,11 @@ using PrestoGallery.Showcase;
 
 namespace PrestoGallery.Pages;
 
-public partial class GlyphTextPage : ShowcasePage
+public partial class AnimatedTextPage : ShowcasePage
 {
     private const int CostFrames = 60;
 
-    #region snippet GlyphTextMotions
+    #region snippet AnimatedTextMotions
     private static readonly AnimationBuilder Wave = Presto.Build()
         .Y(TweenValue.Keyframes(0, -5, 0, -5, 0, -5, 0, -5, 0, -5, 0, -5, 0))
         .Delay(TextSplitter.StaggerByLine(lineStep: 60, pieceStep: 30))
@@ -28,10 +28,10 @@ public partial class GlyphTextPage : ShowcasePage
     private double _spent;
     private int _frames;
 
-    public GlyphTextPage()
+    public AnimatedTextPage()
     {
         InitializeComponent();
-        Code.CSharp = $"{Snippets.GlyphTextMotions}\n\n{Snippets.GlyphTextSplit}\n\n{Snippets.GlyphTextPlay}";
+        Code.CSharp = $"{Snippets.AnimatedTextMotions}\n\n{Snippets.AnimatedTextSplit}\n\n{Snippets.AnimatedTextPlay}";
     }
 
     /// <summary>The animation started last, on either side; null until one is.</summary>
@@ -52,7 +52,7 @@ public partial class GlyphTextPage : ShowcasePage
             },
         });
 
-        #region snippet GlyphTextSplit
+        #region snippet AnimatedTextSplit
         _split = PrestoAvalonia.SplitText(SplitParagraph, new() { Words = null, Chars = new() });
         #endregion
     }
@@ -62,7 +62,7 @@ public partial class GlyphTextPage : ShowcasePage
         Playing?.Revert();
         (_motion, _onGlyphs, _spent, _frames) = (motion, onGlyphs, 0, 0);
         var thread = onGlyphs && RenderThread.IsChecked == true ? AnimationThread.Compositor : AnimationThread.UIThread;
-        #region snippet GlyphTextPlay
+        #region snippet AnimatedTextPlay
         object pieces = onGlyphs ? GlyphParagraph.Glyphs : _split!.Chars;
         Playing = PrestoAvalonia.Animate(pieces, motion, thread);
         #endregion

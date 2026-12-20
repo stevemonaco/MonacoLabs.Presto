@@ -57,7 +57,7 @@ internal static partial class Program
         Case("digit-roll", DigitRollLands);
         Case("icon-morph", IconMorph);
         Case("parallax", ParallaxLayers);
-        Case("glyph-text", GlyphTextMembers);
+        Case("animated-text", AnimatedTextMembers);
         return s_failures;
     }
 

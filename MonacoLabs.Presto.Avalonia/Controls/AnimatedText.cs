@@ -21,54 +21,54 @@ namespace MonacoLabs.Presto.Controls;
 /// <remarks>
 /// <see cref="Glyphs"/>, <see cref="Words"/> and <see cref="Lines"/> exist once the control has been laid out in the visual
 /// tree, and are replaced after a layout pass that changed the text, its width or a property that affects layout. Register
-/// what animates them with <see cref="AddEffect(Func{GlyphText, Timer})"/>, which runs again over the new ones. Unlike a
+/// what animates them with <see cref="AddEffect(Func{AnimatedText, Timer})"/>, which runs again over the new ones. Unlike a
 /// <see cref="TextBlock"/> it does not clip to its bounds, so glyphs may leave them.
 /// </remarks>
-public sealed class GlyphText : Control, ICustomHitTest
+public sealed class AnimatedText : Control, ICustomHitTest
 {
     /// <inheritdoc cref="TextBlock.TextProperty"/>
-    public static readonly StyledProperty<string?> TextProperty = TextBlock.TextProperty.AddOwner<GlyphText>();
+    public static readonly StyledProperty<string?> TextProperty = TextBlock.TextProperty.AddOwner<AnimatedText>();
 
     /// <inheritdoc cref="TextElement.FontFamilyProperty"/>
-    public static readonly StyledProperty<FontFamily> FontFamilyProperty = TextElement.FontFamilyProperty.AddOwner<GlyphText>();
+    public static readonly StyledProperty<FontFamily> FontFamilyProperty = TextElement.FontFamilyProperty.AddOwner<AnimatedText>();
 
     /// <inheritdoc cref="TextElement.FontSizeProperty"/>
-    public static readonly StyledProperty<double> FontSizeProperty = TextElement.FontSizeProperty.AddOwner<GlyphText>();
+    public static readonly StyledProperty<double> FontSizeProperty = TextElement.FontSizeProperty.AddOwner<AnimatedText>();
 
     /// <inheritdoc cref="TextElement.FontStyleProperty"/>
-    public static readonly StyledProperty<FontStyle> FontStyleProperty = TextElement.FontStyleProperty.AddOwner<GlyphText>();
+    public static readonly StyledProperty<FontStyle> FontStyleProperty = TextElement.FontStyleProperty.AddOwner<AnimatedText>();
 
     /// <inheritdoc cref="TextElement.FontWeightProperty"/>
-    public static readonly StyledProperty<FontWeight> FontWeightProperty = TextElement.FontWeightProperty.AddOwner<GlyphText>();
+    public static readonly StyledProperty<FontWeight> FontWeightProperty = TextElement.FontWeightProperty.AddOwner<AnimatedText>();
 
     /// <inheritdoc cref="TextElement.FontStretchProperty"/>
-    public static readonly StyledProperty<FontStretch> FontStretchProperty = TextElement.FontStretchProperty.AddOwner<GlyphText>();
+    public static readonly StyledProperty<FontStretch> FontStretchProperty = TextElement.FontStretchProperty.AddOwner<AnimatedText>();
 
     /// <inheritdoc cref="TextElement.FontVariationsProperty"/>
-    public static readonly StyledProperty<FontVariationSettings?> FontVariationsProperty = TextElement.FontVariationsProperty.AddOwner<GlyphText>();
+    public static readonly StyledProperty<FontVariationSettings?> FontVariationsProperty = TextElement.FontVariationsProperty.AddOwner<AnimatedText>();
 
     /// <inheritdoc cref="TextElement.FontFeaturesProperty"/>
-    public static readonly StyledProperty<FontFeatureCollection?> FontFeaturesProperty = TextElement.FontFeaturesProperty.AddOwner<GlyphText>();
+    public static readonly StyledProperty<FontFeatureCollection?> FontFeaturesProperty = TextElement.FontFeaturesProperty.AddOwner<AnimatedText>();
 
     /// <inheritdoc cref="TextElement.LetterSpacingProperty"/>
-    public static readonly StyledProperty<double> LetterSpacingProperty = TextElement.LetterSpacingProperty.AddOwner<GlyphText>();
+    public static readonly StyledProperty<double> LetterSpacingProperty = TextElement.LetterSpacingProperty.AddOwner<AnimatedText>();
 
     /// <inheritdoc cref="TextElement.ForegroundProperty"/>
-    public static readonly StyledProperty<IBrush?> ForegroundProperty = TextElement.ForegroundProperty.AddOwner<GlyphText>();
+    public static readonly StyledProperty<IBrush?> ForegroundProperty = TextElement.ForegroundProperty.AddOwner<AnimatedText>();
 
     /// <inheritdoc cref="TextBlock.LineHeightProperty"/>
-    public static readonly StyledProperty<double> LineHeightProperty = TextBlock.LineHeightProperty.AddOwner<GlyphText>();
+    public static readonly StyledProperty<double> LineHeightProperty = TextBlock.LineHeightProperty.AddOwner<AnimatedText>();
 
     /// <inheritdoc cref="TextBlock.TextWrappingProperty"/>
-    public static readonly StyledProperty<TextWrapping> TextWrappingProperty = TextBlock.TextWrappingProperty.AddOwner<GlyphText>();
+    public static readonly StyledProperty<TextWrapping> TextWrappingProperty = TextBlock.TextWrappingProperty.AddOwner<AnimatedText>();
 
     /// <inheritdoc cref="TextBlock.TextAlignmentProperty"/>
-    public static readonly StyledProperty<TextAlignment> TextAlignmentProperty = TextBlock.TextAlignmentProperty.AddOwner<GlyphText>();
+    public static readonly StyledProperty<TextAlignment> TextAlignmentProperty = TextBlock.TextAlignmentProperty.AddOwner<AnimatedText>();
 
     /// <inheritdoc cref="TextBlock.PaddingProperty"/>
-    public static readonly StyledProperty<Thickness> PaddingProperty = TextBlock.PaddingProperty.AddOwner<GlyphText>();
+    public static readonly StyledProperty<Thickness> PaddingProperty = TextBlock.PaddingProperty.AddOwner<AnimatedText>();
 
-    internal readonly PieceEffects<GlyphText> _effects;
+    internal readonly PieceEffects<AnimatedText> _effects;
     private readonly TextRunCache _shaped = new();
     private readonly List<GlyphPiece> _redrawn = [];
     private GlyphChanges? _changes;
@@ -79,16 +79,16 @@ public sealed class GlyphText : Control, ICustomHitTest
     private Placement _nextPlacement;
     private Placement? _placement;
 
-    static GlyphText() =>
-        AffectsMeasure<GlyphText>(
+    static AnimatedText() =>
+        AffectsMeasure<AnimatedText>(
             TextProperty, FontFamilyProperty, FontSizeProperty, FontStyleProperty, FontWeightProperty, FontStretchProperty, FontVariationsProperty,
             FontFeaturesProperty, LetterSpacingProperty, LineHeightProperty, TextWrappingProperty, TextAlignmentProperty, PaddingProperty, FlowDirectionProperty);
 
     /// <summary>Creates a control with no text.</summary>
-    public GlyphText()
+    public AnimatedText()
     {
         PrestoAvalonia.EnsureInitialized();
-        _effects = new PieceEffects<GlyphText>(this);
+        _effects = new PieceEffects<AnimatedText>(this);
     }
 
     /// <inheritdoc cref="TextBlock.Text"/>
@@ -227,7 +227,7 @@ public sealed class GlyphText : Control, ICustomHitTest
     /// every time they are replaced.
     /// </summary>
     /// <param name="effect">Returns what to undo before the next run, or null when there is nothing to undo.</param>
-    public GlyphText AddEffect(Func<GlyphText, Action?> effect)
+    public AnimatedText AddEffect(Func<AnimatedText, Action?> effect)
     {
         _effects.Add(effect, _placement is not null);
         return this;
@@ -237,7 +237,7 @@ public sealed class GlyphText : Control, ICustomHitTest
     /// Registers <paramref name="effect"/> the same way, handing the playback position of the timer it returns to the one
     /// its next run creates.
     /// </summary>
-    public GlyphText AddEffect(Func<GlyphText, Timer> effect)
+    public AnimatedText AddEffect(Func<AnimatedText, Timer> effect)
     {
         _effects.Add(Utils.KeepTime(effect), _placement is not null);
         return this;
@@ -247,7 +247,7 @@ public sealed class GlyphText : Control, ICustomHitTest
     /// Registers <paramref name="effect"/> the same way, handing the time the animation it returns has reached, on either thread, to the
     /// one its next run creates.
     /// </summary>
-    public GlyphText AddEffect(Func<GlyphText, ThreadedAnimation> effect)
+    public AnimatedText AddEffect(Func<AnimatedText, ThreadedAnimation> effect)
     {
         _effects.Add(ThreadedAnimation.KeepTime(effect), _placement is not null);
         return this;
@@ -459,7 +459,7 @@ public sealed class GlyphText : Control, ICustomHitTest
     private readonly record struct Placement(
         TextPieceLayouts.Key Typography, TextWrapping Wrapping, TextAlignment Alignment, double Width, int Lines, Point Origin);
 
-    private sealed class Peer(GlyphText owner) : ControlAutomationPeer(owner)
+    private sealed class Peer(AnimatedText owner) : ControlAutomationPeer(owner)
     {
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Text;
 

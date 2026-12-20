@@ -11,7 +11,7 @@ using MonacoLabs.Presto.Text;
 
 namespace MonacoLabs.Presto.Tests;
 
-/// <summary><see cref="PrestoAvalonia.ThreadProperty"/> on a <see cref="GlyphText"/>: its reveals and effects on the render thread, drawn against the same on the UI thread.</summary>
+/// <summary><see cref="PrestoAvalonia.ThreadProperty"/> on an <see cref="AnimatedText"/>: its reveals and effects on the render thread, drawn against the same on the UI thread.</summary>
 public sealed class GlyphRevealThreadTests : CompositorTestBase
 {
     private static readonly AnimationBuilder Rise = Linear(320).Opacity(from: 0).Y(from: 20).Delay(Presto.Stagger(32));
@@ -19,14 +19,14 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
 
     private static AnimationBuilder Linear(double duration) => Presto.Build().Duration(duration).Ease("linear");
 
-    private static GlyphText Text(AnimationThread thread, TextPieces pieces = TextPieces.Chars, string text = "FOFO FOFO") => new()
+    private static AnimatedText Text(AnimationThread thread, TextPieces pieces = TextPieces.Chars, string text = "FOFO FOFO") => new()
     {
         Text = text, FontFamily = Inter, FontSize = 40, Foreground = Brushes.Black, TextWrapping = TextWrapping.Wrap,
         [TextReveal.PiecesProperty] = pieces, [PrestoAvalonia.ThreadProperty] = thread,
     };
 
     // Takes back the 12 ms a UI-thread animation starts ahead, so the threads start alike.
-    private static void Commit(GlyphText text)
+    private static void Commit(AnimatedText text)
     {
         Tick();
         foreach (var animation in text.Glyphs.Concat(text.Words).Concat(text.Lines).SelectMany(piece => Presto.GetAnimations(piece)).Distinct()) animation.ResetTime();
@@ -39,7 +39,7 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
 
     private static (double X, double Y, double Opacity) StandOf(GlyphPiece piece) => (Value(piece, "X"), Value(piece, "Y"), Value(piece, "Opacity"));
 
-    private void AssertAtRest(GlyphText text)
+    private void AssertAtRest(AnimatedText text)
     {
         Run(2);
         Assert.Equal(1, text.Opacity);
@@ -54,7 +54,7 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
         Assert.Null(Presto.Engine._head);
     }
 
-    private List<byte[]> Play(AnimationThread thread, int frames, Action<GlyphText, int> act, TextPieces pieces = TextPieces.Chars)
+    private List<byte[]> Play(AnimationThread thread, int frames, Action<AnimatedText, int> act, TextPieces pieces = TextPieces.Chars)
     {
         var text = Text(thread, pieces);
         ShowWhite(text);
@@ -69,7 +69,7 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
         return drawn;
     }
 
-    private void AssertDrawsAsOnTheUIThread(int frames, Action<GlyphText, int> act, TextPieces pieces = TextPieces.Chars)
+    private void AssertDrawsAsOnTheUIThread(int frames, Action<AnimatedText, int> act, TextPieces pieces = TextPieces.Chars)
     {
         var expected = Play(AnimationThread.UIThread, frames, act, pieces);
         Assert.True(expected.Max(frame => Difference(expected[^1], frame)) > 1, "nothing shows");
@@ -84,7 +84,7 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
         }
     }
 
-    private static void Attach(GlyphText text)
+    private static void Attach(AnimatedText text)
     {
         var panel = (Panel)text.Parent!;
         panel.Children.Remove(text);
@@ -92,7 +92,7 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
         Commit(text);
     }
 
-    private static void Start(GlyphText text, string trigger)
+    private static void Start(AnimatedText text, string trigger)
     {
         switch (trigger)
         {
@@ -335,7 +335,7 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
             Animate.SetOnAttached(text, unfit);
             Assert.NotEmpty(Presto.GetAnimations(text.Glyphs[0]));
         }
-        Assert.Equal(["GlyphText", "Animate", "OnUpdate"], Assert.Single(log.Entries).Values);
+        Assert.Equal(["AnimatedText", "Animate", "OnUpdate"], Assert.Single(log.Entries).Values);
 
         var forced = Text(AnimationThread.Compositor);
         ShowWhite(forced);

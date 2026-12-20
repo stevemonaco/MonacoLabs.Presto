@@ -10,7 +10,7 @@ namespace MonacoLabs.Presto.Prebuilt;
 /// exits, which state only where a piece ends and play on the block's per-piece ghosts, or fade one whole ghost when reduced.
 /// </summary>
 /// <remarks>
-/// On a <see cref="Controls.GlyphText"/> they play on its lines, words and glyphs, which have no clip or blur: <see cref="LineWipe"/>
+/// On a <see cref="Controls.AnimatedText"/> they play on its lines, words and glyphs, which have no clip or blur: <see cref="LineWipe"/>
 /// and <see cref="WordBlur"/> throw there, and so do their <c>Out</c> forms in a held hide. Ghosts have both.
 /// Arguments left null come from <see cref="Recipes.Tokens"/>, read when the recipe is called. Pieces start after
 /// <c>delay</c> as <see cref="TextSplitter.StaggerByLine"/> orders them: <c>lineStep</c> ms per line (default three times

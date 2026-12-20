@@ -5,7 +5,7 @@
                        xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
                        xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
                        mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="900"
-                       x:Class="PrestoGallery.Pages.GlyphTextPage">
+                       x:Class="PrestoGallery.Pages.AnimatedTextPage">
     <showcase:ShowcasePage.Resources>
         <x:String x:Key="Paragraph">The lighthouse at Hallow Point was never meant to be beautiful. It was built in a hurry, the winter after the grain fleet was lost, by men who had hauled stone for harbor walls and knew nothing of towers. They set the courses by eye and argued over every one. When the last block went in, the whole thing leaned a hand's width to the north, and it has leaned there ever since, like someone listening at a door. The first keeper counted the steps on the evening he arrived and wrote the number in the log: one hundred and eighty-four. His daughter counted them the next morning and found one hundred and eighty-five. Neither would give way, and for eleven years the two numbers stood side by side at the top of each page, one in black ink and one in pencil, above the wind, the tide and the names of passing ships. After them came a widow who kept bees in the lee of the oil store, then two brothers who did not speak, then a retired clockmaker who could not bear the mechanism that turned the lamp and took it apart on his second night. He had it running again before dawn. From then on it lost four seconds a day instead of nine, and he was never satisfied with it. Sailors said they could tell the difference. The light was put out for good on a clear evening in June, with no ships in sight and a small crowd on the grass. Somebody had brought a cake. The last keeper climbed up alone, stayed longer than the job needed, and came down without a word. Years later a surveyor with a steel tape and a patient assistant settled the matter of the steps. There are one hundred and eighty-four, and at the very bottom, under a century of drifted sand, there is one more. The assistant wrote both numbers in the report. If you go there now, go late, when the day visitors have left and the gulls have stopped complaining. Put your palm on the north side, where the stone is warm, and wait. The tower does not move, of course. But it is hard to stand beside a thing that has leaned and listened for so long without starting to listen too.</x:String>
     </showcase:ShowcasePage.Resources>
@@ -13,7 +13,7 @@
     <StackPanel Spacing="12">
         <Border Classes="rail showcase">
             <WrapPanel ItemSpacing="14" LineSpacing="8">
-                <ToggleSwitch x:Name="RenderThread" OnContent="GlyphText on the render thread" OffContent="GlyphText on the UI thread"
+                <ToggleSwitch x:Name="RenderThread" OnContent="AnimatedText on the render thread" OffContent="AnimatedText on the UI thread"
                               IsChecked="True" IsCheckedChanged="RenderThreadChanged" />
                 <Button Classes="accent" Content="Freeze UI thread for 2 s" Click="Freeze" />
                 <showcase:FpsMeter VerticalAlignment="Center" />
@@ -25,15 +25,15 @@
 
         <showcase:SplitPanel Spacing="16" Breakpoint="640">
             <StackPanel Spacing="8">
-                <TextBlock Classes="eyebrow showcase" Text="GLYPHTEXT" />
+                <TextBlock Classes="eyebrow showcase" Text="ANIMATEDTEXT" />
                 <WrapPanel ItemSpacing="8" LineSpacing="8">
                     <Button x:Name="GlyphWave" Content="Wave" Click="PlayGlyphWave" />
                     <Button x:Name="GlyphReveal" Content="Reveal" Click="PlayGlyphReveal" />
                     <TextBlock x:Name="GlyphCost" Classes="mono" Margin="0" />
                 </WrapPanel>
                 <Border Classes="stage compact" Padding="16">
-                    <!-- snippet: GlyphTextMarkup -->
-                    <presto:GlyphText x:Name="GlyphParagraph" Text="{StaticResource Paragraph}" TextWrapping="Wrap" LineHeight="22" />
+                    <!-- snippet: AnimatedTextMarkup -->
+                    <presto:AnimatedText x:Name="GlyphParagraph" Text="{StaticResource Paragraph}" TextWrapping="Wrap" LineHeight="22" />
                     <!-- /snippet -->
                 </Border>
             </StackPanel>
@@ -51,6 +51,6 @@
             </StackPanel>
         </showcase:SplitPanel>
 
-        <showcase:CodeTabs x:Name="Code" Xaml="{x:Static showcase:Snippets.GlyphTextMarkup}" />
+        <showcase:CodeTabs x:Name="Code" Xaml="{x:Static showcase:Snippets.AnimatedTextMarkup}" />
     </StackPanel>
 </showcase:ShowcasePage>

@@ -144,7 +144,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
     public static int GetLineIndex(Control piece) => piece.GetValue(LineIndexProperty);
 
     /// <summary>
-    /// A delay for split pieces, or the pieces of a <see cref="Controls.GlyphText"/>, of one kind: <paramref name="start"/> plus the piece's line index times
+    /// A delay for split pieces, or the pieces of a <see cref="Controls.AnimatedText"/>, of one kind: <paramref name="start"/> plus the piece's line index times
     /// <paramref name="lineStep"/> plus its position among that line's pieces times <paramref name="pieceStep"/>.
     /// </summary>
     public static FunctionValue StaggerByLine(double lineStep, double pieceStep = 0, double? start = null)
@@ -161,7 +161,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
     /// <summary>The <see cref="LineHeight"/> of the split <paramref name="piece"/> belongs to, or 0 when it is not a split piece.</summary>
     public static double LineHeightOf(Control piece) => piece.GetValue(OwnerProperty)?.LineHeight ?? piece.GetValue(LineHeightProperty);
 
-    /// <summary>The height of the first line of the <see cref="Controls.GlyphText"/> <paramref name="piece"/> belongs to.</summary>
+    /// <summary>The height of the first line of the <see cref="Controls.AnimatedText"/> <paramref name="piece"/> belongs to.</summary>
     public static double LineHeightOf(GlyphPiece piece) => piece.Owner.Lines[0].Slot.Height;
 
     /// <summary>The text a character piece stands for, an outline piece's included.</summary>

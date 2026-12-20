@@ -79,7 +79,7 @@ public static AppBuilder BuildAvaloniaApp()
 | [onScroll](GUIDE.md#onscroll) | Drive or trigger animations from a `ScrollViewer` |
 | [Parallax](GUIDE.md#parallax) | Pictures in layers that move with depth as the pointer, the scroll or a value moves the camera |
 | [Shapes](GUIDE.md#shapes) | Stroke drawing, motion paths and path morphing |
-| [Split and scramble text](GUIDE.md#split-and-scramble-text), [GlyphText](GUIDE.md#glyphtext) and [Marquee](GUIDE.md#marquee) | Lines, words and characters as targets; scrambled and morphing text; a text control for character effects on long text; a scrolling marquee |
+| [Split and scramble text](GUIDE.md#split-and-scramble-text), [AnimatedText](GUIDE.md#animatedtext) and [Marquee](GUIDE.md#marquee) | Lines, words and characters as targets; scrambled and morphing text; a text control for character effects on long text; a scrolling marquee |
 | [Render thread](GUIDE.md#render-thread) | Composition animations of transforms, opacity and brushes, scenes and layout animations that keep running when the UI thread is busy |
 | [Lifecycle animations](GUIDE.md#lifecycle-animations) | Entrances, scroll reveals and exits from XAML |
 | [State motion](GUIDE.md#state-motion) | Hover, press, focus and view-model states, Framer Motion style |

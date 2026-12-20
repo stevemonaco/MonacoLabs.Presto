@@ -264,7 +264,7 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
   - Tests: `PresenceTextExitTests.TextExitRecipesAnimateEveryGhostToItsEndAndDismissTheHost`
 - **BRIDGE-RECIPES-058** — While `ReducedMotion` is set, a text reveal shall become `Opacity` from 0 and an `Out` form `Opacity` to 0, over `Short`.
   - Tests: `TextRevealTests.ReducedTextRevealsFadeTheBlockUnsplit`, `PresenceTextExitTests.ReducedTextExitRecipesFadeOneWholeGhostOverShort`, `GlyphRevealTests.AReducedRevealFadesTheWholeControl`, `GlyphRevealTests.AReducedExitFadesOneWholeGhost`
-- **BRIDGE-RECIPES-129** — The text reveals and their `Out` forms shall play on the pieces of a `GlyphText` as on those of a split block, except that where they play on live glyphs `LineWipe` and `WordBlur` throw, as a glyph has no clip or blur (BRIDGE-TEXTREVEAL-040).
+- **BRIDGE-RECIPES-129** — The text reveals and their `Out` forms shall play on the pieces of an `AnimatedText` as on those of a split block, except that where they play on live glyphs `LineWipe` and `WordBlur` throw, as a glyph has no clip or blur (BRIDGE-TEXTREVEAL-040).
   - Tests: `GlyphRevealTests.AnArrivalPlaysOnEveryPieceOnceTheyExistAndEndsAtRest`, `GlyphRevealTests.AnExitAnimatesEveryGhostToItsEndAndDismissesTheHost`, `GlyphRevealTests.ARecipeForWhatAGlyphDoesNotHaveThrowsNamingIt`
 
 ### Stateful text recipes

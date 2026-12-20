@@ -33,9 +33,9 @@ public sealed class ScopePruningTests : BridgeTestBase
         return block;
     }
 
-    private static GlyphText GlyphHeadline(int i, AnimationThread thread)
+    private static AnimatedText GlyphHeadline(int i, AnimationThread thread)
     {
-        var text = new GlyphText { Text = $"word {i}", FontSize = 20, [TextReveal.PiecesProperty] = TextPieces.Chars, [PrestoAvalonia.ThreadProperty] = thread };
+        var text = new AnimatedText { Text = $"word {i}", FontSize = 20, [TextReveal.PiecesProperty] = TextPieces.Chars, [PrestoAvalonia.ThreadProperty] = thread };
         Presence.SetArrive(text, RiseIn);
         Presence.SetExit(text, DropOut);
         return text;
@@ -68,7 +68,7 @@ public sealed class ScopePruningTests : BridgeTestBase
         var boxes = Enumerable.Range(0, 5).Select(_ => Box()).ToArray();
         var content = new Border { Height = 600 };
         var scroller = new ScrollViewer { Content = content };
-        var text = new GlyphText { Text = "abc" };
+        var text = new AnimatedText { Text = "abc" };
         var panel = new StackPanel { Children = { text, scroller } };
         panel.Children.AddRange(boxes);
         Show(panel);
@@ -127,7 +127,7 @@ public sealed class ScopePruningTests : BridgeTestBase
     [AvaloniaTheory]
     [InlineData(AnimationThread.UIThread)]
     [InlineData(AnimationThread.PreferCompositor)]
-    public void GlyphTextSwapsInsideAScopeStayBounded(AnimationThread thread)
+    public void AnimatedTextSwapsInsideAScopeStayBounded(AnimationThread thread)
     {
         var slot = new Border();
         var window = Show(slot);
@@ -139,7 +139,7 @@ public sealed class ScopePruningTests : BridgeTestBase
         scope.Execute(_ => { slot.Child = GlyphHeadline(Swaps, thread); });
         Dispatcher.UIThread.RunJobs();
         Frames.Advance(50, 16);
-        var arriving = (GlyphText)slot.Child!;
+        var arriving = (AnimatedText)slot.Child!;
         Assert.Equal(thread != AnimationThread.UIThread, arriving.Glyphs[0].HolderOf(CompositorTrackKind.Opacity) is not null);
 
         scope.Revert();

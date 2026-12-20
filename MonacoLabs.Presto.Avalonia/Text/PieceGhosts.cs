@@ -6,7 +6,7 @@ using MonacoLabs.Presto.Controls;
 namespace MonacoLabs.Presto.Text;
 
 /// <summary>
-/// The ghosts a leaving <see cref="TextBlock"/> or <see cref="GlyphText"/> with <see cref="TextReveal.PiecesProperty"/> exits as: one snapshot per
+/// The ghosts a leaving <see cref="TextBlock"/> or <see cref="AnimatedText"/> with <see cref="TextReveal.PiecesProperty"/> exits as: one snapshot per
 /// piece, tagged with its line so <see cref="TextSplitter.StaggerByLine"/> and <see cref="TextSplitter.LineHeightOf(Control)"/> work on it.
 /// </summary>
 internal static class PieceGhosts
@@ -22,7 +22,7 @@ internal static class PieceGhosts
     public static (Canvas Frame, Image[] Ghosts)? Snapshot(Control text, TextPieces pieces, double scaling)
     {
         var mask = TextReveal.GetMask(text);
-        if (text is GlyphText glyphs)
+        if (text is AnimatedText glyphs)
         {
             return Place([glyphs.Glyphs, glyphs.Words, glyphs.Lines], pieces, mask,
                 piece => (Snapshot(piece, scaling), piece.Slot.Position, piece.LineIndex, piece.IndexInLine, TextSplitter.LineHeightOf(piece)));

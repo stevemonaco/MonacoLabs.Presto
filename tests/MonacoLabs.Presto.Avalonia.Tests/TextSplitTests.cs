@@ -552,9 +552,9 @@ public sealed class TextSplitTests : BridgeTestBase
     }
 
     [AvaloniaFact]
-    public void TheLineHelpersTakeThePiecesOfAGlyphText()
+    public void TheLineHelpersTakeThePiecesOfAnAnimatedText()
     {
-        var text = new GlyphText { Text = "The quick brown fox jumps over the lazy dog", TextWrapping = TextWrapping.Wrap, FontSize = 20, Width = 160 };
+        var text = new AnimatedText { Text = "The quick brown fox jumps over the lazy dog", TextWrapping = TextWrapping.Wrap, FontSize = 20, Width = 160 };
         Show(text);
         var delay = TextSplitter.StaggerByLine(100, 20, 500);
 

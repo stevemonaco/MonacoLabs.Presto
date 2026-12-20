@@ -583,11 +583,11 @@ internal static partial class Program
         Check(back.M31 == -10 && back.M11 == 1.2 && front.M31 == 20 && front.M11 == 1, $"the layers stopped at {back} and {front}");
     }
 
-    private static void GlyphTextMembers()
+    private static void AnimatedTextMembers()
     {
         foreach (var thread in (AnimationThread[])[AnimationThread.UIThread, AnimationThread.Compositor])
         {
-            var text = new GlyphText { Text = "I", FontSize = 80, FontWeight = FontWeight.Bold, Foreground = Brushes.Blue };
+            var text = new AnimatedText { Text = "I", FontSize = 80, FontWeight = FontWeight.Bold, Foreground = Brushes.Blue };
             Canvas.SetTop(text, -50); // brings the stem to the row MovedOnScreen reads
             var window = Show(new Canvas { Children = { text } });
             var stem = (int)text.Glyphs[0].Slot.Center.X;

@@ -8,9 +8,9 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ### Added
 
-- `GlyphText` (`MonacoLabs.Presto.Controls`), a text control for character effects on long text. It draws as a `TextBlock` does, but each glyph is a composition visual, so animating 1,800 characters takes the UI thread about a tenth of the time it does on split text. `AddEffect` runs effects over its glyphs again when the text or its width changes, and `GlyphAt` finds the glyph under a point.
-- `GlyphPiece` (`MonacoLabs.Presto.Text`), a glyph, word or line of a `GlyphText`, which animates by name through `X`, `Y`, the scales, rotations and skews, `Opacity` and `Foreground`, on the UI or the render thread. `TextSplitter.StaggerByLine` and `LineHeightOf` take it.
-- The text reveals work on a `GlyphText`: `TextReveal.Pieces` and `Mask`, and recipes such as `{presto:CharCascade}`, play on its own lines, words or glyphs without a split, and follow `PrestoAvalonia.Thread`.
+- `AnimatedText` (`MonacoLabs.Presto.Controls`), a text control for character effects on long text. It draws as a `TextBlock` does, but each glyph is a composition visual, so animating 1,800 characters takes the UI thread about a tenth of the time it does on split text. `AddEffect` runs effects over its glyphs again when the text or its width changes, and `GlyphAt` finds the glyph under a point.
+- `GlyphPiece` (`MonacoLabs.Presto.Text`), a glyph, word or line of an `AnimatedText`, which animates by name through `X`, `Y`, the scales, rotations and skews, `Opacity` and `Foreground`, on the UI or the render thread. `TextSplitter.StaggerByLine` and `LineHeightOf` take it.
+- The text reveals work on an `AnimatedText`: `TextReveal.Pieces` and `Mask`, and recipes such as `{presto:CharCascade}`, play on its own lines, words or glyphs without a split, and follow `PrestoAvalonia.Thread`.
 - `Parallax`, layered pictures with depth: a host's `Parallax.Scene` (a `ParallaxScene`, `{presto:ParallaxScene Pointer=24, Scroll=70, Drift=5}` in XAML) says how far the pointer, the scroll, an idle drift and the app's own `ShiftX` and `ShiftY` move the camera, and each control below it sets its `Parallax.Depth`. `Parallax.Cover` enlarges a layer just enough that its edges never show. Under reduced motion every layer stays at its layout position. `Scroll.Speed` remains for a single element.
 - `PrestoAvalonia.ParallaxValue`, the camera of a `Parallax` scene as a `MotionValue`, for shadows and highlights that move with it.
 - `Recipes.DepthIn` and `DepthOut`, with `{presto:Depth}`, which bring the layers of a scene in and out by their depth, and `Recipes.KenBurns`, a slow pan and zoom for a still image.
@@ -36,7 +36,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ### Changed
 
-- The accessors of `TextReveal.Pieces` and `TextReveal.Mask` take a `Control` instead of a `TextBlock`, for `GlyphText`. Callers recompile unchanged.
+- The accessors of `TextReveal.Pieces` and `TextReveal.Mask` take a `Control` instead of a `TextBlock`, for `AnimatedText`. Callers recompile unchanged.
 - `PrestoAvalonia.AnimateExit` returns a `ThreadedAnimation?` instead of an `Animation?`, since the exit can play on either thread. Code that only keeps, cancels or awaits it recompiles unchanged; reach the other members through its `UIThread`.
 - A `Presence` arrival whose stagger depends on the whole batch (an origin other than the first element or an index, a range, `Grid`, `AutoGrid`, `Reversed` or `Ease`) plays with the batch's true total and laid-out positions, where each element counted only the arrivals so far. A plain `Presto.Stagger(30)` plays as before.
 - The Avalonia packages build against Avalonia 12.2.2 and depend on Avalonia >= 12.2.2.

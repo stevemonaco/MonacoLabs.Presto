@@ -38,7 +38,7 @@ public sealed class SnapshotScalingTests : BridgeTestBase
     public void AnExitGhostDrawsWhereAndAsLargeAsTheElementDid(TextPieces pieces, bool glyphs)
     {
         Control block = glyphs
-            ? new GlyphText { Text = "layouts", FontSize = 40, Foreground = Brushes.Black, [TextReveal.PiecesProperty] = pieces }
+            ? new AnimatedText { Text = "layouts", FontSize = 40, Foreground = Brushes.Black, [TextReveal.PiecesProperty] = pieces }
             : new TextBlock { Text = "layouts", FontSize = 40, Foreground = Brushes.Black, [TextReveal.PiecesProperty] = pieces };
         Presence.SetExit(block, Presto.Build().Opacity(to: 0).Duration(100000).Ease("linear"));
         var window = ShowScaled(new StackPanel { Children = { block } });

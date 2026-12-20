@@ -43,7 +43,7 @@ internal readonly record struct CompositorProperty(CompositorTrackKind Kind, str
         if (AvaloniaObjectTargetAdapter.ResolveProperty(target.GetType(), property) is { } brush
             && brush.PropertyType == typeof(IBrush)
             && brush != Visual.OpacityMaskProperty
-            && !(target is GlyphText && brush == GlyphText.ForegroundProperty))
+            && !(target is AnimatedText && brush == AnimatedText.ForegroundProperty))
             return new(CompositorTrackKind.Brush, AvaloniaObjectTargetAdapter.Encode(brush), brush);
         return null;
     }

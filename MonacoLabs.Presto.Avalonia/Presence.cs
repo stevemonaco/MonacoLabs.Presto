@@ -1578,7 +1578,7 @@ public static class Presence
         /// <summary>
         /// Snapshots <paramref name="element"/> into the overlay of <paramref name="anchor"/>'s window at <paramref name="position"/>,
         /// clipped to the boxes of <paramref name="anchor"/> and its ancestors that clip, where it stands until started.
-        /// A <see cref="TextBlock"/> or <see cref="Controls.GlyphText"/> with <see cref="TextReveal.PiecesProperty"/> leaves as one ghost per piece, the exit's
+        /// A <see cref="TextBlock"/> or <see cref="Controls.AnimatedText"/> with <see cref="TextReveal.PiecesProperty"/> leaves as one ghost per piece, the exit's
         /// targets in reading order, unless <paramref name="exit"/> is a reduced form or there are more than <see cref="PieceGhosts.Max"/>.
         /// The exit plays on <paramref name="thread"/>, or the one <paramref name="element"/> asks for when null, but always on the UI thread for pieces.
         /// </summary>

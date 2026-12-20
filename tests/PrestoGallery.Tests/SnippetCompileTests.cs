@@ -103,13 +103,13 @@ public sealed class SnippetCompileTests
         $"{{\n{Snippets.SpringChain}\n}}\n{{\n{Snippets.SpringChainMove}\n}}\n{{\n{Snippets.SpringChainSwap}\n}}");
 
     [AvaloniaFact]
-    public void GlyphTextPrintsCompilingMotionsAndCalls() => AssertCompiles(
+    public void AnimatedTextPrintsCompilingMotionsAndCalls() => AssertCompiles(
         $"""
-        GlyphText GlyphParagraph; TextBlock SplitParagraph; TextSplitter? _split; ThreadedAnimation? Playing;
+        AnimatedText GlyphParagraph; TextBlock SplitParagraph; TextSplitter? _split; ThreadedAnimation? Playing;
         AnimationBuilder motion = Wave; AnimationThread thread; bool onGlyphs;
-        {Snippets.GlyphTextMotions}
+        {Snippets.AnimatedTextMotions}
         """,
-        $"{Snippets.GlyphTextSplit}\n{Snippets.GlyphTextPlay}");
+        $"{Snippets.AnimatedTextSplit}\n{Snippets.AnimatedTextPlay}");
 
     [AvaloniaFact]
     public void LottiePrintsCompilingPlayback() => AssertCompiles(

@@ -10,7 +10,7 @@ using MonacoLabs.Presto.Text;
 
 namespace MonacoLabs.Presto.Tests;
 
-/// <summary><see cref="TextReveal"/> on a <see cref="GlyphText"/>, whose own pieces play what a <see cref="TextBlock"/> is split for: the counterpart of <see cref="TextRevealTests"/> and <see cref="PresenceTextExitTests"/>.</summary>
+/// <summary><see cref="TextReveal"/> on an <see cref="AnimatedText"/>, whose own pieces play what a <see cref="TextBlock"/> is split for: the counterpart of <see cref="TextRevealTests"/> and <see cref="PresenceTextExitTests"/>.</summary>
 public sealed class GlyphRevealTests : CompositorTestBase
 {
     private const string Sentence = TextRevealTests.Sentence;
@@ -18,13 +18,13 @@ public sealed class GlyphRevealTests : CompositorTestBase
     private static readonly AnimationBuilder FadeIn = Presto.Build().Opacity(from: 0).Duration(2000).Ease("linear");
     private static readonly AnimationBuilder Fade = Presto.Build().Opacity(to: 0).Duration(2000).Ease("linear");
 
-    private static GlyphText Text(TextPieces pieces) => new()
+    private static AnimatedText Text(TextPieces pieces) => new()
     {
         Text = Sentence, TextWrapping = TextWrapping.Wrap, FontSize = 20, Foreground = Brushes.Black,
         [TextReveal.PiecesProperty] = pieces,
     };
 
-    private static GlyphText TextFor(string recipe)
+    private static AnimatedText TextFor(string recipe)
     {
         var text = Text(recipe.Replace("Out", "") switch
         {
@@ -47,7 +47,7 @@ public sealed class GlyphRevealTests : CompositorTestBase
         _ => PresenceTextExitTests.TextExit(recipe),
     };
 
-    private static IReadOnlyList<GlyphPiece> Pieces(GlyphText text) => TextReveal.GetPieces(text) switch
+    private static IReadOnlyList<GlyphPiece> Pieces(AnimatedText text) => TextReveal.GetPieces(text) switch
     {
         TextPieces.Lines => text.Lines,
         TextPieces.Words => text.Words,
@@ -56,9 +56,9 @@ public sealed class GlyphRevealTests : CompositorTestBase
 
     private static double Value(object target, string member) => (double)Presto.Get(target, member)!;
 
-    private static Animation AnimationOf(GlyphText text) => Assert.Single(Presto.GetAnimations(Pieces(text)[0]));
+    private static Animation AnimationOf(AnimatedText text) => Assert.Single(Presto.GetAnimations(Pieces(text)[0]));
 
-    private static void AssertAtRest(GlyphText text)
+    private static void AssertAtRest(AnimatedText text)
     {
         Assert.Equal(1, text.Opacity);
         Assert.False(text.MasksLines);
@@ -70,7 +70,7 @@ public sealed class GlyphRevealTests : CompositorTestBase
         });
     }
 
-    private static void Tap(GlyphText text, Point at) => Press((Window)TopLevel.GetTopLevel(text)!, text.TranslatePoint(at, TopLevel.GetTopLevel(text)!)!.Value);
+    private static void Tap(AnimatedText text, Point at) => Press((Window)TopLevel.GetTopLevel(text)!, text.TranslatePoint(at, TopLevel.GetTopLevel(text)!)!.Value);
 
     [AvaloniaTheory]
     [InlineData(nameof(Recipes.LineRise))]

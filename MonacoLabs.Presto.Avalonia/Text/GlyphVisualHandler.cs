@@ -59,7 +59,7 @@ internal sealed record GlyphDrawing(GlyphRun Glyphs, IImmutableGlyphRunReference
     }
 }
 
-/// <summary>Draws one glyph cluster of a <see cref="Controls.GlyphText"/> on the render thread.</summary>
+/// <summary>Draws one glyph cluster of a <see cref="Controls.AnimatedText"/> on the render thread.</summary>
 internal sealed class GlyphVisualHandler(GlyphDrawing drawing, Matrix skew, IImmutableBrush? brush) : CompositionCustomVisualHandler
 {
     private (Matrix Skew, IImmutableBrush? Brush) _next = (skew, brush);
@@ -133,7 +133,7 @@ internal sealed class GlyphChanges
     }
 }
 
-/// <summary>The root of a <see cref="Controls.GlyphText"/>'s visuals: runs each <see cref="Action"/> sent to it on the render thread, so one message reaches every glyph.</summary>
+/// <summary>The root of a <see cref="Controls.AnimatedText"/>'s visuals: runs each <see cref="Action"/> sent to it on the render thread, so one message reaches every glyph.</summary>
 internal sealed class GlyphRootHandler : CompositionCustomVisualHandler
 {
     public override void OnMessage(object message) => ((Action)message)();

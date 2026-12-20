@@ -77,7 +77,7 @@ public sealed class ThreadedAnimation
     /// <see cref="Utils.KeepTime"/> for an animation on either thread: each call reverts the animation the one before returned, and has the new one go on
     /// as long after its creation, every target after its own delay, and back to its start if the old one was on its way there.
     /// </summary>
-    internal static Func<GlyphText, ThreadedAnimation> KeepTime(Func<GlyphText, ThreadedAnimation> constructor)
+    internal static Func<AnimatedText, ThreadedAnimation> KeepTime(Func<AnimatedText, ThreadedAnimation> constructor)
     {
         ThreadedAnimation? tracked = null;
         return text =>

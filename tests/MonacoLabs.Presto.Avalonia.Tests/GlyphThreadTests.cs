@@ -13,9 +13,9 @@ public sealed class GlyphThreadTests : CompositorTestBase
 {
     private static readonly Point At = new(70, 60);
 
-    private static GlyphText ShowGlyphs(string text = "OF")
+    private static AnimatedText ShowGlyphs(string text = "OF")
     {
-        var glyphs = new GlyphText
+        var glyphs = new AnimatedText
         {
             Text = text, FontFamily = Inter, FontSize = 48, Foreground = Brushes.Black, UseLayoutRounding = false,
             [Canvas.LeftProperty] = At.X, [Canvas.TopProperty] = At.Y,
@@ -25,7 +25,7 @@ public sealed class GlyphThreadTests : CompositorTestBase
         return glyphs;
     }
 
-    internal static IReadOnlyList<GlyphPiece> PiecesOf(GlyphText text, string level) => level switch
+    internal static IReadOnlyList<GlyphPiece> PiecesOf(AnimatedText text, string level) => level switch
     {
         "glyph" => text.Glyphs,
         "word" => text.Words,
@@ -40,7 +40,7 @@ public sealed class GlyphThreadTests : CompositorTestBase
         return parameters;
     }
 
-    private List<byte[]> PlayFrames(GlyphText text, IReadOnlyList<GlyphPiece> pieces, AnimationParams parameters, AnimationThread thread, int frames, Action<ThreadedAnimation, int>? act = null)
+    private List<byte[]> PlayFrames(AnimatedText text, IReadOnlyList<GlyphPiece> pieces, AnimationParams parameters, AnimationThread thread, int frames, Action<ThreadedAnimation, int>? act = null)
     {
         var animation = PrestoAvalonia.Animate(pieces, parameters, thread);
         Assert.Equal(thread != AnimationThread.UIThread, animation.OnCompositor);

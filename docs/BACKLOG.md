@@ -28,7 +28,7 @@ When an item is closed, its line is deleted.
 - [BRIDGE-PARALLAX] Wheel and touchpad through the Parallax page's The dive, down and back up, on the Win32 Desktop head, with `--motion full` and `--motion reduced`: the picture and its caption do not shake while pinned, and the layers keep step with the scroll (DevTools MCP sends no wheel).
 - [BRIDGE-PARALLAX] Measure the Parallax page's frame rate on the Browser head, each picture and a scroll through the whole page (Windows Desktop is measured, BRIDGE-PARALLAX Decisions).
 - [BRIDGE-EFFECTS] Sweep a real mouse slowly along every edge and corner of the Foil cards page's cards on the Win32 Desktop head, with `--motion full` and `--motion reduced`: the tilt holds without flickering, the foils slide, the glints fade in, and reduced motion leaves the cards flat and still (DevTools MCP sends no hover).
-- [BRIDGE-GLYPHTEXT] Watch the gallery's Glyph text page (`--page glyph-text`) on the Win32 Desktop head, in Release and with `--motion full` and `reduced`: the wave and the reveal move evenly on both sides and on either thread, the paragraphs show no shift as a motion starts or ends apart from the finding below, and a window dragged narrower mid-wave leaves both at rest. Note both readouts on a slow machine. Seen so far in Debug as screenshots and a 10 fps recording, the freeze included (DevTools cannot drag a window, and neither shows smoothness).
+- [BRIDGE-ANIMATEDTEXT] Watch the gallery's Animated text page (`--page animated-text`) on the Win32 Desktop head, in Release and with `--motion full` and `reduced`: the wave and the reveal move evenly on both sides and on either thread, the paragraphs show no shift as a motion starts or ends apart from the finding below, and a window dragged narrower mid-wave leaves both at rest. Note both readouts on a slow machine. Seen so far in Debug as screenshots and a 10 fps recording, the freeze included (DevTools cannot drag a window, and neither shows smoothness).
 - [BRIDGE-TRANSFORMABLE] Smoke-run `Transformable` with real touch on Android and Browser (iOS only compiles).
 - [BRIDGE-TRANSFORMABLE] On a real Android device, check whether an ancestor `ScrollViewer`'s `ScrollGestureRecognizer` captures the first touch before the second lands and cancels the pinch; fix by capturing the first touch or document the opt-out.
 - [BRIDGE-TRANSFORMABLE] Verify on macOS hardware that the trackpad rotation sign (`-Delta.X`) is right.
@@ -187,11 +187,11 @@ Friction found while building the gallery's Inbox page (`--page inbox`).
 - [BRIDGE-PRESENCE] A `Panel` in an item container's template makes the arrival of the container's content `Initial` (BRIDGE-PRESENCE-007), so a row inserted later plays no `Enter`. The Inbox page's template nests borders instead. Done when GUIDE.md says so or the walk passes an item container's template.
 - [PROJECT] File an Avalonia issue: a `ContainerQuery` attaches to every element below the one that declares it, matched by its styles or not, and each subscribes to the container's `WidthChanged` and `HeightChanged`, so removing one copies a handler list as long as all of them (numbers in ARCHITECTURE section 5, Inbox). Done when it is filed and GUIDE.md warns against a query above a virtualized list.
 
-## Glyph text page findings
+## Animated text page findings
 
-Friction found while building the gallery's Glyph text page (`--page glyph-text`).
+Friction found while building the gallery's Animated text page (`--page animated-text`).
 
-- [BRIDGE-GLYPHTEXT] [BRIDGE-TEXT] An effect added with `AddEffect` cannot be taken back, so the page, which plays a motion when asked, animates the pieces directly, and a resize ends what is playing. Done when an effect can be removed or replaced.
+- [BRIDGE-ANIMATEDTEXT] [BRIDGE-TEXT] An effect added with `AddEffect` cannot be taken back, so the page, which plays a motion when asked, animates the pieces directly, and a resize ends what is playing. Done when an effect can be removed or replaced.
 
 ## Per-spec open items
 

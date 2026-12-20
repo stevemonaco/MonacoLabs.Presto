@@ -49,9 +49,9 @@
                presto:Presence.Initial="{presto:LineMask}" />
     <TextBlock x:Name="Cascaded" Text="Hello"
                presto:Presence.Enter="{presto:CharCascade}" presto:Presence.Exit="{presto:CharCascade}" />
-    <presto:GlyphText x:Name="MaskedGlyphs" Text="Hello" presto:Presence.Initial="{presto:LineMask}" />
-    <presto:GlyphText x:Name="CascadedGlyphs" Text="Hello" presto:Presence.Exit="{presto:CharCascade}" />
-    <presto:GlyphText x:Name="ExplicitGlyphs" Text="Hello" presto:TextReveal.Pieces="Chars" presto:Presence.Initial="{presto:WordFade}" />
+    <presto:AnimatedText x:Name="MaskedGlyphs" Text="Hello" presto:Presence.Initial="{presto:LineMask}" />
+    <presto:AnimatedText x:Name="CascadedGlyphs" Text="Hello" presto:Presence.Exit="{presto:CharCascade}" />
+    <presto:AnimatedText x:Name="ExplicitGlyphs" Text="Hello" presto:TextReveal.Pieces="Chars" presto:Presence.Initial="{presto:WordFade}" />
     <TextBlock x:Name="Risen" Text="Hello"
                presto:Presence.Enter="{presto:LineRise}" presto:Presence.Exit="{presto:LineRise}" />
     <TextBlock x:Name="StyledReveal" Classes="revealing" Text="Hello" />

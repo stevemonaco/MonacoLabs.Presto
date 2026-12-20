@@ -72,7 +72,7 @@ depends:
   - Tests: `PropertyNamingTests.TransformShorthandsKeepTheirOwnName`
 - **BRIDGE-TARGETS-010** — When `Resolve` is called for any property of a `Visual`, the adapter shall record that visual as the frame source's last animated visual (BRIDGE-INIT-013).
   - Tests: `AvaloniaFrameSourceTests.FramesComeFromTheTopLevelOfAnAnimatedControl`
-- **BRIDGE-TARGETS-035** — A `GlyphPiece` shall resolve through its own member table (BRIDGE-GLYPHTEXT-015), and resolving one shall record its control as the frame source's last animated visual.
+- **BRIDGE-TARGETS-035** — A `GlyphPiece` shall resolve through its own member table (BRIDGE-ANIMATEDTEXT-015), and resolving one shall record its control as the frame source's last animated visual.
   - Tests: `GlyphMemberTests.AnUnknownMemberThrowsListingTheMembers`, `TargetOwnerTests.AGlyphPieceResolvesToItsControlWhichResolvingItSeedsFramesWith`
 - **BRIDGE-TARGETS-011** — A collection of controls (a panel's `Children`) shall flatten into one target per control.
   - Tests: `TargetAdapterTests.APanelsChildrenFlattenIntoOneTargetPerControl`
@@ -185,7 +185,7 @@ depends:
 - **Params are init-only records with a key indexer.** See CORE-ANIMATION.
 - **Dictionary params take `WhenReduced`; timers and timelines do not.** See CORE-ANIMATION.
 - **Targets map back to visuals through `TargetOwner`.** See DEVTOOLS-OVERLAY.
-- **A `GlyphPiece` is not an `AvaloniaObject`.** The adapter leaves it to the core's member table and only seeds the frame source with its control. Reason: see BRIDGE-GLYPHTEXT, "Members over arbitrary properties"; without the seed, an animation of glyphs alone could find no top level to take frames from.
+- **A `GlyphPiece` is not an `AvaloniaObject`.** The adapter leaves it to the core's member table and only seeds the frame source with its control. Reason: see BRIDGE-ANIMATEDTEXT, "Members over arbitrary properties"; without the seed, an animation of glyphs alone could find no top level to take frames from.
 - **Animations pause when their controls leave the tree.** See BRIDGE-HELPERS.
 
 ## Non-goals

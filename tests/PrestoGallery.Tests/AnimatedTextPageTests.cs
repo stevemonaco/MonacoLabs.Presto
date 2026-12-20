@@ -7,7 +7,7 @@ using PrestoGallery.Showcase;
 
 namespace PrestoGallery.Tests;
 
-public sealed class GlyphTextPageTests
+public sealed class AnimatedTextPageTests
 {
     [AvaloniaTheory]
     [InlineData("GlyphWave", "GlyphCost")]
@@ -16,7 +16,7 @@ public sealed class GlyphTextPageTests
     [InlineData("SplitReveal", "SplitCost")]
     public void EachSidePlaysItsMotionsShowsItsFrameTimeAndComesToRest(string button, string cost)
     {
-        var page = new GlyphTextPage();
+        var page = new AnimatedTextPage();
         var window = SceneHarness.Show(page, 1100, 1000);
         string[] readouts = ["GlyphCost", "SplitCost"];
         page.GetControl<ToggleSwitch>("RenderThread").IsChecked = false;
@@ -39,10 +39,10 @@ public sealed class GlyphTextPageTests
     [AvaloniaFact]
     public void TheWavePlaysOnTheRenderThreadUntilTheSwitchMovesIt()
     {
-        var page = new GlyphTextPage();
+        var page = new AnimatedTextPage();
         var window = SceneHarness.Show(page, 1100, 1000);
         var renderThread = page.GetControl<ToggleSwitch>("RenderThread");
-        var paragraph = page.GetControl<GlyphText>("GlyphParagraph");
+        var paragraph = page.GetControl<AnimatedText>("GlyphParagraph");
         SceneHarness.Click(window, page.GetControl<Button>("GlyphWave"));
         Assert.True(page.Playing!.OnCompositor);
         TestFrames.Tick(20);
@@ -67,17 +67,17 @@ public sealed class GlyphTextPageTests
     [AvaloniaFact]
     public void TheCodeShowsWhatEachSideRan()
     {
-        var page = new GlyphTextPage();
+        var page = new AnimatedTextPage();
         var code = page.GetControl<CodeTabs>("Code");
 
-        Assert.Equal(Snippets.GlyphTextMarkup, code.Xaml);
+        Assert.Equal(Snippets.AnimatedTextMarkup, code.Xaml);
         Assert.All(
-            new[] { Snippets.GlyphTextMotions, Snippets.GlyphTextSplit, Snippets.GlyphTextPlay },
+            new[] { Snippets.AnimatedTextMotions, Snippets.AnimatedTextSplit, Snippets.AnimatedTextPlay },
             snippet => Assert.Contains(snippet, code.CSharp));
     }
 
     // The first lines of both paragraphs, of which only the one given moves.
-    private static byte[] Drawn(GlyphText paragraph, Window window)
+    private static byte[] Drawn(AnimatedText paragraph, Window window)
     {
         var (pixels, stride) = SceneHarness.Capture(window);
         var top = (int)SceneHarness.Slot(paragraph, window).Y;
