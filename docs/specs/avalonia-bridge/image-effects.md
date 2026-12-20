@@ -25,6 +25,7 @@ tests:
   - BridgeAllocationTests
   - ReferencePagesTests
   - PhotoViewerPageTests
+  - SnapshotScalingTests
 upstream: []
 depends:
   - BRIDGE-TARGETS
@@ -81,6 +82,9 @@ depends:
   - Tests: `FilteredImageTests.WithoutASkiaLeaseAFilteredDrawDrawsTheBitmapUnfilteredAndDoesNotThrow`
 - **BRIDGE-IMAGE-069** — When the control renders into an offscreen `RenderTargetBitmap` or snapshot, it shall dispose the draw operation immediately after the synchronous draw so the retained raster and native filters are released.
   - Tests: `FilteredImageTests.RenderingFilteredImageIntoAnOffscreenBitmapReleasesItsRasterRefCount`
+
+- **BRIDGE-IMAGE-071** — At any render scaling, a filtered image shall draw at the same place and size whether or not its effect is identity, whatever its source (a bitmap of any DPI, a cropped bitmap or a drawing), and so shall the snapshot an interrupted transition starts from.
+  - Tests: `SnapshotScalingTests.AFilteredDrawingDrawsWhereAndAsLargeAsItsPlainDraw`, `SnapshotScalingTests.AnInterruptedTransitionStartsFromThePictureThatWasOnScreen`
 
 ### Color filters
 
@@ -247,6 +251,7 @@ depends:
 - **Identity draws plain.** When every filter and effect is at identity, the image is drawn directly with no layer. Reason: effects are removed at rest.
 - **Default filter amounts skip the matrix math.** Before composing, the control compares the nine filter amounts with their exact defaults (`Brightness`, `Contrast` and `Saturate` 1; `Grayscale`, `Sepia`, `HueRotate`, `Tint`, `Duotone` and `Invert` 0) and takes `ColorMatrix.Identity` when they all match; the three colors do not matter at amount 0. Reason: the effect is read on every render and by `IsFiltering`, and composing costs nine matrices, a `Sin`/`Cos` and eight 4×5 multiplications to arrive at the same bits. Rejected: a dirty flag across all 12 properties (more state for negligible gain over nine comparisons).
 - **The draw interleaves the Skia lease with Avalonia's bitmap draw.** A custom draw operation leases the canvas to push the effect layer, releases it, draws through `ImmediateDrawingContext.DrawBitmap`, then leases again to restore. Reason: Avalonia's own sampling, interpolation mode and opacity apply to the bitmap, and ancestor opacity, clip and transforms still apply. Rejected: copying the bitmap into a cached `SKImage` drawn inside the lease (not needed).
+- **Source rects drawn from a `Bitmap` are converted to its pixels.** Avalonia's `DrawBitmap`, retained and immediate, hands the source rect to Skia as pixels with no DPI conversion, while the control computes it in DIPs, so a raster or snapshot made at 1.25 scaling drew from its top-left 80%. Every source rect drawn from a `Bitmap` (the bitmap and cropped-bitmap branches, plain or filtered, a raster, a snapshot) is scaled by the bitmap's DPI over 96. Rejected: copying into a 96-DPI bitmap as `VisualSnapshot` does, which costs a copy per raster.
 - **Without a Skia lease, draw unfiltered.** Reason: non-Skia backends and headless drawing must still show the image, and nothing should throw.
 - **The bridge references `Avalonia.Skia`.** Reason: it provides the lease feature and SkiaSharp, Skia is the renderer on every head the repo ships, and every head already carries it.
 - **Native filters belong to each draw operation.** Each operation creates and disposes its own Skia color filter and paint, with no per-control cache. Reason: simplest ownership; a cache is to be added only if per-frame native allocation shows up in measurement, and it has not.
@@ -284,4 +289,3 @@ depends:
 
 - BRIDGE-IMAGE-027 says a different `Seed` draws a different pattern, but `Seed` 0 (the default) and `Seed` 1 draw the same dissolve, pixel for pixel (found by `FilteredImageTests.UnsetNoiseTuningDrawsAsItsDocumentedDefault`, which therefore compares against 2); Skia's perlin noise likely maps a seed at or below 0 onto a positive one, so other pairs (such as -1 and 2) may collide too. Either the seed should be remapped before it reaches Skia or the requirement should say which seeds are distinct.
 - On a trimmed WASM AOT Release publish in Chrome, at 60 frames a second, filters and pixel transitions draw as on Desktop, but a Dissolve or Ripple transition of a full-width photo drops to about 54 fps (frames up to 33 ms); on an Android phone they were checked by eye.
-- At 125% display scaling, a filtered image whose source is not a bitmap draws zoomed in until its effect reaches identity (seen on the Storefront's sold-out cards; right at 100%).

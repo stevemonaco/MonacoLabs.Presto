@@ -215,7 +215,21 @@ public sealed class TextSplitter : IRevertible, IReleasable
     /// </summary>
     public TextSplitter AddEffect(Func<TextSplitter, Timer> effect)
     {
-        _effects.Add(Utils.KeepTime(effect), _ready);
+        _effects.Add(effect, Utils.KeepTime(effect), _ready);
+        return this;
+    }
+
+    /// <summary>Forgets the effect registered with <paramref name="effect"/> and runs the undo its current run returned.</summary>
+    public TextSplitter RemoveEffect(Func<TextSplitter, Action?> effect)
+    {
+        _effects.Undo(effect);
+        return this;
+    }
+
+    /// <summary>Forgets the effect registered with <paramref name="effect"/> and reverts the timer its current run returned.</summary>
+    public TextSplitter RemoveEffect(Func<TextSplitter, Timer> effect)
+    {
+        _effects.Undo(effect);
         return this;
     }
 

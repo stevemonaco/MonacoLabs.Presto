@@ -116,6 +116,12 @@ public partial class MainView : UserControl
         PageHost.MinHeight = fills ? 0 : rest;
     }
 
+    // Only the keyboard scrolls to the focus: reactivating the window restores it to the last clicked control, wherever that is.
+    private void PageGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional && e.Source is Control source) source.BringIntoView();
+    }
+
     private static void Move(Control child, Decorator to)
     {
         if (child.Parent == to) return;

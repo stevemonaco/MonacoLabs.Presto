@@ -42,6 +42,9 @@ MonacoLabs.Presto.Controls.AnimatedText.LineHeight.set -> void
 MonacoLabs.Presto.Controls.AnimatedText.Lines.get -> System.Collections.Generic.IReadOnlyList<MonacoLabs.Presto.Text.GlyphPiece!>!
 MonacoLabs.Presto.Controls.AnimatedText.Padding.get -> Avalonia.Thickness
 MonacoLabs.Presto.Controls.AnimatedText.Padding.set -> void
+MonacoLabs.Presto.Controls.AnimatedText.RemoveEffect(System.Func<MonacoLabs.Presto.Controls.AnimatedText!, MonacoLabs.Presto.ThreadedAnimation!>! effect) -> MonacoLabs.Presto.Controls.AnimatedText!
+MonacoLabs.Presto.Controls.AnimatedText.RemoveEffect(System.Func<MonacoLabs.Presto.Controls.AnimatedText!, MonacoLabs.Presto.Timer!>! effect) -> MonacoLabs.Presto.Controls.AnimatedText!
+MonacoLabs.Presto.Controls.AnimatedText.RemoveEffect(System.Func<MonacoLabs.Presto.Controls.AnimatedText!, System.Action?>! effect) -> MonacoLabs.Presto.Controls.AnimatedText!
 MonacoLabs.Presto.Controls.AnimatedText.Text.get -> string?
 MonacoLabs.Presto.Controls.AnimatedText.Text.set -> void
 MonacoLabs.Presto.Controls.AnimatedText.TextAlignment.get -> Avalonia.Media.TextAlignment
@@ -107,6 +110,8 @@ MonacoLabs.Presto.DigitRoll.Columns.get -> System.Collections.Generic.IReadOnlyL
 MonacoLabs.Presto.DigitRoll.DigitRoll(double value = 0, string? format = null) -> void
 MonacoLabs.Presto.DigitRoll.Text.get -> string!
 MonacoLabs.Presto.DigitRoll.Value.get -> double
+MonacoLabs.Presto.Draggables.DraggableParams.Lift.get -> MonacoLabs.Presto.AnimationBuilder?
+MonacoLabs.Presto.Draggables.DraggableParams.Lift.init -> void
 MonacoLabs.Presto.Draggables.DraggableParams.TouchHold.get -> double
 MonacoLabs.Presto.Draggables.DraggableParams.TouchHold.init -> void
 MonacoLabs.Presto.MorphIconExtension
@@ -158,6 +163,8 @@ MonacoLabs.Presto.Text.GlyphPiece.LineIndex.get -> int
 MonacoLabs.Presto.Text.GlyphPiece.Slot.get -> Avalonia.Rect
 MonacoLabs.Presto.Text.GlyphPiece.Text.get -> string!
 MonacoLabs.Presto.Text.GlyphPiece.WordIndex.get -> int
+MonacoLabs.Presto.Text.TextSplitter.RemoveEffect(System.Func<MonacoLabs.Presto.Text.TextSplitter!, MonacoLabs.Presto.Timer!>! effect) -> MonacoLabs.Presto.Text.TextSplitter!
+MonacoLabs.Presto.Text.TextSplitter.RemoveEffect(System.Func<MonacoLabs.Presto.Text.TextSplitter!, System.Action?>! effect) -> MonacoLabs.Presto.Text.TextSplitter!
 MonacoLabs.Presto.TimelineExtensions
 override MonacoLabs.Presto.Controls.AnimatedText.Render(Avalonia.Media.DrawingContext! context) -> void
 override MonacoLabs.Presto.Controls.Shine.Render(Avalonia.Media.DrawingContext! context) -> void

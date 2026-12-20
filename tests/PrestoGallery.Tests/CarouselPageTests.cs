@@ -148,6 +148,24 @@ public sealed class CarouselPageTests
         Assert.Equal((0, 0, 0), (background, art, title));
     }
 
+    [AvaloniaTheory]
+    [InlineData(1100, false)]
+    [InlineData(360, true)]
+    public void ANarrowCarouselHidesTheArtAndGivesTheCopyTheWholeSlide(double width, bool narrow)
+    {
+        var page = new CarouselPage();
+        var window = SceneHarness.Show(page, width, 600);
+        var content = (Grid)((Panel)page.GetControl<Pager>("Pager").Slides[0]).Children[1];
+        var (copy, art) = (content.Children[0], content.Children[1]);
+        var title = copy.GetVisualChildren().OfType<TextBlock>().ElementAt(1);
+
+        Assert.Equal(!narrow, art.IsVisible);
+        Assert.Equal(narrow ? 2 : 1, Grid.GetColumnSpan(copy));
+        Assert.Equal(narrow ? 56 : 96, content.Margin.Left);
+        Assert.Equal(narrow ? 26 : 40, title.FontSize);
+        SceneHarness.Close(window);
+    }
+
     private static (double Strip, double Background, double Art, double Title) DragTheStrip()
     {
         var page = new CarouselPage();

@@ -14,6 +14,7 @@ When an item is closed, its line is deleted.
 - [BRIDGE-REVEAL] Fling the Activity feed with a touchpad on Desktop to confirm the reveal and scroll-anchor fixes (a wheel and a scrollbar-thumb drag were checked).
 - [BRIDGE-GLYPHS] Avalonia 12.2.2's Skia backend draws a variable font's default-instance shapes at the instance's advances, so animating `FontVariations` on a plain `TextBlock` changes its spacing but not its weight, and its outline (read at the instance) no longer matches its ink. Reported upstream as [#23174](https://github.com/AvaloniaUI/Avalonia/issues/23174); once fixed, check a plain `TextBlock` weight wave and an outline-covers-ink test at a `wght` instance.
 - [SAMPLE] With a pen in Tempo on Desktop: a pen swipe of a task row needs the touch slop (BRIDGE-GESTURES), and holding a row lifts it (BRIDGE-REORDER). Touch was checked on Android.
+- [SAMPLE] By eye on Desktop and the Android phone, after the fixes from the 2026-12-20 checks (headless tests cover each): the Storefront's sold-out cards on the 125% monitor; the Activity feed on "Every time" scrolled mid-list as items arrive; a row moved into the Reorder page's last slot; Tempo at `--size 832x330` (Done opens and closes, the countdown shows); the Carousel swiped short and quick, a Board card held until it lifts, and a sheet flung, on the phone; the DevTools overlay scrubbed past the track's end, and on the phone; and the Inbox drop miss, the XAML page's scroll on reactivation, the Animatable revert, the Interruption lab, Warp studio, the DAWN window, the Popups menus and the Carousel page on the phone.
 - [BRIDGE-PARTICLES] Measure the default `ParticleScene.MaxLive` of 1 000, and the Particle type and Liquid type frame rates, on Android and iOS (desktop's 4 000 and Browser's 1 000 are measured).
 - [PLATFORM] Run the gallery's and Tempo's iOS heads on a simulator (needs a macOS build host; both only compile for `iossimulator-x64`), and on an iPhone with ProMotion confirm animations run at 120 Hz (`CADisableMinimumFrameDurationOnPhone` is in both `Info.plist` files; nothing in `AvaloniaFrameSource` changed for it).
 - [PLATFORM] Recheck on `net11.0-browser` (Avalonia 12.2, SkiaSharp 4) the gallery pages the guide's Browser row lists from `net10.0-browser` that were not stepped through on a trimmed WASM AOT Release publish in Chrome, at 60 frames a second (Lottie, Compositor, Animatable, Carousel, Typography, Liquid type, Morph lab, Morph clock, Value-driven, Parallax, Effects, Card gallery, Particles, Particle type, Image effects and Ripple were).
@@ -36,26 +37,7 @@ When an item is closed, its line is deleted.
 
 Found while running the checks above by hand on the Win32 Desktop heads and an Android phone.
 
-- [BRIDGE-ACCORDION] [BRIDGE-CONTENTSIZE] Bug, crash: opening Tempo's Done section in a short window throws `InvalidOperationException` "Infinite layout loop detected" from the layout pass and ends the app. Run `Tempo.Desktop -- --skip-intro --size 832x330` and open Done (it is fine at 1100x760); a phone in landscape does the same. The section eases its height through `Accordion` (`Animate.ContentSize`) where the window is too short to give it the height it asks for, the likely cause. Done when it opens and closes there, with a test.
-- [BRIDGE-IMAGE] Bug: at 125% display scaling a filtered image whose source is not a bitmap (a `DrawingImage`) draws zoomed in and snaps to its true size in one frame as its effect reaches identity; hover the Storefront's sold-out cards. It is right at 100%. `PrestoImageBase.DrawImage` rasterizes such a source at the render scaling and gives `ImageEffectDrawOperation` the source rect in DIPs, which is likely read as pixels. Done when the picture fills the same rect with and without a filter at any scaling, with a test at 1.25.
-- [BRIDGE-REVEAL] Bug: with `RevealOnce` false and the Activity feed scrolled down, each live insert above replays the reveal of every visible row, against BRIDGE-REVEAL-031. Done when an insert above plays no reveal on rows already shown.
 - [BRIDGE-REVEAL] On a fast wheel scroll down the Activity feed, the scrollbar thumb jumps up about 10 px and returns a few frames later, with no item added; likely the panel re-estimating its extent over rows of two heights. Done when the cause is known, and fixed or reported to Avalonia.
-- [BRIDGE-REORDER] Bug: when a row moves into the last slot, by a drag or Alt+Down, the row that was last jumps to its new slot instead of easing, against BRIDGE-REORDER-025 (the gallery's Reorder page). Done when it eases as the others do.
-- [DEVTOOLS-OVERLAY] Dragging past the end of the inspector's track makes the animation jitter, seemingly between its first and last frames. Done when a scrub past either end holds that end.
-- [BRIDGE-SHEET] Sheets are too bouncy throughout. Done when their settle motion is reworked and its spec says what it is.
-- [BRIDGE-ANIMATEDTEXT] A resize ends a looping effect such as the Animated text page's wave, which should go on over the new layout; ending a one-shot such as a reveal is fine. Done when a loop survives a resize.
-- [SAMPLE] With a phone in landscape, Tempo's Focus card is too short to show the countdown. Done when the countdown shows at about 832x330.
-- [BRIDGE-DRAGGABLE] A `TouchHold` gives no sign that the hold has lifted the card, so on a phone the Board's cards seem not to respond until they move. Done when a lift shows as the hold completes, by default or through a documented recipe the Board uses.
-- [BRIDGE-PAGER] On a phone the Carousel's swipe feels janky, and a page turns only after a drag past about half the width. Done when a short, quick swipe turns the page and the drag follows the finger smoothly.
-- [SAMPLE] On a phone the Carousel page's content is too big, and its icon overlaps the text. Done when it fits a 360 DIP wide screen.
-- [DEVTOOLS-OVERLAY] On a phone the overlay's frame stats are off screen. Done when the transport bar fits a compact window.
-- [SAMPLE] On the Inbox page, an avatar let go over no folder travels back slowly, and looks broken when the row moves meanwhile. Done when it vanishes or snaps back much faster.
-- [SAMPLE] On the XAML page, scrolled down to the star, switching to another window and back scrolls the page up to the Replay button; likely the focus returning to it brings it into view. Done when reactivating the window keeps the scroll position.
-- [SAMPLE] On the Animatable page, `Revert()` ends the follower's animatable for good, so Set, Fling and the pointer do nothing until the page is reopened, which reads as broken. Done when the demo works again after a revert and says what Revert did.
-- [SAMPLE] The Interruption lab does not show what differs between its three lanes, or between retarget and restart. Done when a first-time reader can tell.
-- [SAMPLE] Warp studio offers Follow pointer for kinds that do not follow it, such as Bend. Done when it is enabled only where it works.
-- [SAMPLE] The walls of the Parallax page's DAWN window could look deeper. Done when the cut-out reads as thick at a glance.
-- [SAMPLE] The Popups page's menus close so fast (the rows in about 156 ms) that their stagger barely shows. Done when it reads.
 
 ## Candidate features
 
@@ -160,12 +142,6 @@ Friction found while building the gallery's Inbox page (`--page inbox`).
 - [BRIDGE-PRESENCE] A `Panel` in an item container's template makes the arrival of the container's content `Initial` (BRIDGE-PRESENCE-007), so a row inserted later plays no `Enter`. The Inbox page's template nests borders instead. Done when GUIDE.md says so or the walk passes an item container's template.
 - [PROJECT] File an Avalonia issue: a `ContainerQuery` attaches to every element below the one that declares it, matched by its styles or not, and each subscribes to the container's `WidthChanged` and `HeightChanged`, so removing one copies a handler list as long as all of them (numbers in ARCHITECTURE section 5, Inbox). Done when it is filed and GUIDE.md warns against a query above a virtualized list.
 
-## Animated text page findings
-
-Friction found while building the gallery's Animated text page (`--page animated-text`).
-
-- [BRIDGE-ANIMATEDTEXT] [BRIDGE-TEXT] An effect added with `AddEffect` cannot be taken back, so the page, which plays a motion when asked, animates the pieces directly, and a resize ends what is playing. Done when an effect can be removed or replaced.
-
 ## Per-spec open items
 
 Each spec's Open items section lists its untested requirements and other loose ends; these specs have some.
@@ -183,14 +159,13 @@ Each spec's Open items section lists its untested requirements and other loose e
 - [BRIDGE-PARALLAX](specs/avalonia-bridge/parallax.md): 0 untested requirements, plus the by-hand touchpad check.
 - [BRIDGE-PARTICLES](specs/avalonia-bridge/particles.md): 0 untested requirements, plus the unmeasured 1 000 cap on Android and iOS and single-color formations.
 - [BRIDGE-PRESENCE-EXIT](specs/avalonia-bridge/presence-exit.md): 0 untested requirements, plus the no-overlay-layer half of 022 and an exit that does not autoplay, whose ghost the compositor dismisses at once.
-- [BRIDGE-REVEAL](specs/avalonia-bridge/presence-reveal.md): 0 untested requirements, plus 031 not holding with `RevealOnce` false, and a touchpad fling of the Activity feed.
+- [BRIDGE-REVEAL](specs/avalonia-bridge/presence-reveal.md): 0 untested requirements, plus a touchpad fling of the Activity feed.
 - [BRIDGE-PRESENCE](specs/avalonia-bridge/presence.md): 0 untested requirements, plus the initialize-first half of 019.
 - [BRIDGE-RIPPLE](specs/avalonia-bridge/press-ripple.md): 0 untested requirements, plus a truly missing accent resource (023).
 - [BRIDGE-SUBMIT](specs/avalonia-bridge/progress-and-submit.md): 1 untested requirement (027, which no public path reaches).
 - [BRIDGE-TARGETS](specs/avalonia-bridge/property-resolution.md): 1 untested requirement (027, the params constructors initializing the bridge), plus 014's masked write under a completed animation, and the centered edge-gap check at fractional scalings, which `LayoutSizeSnapTests` covers only at 1.
 - [BRIDGE-RECIPES](specs/avalonia-bridge/recipes.md): 0 untested requirements, plus `MorphText`'s fixed shard count and `PageSharedAxis`'s exit travel without a direct test.
 - [BRIDGE-REDUCED](specs/avalonia-bridge/reduced-motion.md): 0 untested requirements, plus the window-activation and browser-change refreshes, checked only by hand.
-- [BRIDGE-REORDER](specs/avalonia-bridge/reorder.md): 0 untested requirements, plus 025 not holding for the last slot.
 - [BRIDGE-SCROLL](specs/avalonia-bridge/scroll.md): 0 untested requirements, plus the manual XAML previewer checks, and `Scroll.Smooth` with a real wheel and touchpad on macOS, X11, Wayland and Firefox (087).
 - [BRIDGE-SELECTION](specs/avalonia-bridge/selection-indicator.md): 0 untested requirements, plus 004's wording on where the indicator sits.
 - [BRIDGE-SPLITFLAP](specs/avalonia-bridge/split-flap.md): 0 untested requirements, plus the drawn halves checked only by eye.
@@ -210,5 +185,5 @@ Each spec's Open items section lists its untested requirements and other loose e
 - [CORE-STAGGER](specs/core/stagger.md): 0 untested requirements, plus a fractional `Use` index.
 - [CORE-TARGETS](specs/core/targets.md): 0 untested requirements, plus no core test for `IReconcilingValueCodec`.
 - [CORE-THREADING](specs/core/threading.md): 1 untested requirement (027, Release-only).
-- [DEVTOOLS-OVERLAY](specs/devtools/overlay.md): 1 untested requirement (008, `UsePrestoDevTools`), plus a scrub past the track's end jittering.
+- [DEVTOOLS-OVERLAY](specs/devtools/overlay.md): 1 untested requirement (008, `UsePrestoDevTools`).
 - [LOTTIE-PLAYBACK](specs/lottie/lottie.md): 1 untested requirement (071, AOT probe only), plus reduced motion for `Play`/`PlaySegment`, a view that is blank in a `VisualBrush` during render-thread playback and DevTools freeze and dilation.

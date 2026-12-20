@@ -94,6 +94,8 @@ public sealed class AnimatedTextTests : CompositorTestBase
         return (Shown(block), Shown(text));
     }
 
+    private static double GlyphY(GlyphPiece glyph) => Convert.ToDouble(Presto.Get(glyph, "Y"));
+
     private static AnimatedText ShowSentence()
     {
         AnimatedText text = new();
@@ -261,6 +263,66 @@ public sealed class AnimatedTextTests : CompositorTestBase
         Shown(text);
 
         Assert.Equal([3], counts);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("action")]
+    [InlineData("timer")]
+    [InlineData("UI thread")]
+    [InlineData("compositor")]
+    public void ARemovedEffectIsUndoneAndNotRunAgain(string kind)
+    {
+        var text = ShowSentence();
+        var runs = 0;
+        var undone = false;
+        var rise = Presto.Build().Y(-10).Duration(1000).Ease(Eases.None);
+        Func<AnimatedText, Action?> action = _ =>
+        {
+            runs++;
+            return () => undone = true;
+        };
+        Func<AnimatedText, Timer> timer = control =>
+        {
+            runs++;
+            return PrestoAvalonia.Animate(control.Glyphs, rise, AnimationThread.UIThread).UIThread!;
+        };
+        Func<AnimatedText, ThreadedAnimation> animation = control =>
+        {
+            runs++;
+            return PrestoAvalonia.Animate(control.Glyphs, rise, kind == "compositor" ? AnimationThread.Compositor : AnimationThread.UIThread);
+        };
+        _ = kind switch { "action" => text.AddEffect(action), "timer" => text.AddEffect(timer), _ => text.AddEffect(animation) };
+        Run(10);
+        Assert.Equal(kind != "action", GlyphY(text.Glyphs[0]) < 0);
+
+        _ = kind switch { "action" => text.RemoveEffect(action), "timer" => text.RemoveEffect(timer), _ => text.RemoveEffect(animation) };
+        Tick();
+
+        Assert.Equal(kind == "action", undone);
+        Assert.All(text.Glyphs, glyph => Assert.Equal(0, GlyphY(glyph)));
+        ((StackPanel)text.Parent!).Width = 180;
+        Tick();
+        Assert.Equal(1, runs);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.Compositor)]
+    public void AWaveAddedAsAnEffectGoesOnOverTheGlyphsAResizeMakes(AnimationThread thread)
+    {
+        var text = ShowSentence();
+        var wave = Presto.Build().Y(-10).Duration(1000).Ease(Eases.None);
+        text.AddEffect(control => PrestoAvalonia.Animate(control.Glyphs, wave, thread));
+        Run(19);
+        var old = text.Glyphs;
+        var reached = GlyphY(old[0]);
+
+        ((StackPanel)text.Parent!).Width = 180;
+        Tick();
+
+        Assert.NotSame(old, text.Glyphs);
+        Assert.InRange(reached, -3.4, -2.6);
+        Assert.All(text.Glyphs, glyph => Assert.Equal(reached, GlyphY(glyph), .2));
     }
 
     [AvaloniaFact]

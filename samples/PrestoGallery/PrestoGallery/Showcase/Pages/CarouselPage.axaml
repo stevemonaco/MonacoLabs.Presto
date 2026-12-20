@@ -24,10 +24,35 @@
             <Setter Property="Height" Value="14" />
             <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
         </Style>
+        <Style Selector="Grid.slide">
+            <Setter Property="Margin" Value="96,0" />
+        </Style>
+        <Style Selector="TextBlock.headline">
+            <Setter Property="FontSize" Value="40" />
+        </Style>
+        <!-- On a phone the art would crowd the copy, which takes the whole slide between the arrows. -->
+        <ContainerQuery Name="carousel" Query="max-width:599">
+            <Style Selector="Button.arrow">
+                <Setter Property="Margin" Value="8" />
+            </Style>
+            <Style Selector="Grid.slide">
+                <Setter Property="Margin" Value="56,0" />
+            </Style>
+            <Style Selector="StackPanel.copy">
+                <Setter Property="Grid.ColumnSpan" Value="2" />
+            </Style>
+            <Style Selector="TextBlock.headline">
+                <Setter Property="FontSize" Value="26" />
+            </Style>
+            <Style Selector="Border.art">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+        </ContainerQuery>
     </showcase:ShowcasePage.Styles>
 
     <StackPanel Spacing="16">
         <Border x:Name="Viewport" Height="340" CornerRadius="12" ClipToBounds="True"
+                Container.Name="carousel" Container.Sizing="Width"
                 Background="{x:Static showcase:Palette.Surface}">
             <Panel>
                 <presto:Pager x:Name="Pager" Loop="True" AutoplayInterval="4000" />

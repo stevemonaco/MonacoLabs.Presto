@@ -86,6 +86,7 @@ public partial class BoardPage : ShowcasePage
             ReleaseDamping = 50,
             MaxVelocity = 1.5,
             TouchHold = 350,
+            Lift = Recipes.ReorderLift(),
             ScrollSpeed = 2,
             ScrollThreshold = 28,
             DropGroup = "lanes",

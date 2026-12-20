@@ -32,7 +32,7 @@
         <showcase:CodePanel Code="{x:Static showcase:Snippets.AnimatableFollower}" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="The same API with one duration for both axes: every pointer move re-aims a 500 ms Out(3) tween from wherever the dot currently is. Set takes its own duration and ease when a single move should differ, and Revert drops the animation-priority values and leaves later Set calls as no-ops." />
+                   Text="The same API with one duration for both axes: every pointer move re-aims a 500 ms Out(3) tween from wherever the dot currently is. Set takes its own duration and ease when a single move should differ, and Revert drops the animation-priority values, snapping the dot home. A reverted animatable ignores later Set calls, so the page then creates a fresh one and the dot follows the pointer again." />
 
         <WrapPanel ItemSpacing="8" LineSpacing="8">
             <Button Content="Set(&quot;X&quot;, -140, 1200, &quot;inOutQuad&quot;)" Click="SetExplicit" />

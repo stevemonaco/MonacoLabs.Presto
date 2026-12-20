@@ -68,6 +68,27 @@ public sealed class SheetTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AHardFlingToTheFullDetentBouncesPastItOnceAndBarelySwingsBack()
+    {
+        var (window, sheet) = Opened();
+        var full = sheet.Bounds.Height;
+
+        new Touch(window).Drag(Frames, new Point(100, 150), new Vector(0, -60), steps: 2, hold: false);
+        var (peak, swing) = (0d, 0d);
+        for (var i = 0; i < 150; i++)
+        {
+            Frames.Advance(10);
+            var position = sheet.Position.Value;
+            peak = Math.Max(peak, position);
+            if (peak > full) swing = Math.Max(swing, full - position);
+        }
+
+        Assert.True(peak > full + 1, $"the sheet peaked at {peak}");
+        Assert.True(swing < (peak - full) * .02, $"past by {peak - full}, swung back {swing}");
+        Assert.Equal(full, sheet.Position.Value, 1);
+    }
+
+    [AvaloniaFact]
     public void ACrosswiseFirstMoveDropsThePressAndTheSheetStays()
     {
         var (window, sheet) = Opened();

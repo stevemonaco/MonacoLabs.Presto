@@ -5,9 +5,9 @@
              xmlns:vm="using:Tempo.ViewModels"
              x:Class="Tempo.Views.FocusView"
              x:DataType="vm:FocusViewModel">
-    <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="20" Margin="0,16">
+    <Grid x:Name="Rows" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="20" Margin="0,16">
         <!-- Full width, each label centered: sized to its content, it took the wider label's width mid-swap and left-aligned the other. -->
-        <TransitioningContentControl Classes="mode accent-fg" Content="{Binding ModeLabel}"
+        <TransitioningContentControl x:Name="Mode" Classes="mode accent-fg" Content="{Binding ModeLabel}"
                                      PageTransition="{presto:PageSharedAxis Axis=Y}" HorizontalContentAlignment="Center" />
 
         <Panel x:Name="Dial" Grid.Row="1" Width="300" Height="300">
@@ -35,7 +35,7 @@
             </Viewbox>
         </Panel>
 
-        <StackPanel Grid.Row="2" Classes="controls" Orientation="Horizontal" HorizontalAlignment="Center">
+        <StackPanel x:Name="ControlRow" Grid.Row="2" Classes="controls" Orientation="Horizontal" HorizontalAlignment="Center">
             <Panel Classes="skip" VerticalAlignment="Center">
                 <Ellipse Classes="disc" />
                 <Ellipse Classes="track" />
@@ -82,7 +82,7 @@
             </Panel>
         </StackPanel>
 
-        <StackPanel Grid.Row="3" Spacing="12" MinHeight="64" HorizontalAlignment="Center">
+        <StackPanel x:Name="SummaryRow" Grid.Row="3" Spacing="12" MinHeight="64" HorizontalAlignment="Center">
             <ContentControl x:Name="Summary" Content="{Binding Summary}">
                 <ContentControl.ContentTemplate>
                     <DataTemplate x:DataType="x:String">

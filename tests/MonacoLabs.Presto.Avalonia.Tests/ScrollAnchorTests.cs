@@ -111,12 +111,14 @@ public sealed class ScrollAnchorTests : CompositorTestBase
         Assert.All(list.GetRealizedContainers(), container => Assert.True(LayoutTransition.Live(container) is null or { Completed: true }, "a row eased"));
     }
 
-    [AvaloniaFact]
-    public void RowsAlreadyRevealedDoNotRevealAgain()
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RowsAlreadyRevealedDoNotRevealAgain(bool revealOnce)
     {
         var rows = new Dictionary<string, Border>();
         var items = Rows(200);
-        var list = Show(Feed(items, rows: rows, reveal: FadeIn));
+        var list = Show(Feed(items, rows: rows, reveal: FadeIn, revealOnce: revealOnce));
         for (var y = 100; y <= 3100; y += 100) Jump(list, y);
         Frames.Advance(300, 16);
 
@@ -265,7 +267,8 @@ public sealed class ScrollAnchorTests : CompositorTestBase
     }
 
     private static ListBox Feed(
-        BatchCollection items, bool anchor = true, Dictionary<string, Border>? rows = null, AnimationBuilder? reveal = null, AnimationBuilder? enter = null)
+        BatchCollection items, bool anchor = true, Dictionary<string, Border>? rows = null, AnimationBuilder? reveal = null, AnimationBuilder? enter = null,
+        bool revealOnce = true)
     {
         var list = new ListBox
         {
@@ -282,6 +285,7 @@ public sealed class ScrollAnchorTests : CompositorTestBase
                     Background = Brushes.Blue,
                 };
                 Presence.SetReveal(row, reveal);
+                Presence.SetRevealOnce(row, revealOnce);
                 Presence.SetEnter(row, enter);
                 if (item is not null && rows is not null) rows[item] = row;
                 return row;

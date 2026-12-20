@@ -337,6 +337,38 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
     }
 
     [AvaloniaFact]
+    public void ANarrowOverlayKeepsTheWholeBarInsideTheLayer()
+    {
+        var window = new Window { Width = 360, Height = 700 };
+        window.Show();
+        try
+        {
+            PrestoDevTools.Open(window);
+            Dispatcher.UIThread.RunJobs();
+            var layer = OverlayLayer.GetOverlayLayer(window)!;
+            var overlay = layer.Children.OfType<DevToolsOverlay>().Single();
+            window.UpdateLayout();
+
+            var bar = overlay.Transport;
+            var counters = TextsOf(bar)[0];
+            Assert.Matches(@"^\d+ r · \d+ tw · \d+ sp · ", counters.Text);
+            Assert.False(bar.Children.OfType<Border>().Single().IsVisible);
+            foreach (var child in bar.Children.Where(child => child.IsVisible))
+            {
+                var bounds = new Rect(child.TranslatePoint(default, layer)!.Value, child.Bounds.Size);
+                Assert.True(new Rect(layer.Bounds.Size).Contains(bounds), $"{child} at {bounds} is outside {layer.Bounds}");
+            }
+            Assert.True(counters.TranslatePoint(default, bar)!.Value.Y > bar.Freeze.TranslatePoint(default, bar)!.Value.Y);
+            Assert.True(overlay.Inspector.Bounds.Width <= layer.Bounds.Width / 2);
+        }
+        finally
+        {
+            PrestoDevTools.Close(window);
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void TheBarShowsHiddenPausedOnlyWhileHiddenWithPauseOnHidden()
     {
         var bar = Open();

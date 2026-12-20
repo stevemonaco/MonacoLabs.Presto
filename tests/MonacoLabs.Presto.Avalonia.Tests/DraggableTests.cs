@@ -347,6 +347,23 @@ public sealed class DraggableTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void VelocityAt120HzKeepsTheMotionOfTheFramesBetweenSamples()
+    {
+        var (window, _, target) = Show();
+        var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams { Y = new DraggableAxisParams { Enabled = false } });
+        const double frame = 1000.0 / 120;
+
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        for (var i = 1; i <= 12; i++)
+        {
+            window.MouseMove(new Point(25 + (i * frame), 25));
+            Frames.Advance(frame);
+        }
+
+        Assert.Equal(1, draggable.Velocity, 2);
+    }
+
+    [AvaloniaFact]
     public void ANegativeMultiplierReportsANegativeVelocityAtOnce()
     {
         var (window, _, target) = Show();
@@ -490,13 +507,15 @@ public sealed class DraggableTests : BridgeTestBase
             Frames.Advance(16);
         }
         window.MouseUp(new Point(35, 35), MouseButton.Left);
+        // Counted at the release, as upstream does: the throw the drag's speed starts moves the target on.
+        var updatesAtRelease = updates;
         Frames.Advance(48, 16);
 
         Assert.Equal(1, grabs);
         Assert.Equal(3, drags);
         Assert.Equal(1, releases);
         // One per axis write of the only frame that moved, as upstream's two updates for a single diagonal move.
-        Assert.Equal(2, updates);
+        Assert.Equal(2, updatesAtRelease);
     }
 
     /// <summary>Upstream "onUpdate should properly trigger when the dragged element only moves horizontally".</summary>
@@ -1556,6 +1575,61 @@ public sealed class DraggableTests : BridgeTestBase
 
         Assert.Equal((-30d, -30d), (stage.Draggable.X, stage.Draggable.Y));
         Assert.Equal(default, stage.Scroller.Offset);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ALiftPlaysWhenTheHoldWinsAndIsRevertedWhenTheReleaseSettles(bool lift)
+    {
+        var stage = Contested(new() { Y = new(), TouchHold = 350, Lift = lift ? Recipes.ReorderLift() : null });
+        double Scale() => Convert.ToDouble(Presto.Get(stage.Target, "Scale", withUnit: false));
+
+        stage.Touch.Press(1, OnTarget);
+        Frames.Advance(300, 20);
+        Assert.Equal(1, Scale());
+        Frames.Advance(300, 20);
+        Assert.Equal(["grab"], stage.Log);
+        if (lift)
+        {
+            Assert.True(Scale() > 1, $"scale {Scale()}");
+            Assert.True(Convert.ToDouble(Presto.Get(stage.Target, "ShadowOpacity", withUnit: false)) > 0);
+        }
+        else
+        {
+            Assert.Equal(1, Scale());
+        }
+
+        stage.Touch.Up(1, OnTarget);
+        Frames.Advance(2000, 20);
+        Assert.Equal(1, Scale());
+    }
+
+    [AvaloniaFact]
+    public void ALiftPlaysAgainWhenTheSettlingTargetIsGrabbedOnceMore()
+    {
+        var stage = Contested(new() { Y = new(), TouchHold = 350, Lift = Recipes.ReorderLift() });
+        double Scale() => Convert.ToDouble(Presto.Get(stage.Target, "Scale", withUnit: false));
+
+        double Y() => Convert.ToDouble(Presto.Get(stage.Target, "Y", withUnit: false));
+        stage.Touch.Press(1, OnTarget);
+        Frames.Advance(600, 20);
+        for (var i = 1; i <= 5; i++)
+        {
+            Frames.Advance(20);
+            stage.Touch.Move(1, OnTarget + new Vector(0, 12 * i));
+        }
+        stage.Touch.Up(1, OnTarget + new Vector(0, 60));
+        Frames.Advance(40, 20);
+        var inFlight = OnTarget + new Vector(0, Y());
+
+        stage.Touch.Press(1, inFlight);
+        Frames.Advance(600, 20);
+        Assert.True(Scale() > 1, $"scale {Scale()} after the second hold");
+
+        stage.Touch.Up(1, inFlight);
+        Frames.Advance(2000, 20);
+        Assert.Equal(1, Scale());
     }
 
     [AvaloniaFact]

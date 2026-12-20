@@ -333,6 +333,7 @@ public sealed class BoardPageTests
 
         touch.Press(1, grab);
         TestFrames.Tick(25);
+        Assert.True(Scale(card) > 1, $"the held card is at scale {Scale(card)}");
         for (var i = 1; i <= 20; i++)
         {
             touch.Move(1, grab + new Vector(Math.Min(LanePitch * i / 10, LanePitch), 0));
@@ -343,8 +344,11 @@ public sealed class BoardPageTests
         await SceneHarness.Settle();
 
         Assert.Same(Lane(page, 1), card.Parent);
+        Assert.Equal(1, Scale(card));
         SceneHarness.Close(window);
     }
+
+    private static double Scale(Control card) => Convert.ToDouble(Presto.Get(card, "Scale", withUnit: false));
 
     private static Point MoveTo(Window window, Point from, Point to, int steps = 6)
     {

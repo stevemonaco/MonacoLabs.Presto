@@ -60,14 +60,19 @@ public partial class InboxPage : ShowcasePage
         // Dragged in place of the grip, which the list would clip and scroll back into view as it lands.
         var carried = new ContentControl { IsVisible = false };
         Carried.Children.Add(carried);
+        Animation? fade = null;
         Scope.Execute(_ => _drags[grip] = PrestoAvalonia.CreateDraggable(carried, new DraggableParams
         {
             Trigger = grip,
             TouchHold = 350,
             MaxVelocity = 0,
             DropGroup = "folders",
-            DropMiss = DropMiss.ReturnHome,
             CanDrop = (_, zone) => Folder(zone) != Inbox.Folder,
+            OnGrab = _ =>
+            {
+                fade?.Revert();
+                fade = null;
+            },
             OnDrag = _ => Lift(grip, carried),
             OnSettle = drag => carried.IsVisible = (drag.X, drag.Y) != (0, 0),
             OnDrop = drag =>
@@ -76,6 +81,18 @@ public partial class InboxPage : ShowcasePage
                 PutBack(drag, carried);
                 Inbox.Move(folder, (MailMessageViewModel)carried.Content!);
             },
+            // Faded where it was let go: a spring home would aim at a row the list may have scrolled or recycled.
+            OnDropMiss = drag => Scope.Execute(_ => fade = carried.Animate(new()
+            {
+                ["Opacity"] = 0,
+                Duration = Recipes.Tokens.Short,
+                OnComplete = faded =>
+                {
+                    fade = null;
+                    PutBack(drag, carried);
+                    faded.Revert();
+                },
+            })),
         }));
         // A recycled container detaches on its way to its next message.
         grip.DetachedFromVisualTree += (_, _) => PutBack(_drags[grip], carried);

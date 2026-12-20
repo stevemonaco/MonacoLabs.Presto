@@ -17,6 +17,7 @@ public partial class InterruptionPage : ShowcasePage
     private const int BurstSeed = 7;
     private const int TrailLength = 24;
     private const double TrailDot = 8;
+    private const double Ring = 16;
     private const double HoverDuration = 500;
     private const double HoverLift = -14;
     private const double HoverScale = 1.12;
@@ -29,6 +30,7 @@ public partial class InterruptionPage : ShowcasePage
     private readonly TextBlock[] _counts;
     private readonly Ellipse[][] _trails;
     private readonly int[] _shown = [-1, -1, -1];
+    private readonly List<Ellipse> _rings = [];
 
     private int _trailHead;
     private Timeline? _burst;
@@ -89,6 +91,7 @@ public partial class InterruptionPage : ShowcasePage
     protected override void OnAttached()
     {
         for (var i = 0; i < Modes.Length; i++) ClearTrail(i);
+        ClearRings();
         Presto.CreateTimer(new TimerParams { OnUpdate = _ => Refresh() });
     }
 
@@ -131,6 +134,7 @@ public partial class InterruptionPage : ShowcasePage
             var pane = _panes[i];
             var puck = _pucks[i];
             var mode = Modes[i];
+            MarkTarget(i, new Point(relative.X * pane.Bounds.Width, relative.Y * pane.Bounds.Height));
             #region snippet InterruptionRetarget
             Scope.Execute(_ => puck.Animate(b => b
                 .X((relative.X * pane.Bounds.Width) - Canvas.GetLeft(puck) - (puck.Width / 2))
@@ -140,6 +144,46 @@ public partial class InterruptionPage : ShowcasePage
                 .Composition(mode)));
             #endregion
         }
+    }
+
+    // A ring lasts as long as the move toward it, so Overlap shows every target still pulling on its puck.
+    private void MarkTarget(int pane, Point center)
+    {
+        var ring = new Ellipse
+        {
+            Width = Ring,
+            Height = Ring,
+            Stroke = _pucks[pane].Background,
+            StrokeThickness = 1.5,
+            IsHitTestVisible = false,
+        };
+        Canvas.SetLeft(ring, center.X - (Ring / 2));
+        Canvas.SetTop(ring, center.Y - (Ring / 2));
+        _panes[pane].Children.Insert(TrailLength, ring);
+        _rings.Add(ring);
+        Scope.Execute(_ => ring.Animate(new()
+        {
+            ["Opacity"] = 0,
+            Duration = RetargetDuration,
+            Ease = Eases.InQuad,
+            OnComplete = _ => RemoveRing(ring),
+        }));
+    }
+
+    private void RemoveRing(Ellipse ring)
+    {
+        ((Canvas)ring.Parent!).Children.Remove(ring);
+        _rings.Remove(ring);
+    }
+
+    private void ClearRings()
+    {
+        foreach (var ring in _rings)
+        {
+            Presto.Remove(ring);
+            ((Canvas)ring.Parent!).Children.Remove(ring);
+        }
+        _rings.Clear();
     }
 
     private void TileEntered(object? sender, PointerEventArgs e) => Hover((Border)sender!, raised: true);
@@ -181,6 +225,7 @@ public partial class InterruptionPage : ShowcasePage
             Presto.Set(_pucks[i], new AvaloniaAnimationParams { [X] = 0, [Y] = 0 });
             ClearTrail(i);
         }
+        ClearRings();
     }
 
     private void ClearTrail(int pane)

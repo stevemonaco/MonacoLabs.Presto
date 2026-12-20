@@ -335,8 +335,13 @@ internal sealed class ReorderList : IGestureMember
         panel?.AddHandler(Control.RequestBringIntoViewEvent, HoldScroll);
         try
         {
-            // A collection Move drops the moved item from the selection.
-            if (selected) selecting!.SelectedItem = item;
+            if (selected)
+            {
+                // Restoring scrolls to the moved row at once, and one left unrealized in the last slot makes the panel recycle every row.
+                _list.UpdateLayout();
+                // A collection Move drops the moved item from the selection.
+                selecting!.SelectedItem = item;
+            }
             // Laid out now so the next crossing reads the new slots and the rebase lands before the frame renders.
             _list.UpdateLayout();
         }

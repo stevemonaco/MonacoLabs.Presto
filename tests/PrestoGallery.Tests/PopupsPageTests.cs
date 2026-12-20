@@ -89,8 +89,8 @@ public sealed class PopupsPageTests
             Assert.Equal(1, presenter.Opacity);
             Assert.True(rows[0].Opacity < rows[^1].Opacity, $"open {open}: the first row is not ahead of the last");
 
-            // The rows take 156 ms and the menu 140.
-            TestFrames.Tick(18);
+            // The rows take 250 ms and the menu 140.
+            TestFrames.Tick(22);
             Assert.False(flyout.IsOpen);
             if (closing == "click away") window.MouseUp(new Avalonia.Point(5, 895), MouseButton.Left);
         }

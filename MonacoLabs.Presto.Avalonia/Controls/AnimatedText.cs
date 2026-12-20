@@ -21,7 +21,8 @@ namespace MonacoLabs.Presto.Controls;
 /// <remarks>
 /// <see cref="Glyphs"/>, <see cref="Words"/> and <see cref="Lines"/> exist once the control has been laid out in the visual
 /// tree, and are replaced after a layout pass that changed the text, its width or a property that affects layout. Register
-/// what animates them with <see cref="AddEffect(Func{AnimatedText, Timer})"/>, which runs again over the new ones. Unlike a
+/// what animates them with <see cref="AddEffect(Func{AnimatedText, Timer})"/>, which runs again over the new ones until
+/// <see cref="RemoveEffect(Func{AnimatedText, Timer})"/>. Unlike a
 /// <see cref="TextBlock"/> it does not clip to its bounds, so glyphs may leave them.
 /// </remarks>
 public sealed class AnimatedText : Control, ICustomHitTest
@@ -239,7 +240,7 @@ public sealed class AnimatedText : Control, ICustomHitTest
     /// </summary>
     public AnimatedText AddEffect(Func<AnimatedText, Timer> effect)
     {
-        _effects.Add(Utils.KeepTime(effect), _placement is not null);
+        _effects.Add(effect, Utils.KeepTime(effect), _placement is not null);
         return this;
     }
 
@@ -249,7 +250,28 @@ public sealed class AnimatedText : Control, ICustomHitTest
     /// </summary>
     public AnimatedText AddEffect(Func<AnimatedText, ThreadedAnimation> effect)
     {
-        _effects.Add(ThreadedAnimation.KeepTime(effect), _placement is not null);
+        _effects.Add(effect, ThreadedAnimation.KeepTime(effect), _placement is not null);
+        return this;
+    }
+
+    /// <summary>Forgets the effect registered with <paramref name="effect"/> and runs the undo its current run returned.</summary>
+    public AnimatedText RemoveEffect(Func<AnimatedText, Action?> effect)
+    {
+        _effects.Undo(effect);
+        return this;
+    }
+
+    /// <summary>Forgets the effect registered with <paramref name="effect"/> and reverts the timer its current run returned.</summary>
+    public AnimatedText RemoveEffect(Func<AnimatedText, Timer> effect)
+    {
+        _effects.Undo(effect);
+        return this;
+    }
+
+    /// <summary>Forgets the effect registered with <paramref name="effect"/> and reverts the animation its current run returned.</summary>
+    public AnimatedText RemoveEffect(Func<AnimatedText, ThreadedAnimation> effect)
+    {
+        _effects.Undo(effect);
         return this;
     }
 

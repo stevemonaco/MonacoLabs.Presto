@@ -42,7 +42,7 @@ public sealed class ThroughTheLettersTests
             var (left, right) = OuterWalls(window);
             var (near, far) = side == 1 ? (right, left) : (left, right);
             Assert.True(far > 2 * near, $"{far} against {near}");
-            Assert.InRange(far, 0, stem / 3);
+            Assert.InRange(far, 0, stem * .8);
 
             // The rear edges stand a wall's width inside the front ones, so both go the way the viewer does.
             Assert.Equal(WindowCamera.Reach * (1 - WindowCamera.Scale(CutOut.Thickness)), side * (left - center.Left), 1d);

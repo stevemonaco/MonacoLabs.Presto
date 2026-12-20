@@ -3,8 +3,10 @@ using System.Globalization;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using MonacoLabs.Presto;
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Text;
 using PrestoGallery.Showcase;
+using Timer = MonacoLabs.Presto.Timer;
 
 namespace PrestoGallery.Pages;
 
@@ -23,6 +25,8 @@ public partial class AnimatedTextPage : ShowcasePage
     #endregion
 
     private TextSplitter? _split;
+    private Func<AnimatedText, ThreadedAnimation>? _glyphEffect;
+    private Func<TextSplitter, Timer>? _splitEffect;
     private AnimationBuilder _motion = Wave;
     private bool _onGlyphs;
     private double _spent;
@@ -55,18 +59,27 @@ public partial class AnimatedTextPage : ShowcasePage
         #region snippet AnimatedTextSplit
         _split = PrestoAvalonia.SplitText(SplitParagraph, new() { Words = null, Chars = new() });
         #endregion
+        Scope.Add(_ => RemoveEffects);
     }
 
     private void Play(AnimationBuilder motion, bool onGlyphs) => Scope.Execute(_ =>
     {
-        Playing?.Revert();
+        RemoveEffects();
         (_motion, _onGlyphs, _spent, _frames) = (motion, onGlyphs, 0, 0);
         var thread = onGlyphs && RenderThread.IsChecked == true ? AnimationThread.Compositor : AnimationThread.UIThread;
         #region snippet AnimatedTextPlay
-        object pieces = onGlyphs ? GlyphParagraph.Glyphs : _split!.Chars;
-        Playing = PrestoAvalonia.Animate(pieces, motion, thread);
+        // An effect runs again over the pieces a resize makes, carrying on from where the last run had got.
+        if (onGlyphs) GlyphParagraph.AddEffect(_glyphEffect = text => Playing = PrestoAvalonia.Animate(text.Glyphs, motion, thread));
+        else _split!.AddEffect(_splitEffect = split => (Playing = PrestoAvalonia.Animate(split.Chars, motion, thread)).UIThread!);
         #endregion
     });
+
+    private void RemoveEffects()
+    {
+        if (_glyphEffect is not null) GlyphParagraph.RemoveEffect(_glyphEffect);
+        if (_splitEffect is not null) _split?.RemoveEffect(_splitEffect);
+        (_glyphEffect, _splitEffect) = (null, null);
+    }
 
     private void CountFrame(TimeSpan frame)
     {

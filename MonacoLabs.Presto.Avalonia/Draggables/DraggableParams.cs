@@ -48,6 +48,12 @@ public sealed record DraggableParams
     /// </summary>
     public double TouchHold { get; init; }
 
+    /// <summary>
+    /// Played on the target when the draggable takes hold of it (after a <see cref="TouchHold"/>, once the hold wins), reversed
+    /// on release and reverted when the release settles, such as <c>Recipes.ReorderLift()</c>; null lifts nothing.
+    /// </summary>
+    public AnimationBuilder? Lift { get; init; }
+
     /// <summary>The ease the release animation settles on, <c>Eases.OutQuint</c> by default; a <see cref="Spring"/> here replaces the release springs below.</summary>
     public EaseValue? ReleaseEase { get; init; }
 

@@ -74,7 +74,7 @@
             <Setter Property="presto:Popover.Close" Value="{presto:Popover Out=True, Duration=140}" />
         </Style>
         <Style Selector="MenuFlyoutPresenter > MenuItem, ContextMenu > MenuItem">
-            <Setter Property="presto:Presence.Exit" Value="{presto:Fade Direction=Left, Distance=8, Duration=90, Stagger=22, Out=True}" />
+            <Setter Property="presto:Presence.Exit" Value="{presto:Fade Direction=Left, Distance=12, Duration=130, Stagger=40, Out=True}" />
         </Style>
         <Style Selector="Border.avatar">
             <Setter Property="presto:Presence.Arrive" Value="{presto:Pop Scale=0.4, Delay=90, Stagger=55, Ease=outBack}" />

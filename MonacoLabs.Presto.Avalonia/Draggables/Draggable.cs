@@ -109,6 +109,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     private double _destY;
     private IPointer? _pointer;
     private IPointer? _pending;
+    private Animation? _lift;
+    internal Action? _onPressLost;
     private bool _manual;
     private bool _enabled;
     private bool _grabbed;
@@ -237,6 +239,9 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     IReadOnlyDictionary<string, IPropertyAccessor> IMemberTarget.Members => s_members;
 
+    /// <summary>The angle of the whole drag, from where it was grabbed to the pointer.</summary>
+    internal double DragAngle => Math.Atan2(_pointerY - _grabY, _pointerX - _grabX);
+
     Visual IGestureMember.Element => _trigger;
 
     IInputElement IGestureMember.CaptureTarget => _trigger;
@@ -273,6 +278,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         StopListeningForEscape();
         SetX(0, true);
         SetY(0, true);
+        Lower();
         _coordX = _coordY = 0;
         _pointerX = _pointerY = _pointerPrevX = _pointerPrevY = _appliedX = _appliedY = _grabX = _grabY = 0;
         ClearVelocity();
@@ -397,6 +403,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _grabbed = _dragged = _updated = _released = false;
         EndDrop();
         LeaveArena();
+        Lower();
         ReleasePointer();
         RestoreCursor();
         _trigger.PointerEntered -= HandleEntered;
@@ -439,7 +446,12 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         Grab(pointer, at);
     }
 
-    void IGestureMember.Lost() => _pending = null;
+    void IGestureMember.Lost()
+    {
+        if (_pending is null) return;
+        _pending = null;
+        _onPressLost?.Invoke();
+    }
 
     private void Halt()
     {
@@ -694,6 +706,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         // Taken before OnSettle, so a Reset there does not swallow the drop.
         var zone = Zone;
         if (dropping) _hovering = false;
+        // Before the callbacks, so a drop measures and animates the target at rest.
+        if (!_grabbed) Lower();
         ClearVelocity();
         _parameters.OnSettle?.Invoke(this);
         if (!dropping) return;
@@ -795,7 +809,26 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
             _escapeRoot = root;
             root.AddHandler(InputElement.KeyDownEvent, HandleKeyDown, RoutingStrategies.Tunnel);
         }
+        Raise();
         _parameters.OnGrab?.Invoke(this);
+    }
+
+    private void Raise()
+    {
+        if (_lift is { } lift)
+        {
+            lift.Play();
+            return;
+        }
+        if (_parameters.Lift is not { } builder) return;
+        using var origin = PrestoDiagnostics.Origin("Draggable");
+        _lift = Presto.Animate(_target, builder.ToParams());
+    }
+
+    private void Lower()
+    {
+        _lift?.Revert();
+        _lift = null;
     }
 
     private void HandleMoved(object? sender, PointerEventArgs e)
@@ -845,6 +878,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _updateTicker.Pause();
         ReleasePointer();
         TakeCursor(_hoverCursor);
+        _lift?.Reverse();
 
         if (cancel)
         {

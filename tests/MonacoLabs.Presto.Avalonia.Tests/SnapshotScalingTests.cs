@@ -62,4 +62,43 @@ public sealed class SnapshotScalingTests : BridgeTestBase
 
         AssertSameInk(live, Ink(window));
     }
+
+    [AvaloniaFact]
+    public void AFilteredDrawingDrawsWhereAndAsLargeAsItsPlainDraw()
+    {
+        var image = new FilteredImage { Source = InsetDrawing(Brushes.Black), Stretch = Stretch.UniformToFill };
+        var window = ShowScaled(new Border { Width = 160, Height = 100, ClipToBounds = true, Child = image });
+        var plain = Ink(window);
+
+        image.Grayscale = 1;
+        Dispatcher.UIThread.RunJobs();
+
+        AssertSameInk(plain, Ink(window));
+    }
+
+    [AvaloniaFact]
+    public void AnInterruptedTransitionStartsFromThePictureThatWasOnScreen()
+    {
+        var image = new FilteredImage { Source = InsetDrawing(Brushes.Black), Stretch = Stretch.UniformToFill };
+        var window = ShowScaled(new Border { Width = 160, Height = 100, ClipToBounds = true, Child = image });
+        var live = Ink(window);
+        var slow = Presto.Build().Duration(100000).Ease("linear");
+
+        image.TransitionTo(InsetDrawing(Brushes.Transparent), ImageTransitionKind.Wipe, slow);
+        Dispatcher.UIThread.RunJobs();
+        image.TransitionTo(InsetDrawing(Brushes.Transparent), ImageTransitionKind.Wipe, slow);
+        Dispatcher.UIThread.RunJobs();
+
+        AssertSameInk(live, Ink(window));
+    }
+
+    // A transparent frame around the ink makes UniformToFill crop the drawing, so its raster has a source rect of its own.
+    private static DrawingImage InsetDrawing(IBrush ink) => new(new DrawingGroup
+    {
+        Children =
+        {
+            new GeometryDrawing { Brush = Brushes.Transparent, Geometry = new RectangleGeometry(new Rect(0, 0, 100, 50)) },
+            new GeometryDrawing { Brush = ink, Geometry = new RectangleGeometry(new Rect(20, 10, 60, 30)) },
+        },
+    });
 }

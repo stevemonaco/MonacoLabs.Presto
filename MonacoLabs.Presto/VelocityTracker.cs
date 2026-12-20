@@ -11,6 +11,7 @@ public sealed class VelocityTracker
     private int _index;
     private double _time = double.NegativeInfinity;
     private double _value = double.NaN;
+    private double _pending;
 
     /// <param name="interval">The minimum time between accepted samples; closer samples are ignored.</param>
     /// <param name="samples">How many recent samples the velocity is the strongest of.</param>
@@ -46,6 +47,7 @@ public sealed class VelocityTracker
         Array.Clear(_samples);
         _index = 0;
         _value = double.NaN;
+        _pending = 0;
         Velocity = 0;
     }
 
@@ -59,12 +61,20 @@ public sealed class VelocityTracker
         return true;
     }
 
-    /// <summary>Draggable's sampler: each sample is scaled, clamped and rounded when taken.</summary>
+    /// <summary>
+    /// Draggable's sampler: each sample is scaled, clamped and rounded when taken, and a displacement
+    /// arriving before the interval has passed counts toward the next accepted sample.
+    /// </summary>
     internal bool AddDisplacement(double distance, double time, double multiplier, double min, double max)
     {
         var elapsed = time - _time;
-        if (elapsed < _interval) return false;
-        Push(Utils.Round(Utils.Clamp(distance / elapsed * multiplier, min, max), 5), time);
+        if (elapsed < _interval)
+        {
+            _pending += distance;
+            return false;
+        }
+        Push(Utils.Round(Utils.Clamp((_pending + distance) / elapsed * multiplier, min, max), 5), time);
+        _pending = 0;
         Velocity = Strongest();
         return true;
     }

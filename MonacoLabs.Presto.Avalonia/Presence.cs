@@ -789,7 +789,7 @@ public static class Presence
             var moment = ClassifyArrival(_control);
             // A container being recycled first hosts its template built for no item, which is not a row to reveal.
             if (moment == PresenceMoment.Realize && changes is { Jumped: false } && GetReveal(_control) is not null &&
-                (!GetRevealOnce(_control) || !changes.Seen.Contains(_control.DataContext!)))
+                (GetRevealOnce(_control) ? !changes.Seen.Contains(_control.DataContext!) : !changes.KeptInView(_control.DataContext!)))
             {
                 // A panel re-estimating after a change above can realize rows out of view, so the pass that shows the row reveals it.
                 _list = changes;

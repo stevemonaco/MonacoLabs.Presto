@@ -52,13 +52,15 @@ depends:
 ### Drag
 
 - **BRIDGE-PAGER-006** — The pager shall move the strip through a `Draggable` on its `X` shorthand, with the pager itself as trigger, the Y axis disabled, snapping to multiples of the pager's width and releasing through `Inertia`.
-  - Tests: `PagerTests.ADragReleasedPastHalfASlidePages`, `PagerTests.AFlingPages`, `CarouselPageTests.AHardFlickCoastsPastSeveralSlidesAndLandsOnOne`, `PagerTests.ADragAlongTheStripPagesInsideAScrollingPage`
+  - Tests: `PagerTests.ADragReleasedPastAQuarterOfASlidePages`, `PagerTests.AFlingPages`, `CarouselPageTests.AHardFlickCoastsPastSeveralSlidesAndLandsOnOne`, `PagerTests.ADragAlongTheStripPagesInsideAScrollingPage`
+- **BRIDGE-PAGER-055** — On release, a velocity of 0.3 DIP/ms or more along the axis shall turn at least one slide that way; otherwise a drag of a quarter of the width or more shall turn to the next slide that way; otherwise the strip shall snap to the slide its fling projects to. The slide shall be clamped to the slides unless looping, and a settle retargeted after the release shall snap to the nearest slide. The fling's velocity shall be `Velocity` along the whole drag's angle, toward the side the strip moved fastest over its last samples.
+  - Tests: `PagerTests.AQuarterDragAtRestOrAFlickTurnsAndAShortDragAtRestDoesNot`, `PagerTests.AFlickThatJigglesAcrossAtLiftOffStillTurns`, `PagerTests.ADragReleasedPastAQuarterOfASlidePages`, `PagerTests.AFlickBackTowardTheEdgeOfAPagerThatDoesNotLoopStaysOnTheFirstSlide`
 - **BRIDGE-PAGER-007** — While `Loop` is false, the drag shall be bounded to the span from the first slide to the last; while it is true, it shall be unbounded horizontally.
   - Tests: `PagerTests.TheBoundsFollowAResize`, `PagerTests.LoopingWrapsOnToTheFirstSlideAndBackToTheLast`
 - **BRIDGE-PAGER-008** (inherited) — When the strip is grabbed, the pager shall pause any running travel animation.
   - Tests: `PagerTests.GrabbingTheStripPausesTheTravel`
 - **BRIDGE-PAGER-009** — When a drag settles, the pager shall set `SelectedIndex` to the rounded `Position`, wrapped when looping and clamped otherwise, without starting a new travel.
-  - Tests: `PagerTests.ADragReleasedPastHalfASlidePages`, `PagerTests.AFlingPages`
+  - Tests: `PagerTests.ADragReleasedPastAQuarterOfASlidePages`, `PagerTests.AFlingPages`
 - **BRIDGE-PAGER-010** — The pager shall set `Position` to `-stripX / width` from the strip's render, in the same frame the strip moves, and to 0 while the width is 0.
   - Tests: `PagerTests.GoToSpringsAndSettlesOnTheIndex`, `PagerTests.TheParallaxValueTracksTheOffset`
 - **BRIDGE-PAGER-011** (inherited) — While `Loop` is true, `Position` shall count on past the last slide rather than wrap (four slides paged forward four times read 4).
@@ -101,8 +103,8 @@ depends:
   - Tests: `PagerTests.AutoplayAdvancesAndHolds`
 - **BRIDGE-PAGER-022** — When the user pages by `GoTo`, a key, an indicator tap, a set `SelectedIndex` or a drag release, the pager shall restart the autoplay interval and reset `AutoplayProgress` to 0.
   - Tests: `PagerTests.PagingByHandRestartsTheAutoplayInterval`
-- **BRIDGE-PAGER-023** — While the pointer is over the pager, while the strip is dragged, or while focus inside it arrived by Tab or directional navigation, autoplay shall pause; it shall resume when none of these holds.
-  - Tests: `PagerTests.AutoplayAdvancesAndHolds`, `CarouselPageTests.AutoplayHoldsWhileThePointerIsOverTheStrip`
+- **BRIDGE-PAGER-023** — While the pointer is over the pager, while a pointer is pressed on it, while the strip is dragged, or while focus inside it arrived by Tab or directional navigation, autoplay shall pause; it shall resume when none of these holds.
+  - Tests: `PagerTests.AutoplayAdvancesAndHolds`, `PagerTests.AutoplayHoldsWhileATouchRestsOnThePagerBeforeItGrabs`, `CarouselPageTests.AutoplayHoldsWhileThePointerIsOverTheStrip`
 - **BRIDGE-PAGER-024** — Focus that arrives by pointer or programmatically shall not hold autoplay.
   - Tests: `PagerTests.FocusByPointerOrCodeDoesNotHoldAutoplay`
 
@@ -133,8 +135,8 @@ depends:
 
 - **BRIDGE-PAGER-035** — While `ReducedMotion` is set, read at each travel, a `GoTo` or `SelectedIndex` change shall set the strip on its slide at once.
   - Tests: `PagerTests.UnderReducedMotionPagingLandsAtOnceAndAutoplayStillPages`
-- **BRIDGE-PAGER-036** — While `ReducedMotion` is set, a release shall land the strip at once on the slide its fling projects to (`x + v · cos(angle) · TimeConstant`, snapped to the width and clamped unless looping) and settle `SelectedIndex` there.
-  - Tests: `PagerTests.UnderReducedMotionPagingLandsAtOnceAndAutoplayStillPages`
+- **BRIDGE-PAGER-036** — While `ReducedMotion` is set, a release shall land the strip at once on the slide BRIDGE-PAGER-055 picks (the projection being `x + vx · TimeConstant`), clamped unless looping, and settle `SelectedIndex` there.
+  - Tests: `PagerTests.UnderReducedMotionPagingLandsAtOnceAndAutoplayStillPages`, `PagerTests.UnderReducedMotionAReleasePastTheFirstSlideLandsOnItAtOnce`
 - **BRIDGE-PAGER-037** — While `ReducedMotion` is set, autoplay shall still page, landing at once, and `AutoplayProgress` shall stay at 0.
   - Tests: `PagerTests.UnderReducedMotionPagingLandsAtOnceAndAutoplayStillPages`, `CarouselPageTests.UnderReducedMotionAutoplayAndTheNextArrowJumpASlideOn`
 - **BRIDGE-PAGER-038** — While `ReducedMotion` is set at a selection change, the dots shall change with no delay and no duration.
@@ -207,7 +209,9 @@ depends:
 - **A looping pager places each slide at its nearest column copy.** The strip is re-arranged only when a move changes a slide's column: each arrange records the sum of the columns it used, and a move invalidates the arrange when the sum at the new page differs. Reason for the nearest copy: not recorded. Reason for the sum: the columns are whole and all step the same way as the page moves, so the sum changes exactly when one of them does, and it comes from the expression the arrange uses, so rounding at a boundary cannot disagree with it; an arrange for any other cause (slides, width, `Loop`) records its own sum. Rejected: cloning slides; re-arranging on every move, a layout pass per frame that moves nothing between boundaries.
 - **`Position` is set from the strip's render.** Reason: `OffsetOf` then moves parallax layers in the same frame as the strip. Rejected: following `XValue.Changed`.
 - **`SelectedIndex` is coerced on the property.** It wraps or clamps like `GoTo`, is re-coerced when `Slides` or `Loop` change, and passes through while there are no slides. Reason: bindings, the indicator dots and anything watching the property read it, so it must read in range. Rejected: normalizing only at travel, which leaves the index and dots wrong while the view is right.
-- **Autoplay holds for keyboard focus within, not any focus.** It also holds while the pointer is over the pager and while it is dragged, and restarts when the user pages. Reason: a click focuses the pager, so pausing on any focus would stop autoplay for good after the first drag.
+- **A release turns on a flick or a quarter drag.** A release at 0.3 DIP/ms or more along the axis turns at least one slide that way; otherwise a drag of 25% of the width turns to the next slide that way; otherwise the projection snaps. It is the release inertia's `ModifyTarget`, so the strip still coasts there. The speed is `Velocity` along the whole drag's angle, signed by the strip's own recent motion. Reason: a projection alone needed a drag past half the width or a long throw, so a short quick swipe on a phone snapped back; the last move's angle let a jiggle at lift-off shrink the throw, and the strip's own motion keeps a flick back against the drag going the way it was flicked. Rejected: the whole drag's side, which turns a drag-then-flick-back the wrong way.
+- **Autoplay holds on press, not on the grab.** The hold starts at the press and ends at the release, or when another gesture takes a contested touch (BRIDGE-PAGER-054). Reason: a touch inside a scrolling page grabs only after 10 DIPs, so autoplay could page under a resting finger.
+- **Autoplay holds for keyboard focus within, not any focus.** It also holds while the pointer is over the pager, while a pointer is pressed on it and while it is dragged, and restarts when the user pages. Reason: a click focuses the pager, so pausing on any focus would stop autoplay for good after the first drag.
 
 ## Non-goals
 

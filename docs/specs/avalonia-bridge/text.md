@@ -102,6 +102,8 @@ Initially ported from anime.js `splitText`. A `TextSplitter` takes a `TextBlock`
   - Tests: `TextSplitTests.EffectRunsOnceAfterTheSplit`, `TextSplitTests.CleanupSeesThePiecesItsEffectWasGiven`
 - **BRIDGE-TEXT-019** — The `Timer` overload of `AddEffect` shall hand the returned timer's playback position to the timer the next split creates (`Utils.KeepTime`), and revert the last one with the splitter.
   - Tests: `TextSplitTests.TheAnimationAnEffectReturnsKeepsItsTimeAcrossARespilt`, `TextSplitTests.RevertRevertsTheAnimationAnEffectReturned`
+- **BRIDGE-TEXT-070** — `RemoveEffect` shall forget the effect registered with that delegate and undo its current run: run the `Action` it returned, or revert the `Timer`; later splits shall not run it.
+  - Tests: `TextSplitTests.ARemovedEffectIsUndoneAndNotRunAgain`
 - **BRIDGE-TEXT-020** — `Refresh` shall split again at the current width, running the cleanups and then the effects.
   - Tests: `TextSplitTests.RefreshRunsTheCleanupsAndTheEffectsAgain`
 - **BRIDGE-TEXT-021** — `Revert` shall stop responding to resizes and text changes, run the cleanups, empty the piece lists, put back the block's current text (its text when the splitter was created, or the last one set from outside since, BRIDGE-TEXT-059) when it is split, and clear the automation name and the clip and line-height overrides.
@@ -204,11 +206,13 @@ Initially ported from anime.js `splitText`. A `TextSplitter` takes a `TextBlock`
 - Accessibility uses the block's automation name instead of a visually hidden copy.
 - The host's clip is turned off while split, because a `TextBlock` clips to its bounds by default and would cut off pieces transformed past the line box, where upstream's spans overflow freely.
 - Upstream wraps every effect in `keepTime`; here only the `Timer` overload is, since an `Action` effect has no time to keep.
+- `RemoveEffect` has no upstream counterpart, where an effect lasts until `revert`.
 - Lines are measured on a styled copy of the block rather than by reading rendered word positions, so no font-ready wait exists.
 
 ## Decisions
 
 - **Unset options split words and nothing else.** Without settings the splitter makes plain word pieces, with no line or character pieces, spaces, classes or clipping wrap (BRIDGE-TEXT-040 to 044). Reason: `SplitText(block)` alone then gives pieces to animate, and each option adds one kind of piece or decoration.
+- **Effects are removed by the delegate given, not a handle.** `RemoveEffect` takes the delegate passed to `AddEffect`. Reason: keeps `AddEffect` fluent. Rejected: returning a handle from `AddEffect`.
 - **Line-aware stagger and line height are public helpers.** `TextSplitter.StaggerByLine` returns a function value stepping by line index and by position in the line, and `LineHeightOf` reads the owning split's `LineHeight` (0 for a non-piece). Both also take the pieces of an `AnimatedText` (BRIDGE-ANIMATEDTEXT). Reason: recipes must say "from one line down" before pieces have bounds, which the Typography sample page had computed by hand.
 - **Character effects on long text belong on an `AnimatedText`.** The splitter keeps its control pieces, for effects that need what a control has: style classes, input, any property by name, outlines, blur or clip per piece. Reason: each animated piece pays for a control's property system every frame, which an `AnimatedText`'s composition visuals do not (BRIDGE-ANIMATEDTEXT), but nothing that uses those features could run on them.
 - **`SlotOf` instead of a `Measure` API.** `MorphText` captures the old slots, sets the new text, splits it, and FLIPs each new piece from its partner's old slot. Nothing has to be measured offscreen. Rejected: `TextSplitter.Measure(block, text)`, a second layout path that would have to match the real one.

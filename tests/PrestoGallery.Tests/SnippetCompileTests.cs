@@ -106,6 +106,7 @@ public sealed class SnippetCompileTests
     public void AnimatedTextPrintsCompilingMotionsAndCalls() => AssertCompiles(
         $"""
         AnimatedText GlyphParagraph; TextBlock SplitParagraph; TextSplitter? _split; ThreadedAnimation? Playing;
+        Func<AnimatedText, ThreadedAnimation>? _glyphEffect; Func<TextSplitter, MonacoLabs.Presto.Timer>? _splitEffect;
         AnimationBuilder motion = Wave; AnimationThread thread; bool onGlyphs;
         {Snippets.AnimatedTextMotions}
         """,

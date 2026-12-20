@@ -976,6 +976,27 @@ public sealed class ReferencePagesTests
     }
 
     [AvaloniaFact]
+    public void RevertSnapsTheFollowerHomeAndTheNextSetMovesItAgain()
+    {
+        var page = new AnimatablePage();
+        var window = SceneHarness.Show(page, 900, 1400);
+        var follower = page.GetControl<Border>("Follower");
+        var set = Button(page, "Set(\"X\", -140, 1200, \"inOutQuad\")");
+        SceneHarness.Click(window, set);
+        TestFrames.Tick(20);
+        Assert.True(SceneHarness.At(follower) < -1);
+
+        SceneHarness.Click(window, Button(page, "Revert()"));
+        TestFrames.Tick();
+        Assert.Equal(0, SceneHarness.At(follower));
+
+        SceneHarness.Click(window, set);
+        TestFrames.Tick(90);
+        Assert.Equal(-140, SceneHarness.At(follower), 1);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
     public void TossArcsTheBallUpAndLandsItBackOnTheFloor()
     {
         var page = new AnimatablePage();

@@ -31,31 +31,50 @@
             <Setter Property="Height" Value="72" />
             <Setter Property="Margin" Value="5,0" />
         </Style>
+
+        <Style Selector="TextBlock.lane">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
+        </Style>
     </showcase:ShowcasePage.Styles>
 
     <StackPanel Spacing="12">
         <TextBlock Classes="title" TextWrapping="Wrap" Text="What happens when an animation is interrupted mid-flight." />
 
         <TextBlock Classes="eyebrow showcase" Text="RETARGET · THREE WAYS TO CHANGE YOUR MIND" />
-        <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="6">
-            <Border Grid.Column="0" Classes="stage">
+        <TextBlock Classes="caption"
+                   Text="Click a lane or press Burst. Every puck gets the same 900 ms OutQuad move to the ringed target; only its Composition differs." />
+        <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="6">
+            <StackPanel Grid.Column="0" Spacing="2">
+                <TextBlock Classes="lane" Text="Replace" />
+                <TextBlock Classes="caption" Text="The new move cancels the old one." />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Classes="lane" Text="Overlap" />
+                <TextBlock Classes="caption" Text="Both moves keep writing, so the last write wins." />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Spacing="2">
+                <TextBlock Classes="lane" Text="Additive" />
+                <TextBlock Classes="caption" Text="The moves are summed." />
+            </StackPanel>
+            <Border Grid.Row="1" Grid.Column="0" Classes="stage">
                 <Canvas x:Name="ReplacePane" Classes="pane" PointerPressed="PanePressed">
                     <Border x:Name="ReplacePuck" Classes="puck" Background="{x:Static showcase:Palette.Accent}" />
                 </Canvas>
             </Border>
-            <Border Grid.Column="1" Classes="stage">
+            <Border Grid.Row="1" Grid.Column="1" Classes="stage">
                 <Canvas x:Name="OverlapPane" Classes="pane" PointerPressed="PanePressed">
                     <Border x:Name="OverlapPuck" Classes="puck" Background="{x:Static showcase:Palette.Aqua}" />
                 </Canvas>
             </Border>
-            <Border Grid.Column="2" Classes="stage">
+            <Border Grid.Row="1" Grid.Column="2" Classes="stage">
                 <Canvas x:Name="AdditivePane" Classes="pane" PointerPressed="PanePressed">
                     <Border x:Name="AdditivePuck" Classes="puck" Background="{x:Static showcase:Palette.AccentPale}" />
                 </Canvas>
             </Border>
-            <TextBlock Grid.Row="1" Grid.Column="0" x:Name="ReplaceCount" Classes="mono" />
-            <TextBlock Grid.Row="1" Grid.Column="1" x:Name="OverlapCount" Classes="mono" />
-            <TextBlock Grid.Row="1" Grid.Column="2" x:Name="AdditiveCount" Classes="mono" />
+            <TextBlock Grid.Row="2" Grid.Column="0" x:Name="ReplaceCount" Classes="mono" />
+            <TextBlock Grid.Row="2" Grid.Column="1" x:Name="OverlapCount" Classes="mono" />
+            <TextBlock Grid.Row="2" Grid.Column="2" x:Name="AdditiveCount" Classes="mono" />
         </Grid>
 
         <Border Classes="rail showcase">
@@ -95,6 +114,8 @@
                               OffContent="retarget" OnContent="restart" />
             </Grid>
         </Border>
+        <TextBlock Classes="caption"
+                   Text="retarget: continues from where the tile is · restart: jumps back to the start value first" />
 
         <showcase:CodePanel x:Name="HowCode" Header="How it's built" IsExpanded="False" />
     </StackPanel>

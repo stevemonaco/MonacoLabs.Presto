@@ -17,8 +17,8 @@ public sealed class PagerTests : CompositorTestBase
 {
     [AvaloniaTheory]
     [InlineData(-120, 1)]
-    [InlineData(-80, 0)]
-    public void ADragReleasedPastHalfASlidePages(double by, int slide)
+    [InlineData(-40, 0)]
+    public void ADragReleasedPastAQuarterOfASlidePages(double by, int slide)
     {
         var (window, pager) = Stage();
 
@@ -26,6 +26,54 @@ public sealed class PagerTests : CompositorTestBase
         Frames.Advance(3000, 20);
 
         Assert.Equal(slide, pager.Position.Value, 3);
+    }
+
+    // On a 1000-wide pager, where none of these throws projects as far as the next slide.
+    [AvaloniaTheory]
+    [InlineData(-300, 5, true, 1)]
+    [InlineData(-150, 15, false, 1)]
+    [InlineData(-150, 5, true, 0)]
+    [InlineData(150, 15, false, 1)]
+    public void AQuarterDragAtRestOrAFlickTurnsAndAShortDragAtRestDoesNot(double by, int steps, bool hold, int slide)
+    {
+        var (window, pager) = Stage();
+        window.Width = 1000;
+        Tick();
+        if (by > 0)
+        {
+            pager.GoTo(2);
+            Frames.Advance(3000, 20);
+            slide = 2 - slide;
+        }
+
+        // 15 steps of 10 DIPs every 20 ms let go at 0.5 DIP/ms.
+        new Touch(window).Drag(Frames, new Point(500, 100), new Vector(by, 0), steps, hold);
+        Frames.Advance(3000, 20);
+
+        Assert.Equal(slide, pager.SelectedIndex);
+        Assert.Equal(slide, pager.Position.Value, 3);
+    }
+
+    [AvaloniaFact]
+    public void AFlickThatJigglesAcrossAtLiftOffStillTurns()
+    {
+        var (window, pager) = Stage();
+        window.Width = 1000;
+        Tick();
+        var touch = new Touch(window);
+
+        touch.Press(1, new Point(500, 100));
+        for (var i = 1; i <= 15; i++)
+        {
+            Frames.Advance(20);
+            touch.Move(1, new Point(500 - (10 * i), 100));
+        }
+        Frames.Advance(20);
+        touch.Move(1, new Point(349, 112));
+        touch.Up(1, new Point(349, 112));
+        Frames.Advance(3000, 20);
+
+        Assert.Equal(1, pager.SelectedIndex);
     }
 
     [AvaloniaFact]
@@ -234,6 +282,22 @@ public sealed class PagerTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AutoplayHoldsWhileATouchRestsOnThePagerBeforeItGrabs()
+    {
+        var (window, _, pager) = Feed();
+        pager.AutoplayInterval = 1000;
+        var touch = new Touch(window);
+
+        touch.Press(1, new Point(100, 100));
+        Frames.Advance(3000, 20);
+        Assert.Equal(0, pager.SelectedIndex);
+
+        touch.Up(1, new Point(100, 100));
+        Frames.Advance(1100, 20);
+        Assert.Equal(1, pager.SelectedIndex);
+    }
+
+    [AvaloniaFact]
     public void AutoplayRewindsFromTheLastSlideWithoutLooping()
     {
         var (_, pager) = Stage();
@@ -359,6 +423,50 @@ public sealed class PagerTests : CompositorTestBase
         Assert.Equal(2, pager.SelectedIndex);
         Assert.Equal(2, pager.Position.Value, 3);
         Assert.Equal(0, pager.AutoplayProgress.Value);
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionAReleasePastTheFirstSlideLandsOnItAtOnce()
+    {
+        var (window, pager) = Stage();
+        Presto.Defaults.ReducedMotion = true;
+
+        new Touch(window).Drag(Frames, new Point(100, 100), new Vector(120, 0));
+
+        Assert.Equal(0, pager.SelectedIndex);
+        Assert.Equal(0, pager.Position.Value, 3);
+    }
+
+    [AvaloniaFact]
+    public void AFlickBackTowardTheEdgeOfAPagerThatDoesNotLoopStaysOnTheFirstSlide()
+    {
+        var (window, pager) = Stage();
+        window.Width = 1000;
+        Tick();
+        var touch = new Touch(window);
+
+        touch.Press(1, new Point(500, 100));
+        for (var i = 1; i <= 10; i++)
+        {
+            Frames.Advance(20);
+            touch.Move(1, new Point(500 - (20 * i), 100));
+        }
+        for (var i = 1; i <= 3; i++)
+        {
+            Frames.Advance(10);
+            touch.Move(1, new Point(300 + (60 * i), 100));
+        }
+        touch.Up(1, new Point(480, 100));
+        var furthest = 0d;
+        for (var i = 0; i < 150; i++)
+        {
+            Frames.Advance(20);
+            furthest = Math.Min(furthest, pager.Position.Value);
+        }
+
+        Assert.Equal(0, pager.SelectedIndex);
+        Assert.Equal(0, pager.Position.Value, 3);
+        Assert.True(furthest > -.02, $"swung {furthest} slides past the first");
     }
 
     [AvaloniaFact]

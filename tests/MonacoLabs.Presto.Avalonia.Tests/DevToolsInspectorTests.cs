@@ -122,6 +122,42 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
     }
 
     [AvaloniaFact]
+    public void ScrubbingPastTheEndOfAnEndlessLoopRestsOnItsIterationsLastFrame()
+    {
+        var timer = Presto.CreateTimer(new TimerParams { Duration = 1000, Loop = true, Autoplay = false });
+        _inspector.Refresh(timer, null);
+        _window.UpdateLayout();
+        var track = _inspector.Track;
+        var pointer = new Pointer(1, PointerType.Mouse, true);
+
+        for (var scrub = 0; scrub < 3; scrub++)
+        {
+            var middle = track.TranslatePoint(new Point(track.Bounds.Width / 2, 1), _window)!.Value;
+            var past = track.TranslatePoint(new Point(track.Bounds.Width + 40, 1), _window)!.Value;
+            track.RaiseEvent(new PointerPressedEventArgs(
+                track, pointer, _window, middle, 0,
+                new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
+                KeyModifiers.None));
+            track.RaiseEvent(new PointerEventArgs(
+                InputElement.PointerMovedEvent, track, pointer, _window, past, 0,
+                new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other),
+                KeyModifiers.None));
+            track.RaiseEvent(new PointerEventArgs(
+                InputElement.PointerMovedEvent, track, pointer, _window, past, 0,
+                new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other),
+                KeyModifiers.None));
+            track.RaiseEvent(new PointerReleasedEventArgs(
+                track, pointer, _window, past, 0,
+                new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased),
+                KeyModifiers.None, MouseButton.Left));
+            _inspector.Refresh(timer, null);
+
+            Assert.Equal(0, timer.CurrentIteration);
+            Assert.Equal(1, timer.IterationProgress);
+        }
+    }
+
+    [AvaloniaFact]
     public void ZeroWidthScrubTrackDoesNotSeekNaN()
     {
         var animation = Animate(new() { ["Opacity"] = 0, Duration = 1000, Delay = 50 }).Pause();

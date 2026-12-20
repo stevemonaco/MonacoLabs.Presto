@@ -21,7 +21,7 @@ public partial class SwipeDeckPage : ShowcasePage
     private const double MaxLean = 8;
     private const double Depth = 800;
     private const double DismissAt = 110;
-    private const double FlingVelocity = .5;
+    private const double FlingVelocity = 1;
     private const double StampAt = 120;
     private const double ExitDistance = 640;
     private const double ExitDuration = 380;

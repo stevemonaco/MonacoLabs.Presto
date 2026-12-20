@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.LogicalTree;
@@ -110,6 +111,28 @@ public sealed class PhoneLayoutTests
         TestFrames.Tick();
 
         Assert.True(header.TranslatePoint(new Point(0, header.Bounds.Height), scroller)!.Value.Y < 0);
+    }, width: 360, height: 740);
+
+    [AvaloniaFact]
+    public void OnlyKeyboardFocusScrollsThePageSoFocusRestoredOnReactivationKeepsTheScroll() => With((window, gallery, _) =>
+    {
+        TestFrames.Install();
+        Open(window, gallery, "Springs");
+        var scroller = Named<ScrollViewer>(window, "PageScroller");
+        var page = (Visual)Named<TransitioningContentControl>(window, "PageHost").Content!;
+        var buttons = page.GetVisualDescendants().OfType<Button>()
+            .Where(button => button is { IsEffectivelyVisible: true, Focusable: true, TemplatedParent: null }).ToList();
+        var (first, last) = (buttons[0], buttons[^1]);
+        Assert.True(last.TranslatePoint(default, scroller)!.Value.Y > scroller.Viewport.Height);
+
+        last.Focus(NavigationMethod.Unspecified);
+        TestFrames.Tick();
+        Assert.Equal(0, scroller.Offset.Y);
+
+        first.Focus(NavigationMethod.Pointer);
+        last.Focus(NavigationMethod.Tab);
+        TestFrames.Tick();
+        Assert.True(scroller.Offset.Y > 0);
     }, width: 360, height: 740);
 
     [AvaloniaFact]

@@ -22,6 +22,7 @@ internal sealed class ItemChanges
     private static readonly ConditionalWeakTable<ItemsControl, ItemChanges> s_lists = new();
 
     private readonly ItemsControl _owner;
+    private readonly HashSet<object> _inView = [];
     private bool _watching;
     private bool _clearing;
     private Vector _offset;
@@ -65,6 +66,9 @@ internal sealed class ItemChanges
     /// <summary>Whether a change above the first visible row is being scrolled back out of view, from the change until the layout pass that realizes it has finished or the reader scrolls.</summary>
     public bool Anchoring => _anchor is not null;
 
+    /// <summary>Whether <paramref name="item"/> was seen in the viewport when the change being anchored came, so its row shows at rest.</summary>
+    public bool KeptInView(object item) => Anchoring && _inView.Contains(item) && Seen.Contains(item);
+
     private ScrollViewer? Scroller => _owner.ItemsPanelRoot?.FindAncestorOfType<ScrollViewer>();
 
     public static ItemChanges For(ItemsControl owner) => s_lists.GetValue(owner, static list => new ItemChanges(list));
@@ -107,7 +111,7 @@ internal sealed class ItemChanges
         if (_anchor is { } anchor && !_correcting)
         {
             // Any other scroll is the reader's, and correcting it would take it back.
-            if (Scroller?.Offset != _anchorOffset) _anchor = null;
+            if (Scroller?.Offset != _anchorOffset) EndAnchor();
             // The panel can re-estimate its start again after the first correction, so a second one is allowed.
             else if (_corrections < 2) corrected = Correct(anchor);
         }
@@ -149,10 +153,13 @@ internal sealed class ItemChanges
         var first = int.MaxValue;
         Control? anchor = null;
         var at = default(Point);
+        _inView.Clear();
         foreach (var container in _owner.GetRealizedContainers())
         {
             var index = _owner.IndexFromContainer(container);
-            if (index < 0 || index >= first || !container.IsVisible || LayoutTransition.MeasureOnScreen(container) is not { } slot || !viewport.Contains(slot.Position)) continue;
+            if (index < 0 || !container.IsVisible || LayoutTransition.MeasureOnScreen(container) is not { } slot) continue;
+            if (slot.Intersects(viewport) && container.DataContext is { } item && Seen.Contains(item)) _inView.Add(item);
+            if (index >= first || !viewport.Contains(slot.Position)) continue;
             (first, anchor, at) = (index, container, slot.Position);
         }
 
@@ -162,11 +169,21 @@ internal sealed class ItemChanges
             NotifyCollectionChangedAction.Move => Math.Min(e.OldStartingIndex, e.NewStartingIndex),
             _ => e.OldStartingIndex,
         };
-        if (anchor?.DataContext is null || start > first || (start == first && e.Action != NotifyCollectionChangedAction.Add)) return;
+        if (anchor?.DataContext is null || start > first || (start == first && e.Action != NotifyCollectionChangedAction.Add))
+        {
+            _inView.Clear();
+            return;
+        }
         _anchor = anchor.DataContext;
         _anchorAt = at;
         _anchorOffset = scroll.Offset;
         _corrections = 0;
+    }
+
+    private void EndAnchor()
+    {
+        _anchor = null;
+        _inView.Clear();
     }
 
     private bool Correct(object anchor)
@@ -215,7 +232,7 @@ internal sealed class ItemChanges
             Removed.Clear();
             Moved.Clear();
             Reset = false;
-            _anchor = null;
+            EndAnchor();
             _clearing = false;
             _watching = true;
         });

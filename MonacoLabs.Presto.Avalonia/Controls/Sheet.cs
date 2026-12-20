@@ -52,6 +52,8 @@ namespace MonacoLabs.Presto.Controls;
 public class Sheet : Control, IGestureMember, IHideExit
 {
     private const double Friction = .35;
+    private const double BounceStiffness = 500;
+    private const double BounceDamping = 38;
 
     /// <summary>The sheet's content, drawn at its edge; it gives the sheet its look.</summary>
     public static readonly StyledProperty<Control?> ContentProperty =
@@ -581,6 +583,8 @@ public class Sheet : Control, IGestureMember, IHideExit
         Animator().Fling(Axis, direction * _releaseVelocity, new Inertia()
         {
             TimeConstant = TimeConstant,
+            BounceStiffness = BounceStiffness,
+            BounceDamping = BounceDamping,
             ModifyTarget = t => direction * t < first || direction * t > last ? t : direction * target,
             Min = Math.Min(direction * first, direction * last),
             Max = Math.Max(direction * first, direction * last),

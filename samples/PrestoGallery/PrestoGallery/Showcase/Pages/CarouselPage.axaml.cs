@@ -57,17 +57,19 @@ public partial class CarouselPage : ShowcasePage
         };
         var text = new StackPanel
         {
+            Classes = { "copy" },
             Spacing = 10,
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
                 new TextBlock { Classes = { "eyebrow", "showcase" }, Text = $"0{index + 1} / 0{Slides.Length}" },
-                new TextBlock { Text = title, FontSize = 40, FontWeight = FontWeight.SemiBold, Foreground = Palette.Ink },
+                new TextBlock { Classes = { "headline" }, Text = title, FontWeight = FontWeight.SemiBold, Foreground = Palette.Ink },
                 new TextBlock { Text = blurb, FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = Palette.InkDim },
             },
         };
         var art = new Border
         {
+            Classes = { "art" },
             [Grid.ColumnProperty] = 1,
             Width = 220,
             Height = 160,
@@ -94,7 +96,7 @@ public partial class CarouselPage : ShowcasePage
             Children =
             {
                 background,
-                new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Margin = new Thickness(96, 0), Children = { text, art } },
+                new Grid { Classes = { "slide" }, ColumnDefinitions = new ColumnDefinitions("*,*"), Children = { text, art } },
             },
         };
         #region snippet CarouselParallax

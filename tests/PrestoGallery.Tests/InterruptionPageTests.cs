@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -96,6 +97,34 @@ public sealed class InterruptionPageTests
     }
 
     [AvaloniaFact]
+    public void AClickRingsItsTargetInEveryPaneUntilTheMoveEndsAndResetClearsTheRings()
+    {
+        var page = new InterruptionPage();
+        var window = SceneHarness.Show(page, Width, Height);
+        var relative = new Point(0.3, 0.6);
+
+        ClickAt(window, page, Composition.Replace, relative);
+        TestFrames.Tick();
+        foreach (var mode in Modes)
+        {
+            var ring = Assert.Single(Rings(page, mode));
+            var (target, center) = (Mirrored(page, mode, relative), new Rect(Canvas.GetLeft(ring), Canvas.GetTop(ring), ring.Width, ring.Height).Center);
+            Assert.Equal(target.X, center.X, 6);
+            Assert.Equal(target.Y, center.Y, 6);
+        }
+        TestFrames.Tick(RetargetFrames);
+        foreach (var mode in Modes) Assert.Empty(Rings(page, mode));
+
+        page.Burst();
+        TestFrames.Tick(BurstFrames);
+        Assert.Equal(5, Rings(page, Composition.Overlap).Count());
+        SceneHarness.Click(window, page.GetControl<Button>("ResetPucks"));
+        TestFrames.Tick(RetargetFrames);
+        foreach (var mode in Modes) Assert.Empty(Rings(page, mode));
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
     public void ResetTakesEveryCountToZeroAndPutsThePucksBackHome()
     {
         var page = new InterruptionPage();
@@ -155,6 +184,9 @@ public sealed class InterruptionPageTests
     private static Border Puck(InterruptionPage page, Composition mode) => page.GetControl<Border>($"{mode}Puck");
 
     private static Canvas Pane(InterruptionPage page, Composition mode) => page.GetControl<Canvas>($"{mode}Pane");
+
+    private static IEnumerable<Ellipse> Rings(InterruptionPage page, Composition mode) =>
+        Pane(page, mode).Children.OfType<Ellipse>().Where(ellipse => ellipse.Stroke != null);
 
     private static Point Mirrored(InterruptionPage page, Composition mode, Point relative)
     {

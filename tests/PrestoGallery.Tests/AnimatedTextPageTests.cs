@@ -36,6 +36,29 @@ public sealed class AnimatedTextPageTests
         SceneHarness.Close(window);
     }
 
+    [AvaloniaTheory]
+    [InlineData("GlyphWave")]
+    [InlineData("SplitWave")]
+    public void TheWaveGoesOnOverThePiecesAResizeMakes(string button)
+    {
+        var page = new AnimatedTextPage();
+        var window = SceneHarness.Show(page, 1100, 1000);
+        page.GetControl<ToggleSwitch>("RenderThread").IsChecked = false;
+        SceneHarness.Click(window, page.GetControl<Button>(button));
+        var played = page.Playing!.UIThread!;
+        TestFrames.Tick(70);
+        var reached = played.CurrentTime;
+
+        window.Width = 900;
+        TestFrames.Tick(20);
+
+        var playing = page.Playing!.UIThread!;
+        Assert.NotSame(played, playing);
+        Assert.True(playing.CurrentTime > reached, $"started again at {playing.CurrentTime} ms after {reached} ms");
+        Assert.Contains(playing.Targets, piece => Y(piece) != 0);
+        SceneHarness.Close(window);
+    }
+
     [AvaloniaFact]
     public void TheWavePlaysOnTheRenderThreadUntilTheSwitchMovesIt()
     {

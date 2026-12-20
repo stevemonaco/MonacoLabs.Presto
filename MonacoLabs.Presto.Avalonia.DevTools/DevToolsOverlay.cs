@@ -16,6 +16,8 @@ namespace MonacoLabs.Presto.DevTools;
 internal sealed class DevToolsOverlay : Panel
 {
     private const double MinDockHeight = 80;
+    private const double NarrowWidth = 600;
+    private const double InspectorWidth = 560;
 
     private readonly Action _detached;
     private readonly Border _dock;
@@ -72,7 +74,7 @@ internal sealed class DevToolsOverlay : Panel
         {
             if (ReferenceEquals(e.Pointer.Captured, _grip)) e.Pointer.Capture(null);
         };
-        Inspector.Width = 560;
+        Inspector.Width = InspectorWidth;
         List.ClipToBounds = true;
         DockPanel.SetDock(Inspector, Dock.Right);
         var springs = new ScrollViewer { MaxHeight = 110, Content = Springs };
@@ -164,6 +166,9 @@ internal sealed class DevToolsOverlay : Panel
     {
         Width = _layer!.Bounds.Width;
         Height = _layer.Bounds.Height;
+        var narrow = Width < NarrowWidth;
+        Transport.Narrow = narrow;
+        Inspector.Width = narrow ? Math.Floor(Width / 2) : InspectorWidth;
     }
 
     private static ResourceDictionary Palette(string background, string border) => new()

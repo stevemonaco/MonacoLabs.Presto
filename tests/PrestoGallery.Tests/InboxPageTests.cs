@@ -357,7 +357,7 @@ public sealed class InboxPageTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void AMouseDragSidewaysFromAnAvatarCarriesItNotTheRowAndAMissOrEscapeSpringsItHome(bool escape)
+    public void AMouseDragSidewaysFromAnAvatarCarriesItNotTheRowAndAMissFadesItWhereItIsAndEscapeSpringsItHome(bool escape)
     {
         var (window, page, inbox) = Show(Wide);
         var (message, count) = (inbox.Messages[2], inbox.Messages.Count);
@@ -378,10 +378,16 @@ public sealed class InboxPageTests
         if (escape) window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         window.MouseUp(grab + new Vector(400, 0), MouseButton.Left);
         TestFrames.Tick(6);
-        Assert.InRange(SceneHarness.At(carried), 1, 399);
+        if (escape) Assert.InRange(SceneHarness.At(carried), 1, 399);
+        else
+        {
+            Assert.Equal(grab + new Vector(400, 0), SceneHarness.Center(carried, window));
+            Assert.InRange(carried.Opacity, 0, .99);
+        }
         TestFrames.Tick(120);
 
         Assert.False(carried.IsVisible);
+        Assert.Equal(1, carried.Opacity);
         Assert.Equal(0, SceneHarness.At(carried));
         Assert.Equal(count, inbox.Messages.Count);
         Assert.Empty(inbox.Picked);

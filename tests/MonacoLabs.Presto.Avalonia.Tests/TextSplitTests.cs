@@ -1029,6 +1029,38 @@ public sealed class TextSplitTests : BridgeTestBase
         Assert.True(animation.Canceled);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARemovedEffectIsUndoneAndNotRunAgain(bool returnsTimer)
+    {
+        var block = ShowText();
+        var runs = 0;
+        var undone = false;
+        Animation? animation = null;
+        Func<TextSplitter, Action?> action = _ =>
+        {
+            runs++;
+            return () => undone = true;
+        };
+        Func<TextSplitter, Timer> timer = s =>
+        {
+            runs++;
+            return animation = Presto.Animate(s.Chars, new AnimationParams { ["Opacity"] = 0, Duration = 200 });
+        };
+        var split = PrestoAvalonia.SplitText(block, new() { Chars = new() });
+        if (returnsTimer) split.AddEffect(timer); else split.AddEffect(action);
+        Frames.Advance(100, 16);
+
+        if (returnsTimer) split.RemoveEffect(timer); else split.RemoveEffect(action);
+
+        Assert.Equal(!returnsTimer, undone);
+        Assert.Equal(returnsTimer, animation?.Canceled == true);
+        Assert.All(split.Chars, piece => Assert.Equal(1, piece.Opacity));
+        split.Refresh();
+        Assert.Equal(1, runs);
+    }
+
     [AvaloniaFact]
     public void RevertRestoresTheOriginalTextBlock()
     {
