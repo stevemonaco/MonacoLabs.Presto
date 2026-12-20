@@ -29,6 +29,8 @@ tests:
   - ScopePruningTests
   - PresenceExitBatchTests
   - ItemTransferTests
+  - PresenceExitOnHideTests
+  - PopoverContentExitTests
 upstream: []
 depends:
   - BRIDGE-PRESENCE
@@ -64,8 +66,8 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
   - Tests: `PresencePageTransitionTests.APageRootsExitLeavesNoGhostUnderAPrestoTransition`, `PresencePageTransitionTests.ANavigationPageRootNeitherEntersNorLeavesAGhost`, `PresencePageTransitionTests.ATabPageNeitherEntersNorLeavesAGhost`, `PresencePageTransitionTests.ACarouselPageNeitherEntersNorLeavesAGhost`
 - **BRIDGE-PRESENCE-EXIT-005** — When the attachment point is not effectively visible or any of its ancestors has opacity 0, the departure shall play nothing; a partial opacity still ghosts.
   - Tests: `PresencePageTransitionTests.AnElementLeavingAParentThatIsNotOnScreenLeavesNoGhost`, `PresencePageTransitionTests.AnElementLeavingAVisibleLoadedParentStillLeavesAGhost`, `PresencePageTransitionTests.APageRootsExitLeavesNoGhostAfterACrossFade`
-- **BRIDGE-PRESENCE-EXIT-006** — When the element or any visual up to the removed root has opacity 0 (such as content still held by a `Wait`), the departure shall play nothing.
-  - Tests: `PresenceModeTests.AThirdContentWaitsForTheFirstExitAndTheHeldSecondLeavesNoGhost`
+- **BRIDGE-PRESENCE-EXIT-006** — When the element or any visual up to the removed root has opacity 0 (such as content still held by a `Wait`), or a visual between the two is hidden (such as a host removed mid-hide), or the removed root is the presenter of a popup whose `ExitOnHide` is found (BRIDGE-POPOVER-038), the departure shall play nothing.
+  - Tests: `PresenceModeTests.AThirdContentWaitsForTheFirstExitAndTheHeldSecondLeavesNoGhost`, `PresenceExitOnHideTests.HoweverTheHideEndsNothingIsLeftAndTheEngineIdles`, `PopoverContentExitTests.AToolTipTakesItsContentWithTheGhost`
 - **BRIDGE-PRESENCE-EXIT-007** — When the element is an item container of a watched list, or the content of one, it shall exit only when its item was just removed or the list just reset; a row recycled, moved or transferred by the list shall play nothing.
   - Tests: `PresenceTests.AnItemRemovedFromItsCollectionLeavesAGhost`, `PresenceLifecycleTests.APageRemovedFromATreeViewSectionExits`, `PresenceLifecycleTests.ClearingAListExitsEveryRow`, `PresenceLifecycleTests.ScrollingAVirtualizedListPlaysNothingAndLeavesNoGhosts`, `PresenceLifecycleTests.AVirtualizedListStillEntersAddedItemsAndExitsRemovedOnes`, `ReorderContainerTests.AMovePlaysNeitherTheEnterNorTheExitOfTheMovedRow`, `ItemTransferTests.ARowMovedToAnotherListFliesWithoutExitOrEntranceAndItsArmResumesAfterLanding`, `ItemTransferTests.ListsWithoutASharedGroupDoNotFlyAndExitAndEnter`, `ItemTransferTests.AnAddBeforeItsRemovalDoesNotFlyAndExitsAndEnters`
 - **BRIDGE-PRESENCE-EXIT-046** — When a transfer is confirmed after the leaving row's ghost was created, `Presence` shall dismiss the ghost in the same layout pass, before it is drawn; a transfer that is declined leaves the ghost to play its exit.

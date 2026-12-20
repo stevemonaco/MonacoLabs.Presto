@@ -1185,6 +1185,52 @@ flight there has ended. Content swapped again while held leaves unseen, with no 
 
 `Animate.OnAttached` is the unclassified "while attached" trigger for loops and timers; see [From XAML](#from-xaml).
 
+#### Showing and hiding
+
+An element's own `IsVisible` is a moment too: turned on it plays `Enter`, turned off it plays `Exit`, so a bound
+`IsVisible` animates with no more code. `Presence.HideMode` says how it leaves. `Hold`, the default, keeps the element
+in its slot until its exit has played on the element itself; shown again midway, the exit plays back from where it stands.
+`Ghost` closes the slot at once and plays the exit on a snapshot.
+
+Two switches bring in what is *inside* the element, its host. `Presence.EnterOnShow` replays the entrances of its content
+each time it is shown, and `Presence.ExitOnHide` plays their exits when it is hidden, keeping it visible until the
+last has ended:
+
+```xml
+<StackPanel IsVisible="{Binding IsMenuOpen}"
+            presto:Presence.EnterOnShow="True" presto:Presence.ExitOnHide="True">
+    <Button Content="Rename" presto:Presence.Enter="{presto:Fade Direction=Up, Stagger=30}"
+            presto:Presence.Exit="{presto:Fade Direction=Down, Stagger=20}" />
+    …
+</StackPanel>
+```
+
+The exits play on the elements themselves, as one batch in the order they appear. Its size is known, so from C# a stagger
+can start at the last row:
+
+```csharp
+Presence.SetExit(row, Recipes.FadeOutDown(duration: 120).Delay(Presto.Stagger(20, new() { From = StaggerFrom.Last })));
+```
+
+When the host has an `Exit` of its own, `Presence.HideOrder` times it: `AfterChildren` (the default) waits for the
+content, `Together` starts with it, and with `BeforeChildren` the content waits for the host. Shown again before it has
+hidden, the host and its content all play back together from where they stand, and no entrance replays.
+
+Both switches also work in a flyout, a context menu, a `Popup`, a `Modal` and a `Sheet`. Set them, with `HideOrder`, on
+the root of your own content, since the presenter around it belongs to the theme; a menu has no such root, so style its
+`MenuFlyoutPresenter` or `ContextMenu`. The surface's own close, such as `Popover.Close` or the sheet's glide, is then
+the host's exit. A `Modal` and a `Sheet` replay entrances with no switch.
+
+```xml
+<Flyout presto:Popover.Close="{presto:Popover}">
+    <StackPanel presto:Presence.EnterOnShow="True" presto:Presence.ExitOnHide="True">…</StackPanel>
+</Flyout>
+```
+
+Where the surface cannot stay open, its content leaves with it in one piece: a tooltip, a `Popup` closed by light dismiss
+(one closed through `IsOpen` waits) and a host with `HideMode="Ghost"`. Under [reduced motion](#reduced-motion) a host
+hidden through `IsVisible` plays each exit's reduced form, while popups, a modal's content and sheets close at once.
+
 ### State motion
 
 `Motion` gives an element states. While a state's condition holds, the properties its builder names go to its values;

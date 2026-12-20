@@ -6,6 +6,7 @@ namespaces:
   - MonacoLabs.Presto
 sources:
   - MonacoLabs.Presto.Avalonia/Presence.cs
+  - MonacoLabs.Presto.Avalonia/HideBatch.cs
   - MonacoLabs.Presto.Avalonia/PresenceMode.cs
   - MonacoLabs.Presto.Avalonia/PresenceHideMode.cs
   - MonacoLabs.Presto.Avalonia/PresenceMoment.cs
@@ -22,6 +23,7 @@ tests:
   - PresenceModeTests
   - PresenceVisibilityTests
   - PresenceEnterOnShowTests
+  - PresenceExitOnHideTests
   - PresencePageTransitionTests
   - PresenceTextExitTests
   - WhenDetachedTests
@@ -54,16 +56,16 @@ depends:
 
 ## Purpose
 
-`Presence` is the bridge's lifecycle layer: attached `AnimationBuilder`s that play when an element appears with its view (`Initial`), arrives on its own into a loaded view (`Enter`), either (`Arrive`), is scrolled into view (`Reveal`, BRIDGE-REVEAL) or leaves on its own (`Exit`, played on a ghost, BRIDGE-PRESENCE-EXIT). One tracker per element classifies every arrival and departure by one rule, so the moments never disagree. This spec covers the classification, arrivals and their batches, the element's own `IsVisible` flips (`HideMode`, `EnterOnShow`), `Mode` (`Sync`/`Wait`) and the interplay with Presto page transitions. `Animate.OnAttached` (BRIDGE-ATTACH) is the unclassified trigger beside it.
+`Presence` is the bridge's lifecycle layer: attached `AnimationBuilder`s that play when an element appears with its view (`Initial`), arrives on its own into a loaded view (`Enter`), either (`Arrive`), is scrolled into view (`Reveal`, BRIDGE-REVEAL) or leaves on its own (`Exit`, played on a ghost, BRIDGE-PRESENCE-EXIT). One tracker per element classifies every arrival and departure by one rule, so the moments never disagree. This spec covers the classification, arrivals and their batches, the element's own `IsVisible` flips (`HideMode`) and what they play inside it (`EnterOnShow`, `ExitOnHide` with `HideOrder`), `Mode` (`Sync`/`Wait`) and the interplay with Presto page transitions. `Animate.OnAttached` (BRIDGE-ATTACH) is the unclassified trigger beside it.
 
 ## Requirements
 
 ### Tracking
 
-- **BRIDGE-PRESENCE-001** — When any of `Initial`, `Enter`, `Arrive`, `Reveal` or `Exit` is set non-null or `EnterOnShow` is set true on a control, `Presence` shall start tracking the control's attaches, detaches and `IsVisible` changes.
-  - Tests: `PresenceLifecycleTests.InitialPlaysOnlyWithTheViewAndEnterOnlyOnItsOwn`
-- **BRIDGE-PRESENCE-002** — When every lifecycle builder is cleared and `EnterOnShow` is false, `Presence` shall stop tracking and revert the running arrival and any held hide.
-  - Tests: `PresenceLifecycleTests.ClearingEveryLifecycleBuilderRevertsTheArrival`, `PresenceVisibilityTests.ClearingTheBuildersMidHoldReleasesTheHold`
+- **BRIDGE-PRESENCE-001** — When any of `Initial`, `Enter`, `Arrive`, `Reveal` or `Exit` is set non-null or `EnterOnShow` or `ExitOnHide` is set true on a control, `Presence` shall start tracking the control's attaches, detaches and `IsVisible` changes.
+  - Tests: `PresenceLifecycleTests.InitialPlaysOnlyWithTheViewAndEnterOnlyOnItsOwn`, `PresenceExitOnHideTests.HidingTheHostPlaysItsContentsExitsInPlaceInTreeOrderAndThenHidesIt`
+- **BRIDGE-PRESENCE-002** — When every lifecycle builder is cleared and `EnterOnShow` and `ExitOnHide` are false, `Presence` shall stop tracking and revert the running arrival and any held hide.
+  - Tests: `PresenceLifecycleTests.ClearingEveryLifecycleBuilderRevertsTheArrival`, `PresenceVisibilityTests.ClearingTheBuildersMidHoldReleasesTheHold`, `PresenceExitOnHideTests.HoweverTheHideEndsNothingIsLeftAndTheEngineIdles`
 - **BRIDGE-PRESENCE-003** (inherited) — Setting a builder on a control that is already attached, with no arrival running, shall play nothing until the control's next arrival or show.
   - Tests: `PresenceLifecycleTests.ABuilderSetOnAnAttachedElementPlaysNothingUntilItsNextArrival`
 - **BRIDGE-PRESENCE-057** — When `Initial`, `Enter`, `Arrive` or `Reveal` is changed or cleared while another lifecycle builder stays set and an arrival is running, `Presence` shall revert the arrival and play its moment's builder from the builders now set (BRIDGE-PRESENCE-014), or nothing when that moment has none left.
@@ -132,8 +134,8 @@ depends:
 
 ### Batches and order staggers
 
-- **BRIDGE-PRESENCE-020** — Arrivals under the same nearest ancestor `Panel` (else the top level) in one layout pass shall form a batch, and each arrival's animation shall resolve function values and `Presto.Stagger` with its arrival index and the arrivals so far as its targets.
-  - Tests: `PresenceLifecycleTests.ItemsAddedInOnePassStaggerByArrivalOrder`, `PresenceLifecycleTests.AListStaggersInWithTheViewItLoadsWith`
+- **BRIDGE-PRESENCE-020** — Arrivals under the same nearest ancestor `Panel` (else the top level) in one layout pass shall form a batch, and each arrival's animation shall resolve function values and `Presto.Stagger` with its arrival index and the arrivals so far as its targets. An element that attaches again in the same pass shall keep its index.
+  - Tests: `PresenceLifecycleTests.ItemsAddedInOnePassStaggerByArrivalOrder`, `PresenceLifecycleTests.AListStaggersInWithTheViewItLoadsWith`, `PresenceLifecycleTests.ContentAttachedAgainInOnePassKeepsItsPlacesInTheBatch`
 - **BRIDGE-PRESENCE-021** — A batch shall close once the layout pass that formed it has finished, so arrivals in a later pass start a new batch at index 0.
   - Tests: `PresenceLifecycleTests.ArrivalsInALaterLayoutPassStartANewBatch`
 - **BRIDGE-PRESENCE-022** — Because a batch's total is not known while it is still arriving, a stagger shall see the arrivals so far as the total, so staggers run in arrival order.
@@ -174,9 +176,9 @@ depends:
   - Tests: `PresenceVisibilityTests.AnimationPriorityVisibilityHoldsPlayNothing`
 - **BRIDGE-PRESENCE-034** — When an attached element is shown, `Presence` shall play `Initial ?? Arrive` while its view is still loading and `Enter ?? Arrive` otherwise, after reverting its previous arrival.
   - Tests: `PresenceVisibilityTests.HiddenAtLoadAndShownLaterEnters`
-- **BRIDGE-PRESENCE-035** — When an attached element is hidden and has an `Exit`, is loaded, has a non-zero own opacity (a compositor animation's, while one drives it) and its parent chain is effectively visible with no ancestor at opacity 0, `Presence` shall play the exit as `HideMode` says; otherwise it shall hide at once with no exit.
+- **BRIDGE-PRESENCE-035** — When an attached element is hidden and has an `Exit`, or `ExitOnHide` with an exit to play inside (BRIDGE-PRESENCE-074), is loaded, has a non-zero own opacity (a compositor animation's, while one drives it) and its parent chain is effectively visible with no ancestor at opacity 0, `Presence` shall play the exit as `HideMode` says; otherwise it shall hide at once with no exit.
   - Tests: `PresenceVisibilityTests.AnElementNotDrawnHidesAtOnceWithoutItsExit`, `PresenceVisibilityTests.AnElementWithoutBuildersHidesAtOnce`, `PresenceThreadTests.AnElementItsArrivalStillDrawsAtOpacityZeroHidesAtOnce`
-- **BRIDGE-PRESENCE-036** — Under `HideMode.Hold` (the default), the hide shall hold `IsVisible` true at `Animation` priority while the exit plays on the live element in its layout slot, and when the exit ends shall release the hold and revert the exit in one commit, so the element hides at its base values and no frame shows it at rest.
+- **BRIDGE-PRESENCE-036** — Under `HideMode.Hold` (the default), the hide shall hold `IsVisible` true at `Animation` priority while the exit plays on the live element in its layout slot, and when the exit ends (with `ExitOnHide`, when the whole batch has, BRIDGE-PRESENCE-072) shall release the hold and revert the exit in one commit, so the element hides at its base values and no frame shows it at rest.
   - Tests: `PresenceVisibilityTests.ABoundHidePlaysTheExitOnTheLiveElementInItsSlotAndThenHides`, `PresenceThreadTests.NoFrameShowsTheElementAtRestWhenItsHeldExitEnds`, `VisibilityPageTests.TheBoundToggleHidesTheCardOnlyOnceItsExitHasPlayed`
 - **BRIDGE-PRESENCE-037** — When a held exit ends, layout shall close the slot, which `Animate.ItemLayout` or `Animate.ContentSize` can ease (BRIDGE-DECLLAYOUT).
   - Tests: `PresenceVisibilityTests.ItemLayoutClosesTheSlotOnceTheHeldExitEnds`
@@ -215,10 +217,47 @@ depends:
   - Tests: `PresenceEnterOnShowTests.TheHostsOwnEntrancePlaysApartFromTheBatchInTheSameFrame`
 - **BRIDGE-PRESENCE-050** (inherited) — When the host is no longer effectively visible by the pass that would replay, or a descendant is mid held hide, that replay shall be skipped.
   - Tests: `PresenceEnterOnShowTests.AHostHiddenAgainBeforeTheReplayingPassReplaysNothing`, `PresenceEnterOnShowTests.ADescendantMidHeldHideIsLeftOutOfTheReplay`
-- **BRIDGE-PRESENCE-051** — Hiding an `EnterOnShow` host shall play only the host's own `Exit`, nothing on its descendants.
+- **BRIDGE-PRESENCE-051** — When `ExitOnHide` is false, hiding a host shall play only the host's own `Exit`, nothing on its descendants.
   - Tests: `PresenceEnterOnShowTests.HidingTheHostPlaysOnlyItsOwnExit`
 - **BRIDGE-PRESENCE-052** — Under `ReduceAll` the replayed descendants shall land at once.
   - Tests: `PresenceEnterOnShowTests.UnderReduceAllRevealedChildrenLandAtOnce`
+
+### ExitOnHide
+
+- **BRIDGE-PRESENCE-072** — When a host with `ExitOnHide` true that is drawn (BRIDGE-PRESENCE-035) is hidden, `Presence` shall play the `Exit` of its effectively visible descendants on the live elements, as one batch in visual-tree order whose members are the targets function values and `Presto.Stagger` resolve against, and shall hold the host visible until they and its own exit have ended; then the host shall hide with everything at its base values and no frame shown at rest.
+  - Tests: `PresenceExitOnHideTests.HidingTheHostPlaysItsContentsExitsInPlaceInTreeOrderAndThenHidesIt`, `PresenceExitOnHideTests.AStaggerFromTheLastRowLeavesInReverse`
+- **BRIDGE-PRESENCE-073** — The host's own `Exit` shall start when the last content exit has ended under `HideOrder` `AfterChildren`, with the content under `Together`, and before it under `BeforeChildren`, where the content starts when the host's exit has ended.
+  - Tests: `PresenceExitOnHideTests.TheHideOrderTimesTheHostsOwnExitAgainstItsContent`
+- **BRIDGE-PRESENCE-074** — A host with no `Exit` of its own shall be held for its content alone, and one with neither an `Exit` nor one to play inside shall hide at once.
+  - Tests: `PresenceExitOnHideTests.HidingTheHostPlaysItsContentsExitsInPlaceInTreeOrderAndThenHidesIt`, `PresenceExitOnHideTests.AHostWithNothingToPlayHidesAtOnce`
+- **BRIDGE-PRESENCE-075** — The batch shall leave out a descendant whose own `IsVisible` is false and one at own opacity 0, each with its subtree, and one mid held hide of its own shall keep that hide.
+  - Tests: `PresenceExitOnHideTests.AHiddenChildIsSkippedWithItsSubtreeAndOneHidingItselfKeepsItsOwnHide`, `PresenceExitOnHideTests.AHostWithNothingToPlayHidesAtOnce`
+- **BRIDGE-PRESENCE-076** — While the batch plays forward, an entrance that has left its element at opacity 0 so far shall stay there; when the host is shown again it shall go on, and when the host has hidden it shall be reverted.
+  - Tests: `PresenceExitOnHideTests.AChildMidEntranceLeavesFromWhereItIsDrawnAndOneNotYetSeenStaysUnseen`, `PresenceExitOnHideTests.AnEntranceAHideHeldBackGoesOnWhenTheHostIsShownAgain`
+- **BRIDGE-PRESENCE-077** — A nested `ExitOnHide` host hidden in the same dispatcher turn shall leave in the outer host's batch, whichever was hidden first, and stay visible until that batch ends; one that is not itself hidden shall be walked through like any element.
+  - Tests: `PresenceExitOnHideTests.ANestedHostHiddenInTheSamePassLeavesWithTheOuterOne`, `PresenceExitOnHideTests.AHiddenChildIsSkippedWithItsSubtreeAndOneHidingItselfKeepsItsOwnHide`
+- **BRIDGE-PRESENCE-078** — The batch shall start in one `DispatcherPriority.Send` job, before the next layout pass and render, and a host shown again before that job shall drop its hold and play nothing.
+  - Tests: `PresenceExitOnHideTests.AHostShownAgainInTheSameTurnDropsItsHold`, `PresenceExitOnHideTests.HidingTheHostPlaysItsContentsExitsInPlaceInTreeOrderAndThenHidesIt`
+- **BRIDGE-PRESENCE-079** — When the host is shown again before the batch ends, `Presence` shall release its hold and play back every exit that has begun from where it stands, completed ones included, all together and instead of any entrance; an exit still inside its delay shall be reverted at once.
+  - Tests: `PresenceExitOnHideTests.ShownAgainEveryExitPlaysBackTogetherFromWhereItStands`, `PresenceExitOnHideTests.ShownAgainExitsStillInsideTheirDelayAreRevertedAtOnce`
+- **BRIDGE-PRESENCE-080** — When the host is hidden again while they play back, the exits shall play forward from where they stand, and an exit that had not started, was reverted inside its delay or was fully wound back shall start anew, in the order `HideOrder` gives.
+  - Tests: `PresenceExitOnHideTests.HiddenAgainTheExitsPlayForwardAndTheHostsOwnStartsInItsOrder`, `PresenceExitOnHideTests.HiddenAgainInTheHostsPhaseEveryExitPlaysForwardFromWhereItStands`, `PresenceExitOnHideTests.AnExitFullyWoundBackStartsAnewWhenTheHostIsHiddenAgain`
+- **BRIDGE-PRESENCE-081** — When the host has hidden, detaches or has its builders cleared, or the scope it was hidden under reverts, every content exit and the arrivals of their elements shall be reverted and the base watcher shall stop, so the next show starts clean and the engine can idle.
+  - Tests: `PresenceExitOnHideTests.HoweverTheHideEndsNothingIsLeftAndTheEngineIdles`, `PresenceExitOnHideTests.AChildMidEntranceLeavesFromWhereItIsDrawnAndOneNotYetSeenStaysUnseen`
+- **BRIDGE-PRESENCE-082** — A content exit shall do to its element what a held exit does: start where a running arrival has it drawn (BRIDGE-PRESENCE-064), borrow its `Motion` states while it plays on the UI thread (BRIDGE-PRESENCE-071) and play on the pieces of a split `TextBlock` (BRIDGE-PRESENCE-043).
+  - Tests: `PresenceExitOnHideTests.AChildMidEntranceLeavesFromWhereItIsDrawnAndOneNotYetSeenStaysUnseen`, `PresenceExitOnHideTests.AStateThatHoldsIsBackOnItsThreadOnceTheHostHasHidden`, `PresenceExitOnHideTests.ASplitBlockLeavesOnItsPieces`
+- **BRIDGE-PRESENCE-083** — An element added to the host mid-batch shall not join it, and one removed while the batch plays forward, or whose builders are cleared, shall leave it with its exit reverted and no ghost, and the batch shall end with the others.
+  - Tests: `PresenceExitOnHideTests.AChildAddedMidBatchDoesNotJoinAndOnesRemovedLeaveItWithNoGhost`, `PresenceExitOnHideTests.HoweverTheHideEndsNothingIsLeftAndTheEngineIdles`
+- **BRIDGE-PRESENCE-084** — A descendant with an `Exit` or `ExitOnHide` hidden itself while the batch plays forward shall stay visible until the batch ends or the host is shown again.
+  - Tests: `PresenceExitOnHideTests.ARowHiddenMidBatchStaysUntilTheHostHidesAndIsTrackedAfterwards`, `PresenceExitOnHideTests.ANestedHostHiddenInTheSamePassLeavesWithTheOuterOne`
+- **BRIDGE-PRESENCE-085** — Content exits shall play on the thread `PrestoAvalonia.Thread` asks for on the host, each an animation of its own with the origin `"Presence"`, sharing compiled tracks (BRIDGE-THREAD-079).
+  - Tests: `PresenceExitOnHideTests.HidingTheHostPlaysItsContentsExitsInPlaceInTreeOrderAndThenHidesIt`, `PresenceThreadTests.ABatchOfFortyRowsCompilesOnce`
+- **BRIDGE-PRESENCE-086** — When creating any exit of the batch throws, those started shall be reverted and the host shall hide with no visibility hold and no base watcher left.
+  - Tests: `PresenceExitOnHideTests.AStrictThreadThatThrowsRevertsTheBatchAndHidesTheHost`
+- **BRIDGE-PRESENCE-087** — Under `ReducedMotion` each exit of the batch shall play its reduced form; under `ReduceAll` the batch shall start in the call that hides the host, so a host whose exits it makes instant hides in the same call.
+  - Tests: `PresenceExitOnHideTests.UnderReducedMotionEachExitPlaysItsReducedForm`, `PresenceExitOnHideTests.UnderReduceAllTheHostHidesInTheSameCall`
+- **BRIDGE-PRESENCE-088** — Under `HideMode.Ghost`, and when the host leaves the visual tree, `ExitOnHide` shall play nothing inside the host.
+  - Tests: `PresenceExitOnHideTests.AGhostHideTakesTheContentWithThePicture`, `PresenceExitOnHideTests.AHostRemovedFromTheTreePlaysNothingInside`
 
 ### Diagnostics and samples
 
@@ -229,10 +268,13 @@ depends:
 
 - **BRIDGE-PRESENCE-054** (inherited) — When no ancestor sets `Mode`, the element shall behave as under `Sync`; `Mode`'s default value is `Sync`.
   - Tests: `PresenceModeTests.WithoutAModeHostTheEnterPlaysWhileTheGhostExits`
+- **BRIDGE-PRESENCE-089** — `ExitOnHide` shall default to false and `HideOrder` to `AfterChildren`.
+  - Tests: `PresenceExitOnHideTests.ExitOnHideIsOffAndTheHostWaitsForItsContentByDefault`
 
 ## Invariants
 
 - Each tracked element has at most one running arrival and at most one held hide; a new arrival or show reverts the previous arrival first.
+- An element leaves in at most one hide batch, whose members are fixed when it starts and only ever shrink; a hide that is played back and then forward again is still the same batch.
 - An element's hold on `IsVisible` is owned through `VisibilityHold`, which lets several owners hold one visual; the last owner to change its value wins, and the base value shows once all release.
 - Holds at opacity 0 (`Wait`) are at `Animation` priority and are always released, by the wait's end, a detach or a mode change.
 
@@ -246,21 +288,26 @@ depends:
 - A `Motion` state entered while an arrival runs takes the properties it names from where they stand, and the arrival plays on with the others; on the compositor the state takes each composition property whole and brings the channels it does not name to rest (BRIDGE-MOTION-076). The arrival never gets them back: they return to the element's base.
 - A held exit over a state that still holds, once it ends or is played back, leaves the properties both animate, and on the compositor the composition properties both animate, at their base values until the state next changes, on either thread. After a played-back compositor exit over a completed compositor arrival they stay where the state had them (BRIDGE-PRESENCE-068), and compositor states beside an exit on the UI thread are entered again (BRIDGE-PRESENCE-071).
 - A template that creates a builder per item, as a recipe markup extension (`{presto:Lift}`) set directly on an element inside a `DataTemplate` does, gives each member of a batch its own, so none share compiled tracks (BRIDGE-THREAD-079); a builder resource, or a style setter, is one instance for every row. A `WhenReduced` form is built again for each play, so its members share only bare values, not a `from`, keyframes or per-property settings.
-- An element hidden by its parent (not its own `IsVisible`) plays nothing; only `EnterOnShow` on the parent replays it.
+- An element hidden by its parent (not its own `IsVisible`) plays nothing; only `EnterOnShow` on the parent replays its entrance and `ExitOnHide` there plays its exit.
+- A descendant with no `Exit` stays as it is until the host hides; under `AfterChildren` it leaves with the host's own exit.
+- An element whose content exit plays while a descendant of its own is in the batch moves and fades that descendant with it, as nested exits multiply.
+- Under `BeforeChildren` a host whose exit ends at opacity 0 hides its content's exits from view; the order suits a host whose exit leaves it visible, such as a backdrop fading its color.
+- An entrance held at opacity 0 by a `Wait` host that is released mid-batch plays, as it would in a host that is not hiding.
 
 ## Threading and lifetime
 
-- UI thread only. Batches, pending `EnterOnShow` hosts and pending scroll crossings are static, process-wide collections keyed by visual; each is cleared after the pass or frame that filled it, and a pending arrival batch host is also removed synchronously if it detaches before layout runs.
+- UI thread only. Batches, pending `EnterOnShow` and `ExitOnHide` hosts and pending scroll crossings are static, process-wide collections keyed by visual; each is cleared after the pass, turn or frame that filled it, and a pending arrival batch host is also removed synchronously if it detaches before layout runs.
 - The tracker lives in a private attached property and holds the control's events; it is released when every builder is cleared, or on a detach that leaves no builder. UI-thread arrivals and held hides use `WhenDetached.Continue`, and compositor ones carry no lifetime, since their mirror animates a scratch object; `Presence` reverts them itself.
 - Per-list state (`ItemChanges`) is kept in a `ConditionalWeakTable`, so a collected list takes it along.
 
 ## Reduced motion
 
 - Every builder is played through `ToParams()`, which resolves `WhenReduced` and `ReduceAll` (CORE-REDUCED). Under `ReduceAll` exits complete inside their creation: holds and waits end in the same call and ghosts are dismissed at once. A reduced form on split text plays on the unsplit block.
+- An `ExitOnHide` batch plays the same way: each exit in its reduced form, and under `ReduceAll` not deferred to the end of the turn (BRIDGE-PRESENCE-087).
 
 ## Allocation
 
-- Not on the tick path, except a held exit's per-frame base-visibility read, which allocates nothing (`PresenceVisibilityTests.TheBaseWatcherAllocatesNothingPerFrame`); each held hide allocates one timer for it. Each arrival allocates its params, animation and a copy of its batch's targets.
+- Not on the tick path, except a held exit's per-frame base-visibility read, which allocates nothing (`PresenceVisibilityTests.TheBaseWatcherAllocatesNothingPerFrame`, `PresenceExitOnHideTests.OneWatcherServesTheBatchAndAllocatesNothingPerFrame`); each held hide allocates one timer for it, which serves a whole `ExitOnHide` batch. Each arrival allocates its params, animation and a copy of its batch's targets.
 
 ## Provenance
 
@@ -287,10 +334,19 @@ depends:
 - **`HideMode` defaults to `Hold`.** The exit plays on the live element under a `VisibilityHold` taken in the `IsVisible` notification, keeping its slot; `Ghost` (layout collapses at once, the snapshot taken under a momentary hold) is opt-in and the one exception to "an element leaving invisible is never ghosted". Reason: the spike found the live path workable, and a snapshot of an invisible element draws nothing. Rejected: `Ghost` as the default.
 - **Base flips are told from Presto's writes by base value plus priority.** The tracker records `GetBaseValue(IsVisible)`, skips changes at `Animation` priority, acts only when the base differs, and re-reads the base each frame while holding its own exit. Reason: neither test works alone (a hold's release carries the uncovered value's priority, and a hold pushed inside a template-priority flip still reads the old base), and nothing reports a base change under a hold.
 - **The base watcher is an engine timer, one per held hide.** It is created with the hold, outside the caller's scope, and canceled when the hold ends; it runs on while the exit plays backwards. Reason: nothing reports a base change under a hold, so something must poll, and the exit's own `OnUpdate` is silent through its delay and has no compositor counterpart; a second hide has to be noticed during the playback; registered with the caller's scope, a revert would stop it. A UI thread too busy to poll is also too busy to have shown the element again. Rejected: a dispatcher timer like `Popover`'s, which would notice a re-show up to 30 ms late in the middle of a fade.
-- **Ancestor reveal is opt-in `EnterOnShow`.** A shown host replays its effectively visible descendants' `Enter ?? Arrive` as one batch in visual-tree order, laid out; a nested host shown in the same pass joins the outer batch, and hiding plays only the host's `Exit`. Reason: expanding a deep subtree should not replay everything by default, one batch in tree order keeps order staggers working, and joining avoids a double replay.
+- **Ancestor reveal is opt-in `EnterOnShow`.** A shown host replays its effectively visible descendants' `Enter ?? Arrive` as one batch in visual-tree order, laid out; a nested host shown in the same pass joins the outer batch, and hiding plays only the host's `Exit` unless `ExitOnHide` is set. Reason: expanding a deep subtree should not replay everything by default, one batch in tree order keeps order staggers working, and joining avoids a double replay.
+- **Content exits on a hide are opt-in, `ExitOnHide`.** Reason: an `Exit` inside a dialog otherwise means "when this is removed", and playing it on every close would make existing surfaces close slower. Rejected: turning it on with `EnterOnShow`, for the same reason.
+- **The content leaves live, in place, not on ghosts.** Reason: the host is held visible anyway, so its content is still there, and showing it again can play it back as a held hide does (BRIDGE-PRESENCE-039). Each exit is reverted once the host has hidden, so the next show starts clean. Rejected: ghosts of the parts, which could not be played back onto the elements.
+- **The host waits for its content by default, and `HideOrder` is a `MotionOrder`.** Reason: the point is to see the content leave, and a container that goes first hides it; `MotionOrder` already names the three choices. Rejected: the name `ExitOrder`, which BRIDGE-PRESENCE-EXIT rejected for ordering unrelated batches.
+- **Showing the host again plays every exit back together.** The host's exit and every content exit reverse from where they stand, and `EnterOnShow` replays nothing. Reason: restarting the entrances would jump, and a mix of reversing and replaying would not read as one motion.
+- **A hide batch starts at the end of the dispatcher turn.** The holds are taken in the notifications and the batch starts from the job that starts exit batches, which merges a pending host into the outermost one. Reason: one change often hides a host and one inside it, in either order, and the outer one has to find the inner one's content before it has started leaving by itself. The job runs before layout and render, so nothing is late on screen. Under `ReduceAll` there is nothing to merge for, and the host has to hide in the same call.
+- **Content not seen yet stays unseen.** An entrance still at opacity 0, such as that of a row waiting for its stagger, is paused while the host hides. Reason: a menu closed while its rows still ripple in would otherwise bring the last rows in while the first ones leave. Rejected: giving those rows an exit, which holds the host open to play something nobody sees.
+- **An element hidden mid-batch is held with its host.** Reason: a binding that hides a nested host a turn later than the outer one, or only when the host is hidden again, would pop it out mid-exit; its base is read again when the hold ends, since the hold hides changes from notifications.
+- **Leaving the tree is not hiding.** A host removed mid-view, with or without `ExitOnHide`, leaves no ghosts of its parts (BRIDGE-PRESENCE-EXIT-002). Reason: page transitions own that moment.
+- **Surfaces that cannot be held do not run content exits.** A host under `HideMode.Ghost`, a tooltip and a light-dismissed `Popup` closed past its hold are a bitmap by then, and their content leaves with the picture. Reason: nothing is left on screen to play them on.
 - **Shown again mid-exit plays the exit back.** Under `Hold` the held exit reverses from where it stands (hidden again, it plays forward); under `Ghost` the ghost is dismissed and `Enter` plays; a held hide starts no `Wait`. Reason: an entrance with a `from` would snap and a from-less one would land on the mid-exit value, while reversing lands on the exit's start.
 - **No `AutoAlpha` shorthand; `VisibilityHold` stays.** A GSAP-style `AutoAlpha` was built and removed, and the internal owner-keyed hold backs the held hide. Reason: `IsVisible = false` takes the element out of layout, unlike CSS `visibility: hidden`, so a fade ending hidden jumps; `HideMode.Hold` covers the need. Rejected: `AutoAlpha`.
-- **A builder change restarts a running arrival.** Changing or clearing `Initial`, `Enter`, `Arrive` or `Reveal` while the element stays tracked reverts a running arrival and replays its moment from the builders now set; a finished arrival is left alone, and `Exit` or `EnterOnShow` changes restart nothing. Reason: a replaced surface follows its latest input; before, only clearing every builder reverted the arrival, so a cleared or swapped `Enter` kept playing the old one.
+- **A builder change restarts a running arrival.** Changing or clearing `Initial`, `Enter`, `Arrive` or `Reveal` while the element stays tracked reverts a running arrival and replays its moment from the builders now set; a finished arrival is left alone, and `Exit`, `EnterOnShow` or `ExitOnHide` changes restart nothing. Reason: a replaced surface follows its latest input; before, only clearing every builder reverted the arrival, so a cleared or swapped `Enter` kept playing the old one.
 - **Arrivals and exits take `PrestoAvalonia.Thread`.** Held hides are covered here, ghosts by BRIDGE-PRESENCE-EXIT-050. Reason: an entrance stalls while content loads on the UI thread, and an exit while the view replacing it is built. The compositor carries neither `OnUpdate` nor `OnPause`, so a hide tracks the base `IsVisible` through the base watcher and its end through the end callback (BRIDGE-PRESENCE-EXIT). Split text stays on the UI thread in both directions: it has up to hundreds of pieces, and its recipes blur and mask.
 - **A hide that is shown again reverses on its own thread.** `CompositorAnimation.Reverse` recompiles from the mirror, so BRIDGE-PRESENCE-039 reads the same on both threads.
 - **A played-back compositor exit leaves the arrival's end values on the compositor.** The exit took the composition properties, so reverting it writes identity; the arrival's mirror then stands the element where it ended through an instant compositor animation, in the same commit. Reason: a completed arrival rests there. The end values are read from what is drawn as the playback ends, not from the arrival, since a state may have taken properties over from it. Rejected: standing the element's own properties there, as a UI-thread exit needs, since the render transform and the next compositor exit's translation would add up.

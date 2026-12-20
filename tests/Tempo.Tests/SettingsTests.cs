@@ -30,7 +30,7 @@ public sealed class SettingsTests : TempoTestBase
         Assert.Equal(reduced ? 0 : 1, button.RenderTransform?.Value.M12 ?? 0, 3);
 
         Find<Sheet>(window, "SettingsSheet").Flyout!.Hide();
-        TestFrames.Tick(40);
+        TestFrames.Tick(65);
         Assert.DoesNotContain("open", button.Classes);
         Assert.Equal(0, button.RenderTransform?.Value.M12 ?? 0, 3);
         window.Close();
@@ -66,11 +66,42 @@ public sealed class SettingsTests : TempoTestBase
         vm.OpenSettingsCommand.Execute(null);
         TestFrames.Tick();
         var presenter = Assert.Single(window.GetVisualDescendants().OfType<FlyoutPresenter>());
-        var rows = presenter.GetVisualDescendants().OfType<StackPanel>().First(p => p.Classes.Contains("settings")).Children;
+        var rows = SettingsRows(window);
         Assert.Contains("glass", presenter.Classes);
         Assert.All(rows, row => Assert.True(row.Opacity < 1));
         TestFrames.Tick(50);
         Assert.All(rows, row => Assert.Equal(1, row.Opacity));
+        window.Close();
+        await vm.FlushAsync();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheRowsLeaveFromTheLastUpBeforeThePopoverClosesAndReturnAtRest(bool reduced)
+    {
+        var (window, vm) = await ShowAsync(reduced);
+        vm.OpenSettingsCommand.Execute(null);
+        TestFrames.Tick(50);
+        var sheet = Find<Sheet>(window, "SettingsSheet");
+        var presenter = Assert.Single(window.GetVisualDescendants().OfType<FlyoutPresenter>());
+        var rows = SettingsRows(window);
+
+        vm.IsSettingsOpen = false;
+        Assert.Equal(reduced, !sheet.Flyout!.IsOpen);
+        if (!reduced)
+        {
+            TestFrames.Tick(6);
+            Assert.True(rows[^1].Opacity < rows[0].Opacity);
+            Assert.True(rows[^1].RenderTransform!.Value.M32 > 0);
+            TestFrames.Tick(8);
+            Assert.All(rows, row => Assert.Equal(0, row.Opacity));
+            Assert.True(sheet.Flyout.IsOpen);
+            Assert.True(presenter.Opacity > 0);
+            TestFrames.Tick(14);
+        }
+
+        AssertClosed(sheet, rows);
         window.Close();
         await vm.FlushAsync();
     }

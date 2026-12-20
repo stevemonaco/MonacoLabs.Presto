@@ -28,6 +28,7 @@ depends:
   - CORE-REDUCED
   - BRIDGE-FOLLOW
   - BRIDGE-PRESENCE
+  - BRIDGE-POPOVER
   - BRIDGE-TOKENS
   - BRIDGE-RECIPES
   - BRIDGE-GESTURES
@@ -37,7 +38,7 @@ depends:
 
 ## Purpose
 
-`Sheet` is a control that slides its content out from an edge of its host over a scrim and rests on a list of detents. A drag moves it, and a release coasts through inertia to the detent nearest where the fling would carry it. While closed, a strip `EdgeSwipe` DIPs deep along its edge opens it on a swipe in; `Drawer` is the preset with a 20-DIP strip and the `Left` edge, and a style can turn either into the other. Both fill their host (a page's panel or the window's `OverlayLayer`); their drag is their own pointer handling, not a `Draggable`, so an inner `ScrollViewer` can keep a touch scroll. With `Presentation` set to `Anchored`, the same sheet opens its content in an Avalonia `Flyout` at its `Anchor` instead, so one sheet with one `IsOpen` and one `Content` can be a side drawer, a bottom sheet or a popover across an app's breakpoints, switched by a style.
+`Sheet` is a control that slides its content out from an edge of its host over a scrim and rests on a list of detents. A drag moves it, and a release coasts through inertia to the detent nearest where the fling would carry it. While closed, a strip `EdgeSwipe` DIPs deep along its edge opens it on a swipe in; `Drawer` is the preset with a 20-DIP strip and the `Left` edge, and a style can turn either into the other. Both fill their host (a page's panel or the window's `OverlayLayer`); their drag is their own pointer handling, not a `Draggable`, so an inner `ScrollViewer` can keep a touch scroll. With `Presentation` set to `Anchored`, the same sheet opens its content in an Avalonia `Flyout` at its `Anchor` instead, so one sheet with one `IsOpen` and one `Content` can be a side drawer, a bottom sheet or a popover across an app's breakpoints, switched by a style. `Presence.ExitOnHide` on the content makes what is inside it leave before either form closes.
 
 ## Requirements
 
@@ -72,8 +73,8 @@ depends:
   - Tests: `SheetTests.AnOpenSheetWhoseDetentsShrinkLandsOpenOnTheCoercedDetentAtOnce`, `SheetTests.ChangingTheEdgeOrDetentsMidDragDropsTheDragAndALaterDragWorks`
 - **BRIDGE-SHEET-038** — When `IsOpen` is set true on a sheet with no detent past the first, the index shall stay 0 and `IsOpen` shall revert to false, leaving the scrim taking no hits.
   - Tests: `SheetTests.OpeningASheetWithASingleDetentLeavesItClosed`
-- **BRIDGE-SHEET-011** — While the sheet rests at an extent of 0, its panel shall be hidden; when it heads for an extent above 0 or is grabbed, the panel shall show, and it shall hide again when an animation to an extent of 0 completes.
-  - Tests: `SheetTests.OpeningShowsTheContentAndPlaysTheEntrancesInside`, `SheetTests.EscapeBackOrAScrimTapClosesIt`
+- **BRIDGE-SHEET-011** — While the sheet rests at an extent of 0, its panel shall be hidden; when it heads for an extent above 0 or is grabbed, the panel shall show, and it shall hide again when an animation to an extent of 0 completes, or once the content's exits have ended too when they play (BRIDGE-SHEET-051).
+  - Tests: `SheetTests.OpeningShowsTheContentAndPlaysTheEntrancesInside`, `SheetTests.EscapeBackOrAScrimTapClosesIt`, `SheetTests.TheContentLeavesInItsHideOrderWithTheGlideAndThenThePanelHides`
 - **BRIDGE-SHEET-012** — When the panel shows, the entrances inside the content shall replay through `Presence.EnterOnShow` on the panel.
   - Tests: `SheetTests.OpeningShowsTheContentAndPlaysTheEntrancesInside`
 - **BRIDGE-SHEET-036** — `TimeConstant` shall set the time constant, in ms, of the inertia that settles the sheet on a detent after a release, an open or a close.
@@ -83,10 +84,27 @@ depends:
 
 - **BRIDGE-SHEET-013** — The scrim's brush shall be `Scrim`, and its opacity shall follow the extent's progress from the first detent to the last, clamped to `[0, 1]`, and 0 when there are fewer than two detents or the last is not beyond the first.
   - Tests: `SheetTests.TheScrimOpacityTracksThePosition`, `GesturesPageTests.PullingTheCurtainHalfwaySinksShrinksAndDimsTheContentWithIt`
-- **BRIDGE-SHEET-014** — The scrim shall take hits only while `IsOpen` is true, and a tap on it shall set `IsOpen` false.
-  - Tests: `SheetTests.EscapeBackOrAScrimTapClosesIt`
-- **BRIDGE-SHEET-015** — While the sheet is in a visual tree, open, not presented anchored (BRIDGE-SHEET-046) and the most recently opened overlay on its top level, an Escape key reaching that top level unhandled, or the top level's `BackRequested`, shall close it and mark the event handled before the top level's own handlers run; while closed, those events shall pass.
-  - Tests: `SheetTests.EscapeBackOrAScrimTapClosesIt`, `SheetTests.AnOpenSheetGetsBackAndEscapeBeforeAnEarlierTopLevelHandler`, `SheetTests.EscapeClosesTheMostRecentlyOpenedOverlayFirst`
+- **BRIDGE-SHEET-014** — The scrim shall take hits only while `IsOpen` is true, so none from the moment a close starts, and a tap on it shall set `IsOpen` false.
+  - Tests: `SheetTests.EscapeBackOrAScrimTapClosesIt`, `SheetTests.TheContentLeavesInItsHideOrderWithTheGlideAndThenThePanelHides`
+- **BRIDGE-SHEET-015** — While the sheet is in a visual tree, open, not presented anchored (BRIDGE-SHEET-046) and the most recently opened overlay on its top level, an Escape key reaching that top level unhandled, or the top level's `BackRequested`, shall close it and mark the event handled before the top level's own handlers run; while closed, or closing, those events shall pass.
+  - Tests: `SheetTests.EscapeBackOrAScrimTapClosesIt`, `SheetTests.EscapeWhileTheContentLeavesPassesAndLeavesTheCloseAlone`, `SheetTests.AnOpenSheetGetsBackAndEscapeBeforeAnEarlierTopLevelHandler`, `SheetTests.EscapeClosesTheMostRecentlyOpenedOverlayFirst`
+
+### Content exits at the edge
+
+- **BRIDGE-SHEET-051** — When the sheet closes to an extent of 0 from one above it while `Presence.ExitOnHide` is true on `Content`, it shall play the `Presence.Exit` of everything its panel shows, `Content` included, as one batch (BRIDGE-PRESENCE-072) on the thread `PrestoAvalonia.Thread` asks for there, with its glide as the host's own exit, and keep the panel visible until both have ended; then the panel shall hide and every exit be reverted.
+  - Tests: `SheetTests.TheContentLeavesInItsHideOrderWithTheGlideAndThenThePanelHides`, `SheetTests.TheContentLeavesOnTheRenderThreadWhereItAsksForThat`
+- **BRIDGE-SHEET-052** — The glide shall be timed against the content's exits by the `Presence.HideOrder` of `Content` (BRIDGE-PRESENCE-073), the panel standing where it is, even partway through an opening glide, until its turn; the scrim shall follow the extent throughout.
+  - Tests: `SheetTests.TheContentLeavesInItsHideOrderWithTheGlideAndThenThePanelHides`, `SheetTests.ClosedWhileItStillGlidesOpenThePanelStandsUntilItsContentHasLeft`
+- **BRIDGE-SHEET-053** — When `ExitOnHide` is false or the sheet closes to a detent above 0, it shall play no content exit.
+  - Tests: `SheetTests.ClosingToAPeekOrWithoutExitOnHidePlaysNoContentExit`
+- **BRIDGE-SHEET-054** — When a drag is released towards an extent of 0, the content's exits shall play together with the fling, whatever `HideOrder` says.
+  - Tests: `SheetTests.ADragReleasedClosedTakesItsContentOutWithTheFling`, `SheetTests.GrabbedWhileItsContentLeavesTheContentPlaysBackAndAReleaseDecides`
+- **BRIDGE-SHEET-055** — When the sheet is opened again before it has hidden, it shall glide to its detent while every content exit plays back from where it stands, replaying no entrance; closed again meanwhile, what had begun shall go out again from where it stands.
+  - Tests: `SheetTests.ReopenedWhileItsContentLeavesEverythingPlaysBackWithTheGlide`, `SheetTests.ClosedAgainWhileItGlidesBackTheContentAndTheGlideGoOutTogether`
+- **BRIDGE-SHEET-056** — When the panel is grabbed while its content leaves, the content shall play back as the panel follows the pointer, and leave again if the release closes the sheet.
+  - Tests: `SheetTests.GrabbedWhileItsContentLeavesTheContentPlaysBackAndAReleaseDecides`
+- **BRIDGE-SHEET-057** — When, while its content leaves or plays back, an `Edge`, `Detents` or host-size change lands the sheet at once, it detaches, or the scope it was closed under reverts, every content exit shall be reverted at once and the sheet stand on `DetentIndex`'s detent, hidden when that is at 0.
+  - Tests: `SheetTests.WhateverLandsTheSheetAtOnceMidBatchPutsItsContentAtRest`
 
 ### Drag
 
@@ -124,25 +142,25 @@ depends:
 
 - **BRIDGE-SHEET-041** — While `Presentation` is `Anchored` and `Anchor` is effectively visible in a top level, opening the sheet shall set `DetentIndex` to 1, move `Content` into `Flyout` (or a default `Flyout` when it is null) and show it at `Anchor`, leaving the panel, scrim and edge strip hidden and the scrim taking no hits.
   - Tests: `SheetPresentationTests.OpeningAnAnchoredSheetShowsItsContentInAFlyoutAtTheAnchorAndLeavesThePanelHidden`
-- **BRIDGE-SHEET-042** — When the anchored flyout closes on its own (light dismiss, Escape, `Hide()`), the sheet shall set `IsOpen` false, and move `Content` back to its panel on the flyout's `Closed`, never earlier, so a `Popover.Close` plays with the content in it.
-  - Tests: `SheetPresentationTests.ClosingTheFlyoutClosesTheSheetAndReturnsTheContentToThePanel`, `SheetPresentationTests.APopoverCloseOnTheFlyoutPlaysWithTheContentBeforeItReturns`
-- **BRIDGE-SHEET-043** — Setting `IsOpen` false on an anchored open sheet shall hide its flyout, so a `Popover.Close` on it plays; set true again before the flyout has closed, the sheet shall show the flyout again once it has.
-  - Tests: `SheetPresentationTests.ClosingTheFlyoutClosesTheSheetAndReturnsTheContentToThePanel`, `SheetPresentationTests.APopoverCloseOnTheFlyoutPlaysWithTheContentBeforeItReturns`, `SheetPresentationTests.ReopenedWhileItsFlyoutClosesItShowsTheFlyoutAgainOnceClosed`
-- **BRIDGE-SHEET-044** — When `Presentation` or `Anchor` changes while the sheet is open, the sheet shall stay open: to anchored, its panel shall hide at once, `DetentIndex` become 1 and its flyout open; to another visible `Anchor` while already anchored, its flyout shall close and reopen at the new anchor once closed; to the edge, its flyout shall close and, once it has closed, the panel land open on `DetentIndex`'s detent at once.
-  - Tests: `SheetPresentationTests.AnOpenSheetMovesBetweenItsEdgeAndItsFlyoutWhenThePresentationFlips`, `SheetPresentationTests.ChangingSheetAnchorWhileOpenMovesFlyout`
+- **BRIDGE-SHEET-042** — When the anchored flyout closes on its own (light dismiss, Escape, `Hide()`), the sheet shall set `IsOpen` false, and move `Content` back to its panel on the flyout's `Closed`, never earlier, so a `Popover.Close` and, with `Presence.ExitOnHide` on `Content`, the content's exits (BRIDGE-POPOVER-034) play with the content in it, and the content returns at rest.
+  - Tests: `SheetPresentationTests.ClosingTheFlyoutClosesTheSheetAndReturnsTheContentToThePanel`, `SheetPresentationTests.APopoverCloseOnTheFlyoutPlaysWithTheContentBeforeItReturns`, `SheetPresentationTests.ItsContentLeavesInTheFlyoutBeforeItReturnsToThePanel`
+- **BRIDGE-SHEET-043** — Setting `IsOpen` false on an anchored open sheet shall hide its flyout, so a `Popover.Close` on it and the content's exits play; set true again before the flyout has closed, the sheet shall show the flyout again once it has.
+  - Tests: `SheetPresentationTests.ClosingTheFlyoutClosesTheSheetAndReturnsTheContentToThePanel`, `SheetPresentationTests.APopoverCloseOnTheFlyoutPlaysWithTheContentBeforeItReturns`, `SheetPresentationTests.ReopenedWhileItsFlyoutClosesItShowsTheFlyoutAgainOnceClosed`, `SheetPresentationTests.ItsContentLeavesInTheFlyoutBeforeItReturnsToThePanel`, `SheetPresentationTests.ReopenedOrFlippedToItsEdgeWhileItsContentLeavesItEndsUpOpenAndAtRest`
+- **BRIDGE-SHEET-044** — When `Presentation` or `Anchor` changes while the sheet is open, the sheet shall stay open: to anchored, its panel shall hide at once, `DetentIndex` become 1 and its flyout open; to another visible `Anchor` while already anchored, its flyout shall close and reopen at the new anchor once closed; to the edge, its flyout shall close and, once it has closed, the panel land open on `DetentIndex`'s detent at once. A flyout closed this way shall play the content's exits first, as any close does, and the content shall stand at rest where it shows next; one opened while the content leaves at the edge shall show it at rest at once.
+  - Tests: `SheetPresentationTests.AnOpenSheetMovesBetweenItsEdgeAndItsFlyoutWhenThePresentationFlips`, `SheetPresentationTests.ChangingSheetAnchorWhileOpenMovesFlyout`, `SheetPresentationTests.ReopenedOrFlippedToItsEdgeWhileItsContentLeavesItEndsUpOpenAndAtRest`, `SheetPresentationTests.ReopenedAnchoredWhileItsContentLeavesAtTheEdgeTheFlyoutShowsItAtRest`
 - **BRIDGE-SHEET-045** — While `Presentation` is `Anchored` and `Anchor` is null or not effectively visible, the sheet shall open at its edge; when the anchor of an open anchored sheet stops being effectively visible, its flyout shall close and the sheet land open at its edge.
   - Tests: `SheetPresentationTests.WithoutAVisibleAnchorItOpensAtItsEdge`, `SheetPresentationTests.AStyleHidingTheAnchorWhileOpenMovesTheSheetToItsEdge`
 - **BRIDGE-SHEET-046** — While its content is in its flyout, the sheet shall not take Escape or back through `Dismissal`: as the newest open overlay it lets both pass, closing no earlier overlay, and its flyout's own dismissal closes it.
   - Tests: `SheetPresentationTests.EscapeOnAnAnchoredSheetIsLeftToItsFlyout`
-- **BRIDGE-SHEET-048** — When a sheet detaches from the visual tree while presented anchored, it shall drop any active drag, unsubscribe its flyout's `Closed` handler and its anchor's visibility handler, return `Content` to its panel, and hide the flyout.
-  - Tests: `SheetPresentationTests.DetachingAnOpenAnchoredSheetClosesItsFlyoutAndReleasesAnchorHandlers`, `SheetPresentationTests.ClosingTheWindowOverAnOpenFlyoutWithAnAnchoredPopoverCloseDoesNotThrow`
+- **BRIDGE-SHEET-048** — When a sheet detaches from the visual tree while presented anchored, it shall drop any active drag, unsubscribe its flyout's `Closed` handler and its anchor's visibility handler, return `Content` to its panel at rest, and hide the flyout.
+  - Tests: `SheetPresentationTests.DetachedMidCloseOrReducedTheContentReturnsAtOnceAndAtRest`, `SheetPresentationTests.DetachingAnOpenAnchoredSheetClosesItsFlyoutAndReleasesAnchorHandlers`, `SheetPresentationTests.ClosingTheWindowOverAnOpenFlyoutWithAnAnchoredPopoverCloseDoesNotThrow`
 - **BRIDGE-SHEET-050** — A sheet that detaches while open shall keep `IsOpen` and `DetentIndex`, and when it attaches again with `Presentation` `Anchored` it shall present again on the dispatcher's next turn: in its flyout at the anchor when the anchor is visible, and otherwise at its edge.
   - Tests: `SheetPresentationTests.AnOpenAnchoredSheetPresentsAgainWhenItIsAttachedAgain`
 
 ### Reduced motion
 
-- **BRIDGE-SHEET-028** — While `ReducedMotion` is set, read at each release or `DetentIndex` change, the sheet shall land on its detent at once instead of coasting.
-  - Tests: `SheetTests.UnderReducedMotionItLandsAtOnceAndTheScrimFades`, `DrawerTests.UnderReducedMotionAnEdgeSwipeLandsOpenAtOnce`
+- **BRIDGE-SHEET-028** — While `ReducedMotion` is set, read at each release or `DetentIndex` change, the sheet shall land on its detent at once instead of coasting, closing with no content exits, at its edge or in its flyout. Under `ReduceAll` alone it shall also close in the same call.
+  - Tests: `SheetTests.UnderReducedMotionItLandsAtOnceAndTheScrimFades`, `DrawerTests.UnderReducedMotionAnEdgeSwipeLandsOpenAtOnce`, `SheetTests.ReducedTheSheetLandsClosedAtOnceWithNoContentExit`, `SheetPresentationTests.DetachedMidCloseOrReducedTheContentReturnsAtOnceAndAtRest`
 - **BRIDGE-SHEET-029** — While `ReducedMotion` is set, the scrim's opacity shall fade to its new value over `Tokens.Short`, linearly, rather than jump.
   - Tests: `SheetTests.UnderReducedMotionItLandsAtOnceAndTheScrimFades`
 
@@ -183,6 +201,9 @@ depends:
 - A style that hides `Anchor` while the anchored flyout is open: Avalonia leaves a flyout open at a hidden target, so the sheet closes it and lands open at its edge (BRIDGE-SHEET-045).
 - A sheet flipped back to anchored while its flyout is still closing waits for `Closed`, then shows it again.
 - A drag starting while `_stops` is empty (before first arrange, or after `Detents`/`Edge` changed before the next arrange) is ignored without throwing (BRIDGE-SHEET-049).
+- Under `HideOrder` `BeforeChildren` the panel has left the host before the content's exits start, so they play unseen while the panel stays visible off its edge.
+- The panel still takes presses while its content leaves, so it can be grabbed (BRIDGE-SHEET-056); a button in it can be clicked until the glide has taken it away.
+- A content exit that changes the content's own size moves an `Auto` detent, which lands the sheet closed at once (BRIDGE-SHEET-005).
 
 ## Threading and lifetime
 
@@ -190,7 +211,7 @@ depends:
 
 ## Reduced motion
 
-- Read at each release or `DetentIndex` change: land at once; the scrim fades over `Tokens.Short` (BRIDGE-SHEET-028–029). A drag still follows the pointer.
+- Read at each release or `DetentIndex` change: land at once; no content exits play, and the scrim fades over `Tokens.Short` (BRIDGE-SHEET-028–029). A drag still follows the pointer.
 
 ## Allocation
 
@@ -221,6 +242,8 @@ depends:
 - **An open anchored sheet presents again when it is attached again.** Detaching hides the flyout but leaves `IsOpen` true, and the next attach posts the same re-present that follows a flyout closing under an open sheet. Reason: navigating away and back left `IsOpen` true with nothing shown until it was toggled off and on; an edge sheet stays open across a detach, so the anchored form does too, and a two-way bound `IsOpen` is not written by navigation. Posted rather than done in the attach because the anchor may attach after the sheet. Rejected: closing on detach, which writes a bound view-model property as a side effect of leaving a page and differs from the edge presentation.
 - **Changing `Anchor` while open hides the flyout and reopens it on `Closed` at the new anchor.** `Present` hides `_held` whenever `!ReferenceEquals(Anchor, _heldAt)`, and `HandleFlyoutClosed` keeps `IsOpen` true and posts reopening to the UI dispatcher so it runs right after `Hide()` finishes. Reason: Avalonia's `Flyout.ShowAt` returns early while the flyout is still open or closing, and Avalonia clears `Flyout.Target` after raising `Closed`, so synchronous reopening inside `Closed` leaves `Target` null; hiding first also preserves `Popover.Close` before showing at the new target. Rejected: leaving the flyout on the old anchor; calling `ShowAt` synchronously inside `Closed`.
 - **Drags with empty resolved stops are ignored.** `TakesFromScroller` and `Won` guard `_stops.Length == 0`. Reason: `_stops` is empty before the first `ArrangeOverride` and after `Detents` or `Edge` clears it ahead of the next layout pass, so indexing `_stops[0]` or `_stops[^1]` would throw `IndexOutOfRangeException`. Rejected: synthesizing fake stops before arrange.
+- **The glide is the sheet's own exit.** Its content leaves in the batch that serves any hidden host, with the glide in the place of the host's `Exit`, and the two properties are read from `Content`. Reason: opening, dragging and landing stay one inertia on one axis, and only its turn is new. Why content exits are opt-in, play live, hold the surface and play back together is in BRIDGE-PRESENCE's Decisions. Rejected: an `Exit` on the panel, which would fight the drag for the same translate.
+- **A released drag takes its content with it, whatever `HideOrder` says.** Reason: a fling cannot stop under the finger that threw it, wait for the content, and then go on. Rejected: holding the panel where it was let go, which reads as the sheet refusing the throw.
 
 ## Non-goals
 

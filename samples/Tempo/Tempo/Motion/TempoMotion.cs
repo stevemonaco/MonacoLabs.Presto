@@ -300,6 +300,15 @@ public static class TempoMotion
         .Delay(Presto.Stagger(25, new() { Start = 60 }))
         .WhenReduced(reduced => reduced.Opacity(from: 0).Duration(200).Delay(0));
 
+    /// <summary>The settings panel's headings and rows sinking away from the last up, before the panel closes. Reduced: a fade, all at once.</summary>
+    public static readonly AnimationBuilder SettingsRowLeave = Presto.Build()
+        .Opacity(0)
+        .Y(8)
+        .Duration(120)
+        .Ease(Eases.InQuad)
+        .Delay(Presto.Stagger(8, new() { From = StaggerFrom.Last }))
+        .WhenReduced(reduced => reduced.Opacity(0).Duration(120).Delay(0));
+
     /// <summary>The motion setting's preview dot, bouncing while the panel is open. Reduced: one fade in.</summary>
     public static readonly AnimationBuilder MotionPreview = Presto.Build()
         .Y(-7)

@@ -382,7 +382,118 @@ public sealed class SheetPresentationTests : CompositorTestBase
         return (new WeakReference(sheet), new WeakReference(flyout));
     }
 
-    private sealed record Staged(Window Window, Button Anchor, Sheet Sheet, Flyout? Flyout, Border Content);
+    [AvaloniaTheory]
+    [InlineData("isOpen", false)]
+    [InlineData("isOpen", true)]
+    [InlineData("light", false)]
+    public void ItsContentLeavesInTheFlyoutBeforeItReturnsToThePanel(string path, bool withClose)
+    {
+        var (root, rows) = LeavingRows();
+        var flyout = new Flyout();
+        if (withClose) Popover.SetClose(flyout, Recipes.FadeOut(duration: 160, ease: "linear"));
+        var stage = Stage(flyout, root);
+        stage.Sheet.IsOpen = true;
+        Tick();
+        var presenter = root.FindAncestorOfType<FlyoutPresenter>()!;
+
+        if (path == "isOpen") stage.Sheet.IsOpen = false;
+        else Dismiss(stage.Window, presenter, path, flyout.Hide);
+        Run(16);
+
+        Assert.True(flyout.IsOpen);
+        Assert.Same(presenter, root.FindAncestorOfType<FlyoutPresenter>());
+        Assert.Equal(0, rows[1].Opacity);
+        Assert.InRange(rows[0].Opacity, .2, .9);
+        Assert.Equal(1, presenter.Opacity);
+
+        RunUntil(() => !flyout.IsOpen);
+        Assert.Same(Panel(stage.Sheet), root.Parent);
+        AssertSynced(stage.Sheet);
+        Assert.False(stage.Sheet.IsOpen);
+        AssertAtRest(rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReopenedOrFlippedToItsEdgeWhileItsContentLeavesItEndsUpOpenAndAtRest(bool flip)
+    {
+        var (root, rows) = LeavingRows();
+        var flyout = new Flyout();
+        var stage = Stage(flyout, root);
+        var closed = 0;
+        flyout.Closed += (_, _) => closed++;
+        stage.Sheet.IsOpen = true;
+        Tick();
+
+        if (flip) stage.Sheet.Presentation = SheetPresentation.Edge;
+        else stage.Sheet.IsOpen = false;
+        Run(6);
+        Assert.InRange(rows[1].Opacity, .2, .8);
+        stage.Sheet.IsOpen = true;
+        RunUntil(() => closed == 1);
+        Tick();
+
+        Assert.Equal(!flip, flyout.IsOpen);
+        Assert.Equal(flip, Panel(stage.Sheet).IsVisible);
+        Assert.Equal(flip ? 100 : 0, stage.Sheet.Position.Value, 1);
+        Assert.True(root.IsEffectivelyVisible);
+        Assert.True(stage.Sheet.IsOpen);
+        AssertAtRest(rows);
+    }
+
+    [AvaloniaFact]
+    public void ReopenedAnchoredWhileItsContentLeavesAtTheEdgeTheFlyoutShowsItAtRest()
+    {
+        var (root, rows) = LeavingRows();
+        var flyout = new Flyout();
+        var stage = Stage(flyout, root);
+        stage.Sheet.Presentation = SheetPresentation.Edge;
+        stage.Sheet.IsOpen = true;
+        Frames.Advance(3000, 20);
+        stage.Sheet.IsOpen = false;
+        Run(6);
+        Assert.InRange(rows[1].Opacity, .2, .8);
+
+        stage.Sheet.Presentation = SheetPresentation.Anchored;
+        stage.Sheet.IsOpen = true;
+        Run(60);
+
+        Assert.True(flyout.IsOpen);
+        Assert.False(Panel(stage.Sheet).IsVisible);
+        Assert.True(root.IsEffectivelyVisible);
+        AssertAtRest(rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("detach")]
+    [InlineData("reduced")]
+    [InlineData("reduce all")]
+    public void DetachedMidCloseOrReducedTheContentReturnsAtOnceAndAtRest(string how)
+    {
+        var (root, rows) = LeavingRows();
+        var flyout = new Flyout();
+        var stage = Stage(flyout, root);
+        stage.Sheet.IsOpen = true;
+        Tick();
+        Presto.Defaults.ReducedMotion = how == "reduced";
+        Presto.Defaults.ReduceAll = how == "reduce all";
+
+        stage.Sheet.IsOpen = false;
+        if (how == "detach")
+        {
+            Run(6);
+            Assert.InRange(rows[1].Opacity, .2, .8);
+            ((Panel)stage.Window.Content!).Children.Remove(stage.Sheet);
+        }
+
+        Assert.False(flyout.IsOpen);
+        Assert.Same(Panel(stage.Sheet), root.Parent);
+        Assert.Empty(Ghosts(stage.Window));
+        AssertAtRest(rows);
+    }
+
+    private sealed record Staged(Window Window, Button Anchor, Sheet Sheet, Flyout? Flyout, Control Content);
 
     private static void AssertSynced(Sheet sheet) => Assert.Equal(sheet.DetentIndex > 0, sheet.IsOpen);
 
@@ -392,10 +503,10 @@ public sealed class SheetPresentationTests : CompositorTestBase
 
     private static Border Strip(Sheet sheet) => sheet.GetVisualChildren().OfType<Border>().Last();
 
-    private static Staged Stage(Flyout? flyout)
+    private static Staged Stage(Flyout? flyout, Control? content = null)
     {
         var (window, anchor) = PopupStage();
-        var content = Lime();
+        content ??= Lime();
         var sheet = new Sheet
         {
             Detents = SheetDetents.Parse("0,0.5,1"),

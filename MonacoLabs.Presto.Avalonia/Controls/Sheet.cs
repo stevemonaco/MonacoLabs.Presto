@@ -21,8 +21,9 @@ namespace MonacoLabs.Presto.Controls;
 /// It fills its host, a page's panel or the window's <see cref="OverlayLayer"/>, and draws its content at the edge, as deep
 /// as its highest detent, clipped to the host. The first detent is closed and the rest are open. A sheet closed at 0 hides
 /// its content, and opening it shows the content with <see cref="Presence.EnterOnShowProperty"/>, so the entrances inside
-/// it play; closing slides it out, then hides it. While it is open, the scrim stops input to the host, and a tap on the
-/// scrim, Escape or the platform's back request closes it.
+/// it play; closing slides it out, then hides it. <see cref="Presence.ExitOnHideProperty"/> on the content also plays the exits
+/// inside it before it hides, timed against the slide by <see cref="Presence.HideOrderProperty"/>. While it is open, the
+/// scrim stops input to the host, and a tap on the scrim, Escape or the platform's back request closes it.
 /// </para>
 /// <para>
 /// A drag on a <see cref="ScrollViewer"/> inside the sheet scrolls it while it can still scroll that way, unless the drag
@@ -45,7 +46,7 @@ namespace MonacoLabs.Presto.Controls;
 /// on its new edge or flyout at once.
 /// </para>
 /// </remarks>
-public class Sheet : Control, IGestureMember
+public class Sheet : Control, IGestureMember, IHideExit
 {
     private const double Friction = .35;
 
@@ -110,6 +111,10 @@ public class Sheet : Control, IGestureMember
     // The raw drag extent the rubber-banded one came from, so a grab picks up where the friction left off.
     private double _grabbedAt;
     private bool _settling;
+    private double _releaseVelocity;
+    // The exits of the content, with the glide as the sheet's own, from a close to its end or until they have played back.
+    private HideBatch? _batch;
+    private Action? _glideEnded;
     private Flyout? _defaultFlyout;
     // The flyout holding the content while the sheet presents anchored, until it has closed.
     private Flyout? _held;
@@ -246,7 +251,7 @@ public class Sheet : Control, IGestureMember
         {
             IsOpen = DetentIndex > 0;
             if (_held is not null || (IsOpen && Anchored)) Present();
-            else if (!_settling) MoveTo(DetentIndex, 0);
+            else if (!_settling) Settle();
         }
         else if (change.Property == IsOpenProperty)
         {
@@ -258,6 +263,7 @@ public class Sheet : Control, IGestureMember
         else if (change.Property == DetentsProperty)
         {
             if (_dragging) Drop();
+            ReleaseBatch();
             // Cleared so the coerced index does not glide and the next arrange lands on it at once.
             _stops = [];
             CoerceValue(DetentIndexProperty);
@@ -278,6 +284,7 @@ public class Sheet : Control, IGestureMember
             SetEdgeClasses();
             _animate?.Revert();
             _animate = null;
+            ReleaseBatch();
             _stops = [];
         }
     }
@@ -295,6 +302,7 @@ public class Sheet : Control, IGestureMember
     {
         base.OnDetachedFromVisualTree(e);
         if (_dragging) Drop();
+        if (_batch is not null) Place();
         if (_held is not null) ReleaseFlyout().Hide();
     }
 
@@ -351,9 +359,12 @@ public class Sheet : Control, IGestureMember
         _animate = _panel.CreateAnimatable(new AvaloniaAnimatableParams
         {
             [axis] = 0,
-            OnComplete = _ =>
+            OnComplete = animate =>
             {
-                if (!_dragging && _stops.Length > 0 && _stops[Index(DetentIndex)] == 0) Show(false);
+                // A pause completes the animatable too, such as that of an opening glide the content leaves before.
+                if (_dragging || _stops.Length == 0 || !animate.Animations.Values.Single().Completed) return;
+                if (_batch is not null) _glideEnded?.Invoke();
+                else if (_stops[Index(DetentIndex)] == 0) Show(false);
             },
         });
         // The animatable's OnUpdate can run before the property renders in a frame, so the render itself is followed.
@@ -421,8 +432,9 @@ public class Sheet : Control, IGestureMember
             return;
         }
         _dragging = true;
-        foreach (var animation in Animator().Animations.Values) animation.Pause();
+        PauseGlide();
         Show(true);
+        _batch?.PlayBack();
         _grabbedAt = TransformMath.Cushion(Extent, _stops[0], _stops[^1], 1 / Friction);
         _velocity.Reset();
         _velocity.Add(Extent, Engine.Current.Now);
@@ -443,7 +455,7 @@ public class Sheet : Control, IGestureMember
         _settling = true;
         DetentIndex = nearest;
         _settling = false;
-        MoveTo(nearest, _velocity.Velocity);
+        Settle(_velocity.Velocity);
     }
 
     // Cleared first: dropping the capture raises PointerCaptureLost, which would lift again.
@@ -460,19 +472,53 @@ public class Sheet : Control, IGestureMember
 
     private int Index(int detent) => Math.Clamp(detent, 0, _stops.Length - 1);
 
-    // Coasts to the detent; past the first or last detent the fling is left alone, so it crosses the bound and bounces.
-    private void MoveTo(int detent, double velocity)
+    // Brings the sheet to its detent, with the content's exits when that hides it; a drag's release gives its velocity.
+    private void Settle(double? release = null)
     {
         if (_stops.Length == 0 || _dragging) return;
-        var (target, first, last, direction) = (_stops[Index(detent)], _stops[0], _stops[^1], Direction);
-        var animate = Animator();
-        if (target > 0) Show(true);
         if (Engine.Current.Defaults.ReducedMotion)
         {
-            animate.Set(Axis, direction * target, 0);
+            Place();
             return;
         }
-        animate.Fling(Axis, direction * velocity, new Inertia()
+        _releaseVelocity = release ?? 0;
+        var opening = _stops[Index(DetentIndex)] > 0;
+        if (opening)
+        {
+            Show(true);
+            _batch?.PlayBack();
+        }
+        if (opening || (_batch is null && !ContentLeaves()))
+        {
+            Glide();
+            return;
+        }
+        PauseGlide();
+        // A released fling cannot wait for the content.
+        var order = release is null && Content is { } content ? Presence.GetHideOrder(content) : MotionOrder.Together;
+        if (_batch is { } batch)
+        {
+            batch.Order = order;
+            batch.PlayForward();
+            return;
+        }
+        _batch = new HideBatch(_panel, order, PrestoAvalonia.GetThread(_panel), this, EndBatch);
+        _batch.Start();
+    }
+
+    private bool ContentLeaves() =>
+        Content is { } content && Presence.GetExitOnHide(content) && Extent > 0 && this.IsAttachedToVisualTree() && HideBatch.HasExits(_panel);
+
+    private void PauseGlide()
+    {
+        foreach (var animation in Animator().Animations.Values) animation.Pause();
+    }
+
+    // Coasts to the detent; past the first or last detent the fling is left alone, so it crosses the bound and bounces.
+    private void Glide()
+    {
+        var (target, first, last, direction) = (_stops[Index(DetentIndex)], _stops[0], _stops[^1], Direction);
+        Animator().Fling(Axis, direction * _releaseVelocity, new Inertia()
         {
             TimeConstant = TimeConstant,
             ModifyTarget = t => direction * t < first || direction * t > last ? t : direction * target,
@@ -481,11 +527,42 @@ public class Sheet : Control, IGestureMember
         });
     }
 
+    void IHideExit.Start(Action ended)
+    {
+        _glideEnded = ended;
+        Glide();
+    }
+
+    // Whatever turned the batch back glides or drags the sheet itself.
+    void IHideExit.PlayBack()
+    {
+    }
+
+    void IHideExit.PlayForward() => Glide();
+
+    void IHideExit.Revert(bool hidden)
+    {
+    }
+
+    private void EndBatch()
+    {
+        if (_batch is { Back: true }) ReleaseBatch();
+        else Place();
+    }
+
+    private void ReleaseBatch()
+    {
+        var batch = _batch;
+        _batch = null;
+        batch?.Release();
+    }
+
     // Lands on the detent at once, as the host's size or the detents change.
     private void Place()
     {
         var target = _stops[Index(DetentIndex)];
         Show(target > 0);
+        ReleaseBatch();
         Animator().Set(Axis, Direction * target, 0);
     }
 
@@ -511,6 +588,7 @@ public class Sheet : Control, IGestureMember
         if (_dragging) Drop();
         _animate?.Set(Axis, 0, 0);
         Show(false);
+        ReleaseBatch();
         _scrim.IsHitTestVisible = false;
         _panel.Child = null;
         _held = Flyout ?? (_defaultFlyout ??= new Flyout());

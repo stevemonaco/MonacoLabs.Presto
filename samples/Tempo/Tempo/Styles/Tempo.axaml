@@ -746,6 +746,7 @@
     </Style>
     <Style Selector="StackPanel.settings > :is(Control)">
         <Setter Property="presto:Presence.Arrive" Value="{x:Static m:TempoMotion.SettingsRowArrive}" />
+        <Setter Property="presto:Presence.Exit" Value="{x:Static m:TempoMotion.SettingsRowLeave}" />
     </Style>
     <Style Selector="StackPanel.settings TextBlock.caption">
         <Setter Property="VerticalAlignment" Value="Center" />

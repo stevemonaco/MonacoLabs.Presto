@@ -25,10 +25,15 @@ namespace MonacoLabs.Presto;
 /// read as the popup closes, it closes at once.
 /// </para>
 /// <para>
+/// <see cref="Presence.ExitOnHideProperty"/> on the presenter or on the root of its content, with or without a Close, also
+/// plays the exits inside before the popup closes, timed against Close by <see cref="Presence.HideOrderProperty"/>.
+/// <see cref="Presence.EnterOnShowProperty"/> there replays the entrances inside on every open.
+/// </para>
+/// <para>
 /// On a <see cref="Popup"/>, set directly or through <c>/template/</c> (such as <c>ComboBox /template/ Popup#PART_Popup</c>),
-/// or on its child, they play on its child, and a Close set as it opens holds <c>IsOpen</c> true at <see cref="Avalonia.Data.BindingPriority.Animation"/>:
-/// writing <c>IsOpen</c> false underneath, through a local value or a binding such as the <c>ComboBox</c>'s, plays Close
-/// and then closes, and writing it true again plays Close back. A <c>ClearValue</c> under the hold is lost, so close it by
+/// or on its child, they play on its child, and a Close or an <c>ExitOnHide</c> set as it opens holds <c>IsOpen</c> true at <see cref="Avalonia.Data.BindingPriority.Animation"/>:
+/// writing <c>IsOpen</c> false underneath, through a local value or a binding such as the <c>ComboBox</c>'s, plays them
+/// and then closes, and writing it true again plays them back. A <c>ClearValue</c> under the hold is lost, so close it by
 /// writing false. Light dismiss closes the popup at once and plays Close on a ghost; the popup detaching closes it at once.
 /// </para>
 /// <para>
@@ -90,7 +95,8 @@ public static class Popover
     private static void Start(AvaloniaObject owner, Control presenter, Popup popup)
     {
         if (Design.IsDesignMode || owner.GetValue(RunProperty) is not null) return;
-        if (Builder(OpenProperty, owner, presenter) is null && Builder(CloseProperty, owner, presenter) is null) return;
+        if (Builder(OpenProperty, owner, presenter) is null && Builder(CloseProperty, owner, presenter) is null &&
+            Presence.SurfaceHost(presenter, Presence.ExitOnHideProperty) is null && Presence.SurfaceHost(presenter, Presence.EnterOnShowProperty) is null) return;
         var run = new PopoverRun(owner, presenter, popup);
         owner.SetValue(RunProperty, run);
         run.Open();

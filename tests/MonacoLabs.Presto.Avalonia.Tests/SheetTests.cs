@@ -493,6 +493,320 @@ public sealed class SheetTests : CompositorTestBase
         Assert.True(sheet.IsOpen);
     }
 
+    [AvaloniaTheory]
+    [InlineData(MotionOrder.AfterChildren)]
+    [InlineData(MotionOrder.Together)]
+    [InlineData(MotionOrder.BeforeChildren)]
+    public void TheContentLeavesInItsHideOrderWithTheGlideAndThenThePanelHides(MotionOrder order)
+    {
+        var (root, rows) = LeavingRows(order: order == MotionOrder.AfterChildren ? null : order);
+        var (window, sheet) = Opened(root);
+
+        sheet.IsOpen = false;
+        Assert.NotSame(Scrim(sheet), window.InputHitTest(new Point(100, 40)));
+        Run(6);
+
+        Assert.Equal(order == MotionOrder.AfterChildren, sheet.Position.Value == 100);
+        if (order == MotionOrder.BeforeChildren) Assert.Equal(1, rows[1].Opacity);
+        else Assert.InRange(rows[1].Opacity, .2, .8);
+        Assert.Equal(1, rows[0].Opacity);
+
+        if (order == MotionOrder.AfterChildren)
+        {
+            Run(20);
+            Assert.InRange(sheet.Position.Value, 50, 99);
+            Assert.Equal(sheet.Position.Value / 200, Scrim(sheet).Opacity, 3);
+            Assert.Equal([0d, 0d], rows.Select(row => row.Opacity));
+        }
+        if (order == MotionOrder.BeforeChildren)
+        {
+            RunUntil(() => rows[1].Opacity < 1);
+            Assert.Equal(0, sheet.Position.Value, 1);
+        }
+        Assert.True(Panel(sheet).IsVisible);
+        RunUntil(() => !Panel(sheet).IsVisible);
+        AssertClosedAtRest(sheet, rows);
+
+        sheet.IsOpen = true;
+        Frames.Advance(3000, 20);
+        Assert.Equal(100, sheet.Position.Value, 1);
+        Assert.True(Panel(sheet).IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void TheContentLeavesOnTheRenderThreadWhereItAsksForThat()
+    {
+        var (root, rows) = LeavingRows();
+        var (_, sheet) = Opened(root);
+        PrestoAvalonia.SetThread(sheet, AnimationThread.PreferCompositor);
+
+        sheet.IsOpen = false;
+        Run(6);
+
+        Assert.NotEmpty(Holders(rows[1]));
+        Assert.Equal(100, sheet.Position.Value);
+        Run(200);
+        Assert.False(Panel(sheet).IsVisible);
+        AssertClosedAtRest(sheet, rows);
+    }
+
+    [AvaloniaFact]
+    public void ClosedWhileItStillGlidesOpenThePanelStandsUntilItsContentHasLeft()
+    {
+        var (root, rows) = LeavingRows();
+        var (_, sheet) = Stage(root);
+        sheet.IsOpen = true;
+        Run(10);
+        var at = sheet.Position.Value;
+        Assert.InRange(at, 10, 90);
+
+        sheet.IsOpen = false;
+        Run(15);
+
+        Assert.True(Panel(sheet).IsVisible);
+        Assert.Equal(at, sheet.Position.Value);
+        Assert.Equal(0, rows[1].Opacity);
+        Run(10);
+        Assert.InRange(sheet.Position.Value, 0, at - 1);
+        RunUntil(() => !Panel(sheet).IsVisible);
+        AssertClosedAtRest(sheet, rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(10, 1)]
+    [InlineData(10, 2)]
+    [InlineData(30, 1)]
+    [InlineData(30, 2)]
+    public void ReopenedWhileItsContentLeavesEverythingPlaysBackWithTheGlide(int frames, int detent)
+    {
+        var (root, rows) = LeavingRows();
+        var entered = 0;
+        foreach (var row in rows) Presence.SetEnter(row, Presto.Build().X(from: 0).Duration(16).OnBegin(_ => entered++));
+        var (_, sheet) = Opened(root);
+        sheet.IsOpen = false;
+        Run(frames);
+        var (left, at) = (rows[1].Opacity, sheet.Position.Value);
+        Assert.Equal(frames == 30, at < 100);
+
+        sheet.DetentIndex = detent;
+        Run(5);
+
+        Assert.InRange(rows[1].Opacity, left + .1, left + .7);
+        if (at < 100 || detent == 2) Assert.True(sheet.Position.Value > at);
+        Frames.Advance(4000, 20);
+        Assert.Equal(100 * detent, sheet.Position.Value, 1);
+        Assert.True(Panel(sheet).IsVisible);
+        Assert.Equal(2, entered);
+        AssertAtRest(rows);
+
+        sheet.IsOpen = false;
+        Run(6);
+        Assert.Equal(100 * detent, sheet.Position.Value, 1);
+        Assert.InRange(rows[1].Opacity, .2, .8);
+    }
+
+    [AvaloniaFact]
+    public void ClosedAgainWhileItGlidesBackTheContentAndTheGlideGoOutTogether()
+    {
+        var (root, rows) = LeavingRows();
+        var (_, sheet) = Opened(root);
+        sheet.IsOpen = false;
+        Run(30);
+        sheet.IsOpen = true;
+        Run(5);
+        var (left, at) = (rows[1].Opacity, sheet.Position.Value);
+
+        sheet.IsOpen = false;
+        Run(3);
+
+        Assert.True(rows[1].Opacity < left);
+        Assert.True(sheet.Position.Value < at);
+        RunUntil(() => !Panel(sheet).IsVisible);
+        AssertClosedAtRest(sheet, rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(MotionOrder.AfterChildren)]
+    [InlineData(MotionOrder.BeforeChildren)]
+    public void ADragReleasedClosedTakesItsContentOutWithTheFling(MotionOrder order)
+    {
+        var (root, rows) = LeavingRows(order: order);
+        var (window, sheet) = Opened(root);
+
+        new Touch(window).Drag(Frames, new Point(100, 110), new Vector(0, 70));
+        Assert.Equal(0, sheet.DetentIndex);
+        var at = sheet.Position.Value;
+        Run(6);
+
+        Assert.True(sheet.Position.Value < at);
+        Assert.InRange(rows[1].Opacity, .2, .8);
+        RunUntil(() => !Panel(sheet).IsVisible);
+        AssertClosedAtRest(sheet, rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(4, false)]
+    [InlineData(4, true)]
+    [InlineData(24, false)]
+    [InlineData(24, true)]
+    public void GrabbedWhileItsContentLeavesTheContentPlaysBackAndAReleaseDecides(int frames, bool closed)
+    {
+        var (root, rows) = LeavingRows();
+        root.Background = Brushes.Red;
+        var (window, sheet) = Opened(root);
+        sheet.IsOpen = false;
+        Run(frames);
+        var touch = new Touch(window);
+        touch.Press(1, new Point(100, 190));
+        touch.Move(1, new Point(100, 186));
+        var (left, at) = (rows[1].Opacity, sheet.Position.Value);
+        Assert.Equal(frames == 24, at < 100);
+        Run(5);
+        Assert.Equal(at, sheet.Position.Value);
+        Assert.InRange(rows[1].Opacity, left + .1, 1);
+        for (var i = 0; i < 8; i++)
+        {
+            Run(1);
+            touch.Move(1, new Point(100, closed ? 256 : 186));
+        }
+        touch.Up(1, default);
+
+        if (closed)
+        {
+            Run(5);
+            Assert.InRange(rows[1].Opacity, 0, .9);
+            RunUntil(() => !Panel(sheet).IsVisible);
+            AssertClosedAtRest(sheet, rows);
+            return;
+        }
+        Run(200);
+        Assert.Equal(100, sheet.Position.Value, 1);
+        Assert.True(Panel(sheet).IsVisible);
+        AssertAtRest(rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ClosingToAPeekOrWithoutExitOnHidePlaysNoContentExit(bool peek)
+    {
+        var (root, rows) = LeavingRows(exitOnHide: peek);
+        var (_, sheet) = Stage(root);
+        if (peek) sheet.Detents = SheetDetents.Parse("0.2,0.5");
+        Tick();
+        sheet.IsOpen = true;
+        Frames.Advance(3000, 20);
+
+        sheet.IsOpen = false;
+        Run(6);
+
+        Assert.InRange(sheet.Position.Value, 41, 99);
+        Assert.All(rows, row => Assert.Empty(Presto.GetAnimations(row)));
+        Frames.Advance(3000, 20);
+        Assert.Equal(peek, Panel(sheet).IsVisible);
+        Assert.Equal(peek ? 40 : 0, sheet.Position.Value, 1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("edge", false)]
+    [InlineData("detents", false)]
+    [InlineData("resize", false)]
+    [InlineData("detach", false)]
+    [InlineData("scope", false)]
+    [InlineData("edge", true)]
+    [InlineData("detents", true)]
+    [InlineData("resize", true)]
+    [InlineData("detach", true)]
+    public void WhateverLandsTheSheetAtOnceMidBatchPutsItsContentAtRest(string how, bool reopened)
+    {
+        var (root, rows) = LeavingRows();
+        var (window, sheet) = Opened(root);
+        var host = (Panel)window.Content!;
+        var scope = new Scope();
+        scope.Add(_ =>
+        {
+            sheet.IsOpen = false;
+            return null;
+        });
+        Run(26);
+        if (reopened)
+        {
+            sheet.IsOpen = true;
+            Run(2);
+        }
+        Assert.InRange(sheet.Position.Value, 5, 99);
+
+        switch (how)
+        {
+            case "edge": sheet.Edge = Edge.Top; break;
+            case "detents": sheet.Detents = SheetDetents.Parse("0,0.4"); break;
+            case "resize": window.Height = 160; break;
+            case "scope": scope.Revert(); break;
+            default:
+                host.Children.Remove(sheet);
+                Assert.Empty(Ghosts(window));
+                host.Children.Add(sheet);
+                break;
+        }
+        Tick();
+
+        Assert.Equal(reopened, Panel(sheet).IsVisible);
+        Assert.Equal(!reopened ? 0 : how is "detents" or "resize" ? 80 : 100, sheet.Position.Value, 1);
+        Assert.All(rows, row => Assert.Empty(Presto.GetAnimations(row)));
+        Assert.Equal([1d, 1d], rows.Select(row => row.Opacity));
+        Run(60);
+        Assert.Equal(reopened, Panel(sheet).IsVisible);
+        AssertAtRest(rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReducedTheSheetLandsClosedAtOnceWithNoContentExit(bool reduceAll)
+    {
+        var (root, rows) = LeavingRows();
+        var (_, sheet) = Opened(root);
+        Presto.Defaults.ReducedMotion = !reduceAll;
+        Presto.Defaults.ReduceAll = reduceAll;
+
+        sheet.IsOpen = false;
+
+        Assert.False(Panel(sheet).IsVisible);
+        Assert.Equal(0, sheet.Position.Value);
+        Assert.All(rows, row => Assert.Empty(Presto.GetAnimations(row)));
+        Run(20);
+        AssertClosedAtRest(sheet, rows);
+    }
+
+    [AvaloniaFact]
+    public void EscapeWhileTheContentLeavesPassesAndLeavesTheCloseAlone()
+    {
+        var (root, rows) = LeavingRows();
+        var (window, sheet) = Opened(root);
+        sheet.IsOpen = false;
+        Run(6);
+        var escape = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = window };
+
+        window.RaiseEvent(escape);
+        Run(2);
+
+        Assert.False(escape.Handled);
+        Assert.Equal(100, sheet.Position.Value, 1);
+        Assert.InRange(rows[1].Opacity, .1, .7);
+        RunUntil(() => !Panel(sheet).IsVisible);
+        AssertClosedAtRest(sheet, rows);
+    }
+
+    private void AssertClosedAtRest(Sheet sheet, Border[] rows)
+    {
+        Assert.False(sheet.IsOpen);
+        Assert.Equal(0, sheet.Position.Value, 1);
+        Assert.Equal(0, Scrim(sheet).Opacity, 3);
+        AssertAtRest(rows);
+    }
+
+    private static Decorator Panel(Sheet sheet) => (Decorator)sheet.Content!.GetVisualParent()!;
+
     private static Border Scrim(Sheet sheet) => sheet.GetVisualChildren().OfType<Border>().First();
 
     private static (Window Window, Sheet Sheet) Stage(Control content)
@@ -504,9 +818,9 @@ public sealed class SheetTests : CompositorTestBase
         return (window, sheet);
     }
 
-    private (Window Window, Sheet Sheet) Opened()
+    private (Window Window, Sheet Sheet) Opened(Control? content = null)
     {
-        var staged = Stage(new Border { Background = Brushes.Red });
+        var staged = Stage(content ?? new Border { Background = Brushes.Red });
         staged.Sheet.IsOpen = true;
         Frames.Advance(3000, 20);
         Tick();

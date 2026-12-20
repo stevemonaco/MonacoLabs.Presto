@@ -135,7 +135,7 @@
                 <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="glass"
                         presto:Popover.Open="{x:Static m:TempoMotion.FlyoutOpen}" presto:Popover.Close="{x:Static m:TempoMotion.FlyoutClose}" />
             </presto:Sheet.Flyout>
-            <Border Classes="sheet">
+            <Border Classes="sheet" presto:Presence.ExitOnHide="True">
                 <DockPanel x:Name="SettingsBody">
                     <Border Classes="grab" DockPanel.Dock="Top" />
                     <v:SettingsFlyout x:Name="Settings" />

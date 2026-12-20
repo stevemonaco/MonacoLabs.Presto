@@ -66,7 +66,7 @@ Only `PreferCompositor` is affected. `UIThread` never mixes, and `Compositor` al
 6. **Trial.** The gallery's tests with `PreferCompositor` at the window, as before, beside the earlier numbers. The setter is not left on.
 7. **Gallery and docs.** The States page's card gets an entrance to replay, watched on Desktop with the freeze button and a real mouse. The guide's "Choosing the thread" replaces its warning about hover scales with the rule, and says what can drift between elements and how to pin a list. An AOT probe case, CHANGELOG.
 
-Runs after `exit-on-hide.md`, which changes the same parts of `Presence`.
+The exits inside an `ExitOnHide` host take the host's thread (BRIDGE-PRESENCE), so each of them follows the rule on its own element.
 
 ## Open questions
 

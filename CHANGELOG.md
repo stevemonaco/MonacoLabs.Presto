@@ -19,6 +19,8 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `Connected.MotionOut`, the flight out of a leaving element when the arriving one sets no `Motion`.
 - `Connected.AnchorAround`, which has everything in a container enter alongside a keyed flight, except the elements that are flying.
 - `PrestoAvalonia.WarmUpCompositor`, which pays the first compositor animation's one-off cost up front, such as behind a splash.
+- `Presence.ExitOnHide`, which plays the exits inside an element before it hides, and `Presence.HideOrder`, which times the element's own exit against them. They work on an element hidden through `IsVisible` and on the content of flyouts, context menus, `Popup`s, `Modal` and `Sheet`.
+- `Presence.EnterOnShow` on the content of a flyout, context menu or `Popup` replays the entrances inside it on every open.
 - `Recipes.MorphIcon` and `{presto:MorphIcon}`, which morph a `Path`'s icon into another and, with a hold, back, and the filled marks `Draws.FilledCheck` and `Draws.FilledCross`.
 
 ### Changed

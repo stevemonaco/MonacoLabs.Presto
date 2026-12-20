@@ -16,7 +16,7 @@ namespace PrestoGallery.Pages;
 /// <summary>
 /// Presence's lifecycle side by side: three views, the last a virtualized list, whose rows carry Initial, Enter and Exit,
 /// and a log written by each builder's OnBegin, so it records what Presence classified rather than what the page intended.
-/// Below, a filtered list whose rows fly to a second list in the same <c>Animate.ItemGroup</c>, a crossfading swapper and a wizard whose host's <c>Presence.Mode</c> makes each step wait for the last to leave.
+/// Below, a filtered list whose rows fly to a second list in the same <c>Animate.ItemGroup</c>, a crossfading swapper, a wizard whose host's <c>Presence.Mode</c> makes each step wait for the last to leave and a card whose <c>Presence.ExitOnHide</c> lets its rows leave before it hides.
 /// </summary>
 public partial class LifecyclePage : UserControl
 {
@@ -29,6 +29,12 @@ public partial class LifecyclePage : UserControl
     private static readonly string[] Steps = ["AccountStep", "PlanStep", "DoneStep"];
     private static readonly (StaggerFrom From, string Name)[] ExitOrders =
         [(StaggerFrom.First, nameof(StaggerFrom.First)), (StaggerFrom.Last, nameof(StaggerFrom.Last)), (StaggerFrom.Center, nameof(StaggerFrom.Center))];
+
+    #region snippet LifecycleHostMotion
+    public static readonly AnimationBuilder CardEnter = Presto.Build().Background(from: "#1e293b00").Duration(300).Ease(Eases.OutQuad);
+    public static readonly AnimationBuilder CardExit = Presto.Build().Background("#1e293b00").Duration(300).Ease(Eases.InQuad);
+    public static readonly AnimationBuilder Leave = Recipes.FadeOutDown(distance: 14, duration: 220).Delay(Presto.Stagger(60, new() { From = StaggerFrom.Last }));
+    #endregion
 
     private readonly (string Title, ObservableCollection<string> Rows, ItemsControl List, Panel ListAndEmptyLine, Control View)[] _views;
     private readonly (string Initial, string Enter, string Empty) _code;

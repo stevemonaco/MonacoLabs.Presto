@@ -26,7 +26,7 @@ depends:
 
 ## Purpose
 
-`Modal` is a dialog control over a scrim that covers its host. `Open(element)` reveals its content in a circle grown from the element's center; Escape, back, a scrim tap or `Close()` closes it, shrinking back into that origin, and gives focus back to the opener. Show and hide go through `Presence`'s held hide (BRIDGE-PRESENCE), with the reveal and fades from `Recipes` (BRIDGE-RECIPES) and two optional blurs (BRIDGE-EFFECTS): `BackdropBlur` blurs whatever lies behind the scrim, and `Backdrop` one named element.
+`Modal` is a dialog control over a scrim that covers its host. `Open(element)` reveals its content in a circle grown from the element's center; Escape, back, a scrim tap or `Close()` closes it, shrinking back into that origin, and gives focus back to the opener. Show and hide go through `Presence`'s held hide (BRIDGE-PRESENCE), with the reveal and fades from `Recipes` (BRIDGE-RECIPES) and two optional blurs (BRIDGE-EFFECTS): `BackdropBlur` blurs whatever lies behind the scrim, and `Backdrop` one named element. `Presence.ExitOnHide` on the content makes what is inside it leave before the content closes.
 
 ## Requirements
 
@@ -68,12 +68,12 @@ depends:
 
 ### Closing
 
-- **BRIDGE-MODAL-013** — When `IsOpen` becomes false, the modal shall set the scrim and panel invisible and not hit-testable at once, so they take no input while their exits play under the held hide.
-  - Tests: `ModalTests.TheClosedModalNeitherHitTestsNorShows`
+- **BRIDGE-MODAL-013** — When `IsOpen` becomes false, the modal shall set the scrim and panel invisible and not hit-testable at once, so they take no input while their exits, and those inside the content (BRIDGE-MODAL-034), play under the held hide.
+  - Tests: `ModalTests.TheClosedModalNeitherHitTestsNorShows`, `ModalTests.TheContentLeavesInItsHideOrderWithThePanelWhileTheScrimFadesAtOnce`
 - **BRIDGE-MODAL-014** — When it closes, the scrim shall exit through `Recipes.FadeOut()`.
   - Tests: `ModalTests.TheClosedModalNeitherHitTestsNorShows`
-- **BRIDGE-MODAL-015** — When it closes after opening from an origin, the panel shall exit by shrinking its `ClipCircle` to 0 around that origin over `Tokens.Medium` with `Tokens.Ease`; after opening without one, by `Recipes.FadeOut()`. The origin is then cleared.
-  - Tests: `ModalTests.ReopeningMidCloseGrowsBackFromWhereTheCircleStands`
+- **BRIDGE-MODAL-015** — When it closes after opening from an origin, the panel shall exit by shrinking its `ClipCircle` to 0 around that origin over `Tokens.Medium` with `Tokens.Ease`; after opening without one, by `Recipes.FadeOut()`. The exit shall start at once, or when `HideOrder` says if content exits play (BRIDGE-MODAL-035). The origin is cleared as the close starts.
+  - Tests: `ModalTests.ReopeningMidCloseGrowsBackFromWhereTheCircleStands`, `ModalTests.TheContentLeavesInItsHideOrderWithThePanelWhileTheScrimFadesAtOnce`
 - **BRIDGE-MODAL-016** — When it closes with `Backdrop` set, the backdrop shall animate its `Blur` back to 0 over `Tokens.Medium`.
   - Tests: `ModalTests.EscapeOrBackClosesIt`
 - **BRIDGE-MODAL-027** — When `Backdrop` is replaced while the modal is open, the old backdrop shall animate its `Blur` back to 0 and the new one to 6, both over `Tokens.Medium` with `Tokens.Ease`.
@@ -84,8 +84,8 @@ depends:
   - Tests: `ModalTests.BackdropBlurChangedWhileOpenAnimatesToTheNewRadius`
 - **BRIDGE-MODAL-017** — When it closes, the modal shall return focus to the element recorded at opening, then raise `Closed`, however it was closed.
   - Tests: `ModalTests.FocusMovesIntoItAndReturnsToTheOpener`, `ModalTests.AnOutsideClickClosesItAndAnInsideClickDoesNot`
-- **BRIDGE-MODAL-018** — When the modal reopens before its exits end, the scrim and content shall play back from where they stand rather than restart.
-  - Tests: `ModalTests.ReopeningMidCloseGrowsBackFromWhereTheCircleStands`
+- **BRIDGE-MODAL-018** — When the modal reopens before its exits end, the scrim, the panel and every exit inside the content shall play back from where they stand rather than restart, and no entrance shall replay.
+  - Tests: `ModalTests.ReopeningMidCloseGrowsBackFromWhereTheCircleStands`, `ModalTests.ReopenedWhileItsContentLeavesEverythingPlaysBack`
 - **BRIDGE-MODAL-019** — A tap on the scrim shall close the modal; a tap on the content shall not.
   - Tests: `ModalTests.AnOutsideClickClosesItAndAnInsideClickDoesNot`
 - **BRIDGE-MODAL-020** — While the modal is in a visual tree, open and the most recently opened overlay on its top level, an Escape key reaching that top level unhandled, or the top level's `BackRequested`, shall close it and mark the event handled before the top level's own handlers run.
@@ -93,10 +93,21 @@ depends:
 - **BRIDGE-MODAL-021** — When `Scrim` is null, the scrim shall draw nothing and leave a tap there to the host.
   - Tests: `ModalTests.ANullScrimDrawsNothingAndLeavesATapToTheHost`
 
+### Content exits
+
+- **BRIDGE-MODAL-034** — When it closes while `Presence.ExitOnHide` is true on `Content`, the modal shall play the `Presence.Exit` of everything its panel shows, `Content` included, as one batch (BRIDGE-PRESENCE-072), and keep the panel visible until they and the panel's own exit have ended; then every exit shall be reverted. When it is false, only the scrim and the panel shall exit.
+  - Tests: `ModalTests.TheContentLeavesInItsHideOrderWithThePanelWhileTheScrimFadesAtOnce`, `ModalTests.ReducedOrWithoutExitOnHideNoContentExitPlays`
+- **BRIDGE-MODAL-035** — The panel's own exit shall be timed against the content's by the `Presence.HideOrder` of `Content` (BRIDGE-PRESENCE-073), while the scrim and both backdrop blurs leave as the close starts whatever it is.
+  - Tests: `ModalTests.TheContentLeavesInItsHideOrderWithThePanelWhileTheScrimFadesAtOnce`
+- **BRIDGE-MODAL-036** — While the exits play, Escape and `BackRequested` shall pass the modal by, leaving them to play on and raising no second `Closed`.
+  - Tests: `ModalTests.EscapeOrBackWhileTheContentLeavesPassesAndLeavesTheCloseAlone`
+- **BRIDGE-MODAL-037** — When the modal detaches while content exits play, they shall be reverted at once, and it shall be closed when it attaches again.
+  - Tests: `ModalTests.DetachedWhileItsContentLeavesItIsClosedAndAtRest`
+
 ### Reduced motion
 
-- **BRIDGE-MODAL-022** — While `ReducedMotion` is set, read at each open and close, the content shall show and hide at once, with no reveal, shrink or fade.
-  - Tests: `ModalTests.UnderReducedMotionTheContentShowsAndHidesAtOnceAndTheScrimFades`
+- **BRIDGE-MODAL-022** — While `ReducedMotion` is set, read at each open and close, the content shall show and hide at once, with no reveal, shrink or fade and no content exits. Under `ReduceAll` alone it shall also hide in the call that closes it (BRIDGE-PRESENCE-087).
+  - Tests: `ModalTests.UnderReducedMotionTheContentShowsAndHidesAtOnceAndTheScrimFades`, `ModalTests.ReducedOrWithoutExitOnHideNoContentExitPlays`
 - **BRIDGE-MODAL-023** — While `ReducedMotion` is set, the scrim shall still fade in and out through the fade recipes' reduced forms, and both backdrop blurs shall still animate.
   - Tests: `ModalTests.UnderReducedMotionTheContentShowsAndHidesAtOnceAndTheScrimFades`, `ModalTests.UnderReducedMotionBackdropBlurStillAnimates`
 
@@ -120,6 +131,7 @@ depends:
 
 - `IsOpen = true` from a binding opens without an origin, unless an `IsOrigin` element's `Click` or `Tapped` in the same dispatcher job left one pending (-029), as when its command sets the bound value.
 - With no focused element at opening, closing returns focus nowhere.
+- Under `HideOrder` `BeforeChildren` the panel has shrunk or faded away before the content's exits start, so they play unseen while the modal stays in the tree.
 - The modal itself is not focusable; the content's panel is.
 
 ## Threading and lifetime
@@ -128,7 +140,7 @@ depends:
 
 ## Reduced motion
 
-- Read at each open and close: the content shows and hides at once; the scrim still fades and the backdrop still blurs (BRIDGE-MODAL-022–023).
+- Read at each open and close: the content shows and hides at once; no content exits play, and the scrim still fades and the backdrop still blurs (BRIDGE-MODAL-022–023).
 
 ## Allocation
 
@@ -149,6 +161,7 @@ depends:
 - **The motion is fixed by `Recipes.Tokens`.** The reveal, shrink and fades use the token durations and ease, with no builders exposed. Reason: all three pages that hosted a modal wanted the same circle or none.
 - **It measures as its content even while closed.** Reason: opening then never changes an auto-sized host's layout.
 - **Closing goes through `Presence`'s held hide.** The modal sets the scrim's and content's `Presence.Enter`/`Exit` at each open and close, then flips their `IsVisible`. Reason: neither takes input once closing starts, and reopening mid-close plays the exits back from where they stand.
+- **The content's exits are the panel's held hide.** The panel takes `ExitOnHide` and `HideOrder` from `Content` at each close. Reason: the panel is what hides, and an app can only set properties on its own content. Why content exits are opt-in, play live, hold the surface and take no input is in BRIDGE-PRESENCE's Decisions.
 
 ## Non-goals
 

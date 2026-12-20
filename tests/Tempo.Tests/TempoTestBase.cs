@@ -142,6 +142,23 @@ public abstract class TempoTestBase : IDisposable
     protected static IEnumerable<Border> Rows(Window window) =>
         Find<ListBox>(window, "TaskList").GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("task-row"));
 
+    protected static Controls SettingsRows(Window window) =>
+        window.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Classes.Contains("settings")).Children;
+
+    protected static void AssertAtRest(IEnumerable<Control> rows) =>
+        Assert.All(rows, row => Assert.Equal((1d, 0d), (row.Opacity, row.RenderTransform?.Value.M32 ?? 0)));
+
+    /// <summary>Asserts that the settings are closed with their rows back in <paramref name="sheet"/>, and at rest once the entrance a move there replays is over.</summary>
+    protected static void AssertClosed(Sheet sheet, Controls rows)
+    {
+        Assert.False(sheet.Flyout!.IsOpen);
+        Assert.Equal(0, sheet.Position.Value);
+        Assert.Same(sheet, rows[0].FindAncestorOfType<Sheet>());
+        Assert.False(rows[0].IsEffectivelyVisible);
+        TestFrames.Tick(45);
+        AssertAtRest(rows);
+    }
+
     protected static TextBlock ClockBlock(Window window) => Find<TextBlock>(window, "Remaining");
 
     protected static string? ClockText(Window window) => ClockBlock(window).Text;

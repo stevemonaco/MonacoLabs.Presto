@@ -25,9 +25,22 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
 {
     protected const double Frame = 16;
 
+    protected readonly Func<Action, Action> DispatcherPolling = PopoverRun.StartPolling;
+
     protected CompositorTestBase() => CompositorClock.Install();
 
-    public virtual void Dispose() => CompositorClock.Uninstall();
+    public virtual void Dispose()
+    {
+        PopoverRun.StartPolling = DispatcherPolling;
+        CompositorClock.Uninstall();
+    }
+
+    /// <summary>Steps a held popup's poll with the engine's frames instead of real time, until the test ends.</summary>
+    protected static void StepPopoverPolling() => PopoverRun.StartPolling = poll =>
+    {
+        var timer = Presto.CreateTimer(new TimerParams { OnUpdate = _ => poll() });
+        return () => timer.Cancel();
+    };
 
     /// <summary>Shows <paramref name="canvas"/> in a window and ticks once, which is when the batched attach message reaches the handler.</summary>
     protected static (StackPanel Panel, CompositorCanvas Canvas) Show(CompositorCanvas canvas)
@@ -216,6 +229,30 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
 
     /// <summary>A lime 40x20 bar, the popup content the popup tests look for in the rendered frame.</summary>
     protected static Border Lime() => new() { Width = 40, Height = 20, Background = Brushes.Lime };
+
+    /// <summary>
+    /// Two rows that leave with a 160 ms linear fade, a 160 ms stagger apart from the last, under a root whose
+    /// <see cref="Presence.ExitOnHideProperty"/> is <paramref name="exitOnHide"/>.
+    /// </summary>
+    protected static (StackPanel Root, Border[] Rows) LeavingRows(bool exitOnHide = true, MotionOrder? order = null)
+    {
+        var exit = Presto.Build().Opacity(to: 0).Duration(160).Ease("linear").Delay(Presto.Stagger(160, new() { From = StaggerFrom.Last }));
+        Border[] rows = [Lime(), Lime()];
+        foreach (var row in rows) Presence.SetExit(row, exit);
+        var root = new StackPanel { Children = { rows[0], rows[1] } };
+        Presence.SetExitOnHide(root, exitOnHide);
+        if (order is { } set) Presence.SetHideOrder(root, set);
+        return (root, rows);
+    }
+
+    /// <summary>Asserts that no exit is left on <paramref name="rows"/> and that nothing keeps the engine running.</summary>
+    protected void AssertAtRest(Border[] rows)
+    {
+        Run(1);
+        Assert.All(rows, row => Assert.Empty(PlayingOn(row)));
+        Assert.Equal([1d, 1d], rows.Select(row => row.Opacity));
+        Assert.Null(Presto.Engine._head);
+    }
 
     /// <summary>Shows a white 200x200 window with a 60x30 button at its top left, ticked once.</summary>
     protected static (Window Window, Button Anchor) PopupStage()

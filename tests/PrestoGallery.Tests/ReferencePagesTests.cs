@@ -360,6 +360,92 @@ public sealed class ReferencePagesTests
     public void TheLifecycleWizardPrintsItsMarkup() =>
         Assert.Equal($"{Snippets.LifecycleWizard}\n\n{Snippets.LifecycleStep}", new LifecyclePage().GetControl<CodePanel>("WizardCode").Code);
 
+    [AvaloniaTheory]
+    [InlineData(MotionOrder.AfterChildren, false)]
+    [InlineData(MotionOrder.AfterChildren, true)]
+    [InlineData(MotionOrder.Together, false)]
+    [InlineData(MotionOrder.Together, true)]
+    [InlineData(MotionOrder.BeforeChildren, false)]
+    [InlineData(MotionOrder.BeforeChildren, true)]
+    public void TheLifecycleCardsContentLeavesFromTheLastRowUpInThePickedOrder(MotionOrder order, bool reduced)
+    {
+        using var motion = reduced ? ReducedMotion.On() : null;
+        var (window, page, card, content) = HostCard();
+        page.GetControl<ComboBox>("HideOrderPicker").SelectedValue = order;
+        Assert.Equal(order, Presence.GetHideOrder(card));
+
+        page.GetControl<ToggleSwitch>("HostShown").IsChecked = false;
+        TestFrames.Tick(12);
+        Assert.Equal(order == MotionOrder.AfterChildren, BackgroundAlpha(card) == 255);
+        Assert.Equal(order != MotionOrder.BeforeChildren, content[^1].Opacity < content[0].Opacity);
+
+        TestFrames.Tick(20);
+        Assert.Equal(order != MotionOrder.Together, card.IsVisible);
+        TestFrames.Tick(30);
+        AssertHostCardAtRest(card, content, visible: false);
+
+        page.GetControl<ToggleSwitch>("HostShown").IsChecked = true;
+        TestFrames.Tick(4);
+        Assert.True(content[0].Opacity > content[^1].Opacity);
+        TestFrames.Tick(60);
+        AssertHostCardAtRest(card, content, visible: true);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void WithExitOnHideOffTheLifecycleCardTakesItsContentAlong()
+    {
+        var (window, page, card, content) = HostCard();
+        page.GetControl<ToggleSwitch>("ContentLeaves").IsChecked = false;
+
+        page.GetControl<ToggleSwitch>("HostShown").IsChecked = false;
+        TestFrames.Tick(12);
+        Assert.InRange(BackgroundAlpha(card), 1, 254);
+        Assert.All(content, element => Assert.Equal(1, element.Opacity));
+        TestFrames.Tick(10);
+        AssertHostCardAtRest(card, content, visible: false);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SwitchedBackOnMidwayTheLifecycleCardsContentPlaysBackFromWhereItStands(bool reduced)
+    {
+        using var motion = reduced ? ReducedMotion.On() : null;
+        var (window, page, card, content) = HostCard();
+        page.GetControl<ToggleSwitch>("HostShown").IsChecked = false;
+        TestFrames.Tick(12);
+        var left = content[^2].Opacity;
+        Assert.InRange(left, .01, .99);
+
+        page.GetControl<ToggleSwitch>("HostShown").IsChecked = true;
+        TestFrames.Tick(2);
+        Assert.InRange(content[^2].Opacity, left, left + .4);
+        Assert.Equal(1, content[0].Opacity);
+        TestFrames.Tick(40);
+        AssertHostCardAtRest(card, content, visible: true);
+        SceneHarness.Close(window);
+    }
+
+    private static (Window Window, LifecyclePage Page, Border Card, Avalonia.Controls.Controls Content) HostCard()
+    {
+        var page = new LifecyclePage();
+        var window = SceneHarness.Show(page, 900, 900);
+        TestFrames.Tick(60);
+        var card = page.GetControl<Border>("HostCard");
+        return (window, page, card, ((Panel)card.Child!).Children);
+    }
+
+    private static int BackgroundAlpha(Border card) => ((ISolidColorBrush)card.Background!).Color.A;
+
+    private static void AssertHostCardAtRest(Border card, IEnumerable<Control> content, bool visible)
+    {
+        Assert.Equal(visible, card.IsVisible);
+        Assert.Equal(255, BackgroundAlpha(card));
+        Assert.All(content, element => Assert.Equal((1d, 0d), (element.Opacity, element.RenderTransform?.Value.M32 ?? 0)));
+    }
+
     [AvaloniaFact]
     public void AHoveredStatesCardLiftsAndReturns()
     {

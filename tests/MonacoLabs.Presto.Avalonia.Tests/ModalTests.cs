@@ -46,9 +46,7 @@ public sealed class ModalTests : CompositorTestBase
     {
         var (window, modal, _) = Opened();
 
-        window.RaiseEvent(how == "escape"
-            ? new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = window }
-            : new RoutedEventArgs(TopLevel.BackRequestedEvent));
+        Dismiss(window, how);
         Frames.Advance(3000, 20);
 
         Assert.False(modal.IsOpen);
@@ -382,6 +380,136 @@ public sealed class ModalTests : CompositorTestBase
         Assert.True(source.IsChecked);
     }
 
+    [AvaloniaTheory]
+    [InlineData(MotionOrder.AfterChildren)]
+    [InlineData(MotionOrder.Together)]
+    [InlineData(MotionOrder.BeforeChildren)]
+    public void TheContentLeavesInItsHideOrderWithThePanelWhileTheScrimFadesAtOnce(MotionOrder order)
+    {
+        var (root, rows) = LeavingRows(order: order == MotionOrder.AfterChildren ? null : order);
+        var (window, modal, _) = Opened(root);
+
+        modal.Close();
+        Run(6);
+
+        Assert.InRange(Scrim(modal).Opacity, .05, .95);
+        Assert.Same(modal.Backdrop, window.InputHitTest(new Point(100, 10)));
+        Assert.Equal(order != MotionOrder.AfterChildren, Panel(modal).Clip is not null);
+        Assert.Equal(1, rows[0].Opacity);
+        if (order == MotionOrder.BeforeChildren) Assert.Equal(1, rows[1].Opacity);
+        else Assert.InRange(rows[1].Opacity, .2, .8);
+
+        if (order == MotionOrder.AfterChildren)
+        {
+            Run(10);
+            Assert.Null(Panel(modal).Clip);
+            Assert.InRange(rows[0].Opacity, .2, .9);
+            Run(10);
+            Assert.True(Radius(modal) > 0);
+            Assert.Equal([0d, 0d], rows.Select(row => row.Opacity));
+        }
+        RunUntil(() => !Panel(modal).IsVisible);
+        AssertAtRest(rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(10)]
+    [InlineData(26)]
+    public void ReopenedWhileItsContentLeavesEverythingPlaysBack(int frames)
+    {
+        var (root, rows) = LeavingRows();
+        var entered = 0;
+        foreach (var row in rows) Presence.SetEnter(row, Presto.Build().X(from: 0).Duration(16).OnBegin(_ => entered++));
+        var (_, modal, opener) = Opened(root);
+        Run(3);
+        Assert.Equal(2, entered);
+        modal.Close();
+        Run(frames);
+        var left = rows[1].Opacity;
+        Assert.InRange(left, 0, .6);
+
+        modal.Open(opener);
+        Run(5);
+
+        Assert.InRange(rows[1].Opacity, left + .1, left + .7);
+        Frames.Advance(3000, 20);
+        Assert.True(Panel(modal).IsEffectivelyVisible);
+        Assert.Null(Panel(modal).Clip);
+        Assert.Equal(1, Scrim(modal).Opacity, 3);
+        Assert.Equal(2, entered);
+        AssertAtRest(rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("escape")]
+    [InlineData("back")]
+    public void EscapeOrBackWhileTheContentLeavesPassesAndLeavesTheCloseAlone(string how)
+    {
+        var (root, rows) = LeavingRows();
+        var (window, modal, _) = Opened(root);
+        var closed = 0;
+        modal.Closed += (_, _) => closed++;
+        Dismiss(window, how);
+        Run(6);
+        var leaving = rows[1].Opacity;
+
+        Assert.False(Dismiss(window, how).Handled);
+        Run(2);
+
+        Assert.True(Panel(modal).IsVisible);
+        Assert.InRange(rows[1].Opacity, leaving - .3, leaving - .1);
+        RunUntil(() => !Panel(modal).IsVisible);
+        Assert.Equal(1, closed);
+        AssertAtRest(rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("reduced")]
+    [InlineData("reduce all")]
+    [InlineData("off")]
+    public void ReducedOrWithoutExitOnHideNoContentExitPlays(string why)
+    {
+        var (root, rows) = LeavingRows(exitOnHide: why != "off");
+        var (_, modal, _) = Opened(root);
+        Presto.Defaults.ReducedMotion = why == "reduced";
+        Presto.Defaults.ReduceAll = why == "reduce all";
+
+        modal.Close();
+
+        Assert.Equal(why == "off", Panel(modal).IsVisible);
+        Run(6);
+        Assert.Equal([1d, 1d], rows.Select(row => row.Opacity));
+        Assert.All(rows, row => Assert.Empty(Presto.GetAnimations(row)));
+    }
+
+    [AvaloniaFact]
+    public void DetachedWhileItsContentLeavesItIsClosedAndAtRest()
+    {
+        var (root, rows) = LeavingRows();
+        var (window, modal, _) = Opened(root);
+        var host = (Panel)window.Content!;
+        modal.Close();
+        Run(6);
+        Assert.InRange(rows[1].Opacity, .2, .8);
+
+        host.Children.Remove(modal);
+        Assert.Empty(Ghosts(window));
+        host.Children.Add(modal);
+        Run(60);
+
+        Assert.False(Panel(modal).IsVisible);
+        AssertAtRest(rows);
+    }
+
+    private static RoutedEventArgs Dismiss(Window window, string how)
+    {
+        var args = how == "escape"
+            ? new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = window }
+            : new RoutedEventArgs(TopLevel.BackRequestedEvent);
+        window.RaiseEvent(args);
+        return args;
+    }
+
     private static Border Scrim(Modal modal) => modal.GetVisualChildren().OfType<Border>().First();
 
     private static double Radius(Modal modal) => ((EllipseGeometry)Panel(modal).Clip!).Rect.Width / 2;
@@ -399,9 +527,9 @@ public sealed class ModalTests : CompositorTestBase
         return (window, modal, opener);
     }
 
-    private (Window Window, Modal Modal, Button Opener) Opened()
+    private (Window Window, Modal Modal, Button Opener) Opened(Control? content = null)
     {
-        var staged = Stage();
+        var staged = Stage(content);
         staged.Modal.Open(staged.Opener);
         Frames.Advance(3000, 20);
         Tick();

@@ -25,7 +25,8 @@ namespace MonacoLabs.Presto.Controls;
 /// <para>
 /// Closing hides the scrim and the content through <see cref="Presence"/>'s held hide
 /// (<see cref="PresenceHideMode.Hold"/>), so they take no input while their exits play, and opening again before those
-/// end plays the exits back from where they stand.
+/// end plays the exits back from where they stand. <see cref="Presence.ExitOnHideProperty"/> on <see cref="Content"/> also
+/// plays the exits inside it, timed against the modal's own by <see cref="Presence.HideOrderProperty"/>.
 /// </para>
 /// <para>
 /// Under <see cref="PrestoDefaults.ReducedMotion"/>, read at each open and close, the content shows and hides at once
@@ -233,6 +234,11 @@ public sealed class Modal : Control
             Presence.SetExit(_scrim, Recipes.FadeOut());
             Presence.SetExit(_panel, reduced ? null : _origin is { } at ? Shrink(at) : Recipes.FadeOut());
             _origin = null;
+            if (Content is { } content)
+            {
+                Presence.SetExitOnHide(_panel, !reduced && Presence.GetExitOnHide(content));
+                Presence.SetHideOrder(_panel, Presence.GetHideOrder(content));
+            }
         }
         _scrim.IsHitTestVisible = _panel.IsHitTestVisible = open;
         _scrim.IsVisible = _panel.IsVisible = open;

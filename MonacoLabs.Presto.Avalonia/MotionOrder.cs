@@ -1,6 +1,6 @@
 namespace MonacoLabs.Presto;
 
-/// <summary>When an element's own state animations play relative to those of the descendants following its <see cref="Motion.StateProperty"/>.</summary>
+/// <summary>When an element's own state animations play relative to those of the descendants following its <see cref="Motion.StateProperty"/>, or its exit relative to those <see cref="Presence.ExitOnHideProperty"/> plays inside it.</summary>
 public enum MotionOrder
 {
     /// <summary>The element and its descendants start together.</summary>

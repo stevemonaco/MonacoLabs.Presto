@@ -110,9 +110,10 @@ public sealed class PresenceThreadTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ABatchOfFortyRowsCompilesOnce(bool exit)
+    [InlineData("arrival")]
+    [InlineData("exit")]
+    [InlineData("hide")]
+    public void ABatchOfFortyRowsCompilesOnce(string batch)
     {
         var overshoot = Eases.OutBack();
         var eased = 0;
@@ -136,14 +137,21 @@ public sealed class PresenceThreadTests : CompositorTestBase
             for (var i = 0; i < rows; i++)
             {
                 var row = new Border { Height = 4, Background = Brushes.Red };
-                if (exit) Presence.SetExit(row, builder);
-                else Presence.SetEnter(row, builder);
+                if (batch == "arrival") Presence.SetEnter(row, builder);
+                else Presence.SetExit(row, builder);
                 panel.Children.Add(row);
             }
             Dispatcher.UIThread.RunJobs();
-            if (!exit) return eased;
+            if (batch == "arrival") return eased;
 
             Assert.Equal(0, eased);
+            if (batch == "hide")
+            {
+                Presence.SetExitOnHide(panel, true);
+                panel.IsVisible = false;
+                Dispatcher.UIThread.RunJobs();
+                return eased;
+            }
             panel.Children.Clear();
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(rows, Ghosts(panel).Count);

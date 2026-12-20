@@ -740,6 +740,25 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void ContentAttachedAgainInOnePassKeepsItsPlacesInTheBatch()
+    {
+        var staggered = Presto.Build().Opacity(from: 0, to: 1).Duration(100).Delay(Presto.Stagger(100)).Ease("linear");
+        Border[] rows = [Arriving(arrive: staggered), Arriving(arrive: staggered)];
+        var content = new StackPanel { Children = { rows[0], rows[1] } };
+        var (first, second) = (new Border(), new Border());
+        Show(new StackPanel { Children = { first, second } });
+
+        first.Child = content;
+        first.Child = null;
+        second.Child = content;
+        Tick();
+        Frames.Advance(150, 16);
+
+        Assert.Equal(1, rows[0].Opacity);
+        Assert.InRange(rows[1].Opacity, .1, .9);
+    }
+
+    [AvaloniaFact]
     public void AListStaggersInWithTheViewItLoadsWith()
     {
         var staggered = Presto.Build().Opacity(from: 0, to: 1).Duration(100).Delay(Presto.Stagger(100)).Ease("linear");

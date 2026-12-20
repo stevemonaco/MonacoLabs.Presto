@@ -32,7 +32,7 @@ public sealed class SurfaceTests : TempoTestBase
         vm.OpenSettingsCommand.Execute(null);
         TestFrames.Tick();
         var settings = Find<Sheet>(window, "SettingsSheet");
-        var rows = settings.GetVisualDescendants().OfType<StackPanel>().First(p => p.Classes.Contains("settings")).Children;
+        var rows = SettingsRows(window);
         Assert.True(settings.IsOpen);
         Assert.Equal((SheetPresentation.Edge, Edge.Bottom), (settings.Presentation, settings.Edge));
         Assert.Contains("open", Find<Button>(window, "NavSettings").Classes);
@@ -47,6 +47,35 @@ public sealed class SurfaceTests : TempoTestBase
         Assert.DoesNotContain("open", Find<Button>(window, "NavSettings").Classes);
         Assert.True(Find<Modal>(window, "ConfirmModal").IsOpen);
 
+        window.Close();
+        await vm.FlushAsync();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheSettingsRowsLeaveBeforeTheBottomSheetGlidesAway(bool reduced)
+    {
+        var (window, vm) = await ShowAsync(reduced, new Size(360, 780));
+        vm.OpenSettingsCommand.Execute(null);
+        TestFrames.Tick(100);
+        var sheet = Find<Sheet>(window, "SettingsSheet");
+        var rows = SettingsRows(window);
+        var open = sheet.Position.Value;
+
+        vm.IsSettingsOpen = false;
+        if (!reduced)
+        {
+            TestFrames.Tick(6);
+            Assert.True(rows[^1].Opacity < rows[0].Opacity);
+            Assert.Equal(open, sheet.Position.Value);
+            TestFrames.Tick(12);
+            Assert.All(rows, row => Assert.Equal(0, row.Opacity));
+            Assert.InRange(sheet.Position.Value, 1, open - 1);
+            TestFrames.Tick(60);
+        }
+
+        AssertClosed(sheet, rows);
         window.Close();
         await vm.FlushAsync();
     }

@@ -110,6 +110,10 @@ static MonacoLabs.Presto.Prebuilt.Draws.FilledCross.get -> Avalonia.Media.Geomet
 static MonacoLabs.Presto.Prebuilt.Entrances.DepthIn(double? distance = null, double? scale = null, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
 static MonacoLabs.Presto.Prebuilt.Exits.DepthOut(double? distance = null, double? scale = null, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
 static MonacoLabs.Presto.Prebuilt.Loops.KenBurns(double intensity = 1, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
+static MonacoLabs.Presto.Presence.GetExitOnHide(Avalonia.Controls.Control! host) -> bool
+static MonacoLabs.Presto.Presence.GetHideOrder(Avalonia.Controls.Control! host) -> MonacoLabs.Presto.MotionOrder
+static MonacoLabs.Presto.Presence.SetExitOnHide(Avalonia.Controls.Control! host, bool value) -> void
+static MonacoLabs.Presto.Presence.SetHideOrder(Avalonia.Controls.Control! host, MonacoLabs.Presto.MotionOrder value) -> void
 static MonacoLabs.Presto.PrestoAvalonia.AnimateExit(Avalonia.Controls.Control! control, MonacoLabs.Presto.AnimationBuilder! exit) -> MonacoLabs.Presto.ThreadedAnimation?
 static MonacoLabs.Presto.PrestoAvalonia.AnimateExit(Avalonia.Controls.Control! control, System.Action<MonacoLabs.Presto.AnimationBuilder!>! exit) -> MonacoLabs.Presto.ThreadedAnimation?
 static MonacoLabs.Presto.PrestoAvalonia.GetThread(Avalonia.Visual! visual) -> MonacoLabs.Presto.AnimationThread
@@ -141,5 +145,7 @@ static readonly MonacoLabs.Presto.Parallax.DepthProperty -> Avalonia.AttachedPro
 static readonly MonacoLabs.Presto.Parallax.SceneProperty -> Avalonia.AttachedProperty<MonacoLabs.Presto.ParallaxScene?>!
 static readonly MonacoLabs.Presto.Parallax.ShiftXProperty -> Avalonia.AttachedProperty<object?>!
 static readonly MonacoLabs.Presto.Parallax.ShiftYProperty -> Avalonia.AttachedProperty<object?>!
+static readonly MonacoLabs.Presto.Presence.ExitOnHideProperty -> Avalonia.AttachedProperty<bool>!
+static readonly MonacoLabs.Presto.Presence.HideOrderProperty -> Avalonia.AttachedProperty<MonacoLabs.Presto.MotionOrder>!
 static readonly MonacoLabs.Presto.PrestoAvalonia.ThreadProperty -> Avalonia.AttachedProperty<MonacoLabs.Presto.AnimationThread>!
 static readonly MonacoLabs.Presto.Tilt.OverProperty -> Avalonia.AttachedProperty<Avalonia.Input.InputElement?>!
