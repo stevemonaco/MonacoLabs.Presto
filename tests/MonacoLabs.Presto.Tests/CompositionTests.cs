@@ -377,6 +377,53 @@ public sealed class CompositionTests : EngineTestBase
         Assert.Equal(Composition.Replace, chosen._headTween!._composition);
     }
 
+    [Theory]
+    [InlineData(999, null)]
+    [InlineData(1000, null)]
+    [InlineData(2, Composition.Overlap)]
+    public void AKeyframeWaitsForItsOwnStartHoweverManyTargetsThereAre(int count, Composition? composition)
+    {
+        var targets = Enumerable.Range(0, count).Select(_ => new StyleTarget()).ToArray();
+        var animation = Presto.Animate(targets, new()
+        {
+            ["X"] = TweenValue.Keyframes(0, -6, 4),
+            Duration = 300,
+            Delay = new FunctionValue((_, i, _) => i == 0 ? 0 : 500),
+            Ease = "linear",
+            Composition = composition,
+        });
+
+        Frames.Advance(50, 10);
+
+        Assert.NotEqual(0, targets[0].X);
+        Assert.Equal(0, targets[^1].X);
+
+        foreach (var (time, expected) in new[] { (800d, 4d), (575, -3), (100, 0), (725, -1), (575, -3), (0, 0) })
+        {
+            animation.Seek(time);
+            Assert.Equal(expected, targets[^1].X, 1e-6);
+        }
+    }
+
+    [Fact]
+    public void SeekingBackIntoTheGapBeforeADelayedOverlapKeyframeHoldsTheEarlierOne()
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, new()
+        {
+            ["X"] = new TweenParams[] { new() { To = 10, Duration = 100 }, new() { From = 50, To = 60, Delay = 100, Duration = 100 } },
+            Ease = "linear",
+            Composition = Composition.Overlap,
+            Autoplay = false,
+        });
+
+        foreach (var (time, expected) in new[] { (50d, 5d), (150, 10), (250, 55), (150, 10), (50, 5) })
+        {
+            animation.Seek(time);
+            Assert.Equal(expected, target.X, 1e-6);
+        }
+    }
+
     [Fact]
     public void TheAdditivePassOverwritesAReplaceTweenWritingTheSameFrame()
     {

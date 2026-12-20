@@ -312,6 +312,12 @@ public sealed class Animation : Timer
                     hasInlineValue = false;
 
                     if (tweenComposition != Composition.Overlap) Composer.ComposeTween(tween, siblings!);
+                    else if (prevTween?._composition == Composition.Overlap)
+                    {
+                        // Linked outside the registry, so the keyframes of one property take turns while other animations are left alone.
+                        tween._prevRep = prevTween;
+                        prevTween._nextRep = tween;
+                    }
 
                     // Pre-computed so a later function based value can chain off this tween's end value.
                     if (tween._discrete != null)

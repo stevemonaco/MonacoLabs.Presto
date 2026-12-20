@@ -191,7 +191,6 @@ Friction found while building the gallery's Inbox page (`--page inbox`).
 
 Friction found while building the gallery's Glyph text page (`--page glyph-text`).
 
-- [CORE-ANIMATION] With 1000 targets or more and several keyframes of one property, a target still waiting out its delay is drawn at the last keyframe's from value: `TweenValue.Keyframes(0, -6, 0)` under a stagger lifts every waiting target to -6 as soon as the first one starts, where 999 targets wait at 0, and so do glyphs on the render thread. `Composition` is unset, so the tweens are `Overlap` (CORE-ANIMATION-011) and each keyframe writes in turn; `Composition.Replace` avoids it. The page's wave shows it on the UI thread, on both sides. Done when a waiting target holds its first value at any count.
 - [BRIDGE-THREAD] A single tween whose ease ends where it starts (`Eases.Wiggle`) stands still on the compositor, on controls and glyphs alike, while its members read as moving: the exact compile (BRIDGE-THREAD-016) takes its two key frames from the values at the ends of the run, which are equal, so there is nothing to ease between. An ease that ends elsewhere than at 1 is drawn wrong the same way. Done when it draws as on the UI thread.
 - [BRIDGE-GLYPHTEXT] [BRIDGE-TEXT] An effect added with `AddEffect` cannot be taken back, so the page, which plays a motion when asked, animates the pieces directly, and a resize ends what is playing. Done when an effect can be removed or replaced.
 

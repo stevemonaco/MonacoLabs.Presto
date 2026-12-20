@@ -49,6 +49,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ### Fixed
 
+- An animation of 1,000 targets or more, or one with `Composition.Overlap`, that gives a property several keyframes keeps each target on its first value until its stagger delay is over, where it was drawn at the last keyframe's from value.
 - A `Swipe` row with `Dismiss` that is recycled or detached while it slides out runs its command once, after the layout pass and for the item that was swiped, where the command ran inside the list's own layout. A command that recycles the row no longer hides the item it shows next.
 - A tap that closes an open `Swipe` row no longer clicks a button inside it too.
 - An open `Swipe` row scrolled out of sight snaps closed, where a row with focus stayed open and kept taking Escape, and the actions of a recycled row hide at once.
