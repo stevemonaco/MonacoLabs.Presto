@@ -45,7 +45,6 @@ Found while running the checks above by hand on the Win32 Desktop heads and an A
 - [CORE-PARTICLES] A spin-rate over-life curve; spin is a constant per-particle rate today.
 - [CORE-SCOPE] Completed animations on targets gone for good are held by the scope until `Revert` (the stated limit); a bridge-side weak hold for completed animations on visuals would lift it.
 - [CORE-INERTIA] Inertia-driven `ScrollViewer` flinging in place of `ScrollGestureRecognizer`'s own inertia (`IsScrollInertiaEnabled`) is unbuilt and would be a control-level change; done when built because a sample needs it, or recorded as a CORE-INERTIA non-goal.
-- [BRIDGE-DRAGGABLE] Let a Draggable join the gesture arena (BRIDGE-GESTURES) and claim after its threshold instead of capturing on press, so a touch on a Draggable inside a ScrollViewer can still scroll; done when a vertical touch drag on a horizontal-only Draggable in a ScrollViewer scrolls it.
 - [BRIDGE-MARQUEE] A `Marquee` goes on ticking while it is scrolled out of view, unlike a `Parallax` scene (BRIDGE-PARALLAX-026), so the Parallax page's train sets `IsPaused` itself from `EffectiveViewportChanged`. Done when a marquee out of view stops its timer, lets the engine idle and carries on from its phase when back, without writing `IsPaused`, and the train's workaround is gone.
 - [BRIDGE-MARQUEE] A `Marquee` shall scroll under reduced motion too: standing still clips what overflows, which then cannot be read. This reverses the "Reduced motion is static, not slower" decision and BRIDGE-MARQUEE-027. An app that wants a still form swaps it in itself, say a `ScrollViewer` shown by `IsVisible`, which needs the reduced-motion signal to be bindable from XAML (only the `Engine.ReducedMotionChanged` event exists). Done when a marquee ignores the signal, the signal can be bound, GUIDE.md shows the swap, and the Parallax page's train, which listens to the event, still stands under reduced motion.
 - [BRIDGE-CONNECTED] `Connected.AnchorAround` also picks parts that are hidden, such as a `TransitioningContentControl`'s spare presenter. A from-only animation that starts on one during the batch then ends at a partial opacity; Tempo's `PageSwap` states its end values to avoid it. Done when a part that is not visible is left out.
@@ -76,13 +75,10 @@ Found while running the checks above by hand on the Win32 Desktop heads and an A
 
 ## Sample gallery
 
-- [SAMPLE] The Gestures page's bottom sheet "Up next" list is always empty: `GesturesPage.axaml.cs` takes `Datasets.Albums.Skip(12).Take(5)`, but `Datasets.Albums` has 12 albums; done when the queue shows five albums (reused or added).
 - [SAMPLE] `GalleryFlipPage`'s mode toggle could bind `Animate.LayoutMode` once its cards are templated rather than built in code.
 - [SAMPLE] ChartMorph's tooltip at an anchor is hand-built (`ShowTip`); move it to `Popover`.
-- [SAMPLE] The compact Page bar's About toggle stays open when another page opens; done when About closes on a page change.
 - [SAMPLE] Add a README showcase section with captures of the showcase pages.
 - [SAMPLE] Give the Gallery and Tempo Android and iOS heads (and Tempo's web head, which has no favicon) their own launcher icons in place of Avalonia's; done when no head ships an Avalonia icon.
-- [SAMPLE] At 127 px a Card gallery grid card's `#06 · C. Lindqvist 711` line runs into its right border; done when it fits or trims.
 - [SAMPLE] The Gestures page trail and resist stages share the panel's background, so their edges are hard to see; done when the stages read as distinct.
 - [SAMPLE] On Kinetic poem under reduced motion, setting the transport bar's Duration slider to 2x leaves earlier phrases on screen over later ones; done when every phrase is gone by the next one's beat at any duration.
 

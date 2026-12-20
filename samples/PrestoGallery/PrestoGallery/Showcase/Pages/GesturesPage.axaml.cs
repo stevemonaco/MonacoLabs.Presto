@@ -40,7 +40,7 @@ public partial class GesturesPage : ShowcasePage
         Animate.SetItemLayout(Inbox, Presto.Build().Duration(360).Ease(Eases.OutQuart));
         foreach (var album in Datasets.Albums.Skip(8).Take(4)) Home.Children.Add(FeedRow(album));
         foreach (var album in Datasets.Albums.Skip(4).Take(3)) Notifications.Children.Add(FeedRow(album));
-        foreach (var album in Datasets.Albums.Skip(12).Take(5)) Queue.Children.Add(FeedRow(album));
+        foreach (var album in Datasets.Albums.TakeLast(5)) Queue.Children.Add(FeedRow(album));
         foreach (var album in Datasets.Albums.Take(4)) CardRows.Children.Add(FeedRow(album));
         Handle.Tapped += (_, _) => Curtain.DetentIndex = (Curtain.DetentIndex + 1) % Curtain.Detents.Count;
         Curtain.Position.VelocityOf().Changed += v => CurtainVelocity.Text = Utils.RoundPad(v.Value, 2);

@@ -36,6 +36,7 @@ public partial class MainView : UserControl
         {
             if (e.Property != ContentControl.ContentProperty) return;
             PageScroller.Offset = default;
+            About.IsChecked = false;
             FitPage();
         };
     }

@@ -90,6 +90,14 @@ public sealed class GesturesPageTests
     }
 
     [AvaloniaFact]
+    public void TheQueueSheetListsFiveAlbumsUnderItsHeading()
+    {
+        var page = new GesturesPage();
+
+        Assert.Equal(6, page.GetControl<StackPanel>("Queue").Children.Count);
+    }
+
+    [AvaloniaFact]
     public void AFlickUpCoastsTheSheetOpenPastItsStopAndBouncesBackOntoIt()
     {
         var page = new GesturesPage();

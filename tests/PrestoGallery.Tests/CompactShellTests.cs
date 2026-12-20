@@ -100,6 +100,21 @@ public sealed class CompactShellTests
     });
 
     [AvaloniaFact]
+    public void OpeningAnotherPageClosesAbout() => Compact((window, gallery, _) =>
+    {
+        gallery.OpenFromNav(Page("Eases"));
+        TestFrames.Tick();
+        var about = Named<ToggleButton>(window, "About");
+        about.IsChecked = true;
+        TestFrames.Tick();
+
+        gallery.OpenFromNav(Page("Timer"));
+        TestFrames.Tick();
+
+        Assert.False(about.IsChecked);
+    });
+
+    [AvaloniaFact]
     public void UnderReducedMotionHomeToPageCrossfades() => Compact((window, gallery, _) =>
     {
         var tint = Color.FromRgb(255, 0, 123);
