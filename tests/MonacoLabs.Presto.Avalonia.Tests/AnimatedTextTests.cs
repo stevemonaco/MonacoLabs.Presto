@@ -325,6 +325,92 @@ public sealed class AnimatedTextTests : CompositorTestBase
         Assert.All(text.Glyphs, glyph => Assert.Equal(reached, GlyphY(glyph), .2));
     }
 
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.Compositor)]
+    public void ARevealThatHasFinishedStaysFinishedOverTheGlyphsAResizeMakes(AnimationThread thread)
+    {
+        var text = ShowSentence();
+        var reveal = Recipes.CharCascade(duration: 200, pieceStep: 5);
+        ThreadedAnimation? played = null;
+        text.AddEffect(control => played = PrestoAvalonia.Animate(control.Glyphs, reveal, thread));
+        Run(60);
+        Assert.True(played!.OnCompositor ? played.Compositor!.Completed : played.UIThread!.Completed);
+
+        // The first width breaks the lines elsewhere but keeps their count and so the length of the run; the second adds lines.
+        foreach (var width in (double[])[280, 180])
+        {
+            var old = text.Glyphs;
+            ((StackPanel)text.Parent!).Width = width;
+            Tick();
+            Assert.NotSame(old, text.Glyphs);
+            for (var frame = 0; frame < 2; frame++)
+            {
+                Assert.All(text.Glyphs, glyph =>
+                {
+                    Assert.Equal(0, GlyphY(glyph), 3);
+                    Assert.Equal(1, Convert.ToDouble(Presto.Get(glyph, "Opacity")), 3);
+                });
+                Run(1);
+            }
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("plain", false)]
+    [InlineData("centered", true)]
+    [InlineData("justified", true)]
+    public void AWidthChangeReplacesTheGlyphsOnlyWhenItMovesText(string look, bool replaced)
+    {
+        AnimatedText text = new();
+        Configure(text, look);
+        Shown(text);
+        var glyphs = text.Glyphs;
+        var runs = 0;
+        text.AddEffect(_ =>
+        {
+            runs++;
+            return (Action?)null;
+        });
+
+        // Every line keeps its text at this width.
+        ((StackPanel)text.Parent!).Width = 240;
+        Tick();
+
+        Assert.Equal(replaced, !ReferenceEquals(glyphs, text.Glyphs));
+        Assert.Equal(replaced ? 2 : 1, runs);
+        TextBlock block = new();
+        Configure(block, look);
+        AssertDrawsLike(Shown(block, 240), text);
+    }
+
+    [AvaloniaFact]
+    public void LayoutsWithinOneFrameReplaceTheGlyphsOnceAndTheLatestAtTheNextFrame()
+    {
+        var text = ShowSentence();
+        var panel = (StackPanel)text.Parent!;
+        Tick();
+        var cut = new List<int>();
+        text.AddEffect(control =>
+        {
+            cut.Add(control.Lines.Count);
+            return (Action?)null;
+        });
+
+        foreach (var width in (double[])[280, 180, 150, 130])
+        {
+            panel.Width = width;
+            panel.UpdateLayout();
+        }
+
+        Assert.Equal([3, 3], cut);
+        Tick();
+        Assert.Equal([3, 3, 6], cut);
+        TextBlock block = new();
+        Configure(block, "plain");
+        AssertDrawsLike(Shown(block, 130), text);
+    }
+
     [AvaloniaFact]
     public void AForegroundAHeightOrAPositionChangeKeepsTheGlyphs()
     {

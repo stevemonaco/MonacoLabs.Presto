@@ -193,8 +193,8 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
             else if (change == "font") text.FontSize = 38;
             else
             {
-                // One pass after another, as a window being dragged narrower lays out.
-                for (var width = 150; width > 120; width -= 10)
+                // One pass after another, as a window being dragged lays out: one line, then two, which the next frame cuts.
+                for (var width = 260; width > 120; width -= 60)
                 {
                     text.Width = width;
                     WindowOf(text).UpdateLayout();

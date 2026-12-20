@@ -33,29 +33,28 @@
         </Style>
 
         <Style Selector="TextBlock.lane">
+            <Setter Property="FontSize" Value="18" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
         </Style>
     </showcase:ShowcasePage.Styles>
 
     <StackPanel Spacing="12">
-        <TextBlock Classes="title" TextWrapping="Wrap" Text="What happens when an animation is interrupted mid-flight." />
+        <TextBlock Classes="title" TextWrapping="Wrap" Text="Interrupt a move mid-flight." />
 
-        <TextBlock Classes="eyebrow showcase" Text="RETARGET · THREE WAYS TO CHANGE YOUR MIND" />
-        <TextBlock Classes="caption"
-                   Text="Click a lane or press Burst. Every puck gets the same 900 ms OutQuad move to the ringed target; only its Composition differs." />
-        <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="6">
-            <StackPanel Grid.Column="0" Spacing="2">
-                <TextBlock Classes="lane" Text="Replace" />
-                <TextBlock Classes="caption" Text="The new move cancels the old one." />
+        <TextBlock Classes="eyebrow showcase" Text="RETARGET" />
+        <TextBlock Classes="caption" Text="Click fast in any stage: every puck chases each click." />
+        <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="6">
+            <StackPanel Grid.Column="0">
+                <TextBlock Classes="lane" Foreground="{x:Static showcase:Palette.Accent}" Text="Replace" />
+                <TextBlock Classes="caption" Text="the new move cancels the old" />
             </StackPanel>
-            <StackPanel Grid.Column="1" Spacing="2">
-                <TextBlock Classes="lane" Text="Overlap" />
-                <TextBlock Classes="caption" Text="Both moves keep writing, so the last write wins." />
+            <StackPanel Grid.Column="1">
+                <TextBlock Classes="lane" Foreground="{x:Static showcase:Palette.Coral}" Text="Overlap" />
+                <TextBlock Classes="caption" Text="older moves still run beneath" />
             </StackPanel>
-            <StackPanel Grid.Column="2" Spacing="2">
-                <TextBlock Classes="lane" Text="Additive" />
-                <TextBlock Classes="caption" Text="The moves are summed." />
+            <StackPanel Grid.Column="2">
+                <TextBlock Classes="lane" Foreground="{x:Static showcase:Palette.Amber}" Text="Additive" />
+                <TextBlock Classes="caption" Text="moves sum into one curve" />
             </StackPanel>
             <Border Grid.Row="1" Grid.Column="0" Classes="stage">
                 <Canvas x:Name="ReplacePane" Classes="pane" PointerPressed="PanePressed">
@@ -64,33 +63,28 @@
             </Border>
             <Border Grid.Row="1" Grid.Column="1" Classes="stage">
                 <Canvas x:Name="OverlapPane" Classes="pane" PointerPressed="PanePressed">
-                    <Border x:Name="OverlapPuck" Classes="puck" Background="{x:Static showcase:Palette.Aqua}" />
+                    <Border x:Name="OverlapPuck" Classes="puck" Background="{x:Static showcase:Palette.Coral}" />
                 </Canvas>
             </Border>
             <Border Grid.Row="1" Grid.Column="2" Classes="stage">
                 <Canvas x:Name="AdditivePane" Classes="pane" PointerPressed="PanePressed">
-                    <Border x:Name="AdditivePuck" Classes="puck" Background="{x:Static showcase:Palette.AccentPale}" />
+                    <Border x:Name="AdditivePuck" Classes="puck" Background="{x:Static showcase:Palette.Amber}" />
                 </Canvas>
             </Border>
-            <TextBlock Grid.Row="2" Grid.Column="0" x:Name="ReplaceCount" Classes="mono" />
-            <TextBlock Grid.Row="2" Grid.Column="1" x:Name="OverlapCount" Classes="mono" />
-            <TextBlock Grid.Row="2" Grid.Column="2" x:Name="AdditiveCount" Classes="mono" />
         </Grid>
 
         <Border Classes="rail showcase">
-            <StackPanel Orientation="Horizontal" Spacing="10">
+            <WrapPanel ItemSpacing="10" LineSpacing="8">
                 <Button x:Name="BurstButton" Content="Burst" Click="BurstClicked" />
                 <Button x:Name="CancelNewestButton" Content="Cancel newest" Click="CancelNewestClicked" />
                 <Button x:Name="ResetPucks" Content="Reset" Click="ResetPucksClicked" />
-            </StackPanel>
+                <TextBlock Classes="caption" Margin="8,0,-6,0" VerticalAlignment="Center" Text="To keep velocity, see" />
+                <HyperlinkButton x:DataType="vm:MainViewModel" Padding="0" FontSize="12" VerticalAlignment="Center"
+                                 Content="Springs" Command="{Binding OpenCommand}" CommandParameter="Springs" />
+            </WrapPanel>
         </Border>
-        <WrapPanel ItemSpacing="4" LineSpacing="8">
-            <TextBlock Classes="caption" VerticalAlignment="Center" Text="A spring follower keeps its velocity through every retarget:" />
-            <HyperlinkButton x:DataType="vm:MainViewModel" Padding="0" FontSize="12" VerticalAlignment="Center"
-                             Content="Springs" Command="{Binding OpenCommand}" CommandParameter="Springs" />
-        </WrapPanel>
 
-        <TextBlock Classes="eyebrow showcase" Text="HOVER · INTERRUPT FROM WHERE YOU ARE" />
+        <TextBlock Classes="eyebrow showcase" Text="HOVER" />
         <Border Classes="rail showcase">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                 <UniformGrid x:Name="Tiles" Columns="5" Margin="0,18,0,4">
@@ -111,11 +105,9 @@
                     </Border>
                 </UniformGrid>
                 <ToggleSwitch Grid.Column="1" x:Name="HoverMode" VerticalAlignment="Center"
-                              OffContent="retarget" OnContent="restart" />
+                              OffContent="retarget: from here" OnContent="restart: from the start" />
             </Grid>
         </Border>
-        <TextBlock Classes="caption"
-                   Text="retarget: continues from where the tile is · restart: jumps back to the start value first" />
 
         <showcase:CodePanel x:Name="HowCode" Header="How it's built" IsExpanded="False" />
     </StackPanel>

@@ -102,14 +102,17 @@ public sealed class ThreadedAnimation
     {
         if ((UIThread ?? Compositor!.Clock) is not { } clock) return default;
         var back = clock._reversed != clock._reverse;
+        // A finished clock has stopped counting, and on the render thread may follow the first piece, so only the end it reached counts.
+        if (clock.Completed) return (back ? 0 : double.PositiveInfinity, back);
         var at = !back ? clock.CurrentTime : double.IsPositiveInfinity(clock.IterationCount) ? clock.IterationTime : clock.Duration - clock.CurrentTime;
         return (at + clock._delay, back);
     }
 
     private void GoOn(double elapsed, bool back)
     {
+        var end = UIThread is { } timer ? timer._delay + timer.Duration : Compositor!.End;
         // Short of the end, which would complete a run that still has to play back.
-        if (back) elapsed = Math.Min(elapsed, (UIThread is { } timer ? timer._delay + timer.Duration : Compositor!.End) - 1);
+        elapsed = Math.Min(elapsed, back ? end - 1 : end);
         if (Compositor != null)
         {
             Compositor.Move(model => model.Seek(model.CurrentTime + elapsed));

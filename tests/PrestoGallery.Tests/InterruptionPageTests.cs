@@ -12,7 +12,7 @@ namespace PrestoGallery.Tests;
 
 /// <summary>
 /// SAMPLES-PLAN §4.8: what each composition leaves alive behind a burst, what canceling the newest retarget reveals,
-/// and that a click in one pane is mirrored into the other two. The clicks are here because the DevTools MCP drives a
+/// that a click in one pane is mirrored into the other two, and what the rings, ghosts and trails draw. The clicks are here because the DevTools MCP drives a
 /// Button through its automation peer and has no pointer input at all.
 /// </summary>
 public sealed class InterruptionPageTests
@@ -107,21 +107,125 @@ public sealed class InterruptionPageTests
         TestFrames.Tick();
         foreach (var mode in Modes)
         {
-            var ring = Assert.Single(Rings(page, mode));
-            var (target, center) = (Mirrored(page, mode, relative), new Rect(Canvas.GetLeft(ring), Canvas.GetTop(ring), ring.Width, ring.Height).Center);
-            Assert.Equal(target.X, center.X, 6);
-            Assert.Equal(target.Y, center.Y, 6);
+            var ring = Assert.Single(Shown(page, mode, "ring"));
+            var target = Mirrored(page, mode, relative);
+            Assert.Equal(target.X, Center(ring).X, 6);
+            Assert.Equal(target.Y, Center(ring).Y, 6);
         }
         TestFrames.Tick(RetargetFrames);
-        foreach (var mode in Modes) Assert.Empty(Rings(page, mode));
+        foreach (var mode in Modes) Assert.Empty(Shown(page, mode, "ring"));
 
         page.Burst();
         TestFrames.Tick(BurstFrames);
-        Assert.Equal(5, Rings(page, Composition.Overlap).Count());
+        Assert.Equal(5, Shown(page, Composition.Overlap, "ring").Count());
         SceneHarness.Click(window, page.GetControl<Button>("ResetPucks"));
-        TestFrames.Tick(RetargetFrames);
-        foreach (var mode in Modes) Assert.Empty(Rings(page, mode));
+        TestFrames.Tick();
+        foreach (var mode in Modes)
+        {
+            Assert.Empty(Shown(page, mode, "ring"));
+            Assert.Empty(Ghosts(page, mode));
+        }
         SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void RingsShowWhatIsStillRunningSoReplaceKeepsOneWhileOverlapAndAdditiveKeepEveryMove()
+    {
+        var page = new InterruptionPage();
+        var window = SceneHarness.Show(page, Width, Height);
+
+        page.Burst();
+        TestFrames.Tick(BurstFrames);
+
+        Assert.Single(Shown(page, Composition.Replace, "ring"));
+        Assert.Equal(5, Shown(page, Composition.Overlap, "ring").Count());
+        Assert.Equal(5, Shown(page, Composition.Additive, "ring").Count());
+
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void OnlyOverlapGhostsTheOlderMovesTheNewestOneOverwrites()
+    {
+        var page = new InterruptionPage();
+        var window = SceneHarness.Show(page, Width, Height);
+
+        page.Burst();
+        TestFrames.Tick(BurstFrames);
+
+        Assert.Empty(Ghosts(page, Composition.Replace));
+        Assert.Empty(Ghosts(page, Composition.Additive));
+        var ghosts = Ghosts(page, Composition.Overlap).ToList();
+        Assert.Equal(4, ghosts.Count);
+        var puck = page.Drawn(Composition.Overlap);
+        Assert.All(ghosts, ghost => Assert.True(Point.Distance(Center(ghost), puck) > 2, "a ghost sits on the puck"));
+
+        page.CancelNewest();
+        TestFrames.Tick();
+        Assert.Equal(3, Ghosts(page, Composition.Overlap).Count());
+
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void RingsAndGhostsAreReusedAcrossBursts()
+    {
+        var page = new InterruptionPage();
+        var window = SceneHarness.Show(page, Width, Height);
+
+        for (var round = 0; round < 3; round++)
+        {
+            page.Burst();
+            TestFrames.Tick(BurstFrames + RetargetFrames);
+        }
+
+        Assert.Equal(5, All(page, Composition.Overlap, "ring").Count());
+        Assert.Equal(5, All(page, Composition.Overlap, "ghost").Count());
+        Assert.Equal(2, All(page, Composition.Replace, "ring").Count());
+
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void EachPuckDrawsAFixedTrailThatFollowsItsPathFadesAndClearsOnReset()
+    {
+        var page = new InterruptionPage();
+        var window = SceneHarness.Show(page, Width, Height);
+        var trailLength = All(page, Composition.Replace, "trail").Count();
+
+        page.Burst();
+        TestFrames.Tick(20);
+
+        foreach (var mode in Modes)
+        {
+            var dots = All(page, mode, "trail").ToList();
+            Assert.Equal(trailLength, dots.Count);
+            var lit = dots.Where(dot => dot.Opacity > 0).ToList();
+            Assert.True(lit.Count > 10, $"{mode} lit {lit.Count} dots");
+            Assert.True(lit.Max(dot => dot.Opacity) - lit.Min(dot => dot.Opacity) > 0.1, $"{mode}'s trail does not fade");
+            Assert.True(lit.Select(dot => Center(dot)).Distinct().Count() > 10, $"{mode}'s trail does not follow the puck");
+        }
+
+        TestFrames.Tick(RetargetFrames + 60);
+        AssertTrailsGathered(page);
+
+        page.Burst();
+        TestFrames.Tick(20);
+        SceneHarness.Click(window, page.GetControl<Button>("ResetPucks"));
+        TestFrames.Tick();
+        AssertTrailsGathered(page);
+        foreach (var mode in Modes) Assert.Equal(trailLength, All(page, mode, "trail").Count());
+
+        SceneHarness.Close(window);
+    }
+
+    private static void AssertTrailsGathered(InterruptionPage page)
+    {
+        foreach (var mode in Modes)
+        {
+            var puck = page.Drawn(mode);
+            Assert.All(All(page, mode, "trail").Where(dot => dot.Opacity > 0), dot => Assert.True(Point.Distance(Center(dot), puck) < 0.5, "a lit trail dot is away from a resting puck"));
+        }
     }
 
     [AvaloniaFact]
@@ -185,8 +289,17 @@ public sealed class InterruptionPageTests
 
     private static Canvas Pane(InterruptionPage page, Composition mode) => page.GetControl<Canvas>($"{mode}Pane");
 
-    private static IEnumerable<Ellipse> Rings(InterruptionPage page, Composition mode) =>
-        Pane(page, mode).Children.OfType<Ellipse>().Where(ellipse => ellipse.Stroke != null);
+    private static IEnumerable<Ellipse> All(InterruptionPage page, Composition mode, string kind) =>
+        Pane(page, mode).Children.OfType<Ellipse>().Where(ellipse => ellipse.Classes.Contains(kind));
+
+    private static IEnumerable<Ellipse> Shown(InterruptionPage page, Composition mode, string kind) =>
+        All(page, mode, kind).Where(ellipse => ellipse.IsVisible);
+
+    private static IEnumerable<Ellipse> Ghosts(InterruptionPage page, Composition mode) =>
+        Shown(page, mode, "ghost").Where(ghost => ghost.Opacity > 0);
+
+    private static Point Center(Ellipse ellipse) =>
+        new Rect(Canvas.GetLeft(ellipse), Canvas.GetTop(ellipse), ellipse.Width, ellipse.Height).Center;
 
     private static Point Mirrored(InterruptionPage page, Composition mode, Point relative)
     {

@@ -20,7 +20,8 @@ namespace MonacoLabs.Presto.Controls;
 /// </summary>
 /// <remarks>
 /// <see cref="Glyphs"/>, <see cref="Words"/> and <see cref="Lines"/> exist once the control has been laid out in the visual
-/// tree, and are replaced after a layout pass that changed the text, its width or a property that affects layout. Register
+/// tree, and are replaced, at most once a frame, after a layout pass that moved the text: a change of the text, of a property that
+/// affects layout, or of the width that breaks or places a line elsewhere. Register
 /// what animates them with <see cref="AddEffect(Func{AnimatedText, Timer})"/>, which runs again over the new ones until
 /// <see cref="RemoveEffect(Func{AnimatedText, Timer})"/>. Unlike a
 /// <see cref="TextBlock"/> it does not clip to its bounds, so glyphs may leave them.
@@ -70,6 +71,7 @@ public sealed class AnimatedText : Control, ICustomHitTest
     public static readonly StyledProperty<Thickness> PaddingProperty = TextBlock.PaddingProperty.AddOwner<AnimatedText>();
 
     internal readonly PieceEffects<AnimatedText> _effects;
+    private readonly Action<TimeSpan> _frameStarted;
     private readonly TextRunCache _shaped = new();
     private readonly List<GlyphPiece> _redrawn = [];
     private GlyphChanges? _changes;
@@ -79,6 +81,8 @@ public sealed class AnimatedText : Control, ICustomHitTest
     private TextLayout? _next;
     private Placement _nextPlacement;
     private Placement? _placement;
+    private bool _replacedThisFrame;
+    private bool _deferred;
 
     static AnimatedText() =>
         AffectsMeasure<AnimatedText>(
@@ -90,6 +94,7 @@ public sealed class AnimatedText : Control, ICustomHitTest
     {
         PrestoAvalonia.EnsureInitialized();
         _effects = new PieceEffects<AnimatedText>(this);
+        _frameStarted = HandleFrameStarted;
     }
 
     /// <inheritdoc cref="TextBlock.Text"/>
@@ -328,7 +333,9 @@ public sealed class AnimatedText : Control, ICustomHitTest
 
         _next?.Dispose();
         _next = layout;
-        _nextPlacement = new Placement(typography, TextWrapping, TextAlignment, constraint.Width, layout.TextLines.Count, new Point(padding.Left, top));
+        // Only a justified line spreads its glyphs with the width; any other moves no glyph while its line keeps its text and start.
+        var width = TextAlignment == TextAlignment.Justify ? constraint.Width : 0;
+        _nextPlacement = new Placement(typography, TextWrapping, TextAlignment, width, LineBreaks.Of(layout), new Point(padding.Left, top));
         LayoutUpdated -= HandleLayoutUpdated;
         LayoutUpdated += HandleLayoutUpdated;
         return finalSize;
@@ -371,17 +378,41 @@ public sealed class AnimatedText : Control, ICustomHitTest
         // Another handler of the same layout pass has removed the control.
         if (_root is null) return;
         LayoutUpdated -= HandleLayoutUpdated;
+        _deferred = false;
+        if (_nextPlacement == _placement)
+        {
+            _next!.Dispose();
+            _next = null;
+        }
+        // A window resized by dragging lays out once per mouse move, which can outpace the frames.
+        else if (_replacedThisFrame) _deferred = true;
+        else Replace(_root);
+    }
+
+    private void HandleFrameStarted(TimeSpan _)
+    {
+        _replacedThisFrame = false;
+        if (_deferred && _root is { } root && _next is not null) Replace(root);
+    }
+
+    private void Replace(CompositionCustomVisual root)
+    {
         using var layout = _next!;
         _next = null;
-        if (_nextPlacement == _placement) return;
+        _deferred = false;
+        if (TopLevel.GetTopLevel(this) is { } top)
+        {
+            _replacedThisFrame = true;
+            top.RequestAnimationFrame(_frameStarted);
+        }
 
         _effects.Clean();
         var replaced = Glyphs;
-        _root.SendHandlerMessage(() =>
+        root.SendHandlerMessage(() =>
         {
             foreach (var glyph in replaced) glyph.Drawing!.Dispose();
         });
-        _root.Children.RemoveAll();
+        root.Children.RemoveAll();
         HidePieces();
         _placement = _nextPlacement;
         (Glyphs, Words, Lines) = GlyphCutter.Cut(this, _nextPlacement.Typography.Text, layout, _nextPlacement.Origin);
@@ -479,7 +510,32 @@ public sealed class AnimatedText : Control, ICustomHitTest
 
     // The pieces are replaced when any of this changes.
     private readonly record struct Placement(
-        TextPieceLayouts.Key Typography, TextWrapping Wrapping, TextAlignment Alignment, double Width, int Lines, Point Origin);
+        TextPieceLayouts.Key Typography, TextWrapping Wrapping, TextAlignment Alignment, double Width, LineBreaks Lines, Point Origin);
+
+    /// <summary>Where each laid-out line starts in the text and across the control.</summary>
+    private sealed class LineBreaks : IEquatable<LineBreaks>
+    {
+        private readonly (int Start, int Length, double Offset)[] _lines;
+
+        private LineBreaks((int, int, double)[] lines) => _lines = lines;
+
+        public static LineBreaks Of(TextLayout layout)
+        {
+            var lines = new (int, int, double)[layout.TextLines.Count];
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var line = layout.TextLines[i];
+                lines[i] = (line.FirstTextSourceIndex, line.Length, line.Start);
+            }
+            return new LineBreaks(lines);
+        }
+
+        public bool Equals(LineBreaks? other) => other is not null && _lines.AsSpan().SequenceEqual(other._lines);
+
+        public override bool Equals(object? obj) => Equals(obj as LineBreaks);
+
+        public override int GetHashCode() => _lines.Length;
+    }
 
     private sealed class Peer(AnimatedText owner) : ControlAutomationPeer(owner)
     {
