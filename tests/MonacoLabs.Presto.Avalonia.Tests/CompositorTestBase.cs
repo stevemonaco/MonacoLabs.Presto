@@ -163,6 +163,65 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
         }
     }
 
+    /// <summary>What one frame shows of a <see cref="PlayCard"/> card: the box around everything that is not white, and the color at its middle.</summary>
+    protected readonly record struct CardFrame(Rect Box, Color Middle);
+
+    protected static CardFrame FrameOf(Visual card) =>
+        Extent(card, pixel => pixel != Colors.White) is { } box ? new(box, Row(card, (int)box.Center.Y)[(int)box.Center.X]) : default;
+
+    /// <summary>
+    /// What each of <paramref name="frames"/> shows of a red 40x40 card in the middle of a white window that plays on <paramref name="thread"/>.
+    /// <paramref name="act"/> gets the card before each frame.
+    /// </summary>
+    protected List<CardFrame> PlayCard(AnimationThread thread, int frames, Action<Border, int> act)
+    {
+        var card = new Border { Width = 40, Height = 40, Background = Brushes.Red, [Canvas.LeftProperty] = 80d, [Canvas.TopProperty] = 80d };
+        PrestoAvalonia.SetThread(card, thread);
+        new Window { Content = new Canvas { Children = { card } }, Background = Brushes.White, Width = 200, Height = 200 }.Show();
+        Tick();
+        var drawn = new List<CardFrame>();
+        for (var frame = 0; frame < frames; frame++)
+        {
+            act(card, frame);
+            Run(1);
+            drawn.Add(FrameOf(card));
+        }
+        return drawn;
+    }
+
+    /// <summary>Asserts that a <see cref="PlayCard"/> card that prefers the compositor is drawn as one on the UI thread is, frame by frame.</summary>
+    protected void AssertDrawsAsTheUIThread(int frames, Action<Border, int> act) =>
+        AssertDrawnAlike(PlayCard(AnimationThread.UIThread, frames, act), PlayCard(AnimationThread.PreferCompositor, frames, act));
+
+    protected static void AssertDrawnAlike(List<CardFrame> expected, List<CardFrame> actual)
+    {
+        for (var frame = 0; frame < expected.Count; frame++)
+        {
+            var (a, b) = (expected[frame].Box, actual[frame].Box);
+            Assert.True(
+                Math.Abs(a.Left - b.Left) <= 1 && Math.Abs(a.Top - b.Top) <= 1 && Math.Abs(a.Right - b.Right) <= 1 && Math.Abs(a.Bottom - b.Bottom) <= 1,
+                $"frame {frame} draws {b} instead of {a}");
+            AssertNear(expected[frame].Middle, actual[frame].Middle, 3);
+        }
+    }
+
+    /// <summary>Commits what has just started on <paramref name="card"/>, and takes back the 12 ms a UI-thread animation starts ahead, so the threads start alike.</summary>
+    protected static void Commit(Visual card)
+    {
+        Tick();
+        foreach (var animation in Presto.GetAnimations(card)) animation.ResetTime();
+    }
+
+    /// <summary>Runs the compositor alone for 240 ms, as while the UI thread is blocked, then lets the engine catch up.</summary>
+    /// <returns>What <paramref name="card"/> shows at the end of the freeze.</returns>
+    protected CardFrame Freeze(Visual card)
+    {
+        TickFor(240);
+        var drawn = FrameOf(card);
+        Frames.Advance(240);
+        return drawn;
+    }
+
     /// <summary>Ticks a <see cref="Frame"/> at a time until <paramref name="until"/> holds or <paramref name="rounds"/> run out.</summary>
     protected static bool Pump(Func<bool> until, int rounds = 120)
     {
@@ -193,7 +252,9 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     }
 
     /// <summary>The box the pixels matching <paramref name="color"/> fill in the last rendered frame, or null when it has none.</summary>
-    protected static Rect? Extent(Visual visual, Color color)
+    protected static Rect? Extent(Visual visual, Color color) => Extent(visual, pixel => pixel == color);
+
+    private static Rect? Extent(Visual visual, Func<Color, bool> matches)
     {
         var (pixels, stride) = Read(visual);
         double left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
@@ -202,7 +263,7 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
             for (var x = 0; x * 4 + 3 < stride; x++)
             {
                 var i = (y * stride) + (x * 4);
-                if (pixels[i] != color.R || pixels[i + 1] != color.G || pixels[i + 2] != color.B) continue;
+                if (!matches(Color.FromRgb(pixels[i], pixels[i + 1], pixels[i + 2]))) continue;
                 left = Math.Min(left, x);
                 top = Math.Min(top, y);
                 right = Math.Max(right, x + 1);

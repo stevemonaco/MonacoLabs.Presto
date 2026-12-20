@@ -65,7 +65,7 @@ internal readonly record struct CompositorProperty(CompositorTrackKind Kind, str
         "X" or "Y" => new(CompositorTrackKind.Translation, property),
         "Scale" or "ScaleX" or "ScaleY" => new(CompositorTrackKind.Scale, property),
         "Rotate" => new(CompositorTrackKind.RotationAngle, property),
-        "Opacity" or "Visual.Opacity" => new(CompositorTrackKind.Opacity, "Opacity"),
+        "Opacity" or "Visual.Opacity" => new(CompositorTrackKind.Opacity, "Visual.Opacity"),
         _ => null,
     };
 

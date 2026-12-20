@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.DevTools;
@@ -116,6 +117,25 @@ internal static partial class Program
         Advance(300);
 
         Check(moved && MovedOnScreen(window, from: 70, to: 10), $"the state {(moved ? "never returned the bar" : "never moved the bar 60 to the right on the render thread")}");
+    }
+
+    private static void ThreadMove()
+    {
+        var bar = new Border { Background = Brushes.Red, Width = 40, Height = 20 };
+        Presence.SetArrive(bar, Presto.Build().X(60).Background("#ff0000", from: "#0000ff").Duration(400).Ease("linear"));
+        // The shadow keeps the state on the UI thread, which the entrance has to join.
+        Motion.SetStates(bar, [new MotionState { When = ".on", Motion = Presto.Build().Rotate(360).ShadowBlur(0).Duration(200).Ease("linear") }]);
+        var panel = new Canvas { Children = { bar } };
+        PrestoAvalonia.SetThread(panel, AnimationThread.PreferCompositor);
+        var window = Show(panel, 100, 100);
+        Advance(100);
+        var rendered = bar.RenderTransform == null;
+
+        bar.Classes.Add("on");
+        var moved = Presto.GetAnimations(bar, "X").Count == 1 && ElementComposition.GetElementVisual(bar)!.Translation == default;
+        Advance(500);
+
+        Check(rendered && moved && MovedOnScreen(window), $"the entrance {(moved ? "never moved the bar 60 to the right" : "did not leave the render thread")}");
     }
 
     private static void CompositorRecolor()

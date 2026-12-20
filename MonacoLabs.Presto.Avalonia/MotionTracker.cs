@@ -51,7 +51,6 @@ internal sealed class MotionTracker
     private bool _holdsLoop;
     private bool _compositor;
     private bool _switched;
-    private bool _lent;
 
     public MotionTracker(Control control)
     {
@@ -77,22 +76,27 @@ internal sealed class MotionTracker
         _control.DetachedFromVisualTree += HandleDetached;
     }
 
-    /// <summary>Stands compositor states still on the element's own properties, which a snapshot and a UI-thread exit read, until <see cref="TakeBack"/> or the next attach.</summary>
-    /// <returns>Whether this call lent them, rather than an earlier one.</returns>
-    public bool Lend()
+    /// <summary>
+    /// Moves states on the compositor to the UI thread if a new <see cref="StateLoan"/> asks for it, where they go on from where they are
+    /// drawn, or with <paramref name="stand"/> stand still there.
+    /// </summary>
+    /// <returns>Whether they stand still.</returns>
+    public bool Lend(bool stand)
     {
-        if (!_compositor) return false;
-        _lent = true;
+        if (!_compositor || !IsLent(_entries)) return false;
         SwitchThread();
-        _switched = false;
-        return true;
+        if (stand) _switched = false;
+        else if (_switched) Evaluate();
+        return stand;
     }
 
-    public void TakeBack()
+    /// <summary>Returns the states to their own thread unless another <see cref="StateLoan"/> keeps them; <paramref name="replay"/> plays them on either way.</summary>
+    public void TakeBack(bool replay = false)
     {
-        if (!_lent || !_control.IsAttachedToVisualTree()) return;
-        _lent = false;
-        Rebuild();
+        if (_compositor || !_control.IsAttachedToVisualTree()) return;
+        _switched = replay;
+        ChooseThread(_entries);
+        if (_switched) Evaluate();
     }
 
     public void Release()
@@ -106,6 +110,7 @@ internal sealed class MotionTracker
         FollowVisibility(false);
         Stop();
         Source = null;
+        StateLoan.ReturnLoops(_control);
     }
 
     /// <summary>Re-reads the sugar properties, <see cref="Motion.StatesProperty"/> and <see cref="Motion.LocalStatesProperty"/> into the ordered state list.</summary>
@@ -141,7 +146,7 @@ internal sealed class MotionTracker
     private void ChooseThread(IReadOnlyList<Entry> entries)
     {
         var thread = PrestoAvalonia.GetThread(_control);
-        var compositor = !_lent && thread != AnimationThread.UIThread;
+        var compositor = thread != AnimationThread.UIThread && !IsLent(entries);
         if (compositor && Unfit(entries) is var (builder, reason))
         {
             if (thread == AnimationThread.Compositor)
@@ -150,21 +155,32 @@ internal sealed class MotionTracker
             compositor = false;
         }
         // A property of a removed state, such as a Width, may still have to return to rest on the UI thread.
-        if (compositor && !_compositor) compositor = _drivers.Keys.All(property => CompositorProperty.Resolve(property, _control) != null && Decodes(Rest(property)));
+        if (compositor && !_compositor) compositor = DriversFit();
         if (compositor != _compositor) SwitchThread();
     }
+
+    private bool DriversFit() => _drivers.Keys.All(property => CompositorProperty.Resolve(property, _control) != null && Decodes(Rest(property)));
+
+    private bool IsLent(IReadOnlyList<Entry> entries, IReadOnlyList<StateLoan>? except = null) =>
+        StateLoan.On(_control).Except(except ?? []).Any(loan => loan.Stands || entries.Any(entry => entry.State.Motion is { } motion && loan.Combines(Moved(motion.Resolve()))));
+
+    /// <summary>Whether a state moves or holds <paramref name="property"/>, given its canonical name, or returns it to rest.</summary>
+    public bool Drives(string property) => _drivers.ContainsKey(property);
+
+    /// <summary>Whether an animation of <paramref name="other"/> combines with what the states move or hold on the UI thread.</summary>
+    public bool Moves(IEnumerable<string> other) => !_compositor && ThreadChoice.Combine(_control, other, _drivers.Keys);
+
+    /// <summary>The same, for states that would not go back to the compositor once <paramref name="ending"/> are over.</summary>
+    public bool Keeps(IEnumerable<string> other, IReadOnlyList<StateLoan> ending) =>
+        Moves(other) && (PrestoAvalonia.GetThread(_control) == AnimationThread.UIThread || IsLent(_entries, ending) || Unfit(_entries) != null || !DriversFit());
 
     private void SwitchThread()
     {
         _compositor = !_compositor;
         if (_drivers.Count == 0) return;
-        var stood = CompositorScratch.Seed(_control);
-        foreach (var (property, driver) in _drivers)
-        {
-            if (CompositorProperty.Resolve(property, _control) is { Brush: { } brush }) stood.AddBrush(_control, brush);
-            // A return to rest has no winner, and has to start again.
-            _winners.TryAdd(property, driver.Entry!);
-        }
+        var stood = CompositorScratch.Seed(_control, _drivers.Keys);
+        // A return to rest has no winner, and has to start again.
+        foreach (var (property, driver) in _drivers) _winners.TryAdd(property, driver.Entry!);
         // On its way to rest, or the app's own, so it is left where the element has it.
         foreach (var channel in Untaken(_drivers.Keys)) Presto.Set(stood, new AnimationParams { [channel] = TweenValue.Of(Presto.Get(_control, channel)) });
         string[] properties = [.. _drivers.Keys];
@@ -516,16 +532,17 @@ internal sealed class MotionTracker
     {
         using var origin = PrestoDiagnostics.Origin("Motion");
         StateDriver driver;
+        parameters = parameters with { Composition = _compositor ? null : Composition.Replace, HostLifetime = ThreadChoice.Own };
         if (_compositor)
         {
             StandInLayoutMove(properties);
             BringUntakenToRest(parameters, properties);
-            driver = new(_control, entry, null, PrestoAvalonia.RunOnCompositor(_control, parameters with { Composition = null, HostLifetime = null }));
+            driver = new(_control, entry, null, PrestoAvalonia.RunOnCompositor(_control, parameters));
         }
         else
         {
-            DropWaiting(properties);
-            driver = new(_control, entry, Presto.Animate(_control, parameters with { Composition = Composition.Replace, HostLifetime = WhenDetached.Continue }), null);
+            MakeWay(properties);
+            driver = new(_control, entry, Presto.Animate(_control, parameters), null);
         }
         foreach (var property in properties) _drivers[property] = driver;
         if (_followsVisibility) driver.FollowVisibility(_control.IsEffectivelyVisible);
@@ -533,9 +550,10 @@ internal sealed class MotionTracker
         return driver;
     }
 
-    // Replacement only trims a tween that has begun; one still waiting out its delay, such as a staggered arrival's, would start later over the state.
-    private void DropWaiting(ICollection<string> properties)
+    private void MakeWay(ICollection<string> properties)
     {
+        ThreadChoice.JoinUIThread(_control, properties);
+        // Replacement only trims a tween that has begun; one still waiting out its delay, such as a staggered arrival's, would start later over the state.
         foreach (var property in properties)
         {
             foreach (var animation in Presto.GetAnimations(_control, property))
@@ -551,7 +569,7 @@ internal sealed class MotionTracker
         if (!properties.Contains("X") && !properties.Contains("Y")) return;
         if (CompositorRegistry.Holder(_control, CompositorTrackKind.Translation) is not LayoutTransition { Completed: false } move) return;
         var (x, y) = move.Offset;
-        PrestoAvalonia.RunOnCompositor(_control, new AnimationParams { ["X"] = TweenValue.FromTo(x, x), ["Y"] = TweenValue.FromTo(y, y), Duration = 0 });
+        PrestoAvalonia.RunOnCompositor(_control, new AnimationParams { ["X"] = TweenValue.FromTo(x, x), ["Y"] = TweenValue.FromTo(y, y), Duration = 0, HostLifetime = ThreadChoice.Own });
     }
 
     // A composition property is taken over whole, so the X of an arrival would freeze when a state moves Y.
@@ -608,6 +626,7 @@ internal sealed class MotionTracker
             driver.Release(property);
         }
         if (_drivers.Count == 0 && !_holdsLoop) Follow(false);
+        StateLoan.ReturnLoops(_control);
     }
 
     private void Stop()
@@ -644,19 +663,21 @@ internal sealed class MotionTracker
     }
 
     /// <summary>A transform, effect, reveal or warp shorthand's identity, or a property's value beneath the animations, read now so a local value or style set meanwhile is honored.</summary>
-    private TweenValue Rest(string property)
+    internal static TweenValue Rest(Control control, string property)
     {
         if (TransformShorthands.Parse(property) is { } shorthand) return RenderTransformComposer.Identity(shorthand);
         if (EffectShorthands.Parse(property) is { } effect) return TweenValue.Of(EffectComposer.Identity(effect));
         if (EffectShorthands.ParseClip(property) is { } clip) return TweenValue.Of(ClipComposer.Identity(clip));
         if (EffectShorthands.ParseMask(property) is { } mask) return TweenValue.Of(MaskComposer.Identity(mask));
         if (property == EffectShorthands.BackdropBlur) return TweenValue.Of(0d);
-        if (_control is TextBlock && WarpComposer.Parse(property) is { } warp) return TweenValue.Of(WarpComposer.Identity(_control, warp));
-        var avaloniaProperty = AvaloniaObjectTargetAdapter.ResolveProperty(_control.GetType(), property)
+        if (control is TextBlock && WarpComposer.Parse(property) is { } warp) return TweenValue.Of(WarpComposer.Identity(control, warp));
+        var avaloniaProperty = AvaloniaObjectTargetAdapter.ResolveProperty(control.GetType(), property)
             ?? throw new NotSupportedException($"{property} has no rest value for a motion state to return to.");
-        var value = _control.GetBaseValue(avaloniaProperty);
-        return TweenValue.Of(value == AvaloniaProperty.UnsetValue ? (avaloniaProperty.GetMetadata(_control) as IStyledPropertyMetadata)?.DefaultValue : value);
+        var value = control.GetBaseValue(avaloniaProperty);
+        return TweenValue.Of(value == AvaloniaProperty.UnsetValue ? (avaloniaProperty.GetMetadata(control) as IStyledPropertyMetadata)?.DefaultValue : value);
     }
+
+    private TweenValue Rest(string property) => Rest(_control, property);
 
     private TweenParams? Timing(AnimationParams timing, string property)
     {
@@ -666,6 +687,9 @@ internal sealed class MotionTracker
         }
         return null;
     }
+
+    /// <summary>The names of the properties <paramref name="parameters"/> move, in keyframes too.</summary>
+    internal static string[] Moved(AnimationParams parameters) => [.. Expand(parameters).Select(pair => pair.Key)];
 
     private static IReadOnlyList<KeyValuePair<string, TweenValue>> Expand(AnimationParams parameters) =>
         parameters.Keyframes is { } keyframes
@@ -760,7 +784,6 @@ internal sealed class MotionTracker
     /// </summary>
     private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        _lent = false;
         RebuildEntries();
         SubscribeStates(true);
         _hovered = _hoverable && _control.IsPointerOver;
@@ -785,8 +808,8 @@ internal sealed class MotionTracker
         }
         else
         {
-            DropWaiting(_winners.Keys);
-            var set = new StateDriver(_control, null, Presto.Set(_control, new AnimationParams { Properties = values }), null);
+            MakeWay(_winners.Keys);
+            var set = new StateDriver(_control, null, Presto.Set(_control, new AnimationParams { Properties = values, HostLifetime = ThreadChoice.Own }), null);
             foreach (var property in _winners.Keys) _drivers[property] = set;
             Follow(true);
         }

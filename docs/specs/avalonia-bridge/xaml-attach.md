@@ -141,8 +141,8 @@ depends:
   - Tests: `AnimateAttachedTests.ATriggerInitializesTheBridgeBeforePlaying`
 - **BRIDGE-ATTACH-028** — Every animation a trigger creates shall carry the diagnostics origin `"Animate"` (CORE-DIAGNOSTICS).
   - Tests: `AnimateAttachedTests.EveryTriggerAnimationCarriesTheAnimateOriginAndRunsOnTheUIThread`
-- **BRIDGE-ATTACH-029** — A trigger animation shall run on the thread `PrestoAvalonia.Thread` (BRIDGE-THREAD-073) asks for on its visual when the trigger plays, which is the UI thread when nothing sets it; a text reveal on pieces (-024) shall run on the UI thread whatever the thread.
-  - Tests: `TriggerThreadTests.EveryTriggerPlaysOnTheThreadItsElementAsksFor`, `TriggerThreadTests.ATextRevealStaysOnTheUIThread`, `AnimateAttachedTests.EveryTriggerAnimationCarriesTheAnimateOriginAndRunsOnTheUIThread`
+- **BRIDGE-ATTACH-029** — A trigger animation shall run on the thread `PrestoAvalonia.Thread` (BRIDGE-THREAD-073) asks for on its visual when the trigger plays, which is the UI thread when nothing sets it, unless under `PreferCompositor` it combines with an animation of the element on the UI thread, which it then joins there as it starts (BRIDGE-THREAD-086) or midway (BRIDGE-THREAD-087); a text reveal on pieces (-024) shall run on the UI thread whatever the thread.
+  - Tests: `TriggerThreadTests.EveryTriggerPlaysOnTheThreadItsElementAsksFor`, `TriggerThreadTests.ATextRevealStaysOnTheUIThread`, `AnimateAttachedTests.EveryTriggerAnimationCarriesTheAnimateOriginAndRunsOnTheUIThread`, `TriggerThreadTests.ATapOnACardMovedByLiftPulsesWithItOnTheUIThreadAndTheNextOneAloneDoesNot`, `TriggerThreadTests.ALoopMovesForAHoverAndReturnsToTheCompositorAfterIt`, `TriggerThreadTests.AChangeDuringAnEntranceSharesTheUIThreadWithIt`, `TriggerThreadTests.ATriggerAndWhatItCombinesWithStandStillTogetherInAFreezeWhicheverStartsFirst`
 - **BRIDGE-ATTACH-047** — A change of `PrestoAvalonia.Thread` shall take effect at the trigger's next play and leave a running animation on its thread.
   - Tests: `TriggerThreadTests.AThreadChangeTakesEffectAtTheNextPlayAndLeavesARunningAnimationAlone`
 - **BRIDGE-ATTACH-048** — An `OnAttached` animation on the compositor shall pause while hidden, resume when shown, replay on a flag change and on its `ReplayOn` property, and revert on a detach, a new value and `null`, as one on the UI thread does (-003, -006 to -008, -032 to -035, -037, -046).
@@ -151,8 +151,8 @@ depends:
   - Tests: `TriggerThreadTests.AOneShotRestartsOnEachRaiseAndRevertsWhenItCompletes`
 - **BRIDGE-ATTACH-050** — When the thread is `Compositor` and the compositor cannot carry the builder, the trigger shall throw `NotSupportedException` when it plays.
   - Tests: `TriggerThreadTests.ForcingTheCompositorThrowsWhenATriggerPlaysWhatItCannotCarry`
-- **BRIDGE-ATTACH-051** — In a Debug build, a trigger animation that `PreferCompositor` plays on the UI thread shall log one Avalonia `Animations` warning per builder and reason, naming the element type, the origin and the reason.
-  - Tests: `TriggerThreadTests.AFallbackIsNotedOncePerBuilderAndReason`
+- **BRIDGE-ATTACH-051** — In a Debug build, a trigger animation that `PreferCompositor` plays on the UI thread shall log one Avalonia `Animations` warning per builder and reason, naming the element type, the origin and the reason. One that joins an animation there (-029) is no fallback and shall log none.
+  - Tests: `TriggerThreadTests.AFallbackIsNotedOncePerBuilderAndReason`, `TriggerThreadTests.ATapOnACardMovedByLiftPulsesWithItOnTheUIThreadAndTheNextOneAloneDoesNot`, `TriggerThreadTests.ALoopMovesForAHoverAndReturnsToTheCompositorAfterIt`
 - **BRIDGE-ATTACH-052** — When a one-shot trigger's animation completes inside its creation, as under `ReduceAll`, `Animate` shall revert it at once, on either thread.
   - Tests: `TriggerThreadTests.AOneShotUnderReduceAllRevertsAtOnce`
 

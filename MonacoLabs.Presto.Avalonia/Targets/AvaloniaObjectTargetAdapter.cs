@@ -162,7 +162,7 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
         }
 
         public void SetValue(object target, double number, Tween tween) =>
-            RenderTransformComposer.Set((Visual)target, shorthand, _isAngle ? TransformShorthands.ToDegrees(number, tween._unit) : number);
+            RenderTransformComposer.Set((Visual)target, shorthand, _isAngle ? TransformShorthands.ToDegrees(number, tween._unit) : number, tween.Parent);
 
         public void Revert(object target, object? originalValue) => RenderTransformComposer.Revert((Visual)target, shorthand);
     }

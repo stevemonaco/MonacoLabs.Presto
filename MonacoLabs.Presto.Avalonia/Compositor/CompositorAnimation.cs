@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Rendering.Composition;
+using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Targets;
 
 namespace MonacoLabs.Presto.Compositor;
@@ -102,10 +103,16 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         }
     }
 
+    /// <summary>Whether <see cref="MoveToUIThread"/> has moved it.</summary>
+    internal bool OnUIThread => Array.Exists(_targets, target => target.OnUIThread);
+
+    /// <summary>Whether it is an element's own arrival, exit, trigger or state rather than one started through code.</summary>
+    internal bool IsOwn => _control is { } mirror && ThreadChoice.IsOwn(mirror);
+
     /// <summary>When the target that finishes last ends, its delay included.</summary>
     internal double End => _control == null ? 0 : _control._delay + _control.Duration;
 
-    /// <summary>Whether any track is still on its composition visual, which a finished one is until it is released.</summary>
+    /// <summary>Whether any track is still on its composition visual, or the control after <see cref="MoveToUIThread"/>, which a finished one is until it is released.</summary>
     internal bool Running
     {
         get
@@ -197,6 +204,26 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     }
 
     void IRevertible.Revert() => Revert();
+
+    /// <summary>
+    /// Takes the animation off the render thread in this turn's commit: its mirror writes the control's own properties instead, going on
+    /// from the values it resolved, or holding them when it has completed.
+    /// </summary>
+    /// <remarks>
+    /// The handle stays the same, with its playback, callbacks and <see cref="Then"/>, so whoever holds it keeps it. The control
+    /// shows as animated on the UI thread, where a replacing animation that takes over every property ends this one. Properties another
+    /// compositor animation has taken over stay with it, and an animation that never started, or was canceled, does not move.
+    /// </remarks>
+    internal void MoveToUIThread()
+    {
+        foreach (var target in _targets) target.MoveToUIThread();
+    }
+
+    /// <summary>Returns an animation <see cref="MoveToUIThread"/> moved, such as a loop, to the render thread at its current phase, unless it has ended.</summary>
+    internal void MoveToCompositor()
+    {
+        foreach (var target in _targets) target.MoveToCompositor();
+    }
 
     /// <summary>Reverts the track <paramref name="property"/> feeds alone, and with the last track gone the animation.</summary>
     internal void RevertTrack(string property)
@@ -340,13 +367,16 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         private bool _centered;
         private bool _moved;
         private int _running;
+        private IRevertible? _stand;
 
         public Animation Mirror => mirror;
 
         public Visual Visual => visual;
 
-        /// <summary>Whether any of this target's tracks is still on its composition visual.</summary>
-        public bool Running => _running != 0;
+        public bool OnUIThread { get; private set; }
+
+        /// <summary>Whether any of this target's tracks is still on its composition visual, or its tweens on the control.</summary>
+        public bool Running => _running != 0 || (OnUIThread && (mirror.Completed || !mirror.Canceled));
 
         public void Start()
         {
@@ -365,7 +395,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             CommitAnchor.AtNextCommit(element.Compositor, mirror);
             foreach (var track in _moved ? CompositorCompiler.CompileFrom(mirror, tracks) : tracks)
             {
-                CompositorRegistry.WarnIfShorthandsDrive(visual, track.Kind);
+                CompositorRegistry.WarnIfShorthandsDrive(visual, track.Kind, owner.IsOwn);
                 // Taking the property over stops whoever held it, which has to happen before this one starts.
                 CompositorRegistry.Take(visual, track.Kind, owner, track.Address.Brush);
                 if (track.Kind == CompositorTrackKind.Opacity) Own();
@@ -404,7 +434,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         {
             if (!mirror.Paused) return;
             if (_element == null) Start();
-            else if (_running != 0)
+            else if (Running)
             {
                 Recompile(playing: true);
                 mirror.Resume();
@@ -424,10 +454,77 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         {
             Stop();
             Release(CompositorTrackKind.Brush);
+            if (OnUIThread) LeaveUIThread();
             if (_element is { } element) Restore(element);
             // Timer.Revert would leave the playhead at minus the delay; the scratch it restores is never read again.
             mirror.Seek(0, muteCallbacks: true).Cancel();
             mirror._released = true;
+        }
+
+        public void MoveToUIThread()
+        {
+            if (_running == 0) return;
+            var drawn = CompositorScratch.Seed(visual);
+            TweenList.ForEachChildren(mirror, tween =>
+            {
+                var property = CompositorProperty.Parse(tween.Property, visual);
+                if (CompositorRegistry.Holder(visual, property.Kind, property.Brush) != owner) Drop(tween);
+            });
+            // Stands what a track carried beside its tweens, such as the X another animation left to one of Y.
+            _stand = drawn.HandOver(visual, () =>
+            {
+                Stop();
+                Release(CompositorTrackKind.Brush);
+                Restore(_element!);
+                mirror.Retarget(visual);
+            });
+            OnUIThread = true;
+            // Nothing else tells that a UI-thread animation has replaced every tween.
+            mirror.WhenEnded(() =>
+            {
+                if (!owner.Running) owner.NotifyEnded();
+            });
+        }
+
+        public void MoveToCompositor()
+        {
+            if (!OnUIThread || mirror.Completed || mirror.Canceled) return;
+            var paused = mirror.Paused;
+            mirror.Pause();
+            LeaveUIThread();
+            _moved = true;
+            Start();
+            if (paused) Pause();
+        }
+
+        /// <summary>Uncovers the control's own values and points the mirror at a scratch standing where the control was, dropping what another animation has replaced.</summary>
+        private void LeaveUIThread()
+        {
+            var scratch = CompositorScratch.Seed(visual);
+            var fed = new HashSet<(CompositorTrackKind, AvaloniaProperty?)>();
+            TweenList.ForEachChildren(mirror, tween =>
+            {
+                if (tween._isOverlapped)
+                {
+                    Drop(tween);
+                    return;
+                }
+                var property = CompositorProperty.Parse(tween.Property, visual);
+                if (property.Brush is { } brush) scratch.AddBrush(visual, brush);
+                fed.Add((property.Kind, property.Brush));
+                tween.Accessor.Revert(visual, null);
+            });
+            tracks = Array.FindAll(tracks, track => fed.Contains((track.Kind, track.Address.Brush)));
+            _stand?.Revert();
+            _stand = null;
+            OnUIThread = false;
+            mirror.Retarget(scratch);
+        }
+
+        private void Drop(Tween tween)
+        {
+            Composer.RemoveTweenSiblings(tween);
+            TweenList.RemoveChild(mirror, tween);
         }
 
         public void RevertTrack(CompositorProperty property)
@@ -461,6 +558,11 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         /// </remarks>
         public void Move(Action<Animation> move)
         {
+            if (OnUIThread)
+            {
+                move(mirror);
+                return;
+            }
             var playing = !mirror.Paused;
             mirror.Pause();
             move(mirror);
@@ -571,7 +673,11 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             if ((_running & (1 << (int)kind)) == 0) return;
             _running &= ~(1 << (int)kind);
             _element!.StopAnimation(kind.ToString());
-            if (kind == CompositorTrackKind.Opacity) _opacity?.Dispose();
+            if (kind == CompositorTrackKind.Opacity)
+            {
+                _opacity?.Dispose();
+                _opacity = null;
+            }
             CompositorRegistry.Drop(visual, kind, owner);
         }
 

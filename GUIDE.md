@@ -956,7 +956,17 @@ on the UI thread; a Debug build of the bridge logs why to Avalonia's `Animations
 
 An element's `Motion` states share one thread. If one of them needs something the compositor cannot carry, such as the
 shadow in `Recipes.Lift`, a keyframed brush (`Recipes.Recolor`), or `X` in one state and `Y` in another, they all stay on the
-UI thread, where a hover scale still multiplies with a running render-thread entrance on the same element.
+UI thread.
+
+Two animations of one element that both move a transform, or both animate `Opacity` or the same brush property, would come
+apart on two threads. So under `PreferCompositor` an element's arrivals, held exits, triggers and states play on the UI thread
+while they combine with one that has to play there: an entrance moves over without a jump when the pointer brings in a
+`Recipes.Lift`. The states, and a loop such as `Recipes.Breathe`, return to the render thread afterwards. A `Glow`, which moves
+nothing, leaves the entrance where it is.
+
+Elements do not share a thread with their neighbors. A list row, or a layout move such as `Animate.Layout`, may play on another
+thread than the row beside it, and they drift apart while the UI thread is blocked. `Thread="UIThread"` on the list or the panel
+keeps it together.
 
 The first compositor animation of a process costs 15 to 25 ms of one-off work on the UI thread. Pay it where nobody is
 looking, such as behind a splash:

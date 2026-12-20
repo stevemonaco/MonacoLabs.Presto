@@ -17,7 +17,7 @@ When an item is closed, its line is deleted.
 - [BRIDGE-RIPPLE] Measure the per-host render-thread ripple visual on Browser and Android, where a single-threaded Browser build may have no render thread.
 - [BRIDGE-SWIPE] Hand-check the swipe-action, `Sheet` and drawer drags on Desktop.
 - [BRIDGE-MOTION] Watch orchestration (stagger, `Order` and `StaggerFrom` timings, the `Presence.Mode=Wait` hold, the double-click case) on the Win32 Desktop head; it is verified headlessly only.
-- [BRIDGE-MOTION] Watch the hover lift and press squish on the gallery's States page with a mouse, with its Render thread switch on and off; the tests read their pixels headlessly, and DevTools can neither hover nor hold a press.
+- [BRIDGE-MOTION] Watch the hover lift and press squish on the gallery's States page with a mouse, with its Render thread switch on and off, and the Drafts card's entrance under a hover: Replay entrance, move onto the card while it grows, then freeze with Tab and Space, which has to stop the whole card (BRIDGE-THREAD-087); the tests read their pixels headlessly, and DevTools can neither hover nor hold a press.
 - [BRIDGE-REORDER] Check the drag, Escape and Alt+arrow paths by hand on the Win32 Desktop head.
 - [SAMPLE] Watch the Eases page's new eases, the Toss card, the Shapes spline demo and the sidebar Follow system switch on the Win32 Desktop head.
 - [BRIDGE-FOLLOW] Sweep a real mouse across the Typography wordmark on the Win32 Desktop head, with `--motion full` and `--motion reduced`: the letters nearest the pointer swell and brighten, spring back when it leaves the stage, and nothing jitters (DevTools MCP sends no hover).

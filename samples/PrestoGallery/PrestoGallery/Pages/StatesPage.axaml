@@ -93,10 +93,11 @@
         <WrapPanel ItemSpacing="12" LineSpacing="6">
             <ToggleSwitch x:Name="RenderThread" OnContent="Render thread" OffContent="Render thread"
                           IsCheckedChanged="ThreadChanged" VerticalAlignment="Center" />
+            <Button Content="Replay entrance" Click="ReplayEntrance" VerticalAlignment="Center" />
             <Button Content="Freeze UI thread for 2 s" Click="Freeze" VerticalAlignment="Center" />
         </WrapPanel>
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Render thread sets PrestoAvalonia.Thread on the stage below, which its states read as they attach. Freeze starts the chip's Syncing pulse and opens or closes the menu, then blocks the UI thread: on the render thread both play on through it. The search box keeps the UI thread either way, as the compositor has no counterpart for Width." />
+                   Text="Render thread sets PrestoAvalonia.Thread on the stage below, which its states read as they attach. Freeze starts the chip's Syncing pulse and opens or closes the menu, then blocks the UI thread: on the render thread both play on through it. The search box keeps the UI thread either way, as the compositor has no counterpart for Width. Replay entrance grows the Drafts card again, on the render thread too. Its hover raises a shadow, which only the UI thread carries, so moving onto the card while it grows takes the entrance along to the UI thread: the two stay one motion, and a freeze (Tab to the button and press Space) stops both." />
         <Grid ColumnDefinitions="*,260" ColumnSpacing="12">
             <Border x:Name="Stage" Classes="stage">
                 <StackPanel Spacing="26">
@@ -133,14 +134,17 @@
                             </DockPanel>
                         </Border>
                         <!-- /snippet -->
+                        <!-- snippet: StatesEntrance -->
                         <Border x:Name="DraftsCard" Classes="card"
-                                presto:Motion.Hover="{x:Static local:StatesPage.Lift}"
+                                presto:Presence.Enter="{x:Static local:StatesPage.Enter}"
+                                presto:Motion.Hover="{x:Static local:StatesPage.Raise}"
                                 presto:Motion.Press="{x:Static local:StatesPage.Squish}">
                             <DockPanel>
                                 <Path x:Name="DraftsArrow" Classes="arrow" DockPanel.Dock="Right" />
                                 <TextBlock Text="Drafts" />
                             </DockPanel>
                         </Border>
+                        <!-- /snippet -->
                         <Border x:Name="ArchiveCard" Classes="card"
                                 presto:Motion.Hover="{x:Static local:StatesPage.Lift}"
                                 presto:Motion.Press="{x:Static local:StatesPage.Squish}">

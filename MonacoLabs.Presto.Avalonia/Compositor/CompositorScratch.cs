@@ -13,6 +13,7 @@ namespace MonacoLabs.Presto.Compositor;
 /// </summary>
 internal sealed class CompositorScratch : IMemberTarget
 {
+    // Named as the control's own tweens are, so a mirror can change targets.
     private static readonly Dictionary<string, IPropertyAccessor> s_members = new()
     {
         [nameof(X)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.X, (scratch, value) => scratch.X = value),
@@ -21,7 +22,7 @@ internal sealed class CompositorScratch : IMemberTarget
         [nameof(Scale)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.Scale, (scratch, value) => scratch.Scale = value),
         [nameof(ScaleX)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.ScaleX, (scratch, value) => scratch.ScaleX = value),
         [nameof(ScaleY)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.ScaleY, (scratch, value) => scratch.ScaleY = value),
-        [nameof(Opacity)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.Opacity, (scratch, value) => scratch.Opacity = value),
+        ["Visual.Opacity"] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.Opacity, (scratch, value) => scratch.Opacity = value),
     };
 
     private Dictionary<string, IPropertyAccessor>? _members;
@@ -48,7 +49,7 @@ internal sealed class CompositorScratch : IMemberTarget
 
     /// <summary>
     /// Adds a member mirroring <paramref name="property"/> of <paramref name="visual"/>, named as the target adapter encodes it,
-    /// seeded as <see cref="Seed"/> seeds the transform and tweened through the registered brush codec, as the UI thread tweens it.
+    /// seeded as <see cref="Seed(Visual)"/> seeds the transform and tweened through the registered brush codec, as the UI thread tweens it.
     /// </summary>
     internal BrushSlot AddBrush(Visual visual, AvaloniaProperty property)
     {
@@ -85,6 +86,17 @@ internal sealed class CompositorScratch : IMemberTarget
         return scratch;
     }
 
+    /// <summary>The same, with the brushes among <paramref name="properties"/> added.</summary>
+    public static CompositorScratch Seed(Visual visual, IEnumerable<string> properties)
+    {
+        var scratch = Seed(visual);
+        foreach (var name in properties)
+        {
+            if (CompositorProperty.Resolve(name, visual) is { Brush: { } brush }) scratch.AddBrush(visual, brush);
+        }
+        return scratch;
+    }
+
     /// <summary>
     /// Runs <paramref name="revert"/>, which takes the compositor animation off <paramref name="visual"/>, and stands the
     /// visual's own properties where this mirror was, so a UI-thread animation starts from there. With
@@ -95,13 +107,15 @@ internal sealed class CompositorScratch : IMemberTarget
     {
         // Read before the revert, which winds the mirror back to its start.
         var stood = Key;
-        var stand = new AnimationParams();
-        foreach (var slot in Brushes)
-        {
-            // Snapshotted, since the codec reuses the mirror's brush.
-            if (slot.Value is { } brush) stand.Properties[AvaloniaObjectTargetAdapter.Encode(slot.Property)] = At(TweenValue.Of(brush.ToImmutable()));
-        }
+        var stand = new AnimationParams { HostLifetime = ThreadChoice.Own };
+        // Snapshotted, since the codec reuses the mirror's brush.
+        var brushes = Brushes.Select(slot => (slot.Property, Drawn: slot.Value, Stood: slot.Value?.ToImmutable())).ToArray();
         revert();
+        foreach (var (property, drawn, brush) in brushes)
+        {
+            // Another animation may hold the brush, and goes on with it.
+            if (brush != null && StartOf(visual, property) != drawn) stand.Properties[AvaloniaObjectTargetAdapter.Encode(property)] = At(TweenValue.Of(brush));
+        }
 
         var own = Seed(visual).Key;
         Stand(nameof(X), stood.X, own.X);

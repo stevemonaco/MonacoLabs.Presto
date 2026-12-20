@@ -409,7 +409,7 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
             Anchor(element, new Vector3D(Across(slot.X, slot.Width, room.Width), Across(slot.Y, slot.Height, room.Height), 0));
             // A child corrected by the move this one interrupts keeps its expression, which a restore's write would detach.
             if (CompositorRegistry.Holder(child, CompositorTrackKind.Scale) == this) continue;
-            CompositorRegistry.WarnIfShorthandsDrive(child, CompositorTrackKind.Scale);
+            CompositorRegistry.WarnIfShorthandsDrive(child, CompositorTrackKind.Scale, own: true);
             CompositorRegistry.Take(child, CompositorTrackKind.Scale, this);
             var counter = element.Compositor.CreateExpressionAnimation("Vector3(1 / parent.Scale.X, 1 / parent.Scale.Y, 1)");
             counter.SetReferenceParameter("parent", parent);
@@ -441,7 +441,7 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     private void Start(CompositionVisual element, CompiledTrack track, ref bool holding)
     {
         // The transition keeps the property across later layout passes, so the collision is worth saying once.
-        if (!holding) CompositorRegistry.WarnIfShorthandsDrive(_control, track.Kind);
+        if (!holding) CompositorRegistry.WarnIfShorthandsDrive(_control, track.Kind, own: true);
         CompositorRegistry.Take(_control, track.Kind, this);
         holding = true;
         element.StartAnimation(track.Kind.ToString(), CompositorTracks.Build(element, track));

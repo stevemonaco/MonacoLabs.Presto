@@ -14,7 +14,7 @@ namespace PrestoGallery.Pages;
 /// <c>Motion.States</c>, a parent's hover reaching a child through a style setter on <c>Motion.State</c>, a bound status
 /// chip, a card driven by a view model's enum and a class binding, a menu whose items follow the panel's state in a stagger,
 /// a chip composed from three bindings by <c>StateTokens</c>, and <c>Motion.LocalStates</c> layered over a style's
-/// <c>Motion.States</c>. A switch moves the stage's states to the render thread. The log is written from the controls' own class and property changes.
+/// <c>Motion.States</c>. A switch moves the stage's states to the render thread, with a card whose entrance joins its hover there. The log is written from the controls' own class and property changes.
 /// </summary>
 public partial class StatesPage : UserControl
 {
@@ -40,6 +40,9 @@ public partial class StatesPage : UserControl
 
     #region snippet StatesBuilders
     public static readonly AnimationBuilder Lift = Presto.Build().Y(-4).Duration(220).Ease(Eases.OutQuart);
+    public static readonly AnimationBuilder Raise = Presto.Build().Y(-4).ShadowBlur(16).ShadowOpacity(.5).Duration(220).Ease(Eases.OutQuart);
+    public static readonly AnimationBuilder Enter = Presto.Build().Scale(1, from: .5).Duration(2400).Ease(Eases.OutQuad)
+        .WhenReduced(reduced => reduced.Duration(0));
     public static readonly AnimationBuilder Squish = Presto.Build().Scale(.95).Duration(120).Ease(Eases.OutQuad);
     public static readonly AnimationBuilder Ring = Presto.Build().Scale(1.06).Duration(240).Ease(Eases.OutBack(2));
     public static readonly AnimationBuilder Grow = Presto.Build().Width(280).Duration(260).Ease(Eases.OutQuart);
@@ -90,7 +93,7 @@ public partial class StatesPage : UserControl
             };
         }
         Code.CSharp = $"{Snippets.StatesBuilders}\n\n{Snippets.StatesThread}";
-        Code.Xaml = string.Join("\n\n", Snippets.StatesButton, Snippets.StatesTextBox, Snippets.StatesCheckBox, Snippets.StatesArrow, Snippets.StatesCard, Snippets.StatesChip, Snippets.StatesUpload, Snippets.StatesMenu, Snippets.StatesMenuItem);
+        Code.Xaml = string.Join("\n\n", Snippets.StatesButton, Snippets.StatesTextBox, Snippets.StatesCheckBox, Snippets.StatesArrow, Snippets.StatesCard, Snippets.StatesEntrance, Snippets.StatesChip, Snippets.StatesUpload, Snippets.StatesMenu, Snippets.StatesMenuItem);
         OrderPicker.SelectedIndex = (int)Motion.GetOrder(MenuPanel);
         FromPicker.SelectedIndex = 0;
     }
@@ -154,6 +157,12 @@ public partial class StatesPage : UserControl
         // States read the thread when they attach.
         Stage.Child = demos;
         #endregion
+    }
+
+    private void ReplayEntrance(object? sender, RoutedEventArgs e)
+    {
+        DraftsCard.IsVisible = false;
+        DraftsCard.IsVisible = true;
     }
 
     private void Freeze(object? sender, RoutedEventArgs e)

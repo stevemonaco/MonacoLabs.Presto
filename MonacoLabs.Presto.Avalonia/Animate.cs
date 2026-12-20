@@ -159,6 +159,8 @@ public static class Animate
     private static readonly AttachedProperty<Trigger?> CueTriggerProperty =
         AvaloniaProperty.RegisterAttached<Visual, Trigger?>("CueTrigger", typeof(Animate));
 
+    private static readonly AttachedProperty<Trigger?>[] s_triggers = [AttachmentProperty, TappedTriggerProperty, ChangedTriggerProperty, CueTriggerProperty];
+
     static Animate()
     {
         OnAttachedProperty.Changed.AddClassHandler<Visual>(HandleOnAttachedChanged);
@@ -255,6 +257,12 @@ public static class Animate
 
     /// <summary>The arm <see cref="ItemLayoutProperty"/> keeps on an item container, or null when its list sets none.</summary>
     internal static LayoutArm? ItemArmOf(Control container) => container.GetValue(ItemArmProperty);
+
+    /// <summary>Moves the trigger animations of <paramref name="control"/> on the compositor that combine with an animation of <paramref name="starting"/>, about to play on the UI thread, there too.</summary>
+    internal static void JoinUIThread(Control control, IEnumerable<string> starting)
+    {
+        foreach (var holder in s_triggers) control.GetValue(holder)?.JoinUIThread(control, starting);
+    }
 
     private static void HandleOnAttachedChanged(Visual visual, AvaloniaPropertyChangedEventArgs e)
     {
@@ -536,6 +544,9 @@ public static class Animate
         private readonly AttachedProperty<AnimationBuilder?> _builder;
         private readonly Action _follow;
         private IRevertible? _animation;
+        private string[]? _moves;
+        // Has the states join an animation on the UI thread, until it is reverted.
+        private StateLoan? _loan;
         private bool _pausedHidden;
         private Engine? _engine;
         private ReducedMotionFollowers.Form _form;
@@ -574,25 +585,48 @@ public static class Animate
                     OnComplete = timer =>
                     {
                         completed?.Invoke(timer);
-                        Stop();
+                        // Null while still being created, which Play sees to.
+                        if (_animation != null) Stop();
                     },
                 };
             }
             using var origin = PrestoDiagnostics.Origin("Animate");
             _animation = (_builder == OnAttachedProperty || _builder == OnTappedProperty) && PieceTargets.Play(_visual, parameters) is { } reveal
                 ? reveal
-                : ThreadChoice.IsCompositor(_visual, builder, parameters, "Animate") ? PrestoAvalonia.RunOnCompositor(_visual, parameters)
-                : Presto.Animate(_visual, parameters);
+                : Start(builder, parameters with { HostLifetime = parameters.HostLifetime ?? ThreadChoice.Own });
             _engine = ReducedMotionFollowers.Add(_follow);
             if (_builder != OnAttachedProperty)
             {
-                // ReduceAll completes a one-shot inside its creation, before there was a handle to revert.
+                // ReduceAll completes a one-shot inside its creation.
                 if (_animation is Animation { Completed: true } or CompositorAnimation { Completed: true }) Stop();
                 return;
             }
             FollowVisibility();
             _replayOn = parameters.ReplayOn as AvaloniaProperty;
             if (_replayOn != null) _visual.PropertyChanged += HandlePropertyChanged;
+        }
+
+        private IRevertible Start(AnimationBuilder builder, AnimationParams parameters)
+        {
+            var thread = PrestoAvalonia.GetThread(_visual);
+            var moves = _moves = MotionTracker.Moved(parameters);
+            var control = _visual as Control;
+            if (ThreadChoice.IsCompositor(_visual, builder, parameters, "Animate") && (control is null || !ThreadChoice.JoinsUIThread(control, thread, moves)))
+                return PrestoAvalonia.RunOnCompositor(_visual, parameters);
+            if (control is null || thread == AnimationThread.UIThread) return Presto.Animate(_visual, parameters);
+            ThreadChoice.JoinUIThread(control, moves);
+            var loan = _loan = new StateLoan(control, moves);
+            var animation = Presto.Animate(control, parameters);
+            animation.WhenEnded(loan.Settle);
+            return animation;
+        }
+
+        public void JoinUIThread(Control control, IEnumerable<string> starting)
+        {
+            if (_animation is not CompositorAnimation { Running: true, OnUIThread: false } animation || !ThreadChoice.Combine(control, _moves!, starting)) return;
+            animation.MoveToUIThread();
+            _loan = new StateLoan(control, _moves, animation);
+            ThreadChoice.JoinUIThread(control, _moves!);
         }
 
         public void Release()
@@ -608,6 +642,8 @@ public static class Animate
         {
             _animation?.Revert();
             _animation = null;
+            _loan?.End();
+            _loan = null;
             _pausedHidden = false;
             _visual.PropertyChanged -= HandlePropertyChanged;
             if (_engine == null) return;

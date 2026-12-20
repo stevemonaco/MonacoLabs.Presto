@@ -251,6 +251,7 @@ public static class PrestoAvalonia
             OnBegin = p.OnBegin,
             OnComplete = p.OnComplete,
             IsReducedMotion = p.IsReducedMotion,
+            HostLifetime = p.HostLifetime,
         };
         foreach (var (name, value) in p.Properties) parameters.Properties[name] = value;
         return parameters;
@@ -292,7 +293,7 @@ public static class PrestoAvalonia
         p.OnLoop != null ? nameof(p.OnLoop) :
         p.OnPause != null ? nameof(p.OnPause) :
         p.OnRender != null ? nameof(p.OnRender) :
-        p.HostLifetime != null ? nameof(AvaloniaAnimationParams.WhenDetached) :
+        p.HostLifetime != null && p.HostLifetime != ThreadChoice.Own ? nameof(AvaloniaAnimationParams.WhenDetached) :
         !CarriesEverySetting(p) ? "A setting" :
         null;
 
@@ -305,7 +306,7 @@ public static class PrestoAvalonia
         {
             Properties = s_uncarried.Properties, Duration = null, Delay = null, Ease = null, Loop = null, LoopDelay = null, Alternate = null,
             Reversed = null, Autoplay = null, PlaybackRate = null, OnBegin = null, OnComplete = null, WhenReduced = null, IsReducedMotion = false,
-            ReplayOn = null,
+            ReplayOn = null, HostLifetime = null,
         } == (p is AvaloniaAnimationParams ? s_uncarriedAvalonia ??= new() { Properties = s_uncarried.Properties } : s_uncarried);
 
     /// <inheritdoc cref="AnimateOnCompositor(object?, AnimationBuilder)"/>
@@ -502,10 +503,9 @@ public static class PrestoAvalonia
         EnsureInitialized();
         if (control.GetVisualParent() is not { } parent || TopLevel.GetTopLevel(control) is not { } top || !Presence.IsOnScreen(control)) return null;
         if (parent.TranslatePoint(control.Bounds.Position, top) is not { } position) return null;
-        var states = Motion.TrackerOf(control);
-        var lent = false;
+        StateLoan? loan = null;
         // The snapshot reads the control's own properties, which states on the compositor never write.
-        var stand = states is null ? null : CompositorScratch.Seed(control).HandOver(control, () => lent = states.Lend());
+        var stand = Motion.TrackerOf(control) is null ? null : CompositorScratch.Seed(control).HandOver(control, () => loan = new StateLoan(control, null));
         try
         {
             return Presence.Ghost(control, parent, position, exit);
@@ -513,8 +513,7 @@ public static class PrestoAvalonia
         finally
         {
             stand?.Revert();
-            // A held hide on the UI thread may have them already, until it ends.
-            if (lent) states!.TakeBack();
+            loan?.End();
         }
     }
 

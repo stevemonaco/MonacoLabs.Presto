@@ -106,6 +106,33 @@ public sealed class PresenceExitOnHideTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARowHeldByAUIThreadStateLeavesThereAndTheOthersOnTheCompositor(bool midBatch)
+    {
+        var (host, rows) = ShowRows(Staggered(), thread: AnimationThread.PreferCompositor);
+        Motion.SetStates(rows[1], [new MotionState { When = ".on", Motion = Presto.Build().Scale(1.2).ShadowBlur(0).Duration(50) }]);
+        if (!midBatch) rows[1].Classes.Add("on");
+        Run(5);
+
+        host.IsVisible = false;
+        Tick();
+        Run(12);
+        if (midBatch) rows[1].Classes.Add("on");
+        Run(3);
+
+        Assert.Null(FadeOf(rows[1]));
+        Assert.NotEmpty(Presto.GetAnimations(rows[1]));
+        Assert.All([rows[0], rows[2]], row => Assert.NotNull(FadeOf(row)));
+        Assert.Equal((0d, 1d), (OpacityOf(rows[0]), OpacityOf(rows[2])));
+        Assert.InRange(OpacityOf(rows[1]), .3, .7);
+        Run(10);
+        Assert.Equal(0, OpacityOf(rows[1]));
+        RunUntil(() => !host.IsVisible);
+        Assert.All(rows, row => Assert.Equal(1, row.Opacity));
+    }
+
+    [AvaloniaTheory]
     [MemberData(nameof(Orders))]
     public void TheHideOrderTimesTheHostsOwnExitAgainstItsContent(MotionOrder order, AnimationThread thread)
     {

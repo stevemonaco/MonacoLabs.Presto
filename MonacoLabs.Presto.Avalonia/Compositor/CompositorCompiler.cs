@@ -69,6 +69,7 @@ internal static class CompositorCompiler
             OnBegin = parameters.OnBegin,
             Autoplay = false,
             IsReducedMotion = parameters.IsReducedMotion,
+            HostLifetime = parameters.HostLifetime,
         };
 
         var scratch = CompositorScratch.Seed(visual);

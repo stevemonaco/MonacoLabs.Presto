@@ -390,7 +390,7 @@ public sealed class Animation : Timer
     }
 
     /// <summary>The targets this animation tweens, flattened out of the targets parameter with duplicates dropped.</summary>
-    public IReadOnlyList<object> Targets { get; }
+    public IReadOnlyList<object> Targets { get; private set; }
 
     /// <inheritdoc cref="Timer.Stretch"/>
     public override Animation Stretch(double newDuration)
@@ -433,6 +433,27 @@ public sealed class Animation : Timer
             tween._absoluteUpdateStartTime = Helpers.Round(tween._absoluteUpdateStartTime + delta, 12);
             tween._absoluteEndTime = Helpers.Round(tween._absoluteEndTime + delta, 12);
         }
+    }
+
+    /// <summary>
+    /// Points every tween at the property of the same name on <paramref name="target"/>, composing it there and rendering where the
+    /// playhead stands, so the animation goes on from the values it resolved without resolving any again.
+    /// </summary>
+    internal void Retarget(object target)
+    {
+        TweenList.ForEachChildren(this, Composer.RemoveTweenSiblings);
+        Targets = [target];
+        // Pauses, seeks and the rate part the playhead from the absolute times, which a tween that takes over is compared with.
+        ShiftOffset(((OwnerEngine._lastTickTime - OwnerEngine._startTime) * Globals.TimeScale) - (_offset + _delay + _currentTime));
+        for (var tween = _headTween; tween != null; tween = tween._next)
+        {
+            tween.Target = target;
+            tween.Accessor = Presto.ResolveAccessor(target, tween.Property);
+            if (tween._composition != Composition.Overlap) Composer.ComposeTween(tween, Composer.GetTweenSiblings(target, tween.Property, OwnerEngine));
+        }
+        Renderer.Tick(this, _currentTime + _delay, true, false, TickMode.Force);
+        // A completed animation only holds its values, so it is composed for the render alone.
+        if (_canceled) TweenList.ForEachChildren(this, Composer.RemoveTweenSiblings);
     }
 
     /// <summary>Re-evaluates the function based from and to values of every tween against the targets' current state.</summary>

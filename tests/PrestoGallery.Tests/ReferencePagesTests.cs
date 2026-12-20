@@ -505,6 +505,35 @@ public sealed class ReferencePagesTests
     }
 
     [AvaloniaFact]
+    public void AReplayedEntranceOnTheRenderThreadJoinsTheHoverOnTheUIThreadAndEndsAtRest()
+    {
+        var page = new StatesPage();
+        var window = SceneHarness.Show(page, 1100, 1000);
+        var card = page.GetControl<Border>("DraftsCard");
+        page.GetControl<ToggleSwitch>("RenderThread").IsChecked = true;
+        SceneHarness.Flood(card, SceneHarness.Tint(0));
+        TestFrames.Tick(160);
+        var rest = SceneHarness.Extent(page, SceneHarness.Tint(0))!.Value;
+
+        SceneHarness.Click(window, Button(page, "Replay entrance"));
+        TestFrames.Tick(10);
+        Assert.Empty(Presto.GetAnimations(card));
+        Assert.InRange(SceneHarness.Extent(page, SceneHarness.Tint(0))!.Value.Width, rest.Width * .5, rest.Width * .8);
+
+        window.MouseMove(SceneHarness.Center(card, window));
+        TestFrames.Tick(5);
+        Assert.Contains(Presto.GetAnimations(card, "Scale"), animation => !animation.Completed);
+        Assert.Contains(Presto.GetAnimations(card, "Y"), animation => !animation.Completed);
+        TestFrames.Tick(160);
+        window.MouseMove(new Avalonia.Point(1, 1));
+        TestFrames.Tick(30);
+
+        Assert.Equal(rest, SceneHarness.Extent(page, SceneHarness.Tint(0)));
+        Assert.Empty(Presto.GetAnimations(card));
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
     public void TheUploadCardFollowsItsViewModelEnumAndClassBinding()
     {
         var page = new StatesPage();
@@ -599,7 +628,7 @@ public sealed class ReferencePagesTests
     {
         var page = new StatesPage();
         var code = page.GetControl<CodeTabs>("Code");
-        string[] snippets = [Snippets.StatesButton, Snippets.StatesTextBox, Snippets.StatesCheckBox, Snippets.StatesArrow, Snippets.StatesCard,
+        string[] snippets = [Snippets.StatesButton, Snippets.StatesTextBox, Snippets.StatesCheckBox, Snippets.StatesArrow, Snippets.StatesCard, Snippets.StatesEntrance,
             Snippets.StatesChip, Snippets.StatesUpload, Snippets.StatesMenu, Snippets.StatesMenuItem];
         Assert.All(snippets, snippet => Assert.Contains(snippet, code.Xaml));
         Assert.Contains(Snippets.StatesBuilders, code.CSharp);

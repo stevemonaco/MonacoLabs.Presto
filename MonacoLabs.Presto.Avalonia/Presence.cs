@@ -607,45 +607,6 @@ public static class Presence
         _ => null,
     };
 
-    /// <summary>
-    /// Animates <paramref name="control"/> as the next arrival of its panel's batch, which gives the animation its index and
-    /// the arrivals so far as the targets function values and staggers resolve against.
-    /// </summary>
-    /// <remarks>
-    /// The panel, not the ancestor that classified the arrival, keys the batch: an item container that has loaded classifies
-    /// its own content, and an <see cref="EnterOnShowProperty"/> host keys what it reveals. A text reveal
-    /// (<see cref="TextReveal"/>) plays on its pieces instead, which are its own batch.
-    /// </remarks>
-    private static IRevertible Arrive(Control control, AnimationBuilder builder, bool laidOut = false, Visual? batchKey = null)
-    {
-        PrestoAvalonia.EnsureInitialized();
-        var parameters = builder.Resolve() with { HostLifetime = WhenDetached.Continue };
-        using var origin = PrestoDiagnostics.Origin("Presence");
-        if (PieceTargets.Play(control, parameters) is { } reveal) return reveal;
-        // A compositor animation never pauses on a detach, so it has no lifetime to carry.
-        var carried = parameters with { HostLifetime = null };
-        var compositor = ThreadChoice.IsCompositor(control, builder, carried, "Presence");
-        var key = batchKey ?? control.FindAncestorOfType<Panel>() ?? (Visual?)TopLevel.GetTopLevel(control) ?? control;
-        if (!s_batches.TryGetValue(key, out var batch))
-        {
-            s_batches[key] = batch = ([], []);
-            // Called from LayoutUpdated, AfterLayout would keep the batch open until the next pass.
-            if (laidOut) Dispatcher.UIThread.Post(() => RemoveBatch(key, batch.Elements), DispatcherPriority.Background);
-            else ItemChanges.AfterLayout((Layoutable)key, () => RemoveBatch(key, batch.Elements));
-        }
-        var elements = batch.Elements;
-        // Content moved between two hosts in one pass attaches twice.
-        var index = elements.IndexOf(control);
-        if (index < 0)
-        {
-            index = elements.Count;
-            elements.Add(control);
-        }
-        return compositor
-            ? PrestoAvalonia.RunOnCompositor(control, carried, index, elements.ToArray(), builder, batch.Tracks)
-            : new Animation(control, parameters, null, 0, index: index, allTargets: elements.ToArray()).Init();
-    }
-
     private static void RemoveBatch(Visual key, List<object> elements)
     {
         if (s_batches.TryGetValue(key, out var current) && ReferenceEquals(current.Elements, elements)) s_batches.Remove(key);
@@ -656,6 +617,10 @@ public static class Presence
     {
         private readonly Control _control;
         private IRevertible? _arrival;
+        // What the arrival moves, unless it plays on pieces.
+        private string[]? _arrivalMoves;
+        // Has the states join an arrival on the UI thread, until it is reverted.
+        private StateLoan? _arrivalLoan;
         private PresenceMoment _moment;
         private ItemChanges? _list;
         private ExitGhost? _ghost;
@@ -664,6 +629,8 @@ public static class Presence
         private bool _baseVisible;
         // The held exit: an Animation or CompositorAnimation of the element, or a PieceTargets of its split pieces.
         private IRevertible? _hide;
+        private string[]? _exitMoves;
+        private StateLoan? _exitLoan;
         private Action? _exitEnded;
         private Timer? _baseWatcher;
         // The exits of an ExitOnHide host and of what is inside it, from its hide to its end.
@@ -772,12 +739,58 @@ public static class Presence
             var builder = ArrivalBuilder(_control, _moment);
             if (ModeHost(_control.GetVisualParent())?.GetValue(WaitingProperty) is { } waiting)
             {
-                waiting.Hold(_control, builder is null ? null : () => _arrival = Arrive(_control, builder, laidOut: true));
+                waiting.Hold(_control, builder is null ? null : () => _arrival = Arrive(builder, laidOut: true));
             }
             else if (builder is not null)
             {
-                _arrival = Arrive(_control, builder, laidOut);
+                _arrival = Arrive(builder, laidOut);
             }
+        }
+
+        /// <summary>
+        /// Animates the element as the next arrival of its panel's batch, which gives the animation its index and
+        /// the arrivals so far as the targets function values and staggers resolve against.
+        /// </summary>
+        /// <remarks>
+        /// The panel, not the ancestor that classified the arrival, keys the batch: an item container that has loaded classifies
+        /// its own content, and an <see cref="EnterOnShowProperty"/> host keys what it reveals. A text reveal
+        /// (<see cref="TextReveal"/>) plays on its pieces instead, which are its own batch.
+        /// </remarks>
+        private IRevertible Arrive(AnimationBuilder builder, bool laidOut = false, Visual? batchKey = null)
+        {
+            PrestoAvalonia.EnsureInitialized();
+            var parameters = builder.Resolve() with { HostLifetime = ThreadChoice.Own };
+            using var origin = PrestoDiagnostics.Origin("Presence");
+            if (PieceTargets.Play(_control, parameters) is { } reveal) return reveal;
+            _arrivalMoves = MotionTracker.Moved(parameters);
+            var thread = PrestoAvalonia.GetThread(_control);
+            var compositor = ThreadChoice.IsCompositor(_control, builder, parameters, "Presence") && !ThreadChoice.JoinsUIThread(_control, thread, _arrivalMoves);
+            var key = batchKey ?? _control.FindAncestorOfType<Panel>() ?? (Visual?)TopLevel.GetTopLevel(_control) ?? _control;
+            if (!s_batches.TryGetValue(key, out var batch))
+            {
+                s_batches[key] = batch = ([], []);
+                // Called from LayoutUpdated, AfterLayout would keep the batch open until the next pass.
+                if (laidOut) Dispatcher.UIThread.Post(() => RemoveBatch(key, batch.Elements), DispatcherPriority.Background);
+                else ItemChanges.AfterLayout((Layoutable)key, () => RemoveBatch(key, batch.Elements));
+            }
+            var elements = batch.Elements;
+            // Content moved between two hosts in one pass attaches twice.
+            var index = elements.IndexOf(_control);
+            if (index < 0)
+            {
+                index = elements.Count;
+                elements.Add(_control);
+            }
+            if (compositor) return PrestoAvalonia.RunOnCompositor(_control, parameters, index, elements.ToArray(), builder, batch.Tracks);
+            StateLoan? loan = null;
+            if (thread != AnimationThread.UIThread)
+            {
+                ThreadChoice.JoinUIThread(_control, _arrivalMoves);
+                loan = _arrivalLoan = new StateLoan(_control, _arrivalMoves);
+            }
+            var arrival = new Animation(_control, parameters, null, 0, index: index, allTargets: elements.ToArray()).Init();
+            if (loan is not null) arrival.WhenEnded(loan.Settle);
+            return arrival;
         }
 
         public void EnterDeclined()
@@ -791,21 +804,23 @@ public static class Presence
         {
             _arrival?.Revert();
             _arrival = null;
+            _arrivalLoan?.End();
+            _arrivalLoan = null;
         }
 
         public void Reveal()
         {
             if (GetReveal(_control) is not { } builder) return;
             _moment = PresenceMoment.Realize;
-            _arrival = Arrive(_control, builder, laidOut: true);
+            _arrival = Arrive(builder, laidOut: true);
         }
 
         /// <summary>Replays a running arrival from the builders now set, or reverts it when its moment has none left.</summary>
         public void Restart()
         {
             if (_arrival is not (Animation { Completed: false } or CompositorAnimation { Completed: false } or PieceTargets { Animation.Completed: false })) return;
-            _arrival.Revert();
-            _arrival = ArrivalBuilder(_control, _moment) is { } builder ? Arrive(_control, builder) : null;
+            RevertArrival();
+            _arrival = ArrivalBuilder(_control, _moment) is { } builder ? Arrive(builder) : null;
         }
 
         private void Watch(ScrollViewer scroller)
@@ -854,9 +869,9 @@ public static class Presence
             if (GetRevealOnce(_control)) Unwatch();
             _unseen?.Dispose();
             _unseen = null;
-            _arrival?.Revert();
+            RevertArrival();
             _moment = PresenceMoment.Realize;
-            _arrival = GetReveal(_control) is { } builder ? Arrive(_control, builder, laidOut: true, Window) : null;
+            _arrival = GetReveal(_control) is { } builder ? Arrive(builder, laidOut: true, Window) : null;
         }
 
         private void Unwatch()
@@ -898,6 +913,7 @@ public static class Presence
             }
             StopRecording();
             RevertArrival();
+            ReturnStates();
             if (!IsUnused(_control)) return;
             Release();
             _control.ClearValue(TrackerProperty);
@@ -956,24 +972,52 @@ public static class Presence
         // A ghost's snapshot and a UI-thread exit read the element's own properties, which compositor arrivals and states never write.
         private void StandWhereDrawn()
         {
-            if (_arrival is CompositorAnimation arrival) HandOver(arrival);
-            else Motion.TrackerOf(_control)?.Lend();
+            if (_arrival is CompositorAnimation { OnUIThread: false } arrival) HandOver(arrival);
+            else LendStates();
+        }
+
+        /// <summary>
+        /// Moves the arrival and the held exit to the UI thread, from where they are drawn, when they combine with an animation of
+        /// <paramref name="starting"/> about to play there, or with the other of the two once that has moved.
+        /// </summary>
+        public void JoinUIThread(IEnumerable<string> starting)
+        {
+            if (Move(_arrival, _arrivalMoves) is { } arrival)
+            {
+                _arrivalLoan = new StateLoan(_control, _arrivalMoves, arrival);
+                ThreadChoice.JoinUIThread(_control, _arrivalMoves!);
+            }
+            if (Move(_hide, _exitMoves) is not null)
+            {
+                LendStates();
+                ThreadChoice.JoinUIThread(_control, _exitMoves!);
+            }
+
+            CompositorAnimation? Move(IRevertible? own, string[]? moves)
+            {
+                if (own is not CompositorAnimation { Running: true, OnUIThread: false } animation || !ThreadChoice.Combine(_control, moves!, starting)) return null;
+                animation.MoveToUIThread();
+                return animation;
+            }
+        }
+
+        private void LendStates() => _exitLoan ??= new StateLoan(_control, null);
+
+        private void ReturnStates()
+        {
+            _exitLoan?.End();
+            _exitLoan = null;
         }
 
         private void HandOver(CompositorAnimation arrival, CompositorAnimation? exit = null)
         {
-            var drawn = CompositorScratch.Seed(_control);
-            // A brush a state took over stays with the state.
-            foreach (var brush in arrival.ScratchOf(_control)?.Brushes ?? [])
-            {
-                if (CompositorRegistry.Holder(_control, CompositorTrackKind.Brush, brush.Property) is { } holder && (holder == arrival || holder == exit)) drawn.AddBrush(_control, brush.Property);
-            }
-            _arrival = drawn.HandOver(_control, () =>
+            _arrival = CompositorScratch.Seed(_control, _arrivalMoves!).HandOver(_control, () =>
             {
                 exit?.Revert();
                 arrival.Revert();
-                if (exit is null) Motion.TrackerOf(_control)?.Lend();
-            }, onCompositor: exit is not null);
+                if (exit is null) LendStates();
+            }, onCompositor: exit is { OnUIThread: false });
+            if (_arrival is Animation) (_arrivalLoan ??= new StateLoan(_control, _arrivalMoves)).Settle();
         }
 
         private void Show()
@@ -991,7 +1035,7 @@ public static class Presence
             _moment = LoadMoment(_control);
             if (ArrivalBuilder(_control, _moment) is { } builder)
             {
-                if (ModeHost(_control.GetVisualParent()) is not { } host || GetMode(host) != PresenceMode.Wait || Engine.Current.Defaults.ReduceAll) _arrival = Arrive(_control, builder);
+                if (ModeHost(_control.GetVisualParent()) is not { } host || GetMode(host) != PresenceMode.Wait || Engine.Current.Defaults.ReduceAll) _arrival = Arrive(builder);
                 else if (host.GetValue(WaitingProperty) is { } waiting) HoldShown(waiting, builder);
                 else
                 {
@@ -1009,11 +1053,11 @@ public static class Presence
             if (_shown is not { } builder) return;
             _shown = null;
             if (ModeHost(_control.GetVisualParent())?.GetValue(WaitingProperty) is { } waiting) HoldShown(waiting, builder);
-            else _arrival = Arrive(_control, builder);
+            else _arrival = Arrive(builder);
         }
 
         private void HoldShown(Waiting waiting, AnimationBuilder builder) =>
-            waiting.Hold(_control, () => _arrival = Arrive(_control, builder, laidOut: true));
+            waiting.Hold(_control, () => _arrival = Arrive(builder, laidOut: true));
 
         private void CancelShown()
         {
@@ -1026,8 +1070,8 @@ public static class Presence
         {
             if (IsLeaving || ArrivalBuilder(_control, PresenceMoment.Enter) is not { } builder) return;
             _moment = PresenceMoment.Enter;
-            _arrival?.Revert();
-            _arrival = Arrive(_control, builder, laidOut: true, batchKey);
+            RevertArrival();
+            _arrival = Arrive(builder, laidOut: true, batchKey);
         }
 
         private void Hide(AnimationBuilder exit)
@@ -1041,7 +1085,7 @@ public static class Presence
                 if (parent.TranslatePoint(_control.Bounds.Position, TopLevel.GetTopLevel(_control)!) is { } position) _ghost = PlayGhost(parent, position, exit, batched: false);
                 VisibilityHold.Release(_control, this);
                 RevertArrival();
-                Motion.TrackerOf(_control)?.TakeBack();
+                ReturnStates();
                 return;
             }
             if (_hide is not null)
@@ -1128,7 +1172,7 @@ public static class Presence
         {
             using var origin = PrestoDiagnostics.Origin("Presence");
             PrestoAvalonia.EnsureInitialized();
-            var parameters = exit.Resolve() with { HostLifetime = WhenDetached.Continue };
+            var parameters = exit.Resolve() with { HostLifetime = ThreadChoice.Own };
             // A block still split by its reveal would split its emptied text again.
             if (_arrival is PieceTargets) RevertArrival();
             _exitEnded = ended;
@@ -1139,10 +1183,11 @@ public static class Presence
 
         private IRevertible PlayHeld(AnimationBuilder exit, AnimationParams parameters, AnimationThread thread, int index, IReadOnlyList<object> targets, TrackCache? tracks)
         {
-            // As in Arrive, a compositor animation has no lifetime to carry.
-            var carried = parameters with { HostLifetime = null };
-            if (ThreadChoice.IsCompositor(thread, _control, _control, exit, carried, "Presence")) return PrestoAvalonia.RunOnCompositor(_control, carried, index, targets, exit, tracks);
+            _exitMoves = MotionTracker.Moved(parameters);
+            if (ThreadChoice.IsCompositor(thread, _control, _control, exit, parameters, "Presence") && !ThreadChoice.JoinsUIThread(_control, thread, _exitMoves))
+                return PrestoAvalonia.RunOnCompositor(_control, parameters, index, targets, exit, tracks);
             StandWhereDrawn();
+            ThreadChoice.JoinUIThread(_control, _exitMoves);
             return new Animation(_control, parameters, null, 0, index: index, allTargets: targets).Init();
         }
 
@@ -1233,8 +1278,9 @@ public static class Presence
         {
             if (_hide is not { } hide) return;
             _hide = null;
-            Motion.TrackerOf(_control)?.TakeBack();
-            if (!hidden && hide is CompositorAnimation exit && _arrival is CompositorAnimation { Completed: true } arrival)
+            ReturnStates();
+            // On another thread than the exit, an arrival that still holds anything lost nothing to it.
+            if (!hidden && hide is CompositorAnimation exit && _arrival is CompositorAnimation { Completed: true } arrival && (arrival.OnUIThread == exit.OnUIThread || !arrival.Running))
             {
                 // The exit took the arrival's properties, so reverting it alone would leave the element at its base values.
                 HandOver(arrival, exit);

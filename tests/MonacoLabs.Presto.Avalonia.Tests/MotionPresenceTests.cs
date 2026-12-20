@@ -72,6 +72,638 @@ public sealed class MotionPresenceTests : CompositorTestBase
         Assert.Empty(log.Entries);
     }
 
+    /// <summary>Takes a <see cref="CompositorTestBase.PlayCard"/> card out and puts it back, so it enters.</summary>
+    private static void Enter(Border card)
+    {
+        var canvas = (Canvas)card.Parent!;
+        canvas.Children.Remove(card);
+        canvas.Children.Add(card);
+    }
+
+    /// <summary>An entrance the compositor cannot carry, for the blur.</summary>
+    private static AnimationBuilder Grow() => Linear(480).Scale(from: .5, to: 1).Blur(0);
+
+    /// <summary>Asserts that the states logged no fallback, and nothing a mix of threads.</summary>
+    private static void AssertJoinedUnnoted(LogSink log) =>
+        Assert.DoesNotContain(log.Entries, entry => entry.Values.Contains("Motion") || entry.Message.Contains("multiply"));
+
+    private static void SetOn(Border bar, AnimationBuilder motion) => Motion.SetStates(bar, [new MotionState { When = ".on", Motion = motion }]);
+
+    [AvaloniaTheory]
+    [InlineData("before the arrival")]
+    [InlineData("after the arrival")]
+    [InlineData("list during the arrival")]
+    [InlineData("code during the arrival")]
+    public void AHoverDuringAUIThreadEntranceDrawsWhatTheUIThreadDraws(string set)
+    {
+        using var log = new LogSink(LogArea.Animations, LogEventLevel.Warning);
+        var card = new List<CardFrame>();
+        AssertDrawsAsTheUIThread(45, (bar, frame) =>
+        {
+            if (frame == 0)
+            {
+                if (set == "before the arrival") Motion.SetHover(bar, Linear().Scale(1.5));
+                Presence.SetEnter(bar, Grow());
+                Enter(bar);
+                if (set == "after the arrival") Motion.SetHover(bar, Linear().Scale(1.5));
+            }
+            if (frame == 5 && set == "list during the arrival") Motion.SetStates(bar, [new MotionState { When = ":pointerover", Motion = Linear().Scale(1.5) }]);
+            if (frame == 5 && set == "code during the arrival") bar.WhileHover(Linear().Scale(1.5));
+            if (frame == 10) Hover(bar);
+            if (frame is 10 or 11 or 25) card.Add(FrameOf(bar));
+        });
+
+        Assert.Equal([26, 32, 60], card.TakeLast(3).Select(frame => frame.Box.Width), (a, b) => Math.Abs(a - b) <= 2);
+        AssertJoinedUnnoted(log);
+    }
+
+    [AvaloniaFact]
+    public void AHoverInAndOutDuringAUIThreadEntranceLeavesTheNextOneToTheCompositor()
+    {
+        using var log = new LogSink(LogArea.Animations, LogEventLevel.Warning);
+        Border card = null!;
+        AssertDrawsAsTheUIThread(32, (bar, frame) =>
+        {
+            card = bar;
+            if (frame == 0)
+            {
+                Motion.SetHover(bar, Linear().Scale(1.5));
+                Presence.SetEnter(bar, Grow());
+                Enter(bar);
+            }
+            if (frame is 8 or 15) Hover(bar, over: frame == 8);
+            if (frame == 25) Assert.Empty(Holders(bar));
+        });
+        Assert.Equal(AtRest, Box(card));
+
+        Hover(card);
+        Run(1);
+        Assert.Single(Holders(card));
+        Run(12);
+        Assert.Equal(new Rect(70, 70, 60, 60), Box(card));
+        Hover(card, over: false);
+        Run(12);
+        Assert.Equal(AtRest, Box(card));
+        Assert.Empty(Holders(card));
+        AssertJoinedUnnoted(log);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("X")]
+    [InlineData("Opacity")]
+    [InlineData("Background")]
+    public void AnEntranceThatEndsAwayFromTheBaseKeepsTheStatesUntilItIsReverted(string property)
+    {
+        var bar = Bar();
+        var (enter, state) = property switch
+        {
+            "X" => (Linear(80).X(40).Blur(0), Linear().Scale(1.5)),
+            "Opacity" => (Linear(80).Opacity(.5).Blur(0), Linear().Opacity(0)),
+            _ => (Linear(80).Background(Brushes.Lime).Blur(0), Linear().Background(Brushes.Blue)),
+        };
+        Presence.SetArrive(bar, enter);
+        SetOn(bar, state);
+        Add(AnimationThread.PreferCompositor, bar);
+        Run(10);
+
+        bar.Classes.Add("on");
+        Run(5);
+        Assert.Empty(Holders(bar));
+        if (property == "X") Assert.Equal(new Point(140, 100), Box(bar).Center);
+
+        Presence.SetArrive(bar, null);
+        Run(12);
+        Assert.Single(Holders(bar));
+        if (property == "X") Assert.Equal(new Rect(70, 70, 60, 60), Box(bar));
+        bar.Classes.Remove("on");
+        Run(15);
+        AssertNothingLeft(bar);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(5)]
+    [InlineData(10)]
+    public void AnElementTakenOutDuringAUIThreadEntranceLeavesNothingBehind(int left)
+    {
+        var bar = Bar();
+        Presence.SetArrive(bar, Grow());
+        SetOn(bar, Linear().Scale(1.5));
+        var canvas = Add(AnimationThread.PreferCompositor, bar);
+        Run(5);
+        bar.Classes.Add("on");
+        Run(left);
+
+        canvas.Children.Remove(bar);
+        Run(1);
+        Assert.Empty(Presto.GetAnimations(bar));
+        Assert.Null(bar.RenderTransform);
+
+        Presence.SetArrive(bar, null);
+        canvas.Children.Add(bar);
+        Run(1);
+        Assert.Equal(new Rect(70, 70, 60, 60), Box(bar));
+        Assert.Single(Holders(bar));
+        Assert.Null(bar.RenderTransform);
+        bar.Classes.Remove("on");
+        Run(15);
+        AssertNothingLeft(bar);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEntranceAndAHoverThatDoNotCombineKeepTheirOwnThreads(bool glow)
+    {
+        var bar = Bar();
+        var (enter, hover) = glow ? (Arrival, Recipes.Glow()) : (Linear(480).Blur(from: 4, to: 0).Opacity(from: .5, to: 1), Linear().Scale(1.5));
+        Presence.SetArrive(bar, enter);
+        Motion.SetHover(bar, hover);
+        Add(AnimationThread.PreferCompositor, bar);
+        Run(5);
+
+        Hover(bar);
+        Run(5);
+
+        Assert.NotEmpty(Presto.GetAnimations(bar));
+        Assert.Single(Holders(bar));
+        Assert.Null(bar.RenderTransform);
+    }
+
+    [AvaloniaFact]
+    public void AStateThatDoesNotCombineJoinsTheArrivalWithTheRestOfItsList()
+    {
+        var bar = Bar();
+        Presence.SetArrive(bar, Grow());
+        Motion.SetStates(bar, [new MotionState { When = ".on", Motion = Linear().Opacity(.5) }, new MotionState { When = ".off", Motion = Linear().Y(5) }]);
+        Add(AnimationThread.PreferCompositor, bar);
+        bar.Classes.Add("on");
+        Run(5);
+        Assert.Empty(Holders(bar));
+
+        Run(30);
+        Assert.Single(Holders(bar));
+        Assert.Equal(.5, MirrorOf(bar).Opacity, 2);
+    }
+
+    [AvaloniaFact]
+    public void AStateWhosePropertyAUIThreadArrivalTookGetsItBackAsItReturns()
+    {
+        var bar = Bar();
+        SetOn(bar, Linear().Scale(1.5));
+        Add(AnimationThread.PreferCompositor, bar);
+        bar.Classes.Add("on");
+        Run(12);
+
+        Presence.SetEnter(bar, Linear(160).Scale(from: .5, to: 1).Blur(0));
+        bar.IsVisible = false;
+        bar.IsVisible = true;
+        Run(9);
+        Assert.InRange(Box(bar).Width, 35, 40);
+
+        Run(15);
+        Assert.Equal(new Rect(70, 70, 60, 60), Box(bar));
+        Assert.Single(Holders(bar));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AHoverAndAnEntranceThatCombineStandStillTogetherInAFreeze(bool entranceOnUIThread)
+    {
+        var frozen = new List<(CardFrame Before, CardFrame After)>();
+        AssertDrawsAsTheUIThread(40, (bar, frame) =>
+        {
+            if (frame == 0)
+            {
+                var hover = Linear(400).Scale(1.5);
+                var enter = Linear(800).Scale(from: .5, to: 1).X(from: -8, to: 0);
+                Motion.SetHover(bar, entranceOnUIThread ? hover : hover.ShadowBlur(0));
+                Presence.SetEnter(bar, entranceOnUIThread ? enter.Blur(0) : enter);
+                Enter(bar);
+                Commit(bar);
+            }
+            if (frame == 5) Hover(bar);
+            if (frame == 10) frozen.Add((FrameOf(bar), Freeze(bar)));
+        });
+
+        Assert.All(frozen, freeze => Assert.Equal(freeze.Before, freeze.After));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("show")]
+    [InlineData("EnterOnShow")]
+    [InlineData("Wait")]
+    [InlineData("Reveal")]
+    [InlineData("restart")]
+    public void AUIThreadArrivalTakesAStateMidwayAlongAndGivesItBack(string how)
+    {
+        using var log = new LogSink(LogArea.Animations, LogEventLevel.Warning);
+        var bar = Bar();
+        var slide = Linear(320).X(from: 40, to: 0).Blur(0);
+        Control content = new Canvas { Width = 200, Height = 200, Children = { bar } };
+        var leaving = new Border { Width = 5, Height = 5 };
+        if (how == "Reveal") content = new ScrollViewer { Width = 200, Height = 200, Content = new StackPanel { Children = { new Border { Height = 300 }, content } } };
+        if (how == "Wait")
+        {
+            Presence.SetMode(content, PresenceMode.Wait);
+            Presence.SetExit(leaving, Linear(48).Opacity(0));
+            ((Canvas)content).Children.Add(leaving);
+        }
+        PrestoAvalonia.SetThread(content, AnimationThread.PreferCompositor);
+        SetOn(bar, Linear().Scale(1.5));
+        if (how == "restart") Presence.SetArrive(bar, Linear(320).Blur(0));
+        ShowWhite(content);
+        if (how == "Reveal") Presence.SetReveal(bar, slide);
+        else if (how != "restart") Presence.SetEnter(bar, slide);
+        if (how == "EnterOnShow") Presence.SetEnterOnShow(content, true);
+        if (how == "Reveal")
+        {
+            Enter(bar);
+            Run(2);
+        }
+        bar.Classes.Add("on");
+        Run(4);
+        Assert.Single(Holders(bar));
+
+        switch (how)
+        {
+            case "show" or "Wait":
+                bar.IsVisible = false;
+                if (how == "Wait") ((Canvas)content).Children.Remove(leaving);
+                bar.IsVisible = true;
+                break;
+            case "EnterOnShow":
+                content.IsVisible = false;
+                content.IsVisible = true;
+                break;
+            case "Reveal":
+                ((ScrollViewer)content).Offset = new Vector(0, 300);
+                break;
+            default:
+                Presence.SetArrive(bar, slide);
+                break;
+        }
+        RunUntil(() =>
+        {
+            Tick();
+            return XOf(bar) is > 10 and < 35;
+        });
+
+        Assert.Empty(Holders(bar));
+        Run(5);
+        Assert.Equal(100 + XOf(bar), Box(bar).Center.X, 1d);
+        Assert.InRange(XOf(bar), 1, 35);
+        Run(25);
+        Assert.Single(Holders(bar));
+        Assert.Equal(60, Box(bar).Width);
+        Assert.Equal(0, XOf(bar));
+        AssertJoinedUnnoted(log);
+    }
+
+    /// <summary>An entrance the compositor carries.</summary>
+    private static AnimationBuilder Arrival => Linear(480).Scale(from: .5, to: 1).X(from: -8, to: 0);
+
+    /// <summary>A hover the compositor cannot carry, for the shadow.</summary>
+    private static AnimationBuilder Raise => Linear().Scale(1.5).ShadowBlur(0);
+
+    private static bool PrefersCompositor(Visual visual) => PrestoAvalonia.GetThread(visual) == AnimationThread.PreferCompositor;
+
+    [AvaloniaTheory]
+    [InlineData("shadow", 10)]
+    [InlineData("shadow", 35)]
+    [InlineData("Lift", 10)]
+    [InlineData("Lift", 35)]
+    public void AHoverOnTheUIThreadTakesTheCompositorEntranceAlong(string recipe, int hovered)
+    {
+        using var log = new LogSink(LogArea.Animations, LogEventLevel.Warning);
+        var began = new List<string>();
+        AssertDrawsAsTheUIThread(60, (bar, frame) =>
+        {
+            if (frame == 0)
+            {
+                Motion.SetHover(bar, recipe == "Lift" ? Recipes.Lift() : Raise);
+                Presence.SetEnter(bar, Arrival.OnBegin(_ => began.Add("begin")).OnComplete(_ => began.Add("complete")));
+                Enter(bar);
+                Assert.Equal(PrefersCompositor(bar), Holders(bar).Count == 1);
+                Commit(bar);
+            }
+            if (frame == hovered)
+            {
+                Hover(bar);
+                Assert.Empty(Holders(bar));
+            }
+            if (frame == hovered + 15) Hover(bar, over: false);
+        });
+
+        Assert.Equal(["begin", "complete", "begin", "complete"], began);
+        Assert.DoesNotContain(log.Entries, entry => entry.Values.Contains("Presence") || entry.Message.Contains("multiply"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(80)]
+    public void AStateThatHoldsOnTheUIThreadAtTheAttachTakesTheArrivalThereInTheSameTurn(double delay) =>
+        AssertDrawsAsTheUIThread(45, (bar, frame) =>
+        {
+            if (frame == 0)
+            {
+                SetOn(bar, Raise);
+                Presence.SetEnter(bar, Arrival.Delay(delay));
+                bar.Classes.Add("on");
+                Enter(bar);
+                Assert.Empty(Holders(bar));
+            }
+            if (frame is > 0 and <= 25) Assert.Equal(60, Box(bar).Width, 1d);
+            if (frame == 25) bar.Classes.Remove("on");
+        });
+
+    [AvaloniaTheory]
+    [InlineData("X")]
+    [InlineData("Opacity")]
+    [InlineData("Background")]
+    public void ACompletedArrivalThatRestsAwayFromTheBaseMovesWithAStateItCombinesWith(string property)
+    {
+        Border card = null!;
+        AssertDrawsAsTheUIThread(50, (bar, frame) =>
+        {
+            card = bar;
+            if (frame == 0)
+            {
+                Presence.SetEnter(bar, property switch
+                {
+                    "X" => Linear(80).X(20),
+                    "Opacity" => Linear(80).Opacity(.5),
+                    _ => Linear(80).Background(Brushes.Lime),
+                });
+                SetOn(bar, property switch
+                {
+                    "X" => Raise,
+                    "Opacity" => Linear().Opacity(.2).ShadowBlur(0),
+                    _ => Linear().Background(Brushes.Blue).ShadowBlur(0),
+                });
+                Enter(bar);
+                Commit(bar);
+            }
+            if (frame == 10) bar.Classes.Add("on");
+            if (frame == 11) Assert.Empty(Holders(bar));
+            if (frame == 30) bar.Classes.Remove("on");
+        });
+
+        if (property != "X") return;
+        // What the moved arrival holds keeps states that fit the compositor with it.
+        SetOn(card, Linear().Scale(1.5));
+        card.Classes.Add("on");
+        Run(12);
+        Assert.Empty(Holders(card));
+        Assert.Equal(new Rect(90, 70, 60, 60), Box(card));
+        Presence.SetEnter(card, null);
+        Run(12);
+        Assert.Single(Holders(card));
+        Assert.Equal(new Rect(70, 70, 60, 60), Box(card));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(5, 6)]
+    [InlineData(35, 42)]
+    public void AHeldExitRightAfterItsArrivalMovedPlaysOnTheUIThreadAndBack(int hovered, int hidden)
+    {
+        using var log = new LogSink(LogArea.Animations, LogEventLevel.Warning);
+        AssertDrawsAsTheUIThread(hidden + 60, (bar, frame) =>
+        {
+            if (frame == 0)
+            {
+                Motion.SetHover(bar, Raise);
+                Presence.SetEnter(bar, Arrival);
+                Presence.SetExit(bar, Linear(320).Opacity(0).Y(40));
+                Enter(bar);
+                Commit(bar);
+            }
+            if (frame == hovered) Hover(bar);
+            if (frame == hidden) bar.IsVisible = false;
+            if (frame == hidden + 1) Assert.Empty(Holders(bar));
+            if (frame == hidden + 8) bar.IsVisible = true;
+            if (frame == hidden + 12) bar.IsVisible = false;
+            if (frame == hidden + 50) Assert.False(bar.IsVisible);
+        });
+        Assert.DoesNotContain(log.Entries, entry => entry.Values.Contains("Presence") || entry.Message.Contains("multiply"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHeldExitThatMovedOrFollowsAMovedArrivalStandsStillWithTheStateInAFreeze(bool afterArrival)
+    {
+        var frozen = new List<(CardFrame Before, CardFrame After)>();
+        AssertDrawsAsTheUIThread(45, (bar, frame) =>
+        {
+            if (frame == 0)
+            {
+                SetOn(bar, Raise.Duration(400));
+                Presence.SetExit(bar, Linear(800).X(40));
+                if (afterArrival) Presence.SetEnter(bar, Linear(800).Scale(from: .5, to: 1).X(from: -8, to: 0));
+                Enter(bar);
+                Commit(bar);
+            }
+            if (frame == (afterArrival ? 10 : 5))
+            {
+                bar.IsVisible = false;
+                // Both start on the UI thread after the arrival, which moved.
+                if (!afterArrival) Commit(bar);
+            }
+            if (frame == (afterArrival ? 8 : 10)) bar.Classes.Add("on");
+            if (frame == 15)
+            {
+                Assert.Empty(Holders(bar));
+                frozen.Add((FrameOf(bar), Freeze(bar)));
+            }
+        });
+
+        Assert.All(frozen, freeze => Assert.Equal(freeze.Before, freeze.After));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACompositorHeldExitJoinsAStateOnTheUIThread(bool shown)
+    {
+        Border card = null!;
+        AssertDrawsAsTheUIThread(40, (bar, frame) =>
+        {
+            card = bar;
+            if (frame == 0)
+            {
+                SetOn(bar, Raise);
+                Presence.SetExit(bar, Linear(320).X(40));
+            }
+            if (frame == 2)
+            {
+                bar.IsVisible = false;
+                Commit(bar);
+            }
+            if (frame == 7)
+            {
+                Assert.Equal(PrefersCompositor(bar), Holders(bar).Count == 1);
+                bar.Classes.Add("on");
+                Assert.Empty(Holders(bar));
+            }
+            if (frame == 12 && shown) bar.IsVisible = true;
+            if (frame == 25 && shown) bar.Classes.Remove("on");
+        });
+
+        Assert.Equal(shown, card.IsVisible);
+        Run(1);
+        if (shown) AssertNothingLeft(card);
+    }
+
+    [AvaloniaFact]
+    public void AnArrivalThatMovesTakesTheExitItCombinesWithAlong()
+    {
+        var bar = Bar();
+        Presence.SetArrive(bar, Linear(480).X(from: -20, to: 0).Opacity(from: .5, to: 1));
+        Presence.SetExit(bar, Linear(480).Rotate(90));
+        SetOn(bar, Linear().Opacity(.8).ShadowBlur(0));
+        Add(AnimationThread.PreferCompositor, bar);
+        Run(5);
+        bar.IsVisible = false;
+        Run(5);
+        Assert.Equal(2, Holders(bar).Count);
+
+        bar.Classes.Add("on");
+
+        Assert.Empty(Holders(bar));
+        Assert.Equal(3, Presto.GetAnimations(bar).Count);
+    }
+
+    [AvaloniaFact]
+    public void ARebuildThatSendsAHeldStateToTheUIThreadTakesTheArrivalAlong()
+    {
+        using var log = new LogSink(LogArea.Animations, LogEventLevel.Warning);
+        var bar = Bar();
+        Presence.SetArrive(bar, Linear(480).X(from: -48, to: 0));
+        SetOn(bar, Linear(80).Scale(1.5));
+        bar.Classes.Add("on");
+        Add(AnimationThread.PreferCompositor, bar);
+        Run(10);
+        Assert.Equal(2, Holders(bar).Count);
+
+        SetOn(bar, Raise);
+        Assert.Empty(Holders(bar));
+        for (var frame = 0; frame < 25; frame++)
+        {
+            Run(1);
+            Assert.Equal(60, Box(bar).Width, 1d);
+            Assert.Equal(100 + XOf(bar), Box(bar).Center.X, 1d);
+        }
+
+        Assert.Equal(new Rect(70, 70, 60, 60), Box(bar));
+        Assert.DoesNotContain(log.Entries, entry => entry.Message.Contains("multiply"));
+    }
+
+    [AvaloniaFact]
+    public void AHideShownAgainAfterItMovedRestsWhereTheArrivalEnded()
+    {
+        var bar = Bar();
+        bar.Background = Brushes.Blue;
+        Presence.SetArrive(bar, Linear(48).X(40).Background(Brushes.Red));
+        Presence.SetExit(bar, Linear().X(60).Background(Brushes.Lime));
+        SetOn(bar, Raise);
+        Add(AnimationThread.PreferCompositor, bar);
+        Run(8);
+        bar.IsVisible = false;
+        Run(4);
+        bar.Classes.Add("on");
+        Run(1);
+        Assert.Empty(Holders(bar));
+        bar.IsVisible = true;
+        Run(15);
+        Assert.Equal(new Rect(110, 70, 60, 60), Box(bar));
+        bar.Classes.Remove("on");
+        Run(15);
+        Assert.Equal(AtRest.Translate(new Vector(40, 0)), Box(bar));
+
+        // It rests on the UI thread, where a compositor exit's offset would add to its own.
+        bar.IsVisible = false;
+        Run(5);
+        Assert.Empty(Holders(bar));
+        Assert.InRange(bar.TranslatePoint(default, WindowOf(bar))!.Value.X, 121, 139);
+        Run(10);
+        Assert.False(bar.IsVisible);
+        AssertNothingLeft(bar);
+    }
+
+    [AvaloniaFact]
+    public void AnEntranceHeldByWaitPlaysWithTheUIThreadStateThatHolds()
+    {
+        var bar = Bar();
+        var calls = new List<string>();
+        var leaving = new Border { Width = 5, Height = 5 };
+        Presence.SetExit(leaving, Linear(80).Opacity(0));
+        Presence.SetEnter(bar, Arrival.OnBegin(_ => calls.Add("begin")).OnComplete(_ => calls.Add("complete")));
+        SetOn(bar, Linear().X(10).ShadowBlur(0));
+        bar.Classes.Add("on");
+        var canvas = Add(AnimationThread.PreferCompositor, leaving);
+        Presence.SetMode(canvas, PresenceMode.Wait);
+
+        canvas.Children.Remove(leaving);
+        canvas.Children.Add(bar);
+        Run(3);
+        Assert.Equal(0, bar.Opacity);
+        Assert.Empty(calls);
+        Run(5);
+        Assert.Equal(1, bar.Opacity);
+        Assert.Empty(Holders(bar));
+        Assert.Equal(40 * MirrorOf(bar).Scale, Box(bar).Width, 1d);
+
+        Run(40);
+        Assert.Equal(40, Box(bar).Width);
+        Assert.Equal(["begin", "complete"], calls);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread, "state", true)]
+    [InlineData(AnimationThread.UIThread, "state", false)]
+    [InlineData(AnimationThread.UIThread, "arrival", true)]
+    [InlineData(AnimationThread.UIThread, "arrival", false)]
+    [InlineData(AnimationThread.PreferCompositor, "state", true)]
+    [InlineData(AnimationThread.PreferCompositor, "state", false)]
+    [InlineData(AnimationThread.PreferCompositor, "arrival", true)]
+    [InlineData(AnimationThread.PreferCompositor, "arrival", false)]
+    [InlineData(AnimationThread.UIThread, "trigger", true)]
+    [InlineData(AnimationThread.UIThread, "trigger", false)]
+    [InlineData(AnimationThread.PreferCompositor, "trigger", true)]
+    [InlineData(AnimationThread.PreferCompositor, "trigger", false)]
+    public void AnElementsOwnMotionBesideALayoutMoveLogsNoMix(AnimationThread thread, string own, bool moveFirst)
+    {
+        using var log = new LogSink(LogArea.Animations, LogEventLevel.Warning);
+        var bar = Bar();
+        SetOn(bar, Raise);
+        Add(thread, bar);
+        if (own == "arrival") Presence.SetEnter(bar, Linear(320).Scale(from: .5, to: 1).ShadowBlur(0));
+        _ = bar.AnimateLayout(320, Eases.None);
+
+        if (!moveFirst) Play();
+        Canvas.SetLeft(bar, 100);
+        Run(3);
+        if (moveFirst) Play();
+        Run(5);
+
+        Assert.IsType<LayoutTransition>(CompositorRegistry.Holder(bar, CompositorTrackKind.Translation));
+        Assert.Contains(Presto.GetAnimations(bar, "Scale"), animation => !animation.Completed);
+        Assert.DoesNotContain(log.Entries, entry => entry.Message.Contains("multiply"));
+
+        void Play()
+        {
+            if (own == "state") bar.Classes.Add("on");
+            else if (own == "trigger") Animate.SetOnAttached(bar, Linear(320).Scale(1.5).ShadowBlur(0));
+            else
+            {
+                bar.IsVisible = false;
+                bar.IsVisible = true;
+            }
+            Run(1);
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(AnimationThread.UIThread, 3)]
     [InlineData(AnimationThread.UIThread, 25)]
