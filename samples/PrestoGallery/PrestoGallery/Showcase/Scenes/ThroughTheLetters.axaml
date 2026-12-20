@@ -3,22 +3,68 @@
              xmlns:scenes="clr-namespace:PrestoGallery.Showcase.Scenes"
              xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
              x:Class="PrestoGallery.Showcase.Scenes.ThroughTheLetters">
-    <Viewbox StretchDirection="DownOnly">
-        <Border CornerRadius="10" ClipToBounds="True">
+    <UserControl.Styles>
+        <Style Selector="ToggleButton#Pause">
+            <Setter Property="Background" Value="Transparent" />
+            <Style Selector="^:checked /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="Transparent" />
+            </Style>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="#203A1412" />
+            </Style>
+        </Style>
+        <Style Selector="ToggleButton#Pause Path">
+            <Setter Property="Fill" Value="#3A1412" />
+            <Setter Property="Data" Value="M0,0 H4 V14 H0 Z M8,0 H12 V14 H8 Z" />
+        </Style>
+        <Style Selector="ToggleButton#Pause:checked Path">
+            <Setter Property="Data" Value="M0,0 L12,7 L0,14 Z" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel HorizontalAlignment="Center">
+        <Viewbox StretchDirection="DownOnly">
             <!-- snippet: ThroughTheLetters -->
-            <Panel Width="1040" Height="520" Background="#F3ECDD"
-                   presto:Parallax.Scene="{presto:ParallaxScene Pointer=24}">
-                <!-- The cut-out has no depth, so it stays on the picture plane. -->
-                <Panel Clip="{x:Static scenes:ThroughTheLetters.Word}">
-                    <scenes:Valley x:Name="Landscape" presto:Parallax.Depth="-1" presto:Parallax.Cover="True" />
-                    <Path Data="{x:Static scenes:ThroughTheLetters.Shade}" Fill="#70062328" />
-                    <!-- A dark rim, since the sun and the mist are nearly as pale as the paper. -->
-                    <Path Data="{x:Static scenes:ThroughTheLetters.Word}" Stroke="#0F4047" StrokeThickness="5" />
+            <!-- This scene has no layers. Its ParallaxValue is the viewer, whom a touch and reduced motion leave in the middle. -->
+            <Border x:Name="Sight" CornerRadius="10" ClipToBounds="True" presto:Parallax.Scene="{presto:ParallaxScene Pointer=1}">
+                <Panel x:Name="Scene" Width="1040" Height="520" Background="#F3ECDD"
+                       presto:Parallax.Scene="{presto:ParallaxScene Shift={x:Static scenes:WindowCamera.Reach}}">
+                    <!-- The cut-out has no depth, so it stays on the picture plane. -->
+                    <Panel Clip="{x:Static scenes:ThroughTheLetters.Word}">
+                        <!-- Endlessly far off, the sky goes all of the viewer's way and stands still for the train. -->
+                        <Canvas Margin="{x:Static scenes:WindowCamera.Overhang}" presto:Parallax.Depth="-1">
+                            <Canvas.Background>
+                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                    <GradientStop Color="#2E7F86" Offset=".19" />
+                                    <GradientStop Color="#86B7A6" Offset=".34" />
+                                    <GradientStop Color="#F0BE86" Offset=".45" />
+                                    <GradientStop Color="#F3A66B" Offset=".58" />
+                                </LinearGradientBrush>
+                            </Canvas.Background>
+                            <Ellipse Canvas.Left="630" Canvas.Top="39" Width="460" Height="460">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Color="#E6FFE3B0" Offset="0" />
+                                        <GradientStop Color="#70FBC98C" Offset=".35" />
+                                        <GradientStop Color="#00F3A66B" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <Ellipse Canvas.Left="814" Canvas.Top="223" Width="92" Height="92" Fill="#FFF3D6" />
+                        </Canvas>
+                        <!-- A Marquee for each strip of land, whose distance gives both its Speed and its Depth. -->
+                        <Panel x:Name="Land" />
+                        <scenes:CutOut x:Name="Walls" />
+                    </Panel>
                 </Panel>
-                <Path x:Name="Outline" Data="{x:Static scenes:ThroughTheLetters.Word}"
-                      Stroke="#B5432A" StrokeThickness="1.5" presto:Parallax.Depth="0.4" />
-            </Panel>
+            </Border>
             <!-- /snippet -->
-        </Border>
-    </Viewbox>
+        </Viewbox>
+        <!-- Outside the Viewbox, so that it keeps its size on a narrow page. -->
+        <ToggleButton x:Name="Pause" AutomationProperties.Name="Pause the train" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                      Width="32" Height="32" Margin="2" Padding="0" CornerRadius="16"
+                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+            <Path />
+        </ToggleButton>
+    </Panel>
 </UserControl>

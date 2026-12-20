@@ -6,38 +6,14 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Threading;
 using MonacoLabs.Presto;
-using PrestoGallery.Showcase;
 using PrestoGallery.Showcase.Pages;
 using PrestoGallery.Showcase.Scenes;
+using static PrestoGallery.Tests.SceneHarness;
 
 namespace PrestoGallery.Tests;
 
 public sealed class ParallaxPageTests
 {
-    [AvaloniaFact]
-    public void TheLandscapeAndTheOutlineMoveOppositeWaysAndSettleBackInPlace()
-    {
-        var (window, page) = Show();
-        var letters = page.GetControl<ThroughTheLetters>("Letters");
-        var (landscape, outline) = (letters.GetControl<Control>("Landscape"), letters.GetControl<Control>("Outline"));
-        letters.BringIntoView();
-        TestFrames.Tick();
-        Assert.Equal((0, 0), (At(landscape), At(outline)));
-
-        Point(window, letters, 1, .5);
-        Assert.InRange(At(landscape), 20, 24);
-        Assert.Equal(-.4 * At(landscape), At(outline), 3);
-
-        Point(window, letters, 0, .5);
-        Assert.InRange(At(landscape), -24, -20);
-        Assert.Equal(-.4 * At(landscape), At(outline), 3);
-
-        window.MouseMove(new Point(2, 2));
-        TestFrames.Tick(120);
-        Assert.Equal((0, 0), (At(landscape), At(outline)));
-        SceneHarness.Close(window);
-    }
-
     [AvaloniaFact]
     public void FarLayersGoWithThePointerAndNearOnesAgainstItWhileTheTitleStands()
     {
@@ -290,42 +266,6 @@ public sealed class ParallaxPageTests
         SceneHarness.Close(window);
     }
 
-    [AvaloniaFact]
-    public void TheControlsChangeTheLiveSceneAndThePrintedXaml()
-    {
-        var (window, page) = Show();
-        var (demo, far, near, code) = (page.GetControl<Panel>("Demo"), page.GetControl<Border>("Far"), page.GetControl<Border>("Near"), page.GetControl<CodePanel>("LiveCode"));
-        demo.BringIntoView();
-        foreach (var (slider, value) in ((string, double)[])[("FarDepth", -.5), ("MiddleDepth", .1), ("NearDepth", .6), ("PointerAmount", 12), ("ScrollAmount", 0), ("DriftAmount", 0), ("ShiftAmount", 40), ("ShiftX", -.5)])
-        {
-            page.GetControl<Slider>(slider).Value = value;
-        }
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal(new ParallaxScene { Pointer = 12, Shift = 40 }, Parallax.GetScene(demo));
-        Assert.Equal((10, -12), (At(far), At(near)));
-        Assert.True(Scale(far) > 1);
-        Assert.Equal("""
-            <Panel ClipToBounds="True" presto:Parallax.ShiftX="-0.5"
-                   presto:Parallax.Scene="{presto:ParallaxScene Pointer=12, Scroll=0, Drift=0, Shift=40}">
-                <Border x:Name="Far" presto:Parallax.Depth="-0.5" presto:Parallax.Cover="True" />
-                <Border x:Name="Middle" presto:Parallax.Depth="0.1" />
-                <Border x:Name="Near" presto:Parallax.Depth="0.6" />
-            </Panel>
-            """, code.Code, ignoreLineEndingDifferences: true);
-
-        page.GetControl<ToggleSwitch>("CoverFar").IsChecked = false;
-        Assert.Equal(1, Scale(far));
-        Assert.Contains("presto:Parallax.Cover=\"False\"", code.Code);
-        SceneHarness.Close(window);
-    }
-
-    private static (Window Window, ParallaxPage Page) Show()
-    {
-        var page = new ParallaxPage();
-        return (SceneHarness.Show(page, 1100, 1300, frames: 3), page);
-    }
-
     private static (Window Window, NightCrossing Crossing) ShowCrossing(ParallaxScene? scene = null)
     {
         var crossing = new NightCrossing();
@@ -343,7 +283,8 @@ public sealed class ParallaxPageTests
 
     private static (Window Window, ParallaxPage Page, Action<double> Sink) ShowDive()
     {
-        var (window, page) = Show();
+        var page = new ParallaxPage();
+        var window = SceneHarness.Show(page, 1100, 1300, frames: 3);
         var scroller = page.GetControl<ScrollViewer>("Scroller");
         var start = SceneHarness.Center(page.GetControl<Control>("DiveBlock"), window).Y - 40 - (window.Height / 2);
         return (window, page, progress =>
@@ -359,20 +300,10 @@ public sealed class ParallaxPageTests
     private static Control[] Shoals(TheDive dive) => [.. ((string[])["FarShoal", "MiddleShoal", "NearShoal"]).Select(name => dive.GetControl<Canvas>(name).Children[0])];
 
     private static double Brightness(TheDive dive) =>
-        ((GradientBrush)dive.GetControl<Border>("Water").Background!).GradientStops.Sum(stop => Luminance(stop.Color.R, stop.Color.G, stop.Color.B));
+        ((GradientBrush)dive.GetControl<Border>("Water").Background!).GradientStops.Sum(stop => Luminance(stop.Color));
 
     private static int[] Inked(Color ink, byte[] pixels) =>
         [.. Enumerable.Range(0, pixels.Length / 4).Where(i => (pixels[i * 4], pixels[(i * 4) + 1], pixels[(i * 4) + 2]) == (ink.R, ink.G, ink.B))];
-
-    private static double Contrast(Color ink, byte[] behind, int[] letters) =>
-        (Luminance(ink.R, ink.G, ink.B) + .05) / (letters.Max(i => Luminance(behind[i * 4], behind[(i * 4) + 1], behind[(i * 4) + 2])) + .05);
-
-    private static double Luminance(byte r, byte g, byte b)
-    {
-        return (.2126 * Linear(r)) + (.7152 * Linear(g)) + (.0722 * Linear(b));
-
-        static double Linear(byte channel) => channel / 255d is var c && c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4);
-    }
 
     private static Control[] Layers(NightCrossing crossing) => [.. crossing.GetControl<Panel>("Scene").Children];
 
@@ -382,9 +313,5 @@ public sealed class ParallaxPageTests
         TestFrames.Tick(120);
     }
 
-    private static double At(Control layer, string axis = "X") => Math.Round(Convert.ToDouble(Presto.Get(layer, axis, withUnit: false)), 3);
-
     private static (double X, double Y) Angles(Control tilted) => (At(tilted, "RotateX"), At(tilted, "RotateY"));
-
-    private static double Scale(Control layer) => Convert.ToDouble(PrestoAvalonia.Get(layer, "Scale"));
 }

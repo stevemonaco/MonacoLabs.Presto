@@ -188,6 +188,24 @@ internal static class SceneHarness
     public static Point Center(Visual control, Visual window) =>
         control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
 
+    /// <summary>The animated transform of <paramref name="layer"/> along <paramref name="axis"/>, rounded so that a layer at rest reads as exactly 0.</summary>
+    public static double At(Control layer, string axis = "X") => Math.Round(Convert.ToDouble(Presto.Get(layer, axis, withUnit: false)), 3);
+
+    /// <summary>The WCAG relative luminance, 0 to 1.</summary>
+    public static double Luminance(Color color)
+    {
+        return (.2126 * Linear(color.R)) + (.7152 * Linear(color.G)) + (.0722 * Linear(color.B));
+
+        static double Linear(byte channel) => channel / 255d is var c && c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4);
+    }
+
+    /// <summary>The lowest WCAG contrast of <paramref name="ink"/>, the lighter color, with the captured pixels at <paramref name="places"/>.</summary>
+    public static double Contrast(Color ink, byte[] pixels, int[] places) =>
+        (Luminance(ink) + .05) / (places.Max(i => Luminance(PixelAt(pixels, i))) + .05);
+
+    /// <summary>The color of the <paramref name="i"/>th pixel of a <see cref="Capture"/>.</summary>
+    public static Color PixelAt(byte[] pixels, int i) => Color.FromRgb(pixels[i * 4], pixels[(i * 4) + 1], pixels[(i * 4) + 2]);
+
     /// <summary>A card's background stops inside its one pixel border, so a slot it fills is a few pixels wider than its pixels.</summary>
     public static bool Near(Rect box, Rect slot) =>
         Math.Abs(box.X - slot.X) <= 3 && Math.Abs(box.Y - slot.Y) <= 3 &&
