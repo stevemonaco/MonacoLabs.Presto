@@ -487,10 +487,15 @@ internal static class CompositorCompiler
             && only._changeDuration == mirror.IterationDuration
             && only._textModifier == null
             && ReferenceEquals(only._modifier, s_noModifier)
+            && mirror._ease == null
+            && RunsFromStartToEnd(only._ease)
             && (address is not ({ Kind: CompositorTrackKind.Opacity } or { Member: "Opacity" }) || StaysInRange(only._ease))
                 ? only
                 : null;
     }
+
+    // The two key frames hold the values at the ends of the run, so an ease that stops elsewhere, as a wiggle does, has nothing to ease between.
+    private static bool RunsFromStartToEnd(Ease ease) => Math.Abs(ease(0)) < 1e-6 && Math.Abs(ease(1) - 1) < 1e-6;
 
     // Opacity samples are clamped, but an exact track eases on the server, where an overshoot would get past the clamp.
     private static bool StaysInRange(Ease ease)

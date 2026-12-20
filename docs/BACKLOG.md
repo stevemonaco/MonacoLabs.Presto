@@ -191,7 +191,6 @@ Friction found while building the gallery's Inbox page (`--page inbox`).
 
 Friction found while building the gallery's Glyph text page (`--page glyph-text`).
 
-- [BRIDGE-THREAD] A single tween whose ease ends where it starts (`Eases.Wiggle`) stands still on the compositor, on controls and glyphs alike, while its members read as moving: the exact compile (BRIDGE-THREAD-016) takes its two key frames from the values at the ends of the run, which are equal, so there is nothing to ease between. An ease that ends elsewhere than at 1 is drawn wrong the same way. Done when it draws as on the UI thread.
 - [BRIDGE-GLYPHTEXT] [BRIDGE-TEXT] An effect added with `AddEffect` cannot be taken back, so the page, which plays a motion when asked, animates the pieces directly, and a resize ends what is playing. Done when an effect can be removed or replaced.
 
 ## Per-spec open items

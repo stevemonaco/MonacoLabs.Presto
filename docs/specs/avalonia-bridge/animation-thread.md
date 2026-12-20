@@ -126,12 +126,12 @@ Runs an animation's transform, opacity and brush properties on Avalonia's render
 
 ### Compiling
 
-- **BRIDGE-THREAD-016** — When a property's track is one tween spanning the whole iteration with the default modifier and no text modifier (for opacity and a brush's opacity, also an ease that stays within 0..1), and it is not a color, the compositor animation shall compile it to two key frames eased exactly by the tween's ease.
+- **BRIDGE-THREAD-016** — When a property's track is one tween spanning the whole iteration, it is not a color, its modifier is the default, it has no text modifier, its ease runs from 0 to 1 (staying within 0..1 for opacity and a brush's opacity) and the defaults set no `PlaybackEase`, the compositor animation shall compile it to two key frames eased exactly by the tween's ease.
   - Tests: `CompositorCompileTests.ASinglePlainTweenCompilesToTwoExactKeyFrames`, `CompositorCompileTests.ASinglePlainConicAngleTweenCompilesToTwoExactKeyFramesWhileColorsAreSampled`
 - **BRIDGE-THREAD-064** — A brush's color tracks (solid `Color` and each stop's `Color`) shall be sampled from the mirror at 100 linear segments per iteration even when they come from a single plain tween.
   - Tests: `CompositorCompileTests.ASolidRecolorCompilesToOneSampledColorTrack`, `CompositorCompileTests.ASinglePlainConicAngleTweenCompilesToTwoExactKeyFramesWhileColorsAreSampled`
-- **BRIDGE-THREAD-017** — Any other track shall be sampled from the mirror at 100 linear segments per iteration.
-  - Tests: `CompositorCompileTests.XAndYCompileIntoOneSampledTranslationTrack`, `CompositorCompileTests.AnOvershootingEaseCompilesOpacityInsideZeroToOne`
+- **BRIDGE-THREAD-017** — Any other track shall be sampled from the mirror at 100 linear segments per iteration, as one is whose ease ends where it starts (`Eases.Wiggle`).
+  - Tests: `AnimationThreadTests.AnEaseThatEndsAnywhereDrawsAsOnTheUIThread`, `CompositorCompileTests.XAndYCompileIntoOneSampledTranslationTrack`, `CompositorCompileTests.AnOvershootingEaseCompilesOpacityInsideZeroToOne`
 - **BRIDGE-THREAD-074** — When some tracks of a compositor animation compile exactly (BRIDGE-THREAD-016) and others are sampled, only the sampled ones shall be read at the intermediate sample points.
   - Tests: `BridgeAllocationTests.ACompileOfExactAndSampledTracksReadsOnlyTheSampledOnes`, `CompositorCompileTests.ASinglePlainConicAngleTweenCompilesToTwoExactKeyFramesWhileColorsAreSampled`
 - **BRIDGE-THREAD-018** (inherited) — Sampled opacity values, a brush's included, shall be clamped to 0..1.
