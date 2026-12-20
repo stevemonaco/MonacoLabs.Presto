@@ -196,7 +196,7 @@ Produce 3–6 work items in dependency order, more only when the plan cannot fit
 const isolationRules = `
 
 YOU WORK IN YOUR OWN GIT WORKTREE, while other items are built in theirs:
-- Before anything else run \`pwsh -NoProfile -File .claude/workflows/tree.ps1 sync\` from the worktree's root. It brings in the earlier items' uncommitted work and prints the worktree's path and the main tree's. If it fails, stop and say so in \`blockers\`.
+- Before anything else run \`pwsh -NoProfile -Command '& "$(git rev-parse --path-format=absolute --git-common-dir)/../.claude/workflows/tree.ps1" sync'\` from the worktree's root: the main tree's copy of the script, since the worktree may start from an older commit without it. It brings in the earlier items' uncommitted work and prints the worktree's path and the main tree's. If it fails, stop and say so in \`blockers\`.
 - Read and edit files only under the worktree's path. The main tree belongs to the user; only its git-ignored reference files (tools/anime) may be read there.
 - Other agents build and test at the same time. Pass \`-m:8 -nodeReuse:false\` to every \`dotnet build\`, and test with \`dotnet test --project tests/<name> --no-build\` after building that project (\`dotnet test\` hands those switches to the test app, which rejects them). Where these instructions say to build the solution, build only the test projects and heads your item touches: the solution is built after the merge. A test that fails on timing or allocation gets one rerun on its own before you treat it as broken.
 - Report repo-relative file paths.
