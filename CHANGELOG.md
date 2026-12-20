@@ -22,7 +22,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `Presence.ExitOnHide`, which plays the exits inside an element before it hides, and `Presence.HideOrder`, which times the element's own exit against them. They work on an element hidden through `IsVisible` and on the content of flyouts, context menus, `Popup`s, `Modal` and `Sheet`.
 - `Presence.EnterOnShow` on the content of a flyout, context menu or `Popup` replays the entrances inside it on every open.
 - `StaggerFrom.Target(element)` and `StaggerFrom.Point(x, y)`, which stagger outward from an element, animated or not, or from a point. `PrestoAvalonia.Stagger` measures controls for them.
-- `StaggerFrom.Parse`, and `From`, `Grid` and `AutoGrid` beside `Stagger` on every recipe extension, as in `{presto:Scale Stagger=25, From=Last, Grid='7,5'}`.
+- `StaggerFrom.Parse`, and `StaggerFrom`, `Grid` and `AutoGrid` beside `Stagger` on every recipe extension, as in `{presto:Scale Stagger=25, StaggerFrom=Last, Grid='7,5'}`.
 - `Presence` arrivals can stagger from the center or the end of their batch, over a grid or a range, or from an element or a point, on an initial load too.
 - `Recipes.MorphIcon` and `{presto:MorphIcon}`, which morph a `Path`'s icon into another and, with a hold, back, and the filled marks `Draws.FilledCheck` and `Draws.FilledCross`.
 - `DraggableParams.TouchHold`, how long a touch or pen has to rest on a draggable before it lifts. A touch that moves first scrolls the list around it, which is how a card dragged on both axes can sit in a scroller.
@@ -30,7 +30,6 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 ### Changed
 
 - `PrestoAvalonia.AnimateExit` returns a `ThreadedAnimation?` instead of an `Animation?`, since the exit can play on either thread. Code that only keeps, cancels or awaits it recompiles unchanged; reach the other members through its `UIThread`.
-- `{presto:Scale}` names the scale it grows from `Scale` instead of `From`, as `{presto:Pop}` does: `From` is now the origin of the `Stagger` on every recipe extension. A scale still set through `From` throws, except a whole number beside a `Stagger`, which is read as an element index: rename it in XAML and in code that sets `ScaleExtension.From`.
 - A `Presence` arrival whose stagger depends on the whole batch (an origin other than the first element or an index, a range, `Grid`, `AutoGrid`, `Reversed` or `Ease`) plays with the batch's true total and laid-out positions, where each element counted only the arrivals so far. A plain `Presto.Stagger(30)` plays as before.
 - The Avalonia packages build against Avalonia 12.2.2 and depend on Avalonia >= 12.2.2.
 - A layout transition's timer carries the diagnostics origin it was started under, so DevTools shows a `Connected` flight as `Connected`.

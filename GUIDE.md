@@ -1178,7 +1178,7 @@ out once the layout pass has brought in every element, before anything is drawn.
 start values. A function value that reads the total is not waited for and sees only the arrivals so far.
 
 ```xml
-<Border presto:Presence.Arrive="{presto:Fade Stagger=30, From=Center}">…</Border>
+<Border presto:Presence.Arrive="{presto:Fade Stagger=30, StaggerFrom=Center}">…</Border>
 ```
 
 `Presence.Reveal` plays when a virtualizing list realizes a row for an item it already had, which is a row scrolled into
@@ -1245,8 +1245,8 @@ last has ended:
 </StackPanel>
 ```
 
-The exits play on the elements themselves, as one batch in the order they appear. `From=Last` in the exit's recipe starts
-them at the last row: `{presto:Fade Direction=Down, Stagger=20, From=Last}`.
+The exits play on the elements themselves, as one batch in the order they appear. `StaggerFrom=Last` in the exit's recipe
+starts them at the last row: `{presto:Fade Direction=Down, Stagger=20, StaggerFrom=Last}`.
 
 When the host has an `Exit` of its own, `Presence.HideOrder` times it: `AfterChildren` (the default) waits for the
 content, `Together` starts with it, and with `BeforeChildren` the content waits for the host. Shown again before it has
@@ -1702,7 +1702,7 @@ Each markup extension provides a new builder per element from its recipe:
 | Extension | Recipe | Own properties | Exit form |
 |---|---|---|---|
 | `{presto:Fade}` | `Fade`, `FadeUp`… | `Direction` (`None`, `Up`, `Down`, `Left`, `Right`), `Distance` | `FadeOut`, `FadeOutUp`… |
-| `{presto:Scale}` | `ScaleIn` | `Scale` | `ScaleOut` |
+| `{presto:Scale}` | `ScaleIn` | `From` | `ScaleOut` |
 | `{presto:Pop}` | `PopIn` | `Scale` | `PopOut` |
 | `{presto:Blur}` | `BlurIn` | `Radius` | `BlurOut` |
 | `{presto:Slide}` | `SlideIn` | `Edge`, `Distance` | `SlideOut` |
@@ -1720,13 +1720,13 @@ All of them take `Duration`, `Delay`, `Ease` (a string such as `outBack`), `Stag
 on `Presence.Exit`, an extension with an exit form provides it, and one without throws. A style `Setter` is not the property it sets, so there
 `Out=True` asks for the exit form; `Out=False` forces the entrance form anywhere. Arguments are separated by commas.
 
-Beside `Stagger`, `From` says where it starts (`First`, `Center`, `Last`, `Random`, an index, or a position in the grid
+Beside `Stagger`, `StaggerFrom` says where it starts (`First`, `Center`, `Last`, `Random`, an index, or a position in the grid
 such as `'1,1'`, its last corner), `Grid` the columns and rows it runs over, and `AutoGrid=True` measures the grid from the
 layout as `PrestoAvalonia.Stagger` does. A value with a comma needs quotes. Any of the three without `Stagger` throws
 `InvalidOperationException`. An element or a point cannot be written here; build that [stagger](#stagger) in C#.
 
 ```xml
-<Border presto:Presence.Exit="{presto:Scale Scale=.8, Stagger=25, From=Last, Grid='7,5'}" />
+<Border presto:Presence.Exit="{presto:Scale From=.8, Stagger=25, StaggerFrom=Last, Grid='7,5'}" />
 ```
 
 Set on a `TextBlock`, the text reveal extensions also set the `TextReveal.Pieces` (and for `LineMask`, `Mask`) their

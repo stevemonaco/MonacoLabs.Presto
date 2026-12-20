@@ -168,7 +168,7 @@ public sealed class RecipeMarkupTests : BridgeTestBase
     private static Avalonia.Controls.Border[] Boxes(int count) => [.. Enumerable.Range(0, count).Select(_ => new Avalonia.Controls.Border())];
 
     [AvaloniaFact]
-    public void FromAndGridShapeTheStaggerAfterTheDelay()
+    public void StaggerFromAndGridShapeTheStaggerAfterTheDelay()
     {
         var view = new RecipeXamlView();
         var cells = Delays(Presence.GetEnter(view.FromLastCell)!, Boxes(35));
@@ -194,7 +194,7 @@ public sealed class RecipeMarkupTests : BridgeTestBase
     }
 
     [AvaloniaFact]
-    public void ScaleTakesItsScaleBesideTheStaggerOrigin()
+    public void ScaleTakesItsFromBesideTheStaggerOrigin()
     {
         var view = new RecipeXamlView();
         var enter = Presence.GetEnter(view.Scaled)!;
@@ -209,7 +209,7 @@ public sealed class RecipeMarkupTests : BridgeTestBase
     [AvaloniaFact]
     public void AStaggerSettingWithoutAStaggerThrows()
     {
-        RecipeExtension[] extensions = [new FadeExtension { From = StaggerFrom.First }, new FadeExtension { Grid = [7, 5] }, new FadeExtension { AutoGrid = true }];
+        RecipeExtension[] extensions = [new FadeExtension { StaggerFrom = StaggerFrom.First }, new FadeExtension { Grid = [7, 5] }, new FadeExtension { AutoGrid = true }];
 
         Assert.All(extensions, extension => Assert.Throws<InvalidOperationException>(() => extension.ProvideValue(null!)));
         Assert.Throws<InvalidOperationException>(() => BuildTemplate("OriginWithoutStagger"));

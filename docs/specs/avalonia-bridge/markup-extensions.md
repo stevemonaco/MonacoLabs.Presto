@@ -105,11 +105,11 @@ The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each ex
   - Tests: `RecipeMarkupTests.TextRevealExtensionsProvideTheirRecipe`, `RecipeMarkupTests.ReflowTakesItsDurationPositionallyAndParsesItsEase`
 - **BRIDGE-MARKUP-008** (inherited) — `Ease` shall be parsed with `EaseParser.Parse` and passed to the factory; an unparseable string shall throw the parser's exception from `ProvideValue`.
   - Tests: `RecipeMarkupTests.EaseIsParsedAndStaggerStepsEachElement`
-- **BRIDGE-MARKUP-009** — When `Stagger` is set, the provided builder's delay shall be replaced by `Presto.Stagger(Stagger, new() { Start = Delay, From = From, Grid = Grid })`, or by `PrestoAvalonia.Stagger` with the same settings when `AutoGrid` is true, so it measures the layout (BRIDGE-HELPERS-017).
-  - Tests: `RecipeMarkupTests.EaseIsParsedAndStaggerStepsEachElement`, `RecipeMarkupTests.FromAndGridShapeTheStaggerAfterTheDelay`, `RecipeMarkupTests.AutoGridStaggersByWhereTheElementsAreLaidOut`
-- **BRIDGE-MARKUP-028** — In XAML, `From` shall be read by `StaggerFrom.Parse`, throwing its exception as the view loads, and `Grid` as comma-separated integers (`Grid='7,5'`).
-  - Tests: `RecipeMarkupTests.FromAndGridShapeTheStaggerAfterTheDelay`, `RecipeMarkupTests.AnUnknownOriginInXamlThrowsQuotingIt`
-- **BRIDGE-MARKUP-029** — When `From`, `Grid` or `AutoGrid` is set, to its default value included, and `Stagger` is not, `ProvideValue` shall throw `InvalidOperationException`.
+- **BRIDGE-MARKUP-009** — When `Stagger` is set, the provided builder's delay shall be replaced by `Presto.Stagger(Stagger, new() { Start = Delay, From = StaggerFrom, Grid = Grid })`, or by `PrestoAvalonia.Stagger` with the same settings when `AutoGrid` is true, so it measures the layout (BRIDGE-HELPERS-017).
+  - Tests: `RecipeMarkupTests.EaseIsParsedAndStaggerStepsEachElement`, `RecipeMarkupTests.StaggerFromAndGridShapeTheStaggerAfterTheDelay`, `RecipeMarkupTests.AutoGridStaggersByWhereTheElementsAreLaidOut`
+- **BRIDGE-MARKUP-028** — In XAML, `StaggerFrom` shall be read by `StaggerFrom.Parse`, throwing its exception as the view loads, and `Grid` as comma-separated integers (`Grid='7,5'`).
+  - Tests: `RecipeMarkupTests.StaggerFromAndGridShapeTheStaggerAfterTheDelay`, `RecipeMarkupTests.AnUnknownOriginInXamlThrowsQuotingIt`
+- **BRIDGE-MARKUP-029** — When `StaggerFrom`, `Grid` or `AutoGrid` is set, to its default value included, and `Stagger` is not, `ProvideValue` shall throw `InvalidOperationException`.
   - Tests: `RecipeMarkupTests.AStaggerSettingWithoutAStaggerThrows`
 - **BRIDGE-MARKUP-010** (inherited) — `ProvideValue` shall call `Configure` with the `IProvideValueTarget` (null without a service provider) before building.
   - Tests: `RecipeMarkupTests.TextRevealExtensionsConfigureTheBlockUnlessAlreadySet`
@@ -118,8 +118,8 @@ The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each ex
 
 - **BRIDGE-MARKUP-011** — `{presto:Fade}` shall provide `Fade` for `Direction=None` (default) and `FadeUp`/`FadeDown`/`FadeLeft`/`FadeRight` for the other directions, with `Distance`; as an exit, `FadeOut` and the matching `FadeOutUp`…`FadeOutRight`.
   - Tests: `RecipeMarkupTests.AFadeIsAnEntranceOnEnterAndAnExitOnExit`, `RecipeMarkupTests.OutTrueGivesTheExitFormInAStyleSetter`
-- **BRIDGE-MARKUP-012** — `{presto:Scale Scale=…}` shall provide `ScaleIn(Scale)` or `ScaleOut(Scale)`; `{presto:Pop Scale=…}` `PopIn`/`PopOut`; `{presto:Blur Radius=…}` `BlurIn`/`BlurOut`; `{presto:Slide Edge=… Distance=…}` `SlideIn`/`SlideOut`.
-  - Tests: `RecipeMarkupTests.ARecipeOnAPageTransitionsExitsIsTheExitForm`, `RecipeMarkupTests.EaseIsParsedAndStaggerStepsEachElement`, `RecipeMarkupTests.ScaleTakesItsScaleBesideTheStaggerOrigin`
+- **BRIDGE-MARKUP-012** — `{presto:Scale From=…}` shall provide `ScaleIn(From)` or `ScaleOut(From)`; `{presto:Pop Scale=…}` `PopIn`/`PopOut`; `{presto:Blur Radius=…}` `BlurIn`/`BlurOut`; `{presto:Slide Edge=… Distance=…}` `SlideIn`/`SlideOut`.
+  - Tests: `RecipeMarkupTests.ARecipeOnAPageTransitionsExitsIsTheExitForm`, `RecipeMarkupTests.EaseIsParsedAndStaggerStepsEachElement`, `RecipeMarkupTests.ScaleTakesItsFromBesideTheStaggerOrigin`
 - **BRIDGE-MARKUP-013** — `{presto:Popover Distance=… Scale=…}` shall provide `PopoverIn` or, as an exit, `PopoverOut`.
   - Tests: `RecipeMarkupTests.PopoverIsAnEntranceOnOpenAndAnExitOnClose`
 - **BRIDGE-MARKUP-014** — `{presto:Shake}`, `{presto:Lift}`, `{presto:PressIn}` and `{presto:Glow}` shall provide their recipe with `Intensity` (default 1); `Lift` keeps its default distance and `Glow` its default color.
@@ -194,7 +194,7 @@ The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each ex
 
 - **One markup extension per family verb, with the exit form detected from the target.** Each derives from `RecipeExtension`, reads `IProvideValueTarget` and provides the exit form under `Presence.Exit`, else the entrance form; `Out` states the form explicitly, and with no service provider the entrance form is provided. Reason: one attribute should be the whole ceremony, and inside a style `Setter` the target is the setter rather than the property, so the form cannot be detected there and `Out="True"` is needed.
 - **An extension with no exit form throws where the exit form is asked for.** Each extension declares whether its recipe has an exit form (`RecipeExtension.HasExitForm`), and `ProvideValue` throws `NotSupportedException` when the target or `Out="True"` asks for one it lacks. Reason: settings without a meaning are rejected, not dropped; before, `{presto:Shake}` on `Presence.Exit` silently provided its entrance-style builder and shook on exit.
-- **`From` is the stagger origin on every extension.** `{presto:Scale}` names the scale it grows from `Scale`, as `{presto:Pop}` and `{presto:Popover}` do; it was `From` up to 0.4.0-preview.1, and a scale left there now throws, except a whole number beside a `Stagger`, which reads as an index. Reason: the settings shared by the extensions need one meaning each, and `From` is the stagger's own name for its origin. Rejected: another name for the origin, such as `StaggerFrom`, which would make one idea read two ways in XAML and C#.
+- **The stagger's origin is `StaggerFrom` on every extension.** Reason: `{presto:Scale}` already has a `From`, the scale it grows from, which shipped in 0.4.0-preview.1 and keeps its name; the attached `Motion.StaggerFrom` is named the same way. Rejected: `From` on every extension, as `StaggerParams` calls it, with the scale renamed to `Scale`: existing XAML would break, and `From=0` beside a `Stagger` would silently become an index.
 - **An element origin has no text form.** XAML that staggers from an element or a point binds a builder instead. Reason: neither an object nor measured coordinates can be written in a markup argument.
 - **A stagger setting without `Stagger` throws.** Reason: settings without a meaning are rejected, not dropped. The three are nullable so that a set default is told from an unset one.
 - **The text reveal extensions have exit forms.** Under `Presence.Exit` they provide the recipe's `*Out` form; earlier they had none, replaced when text exits gained per-piece ghosts. Reason: not recorded beyond that.
