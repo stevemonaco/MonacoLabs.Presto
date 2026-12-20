@@ -57,6 +57,18 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     protected static (StackPanel Panel, CompositorCanvas Canvas) ShowScene(CompositorScene scene) =>
         Show(new CompositorCanvas { Scene = scene, Width = 64, Height = 64 });
 
+    /// <summary>Shows a large teal "OB" at the top left of a 200x200 window, ticked once.</summary>
+    protected static TextBlock ShowText(double opacity = 1)
+    {
+        var block = new TextBlock { Text = "OB", FontSize = 40, Foreground = Brushes.Teal, Opacity = opacity };
+        new Window { Content = new StackPanel { Children = { block } }, Width = 200, Height = 200 }.Show();
+        Tick();
+        return block;
+    }
+
+    /// <summary>The compositor canvases in the overlay layer of the window holding <paramref name="visual"/>.</summary>
+    protected static CompositorCanvas[] Overlays(Visual visual) => OverlayLayer.GetOverlayLayer(visual)!.Children.OfType<CompositorCanvas>().ToArray();
+
     /// <summary>Shows a red 40x20 bar at (30, 40) of a 100x100 window, ticked once so that it has a composition visual.</summary>
     protected static Border ShowBar()
     {

@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Text;
 using Path = Avalonia.Controls.Shapes.Path;
@@ -98,6 +100,112 @@ public sealed class ShatterTests : BridgeTestBase
         RunUntil(() => shatter.Completed);
         Assert.Equal(0, block.Opacity);
     }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void AHeldShatterDrawsWhateverItIsSoughtToAfterItCompletes(bool synced, bool reduced)
+    {
+        var block = Shown("O😀");
+        Presto.Defaults.ReducedMotion = reduced;
+        var shatter = Recipes.Shatter(block, seed: 3, hold: true);
+        var player = synced ? Presto.CreateTimeline().Sync(shatter, 100) : shatter;
+
+        AssertSeekable(player, synced ? 50 : 0, () => $"{block.Opacity:F3} {Host(block)?.Opacity:F3} " + string.Join(" | ",
+            Host(block)?.Children.Select(s => $"{Value(s, "X"):F1},{Value(s, "Y"):F1} {Value(s, "Rotate"):F1} {Value(s, "Scale"):F2} {s.Opacity:F2}") ?? []));
+
+        Assert.Equal(reduced, Host(block) is null);
+        Assert.Equal(1, block.Opacity);
+        if (!reduced) Assert.Equal(0, Host(block)!.Opacity);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHeldShatterLeavesTheBlockToItsSequenceUntilItStarts(bool reduced)
+    {
+        var block = Shown("O");
+        block.Opacity = 0;
+        Presto.Defaults.ReducedMotion = reduced;
+        var shatter = Recipes.Shatter(block, hold: true);
+        var outer = Presto.CreateTimeline()
+            .Add(block, b => b.Opacity(from: 0, to: 1).Duration(400).Ease("linear"), 100)
+            .Sync(shatter, 1000);
+        outer.Pause();
+
+        for (var i = 0; i < 2; i++)
+        {
+            outer.Seek(0);
+            Assert.Equal(0, block.Opacity);
+            outer.Seek(300);
+            Assert.Equal(0.5, block.Opacity, 0.01);
+            outer.Seek(900);
+            Assert.Equal(1, block.Opacity);
+            outer.Seek(outer.Duration);
+            Assert.Equal(0, block.Opacity);
+        }
+        outer.Seek(900);
+        Assert.Equal(1, block.Opacity);
+    }
+
+    [AvaloniaFact]
+    public void AHeldShattersShardsStayOnTheLettersInAScaledViewboxThatIsResized()
+    {
+        var block = new TextBlock { Text = "OB", FontSize = 40 };
+        var box = new Viewbox { Child = block, Width = 190 };
+        var window = Show(box);
+        var shatter = Recipes.Shatter(block, hold: true);
+        shatter.Pause();
+        shatter.Seek(shatter.Duration);
+
+        box.Width = 100;
+        Dispatcher.UIThread.RunJobs();
+        shatter.Seek(0);
+
+        // Avalonia translates a point between two scaled branches wrongly, so both are measured in the window.
+        var slots = Letters(block, block);
+        Rect InWindow(Visual visual, Rect bounds) => new(visual.TranslatePoint(bounds.TopLeft, window)!.Value, visual.TranslatePoint(bounds.BottomRight, window)!.Value);
+        var letters = InWindow(block, slots);
+        var covered = Host(block)!.Children.OfType<Path>().Select(s => InWindow(s, s.Data!.Bounds)).Aggregate((a, b) => a.Union(b));
+        Assert.True(letters.Width > 1.5 * slots.Width);
+        Assert.Equal(letters.X, covered.X, 0.1);
+        Assert.Equal(letters.Y, covered.Y, 0.1);
+        Assert.Equal(letters.Right, covered.Right, 0.1);
+        Assert.Equal(letters.Bottom, covered.Bottom, 0.1);
+    }
+
+    [AvaloniaFact]
+    public void AHeldShattersShardsFlyOutOfTheBlock()
+    {
+        var block = new TextBlock { Text = "O", FontSize = 40, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var window = Show(block);
+        window.Background = Brushes.White;
+        var shatter = Recipes.Shatter(block, seed: 3, hold: true);
+        shatter.Pause();
+        shatter.Seek(shatter.Duration / 8);
+        window.UpdateLayout();
+
+        var ink = Ink(window);
+        Assert.True(ink.Width > 0);
+        Assert.False(new Rect(block.TranslatePoint(default, window)!.Value, block.Bounds.Size).Inflate(1).Contains(ink.ToRect(1)));
+    }
+
+    [AvaloniaFact]
+    public void AHeldShatterOfABlockInNoWindowCompletesAtOnce()
+    {
+        var block = new TextBlock { Text = "O", FontSize = 40 };
+
+        var shatter = Recipes.Shatter(block, hold: true);
+
+        Assert.True(shatter.Completed);
+        Assert.Equal(0, block.Opacity);
+        shatter.Revert();
+        Assert.Equal(1, block.Opacity);
+    }
+
+    private static Canvas? Host(TextBlock block) => AdornerLayer.GetAdornerLayer(block)!.Children.OfType<Canvas>().SingleOrDefault(c => AdornerLayer.GetAdornedElement(c) == block);
 
     private static TextBlock Shown(string text)
     {

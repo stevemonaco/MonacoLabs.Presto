@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using MonacoLabs.Presto.Compositor;
 
@@ -66,6 +65,29 @@ public sealed class ParticleRecipeTests : CompositorTestBase
 
         Assert.True(effect.Then().IsCompleted);
         Assert.All(effect.Systems, system => Assert.Equal(0, system.Live));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Confetti", false)]
+    [InlineData("Confetti", true)]
+    [InlineData("Sparkles", false)]
+    [InlineData("Sparkles", true)]
+    [InlineData("Burst", false)]
+    [InlineData("Burst", true)]
+    public void CompleteOnAnEmitterClearsAndCompletesAsCancelDoes(string recipe, bool drawn)
+    {
+        var anchor = ShowAnchor();
+        var effect = Play(recipe, anchor);
+        if (drawn) TickFor(50);
+
+        effect.Complete();
+        Assert.True(effect.Then().IsCompleted);
+        Tick();
+        Assert.All(effect.Systems, system => Assert.Equal(0, system.Live));
+
+        effect.Complete();
+        Play(ParticleOverlay.IdleTime + 100);
+        Assert.Empty(Overlays(anchor));
     }
 
     [AvaloniaFact]
@@ -258,6 +280,4 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         Tick();
         return anchor;
     }
-
-    private static CompositorCanvas[] Overlays(Visual anchor) => OverlayLayer.GetOverlayLayer(anchor)!.Children.OfType<CompositorCanvas>().ToArray();
 }

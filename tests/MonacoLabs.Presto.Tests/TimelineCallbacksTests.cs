@@ -364,6 +364,80 @@ public sealed class TimelineCallbacksTests : EngineTestBase
     }
 
     [Fact]
+    public void ThePlayheadHookHearsMutedSeeksAndTellsAPlayedTickFromOne()
+    {
+        var calls = new List<(double Time, bool Played)>();
+        var tl = Presto.CreateTimeline(new() { Autoplay = false, Loop = 1 }).Call(_ => { }, 20);
+        tl._head!._onPlayhead = (time, played) => calls.Add((Math.Round(time), played));
+
+        tl.Add(new TimerParams { Duration = 40 }, 0).Seek(20, internalRender: true);
+        Assert.Empty(calls);
+
+        tl.Seek(30, muteCallbacks: true);
+        tl.Seek(35);
+        tl.Seek(30);
+        Assert.Equal([(10, false), (15, false), (10, false)], calls);
+
+        tl.Seek(20);
+        calls.Clear();
+        tl.Resume();
+        Frames.Advance(4);
+        Assert.Equal([(16, true)], calls);
+
+        calls.Clear();
+        Frames.Advance(10);
+        Assert.Equal([(double.NegativeInfinity, false), (-14, true)], calls);
+
+        calls.Clear();
+        tl.Reset();
+        Assert.Equal([(-20, false)], calls);
+    }
+
+    [Fact]
+    public void ANewIterationReachesThePlayheadHooksLastFirstAndBeforeAnyChildRenders()
+    {
+        var log = new List<string>();
+        var tl = Presto.CreateTimeline(new() { Loop = 1 })
+            .Add(new StyleTarget(), new() { ["X"] = 100, Duration = 40, OnUpdate = _ => log.Add("update"), OnRender = _ => log.Add("render") }, 0)
+            .Call(_ => { }, 10)
+            .Call(_ => { }, 20);
+        tl._tail!._prev!._onPlayhead = (time, _) => log.Add(double.IsNegativeInfinity(time) ? "first undone" : "first");
+        tl._tail._onPlayhead = (time, _) => log.Add(double.IsNegativeInfinity(time) ? "second undone" : "second");
+        RunUntil(() =>
+        {
+            if (tl._currentIteration > 0) return true;
+            log.Clear();
+            return false;
+        });
+
+        Assert.Equal(["second undone", "first undone"], log.Take(2));
+        Assert.Contains("render", log.Skip(2));
+        Assert.Contains("update", log.Skip(2));
+    }
+
+    [Fact]
+    public void TheStateHookHearsPauseResumeAndCancelButNoPauseAtTheEnd()
+    {
+        var states = new List<(bool Paused, bool Canceled, bool Completed)>();
+        var tl = Presto.CreateTimeline().Add(new TimerParams { Duration = 40 });
+        tl._onStateChanged += timer => states.Add((timer.Paused, timer.Canceled, timer.Completed));
+
+        tl.Pause();
+        tl.Resume();
+        Assert.Equal([(true, false, false), (false, false, false)], states);
+
+        states.Clear();
+        tl.Pause();
+        tl.Cancel();
+        Assert.Equal((true, true, false), states[^1]);
+
+        tl.Restart();
+        states.Clear();
+        RunUntil(() => tl.Canceled);
+        Assert.Equal([(true, true, true)], states);
+    }
+
+    [Fact]
     public void SetValuesUpdateOnLoop()
     {
         var targets = StaggeredTargets();

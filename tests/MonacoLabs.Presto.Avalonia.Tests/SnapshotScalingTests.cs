@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -13,26 +12,6 @@ namespace MonacoLabs.Presto.Tests;
 public sealed class SnapshotScalingTests : BridgeTestBase
 {
     private const double Scaling = 1.25;
-
-    private static PixelRect Ink(Window window)
-    {
-        using var frame = window.CaptureRenderedFrame()!;
-        using var locked = frame.Lock();
-        var (width, height) = (frame.PixelSize.Width, frame.PixelSize.Height);
-        var pixels = new byte[locked.RowBytes * height];
-        Marshal.Copy(locked.Address, pixels, 0, pixels.Length);
-        int left = width, top = height, right = -1, bottom = -1;
-        for (var y = 0; y < height; y++)
-        {
-            for (var x = 0; x < width; x++)
-            {
-                var at = (y * locked.RowBytes) + (x * 4);
-                if (pixels[at] + pixels[at + 1] + pixels[at + 2] > 300) continue;
-                (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
-            }
-        }
-        return new PixelRect(left, top, right - left + 1, bottom - top + 1);
-    }
 
     private static void AssertSameInk(PixelRect expected, PixelRect actual)
     {

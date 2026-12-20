@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -83,6 +84,50 @@ public abstract class BridgeTestBase : MonacoLabs.Presto.Tests.EngineTestBase
 
     protected static Point Center(Control control, Window window) =>
         control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+
+    /// <summary>Seeks <paramref name="player"/> forward from <paramref name="start"/>, plays it to its end, then seeks it around, plays it back and asserts <paramref name="state"/> is that of the first pass.</summary>
+    protected void AssertSeekable(Timeline player, double start, Func<string> state)
+    {
+        double[] times = [start, .25, .6, .9, 1];
+        for (var i = 1; i < times.Length; i++) times[i] = start + ((player.Duration - start) * times[i]);
+        string At(double time)
+        {
+            player.Seek(time);
+            return state();
+        }
+        player.Pause();
+        var first = times.Select(At).ToArray();
+        player.Restart();
+        RunUntil(() => player.Completed);
+
+        Assert.Equal(first[4], state());
+        foreach (var i in (int[])[2, 0, 3, 4, 1, 0, 4]) Assert.Equal(first[i], At(times[i]));
+        player.Reverse();
+        RunUntil(() => player.Completed);
+        Assert.Equal(first[0], state());
+        Assert.NotEqual(first[0], first[4]);
+    }
+
+    /// <summary>The bounds of the dark pixels <paramref name="window"/> draws.</summary>
+    protected static PixelRect Ink(Window window)
+    {
+        using var frame = window.CaptureRenderedFrame()!;
+        using var locked = frame.Lock();
+        var (width, height) = (frame.PixelSize.Width, frame.PixelSize.Height);
+        var pixels = new byte[locked.RowBytes * height];
+        Marshal.Copy(locked.Address, pixels, 0, pixels.Length);
+        int left = width, top = height, right = -1, bottom = -1;
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var at = (y * locked.RowBytes) + (x * 4);
+                if (pixels[at] + pixels[at + 1] + pixels[at + 2] > 300) continue;
+                (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+            }
+        }
+        return new PixelRect(left, top, right - left + 1, bottom - top + 1);
+    }
 
     /// <summary>Renders two frames so the compositor commits removed visuals, then forces a full GC cycle.</summary>
     protected static void FlushAndCollect(Window window)

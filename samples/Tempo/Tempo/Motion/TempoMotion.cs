@@ -423,11 +423,6 @@ public static class TempoMotion
         .Ease(Eases.OutQuad)
         .WhenReduced(reduced => reduced.Opacity(k => k.To(1).To(0)));
 
-    /// <summary>Shows the wordmark fully drawn when a skip cancels its particles, which leaves it hidden.</summary>
-    public static readonly AnimationBuilder IntroWordmarkLand = Presto.Build()
-        .Opacity(1)
-        .WhenReduced(reduced => reduced.Opacity(1));
-
     private static PrestoPageTransition SharedAxisX()
     {
         var swap = Recipes.PageSharedAxis(PageAxis.X);

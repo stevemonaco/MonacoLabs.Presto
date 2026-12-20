@@ -1,6 +1,9 @@
 #nullable enable
 *REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateExit(Avalonia.Controls.Control! control, MonacoLabs.Presto.AnimationBuilder! exit) -> MonacoLabs.Presto.Animation?
 *REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateExit(Avalonia.Controls.Control! control, System.Action<MonacoLabs.Presto.AnimationBuilder!>! exit) -> MonacoLabs.Presto.Animation?
+*REMOVED*static MonacoLabs.Presto.Recipes.MorphGlyphs(Avalonia.Controls.TextBlock! textBlock, string! text, MonacoLabs.Presto.ReducedMorph reduced = MonacoLabs.Presto.ReducedMorph.Crossfade) -> MonacoLabs.Presto.Timeline!
+*REMOVED*static MonacoLabs.Presto.Recipes.Shatter(Avalonia.Controls.TextBlock! textBlock, int? count = null, int? seed = null, double? distance = null, double? spin = null) -> MonacoLabs.Presto.Timeline!
+*REMOVED*static MonacoLabs.Presto.Recipes.WriteIn(Avalonia.Controls.TextBlock! textBlock, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Timeline!
 MonacoLabs.Presto.ConnectedRole
 MonacoLabs.Presto.ConnectedRole.Both = 0 -> MonacoLabs.Presto.ConnectedRole
 MonacoLabs.Presto.ConnectedRole.Destination = 2 -> MonacoLabs.Presto.ConnectedRole
@@ -100,12 +103,14 @@ MonacoLabs.Presto.ParallaxSceneExtension.Shift.get -> double
 MonacoLabs.Presto.ParallaxSceneExtension.Shift.set -> void
 MonacoLabs.Presto.ParallaxSceneExtension.Spring.get -> string?
 MonacoLabs.Presto.ParallaxSceneExtension.Spring.set -> void
+MonacoLabs.Presto.ParticleEffect.Complete() -> void
 MonacoLabs.Presto.RecipeExtension.AutoGrid.get -> bool?
 MonacoLabs.Presto.RecipeExtension.AutoGrid.set -> void
 MonacoLabs.Presto.RecipeExtension.Grid.get -> int[]?
 MonacoLabs.Presto.RecipeExtension.Grid.set -> void
 MonacoLabs.Presto.RecipeExtension.StaggerFrom.get -> MonacoLabs.Presto.StaggerFrom?
 MonacoLabs.Presto.RecipeExtension.StaggerFrom.set -> void
+MonacoLabs.Presto.TimelineExtensions
 override MonacoLabs.Presto.Controls.Shine.Render(Avalonia.Media.DrawingContext! context) -> void
 override MonacoLabs.Presto.MorphIconExtension.ProvideValue(System.IServiceProvider! serviceProvider) -> object!
 override MonacoLabs.Presto.ParallaxScene.Equals(object? obj) -> bool
@@ -149,10 +154,14 @@ static MonacoLabs.Presto.PrestoAvalonia.WarmUpCompositor(Avalonia.Visual! visual
 static MonacoLabs.Presto.Recipes.DepthIn(double? distance = null, double? scale = null, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
 static MonacoLabs.Presto.Recipes.DepthOut(double? distance = null, double? scale = null, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
 static MonacoLabs.Presto.Recipes.KenBurns(double intensity = 1, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
+static MonacoLabs.Presto.Recipes.MorphGlyphs(Avalonia.Controls.TextBlock! textBlock, string! text, MonacoLabs.Presto.ReducedMorph reduced = MonacoLabs.Presto.ReducedMorph.Crossfade, bool hold = false) -> MonacoLabs.Presto.Timeline!
 static MonacoLabs.Presto.Recipes.MorphIcon(Avalonia.Controls.Shapes.Path! path, Avalonia.Media.Geometry! to, double? hold = null, bool fit = true, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!
 static MonacoLabs.Presto.Recipes.RollDigits(MonacoLabs.Presto.DigitRoll! roll, double to, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!
+static MonacoLabs.Presto.Recipes.Shatter(Avalonia.Controls.TextBlock! textBlock, int? count = null, int? seed = null, double? distance = null, double? spin = null, bool hold = false) -> MonacoLabs.Presto.Timeline!
+static MonacoLabs.Presto.Recipes.WriteIn(Avalonia.Controls.TextBlock! textBlock, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, double? step = null, bool hold = false) -> MonacoLabs.Presto.Timeline!
 static MonacoLabs.Presto.Tilt.GetOver(Avalonia.Controls.Control! control) -> Avalonia.Input.InputElement?
 static MonacoLabs.Presto.Tilt.SetOver(Avalonia.Controls.Control! control, Avalonia.Input.InputElement? value) -> void
+static MonacoLabs.Presto.TimelineExtensions.AddEffect(this MonacoLabs.Presto.Timeline! timeline, System.Func<MonacoLabs.Presto.ParticleEffect!>! effect, MonacoLabs.Presto.TimelinePosition position = default(MonacoLabs.Presto.TimelinePosition), double? duration = null) -> MonacoLabs.Presto.Timeline!
 static readonly MonacoLabs.Presto.Connected.AnchorAroundProperty -> Avalonia.AttachedProperty<string?>!
 static readonly MonacoLabs.Presto.Connected.MotionOutProperty -> Avalonia.AttachedProperty<MonacoLabs.Presto.AnimationBuilder?>!
 static readonly MonacoLabs.Presto.Connected.RoleProperty -> Avalonia.AttachedProperty<MonacoLabs.Presto.ConnectedRole>!

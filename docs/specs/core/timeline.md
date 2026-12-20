@@ -157,6 +157,13 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 - **CORE-TIMELINE-040** — When a child's callback removes a later child's targets mid-tick, the remaining children shall keep rendering that frame.
   - Tests: `TimelinesTests.RemovingTheNextChildsTargetFromAChildCallbackKeepsTheRestRendering`
 
+### Internal hooks
+
+- **CORE-TIMELINE-050** — On every render that is not internal, muted or not, the timeline shall tell a child that has the playhead hook the child's time and whether the engine played the timeline there rather than a seek, reset or revert; when it enters an iteration that plays forwards, it shall first tell each such child, last first and before any child renders, a time of negative infinity.
+  - Tests: `TimelineCallbacksTests.ThePlayheadHookHearsMutedSeeksAndTellsAPlayedTickFromOne`, `TimelineCallbacksTests.ANewIterationReachesThePlayheadHooksLastFirstAndBeforeAnyChildRenders`
+- **CORE-TIMELINE-051** — When `Pause`, `Resume` or `Cancel` acts on a timer, it shall call its state hook, with `Canceled` already set for a cancel; when the timer ends by itself, it shall call the hook only for the engine's cancel, with `Completed` set.
+  - Tests: `TimelineCallbacksTests.TheStateHookHearsPauseResumeAndCancelButNoPauseAtTheEnd`
+
 ### Defaults
 
 - **CORE-TIMELINE-041** — When `Composition` is not set, the timeline shall compose children against its state (true).
@@ -217,6 +224,7 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 - **`Timeline.Remove` keeps `Duration`.** `Remove` shrinks `IterationDuration` to the surviving children but leaves `Duration` as it was, so the timeline still runs to its old end (CORE-TIMELINE-034). Reason: kept from upstream and pinned by the ported `TimelineCallbacksTests.RemoveNestedAnimations`; changing it rewrites a ported timing test, which belongs in a timing change of its own. Rejected: shrinking `Duration` too.
 - **A zero-duration animation is shifted once built.** An animation whose resolved duration is zero (explicit, from the defaults, a function, or collapsed by `ReduceAll`) is shifted by `Constants.MinValue` once built; a plain timer is shifted before. Reason: a function's value is per target and only the built child knows it, and calling it early would run user code twice.
 - **`ReduceAll` collapses timeline positions.** See CORE-REDUCED.
+- **What a timeline plays but cannot seek reaches it through two internal hooks.** One on the child hears every render, the other on the timeline hears pause, resume and cancel (CORE-TIMELINE-050, -051). Reason: `Call` is silent in a muted seek and cannot tell a seek from play, `Pause` and `Resume` reach no child, and a natural end cancels the children, so their cancel does not mean the user canceled. The hooks are internal because their one user is the particle effects of the UI package. Rejected: a public child type or callbacks, which would be API for one caller; a tween that writes the child's time, which is not written again once past its end, so completing a running effect would go unnoticed.
 - **No typed `*=`.** Multiplication stays string-only. Reason: rarely used, and it composes poorly with folded offsets (`(label + 100) * 2` has no string twin).
 
 ## Non-goals

@@ -15,4 +15,25 @@
     <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:MonacoLabs.Presto.Recipes.MorphGlyphs(Avalonia.Controls.TextBlock,System.String,MonacoLabs.Presto.ReducedMorph)</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:MonacoLabs.Presto.Recipes.Shatter(Avalonia.Controls.TextBlock,System.Nullable{System.Int32},System.Nullable{System.Int32},System.Nullable{System.Double},System.Nullable{System.Double})</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:MonacoLabs.Presto.Recipes.WriteIn(Avalonia.Controls.TextBlock,System.Nullable{System.Double},System.Nullable{System.Double},System.Nullable{MonacoLabs.Presto.EaseValue})</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
 </Suppressions>

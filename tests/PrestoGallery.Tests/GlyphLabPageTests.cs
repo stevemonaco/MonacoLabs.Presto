@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto;
 using PrestoGallery.Showcase.Pages;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -10,7 +11,7 @@ namespace PrestoGallery.Tests;
 public sealed class GlyphLabPageTests
 {
     [AvaloniaFact]
-    public void TheWriteInEndsAsPlainTextInBothModes()
+    public void TheWriteInEndsAsPlainTextAndAllAtOnceTracesEveryLetterTogether()
     {
         var page = new GlyphLabPage();
         var window = SceneHarness.Show(page, 1280, 1800, frames: 2);
@@ -21,7 +22,11 @@ public sealed class GlyphLabPageTests
 
         page.GetControl<ToggleSwitch>("LetterByLetter").IsChecked = false;
         SceneHarness.Click(window, page.GetControl<Button>("ReplayButton"));
-        Assert.NotEmpty(word.GetVisualDescendants().OfType<Path>());
+        TestFrames.Tick(20);
+        var drawn = word.GetVisualDescendants().OfType<Path>().Select(letter => ((double[])Presto.Get(letter, "Draw")!)[1]).ToList();
+        Assert.Equal(6, drawn.Count);
+        Assert.InRange(drawn[0], .01, .99);
+        Assert.All(drawn, end => Assert.Equal(drawn[0], end, 3));
         TestFrames.Tick(150);
 
         SceneHarness.AssertPlain(word, "Glyphs");

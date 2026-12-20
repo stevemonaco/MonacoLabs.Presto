@@ -9,14 +9,18 @@ namespace MonacoLabs.Presto;
 /// <see cref="Recipes.Disintegrate"/> or <see cref="Recipes.Assemble"/> call put into its window's overlay, resolved on the
 /// UI thread once the last of them dies.
 /// </summary>
-/// <remarks>Emitted particles cannot be sought or reversed; pausing freezes only this effect's emitters.</remarks>
+/// <remarks>
+/// Emitted particles cannot be sought or reversed; pausing freezes only this effect's emitters. <see cref="TimelineExtensions.AddEffect"/>
+/// plays an effect as part of a timeline.
+/// </remarks>
 public sealed class ParticleEffect : IRevertible
 {
     private readonly TaskCompletionSource _done = new();
     private readonly CompositorCanvas? _canvas;
     private int _pending;
 
-    private ParticleEffect() => _done.SetResult();
+    /// <summary>An effect that emits nothing and is already complete.</summary>
+    internal ParticleEffect() => _done.SetResult();
 
     internal ParticleEffect(CompositorCanvas canvas, IReadOnlyList<(EmitterParams Params, Point Origin)> emitters, Action systemFinished)
     {
@@ -42,8 +46,16 @@ public sealed class ParticleEffect : IRevertible
         }));
     }
 
-    /// <summary>An effect that emitted nothing and is already complete.</summary>
-    internal static ParticleEffect None { get; } = new();
+    /// <summary>The fade that closes <see cref="Recipes.Assemble"/>, or the animation that plays instead of the particles under reduced motion.</summary>
+    internal Animation? Fade { get; set; }
+
+    /// <summary>Shows the state the effect ends in.</summary>
+    internal Action? End { get; set; }
+
+    /// <summary>Gives the target back what it had before the effect.</summary>
+    internal Action? Restore { get; set; }
+
+    private Animation? PlayingFade => Fade is { Completed: false, Canceled: false } fade ? fade : null;
 
     /// <summary>This effect's systems, touched only on the render thread.</summary>
     internal List<ParticleSystem> Systems { get; } = [];
@@ -57,6 +69,8 @@ public sealed class ParticleEffect : IRevertible
     /// <summary>Removes every particle now and completes <see cref="Then"/>.</summary>
     public void Cancel()
     {
+        if (_done.Task.IsCompleted) return;
+        PlayingFade?.Cancel();
         Invoke(static system =>
         {
             system.Paused = false;
@@ -70,11 +84,31 @@ public sealed class ParticleEffect : IRevertible
         _done.TrySetResult();
     }
 
+    /// <summary>
+    /// Ends the effect now at its end state: as <see cref="Cancel"/>, with the block of <see cref="Recipes.Assemble"/> shown and
+    /// that of <see cref="Recipes.Disintegrate"/> hidden. Under reduced motion it ends what plays instead of the particles.
+    /// </summary>
+    public void Complete()
+    {
+        var running = !_done.Task.IsCompleted;
+        Cancel();
+        if (running) End?.Invoke();
+        else PlayingFade?.Complete();
+    }
+
     /// <summary>Freezes this effect's particles and emission where they are.</summary>
-    public void Pause() => Invoke(static system => system.Paused = true, static formation => formation.Paused = true);
+    public void Pause()
+    {
+        PlayingFade?.Pause();
+        Invoke(static system => system.Paused = true, static formation => formation.Paused = true);
+    }
 
     /// <summary>Continues after <see cref="Pause"/>.</summary>
-    public void Resume() => Invoke(static system => system.Paused = false, static formation => formation.Paused = false);
+    public void Resume()
+    {
+        PlayingFade?.Resume();
+        Invoke(static system => system.Paused = false, static formation => formation.Paused = false);
+    }
 
     /// <summary>Same as <see cref="Cancel"/>.</summary>
     public void Revert() => Cancel();
@@ -84,6 +118,14 @@ public sealed class ParticleEffect : IRevertible
 
     /// <summary>Lets the effect be awaited, as <see cref="Then"/>.</summary>
     public TaskAwaiter GetAwaiter() => _done.Task.GetAwaiter();
+
+    /// <summary>Cancels the effect and takes back what it did to its target, for a timeline whose playhead returned before it.</summary>
+    internal void Undo()
+    {
+        Cancel();
+        Fade?.Revert();
+        Restore?.Invoke();
+    }
 
     private void Invoke(Action<ParticleSystem> action, Action<ParticleFormation> formation)
     {

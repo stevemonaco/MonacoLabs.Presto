@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using MonacoLabs.Presto.Text;
@@ -124,14 +125,16 @@ public sealed class GlyphRecipeTests : BridgeTestBase
         AssertPlain(block, "aa");
     }
 
-    [AvaloniaFact]
-    public void MorphGlyphsNoChangeAddsNoHostAndCompletesAtOnce()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MorphGlyphsNoChangeAddsNoHostAndCompletesAtOnce(bool hold)
     {
         var block = Shown("12");
         var adorners = AdornerLayer.GetAdornerLayer(block)!.Children.Count;
         var overlays = OverlayLayer.GetOverlayLayer(block)!.Children.Count;
 
-        var morph = Recipes.MorphGlyphs(block, "12");
+        var morph = Recipes.MorphGlyphs(block, "12", hold: hold);
 
         Assert.True(morph.Completed);
         Assert.Equal(adorners, AdornerLayer.GetAdornerLayer(block)!.Children.Count);
@@ -424,6 +427,201 @@ public sealed class GlyphRecipeTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void WriteInWithNoStepTracesEveryLetterTogether()
+    {
+        var block = Shown("Hi");
+        var write = Recipes.WriteIn(block, step: 0);
+        var pieces = TextSplitter.Of(block)!.Chars.Cast<Path>().ToArray();
+
+        Assert.Equal(Recipes.Tokens.Long + Recipes.Tokens.Medium, write.Duration, 1);
+        write.Pause();
+        write.Seek(1);
+        Assert.All(pieces, p => Assert.True(p.StrokeDashArray![0] > 0));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("WriteIn", false, false)]
+    [InlineData("WriteIn", true, false)]
+    [InlineData("WriteIn", false, true)]
+    [InlineData("WriteIn", true, true)]
+    [InlineData("MorphGlyphs", false, false)]
+    [InlineData("MorphGlyphs", true, false)]
+    [InlineData("MorphGlyphs", false, true)]
+    [InlineData("MorphGlyphs", true, true)]
+    [InlineData("Instant", false, true)]
+    [InlineData("Instant", true, true)]
+    public void AHeldEffectDrawsWhateverItIsSoughtToAfterItCompletes(string recipe, bool synced, bool reduced)
+    {
+        var block = Shown("a😀b12");
+        Presto.Defaults.ReducedMotion = reduced;
+        var effect = Held(recipe, block);
+        var player = synced ? Presto.CreateTimeline().Sync(effect, 100) : effect;
+
+        AssertSeekable(player, synced ? 50 : 0, () => State(block));
+
+        if (reduced) Assert.Equal(OldText, block.Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("WriteIn", false)]
+    [InlineData("MorphGlyphs", false)]
+    [InlineData("WriteIn", true)]
+    [InlineData("MorphGlyphs", true)]
+    [InlineData("Instant", true)]
+    [InlineData("Shatter", false)]
+    [InlineData("Shatter", true)]
+    public void AHeldEffectGivesTheBlockBackForGoodWhenItIsReverted(string recipe, bool reduced)
+    {
+        foreach (var end in (string[])["Revert", "Scope", "Detach"])
+        {
+            var block = Shown(OldText);
+            var window = (Window)TopLevel.GetTopLevel(block)!;
+            var adorners = AdornerLayer.GetAdornerLayer(block)!;
+            Presto.Defaults.ReducedMotion = reduced;
+            Timeline effect = null!;
+            var scope = Presto.CreateScope().Add(_ => effect = Held(recipe, block));
+            var outer = Presto.CreateTimeline().Sync(effect, 100);
+            var snapshots = Pieces(block).OfType<Image>().Select(image => (Bitmap)image.Source!).ToArray();
+            Assert.Equal(recipe == "Shatter" && !reduced, snapshots.Length > 0);
+            outer.Pause();
+            outer.Seek(end == "Revert" ? 100 + (effect.Duration / 2) : outer.Duration);
+
+            if (end == "Revert") effect.Revert();
+            else if (end == "Scope") scope.Revert();
+            else window.Content = null;
+
+            foreach (var step in (Action[])[() => { }, () => outer.Seek(100 + (effect.Duration / 2)), () => outer.Seek(0), () => effect.Revert()])
+            {
+                step();
+                AssertPlain(block, OldText);
+                Assert.Equal(1, block.Opacity);
+                Assert.True(double.IsNaN(block.Width));
+                Assert.DoesNotContain(adorners.Children, c => AdornerLayer.GetAdornedElement(c) == block);
+                Assert.All(snapshots, snapshot => Assert.Throws<ObjectDisposedException>(() => snapshot.PixelSize));
+            }
+            Presto.Defaults.ReducedMotion = false;
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("WriteIn")]
+    [InlineData("MorphGlyphs")]
+    [InlineData("Shatter")]
+    public void AHeldEffectKeepsItsPiecesWhenItsContainerIsResized(string recipe)
+    {
+        var block = new TextBlock { Text = OldText, FontSize = 40 };
+        var container = new Border { Width = 190, Child = block };
+        Show(container);
+        var effect = Held(recipe, block);
+        effect.Pause();
+        effect.Seek(effect.Duration / 2);
+        var before = State(block);
+        effect.Seek(effect.Duration);
+
+        container.Width = 120;
+        container.UpdateLayout();
+        Frames.Advance(400, 25);
+        Assert.Equal(190, block.Bounds.Width);
+        effect.Seek(effect.Duration / 2);
+
+        Assert.Equal(before, State(block));
+        effect.Revert();
+        container.UpdateLayout();
+        Assert.Equal(120, block.Bounds.Width);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("WriteIn")]
+    [InlineData("MorphGlyphs")]
+    [InlineData("MorphText")]
+    [InlineData("Shatter")]
+    [InlineData("Extension")]
+    public void AnEffectOnAHeldBlockRevertsTheHeldOneFirst(string second)
+    {
+        var block = Shown("12");
+        var held = Recipes.MorphGlyphs(block, "34", hold: true);
+        RunUntil(() => held.Completed);
+        var pieces = Pieces(block);
+        string? start = null;
+        block.PropertyChanged += (_, e) => start ??= e.Property == TextBlock.TextProperty ? e.NewValue as string : null;
+
+        var next = second switch
+        {
+            "WriteIn" => Recipes.WriteIn(block),
+            "MorphGlyphs" => Recipes.MorphGlyphs(block, "56"),
+            "MorphText" => Recipes.MorphText(block, "56"),
+            "Shatter" => Recipes.Shatter(block),
+            _ => null,
+        };
+        if (second == "Extension") Watched(block, new MorphGlyphsExtension(), "56");
+
+        Assert.Equal("12", start);
+        Assert.Empty(Pieces(block).Intersect(pieces));
+        if (next is not null) RunUntil(() => next.Completed);
+        AssertPlain(block, second is "WriteIn" or "Shatter" ? "12" : "56");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHeldMorphGlyphsRevertsToATextSetFromOutside(bool reduced)
+    {
+        var source = new TextBlock { Text = "12" };
+        var block = new TextBlock { FontSize = 40, [!TextBlock.TextProperty] = source[!TextBlock.TextProperty] };
+        Show(block);
+        Presto.Defaults.ReducedMotion = reduced;
+        var morph = Recipes.MorphGlyphs(block, "34", hold: true);
+        RunUntil(() => morph.Completed);
+
+        source.Text = "56";
+
+        AssertPlain(block, "56");
+        Assert.Empty(Pieces(block));
+        Assert.True(double.IsNaN(block.Width));
+        morph.Seek(0);
+        Assert.Equal("56", block.Text);
+        source.Text = "78";
+        Assert.Equal("78", block.Text);
+    }
+
+    [AvaloniaFact]
+    public void AReducedHeldMorphLeavesTheFadesOfItsSequenceAlone()
+    {
+        var block = Shown("12");
+        Presto.Defaults.ReducedMotion = true;
+        var outer = Presto.CreateTimeline()
+            .Add(block, b => b.Opacity(from: 0).Duration(400).Ease("linear"), 0)
+            .Sync(Recipes.MorphGlyphs(block, "34", hold: true), 1000)
+            .Add(block, b => b.Opacity(0).Duration(400).Ease("linear"), 2000);
+        outer.Pause();
+
+        for (var i = 0; i < 2; i++)
+        {
+            outer.Seek(200);
+            Assert.Equal(0.5, block.Opacity, 0.01);
+            outer.Seek(800);
+            Assert.Equal((1, "12"), (block.Opacity, block.Text));
+            outer.Seek(1900);
+            Assert.Equal((1, "34"), (block.Opacity, block.Text));
+            outer.Seek(2200);
+            Assert.Equal(0.5, block.Opacity, 0.01);
+        }
+    }
+
+    [AvaloniaFact]
+    public void MorphGlyphsPiecesFollowTheBlocksOpacity()
+    {
+        var block = Shown("12");
+        block.Opacity = 0.5;
+        Recipes.MorphGlyphs(block, "34", hold: true);
+        var host = (Control)Pieces(block)[0].Parent!;
+
+        Assert.Equal(0.5, host.Opacity);
+        block.Opacity = 0;
+        Assert.Equal(0, host.Opacity);
+    }
+
+    [AvaloniaFact]
     public void HidingACharacterKeepsTheBlocksLayout()
     {
         var block = new TextBlock { Text = "12:30", FontFamily = Inter, FontSize = 40 };
@@ -521,6 +719,27 @@ public sealed class GlyphRecipeTests : BridgeTestBase
         var action = (CueAction)new MorphGlyphsExtension().ProvideValue(null!);
 
         Assert.Throws<InvalidOperationException>(() => action.Invoke(new Border(), "a", first: true));
+    }
+
+    private const string OldText = "a😀b12";
+
+    private static Timeline Held(string recipe, TextBlock block) => recipe switch
+    {
+        "WriteIn" => Recipes.WriteIn(block, delay: 20, hold: true),
+        "Instant" => Recipes.MorphGlyphs(block, "x😎y9", ReducedMorph.Instant, hold: true),
+        "Shatter" => Recipes.Shatter(block, seed: 3, hold: true),
+        _ => Recipes.MorphGlyphs(block, "x😎y9", hold: true),
+    };
+
+    private static string State(TextBlock block)
+    {
+        var pieces = TextSplitter.Of(block)?.Chars ?? (IReadOnlyList<Control>)Pieces(block);
+        return $"{block.Text} {block.Opacity:F2} " + string.Join(" | ", pieces.Select(p =>
+        {
+            var path = p as Path;
+            var at = p.TranslatePoint(default, block)!.Value;
+            return $"{at.X:F1},{at.Y:F1} {p.Opacity:F2} {(path?.Fill as ISolidColorBrush)?.Color} {path?.StrokeThickness:F2} {path?.Data!.Bounds.Width:F1} {string.Join(",", path?.StrokeDashArray?.Select(d => (d * path.StrokeThickness).ToString("F1")) ?? [])}";
+        }));
     }
 
     private static void Watched(TextBlock block, MorphGlyphsExtension extension, string value)

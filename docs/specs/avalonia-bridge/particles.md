@@ -12,6 +12,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/Compositor/ParticleShape.cs
   - MonacoLabs.Presto.Avalonia/Compositor/ParticleOverlay.cs
   - MonacoLabs.Presto.Avalonia/ParticleEffect.cs
+  - MonacoLabs.Presto.Avalonia/TimelineExtensions.cs
   - MonacoLabs.Presto.Avalonia/Prebuilt/Particles.cs
   - MonacoLabs.Presto.Avalonia/RecipesGlyphs.cs
   - MonacoLabs.Presto.Avalonia/BurstExtension.cs
@@ -21,11 +22,13 @@ types:
   - FormationTransition
   - ParticleShape
   - ParticleEffect
+  - TimelineExtensions
   - BurstExtension
 tests:
   - ParticleSceneTests
   - ParticleFormationTests
   - ParticleRecipeTests
+  - TimelineEffectTests
   - BridgeAllocationTests
   - ReferencePagesTests
   - BuilderRecipePagesTests
@@ -39,6 +42,7 @@ depends:
   - BRIDGE-TOKENS
   - CORE-REDUCED
   - CORE-CALLBACKS
+  - CORE-TIMELINE
   - BRIDGE-GLYPHS
   - BRIDGE-ATTACH
 ---
@@ -47,7 +51,7 @@ depends:
 
 ## Purpose
 
-`ParticleScene` is a `CompositorScene` (BRIDGE-SCENES) that steps any number of core `ParticleSystem`s (CORE-PARTICLES, which owns the simulation, emitter parameters and the per-system cap) and draws their particles on the render thread as one of the `ParticleShape`s. It also holds `ParticleFormation`s: particles that each spring towards a point of their own, can be pushed by a repel point and retargeted to new points, so together they draw a shape such as text. The recipes `Recipes.Confetti`, `Sparkles` and `Burst` (BRIDGE-RECIPES owns their facade) emit into one overlay scene per window, and `Recipes.Disintegrate` and `Assemble` blow a text block's letters away as a formation or gather them back; each returns a `ParticleEffect` handle that can be stopped, paused, canceled and awaited. Under reduced motion they spawn nothing. Also specifies `Recipes.Confetti`, `Recipes.Sparkles`, `Recipes.Burst`, `Recipes.Disintegrate`, `Recipes.Assemble`, the copies of the first three on `Prebuilt.Particles`, and `{presto:Burst}`, a `CueAction` (BRIDGE-ATTACH) that bursts from the element it sits on.
+`ParticleScene` is a `CompositorScene` (BRIDGE-SCENES) that steps any number of core `ParticleSystem`s (CORE-PARTICLES, which owns the simulation, emitter parameters and the per-system cap) and draws their particles on the render thread as one of the `ParticleShape`s. It also holds `ParticleFormation`s: particles that each spring towards a point of their own, can be pushed by a repel point and retargeted to new points, so together they draw a shape such as text. The recipes `Recipes.Confetti`, `Sparkles` and `Burst` (BRIDGE-RECIPES owns their facade) emit into one overlay scene per window, and `Recipes.Disintegrate` and `Assemble` blow a text block's letters away as a formation or gather them back; each returns a `ParticleEffect` handle that can be stopped, paused, completed, canceled and awaited. Under reduced motion they spawn nothing. `TimelineExtensions.AddEffect` plays such an effect as part of a `Timeline` (CORE-TIMELINE). Also specifies `Recipes.Confetti`, `Recipes.Sparkles`, `Recipes.Burst`, `Recipes.Disintegrate`, `Recipes.Assemble`, the copies of the first three on `Prebuilt.Particles`, and `{presto:Burst}`, a `CueAction` (BRIDGE-ATTACH) that bursts from the element it sits on.
 
 ## Requirements
 
@@ -135,8 +139,12 @@ depends:
   - Tests: `ParticleRecipeTests.RevertClearsAndCompletesAtOnceAsCancelDoes`
 - **BRIDGE-PARTICLES-030** — `Pause()` shall freeze the effect's particles and emission where they are, leaving other effects in the same overlay running, and `Resume()` shall continue them.
   - Tests: `ParticleRecipeTests.PauseFreezesOnlyItsOwnEffectAndResumeContinuesIt`
-- **BRIDGE-PARTICLES-031** (inherited) — Once the effect is complete, `Stop`, `Cancel`, `Pause` and `Resume` shall do nothing.
+- **BRIDGE-PARTICLES-031** (inherited) — Once the effect is complete, `Stop`, `Cancel`, `Pause` and `Resume` shall do nothing, except as BRIDGE-PARTICLES-058 says.
   - Tests: `ParticleRecipeTests.ACompleteEffectIgnoresStopCancelPauseAndResume`
+- **BRIDGE-PARTICLES-057** — `Complete()` shall remove every particle of the effect, complete `Then()` at once and leave the block of `Assemble` at `Opacity` 1 and that of `Disintegrate` at 0, before the effect's first frame and during `Assemble`'s closing fade too, which shall write nothing afterwards; for `Confetti`, `Sparkles` and `Burst` it shall do what `Cancel()` does. On a completed effect it shall do nothing, except as BRIDGE-PARTICLES-058 says.
+  - Tests: `ParticleFormationTests.CompleteRemovesTheParticlesAndLeavesTheBlockInItsEndState`, `ParticleFormationTests.CompleteAndCancelEndAssemblesClosingFade`, `ParticleRecipeTests.CompleteOnAnEmitterClearsAndCompletesAsCancelDoes`
+- **BRIDGE-PARTICLES-058** — On the effect a recipe returned under `ReducedMotion`, `Pause()`, `Resume()` and `Complete()` shall pause, resume and finish the animation playing in the particles' place, although `Then()` has completed.
+  - Tests: `ParticleFormationTests.PauseResumeAndCompleteReachTheReducedFade`
 - **BRIDGE-PARTICLES-032** — The effect shall be awaitable, completing as `Then()` does.
   - Tests: `ParticleRecipeTests.AwaitingTheEffectCompletesAsThenDoes`
 
@@ -182,10 +190,37 @@ depends:
   - Tests: `ParticleFormationTests.AssembleConvergesOnTheLettersThenShowsTheBlock`
 - **BRIDGE-PARTICLES-045** — When `ReducedMotion` is set as `Disintegrate` or `Assemble` is called, or the block has no overlay layer, it shall spawn nothing, create no overlay and return an effect that is already complete, and `Disintegrate` shall fade the block's `Opacity` to 0, `Assemble` from 0 to 1, over `Tokens.Short` with `Tokens.Ease`.
   - Tests: `ParticleFormationTests.ReducedTheBlockFadesAndNothingSpawns`
-- **BRIDGE-PARTICLES-046** — On an effect holding a formation, `Cancel()` and `Revert()` shall remove its particles, `Pause()` and `Resume()` shall freeze and continue it, and `Stop()` shall do nothing.
-  - Tests: `ParticleFormationTests.PauseAndResumeFreezeAndContinueAFormationAndStopLeavesItRunning`, `ParticleFormationTests.CancelAndRevertRemoveAFormationsParticles`
+- **BRIDGE-PARTICLES-046** — On an effect holding a formation, `Cancel()` and `Revert()` shall remove its particles, `Pause()` and `Resume()` shall freeze and continue it, and `Stop()` shall do nothing. `Cancel()`, `Pause()` and `Resume()` shall also stop, hold and continue the closing fade of `Assemble`.
+  - Tests: `ParticleFormationTests.PauseAndResumeFreezeAndContinueAFormationAndStopLeavesItRunning`, `ParticleFormationTests.CancelAndRevertRemoveAFormationsParticles`, `ParticleFormationTests.CompleteAndCancelEndAssemblesClosingFade`, `ParticleFormationTests.PauseHoldsAssemblesClosingFade`
 - **BRIDGE-PARTICLES-047** — When `Disintegrate` or `Assemble` is called on a block whose previous `Disintegrate` or `Assemble` effect is still running, it shall cancel that effect first, so its particles are removed, its `Then()` completes and it no longer changes the block's `Opacity`.
   - Tests: `ParticleFormationTests.StartingAgainMidEffectCancelsTheFirst`
+
+### In a timeline
+
+- **BRIDGE-PARTICLES-059** — When a timeline plays forwards past the position of an effect added with `AddEffect(effect, position, duration)`, it shall call `effect`, which creates and starts the effect; building the timeline shall not.
+  - Tests: `TimelineEffectTests.PlayingPastThePositionStartsTheEffect`, `TimelineEffectTests.ATimelinePausedByACallbackAtThePositionStartsTheEffectOnResume`
+- **BRIDGE-PARTICLES-060** — When the timeline is paused or resumed, it shall pause or resume the effect.
+  - Tests: `TimelineEffectTests.PausingAndResumingTheTimelineFreezesAndContinuesTheEffect`
+- **BRIDGE-PARTICLES-061** — When the timeline is completed, it shall complete the effect (BRIDGE-PARTICLES-057), first creating it if it had not started, so no particle is drawn.
+  - Tests: `TimelineEffectTests.CompletingTheTimelineShowsTheEndState`, `TimelineEffectTests.CompletingAnEndedTimelineCompletesTheEffectStillRunning`, `TimelineEffectTests.AnEmitterIsCanceledByACompleteAndSpawnsNothingWhenSoughtPast`
+- **BRIDGE-PARTICLES-062** — When the timeline is sought to a time past the position, muted or not, in either direction and inside the given `duration` too, it shall complete the effect as BRIDGE-PARTICLES-061 does.
+  - Tests: `TimelineEffectTests.SeekingPastThePositionShowsTheEndState`, `TimelineEffectTests.ADurationReservesRoomAndASeekIntoItShowsTheEndState`
+- **BRIDGE-PARTICLES-063** — When the playhead returns to the position or before it, by a seek, muted or not, or by playing backwards, the timeline shall cancel the effect and restore the `Opacity` the block of `Disintegrate` or `Assemble` had before it started; playing past the position again shall create a new effect.
+  - Tests: `TimelineEffectTests.SeekingBackBeforeThePositionUndoesTheEffectAndPlayingOnStartsANewOne`, `TimelineEffectTests.SeekingToTheEndAndBackBeforePlayingLeavesNothingBehind`, `TimelineEffectTests.AnIterationPlayedBackwardsShowsTheEndStateAndThenUndoesIt`, `TimelineEffectTests.UndoingTwoEffectsOnOneBlockGivesBackTheOpacityItHadBeforeTheFirst`
+- **BRIDGE-PARTICLES-064** — When the timeline or its scope is reverted, also after the timeline has ended, the effect shall be undone as by BRIDGE-PARTICLES-063.
+  - Tests: `TimelineEffectTests.RevertingTheTimelineOrItsScopeUndoesTheEffect`, `TimelineEffectTests.UndoingTwoEffectsOnOneBlockGivesBackTheOpacityItHadBeforeTheFirst`
+- **BRIDGE-PARTICLES-065** — An effect shall take no room on the timeline, or `duration` when it is given.
+  - Tests: `TimelineEffectTests.ADurationReservesRoomAndASeekIntoItShowsTheEndState`, `TimelineEffectTests.AnEffectStillRunningWhenTheTimelineEndsFinishesByItself`
+- **BRIDGE-PARTICLES-066** — When a looping timeline enters an iteration that plays forwards, it shall undo the effect before any child renders and start a new one once it passes the position.
+  - Tests: `TimelineEffectTests.ALoopingTimelineRestartsTheEffectEachIteration`
+- **BRIDGE-PARTICLES-067** — When the timeline plays to its end while the effect runs, the effect shall finish by itself.
+  - Tests: `TimelineEffectTests.AnEffectStillRunningWhenTheTimelineEndsFinishesByItself`
+- **BRIDGE-PARTICLES-068** — Under `ReducedMotion`, the timeline shall pause, resume, complete and undo the animation playing in the particles' place as it does the particles.
+  - Tests: `TimelineEffectTests.ReducedTheTimelinePausesAndResumesTheFade`, `TimelineEffectTests.ReducedTheTimelineCompletesAndUndoesTheFade`, `TimelineEffectTests.AnEmittersReducedFormFollowsTheTimelineToo`
+- **BRIDGE-PARTICLES-069** — When the timeline is canceled before its end, or is paused because its last target left the visual tree (`PrestoAvalonia.WhenDetached`), it shall complete the effect.
+  - Tests: `TimelineEffectTests.CancelingTheTimelineCompletesTheEffectRatherThanLeaveItFrozen`, `TimelineEffectTests.ATimelinePausedByItsTargetsLeavingTheTreeCompletesTheEffect`
+- **BRIDGE-PARTICLES-070** — The fades of an effect a timeline plays shall not compose, so they shall not cut short the timeline's own tweens of the block's `Opacity`.
+  - Tests: `TimelineEffectTests.TheTimelinesOwnFadesOfTheBlockSurviveTheEffect`, `TimelineEffectTests.AssemblesClosingFadeLeavesTheTimelinesOwnFadeWhole`
 
 ## Invariants
 
@@ -198,7 +233,14 @@ depends:
 - `Add`, `AddFormation`, `Live` and every member of a `ParticleFormation` belong to the render thread: call them from a scene callback or `CompositorCanvas.Invoke`; reading them from the UI thread races.
 - `Retarget` finds each point's particle through a grid of cells about two particles wide, searched outward from the point, so retargeting thousands of particles costs a few milliseconds on the render thread once; points far from every remaining particle search more cells.
 - A character with no outline, such as an emoji, spawns no particles in `Disintegrate` or `Assemble`; it disappears with the block and comes back with it.
-- Canceling a `Disintegrate` or `Assemble` effect removes its particles but leaves the block at `Opacity` 0.
+- Canceling a `Disintegrate` or `Assemble` effect removes its particles but leaves the block's `Opacity` where it stands, which is 0 until `Assemble`'s closing fade starts; `Complete()` leaves it at the effect's end state.
+- A timeline joined to another with `Timeline.Sync` is moved by a seek every frame, so an effect in it never plays: it shows its end state once past its position and is undone before it (`TimelineEffectTests.InATimelineSyncedIntoAnotherTheEffectShowsItsEndState`). Add the effect to the outer timeline to see it play. A `Scrub` does the same.
+- A seek to exactly the position leaves the effect to come, so playing on from a label starts it; a seek to the timeline's end shows the end state of an effect placed there.
+- An iteration that plays backwards, and a timeline played in reverse, show an effect's end state down to its position.
+- An effect at the very end of a looping timeline is seen only in the last iteration, unless the timeline has a `LoopDelay`.
+- `Sparkles` never end by themselves, so a timeline that plays past them leaves them running: keep the effect from the factory and `Stop` it, or complete the timeline.
+- The timeline's tweens of the same block's `Opacity` compose with each other, not with the effect: one after it needs an explicit from value, and a seek back from it into the gap before it shows what the tween before the effect left.
+- Two effects that overlap on one block still follow BRIDGE-PARTICLES-047, in a timeline too.
 - Under reduced motion the `reduced` builder plays even when the anchor is outside a window; outside reduced motion such an anchor plays nothing.
 - The overlay's offset from the top level is measured once, when it is created.
 - `Glyph` particles are about two orders of magnitude slower to draw than the other shapes; keep them to a few dozen live particles.
@@ -206,11 +248,12 @@ depends:
 ## Threading and lifetime
 
 - Recipes and `ParticleEffect` methods run on the UI thread; stepping and drawing run on the render thread on the scene's own engine (see BRIDGE-SCENES). Completion callbacks and `Then()` resolve on the UI thread.
+- A timeline holds the effect it plays and reaches it through hooks on its child and itself (CORE-TIMELINE-050, -051); it stays in its scope after it ends, so reverting the scope still undoes the effect.
 - Each overlay is held per `TopLevel` in a weak table; its idle timer runs on `Presto.Engine`.
 
 ## Reduced motion
 
-- The recipes spawn nothing and play their `reduced` builder on the anchor (BRIDGE-PARTICLES-025); `Disintegrate` and `Assemble` fade the block out or in (BRIDGE-PARTICLES-045). A hand-built `ParticleScene` is the app's own drawing and is not affected by `ReducedMotion` or `ReduceAll`, as plain timers are not (Reduced motion emits nothing; hand-built scenes are exempt).
+- The recipes spawn nothing and play their `reduced` builder on the anchor (BRIDGE-PARTICLES-025); `Disintegrate` and `Assemble` fade the block out or in (BRIDGE-PARTICLES-045). The effect keeps that animation, so a timeline can pause, complete and undo it (BRIDGE-PARTICLES-068). A hand-built `ParticleScene` is the app's own drawing and is not affected by `ReducedMotion` or `ReduceAll`, as plain timers are not (Reduced motion emits nothing; hand-built scenes are exempt).
 
 ## Allocation
 
@@ -232,6 +275,13 @@ depends:
 - **Particle caps drop over-cap spawns.** `ParticleScene.MaxLive` defaults to 4 000 on desktop and 1 000 on Browser, Android and iOS (`EmitterParams.MaxParticles`, 500, bounds one system); spawns over a cap are dropped, not queued. Reason: starting points from the field sample's measurements (60 fps to about 7 500 drifting particles on the dev machine, lower on Browser), with desktop's 4 000 confirmed by measurement on the Particles page.
 - **Reduced motion emits nothing; hand-built scenes are exempt.** Under `ReducedMotion` the recipes spawn nothing, resolve `Then()` at once and play an optional `reduced` builder on the anchor (default `Recipes.Pulse()`); `ReduceAll` does not affect a hand-built `ParticleScene`. Reason: a hand-built scene is the app's own drawing, exempt as `Presto.Set` and plain timers are.
 - **Particles are not seekable; pause is per effect.** A particle simulation cannot be sought or reversed; `ParticleEffect` pauses and resumes through an internal flag on each of its systems, and a seeded burst can be replayed from the start. Reason: a simulation stepped by `dt` has no seekable timeline, and per-system pause keeps other effects in the same shared overlay running. Earlier, pause went through the effect's timer; replaced because one timer steps the whole overlay.
+- **Particles are played by a timeline, never sought by one.** `AddEffect` starts, pauses, completes and undoes an effect with its timeline (hooks: CORE-TIMELINE-050, -051), and a seek past its position shows its end state. Reason: the simulation steps by elapsed time and has no state for a given moment, and showing the end state keeps the sequence around the effect right. Rejected: re-simulating from the start on every seek, which costs a full run per scrubbed frame.
+- **`AddEffect` takes a factory.** Reason: an effect starts when it is created, so the timeline has to create it, and again after a seek back or a loop. Rejected: taking a `ParticleEffect`, which would already be playing and could play only once.
+- **An effect takes no room on the timeline unless a duration is given.** Reason: a formation ends when its springs settle, which is not known up front; `duration` reserves room for what should follow it. So that an effect added last is not cut off as it starts, a timeline that plays to its end lets it finish, and only `Complete()` ends it.
+- **`Complete` on an emitter equals `Cancel`.** Reason: the end state of confetti is no confetti.
+- **A reduced effect keeps the animation that plays in its place.** `Then()` still completes at once, but `Pause`, `Resume` and `Complete`, and the timeline, reach it. Reason: a skip is one `Complete()` in both motion modes. `Cancel` and `Revert` still leave it alone, since code that awaits an effect and then cancels it would stop the fade midway. Rejected: completing `Then()` with the fade, which changes what awaiting code sees under reduced motion.
+- **An effect nothing can resume is completed, not frozen.** Canceling the timeline, or its targets leaving the tree, completes the effect. Reason: frozen particles would stay over the window, whatever it shows by then, and canceling an `Assemble` would leave its block invisible.
+- **An effect restores the opacity it found.** Undone, it reverts its own writes, then writes back an opacity another animation had left there. Reason: reverting a write uncovers the block's own value, which is not what it showed when a tween before the effect had faded it. Rejected: always writing the old value, which would pin the opacity over the app's own later changes.
 - **No XAML emitter surface.** Continuous emission is code plus `Recipes.Sparkles`; a one-off burst is `{presto:Burst}` on a cue. Reason: not recorded. Rejected: an attached `Particles.Emitter` started while attached or hovered.
 - **Simulation in the core, drawing in the bridge.** See CORE-PARTICLES.
 - **`{presto:Burst}` skips a first watched value.** Reason: a burst marks a moment, and a first value under `DoOnChanged` is the state the view starts in, not a change. A cue never passes a first value, so every raise bursts.
@@ -242,7 +292,7 @@ depends:
 - **A capped formation thins its points evenly.** When `MaxLive` leaves fewer particles than points, `AddFormation` and `Retarget` take points by a stride over the whole list. Reason: `GlyphPoints.Sample` orders fill points row by row, so taking the first ones cut off the end of a word's bottom rows (the Particle type page's TYPE lost the bottom of its E); a stride keeps the whole shape, only sparser. Rejected: the page sampling coarser until the word fits, which every caller would have to repeat.
 - **`ParticleShape.Bitmap` takes a `Bitmap`, not an `IImage`.** Reason: the shape draws through the render thread's immediate context, which draws bitmaps; an `IImage` such as a `DrawingImage` would have to be rasterized first, as `FromGeometry` does.
 - **`Retarget` pairs greedily by nearest particle.** Each point in order takes the nearest free particle; spawned particles fade in on their point and surplus particles fade out where they head. Reason: simple, and close enough to the optimal assignment for word-to-word moves. Rejected: optimal assignment (Hungarian algorithm), cubic in the particle count.
-- **`Disintegrate` and `Assemble` return a `ParticleEffect`.** Reason: their particles are a render-thread simulation that cannot be sought or reversed, like the other particle recipes, and the effect is awaitable and cancelable as theirs is. Rejected: a `Timeline`, which would promise seeking. Their particles tile the letters: one per fill point at a spacing of `FontSize / 24` (at least 2 DIPs), as wide as the spacing, so a letter has about the same number of particles at any size. Their reduced form fades the block, since disintegrating is the explosive motion reduced motion opts out of.
+- **`Disintegrate` and `Assemble` return a `ParticleEffect`.** Reason: their particles are a render-thread simulation that cannot be sought or reversed, like the other particle recipes, and the effect is awaitable and cancelable as theirs is. Rejected: a `Timeline`, which would promise seeking; `AddEffect` plays the effect inside one instead. Their particles tile the letters: one per fill point at a spacing of `FontSize / 24` (at least 2 DIPs), as wide as the spacing, so a letter has about the same number of particles at any size. Their reduced form fades the block, since disintegrating is the explosive motion reduced motion opts out of.
 - **`ParticleShape.Glyph` shares a static `SceneText` cache.** `Glyph` accepts only printable ASCII `'!'..'~'` at fixed `GlyphFontSize` in `Typeface.Default`, so one lazily created `SceneText` serves every glyph shape in the process without rebuilding 95 glyph runs per call. Rejected: a per-character `IImmutableGlyphRunReference` array, which still caches the same characters with extra code.
 - **`ParticleShape.Dispose()` disposes only bitmaps created by `FromGeometry`.** Callers passing an existing `Bitmap` to `ParticleShape.Bitmap` retain ownership of it, and shared static shapes and the shared glyph cache are never disposed or mutated; `FromGeometry` validates positive finite sizes and disposes its temporary bitmap if rasterizing throws. The rasterized bitmap sits in a holder that the shape's `with` copies share and that the render thread draws through under a lock `Dispose` also takes. Reason: a shape is disposed on the UI thread while the render thread may be drawing it, a disposed shape still named its bitmap, and a copy shared the bitmap without knowing it was gone, so each could hand Skia a disposed bitmap. The lock is uncontended except in that race and is taken once per bitmap particle. Rejected: leaving `FromGeometry` bitmaps undisposable or disposing caller-owned bitmaps; an `Interlocked` swap of the owning field alone, which protects against a double dispose but not against a draw that already read the bitmap.
 

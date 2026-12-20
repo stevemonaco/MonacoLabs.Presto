@@ -321,6 +321,9 @@ var tl = Presto.CreateTimeline()
 tl.Seek(flash);
 ```
 
+`Recipes.WriteIn`, `Shatter` and `MorphGlyphs` join a timeline through `Sync` with `hold: true`, and particle effects through
+[`AddEffect`](#confetti-sparkles-and-bursts).
+
 ### Stagger
 
 ```csharp
@@ -796,6 +799,23 @@ finishes the running one first. Reduced, the block crossfades.
 
 ```csharp
 Recipes.MorphText(word, "HEARTS", explode: true);   // from SHATTER
+```
+
+Three recipes play on the letters' outlines. `Recipes.WriteIn(block)` traces each letter and fills it in, `step` apart
+(`Tokens.StaggerStep`; 0 traces them all at once). `Recipes.MorphGlyphs(block, text)` morphs each changed character into
+the one that takes its place, as a clock or a label wants. `Recipes.Shatter(block)` breaks the letters into flying shards and
+leaves the block hidden. Reduced, the block fades instead.
+
+Each cleans up when it completes. To play one inside a longer timeline, pass `hold: true`: it keeps its pieces, so the
+timeline can be sought and reversed through it, and gives the block back when it or its scope is reverted or the block
+leaves the window. A block holds one effect at a time, so a second one reverts the first. The shards draw in the nearest
+adorner layer, past any `ClipToBounds` around the block; put a `VisualLayerManager` inside the clipping element to clip them.
+
+```csharp
+var sequence = Presto.CreateTimeline()
+    .Sync(Recipes.WriteIn(title, step: 0, hold: true), 0)
+    .Sync(Recipes.MorphGlyphs(count, "100", hold: true), 500)
+    .Sync(Recipes.Shatter(farewell, hold: true), 2000);
 ```
 
 `SplitFlap` is a departures-board control: each cell folds through its `Charset` (default space, `A`–`Z`, `0`–`9`,
@@ -1892,12 +1912,30 @@ Recipes.Confetti(submit, from: Edge.Bottom);              // or launched along a
 var sparkles = Recipes.Sparkles(badge, rate: 30);         // twinkles over its bounds until stopped
 sparkles.Stop();                                          // stop emitting; live particles finish
 Recipes.Burst(like, count: 24, color: Colors.HotPink);    // a ring of circles for a press or a like
+await Recipes.Disintegrate(title);                        // the letters blow away as particles; the block ends hidden
+await Recipes.Assemble(title);                            // particles gather into the letters; the block ends shown
 ```
 
-Each returns a `ParticleEffect`: `Stop`, `Cancel` (clears at once; also `Revert`), `Pause`/`Resume` for its own
-emitters, and `Then()`/`await`, which completes on the UI thread when the last particle dies. Emitted particles cannot be
-sought. Under reduced motion nothing is emitted, `reduced` plays on the anchor instead (default `Recipes.Pulse()`, an
-opacity blink when reduced) and the effect is complete at once.
+Each returns a `ParticleEffect`: `Stop`, `Cancel` (clears at once; also `Revert`), `Complete` (clears at once and leaves the
+block as the effect would), `Pause`/`Resume` for its own particles, and `Then()`/`await`, which completes on the UI thread
+when the last particle dies. Under reduced motion nothing is emitted and the effect is complete at once: `reduced` plays on
+the anchor instead (default `Recipes.Pulse()`, an opacity blink when reduced), and `Disintegrate` and `Assemble` fade the block.
+
+`AddEffect` plays an effect as part of a timeline. It takes a factory, since an effect starts when it is created:
+
+```csharp
+var intro = Presto.CreateTimeline()
+    .Add(ring, b => b.Opacity(from: 0))
+    .AddEffect(() => Recipes.Assemble(title), 500, duration: 1200)     // what follows starts 1200 ms later
+    .Add(tagline, b => b.Opacity(from: 0))
+    .AddEffect(() => Recipes.Confetti(title));                         // takes no room without a duration
+
+intro.Complete();                                                      // a skip: the title shows, no particle is left
+```
+
+The effect starts as the timeline plays past its position and is paused, resumed and completed with it. Particles cannot be
+sought, so a seek past the position shows the effect's end state, and one back before it undoes the effect, ready to play
+again. Add it to the outermost timeline: one joined with `Sync` is sought every frame, so its effects never play.
 
 #### Sprite sheets and image sequences
 

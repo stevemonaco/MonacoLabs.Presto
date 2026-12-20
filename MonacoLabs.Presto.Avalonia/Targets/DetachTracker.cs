@@ -107,8 +107,8 @@ internal sealed class DetachTracker(Timer root, WhenDetached mode)
             if (mode == WhenDetached.Revert) root.Revert();
             else if (!root.Paused)
             {
-                root.Pause();
                 _paused = true;
+                root.Pause();
                 root.OwnerEngine.Additive.Park(root);
             }
         }

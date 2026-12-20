@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
@@ -26,7 +27,7 @@ public static partial class Recipes
     internal const double FlipPerspective = 800;
 
     private static readonly ConditionalWeakTable<TextBlock, Animation> Rolls = new();
-    private static readonly ConditionalWeakTable<TextBlock, Timeline> Morphs = new();
+    private static readonly ConditionalWeakTable<TextBlock, Action> Morphs = new();
 
     /// <summary>The durations, eases and travel every recipe defaults to, read on each call: replacing it restyles later calls, not builders already made.</summary>
     public static MotionTokens Tokens { get; set; } = MotionTokens.Standard;
@@ -523,7 +524,7 @@ public static partial class Recipes
     /// <remarks>The block has to be laid out. It is split into characters while it morphs and ends as the plain new text.</remarks>
     public static Timeline MorphText(TextBlock textBlock, string text, bool explode = false, bool ignoreCase = false, bool shape = false)
     {
-        if (Morphs.TryGetValue(textBlock, out var running)) running.Complete();
+        CompleteTextMorph(textBlock);
         var tokens = Tokens;
         using var origin = PrestoDiagnostics.Origin("Recipe");
         if (Engine.Current.Defaults.ReducedMotion || IsDetached(textBlock)) return CompleteIfDetached(textBlock, Crossfade(textBlock, text, tokens));
@@ -542,7 +543,7 @@ public static partial class Recipes
         }
         var partners = TextSplitter.CharsOf(text).Select(g => unpaired.TryGetValue(g, out var queue) && queue.TryDequeue(out var i) ? i : -1).ToArray();
         var leftovers = unpaired.Values.SelectMany(queue => queue).ToList();
-        var (host, ghosts) = Ghosts(textBlock, before, leftovers);
+        var (host, ghosts) = Ghosts(textBlock, before, leftovers, OverlayLayer.GetOverlayLayer(textBlock));
         before.Revert();
 
         var outlines = new Dictionary<int, Geometry>();

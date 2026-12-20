@@ -43,6 +43,10 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     internal Action<Timer>? _onRender;
     // Upstream reverts the ScrollObserver passed as `autoplay` from revert(); Presto's observer hooks itself here instead.
     internal Action<Timer>? _onRevert;
+    // For what a timeline plays but cannot seek: its child time on every render that writes, muted or not, and whether the engine played it there.
+    internal Action<double, bool>? _onPlayhead;
+    // Pause, resume and cancel, which reach no child.
+    internal Action<Timer>? _onStateChanged;
     private Action? _onEnd;
     internal bool _released;
     internal PruneMark _pruned;
@@ -395,6 +399,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         if (Paused) return this;
         Paused = true;
         OnPause?.Invoke(this);
+        _onStateChanged?.Invoke(this);
         return this;
     }
 
@@ -406,6 +411,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         if (!Paused) return this;
         Paused = false;
         Revived();
+        _onStateChanged?.Invoke(this);
         if (Duration <= Constants.MinValue && _delay <= Constants.MinValue && !_hasChildren)
         {
             Renderer.Tick(this, Constants.MinValue, false, false, TickMode.Force);
@@ -535,6 +541,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         }
         _canceled = true;
         PauseTimer();
+        _onStateChanged?.Invoke(this);
         End();
         return this;
     }

@@ -25,6 +25,9 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `StaggerFrom.Parse`, and `StaggerFrom`, `Grid` and `AutoGrid` beside `Stagger` on every recipe extension, as in `{presto:Scale Stagger=25, StaggerFrom=Last, Grid='7,5'}`.
 - `Presence` arrivals can stagger from the center or the end of their batch, over a grid or a range, or from an element or a point, on an initial load too.
 - `Recipes.MorphIcon` and `{presto:MorphIcon}`, which morph a `Path`'s icon into another and, with a hold, back, and the filled marks `Draws.FilledCheck` and `Draws.FilledCross`.
+- `hold` on `Recipes.WriteIn`, `MorphGlyphs` and `Shatter`, which keeps the pieces when the effect completes so its timeline can be sought, reversed and joined to another with `Timeline.Sync`, until it is reverted. `WriteIn` also takes a `step`, the stagger between letters, where 0 traces them all at once. Code compiled against an earlier version has to be rebuilt.
+- `timeline.AddEffect(() => Recipes.Assemble(title), position)`, which plays a particle effect as part of a timeline: started, paused, resumed, completed and undone with it. An optional `duration` reserves room for what follows.
+- `ParticleEffect.Complete()`, which ends an effect at its end state: `Recipes.Assemble` leaves its block shown and `Disintegrate` hidden.
 - `DraggableParams.TouchHold`, how long a touch or pen has to rest on a draggable before it lifts. A touch that moves first scrolls the list around it, which is how a card dragged on both axes can sit in a scroller.
 - `CanDismiss`, `Dismissing` and `Refusal` on `Modal` and `Sheet`, so an overlay can refuse to be closed by Escape, back, a tap on the scrim or a drag. `CanDismiss` is bindable, `Dismissing` is cancelable and carries a `DismissReason`, and `Refusal` is the animation the content plays when refused, as in `Refusal="{presto:Shake}"`. `IsOpen = false` and `Close()` always close.
 
@@ -42,6 +45,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ### Fixed
 
+- Canceling or pausing `Recipes.Assemble`, or starting it again, while its block fades in stops or holds that fade, where it went on.
 - A `ScrollViewer` no longer takes a touch away from a `Draggable` that has grabbed it, which threw the target after 5 DIPs.
 - `Tilt` no longer flickers with the pointer near an edge, where the tilt turned the control out from under it.
 - A compositor fade started as its control attaches, or as it comes out of an opacity hold, is no longer dropped when the control has an opacity of its own.
@@ -49,6 +53,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - Reverting a compositor animation no longer stops another one that has taken over some of its properties.
 - Under a staggered delay on several compositor targets, a property with a delay of its own keeps its own timing on every target, where each target repeated the first one's.
 - A held `Presence` hide shown again during its exit's delay shows at once, and one on split text ends when its scope is reverted, where the element stayed held visible.
+- The pieces of `Recipes.MorphGlyphs` follow the opacity of their block, where they showed at full opacity over a faded one.
 - `Animate.OnTapped`, `OnChanged` and `OnCue` return the element to its base values under `PrestoDefaults.ReduceAll`, where they left it at the animation's end.
 
 ## [0.4.0-preview.1] - 2026-12-18

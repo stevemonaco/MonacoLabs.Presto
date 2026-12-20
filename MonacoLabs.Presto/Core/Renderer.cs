@@ -271,6 +271,8 @@ internal static class Renderer
     public static void Tick(Timer tickable, double time, bool muteCallbacks, bool internalRender, TickMode tickMode)
     {
         var _currentIteration = tickable._currentIteration;
+        // A seek pauses the timer before it ticks, and only the engine ticks a playing one unmuted.
+        var played = !muteCallbacks && !tickable.Paused;
         Render(tickable, time, muteCallbacks, internalRender, tickMode);
         if (tickable._hasChildren)
         {
@@ -285,6 +287,8 @@ internal static class Renderer
             if (!internalRender && tickable._currentIteration != _currentIteration)
             {
                 var tlIterationDuration = tickable.IterationDuration;
+                // Last first and before any child renders the new iteration, as a seek back would reach them.
+                if (!tlIsRunningBackwards) Helpers.ForEachChildren(tickable, static child => child._onPlayhead?.Invoke(double.NegativeInfinity, false), true);
                 var child = tickable._head;
                 tickable._nextChildIsPrev = false;
                 while (child != null)
@@ -321,6 +325,7 @@ internal static class Renderer
                 tickable._nextChild = tlIsRunningBackwards ? activeChild._prev : activeChild._next;
                 // Rounding is needed when using seconds.
                 var childTime = Helpers.Round((tlChildrenTime - activeChild._offset) * activeChild._speed, 12);
+                if (!internalRender) activeChild._onPlayhead?.Invoke(childTime, played);
                 // Past-end siblings are skipped on backward iteration so their end values do not overwrite the active sibling's write.
                 if (!(tlIsRunningBackwards && childTime > activeChild._delay + activeChild.Duration))
                 {

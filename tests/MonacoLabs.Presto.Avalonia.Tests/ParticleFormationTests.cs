@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using MonacoLabs.Presto.Compositor;
@@ -269,7 +268,7 @@ public sealed class ParticleFormationTests : CompositorTestBase
         Frames.Advance(Recipes.Tokens.Short / 2);
 
         Assert.True(effect.Then().IsCompleted);
-        Assert.Empty(OverlayLayer.GetOverlayLayer(block)!.Children.OfType<CompositorCanvas>());
+        Assert.Empty(Overlays(block));
         Assert.InRange(block.Opacity, 0.01, 0.99);
         RunUntil(() => block.Opacity is 0 or 1);
         Assert.Equal(disintegrate ? 0 : 1, block.Opacity);
@@ -314,6 +313,93 @@ public sealed class ParticleFormationTests : CompositorTestBase
         Assert.Equal(0, effect.Formation.Count);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void CompleteRemovesTheParticlesAndLeavesTheBlockInItsEndState(bool disintegrate, bool drawn)
+    {
+        var block = ShowText();
+        var effect = disintegrate ? Recipes.Disintegrate(block) : Recipes.Assemble(block);
+        if (drawn) TickFor(Recipes.Tokens.Short);
+
+        effect.Complete();
+        Assert.True(effect.Then().IsCompleted);
+        Assert.Equal(disintegrate ? 0 : 1, block.Opacity);
+        Tick();
+        Assert.Equal(0, effect.Formation!.Count);
+
+        Presto.Set(block, b => b.Opacity(0.5));
+        effect.Complete();
+        Play(500);
+        Assert.Equal(0.5, block.Opacity);
+    }
+
+    [AvaloniaFact]
+    public void CompleteAndCancelEndAssemblesClosingFade()
+    {
+        var (completed, canceled) = (ShowText(), ShowText());
+        ParticleEffect[] effects = [Recipes.Assemble(completed), Recipes.Assemble(canceled)];
+        Assert.True(Pump(() => effects.All(effect => effect.Fade is not null), 200), "the particles never settled");
+        Frames.Advance(50);
+        var opacity = canceled.Opacity;
+        Assert.InRange(opacity, 0.01, 0.99);
+
+        effects[0].Complete();
+        effects[1].Cancel();
+        Assert.Equal(1, completed.Opacity);
+        Presto.Set(completed, b => b.Opacity(0.5));
+        Play(500);
+
+        Assert.All(effects, effect => Assert.True(effect.Then().IsCompleted));
+        Assert.Equal(0.5, completed.Opacity);
+        Assert.Equal(opacity, canceled.Opacity);
+    }
+
+    [AvaloniaFact]
+    public void PauseHoldsAssemblesClosingFade()
+    {
+        var block = ShowText();
+        var effect = Recipes.Assemble(block);
+        Assert.True(Pump(() => effect.Fade is not null, 200), "the particles never settled");
+        Frames.Advance(50);
+
+        effect.Pause();
+        var opacity = block.Opacity;
+        Play(500);
+        Assert.Equal(opacity, block.Opacity);
+
+        effect.Resume();
+        Play(500);
+        Assert.Equal(1, block.Opacity);
+        Assert.True(effect.Then().IsCompleted);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PauseResumeAndCompleteReachTheReducedFade(bool disintegrate)
+    {
+        var block = ShowText();
+        Presto.Defaults.ReducedMotion = true;
+        var effect = disintegrate ? Recipes.Disintegrate(block) : Recipes.Assemble(block);
+        Frames.Advance(50);
+
+        effect.Pause();
+        var opacity = block.Opacity;
+        Assert.InRange(opacity, 0.01, 0.99);
+        Frames.Advance(50);
+        Assert.Equal(opacity, block.Opacity);
+
+        effect.Resume();
+        Frames.Advance(16);
+        Assert.NotEqual(opacity, block.Opacity);
+
+        effect.Complete();
+        Assert.Equal(disintegrate ? 0 : 1, block.Opacity);
+    }
+
     private static (ParticleScene Scene, CompositorCanvas Canvas) ShowScene(ParticleScene? scene = null)
     {
         scene ??= new ParticleScene();
@@ -321,14 +407,6 @@ public sealed class ParticleFormationTests : CompositorTestBase
         new Window { Content = canvas, Background = Brushes.Black, Width = 64, Height = 64 }.Show();
         Tick();
         return (scene, canvas);
-    }
-
-    private static TextBlock ShowText()
-    {
-        var block = new TextBlock { Text = "OB", FontSize = 40, Foreground = Brushes.Teal };
-        new Window { Content = new StackPanel { Children = { block } }, Width = 200, Height = 200 }.Show();
-        Tick();
-        return block;
     }
 
     private static bool AtTargets(ParticleFormation formation)

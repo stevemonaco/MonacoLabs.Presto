@@ -27,7 +27,7 @@ public static class Particles
     /// </summary>
     public static ParticleEffect Confetti(Control anchor, int count = 120, IReadOnlyList<Color>? colors = null, Edge? from = null, AnimationBuilder? reduced = null)
     {
-        if (Overlay(anchor, reduced) is not { } overlay) return ParticleEffect.None;
+        if (Overlay(anchor, reduced, out var none) is not { } overlay) return none;
         var window = overlay.Top.Bounds.Size;
         var (origin, area, angle) = from switch
         {
@@ -64,7 +64,7 @@ public static class Particles
     /// </summary>
     public static ParticleEffect Sparkles(Control anchor, double rate = 30, Color? color = null, AnimationBuilder? reduced = null)
     {
-        if (Overlay(anchor, reduced) is not { } overlay) return ParticleEffect.None;
+        if (Overlay(anchor, reduced, out var none) is not { } overlay) return none;
         var tokens = Recipes.Tokens;
         var sparkles = new EmitterParams
         {
@@ -86,7 +86,7 @@ public static class Particles
     /// </summary>
     public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, AnimationBuilder? reduced = null)
     {
-        if (Overlay(anchor, reduced) is not { } overlay) return ParticleEffect.None;
+        if (Overlay(anchor, reduced, out var none) is not { } overlay) return none;
         var tokens = Recipes.Tokens;
         var burst = new EmitterParams
         {
@@ -102,10 +102,12 @@ public static class Particles
         return overlay.Play([(burst, Center(anchor, overlay.Top))]);
     }
 
-    private static ParticleOverlay? Overlay(Control anchor, AnimationBuilder? reduced)
+    // Null when nothing is emitted, with the effect to return instead.
+    private static ParticleOverlay? Overlay(Control anchor, AnimationBuilder? reduced, out ParticleEffect none)
     {
+        none = new ParticleEffect();
         if (!Engine.Current.Defaults.ReducedMotion) return ParticleOverlay.For(anchor);
-        (reduced ?? Recipes.Pulse()).Animate(anchor);
+        none = new ParticleEffect { Fade = (reduced ?? Recipes.Pulse()).Animate(anchor) };
         return null;
     }
 
