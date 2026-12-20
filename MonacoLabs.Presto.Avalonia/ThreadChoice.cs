@@ -79,9 +79,9 @@ internal static class ThreadChoice
 
     // XAML has no handle to ask for the thread it got. Once per builder and reason, so a list of arrivals sharing one logs once.
     [Conditional("DEBUG")]
-    public static void NoteFallback(Visual target, AnimationBuilder builder, string origin, string reason)
+    public static void NoteFallback(Visual target, AnimationBuilder builder, string origin, string? reason)
     {
-        if (!s_noted.GetValue(builder, static _ => []).Add(reason)) return;
+        if (reason is null || !s_noted.GetValue(builder, static _ => []).Add(reason)) return;
         Logger.TryGet(LogEventLevel.Warning, LogArea.Animations)?.Log(
             target,
             "Presto plays an animation of this {Type} ({Origin}) on the UI thread although its Thread prefers the compositor, which has no counterpart for {Reason}.",

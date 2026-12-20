@@ -198,8 +198,7 @@ internal sealed class CompositorScratch : IMemberTarget
     {
         public IValueCodec? Codec => null;
 
-        // Read back with the unit so a "1turn" end value converts instead of being taken as 360 turns.
-        public object GetValue(object target) => JsNumber.Format(((CompositorScratch)target).Rotate) + "deg";
+        public object GetValue(object target) => TransformShorthands.ToTweenValue(TransformShorthand.Rotate, ((CompositorScratch)target).Rotate);
 
         public void SetValue(object target, double number, Tween tween) =>
             ((CompositorScratch)target).Rotate = TransformShorthands.ToDegrees(number, tween._unit);

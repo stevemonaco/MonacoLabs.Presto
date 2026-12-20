@@ -608,7 +608,7 @@ public static class Animate
                 };
             }
             using var origin = PrestoDiagnostics.Origin("Animate");
-            _animation = (_builder == OnAttachedProperty || _builder == OnTappedProperty) && PieceTargets.Play(_visual, parameters) is { } reveal
+            _animation = (_builder == OnAttachedProperty || _builder == OnTappedProperty) && PieceTargets.Play(_visual, builder, parameters, PrestoAvalonia.GetThread(_visual), "Animate") is { } reveal
                 ? reveal
                 : Start(builder, parameters with { HostLifetime = parameters.HostLifetime ?? ThreadChoice.Own });
             _engine = ReducedMotionFollowers.Add(_follow);
@@ -684,7 +684,7 @@ public static class Animate
                 else if (_animation is CompositorAnimation compositor) compositor.Resume();
                 else (_animation as Timer)?.Resume();
             }
-            else if (_animation is PieceTargets { Paused: false, Animation: not { Paused: true } } pieces)
+            else if (_animation is PieceTargets { Paused: false, Animation: not (Timer { Paused: true } or CompositorAnimation { Paused: true }) } pieces)
             {
                 pieces.Paused = _pausedHidden = true;
             }

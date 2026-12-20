@@ -47,7 +47,8 @@ public static class PrestoAvalonia
     /// of the bridge logs why once per builder; <see cref="AnimationThread.Compositor"/> throws
     /// <see cref="NotSupportedException"/> when it plays. It is read each time one plays, except that an element's <see cref="Motion"/>
     /// states share one thread, picked (or thrown for) when they are set and when the element attaches: the compositor only if it
-    /// can carry all of them. Split text and <see cref="Popover"/> stay on the UI thread.
+    /// can carry all of them. A <see cref="TextReveal"/> plays there on a <see cref="MonacoLabs.Presto.Controls.GlyphText"/>, but split text, the ghosts of
+    /// text pieces and <see cref="Popover"/> stay on the UI thread.
     /// </remarks>
     public static readonly AttachedProperty<AnimationThread> ThreadProperty =
         AvaloniaProperty.RegisterAttached<Visual, AnimationThread>("Thread", typeof(PrestoAvalonia), inherits: true);
@@ -147,9 +148,10 @@ public static class PrestoAvalonia
     /// <remarks>
     /// Only "X", "Y", "Rotate", "Scale", "ScaleX", "ScaleY", "Opacity" and brush properties other than <c>OpacityMask</c> have
     /// composition counterparts; anything else, and an image, visual or drawing brush, throws.
-    /// Every target has to be a <see cref="Visual"/>, or this throws <see cref="NotSupportedException"/>, and one outside the visual tree starts when it is attached to one.
-    /// Each target gets its own playback mirror and composition animations, so this is meant for a handful of visuals, not
-    /// thousands.
+    /// Every target has to be a <see cref="Visual"/>, or a <see cref="GlyphPiece"/>, all of whose members play there, or this throws
+    /// <see cref="NotSupportedException"/>, and one outside the visual tree starts when it is attached to one.
+    /// Each visual gets its own playback mirror and composition animations, so this is meant for a handful of them, not
+    /// thousands. Pieces of a <see cref="MonacoLabs.Presto.Controls.GlyphText"/> keep time together and share their tracks when only their delay differs, so it suits thousands of those.
     /// </remarks>
     [OverloadResolutionPriority(1)]
     public static CompositorAnimation AnimateOnCompositor(object? targets, CompositorAnimationParams parameters)
@@ -179,6 +181,7 @@ public static class PrestoAvalonia
     /// every property, a brush property counting when its end value is one the brush codec decodes. Otherwise the reason names
     /// the first setting (<c>"Keyframes"</c>, <c>"OnUpdate"</c>…) or property (<c>"Width"</c>, <c>"OpacityMask"</c>) it lacks.
     /// </summary>
+    /// <remarks>It answers for controls, so it names a member only a <see cref="GlyphPiece"/> has there, such as <c>"SkewX"</c>.</remarks>
     public static bool CanAnimateOnCompositor(AnimationParams parameters, [NotNullWhen(false)] out string? reason)
     {
         EnsureInitialized();
@@ -202,16 +205,21 @@ public static class PrestoAvalonia
 
     /// <summary>Animates <paramref name="targets"/> on the thread <paramref name="thread"/> picks.</summary>
     /// <remarks>
-    /// <see cref="AnimationThread.PreferCompositor"/> also falls back when any target is not a <see cref="Visual"/>, or a brush
-    /// key is not a brush property of a target or names one whose current brush the codec cannot decode.
+    /// <see cref="AnimationThread.PreferCompositor"/> also falls back when any target is neither a <see cref="Visual"/> nor a <see cref="GlyphPiece"/>, a brush
+    /// key is not a brush property of a target or names one whose current brush the codec cannot decode, or pieces already play an animation on the UI
+    /// thread that this one combines with: a transform beside a transform, or the same member. So it does when it would take a composition
+    /// property over from an animation on the render thread that still moves another member in it, such as <c>Y</c> beside <c>X</c>, which goes along.
     /// </remarks>
-    /// <exception cref="NotSupportedException"><paramref name="thread"/> is <see cref="AnimationThread.Compositor"/> and the compositor has no counterpart for a property or setting, or a target is not a <see cref="Visual"/>.</exception>
+    /// <exception cref="NotSupportedException"><paramref name="thread"/> is <see cref="AnimationThread.Compositor"/> and the compositor has no counterpart for a property or setting, or a target is neither a <see cref="Visual"/> nor a <see cref="GlyphPiece"/>.</exception>
     public static ThreadedAnimation Animate(object? targets, AnimationParams parameters, AnimationThread thread)
     {
         EnsureInitialized();
-        return thread == AnimationThread.Compositor || (thread == AnimationThread.PreferCompositor && FallbackReason(targets, parameters) == null)
+        return thread == AnimationThread.Compositor || (thread == AnimationThread.PreferCompositor && CarriesAll(TargetParser.Parse(targets)))
             ? new ThreadedAnimation(null, RunOnCompositor(targets, parameters))
             : new ThreadedAnimation(Presto.Animate(targets, parameters), null);
+
+        bool CarriesAll(IReadOnlyList<object> parsed) =>
+            FallbackReason(parsed, parameters) == null && !GlyphTracks.JoinsUIThread(parsed, parameters.Resolve(Engine.Current).Properties.Keys);
     }
 
     /// <summary>Animates <paramref name="targets"/> with a snapshot of <paramref name="builder"/> on the thread <paramref name="thread"/> picks.</summary>
@@ -262,15 +270,22 @@ public static class PrestoAvalonia
     /// <summary>
     /// Why <see cref="AnimationThread.PreferCompositor"/> plays <paramref name="parameters"/> on the UI thread: the reason
     /// <see cref="CanAnimateOnCompositor(AnimationParams, out string?)"/> gives, the type of a target that is not a
-    /// <see cref="Visual"/>, or a brush property a target cannot carry. Null when the render thread plays them.
+    /// <see cref="Visual"/>, a brush property a target cannot carry, or a brush of a <see cref="GlyphPiece"/> it has no track for. Null when the render thread plays them.
     /// </summary>
-    internal static string? FallbackReason(object? targets, AnimationParams parameters)
+    internal static string? FallbackReason(object? targets, AnimationParams parameters) => FallbackReason(TargetParser.Parse(targets), parameters);
+
+    private static string? FallbackReason(IReadOnlyList<object> parsed, AnimationParams parameters)
     {
-        if (!CanAnimateOnCompositor(parameters, out var reason)) return reason;
-        var properties = parameters.Resolve(Engine.Current).Properties;
+        object[] pieces = [.. parsed.Where(target => target is GlyphPiece)];
+        var onlyPieces = pieces.Length > 0 && pieces.Length == parsed.Count;
+        if (!onlyPieces && !CanAnimateOnCompositor(parameters, out var reason)) return reason;
+        parameters = parameters.Resolve(Engine.Current);
+        if (onlyPieces && UnsupportedOnCompositor(parameters) is { } unsupported) return unsupported;
+        var properties = parameters.Properties;
         var codec = Presto.Codecs[typeof(IBrush)];
-        foreach (var target in TargetParser.Parse(targets))
+        foreach (var target in parsed)
         {
+            if (target is GlyphPiece) continue;
             if (target is not Visual visual) return target.GetType().Name;
             foreach (var name in properties.Keys)
             {
@@ -279,7 +294,7 @@ public static class PrestoAvalonia
                     return name;
             }
         }
-        return null;
+        return pieces.Length > 0 ? GlyphTracks.FallbackReason(pieces, properties) : null;
     }
 
     private static string? UnsupportedOnCompositor(AnimationParams p) =>

@@ -53,6 +53,7 @@ tests:
   - PageBloomTests
   - PopoverRecipeTests
   - TextRevealTests
+  - GlyphRevealTests
   - PresenceTextExitTests
   - RollDigitsTests
   - DigitRollTests
@@ -256,13 +257,15 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - **BRIDGE-RECIPES-054** — Each text reveal shall delay its pieces by `TextSplitter.StaggerByLine(lineStep ?? 3 × StaggerStep, pieceStep, delay)` and take no `stagger`.
   - Tests: `TextRevealTests.WordFadeStartsEachLineAfterEveryWordOfTheLineBefore`, `PresenceTextExitTests.CharCascadeOutStartsEachLinesGhostsAfterTheLineBefore`
 - **BRIDGE-RECIPES-055** — `LineRise` shall start lines at `Opacity` 0 one line height down; `LineMask` one line height down without fading; `LineWipe` at `ClipInset` `"0 0 100% 0"` to `"0 0 0% 0"`; all over `Long` with `pieceStep` 0.
-  - Tests: `TextRevealTests.LineMaskRisesEachLineBehindItsClipToRest`, `TextRevealTests.LineWipeEndsWithNoClipOnAnyLine`
+  - Tests: `TextRevealTests.LineMaskRisesEachLineBehindItsClipToRest`, `TextRevealTests.LineWipeEndsWithNoClipOnAnyLine`, `GlyphRevealTests.AnArrivalPlaysOnEveryPieceOnceTheyExistAndEndsAtRest`
 - **BRIDGE-RECIPES-056** — `WordFade` shall start words at `Opacity` 0 and `Y = Distance`, `WordBlur` at `Opacity` 0 and `Blur = BlurRadius`, both over `Medium` with `pieceStep` half `StaggerStep`; `CharCascade` shall start characters at `Opacity` 0 and `Y = -Distance` over `Medium` with `EmphasizedEase` and `pieceStep` a fifth of `StaggerStep`.
-  - Tests: `TextRevealTests.WordFadeStartsEachLineAfterEveryWordOfTheLineBefore`, `TextRevealTests.CharCascadeAnimatesEveryCharacter`
+  - Tests: `TextRevealTests.WordFadeStartsEachLineAfterEveryWordOfTheLineBefore`, `TextRevealTests.CharCascadeAnimatesEveryCharacter`, `GlyphRevealTests.AnArrivalPlaysOnEveryPieceOnceTheyExistAndEndsAtRest`
 - **BRIDGE-RECIPES-057** — Each `Out` form shall mirror its reveal with to-values and the same timing: `LineRiseOut` to `Opacity` 0 one line up, `LineMaskOut` one line up, `LineWipeOut` `ClipInset` `"0% 0 0 0"` → `"100% 0 0 0"`, `WordFadeOut` to `Y = -Distance`, `WordBlurOut` to `Blur = BlurRadius`, `CharCascadeOut` to `Y = +Distance`.
   - Tests: `PresenceTextExitTests.TextExitRecipesAnimateEveryGhostToItsEndAndDismissTheHost`
 - **BRIDGE-RECIPES-058** — While `ReducedMotion` is set, a text reveal shall become `Opacity` from 0 and an `Out` form `Opacity` to 0, over `Short`.
-  - Tests: `TextRevealTests.ReducedTextRevealsFadeTheBlockUnsplit`, `PresenceTextExitTests.ReducedTextExitRecipesFadeOneWholeGhostOverShort`
+  - Tests: `TextRevealTests.ReducedTextRevealsFadeTheBlockUnsplit`, `PresenceTextExitTests.ReducedTextExitRecipesFadeOneWholeGhostOverShort`, `GlyphRevealTests.AReducedRevealFadesTheWholeControl`, `GlyphRevealTests.AReducedExitFadesOneWholeGhost`
+- **BRIDGE-RECIPES-129** — The text reveals and their `Out` forms shall play on the pieces of a `GlyphText` as on those of a split block, except that where they play on live glyphs `LineWipe` and `WordBlur` throw, as a glyph has no clip or blur (BRIDGE-TEXTREVEAL-040).
+  - Tests: `GlyphRevealTests.AnArrivalPlaysOnEveryPieceOnceTheyExistAndEndsAtRest`, `GlyphRevealTests.AnExitAnimatesEveryGhostToItsEndAndDismissesTheHost`, `GlyphRevealTests.ARecipeForWhatAGlyphDoesNotHaveThrowsNamingIt`
 
 ### Stateful text recipes
 

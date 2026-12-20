@@ -10,14 +10,16 @@ namespace MonacoLabs.Presto.Prebuilt;
 /// exits, which state only where a piece ends and play on the block's per-piece ghosts, or fade one whole ghost when reduced.
 /// </summary>
 /// <remarks>
+/// On a <see cref="Controls.GlyphText"/> they play on its lines, words and glyphs, which have no clip or blur: <see cref="LineWipe"/>
+/// and <see cref="WordBlur"/> throw there, and so do their <c>Out</c> forms in a held hide. Ghosts have both.
 /// Arguments left null come from <see cref="Recipes.Tokens"/>, read when the recipe is called. Pieces start after
 /// <c>delay</c> as <see cref="TextSplitter.StaggerByLine"/> orders them: <c>lineStep</c> ms per line (default three times
 /// <see cref="MotionTokens.StaggerStep"/>) plus <c>pieceStep</c> ms per piece before it on its line, which line pieces never have.
 /// </remarks>
 public static class TextReveals
 {
-    private static readonly FunctionValue OneLineDown = (target, _, _) => target is Control piece ? TextSplitter.LineHeightOf(piece) : 0;
-    private static readonly FunctionValue OneLineUp = (target, _, _) => target is Control piece ? -TextSplitter.LineHeightOf(piece) : 0;
+    private static readonly FunctionValue OneLineDown = (target, _, _) => LineHeightOf(target);
+    private static readonly FunctionValue OneLineUp = (target, _, _) => -LineHeightOf(target);
 
     /// <summary>Lines fade in while rising one line height, over <see cref="MotionTokens.Long"/>. Needs <see cref="TextPieces.Lines"/>.</summary>
     public static AnimationBuilder LineRise(double? duration = null, double? delay = null, EaseValue? ease = null, double? lineStep = null, double? pieceStep = null)
@@ -146,4 +148,11 @@ public static class TextReveals
     private static AnimationBuilder ByLine(MotionTokens tokens, double duration, double? delay, EaseValue ease, double? lineStep, double pieceStep) =>
         Recipes.Start(tokens, duration, delay: null, ease, stagger: false)
             .Delay(TextSplitter.StaggerByLine(lineStep ?? tokens.StaggerStep * 3, pieceStep, delay));
+
+    private static double LineHeightOf(object target) => target switch
+    {
+        Control piece => TextSplitter.LineHeightOf(piece),
+        GlyphPiece piece => TextSplitter.LineHeightOf(piece),
+        _ => 0,
+    };
 }

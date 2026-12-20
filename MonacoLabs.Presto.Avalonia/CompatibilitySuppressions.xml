@@ -36,4 +36,32 @@
     <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:MonacoLabs.Presto.TextReveal.GetMask(Avalonia.Controls.TextBlock)</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:MonacoLabs.Presto.TextReveal.GetPieces(Avalonia.Controls.TextBlock)</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:MonacoLabs.Presto.TextReveal.SetMask(Avalonia.Controls.TextBlock,System.Boolean)</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:MonacoLabs.Presto.TextReveal.SetPieces(Avalonia.Controls.TextBlock,MonacoLabs.Presto.TextPieces)</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
 </Suppressions>

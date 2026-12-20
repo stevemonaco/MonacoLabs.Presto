@@ -247,6 +247,11 @@ public sealed class RecipeMarkupTests : BridgeTestBase
         Assert.Equal(TextPieces.Lines, TextReveal.GetPieces(view.Masked));
         Assert.True(TextReveal.GetMask(view.Masked));
         Assert.Equal(TextPieces.Chars, TextReveal.GetPieces(view.Explicit));
+
+        Assert.Equal(TextPieces.Lines, TextReveal.GetPieces(view.MaskedGlyphs));
+        Assert.True(TextReveal.GetMask(view.MaskedGlyphs));
+        Assert.Equal(TextPieces.Chars, TextReveal.GetPieces(view.CascadedGlyphs));
+        Assert.Equal(TextPieces.Chars, TextReveal.GetPieces(view.ExplicitGlyphs));
     }
 
     [AvaloniaFact]

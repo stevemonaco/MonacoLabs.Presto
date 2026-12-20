@@ -24,6 +24,7 @@ tests:
   - VisibilitySpikeTests
   - AnimatableBridgeTests
   - CompositorRegistryTests
+  - GlyphMemberTests
   - BridgeAllocationTests
   - LayoutSizeSnapTests
 upstream:
@@ -71,6 +72,8 @@ depends:
   - Tests: `PropertyNamingTests.TransformShorthandsKeepTheirOwnName`
 - **BRIDGE-TARGETS-010** — When `Resolve` is called for any property of a `Visual`, the adapter shall record that visual as the frame source's last animated visual (BRIDGE-INIT-013).
   - Tests: `AvaloniaFrameSourceTests.FramesComeFromTheTopLevelOfAnAnimatedControl`
+- **BRIDGE-TARGETS-035** — A `GlyphPiece` shall resolve through its own member table (BRIDGE-GLYPHTEXT-015), and resolving one shall record its control as the frame source's last animated visual.
+  - Tests: `GlyphMemberTests.AnUnknownMemberThrowsListingTheMembers`, `TargetOwnerTests.AGlyphPieceResolvesToItsControlWhichResolvingItSeedsFramesWith`
 - **BRIDGE-TARGETS-011** — A collection of controls (a panel's `Children`) shall flatten into one target per control.
   - Tests: `TargetAdapterTests.APanelsChildrenFlattenIntoOneTargetPerControl`
 - **BRIDGE-TARGETS-012** — Reading a registered property (`Presto.Get`, a tween's from value) shall return its current effective value, animated value included, except a brush property a compositor animation drives, which reads that animation's mirror (BRIDGE-THREAD-070).
@@ -109,8 +112,8 @@ depends:
 
 ### Owners and visibility holds
 
-- **BRIDGE-TARGETS-024** — The bridge shall map a target back to the visual it draws on: a visual to itself, and every brush the brush codec creates and every transform group and child the transform composer creates to the visual they were made for.
-  - Tests: `TargetOwnerTests.AComposedRenderTransformResolvesToItsVisual`, `TargetOwnerTests.ACodecCreatedBrushResolvesToItsVisual`, `TargetOwnerTests.APlainObjectResolvesToNull`, `WhenDetachedTests.AnAnimationOnABrushTheBridgeMadeFollowsItsVisual`
+- **BRIDGE-TARGETS-024** — The bridge shall map a target back to the visual it draws on: a visual to itself, a `GlyphPiece` to its control, and every brush the brush codec creates and every transform group and child the transform composer creates to the visual they were made for.
+  - Tests: `TargetOwnerTests.AComposedRenderTransformResolvesToItsVisual`, `TargetOwnerTests.ACodecCreatedBrushResolvesToItsVisual`, `TargetOwnerTests.AGlyphPieceResolvesToItsControlWhichResolvingItSeedsFramesWith`, `TargetOwnerTests.APlainObjectResolvesToNull`, `WhenDetachedTests.AnAnimationOnABrushTheBridgeMadeFollowsItsVisual`
 - **BRIDGE-TARGETS-025** — The owner record shall hold the visual weakly and be keyed weakly by the owned object, so it keeps neither alive.
   - Tests: `LifetimeSpikeTests.RecordingAnOwnerForEveryCreatedBrushCostsOneTableEntryAndOneWeakReference`
 - **BRIDGE-TARGETS-026** — While any owner holds a visual's `IsVisible` (Presence, BRIDGE-PRESENCE), the bridge shall keep it at `Animation` priority at the value of the owner that changed it last, and dispose the binding once every owner has released, so a value written underneath meanwhile shows then.
@@ -182,6 +185,7 @@ depends:
 - **Params are init-only records with a key indexer.** See CORE-ANIMATION.
 - **Dictionary params take `WhenReduced`; timers and timelines do not.** See CORE-ANIMATION.
 - **Targets map back to visuals through `TargetOwner`.** See DEVTOOLS-OVERLAY.
+- **A `GlyphPiece` is not an `AvaloniaObject`.** The adapter leaves it to the core's member table and only seeds the frame source with its control. Reason: see BRIDGE-GLYPHTEXT, "Members over arbitrary properties"; without the seed, an animation of glyphs alone could find no top level to take frames from.
 - **Animations pause when their controls leave the tree.** See BRIDGE-HELPERS.
 
 ## Non-goals

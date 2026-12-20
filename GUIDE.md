@@ -11,7 +11,8 @@ version; each feature's full behavior and design decisions are in the [feature s
   [Keyframes](#keyframes) · [Timelines](#timelines) · [Stagger](#stagger) · [Eases](#eases) ·
   [Animatable](#animatable) · [Scope](#scope) · [Draggable](#draggable) · [Inertia](#inertia) ·
   [Transformable](#transformable) · [onScroll](#onscroll) · [Parallax](#parallax) · [Shapes](#shapes) ·
-  [Split and scramble text](#split-and-scramble-text) · [Marquee](#marquee) · [Render thread](#render-thread) ·
+  [Split and scramble text](#split-and-scramble-text) · [GlyphText](#glyphtext) · [Marquee](#marquee) ·
+  [Render thread](#render-thread) ·
   [Lifecycle animations](#lifecycle-animations) · [Modals and sheets](#modals-and-sheets) ·
   [State motion](#state-motion) · [Effects](#effects) · [Recipes](#recipes) · [Reduced motion](#reduced-motion)
 - [anime.js → Presto](#animejs--presto) · [C# differences](#c-differences)
@@ -736,7 +737,8 @@ through their class, as in `<Style Selector="presto|TextPiece.split-char">`.
 
 #### Text reveals
 
-`TextReveal.Pieces` (`None`, `Lines`, `Words`, `Chars`) on a `TextBlock` turns any builder into a text reveal:
+`TextReveal.Pieces` (`None`, `Lines`, `Words`, `Chars`) on a `TextBlock`, or on a [`GlyphText`](#glyphtext), which plays
+it on its own pieces without a split, turns any builder into a text reveal:
 `Presence.Initial`/`Enter`/`Arrive`/`Reveal`, `Animate.OnAttached` and `Animate.OnTapped` play it on the block's split
 pieces instead of the block, each piece taking its own index and the piece count for function values and staggers.
 `Motion` states and `Animate.OnChanged` still animate the block. `TextReveal.Mask="True"` wraps each piece in its own
@@ -753,8 +755,8 @@ The block is held at `Opacity` 0 from the trigger until it has been laid out and
 reveal carries on at the same time, and a reveal that completes puts the text back together (a looping one stays
 split). Reduced-motion forms play on the block unsplit. `TextSplitter.StaggerByLine(lineStep, pieceStep, start)` is a
 delay function of line index × `lineStep` + index on the line × `pieceStep`, and `TextSplitter.LineHeightOf(piece)` is
-the owning split's line height (0 for a control that is not a piece). The ready-made reveals are
-[recipes](#recipes).
+the owning split's line height (0 for a control that is not a piece). Both take the
+pieces of a `GlyphText` too. The ready-made reveals are [recipes](#recipes).
 
 #### Variable fonts
 
@@ -826,6 +828,84 @@ pauses its timer once every cell rests, and reduced motion fades the changed cel
 <presto:SplitFlap Text="{Binding Gate}" Cells="6" FontSize="28" Foreground="White"
                   CellBackground="#222" CornerRadius="4" CellSpacing="3" />
 ```
+
+### GlyphText
+
+`GlyphText` (`MonacoLabs.Presto.Controls`) is a text control for character effects on long text. It lays out and draws
+its text as a `TextBlock` with the same font, wrapping, alignment, spacing and padding does, but shows each glyph
+through a composition visual rather than a control, so there is nothing to split.
+
+```xml
+<presto:GlyphText x:Name="Copy" Text="{Binding Body}" FontSize="20" TextWrapping="Wrap" />
+```
+
+```csharp
+Copy.AddEffect(text => Presto.Animate(text.Glyphs, b => b
+    .Y(from: 24, to: 0).Opacity(from: 0, to: 1)
+    .Duration(500)
+    .Delay(TextSplitter.StaggerByLine(lineStep: 120, pieceStep: 12))));
+```
+
+`Glyphs`, `Words` and `Lines` list `GlyphPiece`s in reading order, each with its `Text`, `Slot` (its box in the
+control), `Index`, `WordIndex`, `LineIndex` and `IndexInLine`. Spaces have no glyph, and a ligature is one. A piece
+animates by name, through `Presto.Animate`, a timeline or a recipe, with `Presto.Stagger` or `TextSplitter.StaggerByLine`
+(`PrestoAvalonia.Stagger` measures controls, not pieces). It has these members and throws for any other:
+
+- `X`, `Y`, `Scale`, `ScaleX`, `ScaleY`, `Rotate`, `RotateX`, `RotateY` and `Opacity`
+- `SkewX`, `SkewY` and `Foreground`, which are redrawn rather than composed
+
+The pieces exist once the control has been laid out in a window and are replaced when its text or width changes.
+`AddEffect` runs an effect over each new set, and the animation it returns goes on at the time the last one had
+reached.
+
+`GlyphAt(point)` finds the glyph whose slot holds a point, for effects that follow the pointer. A slot stays where it is
+while its glyph moves:
+
+```csharp
+GlyphPiece? over = null;
+Copy.PointerMoved += (_, e) =>
+{
+    var glyph = Copy.GlyphAt(e.GetPosition(Copy));
+    if (glyph == over) return;
+    over = glyph;
+    if (glyph != null) Presto.Animate(glyph, b => b.Y(k => k.To(-10, duration: 120).To(0, duration: 500, ease: Eases.OutBack())));
+};
+```
+
+**GlyphText or `SplitText`?** Glyphs are not controls: they take no style classes, bindings, input or other properties,
+and have no outlines, warps, blur or clip of their own. For any of those, split a `TextBlock`. For a long text that only
+has to move, fade or change color, `GlyphText` costs far less. It has no inlines, text decorations, background or
+trimming, and does not clip glyphs that leave its bounds. With `Y` and `Opacity` animating on every character
+of 2,303 (1,824 without the spaces; Inter 20 px, Release build on headless Skia, Windows):
+
+| | `GlyphText` | `TextBlock` with `SplitText` |
+|---|---:|---:|
+| Build and layout | 4.4 ms | 24 ms |
+| Memory held | 7.1 MB | 13.0 MB |
+| UI thread per frame | 0.24 ms | 3.1 ms |
+| Whole frame, drawing included | 4.1 ms | 7.7 ms |
+| Garbage per frame | 0.36 MB | 1.54 MB |
+
+**Text reveals** work on it as on a `TextBlock`: `presto:Presence.Reveal="{presto:CharCascade}"`, or
+`TextReveal.Pieces` with any builder. `LineWipe` and `WordBlur` need a clip and a blur, so they throw as arrivals and
+held exits, as does `TextReveal.Mask` on `Words` or `Chars`. A `GlyphText` leaving the tree can use all of them, as it
+exits through snapshots.
+
+**On the render thread** pieces play with the same [choice of thread](#choosing-the-thread) as controls, every member
+included, and keep moving while the UI thread is blocked. Text reveals follow `PrestoAvalonia.Thread`:
+
+```csharp
+Copy.AddEffect(text => PrestoAvalonia.Animate(text.Glyphs, b => b
+    .Y(-6).Duration(600).Ease(Eases.InOutSine).Delay(Presto.Stagger(12)).Loop().Alternate(),
+    AnimationThread.PreferCompositor));
+```
+
+While it plays, the UI thread's work does not grow with the number of glyphs. Starting it does cost something per glyph.
+Glyphs that differ only in their delay share one compiled animation, so a staggered `X`, `Y` and `Opacity` under
+`OutBack` started on those 1,824 glyphs in 1.4 ms and 2.6 MB. A function value that gives each glyph a different end,
+such as `.Y(Presto.Stagger(2))` or a random one, compiles an animation per glyph: 76 ms and 72 MB for the same three
+members, 6 ms and 17 MB for a linear `Y` and `Opacity`. On a long text, stagger the delay, or play such an effect on the
+UI thread. On the render thread a staggered loop repeats glyph by glyph, where on the UI thread it repeats as a whole.
 
 ### Marquee
 
@@ -934,7 +1014,8 @@ spin.Revert();
 ```
 
 It is a reduced model, not a second `Animate`. It animates `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY`,
-`Opacity` and brush properties, and throws for anything else; the animation is compiled up front into composition key
+`Opacity` and brush properties of a control, and every member of a [`GlyphText`](#glyphtext)'s pieces, and throws for
+anything else; the animation is compiled up front into composition key
 frames, so there are no per-frame callbacks, no `Additive` composition and no timelines. `Pause`, `Resume`, `Play`,
 `Reverse`, `Alternate`, `Seek`, `Restart`, `Complete`, `Progress` and `Speed` are there, but a composition key frame
 animation has none of them of its own: each one stops what is running and starts a freshly compiled animation from
@@ -976,8 +1057,9 @@ bool fits = PrestoAvalonia.CanAnimateOnCompositor(builder, out var reason);   //
 ```
 
 An animation fits when every property is one of `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY` and `Opacity`, or a
-brush property other than `OpacityMask` whose brushes the brush codec decodes, and it sets none of `Keyframes`, `FrameRate`, `PlaybackEase`, `Composition`, `Modifier`, `Id`, `Priority`,
-`OnBeforeUpdate`, `OnUpdate`, `OnLoop`, `OnPause` or `OnRender`. `CanAnimateOnCompositor` answers without running
+brush property other than `OpacityMask` whose brushes the brush codec decodes (any member, on the pieces of a
+[`GlyphText`](#glyphtext)), and it sets none of `Keyframes`, `FrameRate`, `PlaybackEase`, `Composition`, `Modifier`,
+`Id`, `Priority`, `OnBeforeUpdate`, `OnUpdate`, `OnLoop`, `OnPause` or `OnRender`. `CanAnimateOnCompositor` answers without running
 anything and names the first property or setting that fails. [Page transitions](#page-transitions) and a `LottieView`'s [`Playback`](#lottie) default to `PreferCompositor`.
 
 From XAML, `PrestoAvalonia.Thread` picks the thread for the `Animate` triggers (`OnAttached`, `OnTapped`, `OnChanged`,
@@ -994,8 +1076,9 @@ it when they are set and when the element attaches:
 The pulse keeps moving, and rows keep arriving and leaving, while the UI thread loads content. The default is `UIThread`. Before
 setting it on a whole window, know that on the render thread a control's `Opacity` and transform read their resting
 values while the animation runs, and that a start with an overshooting ease or `X` and `Y` together costs several times a
-UI-thread one. Text reveals and exits and `Popover` closes stay on the UI thread. What `PreferCompositor` cannot carry plays
-on the UI thread; a Debug build of the bridge logs why to Avalonia's `Animations` log area, once per builder.
+UI-thread one. The text reveals and exits of a `TextBlock` and `Popover` closes stay on the UI thread, while those of a
+[`GlyphText`](#glyphtext) follow the property, except for the snapshots a leaving one exits through. What
+`PreferCompositor` cannot carry plays on the UI thread; a Debug build of the bridge logs why to Avalonia's `Animations` log area, once per builder.
 
 An element's `Motion` states share one thread. If one of them needs something the compositor cannot carry, such as the
 shadow in `Recipes.Lift`, a keyframed brush (`Recipes.Recolor`), or `X` in one state and `Y` in another, they all stay on the
@@ -1790,8 +1873,8 @@ layout as `PrestoAvalonia.Stagger` does. A value with a comma needs quotes. Any 
 <Border presto:Presence.Exit="{presto:Scale From=.8, Stagger=25, StaggerFrom=Last, Grid='7,5'}" />
 ```
 
-Set on a `TextBlock`, the text reveal extensions also set the `TextReveal.Pieces` (and for `LineMask`, `Mask`) their
-recipe needs, unless the block sets them itself. From a style `Setter` they cannot reach the block, so set
+Set on a `TextBlock` or a [`GlyphText`](#glyphtext), the text reveal extensions also set the `TextReveal.Pieces` (and
+for `LineMask`, `Mask`) their recipe needs, unless the text sets them itself. From a style `Setter` they cannot reach the text, so set
 `TextReveal.Pieces` there too.
 
 #### Page transitions
@@ -2212,8 +2295,8 @@ A handful of places where the JS shape does not survive the type system:
 ## Trimming and NativeAOT
 
 The four packages are marked `IsTrimmable` and `IsAotCompatible` and build with no trim or AOT warnings. Avalonia
-controls, `AvaloniaProperty` keys, dictionaries and the library's own objects (timers, draggables, the compositor
-mirror) never go through reflection, so they need nothing.
+controls, `AvaloniaProperty` keys, dictionaries and the library's own objects (timers, draggables, the pieces of a
+`GlyphText`, the compositor mirror) never go through reflection, so they need nothing.
 
 A plain object animated by member name does: its members are found by reflection, and in a trimmed or NativeAOT app
 they may have been removed even when the app uses them. Register the type once, before its first animation:

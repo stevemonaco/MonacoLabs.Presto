@@ -143,7 +143,7 @@ The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each ex
 
 - **BRIDGE-MARKUP-019** — `{presto:LineRise}`, `{presto:LineMask}`, `{presto:LineWipe}`, `{presto:WordFade}`, `{presto:WordBlur}` and `{presto:CharCascade}` shall provide the same-named recipe, or its `Out` form as an exit, passing `Duration`, `Delay`, `Ease`, `LineStep` and `PieceStep`.
   - Tests: `RecipeMarkupTests.TextRevealExtensionsProvideTheirRecipe`, `RecipeMarkupTests.TextRevealsAreTheirExitFormOnExitAndTheirEntranceOnEnter`
-- **BRIDGE-MARKUP-020** — When set on a `TextBlock`, a text reveal extension shall set `TextReveal.Pieces` to its recipe's pieces (`Lines`, `Words` or `Chars`), and `{presto:LineMask}` also `TextReveal.Mask`, unless the block already sets them.
+- **BRIDGE-MARKUP-020** — When set on a `TextBlock` or `GlyphText`, a text reveal extension shall set `TextReveal.Pieces` to its recipe's pieces (`Lines`, `Words` or `Chars`), and `{presto:LineMask}` also `TextReveal.Mask`, unless the text already sets them.
   - Tests: `RecipeMarkupTests.TextRevealExtensionsConfigureTheBlockUnlessAlreadySet`
 
 ### Page extensions

@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using MonacoLabs.Presto.Controls;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -31,11 +32,14 @@ public sealed class SnapshotScalingTests : BridgeTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData(TextPieces.None)]
-    [InlineData(TextPieces.Chars)]
-    public void AnExitGhostDrawsWhereAndAsLargeAsTheElementDid(TextPieces pieces)
+    [InlineData(TextPieces.None, false)]
+    [InlineData(TextPieces.Chars, false)]
+    [InlineData(TextPieces.Chars, true)]
+    public void AnExitGhostDrawsWhereAndAsLargeAsTheElementDid(TextPieces pieces, bool glyphs)
     {
-        var block = new TextBlock { Text = "layouts", FontSize = 40, Foreground = Brushes.Black, [TextReveal.PiecesProperty] = pieces };
+        Control block = glyphs
+            ? new GlyphText { Text = "layouts", FontSize = 40, Foreground = Brushes.Black, [TextReveal.PiecesProperty] = pieces }
+            : new TextBlock { Text = "layouts", FontSize = 40, Foreground = Brushes.Black, [TextReveal.PiecesProperty] = pieces };
         Presence.SetExit(block, Presto.Build().Opacity(to: 0).Duration(100000).Ease("linear"));
         var window = ShowScaled(new StackPanel { Children = { block } });
         var live = Ink(window);

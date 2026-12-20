@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Rendering.Composition;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -271,13 +272,19 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     private static Rect? Extent(Visual visual, Func<Color, bool> matches)
     {
         var (pixels, stride) = Read(visual);
+        return Extent(pixels, stride, matches);
+    }
+
+    /// <summary>The box the matching pixels fill, or null when there are none.</summary>
+    protected static Rect? Extent(byte[] pixels, int stride, Func<Color, bool> matches)
+    {
         double left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
         for (var y = 0; y < pixels.Length / stride; y++)
         {
             for (var x = 0; x * 4 + 3 < stride; x++)
             {
                 var i = (y * stride) + (x * 4);
-                if (!matches(Color.FromRgb(pixels[i], pixels[i + 1], pixels[i + 2]))) continue;
+                if (!matches(Color.FromArgb(pixels[i + 3], pixels[i], pixels[i + 1], pixels[i + 2]))) continue;
                 left = Math.Min(left, x);
                 top = Math.Min(top, y);
                 right = Math.Max(right, x + 1);
@@ -508,7 +515,12 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     {
         var window = TopLevel.GetTopLevel(visual)!;
         using var frame = window.GetLastRenderedFrame() ?? throw new InvalidOperationException("The window has not rendered yet.");
-        using var locked = frame.Lock();
+        return PixelsOf(frame);
+    }
+
+    protected static (byte[] Pixels, int Stride) PixelsOf(WriteableBitmap bitmap)
+    {
+        using var locked = bitmap.Lock();
         var pixels = new byte[locked.RowBytes * locked.Size.Height];
         Marshal.Copy(locked.Address, pixels, 0, pixels.Length);
         return (pixels, locked.RowBytes);

@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Threading;
+using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Events;
 using MonacoLabs.Presto.Text;
 
@@ -31,9 +33,17 @@ public sealed class ScopePruningTests : BridgeTestBase
         return block;
     }
 
-    private void Swap(Scope scope, Decorator slot, int i, AnimationThread thread)
+    private static GlyphText GlyphHeadline(int i, AnimationThread thread)
     {
-        scope.Execute(_ => { slot.Child = Headline(i, thread); });
+        var text = new GlyphText { Text = $"word {i}", FontSize = 20, [TextReveal.PiecesProperty] = TextPieces.Chars, [PrestoAvalonia.ThreadProperty] = thread };
+        Presence.SetArrive(text, RiseIn);
+        Presence.SetExit(text, DropOut);
+        return text;
+    }
+
+    private void Swap(Scope scope, Decorator slot, Func<Control> headline)
+    {
+        scope.Execute(_ => { slot.Child = headline(); });
         Dispatcher.UIThread.RunJobs();
         Frames.Advance(400, 16);
     }
@@ -58,7 +68,8 @@ public sealed class ScopePruningTests : BridgeTestBase
         var boxes = Enumerable.Range(0, 5).Select(_ => Box()).ToArray();
         var content = new Border { Height = 600 };
         var scroller = new ScrollViewer { Content = content };
-        var panel = new StackPanel { Children = { scroller } };
+        var text = new GlyphText { Text = "abc" };
+        var panel = new StackPanel { Children = { text, scroller } };
         panel.Children.AddRange(boxes);
         Show(panel);
         var scope = new Scope();
@@ -73,6 +84,7 @@ public sealed class ScopePruningTests : BridgeTestBase
                 boxes[2].AnimateLayout(100, Eases.None),
                 PrestoAvalonia.AnimateContentSize(panel, 100),
                 boxes[3].AnimateOnCompositor(new() { ["Opacity"] = 0, Duration = 100 }),
+                PrestoAvalonia.AnimateOnCompositor(text.Glyphs, new CompositorAnimationParams { ["Y"] = 20, ["Opacity"] = 0, Duration = 100 }),
             };
         });
         Frames.Advance(50, 16);
@@ -93,7 +105,7 @@ public sealed class ScopePruningTests : BridgeTestBase
         var window = Show(slot);
         var scope = new Scope();
 
-        for (var i = 0; i < Swaps; i++) Swap(scope, slot, i, thread);
+        for (var i = 0; i < Swaps; i++) Swap(scope, slot, () => Headline(i, thread));
         Assert.InRange(scope.RevertibleCount, 0, 63);
 
         scope.Execute(_ => { slot.Child = Headline(Swaps, thread); });
@@ -110,6 +122,35 @@ public sealed class ScopePruningTests : BridgeTestBase
         Assert.False(arriving.Inlines is { Count: > 0 });
         Assert.Null(FadeOf(arriving));
         Assert.Equal($"word {Swaps}", arriving.Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void GlyphTextSwapsInsideAScopeStayBounded(AnimationThread thread)
+    {
+        var slot = new Border();
+        var window = Show(slot);
+        var scope = new Scope();
+
+        for (var i = 0; i < Swaps; i++) Swap(scope, slot, () => GlyphHeadline(i, thread));
+        Assert.InRange(scope.RevertibleCount, 0, 63);
+
+        scope.Execute(_ => { slot.Child = GlyphHeadline(Swaps, thread); });
+        Dispatcher.UIThread.RunJobs();
+        Frames.Advance(50, 16);
+        var arriving = (GlyphText)slot.Child!;
+        Assert.Equal(thread != AnimationThread.UIThread, arriving.Glyphs[0].HolderOf(CompositorTrackKind.Opacity) is not null);
+
+        scope.Revert();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(GhostImages(window));
+        Assert.All(arriving.Glyphs, glyph =>
+        {
+            Assert.Null(glyph.HolderOf(CompositorTrackKind.Opacity));
+            Assert.Equal(1d, Presto.Get(glyph, "Opacity"));
+        });
     }
 
     [AvaloniaTheory]
@@ -147,7 +188,7 @@ public sealed class ScopePruningTests : BridgeTestBase
         for (int i = 4, before = 0; i < 100 && scope.RevertibleCount >= before; i++)
         {
             before = scope.RevertibleCount;
-            Swap(scope, slot, i, thread);
+            Swap(scope, slot, () => Headline(i, thread));
         }
         return references;
     }

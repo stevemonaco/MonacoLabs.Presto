@@ -25,6 +25,8 @@ namespace MonacoLabs.Presto.Tests;
 /// </summary>
 public sealed class BridgeAllocationTests : CompositorTestBase
 {
+    private static readonly string LongText = string.Join(' ', Enumerable.Repeat("The quick brown fox jumps over a very lazy dog.", 48));
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -377,6 +379,127 @@ public sealed class BridgeAllocationTests : CompositorTestBase
 
         // measured 64: recoloring the brush the codec reuses; pushing that same brush again costs nothing.
         Assert.True(bytes <= 96, $"{bytes:0.##} bytes per tick");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(new[] { "X", "Y", "Scale", "Rotate", "RotateY", "Opacity" }, 180)]
+    [InlineData(new[] { "SkewX", "SkewY" }, 180)]
+    [InlineData(new[] { "Foreground" }, 320)]
+    public void AnAnimatedGlyphTicksWithinBudget(string[] members, int budget)
+    {
+        const int count = 400, frames = 50;
+        GlyphText text = new() { Text = new string('a', count), TextWrapping = TextWrapping.Wrap };
+        ShowWhite(text);
+        var parameters = new AnimationParams { Duration = 400, Loop = true, Alternate = true };
+        foreach (var member in members) parameters.Properties[member] = member == "Foreground" ? "#ff0000" : .5;
+        Presto.Animate(text.Glyphs, parameters);
+        Run(frames);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Run(frames);
+        var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / (double)(frames * count);
+
+        // measured 166, 163 and 296: about 160 is Avalonia redrawing a custom visual, and the rest a color's, recoloring the codec's brush and copying it.
+        Assert.True(bytes <= budget, $"{bytes:0.##} bytes per glyph per frame");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, 8, 8, .42)]
+    [InlineData(true, 23, 15, 1.75)]
+    public void ALongTextStaysWithinBudget(bool split, double buildBudget, double heldBudget, double frameBudget)
+    {
+        var stage = new StackPanel();
+        var window = new Window { Content = stage, Background = Brushes.White, Width = 800, Height = 900 };
+        window.Show();
+        Build();
+        stage.Children.Clear();
+        FlushAndCollect(window);
+
+        var held = GC.GetTotalMemory(true);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var glyphs = Build();
+        var built = (GC.GetAllocatedBytesForCurrentThread() - before) / 1e6;
+        FlushAndCollect(window);
+        var kept = (GC.GetTotalMemory(true) - held) / 1e6;
+
+        Presto.Animate(glyphs, new() { ["Y"] = 20, ["Opacity"] = .5, Duration = 400, Loop = true, Alternate = true });
+        Run(50);
+        before = GC.GetAllocatedBytesForCurrentThread();
+        Run(50);
+        var frame = (GC.GetAllocatedBytesForCurrentThread() - before) / 50e6;
+
+        Assert.Equal(1824, glyphs.Count);
+        // measured 7.3, 7.1 and 0.36 MB on a GlyphText, and 20.7, 13.7 and 1.54 MB on a split TextBlock.
+        Assert.True(built <= buildBudget, $"{built:0.##} MB to build");
+        Assert.True(kept <= heldBudget, $"{kept:0.##} MB kept");
+        Assert.True(frame <= frameBudget, $"{frame:0.###} MB per frame");
+
+        IReadOnlyList<object> Build()
+        {
+            if (!split)
+            {
+                var text = new GlyphText { Text = LongText, FontFamily = Inter, FontSize = 20, TextWrapping = TextWrapping.Wrap };
+                stage.Children.Add(text);
+                stage.UpdateLayout();
+                return text.Glyphs;
+            }
+            var block = new TextBlock { Text = LongText, FontFamily = Inter, FontSize = 20, TextWrapping = TextWrapping.Wrap };
+            stage.Children.Add(block);
+            stage.UpdateLayout();
+            var splitter = PrestoAvalonia.SplitText(block, new() { Words = null, Chars = new() });
+            stage.UpdateLayout();
+            return splitter.Chars;
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Y Opacity", "linear", 1600)]
+    [InlineData("X Y Opacity", "outBack", 1800)]
+    [InlineData("SkewX Foreground", "linear", 800)]
+    public void AWaveOnTheRenderThreadStaysWithinBudget(string members, string ease, int budget)
+    {
+        GlyphText text = new() { Text = LongText, TextWrapping = TextWrapping.Wrap };
+        ShowWhite(text);
+        var count = text.Glyphs.Count;
+        Start(out _).Revert();
+
+        Start(out var bytes);
+        Run(2);
+        var ticked = BytesPerTick();
+
+        // measured 1370, 1460 and 655 (about 1 µs), most of it Avalonia's copy of the animation.
+        Assert.True(bytes <= budget, $"{bytes} bytes per glyph to start");
+        Assert.True(ticked <= 8, $"{ticked} bytes per tick of {count} glyphs");
+
+        ThreadedAnimation Start(out long perPiece)
+        {
+            var parameters = new AnimationParams { Duration = 4000, Ease = ease, Delay = Presto.Stagger(1) };
+            foreach (var member in members.Split(' '))
+                parameters.Properties[member] = member == "Foreground" ? "#ff0000" : member == "Opacity" ? 0 : 20;
+            var start = GC.GetAllocatedBytesForCurrentThread();
+            var animation = PrestoAvalonia.Animate(text.Glyphs, parameters, AnimationThread.PreferCompositor);
+            perPiece = (GC.GetAllocatedBytesForCurrentThread() - start) / count;
+            return animation;
+        }
+    }
+
+    [AvaloniaFact]
+    public void GlyphsTakenAlongToTheUIThreadTickWithoutAllocating()
+    {
+        const int count = 400;
+        GlyphText text = new() { Text = new string('a', count), TextWrapping = TextWrapping.Wrap };
+        ShowWhite(text);
+        var wave = new AnimationParams { ["Y"] = 20, ["Rotate"] = 20, ["Opacity"] = .5, Duration = 4000, Delay = Presto.Stagger(1), Ease = "outBack" };
+        PrestoAvalonia.Animate(text.Glyphs, wave, AnimationThread.Compositor);
+        Run(2);
+        Presto.Set(text.Glyphs, new() { ["X"] = 5 });
+        Run(2);
+
+        var y = text.Glyphs[0].Visual!.Translation.Y;
+        var ticked = BytesPerTick();
+
+        Assert.NotEqual(y, text.Glyphs[0].Visual!.Translation.Y);
+        Assert.True(ticked <= count, $"{ticked} bytes per tick of {count} glyphs");
     }
 
     [AvaloniaFact]

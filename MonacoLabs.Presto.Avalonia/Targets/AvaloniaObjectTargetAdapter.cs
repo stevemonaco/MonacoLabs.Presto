@@ -56,6 +56,7 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
     /// <exception cref="ArgumentException"><paramref name="target"/>'s type has no Avalonia property registered under <paramref name="property"/>.</exception>
     public IPropertyAccessor? Resolve(object target, string property)
     {
+        if (target is GlyphPiece piece) AvaloniaFrameSource.Seed(piece.Owner);
         if (target is not AvaloniaObject) return null;
 
         if (target is Visual visual)
@@ -110,6 +111,14 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
     {
         for (var i = 0; i < targets.Count; i++)
         {
+            if (targets[i] is GlyphPiece piece)
+            {
+                if (property == null)
+                {
+                    foreach (var slot in GlyphPiece.Slots) piece.Stop(slot);
+                }
+                else if (CompositorProperty.KindOf(property) is { } kind) piece.Stop(GlyphPiece.SlotOf(kind), TransformShorthands.Parse(property));
+            }
             if (targets[i] is not Visual visual) continue;
             // A brush property resolves per target, since Background is a different property on a Border than on a Panel.
             if (property == null) CompositorRegistry.Release(visual, null);
@@ -150,19 +159,12 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
 
     private sealed class TransformAccessor(TransformShorthand shorthand) : IPropertyAccessor
     {
-        private readonly bool _isAngle = TransformShorthands.IsAngle(shorthand);
-
         public IValueCodec? Codec => null;
 
-        public object? GetValue(object target)
-        {
-            var value = RenderTransformComposer.Get((Visual)target, shorthand);
-            // Read back with the unit so a "1turn" end value converts instead of being taken as 360 turns.
-            return _isAngle ? JsNumber.Format(value) + "deg" : value;
-        }
+        public object? GetValue(object target) => TransformShorthands.ToTweenValue(shorthand, RenderTransformComposer.Get((Visual)target, shorthand));
 
         public void SetValue(object target, double number, Tween tween) =>
-            RenderTransformComposer.Set((Visual)target, shorthand, _isAngle ? TransformShorthands.ToDegrees(number, tween._unit) : number, tween.Parent);
+            RenderTransformComposer.Set((Visual)target, shorthand, TransformShorthands.FromTween(shorthand, number, tween), tween.Parent);
 
         public void Revert(object target, object? originalValue) => RenderTransformComposer.Revert((Visual)target, shorthand);
     }

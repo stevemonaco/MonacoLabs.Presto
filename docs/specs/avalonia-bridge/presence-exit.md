@@ -32,6 +32,7 @@ tests:
   - ItemTransferTests
   - PresenceExitOnHideTests
   - PopoverContentExitTests
+  - GlyphRevealThreadTests
 upstream: []
 depends:
   - BRIDGE-PRESENCE
@@ -119,8 +120,8 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 
 ### The thread of a ghost's exit
 
-- **BRIDGE-PRESENCE-EXIT-050** — A ghost's exit shall play on the thread `PrestoAvalonia.Thread` (BRIDGE-THREAD-073) asks for on the leaving element, read as it was drawn, so a value it inherited or a style gave it still counts. Under `PreferCompositor` an exit the compositor cannot carry shall fall back with the BRIDGE-PRESENCE-065 note, naming the element's type. A split block's piece ghosts (BRIDGE-PRESENCE-EXIT-024) shall play on the UI thread whatever the thread, which is no fallback.
-  - Tests: `PresenceThreadTests.AGhostPlaysOnTheThreadItsElementAskedForAsItLeft`, `PresenceTests.TheExitPlaysOnTheGhost`, `PresenceThreadTests.AnExitTheCompositorCannotCarryFallsBackAndIsNotedForItsElement`, `PresenceThreadTests.ASplitBlocksPieceGhostsStayOnTheUIThreadAndItsWholeGhostDoesNot`
+- **BRIDGE-PRESENCE-EXIT-050** — A ghost's exit shall play on the thread `PrestoAvalonia.Thread` (BRIDGE-THREAD-073) asks for on the leaving element, read as it was drawn, so a value it inherited or a style gave it still counts. Under `PreferCompositor` an exit the compositor cannot carry shall fall back with the BRIDGE-PRESENCE-065 note, naming the element's type. The piece ghosts (BRIDGE-PRESENCE-EXIT-024) of a split block or a `GlyphText` shall play on the UI thread whatever the thread, which is no fallback.
+  - Tests: `PresenceThreadTests.AGhostPlaysOnTheThreadItsElementAskedForAsItLeft`, `PresenceTests.TheExitPlaysOnTheGhost`, `PresenceThreadTests.AnExitTheCompositorCannotCarryFallsBackAndIsNotedForItsElement`, `PresenceThreadTests.ASplitBlocksPieceGhostsStayOnTheUIThreadAndItsWholeGhostDoesNot`, `GlyphRevealThreadTests.PieceGhostsStayOnTheUIThread`
 - **BRIDGE-PRESENCE-EXIT-051** — When a ghost has left the visual tree by the time its exit starts (its window closed or its overlay was cleared in the same turn), the exit shall play on the UI thread, so it still ends.
   - Tests: `PresenceTests.ClosingTheWindowMidExitOrBeforeItStartsStillDismissesTheGhost`, `PresenceTests.ExitGhostDisposesBitmapWhenOverlayIsClearedBeforeDismiss`
 - **BRIDGE-PRESENCE-EXIT-052** — A ghost of an element with a render transform shall draw the same mid-exit on either thread: the element's transform first, then the exit's scale, rotation and translation, about the same origin.
@@ -134,7 +135,7 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
   - Tests: `PresenceExitBatchTests.AGhostStandsInTheOverlayUntilTheJobStartsItsExitBeforeAnyLayoutPass`
 - **BRIDGE-PRESENCE-EXIT-040** — Each member's exit shall resolve function values and `Presto.Stagger` with its index in the batch ordered by ghost position (top to bottom, then in the attachment point's `FlowDirection`, ties in departure order) and the batch's ghosts as its targets.
   - Tests: `PresenceExitBatchTests.ClearingAListBottomUpStaggersTheGhostsTopRowFirst`, `PresenceExitBatchTests.AStaggerFromLastDelaysTheTopGhostMost`, `PresenceExitBatchTests.AGridStaggerOverAClearedUniformGridDelaysByCellDistance`, `PresenceExitBatchTests.ASingleRemovalPlaysAtIndexZeroOfOne`
-- **BRIDGE-PRESENCE-EXIT-055** — When a member's stagger measures positions (an auto grid, `StaggerFrom.Target` or `StaggerFrom.Point`), it shall measure where the batch's ghosts stand, in the top level's coordinates (BRIDGE-HELPERS-017), again for each batch, a split `TextBlock`'s piece ghosts (BRIDGE-PRESENCE-EXIT-045) included.
+- **BRIDGE-PRESENCE-EXIT-055** — When a member's stagger measures positions (an auto grid, `StaggerFrom.Target` or `StaggerFrom.Point`), it shall measure where the batch's ghosts stand, in the top level's coordinates (BRIDGE-HELPERS-017), again for each batch, the piece ghosts of a text (BRIDGE-PRESENCE-EXIT-045) included.
   - Tests: `PresenceExitBatchTests.AnAutoGridMeasuresWhereTheGhostsStandForEachBatch`, `PresenceExitBatchTests.GhostsScatterFromAnElementThatStays`, `PresenceTextExitTests.AStaggerThatMeasuresPositionsStartsThePiecesByWhereTheirGhostsStand`
 - **BRIDGE-PRESENCE-EXIT-056** — When the origin of a member's stagger is an element that leaves in the same batch, or is inside one, it shall be where that element's ghost stands.
   - Tests: `PresenceExitBatchTests.GhostsScatterFromTheGhostOfAnElementThatLeavesWithThem`
@@ -146,7 +147,7 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
   - Tests: `PresenceExitBatchTests.ASingleRemovalPlaysAtIndexZeroOfOne`, `PresenceExitBatchTests.AnElementRemovedAndInsertedAgainInOneJobLeavesNoGhostAndTheOthersKeepTheirIndices`
 - **BRIDGE-PRESENCE-EXIT-044** — Under `ReduceAll`, a departure whose exit `ReduceAll` makes instant (not a `WhenReduced` form) shall start at the departure, outside any batch.
   - Tests: `PresenceExitBatchTests.UnderReduceAllAClearLeavesNoGhostInTheSameCall`, `PresenceTextExitTests.ReduceAllLeavesNoGhost`
-- **BRIDGE-PRESENCE-EXIT-045** — A split `TextBlock`'s piece ghosts shall be their own batch (BRIDGE-PRESENCE-EXIT-024), started at the departure, and `AnimateExit` and hides shall start at once and join no batch.
+- **BRIDGE-PRESENCE-EXIT-045** — The piece ghosts of a `TextBlock` or `GlyphText` shall be their own batch (BRIDGE-PRESENCE-EXIT-024), started at the departure, and `AnimateExit` and hides shall start at once and join no batch.
   - Tests: `PresenceTextExitTests.AnIndexStaggerStartsTheGhostsInReadingOrder`, `PresenceTests.AnimateExitGhostsAnAttachedControlThatIsThenRemoved`, `PresenceVisibilityTests.GhostModeClosesTheSlotAtOnceWhileAGhostExits`
 
 - **BRIDGE-PRESENCE-EXIT-054** — An exit batch's members on the compositor shall share compiled tracks when their values and timing agree (BRIDGE-THREAD-079).
@@ -154,17 +155,17 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 
 ### Text ghosts
 
-- **BRIDGE-PRESENCE-EXIT-024** — When the leaving element is a `TextBlock` whose `TextReveal.Pieces` is not `None` and the exit is not a reduced form, it shall leave as one ghost per piece, each standing in its piece's slot under one shared host, the ghosts being the exit's targets in reading order.
-  - Tests: `PresenceTextExitTests.EachGhostStandsInItsPiecesSlot`, `PresenceTextExitTests.AnIndexStaggerStartsTheGhostsInReadingOrder`, `PresenceTextExitTests.TextExitRecipesAnimateEveryGhostToItsEndAndDismissTheHost`
-- **BRIDGE-PRESENCE-EXIT-025** — Piece ghosts shall carry their line index, index in line and the block's line height, so `StaggerByLine` and `LineHeightOf` work on them.
+- **BRIDGE-PRESENCE-EXIT-024** — When the leaving element is a `TextBlock` or `GlyphText` whose `TextReveal.Pieces` is not `None` and the exit is not a reduced form, it shall leave as one ghost per piece, each standing in its piece's slot under one shared host, the ghosts being the exit's targets in reading order.
+  - Tests: `PresenceTextExitTests.EachGhostStandsInItsPiecesSlot`, `PresenceTextExitTests.AnIndexStaggerStartsTheGhostsInReadingOrder`, `PresenceTextExitTests.TextExitRecipesAnimateEveryGhostToItsEndAndDismissTheHost`, `GlyphRevealTests.ALeavingTextHasOneGhostPerPieceInItsSlotKnowingItsLine`, `GlyphRevealTests.AnExitAnimatesEveryGhostToItsEndAndDismissesTheHost`
+- **BRIDGE-PRESENCE-EXIT-025** — Piece ghosts shall carry their line index, index in line and the text's line height, so `StaggerByLine` and `LineHeightOf` work on them.
   - Tests: `PresenceTextExitTests.StaggerByLineStartsEveryGhostOfALineAfterEveryGhostOfTheLineBefore`, `PresenceTextExitTests.LineHeightOfAGhostIsTheBlocksLineHeight`, `PresenceTextExitTests.CharCascadeOutStartsEachLinesGhostsAfterTheLineBefore`
-- **BRIDGE-PRESENCE-EXIT-026** — With more than 256 pieces (`PieceGhosts.Max`) at the asked level, the split shall coarsen chars → words → lines, then fall back to one whole-element ghost.
+- **BRIDGE-PRESENCE-EXIT-026** — With more than 256 pieces (`PieceGhosts.Max`) at the asked level, the ghosts shall coarsen chars → words → lines, then fall back to one whole-element ghost.
   - Tests: `PresenceTextExitTests.OverTheCapGhostsCoarsenFromCharsToWordsToLinesToOneWholeGhost`
-- **BRIDGE-PRESENCE-EXIT-027** — A masked block (`TextReveal.Mask`) shall clip each piece ghost to its piece's box.
+- **BRIDGE-PRESENCE-EXIT-027** — A masked text (`TextReveal.Mask`) shall clip each piece ghost to its piece's box.
   - Tests: `PresenceTextExitTests.AMaskedLineGhostIsClippedToItsLineBox`
-- **BRIDGE-PRESENCE-EXIT-028** — A block still split by an in-flight arrival shall be ghosted from its live pieces as drawn; otherwise it shall be split for the snapshot and the split reverted before the call returns.
-  - Tests: `PresenceTextExitTests.LeavingMidRevealGhostsTheLivePiecesAsDrawn`
-- **BRIDGE-PRESENCE-EXIT-029** — A reduced exit on split text shall play on one whole-element ghost.
+- **BRIDGE-PRESENCE-EXIT-028** — A block still split by an in-flight arrival shall be ghosted from its live pieces as drawn; otherwise it shall be split for the snapshot and the split reverted before the call returns. A `GlyphText` shall be ghosted from its own pieces as drawn.
+  - Tests: `PresenceTextExitTests.LeavingMidRevealGhostsTheLivePiecesAsDrawn`, `GlyphRevealTests.LeavingMidRevealGhostsThePiecesWhereTheyAreDrawn`
+- **BRIDGE-PRESENCE-EXIT-029** — A reduced exit on such a text shall play on one whole-element ghost.
   - Tests: `PresenceTextExitTests.ReducedTextExitRecipesFadeOneWholeGhostOverShort`
 
 ### AnimateExit
@@ -249,7 +250,7 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 - **One end callback ends an exit.** `Timer` and `CompositorAnimation` run one internal callback once, whether the animation completes, is canceled, is reverted or loses its last tween or track, after the builder's own `OnComplete` and `OnPause`; ghosts, held hides and `PrestoPageTransition` end through it. Attached to an animation that has already ended, as an instant one has, it runs at once. On the compositor it also runs after `Then` has resolved, since a revert winds the mirror back. Reason: each site wrapped `OnComplete` and `OnPause` and checked `Canceled` by hand, a muted completion fired neither, and the compositor has no pause callback to wrap. Rejected: an `OnPause` on `CompositorAnimationParams`, a public surface for an internal need.
 - **The thread is read while the element is styled for its snapshot.** Reason: at the visual detach a removed element has already lost its inherited values and style setters, so a plain read would see the default; the snapshot lends them back (BRIDGE-PRESENCE-EXIT-014).
 - **Ghosts animate one by one.** Each ghost's compositor exit is an animation of its own, created with its batch index and the batch's ghosts as targets. Reason: each ghost is dismissed when its own exit ends, and an element attaching again cancels only its own. Rejected: one compositor animation over the whole batch, which holds every ghost until the last ends.
-- **Text exits stay on the UI thread**, as text arrivals do. Reason: a split block leaves as up to 256 ghosts, and the recipes for them blur and mask. A whole-element ghost of a block follows the thread like any other.
+- **The exits of piece ghosts stay on the UI thread**, a `GlyphText`'s too, whose arrivals and held exits do not. Reason: a text leaves as up to 256 ghosts, and the recipes for them blur and mask. A whole-element ghost of a block follows the thread like any other.
 - **`Popover.Close` keeps its own thread.** A popover's ghost plays on the UI thread whatever its presenter inherits. See BRIDGE-POPOVER.
 - **The ghost's own transform and the composition transform multiply.** The ghost keeps the element's shorthand transform as its render transform on both threads. Reason: Avalonia applies a visual's render transform first and then its composition scale, rotation and translation about the same origin, the order `RenderTransformComposer` gives shorthands over a foreign transform, so nothing needs wrapping or converting.
 - **A dismissed compositor exit is canceled, not reverted, and counts as released.** Reason: a revert winds the mirror back to its start, so a handle awaited later would never complete, and restoring a ghost that is gone shows nothing.

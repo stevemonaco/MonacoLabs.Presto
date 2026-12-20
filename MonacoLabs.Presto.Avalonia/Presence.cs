@@ -833,7 +833,7 @@ public static class Presence
             PrestoAvalonia.EnsureInitialized();
             var parameters = builder.Resolve() with { HostLifetime = ThreadChoice.Own };
             using var origin = PrestoDiagnostics.Origin("Presence");
-            if (PieceTargets.Play(_control, parameters) is { } reveal) return reveal;
+            if (PieceTargets.Play(_control, builder, parameters, PrestoAvalonia.GetThread(_control), "Presence") is { } reveal) return reveal;
             var key = batchKey ?? _control.FindAncestorOfType<Panel>() ?? (Visual?)TopLevel.GetTopLevel(_control) ?? _control;
             if (!s_batches.TryGetValue(key, out var batch))
             {
@@ -952,7 +952,7 @@ public static class Presence
         /// <summary>Replays a running arrival from the builders now set, or reverts it when its moment has none left.</summary>
         public void Restart()
         {
-            if (_arrival is not (Animation { Completed: false } or CompositorAnimation { Completed: false } or PieceTargets { Animation.Completed: false })) return;
+            if (_arrival is not (Animation { Completed: false } or CompositorAnimation { Completed: false } or PieceTargets { Animation: Animation { Completed: false } or CompositorAnimation { Completed: false } })) return;
             RevertArrival();
             _arrival = ArrivalBuilder(_control, _moment) is { } builder ? Arrive(builder) : null;
         }
@@ -1311,7 +1311,7 @@ public static class Presence
             // A block still split by its reveal would split its emptied text again.
             if (_arrival is PieceTargets) RevertArrival();
             _exitEnded = ended;
-            _hide = PieceTargets.Play(_control, parameters, ended) ?? PlayHeld(exit, parameters, thread, index, targets, tracks);
+            _hide = PieceTargets.Play(_control, exit, parameters, thread, "Presence", ended) ?? PlayHeld(exit, parameters, thread, index, targets, tracks);
             WhenExitEnds();
             EndIfGone();
         }
@@ -1328,14 +1328,14 @@ public static class Presence
 
         private void WhenExitEnds()
         {
-            if (_hide is CompositorAnimation exit) exit.WhenEnded(_exitEnded!);
-            else if (HideAnimation is { } animation)
+            var animation = HideAnimation;
+            if (animation is CompositorAnimation exit) exit.WhenEnded(Ended);
+            else (animation as Animation)?.WhenEnded(Ended);
+
+            void Ended()
             {
-                // A re-split reverts the animation it replaces, which does not end the exit.
-                animation.WhenEnded(() =>
-                {
-                    if (HideAnimation == animation) _exitEnded!();
-                });
+                // New pieces revert the animation they replace, which does not end the exit.
+                if (HideAnimation == animation) _exitEnded!();
             }
         }
 
@@ -1354,20 +1354,20 @@ public static class Presence
         public void PlayBack()
         {
             // Reversed inside its delay, a timer completes and then plays on over the reverted values.
-            if (_hide is CompositorAnimation { Began: false } || HideAnimation is { Began: false })
+            if (HideAnimation is CompositorAnimation { Underway: false } or Animation { Began: false })
             {
                 _exitEnded!();
                 return;
             }
-            if (_hide is CompositorAnimation exit) exit.Reverse();
-            else HideAnimation?.Reverse();
+            if (HideAnimation is CompositorAnimation exit) exit.Reverse();
+            else (HideAnimation as Animation)?.Reverse();
             WhenExitEnds();
         }
 
         public void PlayForward()
         {
-            if (_hide is CompositorAnimation exit) exit.Play();
-            else HideAnimation?.Play();
+            if (HideAnimation is CompositorAnimation exit) exit.Play();
+            else (HideAnimation as Animation)?.Play();
             WhenExitEnds();
         }
 
@@ -1390,7 +1390,7 @@ public static class Presence
             engine.CurrentScope = scope;
         }
 
-        private Animation? HideAnimation => _hide as Animation ?? (_hide as PieceTargets)?.Animation;
+        private IRevertible? HideAnimation => _hide is PieceTargets pieces ? pieces.Animation : _hide;
 
         private void EndHide()
         {
@@ -1578,7 +1578,7 @@ public static class Presence
         /// <summary>
         /// Snapshots <paramref name="element"/> into the overlay of <paramref name="anchor"/>'s window at <paramref name="position"/>,
         /// clipped to the boxes of <paramref name="anchor"/> and its ancestors that clip, where it stands until started.
-        /// A <see cref="TextBlock"/> with <see cref="TextReveal.PiecesProperty"/> leaves as one ghost per piece, the exit's
+        /// A <see cref="TextBlock"/> or <see cref="Controls.GlyphText"/> with <see cref="TextReveal.PiecesProperty"/> leaves as one ghost per piece, the exit's
         /// targets in reading order, unless <paramref name="exit"/> is a reduced form or there are more than <see cref="PieceGhosts.Max"/>.
         /// The exit plays on <paramref name="thread"/>, or the one <paramref name="element"/> asks for when null, but always on the UI thread for pieces.
         /// </summary>
@@ -1601,8 +1601,8 @@ public static class Presence
                 {
                     depth = Parallax.GetDepth(element);
                     thread ??= PrestoAvalonia.GetThread(element);
-                    if (element is TextBlock block && TextReveal.GetPieces(block) is var pieces and not TextPieces.None && !parameters.IsReducedMotion &&
-                        PieceGhosts.Snapshot(block, pieces, top.RenderScaling) is { } pieceGhosts)
+                    if (TextReveal.PiecesOf(element) is var pieces and not TextPieces.None && !parameters.IsReducedMotion &&
+                        PieceGhosts.Snapshot(element, pieces, top.RenderScaling) is { } pieceGhosts)
                     {
                         (ghost, ghosts) = pieceGhosts;
                         split = true;
@@ -1793,13 +1793,20 @@ public static class Presence
         WriteableBitmap snapshot = null!;
         var transform = RenderTransformComposer.Untransformed(visual, () => snapshot = VisualSnapshot.Render(visual, scaling));
         if (transform is null) snapshot = VisualSnapshot.Render(visual, scaling);
+        var image = ImageOf(snapshot, scaling, transform);
+        image.RenderTransformOrigin = visual.RenderTransformOrigin;
+        return image;
+    }
+
+    /// <summary><paramref name="snapshot"/> at its own size, moved by <paramref name="transform"/> about its center.</summary>
+    internal static Image ImageOf(WriteableBitmap snapshot, double scaling, Matrix? transform)
+    {
         var size = VisualSnapshot.SizeOf(snapshot, scaling);
         return new Image
         {
             Source = snapshot,
             Width = size.Width,
             Height = size.Height,
-            RenderTransformOrigin = visual.RenderTransformOrigin,
             RenderTransform = transform is { IsIdentity: false } matrix ? new MatrixTransform(matrix) : null,
         };
     }

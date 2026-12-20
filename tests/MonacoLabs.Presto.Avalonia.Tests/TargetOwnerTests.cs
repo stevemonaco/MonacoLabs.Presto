@@ -1,5 +1,6 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Targets;
 
 namespace MonacoLabs.Presto.Tests;
@@ -27,6 +28,21 @@ public sealed class TargetOwnerTests : BridgeTestBase
 
         Assert.NotSame(original, box.Background);
         Assert.Same(box, TargetOwner.Find(box.Background!));
+    }
+
+    [AvaloniaFact]
+    public void AGlyphPieceResolvesToItsControlWhichResolvingItSeedsFramesWith()
+    {
+        var text = new GlyphText { Text = "ab" };
+        var window = Show(text);
+        AvaloniaFrameSource.Forget();
+        Presto.Set(text.Glyphs[0], new() { ["X"] = 1 });
+
+        Assert.All([text.Glyphs[1], text.Words[0], text.Lines[0]], piece => Assert.Same(text, TargetOwner.Find(piece)));
+        var source = new AvaloniaFrameSource();
+        source.Start(static () => { });
+        Assert.Same(window, source.RequestedTopLevel);
+        source.Stop();
     }
 
     [AvaloniaFact]

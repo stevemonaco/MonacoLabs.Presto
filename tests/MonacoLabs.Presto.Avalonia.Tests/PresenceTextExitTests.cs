@@ -14,9 +14,9 @@ public sealed class PresenceTextExitTests : BridgeTestBase
 {
     private static readonly AnimationBuilder Long = Presto.Build().Opacity(to: 0).Duration(2000).Ease("linear");
 
-    private static Canvas[] Hosts(Window window) => OverlayLayer.GetOverlayLayer(window)!.Children.OfType<Canvas>().ToArray();
+    internal static Canvas[] Hosts(Window window) => OverlayLayer.GetOverlayLayer(window)!.Children.OfType<Canvas>().ToArray();
 
-    private static Image[] Ghosts(Window window) => Assert.Single(Hosts(window)).GetVisualDescendants().OfType<Image>().ToArray();
+    internal static Image[] Ghosts(Window window) => Assert.Single(Hosts(window)).GetVisualDescendants().OfType<Image>().ToArray();
 
     private static SplitTextParams Split(TextPieces pieces, bool mask = false) => pieces switch
     {
@@ -32,12 +32,12 @@ public sealed class PresenceTextExitTests : BridgeTestBase
         _ => split.Chars,
     };
 
-    private static Window Leave(TextBlock block, AnimationBuilder exit, Action<Window>? before = null)
+    internal static Window Leave(Control text, AnimationBuilder exit, Action<Window>? before = null)
     {
-        Presence.SetExit(block, exit);
-        var window = TextRevealTests.Show(block);
+        Presence.SetExit(text, exit);
+        var window = TextRevealTests.Show(text);
         before?.Invoke(window);
-        ((Panel)window.Content!).Children.Remove(block);
+        ((Panel)window.Content!).Children.Remove(text);
         Dispatcher.UIThread.RunJobs();
         return window;
     }
@@ -157,7 +157,7 @@ public sealed class PresenceTextExitTests : BridgeTestBase
         return block;
     }
 
-    private static AnimationBuilder TextExit(string recipe) => recipe switch
+    internal static AnimationBuilder TextExit(string recipe) => recipe switch
     {
         nameof(Recipes.LineRiseOut) => Recipes.LineRiseOut(),
         nameof(Recipes.LineMaskOut) => Recipes.LineMaskOut(),
@@ -398,12 +398,12 @@ public sealed class PresenceTextExitTests : BridgeTestBase
         Assert.Null(block.Inlines);
     }
 
-    private static Window Hide(TextBlock block, AnimationBuilder exit, PresenceHideMode mode = PresenceHideMode.Hold)
+    internal static Window Hide(Control text, AnimationBuilder exit, PresenceHideMode mode = PresenceHideMode.Hold)
     {
-        Presence.SetExit(block, exit);
-        Presence.SetHideMode(block, mode);
-        var window = TextRevealTests.Show(block);
-        block.IsVisible = false;
+        Presence.SetExit(text, exit);
+        Presence.SetHideMode(text, mode);
+        var window = TextRevealTests.Show(text);
+        text.IsVisible = false;
         return window;
     }
 

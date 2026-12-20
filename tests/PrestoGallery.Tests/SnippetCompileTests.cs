@@ -103,6 +103,15 @@ public sealed class SnippetCompileTests
         $"{{\n{Snippets.SpringChain}\n}}\n{{\n{Snippets.SpringChainMove}\n}}\n{{\n{Snippets.SpringChainSwap}\n}}");
 
     [AvaloniaFact]
+    public void GlyphTextPrintsCompilingMotionsAndCalls() => AssertCompiles(
+        $"""
+        GlyphText GlyphParagraph; TextBlock SplitParagraph; TextSplitter? _split; ThreadedAnimation? Playing;
+        AnimationBuilder motion = Wave; AnimationThread thread; bool onGlyphs;
+        {Snippets.GlyphTextMotions}
+        """,
+        $"{Snippets.GlyphTextSplit}\n{Snippets.GlyphTextPlay}");
+
+    [AvaloniaFact]
     public void LottiePrintsCompilingPlayback() => AssertCompiles(
         $"""
         LottieView Toggle, Switch, Picked, OneShot; TextBlock SwitchLabel, MarkerList, FileError, Completions;
@@ -154,6 +163,7 @@ public sealed class SnippetCompileTests
             using MonacoLabs.Presto.Controls;
             using MonacoLabs.Presto.Draggables;
             using MonacoLabs.Presto.Lottie;
+            using MonacoLabs.Presto.Text;
             using PrestoGallery.Showcase;
 
             sealed class Scratch

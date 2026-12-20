@@ -1,23 +1,31 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
+using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Core;
 
 namespace MonacoLabs.Presto.Text;
 
 /// <summary>
-/// A trigger's animation played on the split pieces <see cref="TextReveal.PiecesProperty"/> asks for: the block is held
-/// transparent until its first split, the animation is rebuilt over every re-split and the split is reverted when it completes.
+/// A trigger's animation played on the pieces <see cref="TextReveal.PiecesProperty"/> asks for: the text is held
+/// transparent until they exist, the animation is rebuilt each time they are replaced, and when it completes a split is
+/// reverted and a <see cref="GlyphText"/> is back at rest.
 /// </summary>
-internal sealed class PieceTargets : IRevertible
+internal sealed class PieceTargets : IRevertible, IReleasable
 {
     private IDisposable? _hold;
-    private TextSplitter? _split;
+    private Action? _end;
+    private ThreadedAnimation? _animation;
 
-    private PieceTargets(TextBlock block, TextPieces pieces, AnimationParams parameters, Action? ended)
+    private PieceTargets(Control text, TextPieces pieces, AnimationBuilder builder, AnimationParams parameters, AnimationThread thread, string origin, Action? ended)
     {
+        var mask = TextReveal.GetMask(text);
+        if (mask && pieces != TextPieces.Lines && text is GlyphText)
+            throw new InvalidOperationException($"A GlyphText masks only whole lines: set TextReveal.Pieces to Lines instead of {pieces}, or use a TextBlock.");
         if (ended is null)
         {
-            _hold = block.SetValue(Visual.OpacityProperty, 0d, BindingPriority.Animation);
+            _hold = text.SetValue(Visual.OpacityProperty, 0d, BindingPriority.Animation);
             var completed = parameters.OnComplete;
             parameters = parameters with
             {
@@ -28,65 +36,113 @@ internal sealed class PieceTargets : IRevertible
                 },
             };
         }
-        var mask = TextReveal.GetMask(block);
-        _split = PrestoAvalonia.SplitText(block, pieces switch
-        {
-            TextPieces.Lines => new() { Lines = new() { Wrap = mask }, Words = null },
-            TextPieces.Words => new() { Words = new() { Wrap = mask } },
-            _ => new() { Words = null, Chars = new() { Wrap = mask } },
-        });
-        _split.AddEffect(split =>
-        {
-            var animation = Presto.Animate(pieces switch
-            {
-                TextPieces.Lines => split.Lines,
-                TextPieces.Words => split.Words,
-                _ => split.Chars,
-            }, parameters);
-            // A re-split reverts the animation it replaces before this one exists.
-            animation._onRevert += _ =>
-            {
-                if (Animation == animation) Animation = null;
-            };
-            Animation = animation;
-            if (Paused) animation.Pause();
-            _hold?.Dispose();
-            _hold = null;
-            if (ended is not null) animation.WhenEnded(() => { if (Animation == animation) ended(); });
-            return animation;
-        });
+        if (text is GlyphText glyphs) PlayOnGlyphs(glyphs, pieces, mask, builder, parameters, thread, origin, ended);
+        else PlayOnSplit((TextBlock)text, pieces, mask, parameters, ended);
     }
 
-    /// <summary>The animation over the current pieces, rebuilt on every re-split; null once reverted.</summary>
-    public Animation? Animation { get; private set; }
+    /// <summary>The animation over the current pieces, an Animation or a <see cref="CompositorAnimation"/>, rebuilt each time they are replaced; null once reverted.</summary>
+    public IRevertible? Animation => (IRevertible?)_animation?.Compositor ?? _animation?.UIThread;
 
-    /// <summary>Holds the animation paused while true, including the one a re-split builds.</summary>
+    /// <summary>Holds the animation paused while true, including the one built over new pieces.</summary>
     public bool Paused
     {
         get;
         set
         {
             field = value;
-            if (value) Animation?.Pause();
-            else Animation?.Resume();
+            if (value) _animation?.Pause();
+            else _animation?.Resume();
         }
     }
 
+    bool IReleasable.IsReleased => _end is null;
+
     /// <summary>
-    /// Plays <paramref name="parameters"/> on <paramref name="target"/>'s pieces; null when it is not a <see cref="TextBlock"/> asking
-    /// for pieces, or the parameters are a reduced form. An exit, which passes <paramref name="ended"/>, splits
-    /// at once with no hold and keeps the split until <see cref="Revert"/>; <paramref name="ended"/> runs when its animation ends, not when a re-split replaces it.
+    /// Plays <paramref name="parameters"/>, which <paramref name="builder"/> resolved to, on <paramref name="target"/>'s pieces; null when it is not a text control asking
+    /// for pieces, or the parameters are a reduced form. Only the pieces of a <see cref="GlyphText"/> play on another <paramref name="thread"/> than the UI thread. An exit, which passes <paramref name="ended"/>, splits
+    /// at once with no hold and keeps the pieces as it leaves them until <see cref="Revert"/>; <paramref name="ended"/> runs when its animation ends, not when one over new pieces replaces it.
     /// </summary>
-    public static PieceTargets? Play(Visual target, AnimationParams parameters, Action? ended = null) =>
-        target is TextBlock block && TextReveal.GetPieces(block) is var pieces and not TextPieces.None && !parameters.IsReducedMotion
-            ? new PieceTargets(block, pieces, parameters, ended)
+    public static PieceTargets? Play(Visual target, AnimationBuilder builder, AnimationParams parameters, AnimationThread thread, string origin, Action? ended = null) =>
+        TextReveal.PiecesOf(target) is var pieces and not TextPieces.None && !parameters.IsReducedMotion
+            ? new PieceTargets((Control)target, pieces, builder, parameters, thread, origin, ended)
             : null;
 
     public void Revert()
     {
         _hold?.Dispose();
         _hold = null;
-        _split?.Revert();
-        _split = null;
+        var end = _end;
+        _end = null;
+        end?.Invoke();
+    }
+
+    private void PlayOnSplit(TextBlock block, TextPieces pieces, bool mask, AnimationParams parameters, Action? ended)
+    {
+        var split = PrestoAvalonia.SplitText(block, pieces switch
+        {
+            TextPieces.Lines => new() { Lines = new() { Wrap = mask }, Words = null },
+            TextPieces.Words => new() { Words = new() { Wrap = mask } },
+            _ => new() { Words = null, Chars = new() { Wrap = mask } },
+        });
+        _end = () => split.Revert();
+        split.AddEffect(split => Started(new ThreadedAnimation(Presto.Animate(pieces switch
+        {
+            TextPieces.Lines => split.Lines,
+            TextPieces.Words => split.Words,
+            _ => split.Chars,
+        }, parameters), null), ended).UIThread!);
+    }
+
+    private void PlayOnGlyphs(GlyphText text, TextPieces pieces, bool mask, AnimationBuilder builder, AnimationParams parameters, AnimationThread thread, string origin, Action? ended)
+    {
+        var build = ThreadedAnimation.KeepTime(text =>
+        {
+            var targets = pieces switch
+            {
+                TextPieces.Lines => text.Lines,
+                TextPieces.Words => text.Words,
+                _ => text.Glyphs,
+            };
+            // With nothing to play on, only a UI-thread animation completes.
+            var animation = PrestoAvalonia.Animate(targets, parameters, targets.Count == 0 ? AnimationThread.UIThread : thread);
+            if (thread == AnimationThread.PreferCompositor) ThreadChoice.NoteFallback(text, builder, origin, PrestoAvalonia.FallbackReason(targets, parameters));
+            return Started(animation, ended);
+        });
+        Func<GlyphText, Action?> effect = text =>
+        {
+            // The animation that new pieces replace is reverted, which does not end the reveal.
+            _animation = null;
+            var animation = build(text);
+            // ReduceAll completes a one-shot inside its creation, before there is an animation to revert.
+            if (_end is null) animation.Revert();
+            return null;
+        };
+        _end = () =>
+        {
+            text._effects.Remove(effect);
+            var animation = _animation;
+            _animation = null;
+            animation?.Revert();
+            text.MasksLines = false;
+        };
+        // A split registers itself.
+        Engine.Current.CurrentScope?.Register(this);
+        text.MasksLines = mask;
+        text.AddEffect(effect);
+    }
+
+    private ThreadedAnimation Started(ThreadedAnimation animation, Action? ended)
+    {
+        // A new split reverts the animation it replaces before this one exists.
+        animation.UIThread?._onRevert += _ =>
+        {
+            if (_animation == animation) _animation = null;
+        };
+        _animation = animation;
+        if (Paused) animation.Pause();
+        _hold?.Dispose();
+        _hold = null;
+        if (ended is not null) animation.WhenEnded(() => { if (_animation == animation) ended(); });
+        return animation;
     }
 }

@@ -1,3 +1,4 @@
+using System.Numerics;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
@@ -8,7 +9,7 @@ namespace MonacoLabs.Presto.Compositor;
 /// <summary>Puts a <see cref="CompiledTrack"/> on a composition visual or brush, either as a running animation or as one direct write.</summary>
 internal static class CompositorTracks
 {
-    private static readonly TimeSpan s_minimumDuration = TimeSpan.FromMilliseconds(1);
+    public static readonly TimeSpan MinimumDuration = TimeSpan.FromMilliseconds(1);
 
     /// <summary>Builds the composition animation <paramref name="track"/> compiles into, typed after the property it drives.</summary>
     public static KeyFrameAnimation Build(CompositionObject target, CompiledTrack track)
@@ -25,6 +26,11 @@ internal static class CompositorTracks
                     vector.InsertKeyFrame(track.Keys[i], new Vector3D(value[0], value[1], value[2]), track.Easings[i]);
                 }
                 animation = vector;
+                break;
+            case null when track.Kind == CompositorTrackKind.Orientation:
+                var quaternion = compositor.CreateQuaternionKeyFrameAnimation();
+                for (var i = 0; i < track.Keys.Length; i++) quaternion.InsertKeyFrame(track.Keys[i], QuaternionOf(track.Values[i]), track.Easings[i]);
+                animation = quaternion;
                 break;
             case null:
                 var scalar = compositor.CreateScalarKeyFrameAnimation();
@@ -54,7 +60,7 @@ internal static class CompositorTracks
         }
 
         // The setter validates the duration it is replacing rather than the one coming in, so the 1 ms floor is ours to hold.
-        animation.Duration = track.Duration < s_minimumDuration ? s_minimumDuration : track.Duration;
+        animation.Duration = track.Duration < MinimumDuration ? MinimumDuration : track.Duration;
         animation.DelayTime = track.Delay;
         // Shows the from value through the delay, as a UI-thread animation renders it at creation.
         animation.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
@@ -81,6 +87,10 @@ internal static class CompositorTracks
             case CompositorTrackKind.RotationAngle:
                 element.RotationAngle = (float)value[0] + 1;
                 element.RotationAngle = (float)value[0];
+                break;
+            case CompositorTrackKind.Orientation:
+                element.Orientation = default;
+                element.Orientation = QuaternionOf(value);
                 break;
             default:
                 element.Opacity = (float)value[0] + 1;
@@ -135,6 +145,8 @@ internal static class CompositorTracks
             }
         }
     }
+
+    private static Quaternion QuaternionOf(double[] value) => new((float)value[0], (float)value[1], (float)value[2], (float)value[3]);
 
     private static Color ColorOf(double[] value, int bump) => Color.FromUInt32((uint)value[0] ^ (uint)bump);
 

@@ -28,6 +28,65 @@ internal readonly record struct CompiledTrack(
     PlaybackDirection Direction)
 {
     public CompositorTrackKind Kind => Address.Kind;
+
+    /// <summary>The same run with an even number of alternating iterations played there and back as one, because a key frame instance ends on its last key frame whichever way it was going.</summary>
+    public CompiledTrack Paired()
+    {
+        if (Direction != PlaybackDirection.Alternate || Forever || IterationCount % 2 != 0) return this;
+        var last = Keys.Length - 1;
+        var (keys, values, easings) = (new float[(2 * last) + 1], new double[(2 * last) + 1][], new Easing[(2 * last) + 1]);
+        for (var i = 0; i <= last; i++)
+        {
+            (keys[i], values[i], easings[i]) = (Keys[i] / 2, Values[i], Easings[i]);
+            (keys[^(i + 1)], values[^(i + 1)]) = (1 - (Keys[i] / 2), Values[i]);
+            // The easing of a key frame eases the segment before it, so going back it belongs to the one after.
+            if (i > 0) easings[^i] = Easings[i] is PrestoEasing ease ? new PrestoEasing(progress => 1 - ease.Ease(1 - progress)) : Easings[i];
+        }
+        return this with { Keys = keys, Values = values, Easings = easings, Duration = Duration * 2, IterationCount = IterationCount / 2, Direction = PlaybackDirection.Normal };
+    }
+
+    /// <summary>The same run in three key frames when its values lie on one line, with an easing that reads the sampled ones, because every start of an animation copies its key frames.</summary>
+    public CompiledTrack Straightened()
+    {
+        if (Keys.Length <= 3) return this;
+        var origin = Values[0];
+        var farthest = Values.MaxBy(value => Along(value, value))!;
+        var length = Along(farthest, farthest);
+        if (length == 0) return this;
+
+        var positions = Array.ConvertAll(Values, value => Along(value, farthest) / length);
+        for (var i = 0; i < positions.Length; i++)
+        {
+            for (var c = 0; c < origin.Length; c++)
+            {
+                if (Math.Abs(origin[c] + (positions[i] * (farthest[c] - origin[c])) - Values[i][c]) > 1e-6) return this;
+            }
+        }
+
+        var sampled = this;
+        var curve = new PrestoEasing(progress =>
+        {
+            var (next, eased) = sampled.Find(progress);
+            return positions[next - 1] + ((positions[next] - positions[next - 1]) * eased);
+        });
+        // Nothing but the end of the run reaches the second key frame at 1.
+        return this with { Keys = [0, 1, 1], Values = [origin, farthest, Values[^1]], Easings = [Easings[0], curve, Easings[0]] };
+
+        double Along(double[] value, double[] other)
+        {
+            var sum = 0d;
+            for (var c = 0; c < origin.Length; c++) sum += (value[c] - origin[c]) * (other[c] - origin[c]);
+            return sum;
+        }
+    }
+
+    /// <summary>The key frame that ends the segment holding <paramref name="position"/> of the cycle, and the eased progress through the segment.</summary>
+    public (int Next, double Progress) Find(double position)
+    {
+        var found = Array.BinarySearch(Keys, (float)position);
+        var next = Math.Clamp(found < 0 ? ~found : found, 1, Keys.Length - 1);
+        return (next, Easings[next].Ease(Math.Clamp((position - Keys[next - 1]) / (Keys[next] - Keys[next - 1]), 0, 1)));
+    }
 }
 
 /// <summary>

@@ -1,54 +1,80 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
+using MonacoLabs.Presto.Controls;
 
 namespace MonacoLabs.Presto.Text;
 
 /// <summary>
-/// The ghosts a leaving <see cref="TextBlock"/> with <see cref="TextReveal.PiecesProperty"/> exits as: one snapshot per
-/// split piece, tagged with its line so <see cref="TextSplitter.StaggerByLine"/> and <see cref="TextSplitter.LineHeightOf"/> work on it.
+/// The ghosts a leaving <see cref="TextBlock"/> or <see cref="GlyphText"/> with <see cref="TextReveal.PiecesProperty"/> exits as: one snapshot per
+/// piece, tagged with its line so <see cref="TextSplitter.StaggerByLine"/> and <see cref="TextSplitter.LineHeightOf(Control)"/> work on it.
 /// </summary>
 internal static class PieceGhosts
 {
-    /// <summary>The most ghosts one block leaves as; more pieces coarsen chars to words to lines, then to one whole ghost.</summary>
+    /// <summary>The most ghosts one text leaves as; more pieces coarsen chars to words to lines, then to one whole ghost.</summary>
     internal static int Max = 256;
 
     /// <summary>
-    /// Snapshots the pieces of <paramref name="block"/>, split for the call unless it is still split, into a canvas at
-    /// the block's origin; null when every level has more pieces than <see cref="Max"/>.
+    /// Snapshots the pieces of <paramref name="text"/>, a block split for the call unless it is still split, into a canvas at
+    /// its origin; null when every level has more pieces than <see cref="Max"/>.
     /// </summary>
     /// <returns>The canvas and the ghosts in reading order, which the exit animates.</returns>
-    public static (Canvas Frame, Image[] Ghosts)? Snapshot(TextBlock block, TextPieces pieces, double scaling)
+    public static (Canvas Frame, Image[] Ghosts)? Snapshot(Control text, TextPieces pieces, double scaling)
     {
+        var mask = TextReveal.GetMask(text);
+        if (text is GlyphText glyphs)
+        {
+            return Place([glyphs.Glyphs, glyphs.Words, glyphs.Lines], pieces, mask,
+                piece => (Snapshot(piece, scaling), piece.Slot.Position, piece.LineIndex, piece.IndexInLine, TextSplitter.LineHeightOf(piece)));
+        }
+
+        var block = (TextBlock)text;
         var split = TextSplitter.Of(block);
         var fresh = split is null;
         split ??= Split(block, pieces);
         try
         {
-            IReadOnlyList<Control>[] levels = [split.Chars, split.Words, split.Lines];
-            var level = Array.FindIndex(levels, (int)TextPieces.Chars - (int)pieces, list => list.Count > 0 && list.Count <= Max);
-            if (level < 0) return null;
-
-            var mask = TextReveal.GetMask(block);
-            var frame = new Canvas();
-            var ghosts = new Image[levels[level].Count];
-            for (var i = 0; i < ghosts.Length; i++)
-            {
-                var piece = levels[level][i];
-                var ghost = ghosts[i] = Presence.Snapshot(piece, scaling);
-                ghost.SetValue(TextSplitter.LineIndexProperty, TextSplitter.GetLineIndex(piece));
-                ghost.SetValue(TextSplitter.IndexInLineProperty, piece.GetValue(TextSplitter.IndexInLineProperty));
-                ghost.SetValue(TextSplitter.LineHeightProperty, split.LineHeight);
-                Control placed = mask ? new Canvas { Width = ghost.Width, Height = ghost.Height, ClipToBounds = true, Children = { ghost } } : ghost;
-                var offset = split.SlotOf(piece).Position;
-                Canvas.SetLeft(placed, offset.X);
-                Canvas.SetTop(placed, offset.Y);
-                frame.Children.Add(placed);
-            }
-            return (frame, ghosts);
+            return Place([split.Chars, split.Words, split.Lines], pieces, mask, piece =>
+                (Presence.Snapshot(piece, scaling), split.SlotOf(piece).Position, TextSplitter.GetLineIndex(piece), piece.GetValue(TextSplitter.IndexInLineProperty), split.LineHeight));
         }
         finally
         {
             if (fresh) split.Revert();
         }
+    }
+
+    private static (Canvas Frame, Image[] Ghosts)? Place<T>(
+        IReadOnlyList<T>[] levels, TextPieces pieces, bool mask, Func<T, (Image Ghost, Point At, int Line, int IndexInLine, double LineHeight)> snapshot)
+    {
+        var level = Array.FindIndex(levels, (int)TextPieces.Chars - (int)pieces, list => list.Count > 0 && list.Count <= Max);
+        if (level < 0) return null;
+
+        var frame = new Canvas();
+        var ghosts = new Image[levels[level].Count];
+        for (var i = 0; i < ghosts.Length; i++)
+        {
+            (var ghost, var at, var line, var indexInLine, var lineHeight) = snapshot(levels[level][i]);
+            ghosts[i] = ghost;
+            ghost.SetValue(TextSplitter.LineIndexProperty, line);
+            ghost.SetValue(TextSplitter.IndexInLineProperty, indexInLine);
+            ghost.SetValue(TextSplitter.LineHeightProperty, lineHeight);
+            Control placed = mask ? new Canvas { Width = ghost.Width, Height = ghost.Height, ClipToBounds = true, Children = { ghost } } : ghost;
+            Canvas.SetLeft(placed, at.X);
+            Canvas.SetTop(placed, at.Y);
+            frame.Children.Add(placed);
+        }
+        return (frame, ghosts);
+    }
+
+    private static Image Snapshot(GlyphPiece piece, double scaling)
+    {
+        piece.Sync();
+        var snapshot = VisualSnapshot.Render(piece.Slot.Size, scaling, bitmap =>
+        {
+            using var context = bitmap.CreateDrawingContext();
+            using (context.PushTransform(Matrix.CreateTranslation(-piece.Slot.Position))) piece.DrawStill(context);
+        });
+        return Presence.ImageOf(snapshot, scaling, piece.Transform);
     }
 
     /// <summary>Splits <paramref name="block"/> into lines and <paramref name="pieces"/> outside the current scope, for a caller that reverts it at once.</summary>

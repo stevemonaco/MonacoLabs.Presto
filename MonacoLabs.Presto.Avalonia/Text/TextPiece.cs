@@ -161,17 +161,7 @@ public sealed class TextPiece : Control
         if (Background is { } background) context.FillRectangle(background, new Rect(Bounds.Size));
 
         var layout = TextLayout;
-        var top = 0d;
-        if (Bounds.Height < layout.Height)
-        {
-            top = VerticalAlignment switch
-            {
-                VerticalAlignment.Center => (Bounds.Height - layout.Height) / 2,
-                VerticalAlignment.Bottom => Bounds.Height - layout.Height,
-                _ => 0,
-            };
-        }
-        layout.Draw(context, new Point(0, top));
+        layout.Draw(context, new Point(0, TextPieceLayouts.TopOf(layout, Bounds.Height, VerticalAlignment)));
     }
 
     /// <inheritdoc/>

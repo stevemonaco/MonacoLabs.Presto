@@ -48,6 +48,8 @@ internal sealed class RenderTransformComposer
         visual.PropertyChanged += OnPropertyChanged;
     }
 
+    public static ReadOnlySpan<double> Identities => s_identities;
+
     public static double Identity(TransformShorthand shorthand) => s_identities[(int)shorthand];
 
     public static double Get(Visual visual, TransformShorthand shorthand) =>

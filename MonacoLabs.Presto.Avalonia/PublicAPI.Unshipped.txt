@@ -4,6 +4,10 @@
 *REMOVED*static MonacoLabs.Presto.Recipes.MorphGlyphs(Avalonia.Controls.TextBlock! textBlock, string! text, MonacoLabs.Presto.ReducedMorph reduced = MonacoLabs.Presto.ReducedMorph.Crossfade) -> MonacoLabs.Presto.Timeline!
 *REMOVED*static MonacoLabs.Presto.Recipes.Shatter(Avalonia.Controls.TextBlock! textBlock, int? count = null, int? seed = null, double? distance = null, double? spin = null) -> MonacoLabs.Presto.Timeline!
 *REMOVED*static MonacoLabs.Presto.Recipes.WriteIn(Avalonia.Controls.TextBlock! textBlock, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Timeline!
+*REMOVED*static MonacoLabs.Presto.TextReveal.GetMask(Avalonia.Controls.TextBlock! block) -> bool
+*REMOVED*static MonacoLabs.Presto.TextReveal.GetPieces(Avalonia.Controls.TextBlock! block) -> MonacoLabs.Presto.TextPieces
+*REMOVED*static MonacoLabs.Presto.TextReveal.SetMask(Avalonia.Controls.TextBlock! block, bool value) -> void
+*REMOVED*static MonacoLabs.Presto.TextReveal.SetPieces(Avalonia.Controls.TextBlock! block, MonacoLabs.Presto.TextPieces value) -> void
 MonacoLabs.Presto.ConnectedRole
 MonacoLabs.Presto.ConnectedRole.Both = 0 -> MonacoLabs.Presto.ConnectedRole
 MonacoLabs.Presto.ConnectedRole.Destination = 2 -> MonacoLabs.Presto.ConnectedRole
@@ -15,6 +19,43 @@ MonacoLabs.Presto.Controls.DismissReason.Back = 1 -> MonacoLabs.Presto.Controls.
 MonacoLabs.Presto.Controls.DismissReason.Drag = 3 -> MonacoLabs.Presto.Controls.DismissReason
 MonacoLabs.Presto.Controls.DismissReason.Escape = 0 -> MonacoLabs.Presto.Controls.DismissReason
 MonacoLabs.Presto.Controls.DismissReason.Scrim = 2 -> MonacoLabs.Presto.Controls.DismissReason
+MonacoLabs.Presto.Controls.GlyphText
+MonacoLabs.Presto.Controls.GlyphText.AddEffect(System.Func<MonacoLabs.Presto.Controls.GlyphText!, MonacoLabs.Presto.ThreadedAnimation!>! effect) -> MonacoLabs.Presto.Controls.GlyphText!
+MonacoLabs.Presto.Controls.GlyphText.AddEffect(System.Func<MonacoLabs.Presto.Controls.GlyphText!, MonacoLabs.Presto.Timer!>! effect) -> MonacoLabs.Presto.Controls.GlyphText!
+MonacoLabs.Presto.Controls.GlyphText.AddEffect(System.Func<MonacoLabs.Presto.Controls.GlyphText!, System.Action?>! effect) -> MonacoLabs.Presto.Controls.GlyphText!
+MonacoLabs.Presto.Controls.GlyphText.FontFamily.get -> Avalonia.Media.FontFamily!
+MonacoLabs.Presto.Controls.GlyphText.FontFamily.set -> void
+MonacoLabs.Presto.Controls.GlyphText.FontFeatures.get -> Avalonia.Media.FontFeatureCollection?
+MonacoLabs.Presto.Controls.GlyphText.FontFeatures.set -> void
+MonacoLabs.Presto.Controls.GlyphText.FontSize.get -> double
+MonacoLabs.Presto.Controls.GlyphText.FontSize.set -> void
+MonacoLabs.Presto.Controls.GlyphText.FontStretch.get -> Avalonia.Media.FontStretch
+MonacoLabs.Presto.Controls.GlyphText.FontStretch.set -> void
+MonacoLabs.Presto.Controls.GlyphText.FontStyle.get -> Avalonia.Media.FontStyle
+MonacoLabs.Presto.Controls.GlyphText.FontStyle.set -> void
+MonacoLabs.Presto.Controls.GlyphText.FontVariations.get -> Avalonia.Media.FontVariationSettings?
+MonacoLabs.Presto.Controls.GlyphText.FontVariations.set -> void
+MonacoLabs.Presto.Controls.GlyphText.FontWeight.get -> Avalonia.Media.FontWeight
+MonacoLabs.Presto.Controls.GlyphText.FontWeight.set -> void
+MonacoLabs.Presto.Controls.GlyphText.Foreground.get -> Avalonia.Media.IBrush?
+MonacoLabs.Presto.Controls.GlyphText.Foreground.set -> void
+MonacoLabs.Presto.Controls.GlyphText.GlyphAt(Avalonia.Point point) -> MonacoLabs.Presto.Text.GlyphPiece?
+MonacoLabs.Presto.Controls.GlyphText.Glyphs.get -> System.Collections.Generic.IReadOnlyList<MonacoLabs.Presto.Text.GlyphPiece!>!
+MonacoLabs.Presto.Controls.GlyphText.GlyphText() -> void
+MonacoLabs.Presto.Controls.GlyphText.LetterSpacing.get -> double
+MonacoLabs.Presto.Controls.GlyphText.LetterSpacing.set -> void
+MonacoLabs.Presto.Controls.GlyphText.LineHeight.get -> double
+MonacoLabs.Presto.Controls.GlyphText.LineHeight.set -> void
+MonacoLabs.Presto.Controls.GlyphText.Lines.get -> System.Collections.Generic.IReadOnlyList<MonacoLabs.Presto.Text.GlyphPiece!>!
+MonacoLabs.Presto.Controls.GlyphText.Padding.get -> Avalonia.Thickness
+MonacoLabs.Presto.Controls.GlyphText.Padding.set -> void
+MonacoLabs.Presto.Controls.GlyphText.Text.get -> string?
+MonacoLabs.Presto.Controls.GlyphText.Text.set -> void
+MonacoLabs.Presto.Controls.GlyphText.TextAlignment.get -> Avalonia.Media.TextAlignment
+MonacoLabs.Presto.Controls.GlyphText.TextAlignment.set -> void
+MonacoLabs.Presto.Controls.GlyphText.TextWrapping.get -> Avalonia.Media.TextWrapping
+MonacoLabs.Presto.Controls.GlyphText.TextWrapping.set -> void
+MonacoLabs.Presto.Controls.GlyphText.Words.get -> System.Collections.Generic.IReadOnlyList<MonacoLabs.Presto.Text.GlyphPiece!>!
 MonacoLabs.Presto.Controls.Modal.CanDismiss.get -> bool
 MonacoLabs.Presto.Controls.Modal.CanDismiss.set -> void
 MonacoLabs.Presto.Controls.Modal.Dismissing -> System.EventHandler<MonacoLabs.Presto.Controls.DismissingEventArgs!>?
@@ -110,7 +151,15 @@ MonacoLabs.Presto.RecipeExtension.Grid.get -> int[]?
 MonacoLabs.Presto.RecipeExtension.Grid.set -> void
 MonacoLabs.Presto.RecipeExtension.StaggerFrom.get -> MonacoLabs.Presto.StaggerFrom?
 MonacoLabs.Presto.RecipeExtension.StaggerFrom.set -> void
+MonacoLabs.Presto.Text.GlyphPiece
+MonacoLabs.Presto.Text.GlyphPiece.Index.get -> int
+MonacoLabs.Presto.Text.GlyphPiece.IndexInLine.get -> int
+MonacoLabs.Presto.Text.GlyphPiece.LineIndex.get -> int
+MonacoLabs.Presto.Text.GlyphPiece.Slot.get -> Avalonia.Rect
+MonacoLabs.Presto.Text.GlyphPiece.Text.get -> string!
+MonacoLabs.Presto.Text.GlyphPiece.WordIndex.get -> int
 MonacoLabs.Presto.TimelineExtensions
+override MonacoLabs.Presto.Controls.GlyphText.Render(Avalonia.Media.DrawingContext! context) -> void
 override MonacoLabs.Presto.Controls.Shine.Render(Avalonia.Media.DrawingContext! context) -> void
 override MonacoLabs.Presto.MorphIconExtension.ProvideValue(System.IServiceProvider! serviceProvider) -> object!
 override MonacoLabs.Presto.ParallaxScene.Equals(object? obj) -> bool
@@ -159,12 +208,31 @@ static MonacoLabs.Presto.Recipes.MorphIcon(Avalonia.Controls.Shapes.Path! path, 
 static MonacoLabs.Presto.Recipes.RollDigits(MonacoLabs.Presto.DigitRoll! roll, double to, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!
 static MonacoLabs.Presto.Recipes.Shatter(Avalonia.Controls.TextBlock! textBlock, int? count = null, int? seed = null, double? distance = null, double? spin = null, bool hold = false) -> MonacoLabs.Presto.Timeline!
 static MonacoLabs.Presto.Recipes.WriteIn(Avalonia.Controls.TextBlock! textBlock, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, double? step = null, bool hold = false) -> MonacoLabs.Presto.Timeline!
+static MonacoLabs.Presto.Text.TextSplitter.LineHeightOf(MonacoLabs.Presto.Text.GlyphPiece! piece) -> double
+static MonacoLabs.Presto.TextReveal.GetMask(Avalonia.Controls.Control! control) -> bool
+static MonacoLabs.Presto.TextReveal.GetPieces(Avalonia.Controls.Control! control) -> MonacoLabs.Presto.TextPieces
+static MonacoLabs.Presto.TextReveal.SetMask(Avalonia.Controls.Control! control, bool value) -> void
+static MonacoLabs.Presto.TextReveal.SetPieces(Avalonia.Controls.Control! control, MonacoLabs.Presto.TextPieces value) -> void
 static MonacoLabs.Presto.Tilt.GetOver(Avalonia.Controls.Control! control) -> Avalonia.Input.InputElement?
 static MonacoLabs.Presto.Tilt.SetOver(Avalonia.Controls.Control! control, Avalonia.Input.InputElement? value) -> void
 static MonacoLabs.Presto.TimelineExtensions.AddEffect(this MonacoLabs.Presto.Timeline! timeline, System.Func<MonacoLabs.Presto.ParticleEffect!>! effect, MonacoLabs.Presto.TimelinePosition position = default(MonacoLabs.Presto.TimelinePosition), double? duration = null) -> MonacoLabs.Presto.Timeline!
 static readonly MonacoLabs.Presto.Connected.AnchorAroundProperty -> Avalonia.AttachedProperty<string?>!
 static readonly MonacoLabs.Presto.Connected.MotionOutProperty -> Avalonia.AttachedProperty<MonacoLabs.Presto.AnimationBuilder?>!
 static readonly MonacoLabs.Presto.Connected.RoleProperty -> Avalonia.AttachedProperty<MonacoLabs.Presto.ConnectedRole>!
+static readonly MonacoLabs.Presto.Controls.GlyphText.FontFamilyProperty -> Avalonia.StyledProperty<Avalonia.Media.FontFamily!>!
+static readonly MonacoLabs.Presto.Controls.GlyphText.FontFeaturesProperty -> Avalonia.StyledProperty<Avalonia.Media.FontFeatureCollection?>!
+static readonly MonacoLabs.Presto.Controls.GlyphText.FontSizeProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Controls.GlyphText.FontStretchProperty -> Avalonia.StyledProperty<Avalonia.Media.FontStretch>!
+static readonly MonacoLabs.Presto.Controls.GlyphText.FontStyleProperty -> Avalonia.StyledProperty<Avalonia.Media.FontStyle>!
+static readonly MonacoLabs.Presto.Controls.GlyphText.FontVariationsProperty -> Avalonia.StyledProperty<Avalonia.Media.FontVariationSettings?>!
+static readonly MonacoLabs.Presto.Controls.GlyphText.FontWeightProperty -> Avalonia.StyledProperty<Avalonia.Media.FontWeight>!
+static readonly MonacoLabs.Presto.Controls.GlyphText.ForegroundProperty -> Avalonia.StyledProperty<Avalonia.Media.IBrush?>!
+static readonly MonacoLabs.Presto.Controls.GlyphText.LetterSpacingProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Controls.GlyphText.LineHeightProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Controls.GlyphText.PaddingProperty -> Avalonia.StyledProperty<Avalonia.Thickness>!
+static readonly MonacoLabs.Presto.Controls.GlyphText.TextAlignmentProperty -> Avalonia.StyledProperty<Avalonia.Media.TextAlignment>!
+static readonly MonacoLabs.Presto.Controls.GlyphText.TextProperty -> Avalonia.StyledProperty<string?>!
+static readonly MonacoLabs.Presto.Controls.GlyphText.TextWrappingProperty -> Avalonia.StyledProperty<Avalonia.Media.TextWrapping>!
 static readonly MonacoLabs.Presto.Controls.Modal.CanDismissProperty -> Avalonia.StyledProperty<bool>!
 static readonly MonacoLabs.Presto.Controls.Modal.RefusalProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.AnimationBuilder?>!
 static readonly MonacoLabs.Presto.Controls.Sheet.CanDismissProperty -> Avalonia.StyledProperty<bool>!

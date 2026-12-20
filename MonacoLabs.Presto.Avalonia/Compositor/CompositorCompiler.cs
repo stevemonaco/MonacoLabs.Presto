@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Media;
+using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Targets;
+using MonacoLabs.Presto.Text;
 using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto.Compositor;
@@ -26,7 +28,7 @@ internal static class CompositorCompiler
     private static readonly Func<double, double> s_noModifier = new PrestoDefaults().Modifier;
 
     /// <summary>
-    /// Compiles every target of <paramref name="targets"/> in order. When nothing but the delay varies per target, targets
+    /// Compiles every visual of <paramref name="targets"/> in order, leaving the place of any other target empty. When nothing but the delay varies per target, targets
     /// seeded alike share one set of sampled tracks, each with its own delay, unless they animate a brush.
     /// </summary>
     /// <exception cref="NotSupportedException">A property has no composition counterpart, or a brush cannot be decoded.</exception>
@@ -34,7 +36,10 @@ internal static class CompositorCompiler
     {
         var cache = targets.Count > 1 ? new TrackCache() : null;
         var compiled = new (Animation Mirror, CompiledTrack[] Tracks)[targets.Count];
-        for (var i = 0; i < targets.Count; i++) compiled[i] = Compile(i, targets, parameters, cache);
+        for (var i = 0; i < targets.Count; i++)
+        {
+            if (targets[i] is Visual) compiled[i] = Compile(i, targets, parameters, cache);
+        }
         return compiled;
     }
 
@@ -54,23 +59,7 @@ internal static class CompositorCompiler
     {
         var visual = (Visual)targets[index];
         var defaults = Engine.Current.Defaults;
-        var resolved = Pure(parameters.Ease ?? defaults.Ease, visual, index, targets.Count, out var spring);
-
-        var mirrorParams = new AnimationParams
-        {
-            Ease = resolved,
-            Duration = spring != null ? (TweenValue)spring.SettlingDuration : Resolve(parameters.Duration ?? defaults.Duration, visual, index, targets),
-            Delay = Resolve(parameters.Delay ?? defaults.Delay, visual, index, targets),
-            Loop = parameters.Loop,
-            LoopDelay = parameters.LoopDelay,
-            Alternate = parameters.Alternate,
-            Reversed = parameters.Reversed,
-            PlaybackRate = parameters.PlaybackRate,
-            OnBegin = parameters.OnBegin,
-            Autoplay = false,
-            IsReducedMotion = parameters.IsReducedMotion,
-            HostLifetime = parameters.HostLifetime,
-        };
+        var mirrorParams = MirrorParams(index, targets, parameters) with { OnBegin = parameters.OnBegin, HostLifetime = parameters.HostLifetime };
 
         var scratch = CompositorScratch.Seed(visual);
         var channels = new List<TrackAddress>();
@@ -96,7 +85,7 @@ internal static class CompositorCompiler
         var seed = scratch.Key;
         var mirror = Presto.Animate(scratch, mirrorParams);
         foreach (var slot in brushes) AddBrushChannels(channels, mirror, slot);
-        if (cache == null || brushes.Count > 0 || !IsUniform(parameters)) return (mirror, Build(mirror, scratch, channels));
+        if (cache == null || brushes.Count > 0 || !IsUniform(parameters)) return (mirror, Build(mirror, Reading(scratch), channels));
         var key = new TrackKey(
             builder,
             seed,
@@ -114,7 +103,7 @@ internal static class CompositorCompiler
             WallClock(mirror));
         if (!cache.TryGetValue(key, out var cached) || !SameValues(cached.Properties, parameters.Properties))
         {
-            var built = Build(mirror, scratch, channels);
+            var built = Build(mirror, Reading(scratch), channels);
             cache[key] = (parameters.Properties, built);
             return (mirror, built);
         }
@@ -124,6 +113,50 @@ internal static class CompositorCompiler
         // Leave the mirror where sampling would have, so it reads the same before it starts.
         SeekSample(mirror, mirror.IterationDuration);
         return (mirror, tracks);
+    }
+
+    /// <summary>Builds the paused animation of <paramref name="scratch"/>, a copy of the glyph, word or line at <paramref name="index"/>, that the tracks of every piece starting alike are sampled from.</summary>
+    /// <exception cref="NotSupportedException">A brush cannot be decoded.</exception>
+    public static Animation GlyphMirror(GlyphPiece scratch, int index, IReadOnlyList<object> targets, CompositorAnimationParams parameters, double delay)
+    {
+        // It never plays, so nothing has to pause or revert it.
+        var mirrorParams = MirrorParams(index, targets, parameters) with { Delay = delay, HostLifetime = ThreadChoice.Own };
+        foreach (var (name, value) in parameters.Properties)
+        {
+            var to = Resolve(value, targets[index], index, targets);
+            if (CompositorProperty.KindOf(name) == CompositorTrackKind.Foreground && !Decodes(to.Raw, Presto.Codecs[typeof(IBrush)])) throw CompositorProperty.Unsupported(name);
+            mirrorParams.Properties[name] = to;
+        }
+        var mirror = Presto.Animate(scratch, mirrorParams);
+        mirror._released = true;
+        return mirror;
+    }
+
+    public static double DelayOf(int index, IReadOnlyList<object> targets, CompositorAnimationParams parameters) =>
+        JsNumber.ToNumber(Resolve(parameters.Delay ?? Engine.Current.Defaults.Delay, targets[index], index, targets).Raw, 0);
+
+    /// <summary>Whether pieces that start alike play the same tracks, each after its own delay.</summary>
+    public static bool DifferOnlyInDelay(CompositorAnimationParams parameters) =>
+        IsUniform(parameters) && !(IsPerTarget(parameters.Delay ?? Engine.Current.Defaults.Delay) && parameters.Properties.Values.Any(DelaysItself));
+
+    private static AnimationParams MirrorParams(int index, IReadOnlyList<object> targets, CompositorAnimationParams parameters)
+    {
+        var defaults = Engine.Current.Defaults;
+        var target = targets[index];
+        var resolved = Pure(parameters.Ease ?? defaults.Ease, target, index, targets.Count, out var spring);
+        return new AnimationParams
+        {
+            Ease = resolved,
+            Duration = spring != null ? (TweenValue)spring.SettlingDuration : Resolve(parameters.Duration ?? defaults.Duration, target, index, targets),
+            Delay = Resolve(parameters.Delay ?? defaults.Delay, target, index, targets),
+            Loop = parameters.Loop,
+            LoopDelay = parameters.LoopDelay,
+            Alternate = parameters.Alternate,
+            Reversed = parameters.Reversed,
+            PlaybackRate = parameters.PlaybackRate,
+            Autoplay = false,
+            IsReducedMotion = parameters.IsReducedMotion,
+        };
     }
 
     // Only the top-level delay may vary: the mirror trims it into _delay, which Build reads for the track delay alone.
@@ -256,7 +289,7 @@ internal static class CompositorCompiler
         var span = forever
             ? (mirror._alternate ? 2 : 1) * (mirror.IterationDuration + mirror._loopDelay)
             : Math.Max(mirror.Duration - start, 0);
-        var compiled = Sample(mirror, (CompositorScratch)head.Target, kinds, start, span, Math.Max(-position, 0), forever);
+        var compiled = Sample(mirror, Reading((CompositorScratch)head.Target), kinds, start, span, Math.Max(-position, 0), forever);
         mirror.Seek(position, muteCallbacks: true);
         return compiled;
     }
@@ -264,7 +297,7 @@ internal static class CompositorCompiler
     // One linear cycle playing forwards over [start, start + span] of the mirror's own time, delay in mirror ms.
     private static CompiledTrack[] Sample(
         Animation mirror,
-        CompositorScratch scratch,
+        Func<TrackAddress, double[]> read,
         IReadOnlyList<TrackAddress> kinds,
         double start,
         double span,
@@ -283,7 +316,7 @@ internal static class CompositorCompiler
             keys[s] = (float)s / segments;
             easings[s] = s_linear;
             mirror.Seek(start + (span * s / segments), muteCallbacks: true);
-            for (var k = 0; k < kinds.Count; k++) values[k][s] = Read(scratch, kinds[k]);
+            for (var k = 0; k < kinds.Count; k++) values[k][s] = read(kinds[k]);
         }
 
         var timeScale = WallClock(mirror);
@@ -334,9 +367,10 @@ internal static class CompositorCompiler
     }
 
     // Wall-clock ms per mirror ms, the scale Timer.ResetTime rebases on; the engine's own rate already carries the time unit.
-    private static double WallClock(Animation mirror) => 1 / (mirror._speed * mirror.OwnerEngine._speed);
+    internal static double WallClock(Timer mirror) => 1 / (mirror._speed * mirror.OwnerEngine._speed);
 
-    private static CompiledTrack[] Build(Animation mirror, CompositorScratch scratch, List<TrackAddress> kinds)
+    /// <summary>Compiles the tracks of <paramref name="kinds"/> over the whole run of <paramref name="mirror"/>, <paramref name="read"/> giving their values where it stands.</summary>
+    public static CompiledTrack[] Build(Animation mirror, Func<TrackAddress, double[]> read, List<TrackAddress> kinds)
     {
         var iteration = mirror.IterationDuration;
         var loops = mirror.IterationCount > 1;
@@ -347,7 +381,7 @@ internal static class CompositorCompiler
         if (expanded && !forever)
         {
             // Half a cycle cannot be played, so a finite count is unrolled to end exactly where the mirror ends.
-            var unrolled = Sample(mirror, scratch, kinds, 0, mirror.Duration, mirror._delay, false);
+            var unrolled = Sample(mirror, read, kinds, 0, mirror.Duration, mirror._delay, false);
             SeekSample(mirror, iteration);
             return unrolled;
         }
@@ -370,7 +404,7 @@ internal static class CompositorCompiler
             for (var k = 0; k < kinds.Count; k++)
             {
                 // An exact track keeps only its ends.
-                if (exact[k] == null || s == 0 || s == segments) samples[s][k] = Read(scratch, kinds[k]);
+                if (exact[k] == null || s == 0 || s == segments) samples[s][k] = read(kinds[k]);
             }
         }
         // A key frame instance ends on its last frame in any direction, so a reversed run plays mirrored frames forwards.
@@ -437,13 +471,13 @@ internal static class CompositorCompiler
     private static Tween? ExactTween(Animation mirror, TrackAddress address)
     {
         // The composition color interpolator lerps straight-alpha sRGB bytes, which Presto's color interpolation does not.
-        if (address.Member == "Color") return null;
+        if (address.Member == "Color" || address.Kind is CompositorTrackKind.Orientation or CompositorTrackKind.Foreground) return null;
         Tween? only = null;
         for (var tween = mirror._headTween; tween != null; tween = tween._next)
         {
             var feeds = address.Brush is { } brush
                 ? (tween.Accessor as CompositorScratch.BrushSlot)?.Property == brush
-                : CompositorProperty.Find(tween.Property)?.Kind == address.Kind;
+                : CompositorProperty.KindOf(tween.Property) == address.Kind;
             if (!feeds) continue;
             if (only != null) return null;
             only = tween;
@@ -467,6 +501,8 @@ internal static class CompositorCompiler
         }
         return true;
     }
+
+    private static Func<TrackAddress, double[]> Reading(CompositorScratch scratch) => address => Read(scratch, address);
 
     private static double[] Read(CompositorScratch scratch, TrackAddress address) => address.Kind switch
     {

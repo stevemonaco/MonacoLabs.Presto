@@ -9,6 +9,7 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Text;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -499,7 +500,7 @@ public sealed class TextSplitTests : BridgeTestBase
         Assert.Equal(30, block.LineHeight);
     }
 
-    private static double DelayOf(FunctionValue delay, Control piece) => (double)delay(piece, 0, 0).Raw!;
+    private static double DelayOf(FunctionValue delay, object piece) => (double)delay(piece, 0, 0).Raw!;
 
     [AvaloniaFact]
     public void StaggerByLineStepsByLineAndByPositionInTheLine()
@@ -550,6 +551,23 @@ public sealed class TextSplitTests : BridgeTestBase
         Assert.Equal(0, TextSplitter.LineHeightOf(block));
     }
 
+    [AvaloniaFact]
+    public void TheLineHelpersTakeThePiecesOfAGlyphText()
+    {
+        var text = new GlyphText { Text = "The quick brown fox jumps over the lazy dog", TextWrapping = TextWrapping.Wrap, FontSize = 20, Width = 160 };
+        Show(text);
+        var delay = TextSplitter.StaggerByLine(100, 20, 500);
+
+        Assert.True(text.Lines.Count > 1);
+        Assert.All(text.Words, word => Assert.Equal(500 + (word.LineIndex * 100) + (word.IndexInLine * 20), DelayOf(delay, word)));
+        Assert.Equal(600, DelayOf(delay, text.Lines[1]));
+        Assert.All(text.Glyphs, glyph => Assert.Equal(text.Lines[0].Slot.Height, TextSplitter.LineHeightOf(glyph)));
+
+        var before = TextSplitter.LineHeightOf(text.Words[0]);
+        text.LineHeight = 2 * before;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(2 * before, TextSplitter.LineHeightOf(text.Words[0]), 6);
+    }
     [AvaloniaFact]
     public void SlotOfGivesEachPiecesLayoutBoxInBlockCoordinates()
     {

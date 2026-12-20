@@ -582,4 +582,20 @@ internal static partial class Program
         var (back, front) = (far.RenderTransform!.Value, near.RenderTransform!.Value);
         Check(back.M31 == -10 && back.M11 == 1.2 && front.M31 == 20 && front.M11 == 1, $"the layers stopped at {back} and {front}");
     }
+
+    private static void GlyphTextMembers()
+    {
+        foreach (var thread in (AnimationThread[])[AnimationThread.UIThread, AnimationThread.Compositor])
+        {
+            var text = new GlyphText { Text = "I", FontSize = 80, FontWeight = FontWeight.Bold, Foreground = Brushes.Blue };
+            Canvas.SetTop(text, -50); // brings the stem to the row MovedOnScreen reads
+            var window = Show(new Canvas { Children = { text } });
+            var stem = (int)text.Glyphs[0].Slot.Center.X;
+
+            PrestoAvalonia.Animate(text.Glyphs, new AnimationParams { ["X"] = 100, ["Foreground"] = "#ff0000", Duration = 200, Ease = "linear" }, thread);
+            Advance(300);
+
+            Check(MovedOnScreen(window, stem, stem + 100), $"the glyph never turned red 100 to the right on {thread}");
+        }
+    }
 }

@@ -28,6 +28,7 @@ When an item is closed, its line is deleted.
 - [BRIDGE-PARALLAX] Wheel and touchpad through the Parallax page's The dive, down and back up, on the Win32 Desktop head, with `--motion full` and `--motion reduced`: the picture and its caption do not shake while pinned, and the layers keep step with the scroll (DevTools MCP sends no wheel).
 - [BRIDGE-PARALLAX] Measure the Parallax page's frame rate on the Browser head, each picture and a scroll through the whole page (Windows Desktop is measured, BRIDGE-PARALLAX Decisions).
 - [BRIDGE-EFFECTS] Sweep a real mouse slowly along every edge and corner of the Foil cards page's cards on the Win32 Desktop head, with `--motion full` and `--motion reduced`: the tilt holds without flickering, the foils slide, the glints fade in, and reduced motion leaves the cards flat and still (DevTools MCP sends no hover).
+- [BRIDGE-GLYPHTEXT] Watch the gallery's Glyph text page (`--page glyph-text`) on the Win32 Desktop head, in Release and with `--motion full` and `reduced`: the wave and the reveal move evenly on both sides and on either thread, the paragraphs show no shift as a motion starts or ends apart from the finding below, and a window dragged narrower mid-wave leaves both at rest. Note both readouts on a slow machine. Seen so far in Debug as screenshots and a 10 fps recording, the freeze included (DevTools cannot drag a window, and neither shows smoothness).
 - [BRIDGE-TRANSFORMABLE] Smoke-run `Transformable` with real touch on Android and Browser (iOS only compiles).
 - [BRIDGE-TRANSFORMABLE] On a real Android device, check whether an ancestor `ScrollViewer`'s `ScrollGestureRecognizer` captures the first touch before the second lands and cancels the pinch; fix by capturing the first touch or document the opt-out.
 - [BRIDGE-TRANSFORMABLE] Verify on macOS hardware that the trackpad rotation sign (`-Delta.X`) is right.
@@ -185,6 +186,14 @@ Friction found while building the gallery's Inbox page (`--page inbox`).
 - [CORE-STAGGER] `StaggerFrom.Target` has no XAML spelling, so the Inbox page's bulk archive runs from a click handler that swaps the `DynamicResource` behind the rows' `Presence.Exit` around the command. Done when an exit can name the clicked row from markup.
 - [BRIDGE-PRESENCE] A `Panel` in an item container's template makes the arrival of the container's content `Initial` (BRIDGE-PRESENCE-007), so a row inserted later plays no `Enter`. The Inbox page's template nests borders instead. Done when GUIDE.md says so or the walk passes an item container's template.
 - [PROJECT] File an Avalonia issue: a `ContainerQuery` attaches to every element below the one that declares it, matched by its styles or not, and each subscribes to the container's `WidthChanged` and `HeightChanged`, so removing one copies a handler list as long as all of them (numbers in ARCHITECTURE section 5, Inbox). Done when it is filed and GUIDE.md warns against a query above a virtualized list.
+
+## Glyph text page findings
+
+Friction found while building the gallery's Glyph text page (`--page glyph-text`).
+
+- [CORE-ANIMATION] With 1000 targets or more and several keyframes of one property, a target still waiting out its delay is drawn at the last keyframe's from value: `TweenValue.Keyframes(0, -6, 0)` under a stagger lifts every waiting target to -6 as soon as the first one starts, where 999 targets wait at 0, and so do glyphs on the render thread. `Composition` is unset, so the tweens are `Overlap` (CORE-ANIMATION-011) and each keyframe writes in turn; `Composition.Replace` avoids it. The page's wave shows it on the UI thread, on both sides. Done when a waiting target holds its first value at any count.
+- [BRIDGE-THREAD] A single tween whose ease ends where it starts (`Eases.Wiggle`) stands still on the compositor, on controls and glyphs alike, while its members read as moving: the exact compile (BRIDGE-THREAD-016) takes its two key frames from the values at the ends of the run, which are equal, so there is nothing to ease between. An ease that ends elsewhere than at 1 is drawn wrong the same way. Done when it draws as on the UI thread.
+- [BRIDGE-GLYPHTEXT] [BRIDGE-TEXT] An effect added with `AddEffect` cannot be taken back, so the page, which plays a motion when asked, animates the pieces directly, and a resize ends what is playing. Done when an effect can be removed or replaced.
 
 ## Per-spec open items
 
