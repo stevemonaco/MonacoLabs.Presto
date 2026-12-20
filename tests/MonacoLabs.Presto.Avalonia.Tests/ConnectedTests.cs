@@ -806,6 +806,49 @@ public sealed class ConnectedTests : CompositorTestBase
         Tick();
         return new(part);
     }
+
+    /// <summary>The list is taken out while the reader shows, as in a compact layout, so every row prepares its key and claims it back.</summary>
+    [AvaloniaFact]
+    public void AReaderOpenedFromAVirtualizedRowAndClosedMidFlightFliesBackFromWhereItWasDrawnAndLeavesNothingLive()
+    {
+        const string key = nameof(AReaderOpenedFromAVirtualizedRowAndClosedMidFlightFliesBackFromWhereItWasDrawnAndLeavesNothingLive);
+        var flight = Presto.Build().Duration(400).Ease(Eases.None);
+        var list = VirtualizedList(["red", .. Enumerable.Range(0, 50).Select(i => $"row{i}")]);
+        list.ContainerPrepared += (_, e) =>
+        {
+            Connected.SetMotion(e.Container, flight);
+            Connected.SetKey(e.Container, $"{key}-{e.Container.DataContext}");
+        };
+        var host = ShowHost(list);
+        var (avatar, first, second) = (Keyed($"{key}-red", Brushes.Red, flight), Bar(100, 20), Bar(100, 60));
+        var reader = Around($"{key}-red", Presto.Build().Y(from: 24).Opacity(from: 0).Duration(300).Delay(Presto.Stagger(50)), View(avatar, 80, 130), first, second);
+
+        host.Content = reader;
+        Play(200);
+        var drawn = Box(host);
+        Assert.InRange(drawn.Top, 40, 100);
+        Assert.NotEmpty(Holders(first));
+        host.Content = list;
+        Tick();
+
+        AssertNear(drawn, Box(host));
+        Assert.All([first, second], part => Assert.Empty(Holders(part)));
+
+        Play(600);
+        Assert.Equal(new Rect(0, 0, 40, 20), Box(host));
+        Assert.All(list.GetRealizedContainers(), container =>
+        {
+            Assert.Equal(SlotOf(container), LayoutTransition.MeasureDrawn(container));
+            Assert.NotEqual(true, LayoutTransition.Live(container)?.InFlight);
+            AssertNothingLeft(container);
+        });
+
+        host.Content = reader;
+        Play(600);
+        Assert.Equal(SlotOf(avatar), Box(host));
+        Assert.Equal(SlotOf(first).Union(SlotOf(second)), Extent(host, Colors.Lime));
+    }
+
     /// <summary>A panel whose children enter around the flight of <paramref name="key"/>.</summary>
     private static Panel Around(string key, AnimationBuilder? motion, params Control[] children)
     {

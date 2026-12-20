@@ -23,7 +23,7 @@ internal sealed record VirtualListStage(Window Window, ListBox List)
 
     public ObservableCollection<int> Items => (ObservableCollection<int>)List.ItemsSource!;
 
-    public static VirtualListStage Show(Func<int, double> height)
+    public static VirtualListStage Show(Func<int, double> height, FuncDataTemplate<int>? template = null)
     {
         var list = new ListBox
         {
@@ -32,7 +32,7 @@ internal sealed record VirtualListStage(Window Window, ListBox List)
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
             ItemsSource = new ObservableCollection<int>(Enumerable.Range(0, Count)),
-            ItemTemplate = new FuncDataTemplate<int>((index, _) => new Border { Height = height(index), Background = Brushes.Blue }),
+            ItemTemplate = template ?? new FuncDataTemplate<int>((index, _) => new Border { Height = height(index), Background = Brushes.Blue }),
             Styles =
             {
                 new Style(x => x.OfType<ListBoxItem>())

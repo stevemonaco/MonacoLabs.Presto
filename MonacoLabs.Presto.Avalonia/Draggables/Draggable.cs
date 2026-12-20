@@ -148,6 +148,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _releaseEase = parameters.ReleaseEase is { } releaseEase ? releaseEase.Resolve(target, 0, 1, out _) : Eases.OutQuint;
         _velocityTracker.AddDisplacement(0, _engine.Now);
 
+        // Before the animatable, which settles a throw as the target detaches.
+        target.DetachedFromVisualTree += HandleDetached;
         using var origin = PrestoDiagnostics.Origin("Draggable");
         Animate = target.CreateAnimatable(new AvaloniaAnimatableParams
         {
@@ -255,9 +257,9 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     /// </remarks>
     public Draggable Stop()
     {
+        // First: halting a throw settles it, which would drop on the zone.
+        EndDrop();
         Halt();
-        _hovering = false;
-        MoveZone(null);
         return this;
     }
 
@@ -392,8 +394,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     public Draggable Disable()
     {
         _enabled = false;
-        _grabbed = _dragged = _updated = _released = _hovering = false;
-        MoveZone(null);
+        _grabbed = _dragged = _updated = _released = false;
+        EndDrop();
         LeaveArena();
         ReleasePointer();
         RestoreCursor();
@@ -416,6 +418,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _resizeTicker.Revert();
         Animate.Revert();
         _flight?.Revert();
+        _target.DetachedFromVisualTree -= HandleDetached;
         _target.SizeChanged -= HandleSizeChanged;
         if (_parameters.Container is { } container && container != _target) container.SizeChanged -= HandleSizeChanged;
         GestureOwners.Release(_target, this);
@@ -613,6 +616,12 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         Zone = zone;
     }
 
+    private void EndDrop()
+    {
+        _hovering = false;
+        MoveZone(null);
+    }
+
     private void HandleZoneLeft(Control zone)
     {
         if (zone != Zone) return;
@@ -704,6 +713,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
             MoveZone(null);
         }
     }
+
+    private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e) => EndDrop();
 
     private void HandleSizeChanged(object? sender, SizeChangedEventArgs e) => _resizeTicker.Restart();
 
@@ -839,8 +850,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         {
             var missed = _hovering;
             // Cleared before the return, which settles at once when the target is already home.
-            _hovering = false;
-            MoveZone(null);
+            EndDrop();
             ReturnToGrab();
             _parameters.OnRelease?.Invoke(this);
             if (missed) _parameters.OnDropMiss?.Invoke(this);

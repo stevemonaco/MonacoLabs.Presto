@@ -57,7 +57,7 @@ Six attached properties give MVVM navigation connected animations with no code-b
 - **BRIDGE-CONNECTED-008** — While an element with a `Key` is attached, it shall record its on-screen layout slot on every layout pass.
   - Tests: `ConnectedTests.AContentSwapFliesOutOfAScrolledList`
 - **BRIDGE-CONNECTED-009** — When a keyed element whose `Role` is not `Destination` detaches and no other attached element holds its key, it shall prepare the key from its last recorded slot moved by its render-transform translation and its live transition's offset and scale, so leaving mid-flight flies the next arrival from where it was drawn.
-  - Tests: `ConnectedTests.AContentSwapFliesTheArrivingElementFromWhereTheLeavingOneWasDrawn`, `ConnectedTests.LeavingMidFlightFliesTheNextArrivalFromWhereTheLeavingElementWasDrawn`, `ConnectedTests.ADestinationFliesFromTheSourceAndShowsAtRestWhenRebuilt`
+  - Tests: `ConnectedTests.AContentSwapFliesTheArrivingElementFromWhereTheLeavingOneWasDrawn`, `ConnectedTests.LeavingMidFlightFliesTheNextArrivalFromWhereTheLeavingElementWasDrawn`, `ConnectedTests.AReaderOpenedFromAVirtualizedRowAndClosedMidFlightFliesBackFromWhereItWasDrawnAndLeavesNothingLive`, `ConnectedTests.ADestinationFliesFromTheSourceAndShowsAtRestWhenRebuilt`
 - **BRIDGE-CONNECTED-027** — A key prepared by an element with `MotionOut` shall carry a copy of it, taken as the element leaves, to the arrival that claims the key.
   - Tests: `ConnectedTests.AFlightTakesTheArrivingMotionThenTheLeavingMotionOutThenTheDefault`, `ConnectedTests.ChangingTheMotionOutAfterTheElementLeftDoesNotChangeTheFlight`
 - **BRIDGE-CONNECTED-010** — When another attached element still holds the key, whatever its `Role`, a detaching keyed element shall prepare nothing.
@@ -95,7 +95,7 @@ Six attached properties give MVVM navigation connected animations with no code-b
 - **BRIDGE-CONNECTED-033** — When no flight of its key is moving in that pass, including one that did not move or that lands in one frame (BRIDGE-LAYOUT-015), the container shall show normally, and a later flight of the key shall not play it.
   - Tests: `ConnectedTests.AContainerWithNoFlightInFlightShowsNormallyAndARebuiltChildDoesNotReplayIt`, `ConnectedTests.AContainerWhoseFlightDidNotMoveShowsNormally`, `ConnectedTests.AContainerWhoseFlightIsInstantShowsNormally`
 - **BRIDGE-CONNECTED-034** — Detaching the container, or clearing or changing `AnchorAround`, shall revert the batch.
-  - Tests: `ConnectedTests.ClearingOrChangingAnchorAroundOrDetachingTheContainerRevertsTheBatch`
+  - Tests: `ConnectedTests.ClearingOrChangingAnchorAroundOrDetachingTheContainerRevertsTheBatch`, `ConnectedTests.AReaderOpenedFromAVirtualizedRowAndClosedMidFlightFliesBackFromWhereItWasDrawnAndLeavesNothingLive`
 - **BRIDGE-CONNECTED-035** — When a part leaves the container, its entrance shall be reverted and the batch shall let go of it.
   - Tests: `ConnectedTests.APartThatLeavesMidBatchIsRevertedWhileTheOthersPlayOn`, `ConnectedTests.AFinishedBatchDoesNotKeepAPartThatLeftTheContainerAlive`
 - **BRIDGE-CONNECTED-036** — The batch shall replace a part's own `Presence` arrival and `Anchor` entrance, reverting them as it starts, so the part comes to rest at its own values.

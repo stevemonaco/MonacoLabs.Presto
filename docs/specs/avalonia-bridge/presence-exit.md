@@ -16,6 +16,7 @@ tests:
   - PresenceThreadTests
   - PresencePageTransitionTests
   - PresenceGhostScrollTests
+  - SwipeTests
   - PresenceTextExitTests
   - PresenceModeTests
   - SnapshotScalingTests
@@ -92,7 +93,7 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 - **BRIDGE-PRESENCE-EXIT-014** — The snapshot shall draw the element with the styles, dynamic resources and inherited values it had where it was drawn, lending the removed branch's logical root to the nearest logically attached ancestor with its `DataContext` pinned for the render.
   - Tests: `PresenceTests.AGhostKeepsTheStylesAndResourcesTheRemovedItemHad`, `PresenceLifecycleTests.AGhostOfARecycledRowKeepsWhatItInheritedFromItsContainer`
 - **BRIDGE-PRESENCE-EXIT-015** — The transform the shorthands hold (BRIDGE-TRANSFORMS) shall move onto the ghost as a `MatrixTransform` about the element's `RenderTransformOrigin`, and any other render transform shall be drawn into a snapshot cropped to the element's untransformed box, so the ghost draws where the transform had moved the element.
-  - Tests: `PresenceTests.AGhostIsDrawnWhereTheElementsRenderTransformHadMovedIt`
+  - Tests: `PresenceTests.AGhostIsDrawnWhereTheElementsRenderTransformHadMovedIt`, `SwipeTests.ADismissedRowOfAVirtualizedListLeavesOneGhostWhereTheSwipeLeftItWhileTheRowsBelowEaseUp`
 - **BRIDGE-PRESENCE-EXIT-016** — The snapshot shall be rendered at device resolution into a 96-DPI bitmap sized ÷ render scaling, so on a scaled display the ghost draws where and as large as the element did.
   - Tests: `SnapshotScalingTests.AnExitGhostDrawsWhereAndAsLargeAsTheElementDid`, `ContentSizePresenceTests.TheHostRemovedMidResizeGhostsAtItsDrawnSize`
 - **BRIDGE-PRESENCE-EXIT-017** — The ghost shall be clipped to the intersection of the top level's bounds and the boxes of the clipping ancestors (`ClipToBounds`, or a `ContentSize` host) from the attachment point up, starting above the item container when the attachment point is one.

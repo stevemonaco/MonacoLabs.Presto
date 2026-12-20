@@ -119,6 +119,49 @@ public sealed class ItemLayoutTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread, true)]
+    [InlineData(AnimationThread.UIThread, false)]
+    [InlineData(AnimationThread.PreferCompositor, true)]
+    [InlineData(AnimationThread.PreferCompositor, false)]
+    public void FilteringWhileAnItemPutBackStillEntersAndItsNeighborsEaseEndsEveryRowInItsSlotWithNoGhost(AnimationThread thread, bool keepsIt)
+    {
+        ObservableCollection<string> items = ["a", "red", "c", "d", "e", "f", "g", "h"];
+        var view = new FilteredView<string>(items);
+        var list = VirtualizedList([], decorate: row =>
+        {
+            Presence.SetEnter(row, Presto.Build().X(from: 60).Opacity(from: 0).Duration(300).Ease("linear"));
+            Presence.SetExit(row, Presto.Build().Opacity(to: 0).Duration(200).Ease("linear"));
+        });
+        list.ItemsSource = view;
+        PrestoAvalonia.SetThread(list, thread);
+        Animate.SetItemLayout(list, Presto.Build().Duration(300).Ease("linear"));
+        ShowInWindow(list);
+
+        items.Remove("red");
+        Run(6);
+        items.Insert(1, "red");
+        Run(6);
+        Assert.InRange(OpacityOf(Row(list, Brushes.Red)), .1, .9);
+        Assert.True(LayoutTransition.Live(list.ContainerFromItem("c")!) is { Completed: false });
+        view.Filter = item => item is not ("a" or "d") && (keepsIt || item != "red");
+        Run(2);
+        Assert.NotEmpty(GhostImages(list));
+        Run(60);
+
+        Assert.Empty(GhostImages(list));
+        string[] expected = keepsIt ? ["red", "c", "e", "f", "g"] : ["c", "e", "f", "g", "h"];
+        Assert.Equal(expected, list.GetRealizedContainers().OrderBy(container => container.Bounds.Y).Select(container => container.DataContext));
+        Assert.All(list.GetRealizedContainers(), container =>
+        {
+            Assert.Equal(SlotOf(container), LayoutTransition.MeasureDrawn(container));
+            var row = ((ListBoxItem)container).Presenter!.Child!;
+            Assert.Equal((1, 0), (OpacityOf(row), XOf(row)));
+        });
+        var height = RowHeight * (keepsIt ? 4 : 5);
+        Assert.Equal(new Rect(0, RowHeight * 5 - height, 40, height), Extent(list, Colors.Blue));
+    }
+
+    [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void ArmingAContainerThroughBothItsOwnLayoutAndItsListsItemLayoutThrows(bool itemLayoutFirst)

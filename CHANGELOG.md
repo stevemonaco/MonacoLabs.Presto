@@ -45,6 +45,10 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ### Fixed
 
+- A `Swipe` row with `Dismiss` that is recycled or detached while it slides out runs its command once, after the layout pass and for the item that was swiped, where the command ran inside the list's own layout. A command that recycles the row no longer hides the item it shows next.
+- A tap that closes an open `Swipe` row no longer clicks a button inside it too.
+- An open `Swipe` row scrolled out of sight snaps closed, where a row with focus stayed open and kept taking Escape, and the actions of a recycled row hide at once.
+- `Draggable` raises neither `OnDrop` nor `OnDropMiss` when `Stop`, `Reset` or `Revert` is called during the release, or when its target leaves the visual tree, as the row of an archived item does.
 - Canceling or pausing `Recipes.Assemble`, or starting it again, while its block fades in stops or holds that fade, where it went on.
 - A `ScrollViewer` no longer takes a touch away from a `Draggable` that has grabbed it, which threw the target after 5 DIPs.
 - `Tilt` no longer flickers with the pointer near an edge, where the tilt turned the control out from under it.

@@ -67,6 +67,27 @@ internal static class SceneHarness
         TestFrames.Tick();
     }
 
+    /// <summary>
+    /// Drags from <paramref name="grab"/>, after resting there for <paramref name="rest"/> frames, and holds still before letting go,
+    /// so the release carries no throw.
+    /// </summary>
+    public static void Drag(Window window, Point grab, Vector by, bool touch = false, int rest = 0)
+    {
+        var finger = touch ? window.TouchBegin(grab) : null;
+        if (finger is null) window.MouseDown(grab, MouseButton.Left);
+        TestFrames.Tick(rest);
+        for (var i = 1; i <= 18; i++)
+        {
+            var at = grab + (by * Math.Min(i, 10) / 10);
+            if (finger is null) window.MouseMove(at);
+            else window.TouchMove(finger, at);
+            TestFrames.Tick();
+        }
+        if (finger is null) window.MouseUp(grab + by, MouseButton.Left);
+        else window.TouchEnd(finger, grab + by);
+        TestFrames.Tick();
+    }
+
     /// <summary>Ticks until <paramref name="until"/> holds or <paramref name="rounds"/> run out; it never waits, as each tick moves both clocks.</summary>
     public static Task<bool> Pump(Func<bool> until, int rounds = 60)
     {

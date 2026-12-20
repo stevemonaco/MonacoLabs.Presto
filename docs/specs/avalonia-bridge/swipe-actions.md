@@ -21,6 +21,7 @@ depends:
   - BRIDGE-DRAGGABLE
   - BRIDGE-TRANSFORMABLE
   - BRIDGE-PRESENCE
+  - BRIDGE-PRESENCE-EXIT
   - BRIDGE-DECLLAYOUT
   - BRIDGE-TOKENS
   - BRIDGE-GESTURES
@@ -49,7 +50,7 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 - **BRIDGE-SWIPE-005** — When the element is already driven by a `Draggable` or `Transformable`, making it swipeable shall throw `InvalidOperationException`.
   - Tests: `SwipeTests.MakingAGestureDrivenElementSwipeableThrows`
 - **BRIDGE-SWIPE-006** — A side's actions shall be its `Control`, or its `IDataTemplate` built with the element's `DataContext`; any other value shall give that side no actions.
-  - Tests: `SwipeTests.APartialRevealSnapsOpen`, `SwipeTests.ADismissPlaysTheExitAndRemovesTheRowWhileItemLayoutClosesTheGap`
+  - Tests: `SwipeTests.APartialRevealSnapsOpen`, `SwipeTests.ADismissedRowOfAVirtualizedListLeavesOneGhostWhereTheSwipeLeftItWhileTheRowsBelowEaseUp`
 
 ### Action layers
 
@@ -73,8 +74,8 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
   - Tests: `SwipeTests.AVerticalDragScrollsTheParentAndNeverOpens`, `SwipeTests.ATouchWithinItsSlopOrNotClearlyHorizontalNeverOpens`, `SwipeTests.APenSwipesWithTouchsSlop`
 - **BRIDGE-SWIPE-014** — When the element wins the arena, it shall pause its running X animation and from then on mark each move handled; the capture and the gesture prevention are the arena's (BRIDGE-GESTURES-005).
   - Tests: `SwipeTests.APartialRevealSnapsOpen`
-- **BRIDGE-SWIPE-015** — While dragging, X shall follow the pointer's horizontal travel from where the grab picked the element up, including a grab of an element still coasting.
-  - Tests: `SwipeTests.APartialRevealSnapsOpen`
+- **BRIDGE-SWIPE-015** — While dragging, X shall follow the pointer's horizontal travel from where the grab picked the element up, including a grab of an element still coasting or still playing a `Presence` arrival that leaves X alone, which then both come to rest.
+  - Tests: `SwipeTests.APartialRevealSnapsOpen`, `SwipeTests.ASwipeBegunWhileTheRowsStillArriveFollowsThePointerAndBothComeToRest`
 - **BRIDGE-SWIPE-016** — While dragging, X past its range shall rubber-band with friction 0.35; the range on each side shall be its actions' width, or the whole element's width when that side commits (BRIDGE-SWIPE-024); a side with no actions shall be limited to 0, unless the element has no actions at all and a side commits, when that side ranges over its width.
   - Tests: `SwipeTests.ASideWithNoCommandStopsAtItsActionsWidth`, `SwipeTests.ADragRubberBandsPastItsRange`
 - **BRIDGE-SWIPE-017** — When a grab starts, the element shall become its list's open element, closing any other open element in the same list (its nearest `ItemsControl` ancestor, or its visual parent outside one).
@@ -89,8 +90,8 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
   - Tests: `SwipeTests.AFlingOpens`
 - **BRIDGE-SWIPE-020** (inherited) — When a drag is released beyond its side's open width without committing, the element shall land on the open width.
   - Tests: `SwipeTests.AReleasePastTheOpenWidthLandsOnIt`
-- **BRIDGE-SWIPE-021** — When a press ends without a claim (a tap) while the element is open, the element shall close.
-  - Tests: `SwipeTests.EscapeOrATapClosesTheOpenRow`
+- **BRIDGE-SWIPE-021** — When a press ends without a claim (a tap) while the element is open, the element shall close, and nothing pressed inside it shall click.
+  - Tests: `SwipeTests.EscapeOrATapClosesTheOpenRow`, `SwipeTests.ATapThatClosesTheOpenRowClicksNothingInItAndTheNextOneDoes`
 - **BRIDGE-SWIPE-041** — While `Reveal` is false, a drag released short of committing shall coast to 0 whatever its position or velocity, while a commit and a context request behave as when it is true.
   - Tests: `SwipeTests.WithoutRevealAPartialDragOrAFlingSpringsClosedAndAFullSwipeStillCommits`
 - **BRIDGE-SWIPE-022** (inherited) — When the pointer's capture is lost mid-drag, the element shall settle as on a release.
@@ -111,11 +112,15 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 - **BRIDGE-SWIPE-026** — When `Dismiss` is false, a commit shall run the command first and then coast the element closed.
   - Tests: `SwipeTests.AFullSwipeCommitsAndRunsTheCommand`
 - **BRIDGE-SWIPE-027** — When `Dismiss` is true, a commit shall slide the element out to its full width over `Tokens.Short` on `Tokens.Ease`, then run the command.
-  - Tests: `SwipeTests.ADismissPlaysTheExitAndRemovesTheRowWhileItemLayoutClosesTheGap`
-- **BRIDGE-SWIPE-028** — When a dismissed element is still attached and visible after its command runs, it shall be hidden through `IsVisible = false`, which plays its `Presence` exit per its hide mode.
-  - Tests: `SwipeTests.UnderReducedMotionAReleaseLandsAndADismissCommitsAtOnce`
-- **BRIDGE-SWIPE-029** — When the command removes the element's item, its `Presence.Exit` shall play as a ghost and `Animate.ItemLayout` shall close the gap.
-  - Tests: `SwipeTests.ADismissPlaysTheExitAndRemovesTheRowWhileItemLayoutClosesTheGap`
+  - Tests: `SwipeTests.ADismissedRowOfAVirtualizedListLeavesOneGhostWhereTheSwipeLeftItWhileTheRowsBelowEaseUp`
+- **BRIDGE-SWIPE-028** — When a dismissed element is still attached, visible and showing the same `DataContext` after its command runs, it shall be hidden through `IsVisible = false`, which plays its `Presence` exit per its hide mode.
+  - Tests: `SwipeTests.UnderReducedMotionAReleaseLandsAndADismissCommitsAtOnce`, `SwipeTests.ADismissCommandThatRecyclesItsRowRunsOnceAndLeavesTheNextItemVisible`
+- **BRIDGE-SWIPE-029** — When the command removes the element's item, its `Presence.Exit` shall play as one ghost where the swipe left the element, and `Animate.ItemLayout` shall close the gap.
+  - Tests: `SwipeTests.ADismissedRowOfAVirtualizedListLeavesOneGhostWhereTheSwipeLeftItWhileTheRowsBelowEaseUp`
+- **BRIDGE-SWIPE-050** — When a dismissed element detaches or snaps closed (BRIDGE-SWIPE-036) before its slide ends, its command shall run once, in a posted job, with the parameter it had at the release, and the element shall not be hidden.
+  - Tests: `SwipeTests.ADismissedRowScrolledOutOfSightMidSlideRunsItsCommandOnceForTheSwipedItem`
+- **BRIDGE-SWIPE-052** — When an element is grabbed or tapped while a dismiss slides it out, the dismiss shall be canceled: its command shall not run, and the element shall stay visible and settle as after any other drag or tap.
+  - Tests: `SwipeTests.GrabbingOrTappingADismissedRowMidSlideKeepsItAndRunsNoCommand`
 
 ### Closing
 
@@ -141,8 +146,10 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 
 ### Resetting
 
-- **BRIDGE-SWIPE-036** — When the element is attached to a visual tree, its `DataContext` changes, or it is shown again (`IsVisible` true at any priority but `Animation`), it shall snap closed at once.
-  - Tests: `SwipeTests.AttachingRecyclingOrReShowingSnapsClosedAtOnce`
+- **BRIDGE-SWIPE-036** — When the element is attached to a visual tree, its `DataContext` changes, or it is shown again (`IsVisible` true at any priority but `Animation`), it shall snap closed and hide its action layers at once.
+  - Tests: `SwipeTests.AttachingRecyclingOrReShowingSnapsClosedAtOnce`, `SwipeTests.AVirtualizedRowScrolledOutOfSightWhileDraggedCoastingOrOpenIsClosedWhateverItShowsNext`
+- **BRIDGE-SWIPE-051** — When an open element, or one being dragged or coasting open, leaves its effective viewport, it shall cancel the drag and snap closed at once.
+  - Tests: `SwipeTests.AVirtualizedRowScrolledOutOfSightWhileDraggedCoastingOrOpenIsClosedWhateverItShowsNext`
 - **BRIDGE-SWIPE-037** (inherited) — When the element's size changes, its action layers shall be re-placed.
   - Tests: `SwipeTests.AResizedRowRePlacesItsActions`
 
@@ -177,6 +184,7 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 - A side commits only with a command it can execute (its own, or `Command`) or with `Dismiss`; otherwise its drag stops at its actions' width plus rubber band.
 - The commands and their `CanExecute` are read on each drag move and release, not when the element becomes swipeable, so a command set or enabled mid-drag widens that side's range (BRIDGE-SWIPE-016) from the next move, and clearing or disabling it narrows it.
 - With `Dismiss` set, a side whose command cannot execute still slides the element out and hides it, running nothing.
+- A virtualizing panel keeps the container that last had focus, usually the row just swiped, arranged outside the viewport instead of recycling it, so only BRIDGE-SWIPE-051 closes that one.
 
 ## Threading and lifetime
 
@@ -213,6 +221,9 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 - **Detaching releases the open slot and window handlers without resetting X.** Detaching cancels any active drag capture and removes the element's open-element slot and `TopLevel` handlers, leaving X untouched until re-attach (`HandleAttached` snaps closed). Reason: `Presence.Exit` snapshots a dismissed row during detach, so resetting X there would snap the row back before the ghost is captured, while releasing the slot and window handlers prevents a detached open row from staying rooted by its list or window. Rejected: calling `Reset()` on detach (breaks dismissed-row exit snapshots).
 - **A released tracker ignores later gesture-arena callbacks.** Clearing the swipe properties marks the tracker released so `Won`, `Lost` and `EndedWithoutClaim` are no-ops. Reason: a press already armed in `GestureArena` can still resolve after the tracker is released, and without the guard `Won()` would re-host layers, start dragging and attach `TopLevel` handlers on an unswipeable element. Rejected: removing the entry from `GestureArena` (adds coupling across the arena for a rare transition).
 
+- **A committed dismiss runs its command for the item that was swiped, even when the row is recycled first.** The command and its parameter are read at the release, and recycling or detaching the row mid-slide posts the command. Reason: the user let go past the commit point, and a fling right after it must neither lose the archive nor archive the item the container shows next. Posted, because a virtualizing panel recycles a row inside its own measure, where a command that changes the list would re-enter it; it used to run right there, as detaching completes the slide. Rejected: running the command at the release, which removes the row before it has slid out.
+- **An open row that leaves the viewport snaps closed.** Reason: whether the list recycles a row depends on where the focus is, so the same scroll there and back left one row open and another closed, and an open row out of sight kept taking Escape. Rejected: closing as the scroll starts, which a touch does already by pressing outside the row and which would close a row on a wheel notch that leaves it in view.
+
 ## Non-goals
 
 - Card throws (the Swipe deck sample stays page code).
@@ -222,3 +233,4 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 ## Open items
 
 - BRIDGE-SWIPE-003 disagrees with the code when a side is a `Control`: changing another side (say `Trailing` on an element whose `Leading` is a `Button`) unhosts both layers but leaves each `Control` the child of its dropped layer, so the next reveal throws `InvalidOperationException` ("already has a visual parent") hosting it in a new layer. Sides given as `IDataTemplate` rebuild. Untested until fixed.
+- BRIDGE-SWIPE-029 does not hold when a style sets the swipe properties (a `ListBoxItem` style, say): leaving the logical tree withdraws the style before the visual detach, so the tracker is released and X reverted before `Presence.Exit` takes its snapshot, and the ghost of a dismissed row stands back in its slot instead of where the swipe left it. Set on the content of the item template, as the tests do, it holds.

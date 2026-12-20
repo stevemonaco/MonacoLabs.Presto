@@ -16,8 +16,8 @@ namespace MonacoLabs.Presto.Gestures;
 /// Set it on an item container or on any control that does not clip to its bounds; the actions are drawn in the strip the
 /// element uncovers, as wide as it, and open as wide as they measure. A drag locks to one axis once it passes the drag
 /// threshold, so a vertical one, such as a touch scroll, passes through to the ancestor <see cref="ScrollViewer"/>. Past
-/// the ends it rubber-bands. One element per list is open at a time; pressing anywhere outside it, tapping it, or Escape
-/// closes it.
+/// the ends it rubber-bands. One element per list is open at a time; pressing anywhere outside it, tapping it, Escape or
+/// scrolling it out of sight closes it.
 /// </para>
 /// <para>
 /// The actions are reachable without swiping: a context request on the element, the context-menu key or Shift+F10 with it
