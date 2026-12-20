@@ -455,7 +455,7 @@ internal static class CompositorCompiler
                 TimeSpan.FromMilliseconds(mirror._delay * timeScale),
                 iterations,
                 forever,
-                direction);
+                direction).Paired();
         }
         return tracks;
     }

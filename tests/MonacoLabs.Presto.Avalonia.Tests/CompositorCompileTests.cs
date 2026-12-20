@@ -133,7 +133,7 @@ public sealed class CompositorCompileTests : BridgeTestBase
     {
         var exact = Assert.Single(Compile(new Border(), new() { ["X"] = 100, Duration = 400, Ease = Eases.InOutQuad, Reversed = true }));
         var sampled = Assert.Single(Compile(new Border(), new() { ["X"] = 100, ["Y"] = 50, Duration = 400, Ease = "linear", Reversed = true }));
-        var alternating = Assert.Single(Compile(new Border(), new() { ["X"] = 100, Duration = 400, Loop = 3, Alternate = true, Reversed = true }));
+        var alternating = Assert.Single(Compile(new Border(), new() { ["X"] = 100, Duration = 400, Loop = 2, Alternate = true, Reversed = true }));
 
         Assert.Equal(PlaybackDirection.Normal, exact.Direction);
         Assert.Equal(new[] { 0f, 1f }, exact.Keys);
@@ -150,6 +150,21 @@ public sealed class CompositorCompileTests : BridgeTestBase
         Assert.Equal(PlaybackDirection.Alternate, alternating.Direction);
         Assert.Equal(100, alternating.Values[0][0], 1e-6);
         Assert.Equal(0, alternating.Values[^1][0], 1e-6);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1, 1)]
+    [InlineData(3, 2)]
+    public void AnEvenNumberOfAlternatingIterationsCompilesToThereAndBackCycles(int loop, int cycles)
+    {
+        var track = Assert.Single(Compile(new Border(), new() { ["X"] = 100, Duration = 400, Loop = loop, Alternate = true, Ease = Eases.InQuad }));
+
+        Assert.Equal(PlaybackDirection.Normal, track.Direction);
+        Assert.Equal(cycles, track.IterationCount);
+        Assert.Equal(TimeSpan.FromMilliseconds(800), track.Duration);
+        Assert.Equal([0f, .5f, 1f], track.Keys);
+        Assert.Equal([0d, 100d, 0d], track.Values.Select(value => Math.Round(value[0], 9)));
+        Assert.Equal(1 - Eases.InQuad(.7), track.Easings[2].Ease(.3), 1e-9);
     }
 
     [AvaloniaFact]

@@ -219,7 +219,28 @@ public sealed class AnimationThreadTests : CompositorTestBase
         });
     }
 
-    private void AssertPlaysAsTheUIThread(AnimationParams parameters) => AssertDrawsAsTheUIThread(48, (card, frame) =>
+    [AvaloniaTheory]
+    [InlineData("there and back")]
+    [InlineData("there and back twice")]
+    [InlineData("there, back and there")]
+    [InlineData("reversed")]
+    [InlineData("eased")]
+    [InlineData("sampled")]
+    public void AnAlternatingRunRestsWhereItDoesOnTheUIThread(string kind)
+    {
+        var parameters = new AnimationParams { ["X"] = 40, Duration = 160, Loop = 1, Alternate = true, Ease = "linear" };
+        AssertPlaysAsTheUIThread(kind switch
+        {
+            "there and back" => parameters,
+            "there and back twice" => parameters with { Loop = 3 },
+            "there, back and there" => parameters with { Loop = 2 },
+            "reversed" => parameters with { Reversed = true },
+            "eased" => parameters with { Ease = "outBack" },
+            _ => new() { ["X"] = 40, ["Y"] = 20, Duration = 160, Loop = 1, Alternate = true, Ease = "outQuad" },
+        });
+    }
+
+    private void AssertPlaysAsTheUIThread(AnimationParams parameters) => AssertDrawsAsTheUIThread(52, (card, frame) =>
     {
         if (frame != 0) return;
         PrestoAvalonia.Animate(card, parameters, PrestoAvalonia.GetThread(card));

@@ -71,7 +71,7 @@ internal sealed class GlyphGroup(int index)
         var brushes = new List<IImmutableBrush?>();
         Tracks = Array.ConvertAll(
             CompositorCompiler.Build(Mirror, address => _scratch.Read(address.Kind, brushes), [.. kinds.Select(kind => new TrackAddress(kind))]),
-            track => new SharedTrack(track.Paired(), brushes));
+            track => new SharedTrack(track, brushes));
     }
 
     /// <summary>The copy of the pieces where one at <paramref name="position"/> of the run stands.</summary>
