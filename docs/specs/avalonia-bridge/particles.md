@@ -306,5 +306,5 @@ depends:
 
 ## Open items
 
-- manual — the 1 000 particle cap for Browser, Android and iOS is unmeasured; only desktop's 4 000 was measured on the Particles page. The Particle type page's frame rate on the Browser head is unmeasured too.
+- manual — the 1 000 particle cap for Android and iOS is unmeasured. On a trimmed WASM AOT Release publish in Chrome, at 60 frames a second, the Particles page at its 1 000 cap and the Particle type page at 1 000 particles held 60, the slowest frame 17 ms.
 - `ParticleScene.AddFormation` takes one color (no per-point color or gradient), and a formation's color cannot change after it is created, so the Particle type page uses a single color rather than a gradient by x and rebuilds the scene on a color change.

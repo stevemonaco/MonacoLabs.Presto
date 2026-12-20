@@ -171,4 +171,5 @@ depends:
 
 ## Open items
 
-- The manual wheel, touchpad and thumb-drag check of the Activity feed on Desktop is still pending.
+- A touchpad fling of the Activity feed on Desktop is unchecked; a wheel and a thumb drag were checked by hand.
+- BRIDGE-REVEAL-031 does not hold with `RevealOnce` false: on the Activity feed, scrolled down, an insert above reveals every visible row again.

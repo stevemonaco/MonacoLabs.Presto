@@ -235,4 +235,4 @@ A host declares a camera (`Parallax.Scene`) and each control below it declares h
 
 ## Open items
 
-- manual — a real mouse over the Parallax page, a wheel and a touchpad through its pinned scene, and the page's frame rate on the Browser head are unchecked (DevTools sends no hover or wheel).
+- manual — a touchpad through the Parallax page's pinned scene is unchecked. On a trimmed WASM AOT Release publish in Chrome, at 60 frames a second, the page held 60 at rest, under the pointer and through a scroll of the whole page.

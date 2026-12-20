@@ -412,5 +412,4 @@ Runs an animation's transform, opacity and brush properties on Avalonia's render
 ## Open items
 
 - BRIDGE-THREAD-069 (compositor affinity) is manual only: headless hosts one compositor, and the by-hand check has not been done.
-- The brush lane under Freeze UI thread has not been checked by eye on Desktop: the Compositor page's compositor swatches should keep moving while their UI-thread twins stop.
 - Before its first start (`Autoplay` false, or a target not yet in the visual tree), a compositor animation reads as finished: sampling leaves each mirror at its end until `Start` resets it, so `Completed` and `Began` are true, `Progress` is 1, `CurrentTime` is the duration, and `Then` resolves at once, though nothing has played (BRIDGE-THREAD-030, 031, 040, 042, 053).

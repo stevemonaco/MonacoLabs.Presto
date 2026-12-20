@@ -64,7 +64,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **DEVTOOLS-OVERLAY-008** — `UsePrestoDevTools` shall, after setup, call `Attach` with the given gesture on every `TopLevel` as it loads.
   - Tests: untested
 - **DEVTOOLS-OVERLAY-009** — The gesture shall work when pressed by hand on the Desktop head.
-  - Tests: manual — press Ctrl+Shift+F12 in `samples/PrestoGallery/PrestoGallery.Desktop`; DevTools input cannot send modifier chords (Phase 48 open check).
+  - Tests: manual — press Ctrl+Shift+F12 in `samples/PrestoGallery/PrestoGallery.Desktop`; DevTools input cannot send modifier chords.
 - **DEVTOOLS-OVERLAY-060** — When a `TopLevel` closes or detaches, or the overlay is detached from the visual tree while open, `PrestoDevTools` shall close DevTools for that `TopLevel`, restoring its root speeds and—when it was the last open overlay—disabling diagnostics, thawing the engine, resetting `TimeDilation` to 1, and restoring `PrestoDiagnostics.CaptureCreationTrace`; the overlay shall detach once and leave its layer on the dispatcher's next turn.
   - Tests: `DevToolsShellTests.ClosingWindowWhileDevToolsIsOpenRestoresDiagnosticsAndEngineState`, `DevToolsShellTests.ClosingTheWindowDetachesTheOverlayOnceAndThenRemovesItFromItsLayer`
 
@@ -159,7 +159,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **DEVTOOLS-OVERLAY-042** — The track shall span the root's delay through its duration, or only the current iteration for an infinitely looping root, and draw the delay, each iteration and loop delay, a timeline's child spans as a Gantt and its labels, the selection's span and the playhead.
   - Tests: `DevToolsInspectorTests.TheTrackSpansTheDelayThroughTheDuration`, `DevToolsInspectorTests.TheTrackOfAnEndlessLoopSpansOnlyTheCurrentIteration`, `DevToolsInspectorTests.TheTrackDrawsTheDelayIterationsGanttSelectionAndPlayhead`
 - **DEVTOOLS-OVERLAY-043** — Drag-scrubbing the track and hover outlines shall work by hand on the Desktop head.
-  - Tests: manual — drag the scrub track and hover list rows in `samples/PrestoGallery/PrestoGallery.Desktop`; DevTools input cannot send drags or hover (Phase 48 open check).
+  - Tests: manual — drag the scrub track and hover list rows in `samples/PrestoGallery/PrestoGallery.Desktop`; DevTools input cannot send drags or hover.
 
 ### Reviving ended roots
 
@@ -199,7 +199,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **DEVTOOLS-OVERLAY-055** (inherited) — The springs panel shall drop rows that are no longer active and hide while it has none.
   - Tests: `DevToolsHighlightTests.TheSpringsPanelDropsSettledRowsAndHidesWhenEmpty`
 - **DEVTOOLS-OVERLAY-056** — Freeze and dilation shall hold during a Draggable or Transformable drag by hand.
-  - Tests: manual — freeze and dilate during a drag in `samples/PrestoGallery/PrestoGallery.Desktop`; headless only so far (Phase 48 open check).
+  - Tests: manual — freeze and dilate during a drag in `samples/PrestoGallery/PrestoGallery.Desktop`; the tests drive it headlessly only.
 
 ## Invariants
 
@@ -260,5 +260,5 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 
 ## Open items
 
-- Manual: the Ctrl+Shift+F12 gesture, hover outlines, drag-scrubbing the track, and freeze/dilation during a Draggable or Transformable drag have not been driven by hand on Desktop (Phase 48).
+- Dragging past the end of the track makes the animation jitter, seemingly between its first and last frames (seen by hand on the Desktop head).
 - Untested: `UsePrestoDevTools` (DEVTOOLS-OVERLAY-008), whose `TopLevel` loaded class handler cannot be removed, so an in-suite test would attach every later window of the run.

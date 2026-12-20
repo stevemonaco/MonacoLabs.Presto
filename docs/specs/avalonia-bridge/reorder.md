@@ -222,4 +222,4 @@ depends:
 
 ## Open items
 
-None.
+- BRIDGE-REORDER-025 does not hold for the last slot: when a row moves into it, by a drag or by key, the row that was last jumps to its new slot instead of easing (seen on the gallery's Reorder page).

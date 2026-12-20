@@ -111,4 +111,4 @@ An internal gesture arena, one per pressed pointer, modelled on Flutter's and ru
 
 ## Open items
 
-- The headless `Touch` helper raises events on elements only, so a recognizer that has captured hears no further moves; real touch and pen presses on Tempo's task list and the Gestures page's sheets and pull are still to be checked by hand (backlog [SAMPLE]).
+- The headless `Touch` helper raises events on elements only, so a recognizer that has captured hears no further moves. Real touch on Tempo's task list, the Gestures page's sheets and pull, the Board, the Carousel and the Draggable page's list was checked by hand on an Android phone; a pen is still to be checked (backlog [SAMPLE]).

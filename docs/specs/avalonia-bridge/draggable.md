@@ -407,7 +407,5 @@ depends:
 
 ## Open items
 
-- The manual Desktop check of flinging and re-grabbing cards on the Draggable page, is still open.
 - A draggable that captured on the press inside a `Swipe` row loses a horizontal touch to it: the row joins the arena on handled presses too, takes the capture past its 10 DIPs, and the draggable releases with a throw. Seen with an uncontested draggable; older than the contested touch, and left as it is.
-- The hand-driven Desktop check of drop zones on the Board page (highlight, fling landing, bin, Escape) is still open; DevTools cannot drag, so only the resting states and the `:dragover` style were checked.
 - No tests for reduced-motion behavior of the release.

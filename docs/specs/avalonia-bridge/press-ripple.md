@@ -168,4 +168,4 @@ depends:
 ## Open items
 
 - BRIDGE-RIPPLE-023 is pinned with an accent resource overridden by a non-color value, since the test app's Fluent theme always provides one; a truly missing resource is not exercised.
-- manual — Browser and Android were never measured; the per-host render-thread visual assumes a separate render thread, which a single-threaded Browser build may not have.
+- manual — the ripple was checked by eye on an Android phone and on a trimmed WASM AOT Release publish in Chrome, at 60 frames a second, where it drew and spread from the press; the per-host render-thread visual was not timed on either.
