@@ -14,6 +14,7 @@ When an item is closed, its line is deleted.
 - [SAMPLE] By hand in wide Tempo on Desktop: light-dismiss the settings popover (a press outside it, and one on the gear) and confirm the rows leave from the last up before it closes, as they do on Escape and Clear all data (DevTools sends no outside press).
 - [SAMPLE] By hand on the gallery's Popups page on Desktop: close the File menu by picking an item and by a press outside it, and a sketch's context menu by all three ways, and confirm the rows leave one after another before the menu folds away; reopen the context menu midway and watch it all play back (DevTools reaches no native popup and sends no outside press; the File menu's Escape was seen).
 - [SAMPLE] Watch the gallery's Stickers page on the Win32 Desktop head: with `--motion full` a slam (Peak, Flame) feels heavy as it lands, large and on a replay, and nothing jumps as a flight ends and the resting sticker takes over, least of all on Sun and Moon, whose icon starts to morph there; with `--motion reduced` a sticker only fades in (seen as DevTools screenshots only, which show no motion).
+- [SAMPLE] Watch the gallery's Kinetic poster play on the Win32 Desktop head and drag its slider by hand: judge the print at rest, the pace of the six acts, and whether the crests of BENDS may brush THE LINE while it waves.
 - [DEVTOOLS-OVERLAY] On Desktop, drive by hand the Ctrl+Shift+F12 gesture, hover outlines, drag-scrubbing the track, and freeze/dilation during a `Draggable` or `Transformable` drag (DevTools MCP sends no modifier chords, hover or drags).
 - [BRIDGE-RIPPLE] Measure the per-host render-thread ripple visual on Browser and Android, where a single-threaded Browser build may have no render thread.
 - [BRIDGE-SWIPE] Hand-check the swipe-action, `Sheet` and drawer drags on Desktop.
@@ -101,6 +102,12 @@ When an item is closed, its line is deleted.
 - [BRIDGE-RECIPES] A one-line `Recipes.ArcFlight` to replace the sample's `Showcase/PhotoFlight.cs`.
 - [BRIDGE-RECIPES-MEDIA] `Recipes.Burst` flies about 58 DIP from the anchor's center whatever the anchor's size, so on one wider than about 120 DIP its sparks never leave it; the gallery's grand stickers (`Showcase/Sticker.cs`) tween 14 ellipses instead. Done when `Burst` takes a distance, or starts at the anchor's edge, and the sticker uses it.
 - [BRIDGE-RECIPES] A text-shaped mask reveal and `MorphTo` clip-geometry reveals.
+- [BRIDGE-RECIPES] `MorphGlyphs` clips its pieces to the block, which is laid out for the new text, so in a block that sizes to its text a wide character morphing into a narrow one is cut off at the right (an `H` into an `I`; the Kinetic poster's numerals escape it because their panel is as wide as the `&`). Turn the block's `ClipToBounds` off while it morphs, as a split block does.
+- [BRIDGE-RECIPES] `Shatter` has no duration: it always takes `Tokens.Medium` and its shards have faded after about half of that, so the Kinetic poster's Break shows them longer on the way back than on the way out. Done when `Shatter` takes a `duration`, as `WriteIn` does.
+- [BRIDGE-PARTICLES] `Disintegrate` and `Assemble` take no duration, and how long `Assemble` takes to settle is known only by playing it, so the Kinetic poster's `AddEffect` calls reserve measured lengths. Done when both take a `duration`, or the length is documented.
+- [CORE-TIMELINE] `Sync` drives a timer only forwards; the Kinetic poster plays its held `Shatter` back by tweening `"CurrentTime"` by name. Done when `Sync` can play it backwards.
+- [CORE-TIMELINE] A from value is not drawn before its tween starts, so Kinetic poem and Kinetic poster seek to the end and back to hide later lines before the first frame. Done when a timeline can draw every child's start at once.
+- [BRIDGE-DISTORT] The first frame of the first effect in a process is slow: 17 to 21 ms on the UI thread, followed by a gap of about 70 ms, against 2.5 ms later (the Kinetic poster's Melt, Release with the JIT). Done when it is measured under NativeAOT and either fits a frame or the spec says how to warm it up.
 - [BRIDGE-HELPERS] Lift `AfterFirstArrange` (`Showcase/ShowcasePage.cs`, used by ChatLog, GalleryFlip and Liquid) into a `PrestoAvalonia` utility.
 - [BRIDGE-IMAGE] Decide whether `FilteredImage` should resize to an incoming image of another aspect only when the source transition ends, rather than at its start.
 - [BRIDGE-IMAGE] A pre-baked crossfade mode (a filtered copy faded with `Opacity`, compositor-capable), if UI-thread filtering proves too costly on Browser or Android.
@@ -122,7 +129,6 @@ When an item is closed, its line is deleted.
 - [SAMPLE] Swipe-to-dismiss on the Activity feed's recycled rows (`SwipeActions` or `Draggable`) beside the dismiss button; done when a swiped row collapses out through `Presence.Exit` and a recycled row carries no stale swipe offset.
 - [SAMPLE] The Gestures page trail and resist stages share the panel's background, so their edges are hard to see; done when the stages read as distinct.
 - [SAMPLE] On Kinetic poem under reduced motion, setting the transport bar's Duration slider to 2x leaves earlier phrases on screen over later ones; done when every phrase is gone by the next one's beat at any duration.
-- [SAMPLE] A Kinetic poster showcase page chaining every glyph-geometry block (outline pieces and `WriteIn`, multi-contour morph, warps, shards and particle text, `Distort`), deferred until those pieces have settled; done when the page exists with its page test.
 
 ## Tooling and tests
 

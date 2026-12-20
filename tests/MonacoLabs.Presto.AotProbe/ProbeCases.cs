@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -397,6 +398,19 @@ internal static partial class Program
         var shards = GlyphShards.Of(outline, 8, seed: 1);
 
         Check(shards.Count >= 4 && shards.All(shard => shard.Bounds.Width > 0), $"the outline broke into {shards.Count} shards");
+    }
+
+    private static void GlyphMorph()
+    {
+        var block = new TextBlock { Text = "8", FontSize = 60 };
+        Show(block, 200, 200);
+
+        var morph = Recipes.MorphGlyphs(block, "5");
+        Advance(50);
+        Check(!morph.Completed && AdornerLayer.GetAdornerLayer(block)!.Children.Count > 0, "the digit did not morph");
+        Advance(3000);
+
+        Check(morph.Completed && block.Text == "5", $"the block shows {block.Text}");
     }
 
     private static void ReorderMove()

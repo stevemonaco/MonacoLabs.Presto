@@ -1,8 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Text;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -237,6 +240,57 @@ public sealed class ParticleFormationTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(190)]
+    [InlineData(30)]
+    public void DisintegratesParticlesStartOnTheLettersOfAScaledBlock(double width)
+    {
+        var (block, letters, scale) = ShowScaled(width, layered: true);
+
+        var effect = Recipes.Disintegrate(block);
+        Tick();
+
+        var formation = effect.Formation!;
+        Assert.Equal(Math.Max(2, block.FontSize * scale / 24), formation.Size, 6);
+        AssertCovers(letters, Extent(block, Colors.Teal)!.Value, formation.Size);
+        var window = WindowOf(block);
+        Assert.Equal(Matrix.Identity, Assert.Single(Overlays(window)).TransformToVisual(window));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(190)]
+    [InlineData(30)]
+    public void AssemblesParticlesConvergeOnTheLettersOfAScaledBlock(double width)
+    {
+        var (block, letters, scale) = ShowScaled(width, layered: false);
+
+        var effect = Recipes.Assemble(block);
+        Tick();
+        var formation = effect.Formation!;
+        Assert.Equal(Math.Max(2, block.FontSize * scale / 24), formation.Size, 6);
+        Assert.True(Pump(() => effect.Fade is not null, 200), "the particles never settled");
+
+        var points = formation.Dots.ToArray().Select(d => new Point(d.X, d.Y)).ToArray();
+        var around = new Rect(new Point(points.Min(p => p.X), points.Min(p => p.Y)), new Point(points.Max(p => p.X), points.Max(p => p.Y)));
+        AssertCovers(letters, around, formation.Size);
+    }
+
+    [AvaloniaFact]
+    public void AnUnscaledBlocksParticlesAreItsFillPointsAsWideAsTheirSpacing()
+    {
+        var block = ShowText();
+        block.FontSize = 72;
+        Tick();
+        var origin = SlotOf(block).Position;
+        var first = GlyphPoints.Sample(PrestoAvalonia.GlyphOutline(block, 0), 3, GlyphSampling.Fill);
+
+        var effect = Recipes.Disintegrate(block);
+        Tick();
+
+        var formation = effect.Formation!;
+        Assert.Equal(3, formation.Size);
+        Assert.Equal(first.Select(p => origin + p), formation.Dots[..first.Count].ToArray().Select(d => new Point(d.TargetX, d.TargetY)));
+    }
+    [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
     public void StartingAgainMidEffectCancelsTheFirst(bool disintegrate)
@@ -400,6 +454,21 @@ public sealed class ParticleFormationTests : CompositorTestBase
         Assert.Equal(disintegrate ? 0 : 1, block.Opacity);
     }
 
+    /// <summary>Shows a teal "OB" scaled to <paramref name="width"/> by a <see cref="Viewbox"/>, with the box its letters are drawn in and their scale.</summary>
+    private static (TextBlock Block, Rect Letters, double Scale) ShowScaled(double width, bool layered)
+    {
+        var block = new TextBlock { Text = "OB", FontSize = 40, Foreground = Brushes.Teal };
+        ShowWhite(new Viewbox { Child = layered ? new VisualLayerManager { Child = block } : block, Width = width });
+        return (block, Extent(block, Colors.Teal)!.Value, width / block.Bounds.Width);
+    }
+
+    private static void AssertCovers(Rect letters, Rect particles, double size)
+    {
+        Assert.Equal(letters.Left, particles.Left, size);
+        Assert.Equal(letters.Top, particles.Top, size);
+        Assert.Equal(letters.Right, particles.Right, size);
+        Assert.Equal(letters.Bottom, particles.Bottom, size);
+    }
     private static (ParticleScene Scene, CompositorCanvas Canvas) ShowScene(ParticleScene? scene = null)
     {
         scene ??= new ParticleScene();

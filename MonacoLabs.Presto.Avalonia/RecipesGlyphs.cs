@@ -7,6 +7,7 @@ using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Rendering.Composition;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Shapes;
@@ -22,6 +23,9 @@ public static partial class Recipes
     private const int ShardsPerGlyph = 8;
 
     private static readonly ConditionalWeakTable<TextBlock, ParticleEffect> ParticleTexts = new();
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_AdornerIsClipped")]
+    private static extern void SetAdornerIsClipped(CompositionVisual visual, bool clipped);
 
     // DIPs per ms: rightwards and a little up, as if blown.
     private static readonly Vector ParticleDrift = new(0.12, -0.06);
@@ -136,6 +140,8 @@ public static partial class Recipes
         var host = new Canvas { IsHitTestVisible = false, Opacity = textBlock.Opacity };
         AdornerLayer.SetAdornedElement(host, textBlock);
         layer.Children.Add(host);
+        // The compositor repeats the clip the layer sets on the host, off by the layer's offset in its parent (Avalonia 12.2).
+        SetAdornerIsClipped(ElementComposition.GetElementVisual(host)!, false);
         var end = hold ? old : text;
         void HandleChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
@@ -364,21 +370,22 @@ public static partial class Recipes
         return path.IsEmpty ? null : GlyphOutlines.Geometry(path);
     }
 
-    // One particle per fill point, as wide as the spacing so the particles tile the letters.
+    // One particle per fill point, as wide as the spacing on screen so the particles tile the letters.
     private static (List<Point> Points, Color Color, double Size) FillPoints(TextBlock block, TopLevel top)
     {
-        var spacing = Math.Max(2, block.FontSize / 24);
-        var at = block.TranslatePoint(default, top) ?? default;
+        var toTop = block.TransformToVisual(top) ?? Matrix.Identity;
+        var scale = Math.Sqrt(Math.Abs(toTop.GetDeterminant()));
+        var size = Math.Max(2, block.FontSize * scale / 24);
         var split = PieceGhosts.Split(block, TextPieces.Chars);
         var points = new List<Point>();
         for (var i = 0; i < split.Chars.Count; i++)
         {
             if (OutlineOf(block, TextSplitter.GraphemeOf(split.Chars[i])) is not { } outline) continue;
             var slot = split.SlotOf(split.Chars[i]).Position;
-            foreach (var point in GlyphPoints.Sample(outline, spacing, GlyphSampling.Fill, i)) points.Add(at + slot + point);
+            foreach (var point in GlyphPoints.Sample(outline, size / scale, GlyphSampling.Fill, i)) points.Add((slot + point).Transform(toTop));
         }
         split.Revert();
-        return (points, (block.Foreground as ISolidColorBrush)?.Color ?? Colors.Black, spacing);
+        return (points, (block.Foreground as ISolidColorBrush)?.Color ?? Colors.Black, size);
     }
 
     // release gives the block back when the morph completes or, held, when it is reverted; a paused detached morph would do neither.

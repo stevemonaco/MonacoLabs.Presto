@@ -55,6 +55,9 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - A held `Presence` hide shown again during its exit's delay shows at once, and one on split text ends when its scope is reverted, where the element stayed held visible.
 - The pieces of `Recipes.MorphGlyphs` follow the opacity of their block, where they showed at full opacity over a faded one.
 - `Animate.OnTapped`, `OnChanged` and `OnCue` return the element to its base values under `PrestoDefaults.ReduceAll`, where they left it at the animation's end.
+- The particles of `Recipes.Disintegrate` and `Assemble` lie on the letters of a block scaled by a `Viewbox` or a transform, where they formed the word at its unscaled size.
+- The pieces of `Recipes.MorphGlyphs` are no longer cut off at an edge when a nested `VisualLayerManager` does not sit at its parent's origin.
+- The `Sine` and `Back` eases are exact at both ends, where a tween could rest a rounding error off its value and keep an effect such as `Distort.Turbulence` on.
 
 ## [0.4.0-preview.1] - 2026-12-18
 

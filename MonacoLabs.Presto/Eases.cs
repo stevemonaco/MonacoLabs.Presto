@@ -228,7 +228,7 @@ public static partial class Eases
         return spring;
     }
 
-    private static double Sine(double t) => 1 - Math.Cos(t * HalfPI);
+    private static double Sine(double t) => t == 1 ? 1 : 1 - Math.Cos(t * HalfPI);
 
     private static double Circ(double t) => 1 - Math.Sqrt(1 - t * t);
 
@@ -244,7 +244,7 @@ public static partial class Eases
         return 1 / Math.Pow(4, 3 - b) - 7.5625 * Math.Pow((pow2 * 3 - 2) / 22 - t, 2);
     }
 
-    private static Ease Back(double overshoot) => t => (overshoot + 1) * t * t * t - overshoot * t * t;
+    private static Ease Back(double overshoot) => t => t * t * (overshoot * (t - 1) + t);
 
     private static Ease Elastic(double amplitude, double period)
     {

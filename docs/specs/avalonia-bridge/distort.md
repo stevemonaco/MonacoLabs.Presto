@@ -138,5 +138,5 @@ depends:
 ## Open items
 
 - A brush changed in place in the child (a `SolidColorBrush.Color` write) updates the compositor's brush without redrawing the child, so no draw list changes and the snapshot keeps the old color while an effect is active. The per-frame check missed it too: `AChildThatRedrawsWhileActiveIsSnapshottedAgain` passed only because that check's first run saw the child's first draw, and now replaces the brush instead.
-- On the Desktop Liquid type page, `Turbulence` frays the edges of display text into hard one-pixel serrations rather than a smooth ripple: the displacement samples the snapshot unfiltered and the second noise octave adds fine roughness. Filtered sampling or a single octave would read more like liquid.
+- On the Desktop Liquid type page and in the Kinetic poster's Melt act, `Turbulence` frays the edges of display text into hard one-pixel serrations rather than a smooth ripple: the displacement samples the snapshot unfiltered and the second noise octave adds fine roughness. Filtered sampling or a single octave would read more like liquid.
 - manual — the Liquid type heading's 300 ms hover glitch needs a real pointer (a held `Glitch` was checked by eye), and the page's frame rate on the Browser head is unmeasured.

@@ -622,6 +622,22 @@ public sealed class GlyphRecipeTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void MorphGlyphsPiecesAreClippedWhereTheBlocksTextIs()
+    {
+        var block = new TextBlock { Text = "H", FontFamily = Inter, FontSize = 80, Width = 80, Foreground = Brushes.Black };
+        var viewport = new Canvas { Width = 80, Height = 70, ClipToBounds = true, Children = { block } };
+        var window = Show(new Border { Padding = new Thickness(40), Child = new VisualLayerManager { Child = viewport } });
+        window.Background = Brushes.White;
+        var plain = Ink(window);
+        Assert.Equal(viewport.TranslatePoint(new Point(0, 70), window)!.Value.Y, plain.Bottom);
+
+        Recipes.MorphGlyphs(block, "I", hold: true).Pause();
+
+        var pieces = Ink(window);
+        Assert.Equal((plain.X, plain.Right, plain.Bottom), (pieces.X, pieces.Right, pieces.Bottom));
+    }
+
+    [AvaloniaFact]
     public void HidingACharacterKeepsTheBlocksLayout()
     {
         var block = new TextBlock { Text = "12:30", FontFamily = Inter, FontSize = 40 };

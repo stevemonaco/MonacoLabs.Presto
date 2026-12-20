@@ -1,0 +1,70 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:controls="clr-namespace:MonacoLabs.Presto.Controls;assembly=MonacoLabs.Presto.Avalonia"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="960"
+                       x:Class="PrestoGallery.Showcase.Pages.KineticPosterPage">
+    <showcase:ShowcasePage.Resources>
+        <SolidColorBrush x:Key="PosterPaper" Color="#F2E8D5" />
+        <SolidColorBrush x:Key="PosterInk" Color="#1F1B18" />
+        <SolidColorBrush x:Key="PosterRed" Color="#C9321F" />
+    </showcase:ShowcasePage.Resources>
+
+    <StackPanel Spacing="12">
+        <Border x:Name="Stage" Classes="stage" Padding="0" Focusable="True" PointerPressed="StagePressed">
+            <!-- Never enlarged, since Distort snapshots the sheet at the window's scaling. -->
+            <Viewbox StretchDirection="DownOnly">
+                <controls:Distort x:Name="Sheet" Padding="24" TurbulenceScale="90">
+                    <!-- Its own adorner layer, so glyph pieces and shards are distorted with the sheet. -->
+                    <VisualLayerManager>
+                        <!-- Baselines sit on a 12 DIP grid; each Left is pulled back by the side bearing, so the ink meets the column at 40 or 264. -->
+                        <Canvas x:Name="Poster" Width="600" Height="840" Background="{StaticResource PosterPaper}"
+                                TextElement.Foreground="{StaticResource PosterInk}" TextElement.FontFamily="{StaticResource DisplayFont}">
+                            <TextBlock Canvas.Left="39" Canvas.Top="36" Text="Presto print no. 1" FontSize="14" FontWeight="Medium" />
+                            <TextBlock Canvas.Right="40" Canvas.Top="36" Text="December 2026" FontSize="14" FontWeight="Medium" />
+                            <Rectangle Canvas.Left="40" Canvas.Top="60" Width="520" Height="2" Fill="{StaticResource PosterInk}" />
+
+                            <!-- The l leans past its advance, which a TextBlock clips to. -->
+                            <TextBlock x:Name="Signal" Canvas.Left="41" Canvas.Top="42" Text="Signal" FontFamily="{StaticResource ScriptDisplayFont}" FontSize="215" ClipToBounds="False" />
+                            <Panel Canvas.Left="25" Canvas.Top="155" TextElement.FontFamily="{StaticResource SerifDisplayFont}" TextElement.FontSize="356">
+                                <TextBlock x:Name="Eight" Text="8" Foreground="{StaticResource PosterRed}" />
+                                <TextBlock x:Name="Count" Text="&amp;" Foreground="{StaticResource PosterRed}" />
+                            </Panel>
+                            <TextBlock x:Name="TheLine" Canvas.Left="263" Canvas.Top="347" Text="THE LINE" FontSize="97.2" FontWeight="Bold" FontStretch="ExtraCondensed" />
+                            <TextBlock x:Name="Bends" Canvas.Left="258" Canvas.Top="426" Text="BENDS" FontSize="129.5" FontWeight="Bold" FontStretch="ExtraCondensed" />
+                            <TextBlock x:Name="Breaks" Canvas.Left="36" Canvas.Top="544" Text="UNTIL IT BREAKS" FontSize="91" FontWeight="Bold" FontStretch="ExtraCondensed" />
+                            <TextBlock x:Name="Noise" Canvas.Left="28" Canvas.Top="620" Text="NOISE" FontSize="155" FontWeight="Black" />
+
+                            <Rectangle Canvas.Left="40" Canvas.Top="780" Width="520" Height="2" Fill="{StaticResource PosterInk}" />
+                            <TextBlock Canvas.Left="39" Canvas.Top="792" Text="Set in Dancing Script, Playfair Display and Archivo" FontSize="14" FontWeight="Medium" />
+                            <TextBlock Canvas.Right="40" Canvas.Top="792" Text="Edition of one" FontSize="14" FontWeight="Medium" />
+                        </Canvas>
+                    </VisualLayerManager>
+                </controls:Distort>
+            </Viewbox>
+        </Border>
+
+        <StackPanel x:Name="Controls" Spacing="12">
+            <TextBlock x:Name="Caption" Classes="caption" />
+
+            <Border Classes="rail showcase">
+                <WrapPanel ItemSpacing="6" LineSpacing="8">
+                    <TextBlock Classes="eyebrow showcase" Text="ACTS" VerticalAlignment="Center" Margin="2,0,6,0" />
+                    <Button Content="Ink" Tag="ink" Click="SeekAct" />
+                    <Button Content="Count" Tag="count" Click="SeekAct" />
+                    <Button Content="Bend" Tag="bend" Click="SeekAct" />
+                    <Button Content="Break" Tag="break" Click="SeekAct" />
+                    <Button Content="Dust" Tag="dust" Click="SeekAct" />
+                    <Button Content="Melt" Tag="melt" Click="SeekAct" />
+                    <Button x:Name="PrintButton" Content="Print" Click="Print" Margin="12,0,0,0" />
+                </WrapPanel>
+            </Border>
+
+            <showcase:TransportBar x:Name="Bar" />
+        </StackPanel>
+
+        <showcase:CodePanel Code="{x:Static showcase:Snippets.KineticPosterTimeline}" Header="How it's built" IsExpanded="False" />
+    </StackPanel>
+</showcase:ShowcasePage>

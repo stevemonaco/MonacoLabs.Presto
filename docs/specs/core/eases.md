@@ -66,10 +66,10 @@ The `Ease` delegate and the `Eases` catalog: the anime.js 4.5.0 built-in eases w
   - Tests: `EasesTests.BuiltInEaseTypesAtMidpoint`, `EaseFixtureTests.EaseMatchesUpstream`
 - **CORE-EASES-005** — The `Quad`, `Cubic`, `Quart` and `Quint` eases shall be the power family at 2, 3, 4 and 5.
   - Tests: `EaseFixtureTests.EaseMatchesUpstream`
-- **CORE-EASES-006** — The ease-in curves shall be `1 − cos(tπ/2)` for `Sine`, `1 − √(1 − t²)` for `Circ`, `2^(10t − 10)` for `Expo` (exactly 0 at t = 0), and Penner's piecewise bounce for `Bounce`.
-  - Tests: `EaseFixtureTests.EaseMatchesUpstream`
-- **CORE-EASES-007** — The `Back` ease-in shall be `(o + 1)t³ − o·t²` with overshoot o defaulting to 1.7 and not clamped.
-  - Tests: `EaseFixtureTests.EaseMatchesUpstream`
+- **CORE-EASES-006** — The ease-in curves shall be `1 − cos(tπ/2)` for `Sine` (exactly 1 at t = 1), `1 − √(1 − t²)` for `Circ`, `2^(10t − 10)` for `Expo` (exactly 0 at t = 0), and Penner's piecewise bounce for `Bounce`.
+  - Tests: `EaseFixtureTests.EaseMatchesUpstream`, `EasesTests.BuiltInEaseTypesAreExactAtTheEnds`
+- **CORE-EASES-007** — The `Back` ease-in shall be `(o + 1)t³ − o·t²` with overshoot o defaulting to 1.7 and not clamped, and exactly t at t = 0 and t = 1.
+  - Tests: `EaseFixtureTests.EaseMatchesUpstream`, `EasesTests.BuiltInEaseTypesAreExactAtTheEnds`
 - **CORE-EASES-008** — The `Elastic` eases shall clamp amplitude to [1, 10] and period to [1e-11, 2], defaulting to 1 and 0.3.
   - Tests: `EasesTests.ElasticClampsAmplitudeAndPeriod`
 - **CORE-EASES-009** — The `Elastic` ease-in shall return exactly t at t = 0 and t = 1.
@@ -293,6 +293,7 @@ The `Ease` delegate and the `Eases` catalog: the anime.js 4.5.0 built-in eases w
 - **Counts are validated.** `Steps`, `Wiggle` and `Rough` throw `ArgumentOutOfRangeException` for a count below 1, and `Wiggle` for an undefined `WiggleType` (CORE-EASES-050, 056, 077). Reason: such a count is a caller's bug, and upstream's NaN would surface far from it.
 - **An ease function must return an ease.** No value means `None`, as a default `EaseValue` does; any other value throws (CORE-EASES-066, 078). Reason: a function returning the wrong thing is a bug, and silently animating linearly hid it. Rejected: resolving every unknown result to `None`.
 - **Ease names are registered only while diagnostics are active.** Fixed eases register at static initialization; parameterized factories register only while diagnostics are active, in a weak table. Reason: those factories mint a delegate per call, often in loops, and must not pay a locked table insert in a release app; an overlay can always draw the sampled curve.
+- **The built-in eases are exact at both ends.** `Sine` returns 1 at t = 1, where `1 − cos(π/2)` falls a rounding error short, and `Back` is computed as t²(o(t − 1) + t). Reason: an effect that is off at exactly 0, such as `Distort`'s `Turbulence` (BRIDGE-DISTORT-002), stayed on at 4e-15 after a tween to 0. Rejected: a tolerance in each such effect.
 - **`Bounce` guards its [0, 1] domain before the loop.** `Bounce` returns 0 for t ≤ 0 and 1 for t ≥ 1 before entering its piecewise parabola loop. Reason: the piecewise parabola is defined on [0, 1] and diverges into an infinite loop at t ≤ −1/11 (and at t ≥ 12/11 through `OutBounce`), while short-circuiting at the exact endpoints keeps every sample in [0, 1] bit-identical to upstream fixtures. Rejected: capping the loop counter at an arbitrary negative integer, which still returns garbage below −1/11.
 
 ## Non-goals

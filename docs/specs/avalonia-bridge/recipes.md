@@ -355,6 +355,8 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
   - Tests: `GlyphRecipeTests.AReducedHeldMorphLeavesTheFadesOfItsSequenceAlone`, `ShatterTests.AHeldShatterLeavesTheBlockToItsSequenceUntilItStarts`
 - **BRIDGE-RECIPES-127** — `MorphGlyphs`' pieces, held or not, shall follow the block's own `Opacity`.
   - Tests: `GlyphRecipeTests.MorphGlyphsPiecesFollowTheBlocksOpacity`
+- **BRIDGE-RECIPES-128** — `MorphGlyphs`' pieces, held or not, shall be clipped where the block's own text is, by the block and by what clips it, wherever the adorner layer sits in the window.
+  - Tests: `GlyphRecipeTests.MorphGlyphsPiecesAreClippedWhereTheBlocksTextIs`
 
 ### Digits without a block
 
@@ -448,6 +450,7 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - **`Timeline.Sync` is how a held effect joins a sequence.** Reason: it already drives a paused timer's `CurrentTime` in both directions, so the core needs nothing new. `Sync` does not own what it drives, so reverting the outer timeline leaves the held one; both register with the ambient scope, which reverts both.
 - **A second effect on a held block reverts the first.** Reason: one split per block is still the limit (-089), and completing a held effect does not release the block. A sequence that plays two effects on one word uses two blocks.
 - **`MorphText` has no `hold`.** Reason: its ghosts and width hold span two texts, and no sample needs to seek it. It can follow the same pattern later.
+- **`MorphGlyphs` turns off the compositor's adorner clip.** Avalonia 12.2 clips an adorner twice, through its `Clip` and in the compositor, and the second clip is off by the adorner layer's offset in its parent, so in a `VisualLayerManager` inside a padded element it cut the letters' edges. The recipe clears the internal `AdornerIsClipped` of its canvas and keeps the first clip. Rejected: `AdornerLayer.IsClipEnabled` false, which turns both off, so a morph in a scrolled list would draw outside it.
 - **A reverted held `MorphGlyphs` shows the text from before the call.** Reason: `Revert` restores originals everywhere else. A `Text` written from outside meanwhile wins, as it does over a playing morph, so a binding's newer value is never overwritten.
 - **A held `Shatter`'s shards live in the adorner layer.** Reason: a held effect lives long enough for its block to be scrolled, resized or scaled by a `Viewbox`, which overlay shards in window coordinates do not follow ("`MorphGlyphs`' pieces live in the adorner layer, not the overlay layer"). They are not clipped, since a `TextBlock` clips to its bounds and the shards fly out of them. One that is not held stays on the overlay layer, where it is gone before any of that matters.
 - **A held `Shatter` reads the block's `Opacity` when the playhead enters it, and held fades do not compose.** Reason: the effect is created before the sequence plays, when the block may still be hidden, and it is timed from its creation rather than from where it is synced, so composing it would cut short the sequence's own fades.
