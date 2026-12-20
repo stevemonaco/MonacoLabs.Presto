@@ -1,7 +1,7 @@
 export const meta = {
   name: 'implement-changes',
   description: 'Implement several change proposals one after another with implement-plan, then publish and run the NativeAOT probe over the combined tree',
-  whenToUse: 'A long unattended run over several agreed change proposals. args: an ordered array of docs/changes/<name>.md paths, or { changes: [...], reviewEach: false, maxTestRounds: 3, stopWhenRed: true, aotRounds: 2 }',
+  whenToUse: 'A long unattended run over several agreed change proposals. args: an ordered array of docs/changes/<name>.md paths, or { changes: [...], maxParallel: 3, reviewEach: false, maxTestRounds: 3, stopWhenRed: true, aotRounds: 2 }',
   phases: [
     { title: 'Changes', detail: 'one implement-plan run per proposal, in order' },
     { title: 'AOT', detail: 'publish and run the NativeAOT probe, fix rounds until it passes' },
@@ -9,7 +9,7 @@ export const meta = {
 }
 
 const opts = Array.isArray(args) ? { changes: args } : (args ?? {})
-if (!opts.changes?.length) throw new Error('args must be an ordered array of docs/changes/<name>.md paths, or { changes, reviewEach, maxTestRounds, stopWhenRed, aotRounds }')
+if (!opts.changes?.length) throw new Error('args must be an ordered array of docs/changes/<name>.md paths, or { changes, maxParallel, reviewEach, maxTestRounds, stopWhenRed, aotRounds }')
 const stopWhenRed = opts.stopWhenRed ?? true
 const aotRounds = opts.aotRounds ?? 2
 
@@ -51,7 +51,7 @@ for (let i = 0; i < opts.changes.length; i++) {
   const priorWork = results.filter(r => r.result).map(r => `- ${r.change} (${r.result.closed}): ${r.result.implemented.flatMap(x => x.files).join(', ')}`).join('\n')
   let result = null
   try {
-    result = await workflow('implement-plan', { plan: change, reviewEach: opts.reviewEach, maxTestRounds: opts.maxTestRounds, priorWork })
+    result = await workflow('implement-plan', { plan: change, maxParallel: opts.maxParallel, reviewEach: opts.reviewEach, maxTestRounds: opts.maxTestRounds, priorWork })
   } catch (e) {
     log(`${change} threw: ${e.message}`)
   }
