@@ -78,6 +78,34 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         Assert.True(bytes <= 96, $"{bytes:0.##} bytes per tick");
     }
 
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread, 8000)]
+    [InlineData(AnimationThread.PreferCompositor, 14000)]
+    public void AStaggeredArrivalStaysWithinBudget(AnimationThread thread, int budget)
+    {
+        var panel = new StackPanel { [PrestoAvalonia.ThreadProperty] = thread };
+        ShowWhite(panel);
+        Arrive();
+
+        var bytes = Arrive();
+
+        // measured 6900 on the UI thread and 12200 on the compositor.
+        Assert.True(bytes <= budget, $"{bytes} bytes per arrival");
+
+        long Arrive()
+        {
+            var fade = Presto.Build().Opacity(from: 0, to: 1).Duration(100).Delay(Presto.Stagger(30));
+            Border[] rows = [.. Enumerable.Range(0, 40).Select(_ => new Border { Height = 4, [Presence.ArriveProperty] = fade })];
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            panel.Children.AddRange(rows);
+            Tick();
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            panel.Children.Clear();
+            Tick();
+            return allocated / rows.Length;
+        }
+    }
+
     [AvaloniaFact]
     public void ASignalWithNothingLiveAllocatesNothing()
     {

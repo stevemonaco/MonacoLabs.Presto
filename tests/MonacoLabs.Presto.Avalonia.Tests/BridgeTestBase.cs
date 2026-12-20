@@ -77,6 +77,10 @@ public abstract class BridgeTestBase : MonacoLabs.Presto.Tests.EngineTestBase
         return animation;
     }
 
+    /// <summary>What <paramref name="stagger"/> gives each of <paramref name="targets"/>.</summary>
+    protected static double[] StaggerValues(Stagger stagger, params Control[] targets) =>
+        [.. targets.Select((target, i) => stagger.Invoke(target, i, targets, stagger.StartOffset(null)).AsDouble!.Value)];
+
     protected static Point Center(Control control, Window window) =>
         control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
 

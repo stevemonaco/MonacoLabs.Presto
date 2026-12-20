@@ -162,6 +162,66 @@ public sealed class RecipeMarkupTests : BridgeTestBase
         Assert.Equal((2 * 60) + MotionTokens.Standard.Medium, animation.Duration);
     }
 
+    private static double[] Delays(AnimationBuilder builder, params Avalonia.Controls.Control[] targets) =>
+        StaggerValues(Assert.IsType<Stagger>(builder.ToParams().Delay!.Value.Raw), targets);
+
+    private static Avalonia.Controls.Border[] Boxes(int count) => [.. Enumerable.Range(0, count).Select(_ => new Avalonia.Controls.Border())];
+
+    [AvaloniaFact]
+    public void FromAndGridShapeTheStaggerAfterTheDelay()
+    {
+        var view = new RecipeXamlView();
+        var cells = Delays(Presence.GetEnter(view.FromLastCell)!, Boxes(35));
+
+        Assert.Equal([30, 0, 30], Delays(Presence.GetEnter(view.FromCenter)!, Boxes(3)));
+        Assert.Equal(40, cells[34]);
+        Assert.Equal(40 + 25, cells[33]);
+        Assert.Equal(40 + 25, cells[27]);
+        Assert.Equal(40 + (25 * Math.Round(Math.Sqrt((6 * 6) + (4 * 4)), 2)), cells[0], 6);
+    }
+
+    [AvaloniaFact]
+    public void AutoGridStaggersByWhereTheElementsAreLaidOut()
+    {
+        var boxes = Boxes(3);
+        var canvas = new Avalonia.Controls.Canvas();
+        canvas.Children.AddRange(boxes);
+        Avalonia.Controls.Canvas.SetLeft(boxes[1], 20);
+        Avalonia.Controls.Canvas.SetLeft(boxes[2], 80);
+        Show(canvas);
+
+        Assert.Equal([13.3, 10, 0], Delays(Presence.GetEnter(new RecipeXamlView().Measured)!, boxes));
+    }
+
+    [AvaloniaFact]
+    public void ScaleTakesItsScaleBesideTheStaggerOrigin()
+    {
+        var view = new RecipeXamlView();
+        var enter = Presence.GetEnter(view.Scaled)!;
+        var exit = Presence.GetExit(view.Scaled)!;
+
+        Assert.Equal(.5, From(enter.ToParams(), "Scale"));
+        Assert.Equal(.5, exit.ToParams().Properties["Scale"].Raw);
+        Assert.Equal([50, 25, 0], Delays(enter, Boxes(3)));
+        Assert.Equal([50, 25, 0], Delays(exit, Boxes(3)));
+    }
+
+    [AvaloniaFact]
+    public void AStaggerSettingWithoutAStaggerThrows()
+    {
+        RecipeExtension[] extensions = [new FadeExtension { From = StaggerFrom.First }, new FadeExtension { Grid = [7, 5] }, new FadeExtension { AutoGrid = true }];
+
+        Assert.All(extensions, extension => Assert.Throws<InvalidOperationException>(() => extension.ProvideValue(null!)));
+        Assert.Throws<InvalidOperationException>(() => BuildTemplate("OriginWithoutStagger"));
+    }
+
+    [AvaloniaFact]
+    public void AnUnknownOriginInXamlThrowsQuotingIt() =>
+        Assert.Contains("\"Middle\"", Assert.Throws<FormatException>(() => BuildTemplate("BadOrigin")).Message);
+
+    private static void BuildTemplate(string key) =>
+        Assert.IsType<Avalonia.Markup.Xaml.Templates.DataTemplate>(new RecipeXamlView().Resources[key]).Build(null);
+
     [AvaloniaFact]
     public void PlayFramesReadsEachSheetsFrameCount()
     {

@@ -138,6 +138,9 @@ public sealed class StatsViewTests : TempoTestBase
         var cells = Cells(window);
         Assert.Equal(vm.Stats.Heatmap.Count, cells.Count);
         Assert.True(cells[0].Opacity < 1);
+        var today = (Week: (cells.Count - 1) / 7, Day: (cells.Count - 1) % 7);
+        Assert.All(cells, (cell, i) => Assert.Equal(
+            reduced ? 0 : 150 + 28 * double.Hypot(today.Week - i / 7, today.Day - i % 7), Assert.Single(Presto.GetAnimations(cell)).Delay, .15));
         if (!reduced)
             Assert.True(cells[0].Opacity < cells[^1].Opacity && Drawn(Segments(window)[0])[1] < 1);
         TestFrames.Tick(90);

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
@@ -24,6 +25,33 @@ public sealed class ConnectedPageTests
 
         Assert.Same(page.GetControl<Border>("Hero"), art.Parent);
         Assert.All(cards.Where((_, i) => i != Picked), card => Assert.Equal(0, card.Opacity));
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(Picked)]
+    public void TheOtherCardsScatterOutwardFromTheOpenedOne(int opened)
+    {
+        var page = new ConnectedPage();
+        var window = SceneHarness.Show(page, 1100, 600);
+        var cards = Cards(page);
+        var gone = new int[cards.Length];
+
+        SceneHarness.Click(window, cards[opened]);
+        for (var tick = 1; tick <= 60; tick++)
+        {
+            for (var i = 0; i < cards.Length; i++)
+            {
+                if (gone[i] == 0 && cards[i].Opacity == 0) gone[i] = tick;
+            }
+            TestFrames.Tick();
+        }
+
+        var order = Enumerable.Range(0, cards.Length).Where(i => i != opened)
+            .OrderBy(i => ((Vector)(cards[i].Bounds.Center - cards[opened].Bounds.Center)).Length).Select(i => gone[i]).ToArray();
+        Assert.Equal(order.Order(), order);
+        Assert.InRange((order[^1] - order[0]) * 16, 60, 260);
         SceneHarness.Close(window);
     }
 

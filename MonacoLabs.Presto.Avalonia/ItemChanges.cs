@@ -73,19 +73,21 @@ internal sealed class ItemChanges
 
     /// <summary>
     /// Runs <paramref name="action"/> once the next layout pass has finished, which is where the arrivals and departures a
-    /// change causes have happened.
+    /// change causes have happened: in a job after it, or still inside its <see cref="Layoutable.LayoutUpdated"/> when not
+    /// <paramref name="posted"/>. When <paramref name="target"/> detaches first it runs at once.
     /// </summary>
     /// <remarks>
     /// Not a dispatcher priority: a desktop lays out on its next render tick, so a job posted after a click at any priority
     /// below input runs before the layout pass it was meant to follow.
     /// </remarks>
-    public static void AfterLayout(Layoutable target, Action action)
+    public static void AfterLayout(Layoutable target, Action action, bool posted = true)
     {
         void Handle(object? sender, EventArgs e)
         {
             target.LayoutUpdated -= Handle;
             target.DetachedFromVisualTree -= OnDetached;
-            Dispatcher.UIThread.Post(action, DispatcherPriority.Background);
+            if (posted) Dispatcher.UIThread.Post(action, DispatcherPriority.Background);
+            else action();
         }
 
         void OnDetached(object? sender, VisualTreeAttachmentEventArgs e)
@@ -200,6 +202,7 @@ internal sealed class ItemChanges
             Seen.Add(row.DataContext!);
             if (!jumped) Presence.RevealHeld(row);
         }
+        Presence.ResolveLaidOut();
     }
 
     private void Clear()

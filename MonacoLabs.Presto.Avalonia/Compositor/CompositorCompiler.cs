@@ -138,22 +138,23 @@ internal static class CompositorCompiler
         return true;
     }
 
-    private static bool IsPerTarget(TweenValue? value)
+    private static bool IsPerTarget(TweenValue? value) => Contains(value, static raw => raw is FunctionValue or ChainedFunctionValue or Stagger);
+
+    /// <summary>Whether <paramref name="matches"/> holds for <paramref name="value"/> or any value or setting in its keyframes and from/to.</summary>
+    internal static bool Contains(TweenValue? value, Func<object?, bool> matches)
     {
         switch (value?.Raw)
         {
-            case FunctionValue or ChainedFunctionValue or Stagger:
-                return true;
             case TweenValue[] frames:
                 foreach (var frame in frames)
                 {
-                    if (IsPerTarget(frame)) return true;
+                    if (Contains(frame, matches)) return true;
                 }
                 return false;
             case TweenParams key:
-                return IsPerTarget(key.From) || IsPerTarget(key.To) || IsPerTarget(key.Duration) || IsPerTarget(key.Delay) || IsPerTarget(key.Ease);
-            default:
-                return false;
+                return Contains(key.From, matches) || Contains(key.To, matches) || Contains(key.Duration, matches) || Contains(key.Delay, matches) || matches(key.Ease?.Raw);
+            case var raw:
+                return matches(raw);
         }
     }
 

@@ -691,7 +691,7 @@ internal sealed class MotionTracker
     /// <summary>The names of the properties <paramref name="parameters"/> move, in keyframes too.</summary>
     internal static string[] Moved(AnimationParams parameters) => [.. Expand(parameters).Select(pair => pair.Key)];
 
-    private static IReadOnlyList<KeyValuePair<string, TweenValue>> Expand(AnimationParams parameters) =>
+    internal static IReadOnlyList<KeyValuePair<string, TweenValue>> Expand(AnimationParams parameters) =>
         parameters.Keyframes is { } keyframes
             ? KeyframeExpander.Expand(keyframes, parameters, Presto.Defaults.Duration.AsDouble ?? 0)
             : parameters.Properties;

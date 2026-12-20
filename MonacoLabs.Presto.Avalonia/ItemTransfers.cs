@@ -71,6 +71,7 @@ internal static class ItemTransfers
         {
             s_pending.Remove(transfer);
             Presence.EnterDeclined(container);
+            Presence.ResolveLaidOut();
             return false;
         }
         transfer.Confirmed = true;

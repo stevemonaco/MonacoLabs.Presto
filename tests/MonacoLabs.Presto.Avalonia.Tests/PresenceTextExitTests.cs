@@ -131,6 +131,20 @@ public sealed class PresenceTextExitTests : BridgeTestBase
         Assert.True(Line(1, Enumerable.Min) > Line(0, Enumerable.Max));
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStaggerThatMeasuresPositionsStartsThePiecesByWhereTheirGhostsStand(bool fromPoint)
+    {
+        var (ghosts, started) = Starts(PrestoAvalonia.Stagger(50, new() { From = fromPoint ? StaggerFrom.Point(1000, 0) : StaggerFrom.Last }));
+
+        var at = ghosts.Select(ghost => new Point(Canvas.GetLeft(ghost) + (ghost.Width / 2), Canvas.GetTop(ghost) + (ghost.Height / 2))).ToArray();
+        var origin = fromPoint ? new Point(1000, 0) : at[^1];
+        var order = Enumerable.Range(0, at.Length).OrderBy(i => Point.Distance(at[i], origin)).Select(i => started[i]).ToArray();
+        Assert.Equal(order.Order(), order);
+        Assert.True(order[^1] > order[0]);
+    }
+
     private static TextBlock ExitBlock(string recipe)
     {
         var block = TextRevealTests.Block(recipe switch

@@ -2,6 +2,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
              x:Class="MonacoLabs.Presto.Tests.RecipeXamlView">
+  <UserControl.Resources>
+    <DataTemplate x:Key="BadOrigin" x:DataType="x:Object">
+      <Border presto:Presence.Enter="{presto:Fade Stagger=30, From=Middle}" />
+    </DataTemplate>
+    <DataTemplate x:Key="OriginWithoutStagger" x:DataType="x:Object">
+      <Border presto:Presence.Enter="{presto:Fade From=Last}" />
+    </DataTemplate>
+  </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="Border.leaving">
       <Setter Property="presto:Presence.Exit" Value="{presto:Fade Out=True}" />
@@ -28,6 +36,12 @@
     <Border x:Name="OtherTwin" Height="20" presto:Presence.Enter="{presto:Fade}" />
     <Border x:Name="Reflowed" Height="20" presto:Presence.Enter="{presto:Reflow 320, Ease=outQuint}" />
     <Border x:Name="Tuned" Height="20" presto:Presence.Enter="{presto:Pop Ease=outBack, Stagger=60}" />
+    <Border x:Name="FromCenter" Height="20" presto:Presence.Enter="{presto:Fade Stagger=30, From=Center}" />
+    <Border x:Name="FromLastCell" Height="20" presto:Presence.Enter="{presto:Slide Stagger=25, From=Last, Grid='7,5', Delay=40}" />
+    <Border x:Name="Measured" Height="20" presto:Presence.Enter="{presto:Fade Stagger=10, AutoGrid=True, From='1,1'}" />
+    <Border x:Name="Scaled" Height="20"
+            presto:Presence.Enter="{presto:Scale Scale=.5, Stagger=25, From=Last}"
+            presto:Presence.Exit="{presto:Scale Scale=.5, Stagger=25, From=Last}" />
     <presto:SpriteSheet x:Name="ShortSheet" Columns="4" Rows="1" presto:Animate.OnAttached="{presto:PlayFrames Fps=10, Loop=False}" />
     <presto:SpriteSheet x:Name="LongSheet" Columns="4" Rows="3" presto:Animate.OnAttached="{presto:PlayFrames Fps=10, Loop=False}" />
     <TextBlock x:Name="Masked" Width="180" FontSize="20" TextWrapping="Wrap"

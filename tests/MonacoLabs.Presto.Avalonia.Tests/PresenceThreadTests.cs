@@ -111,13 +111,16 @@ public sealed class PresenceThreadTests : CompositorTestBase
 
     [AvaloniaTheory]
     [InlineData("arrival")]
+    [InlineData("arrival from the last")]
     [InlineData("exit")]
     [InlineData("hide")]
     public void ABatchOfFortyRowsCompilesOnce(string batch)
     {
         var overshoot = Eases.OutBack();
         var eased = 0;
-        var builder = Presto.Build().X(100).Y(50).Duration(200).Delay(Presto.Stagger(10)).Ease((Ease)(p =>
+        var arrives = batch.StartsWith("arrival", StringComparison.Ordinal);
+        var from = batch == "arrival from the last" ? StaggerFrom.Last : StaggerFrom.First;
+        var builder = Presto.Build().X(100).Y(50).Duration(200).Delay(Presto.Stagger(10, new() { From = from })).Ease((Ease)(p =>
         {
             eased++;
             return overshoot(p);
@@ -137,12 +140,12 @@ public sealed class PresenceThreadTests : CompositorTestBase
             for (var i = 0; i < rows; i++)
             {
                 var row = new Border { Height = 4, Background = Brushes.Red };
-                if (batch == "arrival") Presence.SetEnter(row, builder);
+                if (arrives) Presence.SetEnter(row, builder);
                 else Presence.SetExit(row, builder);
                 panel.Children.Add(row);
             }
             Dispatcher.UIThread.RunJobs();
-            if (batch == "arrival") return eased;
+            if (arrives) return eased;
 
             Assert.Equal(0, eased);
             if (batch == "hide")

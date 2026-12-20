@@ -1,4 +1,6 @@
 #nullable enable
+*REMOVED*MonacoLabs.Presto.ScaleExtension.From.get -> double?
+*REMOVED*MonacoLabs.Presto.ScaleExtension.From.set -> void
 *REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateExit(Avalonia.Controls.Control! control, MonacoLabs.Presto.AnimationBuilder! exit) -> MonacoLabs.Presto.Animation?
 *REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateExit(Avalonia.Controls.Control! control, System.Action<MonacoLabs.Presto.AnimationBuilder!>! exit) -> MonacoLabs.Presto.Animation?
 MonacoLabs.Presto.ConnectedRole
@@ -81,6 +83,14 @@ MonacoLabs.Presto.ParallaxSceneExtension.Shift.get -> double
 MonacoLabs.Presto.ParallaxSceneExtension.Shift.set -> void
 MonacoLabs.Presto.ParallaxSceneExtension.Spring.get -> string?
 MonacoLabs.Presto.ParallaxSceneExtension.Spring.set -> void
+MonacoLabs.Presto.RecipeExtension.AutoGrid.get -> bool?
+MonacoLabs.Presto.RecipeExtension.AutoGrid.set -> void
+MonacoLabs.Presto.RecipeExtension.From.get -> MonacoLabs.Presto.StaggerFrom?
+MonacoLabs.Presto.RecipeExtension.From.set -> void
+MonacoLabs.Presto.RecipeExtension.Grid.get -> int[]?
+MonacoLabs.Presto.RecipeExtension.Grid.set -> void
+MonacoLabs.Presto.ScaleExtension.Scale.get -> double?
+MonacoLabs.Presto.ScaleExtension.Scale.set -> void
 override MonacoLabs.Presto.Controls.Shine.Render(Avalonia.Media.DrawingContext! context) -> void
 override MonacoLabs.Presto.MorphIconExtension.ProvideValue(System.IServiceProvider! serviceProvider) -> object!
 override MonacoLabs.Presto.ParallaxScene.Equals(object? obj) -> bool

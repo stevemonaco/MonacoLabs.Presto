@@ -90,6 +90,71 @@ public sealed class PresenceExitBatchTests : BridgeTestBase
         for (var i = 0; i < 9; i++) Assert.Equal(50 * Math.Sqrt(((i % 3) * (i % 3)) + ((i / 3) * (i / 3))), delays[$"{i}"], tolerance: 0.5);
     }
 
+    /// <summary>Six 20x20 cells, three to a row, that leave with the stagger <paramref name="stagger"/> gives for them.</summary>
+    private static (Window Window, Border[] Cells) ShowCells(AnimationThread thread, Func<Border[], Stagger> stagger)
+    {
+        Border[] cells = [.. Enumerable.Range(0, 6).Select(i => new Border { Width = 20, Height = 20, Background = Brushes.Red, DataContext = $"{i}", Child = new Border() })];
+        var exit = FadeOut(stagger(cells));
+        foreach (var cell in cells) Presence.SetExit(cell, exit);
+        var panel = new WrapPanel { Width = 60 };
+        panel.Children.AddRange(cells);
+        return (Show(panel, thread), cells);
+    }
+
+    private static double[] InOrder(Dictionary<object, double> delays) => [.. delays.OrderBy(pair => pair.Key).Select(pair => Math.Round(pair.Value, 1))];
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AnAutoGridMeasuresWhereTheGhostsStandForEachBatch(AnimationThread thread)
+    {
+        var (window, cells) = ShowCells(thread, _ => PrestoAvalonia.Stagger(50));
+        var panel = (WrapPanel)window.Content!;
+
+        panel.Children.Clear();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal([0, 50, 100, 50, 70.5, 112], InOrder(Delays(window, thread)));
+
+        panel.Width = 40;
+        panel.Children.AddRange(cells);
+        Dispatcher.UIThread.RunJobs();
+        panel.Children.Clear();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal([0, 50, 50, 70.5, 100, 112], InOrder(Delays(window, thread)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void GhostsScatterFromAnElementThatStays(AnimationThread thread)
+    {
+        var stays = new Border { Width = 20, Height = 20 };
+        var (window, cells) = ShowCells(thread, _ => PrestoAvalonia.Stagger(50, new() { From = StaggerFrom.Target(stays) }));
+        ((WrapPanel)window.Content!).Children.Add(stays);
+        Dispatcher.UIThread.RunJobs();
+
+        ((WrapPanel)window.Content!).Children.RemoveRange(0, cells.Length);
+        Dispatcher.UIThread.RunJobs();
+
+        // It stands a row below the cells, in the first column.
+        Assert.Equal([100, 112, 141.5, 50, 70.5, 112], InOrder(Delays(window, thread)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread, false)]
+    [InlineData(AnimationThread.UIThread, true)]
+    [InlineData(AnimationThread.PreferCompositor, false)]
+    [InlineData(AnimationThread.PreferCompositor, true)]
+    public void GhostsScatterFromTheGhostOfAnElementThatLeavesWithThem(AnimationThread thread, bool inside)
+    {
+        var (window, _) = ShowCells(thread, cells => PrestoAvalonia.Stagger(50, new() { From = StaggerFrom.Target(inside ? cells[4].Child! : cells[4]) }));
+
+        ((WrapPanel)window.Content!).Children.Clear();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal([70.5, 50, 70.5, 50, 0, 50], InOrder(Delays(window, thread)));
+    }
+
     [AvaloniaTheory]
     [InlineData(AnimationThread.UIThread)]
     [InlineData(AnimationThread.PreferCompositor)]

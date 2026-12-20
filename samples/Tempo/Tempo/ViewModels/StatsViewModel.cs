@@ -137,15 +137,12 @@ public sealed partial class StatsViewModel : ObservableObject
             streak++;
         Streak = streak;
 
-        var todayRow = ((int)today.DayOfWeek + 6) % 7;
-        var lastColumn = HeatmapWeeks - 1;
-        var first = today.AddDays(-todayRow - 7 * lastColumn);
-        Heatmap = [.. Enumerable.Range(0, 7 * lastColumn + todayRow + 1).Select(i =>
+        var daysBack = 7 * (HeatmapWeeks - 1) + ((int)today.DayOfWeek + 6) % 7;
+        Heatmap = [.. Enumerable.Range(0, daysBack + 1).Select(i =>
         {
-            var day = first.AddDays(i);
+            var day = today.AddDays(i - daysBack);
             var dayMinutes = MinutesOn(day);
-            return new HeatmapCell(day, dayMinutes, s_levelMinutes.Count(m => dayMinutes >= m),
-                Math.Sqrt(Math.Pow(lastColumn - i / 7, 2) + Math.Pow(todayRow - i % 7, 2)));
+            return new HeatmapCell(day, dayMinutes, s_levelMinutes.Count(m => dayMinutes >= m));
         })];
 
         var best = minutes.DefaultIfEmpty().MaxBy(p => p.Value);

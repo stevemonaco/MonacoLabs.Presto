@@ -14,7 +14,6 @@ namespace PrestoGallery.Showcase.Pages;
 /// </summary>
 public partial class ConnectedNavPage : ShowcasePage
 {
-    private const int Columns = 4;
     private const double HeroDuration = 620;
     private const double TitleDuration = 520;
     private static readonly string[] Months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -32,7 +31,7 @@ public partial class ConnectedNavPage : ShowcasePage
     {
         InitializeComponent();
         _cards = [.. Datasets.Places.Select(BuildCard)];
-        var grid = new UniformGrid { Columns = Columns };
+        var grid = new UniformGrid { Columns = 4 };
         foreach (var card in _cards) grid.Children.Add(card.Root);
         // The header scrolls with the cards so the list's viewport covers the whole stage: a photo flying home is clipped to it.
         _gallery = new ScrollViewer
@@ -114,9 +113,11 @@ public partial class ConnectedNavPage : ShowcasePage
             PrestoAvalonia.AnimateSharedElement(CityKey, card.City, TitleDuration * pace, Eases.OutExpo);
 
             _cascade?.Revert();
-            Control[] returning = [.. _cards.Where(other => other != card).Select(other => other.Root), card.Country];
-            _cascade = PrestoAvalonia.AnimateOnCompositor(returning, Recipes.ScaleIn(scale: .9, duration: 420 * pace, ease: Eases.OutQuart)
-                .Delay((FunctionValue)((target, _, _) => (120 + 70 * Distance((int)((Control)target).Tag!, index)) * pace)));
+            var arrive = Recipes.ScaleIn(scale: .9, duration: 420 * pace, delay: 120 * pace, ease: Eases.OutQuart);
+            // Apart from the cards: it stands beside their origin, so a stagger over it too would take that gap for a step.
+            PrestoAvalonia.AnimateOnCompositor(card.Country, arrive);
+            _cascade = PrestoAvalonia.AnimateOnCompositor(_cards.Where(other => other != card).Select(other => other.Root),
+                arrive.Delay(PrestoAvalonia.Stagger(70 * pace, new() { Start = 120 * pace, From = StaggerFrom.Target(card.Root) })));
         });
         Jam();
     }
@@ -127,15 +128,12 @@ public partial class ConnectedNavPage : ShowcasePage
         if (JamUi.IsChecked == true) UiThread.Freeze(TimeSpan.FromMilliseconds(1500));
     }
 
-    private static double Distance(int from, int to) =>
-        Math.Sqrt(Math.Pow(from % Columns - to % Columns, 2) + Math.Pow(from / Columns - to / Columns, 2));
-
     private Card BuildCard(Datasets.Place place, int index)
     {
         var photo = new Border { Classes = { "photo" }, Child = new Scenery { Hue = place.Hue, Index = index } };
         var city = new TextBlock { Classes = { "city" }, Text = place.City, Margin = new Thickness(2, 8, 0, 0) };
-        var country = new TextBlock { Classes = { "caption" }, Text = place.Country, Margin = new Thickness(2, 1, 0, 0), Tag = index };
-        var root = new Border { Classes = { "place", "showcase" }, Tag = index, Child = new StackPanel { Children = { photo, city, country } } };
+        var country = new TextBlock { Classes = { "caption" }, Text = place.Country, Margin = new Thickness(2, 1, 0, 0) };
+        var root = new Border { Classes = { "place", "showcase" }, Child = new StackPanel { Children = { photo, city, country } } };
         root.PointerPressed += (_, _) => Open(index);
         return new Card(root, photo, city, country);
     }

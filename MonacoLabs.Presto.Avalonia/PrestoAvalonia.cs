@@ -1097,19 +1097,29 @@ public static class PrestoAvalonia
 
     /// <summary>
     /// <see cref="Presto.Stagger"/> with <see cref="StaggerParams.AutoGrid"/> measured from where the targets are laid out
-    /// instead of read from <c>X</c>/<c>Y</c>/<c>Z</c> properties.
+    /// instead of read from <c>X</c>/<c>Y</c>/<c>Z</c> properties. A <see cref="StaggerFrom.Point"/> is in the coordinates of
+    /// the window, and a <see cref="StaggerFrom.Target"/> can be any visual in it.
     /// </summary>
     public static Stagger Stagger(TweenValue value, StaggerParams? parameters = null)
     {
         EnsureInitialized();
-        return Presto.Stagger(value, (parameters ?? new StaggerParams()) with { AutoGrid = true, Coordinates = MeasureCenter });
+        parameters ??= new StaggerParams();
+        var origin = parameters.From.OriginTarget;
+        return Presto.Stagger(value, parameters with
+        {
+            AutoGrid = true,
+            Coordinates = target => ReferenceEquals(target, origin) && target is Visual visual && TopLevel.GetTopLevel(visual) is null
+                ? throw new ArgumentException($"The stagger origin \"{origin}\" has no position: it is not attached under a top level.")
+                : MeasureCenter(target),
+        });
     }
 
     private static double[]? MeasureCenter(object target)
     {
         if (target is not Visual visual) return null;
         var root = visual;
-        while (root.GetVisualParent() is { } parent) root = parent;
+        // The visual root is the host around the window, whose drawn decorations can inset the window's own coordinates.
+        while (root is not TopLevel && root.GetVisualParent() is { } parent) root = parent;
         var center = visual.TranslatePoint(new Point(visual.Bounds.Width / 2, visual.Bounds.Height / 2), root) ?? default;
         return [center.X, center.Y];
     }

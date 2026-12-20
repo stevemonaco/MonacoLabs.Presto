@@ -287,6 +287,13 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         else _onEnd = ended;
     }
 
+    /// <summary>Whether it still moves <paramref name="property"/> of <paramref name="visual"/>, on either thread, which nothing has taken over.</summary>
+    internal bool Drives(Visual visual, string property)
+    {
+        var (kind, _, brush) = CompositorProperty.Parse(property, visual);
+        return OnUIThread ? _control!.Drives(Presto.Canonicalize(visual, property)) : CompositorRegistry.Holder(visual, kind, brush) == this;
+    }
+
     /// <summary>Where the playback mirror of <paramref name="visual"/> stands, or null when the animation does not drive it.</summary>
     internal CompositorScratch? ScratchOf(Visual visual)
     {
@@ -502,13 +509,9 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         {
             var scratch = CompositorScratch.Seed(visual);
             var fed = new HashSet<(CompositorTrackKind, AvaloniaProperty?)>();
+            mirror.DropOverlapped();
             TweenList.ForEachChildren(mirror, tween =>
             {
-                if (tween._isOverlapped)
-                {
-                    Drop(tween);
-                    return;
-                }
                 var property = CompositorProperty.Parse(tween.Property, visual);
                 if (property.Brush is { } brush) scratch.AddBrush(visual, brush);
                 fed.Add((property.Kind, property.Brush));

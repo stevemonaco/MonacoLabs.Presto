@@ -229,7 +229,8 @@ public static class TempoMotion
         .Scale(1, from: .3, ease: Eases.OutBack())
         .Duration(380)
         .Ease(Eases.OutCubic)
-        .Delay((FunctionValue)((target, _, _) => target is StyledElement { DataContext: HeatmapCell cell } ? 150 + 28 * cell.Distance : 0))
+        // The cells run down each week's column, so the grid is the calendar turned on its side: 7 days by 12 weeks.
+        .Delay(Presto.Stagger(28, new() { Start = 150, Grid = [7, 12], From = StaggerFrom.Last }))
         .WhenReduced(reduced => reduced.Opacity(from: 0).Duration(300).Delay(0));
 
     /// <summary>The donut's segments sweeping round from the top to their shares. Reduced: a fade.</summary>

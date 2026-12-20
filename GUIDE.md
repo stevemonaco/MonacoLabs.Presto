@@ -335,6 +335,21 @@ PrestoAvalonia.Stagger(40, new() { From = StaggerFrom.Center });         // grid
 `Presto.Stagger` also produces the value of a property (`.X(Presto.Stagger(6))`) and the position of a timeline
 child (`.Add(targets, parameters, Presto.Stagger(60))`).
 
+A stagger can also start from what the user touched: `StaggerFrom.Target(element)`, animated or not, or
+`StaggerFrom.Point(x, y)`. For controls use `PrestoAvalonia.Stagger`, which measures them where they are laid out, the
+element anywhere in the window and the point in the window's coordinates. Here the other cards leave, the ones nearest
+the opened card first:
+
+```csharp
+Recipes.FadeOut()
+    .Delay(PrestoAvalonia.Stagger(40, new() { From = StaggerFrom.Target(opened) }))
+    .Animate(cards.Children.Where(card => card != opened));
+```
+
+From an element or a point, one step is the gap between neighboring targets: the distance from the target nearest the
+origin to its own nearest neighbor, so in a grid one cell away is one step. Every group the stagger is used on is measured
+again. An element that cannot be measured, such as one no longer in a window, throws `ArgumentException`.
+
 ### Eases
 
 ```csharp
@@ -1149,7 +1164,14 @@ without rows animating as it realizes and recycles them.
 
 Elements arriving in one pass under one panel form a batch, and each one's position in it is the index its function
 values and staggers see, so `RiseIn = Presto.Build()….Delay(Presto.Stagger(60))` ripples a list in with no code.
-Staggers run in arrival order, since the batch size is not known while it is still arriving.
+The list can also come in from its center or its end, or over a grid or a range: a stagger whose values depend on the
+whole batch (`Center`, `Last`, `Random`, an element or a point, `Grid`, `AutoGrid`, `Reversed`, `Ease`, a range) is worked
+out once the layout pass has brought in every element, before anything is drawn. Until then the elements stand at their
+start values. A function value that reads the total is not waited for and sees only the arrivals so far.
+
+```xml
+<Border presto:Presence.Arrive="{presto:Fade Stagger=30, From=Center}">…</Border>
+```
 
 `Presence.Reveal` plays when a virtualizing list realizes a row for an item it already had, which is a row scrolled into
 view. It never plays on Initial, Enter or a recycle, `Arrive` does not cover it, and outside a list's item container it
@@ -1215,12 +1237,8 @@ last has ended:
 </StackPanel>
 ```
 
-The exits play on the elements themselves, as one batch in the order they appear. Its size is known, so from C# a stagger
-can start at the last row:
-
-```csharp
-Presence.SetExit(row, Recipes.FadeOutDown(duration: 120).Delay(Presto.Stagger(20, new() { From = StaggerFrom.Last })));
-```
+The exits play on the elements themselves, as one batch in the order they appear. `From=Last` in the exit's recipe starts
+them at the last row: `{presto:Fade Direction=Down, Stagger=20, From=Last}`.
 
 When the host has an `Exit` of its own, `Presence.HideOrder` times it: `AfterChildren` (the default) waits for the
 content, `Together` starts with it, and with `BeforeChildren` the content waits for the host. Shown again before it has
@@ -1358,7 +1376,8 @@ In C#, an enclosing namespace's members beat types brought in by `using`, so an 
 
 `Motion.State` also reaches every visual descendant with states that does not set its own, so one value drives a whole
 subtree, as Motion's variants do. The parent times those children: `Motion.StaggerChildren` starts each one that many
-milliseconds after the previous, in on-screen order (top to bottom, then left to right) from `Motion.StaggerFrom`;
+milliseconds after the previous, in on-screen order (top to bottom, then left to right) from `Motion.StaggerFrom`, which
+throws for a `StaggerFrom.Target` or `Point`, as the children are timed by order, not by distance;
 `Motion.DelayChildren` shifts them all; and `Motion.Order` plays the parent's own animations `Together` with them,
 `BeforeChildren` or `AfterChildren`. Clearing the state mid-stagger returns the started children from where they stand
 and never starts the rest.
@@ -1675,7 +1694,7 @@ Each markup extension provides a new builder per element from its recipe:
 | Extension | Recipe | Own properties | Exit form |
 |---|---|---|---|
 | `{presto:Fade}` | `Fade`, `FadeUp`… | `Direction` (`None`, `Up`, `Down`, `Left`, `Right`), `Distance` | `FadeOut`, `FadeOutUp`… |
-| `{presto:Scale}` | `ScaleIn` | `From` | `ScaleOut` |
+| `{presto:Scale}` | `ScaleIn` | `Scale` | `ScaleOut` |
 | `{presto:Pop}` | `PopIn` | `Scale` | `PopOut` |
 | `{presto:Blur}` | `BlurIn` | `Radius` | `BlurOut` |
 | `{presto:Slide}` | `SlideIn` | `Edge`, `Distance` | `SlideOut` |
@@ -1692,6 +1711,15 @@ Each markup extension provides a new builder per element from its recipe:
 All of them take `Duration`, `Delay`, `Ease` (a string such as `outBack`), `Stagger` (the step in ms) and `Out`. Set
 on `Presence.Exit`, an extension with an exit form provides it, and one without throws. A style `Setter` is not the property it sets, so there
 `Out=True` asks for the exit form; `Out=False` forces the entrance form anywhere. Arguments are separated by commas.
+
+Beside `Stagger`, `From` says where it starts (`First`, `Center`, `Last`, `Random`, an index, or a position in the grid
+such as `'1,1'`, its last corner), `Grid` the columns and rows it runs over, and `AutoGrid=True` measures the grid from the
+layout as `PrestoAvalonia.Stagger` does. A value with a comma needs quotes. Any of the three without `Stagger` throws
+`InvalidOperationException`. An element or a point cannot be written here; build that [stagger](#stagger) in C#.
+
+```xml
+<Border presto:Presence.Exit="{presto:Scale Scale=.8, Stagger=25, From=Last, Grid='7,5'}" />
+```
 
 Set on a `TextBlock`, the text reveal extensions also set the `TextReveal.Pieces` (and for `LineMask`, `Mask`) their
 recipe needs, unless the block sets them itself. From a style `Setter` they cannot reach the block, so set
@@ -2016,7 +2044,7 @@ Every entry point of anime.js 4.5.0's `src/index.js`:
 | `svg.morphTo(path, precision)` | `PrestoAvalonia.MorphTo(geometry, precision)`, animated through `.Data(…)` on a `Path` |
 | `text.split(target, params)` / `splitText` | `PrestoAvalonia.SplitText(textBlock, new SplitTextParams { … })` → `TextSplitter` with `Lines` / `Words` / `Chars` |
 | `text.scramble(params)` / `scrambleText` | `Presto.ScrambleText(new ScrambleTextParams { … })`, animated through `.Text(…)` |
-| `stagger(value, params)` | `Presto.Stagger(value, new StaggerParams { … })`; `PrestoAvalonia.Stagger(…)` measures the auto grid from the layout |
+| `stagger(value, params)` | `Presto.Stagger(value, new StaggerParams { … })`; `PrestoAvalonia.Stagger(…)` measures the auto grid from the layout; `StaggerFrom.Target(element)` and `StaggerFrom.Point(x, y)` are Presto's own, upstream has none |
 | `utils.*` | `Utils.*` in PascalCase; the value-less overloads return a chainable `ChainedUtil` (`Utils.MapRange(0, 100, 0, 1000).Clamp(0, 100)`), usable wherever a `Func<double, double>` modifier is; `utils.get` / `set` / `remove` are `Presto.Get` / `Set` / `Remove`, with `PrestoAvalonia` overloads that take an `AvaloniaProperty`; `padStart` / `padEnd` are not ported (`string.PadLeft` / `PadRight` already do this) |
 | `eases` / `easings` | `Eases.*`, the `Ease` delegate (`double → double`), `Spring`, `EaseParser.Parse("inOutQuint")` |
 | `engine` | `Presto.Engine` (`Speed`, `Fps`, `Precision`, `TimeUnit`, `Pause()`, `Resume()`, `FrameSource`) |

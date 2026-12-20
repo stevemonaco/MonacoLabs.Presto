@@ -60,9 +60,12 @@ public static class Motion
     public static readonly AttachedProperty<double> StaggerChildrenProperty =
         AvaloniaProperty.RegisterAttached<Control, double>("StaggerChildren", typeof(Motion));
 
-    /// <summary>Where <see cref="StaggerChildrenProperty"/> measures from; the default is the first descendant.</summary>
+    /// <summary>
+    /// Where <see cref="StaggerChildrenProperty"/> measures from; the default is the first descendant. The descendants are
+    /// ordered, not placed, so setting a <see cref="StaggerFrom.Target"/> or a <see cref="StaggerFrom.Point"/> throws.
+    /// </summary>
     public static readonly AttachedProperty<StaggerFrom> StaggerFromProperty =
-        AvaloniaProperty.RegisterAttached<Control, StaggerFrom>("StaggerFrom", typeof(Motion));
+        AvaloniaProperty.RegisterAttached<Control, StaggerFrom>("StaggerFrom", typeof(Motion), coerce: RejectPositional);
 
     /// <summary>Milliseconds added to the state animations of every descendant following this element's <see cref="StateProperty"/>.</summary>
     public static readonly AttachedProperty<double> DelayChildrenProperty =
@@ -143,6 +146,11 @@ public static class Motion
 
     /// <summary>Sets where the stagger of <paramref name="control"/>'s descendants measures from.</summary>
     public static void SetStaggerFrom(Control control, StaggerFrom value) => control.SetValue(StaggerFromProperty, value);
+
+    // A coercion, because Avalonia skips a property's validation for a value set by a style.
+    private static StaggerFrom RejectPositional(AvaloniaObject control, StaggerFrom from) => from.IsPositional
+        ? throw new ArgumentException("Motion.StaggerFrom takes no StaggerFrom.Target or StaggerFrom.Point: the descendants are staggered by their order.")
+        : from;
 
     /// <summary>Gets the milliseconds added to the state animations of the descendants following <paramref name="control"/>.</summary>
     public static double GetDelayChildren(Control control) => control.GetValue(DelayChildrenProperty);

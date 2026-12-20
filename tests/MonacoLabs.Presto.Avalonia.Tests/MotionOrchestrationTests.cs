@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Styling;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -93,6 +94,18 @@ public sealed class MotionOrchestrationTests : CompositorTestBase
         AssertBegins(a, 100);
         AssertBegins(b, 50);
         AssertBegins(c, 0);
+    }
+
+    [AvaloniaFact]
+    public void StaggerFromRejectsAnElementOrAPointHoweverItIsSet()
+    {
+        foreach (var origin in new[] { StaggerFrom.Target(new Border()), StaggerFrom.Point(10, 20) })
+        {
+            var parent = new StackPanel { Styles = { new Style(x => x.OfType<StackPanel>()) { Setters = { new Setter(Motion.StaggerFromProperty, origin) } } } };
+
+            Assert.Throws<ArgumentException>(() => Motion.SetStaggerFrom(new StackPanel(), origin));
+            Assert.Throws<ArgumentException>(() => parent.ApplyStyling());
+        }
     }
 
     [AvaloniaTheory]

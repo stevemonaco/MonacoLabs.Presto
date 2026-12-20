@@ -1,5 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
+using Avalonia.Media;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -67,5 +70,36 @@ public sealed class StaggerLayoutTests : BridgeTestBase
         });
 
         for (var i = 0; i < cells.Length; i++) Assert.Equal(0, Delay(animation, i));
+    }
+
+    private static double[] Delays(StaggerFrom from, params Border[] targets) =>
+        StaggerValues(PrestoAvalonia.Stagger(10, new() { From = from }), targets);
+
+    [AvaloniaFact]
+    public void StaggersFromAnElementOutsideTheTargetsOrFromItsPointInTheWindow()
+    {
+        Border[] targets = [new() { Width = 20, Height = 20 }, new() { Width = 20, Height = 20 }, new() { Width = 20, Height = 20 }];
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.AddRange(targets);
+        var origin = new Border { Width = 20, Height = 20 };
+        var branch = new Border { Margin = new Thickness(60, 0, 20, 0), Child = origin };
+        var window = Show(new StackPanel { Orientation = Orientation.Horizontal, Children = { branch, row } });
+        // Moves the window inside its root, as the inset of drawn decorations does.
+        window.RenderTransform = new TranslateTransform(30, 40);
+        var center = Center(origin, window);
+
+        Assert.Equal([20, 30, 40], Delays(StaggerFrom.Target(origin), targets));
+        Assert.Equal([20, 30, 40], Delays(StaggerFrom.Point(center.X, center.Y), targets));
+    }
+
+    [AvaloniaFact]
+    public void AnOriginOutsideTheVisualTreeThrows()
+    {
+        var cell = LayOutGrid(1, 1, 20)[0];
+        var detached = new Border();
+
+        Assert.Throws<ArgumentException>(() => Delays(StaggerFrom.Target(new SolidColorBrush()), cell));
+        Assert.Throws<ArgumentException>(() => Delays(StaggerFrom.Target(detached), cell));
+        Assert.Throws<ArgumentException>(() => Delays(StaggerFrom.Target(detached), detached));
     }
 }

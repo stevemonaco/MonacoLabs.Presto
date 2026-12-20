@@ -456,6 +456,25 @@ public sealed class Animation : Timer
         if (_canceled) TweenList.ForEachChildren(this, Composer.RemoveTweenSiblings);
     }
 
+    /// <summary>Whether a tween still writes <paramref name="property"/>, given its canonical name, which no other animation has taken over.</summary>
+    internal bool Drives(string property)
+    {
+        if (_canceled) return false;
+        for (var tween = _headTween; tween != null; tween = tween._next)
+        {
+            if (tween.Property == property && !tween._isOverlapped) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Drops the tweens whose property another animation has taken over, so <see cref="Revert"/> leaves it alone.</summary>
+    internal void DropOverlapped() => TweenList.ForEachChildren(this, tween =>
+    {
+        if (!tween._isOverlapped) return;
+        Composer.RemoveTweenSiblings(tween);
+        TweenList.RemoveChild(this, tween);
+    });
+
     /// <summary>Re-evaluates the function based from and to values of every tween against the targets' current state.</summary>
     public Animation Refresh()
     {

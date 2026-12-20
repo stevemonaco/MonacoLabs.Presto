@@ -39,10 +39,11 @@ namespace MonacoLabs.Presto;
 /// <para>
 /// Elements that arrive in one pass under the same panel form a batch, and each one's position in it is the index its
 /// animation resolves function values and <see cref="Presto.Stagger"/> with, so <c>Delay(Presto.Stagger(40))</c> ripples
-/// a list in, and rows a scroll reveals together ripple the same way. The total is not known while a batch is still
-/// arriving, so staggers run in arrival order. Exits under one panel in one dispatcher turn form a batch too, whose
-/// ghosts stand as drawn until the turn ends and then start their exits ordered by where they stand, top to bottom, so
-/// their staggers know the total and <c>From = Last</c> or a grid stagger works on a cleared list.
+/// a list in, and rows a scroll reveals together ripple the same way. A stagger that depends on the whole batch, such as
+/// one from <see cref="StaggerFrom.Center"/> or <see cref="StaggerFrom.Last"/>, a range or a grid, plays once the layout
+/// pass that forms the batch ends, before anything is drawn; a function value alone sees the arrivals so far as its
+/// total. Exits under one panel in one dispatcher turn form a batch too, whose ghosts stand as drawn until the turn ends
+/// and then start their exits ordered by where they stand, top to bottom, so their staggers know the whole batch too.
 /// </para>
 /// <para>
 /// A host whose <see cref="ModeProperty"/> is <see cref="PresenceMode.Wait"/> holds what arrives or is shown under it at
@@ -230,7 +231,10 @@ public static class Presence
         AvaloniaProperty.RegisterAttached<Control, Waiting?>("Waiting", typeof(Presence));
 
     // Arrivals under one panel in one pass; cleared once the pass has rendered.
-    private static readonly Dictionary<Visual, (List<object> Elements, TrackCache Tracks)> s_batches = [];
+    private static readonly Dictionary<Visual, ArrivalBatch> s_batches = [];
+
+    // Batches of elements already laid out that wait for the loop playing them to end.
+    private static readonly List<ArrivalBatch> s_laidOut = [];
 
     // EnterOnShow hosts shown and waiting for the layout pass that reveals their descendants.
     private static readonly HashSet<Control> s_revealing = [];
@@ -373,7 +377,7 @@ public static class Presence
     /// </summary>
     internal static void EnterOnOpen(Control presenter)
     {
-        if (presenter.IsAttachedToVisualTree() && presenter.IsArrangeValid) EnterUnder(presenter, presenter);
+        if (presenter.IsAttachedToVisualTree() && presenter.IsArrangeValid) EnterUnder(presenter);
         else EnterOnLayout(presenter);
     }
 
@@ -397,7 +401,13 @@ public static class Presence
         {
             if (visual is Control above && s_revealing.Contains(above)) return;
         }
+        EnterUnder(host);
+    }
+
+    private static void EnterUnder(Control host)
+    {
         EnterUnder(host, host);
+        ResolveLaidOut();
     }
 
     private static void EnterUnder(Visual parent, Control batchKey)
@@ -607,9 +617,68 @@ public static class Presence
         _ => null,
     };
 
-    private static void RemoveBatch(Visual key, List<object> elements)
+    /// <summary>Resolves the batches formed by elements that were laid out already, which no later layout pass does.</summary>
+    internal static void ResolveLaidOut()
     {
-        if (s_batches.TryGetValue(key, out var current) && ReferenceEquals(current.Elements, elements)) s_batches.Remove(key);
+        if (s_laidOut.Count == 0) return;
+        var batches = s_laidOut.ToArray();
+        s_laidOut.Clear();
+        foreach (var batch in batches) batch.Resolve();
+    }
+
+    private static bool NeedsGroup(AnimationParams parameters) => Contains(parameters, static raw => raw is Stagger { NeedsGroup: true });
+
+    private static void Remeasure(AnimationParams parameters, Func<Visual, Visual?>? replace = null) => Contains(parameters, raw =>
+    {
+        if (raw is Stagger stagger) stagger.Remeasure(stagger.Origin is Visual origin ? replace?.Invoke(origin) : null);
+        return false;
+    });
+
+    private static bool Contains(AnimationParams parameters, Func<object?, bool> matches)
+    {
+        if (CompositorCompiler.Contains(parameters.Delay, matches) || CompositorCompiler.Contains(parameters.Duration, matches)) return true;
+        var properties = MotionTracker.Expand(parameters);
+        for (var i = 0; i < properties.Count; i++)
+        {
+            if (CompositorCompiler.Contains(properties[i].Value, matches)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>The arrivals under <paramref name="key"/> in one pass, in order, and the tracks they share.</summary>
+    internal sealed class ArrivalBatch(Visual key)
+    {
+        private bool _waits;
+
+        public List<object> Elements { get; } = [];
+
+        public TrackCache Tracks { get; } = [];
+
+        /// <summary>Resolves the batch once it is complete: after the layout pass that forms it, or the loop that does when <paramref name="laidOut"/>.</summary>
+        public void ResolveLater(bool laidOut)
+        {
+            if (_waits) return;
+            _waits = true;
+            if (laidOut) s_laidOut.Add(this);
+            else ItemChanges.AfterLayout((Layoutable)key, Resolve, posted: false);
+        }
+
+        public void Close()
+        {
+            if (s_batches.GetValueOrDefault(key) == this) s_batches.Remove(key);
+        }
+
+        /// <summary>Plays the members whose staggers depend on the whole batch, each with its place among those still in it.</summary>
+        public void Resolve()
+        {
+            Close();
+            if (!key.IsAttachedToVisualTree()) return;
+            Tracker[] members = [.. Elements.Select(element => TrackerOf((Visual)element)).Where(tracker => tracker?.IsIn(this) == true)!];
+            var targets = Array.ConvertAll(members, object (member) => member.Control);
+            // All stand-ins go first, so positions are measured where the elements rest and not at their start values.
+            foreach (var member in members) member.EndStandIn();
+            for (var i = 0; i < members.Length; i++) members[i].PlayResolved(i, targets);
+        }
     }
 
     /// <summary>Owns an element's lifecycle animations, so a departure snapshots its exit before reverting its entrance.</summary>
@@ -619,6 +688,8 @@ public static class Presence
         private IRevertible? _arrival;
         // What the arrival moves, unless it plays on pieces.
         private string[]? _arrivalMoves;
+        // What the arrival plays once its batch is complete, while it stands at its start values until then.
+        private (ArrivalBatch Batch, AnimationBuilder Builder, AnimationParams Parameters, Scope? Scope)? _standsFor;
         // Has the states join an arrival on the UI thread, until it is reverted.
         private StateLoan? _arrivalLoan;
         private PresenceMoment _moment;
@@ -749,7 +820,8 @@ public static class Presence
 
         /// <summary>
         /// Animates the element as the next arrival of its panel's batch, which gives the animation its index and
-        /// the arrivals so far as the targets function values and staggers resolve against.
+        /// the arrivals so far as the targets function values and staggers resolve against. When a stagger depends on the
+        /// whole batch the element only stands at its start values, and plays once the batch is complete.
         /// </summary>
         /// <remarks>
         /// The panel, not the ancestor that classified the arrival, keys the batch: an item container that has loaded classifies
@@ -762,16 +834,13 @@ public static class Presence
             var parameters = builder.Resolve() with { HostLifetime = ThreadChoice.Own };
             using var origin = PrestoDiagnostics.Origin("Presence");
             if (PieceTargets.Play(_control, parameters) is { } reveal) return reveal;
-            _arrivalMoves = MotionTracker.Moved(parameters);
-            var thread = PrestoAvalonia.GetThread(_control);
-            var compositor = ThreadChoice.IsCompositor(_control, builder, parameters, "Presence") && !ThreadChoice.JoinsUIThread(_control, thread, _arrivalMoves);
             var key = batchKey ?? _control.FindAncestorOfType<Panel>() ?? (Visual?)TopLevel.GetTopLevel(_control) ?? _control;
             if (!s_batches.TryGetValue(key, out var batch))
             {
-                s_batches[key] = batch = ([], []);
+                s_batches[key] = batch = new ArrivalBatch(key);
                 // Called from LayoutUpdated, AfterLayout would keep the batch open until the next pass.
-                if (laidOut) Dispatcher.UIThread.Post(() => RemoveBatch(key, batch.Elements), DispatcherPriority.Background);
-                else ItemChanges.AfterLayout((Layoutable)key, () => RemoveBatch(key, batch.Elements));
+                if (laidOut) Dispatcher.UIThread.Post(batch.Close, DispatcherPriority.Background);
+                else ItemChanges.AfterLayout((Layoutable)key, batch.Close);
             }
             var elements = batch.Elements;
             // Content moved between two hosts in one pass attaches twice.
@@ -781,16 +850,80 @@ public static class Presence
                 index = elements.Count;
                 elements.Add(_control);
             }
-            if (compositor) return PrestoAvalonia.RunOnCompositor(_control, parameters, index, elements.ToArray(), builder, batch.Tracks);
+            if (!NeedsGroup(parameters)) return Play(builder, parameters, index, elements.ToArray(), batch.Tracks);
+
+            _standsFor = (batch, builder, parameters, Engine.Current.CurrentScope);
+            batch.ResolveLater(laidOut);
+            // A replay from a changed builder brings no layout pass of its own.
+            if (!laidOut) _control.InvalidateArrange();
+            // Alone it has no distance to any origin, and the stagger's own may not have attached yet, which would throw.
+            Remeasure(parameters, _ => _control);
+            return Play(builder, parameters, 0, [_control], batch.Tracks, standIn: true);
+        }
+
+        private IRevertible Play(AnimationBuilder builder, AnimationParams parameters, int index, IReadOnlyList<object> targets, TrackCache tracks, bool standIn = false)
+        {
+            _arrivalMoves = MotionTracker.Moved(parameters);
+            var thread = PrestoAvalonia.GetThread(_control);
+            var compositor = ThreadChoice.IsCompositor(_control, builder, parameters, "Presence") && !ThreadChoice.JoinsUIThread(_control, thread, _arrivalMoves);
+            if (standIn) parameters = parameters with { OnBegin = null, OnBeforeUpdate = null, OnUpdate = null, OnLoop = null, OnPause = null, OnComplete = null, OnRender = null };
+            // The render thread draws nothing before the batch resolves, so a stand-in there need not pause.
+            if (compositor) return PrestoAvalonia.RunOnCompositor(_control, parameters, index, targets, builder, tracks);
             StateLoan? loan = null;
             if (thread != AnimationThread.UIThread)
             {
                 ThreadChoice.JoinUIThread(_control, _arrivalMoves);
                 loan = _arrivalLoan = new StateLoan(_control, _arrivalMoves);
             }
-            var arrival = new Animation(_control, parameters, null, 0, index: index, allTargets: elements.ToArray()).Init();
+            var arrival = new Animation(_control, parameters, null, 0, index: index, allTargets: targets).Init();
             if (loan is not null) arrival.WhenEnded(loan.Settle);
+            if (standIn) arrival.Pause();
             return arrival;
+        }
+
+        /// <summary>Whether the element, which arrived in <paramref name="batch"/>, has not left it since.</summary>
+        public bool IsIn(ArrivalBatch batch) => _standsFor is { } standIn ? standIn.Batch == batch : _control.IsAttachedToVisualTree();
+
+        /// <summary>Takes the stand-in off the element, keeping of what it stands for the properties nothing has taken over since.</summary>
+        public void EndStandIn()
+        {
+            if (_standsFor is not var (batch, builder, parameters, scope)) return;
+            _standsFor = null;
+            var properties = new OrderedDictionary<string, TweenValue>(MotionTracker.Expand(parameters).Where(property => Drives(property.Key)));
+            if (properties.Count == 0) return;
+            // Reverted, it would put what was taken over back too.
+            if (_arrival is Animation standIn) standIn.DropOverlapped();
+            RevertArrival();
+            Remeasure(parameters);
+            _standsFor = (batch, builder, parameters with { Keyframes = null, Properties = properties }, scope);
+
+            bool Drives(string property) => _arrival switch
+            {
+                CompositorAnimation arrival => arrival.Drives(_control, property),
+                // An instant one has let go of its tweens, so nothing that took one over shows on it.
+                Animation { Completed: true } => Motion.TrackerOf(_control)?.Drives(Presto.Canonicalize(_control, property)) != true,
+                Animation arrival => arrival.Drives(Presto.Canonicalize(_control, property)),
+                _ => false,
+            };
+        }
+
+        /// <summary>Plays what the stand-in stood for, as member <paramref name="index"/> of <paramref name="targets"/> and in the scope of the arrival.</summary>
+        public void PlayResolved(int index, IReadOnlyList<object> targets)
+        {
+            if (_standsFor is not var (batch, builder, parameters, arrivedIn)) return;
+            _standsFor = null;
+            using var origin = PrestoDiagnostics.Origin("Presence");
+            var engine = Engine.Current;
+            var scope = engine.CurrentScope;
+            engine.CurrentScope = arrivedIn;
+            try
+            {
+                _arrival = Play(builder, parameters, index, targets, batch.Tracks);
+            }
+            finally
+            {
+                engine.CurrentScope = scope;
+            }
         }
 
         public void EnterDeclined()
@@ -806,6 +939,7 @@ public static class Presence
             _arrival = null;
             _arrivalLoan?.End();
             _arrivalLoan = null;
+            _standsFor = null;
         }
 
         public void Reveal()
@@ -858,6 +992,7 @@ public static class Presence
             var at = Array.ConvertAll(crossed, tracker => tracker._control.TranslatePoint(default, tracker.Window) ?? default);
             Array.Sort(at, crossed, Comparer<Point>.Create((a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X)));
             foreach (var tracker in crossed) tracker.RevealScrolled();
+            ResolveLaidOut();
             // Each crossing is its own batch, so the next one does not stagger on from this one's last index.
             foreach (var tracker in crossed) s_batches.Remove(tracker.Window);
         }
@@ -933,7 +1068,7 @@ public static class Presence
                 throw;
             }
             if (ghost is null) waiting?.Ended();
-            else if (batched && ghost.Batches) ghost.Join(anchor, position);
+            else if (batched && ghost.Batches) ghost.Join(_control, anchor, position);
             else ghost.Start(0, null);
             return ghost;
         }
@@ -1367,6 +1502,7 @@ public static class Presence
             }
             // Every hold is lifted first, so no entrance starts from a held opacity.
             foreach (var (_, _, play) in held) play?.Invoke();
+            ResolveLaidOut();
         }
 
         private void HandleContent(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -1415,6 +1551,7 @@ public static class Presence
         private readonly Scope? _scope = Engine.Current.CurrentScope;
         private ThreadedAnimation? _animation;
         private List<ExitGhost>? _batch;
+        private Control? _element;
         private Point _at;
         private bool _rightToLeft;
         private int _order;
@@ -1515,8 +1652,8 @@ public static class Presence
             }
         }
 
-        /// <summary>Adds this ghost, standing at <paramref name="at"/>, to the batch of the panel at or above <paramref name="anchor"/>.</summary>
-        public void Join(Visual anchor, Point at)
+        /// <summary>Adds this ghost of <paramref name="element"/>, standing at <paramref name="at"/>, to the batch of the panel at or above <paramref name="anchor"/>.</summary>
+        public void Join(Control element, Visual anchor, Point at)
         {
             var key = anchor as Panel ?? anchor.FindAncestorOfType<Panel>() ?? (Visual)TopLevel.GetTopLevel(anchor)!;
             EndTurnLater();
@@ -1525,6 +1662,7 @@ public static class Presence
             _rightToLeft = anchor.FlowDirection == FlowDirection.RightToLeft;
             _order = batch.Count == 0 ? 0 : batch[^1]._order + 1;
             _batch = batch;
+            _element = element;
             batch.Add(this);
         }
 
@@ -1538,10 +1676,12 @@ public static class Presence
                 batch.Sort(InPosition);
                 var targets = new object[batch.Count];
                 for (var i = 0; i < batch.Count; i++) targets[i] = batch[i]._ghosts[0];
+                if (batch.Exists(ghost => NeedsGroup(ghost._parameters))) LayOut(batch);
                 var tracks = batch.Count > 1 ? new TrackCache() : null;
                 for (var i = 0; i < batch.Count; i++)
                 {
                     batch[i]._batch = null;
+                    batch[i]._element = null;
                     try
                     {
                         batch[i].Start(i, targets, tracks);
@@ -1553,6 +1693,21 @@ public static class Presence
                 }
             }
             failure?.Throw();
+        }
+
+        // Only just added to the overlay, the ghosts have no layout yet for a stagger to measure.
+        private static void LayOut(List<ExitGhost> batch)
+        {
+            foreach (var ghost in batch)
+            {
+                ghost._host.Measure(Size.Infinity);
+                ghost._host.Arrange(new Rect(ghost._host.DesiredSize));
+            }
+            foreach (var ghost in batch)
+            {
+                // An origin that left with the batch is where its ghost stands.
+                Remeasure(ghost._parameters, origin => batch.Find(left => left._element is { } element && (element == origin || element.IsVisualAncestorOf(origin)))?._ghosts[0]);
+            }
         }
 
         private static int InPosition(ExitGhost a, ExitGhost b)
@@ -1574,6 +1729,7 @@ public static class Presence
             ThreadedAnimation animation;
             try
             {
+                if (_split && NeedsGroup(_parameters)) LayOut([this]);
                 // Outside the tree, as when its window has closed, a compositor animation would wait for an attach that never comes.
                 animation = _animation = _onCompositor && ElementComposition.GetElementVisual(_ghosts[0]) is not null
                     ? new ThreadedAnimation(null, PrestoAvalonia.RunOnCompositor(_ghosts[0], _parameters, index, allTargets ?? _ghosts, _exit, tracks))

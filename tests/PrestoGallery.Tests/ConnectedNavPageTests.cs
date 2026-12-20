@@ -87,6 +87,43 @@ public sealed class ConnectedNavPageTests
         SceneHarness.Close(window);
     }
 
+    [AvaloniaTheory]
+    [InlineData(Picked, 0)]
+    [InlineData(13, 330)]
+    public async Task TheOtherCardsReturnOutwardFromTheOpenedOne(int opened, double scrolled)
+    {
+        var page = new ConnectedNavPage();
+        var window = SceneHarness.Show(page, 1100, 700);
+        ((ScrollViewer)page.GetControl<Border>("Host").Child!).Offset = new Vector(0, scrolled);
+        TestFrames.Tick();
+        var cards = Cards(page);
+        SceneHarness.Click(window, cards[opened]);
+        await SceneHarness.Settle();
+
+        SceneHarness.Click(window, page.GetLogicalDescendants().OfType<Button>().First(button => Equals(button.Content, "Back")));
+        // The photo flies home over its neighbors, whose own colors are read below.
+        Photo(cards[opened]).Opacity = 0;
+        Point[] centers = [.. cards.Select(card => SceneHarness.Center(Flood(Photo(card)), window))];
+        var host = SceneHarness.Slot(page.GetControl<Border>("Host"), window);
+        var seen = Enumerable.Range(0, cards.Length).Where(i => i != opened && host.Contains(centers[i])).ToArray();
+        var back = new int[cards.Length];
+        for (var tick = 1; tick <= 60; tick++)
+        {
+            var (pixels, stride) = SceneHarness.Capture(page);
+            foreach (var i in seen)
+            {
+                if (back[i] == 0 && SceneHarness.PixelAt(pixels, ((int)centers[i].Y * stride / 4) + (int)centers[i].X) == Tint) back[i] = tick;
+            }
+            TestFrames.Tick();
+        }
+
+        var order = seen.OrderBy(i => ((Vector)(centers[i] - centers[opened])).Length).Select(i => back[i]).ToArray();
+        Assert.True(order.Length >= 7, $"only {order.Length} other cards were in view");
+        Assert.Equal(order.Order(), order);
+        Assert.InRange((order[^1] - order[0]) * 16, 60, 200);
+        SceneHarness.Close(window);
+    }
+
     [AvaloniaFact]
     public async Task RapidTogglesLeaveThePhotoDrawnInItsCard()
     {

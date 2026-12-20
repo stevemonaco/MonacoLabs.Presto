@@ -4,9 +4,9 @@ namespace MonacoLabs.Presto;
 public sealed class ScaleExtension : RecipeExtension
 {
     /// <summary>The scale it grows from, or shrinks to as an exit; <see cref="MotionTokens.Scale"/> when unset.</summary>
-    public double? From { get; set; }
+    public double? Scale { get; set; }
 
     /// <inheritdoc/>
     protected override AnimationBuilder Build(bool exit, EaseValue? ease) =>
-        exit ? Recipes.ScaleOut(From, Duration, Delay, ease) : Recipes.ScaleIn(From, Duration, Delay, ease);
+        exit ? Recipes.ScaleOut(Scale, Duration, Delay, ease) : Recipes.ScaleIn(Scale, Duration, Delay, ease);
 }
