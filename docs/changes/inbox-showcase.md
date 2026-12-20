@@ -13,7 +13,7 @@ A Showcase page, **Inbox** (`--page inbox`): a mail client with 2,000 seeded mes
 | The user does | What it exercises |
 |---|---|
 | Swipes a row to archive or snooze, then scrolls it out of sight and back | `Swipe` on recycled rows, `Presence.Exit`, `ItemLayout` |
-| Scrolls with a finger that starts on a row's avatar, or rests on it and drags the message to a folder | `draggable-touch-scroll.md`, `Drop` zones |
+| Scrolls with a finger that starts on a row's avatar, or rests on it and drags the message to a folder | `DraggableParams.TouchHold` (BRIDGE-DRAGGABLE-099), `Drop` zones |
 | Opens a message: the avatar and subject fly into the reader and the rest arrives around them | `Connected.AnchorAround` (BRIDGE-CONNECTED-030) |
 | Selects several and archives them: the list empties outward from the row that was clicked | `StaggerFrom.Target` (CORE-STAGGER-024) |
 | Opens the folder menu and picks: the items leave before the menu does | `Presence.ExitOnHide` (BRIDGE-POPOVER) |

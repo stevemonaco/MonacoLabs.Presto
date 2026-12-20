@@ -85,6 +85,7 @@ public partial class BoardPage : ShowcasePage
             ReleaseStiffness = 700,
             ReleaseDamping = 50,
             MaxVelocity = 1.5,
+            TouchHold = 350,
             ScrollSpeed = 2,
             ScrollThreshold = 28,
             DropGroup = "lanes",

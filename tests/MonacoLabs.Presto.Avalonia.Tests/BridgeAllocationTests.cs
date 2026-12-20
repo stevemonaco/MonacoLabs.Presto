@@ -661,6 +661,47 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         Assert.True(hovering - plain <= 0, $"{hovering:0.##} bytes per frame hovering, {plain:0.##} without a drop group");
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APendingTouchOnADraggableAllocatesItsArenaAndNothingPerMove(bool diagnostics)
+    {
+        Presto.Engine.Diagnostics.Enabled = diagnostics;
+        var target = Box();
+        var bystander = new Border();
+        var window = Show(new ScrollViewer { Content = new Panel { Height = 1000, Children = { target, bystander } } });
+        PrestoAvalonia.CreateDraggable(target, new() { Y = new() { Enabled = false } });
+        var touch = new Touch(window);
+        touch.Press(1, new Point(20, 20));
+        PointerEventArgs[] moves = [touch.Move(1, new Point(22, 20)), touch.Move(1, new Point(20, 20))];
+
+        var pending = BytesPerMove(target, moves);
+        touch.Up(1, new Point(20, 20));
+
+        // The same events on a control nobody listens to price Avalonia's routing.
+        pending -= BytesPerMove(bystander, moves);
+        var press = BytesPerPress(target) - BytesPerPress(bystander);
+        // measured 654: the arena, its one entry and their list, and the handlers it attaches to the TopLevel and the pressed element.
+        Assert.True(pending <= 0 && press <= 720, $"{pending:0.##} bytes per pending move, {press:0.##} per press");
+
+        double BytesPerPress(Interactive on)
+        {
+            const int measured = 100;
+            var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Touch, true);
+            var properties = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
+            var down = new PointerPressedEventArgs(on, pointer, window, new Point(20, 20), 0, properties, KeyModifiers.None);
+            var up = new PointerReleasedEventArgs(on, pointer, window, new Point(20, 20), 0, properties, KeyModifiers.None, MouseButton.Left);
+            var before = 0L;
+            for (var i = 0; i < 10 + measured; i++)
+            {
+                if (i == 10) before = GC.GetAllocatedBytesForCurrentThread();
+                on.RaiseEvent(down);
+                on.RaiseEvent(up);
+            }
+            return (GC.GetAllocatedBytesForCurrentThread() - before) / (double)measured;
+        }
+    }
+
     [AvaloniaFact]
     public void PacingAFrameAllocatesNothing()
     {

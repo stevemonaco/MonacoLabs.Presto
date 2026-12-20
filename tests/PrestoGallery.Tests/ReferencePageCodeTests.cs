@@ -235,6 +235,8 @@ public sealed class ReferencePageCodeTests
 
         Assert.Contains("Snap = Utils.Snap(40)", page.GetControl<CodePanel>("SnapCode").Code);
         Assert.Contains("Trigger = Handle", page.GetControl<CodePanel>("RailCode").Code);
+        Assert.Contains("Y = new DraggableAxisParams { Enabled = false }", page.GetControl<CodePanel>("TouchRailCode").Code);
+        Assert.Contains("TouchHold = 350", page.GetControl<CodePanel>("HoldCode").Code);
         Assert.Contains("ReleaseStiffness = 40", spring.Code);
         Assert.Contains("OnGrab = Record(\"OnGrab\")", spring.Code);
 

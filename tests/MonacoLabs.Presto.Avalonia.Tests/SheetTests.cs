@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Gestures;
 
 namespace MonacoLabs.Presto.Tests;
@@ -154,6 +155,39 @@ public sealed class SheetTests : CompositorTestBase
             Assert.Equal(200, sheet.Position.Value, 1);
             Assert.True(scroller.Offset.Y < offset, $"the list stayed at {scroller.Offset.Y}");
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(-40, 0, true)]
+    [InlineData(0, -70, false)]
+    public void AContestedDraggableInTheContentAndTheSheetEachTakeTheirOwnAxis(double dx, double dy, bool draggableMoves)
+    {
+        var (window, sheet, scroller, knob) = OpenedOverKnob(new Size(200, 1000));
+        var grabs = 0;
+        var draggable = PrestoAvalonia.CreateDraggable(knob, new() { Y = new() { Enabled = false }, OnGrab = _ => grabs++ });
+
+        new Touch(window).Drag(Frames, Center(knob, window), new Vector(dx, dy), steps: 14);
+        Frames.Advance(3000, 20);
+
+        Assert.Equal(draggableMoves ? 1 : 0, grabs);
+        Assert.Equal(draggableMoves, draggable.X < 0);
+        Assert.Equal(draggableMoves ? 100 : 200, sheet.Position.Value, 1);
+        Assert.Equal(default, scroller.Offset);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(14, false)]
+    [InlineData(5, true)]
+    public void OnASharedAxisTheSheetClaimsBeforeAContestedDraggableUnlessTheFirstMovePassesBothSlops(int steps, bool draggableMoves)
+    {
+        var (window, sheet, _, knob) = OpenedOverKnob(new Size(1000, 200));
+        var draggable = PrestoAvalonia.CreateDraggable(knob, new() { X = new() { Enabled = false } });
+
+        new Touch(window).Drag(Frames, Center(knob, window), new Vector(0, -70), steps);
+        Frames.Advance(3000, 20);
+
+        Assert.Equal(draggableMoves, draggable.Y < 0);
+        Assert.Equal(draggableMoves ? 100 : 200, sheet.Position.Value, 1);
     }
 
     [AvaloniaTheory]
@@ -476,7 +510,7 @@ public sealed class SheetTests : CompositorTestBase
     public void SheetDragBeforeArrangeDoesNotThrow()
     {
         var unarranged = new Sheet { Content = new Border { Background = Brushes.Red } };
-        ((IGestureMember)unarranged).Won();
+        ((IGestureMember)unarranged).Won(default, held: false);
         Assert.False(unarranged.IsOpen);
 
         // Clearing _stops via Detents before layout runs leaves the arranged panel hit-testable with empty _stops.
@@ -816,6 +850,21 @@ public sealed class SheetTests : CompositorTestBase
         window.Show();
         Tick();
         return (window, sheet);
+    }
+
+    /// <summary>A sheet at its middle detent over a scroller of <paramref name="extent"/> with a 40x40 knob near its top.</summary>
+    private (Window Window, Sheet Sheet, ScrollViewer Scroller, Border Knob) OpenedOverKnob(Size extent)
+    {
+        var knob = new Border { Width = 40, Height = 40, Background = Brushes.Blue };
+        Canvas.SetLeft(knob, 80);
+        Canvas.SetTop(knob, 40);
+        var scroller = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = new Canvas { Width = extent.Width, Height = extent.Height, Children = { knob } },
+        };
+        var (window, sheet) = Opened(scroller);
+        return (window, sheet, scroller, knob);
     }
 
     private (Window Window, Sheet Sheet) Opened(Control? content = null)

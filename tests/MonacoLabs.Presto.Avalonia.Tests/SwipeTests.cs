@@ -13,6 +13,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Gestures;
 
 namespace MonacoLabs.Presto.Tests;
@@ -348,6 +349,35 @@ public sealed class SwipeTests : CompositorTestBase
         Frames.Advance(3000, 20);
 
         Assert.Equal(-Open, X(rows[0]), 3);
+    }
+
+    [AvaloniaFact]
+    public void AContestedDraggableInsideARowWinsTheMoveBothGatesPassOnAndTheRowStaysClosed()
+    {
+        var (touch, from, row, draggable, _) = RowWithDraggable(new() { Y = new() { Enabled = false } });
+
+        touch.Drag(Frames, from, new Vector(-42, 0), steps: 7);
+        Frames.Advance(3000, 20);
+
+        Assert.Equal(-30, draggable.X);
+        Assert.Equal(0, X(row), 3);
+    }
+
+    [AvaloniaFact]
+    public void ASwipeWinsBeforeTheTouchHoldOfADraggableInsideTheRow()
+    {
+        var (touch, from, row, draggable, log) = RowWithDraggable(new() { TouchHold = 350 });
+
+        touch.Press(1, from);
+        Frames.Advance(20);
+        touch.Move(1, from + new Vector(-40, 0));
+        Frames.Advance(500, 20);
+        touch.Up(1, from + new Vector(-40, 0));
+        Frames.Advance(3000, 20);
+
+        Assert.Equal(-Open, X(row), 3);
+        Assert.Empty(log);
+        Assert.Equal(0, draggable.X);
     }
 
     [AvaloniaTheory]
@@ -732,6 +762,23 @@ public sealed class SwipeTests : CompositorTestBase
         var rows = Enumerable.Range(0, 3).Select(_ => SwipeRow()).ToArray();
         foreach (var row in rows) decorate?.Invoke(row);
         return (ShowWindow(Stack(rows)), rows);
+    }
+
+    /// <summary>The first of ten rows in a vertical scroller, holding a draggable knob that logs what it raises.</summary>
+    private static (Touch Touch, Point From, Border Row, Draggable Draggable, List<string> Log) RowWithDraggable(DraggableParams parameters)
+    {
+        var rows = Enumerable.Range(0, 10).Select(_ => SwipeRow()).ToArray();
+        var knob = new Border { Width = 40, Background = Brushes.Blue };
+        rows[0].Child = knob;
+        var window = ShowWindow(new ScrollViewer { Content = Stack(rows) });
+        var log = new List<string>();
+        var draggable = PrestoAvalonia.CreateDraggable(knob, parameters with
+        {
+            OnGrab = _ => log.Add("grab"),
+            OnDrag = _ => log.Add("drag"),
+            OnRelease = _ => log.Add("release"),
+        });
+        return (new Touch(window), Center(knob, window), rows[0], draggable, log);
     }
 
     private static StackPanel Stack(Border[] rows)

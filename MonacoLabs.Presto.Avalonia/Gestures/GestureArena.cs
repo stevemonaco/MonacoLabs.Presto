@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Diagnostics;
+using MonacoLabs.Presto.Draggables;
 
 namespace MonacoLabs.Presto.Gestures;
 
@@ -22,6 +23,7 @@ internal sealed class GestureArena
     private readonly bool _touch;
     private readonly InputElement? _watched;
     private readonly List<Entry> _members = [];
+    private Point _pointerAt;
     private Timer? _hold;
     private Entry? _holding;
 
@@ -29,7 +31,7 @@ internal sealed class GestureArena
     {
         _pointer = e.Pointer;
         _root = root;
-        _pressedAt = e.GetPosition(root);
+        _pressedAt = _pointerAt = e.GetPosition(null);
         _openedAt = Presto.Engine.Now;
         _touch = e.Pointer.Type != PointerType.Mouse;
         root.AddHandler(InputElement.PointerMovedEvent, HandleMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -50,6 +52,17 @@ internal sealed class GestureArena
         arena.ArmHold();
     }
 
+    /// <summary>Takes <paramref name="member"/> out of the pointer's arena without telling it anything, if the arena is still open.</summary>
+    public static void Leave(IPointer pointer, IGestureMember member)
+    {
+        if (!s_open.TryGetValue(pointer, out var arena)) return;
+        arena._members.RemoveAll(entry => entry.Member == member);
+        arena.Rearm();
+    }
+
+    /// <summary>Whether a draggable waits for the pointer, which belongs to it or to a scroller, so a gesture around it leaves the press alone.</summary>
+    public static bool HasDraggable(IPointer pointer) => s_open.TryGetValue(pointer, out var arena) && arena._members.Exists(entry => entry.Member is Draggable);
+
     private static int Depth(Visual visual)
     {
         var depth = 0;
@@ -60,7 +73,8 @@ internal sealed class GestureArena
     private void HandleMoved(object? sender, PointerEventArgs e)
     {
         if (e.Pointer != _pointer) return;
-        Vector travel = e.GetPosition(_root) - _pressedAt;
+        _pointerAt = e.GetPosition(null);
+        Vector travel = _pointerAt - _pressedAt;
         Entry? winner = null;
         var deepest = -1;
         foreach (var entry in _members)
@@ -72,7 +86,7 @@ internal sealed class GestureArena
         }
         if (winner is not null)
         {
-            Win(winner);
+            Win(winner, held: false);
             e.PreventGestureRecognition();
             return;
         }
@@ -84,8 +98,7 @@ internal sealed class GestureArena
             _members.RemoveAt(i);
             entry.Member.Lost();
         }
-        if (_members.Count == 0) Close();
-        else ArmHold();
+        Rearm();
     }
 
     private void HandleReleased(object? sender, PointerReleasedEventArgs e)
@@ -103,15 +116,21 @@ internal sealed class GestureArena
     }
 
     // Closed first, so the capture made for the winner is not taken for an outside one.
-    private void Win(Entry winner)
+    private void Win(Entry winner, bool held)
     {
         Close();
-        winner.Member.Won();
+        _pointer.Capture(winner.Member.CaptureTarget);
+        winner.Member.Won(_pointerAt, held);
         foreach (var entry in _members)
         {
             if (entry != winner) entry.Member.Lost();
         }
-        _pointer.Capture(winner.Member.CaptureTarget);
+    }
+
+    private void Rearm()
+    {
+        if (_members.Count == 0) Close();
+        else ArmHold();
     }
 
     private void ArmHold()
@@ -130,7 +149,7 @@ internal sealed class GestureArena
         _hold = Presto.CreateTimer(new TimerParams
         {
             Duration = Math.Max(0, next.Gate.Hold - (Presto.Engine.Now - _openedAt)),
-            OnComplete = _ => Win(next),
+            OnComplete = _ => Win(_holding!, held: true),
         });
     }
 

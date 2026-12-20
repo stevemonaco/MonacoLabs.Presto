@@ -42,6 +42,12 @@ public sealed record DraggableParams
     /// <summary>How far the pointer has to travel before the drag starts, 3 by default.</summary>
     public double? DragThreshold { get; init; }
 
+    /// <summary>
+    /// How long in ms a touch or pen has to rest before it takes hold, 0 by default; one that moves first is left to a
+    /// <see cref="ScrollViewer"/> around the target, or drags when only one axis does and it moves along it. A mouse grabs on the press.
+    /// </summary>
+    public double TouchHold { get; init; }
+
     /// <summary>The ease the release animation settles on, <c>Eases.OutQuint</c> by default; a <see cref="Spring"/> here replaces the release springs below.</summary>
     public EaseValue? ReleaseEase { get; init; }
 

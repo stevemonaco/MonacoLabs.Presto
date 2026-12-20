@@ -439,6 +439,14 @@ PrestoAvalonia.CreateDraggable(SpringCard, new()
 Escape mid-drag, which anime.js does not handle, ends the drag and springs the target back to where it was grabbed,
 then `OnRelease` and `OnSettle` run as for a release; `CancelOnEscape = false` turns that off.
 
+A mouse grabs on the press. Inside a `ScrollViewer` that scrolls across the drag, a touch or pen waits for a direction:
+along the drag it grabs after 10 DIPs, any other way it scrolls, and `OnGrab` runs only once the drag has won. A target
+dragged on both axes has no such direction, so it grabs on the press unless `TouchHold` has the finger rest first:
+
+```csharp
+PrestoAvalonia.CreateDraggable(BoardCard, new() { TouchHold = 350 });   // rest 350 ms to lift, move first to scroll
+```
+
 #### Drag to reorder
 
 `Reorder` makes an `ItemsControl` or `ListBox` drag-to-reorder, as Motion's `Reorder` and Flutter's

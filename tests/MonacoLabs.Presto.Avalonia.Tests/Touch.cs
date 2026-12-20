@@ -54,9 +54,9 @@ internal sealed class Touch(Window window)
     /// Drags pointer 1 by <paramref name="by"/> in 20 ms steps of <paramref name="frames"/>, held still before letting go
     /// unless <paramref name="hold"/> is false, so the release carries no throw.
     /// </summary>
-    public void Drag(ManualFrameSource frames, Point from, Vector by, int steps = 5, bool hold = true)
+    public void Drag(ManualFrameSource frames, Point from, Vector by, int steps = 5, bool hold = true, PointerType type = PointerType.Touch)
     {
-        Press(1, from);
+        Press(1, from, type);
         for (var i = 1; i <= steps; i++)
         {
             frames.Advance(20);

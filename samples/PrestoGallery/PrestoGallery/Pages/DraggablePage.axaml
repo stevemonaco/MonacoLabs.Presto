@@ -18,6 +18,25 @@
             <Setter Property="Foreground" Value="#101010" />
             <Setter Property="MinHeight" Value="28" />
         </Style>
+
+        <Style Selector="Border.track">
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="#304c8dff" />
+        </Style>
+
+        <Style Selector="Border.knob">
+            <Setter Property="Width" Value="96" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="{x:Static showcase:Palette.Aqua}" />
+        </Style>
+
+        <Style Selector="Border.knob TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="#101010" />
+        </Style>
     </showcase:ShowcasePage.Styles>
 
     <StackPanel Spacing="12">
@@ -90,6 +109,45 @@
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
                    Text="The blue card is bounded by the stage and thrown on release by a soft spring, so flicking it at an edge lets it push past the bound and settle back on it — the readout and the log above follow that one. The Inertia release instead coasts it to rest on a 40 unit grid and bounces it off the stage edge. The yellow card snaps to a 40 unit grid, reporting every step it crosses through OnSnap. The rail only moves along x and is grabbed by its handle rather than by itself. All three take the grab and grabbing cursors and are created in a scope, so leaving the page reverts them." />
+
+        <Border Classes="stage" Padding="0" MinHeight="0" Height="240">
+            <ScrollViewer x:Name="TouchList">
+                <StackPanel Margin="20,12" Spacing="10">
+                    <Canvas x:Name="HoldStage" Height="130">
+                        <Border x:Name="HoldCard" Classes="card" Canvas.Left="0" Canvas.Top="30" Background="{x:Static showcase:Palette.Amber}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="TouchHold" FontWeight="SemiBold" />
+                                <TextBlock Text="Rest a finger to lift" FontSize="11" />
+                            </StackPanel>
+                        </Border>
+                    </Canvas>
+
+                    <StackPanel x:Name="Tracks" Spacing="10">
+                        <Border Classes="track">
+                            <Border Classes="knob"><TextBlock Text="Volume" /></Border>
+                        </Border>
+                        <Border Classes="track">
+                            <Border Classes="knob"><TextBlock Text="Bass" /></Border>
+                        </Border>
+                        <Border Classes="track">
+                            <Border Classes="knob"><TextBlock Text="Treble" /></Border>
+                        </Border>
+                        <Border Classes="track">
+                            <Border Classes="knob"><TextBlock Text="Balance" /></Border>
+                        </Border>
+                        <Border Classes="track">
+                            <Border Classes="knob"><TextBlock Text="Echo" /></Border>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="A mouse drags at once; touch decides by direction or by holding. Across drags a slider and down scrolls the list, while the card, which moves both ways, lifts once a finger has rested on it for 350 ms." />
+
+        <showcase:CodePanel x:Name="TouchRailCode" Header="Slider in a list" />
+        <showcase:CodePanel x:Name="HoldCode" Header="TouchHold card" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
                    Text="A draggable follows one pointer. For two-finger pan, pinch-zoom and rotate, see Transformable on the Photo viewer showcase page." />

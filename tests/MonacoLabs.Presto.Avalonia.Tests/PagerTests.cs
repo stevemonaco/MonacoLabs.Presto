@@ -415,6 +415,68 @@ public sealed class PagerTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void ATouchAcrossTheStripScrollsThePageAndLeavesTravelAndAutoplayRunning()
+    {
+        var (window, page, pager) = Feed();
+        pager.GoTo(2);
+        pager.AutoplayInterval = 5000;
+        Frames.Advance(100, 20);
+        var touch = new Touch(window);
+
+        touch.Press(1, new Point(100, 150));
+        for (var i = 1; i <= 10; i++)
+        {
+            Frames.Advance(20);
+            touch.Move(1, new Point(100, 150 - (10 * i)));
+        }
+        Assert.True(page.Offset.Y > 0);
+        Frames.Advance(2200, 20);
+        Assert.Equal(2, pager.Position.Value, 3);
+        Assert.Equal(.5, pager.AutoplayProgress.Value, 2);
+
+        touch.Up(1, new Point(100, 50));
+        Frames.Advance(1000, 20);
+        Assert.Equal(2, pager.SelectedIndex);
+        Assert.Equal(.7, pager.AutoplayProgress.Value, 2);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PointerType.Touch)]
+    [InlineData(PointerType.Mouse)]
+    public void ADragAlongTheStripPagesInsideAScrollingPage(PointerType type)
+    {
+        var (window, page, pager) = Feed();
+
+        new Touch(window).Drag(Frames, new Point(170, 100), new Vector(-140, 0), type: type);
+        Frames.Advance(3000, 20);
+
+        Assert.Equal(1, pager.SelectedIndex);
+        Assert.Equal(1, pager.Position.Value, 3);
+        Assert.Equal(default, page.Offset);
+    }
+
+    [AvaloniaFact]
+    public void ATouchCatchesACoastingStripAtOnceInsideAScrollingPage()
+    {
+        var (window, page, pager) = Feed();
+        var touch = new Touch(window);
+        touch.Drag(Frames, new Point(150, 100), new Vector(-60, 0), steps: 3, hold: false);
+        Frames.Advance(60, 20);
+        var caughtAt = pager.Position.Value;
+
+        Assert.True(touch.Down(1, new Point(100, 150)).Handled);
+        for (var i = 1; i <= 10; i++)
+        {
+            Frames.Advance(20);
+            touch.Move(1, new Point(100, 150 - (10 * i)));
+        }
+
+        Assert.NotEqual(Math.Round(caughtAt), caughtAt, 3);
+        Assert.Equal(caughtAt, pager.Position.Value, 6);
+        Assert.Equal(default, page.Offset);
+    }
+
+    [AvaloniaFact]
     public void GoToWithNoSlidesDoesNothing()
     {
         var pager = new Pager();
@@ -648,6 +710,18 @@ public sealed class PagerTests : CompositorTestBase
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Index)));
             }
         }
+    }
+
+    /// <summary>The staged pager at the top of a page that scrolls vertically.</summary>
+    private static (Window Window, ScrollViewer Page, Pager Pager) Feed()
+    {
+        var (window, pager) = Stage();
+        ((Panel)pager.Parent!).Children.Remove(pager);
+        pager.Height = 200;
+        var page = new ScrollViewer { Content = new StackPanel { Children = { pager, new Border { Height = 800 } } } };
+        window.Content = page;
+        Tick();
+        return (window, page, pager);
     }
 
     private static (Window Window, Pager Pager) Stage()

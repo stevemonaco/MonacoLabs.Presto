@@ -424,7 +424,7 @@ public class Sheet : Control, IGestureMember, IHideExit
         return !scrolls || (Direction * along > 0 && Extent < _stops[^1]);
     }
 
-    void IGestureMember.Won()
+    void IGestureMember.Won(Point at, bool held)
     {
         if (_stops.Length == 0)
         {

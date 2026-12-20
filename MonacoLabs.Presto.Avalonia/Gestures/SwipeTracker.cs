@@ -199,7 +199,7 @@ internal sealed class SwipeTracker : IGestureMember
 
     private void HandleSizeChanged(object? sender, SizeChangedEventArgs e) => Place();
 
-    public void Won()
+    public void Won(Point at, bool held)
     {
         if (_released) return;
         _dragging = true;

@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Lottie;
+using MonacoLabs.Presto.Tests;
 using PrestoGallery.Pages;
 using PrestoGallery.Showcase;
 
@@ -904,6 +905,55 @@ public sealed class ReferencePagesTests
         var max = page.GetControl<Canvas>("Stage").Bounds.Width - card.Bounds.Width - Canvas.GetLeft(card);
         Assert.True(x > 60, $"the card did not coast past the pointer ({x})");
         Assert.True(x % 40 == 0 || Math.Abs(x - max) < 1e-6, $"the card rested off the grid and off the bound ({x}, max {max})");
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void ATouchDownASliderScrollsItsListAndOneAcrossDragsIt()
+    {
+        var page = new DraggablePage();
+        var window = SceneHarness.Show(page, 900, 900);
+        var list = page.GetControl<ScrollViewer>("TouchList");
+        var knob = (Border)((Border)page.GetControl<StackPanel>("Tracks").Children[0]).Child!;
+        list.BringIntoView();
+        TestFrames.Tick();
+
+        var touch = new Touch(window);
+        touch.Drag(TestFrames.Source, SceneHarness.Center(knob, window), new Vector(0, -60), steps: 20);
+        TestFrames.Tick(60);
+        Assert.True(list.Offset.Y > 0, "the list did not scroll");
+        Assert.Equal(0, SceneHarness.At(knob));
+
+        var scrolled = list.Offset;
+        touch.Drag(TestFrames.Source, SceneHarness.Center(knob, window), new Vector(120, 0), steps: 20);
+        TestFrames.Tick(60);
+        Assert.True(SceneHarness.At(knob) > 60, "the slider did not follow the finger");
+        Assert.Equal(scrolled, list.Offset);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void ATouchThatRestsOnTheTouchHoldCardLiftsItAndDragsIt()
+    {
+        var page = new DraggablePage();
+        var window = SceneHarness.Show(page, 900, 900);
+        var card = page.GetControl<Border>("HoldCard");
+        page.GetControl<ScrollViewer>("TouchList").BringIntoView();
+        TestFrames.Tick();
+
+        var touch = new Touch(window);
+        var grab = SceneHarness.Center(card, window);
+        touch.Press(1, grab);
+        TestFrames.Tick(40);
+        Assert.Equal(1.1, SceneHarness.At(card, "Scale"));
+
+        touch.Move(1, grab + new Vector(60, 20));
+        TestFrames.Tick();
+        Assert.Equal((60, 20), (SceneHarness.At(card), SceneHarness.At(card, "Y")));
+
+        touch.Up(1, grab + new Vector(60, 20));
+        TestFrames.Tick(20);
+        Assert.Equal(1, SceneHarness.At(card, "Scale"));
         SceneHarness.Close(window);
     }
 

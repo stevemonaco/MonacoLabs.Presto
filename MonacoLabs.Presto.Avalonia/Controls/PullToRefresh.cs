@@ -191,7 +191,7 @@ public sealed class PullToRefresh : Control, IGestureMember
         if (_dragging && e.Pointer == _pointer) Lift();
     }
 
-    void IGestureMember.Won()
+    void IGestureMember.Won(Point at, bool held)
     {
         _dragging = true;
         // Picks a pull still springing back up where it is drawn.

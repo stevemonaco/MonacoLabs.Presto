@@ -321,10 +321,73 @@ public sealed class GestureArenaTests : BridgeTestBase
         Assert.Equal(["inner tap"], nest.Log);
     }
 
+    [AvaloniaFact]
+    public void AMemberIsToldWhereThePointerIsWhenItWins()
+    {
+        var nest = Nested();
+        var member = nest.Joins("inner", nest.Inner, GestureGate.Crosswise(Orientation.Horizontal) with { Hold = 400 });
+        var touch = new Touch(nest.Window);
+
+        touch.Press(1, Middle);
+        touch.Move(1, Middle + new Point(12, 1));
+        touch.Up(1, Middle + new Point(12, 1));
+        Assert.Equal((Middle + new Point(12, 1), false), member.Win);
+
+        touch.Press(1, Middle);
+        touch.Move(1, Middle + new Point(3, 2));
+        Frames.Advance(450);
+        touch.Up(1, Middle + new Point(3, 2));
+        Assert.Equal((Middle + new Point(3, 2), true), member.Win);
+    }
+
+    [AvaloniaFact]
+    public void ThePointerIsCapturedForTheWinnerBeforeItIsTold()
+    {
+        var nest = Nested();
+        var touch = new Touch(nest.Window);
+        IPointer? pointer = null;
+        IInputElement? captured = null;
+        var member = nest.Joins("inner", nest.Inner, GestureGate.Crosswise(Orientation.Horizontal), capture: nest.Outer);
+        member.Told = () =>
+        {
+            captured = pointer!.Captured;
+            pointer.Capture(null);
+        };
+
+        pointer = touch.Press(1, Middle);
+        touch.Move(1, Middle + new Point(12, 0));
+
+        Assert.Same(nest.Outer, captured);
+        Assert.Null(pointer.Captured);
+        touch.Up(1, Middle);
+    }
+
+    [AvaloniaFact]
+    public void AMemberThatLeavesIsToldNothingAndTheLastOneOutStopsItsHold()
+    {
+        var nest = Nested();
+        var outer = nest.Joins("outer", nest.Outer, GestureGate.SameAxis(Orientation.Vertical));
+        var inner = nest.Joins("inner", nest.Inner, GestureGate.Crosswise(Orientation.Horizontal) with { Hold = 400 });
+        var touch = new Touch(nest.Window);
+
+        var pointer = touch.Press(1, Middle);
+        GestureArena.Leave(pointer, outer);
+        GestureArena.Leave(pointer, inner);
+        Frames.Advance(500);
+        touch.Move(1, Middle + new Point(40, 0));
+        touch.Up(1, Middle + new Point(40, 0));
+        GestureArena.Leave(pointer, inner);
+
+        Assert.Empty(nest.Log);
+    }
+
     // Joined in the tunnel, so an outer member joins before the inner one.
-    private static void Joins(Control element, string name, GestureGate gate, List<string> log, IInputElement? capture = null) =>
-        element.AddHandler(InputElement.PointerPressedEvent,
-            (_, e) => GestureArena.Join(e, new Member(name, element, capture ?? element, log), gate), RoutingStrategies.Tunnel);
+    private static Member Joins(Control element, string name, GestureGate gate, List<string> log, IInputElement? capture = null)
+    {
+        var member = new Member(name, element, capture ?? element, log);
+        element.AddHandler(InputElement.PointerPressedEvent, (_, e) => GestureArena.Join(e, member, gate), RoutingStrategies.Tunnel);
+        return member;
+    }
 
     private static Nest Nested()
     {
@@ -382,7 +445,7 @@ public sealed class GestureArenaTests : BridgeTestBase
 
     private sealed record Nest(Window Window, Border Outer, Border Inner, Border Sibling, List<string> Log)
     {
-        public void Joins(string name, Control element, GestureGate gate, IInputElement? capture = null) =>
+        public Member Joins(string name, Control element, GestureGate gate, IInputElement? capture = null) =>
             GestureArenaTests.Joins(element, name, gate, Log, capture);
     }
 
@@ -392,7 +455,17 @@ public sealed class GestureArenaTests : BridgeTestBase
 
         public IInputElement CaptureTarget => capture;
 
-        public void Won() => log.Add($"{name} won");
+        /// <summary>Runs once the member is told it won.</summary>
+        public Action? Told { get; set; }
+
+        public (Point At, bool Held) Win { get; private set; }
+
+        public void Won(Point at, bool held)
+        {
+            Win = (at, held);
+            log.Add($"{name} won");
+            Told?.Invoke();
+        }
 
         public void Lost() => log.Add($"{name} lost");
 

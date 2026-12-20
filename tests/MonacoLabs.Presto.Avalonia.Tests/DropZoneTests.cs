@@ -385,6 +385,97 @@ public sealed class DropZoneTests : BridgeTestBase
         Assert.Equal(0, drops);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATouchThatWonTheArenaTracksZonesAndDrops(bool held)
+    {
+        var (window, target, zones) = ShowBoard(new Rect(100, 0, 100, 100));
+        var log = new List<string>();
+        var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams
+        {
+            DropGroup = "lanes",
+            TouchHold = 350,
+            Y = new DraggableAxisParams { Enabled = false },
+            OnZoneChange = d => log.Add(d.Zone == zones[0] ? "enter" : "leave"),
+            OnDrop = d => log.Add(d.Zone == zones[0] ? "drop" : "drop elsewhere"),
+            OnDropMiss = _ => log.Add("miss"),
+        });
+        var touch = new Touch(window);
+
+        touch.Press(1, new Point(25, 25));
+        var over = Win(touch, held) + new Point(100, 0);
+        touch.Move(1, over);
+        Frames.Advance(120, 20);
+        Assert.Same(zones[0], draggable.Zone);
+        Assert.Contains(":dragover", zones[0].Classes);
+        touch.Up(1, over);
+        Frames.Advance(2000, 20);
+
+        Assert.Equal(100d, draggable.X);
+        Assert.Equal(["enter", "drop"], log);
+        Assert.Null(draggable.Zone);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EscapeAfterAWonTouchReturnsTheTargetToItsValueAtTheWinAndMisses(bool held)
+    {
+        var (window, target, zones) = ShowBoard(new Rect(100, 0, 100, 100));
+        var misses = 0;
+        var drops = 0;
+        var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams
+        {
+            DropGroup = "lanes",
+            TouchHold = 350,
+            Y = new DraggableAxisParams { Enabled = false },
+            OnDrop = _ => drops++,
+            OnDropMiss = _ => misses++,
+        });
+        var touch = new Touch(window);
+
+        touch.Press(1, new Point(25, 25));
+        draggable.X = 10;
+        var over = Win(touch, held) + new Point(100, 0);
+        touch.Move(1, over);
+        Frames.Advance(20);
+        Assert.Same(zones[0], draggable.Zone);
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Assert.Null(draggable.Zone);
+        Assert.Equal(1, misses);
+        Frames.Advance(2000, 20);
+        touch.Up(1, over);
+        Frames.Advance(100, 20);
+
+        Assert.Equal(10d, draggable.X);
+        Assert.Equal(1, misses);
+        Assert.Equal(0, drops);
+    }
+
+    [AvaloniaFact]
+    public void AHoldLetGoInPlaceOverAZoneResolvesNoDrop()
+    {
+        var (window, target, _) = ShowBoard(new Rect(0, 0, 100, 100));
+        var log = new List<string>();
+        PrestoAvalonia.CreateDraggable(target, new DraggableParams
+        {
+            DropGroup = "lanes",
+            TouchHold = 350,
+            OnGrab = _ => log.Add("grab"),
+            OnRelease = _ => log.Add("release"),
+            OnDrop = _ => log.Add("drop"),
+            OnDropMiss = _ => log.Add("miss"),
+        });
+        var touch = new Touch(window);
+
+        touch.Press(1, new Point(25, 25));
+        touch.Up(1, Win(touch, held: true));
+        Frames.Advance(1000, 20);
+
+        Assert.Equal(["grab", "release"], log);
+    }
+
     [AvaloniaFact]
     public void AZoneDetachingMidDragClearsZone()
     {
@@ -553,6 +644,18 @@ public sealed class DropZoneTests : BridgeTestBase
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return (window, target, borders);
+    }
+
+    /// <summary>Wins the touch pending at (25, 25) by its hold or by moving along X, and returns where the drag starts.</summary>
+    private Point Win(Touch touch, bool held)
+    {
+        if (held)
+        {
+            Frames.Advance(400);
+            return new Point(25, 25);
+        }
+        touch.Move(1, new Point(37, 25));
+        return new Point(37, 25);
     }
 
     private void DragTo(Window window, Point point)

@@ -25,6 +25,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `StaggerFrom.Parse`, and `From`, `Grid` and `AutoGrid` beside `Stagger` on every recipe extension, as in `{presto:Scale Stagger=25, From=Last, Grid='7,5'}`.
 - `Presence` arrivals can stagger from the center or the end of their batch, over a grid or a range, or from an element or a point, on an initial load too.
 - `Recipes.MorphIcon` and `{presto:MorphIcon}`, which morph a `Path`'s icon into another and, with a hold, back, and the filled marks `Draws.FilledCheck` and `Draws.FilledCross`.
+- `DraggableParams.TouchHold`, how long a touch or pen has to rest on a draggable before it lifts. A touch that moves first scrolls the list around it, which is how a card dragged on both axes can sit in a scroller.
 
 ### Changed
 
@@ -35,9 +36,11 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - A layout transition's timer carries the diagnostics origin it was started under, so DevTools shows a `Connected` flight as `Connected`.
 - `Motion` states that loop forever pause while their element is hidden and resume where they stood when it shows.
 - `Scroll.Smooth` eases mouse-wheel notches on macOS, Linux, Android and Firefox too, not only on Windows. Chromium browsers and Safari report a wheel as they do a touchpad, so there it keeps its native steps.
+- A touch or pen press on a `Draggable` inside a `ScrollViewer` that scrolls the other way waits for a direction instead of grabbing: across the drag it scrolls the list, along it the drag starts after 10 DIPs, from where the finger is then. `OnGrab` is raised only once the drag wins, and a tap raises nothing. `Pager` does the same. A mouse, and a touch nothing else could want, still grab on the press.
 
 ### Fixed
 
+- A `ScrollViewer` no longer takes a touch away from a `Draggable` that has grabbed it, which threw the target after 5 DIPs.
 - `Tilt` no longer flickers with the pointer near an edge, where the tilt turned the control out from under it.
 - A compositor fade started as its control attaches, or as it comes out of an opacity hold, is no longer dropped when the control has an opacity of its own.
 - A `PrestoPageTransition` on the render thread finishes when another compositor animation takes over its hosts, where its task never completed.

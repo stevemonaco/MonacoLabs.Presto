@@ -48,6 +48,8 @@ MonacoLabs.Presto.DigitRoll.Columns.get -> System.Collections.Generic.IReadOnlyL
 MonacoLabs.Presto.DigitRoll.DigitRoll(double value = 0, string? format = null) -> void
 MonacoLabs.Presto.DigitRoll.Text.get -> string!
 MonacoLabs.Presto.DigitRoll.Value.get -> double
+MonacoLabs.Presto.Draggables.DraggableParams.TouchHold.get -> double
+MonacoLabs.Presto.Draggables.DraggableParams.TouchHold.init -> void
 MonacoLabs.Presto.MorphIconExtension
 MonacoLabs.Presto.MorphIconExtension.Fit.get -> bool
 MonacoLabs.Presto.MorphIconExtension.Fit.set -> void

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -20,6 +21,7 @@ public sealed class DraggableTests : BridgeTestBase
 {
     private const double ContainerSize = 200;
     private const double TargetSize = 50;
+    private static readonly Point OnTarget = new(85, 85);
 
     private static (Window Window, Canvas Container, Border Target) Show()
     {
@@ -1261,6 +1263,326 @@ public sealed class DraggableTests : BridgeTestBase
         Assert.Equal(1, releases);
     }
 
+    /// <summary>A draggable along X only, 60 in from the top left of a 200x200 scroller over content of <paramref name="extent"/>.</summary>
+    private static ContestedStage Contested(DraggableParams? parameters = null, Size? extent = null, ScrollBarVisibility vertical = ScrollBarVisibility.Auto)
+    {
+        var target = Box();
+        Canvas.SetLeft(target, 60);
+        Canvas.SetTop(target, 60);
+        var size = extent ?? new Size(200, 1000);
+        var scroller = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = vertical,
+            Content = new Canvas
+            {
+                Width = size.Width,
+                Height = size.Height,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                Children = { target },
+            },
+        };
+        var window = Show(scroller);
+        var log = new List<string>();
+        var draggable = PrestoAvalonia.CreateDraggable(target, (parameters ?? new()) with
+        {
+            Y = parameters?.Y ?? new DraggableAxisParams { Enabled = false },
+            OnGrab = _ => log.Add("grab"),
+            OnDrag = _ => log.Add("drag"),
+            OnRelease = _ => log.Add("release"),
+        });
+        return new(window, scroller, target, draggable, new Touch(window), log);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PointerType.Touch, 200, 0, -1)]
+    [InlineData(PointerType.Pen, 200, 0, -1)]
+    [InlineData(PointerType.Touch, 1000, 0, -1)]
+    [InlineData(PointerType.Touch, 1000, -1, 0)]
+    public void ATouchTheScrollerTakesFirstScrollsAndRaisesNothing(PointerType type, double width, int dx, int dy)
+    {
+        var stage = Contested(extent: new Size(width, 1000));
+
+        stage.Touch.Press(1, OnTarget, type);
+        for (var i = 3; i <= 24; i += 3)
+        {
+            Frames.Advance(16);
+            stage.Touch.Move(1, OnTarget + new Point(i * dx, i * dy));
+        }
+        stage.Touch.Up(1, OnTarget + new Point(24 * dx, 24 * dy));
+        Frames.Advance(1000, 16);
+
+        Assert.NotEqual(default, stage.Scroller.Offset);
+        Assert.Empty(stage.Log);
+        Assert.Equal(0d, stage.Draggable.X);
+    }
+
+    [AvaloniaFact]
+    public void AContestedTouchGrabsWhereItWinsAndDragsFromThereWithoutAJump()
+    {
+        var stage = Contested();
+
+        var pointer = stage.Touch.Press(1, OnTarget);
+        stage.Touch.Move(1, OnTarget + new Point(8, 0));
+        Assert.Empty(stage.Log);
+
+        stage.Touch.Move(1, OnTarget + new Point(12, 2));
+        Frames.Advance(16);
+        Assert.Equal(["grab", "drag"], stage.Log);
+        Assert.Same(stage.Target, pointer.Captured);
+        Assert.Equal(0d, stage.Draggable.X);
+
+        stage.Touch.Move(1, OnTarget + new Point(13, 2));
+        Frames.Advance(16);
+        Assert.Equal(1d, stage.Draggable.X);
+
+        stage.Touch.Move(1, OnTarget + new Point(30, -40));
+        Frames.Advance(16);
+        Assert.Equal(18d, stage.Draggable.X);
+        Assert.Equal(default, stage.Scroller.Offset);
+        Assert.Equal(["grab", "drag", "drag", "drag"], stage.Log);
+    }
+
+    [AvaloniaFact]
+    public void AContestedTapRaisesNothingAndLeavesAnAnimationOfTheTargetRunning()
+    {
+        var stage = Contested();
+        Presto.Animate(stage.Draggable, new AnimationParams { ["X"] = 40, Duration = 200 });
+
+        Assert.False(stage.Touch.Down(1, OnTarget).Handled);
+        Frames.Advance(50);
+        stage.Touch.Up(1, OnTarget);
+        Frames.Advance(500, 16);
+
+        Assert.Empty(stage.Log);
+        Assert.Equal(40d, stage.Draggable.X);
+    }
+
+    [AvaloniaFact]
+    public void AMousePressGrabsAtOnceWhereATouchWouldWait()
+    {
+        var stage = Contested(new() { TouchHold = 350 });
+
+        stage.Window.MouseDown(OnTarget, MouseButton.Left);
+
+        Assert.Equal(["grab"], stage.Log);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(200, 200, true, ScrollBarVisibility.Auto)]
+    [InlineData(1000, 200, true, ScrollBarVisibility.Auto)]
+    [InlineData(200, 1000, true, ScrollBarVisibility.Disabled)]
+    [InlineData(1000, 1000, false, ScrollBarVisibility.Auto)]
+    public void ATouchNoScrollerContestsGrabsOnThePress(double width, double height, bool xOnly, ScrollBarVisibility vertical)
+    {
+        var stage = Contested(new() { Y = new() { Enabled = !xOnly } }, new Size(width, height), vertical);
+
+        Assert.True(stage.Touch.Down(1, OnTarget).Handled);
+
+        Assert.Equal(["grab"], stage.Log);
+    }
+
+    [AvaloniaFact]
+    public void AScrollerNeverTakesAGrabbedTouch()
+    {
+        var stage = Contested(new() { Y = new() }, new Size(1000, 1000));
+
+        stage.Touch.Press(1, OnTarget);
+        for (var i = 3; i <= 24; i += 3)
+        {
+            stage.Touch.Move(1, OnTarget - new Point(i, i));
+            Frames.Advance(16);
+        }
+
+        Assert.Equal(default, stage.Scroller.Offset);
+        Assert.Equal((-24d, -24d), (stage.Draggable.X, stage.Draggable.Y));
+        Assert.DoesNotContain("release", stage.Log);
+    }
+
+    [AvaloniaFact]
+    public void AScrollerFurtherUpThanTheNearestContestsTheTouch()
+    {
+        var target = Box();
+        var grabs = 0;
+        var window = Show(new ScrollViewer
+        {
+            Content = new Border
+            {
+                Height = 1000,
+                Child = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Content = new Canvas { Width = 1000, Children = { target } } },
+            },
+        });
+        PrestoAvalonia.CreateDraggable(target, new() { Y = new() { Enabled = false }, OnGrab = _ => grabs++ });
+
+        new Touch(window).Down(1, new Point(25, 25));
+
+        Assert.Equal(0, grabs);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Draggable", 1, 0)]
+    [InlineData("Draggable", 0, -1)]
+    [InlineData("Transformable", 1, 0)]
+    [InlineData("Transformable", 0, -1)]
+    public void AGestureAroundAPendingDraggableLeavesItTheTouch(string around, int dx, int dy)
+    {
+        var knob = new Border { Width = 30, Height = 30, Background = Brushes.Red };
+        var card = new Canvas { Width = 100, Height = 100, Background = Brushes.Blue, Children = { knob } };
+        var scroller = new ScrollViewer { Content = new Canvas { Width = 200, Height = 1000, Children = { card } } };
+        var touch = new Touch(Show(scroller));
+        var inner = PrestoAvalonia.CreateDraggable(knob, new() { Y = new() { Enabled = false } });
+        if (around == "Draggable") PrestoAvalonia.CreateDraggable(card);
+        else PrestoAvalonia.CreateTransformable(card, new() { PanAtRest = true });
+
+        touch.Drag(Frames, new Point(15, 15), new Vector(dx * 40, dy * 40));
+
+        Assert.Equal(dx > 0, inner.X > 0);
+        Assert.Equal(dy < 0, scroller.Offset.Y > 0);
+        Assert.Equal((0d, 0d), (Presto.Get(card, "X"), Presto.Get(card, "Y")));
+    }
+
+    [AvaloniaFact]
+    public void ASecondPressWhileOneIsPendingIsIgnored()
+    {
+        var stage = Contested();
+
+        stage.Touch.Press(1, OnTarget);
+        stage.Touch.Press(2, OnTarget);
+        stage.Window.MouseDown(OnTarget, MouseButton.Left);
+        stage.Touch.Move(2, OnTarget + new Point(30, 0));
+        Assert.Empty(stage.Log);
+
+        stage.Touch.Move(1, OnTarget + new Point(12, 0));
+        Assert.Equal(["grab", "drag"], stage.Log);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Disable")]
+    [InlineData("Reset")]
+    [InlineData("Revert")]
+    [InlineData("Detach")]
+    public void EndingAPendingTouchLeavesNothingBehindAndALaterOneWorks(string how)
+    {
+        var stage = Contested(new() { TouchHold = 350 });
+        var canvas = (Canvas)stage.Scroller.Content!;
+
+        stage.Touch.Press(1, OnTarget);
+        if (how == "Disable") stage.Draggable.Disable();
+        else if (how == "Reset") stage.Draggable.Reset();
+        else if (how == "Revert") stage.Draggable.Revert();
+        else canvas.Children.Remove(stage.Target);
+        Frames.Advance(500);
+        stage.Touch.Move(1, OnTarget + new Point(30, 0));
+        stage.Touch.Up(1, OnTarget + new Point(30, 0));
+        Assert.Empty(stage.Log);
+
+        if (how == "Detach") canvas.Children.Add(stage.Target);
+        stage.Draggable.Enable();
+        stage.Touch.Press(1, OnTarget);
+        stage.Touch.Move(1, OnTarget + new Point(12, 0));
+        Assert.Equal(["grab", "drag"], stage.Log);
+    }
+
+    [AvaloniaFact]
+    public void DisablingInsideTheGrabOfAContestedTouchLetsGoOfThePointer()
+    {
+        var target = Box();
+        var window = Show(new ScrollViewer { Content = new Canvas { Height = 1000, Children = { target } } });
+        var draggable = PrestoAvalonia.CreateDraggable(target, new() { Y = new() { Enabled = false }, OnGrab = d => d.Disable() });
+        var touch = new Touch(window);
+
+        var pointer = touch.Press(1, new Point(25, 25));
+        touch.Move(1, new Point(40, 25));
+        Frames.Advance(16);
+
+        Assert.Null(pointer.Captured);
+        Assert.Equal(0d, draggable.X);
+    }
+
+    [AvaloniaFact]
+    public void ATouchOnATargetStillInFlightGrabsAtOnce()
+    {
+        var stage = Contested();
+        stage.Window.MouseDown(OnTarget, MouseButton.Left);
+        for (var i = 1; i <= 3; i++)
+        {
+            stage.Window.MouseMove(OnTarget + new Point(i * 5, 0));
+            Frames.Advance(20);
+        }
+        stage.Window.MouseUp(OnTarget + new Point(15, 0), MouseButton.Left);
+        Frames.Advance(40, 20);
+        stage.Log.Clear();
+
+        Assert.True(stage.Touch.Down(1, OnTarget + new Point(30, 0)).Handled);
+
+        Assert.Equal(["grab"], stage.Log);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1d, 10, 11)]
+    [InlineData(20d, 20, 21)]
+    public void ADragThresholdRaisesTheContestedSlopButNeverLowersIt(double threshold, double within, double past)
+    {
+        var stage = Contested(new() { DragThreshold = threshold });
+
+        stage.Touch.Press(1, OnTarget);
+        stage.Touch.Move(1, OnTarget + new Point(within, 0));
+        Assert.Empty(stage.Log);
+        stage.Touch.Move(1, OnTarget + new Point(past, 0));
+
+        Assert.Equal(["grab", "drag"], stage.Log);
+    }
+
+    [AvaloniaFact]
+    public void ATouchHeldForTheTouchHoldGrabsAndThenDragsOnBothAxes()
+    {
+        var stage = Contested(new() { Y = new(), TouchHold = 350 });
+
+        stage.Touch.Press(1, OnTarget);
+        stage.Touch.Move(1, OnTarget + new Point(2, 1));
+        Frames.Advance(300);
+        Assert.Empty(stage.Log);
+        Frames.Advance(100);
+        Assert.Equal(["grab"], stage.Log);
+
+        stage.Touch.Move(1, OnTarget + new Point(4, 3));
+        Assert.Equal(["grab"], stage.Log);
+        for (var i = 1; i <= 3; i++)
+        {
+            stage.Touch.Move(1, OnTarget + new Point(2 - (10 * i), 1 - (10 * i)));
+            Frames.Advance(16);
+        }
+
+        Assert.Equal((-30d, -30d), (stage.Draggable.X, stage.Draggable.Y));
+        Assert.Equal(default, stage.Scroller.Offset);
+    }
+
+    [AvaloniaFact]
+    public void WithATouchHoldATouchThatMovesFirstScrolls()
+    {
+        var stage = Contested(new() { Y = new(), TouchHold = 350 });
+
+        stage.Touch.Press(1, OnTarget);
+        for (var i = 3; i <= 24; i += 3) stage.Touch.Move(1, OnTarget - new Point(0, i));
+        Frames.Advance(500);
+
+        Assert.True(stage.Scroller.Offset.Y > 0);
+        Assert.Empty(stage.Log);
+    }
+
+    [AvaloniaFact]
+    public void WithBothAxesDisabledATouchHoldNeverGrabs()
+    {
+        var stage = Contested(new() { X = new() { Enabled = false }, TouchHold = 350 });
+
+        stage.Touch.Press(1, OnTarget);
+        Frames.Advance(500);
+        stage.Touch.Up(1, OnTarget);
+
+        Assert.Empty(stage.Log);
+    }
+
     [AvaloniaFact]
     public void RightClickDoesNotStartDrag()
     {
@@ -1280,4 +1602,7 @@ public sealed class DraggableTests : BridgeTestBase
             Assert.Equal(0d, draggable.Y);
         }
     }
+
+    private sealed record ContestedStage(
+        Window Window, ScrollViewer Scroller, Border Target, Draggable Draggable, Touch Touch, List<string> Log);
 }

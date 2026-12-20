@@ -52,7 +52,7 @@ depends:
 ### Drag
 
 - **BRIDGE-PAGER-006** — The pager shall move the strip through a `Draggable` on its `X` shorthand, with the pager itself as trigger, the Y axis disabled, snapping to multiples of the pager's width and releasing through `Inertia`.
-  - Tests: `PagerTests.ADragReleasedPastHalfASlidePages`, `PagerTests.AFlingPages`, `CarouselPageTests.AHardFlickCoastsPastSeveralSlidesAndLandsOnOne`
+  - Tests: `PagerTests.ADragReleasedPastHalfASlidePages`, `PagerTests.AFlingPages`, `CarouselPageTests.AHardFlickCoastsPastSeveralSlidesAndLandsOnOne`, `PagerTests.ADragAlongTheStripPagesInsideAScrollingPage`
 - **BRIDGE-PAGER-007** — While `Loop` is false, the drag shall be bounded to the span from the first slide to the last; while it is true, it shall be unbounded horizontally.
   - Tests: `PagerTests.TheBoundsFollowAResize`, `PagerTests.LoopingWrapsOnToTheFirstSlideAndBackToTheLast`
 - **BRIDGE-PAGER-008** (inherited) — When the strip is grabbed, the pager shall pause any running travel animation.
@@ -63,6 +63,8 @@ depends:
   - Tests: `PagerTests.GoToSpringsAndSettlesOnTheIndex`, `PagerTests.TheParallaxValueTracksTheOffset`
 - **BRIDGE-PAGER-011** (inherited) — While `Loop` is true, `Position` shall count on past the last slide rather than wrap (four slides paged forward four times read 4).
   - Tests: `PagerTests.LoopingWrapsOnToTheFirstSlideAndBackToTheLast`
+- **BRIDGE-PAGER-054** — When a scroller around the pager takes a touch that began on it, the pager shall leave a running travel, `SelectedIndex` and autoplay as they are, apart from the hold of a pointer over it (BRIDGE-PAGER-023).
+  - Tests: `PagerTests.ATouchAcrossTheStripScrollsThePageAndLeavesTravelAndAutoplayRunning`
 
 ### Paging
 
@@ -179,6 +181,7 @@ depends:
 - Left at the first slide of a non-looping pager calls `GoTo(-1)`, which clamps to 0, still restarts autoplay and still handles the key.
 - A drag ending while a travel animation is paused leaves that animation paused; the next travel replaces it.
 - Escape mid-swipe springs the strip back to the slide it was grabbed on, through the draggable's default (BRIDGE-DRAGGABLE-066).
+- In a vertically scrolling page, a touch or pen across the strip scrolls the page, one along it moves the strip from where it passes 10 DIPs, and one on a strip still coasting catches it at once (BRIDGE-DRAGGABLE-094 to 098).
 
 ## Threading and lifetime
 

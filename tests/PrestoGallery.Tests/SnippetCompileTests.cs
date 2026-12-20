@@ -53,6 +53,14 @@ public sealed class SnippetCompileTests
         Printed(new DraggablePage(), panel => panel.Name == "SpringCode") + ";");
 
     [AvaloniaFact]
+    public void DraggablePrintsACompilingSliderAndTouchHoldCard() => AssertCompiles(
+        "Border track, HoldCard; Canvas HoldStage;",
+        $"""
+        {Printed(new DraggablePage(), panel => panel.Name == "TouchRailCode")};
+        {Printed(new DraggablePage(), panel => panel.Name == "HoldCode")};
+        """);
+
+    [AvaloniaFact]
     public void SpringLabPrintsACompilingDrop() => AssertCompiles(
         "Border Weight; const double Drop = 120; void DrawCoil(double y) { }",
         Printed(new SpringsPage(), panel => panel.Name == "LabCode"));

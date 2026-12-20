@@ -130,10 +130,7 @@ internal sealed class ReorderList : IGestureMember
         _axis = Reorder.GetAxis(_list);
         _grabAt = Along(e.GetPosition(_list.ItemsPanelRoot));
         var hold = e.Pointer.Type == PointerType.Mouse ? 0 : Reorder.GetTouchHold(_list);
-        _held = hold > 0;
-        var gate = GestureGate.SameAxis(_axis);
-        // A held touch never claims by moving: past the hold's slop it drops out and leaves the press to a scroll or a swipe.
-        GestureArena.Join(e, this, _held ? gate with { Touch = (GestureGate.TouchSlop, 1), Accepts = static _ => false, Hold = hold } : gate);
+        GestureArena.Join(e, this, hold > 0 ? GestureGate.HoldOnly(hold) : GestureGate.SameAxis(_axis));
     }
 
     private void HandleMoved(object? sender, PointerEventArgs e)
@@ -189,10 +186,11 @@ internal sealed class ReorderList : IGestureMember
     private void HandleLayoutUpdated(object? sender, EventArgs e) => Follow();
 
     // Won by moving, the move that claimed drags next in HandleMoved; won by a hold, nothing moves, so it drags here.
-    public void Won()
+    public void Won(Point at, bool held)
     {
         if (_pointer is null || !Grab()) return;
-        if (_held) Drag();
+        _held = held;
+        if (held) Drag();
     }
 
     public void Lost() => Forget();
@@ -201,7 +199,6 @@ internal sealed class ReorderList : IGestureMember
     {
         _pointer = null;
         _pressed = null;
-        _held = false;
     }
 
     private bool Grab()

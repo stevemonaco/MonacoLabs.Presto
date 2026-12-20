@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
+using MonacoLabs.Presto.Tests;
 using PrestoGallery.Showcase;
 using PrestoGallery.Showcase.Pages;
 
@@ -290,6 +291,58 @@ public sealed class BoardPageTests
         var cards = Cards(page, 0);
         Assert.All(cards, laid => Assert.Equal((0d, 0d), ((double)PrestoAvalonia.Get(laid, "X")!, (double)PrestoAvalonia.Get(laid, "Y")!)));
         Assert.Equal(cards.Length, cards.Select(Canvas.GetTop).Distinct().Count());
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public async Task ATouchThatMovesAtOnceFromACardScrollsTheBoardAndLiftsNothing()
+    {
+        var page = new BoardPage();
+        var window = SceneHarness.Show(page, 400, 850);
+        await SceneHarness.Settle();
+        var scroller = page.GetControl<ScrollViewer>("Scroller");
+        var before = Cards(page, 0);
+        var grab = SceneHarness.Center(before[1], window);
+        var touch = new Touch(window);
+
+        touch.Press(1, grab);
+        for (var i = 1; i <= 30; i++)
+        {
+            touch.Move(1, grab - new Vector(Math.Min(4 * i, 80), 0));
+            TestFrames.Tick();
+        }
+
+        Assert.True(scroller.Offset.X > 0, "the board did not scroll");
+        Assert.Equal(0, SceneHarness.At(before[1]));
+        Assert.Empty(Hovered(page));
+        touch.Up(1, grab - new Vector(80, 0));
+        await SceneHarness.Settle();
+        Assert.Equal(before, Cards(page, 0));
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public async Task ATouchHeldOnACardLiftsItAndDropsItInAnotherLane()
+    {
+        var page = new BoardPage();
+        var window = SceneHarness.Show(page, 900, 520);
+        await SceneHarness.Settle();
+        var card = Cards(page, 0)[1];
+        var grab = SceneHarness.Center(card, window);
+        var touch = new Touch(window);
+
+        touch.Press(1, grab);
+        TestFrames.Tick(25);
+        for (var i = 1; i <= 20; i++)
+        {
+            touch.Move(1, grab + new Vector(Math.Min(LanePitch * i / 10, LanePitch), 0));
+            TestFrames.Tick();
+        }
+        Assert.Equal([1], Hovered(page));
+        touch.Up(1, grab + new Vector(LanePitch, 0));
+        await SceneHarness.Settle();
+
+        Assert.Same(Lane(page, 1), card.Parent);
         SceneHarness.Close(window);
     }
 
