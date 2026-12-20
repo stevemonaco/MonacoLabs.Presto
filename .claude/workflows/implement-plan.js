@@ -87,10 +87,11 @@ const MERGE_SCHEMA = {
     conflicts: { type: 'array', items: { type: 'string' }, description: 'Each conflicting file and how it was resolved' },
     buildOk: { type: 'boolean' },
     testsOk: { type: 'boolean' },
-    problems: { type: 'array', items: { type: 'string' }, description: 'What is still wrong after the merge; empty when it is clean' },
+    problems: { type: 'array', items: { type: 'string' }, description: 'What the merge broke and is still broken, which stops the run; empty when it is clean' },
+    notes: { type: 'array', items: { type: 'string' }, description: 'Anything else worth telling, such as stale text a later item owns' },
     keptWorktrees: { type: 'array', items: { type: 'string' }, description: 'Worktrees `tree.ps1 remove` reported as kept, with its reason' },
   },
-  required: ['conflicts', 'buildOk', 'testsOk', 'problems', 'keptWorktrees'],
+  required: ['conflicts', 'buildOk', 'testsOk', 'problems', 'notes', 'keptWorktrees'],
 }
 
 const FINDINGS_SCHEMA = {
@@ -243,7 +244,7 @@ ${built.map(b => `- ${b.item.id} ${b.item.title}: ${b.result.summary}`).join('\n
 
 1. From the repository root run \`pwsh -NoProfile -File .claude/workflows/tree.ps1 merge ${built.map(b => b.result.commit).join(' ')}\`. It writes the changes into the working tree without committing.
 2. Each \`conflict:\` line names a file with conflict markers. Resolve them so that both items' work survives, reading \`git show <commit> -- <file>\` for what each one meant. Where two items gave one new spec requirement the same id, renumber the later one and its citations.
-3. \`dotnet build MonacoLabs.Presto.slnx\` must succeed, and so must \`dotnet test --project tests/MonacoLabs.Presto.Tests\` and \`dotnet test --project tests/MonacoLabs.Presto.Avalonia.Tests --filter-class '*SpecCoverageTests'\`, plus the test classes that cover any file you resolved by hand. The other suites run later. Fix only what the merge broke; anything else goes in \`problems\`.
+3. \`dotnet build MonacoLabs.Presto.slnx\` must succeed, and so must \`dotnet test --project tests/MonacoLabs.Presto.Tests\` and \`dotnet test --project tests/MonacoLabs.Presto.Avalonia.Tests --filter-class '*SpecCoverageTests'\`, plus the test classes that cover any file you resolved by hand. The other suites run later. Fix only what the merge broke; what of it stays broken goes in \`problems\`, anything else in \`notes\`.
 4. When all of it is in, run \`pwsh -NoProfile -File .claude/workflows/tree.ps1 remove ${built.map(b => `'${b.result.commit}=${b.result.worktree}'`).join(' ')}\`. It keeps a worktree that holds anything the commit lacks; report those and leave them.${priorWork}${EDIT_RULES}`
 }
 
@@ -394,6 +395,7 @@ while (remaining.length && !stoppedAt) {
       break
     }
     if (merge.conflicts.length) log(`merge conflicts resolved: ${merge.conflicts.join('; ')}`)
+    if (merge.notes.length) log(`merge notes: ${merge.notes.join('; ')}`)
     if (merge.keptWorktrees.length) log(`worktrees kept: ${merge.keptWorktrees.join('; ')}`)
     if (!merge.buildOk || !merge.testsOk || merge.problems.length) {
       stoppedAt ??= `merge of ${ids}`
