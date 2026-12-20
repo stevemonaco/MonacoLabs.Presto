@@ -27,7 +27,7 @@ Undo through a toast restores an archived message to its place. Wide windows sho
 - **A new page, not the Activity feed.** Reason: the feed demonstrates every `Presence` trigger and is already dense. Its backlog item is about recycled rows, which this page has in the same virtualized `ListBox`.
 - **MVVM throughout.** The view model uses only core types, and code-behind is limited to creating the draggables. Reason: that is how an app would use these features, and Tempo showed that missing XAML spellings only appear this way.
 - **`PreferCompositor` is set once, on the page root.** Reason: that is the setup the two compositor changes exist to make safe.
-- **It is built as the changes land.** The list, swipe, undo and reader need nothing new and come first; each change then adds its row of the table. Reason: the page is useful at once, and each change gets a real surface to be checked on. Rejected: waiting for all six.
+- **Everything it needs has landed.** The list, swipe, undo and reader come first, then the other rows of the table. Reason: each builds on the list.
 - **Draggables are created per realized container and kept through recycling.** A new item resets the position. Reason: creating one per scroll would allocate on the scroll path. If this turns out awkward to write, that is a finding for BRIDGE-DRAGGABLE.
 - **Plausible, invented mail.** Seeded senders and subjects from `Datasets`, no real names or brands.
 
@@ -39,8 +39,8 @@ None of its own. Combinations the page proves become tests in the bridge suite u
 
 1. **Data and layout.** View model, both arrangements, the phone layout test.
 2. **The list.** Swipe, exit, reflow, undo. Bridge tests: a row recycled while open, while its release coasts and while its command runs shows no offset; a swiped row's exit in a virtualized list leaves the neighbors easing up.
-3. **The reader.** With today's `Connected` first.
-4. **One step per change as it lands**: avatar drag, `AnchorAround`, the outward archive, the folder menu, the reply dialog, the busy switch. Each step adds its page test.
+3. **The reader.** With `Connected` and `AnchorAround`.
+4. **The rest of the table**: avatar drag, the outward archive, the folder menu, the reply dialog, the busy switch. Each step adds its page test.
 5. **Combinations, as bridge tests.** A swipe started while the list is still arriving; a drag begun on a row that is being archived; the list filtered during an undo flight; a reader opened and closed within one flight.
 6. **Cost.** Frame time of a fling through the list in Release, in both thread modes, and allocations per recycled row.
 7. **By hand.** The table above on Desktop with a mouse, then on a touch screen or the Android head, in both motion modes.
