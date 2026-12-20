@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
@@ -341,6 +342,45 @@ public sealed class PopoverFlyoutTests : CompositorTestBase
         Assert.True(stage.IsOpen());
         Assert.Equal(1, presenter.Opacity);
         Assert.Empty(Presto.GetAnimations(presenter));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("flyout", false)]
+    [InlineData("flyout", true)]
+    [InlineData("menu", false)]
+    [InlineData("context", false)]
+    public void AnOpenPopupIsRecordedOnceUntilItClosesOrIsDropped(string owner, bool dropOpen)
+    {
+        var dropped = OpenAndDrop(owner, dropOpen);
+
+        for (var i = 0; i < 10 && dropped.IsAlive; i++)
+        {
+            Tick();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.False(dropped.IsAlive);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference OpenAndDrop(string owner, bool dropOpen)
+    {
+        var stage = Stage(owner);
+        OpenPopups.Owners.Clear();
+        stage.Open();
+        Tick();
+        Assert.True(Assert.Single(OpenPopups.Owners).TryGetTarget(out var recorded));
+        Assert.Same(stage.Owner, recorded);
+
+        if (!dropOpen)
+        {
+            stage.Close();
+            Assert.Empty(OpenPopups.Owners);
+        }
+        stage.Anchor.ContextMenu = null;
+        stage.Window.Close();
+        return new WeakReference(stage.Owner);
     }
 
     private sealed record Staged(Window Window, Button Anchor, AvaloniaObject Owner, Action Open, Action Close, Func<bool> IsOpen, Func<Control> Presenter);

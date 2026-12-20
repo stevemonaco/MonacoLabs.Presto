@@ -35,6 +35,8 @@ internal static partial class Program
         Case("compositor-ghost", CompositorGhost);
         Case("compositor-state", CompositorState);
         Case("thread-move", ThreadMove);
+        Case("exit-on-hide", ExitOnHide);
+        Case("sheet-refusal", SheetRefusal);
         Case("layout-transition", LayoutTransition);
         Case("connected-handoff", ConnectedHandoff);
         Case("pager-travel", PagerTravel);

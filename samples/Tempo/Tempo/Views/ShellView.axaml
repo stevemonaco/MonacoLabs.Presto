@@ -145,8 +145,8 @@
 
         <!-- Over the title bar too, so nothing opens settings again behind the dialog. -->
         <presto:Modal x:Name="ConfirmModal" Grid.RowSpan="3" ZIndex="2" IsOpen="{Binding IsConfirmOpen}"
-                      Backdrop="{Binding #Panels}">
-            <v:ConfirmDialog x:Name="Dialog" />
+                      Backdrop="{Binding #Panels}" CanDismiss="{Binding !IsConfirmPressed}" Refusal="{x:Static m:TempoMotion.DialogShake}">
+            <v:ConfirmDialog />
         </presto:Modal>
     </Grid>
 </UserControl>

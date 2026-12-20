@@ -26,6 +26,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `Presence` arrivals can stagger from the center or the end of their batch, over a grid or a range, or from an element or a point, on an initial load too.
 - `Recipes.MorphIcon` and `{presto:MorphIcon}`, which morph a `Path`'s icon into another and, with a hold, back, and the filled marks `Draws.FilledCheck` and `Draws.FilledCross`.
 - `DraggableParams.TouchHold`, how long a touch or pen has to rest on a draggable before it lifts. A touch that moves first scrolls the list around it, which is how a card dragged on both axes can sit in a scroller.
+- `CanDismiss`, `Dismissing` and `Refusal` on `Modal` and `Sheet`, so an overlay can refuse to be closed by Escape, back, a tap on the scrim or a drag. `CanDismiss` is bindable, `Dismissing` is cancelable and carries a `DismissReason`, and `Refusal` is the animation the content plays when refused, as in `Refusal="{presto:Shake}"`. `IsOpen = false` and `Close()` always close.
 
 ### Changed
 
@@ -36,6 +37,8 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `Motion` states that loop forever pause while their element is hidden and resume where they stood when it shows.
 - `Scroll.Smooth` eases mouse-wheel notches on macOS, Linux, Android and Firefox too, not only on Windows. Chromium browsers and Safari report a wheel as they do a touchpad, so there it keeps its native steps.
 - A touch or pen press on a `Draggable` inside a `ScrollViewer` that scrolls the other way waits for a direction instead of grabbing: across the drag it scrolls the list, along it the drag starts after 10 DIPs, from where the finger is then. `OnGrab` is raised only once the drag wins, and a tap raises nothing. `Pager` does the same. A mouse, and a touch nothing else could want, still grab on the press.
+- Tab and Shift+Tab stay inside an open `Modal`, where they went on to the page behind its scrim.
+- A `Modal` closes the flyouts, menus and other light-dismiss popups open on its window as it opens, where they stayed open above it. A popup without light dismiss stays.
 
 ### Fixed
 

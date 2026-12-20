@@ -19,6 +19,9 @@ depends:
   - BRIDGE-EFFECTS
   - BRIDGE-TOKENS
   - BRIDGE-HELPERS
+  - BRIDGE-SHEET
+  - BRIDGE-POPOVER
+  - BRIDGE-ATTACH
   - CORE-REDUCED
 ---
 
@@ -26,7 +29,7 @@ depends:
 
 ## Purpose
 
-`Modal` is a dialog control over a scrim that covers its host. `Open(element)` reveals its content in a circle grown from the element's center; Escape, back, a scrim tap or `Close()` closes it, shrinking back into that origin, and gives focus back to the opener. Show and hide go through `Presence`'s held hide (BRIDGE-PRESENCE), with the reveal and fades from `Recipes` (BRIDGE-RECIPES) and two optional blurs (BRIDGE-EFFECTS): `BackdropBlur` blurs whatever lies behind the scrim, and `Backdrop` one named element. `Presence.ExitOnHide` on the content makes what is inside it leave before the content closes.
+`Modal` is a dialog control over a scrim that covers its host. `Open(element)` reveals its content in a circle grown from the element's center; Escape, back, a scrim tap or `Close()` closes it, shrinking back into that origin, and gives focus back to the opener. Show and hide go through `Presence`'s held hide (BRIDGE-PRESENCE), with the reveal and fades from `Recipes` (BRIDGE-RECIPES) and two optional blurs (BRIDGE-EFFECTS): `BackdropBlur` blurs whatever lies behind the scrim, and `Backdrop` one named element. `Presence.ExitOnHide` on the content makes what is inside it leave before the content closes. `CanDismiss` and the cancelable `Dismissing` (`DismissReason` and `DismissingEventArgs` are in BRIDGE-SHEET) let the app refuse the user's dismissals, which plays `Refusal` on the content.
 
 ## Requirements
 
@@ -65,6 +68,10 @@ depends:
   - Tests: `ModalTests.OpeningShowsTheScrimBlursTheBackdropAndRevealsFromTheOriginsCenter`
 - **BRIDGE-MODAL-030** — When it opens with `BackdropBlur` above 0, the scrim shall animate its `BackdropBlur` shorthand to that radius over `Tokens.Medium` with `Tokens.Ease`.
   - Tests: `ModalTests.BackdropBlurBlursBehindTheScrimWhileOpenAndUnblursOnClose`, `StorefrontPageTests.ClickingACardOpensItsQuickViewOverABlurredGridAndCloseHidesIt`
+- **BRIDGE-MODAL-045** — When it opens, after recording its origin and opener, the modal shall close the light-dismiss popups open on its window, those opened from inside another popup included, newest first: a flyout through `Hide()`, a context menu or menu bar through `Close()`, any other popup so that its `Popover.Close` plays (BRIDGE-POPOVER-041). It shall leave a popup without light dismiss, such as a tooltip, one on another window, and every popup the modal sits in.
+  - Tests: `ModalTests.AButtonInAFlyoutIsItsOriginAndTheFlyoutClosesWithFocusLeftInside`, `ModalTests.OpeningItClosesALightDismissPopupThatCanOpenAgain`, `ModalTests.OpeningItClosesEveryLightDismissPopupAndTheMenuBarOfOne`, `ModalTests.OpeningItLeavesStickyPopupsToolTipsAndOtherWindowsAlone`, `ModalTests.AModalInsideNestedFlyoutsClosesOnlyTheOthers`
+- **BRIDGE-MODAL-046** — When a popup it closed moves focus out of the modal as it closes, at once or after its `Close`, the modal shall give focus back to the element inside it that last had it, or else to the content's panel.
+  - Tests: `ModalTests.APopupThatTakesFocusBackAsItClosesLeavesItWhereItWasInside`, `ModalTests.AButtonInAFlyoutIsItsOriginAndTheFlyoutClosesWithFocusLeftInside`
 
 ### Closing
 
@@ -75,7 +82,7 @@ depends:
 - **BRIDGE-MODAL-015** — When it closes after opening from an origin, the panel shall exit by shrinking its `ClipCircle` to 0 around that origin over `Tokens.Medium` with `Tokens.Ease`; after opening without one, by `Recipes.FadeOut()`. The exit shall start at once, or when `HideOrder` says if content exits play (BRIDGE-MODAL-035). The origin is cleared as the close starts.
   - Tests: `ModalTests.ReopeningMidCloseGrowsBackFromWhereTheCircleStands`, `ModalTests.TheContentLeavesInItsHideOrderWithThePanelWhileTheScrimFadesAtOnce`
 - **BRIDGE-MODAL-016** — When it closes with `Backdrop` set, the backdrop shall animate its `Blur` back to 0 over `Tokens.Medium`.
-  - Tests: `ModalTests.EscapeOrBackClosesIt`
+  - Tests: `ModalTests.AnAllowedRequestRaisesDismissingWithItsReasonThenCloses`
 - **BRIDGE-MODAL-027** — When `Backdrop` is replaced while the modal is open, the old backdrop shall animate its `Blur` back to 0 and the new one to 6, both over `Tokens.Medium` with `Tokens.Ease`.
   - Tests: `ModalTests.ABackdropReplacedWhileOpenUnblursAndTheNewOneBlurs`
 - **BRIDGE-MODAL-031** — When it closes while the scrim's backdrop blur is above 0, the scrim shall animate its `BackdropBlur` back to 0 over `Tokens.Medium` with `Tokens.Ease`.
@@ -86,12 +93,30 @@ depends:
   - Tests: `ModalTests.FocusMovesIntoItAndReturnsToTheOpener`, `ModalTests.AnOutsideClickClosesItAndAnInsideClickDoesNot`
 - **BRIDGE-MODAL-018** — When the modal reopens before its exits end, the scrim, the panel and every exit inside the content shall play back from where they stand rather than restart, and no entrance shall replay.
   - Tests: `ModalTests.ReopeningMidCloseGrowsBackFromWhereTheCircleStands`, `ModalTests.ReopenedWhileItsContentLeavesEverythingPlaysBack`
-- **BRIDGE-MODAL-019** — A tap on the scrim shall close the modal; a tap on the content shall not.
-  - Tests: `ModalTests.AnOutsideClickClosesItAndAnInsideClickDoesNot`
-- **BRIDGE-MODAL-020** — While the modal is in a visual tree, open and the most recently opened overlay on its top level, an Escape key reaching that top level unhandled, or the top level's `BackRequested`, shall close it and mark the event handled before the top level's own handlers run.
-  - Tests: `ModalTests.EscapeOrBackClosesIt`, `SheetTests.EscapeClosesTheMostRecentlyOpenedOverlayFirst`
+- **BRIDGE-MODAL-019** — A tap on the scrim shall ask to dismiss the modal, with the reason `Scrim`, and be marked handled; a tap on the content shall not ask.
+  - Tests: `ModalTests.AnOutsideClickClosesItAndAnInsideClickDoesNot`, `ModalTests.AnAllowedRequestRaisesDismissingWithItsReasonThenCloses`
+- **BRIDGE-MODAL-020** — While the modal is in a visual tree, open and the most recently opened overlay on its top level, an Escape key reaching that top level unhandled, or the top level's `BackRequested`, shall ask to dismiss the modal, with the reason `Escape` or `Back`, and be marked handled before the top level's own handlers run.
+  - Tests: `ModalTests.AnAllowedRequestRaisesDismissingWithItsReasonThenCloses`, `SheetTests.EscapeClosesTheMostRecentlyOpenedOverlayFirst`
 - **BRIDGE-MODAL-021** — When `Scrim` is null, the scrim shall draw nothing and leave a tap there to the host.
   - Tests: `ModalTests.ANullScrimDrawsNothingAndLeavesATapToTheHost`
+
+### Refusing a dismissal
+
+- **BRIDGE-MODAL-038** — When a dismissal is asked for while `CanDismiss` is true, the modal shall raise `Dismissing` with its reason, then close unless a handler cancels it.
+  - Tests: `ModalTests.AnAllowedRequestRaisesDismissingWithItsReasonThenCloses`
+- **BRIDGE-MODAL-039** — When a dismissal is asked for while `CanDismiss` is false, which raises no `Dismissing`, or a handler cancels it, the modal shall stay open, leave the input handled and play `Refusal` on `Content`, or nothing when it is null.
+  - Tests: `ModalTests.ARefusedRequestLeavesItOpenWithTheInputHandled`, `ModalTests.RefusalPlaysOnTheContentRestartsOnTheNextRefusalAndReverts`
+- **BRIDGE-MODAL-040** — `Refusal` shall play as a one-shot trigger does (BRIDGE-ATTACH-049, -052): restart on each refusal, revert when it completes, play its reduced form under reduced motion, and leave the content at its base values under `ReduceAll`.
+  - Tests: `ModalTests.RefusalPlaysOnTheContentRestartsOnTheNextRefusalAndReverts`, `ModalTests.UnderReduceAllRefusalLeavesTheContentAtRest`
+- **BRIDGE-MODAL-041** — When the modal closes, or the content leaves the visual tree, while `Refusal` plays, it shall be reverted at once, before any exit starts.
+  - Tests: `ModalTests.RefusalEndsAtRestWhenTheModalClosesOrTheContentLeavesWhileItPlays`
+- **BRIDGE-MODAL-042** — Closing through `IsOpen` or `Close()` shall neither read `CanDismiss` nor raise `Dismissing`. When a `Dismissing` handler closes the modal that way, the modal shall neither close again nor play `Refusal`, whether or not the handler also cancels.
+  - Tests: `ModalTests.ClosingInCodeIgnoresTheRefusal`, `ModalTests.ADismissingHandlerThatClosesItClosesItOnceWithNoRefusal`
+
+### Keyboard focus
+
+- **BRIDGE-MODAL-043** — While the modal is open, Tab and Shift+Tab shall cycle through the content's focusable elements and the content's panel, and stay on the panel when there are none.
+  - Tests: `ModalTests.TabCyclesWithinTheContentAndFocusStillReturnsToTheOpener`, `ModalTests.TabStaysInAModalWithNothingToFocus`
 
 ### Content exits
 
@@ -122,6 +147,9 @@ depends:
 - **BRIDGE-MODAL-033** — When `BackdropBlur` is not set, it shall be 0, and opening and closing shall animate no backdrop blur.
   - Tests: `ModalTests.BackdropBlurChangedWhileOpenAnimatesToTheNewRadius`
 
+- **BRIDGE-MODAL-044** — When they are not set, `CanDismiss` shall be true and `Refusal` null.
+  - Tests: `ModalTests.AnAllowedRequestRaisesDismissingWithItsReasonThenCloses`, `ModalTests.ARefusedRequestLeavesItOpenWithTheInputHandled`
+
 ## Invariants
 
 - The scrim and the panel share visibility and hit-testability, both equal to `IsOpen`.
@@ -130,21 +158,25 @@ depends:
 ## Edge cases
 
 - `IsOpen = true` from a binding opens without an origin, unless an `IsOrigin` element's `Click` or `Tapped` in the same dispatcher job left one pending (-029), as when its command sets the bound value.
-- With no focused element at opening, closing returns focus nowhere.
+- With no focused element at opening, closing returns focus nowhere. Nor does it when the opener sat in a popup the modal closed, since the opener has left the tree with it (`ModalTests.AButtonInAFlyoutIsItsOriginAndTheFlyoutClosesWithFocusLeftInside`).
+- Closing a popup can run code that closes the modal again; it then stays closed (`ModalTests.APopupWhoseClosingClosesTheModalLeavesItClosed`).
+- A popup opened before the bridge was initialized is not closed (BRIDGE-POPOVER, Edge cases).
 - Under `HideOrder` `BeforeChildren` the panel has shrunk or faded away before the content's exits start, so they play unseen while the modal stays in the tree.
 - The modal itself is not focusable; the content's panel is.
+- A press on the scrim held while the modal closes asks nothing on its release (`ModalTests.AScrimPressHeldWhileItClosesAsksNothing`).
 
 ## Threading and lifetime
 
-- UI thread only. An open modal is tracked on its top level while in a visual tree. The recorded opener is held only while open. The pending origin is one static reference, cleared by a dispatcher post at the next job.
+- UI thread only. An open modal is tracked on its top level while in a visual tree. The recorded opener is held only while open. A popup it is closing holds the modal until it has closed. The pending origin is one static reference, cleared by a dispatcher post at the next job.
 
 ## Reduced motion
 
 - Read at each open and close: the content shows and hides at once; no content exits play, and the scrim still fades and the backdrop still blurs (BRIDGE-MODAL-022–023).
+- Read at each refusal: `Refusal` plays its reduced form (BRIDGE-MODAL-040).
 
 ## Allocation
 
-- Each open and close builds its `Presence` builders and up to two blur animations. Not on the tick path. Each `IsOrigin` activation posts one dispatcher job to clear the pending origin.
+- Each open and close builds its `Presence` builders and up to two blur animations, and each refusal one animation. Not on the tick path. Each open also copies the record of open popups. Each `IsOrigin` activation posts one dispatcher job to clear the pending origin.
 
 ## Provenance
 
@@ -162,12 +194,17 @@ depends:
 - **It measures as its content even while closed.** Reason: opening then never changes an auto-sized host's layout.
 - **Closing goes through `Presence`'s held hide.** The modal sets the scrim's and content's `Presence.Enter`/`Exit` at each open and close, then flips their `IsVisible`. Reason: neither takes input once closing starts, and reopening mid-close plays the exits back from where they stand.
 - **The content's exits are the panel's held hide.** The panel takes `ExitOnHide` and `HideOrder` from `Content` at each close. Reason: the panel is what hides, and an app can only set properties on its own content. Why content exits are opt-in, play live, hold the surface and take no input is in BRIDGE-PRESENCE's Decisions.
+- **Opening closes the light-dismiss popups.** Reason: a popup is drawn in its own window above the modal, and opening a dialog is an action outside the popup, which is what light dismiss means; a deliberately sticky popup stays. Rejected: drawing the modal in a popup of its own, which loses `BackdropBlur` and the circular reveal.
+- **A popup's `Close` plays over the opening modal.** Reason: on Windows Desktop, with Tempo's settings popover and its native popup window, the rows and the card were gone 400 ms after the press while the dialog grew from the button under them, which reads as one handing over to the other. Rejected: closing the popup at once, which cuts off motion the app asked for.
+- **Only user dismissals can be refused.** Escape, back and a scrim tap ask; `IsOpen = false` and `Close()` always close. Reason: a bound `IsOpen` has already changed by the time the control hears of it, so a veto there would leave the view model and the view disagreeing. Rejected: a cancelable `Closing` for every close.
+- **A bindable flag beside the event.** `CanDismiss` refuses without raising `Dismissing`. Reason: most refusals are a state the view model already has, and an event needs code-behind; when the flag is false there is nothing left to decide. Rejected: only the event.
+- **The overlay plays the refusal.** `Refusal` plays on the content as a one-shot trigger does, and nothing plays when it is unset. Reason: a refused Escape with no feedback looks broken, and only the control knows that a dismissal was refused. Rejected: a default shake, which nobody asked for.
+- **Tab cycles.** The modal's `KeyboardNavigation.TabNavigation` defaults to `Cycle`, with the panel as one of the stops. Reason: focus behind a scrim is invisible to a sighted user and a trap for a screen reader, and a click cannot leave already. Rejected: an opt-in, since no dialog wants the other behavior; `Cycle` on the panel, which Avalonia does not apply to Tab from the panel itself, where focus starts; a panel that is no tab stop, which lets Tab out of content with nothing to focus.
 
 ## Non-goals
 
 - No static `Modal.Open(content)` that builds an overlay, and no attached form (see Decisions, "Modal is a control with `Open` methods"); `Modal.IsOrigin` marks an opener, not an overlay.
 - The open and close motion are fixed by `Recipes.Tokens`, not exposed as builders (see Decisions, "The motion is fixed by `Recipes.Tokens`").
-- No focus trap: Tab can still leave the content.
 
 ## Open items
 

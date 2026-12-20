@@ -61,21 +61,25 @@ public static class Popover
         // The current value, not the notification's, since a canceled hide re-opens inside the owner's own handler.
         FlyoutBase.IsOpenProperty.Changed.AddClassHandler<PopupFlyoutBase>((flyout, _) =>
         {
+            OpenPopups.Record(flyout, flyout.IsOpen);
             if (!flyout.IsOpen) End(flyout);
             else if (flyout.Popup.Child is { } presenter) Start(flyout, presenter, flyout.Popup);
         });
         MenuBase.IsOpenProperty.Changed.AddClassHandler<ContextMenu>((menu, _) =>
         {
+            OpenPopups.Record(menu, menu.IsOpen);
             if (!menu.IsOpen) End(menu);
             else if (menu.Parent is Popup popup) Start(menu, menu, popup);
         });
         Popup.IsOpenProperty.Changed.AddClassHandler<Popup>((popup, _) =>
         {
             AvaloniaObject owner = popup.Child as ToolTip ?? (AvaloniaObject)popup;
+            var presentsOwner = popup.Child is ContextMenu or FlyoutPresenter or MenuFlyoutPresenter;
+            OpenPopups.Record(popup, popup.IsOpen && !presentsOwner);
             if (!popup.IsOpen) End(owner);
             // A flyout's or context menu's presenter can carry the builders too, but only that owner plays them.
             else if (popup.Child is { } child && child.IsAttachedToVisualTree() &&
-                     (child is not (ContextMenu or FlyoutPresenter or MenuFlyoutPresenter) || popup.GetValue(OpenProperty) is not null || popup.GetValue(CloseProperty) is not null))
+                     (!presentsOwner || popup.GetValue(OpenProperty) is not null || popup.GetValue(CloseProperty) is not null))
                 Start(owner, child, popup);
         });
     }
@@ -104,6 +108,20 @@ public static class Popover
 
     internal static AnimationBuilder? Builder(AttachedProperty<AnimationBuilder?> property, AvaloniaObject owner, Control presenter) =>
         owner.GetValue(property) ?? presenter.GetValue(property);
+
+    /// <summary>Closes the popup of <paramref name="owner"/> as its own close does, playing its Close and content exits.</summary>
+    internal static void Close(AvaloniaObject owner)
+    {
+        switch (owner)
+        {
+            case PopupFlyoutBase flyout: flyout.Hide(); break;
+            case ContextMenu menu: menu.Close(); break;
+            // Closing only the submenu would leave its menu bar open.
+            case Popup { TemplatedParent: MenuItem { Parent: Menu bar } }: bar.Close(); break;
+            case Popup popup when popup.GetValue(RunProperty) is { } run: run.Close(); break;
+            case Popup popup: popup.Close(); break;
+        }
+    }
 
     private static void End(AvaloniaObject owner)
     {

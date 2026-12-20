@@ -178,7 +178,7 @@ public static class TempoMotion
         .Opacity(k => k.To(0, duration: 240).To(1, duration: 300, delay: 400))
         .WhenReduced(reduced => reduced.Opacity(k => k.To(.3).To(1)).Duration(300));
 
-    /// <summary>The confirm dialog on Escape once its hold has been pressed. Reduced: an opacity blink.</summary>
+    /// <summary>The confirm dialog refusing to be dismissed once its hold has been pressed. Reduced: an opacity blink.</summary>
     public static readonly AnimationBuilder DialogShake = Recipes.Shake();
 
     public static readonly AnimationBuilder RingBreathe = Presto.Build()

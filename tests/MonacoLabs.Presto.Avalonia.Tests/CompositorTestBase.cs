@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
@@ -13,6 +14,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Controls;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -329,6 +331,23 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     {
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
+    }
+
+    /// <summary>Asks the newest overlay in <paramref name="window"/> to dismiss, pressing <paramref name="scrim"/> for <see cref="DismissReason.Scrim"/>, and returns whether the input reached the window handled.</summary>
+    protected static bool Ask(Window window, DismissReason reason, Point scrim)
+    {
+        if (reason == DismissReason.Scrim)
+        {
+            var handled = false;
+            window.AddHandler(InputElement.TappedEvent, (_, e) => handled = e.Handled, handledEventsToo: true);
+            Press(window, scrim);
+            return handled;
+        }
+        var args = reason == DismissReason.Escape
+            ? new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = window }
+            : new RoutedEventArgs(TopLevel.BackRequestedEvent);
+        window.RaiseEvent(args);
+        return args.Handled;
     }
 
     /// <summary>Dismisses an open popup by <paramref name="path"/>: <c>"light"</c> presses outside it, <c>"escape"</c> sends Escape to it, and anything else calls <paramref name="close"/>.</summary>

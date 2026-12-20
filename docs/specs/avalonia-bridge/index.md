@@ -102,7 +102,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | Spec | Id | Owns |
 |---|---|---|
 | [Pager carousel and indicator](pager.md) | BRIDGE-PAGER | `Pager`, `PagerIndicator`, `PagerIndicatorMode` |
-| [Sheet and drawer](sheet.md) | BRIDGE-SHEET | `Sheet`, `SheetDetents`, `SheetPresentation`, `Drawer` |
+| [Sheet and drawer](sheet.md) | BRIDGE-SHEET | `Sheet`, `SheetDetents`, `SheetPresentation`, `Drawer`, `DismissReason`, `DismissingEventArgs` |
 | [Toast host](toast-host.md) | BRIDGE-TOAST | `Toast`, `ToastHost`, `ShowToastExtension` |
 | [Modal host](modal.md) | BRIDGE-MODAL | `Modal` |
 | [Accordion and collapsible pane](accordion-and-pane.md) | BRIDGE-ACCORDION | `Accordion`, `Pane` |

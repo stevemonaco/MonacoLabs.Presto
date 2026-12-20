@@ -12,8 +12,8 @@ version; each feature's full behavior and design decisions are in the [feature s
   [Animatable](#animatable) · [Scope](#scope) · [Draggable](#draggable) · [Inertia](#inertia) ·
   [Transformable](#transformable) · [onScroll](#onscroll) · [Parallax](#parallax) · [Shapes](#shapes) ·
   [Split and scramble text](#split-and-scramble-text) · [Marquee](#marquee) · [Render thread](#render-thread) ·
-  [Lifecycle animations](#lifecycle-animations) · [State motion](#state-motion) · [Effects](#effects) ·
-  [Recipes](#recipes) · [Reduced motion](#reduced-motion)
+  [Lifecycle animations](#lifecycle-animations) · [Modals and sheets](#modals-and-sheets) ·
+  [State motion](#state-motion) · [Effects](#effects) · [Recipes](#recipes) · [Reduced motion](#reduced-motion)
 - [anime.js → Presto](#animejs--presto) · [C# differences](#c-differences)
 - [Trimming and NativeAOT](#trimming-and-nativeaot) · [Platforms and status](#platforms-and-status) ·
   [Running the sample and the tests](#running-the-sample-and-the-tests)
@@ -1266,6 +1266,47 @@ the host's exit. A `Modal` and a `Sheet` replay entrances with no switch.
 Where the surface cannot stay open, its content leaves with it in one piece: a tooltip, a `Popup` closed by light dismiss
 (one closed through `IsOpen` waits) and a host with `HideMode="Ghost"`. Under [reduced motion](#reduced-motion) a host
 hidden through `IsVisible` plays each exit's reduced form, while popups, a modal's content and sheets close at once.
+
+### Modals and sheets
+
+`Modal` shows its content over a scrim, and `Sheet` slides its content out from an `Edge` (`Drawer` is a `Sheet` on the
+left edge that a swipe in from that edge opens). Put either last in the panel it should cover, and bind `IsOpen`:
+
+```xml
+<Button Content="Delete" Command="{Binding AskToDelete}" presto:Modal.IsOrigin="True" />
+
+<presto:Modal IsOpen="{Binding IsConfirmOpen}" BackdropBlur="10">…</presto:Modal>
+<presto:Sheet IsOpen="{Binding IsDetailsOpen}" Detents="0,0.5,1">…</presto:Sheet>
+```
+
+A modal grows in a circle from the button that opened it when that button sets `Modal.IsOrigin`, or from the element given
+to `Open(element)` in code, and shrinks back into it. A sheet is dragged between its `Detents`, closed at the first;
+`DetentIndex` says which one it rests on. With `Presentation="Anchored"` it opens in a flyout at its `Anchor` instead, so a
+style can turn one sheet into a popover on a wide window.
+
+The user dismisses either with Escape, the system's back (both go to the overlay that opened last) or a tap on the scrim, and
+a sheet with a drag too. The app can refuse:
+
+```xml
+<presto:Sheet IsOpen="{Binding IsDetailsOpen}" CanDismiss="{Binding !HasUnsavedChanges}" Refusal="{presto:Shake}">…</presto:Sheet>
+```
+
+- **`CanDismiss`** set false refuses every way the user has of closing it.
+- **`Dismissing`** is raised while `CanDismiss` is true. Its `Reason` is `Escape`, `Back`, `Scrim` or, on a sheet, `Drag`,
+  and setting `Cancel` refuses this one time.
+- **`Refusal`** plays on the content each time a dismissal is refused. Nothing plays when it is unset.
+
+Only the user can be refused: `IsOpen = false` and `Modal.Close()` always close and ask nothing. A refused Escape or back
+is still handled, so it does not go on to the page or to an overlay underneath. A sheet that refuses still drags between
+its open detents, and one dragged closed goes back to the nearest of them. Light dismiss of an anchored sheet's flyout
+counts as `Scrim`.
+
+While a modal is open, Tab stays inside it, and closing it gives focus back to the element that had it. As it opens, it
+closes the flyouts, menus and other light-dismiss popups open on its window, which would draw above it. A sheet does
+neither, since the page beside it can stay in use.
+
+Under [reduced motion](#reduced-motion) a modal's content shows and hides at once while its scrim still fades, a sheet
+lands on its detent at once, and `Refusal` plays its reduced form: `{presto:Shake}` blinks the opacity.
 
 ### State motion
 

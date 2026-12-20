@@ -45,11 +45,7 @@ public partial class ShellView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (_viewModel is not null)
-            _viewModel.ConfirmRequested -= ShowConfirm;
         _viewModel = DataContext as MainViewModel;
-        if (_viewModel is not null)
-            _viewModel.ConfirmRequested += ShowConfirm;
         _compact = null;
         InvalidateMeasure();
     }
@@ -140,6 +136,4 @@ public partial class ShellView : UserControl
             }
         });
     }
-
-    private void ShowConfirm(object? sender, EventArgs e) => Dialog.Reset();
 }

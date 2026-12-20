@@ -138,6 +138,52 @@ internal static partial class Program
         Check(rendered && moved && MovedOnScreen(window), $"the entrance {(moved ? "never moved the bar 60 to the right" : "did not leave the render thread")}");
     }
 
+    private static void ExitOnHide()
+    {
+        var bar = new Border { Background = Brushes.Red, Width = 40, Height = 20 };
+        Presence.SetExit(bar, Presto.Build().X(60).Duration(200).Ease("linear"));
+        var panel = new Canvas { Children = { bar } };
+        Presence.SetExitOnHide(panel, true);
+        Show(panel, 100, 100);
+
+        panel.IsVisible = false;
+        Advance(100);
+        var moving = Presto.Get(bar, "X") is > 0d and < 60d && panel.IsVisible;
+        Advance(200);
+
+        Check(moving && !panel.IsVisible, $"the panel {(moving ? "never hid after the exit" : "did not wait for the exit inside it")}");
+    }
+
+    private static void SheetRefusal()
+    {
+        var content = new Border { Width = 40, Height = 20 };
+        var anchor = new Button { Width = 40, Height = 20 };
+        var sheet = new Sheet { Content = content, Anchor = anchor, Presentation = SheetPresentation.Anchored };
+        var (refuse, asked) = (true, 0);
+        sheet.Dismissing += (_, args) =>
+        {
+            asked++;
+            args.Cancel = refuse;
+        };
+        var window = Show(new Panel { Children = { anchor, sheet } }, 200, 200);
+
+        sheet.IsOpen = true;
+        Advance(400);
+        PressOutside();
+        var refused = asked == 1 && sheet.IsOpen && content.IsAttachedToVisualTree();
+        refuse = false;
+        PressOutside();
+
+        Check(refused && asked == 2 && !sheet.IsOpen, $"the anchored sheet {(refused ? "never closed" : "did not refuse a press outside it")}");
+
+        void PressOutside()
+        {
+            window.MouseDown(new Point(190, 190), MouseButton.Left);
+            window.MouseUp(new Point(190, 190), MouseButton.Left);
+            Advance(400);
+        }
+    }
+
     private static void CompositorRecolor()
     {
         var bar = new Border { Background = Brushes.Red, Width = 40, Height = 20 };

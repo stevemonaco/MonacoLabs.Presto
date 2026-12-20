@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -23,7 +25,8 @@ namespace MonacoLabs.Presto.Controls;
 /// its content, and opening it shows the content with <see cref="Presence.EnterOnShowProperty"/>, so the entrances inside
 /// it play; closing slides it out, then hides it. <see cref="Presence.ExitOnHideProperty"/> on the content also plays the exits
 /// inside it before it hides, timed against the slide by <see cref="Presence.HideOrderProperty"/>. While it is open, the
-/// scrim stops input to the host, and a tap on the scrim, Escape or the platform's back request closes it.
+/// scrim stops input to the host, and a tap on the scrim, Escape, the platform's back request or a drag closes it unless
+/// <see cref="CanDismiss"/> or <see cref="Dismissing"/> refuses.
 /// </para>
 /// <para>
 /// A drag on a <see cref="ScrollViewer"/> inside the sheet scrolls it while it can still scroll that way, unless the drag
@@ -97,6 +100,14 @@ public class Sheet : Control, IGestureMember, IHideExit
     public static readonly StyledProperty<SheetPresentation> PresentationProperty =
         AvaloniaProperty.Register<Sheet, SheetPresentation>(nameof(Presentation));
 
+    /// <summary>Whether the user can dismiss the sheet; false refuses without raising <see cref="Dismissing"/>, and drags still move it between its open detents. Defaults to true.</summary>
+    public static readonly StyledProperty<bool> CanDismissProperty =
+        AvaloniaProperty.Register<Sheet, bool>(nameof(CanDismiss), true);
+
+    /// <summary>Plays on <see cref="Content"/> each time a dismissal is refused, restarting if it still plays, and reverts when it completes; null plays nothing.</summary>
+    public static readonly StyledProperty<AnimationBuilder?> RefusalProperty =
+        AvaloniaProperty.Register<Sheet, AnimationBuilder?>(nameof(Refusal));
+
     private readonly Border _scrim = new() { IsHitTestVisible = false, Opacity = 0 };
     private readonly Decorator _panel = new();
     private readonly Border _edge = new() { Background = Brushes.Transparent, IsVisible = false };
@@ -120,6 +131,10 @@ public class Sheet : Control, IGestureMember, IHideExit
     private Flyout? _held;
     private Control? _heldAt;
     private bool _hiding;
+    // The flyout's next Closing comes from its popup, as the user's dismissals do, and not from Hide().
+    private bool _popupCloses;
+    // A close of the flyout went ahead, so the Closings a Popover.Close adds are no new dismissals.
+    private bool _closing;
 
     static Sheet()
     {
@@ -131,8 +146,12 @@ public class Sheet : Control, IGestureMember, IHideExit
     public Sheet()
     {
         _scrim.Bind(Border.BackgroundProperty, this.GetObservable(ScrimProperty));
-        _scrim.Tapped += (_, _) => IsOpen = false;
-        Dismissal.Attach(this, IsOpenProperty, () => _held is null);
+        _scrim.Tapped += (_, e) =>
+        {
+            e.Handled = true;
+            AskToDismiss(DismissReason.Scrim);
+        };
+        Dismissal.Attach(this, IsOpenProperty, AskToDismiss, () => _held is null);
         var progress = _position.Map(p => _stops.Length > 1 && _stops[^1] > _stops[0] ? Math.Clamp((p - _stops[0]) / (_stops[^1] - _stops[0]), 0, 1) : 0);
         Follow.Bind(_scrim, OpacityProperty, progress, new FollowParams { Duration = 0, AnimateInitial = true, WhenReduced = Presto.Build().Duration(Recipes.Tokens.Short).Ease(Eases.None) });
         Presence.SetEnterOnShow(_panel, true);
@@ -146,6 +165,9 @@ public class Sheet : Control, IGestureMember, IHideExit
         PointerCaptureLost += HandleCaptureLost;
         SetEdgeClasses();
     }
+
+    /// <summary>Raised when the user asks to dismiss the sheet, before it closes; canceling it keeps the sheet open.</summary>
+    public event EventHandler<DismissingEventArgs>? Dismissing;
 
     /// <inheritdoc cref="ContentProperty"/>
     [Content]
@@ -225,6 +247,20 @@ public class Sheet : Control, IGestureMember, IHideExit
         set => SetValue(PresentationProperty, value);
     }
 
+    /// <inheritdoc cref="CanDismissProperty"/>
+    public bool CanDismiss
+    {
+        get => GetValue(CanDismissProperty);
+        set => SetValue(CanDismissProperty, value);
+    }
+
+    /// <inheritdoc cref="RefusalProperty"/>
+    public AnimationBuilder? Refusal
+    {
+        get => GetValue(RefusalProperty);
+        set => SetValue(RefusalProperty, value);
+    }
+
     /// <summary>How far the sheet stands out from its edge, in DIPs, as it renders; link content to it with <see cref="MotionValue.Map(Func{double, double})"/> or read its <see cref="MotionValue.Velocity"/>.</summary>
     public MotionValue Position => _position;
 
@@ -255,6 +291,7 @@ public class Sheet : Control, IGestureMember, IHideExit
         }
         else if (change.Property == IsOpenProperty)
         {
+            if (!IsOpen) Animate.Refuse(Content, null);
             if (IsOpen != DetentIndex > 0) DetentIndex = IsOpen ? 1 : 0;
             // A single detent coerces the index back to 0 without a change, so nothing else closes the sheet.
             if (IsOpen && DetentIndex == 0) IsOpen = false;
@@ -352,6 +389,20 @@ public class Sheet : Control, IGestureMember, IHideExit
         return finalSize;
     }
 
+    private void AskToDismiss(DismissReason reason)
+    {
+        // A press held while the sheet closes still taps the scrim.
+        if (IsOpen && Allows(reason)) IsOpen = false;
+    }
+
+    // Also true once a handler has closed the sheet, whether or not it cancels.
+    private bool Allows(DismissReason reason)
+    {
+        if (Dismissal.Allows(this, CanDismiss, Dismissing, reason) || !IsOpen) return true;
+        Animate.Refuse(Content, Refusal);
+        return false;
+    }
+
     private Animatable Animator()
     {
         if (_animate is not null) return _animate;
@@ -447,15 +498,22 @@ public class Sheet : Control, IGestureMember, IHideExit
         Drop();
         var extent = Extent;
         var rest = Math.Clamp(extent < _stops[0] || extent > _stops[^1] ? extent : extent + _velocity.Velocity * TimeConstant, _stops[0], _stops[^1]);
-        var nearest = 0;
-        for (var i = 1; i < _stops.Length; i++)
-        {
-            if (Math.Abs(_stops[i] - rest) < Math.Abs(_stops[nearest] - rest)) nearest = i;
-        }
+        var nearest = Nearest(rest, 0);
+        if (nearest == 0 && IsOpen && !Allows(DismissReason.Drag)) nearest = Nearest(rest, 1);
         _settling = true;
         DetentIndex = nearest;
         _settling = false;
         Settle(_velocity.Velocity);
+    }
+
+    private int Nearest(double extent, int lowest)
+    {
+        var nearest = lowest;
+        for (var i = lowest + 1; i < _stops.Length; i++)
+        {
+            if (Math.Abs(_stops[i] - extent) < Math.Abs(_stops[nearest] - extent)) nearest = i;
+        }
+        return nearest;
     }
 
     // Cleared first: dropping the capture raises PointerCaptureLost, which would lift again.
@@ -514,10 +572,12 @@ public class Sheet : Control, IGestureMember, IHideExit
         foreach (var animation in Animator().Animations.Values) animation.Pause();
     }
 
-    // Coasts to the detent; past the first or last detent the fling is left alone, so it crosses the bound and bounces.
+    // Coasts to the detent; a fling past the end it heads for is left alone, so it crosses the bound and bounces.
     private void Glide()
     {
-        var (target, first, last, direction) = (_stops[Index(DetentIndex)], _stops[0], _stops[^1], Direction);
+        var (target, direction) = (_stops[Index(DetentIndex)], Direction);
+        var first = target == _stops[0] ? target : double.NegativeInfinity;
+        var last = target == _stops[^1] ? target : double.PositiveInfinity;
         Animator().Fling(Axis, direction * _releaseVelocity, new Inertia()
         {
             TimeConstant = TimeConstant,
@@ -593,6 +653,10 @@ public class Sheet : Control, IGestureMember, IHideExit
         _panel.Child = null;
         _held = Flyout ?? (_defaultFlyout ??= new Flyout());
         _held.Content = Content;
+        _popupCloses = _closing = false;
+        // Ahead of the flyout's own handler, which raises the flyout's Closing.
+        PopupClosing(_held.Popup) = HandlePopupClosing + PopupClosing(_held.Popup);
+        _held.Closing += HandleFlyoutClosing;
         _held.Closed += HandleFlyoutClosed;
         // Avalonia leaves a flyout open at a hidden target, so a hidden anchor falls back to the edge here.
         _heldAt = Anchor!;
@@ -603,6 +667,8 @@ public class Sheet : Control, IGestureMember, IHideExit
     private Flyout ReleaseFlyout()
     {
         var held = _held!;
+        PopupClosing(held.Popup) -= HandlePopupClosing;
+        held.Closing -= HandleFlyoutClosing;
         held.Closed -= HandleFlyoutClosed;
         Animate.RemoveVisibilityHandler(_heldAt!, HandleAnchorVisibility);
         _heldAt = null;
@@ -612,6 +678,30 @@ public class Sheet : Control, IGestureMember, IHideExit
         _panel.Child = Content;
         return held;
     }
+
+    private void HandlePopupClosing(object? sender, CancelEventArgs e) => _popupCloses = true;
+
+    private void HandleFlyoutClosing(object? sender, CancelEventArgs e)
+    {
+        var (popup, asks) = (_held!.Popup, _popupCloses && !_closing);
+        _popupCloses = false;
+        if (e.Cancel) return;
+        // A leaving anchor or a destroyed popup is no dismissal; a leaving anchor still reads as attached, so its parents tell.
+        asks = asks && popup.Child!.IsAttachedToVisualTree() && _heldAt.FindAncestorOfType<TopLevel>(includeSelf: true) is not null;
+        // Escape clears the popup's IsOpen to close it; light dismiss does not.
+        if (asks && !Allows(popup.IsOpen ? DismissReason.Scrim : DismissReason.Escape))
+        {
+            e.Cancel = true;
+            // Left false under the canceled close, the next dismissal would find nothing to close.
+            popup.SetCurrentValue(Popup.IsOpenProperty, true);
+            return;
+        }
+        _closing = true;
+        Animate.Refuse(Content, null);
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "Closing")]
+    private static extern ref EventHandler<CancelEventArgs>? PopupClosing(Popup popup);
 
     private void HandleFlyoutClosed(object? sender, EventArgs e)
     {

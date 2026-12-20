@@ -43,9 +43,12 @@ public sealed class SurfaceTests : TempoTestBase
 
         vm.RequestClearCommand.Execute(null);
         TestFrames.Tick(40);
-        Assert.False(settings.IsOpen);
-        Assert.DoesNotContain("open", Find<Button>(window, "NavSettings").Classes);
         Assert.True(Find<Modal>(window, "ConfirmModal").IsOpen);
+        Assert.True(settings.IsOpen);
+        vm.CancelConfirmCommand.Execute(null);
+        TestFrames.Tick(40);
+        Assert.True(vm.IsSettingsOpen);
+        Assert.All(rows, row => Assert.True(row.IsEffectivelyVisible));
 
         window.Close();
         await vm.FlushAsync();

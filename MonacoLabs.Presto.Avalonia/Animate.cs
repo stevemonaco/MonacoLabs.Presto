@@ -159,7 +159,14 @@ public static class Animate
     private static readonly AttachedProperty<Trigger?> CueTriggerProperty =
         AvaloniaProperty.RegisterAttached<Visual, Trigger?>("CueTrigger", typeof(Animate));
 
-    private static readonly AttachedProperty<Trigger?>[] s_triggers = [AttachmentProperty, TappedTriggerProperty, ChangedTriggerProperty, CueTriggerProperty];
+    private static readonly AttachedProperty<AnimationBuilder?> RefusalProperty =
+        AvaloniaProperty.RegisterAttached<Visual, AnimationBuilder?>("Refusal", typeof(Animate));
+
+    private static readonly AttachedProperty<Trigger?> RefusalTriggerProperty =
+        AvaloniaProperty.RegisterAttached<Visual, Trigger?>("RefusalTrigger", typeof(Animate));
+
+    private static readonly AttachedProperty<Trigger?>[] s_triggers =
+        [AttachmentProperty, TappedTriggerProperty, ChangedTriggerProperty, CueTriggerProperty, RefusalTriggerProperty];
 
     static Animate()
     {
@@ -167,6 +174,7 @@ public static class Animate
         OnTappedProperty.Changed.AddClassHandler<Visual>(HandleTriggerChanged);
         OnChangedProperty.Changed.AddClassHandler<Visual>(HandleTriggerChanged);
         OnCueProperty.Changed.AddClassHandler<Visual>(HandleTriggerChanged);
+        RefusalProperty.Changed.AddClassHandler<Visual>(HandleTriggerChanged);
         WatchProperty.Changed.AddClassHandler<Visual>(HandleWatchChanged);
         DoOnChangedProperty.Changed.AddClassHandler<Visual>(HandleDoOnChangedChanged);
         CueProperty.Changed.AddClassHandler<Visual>(HandleCueChanged);
@@ -329,6 +337,14 @@ public static class Animate
         arms.Arm();
     }
 
+    /// <summary>Plays <paramref name="refusal"/> on an overlay's content as a one-shot trigger does; null reverts the one playing.</summary>
+    internal static void Refuse(Visual? content, AnimationBuilder? refusal)
+    {
+        if (content is null) return;
+        content.SetValue(RefusalProperty, refusal);
+        content.GetValue(RefusalTriggerProperty)?.Play();
+    }
+
     private static void HandleTriggerChanged(Visual visual, AvaloniaPropertyChangedEventArgs e)
     {
         if (Design.IsDesignMode) return;
@@ -336,7 +352,8 @@ public static class Animate
             throw new InvalidOperationException($"Animate.OnTapped listens for Tapped, which a {visual.GetType().Name} does not raise; set it on an InputElement.");
         var holder = e.Property == OnTappedProperty ? TappedTriggerProperty
             : e.Property == OnChangedProperty ? ChangedTriggerProperty
-            : CueTriggerProperty;
+            : e.Property == OnCueProperty ? CueTriggerProperty
+            : RefusalTriggerProperty;
         var trigger = visual.GetValue(holder);
         if (e.NewValue is null)
         {

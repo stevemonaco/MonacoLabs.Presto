@@ -190,33 +190,6 @@ public sealed class SheetTests : CompositorTestBase
         Assert.Equal(draggableMoves ? 100 : 200, sheet.Position.Value, 1);
     }
 
-    [AvaloniaTheory]
-    [InlineData("escape")]
-    [InlineData("back")]
-    [InlineData("scrim")]
-    public void EscapeBackOrAScrimTapClosesIt(string how)
-    {
-        var (window, sheet) = Opened();
-
-        switch (how)
-        {
-            case "escape":
-                window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = window });
-                break;
-            case "back":
-                window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
-                break;
-            default:
-                Press(window, new Point(100, 40));
-                break;
-        }
-        Frames.Advance(3000, 20);
-
-        Assert.False(sheet.IsOpen);
-        Assert.Equal(0, sheet.Position.Value, 1);
-        Assert.False(sheet.Content!.IsEffectivelyVisible);
-    }
-
     [AvaloniaFact]
     public void AnOpenSheetGetsBackAndEscapeBeforeAnEarlierTopLevelHandler()
     {
@@ -829,6 +802,253 @@ public sealed class SheetTests : CompositorTestBase
         Assert.InRange(rows[1].Opacity, .1, .7);
         RunUntil(() => !Panel(sheet).IsVisible);
         AssertClosedAtRest(sheet, rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(DismissReason.Escape)]
+    [InlineData(DismissReason.Back)]
+    [InlineData(DismissReason.Scrim)]
+    [InlineData(DismissReason.Drag)]
+    public void AnAllowedRequestRaisesDismissingWithItsReasonThenCloses(DismissReason reason)
+    {
+        var (window, sheet) = Opened();
+        var heard = new List<(DismissReason, bool)>();
+        sheet.Dismissing += (_, e) => heard.Add((e.Reason, sheet.IsOpen));
+
+        Assert.True(Ask(window, reason));
+
+        Assert.False(sheet.IsOpen);
+        Assert.Equal([(reason, true)], heard);
+        Frames.Advance(3000, 20);
+        Assert.Equal(0, sheet.Position.Value, 1);
+        Assert.False(sheet.Content!.IsEffectivelyVisible);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(DismissReason.Escape, true)]
+    [InlineData(DismissReason.Escape, false)]
+    [InlineData(DismissReason.Back, true)]
+    [InlineData(DismissReason.Back, false)]
+    [InlineData(DismissReason.Scrim, true)]
+    [InlineData(DismissReason.Scrim, false)]
+    [InlineData(DismissReason.Drag, true)]
+    [InlineData(DismissReason.Drag, false)]
+    public void ARefusedRequestLeavesItOpenWithTheInputHandled(DismissReason reason, bool canDismiss)
+    {
+        var (window, sheet) = Opened();
+        sheet.CanDismiss = canDismiss;
+        var raised = 0;
+        sheet.Dismissing += (_, e) =>
+        {
+            raised++;
+            e.Cancel = true;
+        };
+
+        Assert.True(Ask(window, reason));
+        Run(1);
+
+        Assert.True(sheet.IsOpen);
+        Assert.Equal(canDismiss ? 1 : 0, raised);
+        Assert.Empty(PlayingOn(sheet.Content!));
+        Frames.Advance(3000, 20);
+        Assert.Equal((1, 100d), (sheet.DetentIndex, Math.Round(sheet.Position.Value, 1)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("0,0.5,1", 2, false)]
+    [InlineData("0,0.5,1", 2, true)]
+    [InlineData("0,0.5,1", 1, false)]
+    [InlineData("0,0.5,1", 1, true)]
+    [InlineData("0.2,0.5", 1, false)]
+    [InlineData("0.2,0.5", 1, true)]
+    public void ARefusedFlingGoesStraightToTheNearestOpenDetent(string detents, int from, bool reduced)
+    {
+        var (window, sheet) = Opened();
+        sheet.Detents = SheetDetents.Parse(detents);
+        sheet.DetentIndex = from;
+        Tick();
+        Frames.Advance(3000, 20);
+        sheet.CanDismiss = false;
+        Presto.Defaults.ReducedMotion = reduced;
+
+        new Touch(window).Drag(Frames, new Point(100, 200 - sheet.Position.Value), new Vector(0, 60), steps: 2, hold: false);
+
+        Assert.Equal((1, true), (sheet.DetentIndex, sheet.IsOpen));
+        if (reduced) Assert.Equal(100, sheet.Position.Value, 1);
+        var at = sheet.Position.Value;
+        for (var i = 0; i < 150; i++)
+        {
+            Frames.Advance(20);
+            Assert.InRange(sheet.Position.Value, Math.Min(at, 100) - .1, Math.Max(at, 100) + .1);
+        }
+        Assert.Equal(100, sheet.Position.Value, 1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARefusedDragHeldPastThePeekStillSettlesOpen(bool reduced)
+    {
+        var (window, sheet) = Opened();
+        sheet.Detents = SheetDetents.Parse("0.2,0.5");
+        Tick();
+        sheet.CanDismiss = false;
+        Presto.Defaults.ReducedMotion = reduced;
+
+        new Touch(window).Drag(Frames, new Point(100, 110), new Vector(0, 80));
+        if (!reduced) Assert.InRange(sheet.Position.Value, 1, 39);
+        Frames.Advance(3000, 20);
+
+        Assert.Equal((1, true), (sheet.DetentIndex, sheet.IsOpen));
+        Assert.Equal(100, sheet.Position.Value, 1);
+    }
+
+    [AvaloniaFact]
+    public void ADragBetweenOpenDetentsAsksNothing()
+    {
+        var (window, sheet) = Opened();
+        sheet.DetentIndex = 2;
+        Frames.Advance(3000, 20);
+        sheet.CanDismiss = false;
+        var asked = CountAsks(sheet);
+
+        new Touch(window).Drag(Frames, new Point(100, 60), new Vector(0, 80));
+        Frames.Advance(3000, 20);
+
+        Assert.Equal((1, 0), (sheet.DetentIndex, asked()));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("swipe", true)]
+    [InlineData("swipe", false)]
+    [InlineData("grab", true)]
+    [InlineData("grab", false)]
+    public void ADragThatStartsFromAClosedOrClosingSheetAsksNothing(string from, bool canDismiss)
+    {
+        var (window, sheet) = Opened();
+        sheet.EdgeSwipe = 20;
+        sheet.CanDismiss = canDismiss;
+        var asked = CountAsks(sheet);
+        sheet.IsOpen = false;
+        if (from == "swipe") Frames.Advance(3000, 20);
+        else Run(6);
+        var at = sheet.Position.Value;
+
+        new Touch(window).Drag(Frames, new Point(100, 195), new Vector(0, from == "swipe" ? -30 : 30));
+        Assert.NotEqual(at, sheet.Position.Value);
+        Frames.Advance(3000, 20);
+
+        Assert.Equal((0, false, 0), (sheet.DetentIndex, sheet.IsOpen, asked()));
+        Assert.Equal(0, sheet.Position.Value, 1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ClosingInCodeIgnoresTheRefusal(bool throughIsOpen)
+    {
+        var (_, sheet) = Opened();
+        sheet.CanDismiss = false;
+        var asked = CountAsks(sheet);
+
+        if (throughIsOpen) sheet.IsOpen = false;
+        else sheet.DetentIndex = 0;
+        Frames.Advance(3000, 20);
+
+        Assert.Equal((false, 0), (sheet.IsOpen, asked()));
+        Assert.Equal(0, sheet.Position.Value, 1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(DismissReason.Escape)]
+    [InlineData(DismissReason.Drag)]
+    public void ADismissingHandlerThatClosesItPlaysNoRefusal(DismissReason reason)
+    {
+        var (window, sheet) = Opened();
+        sheet.Refusal = Recipes.Shake();
+        sheet.Dismissing += (_, e) =>
+        {
+            sheet.IsOpen = false;
+            e.Cancel = true;
+        };
+
+        Ask(window, reason);
+        Assert.Empty(PlayingOn(sheet.Content!));
+        Frames.Advance(3000, 20);
+
+        Assert.False(sheet.IsOpen);
+        Assert.Equal(0, sheet.Position.Value, 1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(DismissReason.Escape, false)]
+    [InlineData(DismissReason.Escape, true)]
+    [InlineData(DismissReason.Scrim, false)]
+    [InlineData(DismissReason.Scrim, true)]
+    [InlineData(DismissReason.Drag, false)]
+    [InlineData(DismissReason.Drag, true)]
+    public void RefusalPlaysOnTheContentRestartsOnTheNextRefusalAndReverts(DismissReason reason, bool reduced)
+    {
+        var (window, sheet) = Opened();
+        var content = sheet.Content!;
+        sheet.CanDismiss = false;
+        sheet.Refusal = Presto.Build().X(100).Duration(160).Ease("linear").WhenReduced(b => b.Opacity(0).Duration(160).Ease("linear"));
+        Presto.Defaults.ReducedMotion = reduced;
+        double Progress() => reduced ? 1 - content.Opacity : X(content) / 100;
+
+        Ask(window, reason);
+        Run(6);
+        Assert.InRange(Progress(), .4, .8);
+        Assert.Equal(reduced, X(content) == 0);
+
+        Ask(window, DismissReason.Back);
+        Run(2);
+        Assert.InRange(Progress(), .05, .3);
+
+        Run(12);
+        AssertNothingLeft(content);
+        Assert.Equal((1d, true), (content.Opacity, sheet.IsOpen));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("isOpen")]
+    [InlineData("detent")]
+    [InlineData("detach")]
+    public void RefusalEndsAtRestWhenTheSheetClosesOrDetachesWhileItPlays(string how)
+    {
+        var (window, sheet) = Opened();
+        var content = sheet.Content!;
+        sheet.CanDismiss = false;
+        sheet.Refusal = Presto.Build().X(100).Duration(160).Ease("linear");
+        Ask(window, DismissReason.Escape);
+        Run(4);
+        Assert.InRange(X(content), 10, 60);
+
+        if (how == "isOpen") sheet.IsOpen = false;
+        else if (how == "detent") sheet.DetentIndex = 0;
+        else ((Panel)window.Content!).Children.Remove(sheet);
+
+        Assert.Empty(PlayingOn(content));
+        Assert.Equal(0, X(content));
+    }
+
+    /// <summary>Asks the open sheet in <paramref name="window"/> to dismiss, returning whether the input reached the window handled.</summary>
+    private bool Ask(Window window, DismissReason reason)
+    {
+        if (reason != DismissReason.Drag) return Ask(window, reason, new Point(100, 40));
+        var handled = false;
+        window.AddHandler(InputElement.PointerReleasedEvent, (_, e) => handled = e.Handled, handledEventsToo: true);
+        new Touch(window).Drag(Frames, new Point(100, 110), new Vector(0, 70));
+        return handled;
+    }
+
+    /// <summary>Counts what <paramref name="sheet"/> is asked from here on: each <see cref="Sheet.Dismissing"/> and each refusal.</summary>
+    private static Func<int> CountAsks(Sheet sheet)
+    {
+        var asked = 0;
+        sheet.Dismissing += (_, _) => asked++;
+        sheet.Refusal = Presto.Build().Opacity(.5).Duration(100).OnBegin(_ => asked++);
+        return () => asked;
     }
 
     private void AssertClosedAtRest(Sheet sheet, Border[] rows)

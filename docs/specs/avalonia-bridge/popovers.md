@@ -7,6 +7,7 @@ namespaces:
 sources:
   - MonacoLabs.Presto.Avalonia/Popover.cs
   - MonacoLabs.Presto.Avalonia/PopoverRun.cs
+  - MonacoLabs.Presto.Avalonia/OpenPopups.cs
   - MonacoLabs.Presto.Avalonia/Targets/AnimatedValue.cs
 types:
   - Popover
@@ -122,6 +123,13 @@ depends:
 - **BRIDGE-POPOVER-039** — When a popup opens and `Presence.EnterOnShow` is true on its presenter or the root of its content, `Popover` shall replay `Enter ?? Arrive` of everything the presenter shows, that root included, as one batch in visual-tree order before the first frame (BRIDGE-PRESENCE-045), each element playing once, on every open; a close reopened midway shall replay none.
   - Tests: `PopoverContentExitTests.EnterOnShowReplaysTheContentsEntrancesOnEveryOpen`, `PopoverContentExitTests.ReopenedMidCloseEveryExitPlaysBackTogether`
 
+### Open popups
+
+- **BRIDGE-POPOVER-040** — `Popover`'s class handlers shall record every flyout, context menu and other popup from its open to its close, with or without builders, so those open on a top level can be found, without keeping one alive.
+  - Tests: `PopoverFlyoutTests.AnOpenPopupIsRecordedOnceUntilItClosesOrIsDropped`, `ModalTests.OpeningItLeavesStickyPopupsToolTipsAndOtherWindowsAlone`
+- **BRIDGE-POPOVER-041** — When a `Modal` closes a popup (BRIDGE-MODAL-045), it shall close as its own close does, playing `Close` and the content's exits, and shall open again from the control or binding that drives its `IsOpen`.
+  - Tests: `ModalTests.OpeningItClosesALightDismissPopupThatCanOpenAgain`
+
 ### The thread of a ghost
 
 - **BRIDGE-POPOVER-033** — The ghost a tooltip or a popup closed past its hold leaves shall play `Close` on the UI thread, whatever `PrestoAvalonia.Thread` its presenter inherits.
@@ -161,11 +169,13 @@ depends:
 - `ExitOnHide` and `Close` are read as the close starts, but a `Popup` takes its hold as it opens, so one set while it is open comes into effect at the next open.
 - A templated root (`Flyout.ContentTemplate`) is built as the flyout opens, before its first layout pass, to read the two properties from it.
 - A menu's presenter has no single content root, so its properties are set on the `ContextMenu`, or on a `MenuFlyoutPresenter` through a style.
+- Recording starts with `PrestoAvalonia.EnsureInitialized` or the first use of `Popover` or `Presence`, so a popup opened before either, in an app that never calls `UsePresto()`, is not recorded.
 - The polling timer is internal and replaceable for tests (`PopoverRun.StartPolling`).
 
 ## Threading and lifetime
 
 - UI thread only. The run lives in a private attached property on the owner and is released when the popup closes; it unsubscribes every event it took. The dispatcher poll stops with the run.
+- The record of open popups is one static list of weak references, read by top level when a `Modal` opens. An entry goes when its popup closes; one whose popup was collected while open goes at the next open or close of any popup.
 
 ## Reduced motion
 
@@ -173,7 +183,7 @@ depends:
 
 ## Allocation
 
-- Not on the tick path. Each open allocates its run, params and animation; the 30 ms poll reads one base value.
+- Not on the tick path. Each open of any popup allocates its entry in the record. Each open allocates its run, params and animation; the 30 ms poll reads one base value.
 
 ## Provenance
 
@@ -193,6 +203,8 @@ depends:
 - **`Close` and the content's exits are one `HideBatch`.** A `Close` alone plays through it too. Reason: reopening, repeated closes and the revert then have one path.
 - **Only a `ContextMenu` plays `Close` back when reopened mid-close.** On a flyout, `ShowAt` on the same target or `Hide()` mid-close counts as a repeated close, and `ShowAt` on another target ends the run and replays `Open`. Reason: `ShowAt` returns early while the flyout is open, and only `ContextMenu` raises `Opening` again.
 - **A plain `Popup`'s child is its presenter, builders included.** Builders set only on the child start a run, held open as on the `Popup`; a `FlyoutPresenter`, `MenuFlyoutPresenter` or `ContextMenu` child belongs to its flyout or menu, which plays them. Reason: the presenter fallback promised it, while a run started only from the `Popup`, so builders on a plain popup's child did nothing; the presenter types tell another owner's popup apart without tracking which popups flyouts and menus create.
+- **Presto records the open popups itself.** The class handlers that play the builders also record each owner, and the top level is looked up when the record is read. Reason: a `Modal` closes a popup through its owner, a flyout through `Hide()` and a context menu through `Close()`, while Avalonia's `TopLevel.OpenedPopups` lists only the `Popup` inside each, which does not lead back to its flyout; a popup can also turn `IsOpen` true before it has a top level.
+- **A held popup closed by Presto clears the value it wrote.** `IsOpen` is written false under the hold, so `Close` plays, and cleared one dispatcher job after the popup has closed. Reason: a local value left there shadows a template binding, so a `ComboBox` would never open its drop-down again, and clearing it before the binding has written the close back reopens the popup. Rejected: writing `IsOpen` false on a popup with no hold, which shadows the binding too; `Popup.Close()` keeps it.
 - **Presenter `Opacity` transitions are lifted while open.** Reason: the Fluent `ToolTip`'s own opacity transition would fight the builder.
 - **Reduced popups close at once.** Read at close, with no `Close` and no ghost; `Open` plays the builder's reduced form, and a `Close` that completes on its first frame closes at once. Reason: not recorded beyond the reduced-motion rule (BRIDGE-REDUCED).
 - **Shown again mid-exit plays the exit back.** See BRIDGE-PRESENCE.

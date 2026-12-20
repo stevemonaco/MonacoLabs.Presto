@@ -17,7 +17,7 @@ A Showcase page, **Inbox** (`--page inbox`): a mail client with 2,000 seeded mes
 | Opens a message: the avatar and subject fly into the reader and the rest arrives around them | `Connected.AnchorAround` (BRIDGE-CONNECTED-030) |
 | Selects several and archives them: the list empties outward from the row that was clicked | `StaggerFrom.Target` (CORE-STAGGER-024) |
 | Opens the folder menu and picks: the items leave before the menu does | `Presence.ExitOnHide` (BRIDGE-POPOVER) |
-| Presses Escape on a half-written reply: the card shakes and stays | `overlay-dismissal.md` |
+| Presses Escape on a half-written reply: the card shakes and stays | `CanDismiss` and `Refusal` (BRIDGE-MODAL, BRIDGE-SHEET) |
 | Turns on "Busy UI thread": the list keeps arriving, leaving and reacting | exits and `Motion` states on the render thread (BRIDGE-PRESENCE-EXIT-050, BRIDGE-MOTION-071) |
 
 Undo through a toast restores an archived message to its place. Wide windows show the list beside the reader; compact ones push the reader as a page.

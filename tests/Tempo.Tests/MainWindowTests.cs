@@ -129,13 +129,13 @@ public sealed class MainWindowTests : TempoTestBase
         Assert.Equal("24:57", ClockText(window));
 
         OpenConfirm(vm, vm.RequestClearCommand);
-        HoldToConfirm(window);
+        Hold(window);
         TestFrames.Tick(120);
         Assert.Equal((0, 0, 0), (vm.Tasks.Count, vm.DoneTasks.Count, vm.Sessions.Count));
         Assert.Equal("25:00", ClockText(window));
 
         OpenConfirm(vm, vm.RequestRestoreCommand);
-        HoldToConfirm(window);
+        Hold(window);
         TestFrames.Tick(60);
         Assert.Equal((12, 4), (vm.Tasks.Count, vm.DoneTasks.Count));
         Assert.NotEmpty(vm.Sessions);

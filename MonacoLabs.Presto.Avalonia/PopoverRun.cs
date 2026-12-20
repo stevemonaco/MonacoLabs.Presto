@@ -33,6 +33,7 @@ internal sealed class PopoverRun : IHideExit
     // Close and the content's exits, from the canceled close to the popup's close or until they have played back.
     private HideBatch? _batch;
     private bool _releasing;
+    private bool _overwritten;
 
     /// <summary>
     /// Starts reading a held popup's base <c>IsOpen</c>, which no notification reports, and returns how to stop. A
@@ -91,6 +92,24 @@ internal sealed class PopoverRun : IHideExit
         _stopPolling?.Invoke();
         _hold?.Dispose();
         if (bypassed) _popup.ClearValue(Popup.IsOpenProperty);
+        // Posted, since a template binding has yet to write the close back and would reopen the popup.
+        if (_overwritten) Dispatcher.UIThread.Post(() =>
+        {
+            if (!_popup.IsOpen) _popup.ClearValue(Popup.IsOpenProperty);
+        });
+    }
+
+    /// <summary>Closes a <see cref="Popup"/> owner, taking back the value written under its hold once closed, as that would shadow a template binding.</summary>
+    public void Close()
+    {
+        if (_hold is null)
+        {
+            _popup.Close();
+            return;
+        }
+        _overwritten = true;
+        _popup.IsOpen = false;
+        Poll();
     }
 
     private void HandleClosing(object? sender, CancelEventArgs e)

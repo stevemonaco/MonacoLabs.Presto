@@ -148,7 +148,8 @@
                     </ScrollViewer>
 
                     <!-- snippet: AdaptiveSheetDetails -->
-                    <presto:Sheet x:Name="DetailsSheet" Grid.RowSpan="2">
+                    <presto:Sheet x:Name="DetailsSheet" Grid.RowSpan="2"
+                                  CanDismiss="{Binding !#UnsavedChanges.IsChecked}" Refusal="{presto:Shake}">
                         <Border Classes="sheet">
                             <DockPanel x:Name="Details" x:DataType="showcase:Datasets+Place">
                                 <Border Classes="grab" DockPanel.Dock="Top" />
@@ -156,6 +157,7 @@
                                     <TextBlock Classes="eyebrow showcase" Text="{Binding Country}" />
                                     <TextBlock Text="{Binding City}" FontSize="22" FontWeight="SemiBold" Foreground="{x:Static showcase:Palette.Ink}" />
                                     <TextBlock Text="{Binding Blurb}" TextWrapping="Wrap" Foreground="{x:Static showcase:Palette.InkDim}" />
+                                    <ToggleSwitch x:Name="UnsavedChanges" Content="Unsaved changes" Margin="0,10,0,0" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>

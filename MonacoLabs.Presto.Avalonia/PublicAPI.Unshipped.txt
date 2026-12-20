@@ -5,6 +5,23 @@ MonacoLabs.Presto.ConnectedRole
 MonacoLabs.Presto.ConnectedRole.Both = 0 -> MonacoLabs.Presto.ConnectedRole
 MonacoLabs.Presto.ConnectedRole.Destination = 2 -> MonacoLabs.Presto.ConnectedRole
 MonacoLabs.Presto.ConnectedRole.Source = 1 -> MonacoLabs.Presto.ConnectedRole
+MonacoLabs.Presto.Controls.DismissingEventArgs
+MonacoLabs.Presto.Controls.DismissingEventArgs.Reason.get -> MonacoLabs.Presto.Controls.DismissReason
+MonacoLabs.Presto.Controls.DismissReason
+MonacoLabs.Presto.Controls.DismissReason.Back = 1 -> MonacoLabs.Presto.Controls.DismissReason
+MonacoLabs.Presto.Controls.DismissReason.Drag = 3 -> MonacoLabs.Presto.Controls.DismissReason
+MonacoLabs.Presto.Controls.DismissReason.Escape = 0 -> MonacoLabs.Presto.Controls.DismissReason
+MonacoLabs.Presto.Controls.DismissReason.Scrim = 2 -> MonacoLabs.Presto.Controls.DismissReason
+MonacoLabs.Presto.Controls.Modal.CanDismiss.get -> bool
+MonacoLabs.Presto.Controls.Modal.CanDismiss.set -> void
+MonacoLabs.Presto.Controls.Modal.Dismissing -> System.EventHandler<MonacoLabs.Presto.Controls.DismissingEventArgs!>?
+MonacoLabs.Presto.Controls.Modal.Refusal.get -> MonacoLabs.Presto.AnimationBuilder?
+MonacoLabs.Presto.Controls.Modal.Refusal.set -> void
+MonacoLabs.Presto.Controls.Sheet.CanDismiss.get -> bool
+MonacoLabs.Presto.Controls.Sheet.CanDismiss.set -> void
+MonacoLabs.Presto.Controls.Sheet.Dismissing -> System.EventHandler<MonacoLabs.Presto.Controls.DismissingEventArgs!>?
+MonacoLabs.Presto.Controls.Sheet.Refusal.get -> MonacoLabs.Presto.AnimationBuilder?
+MonacoLabs.Presto.Controls.Sheet.Refusal.set -> void
 MonacoLabs.Presto.Controls.Shine
 MonacoLabs.Presto.Controls.Shine.Angle.get -> double
 MonacoLabs.Presto.Controls.Shine.Angle.set -> void
@@ -139,6 +156,10 @@ static MonacoLabs.Presto.Tilt.SetOver(Avalonia.Controls.Control! control, Avalon
 static readonly MonacoLabs.Presto.Connected.AnchorAroundProperty -> Avalonia.AttachedProperty<string?>!
 static readonly MonacoLabs.Presto.Connected.MotionOutProperty -> Avalonia.AttachedProperty<MonacoLabs.Presto.AnimationBuilder?>!
 static readonly MonacoLabs.Presto.Connected.RoleProperty -> Avalonia.AttachedProperty<MonacoLabs.Presto.ConnectedRole>!
+static readonly MonacoLabs.Presto.Controls.Modal.CanDismissProperty -> Avalonia.StyledProperty<bool>!
+static readonly MonacoLabs.Presto.Controls.Modal.RefusalProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.AnimationBuilder?>!
+static readonly MonacoLabs.Presto.Controls.Sheet.CanDismissProperty -> Avalonia.StyledProperty<bool>!
+static readonly MonacoLabs.Presto.Controls.Sheet.RefusalProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.AnimationBuilder?>!
 static readonly MonacoLabs.Presto.Controls.Shine.AngleProperty -> Avalonia.StyledProperty<double>!
 static readonly MonacoLabs.Presto.Controls.Shine.BandProperty -> Avalonia.StyledProperty<double>!
 static readonly MonacoLabs.Presto.Controls.Shine.CornerRadiusProperty -> Avalonia.StyledProperty<Avalonia.CornerRadius>!

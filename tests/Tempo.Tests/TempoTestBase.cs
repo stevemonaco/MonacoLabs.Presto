@@ -131,11 +131,11 @@ public abstract class TempoTestBase : IDisposable
         TestFrames.Tick(40);
     }
 
-    protected static void HoldToConfirm(Window window)
+    protected static void Hold(Window window, int frames = 45)
     {
         var ring = Find<ProgressRing>(window, "Hold");
         ring.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Space });
-        TestFrames.Tick(45);
+        TestFrames.Tick(frames);
         ring.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.Space });
     }
 

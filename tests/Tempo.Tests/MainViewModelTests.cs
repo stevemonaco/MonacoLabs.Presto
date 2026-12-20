@@ -408,17 +408,15 @@ public sealed class MainViewModelTests : TempoTestBase
     [Theory]
     [InlineData(DataAction.Clear)]
     [InlineData(DataAction.Restore)]
-    public async Task ARestoreOrClearRequestClosesSettingsAndOpensTheConfirmAfterAskingTheViewToMakeWay(DataAction action)
+    public async Task ARestoreOrClearRequestOpensTheConfirmUnpressedAndLeavesSettingsToTheView(DataAction action)
     {
         var vm = await LoadAsync();
         vm.OpenSettingsCommand.Execute(null);
-        Assert.True(vm.IsSettingsOpen);
-        bool? openWhenRequested = null;
-        vm.ConfirmRequested += (_, _) => openWhenRequested = vm.IsConfirmOpen;
+        vm.IsConfirmPressed = true;
 
         (action == DataAction.Clear ? vm.RequestClearCommand : vm.RequestRestoreCommand).Execute(null);
 
-        Assert.Equal((action, false, true, false), (vm.ConfirmAction, openWhenRequested, vm.IsConfirmOpen, vm.IsSettingsOpen));
+        Assert.Equal((action, true, false, true), (vm.ConfirmAction, vm.IsConfirmOpen, vm.IsConfirmPressed, vm.IsSettingsOpen));
     }
 
     /// <summary>A and C are Code, B has no tag, D is Admin.</summary>
