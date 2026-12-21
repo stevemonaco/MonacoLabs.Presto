@@ -6,6 +6,10 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ## [Unreleased]
 
+## [0.5.0-preview.1] - 2026-12-20
+
+Character effects on long text with `AnimatedText`, layered depth with `Parallax`, `Shine` and `DigitRoll`, the `Animate` triggers, `Presence` and `Motion` states on the render thread through `PrestoAvalonia.Thread`, staggers from an element or a point, and particle and morph effects that play inside a timeline.
+
 ### Added
 
 - `AnimatedText` (`MonacoLabs.Presto.Controls`), a text control for character effects on long text. It draws as a `TextBlock` does, but each glyph is a composition visual, so animating 1,800 characters takes the UI thread about a tenth of the time it does on split text. `AddEffect` runs effects over its glyphs again when the text or its width changes, and `GlyphAt` finds the glyph under a point.
