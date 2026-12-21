@@ -1,4 +1,1 @@
 #nullable enable
-static MonacoLabs.Presto.StaggerFrom.Parse(string! text) -> MonacoLabs.Presto.StaggerFrom
-static MonacoLabs.Presto.StaggerFrom.Point(double x, double y) -> MonacoLabs.Presto.StaggerFrom
-static MonacoLabs.Presto.StaggerFrom.Target(object! target) -> MonacoLabs.Presto.StaggerFrom

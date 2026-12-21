@@ -1,13 +1,8 @@
 name: CI
 
 on:
-  # main and PRs only, so a PR branch is not built twice per push; release.yml runs CI itself for a v* tag.
-  push:
-    branches: [main]
-    # Markdown changes skip CI, except the specs, which SpecTests parse.
-    paths: ['**', '!**.md', 'docs/specs/**', '!.claude/**']
+  # PRs only: the main ruleset requires these checks before merging; release.yml runs CI itself for a v* tag.
   pull_request:
-    paths: ['**', '!**.md', 'docs/specs/**', '!.claude/**']
   workflow_dispatch:
   workflow_call:
 
@@ -20,7 +15,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A paths filter would leave the required checks pending on a docs-only PR; a skipped job counts as passed.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@v5
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+      # Markdown changes skip CI, except the specs, which SpecTests parse.
+      - id: filter
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] ||
+             git diff --name-only HEAD^1 HEAD | awk '!/^\.claude\// && (!/\.md$/ || /^docs\/specs\//)' | grep -q .; then
+            echo code=true >> "$GITHUB_OUTPUT"
+          else
+            echo code=false >> "$GITHUB_OUTPUT"
+          fi
+
   build-test-pack:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -69,6 +86,8 @@ jobs:
             artifacts/packages/*.snupkg
 
   aot:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
