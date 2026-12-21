@@ -13,7 +13,8 @@ interpret Lottie itself.
 dotnet add package MonacoLabs.Presto.Avalonia.Lottie
 ```
 
-Targets **net10.0**; the bridge and core packages come with it.
+Requires **Avalonia 12.2.2** or later and targets **net10.0**; the bridge and core packages come with it. An app that
+references an older Avalonia fails restore with NU1605 (package downgrade) until it updates Avalonia.
 
 ## Quick start
 

@@ -21,13 +21,18 @@ When an item is closed, its line is deleted.
 - [PLATFORM] In Tempo's Browser head (the intro, a session, a tag filter, data kept across a reload, the compact layout and its glyphs were checked in Chrome): Clear all data, which needs a held press; hiding the tab pausing the engine while the countdown keeps time (BRIDGE-INIT); and whether hiding raises the lifetime's deactivation, or only `main.js`'s `visibilitychange` flush saves. Browser automation could not hide the tab: neither a new tab nor minimizing fired `visibilitychange`.
 - [PLATFORM] Have an agent step through every showcase page on the Android head (`adb` taps, screenshots and `logcat`) and on the Browser head, noting each that crashes, draws wrongly, does not fit or ignores touch, then update the guide Platforms table with what is true.
 - [PROJECT] Reserve the `MonacoLabs` package-id prefix on nuget.org (it takes days), if not already requested.
-- [PROJECT] The bridge depends on Avalonia >= 12.2.2, the version it builds against (`Scroll.Smooth` needs its `PlatformDeltaInfo`), so an app on an older version fails restore with NU1605 until it updates Avalonia; decide whether to build against the lowest version the bridge supports, or state the minimum in the package README.
-- [PROJECT] Open each package in NuGet Package Explorer and confirm its README renders with working links.
-- [PROJECT] Give the packages a real icon before the first non-preview release.
 - [BRIDGE-RECIPES] `Recipes.ThemeReveal` has no gallery demo, so a reveal interrupted by a second reveal or by navigating away (full and reduced motion) rests on `PageBloomTests` alone; add a demo and check it by hand on Desktop.
 - [BRIDGE-REDUCED] The core `MotionPreference` enum has no `presto:` XAML prefix (the bridge's `XmlnsDefinition` maps only bridge-assembly namespaces, AVLN2000), so Tempo writes `xmlns:core="using:MonacoLabs.Presto"`; done when core types used from XAML resolve under the `presto:` prefix or the gap is documented in the guide.
 - [BRIDGE-INIT] Check the hidden signal in the Browser head and on iOS: hide the tab or background the app, and confirm `Presto.Engine.Hidden` pauses the engine and showing it again resumes at the same progress (desktop minimize and Android backgrounding are checked); done when each is checked or its gap is recorded in the guide Platforms table.
 - [BRIDGE-SCROLL] In a steady smooth-wheel scroll on the 180 Hz monitor (`--frame-pacing on`), about one frame in 500 moves two to five times as far: its callback runs 4 to 27 ms late, so the pacer steps that many intervals (BRIDGE-INIT pacing). It is as frequent with and without the notch rebase (BRIDGE-SCROLL-013), and about one in five follows a notch, close to the share of all frames that do, so handling the wheel is not what delays it; the delay's cause is not found. Done when it is found, and fixed or recorded in the BRIDGE-SCROLL edge cases.
+
+## Before 1.0
+
+What the previews do without: CI breadth and a package icon.
+
+- [PROJECT] A Linux/macOS CI leg; first pin Inter in the test app builders so the headless text metrics no longer depend on the system default font.
+- [PROJECT] A scheduled workflow that builds the gallery's and Tempo's Browser and Android heads with their workloads (`wasm-tools`, `android` plus a JDK), which `build-test-pack` skips.
+- [PROJECT] Give the packages a real icon before the first non-preview release.
 
 ## Windows check findings
 
@@ -49,8 +54,8 @@ Found while running the checks above by hand on the Win32 Desktop heads and an A
 - [BRIDGE-CONNECTED] `Connected.AnchorAround` also picks parts that are hidden, such as a `TransitioningContentControl`'s spare presenter. A from-only animation that starts on one during the batch then ends at a partial opacity; Tempo's `PageSwap` states its end values to avoid it. Done when a part that is not visible is left out.
 - [BRIDGE-CONNECTED] `Connected.DefaultMotion` and `DefaultAnchorMotion` have no reduced form, so under reduced motion a flight and its entrances play in full (seen on the gallery's Connected XAML page). Done when both have one, long enough that `AnchorAround` still fades its parts (BRIDGE-CONNECTED-033).
 - [BRIDGE-MOTION] `Recipes.Recolor` in a state keeps the element on the UI thread, as its single color step counts as a keyframed brush. Done when a one-step recolor from a solid brush plays on the compositor.
-- [BRIDGE-THREAD] A direct `Draggable.Revert` after another animation of its axes released their shorthands still logs BRIDGE-THREAD-049 beside a layout move, because `Animatable.Revert` renders the live axis animations back to their start (a `Reset` or a scope's revert logs nothing, BRIDGE-DRAGGABLE-107). Done when a direct revert writes nothing to axes already at 0.
 - [BRIDGE-THREAD] A composition key frame evaluated in the very tick it started reads 0, as Avalonia divides 0 by 0 for a key at 0, so a `Scale` hides the control, and drops it from hit testing, for that frame. Seen only under the tests' frozen clock; a coarse clock (Browser) could hit it. Done when checked there, or reported upstream.
+- [BRIDGE-THREAD] A direct `Draggable.Revert` after another animation of its axes released their shorthands still logs BRIDGE-THREAD-049 beside a layout move, because `Animatable.Revert` renders the live axis animations back to their start (a `Reset` or a scope's revert logs nothing, BRIDGE-DRAGGABLE-107). Done when a direct revert writes nothing to axes already at 0.
 - [BRIDGE-*] `ThenOrCancel` for the bridge handles (`ThreadedAnimation`, `LayoutTransition`, `ContentSizeTransition`, `CompositorAnimation`, `ParticleEffect`).
 - [BRIDGE-SCROLL] A `Scroll.Progress` convenience for a scroll progress bar.
 - [BRIDGE-RECIPES] A one-line `Recipes.ArcFlight` to replace the sample's `Showcase/PhotoFlight.cs`.
@@ -79,9 +84,6 @@ Found while running the checks above by hand on the Win32 Desktop heads and an A
 
 - [SAMPLE] Cover the orchestration sample's `Order`, `From` and Presence mode pickers with a sample test.
 - [SAMPLE] Cover the Shapes page's spline (motion path through points) demo with a sample test; only `ShapesTests` covers the API.
-- [PROJECT] A Linux/macOS CI leg; first pin Inter in the test app builders so the headless text metrics no longer depend on the system default font.
-- [PROJECT] A scheduled workflow that builds the gallery's and Tempo's Browser and Android heads with their workloads (`wasm-tools`, `android` plus a JDK), which `build-test-pack` skips.
-- [PROJECT] Run the test suites in parallel via per-test engines (`AsyncLocal` or a per-session `Presto.Engine`); touches every static entry point.
 - [PROJECT] File an Avalonia issue asking for a `TimeProvider` on `CompositionOptions` / `AvaloniaHeadlessPlatformOptions`, so headless tests can drive the compositor clock without reflection.
 - [BRIDGE-LAYOUT] File an Avalonia issue: implicit `Offset` composition animations interpolate under the headless render timer but snap on the Win32 backend (12.1.2).
 - [SAMPLE] Most of Tempo's view-model tests never await `FlushAsync`, so a debounced save can still be writing `tempo.json.tmp` when the test ends; `TempoTestBase.Dispose` retries the temp folder's deletion and then leaves it. Done when those tests flush (or the store can be told to stop) and the retry is removed.

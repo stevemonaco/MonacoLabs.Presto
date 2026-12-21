@@ -45,8 +45,9 @@ dotnet add package MonacoLabs.Presto.Avalonia.Lottie
 dotnet add package MonacoLabs.Presto.Avalonia.DevTools
 ```
 
-The bridge is built against **Avalonia 12.2.2** and every package targets **net10.0**. The core has no package
-dependencies at all; take it alone if you are driving a game loop, a view model or your own renderer.
+The bridge requires **Avalonia 12.2.2** or later (an app on an older Avalonia fails restore with NU1605 until it
+updates) and every package targets **net10.0**. The core has no package dependencies at all; take it alone if you are
+driving a game loop, a view model or your own renderer.
 
 ## Avalonia setup
 
