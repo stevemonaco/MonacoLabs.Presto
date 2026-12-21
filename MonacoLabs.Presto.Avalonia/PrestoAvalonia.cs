@@ -692,8 +692,8 @@ public static class PrestoAvalonia
     /// split makes pieces of), in the coordinates of that character's piece, with the font's nonzero fill rule.
     /// </summary>
     /// <remarks>
-    /// Empty for a character with no outline, such as an emoji or a glyph of another color or bitmap font. The outline is
-    /// unhinted, so it differs slightly from the block's own rendering at small sizes.
+    /// Empty for a character with no outline, such as an emoji or a glyph of another color or bitmap font, and when the
+    /// renderer cannot read outlines. The outline is unhinted, so it differs slightly from the block's own rendering at small sizes.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not the index of one of the block's characters.</exception>
     public static Geometry GlyphOutline(TextBlock block, int index)
@@ -701,8 +701,7 @@ public static class PrestoAvalonia
         EnsureInitialized();
         var text = TextSplitter.Of(block)?.Text ?? block.Text ?? "";
         var grapheme = TextSplitter.CharsOf(text).ElementAtOrDefault(index) ?? throw new ArgumentOutOfRangeException(nameof(index), index, "The block has no character at that index.");
-        using var path = GlyphOutlines.Path(grapheme, block);
-        return GlyphOutlines.Geometry(path);
+        return GlyphOutlines.Geometry(GlyphOutlines.Path(grapheme, block));
     }
 
     /// <summary>

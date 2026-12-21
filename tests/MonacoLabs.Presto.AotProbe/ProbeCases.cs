@@ -7,12 +7,16 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using Avalonia.Media.Imaging;
 using Avalonia.Rendering.Composition;
+using Avalonia.Rendering.SceneGraph;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.DevTools;
 using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Lottie;
+using MonacoLabs.Presto.Rendering;
 using MonacoLabs.Presto.Text;
 
 namespace MonacoLabs.Presto.AotProbe;
@@ -389,6 +393,48 @@ internal static partial class Program
         Render();
 
         Check(Count(window, Colors.Red) == 0 && Count(window, Colors.Blue) > 0, "the snapshot was not retaken after the child redrew");
+    }
+
+    private static void NeutralBlend()
+    {
+        var window = Show(new BlendedSquare(), 100, 100);
+
+        Check(At(window, 10, 10) == Colors.Yellow, $"red added to green drew {At(window, 10, 10)}");
+        Check(At(window, 30, 10) == Colors.Red, $"red after the pop drew {At(window, 30, 10)}");
+    }
+
+    /// <summary>A red bitmap drawn over green twice: added through the neutral backend, then plainly beside it.</summary>
+    private sealed class BlendedSquare : Control, ICustomDrawOperation
+    {
+        private readonly RenderTargetBitmap _red = new(new PixelSize(20, 20));
+
+        public BlendedSquare()
+        {
+            using var context = _red.CreateDrawingContext();
+            context.FillRectangle(Brushes.Red, new Rect(0, 0, 20, 20));
+        }
+
+        Rect ICustomDrawOperation.Bounds => new(0, 0, 40, 20);
+
+        public override void Render(DrawingContext context) => context.Custom(this);
+
+        public void Render(ImmediateDrawingContext context)
+        {
+            context.FillRectangle(new ImmutableSolidColorBrush(Colors.Lime), new Rect(0, 0, 40, 20));
+            var backend = new NeutralRenderBackend(context);
+            backend.PushBlend(Blend.Add);
+            context.DrawBitmap(_red, new Rect(0, 0, 20, 20));
+            backend.Pop();
+            context.DrawBitmap(_red, new Rect(20, 0, 20, 20));
+        }
+
+        public bool HitTest(Point p) => false;
+
+        public bool Equals(ICustomDrawOperation? other) => ReferenceEquals(this, other);
+
+        public void Dispose()
+        {
+        }
     }
 
     private static void GlyphShardsOf()

@@ -995,8 +995,8 @@ The rules that come with the thread:
   `PostToUI(Action)` is the way back. `Then()` and `await` on a scene timer complete on the thread pool, because the
   render thread has no synchronization context.
 - **Drawing is `ImmediateDrawingContext`**: bitmaps, lines, rectangles, ellipses and glyph runs, with immutable brushes
-  and pens. `Brush(color, opacity)` caches them per scene, so drawing from a tween does not allocate a brush per frame. There is no path or geometry drawing — reach for the Skia lease feature if you
-  need one.
+  and pens. `Brush(color, opacity)` caches them per scene, so drawing from a tween does not allocate a brush per frame. There is no path or geometry drawing: Presto's own
+  render seam is internal, so if you need paths, lease the Skia canvas yourself through Avalonia's `ISkiaSharpApiLeaseFeature`.
 - **The scene's `Engine` is its own.** It starts from a copy of `Presto.Defaults`, and after that `Presto.Engine`'s
   speed, fps and pause state do not apply to it.
 

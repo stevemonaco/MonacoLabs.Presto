@@ -1,3 +1,5 @@
+using MonacoLabs.Presto.Rendering;
+
 namespace MonacoLabs.Presto.Controls;
 
 /// <summary>
@@ -22,6 +24,18 @@ internal readonly struct ImageEffect(in ColorMatrix matrix, double ripple, doubl
     public double WipeFeather { get; init; }
 
     public bool IsIdentity => Matrix.IsIdentity && Ripple == 0 && Pixelate <= 1 && Dissolve <= 0 && Wipe >= 1;
+
+    /// <summary>The stages that are not at identity, in the order they apply.</summary>
+    public FilterChain ToFilterChain()
+    {
+        var elements = new List<FilterElement>();
+        if (!Matrix.IsIdentity) elements.Add(new FilterElement.Matrix(Matrix));
+        if (Ripple != 0) elements.Add(new FilterElement.Displace((float)Ripple, RippleScale, Seed, 0));
+        if (Pixelate > 1) elements.Add(new FilterElement.Pixelate((float)Pixelate));
+        if (Dissolve > 0) elements.Add(new FilterElement.Dissolve(Dissolve, DissolveScale, DissolveSoftness, Seed));
+        if (Wipe < 1) elements.Add(new FilterElement.Wipe(Wipe, WipeAngle, WipeFeather));
+        return new FilterChain(elements);
+    }
 
     public bool Equals(in ImageEffect other) =>
         Matrix.AsSpan().SequenceEqual(other.Matrix.AsSpan()) && Ripple == other.Ripple && RippleScale == other.RippleScale

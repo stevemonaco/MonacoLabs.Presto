@@ -1,6 +1,6 @@
 # Additive and screen blending for particles and scenes
 
-Depends on [render-backend-seam](render-backend-seam.md). Pairs with [particle-curves-with-stops](particle-curves-with-stops.md) (color ramps) for fire.
+Builds on the render backend seam ([BRIDGE-BACKENDS](../specs/avalonia-bridge/render-backends.md)). Pairs with [particle-curves-with-stops](particle-curves-with-stops.md) (color ramps) for fire.
 
 ## Why
 

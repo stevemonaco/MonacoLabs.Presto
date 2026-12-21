@@ -381,8 +381,8 @@ public static partial class Recipes
 
     private static Geometry? OutlineOf(TextBlock block, string grapheme)
     {
-        using var path = GlyphOutlines.Path(grapheme, block);
-        return path.IsEmpty ? null : GlyphOutlines.Geometry(path);
+        var outline = GlyphOutlines.Path(grapheme, block);
+        return outline.Length == 0 ? null : GlyphOutlines.Geometry(outline);
     }
 
     // One particle per fill point, as wide as the spacing on screen so the particles tile the letters.

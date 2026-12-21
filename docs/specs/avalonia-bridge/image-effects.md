@@ -12,6 +12,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/Controls/ImageTransition.cs
   - MonacoLabs.Presto.Avalonia/Controls/ImageTransitionKind.cs
   - MonacoLabs.Presto.Avalonia/ColorMatrix.cs
+  - MonacoLabs.Presto.Avalonia/Rendering/Skia/SkiaFilterCompiler.cs
 types:
   - PrestoImageBase
   - FilteredImage
@@ -21,6 +22,7 @@ tests:
   - FilteredImageTests
   - ImageTransitionTests
   - ColorMatrixTests
+  - RenderBackendTests
   - AnimationBuilderBridgeTests
   - BridgeAllocationTests
   - ReferencePagesTests
@@ -28,6 +30,7 @@ tests:
   - SnapshotScalingTests
 upstream: []
 depends:
+  - BRIDGE-BACKENDS
   - BRIDGE-TARGETS
   - BRIDGE-HELPERS
   - BRIDGE-THREAD
@@ -78,7 +81,7 @@ depends:
   - Tests: `FilteredImageTests.DetachingReleasesTheRastersSoAReattachedDrawingIsRasterizedAgain`
 - **BRIDGE-IMAGE-015** — A subclass overriding `Render` shall be able to draw any image region through the protected `DrawImage(context, image, sourceRect)`, which applies the control's own `Stretch`, `StretchDirection`, filters and effects.
   - Tests: `FilteredImageTests.ASubclassDrawsCellsThroughTheFilters`
-- **BRIDGE-IMAGE-016** — When the drawing context offers no Skia API lease, a filtered draw shall draw the bitmap unfiltered and not throw.
+- **BRIDGE-IMAGE-016** — When the backend does not support filter layers (BRIDGE-BACKENDS), a filtered draw shall draw the bitmap unfiltered and not throw.
   - Tests: `FilteredImageTests.WithoutASkiaLeaseAFilteredDrawDrawsTheBitmapUnfilteredAndDoesNotThrow`
 - **BRIDGE-IMAGE-069** — When the control renders into an offscreen `RenderTargetBitmap` or snapshot, it shall dispose the draw operation immediately after the synchronous draw so the retained raster and native filters are released.
   - Tests: `FilteredImageTests.RenderingFilteredImageIntoAnOffscreenBitmapReleasesItsRasterRefCount`
@@ -108,7 +111,7 @@ depends:
 ### Effects
 
 - **BRIDGE-IMAGE-024** — The effects shall apply after the color matrix, in the order Ripple → Pixelate → Dissolve, each stage skipped at its identity value.
-  - Tests: `FilteredImageTests.ColorFiltersApplyToThePixelsADissolveKeeps`, `FilteredImageTests.TheDissolveMaskIsNotPixelated`
+  - Tests: `FilteredImageTests.ColorFiltersApplyToThePixelsADissolveKeeps`, `FilteredImageTests.TheDissolveMaskIsNotPixelated`, `RenderBackendTests.AnImageEffectIsAMatrixRipplePixelateDissolveAndWipeChain`, `RenderBackendTests.AnImageEffectLeavesOutTheStagesAtIdentity`
 - **BRIDGE-IMAGE-025** — `Dissolve` shall hide pixels where seeded fractal noise of feature size `DissolveScale` falls below a threshold that `Dissolve` moves from all kept (0) to all gone (1), with an edge `DissolveSoftness` wide.
   - Tests: `FilteredImageTests.AHalfDissolveKeepsSomePixelsAndClearsOthers`
 - **BRIDGE-IMAGE-026** — When `Dissolve` is 1 or more, the image shall be fully transparent.
@@ -225,7 +228,7 @@ depends:
 
 ## Threading and lifetime
 
-- UI thread only: properties, transitions and `Render` run on the UI thread; the draw operations run on the render thread and own their native Skia filters and paints, disposed with the operation.
+- UI thread only: properties, transitions and `Render` run on the UI thread; a draw operation builds its filter chain on the UI thread, compiles it on the render thread the first time it draws, and owns the compiled chain, disposed with the operation.
 - A transition is an ordinary `Animation` on the control (BRIDGE-HELPERS `Animate`) and follows its lifetime rules; detaching completes it.
 
 ## Reduced motion
@@ -252,9 +255,8 @@ depends:
 - **Default filter amounts skip the matrix math.** Before composing, the control compares the nine filter amounts with their exact defaults (`Brightness`, `Contrast` and `Saturate` 1; `Grayscale`, `Sepia`, `HueRotate`, `Tint`, `Duotone` and `Invert` 0) and takes `ColorMatrix.Identity` when they all match; the three colors do not matter at amount 0. Reason: the effect is read on every render and by `IsFiltering`, and composing costs nine matrices, a `Sin`/`Cos` and eight 4×5 multiplications to arrive at the same bits. Rejected: a dirty flag across all 12 properties (more state for negligible gain over nine comparisons).
 - **The draw interleaves the Skia lease with Avalonia's bitmap draw.** A custom draw operation leases the canvas to push the effect layer, releases it, draws through `ImmediateDrawingContext.DrawBitmap`, then leases again to restore. Reason: Avalonia's own sampling, interpolation mode and opacity apply to the bitmap, and ancestor opacity, clip and transforms still apply. Rejected: copying the bitmap into a cached `SKImage` drawn inside the lease (not needed).
 - **Source rects drawn from a `Bitmap` are converted to its pixels.** Avalonia's `DrawBitmap`, retained and immediate, hands the source rect to Skia as pixels with no DPI conversion, while the control computes it in DIPs, so a raster or snapshot made at 1.25 scaling drew from its top-left 80%. Every source rect drawn from a `Bitmap` (the bitmap and cropped-bitmap branches, plain or filtered, a raster, a snapshot) is scaled by the bitmap's DPI over 96. Rejected: copying into a 96-DPI bitmap as `VisualSnapshot` does, which costs a copy per raster.
-- **Without a Skia lease, draw unfiltered.** Reason: non-Skia backends and headless drawing must still show the image, and nothing should throw.
-- **The bridge references `Avalonia.Skia`.** Reason: it provides the lease feature and SkiaSharp, Skia is the renderer on every head the repo ships, and every head already carries it.
-- **Native filters belong to each draw operation.** Each operation creates and disposes its own Skia color filter and paint, with no per-control cache. Reason: simplest ownership; a cache is to be added only if per-frame native allocation shows up in measurement, and it has not.
+- **Without filter layers, draw unfiltered.** When the backend does not support filter layers, the bitmap is drawn plainly. Reason: non-Skia backends and headless drawing must still show the image, and nothing should throw.
+- **Native filters belong to each draw operation.** Each operation describes its effect as a filter chain (BRIDGE-BACKENDS), compiles it once, on its first draw, and disposes the compiled chain with itself, with no per-control cache. Reason: simplest ownership; the backend is known only once there is a context to draw into, and an operation that never draws has nothing to release. A cache is to be added only if per-frame native allocation shows up in measurement, and it has not. Rejected: compiling in the constructor, which would fix the backend before the context is known; compiling on every draw.
 - **Non-bitmap sources are rasterized per draw and reference-counted.** A raster is keyed on image, source rect, destination size and scaling; rasters drawn in a render are kept, the rest dropped after it, and each draw operation retains its raster so the last holder disposes it. Reason: a transition's two images or a subclass's cells each keep their own raster instead of evicting one another every frame, and `Bitmap`'s ref-counted implementation is internal, so the render thread could otherwise draw a disposed raster. Rejected: one raster at the control's size.
 - **Filters do not animate on the compositor.** `AnimateOnCompositor` naming one throws through the unknown-property path. Reason: filter values live in UI-thread render data.
 - **Effects and transitions are built from Skia built-ins, not shaders.** Dissolve, Pixelate, Ripple and the transitions use Skia's noise, displacement, matrix and blend filters. Reason: no shader code is needed; earlier, pixel transitions were left out because they seemed to need a shader path. Rejected: SkSL runtime effects, until built-ins prove insufficient.

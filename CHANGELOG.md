@@ -6,6 +6,10 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ## [Unreleased]
 
+### Changed
+
+- Image effects, `Distort` and glyph outlines draw through an internal render backend, which keeps Skia in one place. The public API does not change.
+
 ## [0.5.0-preview.1] - 2026-12-20
 
 Character effects on long text with `AnimatedText`, layered depth with `Parallax`, `Shine` and `DigitRoll`, the `Animate` triggers, `Presence` and `Motion` states on the render thread through `PrestoAvalonia.Thread`, staggers from an element or a point, and particle and morph effects that play inside a timeline.

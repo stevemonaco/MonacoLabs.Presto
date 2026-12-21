@@ -389,7 +389,7 @@ public sealed class CodecTests : BridgeTestBase
     }
 
     private static Point[] Points(Geometry geometry) =>
-        [.. MonacoLabs.Presto.Text.GlyphContours.PathOf(geometry)!.Points.Select(p => new Point(p.X, p.Y))];
+        [.. MonacoLabs.Presto.Rendering.RenderBackends.For(geometry).ReadOutline(geometry)!.Select(segment => new Point(segment.Points[^1].X, segment.Points[^1].Y))];
 
     private static LinearGradientBrush Linear(Point start, Point end, params (double Offset, Color Color)[] stops)
     {

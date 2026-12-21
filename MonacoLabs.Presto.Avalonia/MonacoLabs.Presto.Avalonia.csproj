@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.Tests" />
+    <InternalsVisibleTo Include="MonacoLabs.Presto.AotProbe" />
     <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.Lottie" />
     <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.DevTools" />
   </ItemGroup>

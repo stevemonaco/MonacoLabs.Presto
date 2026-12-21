@@ -3,6 +3,7 @@ using Avalonia.Media;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
 using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Rendering.Skia;
 using SkiaSharp;
 
 namespace MonacoLabs.Presto.Lottie;
@@ -51,7 +52,7 @@ internal sealed class LottieDrawOperation : ICustomDrawOperation
     }
 
     internal static SKPaint? LayerPaint(in ImageEffect effect, Rect bounds) =>
-        effect.IsIdentity ? null : new SKPaint { ImageFilter = ImageEffectDrawOperation.CreateFilter(effect, bounds.ToSKRect()) };
+        effect.IsIdentity ? null : new SKPaint { ImageFilter = SkiaFilterCompiler.Compile(effect.ToFilterChain(), bounds.ToSKRect()) };
 
     internal static void DisposeLayerPaint(SKPaint? layerPaint)
     {

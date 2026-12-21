@@ -46,6 +46,7 @@ internal static partial class Program
         Case("selection-glide", SelectionGlide);
         Case("follow-channels", FollowChannels);
         Case("distort-redraw", DistortRedraw);
+        Case("neutral-blend", NeutralBlend);
         Case("glyph-shards", GlyphShardsOf);
         Case("glyph-morph", GlyphMorph);
         Case("reorder-move", ReorderMove);

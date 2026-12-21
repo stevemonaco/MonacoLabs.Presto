@@ -1,0 +1,48 @@
+using System.Runtime.CompilerServices;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Media.TextFormatting;
+using Avalonia.Platform;
+
+namespace MonacoLabs.Presto.Rendering;
+
+/// <summary>The backend for a context or platform that offers nothing beyond Avalonia's own API.</summary>
+internal sealed class NeutralRenderBackend(ImmediateDrawingContext? context) : IRenderBackend
+{
+    public static readonly NeutralRenderBackend WithoutContext = new(null);
+
+    private IDrawingContextImpl Impl => PlatformImpl(context ?? throw new NotSupportedException());
+
+    public bool Supports(RenderFeature feature) => feature == RenderFeature.BitmapBlending && context != null;
+
+    public IDisposable Compile(FilterChain chain, Rect bounds) => throw new NotSupportedException();
+
+    public void PushFilterLayer(Rect bounds, IDisposable filter) => throw new NotSupportedException();
+
+    public void PushBlend(Blend blend) => PushRenderOptions(Impl, new RenderOptions
+    {
+        BitmapBlendingMode = blend switch
+        {
+            Blend.Add => BitmapBlendingMode.Plus,
+            Blend.Screen => BitmapBlendingMode.Screen,
+            Blend.Multiply => BitmapBlendingMode.Multiply,
+            _ => BitmapBlendingMode.SourceOver,
+        },
+    });
+
+    public void Pop() => PopRenderOptions(Impl);
+
+    public OutlineSegment[] ReadOutline(TextLayout layout, int start, int length) => throw new NotSupportedException();
+
+    public OutlineSegment[]? ReadOutline(Geometry geometry) => throw new NotSupportedException();
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_PlatformImpl")]
+    private static extern IDrawingContextImpl PlatformImpl(ImmediateDrawingContext context);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "PushRenderOptions")]
+    private static extern void PushRenderOptions(IDrawingContextImpl impl, RenderOptions options);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "PopRenderOptions")]
+    private static extern void PopRenderOptions(IDrawingContextImpl impl);
+}

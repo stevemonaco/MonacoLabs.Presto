@@ -2,14 +2,13 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Rendering.SceneGraph;
-using Avalonia.Skia;
-using SkiaSharp;
+using MonacoLabs.Presto.Rendering;
 
 namespace MonacoLabs.Presto.Controls;
 
 /// <summary>
-/// Draws a snapshot of a <see cref="Distort"/>'s child into a Skia layer over the whole control whose image filter applies, in
-/// this order, the turbulence, the goo and the glitch.
+/// Draws a snapshot of a <see cref="Distort"/>'s child through a filter layer over the whole control that applies, in this order,
+/// the turbulence, the goo and the glitch.
 /// </summary>
 internal sealed class DistortDrawOperation : ICustomDrawOperation
 {
@@ -21,7 +20,7 @@ internal sealed class DistortDrawOperation : ICustomDrawOperation
     private readonly Rect _destination;
     private readonly (double Turbulence, double Scale, double Phase, double Goo, double Glitch) _effect;
     private readonly IDisposable _owner;
-    private readonly SKPaint _layerPaint;
+    private readonly FilterLayer _layer;
     private int _disposed;
 
     public DistortDrawOperation(Bitmap bitmap, Rect destination, Rect bounds,
@@ -32,7 +31,7 @@ internal sealed class DistortDrawOperation : ICustomDrawOperation
         Bounds = bounds;
         _effect = effect;
         _owner = owner;
-        _layerPaint = new SKPaint { ImageFilter = CreateFilter(effect, bounds.ToSKRect()) };
+        _layer = new FilterLayer(CreateChain(effect), bounds);
     }
 
     public Rect Bounds { get; }
@@ -48,37 +47,31 @@ internal sealed class DistortDrawOperation : ICustomDrawOperation
     public void Render(ImmediateDrawingContext context)
     {
         Rendered = true;
-        ImageEffectDrawOperation.DrawInLayer(context, _bitmap, new Rect(_bitmap.Size), _destination, Bounds, _layerPaint);
+        _layer.Draw(RenderBackends.For(context), context, _bitmap, new Rect(_bitmap.Size), _destination);
     }
 
-    private static SKImageFilter? CreateFilter((double Turbulence, double Scale, double Phase, double Goo, double Glitch) effect, SKRect bounds)
+    internal static FilterChain CreateChain((double Turbulence, double Scale, double Phase, double Goo, double Glitch) effect)
     {
-        var filter = effect.Turbulence == 0 ? null
-            : ImageEffectDrawOperation.Displace((float)effect.Turbulence, effect.Scale, 0, (float)(effect.Phase * effect.Scale), null, bounds);
+        var elements = new List<FilterElement>();
+        if (effect.Turbulence != 0)
+            elements.Add(new FilterElement.Displace((float)effect.Turbulence, effect.Scale, 0, (float)(effect.Phase * effect.Scale)));
         if (effect.Goo > 0)
         {
-            using var input = filter;
-            filter = Goo((float)effect.Goo, input);
+            elements.Add(new FilterElement.Blur((float)effect.Goo));
+            var threshold = ColorMatrix.Identity;
+            (threshold[18], threshold[19]) = (GooGain, GooOffset);
+            elements.Add(new FilterElement.Matrix(threshold));
         }
         if (effect.Glitch != 0)
         {
-            using var input = filter;
-            filter = Glitch(effect.Glitch, input, bounds);
+            elements.Add(GlitchShift(effect.Glitch));
+            elements.Add(new FilterElement.ChannelOffset((float)effect.Glitch));
         }
-        return filter;
+        return new FilterChain(elements);
     }
 
-    // Avalonia's BlurEffect radius-to-sigma conversion, so a Goo of r blurs as a BlurEffect of r would.
-    private static SKImageFilter Goo(float radius, SKImageFilter? input)
-    {
-        var sigma = 0.288675f * radius + 0.5f;
-        using var blur = SKImageFilter.CreateBlur(sigma, sigma, input);
-        using var threshold = SKColorFilter.CreateColorMatrix([1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, GooGain, GooOffset]);
-        return SKImageFilter.CreateColorFilter(threshold, blur);
-    }
-
-    // Bands of seeded heights shift by up to the strength either way, then red moves left and blue right of green and they add back up.
-    private static SKImageFilter Glitch(double strength, SKImageFilter? input, SKRect bounds)
+    // Bands of seeded heights shift by up to the strength either way.
+    private static FilterElement.BandShift GlitchShift(double strength)
     {
         var random = new Random(strength.GetHashCode());
         Span<float> cuts = stackalloc float[GlitchBands + 1];
@@ -86,35 +79,16 @@ internal sealed class DistortDrawOperation : ICustomDrawOperation
         cuts[GlitchBands] = 1;
         cuts.Sort();
 
-        var bands = new SKImageFilter[GlitchBands];
+        var bands = new (float Top, float Bottom, float Offset)[GlitchBands];
         for (var i = 0; i < GlitchBands; i++)
-        {
-            var band = new SKRect(bounds.Left, bounds.Top + bounds.Height * cuts[i], bounds.Right, bounds.Top + bounds.Height * cuts[i + 1]);
-            bands[i] = SKImageFilter.CreateOffset((float)(strength * (2 * random.NextDouble() - 1)), 0, input, band);
-        }
-        using var sliced = SKImageFilter.CreateMerge(bands);
-        foreach (var band in bands) band.Dispose();
-
-        var shift = (float)strength;
-        using var red = Channel(sliced, -shift, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]);
-        using var green = Channel(sliced, 0, [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]);
-        using var blue = Channel(sliced, shift, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0]);
-        using var redGreen = SKImageFilter.CreateBlendMode(SKBlendMode.Plus, red, green, bounds);
-        return SKImageFilter.CreateBlendMode(SKBlendMode.Plus, redGreen, blue, bounds);
-    }
-
-    private static SKImageFilter Channel(SKImageFilter input, float dx, float[] matrix)
-    {
-        using var keep = SKColorFilter.CreateColorMatrix(matrix);
-        using var channel = SKImageFilter.CreateColorFilter(keep, input);
-        return SKImageFilter.CreateOffset(dx, 0, channel);
+            bands[i] = (cuts[i], cuts[i + 1], (float)(strength * (2 * random.NextDouble() - 1)));
+        return new FilterElement.BandShift(bands);
     }
 
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        _layerPaint.ImageFilter?.Dispose();
-        _layerPaint.Dispose();
+        _layer.Dispose();
         _owner.Dispose();
     }
 }

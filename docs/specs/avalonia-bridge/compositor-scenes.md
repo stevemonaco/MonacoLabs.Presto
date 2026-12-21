@@ -164,7 +164,7 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 - **Render-thread work is a separate API named "Compositor", and a scene owns its engine.** `CompositorCanvas` and `CompositorScene` are explicit types; the UI thread never ticks a scene, the render thread never writes an `AvaloniaProperty`, and the scene engine is ambient while its code runs. Reason: "compositor" is Avalonia's own term; a scene engine is the only path where the full Presto model survives a stalled UI thread, and an ambient engine lets scene code call `Presto.Animate` exactly as UI-thread code does. Rejected: `RenderThread*` names; `Composition*` names, since the core already uses `Composition` for replace/overlap/additive.
 - **An idle scene stops requesting frames.** The handler renews its render-loop registration only while the engine has children, and invalidates once after a frame in which the engine ticked. Reason: an idle scene costs nothing and lets the render loop sleep, as the UI-thread frame source does.
 - **The scene tick is wrapped in a try/catch that logs.** Reason: Avalonia does not catch exceptions from the animation-frame callback, so one would take the render thread down; message and render exceptions Avalonia already catches.
-- **The bridge stays Skia-free; scenes draw with `ImmediateDrawingContext`.** Scenes cache immutable brushes and pens, and path drawing is the scene's own business through the Skia lease feature. Reason: `ImmediateDrawingContext` has no geometry drawing, and keeping Skia out of the bridge keeps it backend-neutral.
+- **Scenes draw with `ImmediateDrawingContext`; path drawing is the app's own business.** Scenes cache immutable brushes and pens, and a scene that needs paths leases Skia itself through the lease feature. Reason: `ImmediateDrawingContext` has no geometry drawing, and the bridge keeps Skia behind its internal render seam (BRIDGE-BACKENDS), so a scene's API names no Skia type.
 - **After attach a scene belongs to the render thread.** The UI thread reaches it only through `Post` and `Invoke`, the scene reaches back with `PostToUI`, callbacks must not touch controls, and `Then()` on a scene timer completes on the thread pool; a scene built on the UI thread (in XAML) is handed over untouched at attach. Reason: the render thread has no synchronization context, and handing over at attach is safe because the composition batch queue publishes the object.
 - **The scene engine's defaults are snapshotted on the UI thread at attach.** `Presto.Engine.OwnDefaults with { }` is taken in the canvas and sent with the attach message. Reason: it satisfies "taken when the scene attaches" literally, never reads `Presto.Engine.Defaults` from the render thread, and cannot capture an active `Scope`'s temporary defaults. Rejected: locking around `Presto.Defaults`, which breaks the lock-free design.
 - **Browser's blocked-UI-thread limitation is documented, not worked around.** See BRIDGE-THREAD.
@@ -176,7 +176,7 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 
 ## Non-goals
 
-- Path or geometry drawing in the bridge: `ImmediateDrawingContext` has none, and the bridge stays Skia-free (a scene may lease Skia itself).
+- Path or geometry drawing in the bridge: `ImmediateDrawingContext` has none, and the render seam is internal (a scene may lease Skia itself).
 - A design-mode or previewer placeholder for the canvas.
 - Text beyond printable ASCII, kerning or shaping in `SceneText`.
 
