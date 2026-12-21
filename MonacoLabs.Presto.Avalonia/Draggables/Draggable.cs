@@ -276,8 +276,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _grabbed = _dragged = _updated = _released = false;
         LeaveArena();
         StopListeningForEscape();
-        SetX(0, true);
-        SetY(0, true);
+        SetX(0, true, write: Animate.Get(_xProp) != 0);
+        SetY(0, true, write: Animate.Get(_yProp) != 0);
         Lower();
         _coordX = _coordY = 0;
         _pointerX = _pointerY = _pointerPrevX = _pointerPrevY = _appliedX = _appliedY = _grabX = _grabY = 0;
@@ -387,6 +387,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         if (_enabled) return this;
         _enabled = true;
         _reverted = false;
+        Scope.Revived(this);
         _trigger.PointerEntered += HandleEntered;
         _trigger.PointerExited += HandleExited;
         _trigger.PointerPressed += HandlePressed;
@@ -492,7 +493,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         Utils.Clamp((point.X - threshold) / threshold, -1, 0) + Utils.Clamp((point.X - (viewport.Width - threshold)) / threshold, 0, 1),
         Utils.Clamp((point.Y - threshold) / threshold, -1, 0) + Utils.Clamp((point.Y - (viewport.Height - threshold)) / threshold, 0, 1)) * (speed * 10);
 
-    private void SetX(double x, bool muteUpdateCallback)
+    private void SetX(double x, bool muteUpdateCallback, bool write = true)
     {
         if (_disabledX) return;
         var value = Utils.Round(x, 5);
@@ -502,11 +503,11 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _updated = !muteUpdateCallback;
         _destX = value;
         _snappedX = _snapX?.Invoke(value) ?? value;
-        Animate.Set(_xProp, value, 0);
+        if (write) Animate.Set(_xProp, value, 0);
         _manual = false;
     }
 
-    private void SetY(double y, bool muteUpdateCallback)
+    private void SetY(double y, bool muteUpdateCallback, bool write = true)
     {
         if (_disabledY) return;
         var value = Utils.Round(y, 5);
@@ -515,7 +516,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _updated = !muteUpdateCallback;
         _destY = value;
         _snappedY = _snapY?.Invoke(value) ?? value;
-        Animate.Set(_yProp, value, 0);
+        if (write) Animate.Set(_yProp, value, 0);
         _manual = false;
     }
 

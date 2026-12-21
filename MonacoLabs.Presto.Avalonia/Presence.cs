@@ -1421,8 +1421,39 @@ public static class Presence
                 HandOver(arrival, exit);
                 return;
             }
+            if (!hidden && hide is Animation && _arrival is Animation { Completed: true } arrived)
+            {
+                StandWhereArrived(arrived, hide);
+                return;
+            }
             hide.Revert();
             if (hidden) RevertArrival();
+        }
+
+        private void StandWhereArrived(Animation arrival, IRevertible exit)
+        {
+            var states = Motion.TrackerOf(_control);
+            var drawn = new List<(string Property, object? Value)>();
+            foreach (var property in _arrivalMoves!)
+            {
+                // A state that holds the property keeps it, which the arrival's revert would take back.
+                if (states?.Drives(Presto.Canonicalize(_control, property)) == true)
+                {
+                    Presto.Remove(_control, arrival, property);
+                    continue;
+                }
+                var value = Presto.Get(_control, property);
+                // Snapshotted, since a reverted tween rewrites the brush it drew.
+                drawn.Add((property, value is IBrush brush ? brush.ToImmutable() : value));
+            }
+            exit.Revert();
+            arrival.Revert();
+            var stand = new AnimationParams { HostLifetime = ThreadChoice.Own };
+            foreach (var (property, value) in drawn)
+            {
+                if (!Equals(Presto.Get(_control, property), value)) stand.Properties[property] = TweenValue.Of(value);
+            }
+            _arrival = stand.Properties.Count == 0 ? null : Presto.Set(_control, stand);
         }
     }
 

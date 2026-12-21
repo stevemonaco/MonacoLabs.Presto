@@ -136,6 +136,8 @@ public static partial class Recipes
         if (moving.Count == 0 && before.Length == after.Length) return Done();
 
         var width = textBlock.SetValue(Layoutable.WidthProperty, textBlock.Bounds.Width, BindingPriority.Animation);
+        // The adorner layer clips the pieces by the block's clip too, and a wide glyph's outline reaches past a narrow one's slot.
+        var unclip = textBlock.SetValue(Visual.ClipToBoundsProperty, false, BindingPriority.Animation);
         BlockGlyphs.Hide(textBlock, text, moving);
         var host = new Canvas { IsHitTestVisible = false, Opacity = textBlock.Opacity };
         AdornerLayer.SetAdornedElement(host, textBlock);
@@ -210,6 +212,7 @@ public static partial class Recipes
             textBlock.PropertyChanged -= HandleChanged;
             BlockGlyphs.Restore(textBlock, end);
             width?.Dispose();
+            unclip?.Dispose();
             layer.Children.Remove(host);
         }, hold);
     }
@@ -217,8 +220,9 @@ public static partial class Recipes
     /// <summary>
     /// Shatters <paramref name="textBlock"/>: it is hidden and each character's outline, cut into about <paramref name="count"/>
     /// (default 8) <see cref="GlyphShards"/> cut with <paramref name="seed"/> (default 0) plus its index, flies apart from its slot
-    /// in the window's overlay layer as <see cref="Scatter"/> flies elements, filled with the block's <c>Foreground</c>. Reversed
-    /// mid-play, the shards re-form on their slots and the block comes back. Reduced, the block fades out.
+    /// in the window's overlay layer as <see cref="Scatter"/> flies elements, over <paramref name="duration"/> (default
+    /// <see cref="MotionTokens.Medium"/>), filled with the block's <c>Foreground</c>. Reversed mid-play, the shards re-form on
+    /// their slots and the block comes back. Reduced, the block fades out.
     /// </summary>
     /// <remarks>
     /// The block has to be laid out. The shards leave the overlay when the timeline completes, in either direction, and the
@@ -226,7 +230,7 @@ public static partial class Recipes
     /// outline, such as an emoji, scatters as a snapshot. With <paramref name="hold"/> the shards stay as the pieces of <see cref="WriteIn"/>
     /// do, in the block's adorner layer so they follow its transforms, and reverted, the block shows again.
     /// </remarks>
-    public static Timeline Shatter(TextBlock textBlock, int? count = null, int? seed = null, double? distance = null, double? spin = null, bool hold = false)
+    public static Timeline Shatter(TextBlock textBlock, int? count = null, int? seed = null, double? distance = null, double? spin = null, double? duration = null, bool hold = false)
     {
         CompleteTextMorph(textBlock);
         var tokens = Tokens;
@@ -249,7 +253,7 @@ public static partial class Recipes
         split.Revert();
 
         // A 1 ms tween, not Set: a reversed timeline that ends at 0 leaves a Set at 0 applied.
-        var shatter = HideTimeline(textBlock, 1, tokens.Ease, hold).Add(pieces, Scatter(distance, spin, seed), 0);
+        var shatter = HideTimeline(textBlock, 1, tokens.Ease, hold).Add(pieces, Scatter(distance, spin, seed, duration), 0);
         // At its start a held shatter is only a block somewhere in a sequence, with nothing over it yet.
         if (hold) shatter.Add(host, b => b.Opacity(from: 0).Duration(1), 0);
         return TrackMorph(textBlock, shatter, () =>
@@ -262,17 +266,19 @@ public static partial class Recipes
     /// <summary>
     /// Disintegrates <paramref name="textBlock"/>: it is hidden and its letters become particles of its <c>Foreground</c> in
     /// the window's particle overlay, one per <see cref="GlyphSampling.Fill"/> point of each character's outline, which blow
-    /// away left to right on a drift with turbulence and fade out over twice <see cref="MotionTokens.Long"/>. Reduced, the
-    /// block fades out and nothing spawns.
+    /// away left to right on a drift with turbulence and fade out over <paramref name="duration"/> (default twice
+    /// <see cref="MotionTokens.Long"/>), travelling as far at any duration. Reduced, the block fades out and nothing spawns.
     /// </summary>
     /// <remarks>The block has to be laid out, and is left at <c>Opacity</c> 0. A character with no outline, such as an emoji, spawns nothing.</remarks>
-    public static ParticleEffect Disintegrate(TextBlock textBlock)
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="duration"/> is not positive.</exception>
+    public static ParticleEffect Disintegrate(TextBlock textBlock, double? duration = null)
     {
+        if (duration <= 0) throw new ArgumentOutOfRangeException(nameof(duration), duration, "Disintegrate has to last some time.");
         var tokens = Tokens;
         return TextParticles(textBlock, 0, (points, color, size) => (scene, finished) =>
         {
             var formation = scene.AddFormation(points, null, color, size, null, finished);
-            formation.Disperse(ParticleDrift, 2 * tokens.Long);
+            formation.Disperse(ParticleDrift, 2 * tokens.Long, duration ?? 2 * tokens.Long);
             return formation;
         });
     }
@@ -280,11 +286,15 @@ public static partial class Recipes
     /// <summary>
     /// The reverse of <see cref="Disintegrate"/>: <paramref name="textBlock"/> is hidden, particles of its <c>Foreground</c> fade
     /// in scattered along the drift and spring onto the fill points of its letters, and once they rest the block fades in to
-    /// <c>Opacity</c> 1 as they fade out. Reduced, the block fades in and nothing spawns.
+    /// <c>Opacity</c> 1 as they fade out. Given a <paramref name="duration"/>, their spring is scaled to arrive 300 ms before
+    /// its end, when any still moving snap onto their points and the 300 ms fade starts, so the effect lasts exactly that long.
+    /// Reduced, the block fades in and nothing spawns.
     /// </summary>
     /// <remarks>The block has to be laid out. The effect completes once the particles have faded out.</remarks>
-    public static ParticleEffect Assemble(TextBlock textBlock)
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="duration"/> is 300 ms or less.</exception>
+    public static ParticleEffect Assemble(TextBlock textBlock, double? duration = null)
     {
+        if (duration <= ParticleFormation.FadeTime) throw new ArgumentOutOfRangeException(nameof(duration), duration, "Assemble has to last longer than its 300 ms closing fade.");
         var tokens = Tokens;
         // AddEffect sets it only while it creates the effect, and the closing fade starts later.
         var composition = Engine.Current.Defaults.Composition;
@@ -293,7 +303,12 @@ public static partial class Recipes
         {
             var random = Utils.CreateSeededRandom(0);
             var starts = points.ConvertAll(p => p + ParticleDrift * tokens.Long * (1 + random(0, 1, 9)) + new Vector(random(-1, 1, 9), random(-1, 1, 9)) * tokens.Distance);
-            return (scene, finished) => scene.AddFormation(points, starts, color, size, Show, finished);
+            return (scene, finished) =>
+            {
+                var formation = scene.AddFormation(points, starts, color, size, Show, finished);
+                if (duration is { } length) formation.SettleBy(length - ParticleFormation.FadeTime);
+                return formation;
+            };
         });
 
         void Show()

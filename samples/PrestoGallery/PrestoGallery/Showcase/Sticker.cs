@@ -4,7 +4,6 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using MonacoLabs.Presto;
-using MonacoLabs.Presto.Values;
 using PrestoGallery.Showcase.Cards;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -29,8 +28,6 @@ public sealed class Sticker : Viewbox
         var ink = Shade(kind.Color, .2);
         _fan = new Path { Width = Frame, Height = Frame, Data = Ornament.Star(Frame / 2, Frame / 2, 92, 38, 12), Fill = Glow(kind.Color) };
         Rays = new Panel { Opacity = 0, Children = { _fan } };
-        Sparks = new Panel();
-        for (var i = 0; i < 14; i++) Sparks.Children.Add(new Ellipse { Width = 8, Height = 8, Opacity = 0, Fill = Shade(kind.Color, 1.35) });
         RingOut = new Ellipse { Width = DiscSize, Height = DiscSize, Opacity = 0, Stroke = Shade(kind.Color, 1.2) };
         var lip = new Ellipse { Width = DiscSize, Height = DiscSize, Margin = new(0, 12, 0, 0), Fill = Shade(kind.Color, .5) };
         Disc = new Ellipse { Width = DiscSize, Height = DiscSize, Fill = Pigment.Vertical(0, 1, (Shade(kind.Color, 1.1).Color.ToString(), 0), (Shade(kind.Color, .88).Color.ToString(), 1)) };
@@ -48,14 +45,11 @@ public sealed class Sticker : Viewbox
         Icon = new Path { Width = StickerKind.Box, Height = StickerKind.Box, Data = kind.Outline, Fill = ink };
 
         ClipToBounds = false;
-        Child = new Panel { Width = Frame, Height = Frame, Children = { Rays, Sparks, RingOut, lip, Disc, Gloss, Ring, IconStroke, Icon } };
+        Child = new Panel { Width = Frame, Height = Frame, Children = { Rays, RingOut, lip, Disc, Gloss, Ring, IconStroke, Icon } };
     }
 
     /// <summary>The rays behind a grand sticker, which only a play shows.</summary>
     public Panel Rays { get; }
-
-    /// <summary>The sparks a grand sticker throws off, which only a play shows.</summary>
-    public Panel Sparks { get; }
 
     /// <summary>The ring a heavy sticker sends out, which only a play shows.</summary>
     public Ellipse RingOut { get; }
@@ -157,18 +151,12 @@ public sealed class Sticker : Viewbox
         ParticleEffect? twinkles = null;
         timeline
             .Add(Rays, b => b.Scale(from: .4, to: 1).Opacity(1).Duration(500).Ease(Eases.OutCubic), s_contact)
-            // Not Recipes.Burst: it has no distance to set, and stops before it clears a disc this large.
-            .Add(Sparks.Children, b => b
-                .X((FunctionValue)((_, i, total) => Landing(i, total).X)).Y((FunctionValue)((_, i, total) => Landing(i, total).Y))
-                .Scale(.4)
-                .Opacity(k => k.To(1, duration: 1).To(0, duration: 700, ease: Eases.InQuad))
-                .Duration(700).Ease(Eases.OutCubic), s_contact)
+            // Scaled with the sticker, so a replay on its place throws them as far for its size as the large one.
+            .AddEffect(() => Recipes.Burst(this, count: 14, color: Shade(_kind.Color, 1.35).Color, distance: .3 * Bounds.Width), s_contact)
             .Call(_ => play.Register(twinkles = Recipes.Sparkles(this, color: Colors.White)), s_contact)
             .Call(_ => twinkles?.Stop(), s_contact + 1300)
             .Add(Rays, Recipes.FadeOut(duration: 500), s_contact + 1500)
             .Call(_ => spin.Revert());
-
-        static Point Landing(int i, int total) => Ornament.Polar(0, 0, i % 2 == 0 ? 88 : 68, 360d * i / total);
     }
     #endregion
 

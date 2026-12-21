@@ -352,7 +352,11 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     }
 
     /// <summary>Counts the animation as running again in its scope.</summary>
-    internal void Revive() => _released = false;
+    internal void Revive()
+    {
+        _released = false;
+        Scope.Revived(this);
+    }
 
     internal void OnTargetComplete(Timer mirror)
     {
@@ -412,7 +416,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             }
 
             _element = element;
-            owner._released = false;
+            owner.Revive();
             // Sampling left the mirror sitting completed at the end of its last iteration, unless playback has since moved it.
             if (!_moved) mirror.Reset();
             CommitAnchor.AtNextCommit(element.Compositor, mirror);

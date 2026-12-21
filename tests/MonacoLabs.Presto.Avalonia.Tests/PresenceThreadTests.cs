@@ -29,10 +29,10 @@ public sealed class PresenceThreadTests : CompositorTestBase
 
     private static Border Bar() => new() { Width = 50, Height = 20, Background = Brushes.Red, HorizontalAlignment = HorizontalAlignment.Left };
 
-    /// <summary>A loaded white 200x200 window whose panel prefers the compositor, with a bar that has arrived into it with <paramref name="arrive"/> set.</summary>
-    private static (StackPanel Panel, Border Bar) Arrive(AnimationBuilder? arrive = null, Action<Border>? decorate = null)
+    /// <summary>A loaded white 200x200 window whose panel asks for <paramref name="thread"/>, with a bar that has arrived into it with <paramref name="arrive"/> set.</summary>
+    private static (StackPanel Panel, Border Bar) Arrive(AnimationBuilder? arrive = null, Action<Border>? decorate = null, AnimationThread thread = AnimationThread.PreferCompositor)
     {
-        var panel = new StackPanel { [PrestoAvalonia.ThreadProperty] = AnimationThread.PreferCompositor, Children = { new Border { Height = 10 } } };
+        var panel = new StackPanel { [PrestoAvalonia.ThreadProperty] = thread, Children = { new Border { Height = 10 } } };
         ShowWhite(panel);
         var bar = Bar();
         Presence.SetArrive(bar, arrive ?? Arrival());
@@ -487,19 +487,25 @@ public sealed class PresenceThreadTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AHideShownAgainRestsWhereTheArrivalEndedAndCanBeHiddenAgain(bool partial)
+    [InlineData(AnimationThread.UIThread, false, false)]
+    [InlineData(AnimationThread.UIThread, true, false)]
+    [InlineData(AnimationThread.UIThread, false, true)]
+    [InlineData(AnimationThread.PreferCompositor, false, false)]
+    [InlineData(AnimationThread.PreferCompositor, true, false)]
+    public void AHideShownAgainRestsWhereTheArrivalEndedAndCanBeHiddenAgain(AnimationThread thread, bool partial, bool width)
     {
+        var arrival = Presto.Build().X(40).Property("Background", "#ff0000").Duration(50).Ease("linear");
         var (panel, bar) = Arrive(
-            Presto.Build().X(40).Property("Background", "#ff0000").Duration(50).Ease("linear"),
+            width ? arrival.Property("Width", 80) : arrival,
             bar =>
             {
                 bar.Background = Brushes.Blue;
                 Presence.SetExit(bar, partial ? Presto.Build().Opacity(to: .5).Duration(200).Ease("linear") : Exit.Property("Background", "#00ff00"));
-            });
+            },
+            thread);
+        var arrived = new Rect(40, 10, width ? 80 : 50, 20);
         Run(10);
-        Assert.Equal(new Rect(40, 10, 50, 20), Box(bar));
+        Assert.Equal(arrived, Box(bar));
 
         for (var round = 0; round < 2; round++)
         {
@@ -517,13 +523,14 @@ public sealed class PresenceThreadTests : CompositorTestBase
                 Assert.True(Left(bar) >= 40, $"Frame {i} drew the bar at {Left(bar)}.");
                 Tick(Frame);
             }
-            Assert.Equal(new Rect(40, 10, 50, 20), Box(bar));
+            Assert.Equal(arrived, Box(bar));
         }
 
         Presence.SetExit(bar, null);
         panel.Children.Remove(bar);
         Assert.Null(OnCompositor(bar));
         Assert.Equal(Brushes.Blue, bar.Background);
+        Assert.Equal(50, bar.Width);
     }
 
     [AvaloniaFact]

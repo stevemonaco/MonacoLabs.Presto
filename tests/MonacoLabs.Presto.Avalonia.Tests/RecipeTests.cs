@@ -542,6 +542,26 @@ public sealed class RecipeTests : CompositorTestBase
             Assert.InRange(Value(card, "Rotate"), -30, 30);
         });
         Assert.True(cards.Select(card => Value(card, "X")).Distinct().Count() > 1);
+
+        var scatter = Opacities(Recipes.Scatter());
+        Assert.All(scatter[..^1], opacity => Assert.True(opacity > 0));
+        Assert.Equal(0, scatter[^1], 6);
+        Assert.Equal(scatter.OrderDescending(), scatter);
+        var gather = Opacities(Recipes.Gather());
+        Assert.All(gather[..^1], opacity => Assert.True(opacity < 1));
+        Assert.Equal(1, gather[^1], 6);
+        Assert.Equal(gather.Order(), gather);
+
+        static double[] Opacities(AnimationBuilder builder)
+        {
+            var card = new Border();
+            var animation = builder.Autoplay(false).Animate(card);
+            return [.. Enumerable.Range(0, 21).Select(step =>
+            {
+                animation.Seek(animation.Duration * step / 20);
+                return card.Opacity;
+            })];
+        }
     }
 
     [AvaloniaFact]

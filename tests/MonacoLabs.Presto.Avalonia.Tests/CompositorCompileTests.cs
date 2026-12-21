@@ -388,6 +388,15 @@ public sealed class CompositorCompileTests : BridgeTestBase
 
         Assert.StartsWith("'OpacityMask' has no composition property.", mask.Message);
         Assert.StartsWith("'Border.Background' has no composition property.", image.Message);
+        Assert.Throws<NotSupportedException>(() => Compile(new Border { Background = new ImageBrush() }, new() { ["Background"] = TweenValue.Of(Brushes.Blue), Duration = 400 }));
+    }
+
+    [AvaloniaFact]
+    public void AnExplicitStartTakesNoBrushFromAnUndecodableDrawnOne()
+    {
+        var blue = TweenValue.Of(Brushes.Blue);
+
+        Assert.NotEmpty(Compile(new Border { Background = new ImageBrush() }, new() { ["Background"] = TweenValue.FromTo(blue, blue), Duration = 400 }));
     }
 
     [AvaloniaFact]

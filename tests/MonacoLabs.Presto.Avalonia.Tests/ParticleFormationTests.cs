@@ -240,6 +240,61 @@ public sealed class ParticleFormationTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(700)]
+    [InlineData(2500)]
+    public void AssembleGivenADurationLastsExactlyThatLong(double duration)
+    {
+        var block = ShowText();
+
+        var effect = Recipes.Assemble(block, duration);
+
+        Assert.InRange(Length(effect), duration, duration + Latency);
+        RunUntil(() => block.Opacity == 1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Recipes.Assemble(block, ParticleFormation.FadeTime));
+    }
+
+    [AvaloniaFact]
+    public void SettleBySnapsAStragglerOntoItsPointAtTheDeadline()
+    {
+        var formation = new ParticleScene().AddFormation(Line, Line.Select(p => p + new Vector(0, 1500)).ToArray(), Colors.White, 4, () => { }, null);
+        formation.SettleBy(200);
+        Assert.Equal(200, formation.Duration);
+
+        for (var t = 0; t < 12; t++) Assert.Null(formation.Step(16));
+        Assert.Contains(formation.Dots.ToArray(), d => Math.Abs(d.Y - d.TargetY) > 0.5 || Math.Abs(d.VelocityY) > 0.02);
+        Assert.NotNull(formation.Step(16));
+
+        Assert.True(AtTargets(formation));
+        Assert.All(formation.Dots.ToArray(), d => Assert.Equal((0d, 0d, 1d), (d.VelocityX, d.VelocityY, d.Opacity)));
+        for (var t = 0; t < 18; t++) formation.Step(16);
+        Assert.Equal(4, formation.Count);
+        formation.Step(16);
+        Assert.Equal(0, formation.Count);
+    }
+
+    [AvaloniaFact]
+    public void DisintegrateGivenADurationLastsExactlyThatLongAndTravelsAsFar()
+    {
+        var (slow, fast) = (ShowText(), ShowText());
+        var full = 2 * Recipes.Tokens.Long;
+
+        var slowEffect = Recipes.Disintegrate(slow);
+        TickFor(64 * Frame);
+        var slowTravel = Travel(slowEffect.Formation!);
+        Assert.True(Pump(() => slowEffect.Then().IsCompleted, 200), "the default disintegration never finished");
+        var fastEffect = Recipes.Disintegrate(fast, full / 2);
+        TickFor(32 * Frame);
+        var fastTravel = Travel(fastEffect.Formation!);
+
+        Assert.True(slowTravel > 10, $"the particles moved {slowTravel} DIPs");
+        Assert.InRange(fastTravel, 0.85 * slowTravel, 1.15 * slowTravel);
+        Assert.InRange(32 * Frame + Length(fastEffect), full / 2, full / 2 + Latency);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Recipes.Disintegrate(fast, 0));
+
+        static double Travel(ParticleFormation formation) => formation.Dots.ToArray().Average(d => d.X - d.TargetX);
+    }
+
+    [AvaloniaTheory]
     [InlineData(190)]
     [InlineData(30)]
     public void DisintegratesParticlesStartOnTheLettersOfAScaledBlock(double width)
@@ -476,6 +531,17 @@ public sealed class ParticleFormationTests : CompositorTestBase
         new Window { Content = canvas, Background = Brushes.Black, Width = 64, Height = 64 }.Show();
         Tick();
         return (scene, canvas);
+    }
+
+    // Frames lost reaching the render thread, to its first zero step, to steps that overrun a time, and posting back.
+    private const double Latency = 5 * Frame;
+
+    /// <summary>Ticks a <see cref="Frame"/> at a time until <paramref name="effect"/> completes, and returns how long that took.</summary>
+    private static double Length(ParticleEffect effect)
+    {
+        var elapsed = 0d;
+        for (; !effect.Then().IsCompleted && elapsed < 10000; elapsed += Frame) Tick(Frame);
+        return elapsed;
     }
 
     private static bool AtTargets(ParticleFormation formation)

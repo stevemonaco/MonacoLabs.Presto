@@ -114,6 +114,33 @@ public sealed class PresenceVisibilityTests : CompositorTestBase
         Assert.Equal(1, box.Opacity);
     }
 
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ShownAgainWithinTheExitDelayRestsWhereTheArrivalEnded(AnimationThread thread)
+    {
+        var panel = new StackPanel { [PrestoAvalonia.ThreadProperty] = thread };
+        ShowWhite(panel);
+        var box = Box();
+        Presence.SetArrive(box, Presto.Build().X(30).Opacity(from: 0).Duration(50));
+        Presence.SetExit(box, FadeOut.Delay(100));
+        panel.Children.Add(box);
+        Run(10);
+        Assert.Equal(30, XOf(box));
+
+        box.IsVisible = false;
+        Run(2);
+        box.IsVisible = true;
+        Run(10);
+
+        Assert.True(box.IsVisible);
+        Assert.Equal(30, XOf(box));
+        Assert.Equal(1, OpacityOf(box));
+
+        panel.Children.Remove(box);
+        Assert.Equal(0d, X(box));
+    }
+
     [AvaloniaFact]
     public void HiddenAtLoadAndShownLaterEnters()
     {

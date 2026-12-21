@@ -17,6 +17,8 @@ namespace MonacoLabs.Presto.Prebuilt;
 /// </remarks>
 public static class Particles
 {
+    private const double BurstDrag = 6;
+
     private static readonly PrestoColor[] s_accents =
         [new(0xF4, 0x3F, 0x5E), new(0xF5, 0x9E, 0x0B), new(0x10, 0xB9, 0x81), new(0x3B, 0x82, 0xF6), new(0x8B, 0x5C, 0xF6), new(0xEC, 0x48, 0x99)];
 
@@ -82,24 +84,44 @@ public static class Particles
 
     /// <summary>
     /// Bursts <paramref name="count"/> circles in <paramref name="color"/> (default the first accent) out of
-    /// <paramref name="anchor"/>'s center in a ring that slows and fades, as for a press or a like.
+    /// <paramref name="anchor"/>'s edge in a ring that slows and fades, as for a press or a like, each travelling about
+    /// <paramref name="distance"/> DIPs (default 58) beyond the edge.
     /// </summary>
-    public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, AnimationBuilder? reduced = null)
+    public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, AnimationBuilder? reduced = null, double? distance = null)
     {
+        // Before the overlay is made: one made for no spark would never be removed.
+        if (count <= 0 && !Engine.Current.Defaults.ReducedMotion) return new ParticleEffect();
         if (Overlay(anchor, reduced, out var none) is not { } overlay) return none;
         var tokens = Recipes.Tokens;
-        var burst = new EmitterParams
+        // Slowed by drag k (per second), a speed v covers v · 1000 / k · (1 − e^(−k·t / 1000)) in t ms.
+        var lifetime = (tokens.Medium + tokens.Long) / 2;
+        var speed = (distance ?? 58) * BurstDrag / 1000 / (1 - Math.Exp(-BurstDrag * lifetime / 1000));
+        var spark = new EmitterParams
         {
-            Burst = count,
+            Burst = 1,
             Lifetime = (tokens.Medium, tokens.Long),
-            Speed = (0.35, 0.4),
-            Spread = 180,
-            Drag = 6,
+            Speed = (0.93 * speed, 1.07 * speed),
+            Spread = 180d / count,
+            Drag = BurstDrag,
             Size = new(6, 2, tokens.Ease),
             Opacity = new(1, 0, tokens.Ease),
             Colors = [color?.ToPresto() ?? s_accents[0]],
         };
-        return overlay.Play([(burst, Center(anchor, overlay.Top))]);
+        var toTop = anchor.TransformToVisual(overlay.Top) ?? Matrix.Identity;
+        var (halfWidth, halfHeight) = (anchor.Bounds.Width / 2, anchor.Bounds.Height / 2);
+        var center = new Point(halfWidth, halfHeight).Transform(toTop);
+        var sparks = new (EmitterParams, Point)[count];
+        for (var i = 0; i < count; i++)
+        {
+            var angle = 2 * Math.PI * i / count;
+            var (cos, sin) = (Math.Cos(angle), Math.Sin(angle));
+            var reach = Math.Min(halfWidth / Math.Max(Math.Abs(cos), 1e-9), halfHeight / Math.Max(Math.Abs(sin), 1e-9));
+            var edge = new Point(halfWidth + cos * reach, halfHeight + sin * reach).Transform(toTop);
+            Vector outward = edge - center;
+            var aim = outward.Length > 1e-6 ? Math.Atan2(outward.Y, outward.X) : angle;
+            sparks[i] = (spark with { Angle = Utils.RadToDeg(aim) }, edge);
+        }
+        return overlay.Play(sparks);
     }
 
     // Null when nothing is emitted, with the effect to return instead.

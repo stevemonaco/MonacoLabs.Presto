@@ -62,7 +62,7 @@
             <StackPanel Spacing="6">
                 <TextBlock Classes="eyebrow showcase" Text="GRAND · SUN AND MOON" />
                 <TextBlock Classes="caption"
-                           Text="Springs in like a light one, with sparks, Recipes.Sparkles and rays that turn on Recipes.Spin. On its place Recipes.MorphIcon makes the sun a moon and the moon a sun." />
+                           Text="Springs in like a light one, with sparks from Recipes.Burst, Recipes.Sparkles and rays that turn on Recipes.Spin. On its place Recipes.MorphIcon makes the sun a moon and the moon a sun." />
             </StackPanel>
         </UniformGrid>
 

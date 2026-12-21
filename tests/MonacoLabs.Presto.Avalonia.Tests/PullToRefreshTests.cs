@@ -196,6 +196,35 @@ public sealed class PullToRefreshTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void DetachingMidRefreshUnregistersAndReattachingFollowsTheFlagAgain()
+    {
+        var (window, pull) = Stage();
+        pull.Refresh = () => new TaskCompletionSource().Task;
+        new Touch(window).Drag(Frames, Start, new Vector(0, 150));
+        Frames.Advance(400, 20);
+        Assert.Single(Followers(Presto.Engine));
+
+        window.Content = null;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(Followers(Presto.Engine));
+        Assert.Equal(0, Angle(Ring(pull)));
+
+        Presto.Defaults.ReducedMotion = true;
+        window.Content = pull;
+        Dispatcher.UIThread.RunJobs();
+        Frames.Advance(400, 20);
+
+        Assert.Single(Followers(Presto.Engine));
+        Assert.Equal(0, Angle(Ring(pull)));
+
+        Presto.Defaults.ReducedMotion = false;
+        Frames.Advance(400, 20);
+
+        Assert.NotEqual(0, Angle(Ring(pull)));
+    }
+
+    [AvaloniaFact]
     public void ItClipsToItsBoundsAndHasASixtyFourDipThresholdByDefault()
     {
         var pull = new PullToRefresh();

@@ -637,6 +637,31 @@ public sealed class GlyphRecipeTests : BridgeTestBase
         Assert.Equal((plain.X, plain.Right, plain.Bottom), (pieces.X, pieces.Right, pieces.Bottom));
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MorphGlyphsDrawsAWideGlyphPastTheBlocksEdgeUpToWhatClipsIt(bool hold)
+    {
+        var block = new TextBlock { Text = "H", FontFamily = Inter, FontSize = 80, Foreground = Brushes.Black };
+        var viewport = new Canvas { Width = 40, Height = 100, ClipToBounds = true, Children = { block } };
+        var window = Show(new Border { Padding = new Thickness(40), Child = new VisualLayerManager { Child = viewport } });
+        window.Background = Brushes.White;
+        var edge = viewport.TranslatePoint(new Point(40, 0), window)!.Value.X;
+        Assert.Equal(edge, Ink(window).Right);
+
+        var morph = Recipes.MorphGlyphs(block, "I", hold: hold);
+        morph.Pause();
+
+        Assert.True(block.TranslatePoint(new Point(block.Bounds.Width, 0), window)!.Value.X < edge - 10);
+        Assert.Equal(edge, Ink(window).Right);
+        morph.Resume();
+        RunUntil(() => morph.Completed);
+        Assert.Equal(hold, !block.ClipToBounds);
+        if (hold) morph.Revert();
+        Assert.True(block.ClipToBounds);
+        Assert.False(block.IsSet(Avalonia.Visual.ClipToBoundsProperty));
+    }
+
     [AvaloniaFact]
     public void HidingACharacterKeepsTheBlocksLayout()
     {

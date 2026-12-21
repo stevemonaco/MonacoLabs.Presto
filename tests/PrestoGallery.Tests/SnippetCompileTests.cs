@@ -127,11 +127,11 @@ public sealed class SnippetCompileTests
         $$"""
         sealed class Demo : Viewbox
         {
-            static readonly TimelineLabel s_contact = new("contact"); StickerKind _kind; Scope? _play; Panel Rays, Sparks; Ellipse RingOut;
+            static readonly TimelineLabel s_contact = new("contact"); StickerKind _kind; Scope? _play; Panel Rays; Ellipse RingOut;
             Avalonia.Controls.Shapes.Path Ring, IconStroke, Icon, _fan;
             Panel Sheet, Places, Flights; ControlScope Scope; Button? _earning; Sticker? _playing;
             void Finish() { } void NamePlaces() { } static Sticker? Earned(Button place) => null;
-            static class Ornament { public static Point Polar(double x, double y, double radius, double angle) => default; }
+            static ISolidColorBrush Shade(Color color, double lightness) => null!;
         {{new Showcase.Pages.StickersPage().GetControl<CodeTabs>("StickerCode").CSharp}}
         }
         """,

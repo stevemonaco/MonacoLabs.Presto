@@ -6,8 +6,10 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Logging;
 using Avalonia.Media;
 using Avalonia.Threading;
+using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Core;
 
@@ -1676,6 +1678,77 @@ public sealed class DraggableTests : BridgeTestBase
             Assert.Equal(0d, draggable.Y);
         }
     }
+
+#if DEBUG
+    /// <summary>The scope reverts the axis animations first, so neither the animatable nor the draggable may write the axes after them.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RevertingAnUndraggedTargetBesideALayoutMoveLogsNoMix(bool throughScope)
+    {
+        var (_, _, target) = Show();
+        using var warnings = new LogSink(LogArea.Animations, LogEventLevel.Warning);
+        var (scope, draggable) = DraggableWithLayout(target);
+
+        MoveLayout(target);
+        if (throughScope) scope.Revert();
+        else draggable.Revert();
+
+        Assert.Null(target.RenderTransform);
+        Assert.Empty(warnings.Entries);
+    }
+
+    [AvaloniaFact]
+    public void ResettingAnUndraggedTargetWhoseShorthandsWereReleasedLogsNoMix()
+    {
+        var (_, _, target) = Show();
+        using var warnings = new LogSink(LogArea.Animations, LogEventLevel.Warning);
+        var (_, draggable) = DraggableWithLayout(target);
+        target.Animate(new AvaloniaAnimationParams { ["X"] = 0, ["Y"] = 0, Duration = 100 }).Revert();
+
+        MoveLayout(target);
+        draggable.Reset();
+
+        Assert.Null(target.RenderTransform);
+        Assert.Empty(warnings.Entries);
+    }
+
+    [AvaloniaFact]
+    public void ALayoutMoveDuringADragReleaseStillWarnsOnce()
+    {
+        var (window, _, target) = Show();
+        using var warnings = new LogSink(LogArea.Animations, LogEventLevel.Warning);
+        var (scope, _) = DraggableWithLayout(target);
+
+        Drag(window, 10, 4);
+        window.MouseUp(new Point(65, 25), MouseButton.Left);
+        MoveLayout(target);
+        scope.Revert();
+
+        Assert.Single(warnings.Entries);
+    }
+
+    private static (Scope Scope, Draggable Draggable) DraggableWithLayout(Border target)
+    {
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        var scope = new Scope();
+        var draggable = scope.Execute(_ =>
+        {
+            target.AnimateLayout(2000, Eases.None);
+            return PrestoAvalonia.CreateDraggable(target);
+        });
+        return (scope, draggable);
+    }
+
+    private void MoveLayout(Border target)
+    {
+        Canvas.SetTop(target, 60);
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Frames.Advance(16);
+        Assert.IsType<LayoutTransition>(CompositorRegistry.Holder(target, CompositorTrackKind.Translation));
+    }
+#endif
 
     private sealed record ContestedStage(
         Window Window, ScrollViewer Scroller, Border Target, Draggable Draggable, Touch Touch, List<string> Log);

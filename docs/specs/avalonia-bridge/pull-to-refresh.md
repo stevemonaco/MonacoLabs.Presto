@@ -91,6 +91,8 @@ A control that wraps its `Content` and lets a downward drag from the content's t
   - Tests: `PullToRefreshTests.APressWhileTheRefreshRunsDoesNotArmANewPull`
 - **BRIDGE-PULL-023** — When the refresh task faults or is canceled, or `Refresh` throws, the control shall log it through Avalonia's `Logger` in the `Control` area (a cancellation as a warning, any other exception as an error), not rethrow it, and still stop the spinner and spring back.
   - Tests: `PullToRefreshTests.AFaultedOrCanceledRefreshIsLoggedAndTheContentStillSpringsBack`
+- **BRIDGE-PULL-030** — When the control is detached from the visual tree mid-refresh, it shall unregister from `ReducedMotionChanged` and stop its spin; when attached again while the refresh still runs, it shall register again and follow the current `ReducedMotion` flag, spinning unless it is set.
+  - Tests: `PullToRefreshTests.DetachingMidRefreshUnregistersAndReattachingFollowsTheFlagAgain`
 
 ### Reduced motion
 
@@ -125,7 +127,7 @@ A control that wraps its `Content` and lets a downward drag from the content's t
 
 ## Threading and lifetime
 
-- UI thread only. The Y animatable is created lazily on the track at the first pull. `Refresh` is awaited on the UI thread's synchronization context; the content is held until it completes. While it runs, the control is registered for the engine's `ReducedMotionChanged` signal (BRIDGE-REDUCED).
+- UI thread only. The Y animatable is created lazily on the track at the first pull. `Refresh` is awaited on the UI thread's synchronization context; the content is held until it completes. While it runs and the control is attached, the control is registered for the engine's `ReducedMotionChanged` signal (BRIDGE-REDUCED); detached, it follows nothing and its ring stands still (BRIDGE-PULL-030).
 
 ## Reduced motion
 
@@ -144,6 +146,7 @@ A control that wraps its `Content` and lets a downward drag from the content's t
 - **`PullToRefresh` is its own control, not a restyled `RefreshContainer`.** Reason: `RefreshContainer`'s pull comes from a `PullGestureRecognizer` that takes touch and pen only, and its visualizer turns a fixed icon through its own composition animation, so neither the mouse pull, the rubber band nor the arrow and ring could be Presto's without replacing both. Rejected: restyling `RefreshContainer`.
 - **The control handles the pointer itself and damps the travel, not the drawn value.** As `Sheet` does, rather than through a `Draggable`; the pull is `r(1 − e^(−d / r))` of the pointer's travel with `r = 2.2 × Threshold`. Reason: a release then springs from where the content is drawn and lands exactly on the threshold, sidestepping the `Draggable` axis modifier that is re-applied to its own output on release (it stays documented as having to be idempotent). Rejected: a `Draggable`; fixing the modifier re-application.
 - **The work is an awaited `Func<Task> Refresh`.** The content is held at the threshold until the task ends. Reason: the control needs to know when the work is done. Rejected: an `ICommand`, which cannot be awaited.
+- **A detached `PullToRefresh` follows nothing.** Detaching unregisters from `ReducedMotionChanged` and stops the spin; attaching while the refresh runs registers again, applies the current flag and restarts the spin. Reason: `ReducedMotionFollowers` holds strong delegates and must never root a detached control, and triggers and states already register only while attached (BRIDGE-REDUCED-045).
 - **A faulted `Refresh` is logged, not rethrown.** A faulted or canceled task is logged through Avalonia's `Logger` and the control settles as on success. Reason: the refresh runs in an `async void` continuation with no caller to catch it, so a rethrow would crash the app from the synchronization context. Rejected: rethrowing.
 
 ## Non-goals

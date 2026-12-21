@@ -31,6 +31,8 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `hold` on `Recipes.WriteIn`, `MorphGlyphs` and `Shatter`, which keeps the pieces when the effect completes so its timeline can be sought, reversed and joined to another with `Timeline.Sync`, until it is reverted. `WriteIn` also takes a `step`, the stagger between letters, where 0 traces them all at once. Code compiled against an earlier version has to be rebuilt.
 - `timeline.AddEffect(() => Recipes.Assemble(title), position)`, which plays a particle effect as part of a timeline: started, paused, resumed, completed and undone with it. An optional `duration` reserves room for what follows.
 - `ParticleEffect.Complete()`, which ends an effect at its end state: `Recipes.Assemble` leaves its block shown and `Disintegrate` hidden.
+- A `duration` on `Recipes.Shatter`, `Disintegrate` and `Assemble`, so a timeline knows their length up front. `Shatter`'s goes before `hold` and defaults to `Tokens.Medium`. `Disintegrate`'s plays the same dispersal faster or slower, so its particles travel as far at any length. `Assemble`'s scales the spring to arrive 300 ms before the end, snaps any particle still moving onto its point there and closes with the 300 ms fade; a `duration` of 300 ms or less throws `ArgumentOutOfRangeException`. Without one, `Assemble` settles as before.
+- A `distance` on `Recipes.Burst`, how far its sparks travel beyond the anchor's edge (default 58 DIPs), and `Distance` on `{presto:Burst}`.
 - `DraggableParams.TouchHold`, how long a touch or pen has to rest on a draggable before it lifts. A touch that moves first scrolls the list around it, which is how a card dragged on both axes can sit in a scroller.
 - `CanDismiss`, `Dismissing` and `Refusal` on `Modal` and `Sheet`, so an overlay can refuse to be closed by Escape, back, a tap on the scrim or a drag. `CanDismiss` is bindable, `Dismissing` is cancelable and carries a `DismissReason`, and `Refusal` is the animation the content plays when refused, as in `Refusal="{presto:Shake}"`. `IsOpen = false` and `Close()` always close.
 
@@ -46,6 +48,9 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - A touch or pen press on a `Draggable` inside a `ScrollViewer` that scrolls the other way waits for a direction instead of grabbing: across the drag it scrolls the list, along it the drag starts after 10 DIPs, from where the finger is then. `OnGrab` is raised only once the drag wins, and a tap raises nothing. `Pager` does the same. A mouse, and a touch nothing else could want, still grab on the press.
 - Tab and Shift+Tab stay inside an open `Modal`, where they went on to the page behind its scrim.
 - A `Modal` closes the flyouts, menus and other light-dismiss popups open on its window as it opens, where they stayed open above it. A popup without light dismiss stays.
+- `Recipes.Disintegrate`, `Assemble`, `Burst` and `Prebuilt.Particles.Burst` take their new optional parameter, so code compiled against an earlier version has to be rebuilt. Source that calls them recompiles unchanged.
+- `Recipes.Burst` starts its sparks on the anchor's edge, aimed outward, where they started at its center, so they leave an anchor of any size. A small anchor's sparks reach farther by its radius.
+- `Recipes.Scatter` and `Gather` fade `Opacity` over their whole flight with `Tokens.Ease`, while the motion keeps `Tokens.EmphasizedEase` or the given ease. Under the default overshooting ease the elements were gone about a third of the way through, so `Shatter`'s shards now stay visible until they land.
 
 ### Fixed
 
@@ -69,6 +74,12 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - The particles of `Recipes.Disintegrate` and `Assemble` lie on the letters of a block scaled by a `Viewbox` or a transform, where they formed the word at its unscaled size.
 - The pieces of `Recipes.MorphGlyphs` are no longer cut off at an edge when a nested `VisualLayerManager` does not sit at its parent's origin.
 - The `Sine` and `Back` eases are exact at both ends, where a tween could rest a rounding error off its value and keep an effect such as `Distort.Turbulence` on.
+- Entering a `Motion` state that animates a brush while an image, visual or drawing brush is drawn shows the state's brush at once, on either thread, while its other properties tween, where the hover threw from the input handler.
+- On the UI thread, a `Presence` exit played back over a finished arrival rests where the arrival ended, for every property the arrival animated, where it rested at the element's base values, or at identity for a transform. The render thread already did so.
+- Reverting a `Draggable` that was never dragged, or resetting one whose axes already read 0, writes nothing, so beside an `AnimateLayout` move it no longer logs the warning about mixing threads on one element. Reverting a scope no longer reverts an `Animatable`'s animations a second time.
+- A `PullToRefresh` detached mid-refresh stops its spin and stops following `ReducedMotion`, where the engine kept it alive. Attached again while the refresh runs, it follows the current flag.
+- A compositor animation, `TextSplitter`, `Draggable` or `Transformable` used again after its scope dropped it (driving its visual again, `Refresh`, `Enable`) is reverted with that scope again, as a timer already was, unless the scope was reverted or refreshed in between.
+- `Recipes.MorphGlyphs` turns off its block's `ClipToBounds` while it morphs, so a wide character morphing into a narrow one in a block that sizes to its text is no longer cut off at the right. Whatever clips the block still clips the pieces.
 
 ## [0.4.0-preview.1] - 2026-12-18
 

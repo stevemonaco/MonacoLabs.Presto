@@ -33,6 +33,8 @@ public sealed class ParticleFormation
     private double _stiffness = DefaultStiffness;
     private double _damping = DefaultDamping;
     private double _duration = DefaultDuration;
+    private double _deadline = double.PositiveInfinity;
+    private double _pace = 1;
 
     internal ParticleFormation(ParticleScene scene, IReadOnlyList<Point> points, IReadOnlyList<Point>? starts, Color color, double size, Action? settled)
     {
@@ -170,9 +172,14 @@ public sealed class ParticleFormation
         }
     }
 
-    /// <summary>Releases every particle into a drift with turbulence, left to right over the first half of <paramref name="duration"/>, each fading out over the second half.</summary>
-    internal void Disperse(Vector drift, double duration)
+    /// <summary>
+    /// Releases every particle into a drift with turbulence, left to right over the first half of <paramref name="duration"/>,
+    /// each fading out over the second half, all played <paramref name="duration"/> / <paramref name="length"/> times as fast,
+    /// so it takes <paramref name="length"/> ms along the same paths.
+    /// </summary>
+    internal void Disperse(Vector drift, double duration, double length)
     {
+        _pace = duration / length;
         double left = double.MaxValue, right = double.MinValue;
         for (var i = 0; i < Count; i++) (left, right) = (Math.Min(left, _dots[i].X), Math.Max(right, _dots[i].X));
         var width = Math.Max(right - left, 1);
@@ -182,6 +189,20 @@ public sealed class ParticleFormation
             ref var dot = ref _dots[i];
             dot.Release = (dot.X - left) / width * duration / 2;
             (dot.VelocityX, dot.VelocityY) = (drift.X * (0.5 + dot.Phase % 1), drift.Y * (0.5 + dot.Phase * 7 % 1));
+        }
+    }
+
+    /// <summary>
+    /// Scales the spring to <paramref name="time"/> ms, fades the particles in by then, and settles at that time rather than
+    /// once they rest, snapping every particle onto its point.
+    /// </summary>
+    internal void SettleBy(double time)
+    {
+        Duration = time;
+        _deadline = time;
+        for (var i = 0; i < Count; i++)
+        {
+            if (_dots[i].FadeRate > 0) _dots[i].FadeRate = 1 / Math.Min(FadeTime, time);
         }
     }
 
@@ -198,14 +219,20 @@ public sealed class ParticleFormation
         _settled = null;
     }
 
-    /// <summary>Advances the particles by <paramref name="dt"/> ms; returns the settled callback on the step every particle has come to rest, which also starts them fading out.</summary>
+    /// <summary>Advances the particles by <paramref name="dt"/> ms; returns the settled callback on the step every particle has come to rest, or that reaches the <see cref="SettleBy"/> time, which also starts them fading out.</summary>
     internal Action? Step(double dt)
     {
         if (Paused) return null;
-        for (var remaining = Math.Min(dt, 100); remaining > 0; remaining -= MaxStep) Advance(Math.Min(remaining, MaxStep));
-        if (_settled is not { } settled || !Settled()) return null;
+        for (var remaining = Math.Min(dt, 100) * _pace; remaining > 0; remaining -= MaxStep) Advance(Math.Min(remaining, MaxStep));
+        var timed = double.IsFinite(_deadline);
+        if (_settled is not { } settled || (timed ? _time < _deadline : !Settled())) return null;
         _settled = null;
-        for (var i = 0; i < Count; i++) _dots[i].FadeRate = -1 / FadeTime;
+        for (var i = 0; i < Count; i++)
+        {
+            ref var dot = ref _dots[i];
+            if (timed) (dot.X, dot.Y, dot.VelocityX, dot.VelocityY) = (dot.TargetX, dot.TargetY, 0, 0);
+            dot.FadeRate = -1 / FadeTime;
+        }
         return settled;
     }
 

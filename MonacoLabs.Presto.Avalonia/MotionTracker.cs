@@ -477,6 +477,8 @@ internal sealed class MotionTracker
         foreach (var property in properties)
         {
             var (name, value) = entry.Properties[property];
+            // A drawn brush that cannot be tweened from, with no caller here to catch the throw, gives way to the state's at once.
+            if (!Decodes(TweenValue.Of(Drawn(property)))) value = TweenValue.FromTo(Target(entry, property), Target(entry, property));
             chosen[name] = value;
         }
         var parameters = entry.State.Motion!.Resolve();
@@ -678,6 +680,11 @@ internal sealed class MotionTracker
     }
 
     private TweenValue Rest(string property) => Rest(_control, property);
+
+    private IBrush? Drawn(string property) =>
+        AvaloniaObjectTargetAdapter.ResolveProperty(_control.GetType(), property) is { PropertyType: var type } brush && type == typeof(IBrush)
+            ? CompositorScratch.StartOf(_control, brush)
+            : null;
 
     private TweenParams? Timing(AnimationParams timing, string property)
     {

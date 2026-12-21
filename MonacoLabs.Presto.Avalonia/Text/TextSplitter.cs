@@ -237,6 +237,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
     public TextSplitter Refresh()
     {
         Split();
+        Scope.Revived(this);
         return this;
     }
 

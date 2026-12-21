@@ -177,7 +177,7 @@ public sealed class TimelineEffectTests : CompositorTestBase
     public void ADurationReservesRoomAndASeekIntoItShowsTheEndState()
     {
         Show(null);
-        var timeline = Presto.CreateTimeline(new() { Autoplay = false }).AddEffect(() => Create(false), Start, duration: 400);
+        var timeline = Presto.CreateTimeline(new() { Autoplay = false }).AddEffect(() => Create(false, 400), Start, duration: 400);
         Assert.Equal(Start + 400, timeline.Duration);
 
         timeline.Seek(Start);
@@ -334,7 +334,7 @@ public sealed class TimelineEffectTests : CompositorTestBase
         Show(null);
         var timeline = Presto.CreateTimeline()
             .Add(_block, b => b.Opacity(from: 0, to: 0.5).Duration(2000).Ease("linear"), 0)
-            .AddEffect(() => Create(false), 2100, duration: 3000);
+            .AddEffect(() => Create(false, 1500), 2100, duration: 1500);
         timeline.Seek(2090);
         Play(1800);
         Assert.Equal(1, _block.Opacity);
@@ -443,7 +443,7 @@ public sealed class TimelineEffectTests : CompositorTestBase
         return disintegrate is { } vanish ? Presto.CreateTimeline().AddEffect(() => Create(vanish), Start) : null!;
     }
 
-    private ParticleEffect Create(bool disintegrate) => Track(disintegrate ? Recipes.Disintegrate(_block) : Recipes.Assemble(_block));
+    private ParticleEffect Create(bool disintegrate, double? duration = null) => Track(disintegrate ? Recipes.Disintegrate(_block, duration) : Recipes.Assemble(_block, duration));
 
     private ParticleEffect Track(ParticleEffect effect)
     {

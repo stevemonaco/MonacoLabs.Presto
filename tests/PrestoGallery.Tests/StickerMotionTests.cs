@@ -169,6 +169,5 @@ public sealed class StickerMotionTests
         Assert.Equal(1, sticker.Icon.Opacity);
         Assert.Equal(0, sticker.RingOut.Opacity);
         Assert.Equal(0, sticker.Rays.Opacity);
-        Assert.All(sticker.Sparks.Children, spark => Assert.Equal(0, spark.Opacity));
     }
 }

@@ -168,8 +168,8 @@ Direct manipulation of one control: one pointer pans it, two pan, pinch-zoom and
   - Tests: `TransformableTests.DisableDropsTheGestureAndStopsListeningUntilEnabled`, `TransformableTests.EnableAfterRevertReclaimsOwnership`
 - **BRIDGE-TRANSFORMABLE-051** — `Revert` shall disable, revert the animatable so the transform returns to what it was before, and release the target's gesture ownership.
   - Tests: `TransformableTests.ADraggableAndATransformableCannotShareATargetUntilOneIsReverted`
-- **BRIDGE-TRANSFORMABLE-067** — Once reverted, the transformable shall count as released to the scope it registered with (CORE-SCOPE).
-  - Tests: `ScopePruningTests.RevertedBridgeRevertiblesArePrunedFromTheirScope`
+- **BRIDGE-TRANSFORMABLE-067** — Once reverted, the transformable shall count as released to the scope it registered with (CORE-SCOPE); `Enable` after that shall make it live again and return it to a scope that pruned it (CORE-SCOPE-052).
+  - Tests: `ScopePruningTests.RevertedBridgeRevertiblesArePrunedFromTheirScope`, `ScopePruningTests.ABridgeRevertibleRevivedAfterAPruneIsRevertedByItsScope`
 
 ### Reduced motion
 

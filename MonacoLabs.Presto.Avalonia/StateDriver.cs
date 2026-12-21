@@ -18,8 +18,14 @@ internal sealed class StateDriver(Control control, MotionTracker.Entry? entry, A
     /// <summary>Uncovers the value beneath <paramref name="property"/>, leaving the animation's other properties as they are.</summary>
     public void Release(string property)
     {
-        if (compositor != null) compositor.RevertTrack(property);
-        else Presto.ResolveAccessor(control, property).Revert(control, null);
+        if (compositor != null)
+        {
+            compositor.RevertTrack(property);
+            return;
+        }
+        // One still playing would write the property again, as a released compositor track would not.
+        Presto.Remove(control, animation, property);
+        Presto.ResolveAccessor(control, property).Revert(control, null);
     }
 
     /// <summary>Ends the animation and uncovers the value beneath <paramref name="property"/>.</summary>

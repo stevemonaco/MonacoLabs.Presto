@@ -155,6 +155,7 @@ public sealed class Transformable : IRevertible, IReleasable
         if (_reverted) GestureOwners.Claim(_target, this);
         _enabled = true;
         _reverted = false;
+        Scope.Revived(this);
         _trigger.PointerPressed += HandlePressed;
         _trigger.PointerMoved += HandleMoved;
         _trigger.PointerReleased += HandleReleased;

@@ -69,6 +69,7 @@ public partial class StatesPage : UserControl
     public static readonly AnimationBuilder InReview = Presto.Build().Background(Palette.Violet).Duration(300);
     public static readonly AnimationBuilder Outline = Presto.Build().Property("BorderBrush", TweenValue.Of(Palette.Ink)).Duration(200);
     public static readonly AnimationBuilder BusyTint = Presto.Build().Background(Palette.Amber).Duration(300);
+    public static readonly AnimationBuilder Tint = Presto.Build().Y(-4).Background(Palette.AccentDeep).Duration(220).Ease(Eases.OutQuart);
     public static readonly AnimationBuilder Breathe = Presto.Build()
         .Scale(k => k.To(1.05).To(1))
         .Duration(1400)

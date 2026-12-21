@@ -72,8 +72,9 @@ internal static class CompositorCompiler
             if (property.Brush is { } brush)
             {
                 var slot = scratch.AddBrush(visual, brush);
-                // The core would reject an undecodable brush naming its type; the compositor names the property instead.
-                if (!Decodes(slot.Value, slot.Codec) || !Decodes(to.Raw, slot.Codec)) throw CompositorProperty.Unsupported(name);
+                // The core would reject an undecodable brush naming its type; the compositor names the property instead. A from-to never reads the drawn start.
+                if (!Decodes(to.Raw, slot.Codec) || (!Decodes(slot.Value, slot.Codec) && to.Raw is not (TweenValue[] and [{ IsParams: false }, ..])))
+                    throw CompositorProperty.Unsupported(name);
                 if (!brushes.Contains(slot)) brushes.Add(slot);
             }
             else if (!channels.Contains(new(property.Kind)))

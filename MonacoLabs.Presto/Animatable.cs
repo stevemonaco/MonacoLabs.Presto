@@ -217,7 +217,11 @@ public sealed class Animatable : IRevertible, IReleasable
     /// <summary>Reverts every property to the value it held before the animatable ran and leaves <see cref="Set(PropertyKey, double, double?, EaseValue?)"/> a no-op.</summary>
     public Animatable Revert()
     {
-        foreach (var animation in _animations.Values) animation.Revert();
+        foreach (var animation in _animations.Values)
+        {
+            // A scope reverts the property animations first, and a second revert would write the property again.
+            if (!((IReleasable)animation).IsReleased) animation.Revert();
+        }
         _animations.Clear();
         _values.Clear();
         _targets.Clear();

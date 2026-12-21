@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace MonacoLabs.Presto;
 
 /// <summary>
@@ -10,6 +12,8 @@ namespace MonacoLabs.Presto;
 public class Scope : IRevertible, IReleasable
 {
     private const int FirstPrune = 32;
+    // The prune marks of revertibles that have no _pruned field of their own, such as the bridge's.
+    private static readonly ConditionalWeakTable<IRevertible, StrongBox<PruneMark>> s_pruned = new();
     private readonly List<Func<Scope, Action?>> _constructors = [];
     private readonly List<Action> _revertConstructors = [];
     private readonly List<IRevertible> _revertibles = [];
@@ -90,6 +94,14 @@ public class Scope : IRevertible, IReleasable
     {
         _released = false;
         _pruned.Rejoin(this);
+    }
+
+    /// <summary>Returns <paramref name="revertible"/>, live again after a prune dropped it, to the scope that dropped it, unless that scope has been reverted or refreshed since.</summary>
+    internal static void Revived(IRevertible revertible)
+    {
+        if (!s_pruned.TryGetValue(revertible, out var mark)) return;
+        s_pruned.Remove(revertible);
+        mark.Value.Rejoin(revertible);
     }
 
     internal int RevertibleCount => _revertibles.Count + _revertiblesOnce.Count;
@@ -259,6 +271,7 @@ public class Scope : IRevertible, IReleasable
     {
         if (revertible is Timer timer) timer._pruned = new(this, ticket);
         else if (revertible is Scope scope) scope._pruned = new(this, ticket);
+        else s_pruned.AddOrUpdate(revertible, new(new(this, ticket)));
     }
 
     private bool DroppedWithParent(IRevertible revertible) => revertible is Timer { IsDetached: true, Parent._pruned.By: { } scope } && scope == this;

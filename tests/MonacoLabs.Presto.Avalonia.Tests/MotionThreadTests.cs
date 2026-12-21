@@ -290,6 +290,57 @@ public sealed class MotionThreadTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread, true)]
+    [InlineData(AnimationThread.UIThread, false)]
+    [InlineData(AnimationThread.PreferCompositor, true)]
+    [InlineData(AnimationThread.PreferCompositor, false)]
+    public void EnteringABrushStateOverABaseThatCannotBeTweenedShowsItsBrushAtOnce(AnimationThread thread, bool beforeStates)
+    {
+        var image = new ImageBrush(new RenderTargetBitmap(new PixelSize(4, 4)));
+        var bar = ShowBar();
+        PrestoAvalonia.SetThread(bar, thread);
+        if (beforeStates) bar.Background = image;
+        Motion.SetStates(bar, [State(".on", Linear().Background(Brushes.Blue).X(20))]);
+        if (!beforeStates) bar.Background = image;
+
+        bar.Classes.Add("on");
+        Tick();
+        Run(1);
+        Assert.Equal(Colors.Blue, Center(bar));
+        Run(4);
+        Assert.InRange(XOf(bar), 5, 15);
+        Run(15);
+        Assert.Equal(20, XOf(bar));
+
+        bar.Classes.Remove("on");
+        Assert.Same(image, bar.Background);
+        Run(15);
+        AssertNothingLeft(bar);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ALoopingBrushStateEnteredOverABaseThatCannotBeTweenedHoldsItsBrush(AnimationThread thread)
+    {
+        var image = new ImageBrush(new RenderTargetBitmap(new PixelSize(4, 4)));
+        var bar = Bar(thread, State(".on", Linear().Background(Brushes.Blue).Loop().Alternate()));
+        bar.Background = image;
+
+        bar.Classes.Add("on");
+        for (var frame = 0; frame < 4; frame++)
+        {
+            Run(7);
+            Assert.Equal(Colors.Blue, Center(bar));
+        }
+
+        bar.Classes.Remove("on");
+        Assert.Same(image, bar.Background);
+        Run(15);
+        AssertNothingLeft(bar);
+    }
+
+    [AvaloniaTheory]
     [InlineData(AnimationThread.UIThread)]
     [InlineData(AnimationThread.PreferCompositor)]
     public void ABaseBrushThatCannotBeTweenedIsShownAtOnceWhenItsStateIsReplacedByOneForTheOtherThread(AnimationThread from)

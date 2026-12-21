@@ -66,6 +66,7 @@ public sealed class PullToRefresh : Control, IGestureMember
     private readonly Action _followReducedMotion;
     private Animatable? _animate;
     private Animation? _spin;
+    private Engine? _followed;
     private IPointer? _pointer;
     private Point _pressedAt;
     private ScrollViewer? _scroller;
@@ -140,6 +141,21 @@ public sealed class PullToRefresh : Control, IGestureMember
         base.OnPropertyChanged(change);
         if (change.Property == ContentProperty) _host.Child = Content;
         else if (change.Property == ThresholdProperty) PlaceIndicator();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (_refreshing) FollowReducedMotionFlag();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        UnfollowReducedMotionFlag();
+        StopSpin();
     }
 
     // Above the content's top, so the pull uncovers it.
@@ -219,8 +235,7 @@ public sealed class PullToRefresh : Control, IGestureMember
         var fade = reduced ? 0 : Recipes.Tokens.Short;
         Settle(Threshold);
         _ = _arrow.Animate(new AvaloniaAnimationParams { ["Opacity"] = 0, Duration = fade });
-        if (!reduced) _spin = Spin();
-        var engine = ReducedMotionFollowers.Add(_followReducedMotion);
+        FollowReducedMotionFlag();
         try
         {
             if (Refresh is { } work) await work();
@@ -232,7 +247,7 @@ public sealed class PullToRefresh : Control, IGestureMember
         }
         finally
         {
-            ReducedMotionFollowers.Remove(engine, _followReducedMotion);
+            UnfollowReducedMotionFlag();
             StopSpin();
             _ = _arrow.Animate(new AvaloniaAnimationParams { ["Opacity"] = 1, Duration = fade });
             _refreshing = false;
@@ -246,6 +261,19 @@ public sealed class PullToRefresh : Control, IGestureMember
     {
         _spin?.Revert();
         _spin = null;
+    }
+
+    private void FollowReducedMotionFlag()
+    {
+        _followed = ReducedMotionFollowers.Add(_followReducedMotion);
+        FollowReducedMotion();
+    }
+
+    private void UnfollowReducedMotionFlag()
+    {
+        if (_followed is null) return;
+        ReducedMotionFollowers.Remove(_followed, _followReducedMotion);
+        _followed = null;
     }
 
     private void FollowReducedMotion()

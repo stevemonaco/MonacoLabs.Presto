@@ -352,8 +352,8 @@ public static partial class Recipes
         Particles.Sparkles(anchor, rate, color, reduced);
 
     /// <inheritdoc cref="Particles.Burst"/>
-    public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, AnimationBuilder? reduced = null) =>
-        Particles.Burst(anchor, count, color, reduced);
+    public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, AnimationBuilder? reduced = null, double? distance = null) =>
+        Particles.Burst(anchor, count, color, reduced, distance);
 
     /// <summary>
     /// Types out <paramref name="textBlock"/>'s text: it is split into characters, each starting <paramref name="charDelay"/> ms

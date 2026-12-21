@@ -34,7 +34,8 @@ public partial class KineticPosterPage : ShowcasePage
         TextWarp.SetKind(TheLine, TextWarpKind.Twist);
         TextWarp.SetKind(Bends, TextWarpKind.Wave);
 
-        var shatter = Recipes.Shatter(Breaks, distance: 140, seed: 5, hold: true);
+        const double shatterTime = 750, disintegrateTime = 1300, assembleTime = 1100;
+        var shatter = Recipes.Shatter(Breaks, distance: 140, seed: 5, duration: shatterTime, hold: true);
 
         var timeline = Presto.CreateTimeline()
             .Label(Ink, 0)
@@ -55,13 +56,13 @@ public partial class KineticPosterPage : ShowcasePage
             .Label(Break, 7700)
             .Add(Breaks, Recipes.Fade(), Break)
             .Sync(shatter, Break + 600)
-            // The print keeps the line, so the shatter is driven back to its start.
-            .Add(shatter, b => b.Property("CurrentTime", TweenValue.FromTo(shatter.Duration, 0)).Duration(750).Ease(Eases.OutQuad), Break + 1200)
-            .Label(Dust, 9700)
+            // The print keeps the line, so the shatter is driven back to its start at its own pace.
+            .Add(shatter, b => b.Property("CurrentTime", TweenValue.FromTo(shatter.Duration, 0)).Duration(shatterTime).Ease(Eases.OutQuad), Break + 1500)
+            .Label(Dust, 10000)
             .Add(Noise, Recipes.Fade(), Dust)
-            .AddEffect(() => Recipes.Disintegrate(Noise), Dust + 550, duration: 1300)
-            .AddEffect(() => Recipes.Assemble(Noise), Dust + 1850, duration: 1150)
-            .Label(Melt, 12700)
+            .AddEffect(() => Recipes.Disintegrate(Noise, duration: disintegrateTime), Dust + 550, duration: disintegrateTime)
+            .AddEffect(() => Recipes.Assemble(Noise, duration: assembleTime), Dust + (550 + disintegrateTime), duration: assembleTime)
+            .Label(Melt, 13000)
             .Add(Sheet, b => b.Property("Turbulence", k => k.To(40, ease: Eases.OutSine).To(0, ease: Eases.InOutSine)).Duration(2000), Melt)
             // Fractal noise does not repeat, so the phase flows forth and back instead of jumping on its loop.
             .Add(Sheet, b => b.Property("TurbulencePhase", TweenValue.FromTo(0, 1.5)).Duration(1000).Ease(Eases.InOutSine).Loop(1).Alternate(), Melt);

@@ -908,4 +908,18 @@ public sealed class AnimatablesTests : EngineTestBase
         Assert.Empty(animatable.Animations);
         Assert.Equal("0px", target.TranslateX);
     }
+
+    [Fact]
+    public void RevertingAnAnimatableLeavesAPropertyWhoseAnimationWasRevertedFirstAlone()
+    {
+        var target = new StyleTarget();
+        var animatable = Presto.CreateAnimatable(target, new() { ["X"] = new(), Duration = 40 });
+        animatable.Set("X", 10, 0);
+
+        animatable.Animations["X"].Revert();
+        target.X = 42;
+        animatable.Revert();
+
+        Assert.Equal(42, target.X);
+    }
 }

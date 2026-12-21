@@ -65,13 +65,14 @@ public static class Exits
     /// <summary>
     /// Flies each element to a random <c>X</c>/<c>Y</c> offset within <paramref name="distance"/> (default four times
     /// <see cref="MotionTokens.Distance"/>), spun within ±<paramref name="spin"/> degrees (default 180), at <c>Scale</c> 0.6, over
-    /// <see cref="MotionTokens.Medium"/> with <see cref="MotionTokens.EmphasizedEase"/>. A <paramref name="seed"/> makes the
-    /// offsets the same on every play.
+    /// <see cref="MotionTokens.Medium"/> with <see cref="MotionTokens.EmphasizedEase"/>, fading out over the whole flight with
+    /// <see cref="MotionTokens.Ease"/>. A <paramref name="seed"/> makes the offsets the same on every play.
     /// </summary>
     public static AnimationBuilder Scatter(double? distance = null, double? spin = null, int? seed = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false)
     {
         var (x, y, rotate) = Recipes.ScatterOffsets(distance, spin, seed);
-        return Exit(duration ?? Recipes.Tokens.Medium, delay, ease ?? Recipes.Tokens.EmphasizedEase, stagger).X(x).Y(y).Rotate(rotate).Scale(0.6);
+        return Exit(duration ?? Recipes.Tokens.Medium, delay, ease ?? Recipes.Tokens.EmphasizedEase, stagger).X(x).Y(y).Rotate(rotate).Scale(0.6)
+            .Opacity(to: 0, ease: Recipes.Tokens.Ease);
     }
 
     /// <summary>

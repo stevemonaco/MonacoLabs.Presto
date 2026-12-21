@@ -269,7 +269,8 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     /// <summary>The box the pixels matching <paramref name="color"/> fill in the last rendered frame, or null when it has none.</summary>
     protected static Rect? Extent(Visual visual, Color color) => Extent(visual, pixel => pixel == color);
 
-    private static Rect? Extent(Visual visual, Func<Color, bool> matches)
+    /// <summary>The box the pixels <paramref name="matches"/> accepts fill in the last rendered frame, or null when it has none.</summary>
+    protected static Rect? Extent(Visual visual, Func<Color, bool> matches)
     {
         var (pixels, stride) = Read(visual);
         return Extent(pixels, stride, matches);

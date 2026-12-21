@@ -62,12 +62,14 @@ public static class Entrances
     /// <summary>
     /// Gathers each element in from where <see cref="Exits.Scatter"/> with the same arguments sends it: a random <c>X</c>/<c>Y</c>
     /// offset within <paramref name="distance"/> (default four times <see cref="MotionTokens.Distance"/>), spun within
-    /// ±<paramref name="spin"/> degrees (default 180), at <c>Scale</c> 0.6, with <see cref="MotionTokens.EmphasizedEase"/>.
+    /// ±<paramref name="spin"/> degrees (default 180), at <c>Scale</c> 0.6, with <see cref="MotionTokens.EmphasizedEase"/>, fading in
+    /// over the whole flight with <see cref="MotionTokens.Ease"/>.
     /// </summary>
     public static AnimationBuilder Gather(double? distance = null, double? spin = null, int? seed = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false)
     {
         var (x, y, rotate) = Recipes.ScatterOffsets(distance, spin, seed);
-        return Enter(duration, delay, ease ?? Recipes.Tokens.EmphasizedEase, stagger).X(from: x).Y(from: y).Rotate(from: rotate).Scale(from: 0.6);
+        return Enter(duration, delay, ease ?? Recipes.Tokens.EmphasizedEase, stagger).X(from: x).Y(from: y).Rotate(from: rotate).Scale(from: 0.6)
+            .Opacity(from: 0, ease: Recipes.Tokens.Ease);
     }
 
     /// <summary>

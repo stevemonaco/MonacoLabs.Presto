@@ -1,6 +1,10 @@
 #nullable enable
+*REMOVED*static MonacoLabs.Presto.Prebuilt.Particles.Burst(Avalonia.Controls.Control! anchor, int count = 24, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null) -> MonacoLabs.Presto.ParticleEffect!
 *REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateExit(Avalonia.Controls.Control! control, MonacoLabs.Presto.AnimationBuilder! exit) -> MonacoLabs.Presto.Animation?
 *REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateExit(Avalonia.Controls.Control! control, System.Action<MonacoLabs.Presto.AnimationBuilder!>! exit) -> MonacoLabs.Presto.Animation?
+*REMOVED*static MonacoLabs.Presto.Recipes.Assemble(Avalonia.Controls.TextBlock! textBlock) -> MonacoLabs.Presto.ParticleEffect!
+*REMOVED*static MonacoLabs.Presto.Recipes.Burst(Avalonia.Controls.Control! anchor, int count = 24, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null) -> MonacoLabs.Presto.ParticleEffect!
+*REMOVED*static MonacoLabs.Presto.Recipes.Disintegrate(Avalonia.Controls.TextBlock! textBlock) -> MonacoLabs.Presto.ParticleEffect!
 *REMOVED*static MonacoLabs.Presto.Recipes.MorphGlyphs(Avalonia.Controls.TextBlock! textBlock, string! text, MonacoLabs.Presto.ReducedMorph reduced = MonacoLabs.Presto.ReducedMorph.Crossfade) -> MonacoLabs.Presto.Timeline!
 *REMOVED*static MonacoLabs.Presto.Recipes.Shatter(Avalonia.Controls.TextBlock! textBlock, int? count = null, int? seed = null, double? distance = null, double? spin = null) -> MonacoLabs.Presto.Timeline!
 *REMOVED*static MonacoLabs.Presto.Recipes.WriteIn(Avalonia.Controls.TextBlock! textBlock, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Timeline!
@@ -8,6 +12,8 @@
 *REMOVED*static MonacoLabs.Presto.TextReveal.GetPieces(Avalonia.Controls.TextBlock! block) -> MonacoLabs.Presto.TextPieces
 *REMOVED*static MonacoLabs.Presto.TextReveal.SetMask(Avalonia.Controls.TextBlock! block, bool value) -> void
 *REMOVED*static MonacoLabs.Presto.TextReveal.SetPieces(Avalonia.Controls.TextBlock! block, MonacoLabs.Presto.TextPieces value) -> void
+MonacoLabs.Presto.BurstExtension.Distance.get -> double?
+MonacoLabs.Presto.BurstExtension.Distance.set -> void
 MonacoLabs.Presto.ConnectedRole
 MonacoLabs.Presto.ConnectedRole.Both = 0 -> MonacoLabs.Presto.ConnectedRole
 MonacoLabs.Presto.ConnectedRole.Destination = 2 -> MonacoLabs.Presto.ConnectedRole
@@ -196,6 +202,7 @@ static MonacoLabs.Presto.Prebuilt.Draws.FilledCross.get -> Avalonia.Media.Geomet
 static MonacoLabs.Presto.Prebuilt.Entrances.DepthIn(double? distance = null, double? scale = null, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
 static MonacoLabs.Presto.Prebuilt.Exits.DepthOut(double? distance = null, double? scale = null, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
 static MonacoLabs.Presto.Prebuilt.Loops.KenBurns(double intensity = 1, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
+static MonacoLabs.Presto.Prebuilt.Particles.Burst(Avalonia.Controls.Control! anchor, int count = 24, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, double? distance = null) -> MonacoLabs.Presto.ParticleEffect!
 static MonacoLabs.Presto.Presence.GetExitOnHide(Avalonia.Controls.Control! host) -> bool
 static MonacoLabs.Presto.Presence.GetHideOrder(Avalonia.Controls.Control! host) -> MonacoLabs.Presto.MotionOrder
 static MonacoLabs.Presto.Presence.SetExitOnHide(Avalonia.Controls.Control! host, bool value) -> void
@@ -207,13 +214,16 @@ static MonacoLabs.Presto.PrestoAvalonia.ParallaxValue(Avalonia.Controls.Control!
 static MonacoLabs.Presto.PrestoAvalonia.SetThread(Avalonia.Visual! visual, MonacoLabs.Presto.AnimationThread value) -> void
 static MonacoLabs.Presto.PrestoAvalonia.TiltValue(Avalonia.Controls.Control! control, Avalonia.Layout.Orientation axis, bool relative = false) -> MonacoLabs.Presto.MotionValue!
 static MonacoLabs.Presto.PrestoAvalonia.WarmUpCompositor(Avalonia.Visual! visual) -> void
+static MonacoLabs.Presto.Recipes.Assemble(Avalonia.Controls.TextBlock! textBlock, double? duration = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Recipes.Burst(Avalonia.Controls.Control! anchor, int count = 24, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, double? distance = null) -> MonacoLabs.Presto.ParticleEffect!
 static MonacoLabs.Presto.Recipes.DepthIn(double? distance = null, double? scale = null, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
 static MonacoLabs.Presto.Recipes.DepthOut(double? distance = null, double? scale = null, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
+static MonacoLabs.Presto.Recipes.Disintegrate(Avalonia.Controls.TextBlock! textBlock, double? duration = null) -> MonacoLabs.Presto.ParticleEffect!
 static MonacoLabs.Presto.Recipes.KenBurns(double intensity = 1, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
 static MonacoLabs.Presto.Recipes.MorphGlyphs(Avalonia.Controls.TextBlock! textBlock, string! text, MonacoLabs.Presto.ReducedMorph reduced = MonacoLabs.Presto.ReducedMorph.Crossfade, bool hold = false) -> MonacoLabs.Presto.Timeline!
 static MonacoLabs.Presto.Recipes.MorphIcon(Avalonia.Controls.Shapes.Path! path, Avalonia.Media.Geometry! to, double? hold = null, bool fit = true, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!
 static MonacoLabs.Presto.Recipes.RollDigits(MonacoLabs.Presto.DigitRoll! roll, double to, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!
-static MonacoLabs.Presto.Recipes.Shatter(Avalonia.Controls.TextBlock! textBlock, int? count = null, int? seed = null, double? distance = null, double? spin = null, bool hold = false) -> MonacoLabs.Presto.Timeline!
+static MonacoLabs.Presto.Recipes.Shatter(Avalonia.Controls.TextBlock! textBlock, int? count = null, int? seed = null, double? distance = null, double? spin = null, double? duration = null, bool hold = false) -> MonacoLabs.Presto.Timeline!
 static MonacoLabs.Presto.Recipes.WriteIn(Avalonia.Controls.TextBlock! textBlock, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, double? step = null, bool hold = false) -> MonacoLabs.Presto.Timeline!
 static MonacoLabs.Presto.Text.TextSplitter.LineHeightOf(MonacoLabs.Presto.Text.GlyphPiece! piece) -> double
 static MonacoLabs.Presto.TextReveal.GetMask(Avalonia.Controls.Control! control) -> bool

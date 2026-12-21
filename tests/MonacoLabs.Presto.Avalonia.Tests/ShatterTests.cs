@@ -74,6 +74,22 @@ public sealed class ShatterTests : BridgeTestBase
         Assert.Equal(1, block.Opacity);
     }
 
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData(1200d)]
+    public void TheShardsFlyOverTheDurationAndStayVisibleLateInTheFlight(double? duration)
+    {
+        var block = Shown("O");
+        var shatter = Recipes.Shatter(block, duration: duration);
+        var shards = Shards(block);
+        var span = duration ?? Recipes.Tokens.Medium;
+
+        Assert.Equal(span, shatter.Duration, 1);
+        Frames.Advance(span * 0.8, 10);
+        Assert.All(shards, s => Assert.True(s.Opacity > 0));
+        RunUntil(() => shatter.Completed);
+    }
+
     [AvaloniaFact]
     public void ShatteringAgainMidShatterCompletesTheFirst()
     {

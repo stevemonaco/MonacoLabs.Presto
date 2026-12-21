@@ -97,6 +97,72 @@ public sealed class ScopePruningTests : BridgeTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData("split")]
+    [InlineData("draggable")]
+    [InlineData("transformable")]
+    [InlineData("glyphs")]
+    public void ABridgeRevertibleRevivedAfterAPruneIsRevertedByItsScope(string kind)
+    {
+        var scope = new Scope();
+        var (revertible, revive) = Revivable(scope, kind);
+        revertible.Revert();
+        Prune(scope);
+
+        revive();
+        Assert.False(((IReleasable)revertible).IsReleased);
+        scope.Revert();
+
+        Assert.True(((IReleasable)revertible).IsReleased);
+    }
+
+    [AvaloniaFact]
+    public void ABridgeRevertibleRevivedAfterItsScopeRevertedIsNotTakenBack()
+    {
+        var scope = new Scope();
+        var (revertible, revive) = Revivable(scope, "split");
+        revertible.Revert();
+        Prune(scope);
+        scope.Revert();
+
+        revive();
+
+        Assert.Equal(0, scope.RevertibleCount);
+        Assert.False(((IReleasable)revertible).IsReleased);
+    }
+
+    private static (IRevertible Revertible, Action Revive) Revivable(Scope scope, string kind)
+    {
+        var block = TextRevealTests.Block(TextPieces.Chars);
+        var box = Box();
+        var text = new AnimatedText { Text = "abc" };
+        Show(new StackPanel { Children = { block, box, text } });
+        return scope.Execute<(IRevertible, Action)>(_ =>
+        {
+            switch (kind)
+            {
+                case "split":
+                    var split = PrestoAvalonia.SplitText(block, new SplitTextParams { Words = null, Chars = new() });
+                    return (split, () => split.Refresh());
+                case "draggable":
+                    var draggable = PrestoAvalonia.CreateDraggable(box);
+                    return (draggable, () => draggable.Enable());
+                case "transformable":
+                    var transformable = PrestoAvalonia.CreateTransformable(box);
+                    return (transformable, () => transformable.Enable());
+                default:
+                    var glyphs = PrestoAvalonia.AnimateOnCompositor(text.Glyphs, new CompositorAnimationParams { ["Y"] = 20, Duration = 100, Autoplay = false });
+                    return (glyphs, () => glyphs.Resume());
+            }
+        });
+    }
+
+    private static void Prune(Scope scope)
+    {
+        for (var count = scope.RevertibleCount; count < 32; count++) scope.Register(new Scope().Revert());
+        Assert.Equal(0, scope.RevertibleCount);
+    }
+
+    [AvaloniaTheory]
     [InlineData(AnimationThread.UIThread)]
     [InlineData(AnimationThread.PreferCompositor)]
     public void TextSwapsWithPresenceInsideAScopeStayBounded(AnimationThread thread)

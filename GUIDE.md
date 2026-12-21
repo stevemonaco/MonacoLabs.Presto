@@ -805,8 +805,8 @@ Recipes.MorphText(word, "HEARTS", explode: true);   // from SHATTER
 
 Three recipes play on the letters' outlines. `Recipes.WriteIn(block)` traces each letter and fills it in, `step` apart
 (`Tokens.StaggerStep`; 0 traces them all at once). `Recipes.MorphGlyphs(block, text)` morphs each changed character into
-the one that takes its place, as a clock or a label wants. `Recipes.Shatter(block)` breaks the letters into flying shards and
-leaves the block hidden. Reduced, the block fades instead.
+the one that takes its place, as a clock or a label wants. `Recipes.Shatter(block)` breaks the letters into flying shards over
+`duration` (`Tokens.Medium`) and leaves the block hidden. Reduced, the block fades instead.
 
 Each cleans up when it completes. To play one inside a longer timeline, pass `hold: true`: it keeps its pieces, so the
 timeline can be sought and reversed through it, and gives the block back when it or its scope is reverted or the block
@@ -817,7 +817,7 @@ adorner layer, past any `ClipToBounds` around the block; put a `VisualLayerManag
 var sequence = Presto.CreateTimeline()
     .Sync(Recipes.WriteIn(title, step: 0, hold: true), 0)
     .Sync(Recipes.MorphGlyphs(count, "100", hold: true), 500)
-    .Sync(Recipes.Shatter(farewell, hold: true), 2000);
+    .Sync(Recipes.Shatter(farewell, duration: 800, hold: true), 2000);
 ```
 
 `SplitFlap` is a departures-board control: each cell folds through its `Charset` (default space, `A`–`Z`, `0`–`9`,
@@ -1994,10 +1994,17 @@ await Recipes.Confetti(submit);                           // 120 rects and strea
 Recipes.Confetti(submit, from: Edge.Bottom);              // or launched along a window edge
 var sparkles = Recipes.Sparkles(badge, rate: 30);         // twinkles over its bounds until stopped
 sparkles.Stop();                                          // stop emitting; live particles finish
-Recipes.Burst(like, count: 24, color: Colors.HotPink);    // a ring of circles for a press or a like
+Recipes.Burst(like, count: 24, color: Colors.HotPink);    // a ring of circles from its edge, for a press or a like
+Recipes.Burst(card, distance: 120);                       // each travels about 120 DIPs beyond the edge (default 58)
 await Recipes.Disintegrate(title);                        // the letters blow away as particles; the block ends hidden
 await Recipes.Assemble(title);                            // particles gather into the letters; the block ends shown
+await Recipes.Assemble(title, duration: 1200);            // ... in exactly 1200 ms
 ```
+
+`Disintegrate` takes a `duration` too (default twice `Tokens.Long`), which changes its pace, not how far the particles
+fly. `Assemble` given a `duration` scales its springs to land 300 ms before the end, snaps any particle still moving
+then, and closes with its 300 ms fade, so it lasts exactly that long; a `duration` of 300 or less throws. Without one it
+ends when the particles come to rest. In XAML, `{presto:Burst Distance=120}` sets the distance.
 
 Each returns a `ParticleEffect`: `Stop`, `Cancel` (clears at once; also `Revert`), `Complete` (clears at once and leaves the
 block as the effect would), `Pause`/`Resume` for its own particles, and `Then()`/`await`, which completes on the UI thread
@@ -2009,7 +2016,7 @@ the anchor instead (default `Recipes.Pulse()`, an opacity blink when reduced), a
 ```csharp
 var intro = Presto.CreateTimeline()
     .Add(ring, b => b.Opacity(from: 0))
-    .AddEffect(() => Recipes.Assemble(title), 500, duration: 1200)     // what follows starts 1200 ms later
+    .AddEffect(() => Recipes.Assemble(title, 1200), 500, duration: 1200) // what follows starts as it ends
     .Add(tagline, b => b.Opacity(from: 0))
     .AddEffect(() => Recipes.Confetti(title));                         // takes no room without a duration
 
