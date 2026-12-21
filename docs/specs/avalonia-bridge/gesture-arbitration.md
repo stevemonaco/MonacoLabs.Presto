@@ -20,13 +20,13 @@ depends:
 
 ## Purpose
 
-An internal gesture arena, one per pressed pointer, modelled on Flutter's and running on Avalonia's pointer capture. Each Presto gesture whose press rules pass joins the pointer's arena with a gate (an axis, a slop and dominance ratio for a mouse and for touch or a pen, an optional `Accepts(travel)` check, an optional touch or pen hold), and the arena decides which one gets the press and tells every other one it lost. It also holds the drag thresholds `Draggable` (BRIDGE-DRAGGABLE), Swipe, Reorder, Sheet and PullToRefresh share.
+An internal gesture arena, one per pressed pointer, modelled on Flutter's and running on Avalonia's pointer capture. Each Presto gesture whose press rules pass joins the pointer's arena with a gate (an axis, a slop and dominance ratio for a mouse and for touch or a pen, an optional `Accepts(travel)` check, an optional touch or pen hold), and the arena decides which one gets the press and tells every other one it lost. Its members are Swipe, Reorder, Sheet, PullToRefresh and, for a contested touch, `Draggable` (BRIDGE-DRAGGABLE), which also share the drag thresholds it holds.
 
 ## Requirements
 
 ### Opening and deciding
 
-- **BRIDGE-GESTURES-001** — When a gesture joins on a press, the pointer's arena shall open if it is not open, and stay open until a member wins, every member has dropped out, the pointer is released, or another element captures it.
+- **BRIDGE-GESTURES-001** — When a gesture joins on a press, the pointer's arena shall open if it is not open, and stay open until a member wins, every member has dropped out or left, the pointer is released, or another element captures it.
   - Tests: `GestureArenaTests.AClosedArenaHearsNoLaterMoveOrRelease`, `GestureArenaTests.AMoveInADirectionTheGateDoesNotTakeDropsItsMemberForTheRestOfThePress`
 - **BRIDGE-GESTURES-002** — While open, on each pointer move, the arena shall evaluate every pending gate against the travel since the press, before any member's or scroller's handler sees the move.
   - Tests: `GestureArenaTests.AScrollRecognizerCaptureTellsThePendingMemberItLost`, `GestureArenaTests.WhenTwoGatesPassOnOneMoveTheDeeperElementWinsThoughItJoinedLast`
@@ -34,8 +34,8 @@ An internal gesture arena, one per pressed pointer, modelled on Flutter's and ru
   - Tests: `GestureArenaTests.AMoveInADirectionTheGateDoesNotTakeDropsItsMemberForTheRestOfThePress`, `GestureArenaTests.AGateWhoseAcceptsRefusesTheTravelDropsItsMember`, `GestureArenaTests.AGateClaimsPastItsSlopAlongItsAxisByItsDominance`, `SheetTests.ACrosswiseFirstMoveDropsThePressAndTheSheetStays`, `PullToRefreshTests.APullIsLeftToAListScrolledAwayFromItsTop`
 - **BRIDGE-GESTURES-004** — When a gate's travel passes its slop along its axis by its dominance ratio and its `Accepts` allows it, its member shall win. When several win on one move, the member on the deepest element shall win.
   - Tests: `GestureArenaTests.AGateClaimsPastItsSlopAlongItsAxisByItsDominance`, `GestureArenaTests.WhenTwoGatesPassOnOneMoveTheDeeperElementWinsThoughItJoinedLast`
-- **BRIDGE-GESTURES-005** — When a member wins, the arena shall tell it first, then tell every other pending member it lost, capture the pointer for the winner's capture element, and, when the win comes on a move, prevent gesture recognition for that move. A winner keeps preventing recognition on each move it drags, which also covers a hold that won with no move to prevent it on.
-  - Tests: `GestureArenaTests.TheWinnerIsToldBeforeTheLosersAndThePointerEndsCapturedToItsCaptureElement`
+- **BRIDGE-GESTURES-005** — When a member wins, the arena shall capture the pointer for the winner's capture element, tell the winner the pointer's last position and whether its hold won, then tell every other pending member it lost, and, when the win comes on a move, prevent gesture recognition for that move. A winner keeps preventing recognition on each move it drags, which also covers a hold that won with no move to prevent it on.
+  - Tests: `GestureArenaTests.TheWinnerIsToldBeforeTheLosersAndThePointerEndsCapturedToItsCaptureElement`, `GestureArenaTests.AMemberIsToldWhereThePointerIsWhenItWins`, `GestureArenaTests.ThePointerIsCapturedForTheWinnerBeforeItIsTold`
 
 ### Holding
 
@@ -53,6 +53,9 @@ An internal gesture arena, one per pressed pointer, modelled on Flutter's and ru
 - **BRIDGE-GESTURES-010** — When the arena closes, it shall remove its handlers, so a later move or release of the pointer reaches no member through it; a release or capture loss after a win is left to the winner's own handlers.
   - Tests: `GestureArenaTests.AClosedArenaHearsNoLaterMoveOrRelease`, `GestureArenaTests.TheWinnerIsToldBeforeTheLosersAndThePointerEndsCapturedToItsCaptureElement`
 
+- **BRIDGE-GESTURES-013** — When a member leaves an open arena, the arena shall drop it without telling it anything, stop its hold, and close if no member is left. Leaving a closed arena shall do nothing.
+  - Tests: `GestureArenaTests.AMemberThatLeavesIsToldNothingAndTheLastOneOutStopsItsHold`, `DraggableTests.EndingAPendingTouchLeavesNothingBehindAndALaterOneWorks`
+
 ### Gates
 
 - **BRIDGE-GESTURES-011** — The mouse slop shall be 3 DIPs with a 1:1 dominance. The crosswise touch and pen slop shall be 10 DIPs with a 2:1 dominance. A same-axis touch or pen gesture shall use 3 DIPs with a 1:1 dominance.
@@ -63,11 +66,12 @@ An internal gesture arena, one per pressed pointer, modelled on Flutter's and ru
 ## Invariants
 
 - A pointer has at most one open arena, and an open arena has its move, release and capture-loss handlers attached; a closed one has none.
-- A member is told exactly one of won, lost or ended without a claim per press.
+- A member is told exactly one of won, lost or ended without a claim per press, or nothing once it has left.
 
 ## Edge cases
 
 - When every member drops out, the arena closes without telling anyone else.
+- A member that leaves after the arena has closed, from the callback of one told before it, is still told how the press ended.
 - A member that loses its hold stays pending on its gate, and ends as a tap if the press is released before its gate decides.
 
 ## Threading and lifetime
@@ -80,7 +84,7 @@ An internal gesture arena, one per pressed pointer, modelled on Flutter's and ru
 
 ## Allocation
 
-- Each move evaluates the pending gates in a loop over the members, without LINQ or allocation; a press allocates the arena and one entry per member.
+- Each move evaluates the pending gates in a loop over the members, without LINQ or allocation; a press allocates the arena and one entry per member (`BridgeAllocationTests.APendingTouchOnADraggableAllocatesItsArenaAndNothingPerMove`).
 
 ## Provenance
 
@@ -95,8 +99,10 @@ An internal gesture arena, one per pressed pointer, modelled on Flutter's and ru
 - **A pen is touch for slop and dominance.** Reason: Avalonia's scroller pans for a pen as it does for touch, and Reorder's hold already treats them alike. Rejected: keeping Swipe's mouse treatment of a pen.
 - **The arena owns the hold timer.** Reason: a hold must stop the moment anything else wins, including a scroller that captured within the hold's slop, and only the arena hears about every way a press is settled. Rejected: Avalonia's `Gestures.Holding`, which has a fixed 4-DIP tolerance, is not a recognizer, and arrives as an event other handlers also act on.
 - **An outside capture is heard through `PointerCaptureLost` on the pressed element.** `PointerCaptureChanging`, its event field and its args are internal in Avalonia 12.1.3. `PointerCaptureLost` is raised on the element that held the capture and each ancestor up to the one it shares with the new capturer, so the arena listens on the element the pointer is implicitly captured to, and closes before capturing for a winner so its own capture is not taken for an outside one. Rejected: listening on the `TopLevel`, which a capture moved to another element in the window never reaches.
+- **The pointer is captured before the winner is told.** Reason: a winner can end its gesture while being told (a `Draggable` whose `OnGrab` calls `Disable`), and then lets go of the capture itself; a capture made afterwards would hold the pointer for a gesture that is over. Nor can a winner that is not dragging yet take that capture for a loss. Rejected: capturing last, as before `Draggable` joined, when no winner ran app code.
+- **A winner is told the position and whether it was held.** Reason: the arena decides in the tunnel, before the winner's own handler sees the move, and a hold wins with no move at all, so only the arena has the position a drag starts from. Rejected: every member tracking its pointer while pending.
 - **The arena stays internal.** Reason: its members are Presto's own gestures, and no sample needs a custom gesture yet. Its gate shape should survive the four gestures that are ported before it is published. Rejected: a public `GestureArena` or attached gate properties now.
-- **`Draggable` and `Transformable` stay out.** Reason: both capture on the press by design (anime.js's draggable grabs on press), so the arena sees them as an outside capture and every other member loses, which is the behavior from before the arena. Letting a Draggable claim after its threshold, so a scroller can still win a touch on it, is a behavior change for BRIDGE-DRAGGABLE and is left to the backlog.
+- **`Transformable` stays out.** Reason: it needs the first touch before it knows whether a second is coming, which the arena's one-pointer model does not cover. It captures on the press, as a `Draggable` does for a mouse or an uncontested touch, so the arena sees an outside capture and every other member loses.
 
 ## Non-goals
 
@@ -105,4 +111,4 @@ An internal gesture arena, one per pressed pointer, modelled on Flutter's and ru
 
 ## Open items
 
-- The headless `Touch` helper raises events on elements only, so a recognizer that has captured hears no further moves; real touch and pen presses on Tempo's task list and the Gestures page's sheets and pull are still to be checked by hand (backlog [SAMPLE]).
+- The headless `Touch` helper raises events on elements only, so a recognizer that has captured hears no further moves. Real touch on Tempo's task list, the Gestures page's sheets and pull, the Board, the Carousel and the Draggable page's list was checked by hand on an Android phone; a pen is still to be checked (backlog [SAMPLE]).

@@ -21,12 +21,17 @@
             <!-- A fixed design size, so the phrases are split once and never re-split under the timeline. -->
             <Viewbox>
                 <Grid x:Name="Stage" Width="1200" Height="675" ClipToBounds="True">
-                    <TextBlock x:Name="Feel" Classes="phrase" Text="FEEL THE BEAT" Foreground="{x:Static showcase:Palette.AccentPale}" />
+                    <Panel x:Name="FeelLine">
+                        <TextBlock x:Name="Feel" Classes="phrase" Text="FEEL THE BEAT" Foreground="{x:Static showcase:Palette.AccentPale}" />
+                    </Panel>
                     <TextBlock x:Name="Stretch" Classes="phrase" Text="STRETCH" FontSize="160" Foreground="{x:Static showcase:Palette.Amber}" />
                     <TextBlock x:Name="Ride" Classes="phrase" Text="ride the wave" FontWeight="Light" Foreground="{x:Static showcase:Palette.Aqua}" />
                     <TextBlock x:Name="Fall" Classes="phrase" Text="let it all fall" FontWeight="Bold" Foreground="{x:Static showcase:Palette.Violet}" />
                     <TextBlock x:Name="Break" Classes="phrase" Text="BREAK" FontSize="200" Foreground="{x:Static showcase:Palette.Coral}" />
-                    <Canvas x:Name="Shards" IsHitTestVisible="False" />
+                    <!-- Its own adorner layer, so the stage clips the shards and later phrases draw over them. -->
+                    <VisualLayerManager>
+                        <TextBlock x:Name="Broken" Classes="phrase" Text="BREAK" FontSize="200" Opacity="0" Foreground="{x:Static showcase:Palette.Coral}" />
+                    </VisualLayerManager>
                     <TextBlock x:Name="Melt" Classes="phrase" Text="melt away" Foreground="{x:Static showcase:Palette.Rose}" />
                     <TextBlock x:Name="Again" Classes="phrase" Text="AND AGAIN" Foreground="{x:Static showcase:Palette.Lime}" />
 

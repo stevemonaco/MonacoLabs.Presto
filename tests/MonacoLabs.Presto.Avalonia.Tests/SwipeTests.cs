@@ -1,9 +1,7 @@
-using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Headless;
@@ -11,8 +9,10 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Gestures;
 
 namespace MonacoLabs.Presto.Tests;
@@ -24,6 +24,8 @@ namespace MonacoLabs.Presto.Tests;
 public sealed class SwipeTests : CompositorTestBase
 {
     private const double Open = 60;
+
+    private static readonly FuncDataTemplate<object> s_action = new((_, _) => new Button { Width = Open });
 
     [AvaloniaFact]
     public void APartialRevealSnapsOpen()
@@ -208,37 +210,6 @@ public sealed class SwipeTests : CompositorTestBase
         touch.Up(1, from + new Vector(130, 0));
     }
 
-    [AvaloniaFact]
-    public void ADismissPlaysTheExitAndRemovesTheRowWhileItemLayoutClosesTheGap()
-    {
-        var items = new ObservableCollection<string> { "a", "red", "c" };
-        var remove = new Recorder(edge => items.Remove("red"));
-        var list = new ItemsControl
-        {
-            ItemsSource = items,
-            VerticalAlignment = VerticalAlignment.Top,
-            ItemTemplate = new FuncDataTemplate<string>((item, _) =>
-            {
-                var row = new Border { Height = 40, Background = item == "red" ? Brushes.Red : Brushes.Blue };
-                Swipe.SetTrailing(row, new FuncDataTemplate<string>((_, _) => new Button { Width = Open }));
-                Swipe.SetDismiss(row, true);
-                Swipe.SetCommand(row, remove);
-                Presence.SetExit(row, Presto.Build().Opacity(to: 0).Duration(200).Ease("linear"));
-                return row;
-            }),
-        };
-        Animate.SetItemLayout(list, HeldMove);
-        var window = ShowWindow(list);
-        var below = list.ContainerFromIndex(2)!;
-
-        new Touch(window).Drag(Frames, Center(RowOf(list, "red"), window), new Vector(-130, 0));
-        Run(20);
-
-        Assert.Equal(["a", "c"], items);
-        Assert.Single(Ghosts(window));
-        Assert.True(LayoutTransition.Live(below) is { Completed: false });
-    }
-
     [AvaloniaTheory]
     [InlineData(-9, 3)]
     [InlineData(-30, -16)]
@@ -314,6 +285,43 @@ public sealed class SwipeTests : CompositorTestBase
         Assert.Equal(0, X(rows[0]), 3);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATapThatClosesTheOpenRowClicksNothingInItAndTheNextOneDoes(bool touch)
+    {
+        var clicks = 0;
+        var (window, rows) = Stage(row =>
+        {
+            var button = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+            button.Click += (_, _) => clicks++;
+            row.Child = button;
+        });
+        new Touch(window).Drag(Frames, Center(rows[0], window), new Vector(-40, 0));
+        Frames.Advance(3000, 20);
+
+        Tap();
+        Assert.Equal(0, clicks);
+        Frames.Advance(3000, 20);
+        Assert.Equal(0, X(rows[0]), 3);
+
+        Tap();
+        Assert.Equal(1, clicks);
+
+        void Tap()
+        {
+            var at = new Point(60, 20);
+            if (!touch)
+            {
+                Press(window, at);
+                return;
+            }
+            var finger = new Touch(window);
+            finger.Press(1, at);
+            finger.Up(1, at);
+        }
+    }
+
     [AvaloniaFact]
     public void ALongPressContextRequestDuringOrJustAfterATouchLeavesTheRowClosed()
     {
@@ -348,6 +356,35 @@ public sealed class SwipeTests : CompositorTestBase
         Frames.Advance(3000, 20);
 
         Assert.Equal(-Open, X(rows[0]), 3);
+    }
+
+    [AvaloniaFact]
+    public void AContestedDraggableInsideARowWinsTheMoveBothGatesPassOnAndTheRowStaysClosed()
+    {
+        var (touch, from, row, draggable, _) = RowWithDraggable(new() { Y = new() { Enabled = false } });
+
+        touch.Drag(Frames, from, new Vector(-42, 0), steps: 7);
+        Frames.Advance(3000, 20);
+
+        Assert.Equal(-30, draggable.X);
+        Assert.Equal(0, X(row), 3);
+    }
+
+    [AvaloniaFact]
+    public void ASwipeWinsBeforeTheTouchHoldOfADraggableInsideTheRow()
+    {
+        var (touch, from, row, draggable, log) = RowWithDraggable(new() { TouchHold = 350 });
+
+        touch.Press(1, from);
+        Frames.Advance(20);
+        touch.Move(1, from + new Vector(-40, 0));
+        Frames.Advance(500, 20);
+        touch.Up(1, from + new Vector(-40, 0));
+        Frames.Advance(3000, 20);
+
+        Assert.Equal(-Open, X(row), 3);
+        Assert.Empty(log);
+        Assert.Equal(0, draggable.X);
     }
 
     [AvaloniaTheory]
@@ -645,6 +682,210 @@ public sealed class SwipeTests : CompositorTestBase
         }
 
         Assert.Equal(expected, X(rows[0]), 3);
+        Assert.Equal(expected != 0, ((Button)Swipe.GetTrailing(rows[0])!).IsEffectivelyVisible);
+    }
+
+    /// <summary>The panel keeps the container that last had focus, as a tapped row has, instead of recycling it.</summary>
+    [AvaloniaTheory]
+    [InlineData(false, "dragged")]
+    [InlineData(false, "coasting")]
+    [InlineData(false, "open")]
+    [InlineData(true, "dragged")]
+    [InlineData(true, "coasting")]
+    [InlineData(true, "open")]
+    public void AVirtualizedRowScrolledOutOfSightWhileDraggedCoastingOrOpenIsClosedWhateverItShowsNext(bool recycled, string state)
+    {
+        var stage = SwipeList();
+        var row = stage.List.ContainerFromIndex(1)!;
+        var touch = new Touch(stage.Window);
+        var pointer = touch.Press(1, new Point(100, 60));
+        touch.Move(1, new Point(88, 60));
+        touch.Move(1, new Point(60, 60));
+        if (state != "dragged") touch.Up(1, new Point(60, 60));
+        if (state == "open") Frames.Advance(3000, 20);
+        Assert.NotEqual(0, X(row));
+        stage.List.ContainerFromIndex(recycled ? 4 : 1)!.Focus();
+
+        var reused = false;
+        for (var y = 80; y <= 400; y += 80)
+        {
+            ScrollTo(stage, y);
+            AssertClosed(stage);
+            reused |= !Equals(row.DataContext, 1);
+        }
+        Assert.Equal(recycled, reused);
+        Assert.NotSame(row, pointer.Captured);
+        Run(60);
+        AssertClosed(stage);
+        ScrollTo(stage, 0);
+        AssertClosed(stage);
+        Run(60);
+        AssertClosed(stage);
+        var escape = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = stage.Window };
+        stage.Window.RaiseEvent(escape);
+        Assert.False(escape.Handled);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ADismissedRowScrolledOutOfSightMidSlideRunsItsCommandOnceForTheSwipedItem(bool recycled, bool onContent)
+    {
+        VirtualListStage stage = null!;
+        var command = new Recorder(item => stage.Items.Remove((int)item!));
+        stage = !onContent ? SwipeList(command) : ContentSwipeList(row =>
+        {
+            row.Bind(Swipe.CommandParameterProperty, new Binding());
+            Swipe.SetTrailingCommand(row, command);
+            Swipe.SetDismiss(row, true);
+        });
+        new Touch(stage.Window).Drag(Frames, Center(stage.List.ContainerFromIndex(1)!, stage.Window), new Vector(-130, 0));
+        Run(2);
+        if (recycled) stage.List.ContainerFromIndex(4)!.Focus();
+
+        stage.Scroller.Offset = new Vector(0, 80);
+        stage.Window.UpdateLayout();
+        // The panel is not measuring when the command changes the list.
+        Assert.Empty(command.Runs);
+        Run(60);
+        Assert.Equal([1], command.Runs);
+        AssertClosed(stage);
+        ScrollTo(stage, 0);
+        Run(60);
+
+        Assert.Equal([1], command.Runs);
+        AssertClosed(stage);
+        Assert.Equal([0, 2, 3, 4, 5], Shown(stage));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("grab")]
+    [InlineData("tap")]
+    public void GrabbingOrTappingADismissedRowMidSlideKeepsItAndRunsNoCommand(string how)
+    {
+        var command = new Recorder();
+        var (window, rows) = Stage(row =>
+        {
+            Swipe.SetTrailingCommand(row, command);
+            Swipe.SetDismiss(row, true);
+        });
+        var touch = new Touch(window);
+        touch.Drag(Frames, Center(rows[0], window), new Vector(-130, 0));
+        Run(2);
+        var slid = X(rows[0]);
+        Assert.InRange(slid, -190, -131);
+
+        var at = new Point(5, 20);
+        touch.Press(1, at);
+        if (how == "grab")
+        {
+            touch.Move(1, at + new Vector(12, 0));
+            touch.Move(1, at += new Vector(-20 - slid, 0));
+            Assert.Equal(-20, X(rows[0]), 3);
+        }
+        touch.Up(1, at);
+        Run(60);
+
+        Assert.Empty(command.Runs);
+        Assert.True(rows[0].IsVisible);
+        Assert.Equal(0, X(rows[0]), 3);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("remove")]
+    [InlineData("scroll")]
+    public void ADismissCommandThatRecyclesItsRowRunsOnceAndLeavesTheNextItemVisible(string how)
+    {
+        VirtualListStage stage = null!;
+        var command = new Recorder(item =>
+        {
+            stage.List.ContainerFromIndex(4)!.Focus();
+            if (how == "remove") stage.Items.Remove((int)item!);
+            else stage.Scroller.Offset = new Vector(0, 80);
+            stage.Window.UpdateLayout();
+        });
+        stage = SwipeList(command);
+        var row = stage.List.ContainerFromIndex(1)!;
+
+        new Touch(stage.Window).Drag(Frames, Center(row, stage.Window), new Vector(-130, 0));
+        Run(60);
+
+        Assert.Equal([1], command.Runs);
+        Assert.NotEqual(1, row.DataContext);
+        AssertClosed(stage);
+        Assert.Equal(how == "remove" ? [0, 2, 3, 4, 5] : [2, 3, 4, 5, 6], Shown(stage));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ADismissedRowOfAVirtualizedListLeavesOneGhostWhereTheSwipeLeftItWhileTheRowsBelowEaseUp(AnimationThread thread)
+    {
+        VirtualListStage stage = null!;
+        var remove = new Recorder(_ => stage.Items.RemoveAt(1));
+        stage = ContentSwipeList(row =>
+        {
+            Swipe.SetTrailingCommand(row, remove);
+            Swipe.SetDismiss(row, true);
+            Presence.SetExit(row, Presto.Build().Opacity(to: 0).Duration(200).Ease("linear"));
+        }, thread);
+        Animate.SetItemLayout(stage.List, Presto.Build().Duration(200).Ease("linear"));
+        Tick();
+        var below = stage.List.ContainerFromIndex(2)!;
+
+        new Touch(stage.Window).Drag(Frames, Center(stage.List.ContainerFromIndex(1)!, stage.Window), new Vector(-130, 0));
+        for (var i = 0; i < 60 && remove.Runs.Count == 0; i++) Run(1);
+        Run(2);
+
+        var ghost = Assert.Single(GhostImages(stage.Window));
+        Assert.Equal(new Point(-200, 40), ghost.TranslatePoint(default, stage.Window));
+        ExitOf(ghost, thread);
+        Assert.True(LayoutTransition.Live(below) is { Completed: false });
+        Assert.InRange(LayoutTransition.MeasureDrawn(below)!.Value.Y, 41, 79);
+
+        Run(60);
+        Assert.Empty(GhostImages(stage.Window));
+        Assert.Equal([0, 2, 3, 4, 5], Shown(stage));
+        Assert.All(stage.List.GetRealizedContainers(), container =>
+        {
+            Assert.Equal(SlotOf(container), LayoutTransition.MeasureDrawn(container));
+            AssertNothingLeft(Content(container));
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ASwipeBegunWhileTheRowsStillArriveFollowsThePointerAndBothComeToRest(AnimationThread thread)
+    {
+        var stage = ContentSwipeList(
+            row => Presence.SetArrive(row, Presto.Build().Y(from: 30).Opacity(from: 0).Duration(300).Ease("linear").Delay(Presto.Stagger(60))), thread);
+        Run(12);
+        var row = Content(stage.List.ContainerFromIndex(1)!);
+        Assert.InRange(OpacityOf(row), .1, .9);
+        var touch = new Touch(stage.Window);
+        var from = new Point(100, 70);
+
+        touch.Press(1, from);
+        Run(1);
+        touch.Move(1, from + new Vector(-12, 0));
+        foreach (var dx in new[] { -20, -35, -50 })
+        {
+            Run(1);
+            touch.Move(1, from + new Vector(dx, 0));
+            Assert.Equal(dx, X(row), 3);
+            Assert.InRange(OpacityOf(row), .1, .99);
+        }
+        touch.Up(1, from + new Vector(-50, 0));
+        Run(120);
+
+        Assert.Equal(-Open, X(row), 3);
+        Assert.Equal(new Rect(0, 40, 140, 40), Extent(stage.Window, Colors.Red));
+        stage.Window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = stage.Window });
+        Run(60);
+        AssertClosed(stage);
+        Assert.All(stage.List.GetRealizedContainers(), container => Assert.Equal((1, 0), (OpacityOf(Content(container)), MirrorOf(Content(container)).Y)));
     }
 
     [AvaloniaFact]
@@ -717,6 +958,56 @@ public sealed class SwipeTests : CompositorTestBase
         return new WeakReference(row);
     }
 
+    /// <summary>A virtualized list of 40-high rows whose containers swipe to a trailing action and, given <paramref name="dismiss"/>, dismiss through it with their item.</summary>
+    private static VirtualListStage SwipeList(ICommand? dismiss = null)
+    {
+        var stage = VirtualListStage.Show(_ => 40);
+        stage.List.Styles.Add(new Style(x => x.OfType<ListBoxItem>())
+        {
+            Setters =
+            {
+                new Setter(Swipe.TrailingProperty, s_action),
+                new Setter(Swipe.TrailingCommandProperty, dismiss),
+                new Setter(Swipe.CommandParameterProperty, new Binding()),
+                new Setter(Swipe.DismissProperty, dismiss is not null),
+            },
+        });
+        Tick();
+        return stage;
+    }
+
+    /// <summary>A virtualized list whose rows' content swipes to a trailing action, the row of item 1 red and the others blue.</summary>
+    private static VirtualListStage ContentSwipeList(Action<Border> decorate, AnimationThread thread = AnimationThread.UIThread)
+    {
+        var stage = VirtualListStage.Show(_ => 40, new FuncDataTemplate<int>((item, _) =>
+        {
+            var row = new Border { Height = 40, Background = item == 1 ? Brushes.Red : Brushes.Blue, [PrestoAvalonia.ThreadProperty] = thread };
+            Swipe.SetTrailing(row, s_action);
+            decorate(row);
+            return row;
+        }));
+        Tick();
+        return stage;
+    }
+
+    private static Control Content(Control container) => ((ListBoxItem)container).Presenter!.Child!;
+
+    private static void ScrollTo(VirtualListStage stage, double y)
+    {
+        stage.Scroller.Offset = new Vector(0, y);
+        Tick();
+    }
+
+    private static IEnumerable<object?> Shown(VirtualListStage stage) =>
+        stage.List.GetRealizedContainers().Where(container => container.IsEffectivelyVisible).OrderBy(container => container.Bounds.Y).Select(container => container.DataContext);
+
+    private static void AssertClosed(VirtualListStage stage) => Assert.All(stage.List.GetRealizedContainers(), container =>
+    {
+        Assert.Equal(0, X(container));
+        Assert.Equal(0, X(Content(container)));
+        Assert.DoesNotContain(container.GetVisualDescendants(), visual => visual is Button { IsEffectivelyVisible: true });
+    });
+
     private static FuncControlTemplate Plain(IBrush background) => new((_, _) => new Border { Background = background });
 
     private static Border SwipeRow()
@@ -734,6 +1025,23 @@ public sealed class SwipeTests : CompositorTestBase
         return (ShowWindow(Stack(rows)), rows);
     }
 
+    /// <summary>The first of ten rows in a vertical scroller, holding a draggable knob that logs what it raises.</summary>
+    private static (Touch Touch, Point From, Border Row, Draggable Draggable, List<string> Log) RowWithDraggable(DraggableParams parameters)
+    {
+        var rows = Enumerable.Range(0, 10).Select(_ => SwipeRow()).ToArray();
+        var knob = new Border { Width = 40, Background = Brushes.Blue };
+        rows[0].Child = knob;
+        var window = ShowWindow(new ScrollViewer { Content = Stack(rows) });
+        var log = new List<string>();
+        var draggable = PrestoAvalonia.CreateDraggable(knob, parameters with
+        {
+            OnGrab = _ => log.Add("grab"),
+            OnDrag = _ => log.Add("drag"),
+            OnRelease = _ => log.Add("release"),
+        });
+        return (new Touch(window), Center(knob, window), rows[0], draggable, log);
+    }
+
     private static StackPanel Stack(Border[] rows)
     {
         var panel = new StackPanel();
@@ -748,8 +1056,6 @@ public sealed class SwipeTests : CompositorTestBase
         Tick();
         return window;
     }
-
-    private static Border RowOf(ItemsControl list, string item) => (Border)((ContentPresenter)list.ContainerFromItem(item)!).Child!;
 
     private sealed class Recorder(Action<object?>? execute = null) : ICommand
     {

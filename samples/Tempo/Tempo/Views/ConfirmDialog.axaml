@@ -6,7 +6,7 @@
              x:Class="Tempo.Views.ConfirmDialog"
              x:DataType="vm:MainViewModel"
              Width="380" HorizontalAlignment="Center" VerticalAlignment="Center">
-    <Border x:Name="Card" Classes="dialog">
+    <Border Classes="dialog">
         <StackPanel Spacing="10">
             <TextBlock Classes="dialog-title" Text="{Binding ConfirmTitle}" />
             <TextBlock Classes="caption" Text="{Binding ConfirmMessage}" TextWrapping="Wrap" />

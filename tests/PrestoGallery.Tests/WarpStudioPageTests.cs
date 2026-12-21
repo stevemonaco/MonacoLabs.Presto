@@ -67,6 +67,27 @@ public sealed class WarpStudioPageTests
     }
 
     [AvaloniaFact]
+    public void FollowPointerIsOfferedOnlyForTheKindsThatReadTheOrigin()
+    {
+        TestFrames.Install();
+        var page = new WarpStudioPage();
+        var window = SceneHarness.Show(page, 1280, 900);
+        var follow = page.GetControl<CheckBox>("FollowBox");
+        follow.IsChecked = true;
+
+        foreach (var kind in Enum.GetValues<TextWarpKind>())
+        {
+            page.GetControl<ComboBox>("KindBox").SelectedItem = kind;
+            TestFrames.Tick(15);
+
+            var reads = kind is TextWarpKind.Bulge or TextWarpKind.Twist or TextWarpKind.Jelly;
+            Assert.Equal(reads, follow.IsEnabled);
+            Assert.Equal(reads, page.GetControl<CodePanel>("CodeText").Code!.Contains("PrestoAvalonia.PointerValue"));
+        }
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
     public void FullMotionWarpsTheHeadline()
     {
         TestFrames.Install();

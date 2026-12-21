@@ -33,7 +33,7 @@ depends:
 
 ## Purpose
 
-A `Stagger` gives each target its own value from the target's distance to an origin: along the target list, across a grid, or across positions measured from the targets. It is accepted wherever a per-target value is (a delay, a duration, a property value, a keyframe setting) and as the position of timeline children, where it adds one child per target (CORE-TIMELINE). Initially ported from anime.js `stagger()`. Also specifies `Presto.Stagger`.
+A `Stagger` gives each target its own value from the target's distance to an origin: along the target list, across a grid, or across positions measured from the targets, the origin then being any object or point. It is accepted wherever a per-target value is (a delay, a duration, a property value, a keyframe setting) and as the position of timeline children, where it adds one child per target (CORE-TIMELINE). Initially ported from anime.js `stagger()`. Also specifies `Presto.Stagger`.
 
 ## Requirements
 
@@ -72,6 +72,10 @@ A `Stagger` gives each target its own value from the target's distance to an ori
   - Tests: `StaggerTests.TotalSpacesARangeOverMoreTargetsThanAreAnimated`
 - **CORE-STAGGER-015** (inherited) — When `Total` is below the target count, the targets past it shall get the start value.
   - Tests: `StaggerTests.TotalBelowTheTargetCountLeavesTheRemainingTargetsAtTheStartValue`
+- **CORE-STAGGER-039** — `StaggerFrom.Parse` shall read `First`, `Center`, `Last` and `Random` in any case, an integer as that index, and `x,y` as `At(x, y)`, in the invariant culture and ignoring surrounding whitespace.
+  - Tests: `StaggerTests.ParsesStaggerOrigins`
+- **CORE-STAGGER-040** — When given any other text, `StaggerFrom.Parse` shall throw a `FormatException` quoting it. `Target` and `Point` have no text form.
+  - Tests: `StaggerTests.ParsingAnotherOriginThrowsQuotingIt`
 
 ### Grids
 
@@ -90,18 +94,26 @@ A `Stagger` gives each target its own value from the target's distance to an ori
 
 - **CORE-STAGGER-021** — When `AutoGrid` is true, the stagger shall measure each target's position from `Coordinates`, or, when it is unset or returns fewer than two values, from the target's `X`, `Y` and `Z` properties.
   - Tests: `StaggerTests.ComputesAutoGridFromObjectCoordinates`, `StaggerTests.ComputesAutoGridFromMeasuredCoordinates`, `StaggerTests.ReadsTheXYPropertiesWhenMeasuringCoordinatesReturnsNull`
-- **CORE-STAGGER-022** — The auto-grid distances shall be scaled so the closest distinct pair of positions is 1 apart, matching an explicit grid's spacing.
+- **CORE-STAGGER-022** — The auto-grid distances shall be scaled so one step is the distance from the origin to the nearest target not on it, unless the origin is positional (CORE-STAGGER-042).
   - Tests: `StaggerTests.ComputesAutoGridFromObjectCoordinates`
 - **CORE-STAGGER-023** — When any target yields a third coordinate, the auto grid shall measure in 3D, other targets taking a depth of 0.
   - Tests: `StaggerTests.SwitchesAutoGridTo3DWhenTargetsExposeZ`
-- **CORE-STAGGER-024** — On an auto grid, `At` shall be the normalized position in the targets' bounding box, `Center` its center, `Last` and an index those targets' positions, and the default the first target's position.
-  - Tests: `StaggerTests.ComputesAutoGridFromAnXYOrigin`, `StaggerTests.ComputesAutoGridFromObjectCoordinates`
+- **CORE-STAGGER-024** — On an auto grid, `At` shall be the normalized position in the targets' bounding box, `Center` its center, `Last` and an index those targets' positions, and the default the first target's position. `Target` shall be the position of its object, animated or not, measured as a target's is (CORE-STAGGER-021, -023), and `Point` that point in the same coordinates, at depth 0.
+  - Tests: `StaggerTests.ComputesAutoGridFromAnXYOrigin`, `StaggerTests.ComputesAutoGridFromObjectCoordinates`, `StaggerTests.StaggersFromACellsOwnPositionAsFromItsIndex`, `StaggerTests.StaggersFromATargetThatIsNotAnimated`, `StaggerTests.AnOriginIsMeasuredThroughTheCoordinatesProvider`, `StaggerTests.AnOriginWithDepthSwitchesTheAutoGridTo3D`
 - **CORE-STAGGER-025** — When `Axis` is set on an auto grid, the value shall be the signed scaled offset along that axis.
-  - Tests: `StaggerTests.ComputesAutoGridAlongASingleAxis`
+  - Tests: `StaggerTests.ComputesAutoGridAlongASingleAxis`, `StaggerTests.StaggersAlongAnAxisFromAPoint`
 - **CORE-STAGGER-026** — When any target has no position, or `Total` exceeds the target count, the auto grid shall fall back to distances along the target list.
   - Tests: `StaggerTests.FallsBackTo1DAutoGridWithoutSpatialData`
 - **CORE-STAGGER-027** — When reading a coordinate property the target does not have, the stagger shall treat it as missing instead of throwing.
   - Tests: `StaggerTests.FallsBackTo1DAutoGridWithoutSpatialData`
+- **CORE-STAGGER-041** — When `From` is `Target` or `Point` (a positional origin), the stagger shall measure as with `AutoGrid`, whatever `AutoGrid` is set to.
+  - Tests: `StaggerTests.StaggersFromACellsOwnPositionAsFromItsIndex`
+- **CORE-STAGGER-042** — For a positional origin, one step shall be the distance from the target nearest the origin to that target's own nearest neighbor at another position, both measured along `Axis` when it is set.
+  - Tests: `StaggerTests.APointBesideATargetKeepsTheCellPitch`, `StaggerTests.StaggersFromACellsOwnPositionAsFromItsIndex`, `StaggerTests.StaggersAlongAnAxisFromAPoint`
+- **CORE-STAGGER-043** — When a positional origin meets a single target, or targets all in one place, every distance shall be 0.
+  - Tests: `StaggerTests.TargetsAllInOnePlaceStartTogetherFromAPoint`
+- **CORE-STAGGER-044** — When the object given to `Target` has no position, the stagger shall throw an `ArgumentException` naming it on its first use; a null object shall throw from `Target` itself.
+  - Tests: `StaggerTests.AnOriginWithoutAPositionThrowsNamingIt`
 
 ### Jitter, seed, modifier
 
@@ -114,14 +126,20 @@ A `Stagger` gives each target its own value from the target's distance to an ori
 
 ### Caching and timelines
 
-- **CORE-STAGGER-031** — The stagger shall compute its distances on first use and reuse them for every target of a group of the same size, recomputing them when a group of another size uses it.
-  - Tests: `StaggerTests.AStaggerReusedOnALargerGroupStaggersEveryTarget`
+- **CORE-STAGGER-031** — The stagger shall compute its distances on first use and reuse them for every target of a group of the same size, recomputing them when a group of another size uses it. For a positional origin it shall also recompute them when another target list uses it, measuring once per group.
+  - Tests: `StaggerTests.AStaggerReusedOnALargerGroupStaggersEveryTarget`, `StaggerTests.APositionalStaggerMeasuresEachGroupOnce`
 - **CORE-STAGGER-032** — The stagger shall resolve its start offset on each use: once per group added to a timeline, against that timeline as it is when the group is added, and on every call outside a timeline (see "A stagger's start offset is computed per use").
   - Tests: `StaggerTests.AStaggerReusedAsAPositionOnAnotherTimelineUsesThatTimelinesEnd`, `StaggerTests.AStaggerReusedAfterItsTimelineGrowsUsesTheNewEnd`
 - **CORE-STAGGER-033** — As a timeline position, the stagger's offset shall be `Start`, as a number or a label, or else the timeline's end when the group is added.
   - Tests: `StaggerTests.StaggersTimelinePositions`, `StaggerTests.StaggersTimelinePositionsWithANumericStart`, `StaggerTests.StaggersTimelinePositionsStartingAtALabel`
 - **CORE-STAGGER-034** — A stagger used as a property value inside a staggered timeline group shall resolve against the whole group.
   - Tests: `StaggerTests.StaggersATweenValueInATimeline`
+- **CORE-STAGGER-045** — When its host asks it to measure again, the stagger shall recompute its distances on the next use, even for a group of the same size, and that once from where an object the host gives stands in place of `Target`'s.
+  - Tests: `StaggerTests.RemeasuringReadsTheTargetsPositionsAgain`, `StaggerTests.RemeasuringFromAStandInMeasuresTheOriginThereOnce`
+- **CORE-STAGGER-046** — The stagger shall report to its host that it needs the whole group when its origin is neither `First` nor an index, when its value is a range, or when `Grid`, `AutoGrid` (set or implied), `Reversed` or `Ease` is set.
+  - Tests: `StaggerTests.OnlyAStaggerCountingUpByAStepWorksWithoutTheWholeGroup`
+- **CORE-STAGGER-047** — The stagger shall not keep the targets it measured alive.
+  - Tests: `StaggerTests.APositionalStaggerDoesNotKeepItsTargetsAlive`
 
 ### Defaults
 
@@ -136,20 +154,22 @@ A `Stagger` gives each target its own value from the target's distance to an ori
 
 ## Invariants
 
-- For a fixed group size and parameters, a target's value does not change between calls, except with an unseeded `Random` or `Jitter`, which are drawn once when the distances are computed.
-- Without a `Use`, `Total`, `Jitter` or `Modifier`, the first target from the origin gets exactly the offset.
+- For a fixed group size and parameters (and, from a positional origin, the same target list), a target's value does not change between calls, except with an unseeded `Random` or `Jitter`, which are drawn once when the distances are computed.
+- Without a `Use`, `Total`, `Jitter` or `Modifier`, a target sitting on the origin gets exactly the offset.
 
 ## Edge cases
 
 - A single target with `Ease` divides 0 by 0; its value is the offset.
 - A `Start` of 0 or an empty string counts as unset, so a range then starts at `from`.
 - A label `Start` outside a timeline is not a number, so the values become NaN.
-- One stagger shared by groups of the same size but different targets keeps the first group's measured auto-grid distances.
+- One stagger shared by groups of the same size but different targets keeps the first group's measured auto-grid distances, unless its origin is positional.
+- With a positional origin and a target that has no position, or a `Total` above the target count, the distances run along the target list from the first target (CORE-STAGGER-026).
 - An index `From` past the end of the targets on an auto grid throws `IndexOutOfRangeException`.
 
 ## Threading and lifetime
 
 - A stagger is mutable cache state with no engine of its own; it runs on whichever engine thread builds the animation that uses it. Sharing one across engines on different threads is unsupported.
+- A stagger holds the object given to `Target` for as long as it lives, but not the targets it measured (CORE-STAGGER-047).
 
 ## Reduced motion
 
@@ -157,7 +177,7 @@ A `Stagger` gives each target its own value from the target's distance to an ori
 
 ## Allocation
 
-- Not on the tick path. The first call allocates the distance cache (and jitter samples); later calls allocate only a unit string when the value has a unit.
+- Not on the tick path. The first call allocates the distance cache (and jitter samples), as does each new target list for a positional origin; later calls allocate only a unit string when the value has a unit.
 
 ## Provenance
 
@@ -166,6 +186,7 @@ A `Stagger` gives each target its own value from the target's distance to an ori
 - `Coordinates` lets the host measure positions; upstream reads `getBoundingClientRect` or `x`/`y`/`z`. The core cannot measure layout, so the bridge measures visuals through it (see "Auto grids measure through a coordinates provider").
 - `Use` is a delegate and `UseProperty` a property name, where upstream takes either in one `use` option, because a typed parameter cannot hold both; a fractional `Use` index is truncated.
 - `Seed` is an `int`; upstream also accepts `true` for seed 0, which a typed `int` parameter cannot express.
+- `Target` and `Point` have no upstream counterpart.
 - `From.At` replaces upstream's `[x, y(, z)]` array, because `From` is a typed value rather than a JS union.
 
 ## Decisions
@@ -174,6 +195,13 @@ A `Stagger` gives each target its own value from the target's distance to an ori
 - **A stagger's start offset is computed per use.** Each timeline group resolves it once against its own timeline before placing its children, and a non-timeline use reads `Start` on every call; upstream caches the offset on first use. Reason: the cache made reuse depend on first use, so a stagger reused on a second timeline, or after the first grew, kept the first offset. Resolving it per group, not per child, keeps a relative `Start` such as `"<"` from cascading within the group.
 - **Unset options leave an even spacing by list position.** Without `Total`, `Grid`, `AutoGrid`, `Axis` or `Ease`, values step evenly by each target's distance from the origin along the list (CORE-STAGGER-035 to 038). Reason: `Presto.Stagger(50)` then spaces a group 50 apart, and each option adds one shape to that.
 - **Auto grids measure through a coordinates provider.** The core exposes `StaggerParams.Coordinates` as a provider, and the bridge fills it by measuring each visual. Reason: the core cannot measure layout.
+- **A free origin is a value of `StaggerFrom`.** `Target` and `Point` sit beside `First` and `At`. Reason: one parameter already answers "from where". Rejected: an `Origin` parameter beside `From`, which needs a rule for when both are set.
+- **An origin object is measured as a target is, or throws.** `Target` takes any `object` and reads its position through `Coordinates`, then `X`, `Y` and `Z`. Reason: the core knows no visuals, and whatever measures the targets can measure one more. Rejected: falling back to the first target, which hides the mistake.
+- **From a free origin, one step is the distance between neighbors, not to the origin.** The other origins scale by the target nearest the origin, which works because the origin is a target or a place in the targets' own box. A point 1 unit from a target would put every other one hundreds of steps away, so a positional origin takes the nearest target's distance to its own nearest neighbor. Reason: on a grid that is the cell pitch, and it costs two passes over the targets. Rejected: the smallest distance among all pairs, quadratic in the targets.
+- **Targets with no neighbor start together.** With a single target, or all in one place, a positional origin gives every target distance 0. Reason: there is no gap to count steps by, and the raw distance would turn into a delay of hundreds of steps.
+- **A positional stagger measures again for each group.** Its distances are kept per target list instead of per count. Reason: a builder shared by every card would otherwise keep the first opened card's distances for every later group of the same size. The other origins keep the count alone, which costs a shared stagger nothing per group.
+- **The stagger itself reports whether it needs the whole group.** Reason: a host that starts targets before their group is complete can then wait for the group only where the values depend on it; a plain step from `First` or an index gives the same values either way.
+- **`StaggerFrom` has a `Parse` without positional origins.** Its grammar mirrors the members and reads `x,y` as `At`. Reason: markup calls a static `Parse`, and neither an object nor measured coordinates can be written there.
 - **Function values receive the group's target list.** See CORE-ANIMATION.
 - **`FunctionValue` takes three arguments.** See CORE-VALUES.
 

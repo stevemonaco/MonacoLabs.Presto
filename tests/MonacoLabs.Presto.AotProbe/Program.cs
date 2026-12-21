@@ -32,7 +32,13 @@ internal static partial class Program
         Case("compositor-animation", CompositorAnimation);
         Case("compositor-recolor", CompositorRecolor);
         Case("compositor-trigger", CompositorTrigger);
+        Case("compositor-ghost", CompositorGhost);
+        Case("compositor-state", CompositorState);
+        Case("thread-move", ThreadMove);
+        Case("exit-on-hide", ExitOnHide);
+        Case("sheet-refusal", SheetRefusal);
         Case("layout-transition", LayoutTransition);
+        Case("connected-handoff", ConnectedHandoff);
         Case("pager-travel", PagerTravel);
         Case("draggable", Draggable);
         Case("draggable-auto-scroll", DraggableAutoScroll);
@@ -41,6 +47,7 @@ internal static partial class Program
         Case("follow-channels", FollowChannels);
         Case("distort-redraw", DistortRedraw);
         Case("glyph-shards", GlyphShardsOf);
+        Case("glyph-morph", GlyphMorph);
         Case("reorder-move", ReorderMove);
         Case("reorder-filtered", ReorderFiltered);
         Case("dot-lottie", DotLottie);
@@ -49,6 +56,8 @@ internal static partial class Program
         Case("shine-sweep", ShineSweep);
         Case("digit-roll", DigitRollLands);
         Case("icon-morph", IconMorph);
+        Case("parallax", ParallaxLayers);
+        Case("animated-text", AnimatedTextMembers);
         return s_failures;
     }
 

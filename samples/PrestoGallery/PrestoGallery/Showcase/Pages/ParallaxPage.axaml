@@ -1,0 +1,41 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       xmlns:scenes="clr-namespace:PrestoGallery.Showcase.Scenes"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+                       mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="900"
+                       x:Class="PrestoGallery.Showcase.Pages.ParallaxPage" FillsViewport="True"
+                       SizeChanged="Remeasure">
+    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="1040" Spacing="40" Margin="0,0,0,24">
+            <StackPanel Spacing="10">
+                <scenes:NightCrossing x:Name="Crossing" />
+                <TextBlock Classes="eyebrow showcase" Text="NIGHT CROSSING · POINTER, SCROLL AND DRIFT" />
+                <TextBlock Classes="caption"
+                           Text="Nine layers from the sky at -1 to the grasses at 0.8, and fireflies at 0.5 and 1. The title has no Depth and stands on the picture plane between the second and third ridge, so what is behind it goes with the pointer and what is in front cuts into it. Scrolling spreads the land apart, and left alone the camera drifts. The slider mixes every color from dusk to night in Oklch." />
+            </StackPanel>
+            <StackPanel Spacing="10">
+                <scenes:ShadowBox x:Name="Box" />
+                <TextBlock Classes="eyebrow showcase" Text="SHADOW BOX · POINTER AND TILT" />
+                <TextBlock Classes="caption"
+                           Text="Five sheets of cut paper behind a frame, from the moon at -0.85 to the ferns at -0.17. The side of the frame under the pointer tilts forward and the sheets shift inside it, while the light stays above your left shoulder: ParallaxValue slides every shadow the other way, further the higher its sheet, and a longer shadow has a softer edge." />
+            </StackPanel>
+            <StackPanel x:Name="DiveBlock" Spacing="10">
+                <scenes:TheDive x:Name="Dive" />
+                <TextBlock Classes="eyebrow showcase" Text="THE DIVE · PINNED SCROLL" />
+                <TextBlock Classes="caption"
+                           Text="Keep scrolling: the picture stays and the diver goes down 40 meters. A ScrollObserver pins it for 1200px and its ProgressValue, turned into 1 to -1, is the scene's ShiftY, so the far kelp at 0.3 climbs past slowly, the rope and the anchor at 0.5, and the kelp out of focus at 1 fastest. The same observer seeks a timeline that darkens the water, thins the light and turns on the lamp, so scrolling back up replays the dive in reverse." />
+            </StackPanel>
+            <StackPanel Spacing="10">
+                <scenes:ThroughTheLetters x:Name="Letters" />
+                <TextBlock Classes="eyebrow showcase" Text="THROUGH THE LETTERS · MARQUEE AND POINTER" />
+                <TextBlock Classes="caption"
+                           Text="A train window in the shape of a word. The land is five Marquee strips, from the far range to the poles beside the track, and one number decides how each moves: a strip z behind the sheet is seen at s = 900 / (900 + z) of its size, so its Speed is s times the train's and its Depth s - 1. The pointer moves the viewer, and the walls of the thick sheet are drawn in perspective from there, so they open and close in step with the land behind them. The button in the corner rolls the train to a stop, and out of view it stops by itself." />
+            </StackPanel>
+
+            <showcase:CodeTabs x:Name="HowCode" Header="How it's built" IsExpanded="False" SelectedLanguage="Xaml" />
+        </StackPanel>
+    </ScrollViewer>
+</showcase:ShowcasePage>

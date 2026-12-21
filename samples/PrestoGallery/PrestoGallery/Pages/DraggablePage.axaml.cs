@@ -25,6 +25,21 @@ public partial class DraggablePage : ShowcasePage
             Trigger = Handle,
             Y = new DraggableAxisParams { Enabled = false },
         })).Code;
+        foreach (var track in Tracks.Children.Cast<Border>())
+        {
+            TouchRailCode.Code = Snippet.Of(PrestoAvalonia.CreateDraggable(track.Child!, new()
+            {
+                Container = track,
+                Y = new DraggableAxisParams { Enabled = false },
+            })).Code;
+        }
+        HoldCode.Code = Snippet.Of(PrestoAvalonia.CreateDraggable(HoldCard, new()
+        {
+            Container = HoldStage,
+            TouchHold = 350,
+            OnGrab = _ => HoldCard.Animate(new() { ["Scale"] = 1.1, Duration = 150 }),
+            OnRelease = _ => HoldCard.Animate(new() { ["Scale"] = 1, Duration = 150 }),
+        })).Code;
         CreateSpring();
     }
 

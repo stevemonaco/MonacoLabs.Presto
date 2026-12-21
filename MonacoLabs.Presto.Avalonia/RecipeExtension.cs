@@ -23,6 +23,15 @@ public abstract class RecipeExtension : MarkupExtension
     /// <summary>The ms each element of a batch starts after the one before.</summary>
     public double? Stagger { get; set; }
 
+    /// <summary>Where <see cref="Stagger"/> measures from, in the <see cref="MonacoLabs.Presto.StaggerFrom.Parse"/> grammar; the first element when unset.</summary>
+    public StaggerFrom? StaggerFrom { get; set; }
+
+    /// <summary>The <c>columns,rows</c> the elements are laid out in, so <see cref="Stagger"/> steps by the distance between cells.</summary>
+    public int[]? Grid { get; set; }
+
+    /// <summary>Whether <see cref="Stagger"/> steps by the distance between the elements where they are laid out, as <see cref="PrestoAvalonia.Stagger"/> does.</summary>
+    public bool? AutoGrid { get; set; }
+
     /// <summary>
     /// Whether to provide the exit form. Unset, the exit form is provided on <see cref="Presence.ExitProperty"/>, <see cref="Popover.CloseProperty"/> and a page
     /// transition's exits only; a style <c>Setter</c> is not the property, so it needs <c>Out="True"</c>.
@@ -38,9 +47,13 @@ public abstract class RecipeExtension : MarkupExtension
             || target is { TargetObject: PrestoPageTransition, TargetProperty: IPropertyInfo { Name: nameof(PrestoPageTransition.Exit) or nameof(PrestoPageTransition.BackExit) } });
         if (exit && !HasExitForm)
             throw new NotSupportedException($"{{presto:{GetType().Name[..^"Extension".Length]}}} has no exit form, so it cannot be set where an exit is asked for.");
+        if (Stagger is null && (StaggerFrom is not null || Grid is not null || AutoGrid is not null))
+            throw new InvalidOperationException($"{nameof(StaggerFrom)}, {nameof(Grid)} and {nameof(AutoGrid)} need {nameof(Stagger)} set.");
         Configure(target);
         var builder = Build(exit, Ease is { } name ? (EaseValue?)EaseParser.Parse(name) : null);
-        return Stagger is { } step ? builder.Delay(Presto.Stagger(step, new() { Start = Delay })) : builder;
+        if (Stagger is not { } step) return builder;
+        var stagger = new StaggerParams { Start = Delay, From = StaggerFrom ?? default, Grid = Grid };
+        return builder.Delay(AutoGrid == true ? PrestoAvalonia.Stagger(step, stagger) : Presto.Stagger(step, stagger));
     }
 
     /// <summary>Prepares the element the recipe is set on, when XAML names one; <paramref name="target"/> is null from code.</summary>

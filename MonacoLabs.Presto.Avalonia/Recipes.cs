@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
@@ -26,7 +27,7 @@ public static partial class Recipes
     internal const double FlipPerspective = 800;
 
     private static readonly ConditionalWeakTable<TextBlock, Animation> Rolls = new();
-    private static readonly ConditionalWeakTable<TextBlock, Timeline> Morphs = new();
+    private static readonly ConditionalWeakTable<TextBlock, Action> Morphs = new();
 
     /// <summary>The durations, eases and travel every recipe defaults to, read on each call: replacing it restyles later calls, not builders already made.</summary>
     public static MotionTokens Tokens { get; set; } = MotionTokens.Standard;
@@ -74,6 +75,10 @@ public static partial class Recipes
     /// <inheritdoc cref="Entrances.Gather"/>
     public static AnimationBuilder Gather(double? distance = null, double? spin = null, int? seed = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Entrances.Gather(distance, spin, seed, duration, delay, ease, stagger);
+
+    /// <inheritdoc cref="Entrances.DepthIn"/>
+    public static AnimationBuilder DepthIn(double? distance = null, double? scale = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
+        Entrances.DepthIn(distance, scale, duration, delay, ease, stagger);
 
     /// <inheritdoc cref="Entrances.Develop"/>
     public static AnimationBuilder Develop(double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
@@ -126,6 +131,10 @@ public static partial class Recipes
     /// <inheritdoc cref="Exits.Fall"/>
     public static AnimationBuilder Fall(double? distance = null, double? spin = null, int? seed = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Exits.Fall(distance, spin, seed, duration, delay, ease, stagger);
+
+    /// <inheritdoc cref="Exits.DepthOut"/>
+    public static AnimationBuilder DepthOut(double? distance = null, double? scale = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
+        Exits.DepthOut(distance, scale, duration, delay, ease, stagger);
 
     /// <inheritdoc cref="Popovers.PopoverIn"/>
     public static AnimationBuilder PopoverIn(double? distance = null, double? scale = null, double? duration = null, double? delay = null, EaseValue? ease = null) =>
@@ -186,6 +195,10 @@ public static partial class Recipes
     /// <inheritdoc cref="Loops.Wave"/>
     public static AnimationBuilder Wave(double? distance = null, double? step = null, double? duration = null, double? delay = null, EaseValue? ease = null) =>
         Loops.Wave(distance, step, duration, delay, ease);
+
+    /// <inheritdoc cref="Loops.KenBurns"/>
+    public static AnimationBuilder KenBurns(double intensity = 1, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
+        Loops.KenBurns(intensity, duration, delay, ease, stagger);
 
     /// <inheritdoc cref="Interactions.Lift"/>
     public static AnimationBuilder Lift(double? distance = null, double intensity = 1, double? duration = null, double? delay = null, EaseValue? ease = null) =>
@@ -339,8 +352,8 @@ public static partial class Recipes
         Particles.Sparkles(anchor, rate, color, reduced);
 
     /// <inheritdoc cref="Particles.Burst"/>
-    public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, AnimationBuilder? reduced = null) =>
-        Particles.Burst(anchor, count, color, reduced);
+    public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, AnimationBuilder? reduced = null, double? distance = null) =>
+        Particles.Burst(anchor, count, color, reduced, distance);
 
     /// <summary>
     /// Types out <paramref name="textBlock"/>'s text: it is split into characters, each starting <paramref name="charDelay"/> ms
@@ -511,7 +524,7 @@ public static partial class Recipes
     /// <remarks>The block has to be laid out. It is split into characters while it morphs and ends as the plain new text.</remarks>
     public static Timeline MorphText(TextBlock textBlock, string text, bool explode = false, bool ignoreCase = false, bool shape = false)
     {
-        if (Morphs.TryGetValue(textBlock, out var running)) running.Complete();
+        CompleteTextMorph(textBlock);
         var tokens = Tokens;
         using var origin = PrestoDiagnostics.Origin("Recipe");
         if (Engine.Current.Defaults.ReducedMotion || IsDetached(textBlock)) return CompleteIfDetached(textBlock, Crossfade(textBlock, text, tokens));
@@ -530,7 +543,7 @@ public static partial class Recipes
         }
         var partners = TextSplitter.CharsOf(text).Select(g => unpaired.TryGetValue(g, out var queue) && queue.TryDequeue(out var i) ? i : -1).ToArray();
         var leftovers = unpaired.Values.SelectMany(queue => queue).ToList();
-        var (host, ghosts) = Ghosts(textBlock, before, leftovers);
+        var (host, ghosts) = Ghosts(textBlock, before, leftovers, OverlayLayer.GetOverlayLayer(textBlock));
         before.Revert();
 
         var outlines = new Dictionary<int, Geometry>();

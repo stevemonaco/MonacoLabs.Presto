@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 
 namespace MonacoLabs.Presto;
@@ -59,9 +60,12 @@ public static class Motion
     public static readonly AttachedProperty<double> StaggerChildrenProperty =
         AvaloniaProperty.RegisterAttached<Control, double>("StaggerChildren", typeof(Motion));
 
-    /// <summary>Where <see cref="StaggerChildrenProperty"/> measures from; the default is the first descendant.</summary>
+    /// <summary>
+    /// Where <see cref="StaggerChildrenProperty"/> measures from; the default is the first descendant. The descendants are
+    /// ordered, not placed, so setting a <see cref="StaggerFrom.Target"/> or a <see cref="StaggerFrom.Point"/> throws.
+    /// </summary>
     public static readonly AttachedProperty<StaggerFrom> StaggerFromProperty =
-        AvaloniaProperty.RegisterAttached<Control, StaggerFrom>("StaggerFrom", typeof(Motion));
+        AvaloniaProperty.RegisterAttached<Control, StaggerFrom>("StaggerFrom", typeof(Motion), coerce: RejectPositional);
 
     /// <summary>Milliseconds added to the state animations of every descendant following this element's <see cref="StateProperty"/>.</summary>
     public static readonly AttachedProperty<double> DelayChildrenProperty =
@@ -143,6 +147,11 @@ public static class Motion
     /// <summary>Sets where the stagger of <paramref name="control"/>'s descendants measures from.</summary>
     public static void SetStaggerFrom(Control control, StaggerFrom value) => control.SetValue(StaggerFromProperty, value);
 
+    // A coercion, because Avalonia skips a property's validation for a value set by a style.
+    private static StaggerFrom RejectPositional(AvaloniaObject control, StaggerFrom from) => from.IsPositional
+        ? throw new ArgumentException("Motion.StaggerFrom takes no StaggerFrom.Target or StaggerFrom.Point: the descendants are staggered by their order.")
+        : from;
+
     /// <summary>Gets the milliseconds added to the state animations of the descendants following <paramref name="control"/>.</summary>
     public static double GetDelayChildren(Control control) => control.GetValue(DelayChildrenProperty);
 
@@ -160,6 +169,8 @@ public static class Motion
 
     /// <summary>Sets the app-wide <see cref="PrestoAvalonia.MotionPreference"/> through <paramref name="element"/>; <c>null</c> leaves it as it is.</summary>
     public static void SetPreference(AvaloniaObject element, MotionPreference? value) => element.SetValue(PreferenceProperty, value);
+
+    internal static MotionTracker? TrackerOf(Control control) => control.GetValue(TrackerProperty);
 
     /// <summary>Adds <paramref name="state"/> after every other state of <paramref name="control"/>, until the returned handle is disposed.</summary>
     internal static IDisposable Add(Control control, MotionState state)
@@ -222,6 +233,8 @@ public static class Motion
     {
         if (Design.IsDesignMode) return;
         var tracker = control.GetValue(TrackerProperty);
+        // Leaving the logical tree withdraws style setters before the visual detach, whose exit snapshots the states.
+        if (tracker is not null && control.IsAttachedToVisualTree() && !((ILogical)control).IsAttachedToLogicalTree) return;
         if (GetHover(control) is null && GetPress(control) is null && GetFocus(control) is null && GetStates(control) is null
             && GetLocalStates(control) is null && tracker?.HasAdded != true)
         {

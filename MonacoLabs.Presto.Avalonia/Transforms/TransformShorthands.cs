@@ -25,9 +25,14 @@ internal static class TransformShorthands
 {
     [ThreadStatic] private static DecomposedValue? s_angle;
 
-    /// <summary>Whether <paramref name="shorthand"/> is turned in degrees rather than moved in pixels or multiplied.</summary>
-    public static bool IsAngle(TransformShorthand shorthand) =>
-        shorthand is TransformShorthand.Rotate or TransformShorthand.SkewX or TransformShorthand.SkewY or TransformShorthand.RotateX or TransformShorthand.RotateY;
+    /// <summary>What a tween reads for a <paramref name="shorthand"/> that holds <paramref name="value"/>.</summary>
+    public static object ToTweenValue(TransformShorthand shorthand, double value) =>
+        // Read back with the unit so a "1turn" end value converts instead of being taken as 360 turns.
+        IsAngle(shorthand) ? JsNumber.Format(value) + "deg" : value;
+
+    /// <summary>The value a <paramref name="shorthand"/> holds for the <paramref name="number"/> that <paramref name="tween"/> writes.</summary>
+    public static double FromTween(TransformShorthand shorthand, double number, Tween tween) =>
+        IsAngle(shorthand) ? ToDegrees(number, tween._unit) : number;
 
     /// <summary>Converts an angle carrying a unit of its own (<c>"1turn"</c>, <c>".5rad"</c>) into the degrees a transform holds.</summary>
     public static double ToDegrees(double number, string? unit)
@@ -56,4 +61,7 @@ internal static class TransformShorthands
         "Perspective" => TransformShorthand.Perspective,
         _ => null,
     };
+
+    private static bool IsAngle(TransformShorthand shorthand) =>
+        shorthand is TransformShorthand.Rotate or TransformShorthand.SkewX or TransformShorthand.SkewY or TransformShorthand.RotateX or TransformShorthand.RotateY;
 }

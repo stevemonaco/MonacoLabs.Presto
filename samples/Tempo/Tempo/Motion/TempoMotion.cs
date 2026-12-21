@@ -178,7 +178,7 @@ public static class TempoMotion
         .Opacity(k => k.To(0, duration: 240).To(1, duration: 300, delay: 400))
         .WhenReduced(reduced => reduced.Opacity(k => k.To(.3).To(1)).Duration(300));
 
-    /// <summary>The confirm dialog on Escape once its hold has been pressed. Reduced: an opacity blink.</summary>
+    /// <summary>The confirm dialog refusing to be dismissed once its hold has been pressed. Reduced: an opacity blink.</summary>
     public static readonly AnimationBuilder DialogShake = Recipes.Shake();
 
     public static readonly AnimationBuilder RingBreathe = Presto.Build()
@@ -229,7 +229,8 @@ public static class TempoMotion
         .Scale(1, from: .3, ease: Eases.OutBack())
         .Duration(380)
         .Ease(Eases.OutCubic)
-        .Delay((FunctionValue)((target, _, _) => target is StyledElement { DataContext: HeatmapCell cell } ? 150 + 28 * cell.Distance : 0))
+        // The cells run down each week's column, so the grid is the calendar turned on its side: 7 days by 12 weeks.
+        .Delay(Presto.Stagger(28, new() { Start = 150, Grid = [7, 12], From = StaggerFrom.Last }))
         .WhenReduced(reduced => reduced.Opacity(from: 0).Duration(300).Delay(0));
 
     /// <summary>The donut's segments sweeping round from the top to their shares. Reduced: a fade.</summary>
@@ -300,6 +301,15 @@ public static class TempoMotion
         .Delay(Presto.Stagger(25, new() { Start = 60 }))
         .WhenReduced(reduced => reduced.Opacity(from: 0).Duration(200).Delay(0));
 
+    /// <summary>The settings panel's headings and rows sinking away from the last up, before the panel closes. Reduced: a fade, all at once.</summary>
+    public static readonly AnimationBuilder SettingsRowLeave = Presto.Build()
+        .Opacity(0)
+        .Y(8)
+        .Duration(120)
+        .Ease(Eases.InQuad)
+        .Delay(Presto.Stagger(8, new() { From = StaggerFrom.Last }))
+        .WhenReduced(reduced => reduced.Opacity(0).Duration(120).Delay(0));
+
     /// <summary>The motion setting's preview dot, bouncing while the panel is open. Reduced: one fade in.</summary>
     public static readonly AnimationBuilder MotionPreview = Presto.Build()
         .Y(-7)
@@ -309,10 +319,11 @@ public static class TempoMotion
         .Alternate()
         .WhenReduced(reduced => reduced.Opacity(from: 0).Duration(600).Loop(false).Alternate(false));
 
+    /// <summary>The intro's ring and wordmark flying into the app. Reduced: they are there from the first frame, and the flight still lasts as long as <see cref="HandoffFade"/>, which an instant one would not play.</summary>
     public static readonly AnimationBuilder IntroFlight = Presto.Build()
         .Duration(650)
         .Ease(Eases.OutQuint)
-        .WhenReduced(reduced => reduced.Duration(0));
+        .WhenReduced(reduced => reduced.Duration(300).Ease((Ease)(_ => 1)));
 
     /// <summary>The task list while a break runs: dimmed and blurred back.</summary>
     public static readonly AnimationBuilder ListDim = Presto.Build()
@@ -338,7 +349,7 @@ public static class TempoMotion
     /// </summary>
     public static readonly PrestoPageTransition PageSwap = SharedAxisX();
 
-    /// <summary>The intro's elements that are not flying enter alongside the ring's flight (<c>Connected.Anchor</c>).</summary>
+    /// <summary>Everything in the shell that is not flying enters alongside the ring's flight (<c>Connected.AnchorAround</c>).</summary>
     public static readonly AnimationBuilder HandoffFade = Presto.Build()
         .Opacity(from: 0)
         .Duration(400)
@@ -412,18 +423,19 @@ public static class TempoMotion
         .Ease(Eases.OutQuad)
         .WhenReduced(reduced => reduced.Opacity(k => k.To(1).To(0)));
 
-    /// <summary>Shows the wordmark fully drawn when a skip cancels its particles, which leaves it hidden.</summary>
-    public static readonly AnimationBuilder IntroWordmarkLand = Presto.Build()
-        .Opacity(1)
-        .WhenReduced(reduced => reduced.Opacity(1));
-
     private static PrestoPageTransition SharedAxisX()
     {
         var swap = Recipes.PageSharedAxis(PageAxis.X);
         var mirrored = Recipes.PageSharedAxis(PageAxis.X, -Recipes.Tokens.Distance);
-        swap.BackEnter = mirrored.Enter;
+        swap.Enter = Enter(swap);
+        swap.BackEnter = Enter(mirrored);
         swap.BackExit = mirrored.Exit;
         return swap;
+
+        // A swap during the intro's handoff starts on a host that is still fading in, where a from-only fade would end.
+        static AnimationBuilder Enter(PrestoPageTransition axis) => axis.Enter!
+            .Opacity(1, from: 0)
+            .WhenReduced(reduced => reduced.Opacity(1, from: 0).Duration(Recipes.Tokens.Short));
     }
 
     /// <summary>Recolors <paramref name="property"/> from its current color to <paramref name="accent"/> through OKLCH, so coral to aqua never passes through gray.</summary>

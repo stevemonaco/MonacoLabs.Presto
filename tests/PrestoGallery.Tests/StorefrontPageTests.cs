@@ -203,7 +203,7 @@ public sealed class StorefrontPageTests
 
         var delays = SceneHarness.GhostDelays<Product>(page);
         double[] centerOut = [122.5, 87.5, 52.5, 17.5, 17.5, 52.5, 87.5, 122.5];
-        Assert.Equal(reduced ? new double[leaving.Length] : centerOut, leaving.Select(product => delays[product]));
+        Assert.Equal(centerOut, leaving.Select(product => delays[product]));
         SceneHarness.Close(window);
     }
 

@@ -23,7 +23,7 @@ public sealed class IntroTests : TempoTestBase
         Assert.IsType<IntroView>(window.View.Content);
 
         var particles = false;
-        var elapsed = TickUntilShell(window, 4000, () => particles |= OverlayLayer.GetOverlayLayer(window)!.Children.OfType<CompositorCanvas>().Any());
+        var elapsed = TickUntilShell(window, 4000, () => particles |= LiveParticles(window) > 0);
 
         Assert.Equal(!reduced, particles);
 
@@ -86,6 +86,47 @@ public sealed class IntroTests : TempoTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(false, 700)]
+    [InlineData(true, 64)]
+    public async Task ASkipWhileTheWordmarkArrivesHandsOffAtOnceWithItDrawn(bool reduced, int skipAt)
+    {
+        var (window, vm) = await ShowIntroAsync(Task.CompletedTask, reduced);
+        var wordmark = Find<TextBlock>(window, "Wordmark");
+        TestFrames.Tick(skipAt / FrameTime);
+        Assert.Equal(!reduced, LiveParticles(window) > 0);
+        Assert.Equal(reduced, wordmark.Opacity is > 0 and < 1);
+
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+
+        Assert.InRange(TickUntilShell(window, 100), 0, 2 * FrameTime);
+        Assert.Equal(1, wordmark.Opacity);
+        Assert.Equal(0, LiveParticles(window));
+        window.Close();
+        await vm.FlushAsync();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(200)]
+    [InlineData(3000)]
+    public async Task ASkipDuringASlowLoadLeavesTheWordmarkDrawn(int skipAt)
+    {
+        var load = new TaskCompletionSource();
+        var (window, vm) = await ShowIntroAsync(load.Task);
+        TestFrames.Tick(skipAt / FrameTime);
+
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        TestFrames.Tick(2);
+
+        Assert.IsType<IntroView>(window.View.Content);
+        Assert.Equal(1, Find<TextBlock>(window, "Wordmark").Opacity);
+        Assert.Equal(0, LiveParticles(window));
+        load.SetResult();
+        TickUntilShell(window, 100);
+        window.Close();
+        await vm.FlushAsync();
+    }
+
+    [AvaloniaTheory]
     [InlineData(false, false)]
     [InlineData(true, true)]
     public async Task WithTheIntroOffOrSkippedTheWindowStartsOnTheShell(bool playIntro, bool skipIntro)
@@ -104,4 +145,7 @@ public sealed class IntroTests : TempoTestBase
         window.Close();
         await vm.FlushAsync();
     }
+
+    private static int LiveParticles(Window window) =>
+        OverlayLayer.GetOverlayLayer(window)!.Children.OfType<CompositorCanvas>().Sum(c => ((ParticleScene)c.Scene!).Live);
 }

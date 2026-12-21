@@ -35,16 +35,19 @@ public sealed class PresenceModeTests : CompositorTestBase
         Assert.Single(Ghosts(host));
     }
 
-    [AvaloniaFact]
-    public void UnderWaitTheNewContentEntersOnlyOnceTheExitEnds()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void UnderWaitTheNewContentEntersOnlyOnceTheExitEnds(AnimationThread thread)
     {
-        var host = Show(PresenceMode.Wait, Content());
+        var host = Show(PresenceMode.Wait, Content(), thread);
         var began = 0;
         var incoming = Content(() => began++);
 
         host.Content = incoming;
         Tick();
         Frames.Advance(150, 16);
+        ExitOf(Assert.Single(GhostImages(host)), thread);
         Assert.Equal(0, began);
         Assert.Equal(0, incoming.Opacity);
 
@@ -57,14 +60,17 @@ public sealed class PresenceModeTests : CompositorTestBase
         Assert.Equal(0d, X(incoming));
     }
 
-    [AvaloniaFact]
-    public void NewContentWithoutABuilderAppearsWhenTheExitEnds()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void NewContentWithoutABuilderAppearsWhenTheExitEnds(AnimationThread thread)
     {
-        var host = Show(PresenceMode.Wait, Content());
+        var host = Show(PresenceMode.Wait, Content(), thread);
         var incoming = new Border { Width = 40, Height = 20, Background = Brushes.Blue };
 
         host.Content = incoming;
         Tick();
+        ExitOf(Assert.Single(GhostImages(host)), thread);
         Assert.Equal(0, incoming.Opacity);
 
         RunUntil(() => Ghosts(host).Count == 0);
@@ -72,10 +78,12 @@ public sealed class PresenceModeTests : CompositorTestBase
         Assert.Equal(1, incoming.Opacity);
     }
 
-    [AvaloniaFact]
-    public void AThirdContentWaitsForTheFirstExitAndTheHeldSecondLeavesNoGhost()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AThirdContentWaitsForTheFirstExitAndTheHeldSecondLeavesNoGhost(AnimationThread thread)
     {
-        var host = Show(PresenceMode.Wait, Content());
+        var host = Show(PresenceMode.Wait, Content(), thread);
         var secondBegan = 0;
         var thirdBegan = 0;
         var second = Content(() => secondBegan++);
@@ -87,7 +95,7 @@ public sealed class PresenceModeTests : CompositorTestBase
         host.Content = third;
         Tick();
 
-        Assert.Single(Ghosts(host));
+        ExitOf(Assert.Single(GhostImages(host)), thread);
         Assert.Equal(0, third.Opacity);
 
         RunUntil(() => Ghosts(host).Count == 0);
@@ -101,8 +109,10 @@ public sealed class PresenceModeTests : CompositorTestBase
         Assert.Equal(1, third.Opacity);
     }
 
-    [AvaloniaFact]
-    public void AWaitingListHoldsAnAddedRowUntilTheRemovedRowsGhostEnds()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AWaitingListHoldsAnAddedRowUntilTheRemovedRowsGhostEnds(AnimationThread thread)
     {
         var items = new ObservableCollection<string> { "a", "b" };
         var rows = new Dictionary<string, Border>();
@@ -112,24 +122,28 @@ public sealed class PresenceModeTests : CompositorTestBase
             ItemTemplate = new FuncDataTemplate<string>((item, _) => rows[item] = Content()),
         };
         Presence.SetMode(list, PresenceMode.Wait);
+        PrestoAvalonia.SetThread(list, thread);
         ShowWhite(list);
 
         items.Remove("b");
         items.Add("c");
         Tick();
         Frames.Advance(150, 16);
+        ExitOf(Assert.Single(GhostImages(list)), thread);
         Assert.Equal(0, rows["c"].Opacity);
 
         RunUntil(() => Ghosts(list).Count == 0);
         Frames.Advance(100, 16);
 
-        Assert.InRange(rows["c"].Opacity, .1, .9);
+        Assert.InRange(OpacityOf(rows["c"]), .1, .9);
     }
 
-    [AvaloniaFact]
-    public void ClearingTheModeReleasesTheHold()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ClearingTheModeReleasesTheHold(AnimationThread thread)
     {
-        var host = Show(PresenceMode.Wait, Content());
+        var host = Show(PresenceMode.Wait, Content(), thread);
         var incoming = Content();
         host.Content = incoming;
         Tick();
@@ -137,15 +151,17 @@ public sealed class PresenceModeTests : CompositorTestBase
         host.ClearValue(Presence.ModeProperty);
         Frames.Advance(100, 16);
 
-        Assert.InRange(incoming.Opacity, .1, .9);
-        Assert.Single(Ghosts(host));
+        Assert.InRange(OpacityOf(incoming), .1, .9);
+        ExitOf(Assert.Single(GhostImages(host)), thread);
     }
 
-    [AvaloniaFact]
-    public void UnderReduceAllTheWaitEndsWithTheInstantExit()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void UnderReduceAllTheWaitEndsWithTheInstantExit(AnimationThread thread)
     {
         Presto.Defaults.ReduceAll = true;
-        var host = Show(PresenceMode.Wait, Content());
+        var host = Show(PresenceMode.Wait, Content(), thread);
         var incoming = Content();
 
         host.Content = incoming;
@@ -170,8 +186,10 @@ public sealed class PresenceModeTests : CompositorTestBase
         Assert.Equal(0d, X(shown));
     }
 
-    [AvaloniaFact]
-    public void AnExitFromAStyleSetterGhostsTheSwappedContentAndStartsTheWait()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AnExitFromAStyleSetterGhostsTheSwappedContentAndStartsTheWait(AnimationThread thread)
     {
         var step = new FuncDataTemplate<object?>((_, _) => new Border { Width = 40, Height = 20, Background = Brushes.Red, Classes = { "step" } });
         var host = new ContentControl { Content = step.Build(null) };
@@ -179,7 +197,7 @@ public sealed class PresenceModeTests : CompositorTestBase
         var page = new Border
         {
             Child = host,
-            Styles = { new Style(x => x.OfType<Border>().Class("step")) { Setters = { new Setter(Presence.ExitProperty, FadeOut) } } },
+            Styles = { new Style(x => x.OfType<Border>().Class("step")) { Setters = { new Setter(Presence.ExitProperty, FadeOut), new Setter(PrestoAvalonia.ThreadProperty, thread) } } },
         };
         ShowWhite(page);
         var incoming = step.Build(null)!;
@@ -187,7 +205,7 @@ public sealed class PresenceModeTests : CompositorTestBase
         host.Content = incoming;
         Tick();
 
-        Assert.Single(Ghosts(host));
+        ExitOf(Assert.Single(GhostImages(host)), thread);
         Assert.Equal(0, incoming.Opacity);
     }
 
@@ -342,9 +360,9 @@ public sealed class PresenceModeTests : CompositorTestBase
         return content;
     }
 
-    private static ContentControl Show(PresenceMode mode, Control content)
+    private static ContentControl Show(PresenceMode mode, Control content, AnimationThread thread = AnimationThread.UIThread)
     {
-        var host = new ContentControl { Content = content };
+        var host = new ContentControl { Content = content, [PrestoAvalonia.ThreadProperty] = thread };
         Presence.SetMode(host, mode);
         ShowWhite(host);
         return host;

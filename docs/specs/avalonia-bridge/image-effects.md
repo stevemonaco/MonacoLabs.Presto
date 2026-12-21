@@ -25,6 +25,7 @@ tests:
   - BridgeAllocationTests
   - ReferencePagesTests
   - PhotoViewerPageTests
+  - SnapshotScalingTests
 upstream: []
 depends:
   - BRIDGE-TARGETS
@@ -81,6 +82,9 @@ depends:
   - Tests: `FilteredImageTests.WithoutASkiaLeaseAFilteredDrawDrawsTheBitmapUnfilteredAndDoesNotThrow`
 - **BRIDGE-IMAGE-069** — When the control renders into an offscreen `RenderTargetBitmap` or snapshot, it shall dispose the draw operation immediately after the synchronous draw so the retained raster and native filters are released.
   - Tests: `FilteredImageTests.RenderingFilteredImageIntoAnOffscreenBitmapReleasesItsRasterRefCount`
+
+- **BRIDGE-IMAGE-071** — At any render scaling, a filtered image shall draw at the same place and size whether or not its effect is identity, whatever its source (a bitmap of any DPI, a cropped bitmap or a drawing), and so shall the snapshot an interrupted transition starts from.
+  - Tests: `SnapshotScalingTests.AFilteredDrawingDrawsWhereAndAsLargeAsItsPlainDraw`, `SnapshotScalingTests.AnInterruptedTransitionStartsFromThePictureThatWasOnScreen`
 
 ### Color filters
 
@@ -247,6 +251,7 @@ depends:
 - **Identity draws plain.** When every filter and effect is at identity, the image is drawn directly with no layer. Reason: effects are removed at rest.
 - **Default filter amounts skip the matrix math.** Before composing, the control compares the nine filter amounts with their exact defaults (`Brightness`, `Contrast` and `Saturate` 1; `Grayscale`, `Sepia`, `HueRotate`, `Tint`, `Duotone` and `Invert` 0) and takes `ColorMatrix.Identity` when they all match; the three colors do not matter at amount 0. Reason: the effect is read on every render and by `IsFiltering`, and composing costs nine matrices, a `Sin`/`Cos` and eight 4×5 multiplications to arrive at the same bits. Rejected: a dirty flag across all 12 properties (more state for negligible gain over nine comparisons).
 - **The draw interleaves the Skia lease with Avalonia's bitmap draw.** A custom draw operation leases the canvas to push the effect layer, releases it, draws through `ImmediateDrawingContext.DrawBitmap`, then leases again to restore. Reason: Avalonia's own sampling, interpolation mode and opacity apply to the bitmap, and ancestor opacity, clip and transforms still apply. Rejected: copying the bitmap into a cached `SKImage` drawn inside the lease (not needed).
+- **Source rects drawn from a `Bitmap` are converted to its pixels.** Avalonia's `DrawBitmap`, retained and immediate, hands the source rect to Skia as pixels with no DPI conversion, while the control computes it in DIPs, so a raster or snapshot made at 1.25 scaling drew from its top-left 80%. Every source rect drawn from a `Bitmap` (the bitmap and cropped-bitmap branches, plain or filtered, a raster, a snapshot) is scaled by the bitmap's DPI over 96. Rejected: copying into a 96-DPI bitmap as `VisualSnapshot` does, which costs a copy per raster.
 - **Without a Skia lease, draw unfiltered.** Reason: non-Skia backends and headless drawing must still show the image, and nothing should throw.
 - **The bridge references `Avalonia.Skia`.** Reason: it provides the lease feature and SkiaSharp, Skia is the renderer on every head the repo ships, and every head already carries it.
 - **Native filters belong to each draw operation.** Each operation creates and disposes its own Skia color filter and paint, with no per-control cache. Reason: simplest ownership; a cache is to be added only if per-frame native allocation shows up in measurement, and it has not.
@@ -261,7 +266,7 @@ depends:
 - **Source swaps transition only when opted in.** `SourceTransition` plays on every `Source` change; without it, `Source` snaps. Reason: keeps `Image`'s default behavior.
 - **`TransitionTo` returns the animation, and an interruption starts from the screen.** A change mid-transition snapshots the composite into a control-sized raster that becomes the outgoing image, drawn filling the control with no color filters, released on completion, revert or detach. Reason: the returned animation can be awaited, sequenced or reversed; starting from what is on screen avoids a jump, and the snapshot already shows the filters.
 - **The incoming image draws over an opaque outgoing one.** Crossfade and Ripple draw the outgoing image opaque and the incoming at opacity `p`; Dissolve and Wipe mask the incoming over the outgoing; Pixelate switches images mid-way. Reason: an opaque pair never darkens mid-way (red → blue passes (128,0,128), not (64,0,128)). Rejected: fading both images symmetrically.
-- **The control arranges to the incoming image.** Reason: the old image never shows beside a new one of another aspect, and Pixelate's mid-way switch cannot strand any of it; the cost is that a source of another aspect resizes the control when the transition starts.
+- **The control arranges to the incoming image.** Reason: the old image never shows beside a new one of another aspect, and Pixelate's mid-way switch cannot strand any of it; the cost is that a source of another aspect resizes the control when the transition starts. Rejected: resizing when it ends; watched on the slideshow with photos of two aspects, the early resize looks right.
 - **Transition progress and the wipe stay internal.** Progress is an internal styled property (default 1) animated by an ordinary builder; the wipe is an internal field of the effect; noise tuning comes from the image, not `ImageTransition`. Reason: a user-set progress has no outgoing image to show, animating a styled property makes `Revert` return to 1 and release the outgoing image, and `MaskSweep` already wipes any element.
 - **Subclasses draw through a protected `DrawImage`.** The overload taking an image and source rect is protected; the full overload stays `private protected`. Reason: the full overload exposes internal types.
 - **`ImageTransition` has a string form through a static `Parse`.** A kind and an optional duration in ms, eased `InOutQuad`; a null `Builder` plays 600 ms. Reason: the Avalonia XAML compiler finds a static `Parse` for attributes and setters. Rejected: a type converter or markup extension.
@@ -270,7 +275,7 @@ depends:
 - **Exit ghosts do not carry pixel effects.** An exit cannot dissolve or pixelate; the documented route is to animate the live `FilteredImage`, await it, then remove it. Reason: the `Presence` exit ghost is a plain `Image` snapshot.
 - **Tint defaults to white, Duotone to black and white.** An unset `TintColor` is white, and unset `DuotoneShadow` and `DuotoneHighlight` are black and white. Reason: a white tint is a plain monotone gray, and black-to-white duotone is the identity mapping of luminance.
 - **Builder methods write the typed property key.** See BRIDGE-HELPERS.
-- **`FilteredImage` cleanup hooks animation completion/cancellation, not `TransitionProgress >= 1`.** Release runs from the active transition animation's completion (`Then`), revert (`_onRevert`), and cancel (`_onCancel`) callbacks, on interruption in `Begin`, and directly on visual-tree detach, with `Render` clamping progress safely where Avalonia or Skia expect bounded ranges (`PushOpacity`, `Dissolve`, `Wipe`, and `Pixelate` block size). Reason: an overshooting ease (`Eases.OutBack`) or bouncy `Spring` crosses `TransitionProgress >= 1` mid-flight; releasing on the property change destroyed the outgoing image and snapped rendering before the animation settled. Rejected: releasing when `TransitionProgress >= 1` in `OnPropertyChanged`.
+- **`FilteredImage` cleanup hooks animation completion/cancellation, not `TransitionProgress >= 1`.** Release runs when the active transition animation ends (completes, is canceled or reverted: "One end callback ends an exit", BRIDGE-PRESENCE-EXIT), with `Render` clamping progress safely where Avalonia or Skia expect bounded ranges (`PushOpacity`, `Dissolve`, `Wipe`, and `Pixelate` block size). Reason: an overshooting ease (`Eases.OutBack`) or bouncy `Spring` crosses `TransitionProgress >= 1` mid-flight; releasing on the property change destroyed the outgoing image and snapped rendering before the animation settled. Rejected: releasing when `TransitionProgress >= 1` in `OnPropertyChanged`.
 - **Offscreen draws dispose the operation when `operation.Rendered` is set.** `ImageEffectDrawOperation` records `Rendered` at the start of `Render` and makes `Dispose` idempotent; `PrestoImageBase.Draw` disposes it right after `context.Custom(operation)` whenever `Rendered` is true, replacing the control-local offscreen flag, and `Raster` carries a finalizer fallback suppressed when its reference count reaches zero. Reason: any external offscreen `RenderTargetBitmap` (such as a `Presence` exit ghost or `VisualSnapshot`) runs `Render` synchronously and never calls `Dispose`, whereas a control-local flag only covered `PrestoImageBase.Snapshot`. Rejected: keeping a control-local `_offscreen` flag or inspecting the `DrawingContext` concrete type.
 
 ## Non-goals
@@ -282,6 +287,5 @@ depends:
 
 ## Open items
 
-- A source of another aspect resizes the control when a transition starts, re-placing the old image inside the new bounds; whether it should resize only when the transition ends is open.
 - BRIDGE-IMAGE-027 says a different `Seed` draws a different pattern, but `Seed` 0 (the default) and `Seed` 1 draw the same dissolve, pixel for pixel (found by `FilteredImageTests.UnsetNoiseTuningDrawsAsItsDocumentedDefault`, which therefore compares against 2); Skia's perlin noise likely maps a seed at or below 0 onto a positive one, so other pairs (such as -1 and 2) may collide too. Either the seed should be remapped before it reaches Skia or the requirement should say which seeds are distinct.
-- manual — the Browser and Android heads were never smoke-run with a filtered image, so the guide has no Platforms note; the Desktop checks (slideshow mid-way screenshots, pixelate card) are manual on the Image effects page.
+- On a trimmed WASM AOT Release publish in Chrome, at 60 frames a second, filters and pixel transitions draw as on Desktop, but a Dissolve or Ripple transition of a full-width photo drops to about 54 fps (frames up to 33 ms); on an Android phone they were checked by eye.

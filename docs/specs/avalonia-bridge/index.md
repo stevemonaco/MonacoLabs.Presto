@@ -26,7 +26,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | Spec | Id | Owns |
 |---|---|---|
 | [Layout transitions (FLIP on the compositor)](layout-transitions.md) | BRIDGE-LAYOUT | `LayoutTransition`, `LayoutAnimateMode` |
-| [Connected animations from XAML](connected.md) | BRIDGE-CONNECTED | `Connected` |
+| [Connected animations from XAML](connected.md) | BRIDGE-CONNECTED | `Connected`, `ConnectedRole` |
 | [Content size transitions](content-size.md) | BRIDGE-CONTENTSIZE | `ContentSizeTransition` |
 | [Declarative layout animation](declarative-layout.md) | BRIDGE-DECLLAYOUT | — |
 
@@ -64,6 +64,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 |---|---|---|
 | [Scroll observer](scroll-observer.md) | BRIDGE-SCROLLOBSERVER | `ScrollObserver`, `ScrollObserverParams`, `ScrollAxis`, `ScrollContainer`, `ScrollSnap`, `ScrollSync`, `ScrollThreshold` |
 | [Scrolling (parallax, smooth wheel, animated scrolling, edge cues)](scroll.md) | BRIDGE-SCROLL | `Scroll`, `ScrollAlignment`, `ScrollEdge`, `ScrollToItemExtension` |
+| [Parallax scenes](parallax.md) | BRIDGE-PARALLAX | `Parallax`, `ParallaxScene`, `ParallaxSceneExtension` |
 
 ## Shapes and text
 
@@ -71,6 +72,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 |---|---|---|
 | [Shapes (drawable, motion path, morph)](shapes.md) | BRIDGE-SHAPES | — |
 | [Text splitting](text.md) | BRIDGE-TEXT | `TextSplitter`, `SplitTextParams`, `SplitPieceParams` |
+| [Animated text](animated-text.md) | BRIDGE-ANIMATEDTEXT | `AnimatedText`, `GlyphPiece` |
 | [Text reveals and text exits](text-reveal.md) | BRIDGE-TEXTREVEAL | `TextReveal`, `TextRevealExtension`, `TextPieces` |
 | [Text on a path](text-path.md) | BRIDGE-TEXTPATH | `TextPath`, `TextPathAlign` |
 | [Glyph outlines](glyph-outlines.md) | BRIDGE-GLYPHS | `GlyphShards`, `GlyphPoints`, `GlyphSampling` |
@@ -82,7 +84,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 |---|---|---|
 | [Recipes](recipes.md) | BRIDGE-RECIPES | `Recipes`, `Attention`, `Entrances`, `Exits`, `Interactions`, `Layouts`, `Loading`, `Loops`, `Pages`, `Popovers`, `Reveals`, `TextReveals`, `Edge`, `FadeDirection`, `MorphGlyphsExtension`, `MorphIconExtension`, `DigitRoll`, `DigitColumn` |
 | [Media recipes (draws, particles, sprites, tints)](recipes-media.md) | BRIDGE-RECIPES-MEDIA | `Draws`, `Particles`, `Sprites`, `Tints` |
-| [Recipe markup extensions](markup-extensions.md) | BRIDGE-MARKUP | `RecipeExtension`, `BlurExtension`, `CharCascadeExtension`, `FadeExtension`, `GlowExtension`, `LiftExtension`, `LineMaskExtension`, `LineRiseExtension`, `LineWipeExtension`, `PageBloomExtension`, `PageFadeExtension`, `PageFadeThroughExtension`, `PagePushExtension`, `PageSharedAxisExtension`, `PageSlideExtension`, `PlayFramesExtension`, `PopExtension`, `PopoverExtension`, `PressInExtension`, `RecolorExtension`, `ReflowExtension`, `ScaleExtension`, `ScatterExtension`, `ShakeExtension`, `ShimmerExtension`, `SlideExtension`, `WordBlurExtension`, `WordFadeExtension` |
+| [Recipe markup extensions](markup-extensions.md) | BRIDGE-MARKUP | `RecipeExtension`, `BlurExtension`, `CharCascadeExtension`, `DepthExtension`, `FadeExtension`, `GlowExtension`, `LiftExtension`, `LineMaskExtension`, `LineRiseExtension`, `LineWipeExtension`, `PageBloomExtension`, `PageFadeExtension`, `PageFadeThroughExtension`, `PagePushExtension`, `PageSharedAxisExtension`, `PageSlideExtension`, `PlayFramesExtension`, `PopExtension`, `PopoverExtension`, `PressInExtension`, `RecolorExtension`, `ReflowExtension`, `ScaleExtension`, `ScatterExtension`, `ShakeExtension`, `ShimmerExtension`, `SlideExtension`, `WordBlurExtension`, `WordFadeExtension` |
 | [Motion tokens](motion-tokens.md) | BRIDGE-TOKENS | `MotionTokens` |
 | [Reduced motion in the bridge](reduced-motion.md) | BRIDGE-REDUCED | — |
 
@@ -93,7 +95,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | [Image effects and pixel transitions](image-effects.md) | BRIDGE-IMAGE | `PrestoImageBase`, `FilteredImage`, `ImageTransition`, `ImageTransitionKind` |
 | [Raster distortion](distort.md) | BRIDGE-DISTORT | `Distort` |
 | [Sprite sheets and image sequences](sprite-frames.md) | BRIDGE-FRAMES | `SpriteSheet`, `ImageSequence` |
-| [Particle drawing and particle effects](particles.md) | BRIDGE-PARTICLES | `ParticleScene`, `ParticleFormation`, `ParticleShape`, `ParticleEffect`, `BurstExtension` |
+| [Particle drawing and particle effects](particles.md) | BRIDGE-PARTICLES | `ParticleScene`, `ParticleFormation`, `ParticleShape`, `ParticleEffect`, `TimelineExtensions`, `BurstExtension` |
 | [Press ripple](press-ripple.md) | BRIDGE-RIPPLE | `Ripple` |
 
 ## Controls
@@ -101,7 +103,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | Spec | Id | Owns |
 |---|---|---|
 | [Pager carousel and indicator](pager.md) | BRIDGE-PAGER | `Pager`, `PagerIndicator`, `PagerIndicatorMode` |
-| [Sheet and drawer](sheet.md) | BRIDGE-SHEET | `Sheet`, `SheetDetents`, `SheetPresentation`, `Drawer` |
+| [Sheet and drawer](sheet.md) | BRIDGE-SHEET | `Sheet`, `SheetDetents`, `SheetPresentation`, `Drawer`, `DismissReason`, `DismissingEventArgs` |
 | [Toast host](toast-host.md) | BRIDGE-TOAST | `Toast`, `ToastHost`, `ShowToastExtension` |
 | [Modal host](modal.md) | BRIDGE-MODAL | `Modal` |
 | [Accordion and collapsible pane](accordion-and-pane.md) | BRIDGE-ACCORDION | `Accordion`, `Pane` |

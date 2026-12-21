@@ -89,10 +89,10 @@ public sealed class Tween
     public string Property { get; }
 
     /// <summary>The object whose property is being animated.</summary>
-    public object Target { get; }
+    public object Target { get; internal set; }
 
     /// <summary>The accessor that reads and writes <see cref="Property"/> on <see cref="Target"/>.</summary>
-    public IPropertyAccessor Accessor { get; }
+    public IPropertyAccessor Accessor { get; internal set; }
 
     /// <summary>Wait before the change starts, already included in <see cref="StartTime"/>.</summary>
     public double Delay => _delay;

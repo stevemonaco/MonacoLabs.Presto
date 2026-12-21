@@ -1,0 +1,393 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+                       xmlns:local="using:PrestoGallery.Showcase.Pages"
+                       mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="760"
+                       x:Class="PrestoGallery.Showcase.Pages.InboxPage" FillsViewport="True"
+                       x:DataType="local:InboxViewModel"
+                       presto:PrestoAvalonia.Thread="PreferCompositor">
+    <showcase:ShowcasePage.DataContext>
+        <local:InboxViewModel />
+    </showcase:ShowcasePage.DataContext>
+
+    <showcase:ShowcasePage.Styles>
+        <Style Selector="Border.stage">
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+
+        <Style Selector="ListBox">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                         ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                         ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
+                         ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                         Button.bare:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+
+        <Style Selector="Border.folder">
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="12,5" />
+        </Style>
+        <Style Selector="Border.folder TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.InkDim}" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Border.folder">
+            <Setter Property="Background" Value="{x:Static showcase:Palette.SurfaceHigh}" />
+        </Style>
+        <Style Selector="ListBoxItem:selected Border.folder">
+            <Setter Property="Background" Value="{x:Static showcase:Palette.AccentDeep}" />
+        </Style>
+        <Style Selector="ListBoxItem:selected Border.folder TextBlock">
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.AccentPale}" />
+        </Style>
+
+        <Style Selector="Border.folder:dragover">
+            <Setter Property="Background" Value="{x:Static showcase:Palette.Accent}" />
+        </Style>
+        <Style Selector="Border.folder:dragover TextBlock">
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Background}" />
+        </Style>
+
+        <Style Selector="Border.mail">
+            <Setter Property="Height" Value="84" />
+            <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.Border}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <Style Selector="Border.avatar">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="20" />
+        </Style>
+        <Style Selector="Border.avatar TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Background}" />
+        </Style>
+        <Style Selector="Border.picked">
+            <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.Ink}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="TextBlock.sender">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector="TextBlock.subject">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector="TextBlock.preview">
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+
+        <Style Selector="Button.action">
+            <Setter Property="MinWidth" Value="96" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Background}" />
+        </Style>
+        <Style Selector="Button.action /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{TemplateBinding Background}" />
+            <Setter Property="Foreground" Value="{TemplateBinding Foreground}" />
+        </Style>
+
+        <Style Selector="Border.toast">
+            <Setter Property="Background" Value="{x:Static showcase:Palette.SurfaceHigh}" />
+            <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.AccentDim}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="14,6,6,6" />
+        </Style>
+
+        <Style Selector="Border.reply">
+            <Setter Property="MaxWidth" Value="440" />
+            <Setter Property="Margin" Value="16" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{x:Static showcase:Palette.SurfaceHigh}" />
+            <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="20" />
+        </Style>
+
+        <!-- snippet: InboxDrag -->
+        <Style Selector="ListBox#Messages ListBoxItem">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <!-- Pressed where the row has a hole, at the avatar. Around the swiped row, since inside it the swipe would take a mouse drag;
+                         with no Panel in between, which would make each row's arrival and exit a batch of its own. -->
+                    <Border x:Name="Grip" Background="Transparent" AttachedToVisualTree="GripAttached" Tapped="GripTapped"
+                            presto:Motion.Hover="{x:Static local:InboxMotion.Hover}" presto:Motion.Press="{x:Static local:InboxMotion.Press}">
+                        <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox#Messages ListBoxItem:selected /template/ Border#Grip">
+            <Setter Property="Background" Value="{x:Static showcase:Palette.AccentDeep}" />
+            <Setter Property="presto:Motion.Hover" Value="{x:Null}" />
+        </Style>
+        <Style Selector="Canvas#Carried > ContentControl">
+            <Setter Property="Width" Value="68" />
+            <Setter Property="Height" Value="84" />
+            <Setter Property="ContentTemplate">
+                <DataTemplate x:DataType="local:MailMessageViewModel">
+                    <Border Classes="avatar" BoxShadow="0 6 16 0 #90000000"
+                            Background="{Binding Mail.Accent, Converter={x:Static showcase:Palette.CategoricalFill}}">
+                        <TextBlock Text="{Binding Initials}" />
+                    </Border>
+                </DataTemplate>
+            </Setter>
+        </Style>
+        <!-- /snippet -->
+
+        <!-- snippet: InboxMenu -->
+        <Style Selector="MenuFlyoutPresenter">
+            <Setter Property="presto:Popover.Open" Value="{presto:Popover}" />
+            <Setter Property="presto:Popover.Close" Value="{presto:Popover Out=True, Duration=140}" />
+            <Setter Property="presto:Presence.ExitOnHide" Value="True" />
+        </Style>
+        <Style Selector="MenuFlyoutPresenter > MenuItem">
+            <Setter Property="presto:Presence.Arrive" Value="{presto:Fade Direction=Right, Distance=10, Delay=40, Stagger=32}" />
+            <Setter Property="presto:Presence.Exit" Value="{presto:Fade Direction=Left, Distance=8, Duration=90, Stagger=22, Out=True}" />
+        </Style>
+        <!-- /snippet -->
+
+        <!-- snippet: InboxFlight -->
+        <Style Selector=":is(Control).flies">
+            <Setter Property="presto:Connected.Motion" Value="{x:Static local:InboxMotion.Flight}" />
+        </Style>
+        <Style Selector="ListBoxItem :is(Control).flies">
+            <Setter Property="presto:Connected.Role" Value="Source" />
+        </Style>
+        <Style Selector="ListBoxItem, Button.bare, TransitioningContentControl, local|InboxReader">
+            <Setter Property="ClipToBounds" Value="False" />
+        </Style>
+
+        <!-- Side by side on a wide stage, otherwise the reader takes the place of the list. -->
+        <Style Selector="Panel#Panes.wide ListBox#Messages">
+            <Setter Property="Width" Value="340" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.Border}" />
+            <Setter Property="BorderThickness" Value="0,0,1,0" />
+        </Style>
+        <Style Selector="Panel#Panes.wide local|InboxReader :is(Control).flies">
+            <Setter Property="presto:Connected.Role" Value="Destination" />
+        </Style>
+        <Style Selector="Panel#Panes.wide local|InboxReader Button#Back">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Panel#Panes.wide > Panel#ReaderPane">
+            <Setter Property="Margin" Value="340,0,0,0" />
+        </Style>
+        <!-- Takes the list out of the tree and keeps it, scroll offset included, so its rows arrive again on Back. -->
+        <Style Selector="Panel#Panes.reading:not(.wide) > ContentControl#ListPane">
+            <Setter Property="Template" Value="{x:Null}" />
+        </Style>
+        <!-- A row scrolled into view is placed only after it has attached, so it arrives as a Source and never flies. -->
+        <Style Selector="Panel#Panes:not(.wide) Border.placed :is(Control).flies">
+            <Setter Property="presto:Connected.Role" Value="Both" />
+        </Style>
+        <!-- /snippet -->
+    </showcase:ShowcasePage.Styles>
+
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+        <Border Classes="rail showcase">
+            <WrapPanel ItemSpacing="16" LineSpacing="8">
+                <ListBox x:Name="Folders" ItemsSource="{x:Static local:InboxViewModel.Folders}" SelectedItem="{Binding Folder}"
+                         SelectionMode="Single,AlwaysSelected" VerticalAlignment="Center">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel ItemSpacing="4" LineSpacing="4" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="local:MailFolder">
+                            <Border Classes="folder" presto:Drop.Group="folders">
+                                <TextBlock Text="{Binding}" />
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <!-- snippet: InboxTools -->
+                <Button x:Name="FolderMenu">
+                    <Panel>
+                        <TextBlock Text="Go to" IsVisible="{Binding !Picked.Count}" />
+                        <TextBlock Text="{Binding Picked.Count, StringFormat=Move {0} to}" IsVisible="{Binding !!Picked.Count}" />
+                    </Panel>
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                            <MenuItem Header="Inbox" Command="{Binding GoToCommand}" CommandParameter="{x:Static local:MailFolder.Inbox}" />
+                            <MenuItem Header="Snoozed" Command="{Binding GoToCommand}" CommandParameter="{x:Static local:MailFolder.Snoozed}" />
+                            <MenuItem Header="Archive" Command="{Binding GoToCommand}" CommandParameter="{x:Static local:MailFolder.Archive}" />
+                            <MenuItem Header="Projects" Command="{Binding GoToCommand}" CommandParameter="{x:Static local:MailFolder.Projects}" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <Button x:Name="ArchivePicked" Content="{Binding ArchiveLabel}" IsEnabled="{Binding !!Picked.Count}" Click="ArchiveOutward" />
+                <Button Content="Clear" IsEnabled="{Binding !!Picked.Count}" Command="{Binding UnpickCommand}" />
+                <ToggleSwitch x:Name="Busy" OnContent="Busy UI thread" OffContent="Busy UI thread" IsCheckedChanged="BusyChanged" />
+                <!-- /snippet -->
+                <TextBlock Classes="caption" VerticalAlignment="Center" Text="{Binding Messages.Count, StringFormat='{}{0:N0} messages'}" />
+            </WrapPanel>
+        </Border>
+
+        <Border Grid.Row="1" Classes="stage" Container.Name="inbox" Container.Sizing="Width">
+            <Panel x:Name="Panes" Classes.wide="{Binding #Nothing.IsVisible}" Classes.reading="{Binding Opened, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <!-- snippet: InboxList -->
+                <ContentControl x:Name="ListPane" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                    <ListBox x:Name="Messages" ItemsSource="{Binding Messages}" SelectedItem="{Binding Opened, Mode=OneWay}"
+                             presto:Animate.ItemLayout="{presto:Reflow}"
+                             presto:Animate.Cue="{Binding FolderOpened}" presto:Animate.DoOnCue="{presto:ScrollToItem Alignment=Start}">
+                        <ListBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding OpenCommand}" CommandParameter="{Binding #Messages.SelectedItem}" />
+                            <KeyBinding Gesture="Space" Command="{Binding PickCommand}" CommandParameter="{Binding #Messages.SelectedItem}" />
+                        </ListBox.KeyBindings>
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <!-- The rows just below the list are realized already, so they ease up with the others. -->
+                                <VirtualizingStackPanel CacheLength="0.25" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="local:MailMessageViewModel">
+                                <!-- Presence sits outside the swipe, so a swiped row folds up with its action still showing. -->
+                                <Decorator RenderTransformOrigin="50%,0%"
+                                           presto:Presence.Enter="{presto:Fade Direction=Up}"
+                                           presto:Presence.Exit="{DynamicResource RowExit}">
+                                    <Border Classes="mail" Classes.placed="{Binding !!$self.Bounds.Width}"
+                                            presto:Swipe.LeadingCommand="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).ArchiveCommand}"
+                                            presto:Swipe.TrailingCommand="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).SnoozeCommand}"
+                                            presto:Swipe.CommandParameter="{Binding}"
+                                            presto:Swipe.Dismiss="True">
+                                        <presto:Swipe.Leading>
+                                            <DataTemplate x:DataType="local:MailMessageViewModel">
+                                                <Button Classes="action" Background="{x:Static showcase:Palette.Aqua}"
+                                                        Content="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).ArchiveLabel}"
+                                                        Command="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).ArchiveCommand}"
+                                                        CommandParameter="{Binding}" />
+                                            </DataTemplate>
+                                        </presto:Swipe.Leading>
+                                        <presto:Swipe.Trailing>
+                                            <DataTemplate x:DataType="local:MailMessageViewModel">
+                                                <Button Classes="action" Background="{x:Static showcase:Palette.Amber}"
+                                                        Content="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).SnoozeLabel}"
+                                                        Command="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).SnoozeCommand}"
+                                                        CommandParameter="{Binding}" />
+                                            </DataTemplate>
+                                        </presto:Swipe.Trailing>
+                                        <Grid ColumnDefinitions="68,*">
+                                            <Border Classes="avatar flies" Classes.picked="{Binding IsPicked}" IsHitTestVisible="False"
+                                                    presto:Connected.Key="{Binding AvatarKey}"
+                                                    Background="{Binding Mail.Accent, Converter={x:Static showcase:Palette.CategoricalFill}}">
+                                                <Panel>
+                                                    <TextBlock Text="{Binding Initials}" IsVisible="{Binding !IsPicked}" />
+                                                    <TextBlock Text="✓" IsVisible="{Binding IsPicked}" />
+                                                </Panel>
+                                            </Border>
+                                            <!-- A button rather than the selection opens the message, since a mouse press already selects. -->
+                                            <Button Grid.Column="1" Classes="bare" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Stretch" CommandParameter="{Binding}"
+                                                    Command="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).OpenCommand}">
+                                                <StackPanel Spacing="2" Margin="0,0,14,0">
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                        <TextBlock Classes="sender" Text="{Binding Mail.Sender}" />
+                                                        <TextBlock Grid.Column="1" Classes="caption" Text="{Binding When}" VerticalAlignment="Center" />
+                                                    </Grid>
+                                                    <TextBlock Classes="subject flies" Text="{Binding Mail.Subject}" HorizontalAlignment="Left"
+                                                               presto:Connected.Key="{Binding SubjectKey}" />
+                                                    <TextBlock Classes="caption preview" Text="{Binding Mail.Preview}" />
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </Decorator>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </ContentControl>
+
+                <Panel x:Name="ReaderPane">
+                    <TextBlock x:Name="Nothing" Classes="caption" Text="Open a message to read it here"
+                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock.Styles>
+                            <!-- On one element for the whole page: every element below a ContainerQuery listens to the container, at a cost
+                                 to each recycled row that grows with their number. -->
+                            <ContainerQuery Name="inbox" Query="max-width:639">
+                                <Style Selector="TextBlock#Nothing">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </Style>
+                            </ContainerQuery>
+                        </TextBlock.Styles>
+                    </TextBlock>
+                    <!-- Builds a reader per message, where a ContentControl would give the next message the same one and fly nothing. -->
+                    <TransitioningContentControl Content="{Binding Opened}" PageTransition="{x:Null}">
+                        <TransitioningContentControl.ContentTemplate>
+                            <DataTemplate x:DataType="local:MailMessageViewModel">
+                                <local:InboxReader />
+                            </DataTemplate>
+                        </TransitioningContentControl.ContentTemplate>
+                    </TransitioningContentControl>
+                </Panel>
+
+                <presto:ToastHost x:Name="Toasts" MaxCount="1" MaxWidth="340" Margin="12" VerticalAlignment="Bottom"
+                                  presto:Animate.Cue="{Binding Noticed}" presto:Animate.DoOnCue="{presto:ShowToast Duration=5000}">
+                    <presto:ToastHost.ItemTemplate>
+                        <DataTemplate x:DataType="local:InboxViewModel+Notice">
+                            <Border Classes="toast"
+                                    presto:Presence.Arrive="{presto:Slide Edge=Bottom, Distance=24}"
+                                    presto:Presence.Exit="{presto:Slide Edge=Bottom, Distance=24, Out=True}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <TextBlock Classes="subject" Text="{Binding Text}" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Content="Undo" IsVisible="{Binding CanUndo}" presto:ToastHost.DismissOnClick="True"
+                                            Command="{Binding $parent[presto:ToastHost].((local:InboxViewModel)DataContext).UndoCommand}" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </presto:ToastHost.ItemTemplate>
+                </presto:ToastHost>
+                <!-- /snippet -->
+            </Panel>
+        </Border>
+
+        <showcase:CodeTabs Grid.Row="2" x:Name="HowCode" Header="How it's built" IsExpanded="False" SelectedLanguage="Xaml" MaxHeight="280" />
+
+        <!-- Over the whole page, since the list clips whatever leaves it. -->
+        <Canvas x:Name="Carried" Grid.RowSpan="3" IsHitTestVisible="False" />
+
+        <!-- snippet: InboxReply -->
+        <presto:Modal x:Name="ReplyModal" Grid.RowSpan="3" IsOpen="{Binding IsReplying}" Refusal="{presto:Shake}"
+                      CanDismiss="{Binding Draft, Converter={x:Static StringConverters.IsNullOrEmpty}}">
+            <Border Classes="reply">
+                <StackPanel Spacing="12">
+                    <TextBlock Classes="sender" Text="{Binding Opened?.Mail.Sender, StringFormat=Reply to {0}}" />
+                    <TextBox Text="{Binding Draft}" PlaceholderText="Write a reply" AcceptsReturn="True" TextWrapping="Wrap" Height="140" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button Content="Discard" Command="{Binding DiscardCommand}" />
+                        <Button Content="Send" Command="{Binding SendCommand}"
+                                IsEnabled="{Binding Draft, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </presto:Modal>
+        <!-- /snippet -->
+    </Grid>
+</showcase:ShowcasePage>

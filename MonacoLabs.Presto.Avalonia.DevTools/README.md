@@ -11,8 +11,9 @@ frame at a time, slow it with dilation presets, scrub a selection and outline th
 dotnet add package MonacoLabs.Presto.Avalonia.DevTools
 ```
 
-Targets **net10.0**; the bridge and core packages come with it. It is meant for development, so a common setup
-references it only in Debug.
+Requires **Avalonia 12.2.2** or later and targets **net10.0**; the bridge and core packages come with it. An app that
+references an older Avalonia fails restore with NU1605 (package downgrade) until it updates Avalonia. It is meant for
+development, so a common setup references it only in Debug.
 
 ## Quick start
 

@@ -367,8 +367,6 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
 
 ## Open items
 
-- Manual: the Lottie page's `Playback` lanes have not been driven in the Browser head (LOTTIE-PLAYBACK-058 included), nor the page in a trimmed or WASM AOT Browser publish.
-- Manual: the Lottie page's native "Open file…" dialog, with a `.lottie` archive included, and real hover and tap over a playing view (LOTTIE-PLAYBACK-097) have not been tried.
 - Reduced motion is pinned through the recipe and `Playback`; nothing tests it for `Play`/`PlaySegment`.
 - While a `Playback` runs on the render thread, the view is blank in a `VisualBrush`, which records the view's drawing and replays it later, as the compositor does.
 - Render-thread playback ignores DevTools freeze and dilation; not tested either way.

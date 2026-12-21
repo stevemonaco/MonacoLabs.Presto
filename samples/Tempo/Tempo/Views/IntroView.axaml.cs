@@ -16,7 +16,6 @@ public partial class IntroView : UserControl
     private readonly Task _load;
     private readonly TaskCompletionSource _handedOff = new();
     private Timeline? _timeline;
-    private ParticleEffect? _particles;
 
     public IntroView() : this(Task.CompletedTask)
     {
@@ -33,19 +32,14 @@ public partial class IntroView : UserControl
     public Task HandedOff => _handedOff.Task;
 
     /// <summary>Ends the intro at once with the wordmark fully drawn; the handoff still waits for the load.</summary>
-    public void Skip()
-    {
-        _timeline?.Complete();
-        _particles?.Cancel();
-        TempoMotion.IntroWordmarkLand.Set(Wordmark);
-    }
+    public void Skip() => _timeline?.Complete();
 
     protected override async void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         PrestoAvalonia.CreateDrawable(Track);
         PrestoAvalonia.CreateDrawable(Fill);
-        _timeline = TempoIntro.Play(this, effect => _particles = effect);
+        _timeline = TempoIntro.Play(this);
         await _timeline.Then();
         if (!_load.IsCompleted)
         {

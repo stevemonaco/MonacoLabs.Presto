@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
 
 namespace MonacoLabs.Presto.Events;
@@ -39,6 +40,32 @@ internal static class ScrollGeometry
         }
         return rect.Translate(scroller.Offset);
     }
+
+    /// <summary>
+    /// Whether <paramref name="element"/> overlaps the viewport of every scroller above it, on the axes that one scrolls: by its
+    /// layout slot or as it is drawn, so neither a pin nor an entrance that starts outside the viewport hides it.
+    /// </summary>
+    public static bool IsInView(Control element)
+    {
+        // A side of 0 counts as 1, since what an empty control holds can still show.
+        var bounds = new Rect(0, 0, Math.Max(element.Bounds.Width, 1), Math.Max(element.Bounds.Height, 1));
+        var slot = bounds;
+        for (Visual visual = element; visual.GetVisualParent() is { } parent; visual = parent)
+        {
+            slot = slot.Translate(visual.Bounds.Position);
+            if (parent is not ScrollContentPresenter { TemplatedParent: ScrollViewer scroller }) continue;
+            if (!Overlaps(slot) && !Overlaps(bounds.TransformToAABB(element.TransformToVisual(parent)!.Value))) return false;
+
+            bool Overlaps(Rect rect) =>
+                (scroller.HorizontalScrollBarVisibility == ScrollBarVisibility.Disabled || (rect.Right > 0 && rect.X < scroller.Viewport.Width))
+                && (scroller.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled || (rect.Bottom > 0 && rect.Y < scroller.Viewport.Height));
+        }
+        return true;
+    }
+
+    /// <summary>Whether <paramref name="scroller"/> scrolls horizontally only.</summary>
+    public static bool IsHorizontal(ScrollViewer scroller) =>
+        scroller.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled && scroller.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled;
 
     /// <summary>The offset that places <paramref name="rect"/>, in content coordinates, as <paramref name="alignment"/> says.</summary>
     public static Vector Target(ScrollViewer scroller, Rect rect, ScrollAlignment alignment, Thickness margin)

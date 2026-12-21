@@ -12,7 +12,11 @@ internal interface IGestureMember
     /// <summary>What the arena captures the pointer to when this member wins.</summary>
     IInputElement CaptureTarget { get; }
 
-    void Won();
+    /// <summary>
+    /// Told once the pointer is captured, with its position as <c>GetPosition(null)</c> gives it; <paramref name="held"/>
+    /// when the hold won rather than a move.
+    /// </summary>
+    void Won(Point at, bool held);
 
     void Lost();
 

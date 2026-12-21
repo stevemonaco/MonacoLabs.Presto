@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Data.Converters;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 
@@ -35,6 +36,9 @@ public static class Palette
     /// <summary>Eight fills a chart can tell apart, one per data point.</summary>
     public static readonly IReadOnlyList<ImmutableSolidColorBrush> Categorical =
         [Accent, Aqua, Amber, Coral, Violet, Lime, Rose, AccentPale];
+
+    /// <summary>An index into <see cref="Categorical"/> as its fill, for a view model that holds no brush.</summary>
+    public static readonly FuncValueConverter<int, IBrush> CategoricalFill = new(index => Categorical[index]);
 
     /// <summary><see cref="AccentBrushRamp"/> as colors, for a scene that draws its own brushes.</summary>
     public static readonly IReadOnlyList<Color> AccentRamp = [.. AccentBrushRamp.Select(brush => brush.Color)];

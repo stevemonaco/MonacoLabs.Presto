@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using MonacoLabs.Presto;
@@ -106,6 +107,39 @@ public sealed class ReferencePageCodeTests
     }
 
     [AvaloniaFact]
+    public void ClickingTheMeasuredGridRipplesItFromThatPointUntilAnOriginIsNamed()
+    {
+        var page = new StaggerPage();
+        var window = SceneHarness.Show(page, 900, 1600);
+        var tiles = page.GetControl<UniformGrid>("AutoTiles").Children;
+        var named = page.GetControl<CodePanel>("ExplicitCode");
+        var measured = page.GetControl<CodePanel>("AutoCode");
+        var from = page.GetControl<ComboBox>("FromBox");
+        from.SelectedIndex = 2;
+
+        tiles[10].BringIntoView();
+        TestFrames.Tick();
+        var center = SceneHarness.Center(tiles[10], window);
+        SceneHarness.Click(window, tiles[10]);
+
+        Assert.Contains($"StaggerFrom from = StaggerFrom.Point({Math.Round(center.X)}, {Math.Round(center.Y)});", measured.Code);
+        Assert.Contains("StaggerFrom from = StaggerFrom.Last;", named.Code);
+        TestFrames.Tick(5);
+        Assert.True(Scale(tiles[10]) > Scale(tiles[3]) && Scale(tiles[3]) > 1, "the wave did not leave the clicked tile for its neighbor");
+        Assert.Equal(1, Scale(tiles[13]));
+
+        from.SelectedIndex = 2;
+
+        Assert.Contains("StaggerFrom from = StaggerFrom.Last;", measured.Code);
+        TestFrames.Tick(5);
+        Assert.True(Scale(tiles[^1]) > 1, "the wave did not leave the last tile");
+        Assert.Equal(1, Scale(tiles[10]));
+        SceneHarness.Close(window);
+
+        static double Scale(Control tile) => SceneHarness.At(tile, "Scale");
+    }
+
+    [AvaloniaFact]
     public void ScrollPrintsItsObserversInCSharp()
     {
         var page = new ScrollPage();
@@ -201,6 +235,8 @@ public sealed class ReferencePageCodeTests
 
         Assert.Contains("Snap = Utils.Snap(40)", page.GetControl<CodePanel>("SnapCode").Code);
         Assert.Contains("Trigger = Handle", page.GetControl<CodePanel>("RailCode").Code);
+        Assert.Contains("Y = new DraggableAxisParams { Enabled = false }", page.GetControl<CodePanel>("TouchRailCode").Code);
+        Assert.Contains("TouchHold = 350", page.GetControl<CodePanel>("HoldCode").Code);
         Assert.Contains("ReleaseStiffness = 40", spring.Code);
         Assert.Contains("OnGrab = Record(\"OnGrab\")", spring.Code);
 

@@ -65,8 +65,8 @@ The recipe families that drive a medium rather than a transform: stroke drawing 
   - Tests: `ParticleRecipeTests.ConfettiFromAnEdgeLaunchesAlongItAndIntoTheWindow`
 - **BRIDGE-RECIPES-MEDIA-008** — `Sparkles` shall emit `rate` small circles a second in `color` (default gold) over the anchor's bounds, each living `Medium` to `Long` and fading, until the effect is stopped.
   - Tests: `ParticleRecipeTests.SparklesRunUntilStopped`
-- **BRIDGE-RECIPES-MEDIA-009** — `Burst` shall emit `count` circles in `color` (default the first accent) out of the anchor's center in a full ring that slows and fades over `Medium` to `Long`.
-  - Tests: `ParticleRecipeTests.OneOverlayIsSharedPerWindowAndRemovedOnceIdle`
+- **BRIDGE-RECIPES-MEDIA-009** — `Burst` shall emit `count` circles in `color` (default the first accent) from the anchor's edge, aimed outward in a full ring, that slow and fade over `Medium` to `Long` and travel about `distance` (default 58 DIPs) beyond the edge (BRIDGE-PARTICLES-024).
+  - Tests: `ParticleRecipeTests.OneOverlayIsSharedPerWindowAndRemovedOnceIdle`, `ParticleRecipeTests.BurstSparksStartOnTheEdgeOfAScaledAnchorAndTravelTheDistanceBeyondIt`
 - **BRIDGE-RECIPES-MEDIA-010** — While `ReducedMotion` is set, a particle recipe shall emit nothing, play `reduced` (default `Recipes.Pulse()`, itself reduced to a blink) on the anchor, and return an effect that is already complete; this check runs before the window check, so it holds for an anchor outside a window too.
   - Tests: `ParticleRecipeTests.UnderReducedMotionNothingSpawnsAndTheReducedFormPlays`, `BuilderRecipePagesTests.SubmitFlowThrowsConfettiOnSuccessUnlessMotionIsReduced`
 - **BRIDGE-RECIPES-MEDIA-011** — When `ReducedMotion` is clear and the anchor is not in a window, a particle recipe shall emit nothing, play nothing on the anchor, and return an effect that is already complete.

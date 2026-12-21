@@ -14,8 +14,8 @@ namespace MonacoLabs.Presto.Events;
 /// </summary>
 /// <remarks>
 /// One container exists per scroller for as long as an observer, a <see cref="PrestoAvalonia.ScrollValue"/>, a
-/// <see cref="PrestoAvalonia.ScrollRemainingValue"/>, a <see cref="Scroll.SpeedProperty"/> element, a <see cref="Scroll.CueForProperty"/>
-/// element or a <see cref="Scroll.FadeEdgesProperty"/> control watches it, and reverts with the last of them.
+/// <see cref="PrestoAvalonia.ScrollRemainingValue"/>, a <see cref="Scroll.SpeedProperty"/> element, a <see cref="Parallax.SceneProperty"/>
+/// host, a <see cref="Scroll.CueForProperty"/> element or a <see cref="Scroll.FadeEdgesProperty"/> control watches it, and reverts with the last of them.
 /// The data timer is paused with the scroll ticker when the wake window closes — a deliberate divergence from anime.js,
 /// where it runs on forever — so the engine runs out of children and can sleep while an idle observer is alive.
 /// </remarks>
@@ -30,7 +30,8 @@ public sealed class ScrollContainer
 
     private readonly List<ScrollObserver> _observers = [];
     private readonly List<(MotionValue Value, bool Horizontal, ScrollMeasure Measure)> _values = [];
-    private readonly List<Scroll.Parallax> _parallaxes = [];
+    private readonly List<Scroll.SpeedLayer> _speedLayers = [];
+    private readonly List<Parallax.Host> _scenes = [];
     private readonly List<ScrollCue> _cues = [];
     private readonly HashSet<IPointer> _pressedPointers = [];
     private readonly Timer _scrollTicker;
@@ -126,10 +127,17 @@ public sealed class ScrollContainer
         return container;
     }
 
-    internal static ScrollContainer Register(ScrollViewer scroller, Scroll.Parallax parallax)
+    internal static ScrollContainer Register(ScrollViewer scroller, Scroll.SpeedLayer layer)
     {
         var container = Get(scroller);
-        container._parallaxes.Add(parallax);
+        container._speedLayers.Add(layer);
+        return container;
+    }
+
+    internal static ScrollContainer Register(ScrollViewer scroller, Parallax.Host scene)
+    {
+        var container = Get(scroller);
+        container._scenes.Add(scene);
         return container;
     }
 
@@ -157,9 +165,15 @@ public sealed class ScrollContainer
         RevertIfUnused();
     }
 
-    internal void Remove(Scroll.Parallax parallax)
+    internal void Remove(Scroll.SpeedLayer layer)
     {
-        _parallaxes.Remove(parallax);
+        _speedLayers.Remove(layer);
+        RevertIfUnused();
+    }
+
+    internal void Remove(Parallax.Host scene)
+    {
+        _scenes.Remove(scene);
         RevertIfUnused();
     }
 
@@ -180,7 +194,7 @@ public sealed class ScrollContainer
 
     private void RevertIfUnused()
     {
-        if (_observers.Count > 0 || _values.Count > 0 || _parallaxes.Count > 0 || _cues.Count > 0) return;
+        if (_observers.Count > 0 || _values.Count > 0 || _speedLayers.Count > 0 || _scenes.Count > 0 || _cues.Count > 0) return;
         Scroller.PropertyChanged -= HandlePropertyChanged;
         Scroller.RemoveHandler(InputElement.PointerPressedEvent, HandlePointerPressed);
         Scroller.RemoveHandler(InputElement.PointerReleasedEvent, HandlePointerReleased);
@@ -234,7 +248,8 @@ public sealed class ScrollContainer
             HandleScroll();
             // Pins, parallax and cues move in this notification rather than on the next tick, so they never trail the scroll by a frame.
             ForEach(_observers, static observer => observer.HandleOffsetChanged());
-            ForEach(_parallaxes, static parallax => parallax.Update());
+            ForEach(_speedLayers, static layer => layer.Update());
+            ForEach(_scenes, static scene => scene.Update());
             UpdateCues();
         }
         else if (e.Property == ScrollViewer.ViewportProperty || e.Property == ScrollViewer.ExtentProperty)
@@ -242,7 +257,7 @@ public sealed class ScrollContainer
             ResizeTicker.Restart();
             UpdateValues();
             // Unlike observers, parallax elements are visible before the debounced refresh, so they measure the viewport they get now.
-            ForEach(_parallaxes, static parallax => parallax.Measure());
+            ForEach(_speedLayers, static layer => layer.Measure());
             UpdateCues();
         }
     }

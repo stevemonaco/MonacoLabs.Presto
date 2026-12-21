@@ -246,6 +246,7 @@ Makes a bound property ease to each new value instead of jumping to it (≈ Comp
 - A `Follow.Timing` change rebuilds the animation on the next value from the displayed value, so velocity across a retime is not kept.
 - A `Follow.Timing` builder with a non-numeric duration throws from the next shorthand value or from the `Timing` change itself.
 - A `Spring` bounce outside -1..1 or duration outside the spring's range is clamped by `Spring` itself (CORE-SPRING), not rejected.
+- `Follow.X` or `Follow.Y` on an element that a `Parallax.Depth` moves throws (BRIDGE-PARALLAX-022).
 - A gradient-to-solid or stop-count-changing brush change passes through; same-shape gradients ease per stop (MotionObjectValue maps: `MotionValueCodecTests`).
 
 ## Threading and lifetime

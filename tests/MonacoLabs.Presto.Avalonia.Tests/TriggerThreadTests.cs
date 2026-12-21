@@ -22,9 +22,6 @@ public sealed class TriggerThreadTests : CompositorTestBase
     private static CompositorAnimation? OnCompositor(Visual visual) =>
         CompositorRegistry.Holder(visual, CompositorTrackKind.Translation) as CompositorAnimation;
 
-    /// <summary>Where the animation of <paramref name="visual"/> has moved it, on whichever thread it runs.</summary>
-    private static double At(Visual visual) => OnCompositor(visual)?.ScratchOf(visual)?.X ?? X(visual);
-
     // The engine stops listing a paused animation, so it is found while it still plays.
     private static Func<bool> PausedOf(Visual visual)
     {
@@ -48,10 +45,10 @@ public sealed class TriggerThreadTests : CompositorTestBase
         Assert.Equal(thread == AnimationThread.UIThread ? 1 : 0, Presto.GetAnimations(visual).Count);
     }
 
-    private static void Tap(Border bar)
+    private static void Tap(Border bar, double x = 5)
     {
         var window = WindowOf(bar);
-        var at = bar.TranslatePoint(new Point(5, 10), window)!.Value;
+        var at = bar.TranslatePoint(new Point(x, 10), window)!.Value;
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
     }
@@ -95,7 +92,7 @@ public sealed class TriggerThreadTests : CompositorTestBase
             AssertThread(thread, bar);
         }
         Run(3);
-        Assert.All(new[] { attached, tapped, changed, cued }, bar => Assert.InRange(At(bar), 5, 39));
+        Assert.All(new[] { attached, tapped, changed, cued }, bar => Assert.InRange(XOf(bar), 5, 39));
     }
 
     [AvaloniaFact]
@@ -155,7 +152,7 @@ public sealed class TriggerThreadTests : CompositorTestBase
         var canvas = (Canvas)bar.Parent!;
         Animate.SetOnAttached(bar, SlideX());
         Run(4);
-        Assert.InRange(At(bar), 5, 39);
+        Assert.InRange(XOf(bar), 5, 39);
 
         canvas.Children.Remove(bar);
         Tick();
@@ -181,7 +178,7 @@ public sealed class TriggerThreadTests : CompositorTestBase
 
         Animate.SetOnAttached(bar, Presto.Build().Opacity(0).Duration(100).Ease(Eases.None));
         Tick();
-        Assert.Equal(0, At(bar));
+        Assert.Equal(0, XOf(bar));
         AssertNear(Colors.Red, Row(bar, 50)[31], 4);
         Run(3);
 
@@ -202,18 +199,18 @@ public sealed class TriggerThreadTests : CompositorTestBase
         Animate.SetOnAttached(bar, LoopX());
         var paused = PausedOf(bar);
         Run(3);
-        var hiddenAt = At(bar);
+        var hiddenAt = XOf(bar);
 
         bar.IsVisible = false;
         Run(30);
         Assert.True(paused());
-        Assert.Equal(hiddenAt, At(bar));
+        Assert.Equal(hiddenAt, XOf(bar));
 
         bar.IsVisible = true;
         Assert.False(paused());
         Run(1);
-        Assert.InRange(At(bar), hiddenAt, hiddenAt + 15);
-        Assert.Equal(30 + At(bar), Extent(bar, Colors.Red)!.Value.Left, 8d);
+        Assert.InRange(XOf(bar), hiddenAt, hiddenAt + 15);
+        Assert.Equal(30 + XOf(bar), Extent(bar, Colors.Red)!.Value.Left, 8d);
     }
 
     [AvaloniaTheory]
@@ -229,11 +226,11 @@ public sealed class TriggerThreadTests : CompositorTestBase
         var paused = PausedOf(added);
         Run(20);
         Assert.True(paused());
-        Assert.Equal(0, At(added));
+        Assert.Equal(0, XOf(added));
 
         added.IsVisible = true;
         Run(3);
-        Assert.InRange(At(added), 5, 39);
+        Assert.InRange(XOf(added), 5, 39);
     }
 
     [AvaloniaTheory]
@@ -250,7 +247,7 @@ public sealed class TriggerThreadTests : CompositorTestBase
         bar.IsVisible = true;
         Run(5);
 
-        Assert.Equal(40, At(bar));
+        Assert.Equal(40, XOf(bar));
         Assert.Equal(70, Box(bar).Left, 1d);
     }
 
@@ -282,7 +279,7 @@ public sealed class TriggerThreadTests : CompositorTestBase
         Run(3);
 
         Presto.Defaults.ReducedMotion = true;
-        Assert.Equal(0, At(bar));
+        Assert.Equal(0, XOf(bar));
         Run(20);
         Assert.Equal(.5, bar.Opacity);
 
@@ -290,7 +287,7 @@ public sealed class TriggerThreadTests : CompositorTestBase
         Assert.Equal(1, bar.Opacity);
         AssertThread(thread, bar);
         Run(3);
-        Assert.InRange(At(bar), 5, 39);
+        Assert.InRange(XOf(bar), 5, 39);
     }
 
     [AvaloniaTheory]
@@ -306,10 +303,10 @@ public sealed class TriggerThreadTests : CompositorTestBase
 
         bar.Tag = 1;
 
-        Assert.Equal(0, At(bar));
+        Assert.Equal(0, XOf(bar));
         AssertThread(thread, bar);
         Run(20);
-        Assert.Equal(40, At(bar));
+        Assert.Equal(40, XOf(bar));
     }
 
     [AvaloniaTheory]
@@ -324,12 +321,12 @@ public sealed class TriggerThreadTests : CompositorTestBase
         Animate.SetOnCue(bar, SlideX().OnComplete(_ => completed++));
         cue.Raise();
         Run(4);
-        var reached = At(bar);
+        var reached = XOf(bar);
         Assert.InRange(reached, 10, 39);
 
         cue.Raise();
         Run(1);
-        Assert.InRange(At(bar), 0, reached - 1);
+        Assert.InRange(XOf(bar), 0, reached - 1);
         Run(20);
 
         Assert.Equal(1, completed);
@@ -391,6 +388,227 @@ public sealed class TriggerThreadTests : CompositorTestBase
         Animate.SetOnAttached(Bar(AnimationThread.UIThread), Presto.Build().Property("Width", 60).Duration(100));
         Animate.SetOnAttached(Bar(AnimationThread.PreferCompositor), SlideX());
         Assert.Single(log.Entries);
+    }
+
+    private static AnimationBuilder Linear(double duration) => Presto.Build().Duration(duration).Ease(Eases.None);
+
+    /// <summary>The motion of a state, trigger or arrival, whose shadow the compositor cannot carry.</summary>
+    private static AnimationBuilder Raise(double duration = 160) => Linear(duration).Y(-20).ShadowBlur(0);
+
+    private static void SetOn(Border card, AnimationBuilder motion) => Motion.SetStates(card, [new MotionState { When = ".on", Motion = motion }]);
+
+    private static void AssertNoteless(LogSink log) =>
+        Assert.DoesNotContain(log.Entries, entry => entry.Values.Contains("Animate") || entry.Message.Contains("multiply"));
+
+    [AvaloniaTheory]
+    [InlineData(5, 20)]
+    [InlineData(20, 5)]
+    public void ATapOnACardMovedByLiftPulsesWithItOnTheUIThreadAndTheNextOneAloneDoesNot(int lifted, int tapped)
+    {
+        using var log = new LogSink(LogArea.Animations, LogEventLevel.Warning);
+        AssertDrawsAsTheUIThread(120, (card, frame) =>
+        {
+            if (frame == 0)
+            {
+                SetOn(card, Recipes.Lift(distance: 20));
+                Animate.SetOnTapped(card, Recipes.Pulse(intensity: 8, duration: 400));
+            }
+            if (frame == lifted) card.Classes.Add("on");
+            if (frame == tapped)
+            {
+                Tap(card);
+                if (tapped < lifted) Commit(card);
+            }
+            if (frame == Math.Max(lifted, tapped)) Assert.Empty(Holders(card));
+            if (frame == 60) card.Classes.Remove("on");
+            if (frame == 90)
+            {
+                // Somewhere else, or it would be a double tap.
+                Tap(card, 20);
+                Commit(card);
+                Assert.Equal(PrestoAvalonia.GetThread(card) == AnimationThread.PreferCompositor ? 1 : 0, Holders(card).Count);
+            }
+        });
+        AssertNoteless(log);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("OnAttached")]
+    [InlineData("Arrive")]
+    public void ALoopMovesForAHoverAndReturnsToTheCompositorAfterIt(string loop)
+    {
+        using var log = new LogSink(LogArea.Animations, LogEventLevel.Warning);
+        AssertDrawsAsTheUIThread(90, (card, frame) =>
+        {
+            var onCompositor = PrestoAvalonia.GetThread(card) == AnimationThread.PreferCompositor ? 1 : 0;
+            if (frame == 0)
+            {
+                SetOn(card, Raise());
+                var breathe = Recipes.Breathe(intensity: 10, duration: 320);
+                if (loop == "OnAttached") Animate.SetOnAttached(card, breathe);
+                else Presence.SetArrive(card, breathe);
+                var canvas = (Canvas)card.Parent!;
+                canvas.Children.Remove(card);
+                canvas.Children.Add(card);
+                Commit(card);
+            }
+            if (frame is 8 or 45)
+            {
+                Assert.Equal(onCompositor, Holders(card).Count);
+                card.Classes.Add("on");
+                Assert.Empty(Holders(card));
+            }
+            if (frame is 25 or 60) card.Classes.Remove("on");
+            if (frame is 30 or 65) Assert.Empty(Holders(card));
+            if (frame is 40 or 75)
+            {
+                Assert.Equal(onCompositor, Holders(card).Count);
+                if (onCompositor == 1) Assert.Null(card.RenderTransform);
+            }
+        });
+        AssertNoteless(log);
+    }
+
+    [AvaloniaFact]
+    public void ALoopAndAHeldStateThatOnlyATapKeptOnTheUIThreadBothReturn()
+    {
+        Border shown = null!;
+        AssertDrawsAsTheUIThread(80, (card, frame) =>
+        {
+            shown = card;
+            if (frame == 0)
+            {
+                SetOn(card, Linear(160).X(20));
+                Animate.SetOnTapped(card, Raise(320));
+                Animate.SetOnAttached(card, Recipes.Breathe(intensity: 10, duration: 320));
+                Commit(card);
+            }
+            if (frame == 5)
+            {
+                card.Classes.Add("on");
+                Commit(card);
+            }
+            if (frame == 25)
+            {
+                Tap(card, 30);
+                Assert.Empty(Holders(card));
+            }
+        });
+
+        Assert.Equal(2, Holders(shown).Count);
+        Assert.Null(shown.RenderTransform);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AChangeDuringAnEntranceSharesTheUIThreadWithIt(bool entranceOnUIThread)
+    {
+        using var log = new LogSink(LogArea.Animations, LogEventLevel.Warning);
+        AssertDrawsAsTheUIThread(60, (card, frame) =>
+        {
+            if (frame == 0)
+            {
+                var grow = Linear(640).Scale(from: .5, to: 1);
+                Presence.SetEnter(card, entranceOnUIThread ? grow.Blur(0) : grow);
+                Animate.SetOnChanged(card, entranceOnUIThread ? Linear(320).Y(-20) : Raise(320));
+                Animate.SetWatch(card, 1);
+                var canvas = (Canvas)card.Parent!;
+                canvas.Children.Remove(card);
+                canvas.Children.Add(card);
+                Commit(card);
+            }
+            if (frame != 10) return;
+            Animate.SetWatch(card, 2);
+            Assert.Empty(Holders(card));
+        });
+        Assert.DoesNotContain(log.Entries, entry => entry.Message.Contains("multiply"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("state", true)]
+    [InlineData("state", false)]
+    [InlineData("arrival", true)]
+    [InlineData("arrival", false)]
+    [InlineData("exit", true)]
+    [InlineData("exit", false)]
+    [InlineData("trigger", true)]
+    [InlineData("trigger", false)]
+    public void ATriggerAndWhatItCombinesWithStandStillTogetherInAFreezeWhicheverStartsFirst(string other, bool triggerFirst)
+    {
+        var frozen = new List<(CardFrame Before, CardFrame After)>();
+        AssertDrawsAsTheUIThread(40, (card, frame) =>
+        {
+            if (frame == 0)
+            {
+                var (trigger, unfit) = (Linear(960).Scale(1.5), Linear(960).Y(-40).ShadowBlur(0));
+                Animate.SetOnChanged(card, trigger);
+                Animate.SetWatch(card, 1);
+                if (other == "state") SetOn(card, unfit);
+                else if (other == "arrival") Presence.SetEnter(card, unfit);
+                else if (other == "exit") Presence.SetExit(card, unfit);
+            }
+            if (frame == 2)
+            {
+                if (triggerFirst) Animate.SetWatch(card, 2);
+                else StartOther();
+                Commit(card);
+            }
+            if (frame == 8)
+            {
+                if (triggerFirst) StartOther();
+                else Animate.SetWatch(card, 2);
+                Assert.Empty(Holders(card));
+            }
+            if (frame == 14) frozen.Add((FrameOf(card), Freeze(card)));
+
+            void StartOther()
+            {
+                if (other == "state") card.Classes.Add("on");
+                else if (other == "trigger") Animate.SetOnAttached(card, Linear(960).Y(-40).ShadowBlur(0));
+                else card.IsVisible = false;
+                if (other == "arrival") card.IsVisible = true;
+            }
+        });
+
+        Assert.All(frozen, freeze => Assert.Equal(freeze.Before, freeze.After));
+    }
+
+    [AvaloniaFact]
+    public void AStateJoinsATriggerOnTheUIThreadAndGoesBackWhenItEnds()
+    {
+        Border shown = null!;
+        AssertDrawsAsTheUIThread(60, (card, frame) =>
+        {
+            shown = card;
+            if (frame == 0)
+            {
+                SetOn(card, Linear(160).Scale(1.5));
+                Animate.SetOnTapped(card, Raise(320));
+                card.Classes.Add("on");
+                Commit(card);
+            }
+            if (frame != 15) return;
+            Tap(card);
+            Assert.Empty(Holders(card));
+        });
+
+        Assert.Single(Holders(shown));
+        Assert.Null(shown.RenderTransform);
+    }
+
+    [AvaloniaFact]
+    public void ATriggerThatDoesNotCombineKeepsItsOwnThread()
+    {
+        var bar = Bar(AnimationThread.PreferCompositor);
+        SetOn(bar, Recipes.Glow());
+        bar.Classes.Add("on");
+
+        Animate.SetOnAttached(bar, SlideX());
+        Run(3);
+
+        Assert.NotNull(OnCompositor(bar));
+        Assert.Null(bar.RenderTransform);
     }
 
     [AvaloniaFact]

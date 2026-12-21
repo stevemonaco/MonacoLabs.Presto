@@ -92,7 +92,7 @@ public partial class WarpStudioPage : ShowcasePage
         var radius = Math.Round(RadiusSlider.Value);
         var stagger = Math.Round(StaggerSlider.Value);
         var animate = AnimateBox.IsChecked == true;
-        var follow = FollowBox.IsChecked == true;
+        var follow = FollowBox.IsEnabled && FollowBox.IsChecked == true;
 
         _run.Execute(_ =>
         {
@@ -180,7 +180,12 @@ public partial class WarpStudioPage : ShowcasePage
 
     private void SliderChanged(object? sender, RangeBaseValueChangedEventArgs e) => Rebuild();
 
-    private void SelectionChanged(object? sender, SelectionChangedEventArgs e) => Rebuild();
+    // Only these kinds read WarpOrigin.
+    private void SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        FollowBox.IsEnabled = KindBox.SelectedItem is TextWarpKind.Bulge or TextWarpKind.Twist or TextWarpKind.Jelly;
+        Rebuild();
+    }
 
     private void CheckChanged(object? sender, RoutedEventArgs e) => Rebuild();
 }

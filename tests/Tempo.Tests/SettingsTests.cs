@@ -4,7 +4,9 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.VisualTree;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Controls;
@@ -30,7 +32,7 @@ public sealed class SettingsTests : TempoTestBase
         Assert.Equal(reduced ? 0 : 1, button.RenderTransform?.Value.M12 ?? 0, 3);
 
         Find<Sheet>(window, "SettingsSheet").Flyout!.Hide();
-        TestFrames.Tick(40);
+        TestFrames.Tick(65);
         Assert.DoesNotContain("open", button.Classes);
         Assert.Equal(0, button.RenderTransform?.Value.M12 ?? 0, 3);
         window.Close();
@@ -66,11 +68,42 @@ public sealed class SettingsTests : TempoTestBase
         vm.OpenSettingsCommand.Execute(null);
         TestFrames.Tick();
         var presenter = Assert.Single(window.GetVisualDescendants().OfType<FlyoutPresenter>());
-        var rows = presenter.GetVisualDescendants().OfType<StackPanel>().First(p => p.Classes.Contains("settings")).Children;
+        var rows = SettingsRows(window);
         Assert.Contains("glass", presenter.Classes);
         Assert.All(rows, row => Assert.True(row.Opacity < 1));
         TestFrames.Tick(50);
         Assert.All(rows, row => Assert.Equal(1, row.Opacity));
+        window.Close();
+        await vm.FlushAsync();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheRowsLeaveFromTheLastUpBeforeThePopoverClosesAndReturnAtRest(bool reduced)
+    {
+        var (window, vm) = await ShowAsync(reduced);
+        vm.OpenSettingsCommand.Execute(null);
+        TestFrames.Tick(50);
+        var sheet = Find<Sheet>(window, "SettingsSheet");
+        var presenter = Assert.Single(window.GetVisualDescendants().OfType<FlyoutPresenter>());
+        var rows = SettingsRows(window);
+
+        vm.IsSettingsOpen = false;
+        Assert.Equal(reduced, !sheet.Flyout!.IsOpen);
+        if (!reduced)
+        {
+            TestFrames.Tick(6);
+            Assert.True(rows[^1].Opacity < rows[0].Opacity);
+            Assert.True(rows[^1].RenderTransform!.Value.M32 > 0);
+            TestFrames.Tick(8);
+            Assert.All(rows, row => Assert.Equal(0, row.Opacity));
+            Assert.True(sheet.Flyout.IsOpen);
+            Assert.True(presenter.Opacity > 0);
+            TestFrames.Tick(14);
+        }
+
+        AssertClosed(sheet, rows);
         window.Close();
         await vm.FlushAsync();
     }
@@ -184,7 +217,7 @@ public sealed class SettingsTests : TempoTestBase
         OpenConfirm(vm, vm.RequestClearCommand);
         Assert.True(Find<Modal>(window, "ConfirmModal").IsOpen);
 
-        HoldToConfirm(window);
+        Hold(window);
         TestFrames.Tick(120);
 
         Assert.False(Find<Modal>(window, "ConfirmModal").IsOpen);
@@ -202,22 +235,55 @@ public sealed class SettingsTests : TempoTestBase
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task CancelOrAnEscapeBeforeAnyPressClosesTheDialogAndChangesNothing(bool reduced)
+    public async Task AClearFromTheFlyoutClosesItAndGrowsTheDialogFromTheButton(bool reduced)
+    {
+        var (window, vm) = await ShowSeededAsync(reduced);
+        vm.OpenSettingsCommand.Execute(null);
+        TestFrames.Tick(50);
+        var button = Find<Button>(window, "ClearButton");
+        var center = button.TranslatePoint(new Rect(button.Bounds.Size).Center, window)!.Value;
+
+        Click(window, center);
+        TestFrames.Tick(3);
+
+        var modal = Find<Modal>(window, "ConfirmModal");
+        Assert.True(modal.IsOpen);
+        var clip = modal.Content!.GetVisualParent()!.Clip;
+        if (reduced)
+            Assert.Null(clip);
+        else
+            Assert.True(Point.Distance(center, Assert.IsType<EllipseGeometry>(clip).Rect.Center) < 0.01);
+        TestFrames.Tick(40);
+        Assert.False(vm.IsSettingsOpen);
+        Assert.Empty(window.GetVisualDescendants().OfType<FlyoutPresenter>());
+        Assert.True(modal.IsOpen);
+        window.Close();
+        await vm.FlushAsync();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancelOrADismissalBeforeAnyPressClosesTheDialogAndChangesNothing(bool reduced)
     {
         var (window, vm) = await ShowSeededAsync(reduced);
         var before = (vm.Tasks.Count, vm.DoneTasks.Count, vm.Sessions.Count);
 
-        OpenConfirm(vm, vm.RequestClearCommand);
-        vm.CancelConfirmCommand.Execute(null);
-        TestFrames.Tick(40);
-        Assert.False(Find<Modal>(window, "ConfirmModal").IsOpen);
+        foreach (var dismiss in Dismissals)
+        {
+            OpenConfirm(vm, vm.RequestClearCommand);
+            Hold(window, 10);
+            vm.CancelConfirmCommand.Execute(null);
+            TestFrames.Tick(40);
+            Assert.False(Find<Modal>(window, "ConfirmModal").IsOpen);
 
-        OpenConfirm(vm, vm.RequestClearCommand);
-        Find<ProgressRing>(window, "Hold").RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
-        TestFrames.Tick(40);
+            OpenConfirm(vm, vm.RequestClearCommand);
+            dismiss(window);
+            TestFrames.Tick(40);
+            Assert.False(Find<Modal>(window, "ConfirmModal").IsOpen);
+            Assert.False(vm.IsConfirmOpen);
+        }
 
-        Assert.False(Find<Modal>(window, "ConfirmModal").IsOpen);
-        Assert.False(vm.IsConfirmOpen);
         Assert.Equal(before, (vm.Tasks.Count, vm.DoneTasks.Count, vm.Sessions.Count));
         window.Close();
         await vm.FlushAsync();
@@ -226,32 +292,48 @@ public sealed class SettingsTests : TempoTestBase
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AnEscapeAfterAnEarlyReleaseShakesTheDialogAndKeepsItOpen(bool reduced)
+    public async Task EveryDismissalAfterAnEarlyReleaseShakesTheDialogAndKeepsItOpen(bool reduced)
     {
         var (window, vm) = await ShowSeededAsync(reduced);
         OpenConfirm(vm, vm.RequestClearCommand);
-        var ring = Find<ProgressRing>(window, "Hold");
-        ring.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Space });
-        TestFrames.Tick(10);
-        ring.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.Space });
+        Hold(window, 10);
         TestFrames.Tick(20);
+        var modal = Find<Modal>(window, "ConfirmModal");
+        var dialog = modal.Content!;
 
-        ring.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
-        var card = Find<Border>(window, "Card");
-        var (travel, faintest) = (0.0, 1.0);
-        for (var i = 0; i < 40; i++)
+        foreach (var dismiss in Dismissals)
         {
-            TestFrames.Tick();
-            travel = Math.Max(travel, Math.Abs(card.RenderTransform?.Value.M31 ?? 0));
-            faintest = Math.Min(faintest, card.Opacity);
+            dismiss(window);
+            var (travel, faintest) = (0.0, 1.0);
+            for (var i = 0; i < 40; i++)
+            {
+                TestFrames.Tick();
+                travel = Math.Max(travel, Math.Abs(dialog.RenderTransform?.Value.M31 ?? 0));
+                faintest = Math.Min(faintest, dialog.Opacity);
+            }
+
+            Assert.True(modal.IsOpen);
+            Assert.Equal(reduced ? 0 : 10, travel, 1);
+            Assert.Equal(reduced, faintest < 1);
         }
 
-        Assert.True(Find<Modal>(window, "ConfirmModal").IsOpen);
-        Assert.Equal(reduced ? 0 : 10, travel, 1);
-        Assert.Equal(reduced, faintest < 1);
         Assert.NotEmpty(vm.Tasks);
         window.Close();
         await vm.FlushAsync();
+    }
+
+    /// <summary>Escape, the platform's back request and a tap on the scrim.</summary>
+    private static readonly Action<Window>[] Dismissals =
+    [
+        window => Find<ProgressRing>(window, "Hold").RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape }),
+        window => window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent)),
+        window => Click(window, new Point(20, 300)),
+    ];
+
+    private static void Click(Window window, Point point)
+    {
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
     }
 
     [AvaloniaFact]

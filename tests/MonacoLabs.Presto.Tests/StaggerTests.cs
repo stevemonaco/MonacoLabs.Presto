@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Runtime.CompilerServices;
+
 namespace MonacoLabs.Presto.Tests;
 
 /// <summary>Port of anime.js tests/suites/stagger.test.js.</summary>
@@ -729,5 +732,233 @@ public sealed class StaggerTests : EngineTestBase
 
         Assert.Equal(expected, delays);
         Assert.NotEqual([0, 10, 20, 30, 40, 50], delays);
+    }
+
+    /// <summary>The distances from the origin in steps, read through a stagger of 1 per step.</summary>
+    private static double[] Distances(IReadOnlyList<object> targets, StaggerParams parameters)
+    {
+        var stagger = Presto.Stagger(1, parameters);
+        return [.. targets.Select((target, i) => Invoke(stagger, target, i, targets))];
+    }
+
+    private static double Invoke(Stagger stagger, object target, int index, IReadOnlyList<object> targets) =>
+        (double)stagger.Invoke(target, index, targets, 0).Raw!;
+
+    private static GridTarget[] Cards(double left = 0)
+    {
+        var cards = new GridTarget[12];
+        for (var i = 0; i < 12; i++) cards[i] = new GridTarget { X = left + (i % 4 * 120), Y = i / 4 * 90 };
+        return cards;
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(StaggerAxis.X)]
+    [InlineData(StaggerAxis.Y)]
+    public void StaggersFromACellsOwnPositionAsFromItsIndex(StaggerAxis? axis)
+    {
+        var cards = Cards();
+        var fromIndex = Distances(cards, new() { AutoGrid = true, From = 5, Axis = axis });
+
+        Assert.Equal(fromIndex, Distances(cards, new() { From = StaggerFrom.Target(cards[5]), Axis = axis }));
+        Assert.Equal(fromIndex, Distances(cards, new() { From = StaggerFrom.Point(120, 90), Axis = axis }));
+    }
+
+    [Fact]
+    public void APointBesideATargetKeepsTheCellPitch()
+    {
+        var distances = Distances(Cards(), new() { From = StaggerFrom.Point(1, 0) });
+
+        Assert.Equal(0.01, distances[0]);
+        Assert.Equal(1.32, distances[1]);
+        Assert.Equal(1, distances[4]);
+        Assert.Equal(2, distances[8]);
+    }
+
+    [Fact]
+    public void StaggersFromATargetThatIsNotAnimated()
+    {
+        var opened = new GridTarget { X = -120, Y = 0 };
+
+        var distances = Distances(Cards(), new() { From = StaggerFrom.Target(opened) });
+
+        Assert.Equal([1.33, 2.67, 4, 5.33], distances[..4]);
+    }
+
+    [Fact]
+    public void AnOriginIsMeasuredThroughTheCoordinatesProvider()
+    {
+        var targets = PlainTargets(4);
+
+        var distances = Distances(targets[1..], new()
+        {
+            From = StaggerFrom.Target(targets[0]),
+            Coordinates = target => [Array.IndexOf(targets, target) * 50, 0],
+        });
+
+        Assert.Equal([1, 2, 3], distances);
+    }
+
+    [Fact]
+    public void AnOriginWithDepthSwitchesTheAutoGridTo3D()
+    {
+        var distances = Distances(Cards(), new() { From = StaggerFrom.Target(new CubeTarget { Z = 90 }) });
+
+        Assert.Equal(1, distances[0]);
+        Assert.Equal(1.41, distances[4]);
+    }
+
+    [Fact]
+    public void StaggersAlongAnAxisFromAPoint()
+    {
+        var distances = Distances(Cards(), new() { From = StaggerFrom.Point(125, 0), Axis = StaggerAxis.X });
+
+        Assert.Equal([-1.04, -0.04, 0.96, 1.96], distances[..4]);
+        Assert.Equal(distances[..4], distances[4..8]);
+    }
+
+    [Fact]
+    public void TargetsAllInOnePlaceStartTogetherFromAPoint()
+    {
+        Assert.Equal([0], Distances([new GridTarget { X = 40 }], new() { From = StaggerFrom.Point(0, 0) }));
+        Assert.Equal([0, 0], Distances([new GridTarget { X = 40 }, new GridTarget { X = 40 }], new() { From = StaggerFrom.Point(0, 0), Axis = StaggerAxis.X }));
+    }
+
+    [Fact]
+    public void APositionalStaggerMeasuresEachGroupOnce()
+    {
+        GridTarget[] first = Cards(), second = Cards(left: 480);
+        var measured = 0;
+        var stagger = Presto.Stagger(1, new()
+        {
+            From = StaggerFrom.Target(first[0]),
+            Coordinates = target =>
+            {
+                measured++;
+                return [((GridTarget)target).X, ((GridTarget)target).Y];
+            },
+        });
+
+        var firstGroup = Presto.Animate(first, new() { ["Val"] = stagger, Autoplay = false });
+        Assert.Equal(13, measured);
+        var secondGroup = Presto.Animate(second, new() { ["Val"] = stagger, Autoplay = false });
+        Assert.Equal(26, measured);
+
+        Assert.Equal(0, TweenTo(firstGroup, 0));
+        Assert.Equal(5.33, TweenTo(secondGroup, 0));
+    }
+
+    [Fact]
+    public void APositionalStaggerDoesNotKeepItsTargetsAlive()
+    {
+        var stagger = Presto.Stagger(1, new() { From = StaggerFrom.Point(0, 0) });
+
+        var target = MeasureDroppedTarget(stagger);
+        GC.Collect();
+
+        Assert.False(target.IsAlive);
+        GC.KeepAlive(stagger);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference MeasureDroppedTarget(Stagger stagger)
+    {
+        var target = new GridTarget();
+        Invoke(stagger, target, 0, new object[] { target });
+        return new WeakReference(target);
+    }
+
+    [Fact]
+    public void RemeasuringReadsTheTargetsPositionsAgain()
+    {
+        var targets = Cards();
+        var stagger = Presto.Stagger(1, new() { AutoGrid = true, From = StaggerFrom.Last });
+        Assert.Equal(4.47, Invoke(stagger, targets[0], 0, targets));
+        targets[0].X = 360;
+        Assert.Equal(4.47, Invoke(stagger, targets[0], 0, targets));
+
+        stagger.Remeasure();
+
+        Assert.Equal(2, Invoke(stagger, targets[0], 0, targets));
+    }
+
+    [Fact]
+    public void RemeasuringFromAStandInMeasuresTheOriginThereOnce()
+    {
+        var targets = Cards();
+        var stagger = Presto.Stagger(1, new() { From = StaggerFrom.Target(targets[0]) });
+
+        stagger.Remeasure(targets[1]);
+
+        Assert.Equal(0, Invoke(stagger, targets[1], 1, targets));
+        Assert.Equal(0, Invoke(stagger, targets[0], 0, targets.ToArray()));
+    }
+
+    [Fact]
+    public void AnOriginWithoutAPositionThrowsNamingIt()
+    {
+        var origin = new TestObject();
+
+        var error = Assert.Throws<ArgumentException>(() =>
+            Presto.Animate(Cards(), new() { ["Val"] = 1, Delay = Presto.Stagger(10, new() { From = StaggerFrom.Target(origin) }) }));
+
+        Assert.Contains(origin.ToString()!, error.Message);
+        Assert.Throws<ArgumentNullException>(() => StaggerFrom.Target(null!));
+    }
+
+    [Fact]
+    public void ParsesStaggerOrigins()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+        try
+        {
+            Assert.Equal(StaggerFrom.First, StaggerFrom.Parse("First"));
+            Assert.Equal(StaggerFrom.Center, StaggerFrom.Parse(" center "));
+            Assert.Equal(StaggerFrom.Last, StaggerFrom.Parse("Last"));
+            Assert.Equal(StaggerFrom.Random, StaggerFrom.Parse("Random"));
+            Assert.Equal(3, StaggerFrom.Parse(" 3 ").Index);
+            Assert.Equal([0.5, 1], StaggerFrom.Parse(" 0.5 , 1 ").Position!);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Middle")]
+    [InlineData("1.5")]
+    [InlineData("0.5,")]
+    [InlineData("0,0,0")]
+    public void ParsingAnotherOriginThrowsQuotingIt(string text)
+    {
+        var error = Assert.Throws<FormatException>(() => StaggerFrom.Parse(text));
+
+        Assert.Contains($"\"{text}\"", error.Message);
+    }
+
+    [Fact]
+    public void OnlyAStaggerCountingUpByAStepWorksWithoutTheWholeGroup()
+    {
+        Assert.False(Presto.Stagger(10).NeedsGroup);
+        Assert.False(Presto.Stagger(10, new() { From = 2, Start = 100 }).NeedsGroup);
+
+        StaggerParams[] grouped =
+        [
+            new() { From = StaggerFrom.Center },
+            new() { From = StaggerFrom.Last },
+            new() { From = StaggerFrom.Random },
+            new() { From = StaggerFrom.At(0, 0) },
+            new() { From = StaggerFrom.Target(new GridTarget()) },
+            new() { From = StaggerFrom.Point(0, 0) },
+            new() { Grid = [5, 3] },
+            new() { AutoGrid = true },
+            new() { Reversed = true },
+            new() { Ease = "inOutQuad" },
+        ];
+        Assert.All(grouped, parameters => Assert.True(Presto.Stagger(10, parameters).NeedsGroup));
+        Assert.True(Presto.Stagger(TweenValue.FromTo(0, 100)).NeedsGroup);
     }
 }

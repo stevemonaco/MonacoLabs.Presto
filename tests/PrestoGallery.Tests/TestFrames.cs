@@ -13,7 +13,7 @@ namespace PrestoGallery.Tests;
 /// </summary>
 internal static class TestFrames
 {
-    private static readonly ManualFrameSource Source = new();
+    internal static readonly ManualFrameSource Source = new();
 
     private static Application? s_session;
 

@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using MonacoLabs.Presto;
 using PrestoGallery.Showcase;
@@ -12,6 +14,8 @@ public partial class StaggerPage : ShowcasePage
 
     private Animation? _explicitGrid;
     private Animation? _autoGrid;
+    private int _named;
+    private Point? _clicked;
 
     public StaggerPage()
     {
@@ -28,7 +32,7 @@ public partial class StaggerPage : ShowcasePage
         }
     }
 
-    private (StaggerFrom Value, string Code) SelectedFrom => FromBox.SelectedIndex switch
+    private (StaggerFrom Value, string Code) NamedFrom => _named switch
     {
         1 => Snippet.Of<StaggerFrom>(StaggerFrom.Center),
         2 => Snippet.Of<StaggerFrom>(StaggerFrom.Last),
@@ -140,15 +144,31 @@ public partial class StaggerPage : ShowcasePage
         if (IsLoaded) Scope.Execute(_ => RebuildGrids());
     }
 
+    private void FromChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || FromBox.SelectedIndex < 0) return;
+        _named = FromBox.SelectedIndex;
+        _clicked = null;
+        GridOptionChanged(sender, e);
+    }
+
+    private void AutoTilesTapped(object? sender, TappedEventArgs e)
+    {
+        _clicked = e.GetPosition(AutoTiles);
+        // With no name selected, picking any of them, the last one included, goes back to the named origins.
+        FromBox.SelectedIndex = -1;
+        GridOptionChanged(sender, e);
+    }
+
     private void RebuildGrids()
     {
         _explicitGrid?.Revert();
         _autoGrid?.Revert();
 
-        var (from, fromCode) = SelectedFrom;
+        var (from, fromCode) = NamedFrom;
         var (axis, axisCode) = SelectedAxis;
         var reversed = ReversedCheck.IsChecked == true;
-        var locals = $"StaggerFrom from = {fromCode};\nStaggerAxis? axis = {axisCode};\nbool reversed = {(reversed ? "true" : "false")};\n\n";
+        string Locals(string origin) => $"StaggerFrom from = {origin};\nStaggerAxis? axis = {axisCode};\nbool reversed = {(reversed ? "true" : "false")};\n\n";
 
         (_explicitGrid, var explicitCode) = Snippet.Of(Presto.Animate(ExplicitTiles.Children, new()
         {
@@ -166,6 +186,14 @@ public partial class StaggerPage : ShowcasePage
             Loop = true,
             Alternate = true,
         }));
+        ExplicitCode.Code = Locals(fromCode) + explicitCode;
+
+        // Translated at each replay, as the page may have scrolled since the click.
+        if (_clicked is { } clicked && AutoTiles.TranslatePoint(clicked, TopLevel.GetTopLevel(this)!) is { } point)
+        {
+            var (x, y) = (Math.Round(point.X), Math.Round(point.Y));
+            (from, fromCode) = (StaggerFrom.Point(x, y), $"StaggerFrom.Point({x}, {y})");
+        }
         (_autoGrid, var autoCode) = Snippet.Of(Presto.Animate(AutoTiles.Children, new()
         {
             ["Scale"] = 1.35,
@@ -181,7 +209,6 @@ public partial class StaggerPage : ShowcasePage
             Loop = true,
             Alternate = true,
         }));
-        ExplicitCode.Code = locals + explicitCode;
-        AutoCode.Code = locals + autoCode;
+        AutoCode.Code = Locals(fromCode) + autoCode;
     }
 }

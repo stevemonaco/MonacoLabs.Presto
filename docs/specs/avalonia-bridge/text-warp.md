@@ -137,4 +137,3 @@ With `a` the `Warp` amount, `R` the `WarpRadius`, `o` the `WarpOrigin`, `W` × `
 None.
 - A warp's field spans one block, so a headline of several `TextBlock`s (Warp studio's three lines) gets one field per line: `Twist` reads as three small turns rather than a whirlpool, and `Perspective` as three trapezoids rather than one receding plane. Nothing yet lets blocks share an origin and bounds.
 - The Warp shorthands animate a whole block, so a warp cannot be staggered letter by letter; Warp studio's stagger slider delays the warp line by line instead.
-- manual — the pointer-driven warps (Warp studio's Magnifier, Jelly and Follow pointer, Typography's Bulge wordmark) need a real pointer on Desktop; DevTools sends no pointer moves.

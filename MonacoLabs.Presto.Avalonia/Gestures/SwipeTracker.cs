@@ -7,6 +7,7 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace MonacoLabs.Presto.Gestures;
@@ -39,7 +40,8 @@ internal sealed class SwipeTracker : IGestureMember
     private int _opening;
     private Visual? _scope;
     private TopLevel? _root;
-    private Action? _then;
+    // The command of the dismiss sliding out, with the parameter it had at the release.
+    private (ICommand? Command, object? Parameter)? _dismissing;
     private bool _released;
 
     public SwipeTracker(Control row)
@@ -104,12 +106,7 @@ internal sealed class SwipeTracker : IGestureMember
         _animate = _row.CreateAnimatable(new AvaloniaAnimatableParams
         {
             ["X"] = 0,
-            OnComplete = _ =>
-            {
-                var then = _then;
-                _then = null;
-                then?.Invoke();
-            },
+            OnComplete = _ => Dismissed(),
         });
         _animate.ValueOf("X").Changed += _ => Place();
         return _animate;
@@ -187,9 +184,18 @@ internal sealed class SwipeTracker : IGestureMember
     {
         CancelDrag();
         Open(false);
+        RunDismissed();
     }
 
     private void HandleDataContextChanged(object? sender, EventArgs e) => Reset();
+
+    // A virtualizing panel keeps the container with focus, so a row can leave the viewport without being recycled.
+    private void HandleViewportChanged(object? sender, EffectiveViewportChangedEventArgs e)
+    {
+        if (e.EffectiveViewport.Intersects(new Rect(_row.Bounds.Size))) return;
+        CancelDrag();
+        Reset();
+    }
 
     // Shown again after a dismiss hid it, by anything but Presence's own hold.
     private void HandlePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -199,12 +205,12 @@ internal sealed class SwipeTracker : IGestureMember
 
     private void HandleSizeChanged(object? sender, SizeChangedEventArgs e) => Place();
 
-    public void Won()
+    public void Won(Point at, bool held)
     {
         if (_released) return;
         _dragging = true;
         var animate = Animator();
-        _then = null;
+        _dismissing = null;
         foreach (var animation in animate.Animations.Values) animation.Pause();
         Host();
         _opening = 0;
@@ -223,7 +229,9 @@ internal sealed class SwipeTracker : IGestureMember
     public void EndedWithoutClaim()
     {
         if (_released) return;
-        Forget();
+        var pointer = Forget();
+        // A tap that closes the element clicks nothing in it.
+        if (_opening != 0) pointer.Capture(null);
         if (X != 0) Close();
     }
 
@@ -272,7 +280,7 @@ internal sealed class SwipeTracker : IGestureMember
     private void MoveTo(double velocity, Func<double, double> snap, double lo, double hi)
     {
         var animate = Animator();
-        _then = null;
+        _dismissing = null;
         var x = X;
         var rest = Math.Clamp(x < lo || x > hi ? x : snap(x + velocity * s_inertia.TimeConstant), lo, hi);
         _opening = Math.Sign(rest);
@@ -291,33 +299,40 @@ internal sealed class SwipeTracker : IGestureMember
     {
         if (!Swipe.GetDismiss(_row))
         {
-            Run(side);
+            Run(Command(side));
             Close();
             return;
         }
         Open(false);
         _opening = side;
-        var to = side * _row.Bounds.Width;
-        if (Engine.Current.Defaults.ReducedMotion)
-        {
-            Animator().Set("X", to, 0);
-            Dismissed(side);
-            return;
-        }
+        var reduced = Engine.Current.Defaults.ReducedMotion;
         var tokens = Recipes.Tokens;
-        Animator().Set("X", to, tokens.Short, tokens.Ease);
-        _then = () => Dismissed(side);
+        Animator().Set("X", side * _row.Bounds.Width, reduced ? 0 : tokens.Short, tokens.Ease);
+        _dismissing = Command(side);
+        if (reduced) Dismissed();
     }
 
-    private void Dismissed(int side)
+    private void Dismissed()
     {
-        Run(side);
-        if (_row.IsAttachedToVisualTree() && _row.IsVisible) _row.IsVisible = false;
+        if (_dismissing is not { } command) return;
+        _dismissing = null;
+        var item = _row.DataContext;
+        Run(command);
+        // The command may have recycled the row for another item.
+        if (_row.IsAttachedToVisualTree() && _row.IsVisible && Equals(_row.DataContext, item)) _row.IsVisible = false;
     }
 
-    private void Run(int side)
+    // Posted, as a virtualizing panel recycles the row inside its own measure, where the command must not change the list.
+    private void RunDismissed()
     {
-        if (Command(side) is ({ } command, var parameter) && command.CanExecute(parameter)) command.Execute(parameter);
+        if (_dismissing is not { } command) return;
+        _dismissing = null;
+        Dispatcher.UIThread.Post(() => Run(command));
+    }
+
+    private static void Run((ICommand? Command, object? Parameter) commit)
+    {
+        if (commit is ({ } command, var parameter) && command.CanExecute(parameter)) command.Execute(parameter);
     }
 
     private (ICommand? Command, object? Parameter) Command(int side) =>
@@ -328,10 +343,11 @@ internal sealed class SwipeTracker : IGestureMember
     private void Reset()
     {
         if (_animate is null) return;
-        _then = null;
+        RunDismissed();
         _opening = 0;
         Open(false);
         _animate.Set("X", 0, 0);
+        Place();
     }
 
     private void Open(bool open)
@@ -344,12 +360,14 @@ internal sealed class SwipeTracker : IGestureMember
             s_open.AddOrUpdate(_scope, this);
             if (_root is not null || TopLevel.GetTopLevel(_row) is not { } root) return;
             _root = root;
+            _row.EffectiveViewportChanged += HandleViewportChanged;
             root.AddHandler(InputElement.PointerPressedEvent, HandleRootPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
             root.AddHandler(InputElement.KeyDownEvent, HandleRootKeyDown, RoutingStrategies.Tunnel);
             return;
         }
         if (_scope is { } scope && s_open.TryGetValue(scope, out var current) && current == this) s_open.Remove(scope);
         _scope = null;
+        _row.EffectiveViewportChanged -= HandleViewportChanged;
         _root?.RemoveHandler(InputElement.PointerPressedEvent, HandleRootPressed);
         _root?.RemoveHandler(InputElement.KeyDownEvent, HandleRootKeyDown);
         _root = null;

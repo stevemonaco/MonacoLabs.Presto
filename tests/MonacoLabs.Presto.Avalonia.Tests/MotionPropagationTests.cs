@@ -9,15 +9,14 @@ using Avalonia.Layout;
 namespace MonacoLabs.Presto.Tests;
 
 /// <summary><see cref="Motion.StateProperty"/> set on an element drives the states of descendants that set none (GAPS-PLAN §7.2).</summary>
-public sealed class MotionPropagationTests : BridgeTestBase
+public sealed class MotionPropagationTests : CompositorTestBase
 {
     private static AnimationBuilder Linear() => Presto.Build().Duration(100).Ease(Eases.None);
 
-    private static double Get(Visual visual, string property) => (double)PrestoAvalonia.Get(visual, property)!;
-
-    private static Border Follower()
+    private static Border Follower(AnimationThread thread)
     {
         var box = Box();
+        PrestoAvalonia.SetThread(box, thread);
         Motion.SetStates(box,
         [
             new MotionState { When = "Open", Motion = Linear().Opacity(0.4) },
@@ -26,95 +25,101 @@ public sealed class MotionPropagationTests : BridgeTestBase
         return box;
     }
 
-    [AvaloniaFact]
-    public void AParentStatePlaysTheChildrensStatesAndClearingItReturnsThemToRest()
+    [AvaloniaTheory]
+    [MemberData(nameof(MotionOrchestrationTests.Threads), MemberType = typeof(MotionOrchestrationTests))]
+    public void AParentStatePlaysTheChildrensStatesAndClearingItReturnsThemToRest(AnimationThread one, AnimationThread other)
     {
-        var first = Follower();
-        var second = Follower();
+        var first = Follower(one);
+        var second = Follower(other);
         var parent = new StackPanel { Children = { first, second } };
         Show(parent);
 
         Motion.SetState(parent, "Open");
-        Frames.Advance(50, 10);
-        Assert.InRange(first.Opacity, 0.6, 0.8);
-        Frames.Advance(100, 10);
-        Assert.Equal(0.4, first.Opacity, 6);
-        Assert.Equal(0.4, second.Opacity, 6);
+        Play(50);
+        Assert.InRange(OpacityOf(first), 0.6, 0.8);
+        Play(100);
+        Assert.Equal(0.4, OpacityOf(first), 6);
+        Assert.Equal(0.4, OpacityOf(second), 6);
 
         parent.ClearValue(Motion.StateProperty);
-        Frames.Advance(200, 10);
-        Assert.Equal(1, first.Opacity, 6);
-        Assert.Equal(1, second.Opacity, 6);
-        Assert.Empty(Presto.GetAnimations(first));
+        Play(200);
+        Assert.Equal(1, OpacityOf(first), 6);
+        Assert.Equal(1, OpacityOf(second), 6);
+        Assert.Empty(PlayingOn(first));
     }
 
-    [AvaloniaFact]
-    public void AChildsOwnStateWinsAndItsChildrenFollowIt()
+    [AvaloniaTheory]
+    [MemberData(nameof(MotionOrchestrationTests.Threads), MemberType = typeof(MotionOrchestrationTests))]
+    public void AChildsOwnStateWinsAndItsChildrenFollowIt(AnimationThread one, AnimationThread other)
     {
-        var grandchild = Follower();
-        var child = Follower();
+        var grandchild = Follower(other);
+        var child = Follower(one);
         child.Child = grandchild;
         var parent = new StackPanel { Children = { child } };
         Show(parent);
         Motion.SetState(child, "Closed");
 
         Motion.SetState(parent, "Open");
-        Frames.Advance(200, 10);
-        Assert.Equal(1, child.Opacity, 6);
-        Assert.Equal(10, Get(child, "X"), 6);
-        Assert.Equal(1, grandchild.Opacity, 6);
-        Assert.Equal(10, Get(grandchild, "X"), 6);
+        Play(200);
+        Assert.Equal(1, OpacityOf(child), 6);
+        Assert.Equal(10, XOf(child), 6);
+        Assert.Equal(1, OpacityOf(grandchild), 6);
+        Assert.Equal(10, XOf(grandchild), 6);
 
         child.ClearValue(Motion.StateProperty);
-        Frames.Advance(200, 10);
-        Assert.Equal(0.4, child.Opacity, 6);
-        Assert.Equal(0, Get(child, "X"), 6);
-        Assert.Equal(0.4, grandchild.Opacity, 6);
-        Assert.Equal(0, Get(grandchild, "X"), 6);
+        Play(200);
+        Assert.Equal(0.4, OpacityOf(child), 6);
+        Assert.Equal(0, XOf(child), 6);
+        Assert.Equal(0.4, OpacityOf(grandchild), 6);
+        Assert.Equal(0, XOf(grandchild), 6);
     }
 
     [AvaloniaFact]
     public void AGrandchildFollowsThroughAnElementWithoutMotion()
     {
-        var grandchild = Follower();
+        var grandchild = Follower(AnimationThread.UIThread);
         var parent = new StackPanel { Children = { new Border { Child = grandchild } } };
         Show(parent);
 
         Motion.SetState(parent, "Open");
-        Frames.Advance(200, 10);
-        Assert.Equal(0.4, grandchild.Opacity, 6);
+        Play(200);
+        Assert.Equal(0.4, OpacityOf(grandchild), 6);
     }
 
-    [AvaloniaFact]
-    public void AChildAddedUnderAnOpenParentArrivesSnapped()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AChildAddedUnderAnOpenParentArrivesSnapped(AnimationThread thread)
     {
         var parent = new StackPanel();
         Show(parent);
         Motion.SetState(parent, "Open");
 
-        var child = Follower();
+        var child = Follower(thread);
         parent.Children.Add(child);
 
-        Assert.Equal(0.4, child.Opacity, 6);
-        Frames.Advance(16);
-        Assert.Empty(Presto.GetAnimations(child));
-        Assert.Equal(0.4, child.Opacity, 6);
+        Assert.Equal(0.4, OpacityOf(child), 6);
+        Play(16);
+        Assert.Empty(PlayingOn(child));
+        Assert.Equal(0.4, OpacityOf(child), 6);
     }
 
-    [AvaloniaFact]
-    public void DetachingTheParentRevertsTheChildren()
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void DetachingTheParentRevertsTheChildren(AnimationThread thread)
     {
-        var child = Follower();
+        var child = Follower(thread);
         var parent = new StackPanel { Children = { child } };
         var host = new StackPanel { Children = { parent } };
         Show(host);
         Motion.SetState(parent, "Open");
-        Frames.Advance(50, 10);
+        Play(50);
 
         host.Children.Remove(parent);
 
-        Assert.Empty(Presto.GetAnimations(child));
-        Assert.Equal(1, child.Opacity, 6);
+        Assert.Empty(PlayingOn(child));
+        Assert.Equal(1, OpacityOf(child), 6);
     }
 
     [AvaloniaFact]
@@ -126,7 +131,7 @@ public sealed class MotionPropagationTests : BridgeTestBase
             ItemsSource = new[] { "a", "b" },
             ItemTemplate = new FuncDataTemplate<string>((_, _) =>
             {
-                var item = Follower();
+                var item = Follower(AnimationThread.UIThread);
                 items.Add(item);
                 return item;
             }),
@@ -135,9 +140,9 @@ public sealed class MotionPropagationTests : BridgeTestBase
         Show(list);
 
         Motion.SetState(list, "Open");
-        Frames.Advance(200, 10);
+        Play(200);
         Assert.Equal(2, items.Count);
-        Assert.All(items, item => Assert.Equal(0.4, item.Opacity, 6));
+        Assert.All(items, item => Assert.Equal(0.4, OpacityOf(item), 6));
     }
 
     [AvaloniaFact]
@@ -153,15 +158,15 @@ public sealed class MotionPropagationTests : BridgeTestBase
         Show(parent);
 
         Motion.SetState(parent, "Open");
-        Frames.Advance(200, 10);
-        Assert.Equal(1, child.Opacity, 6);
-        Assert.Equal(0, Get(child, "X"), 6);
+        Play(200);
+        Assert.Equal(1, OpacityOf(child), 6);
+        Assert.Equal(0, XOf(child), 6);
 
         child.Classes.Add("selected");
         child.IsChecked = true;
-        Frames.Advance(200, 10);
-        Assert.Equal(0.4, child.Opacity, 6);
-        Assert.Equal(10, Get(child, "X"), 6);
+        Play(200);
+        Assert.Equal(0.4, OpacityOf(child), 6);
+        Assert.Equal(10, XOf(child), 6);
     }
 
     [AvaloniaFact]
@@ -192,8 +197,8 @@ public sealed class MotionPropagationTests : BridgeTestBase
 
         if (tokens) model.IsRunning = true;
         else Motion.SetState(parent, "Break IsRunning");
-        Frames.Advance(100, 10);
+        Play(100);
 
-        return (Math.Round(first.Opacity, 1), Math.Round(second.Opacity, 1));
+        return (Math.Round(OpacityOf(first), 1), Math.Round(OpacityOf(second), 1));
     }
 }

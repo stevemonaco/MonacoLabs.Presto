@@ -111,10 +111,14 @@ The everyday C# surface of the bridge: `control.Animate(...)` and the other `Ani
 
 ### Stagger
 
-- **BRIDGE-HELPERS-017** — `PrestoAvalonia.Stagger` shall return the core stagger with `AutoGrid` on and each target's coordinates measured as the center of its laid-out bounds in its visual root.
-  - Tests: `StaggerLayoutTests.ComputesAutoGridFromLaidOutControlPositions`
+- **BRIDGE-HELPERS-017** — `PrestoAvalonia.Stagger` shall return the core stagger with `AutoGrid` on and each target's coordinates measured as the center of its laid-out bounds in its top level's coordinates, or its topmost ancestor's when it has no top level.
+  - Tests: `StaggerLayoutTests.ComputesAutoGridFromLaidOutControlPositions`, `StaggerLayoutTests.StaggersFromAnElementOutsideTheTargetsOrFromItsPointInTheWindow`
 - **BRIDGE-HELPERS-018** (inherited) — Visuals with no layout yet shall all measure at the origin.
   - Tests: `StaggerLayoutTests.ControlsWithoutALayoutShareTheOrigin`
+- **BRIDGE-HELPERS-040** — A `StaggerFrom.Target` visual shall be measured as a target is, whether or not it is one and in whichever branch of the window it stands, and a `StaggerFrom.Point` shall be in the top level's coordinates.
+  - Tests: `StaggerLayoutTests.StaggersFromAnElementOutsideTheTargetsOrFromItsPointInTheWindow`
+- **BRIDGE-HELPERS-041** — When the `StaggerFrom.Target` visual is not attached under a top level as the stagger measures, the stagger shall throw an `ArgumentException` naming it, even when it is one of the targets. An origin that is not a visual follows CORE-STAGGER-044.
+  - Tests: `StaggerLayoutTests.AnOriginOutsideTheVisualTreeThrows`
 
 ### ControlScope
 
@@ -169,6 +173,7 @@ The everyday C# surface of the bridge: `control.Animate(...)` and the other `Ani
 - Changing `PrestoAvalonia.WhenDetached` affects only animations created afterwards.
 - A user `Resume` while detached (BRIDGE-HELPERS-028) leaves the root's additive entries parked, so its additive values are not written until the tracker's resume on reattach, or until it completes (CORE-COMPOSITION-043); the target draws nothing meanwhile.
 - `Stagger` measures a non-visual target as no coordinates, which leaves it to the core's handling.
+- A `StaggerFrom.Target` in another top level, such as a popup with a window of its own, is measured in that one's coordinates.
 
 ## Threading and lifetime
 
@@ -207,6 +212,8 @@ The everyday C# surface of the bridge: `control.Animate(...)` and the other `Ani
 - **Params overloads keep priority over builder overloads.** See CORE-BUILDER.
 - **Lambdas are `Action<AnimationBuilder>`.** See CORE-BUILDER.
 - **Auto grids measure through a coordinates provider.** See CORE-STAGGER.
+- **Positions are the top level's, not the visual root's.** Reason: a `StaggerFrom.Point` usually comes from a pointer position in the window, and the visual root is a host around the window that drawn decorations can inset it in.
+- **A detached stagger origin throws.** Reason: it would measure at its own corner and stagger from the window's top left, which hides the mistake. Detached targets still share one place (BRIDGE-HELPERS-018), so they start together.
 - **Zero-duration `Resume()` detaches tweens immediately.** See CORE-TIMER.
 
 ## Non-goals

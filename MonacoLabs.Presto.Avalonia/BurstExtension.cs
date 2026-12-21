@@ -17,18 +17,21 @@ public sealed class BurstExtension : MarkupExtension
     /// <summary>The particles' color, or the first accent when unset.</summary>
     public Color? Color { get; set; }
 
+    /// <summary>How far, in DIPs, the particles travel beyond the target's edge, or 58 when unset.</summary>
+    public double? Distance { get; set; }
+
     /// <summary>What plays on the target under reduced motion, or <see cref="Recipes.Pulse"/> when unset.</summary>
     public AnimationBuilder? Reduced { get; set; }
 
     /// <inheritdoc/>
-    public override object ProvideValue(IServiceProvider serviceProvider) => new BurstAction(Count, Color, Reduced);
+    public override object ProvideValue(IServiceProvider serviceProvider) => new BurstAction(Count, Color, Distance, Reduced);
 
-    private sealed class BurstAction(int count, Color? color, AnimationBuilder? reduced) : CueAction
+    private sealed class BurstAction(int count, Color? color, double? distance, AnimationBuilder? reduced) : CueAction
     {
         protected internal override void Invoke(Visual target, object? value, bool first)
         {
             var control = Require<Control>(target, "{presto:Burst}");
-            if (!first) Recipes.Burst(control, count, color, reduced);
+            if (!first) Recipes.Burst(control, count, color, reduced, distance);
         }
     }
 }

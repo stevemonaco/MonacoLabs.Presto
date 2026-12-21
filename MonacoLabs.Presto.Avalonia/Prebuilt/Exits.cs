@@ -1,3 +1,6 @@
+using Avalonia;
+using MonacoLabs.Presto.Transforms;
+
 namespace MonacoLabs.Presto.Prebuilt;
 
 /// <summary>
@@ -62,13 +65,14 @@ public static class Exits
     /// <summary>
     /// Flies each element to a random <c>X</c>/<c>Y</c> offset within <paramref name="distance"/> (default four times
     /// <see cref="MotionTokens.Distance"/>), spun within ±<paramref name="spin"/> degrees (default 180), at <c>Scale</c> 0.6, over
-    /// <see cref="MotionTokens.Medium"/> with <see cref="MotionTokens.EmphasizedEase"/>. A <paramref name="seed"/> makes the
-    /// offsets the same on every play.
+    /// <see cref="MotionTokens.Medium"/> with <see cref="MotionTokens.EmphasizedEase"/>, fading out over the whole flight with
+    /// <see cref="MotionTokens.Ease"/>. A <paramref name="seed"/> makes the offsets the same on every play.
     /// </summary>
     public static AnimationBuilder Scatter(double? distance = null, double? spin = null, int? seed = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false)
     {
         var (x, y, rotate) = Recipes.ScatterOffsets(distance, spin, seed);
-        return Exit(duration ?? Recipes.Tokens.Medium, delay, ease ?? Recipes.Tokens.EmphasizedEase, stagger).X(x).Y(y).Rotate(rotate).Scale(0.6);
+        return Exit(duration ?? Recipes.Tokens.Medium, delay, ease ?? Recipes.Tokens.EmphasizedEase, stagger).X(x).Y(y).Rotate(rotate).Scale(0.6)
+            .Opacity(to: 0, ease: Recipes.Tokens.Ease);
     }
 
     /// <summary>
@@ -84,6 +88,19 @@ public static class Exits
         return Exit(span, delay, ease ?? Eases.In(2), stagger)
             .Y(drop).X(Recipes.SeededRandom(seed, 0, drop / 4)).Rotate(Recipes.SeededRandom(seed, 1, spin ?? 45))
             .Opacity(to: 0, delay: span * 2 / 3, duration: span / 3);
+    }
+
+    /// <summary>
+    /// Fades a <see cref="Parallax"/> scene's layer out while it goes where <see cref="Entrances.DepthIn"/> with the same arguments brings
+    /// it from: its <see cref="Parallax.DepthProperty"/> times <paramref name="distance"/> DIPs lower and enlarged to <paramref name="scale"/> for
+    /// each unit of depth either way, both from where the camera has it. An element at depth 0 only fades.
+    /// </summary>
+    public static AnimationBuilder DepthOut(double? distance = null, double? scale = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false)
+    {
+        var (travel, growth) = (distance ?? Recipes.Tokens.Distance, (scale ?? 2 - Recipes.Tokens.Scale) - 1);
+        return Exit(duration, delay, ease, stagger)
+            .Y((target, _, _) => RenderTransformComposer.Get((Visual)target, TransformShorthand.Y) + (Parallax.DepthOf(target) * travel))
+            .Scale((target, _, _) => RenderTransformComposer.Get((Visual)target, TransformShorthand.Scale) * (1 + (Math.Abs(Parallax.DepthOf(target)) * growth)));
     }
 
     private static AnimationBuilder Exit(double? duration, double? delay, EaseValue? ease, bool stagger)

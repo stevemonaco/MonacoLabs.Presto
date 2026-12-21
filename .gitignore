@@ -463,3 +463,6 @@ tools/avalonia/
 
 # Agent configurations
 *.agents
+
+# Worktrees the implement-plan workflow builds independent items in
+.claude/worktrees/

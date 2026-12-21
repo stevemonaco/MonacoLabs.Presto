@@ -120,13 +120,13 @@
         <ControlTheme x:Key="{x:Type showcase:CodeTabs}" TargetType="showcase:CodeTabs">
             <Setter Property="Template">
                 <ControlTemplate>
-                    <StackPanel Spacing="6">
-                        <StackPanel Name="PART_Tabs" Orientation="Horizontal" Spacing="4">
+                    <DockPanel>
+                        <StackPanel Name="PART_Tabs" DockPanel.Dock="Top" Margin="0,0,0,6" Orientation="Horizontal" Spacing="4">
                             <ToggleButton Name="PART_CSharpTab" Content="C#" Padding="10,2" FontSize="12" />
                             <ToggleButton Name="PART_XamlTab" Content="XAML" Padding="10,2" FontSize="12" />
                         </StackPanel>
                         <showcase:CodePanel Name="PART_Panel" Header="{TemplateBinding Header}" IsExpanded="{TemplateBinding IsExpanded, Mode=TwoWay}" />
-                    </StackPanel>
+                    </DockPanel>
                 </ControlTemplate>
             </Setter>
         </ControlTheme>

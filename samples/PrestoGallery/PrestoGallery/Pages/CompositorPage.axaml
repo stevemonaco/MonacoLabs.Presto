@@ -180,7 +180,7 @@
 
         <TextBlock Text="From XAML" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="PrestoAvalonia.Thread is inherited, so one setter moves the triggers and arrivals of everything under it. Deal and freeze adds the same rows to both lists and then blocks the UI thread: the render-thread rows arrive through the freeze, the others after it." />
+                   Text="PrestoAvalonia.Thread is inherited, so one setter moves the triggers, arrivals and exits of everything under it. Both buttons change the two lists alike and then block the UI thread: the render-thread rows leave or arrive through the freeze, the others skip to the end after it." />
         <Border Classes="stage">
             <StackPanel Spacing="20">
                 <WrapPanel ItemSpacing="20" LineSpacing="12" HorizontalAlignment="Center">
@@ -212,7 +212,9 @@
                         <ItemsControl x:Name="RenderRows" presto:PrestoAvalonia.Thread="PreferCompositor" Height="158">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="x:String">
-                                    <Border Classes="row" presto:Presence.Arrive="{x:Static pages:CompositorPage.Deal}">
+                                    <Border Classes="row"
+                                            presto:Presence.Arrive="{x:Static pages:CompositorPage.Deal}"
+                                            presto:Presence.Exit="{x:Static pages:CompositorPage.Fold}">
                                         <TextBlock Text="{Binding}" />
                                     </Border>
                                 </DataTemplate>
@@ -225,7 +227,10 @@
                         <ItemsControl x:Name="UiRows" ItemTemplate="{Binding #RenderRows.ItemTemplate}" Height="158" />
                     </StackPanel>
                 </WrapPanel>
-                <Button Classes="accent" Content="Deal and freeze" HorizontalAlignment="Center" Click="DealAndFreeze" />
+                <WrapPanel ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Center">
+                    <Button Classes="accent" Content="Clear and freeze" Click="ClearAndFreeze" IsEnabled="{Binding !!#RenderRows.ItemCount}" />
+                    <Button Classes="accent" Content="Deal and freeze" Click="DealAndFreeze" IsEnabled="{Binding !#RenderRows.ItemCount}" />
+                </WrapPanel>
             </StackPanel>
         </Border>
         <showcase:CodePanel x:Name="XamlCode" />

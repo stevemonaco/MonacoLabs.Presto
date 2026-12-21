@@ -13,6 +13,7 @@ namespace MonacoLabs.Presto.Compositor;
 /// </summary>
 internal sealed class CompositorScratch : IMemberTarget
 {
+    // Named as the control's own tweens are, so a mirror can change targets.
     private static readonly Dictionary<string, IPropertyAccessor> s_members = new()
     {
         [nameof(X)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.X, (scratch, value) => scratch.X = value),
@@ -21,7 +22,7 @@ internal sealed class CompositorScratch : IMemberTarget
         [nameof(Scale)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.Scale, (scratch, value) => scratch.Scale = value),
         [nameof(ScaleX)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.ScaleX, (scratch, value) => scratch.ScaleX = value),
         [nameof(ScaleY)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.ScaleY, (scratch, value) => scratch.ScaleY = value),
-        [nameof(Opacity)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.Opacity, (scratch, value) => scratch.Opacity = value),
+        ["Visual.Opacity"] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.Opacity, (scratch, value) => scratch.Opacity = value),
     };
 
     private Dictionary<string, IPropertyAccessor>? _members;
@@ -48,7 +49,7 @@ internal sealed class CompositorScratch : IMemberTarget
 
     /// <summary>
     /// Adds a member mirroring <paramref name="property"/> of <paramref name="visual"/>, named as the target adapter encodes it,
-    /// seeded as <see cref="Seed"/> seeds the transform and tweened through the registered brush codec, as the UI thread tweens it.
+    /// seeded as <see cref="Seed(Visual)"/> seeds the transform and tweened through the registered brush codec, as the UI thread tweens it.
     /// </summary>
     internal BrushSlot AddBrush(Visual visual, AvaloniaProperty property)
     {
@@ -85,22 +86,36 @@ internal sealed class CompositorScratch : IMemberTarget
         return scratch;
     }
 
+    /// <summary>The same, with the brushes among <paramref name="properties"/> added.</summary>
+    public static CompositorScratch Seed(Visual visual, IEnumerable<string> properties)
+    {
+        var scratch = Seed(visual);
+        foreach (var name in properties)
+        {
+            if (CompositorProperty.Resolve(name, visual) is { Brush: { } brush }) scratch.AddBrush(visual, brush);
+        }
+        return scratch;
+    }
+
     /// <summary>
     /// Runs <paramref name="revert"/>, which takes the compositor animation off <paramref name="visual"/>, and stands the
-    /// visual's own properties where this mirror was, so a UI-thread animation starts from there.
+    /// visual's own properties where this mirror was, so a UI-thread animation starts from there. With
+    /// <paramref name="onCompositor"/> its composition properties stand there instead, where the next compositor animation seeds from.
     /// </summary>
     /// <returns>The set values, to revert later, or null when the visual already stands there.</returns>
-    internal Animation? HandOver(Visual visual, Action revert)
+    internal IRevertible? HandOver(Visual visual, Action revert, bool onCompositor = false)
     {
         // Read before the revert, which winds the mirror back to its start.
         var stood = Key;
-        var stand = new AnimationParams();
-        foreach (var slot in Brushes)
-        {
-            // Snapshotted, since the codec reuses the mirror's brush.
-            if (slot.Value is { } brush) stand.Properties[AvaloniaObjectTargetAdapter.Encode(slot.Property)] = TweenValue.Of(brush.ToImmutable());
-        }
+        var stand = new AnimationParams { HostLifetime = ThreadChoice.Own };
+        // Snapshotted, since the codec reuses the mirror's brush.
+        var brushes = Brushes.Select(slot => (slot.Property, Drawn: slot.Value, Stood: slot.Value?.ToImmutable())).ToArray();
         revert();
+        foreach (var (property, drawn, brush) in brushes)
+        {
+            // Another animation may hold the brush, and goes on with it.
+            if (brush != null && StartOf(visual, property) != drawn) stand.Properties[AvaloniaObjectTargetAdapter.Encode(property)] = At(TweenValue.Of(brush));
+        }
 
         var own = Seed(visual).Key;
         Stand(nameof(X), stood.X, own.X);
@@ -110,12 +125,16 @@ internal sealed class CompositorScratch : IMemberTarget
         Stand(nameof(ScaleX), stood.ScaleX, own.ScaleX);
         Stand(nameof(ScaleY), stood.ScaleY, own.ScaleY);
         Stand(nameof(Opacity), stood.Opacity, own.Opacity);
-        return stand.Properties.Count == 0 ? null : Presto.Set(visual, stand);
+        if (stand.Properties.Count == 0) return null;
+        return onCompositor ? PrestoAvalonia.RunOnCompositor(visual, stand with { Duration = 0 }) : Presto.Set(visual, stand);
 
         void Stand(string property, double at, double from)
         {
-            if (at != from) stand.Properties[property] = at;
+            if (at != from) stand.Properties[property] = At(at);
         }
+
+        // A track lasts at least 1 ms, so it needs the value at both ends.
+        TweenValue At(TweenValue value) => onCompositor ? TweenValue.FromTo(value, value) : value;
     }
 
     /// <summary>The brush the mirror driving <paramref name="property"/> of <paramref name="visual"/> stands on, or null when no compositor animation drives it.</summary>
@@ -179,8 +198,7 @@ internal sealed class CompositorScratch : IMemberTarget
     {
         public IValueCodec? Codec => null;
 
-        // Read back with the unit so a "1turn" end value converts instead of being taken as 360 turns.
-        public object GetValue(object target) => JsNumber.Format(((CompositorScratch)target).Rotate) + "deg";
+        public object GetValue(object target) => TransformShorthands.ToTweenValue(TransformShorthand.Rotate, ((CompositorScratch)target).Rotate);
 
         public void SetValue(object target, double number, Tween tween) =>
             ((CompositorScratch)target).Rotate = TransformShorthands.ToDegrees(number, tween._unit);

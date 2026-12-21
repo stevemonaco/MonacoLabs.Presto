@@ -178,7 +178,7 @@ public partial class ConnectedPage : ShowcasePage
             [X] = (FunctionValue)((target, _, _) => Away((Control)target, center).X),
             [Y] = (FunctionValue)((target, _, _) => Away((Control)target, center).Y),
             Duration = ScatterDuration,
-            Delay = (FunctionValue)((_, i, _) => 22 * Math.Abs((i >= index ? i + 1 : i) - index)),
+            Delay = PrestoAvalonia.Stagger(60, new() { From = StaggerFrom.Target(tile.Card) }),
             Ease = Eases.OutQuint,
         });
         #endregion

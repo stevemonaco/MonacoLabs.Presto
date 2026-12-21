@@ -1,11 +1,13 @@
 using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.DevTools;
@@ -57,14 +59,19 @@ internal static partial class Program
 
         var animation = bar.AnimateOnCompositor(new() { ["X"] = 60, Duration = 200, Ease = "linear" });
         Advance(300);
+
+        Check(animation.Completed && MovedOnScreen(window), "the bar never moved 60 to the right");
+    }
+
+    private static bool MovedOnScreen(Window window, int from = 10, int to = 70)
+    {
         // The render thread reads its own clock, so the move on screen takes real time.
-        for (var i = 0; i < 60 && At(window, 70, 10) != Colors.Red; i++)
+        for (var i = 0; i < 60 && At(window, to, 10) != Colors.Red; i++)
         {
             Thread.Sleep(16);
             Render();
         }
-
-        Check(animation.Completed && At(window, 10, 10) == Colors.White && At(window, 70, 10) == Colors.Red, "the bar never moved 60 to the right");
+        return At(window, from, 10) == Colors.White && At(window, to, 10) == Colors.Red;
     }
 
     private static void CompositorTrigger()
@@ -76,13 +83,106 @@ internal static partial class Program
         var window = Show(panel, 100, 100);
         PrestoAvalonia.WarmUpCompositor(window);
         Advance(300);
-        for (var i = 0; i < 60 && At(window, 70, 10) != Colors.Red; i++)
-        {
-            Thread.Sleep(16);
-            Render();
-        }
 
-        Check(bar.RenderTransform == null && At(window, 10, 10) == Colors.White && At(window, 70, 10) == Colors.Red, "the trigger never moved the bar 60 to the right on the render thread");
+        Check(bar.RenderTransform == null && MovedOnScreen(window), "the trigger never moved the bar 60 to the right on the render thread");
+    }
+
+    private static void CompositorGhost()
+    {
+        var bar = new Border { Background = Brushes.Red, Width = 40, Height = 20 };
+        Presence.SetExit(bar, Presto.Build().X(60).Duration(200).Ease("linear"));
+        var panel = new Canvas { Children = { bar } };
+        PrestoAvalonia.SetThread(panel, AnimationThread.Compositor);
+        var window = Show(panel, 100, 100);
+
+        panel.Children.Remove(bar);
+        // The engine stands still here, so only the render thread can move the ghost.
+        var moved = MovedOnScreen(window);
+        Advance(300);
+
+        Check(moved && Count(window, Colors.Red) == 0, $"the ghost {(moved ? "never left the overlay" : "never moved 60 to the right on the render thread")}");
+    }
+
+    private static void CompositorState()
+    {
+        var bar = new Border { Background = Brushes.Red, Width = 40, Height = 20 };
+        Motion.SetStates(bar, [new MotionState { When = "Open", Motion = Presto.Build().X(60).Duration(200).Ease("linear") }]);
+        var panel = new Canvas { Children = { bar } };
+        PrestoAvalonia.SetThread(panel, AnimationThread.Compositor);
+        var window = Show(panel, 100, 100);
+
+        Motion.SetState(bar, "Open");
+        Advance(300);
+        var moved = bar.RenderTransform == null && MovedOnScreen(window);
+        Motion.SetState(bar, null);
+        Advance(300);
+
+        Check(moved && MovedOnScreen(window, from: 70, to: 10), $"the state {(moved ? "never returned the bar" : "never moved the bar 60 to the right on the render thread")}");
+    }
+
+    private static void ThreadMove()
+    {
+        var bar = new Border { Background = Brushes.Red, Width = 40, Height = 20 };
+        Presence.SetArrive(bar, Presto.Build().X(60).Background("#ff0000", from: "#0000ff").Duration(400).Ease("linear"));
+        // The shadow keeps the state on the UI thread, which the entrance has to join.
+        Motion.SetStates(bar, [new MotionState { When = ".on", Motion = Presto.Build().Rotate(360).ShadowBlur(0).Duration(200).Ease("linear") }]);
+        var panel = new Canvas { Children = { bar } };
+        PrestoAvalonia.SetThread(panel, AnimationThread.PreferCompositor);
+        var window = Show(panel, 100, 100);
+        Advance(100);
+        var rendered = bar.RenderTransform == null;
+
+        bar.Classes.Add("on");
+        var moved = Presto.GetAnimations(bar, "X").Count == 1 && ElementComposition.GetElementVisual(bar)!.Translation == default;
+        Advance(500);
+
+        Check(rendered && moved && MovedOnScreen(window), $"the entrance {(moved ? "never moved the bar 60 to the right" : "did not leave the render thread")}");
+    }
+
+    private static void ExitOnHide()
+    {
+        var bar = new Border { Background = Brushes.Red, Width = 40, Height = 20 };
+        Presence.SetExit(bar, Presto.Build().X(60).Duration(200).Ease("linear"));
+        var panel = new Canvas { Children = { bar } };
+        Presence.SetExitOnHide(panel, true);
+        Show(panel, 100, 100);
+
+        panel.IsVisible = false;
+        Advance(100);
+        var moving = Presto.Get(bar, "X") is > 0d and < 60d && panel.IsVisible;
+        Advance(200);
+
+        Check(moving && !panel.IsVisible, $"the panel {(moving ? "never hid after the exit" : "did not wait for the exit inside it")}");
+    }
+
+    private static void SheetRefusal()
+    {
+        var content = new Border { Width = 40, Height = 20 };
+        var anchor = new Button { Width = 40, Height = 20 };
+        var sheet = new Sheet { Content = content, Anchor = anchor, Presentation = SheetPresentation.Anchored };
+        var (refuse, asked) = (true, 0);
+        sheet.Dismissing += (_, args) =>
+        {
+            asked++;
+            args.Cancel = refuse;
+        };
+        var window = Show(new Panel { Children = { anchor, sheet } }, 200, 200);
+
+        sheet.IsOpen = true;
+        Advance(400);
+        PressOutside();
+        var refused = asked == 1 && sheet.IsOpen && content.IsAttachedToVisualTree();
+        refuse = false;
+        PressOutside();
+
+        Check(refused && asked == 2 && !sheet.IsOpen, $"the anchored sheet {(refused ? "never closed" : "did not refuse a press outside it")}");
+
+        void PressOutside()
+        {
+            window.MouseDown(new Point(190, 190), MouseButton.Left);
+            window.MouseUp(new Point(190, 190), MouseButton.Left);
+            Advance(400);
+        }
     }
 
     private static void CompositorRecolor()
@@ -110,6 +210,39 @@ internal static partial class Program
         Advance(200);
 
         Check(halfway is > 0 and < 1 && transition.Completed, $"the layout transition was at {halfway} halfway");
+    }
+
+    private static void ConnectedHandoff()
+    {
+        var host = new ContentControl { Content = new Canvas { Children = { Ring(ConnectedRole.Source, 0) } } };
+        var window = Show(host, 200, 100);
+
+        var part = new Border { Background = Brushes.Lime, Width = 40, Height = 20 };
+        var view = new Canvas { Children = { Ring(ConnectedRole.Destination, 60), part } };
+        Canvas.SetTop(part, 60);
+        Connected.SetAnchorAround(view, "ring");
+        Connected.SetMotion(view, Presto.Build().Opacity(from: 0).Duration(200));
+        host.Content = view;
+        Render();
+        var entering = Count(window, Colors.Lime) == 0;
+        Advance(300);
+        for (var i = 0; i < 60 && Count(window, Colors.Lime) != 800; i++)
+        {
+            Thread.Sleep(16);
+            Render();
+        }
+
+        Check(entering && Count(window, Colors.Lime) == 800 && MovedOnScreen(window), $"the part {(entering ? "or the ring never came to rest" : "showed at rest before it entered")}");
+    }
+
+    private static Border Ring(ConnectedRole role, double x)
+    {
+        var ring = new Border { Background = Brushes.Red, Width = 40, Height = 20 };
+        Canvas.SetLeft(ring, x);
+        Connected.SetKey(ring, "ring");
+        Connected.SetRole(ring, role);
+        Connected.SetMotionOut(ring, Presto.Build().Duration(200));
+        return ring;
     }
 
     private static void PagerTravel()
@@ -267,6 +400,19 @@ internal static partial class Program
         Check(shards.Count >= 4 && shards.All(shard => shard.Bounds.Width > 0), $"the outline broke into {shards.Count} shards");
     }
 
+    private static void GlyphMorph()
+    {
+        var block = new TextBlock { Text = "8", FontSize = 60 };
+        Show(block, 200, 200);
+
+        var morph = Recipes.MorphGlyphs(block, "5");
+        Advance(50);
+        Check(!morph.Completed && AdornerLayer.GetAdornerLayer(block)!.Children.Count > 0, "the digit did not morph");
+        Advance(3000);
+
+        Check(morph.Completed && block.Text == "5", $"the block shows {block.Text}");
+    }
+
     private static void ReorderMove()
     {
         ObservableCollection<int> items = [0, 1, 2, 3, 4];
@@ -415,5 +561,41 @@ internal static partial class Program
         Advance(200);
 
         Check(between != check && animation.Completed && path.Data == check, "the icon never landed on the second one");
+    }
+
+    private static void ParallaxLayers()
+    {
+        var far = new Border { Width = 100, Height = 100 };
+        Parallax.SetDepth(far, -.5);
+        Parallax.SetCover(far, true);
+        var near = new Border { Width = 100, Height = 100 };
+        Parallax.SetDepth(near, 1);
+        var host = new Panel { Children = { far, near } };
+        var shift = Presto.CreateMotionValue(0);
+        Parallax.SetScene(host, new ParallaxScene { Shift = 20 });
+        Parallax.SetShiftX(host, shift);
+        Show(host);
+
+        shift.Set(1);
+        Advance(32);
+
+        var (back, front) = (far.RenderTransform!.Value, near.RenderTransform!.Value);
+        Check(back.M31 == -10 && back.M11 == 1.2 && front.M31 == 20 && front.M11 == 1, $"the layers stopped at {back} and {front}");
+    }
+
+    private static void AnimatedTextMembers()
+    {
+        foreach (var thread in (AnimationThread[])[AnimationThread.UIThread, AnimationThread.Compositor])
+        {
+            var text = new AnimatedText { Text = "I", FontSize = 80, FontWeight = FontWeight.Bold, Foreground = Brushes.Blue };
+            Canvas.SetTop(text, -50); // brings the stem to the row MovedOnScreen reads
+            var window = Show(new Canvas { Children = { text } });
+            var stem = (int)text.Glyphs[0].Slot.Center.X;
+
+            PrestoAvalonia.Animate(text.Glyphs, new AnimationParams { ["X"] = 100, ["Foreground"] = "#ff0000", Duration = 200, Ease = "linear" }, thread);
+            Advance(300);
+
+            Check(MovedOnScreen(window, stem, stem + 100), $"the glyph never turned red 100 to the right on {thread}");
+        }
     }
 }

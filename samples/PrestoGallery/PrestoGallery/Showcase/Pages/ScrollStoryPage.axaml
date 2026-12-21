@@ -33,18 +33,18 @@
         <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" presto:Scroll.Smooth="{Binding #SmoothWheel.IsChecked}">
             <StackPanel x:Name="Article" MaxWidth="700" Spacing="18" Margin="20,54,20,240">
                 <Border x:Name="Hero" Height="520" CornerRadius="10" ClipToBounds="True">
-                    <Panel>
-                        <Border x:Name="HeroSky" Margin="0,-60,0,0" presto:Scroll.Speed="0.6">
+                    <Panel presto:Parallax.Scene="{presto:ParallaxScene Scroll=160}">
+                        <Border x:Name="HeroSky" presto:Parallax.Depth="-1" presto:Parallax.Cover="True">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
                                     <GradientStop Color="#2B579F" Offset="0" />
-                                    <GradientStop Color="#0B0E14" Offset="1" />
+                                    <GradientStop Color="#0B0E14" Offset=".8" />
                                 </LinearGradientBrush>
                             </Border.Background>
                         </Border>
-                        <Border x:Name="HeroRidge" Height="220" Margin="-90,0,-90,-40" CornerRadius="400,400,0,0"
-                                VerticalAlignment="Bottom" presto:Scroll.Speed="0.8" Background="{x:Static showcase:Palette.AccentDeep}" />
-                        <StackPanel x:Name="HeroTitle" Spacing="6" presto:Scroll.Speed="1.3" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Path x:Name="HeroRidge" Height="130" Stretch="Fill" VerticalAlignment="Bottom" Data="M0,100 Q50,-100 100,100 Z"
+                              presto:Parallax.Depth="-.4" presto:Parallax.Cover="True" Fill="{x:Static showcase:Palette.AccentDeep}" />
+                        <StackPanel x:Name="HeroTitle" Spacing="6" presto:Parallax.Depth=".8" VerticalAlignment="Center" HorizontalAlignment="Center">
                             <TextBlock Classes="eyebrow showcase" Text="SCROLL AS A PLAYHEAD" HorizontalAlignment="Center" />
                             <TextBlock Text="Scroll story" FontSize="46" FontWeight="SemiBold" />
                         </StackPanel>
@@ -69,15 +69,20 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="Chapter2" Classes="stage" presto:Presence.RevealThreshold="bottom-=120 top"
+                <Border x:Name="Chapter2" Classes="stage" ClipToBounds="True" presto:Presence.RevealThreshold="bottom-=120 top"
                         presto:Presence.Reveal="{presto:Fade Direction=Up, Distance=52, Duration=640, Ease=outQuint}">
-                    <StackPanel Spacing="6">
-                        <TextBlock Classes="eyebrow showcase" Text="TWO · DEPTH" />
-                        <TextBlock x:Name="Heading2" Classes="title" Text="The hero's layers scroll at their own speeds"
-                                   presto:Presence.Reveal="{presto:LineMask}" presto:Presence.RevealThreshold="bottom-=80 top" />
-                        <TextBlock Classes="caption" TextWrapping="Wrap"
-                                   Text="Scroll back to the top and watch the hero come apart: Scroll.Speed = 0.6, 0.8 and 1.3 on the sky, the ridge and the title move each by (1 − speed) times the scroll, written in the scroller's own offset notification so no layer is ever a frame behind. Only the title's fade is an observer: Sync = 0.35 lerps its progress towards the scroll's a fraction at a time." />
-                    </StackPanel>
+                    <Panel>
+                        <TextBlock x:Name="Numeral" Text="2" FontSize="120" LineHeight="120" Margin="0,-44,0,0" FontWeight="SemiBold" Opacity=".6"
+                                   HorizontalAlignment="Right" VerticalAlignment="Top" Foreground="{x:Static showcase:Palette.AccentDeep}"
+                                   presto:Scroll.Speed="0.9" />
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="eyebrow showcase" Text="TWO · DEPTH" />
+                            <TextBlock x:Name="Heading2" Classes="title" Text="A picture moves as one, a loose element alone"
+                                       presto:Presence.Reveal="{presto:LineMask}" presto:Presence.RevealThreshold="bottom-=80 top" />
+                            <TextBlock Classes="caption" TextWrapping="Wrap"
+                                       Text="Scroll back to the top and watch the hero come apart: it is a Parallax.Scene with Scroll = 160, and its sky, ridge and title sit at a Depth of −1, −0.4 and 0.8. Each travels at most its depth times that, and Cover enlarges the sky and the ridge so their edges never show. The 2 behind this text belongs to no picture, so it has a Scroll.Speed of 0.9 instead: it lags by a tenth of the scroll from where it came into view, with no limit. Both are written in the scroller's own offset notification, never a frame behind. Only the title's fade is an observer: Sync = 0.35 lerps its progress towards the scroll's a fraction at a time." />
+                        </StackPanel>
+                    </Panel>
                 </Border>
 
                 <Border x:Name="Quote" Classes="stage"

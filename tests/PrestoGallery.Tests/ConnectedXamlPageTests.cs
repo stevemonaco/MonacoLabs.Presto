@@ -14,7 +14,6 @@ public sealed class ConnectedXamlPageTests
 {
     private const int Picked = 5;
     private static readonly Color Tint = SceneHarness.Tint(0);
-    private static readonly Color TextTint = SceneHarness.Tint(1);
 
     [Fact]
     public void SwitchingHostsStartsTheListBackAtTheTop()
@@ -86,15 +85,22 @@ public sealed class ConnectedXamlPageTests
         var window = await Show(page);
 
         SceneHarness.Click(window, Cards(page)[Picked]);
-        var text = page.GetVisualDescendants().OfType<StackPanel>().Single(panel => Connected.GetAnchor(panel) is not null);
-        var brush = new ImmutableSolidColorBrush(TextTint);
-        text.Background = brush;
-        foreach (var block in text.Children.OfType<TextBlock>()) block.Foreground = brush;
+        var container = page.GetVisualDescendants().OfType<Grid>().Single(grid => Connected.GetAnchorAround(grid) is not null);
+        var parts = container.Children.OfType<StackPanel>().Single().Children.Where(child => Connected.GetKey(child) is null).ToArray();
+        Assert.Equal(3, parts.Length);
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var brush = new ImmutableSolidColorBrush(SceneHarness.Tint(i));
+            parts[i].SetValue(TextBlock.BackgroundProperty, brush);
+            parts[i].SetValue(TextBlock.ForegroundProperty, brush);
+        }
         TestFrames.Tick();
 
-        Assert.Null(SceneHarness.Extent(page, TextTint));
-        Assert.True(await SceneHarness.Pump(() => SceneHarness.Extent(page, TextTint) is { } box && SceneHarness.Near(box, SceneHarness.Slot(text, window))),
-            "the detail text did not come to rest, fully opaque, in its slot");
+        Assert.All(parts, (_, i) => Assert.Null(SceneHarness.Extent(page, SceneHarness.Tint(i))));
+        await SceneHarness.Settle();
+        Assert.All(parts, (part, i) => Assert.True(
+            SceneHarness.Extent(page, SceneHarness.Tint(i)) is { } box && SceneHarness.Near(box, SceneHarness.Slot(part, window)),
+            $"{part} did not come to rest, fully opaque, in its slot"));
         SceneHarness.Close(window);
     }
 

@@ -111,6 +111,19 @@ public sealed class VelocityTrackerTests
         Assert.Equal(-2, tracker.Velocity);
     }
 
+    [Theory]
+    [InlineData(1000.0 / 120)]
+    [InlineData(1000.0 / 60)]
+    public void TheDraggableSamplerKeepsTheMotionOfFramesItDoesNotSample(double frame)
+    {
+        var tracker = new VelocityTracker();
+        tracker.AddDisplacement(0, 0);
+
+        for (var i = 1; i <= 30; i++) tracker.AddDisplacement(frame, i * frame, 1, 0, 10);
+
+        Assert.Equal(1, tracker.Velocity, 2);
+    }
+
     [Fact]
     public void AddDoesNotAllocate()
     {
@@ -134,20 +147,27 @@ public sealed class VelocityTrackerTests
     public void FewerThanOneSampleThrows() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new VelocityTracker(samples: 0));
 
-    /// <summary><c>computeVelocity</c> in draggable.js, line for line.</summary>
+    /// <summary><c>computeVelocity</c> in draggable.js, except that a displacement under the interval counts toward the next sample.</summary>
     private sealed class UpstreamDraggableSampler(double start)
     {
         private readonly double[] _stack = new double[3];
         private double _time = start;
+        private double _pending;
         private int _index;
         private double _velocity;
 
         public double Compute(double dx, double dy, double time, double multiplier, double min, double max)
         {
             var elapsed = time - _time;
-            if (elapsed < 17) return _velocity;
+            var distance = Math.Sqrt(dx * dx + dy * dy);
+            if (elapsed < 17)
+            {
+                _pending += distance;
+                return _velocity;
+            }
             _time = time;
-            _stack[_index] = Utils.Round(Utils.Clamp(Math.Sqrt(dx * dx + dy * dy) / elapsed * multiplier, min, max), 5);
+            _stack[_index] = Utils.Round(Utils.Clamp((_pending + distance) / elapsed * multiplier, min, max), 5);
+            _pending = 0;
             _index = (_index + 1) % 3;
             return _velocity = Math.Max(_stack[0], Math.Max(_stack[1], _stack[2]));
         }
@@ -155,6 +175,7 @@ public sealed class VelocityTrackerTests
         public void Clear()
         {
             Array.Clear(_stack);
+            _pending = 0;
             _index = 0;
             _velocity = 0;
         }

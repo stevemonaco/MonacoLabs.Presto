@@ -3,6 +3,7 @@ using Avalonia.Controls.Primitives;
 using Path = Avalonia.Controls.Shapes.Path;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using PrestoGallery.Showcase;
@@ -58,6 +59,40 @@ public sealed class PopupsPageTests
 
             flyout.Hide();
             TestFrames.Tick(Frames);
+        }
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("pick")]
+    [InlineData("Escape")]
+    [InlineData("click away")]
+    public void TheFileMenusRowsLeaveOneAfterAnotherBeforeItClosesAndReturnOnTheNextOpen(string closing)
+    {
+        var (window, page) = Loaded();
+        var anchor = page.GetControl<Button>("MenuButton");
+        var flyout = (PopupFlyoutBase)anchor.Flyout!;
+
+        for (var open = 0; open < 2; open++)
+        {
+            flyout.ShowAt(anchor);
+            TestFrames.Tick(Frames);
+            var presenter = flyout.Popup.Child!;
+            var rows = presenter.GetVisualDescendants().OfType<MenuItem>().ToList();
+            Assert.All(rows, row => Assert.Equal((1d, 0d), (row.Opacity, row.RenderTransform?.Value.M31 ?? 0)));
+
+            if (closing == "pick") SceneHarness.Click(window, rows[1]);
+            else if (closing == "Escape") window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            else window.MouseDown(new Avalonia.Point(5, 895), MouseButton.Left);
+            TestFrames.Tick(4);
+            Assert.True(flyout.IsOpen);
+            Assert.Equal(1, presenter.Opacity);
+            Assert.True(rows[0].Opacity < rows[^1].Opacity, $"open {open}: the first row is not ahead of the last");
+
+            // The rows take 250 ms and the menu 140.
+            TestFrames.Tick(22);
+            Assert.False(flyout.IsOpen);
+            if (closing == "click away") window.MouseUp(new Avalonia.Point(5, 895), MouseButton.Left);
         }
         SceneHarness.Close(window);
     }

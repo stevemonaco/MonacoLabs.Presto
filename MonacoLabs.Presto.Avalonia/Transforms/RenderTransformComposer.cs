@@ -48,28 +48,30 @@ internal sealed class RenderTransformComposer
         visual.PropertyChanged += OnPropertyChanged;
     }
 
+    public static ReadOnlySpan<double> Identities => s_identities;
+
     public static double Identity(TransformShorthand shorthand) => s_identities[(int)shorthand];
 
     public static double Get(Visual visual, TransformShorthand shorthand) =>
         (s_composers.TryGetValue(visual, out var composer) ? composer._values : s_identities)[(int)shorthand];
 
-    /// <summary>Whether a running animation drives a shorthand of <paramref name="visual"/>; one that has ended only holds its value.</summary>
-    public static bool Animates(Visual visual)
+    /// <summary>Whether a running animation, other than the element's own with <paramref name="exceptOwn"/>, drives a shorthand of <paramref name="visual"/>; one that has ended only holds its value.</summary>
+    public static bool Animates(Visual visual, bool exceptOwn)
     {
         if (!s_composers.TryGetValue(visual, out var composer)) return false;
         for (var i = 0; i < s_identities.Length; i++)
         {
             var shorthand = (TransformShorthand)i;
-            if (composer.Animates(shorthand) && Presto.GetAnimations(visual, shorthand.ToString()).Count != 0) return true;
+            if (composer.Animates(shorthand) && Presto.GetAnimations(visual, shorthand.ToString()).Any(animation => !exceptOwn || !ThreadChoice.IsOwn(animation))) return true;
         }
         return false;
     }
 
-    public static void Set(Visual visual, TransformShorthand shorthand, double value)
+    public static void Set(Visual visual, TransformShorthand shorthand, double value, Timer? animation = null)
     {
         var composer = s_composers.GetValue(visual, static v => new RenderTransformComposer(v));
         composer._values[(int)shorthand] = value;
-        if (!composer.Animates(shorthand)) composer.Include(visual, shorthand, ref composer._animated);
+        if (!composer.Animates(shorthand)) composer.Include(visual, shorthand, ref composer._animated, own: animation != null && ThreadChoice.IsOwn(animation));
         composer.Apply(shorthand, value);
     }
 
@@ -161,12 +163,12 @@ internal sealed class RenderTransformComposer
 
     private bool Shows(TransformShorthand shorthand) => ((_animated | _followed) & (1 << (int)shorthand)) != 0;
 
-    private void Include(Visual visual, TransformShorthand shorthand, ref int mask)
+    private void Include(Visual visual, TransformShorthand shorthand, ref int mask, bool own = false)
     {
         var shown = Shows(shorthand);
         mask |= 1 << (int)shorthand;
         if (shown) return;
-        CompositorRegistry.WarnIfCompositorDrives(visual, shorthand);
+        CompositorRegistry.WarnIfCompositorDrives(visual, shorthand, own);
         Rebuild(visual);
     }
 

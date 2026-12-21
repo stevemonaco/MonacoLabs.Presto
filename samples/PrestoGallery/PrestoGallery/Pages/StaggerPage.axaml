@@ -82,12 +82,12 @@
         </StackPanel>
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="The first grid names its own Grid = [7, 4]; the second measures the tiles where they were laid out through PrestoAvalonia.Stagger(…), which sets AutoGrid = true. The measured grid scales its distances by the smallest one it finds, so the two ripple identically whenever the origin sits on a tile — From = Center over an even number of rows lands between two and halves the step. From = Random shuffles each grid separately." />
+                   Text="The first grid names its own Grid = [7, 4]; the second measures the tiles where they were laid out through PrestoAvalonia.Stagger(…), which sets AutoGrid = true. The measured grid scales its distances by the smallest one it finds, so the two ripple identically whenever the origin sits on a tile — From = Center over an even number of rows lands between two and halves the step. From = Random shuffles each grid separately. Click anywhere in the measured grid to ripple out from that spot, a StaggerFrom.Point; the first grid has cells but no positions, so it stays on the origin From last named." />
 
         <WrapPanel ItemSpacing="16" LineSpacing="8">
             <StackPanel Spacing="2">
                 <TextBlock Classes="caption" Text="From" />
-                <ComboBox x:Name="FromBox" Width="150" SelectedIndex="0" SelectionChanged="GridOptionChanged">
+                <ComboBox x:Name="FromBox" Width="150" SelectedIndex="0" PlaceholderText="Clicked point" SelectionChanged="FromChanged">
                     <ComboBoxItem>First</ComboBoxItem>
                     <ComboBoxItem>Center</ComboBoxItem>
                     <ComboBoxItem>Last</ComboBoxItem>
@@ -116,7 +116,8 @@
 
         <Grid ColumnDefinitions="*,252" ColumnSpacing="16">
             <showcase:CodePanel x:Name="AutoCode" VerticalAlignment="Top" />
-            <UniformGrid Grid.Column="1" x:Name="AutoTiles" Columns="7" Rows="4" Width="252" Height="144" VerticalAlignment="Top" />
+            <UniformGrid Grid.Column="1" x:Name="AutoTiles" Columns="7" Rows="4" Width="252" Height="144" VerticalAlignment="Top"
+                         Background="Transparent" Tapped="AutoTilesTapped" />
         </Grid>
     </StackPanel>
 </showcase:ShowcasePage>

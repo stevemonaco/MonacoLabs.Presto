@@ -51,17 +51,6 @@ public sealed class StatsViewModelTests : TempoTestBase
     }
 
     [Fact]
-    public void DistanceIsMeasuredInCellsFromToday()
-    {
-        var cells = Create().Heatmap;
-
-        Assert.Equal(0, cells[^1].Distance);
-        Assert.Equal(1, cells[^8].Distance);
-        Assert.Equal(4, cells[^5].Distance);
-        Assert.Equal(Math.Sqrt(11 * 11 + 4 * 4), cells[0].Distance, 6);
-    }
-
-    [Fact]
     public void TagMinutesFollowTheRangeAndUntaggedTakesUnboundAndDeletedTasks()
     {
         Log(0, 25, s_code);

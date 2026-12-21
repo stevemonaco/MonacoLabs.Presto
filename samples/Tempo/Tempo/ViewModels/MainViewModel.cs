@@ -62,9 +62,6 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Raised after the add box adds a task, so the view can bring its row into view.</summary>
     public Cue<TaskItemViewModel> TaskAdded { get; } = new();
 
-    /// <summary>Raised when Restore or Clear asks to be confirmed, just before <see cref="IsConfirmOpen"/> opens the dialog.</summary>
-    public event EventHandler? ConfirmRequested;
-
     /// <summary>Open tasks in list order; reordering is a move in this collection.</summary>
     public ObservableCollection<TaskItemViewModel> Tasks { get; } = [];
 
@@ -115,6 +112,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool IsConfirmOpen { get; set; }
+
+    /// <summary>Whether the confirm dialog's hold has been pressed since it opened; only Cancel or the full hold closes it then.</summary>
+    [ObservableProperty]
+    public partial bool IsConfirmPressed { get; set; }
 
     /// <summary>What the confirm dialog asks about; it keeps the last request while the dialog closes.</summary>
     [ObservableProperty]
@@ -292,20 +293,14 @@ public sealed partial class MainViewModel : ObservableObject
     private void RequestConfirm(DataAction action)
     {
         ConfirmAction = action;
-        // A modal does not close popups (BACKLOG, BRIDGE-MODAL), and the settings popup draws above it.
-        IsSettingsOpen = false;
-        ConfirmRequested?.Invoke(this, EventArgs.Empty);
+        IsConfirmPressed = false;
         IsConfirmOpen = true;
     }
 
     partial void OnSelectedTaskChanged(TaskItemViewModel? value) => Focus.SelectedTask = value;
 
     // Before CurrentPage changes, so the page host reads the direction for the swap.
-    partial void OnCurrentViewChanging(AppView oldValue, AppView newValue)
-    {
-        Focus.RingKey = null;
-        IsBack = _goingBack || Order(newValue) < Order(oldValue);
-    }
+    partial void OnCurrentViewChanging(AppView oldValue, AppView newValue) => IsBack = _goingBack || Order(newValue) < Order(oldValue);
 
     private static int Order(AppView view) => view == AppView.Tasks ? -1 : (int)view;
 

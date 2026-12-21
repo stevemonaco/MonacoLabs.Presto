@@ -42,6 +42,31 @@ public static class Datasets
         ["harbor light", "night markets", "tiled stairways", "mountain air", "street food", "old bookshops",
          "hot springs", "cliff walks", "late dinners", "river ferries", "quiet gardens", "rooftop bars"];
 
+    private static readonly string[] GivenNames =
+        ["Ines", "Tomas", "Priya", "Jonah", "Mei", "Oskar", "Lena", "Idris", "Noor", "Felix", "Sana", "Bram"];
+
+    private static readonly string[] FamilyNames =
+        ["Calder", "Fenwick", "Varga", "Harrow", "Linde", "Sorrel", "Quill", "Aldane", "Brandt", "Teague", "Osei"];
+
+    private static readonly string[] Topics =
+        ["the harbor walk", "the spring catalogue", "the garden plans", "the ferry tickets", "the workshop notes", "the reading list",
+         "the kitchen shelves", "the trail map", "the photo prints", "the concert poster", "the winter timetable", "the paint samples"];
+
+    private static readonly string[] Subjects =
+        ["About {0}", "Notes on {0}", "A question about {0}", "Changes to {0}", "One more look at {0}", "Can you check {0}?", "Last call for {0}"];
+
+    private static readonly string[] Remarks =
+        ["I went through everything once more and it holds together better than I expected.",
+         "There are two small things left to decide, and neither of them is urgent.",
+         "The second half needs a fresh pair of eyes, so please be honest.",
+         "We could move it to next week if that is easier for everyone.",
+         "I kept the old version too, in case you prefer it.",
+         "The costs came in a little under what we planned.",
+         "Let me know which of the three options you would pick.",
+         "I will bring printed copies on Thursday.",
+         "Nothing has to change on your side, this is only so you know.",
+         "The weather may have the last word, as usual."];
+
     private static readonly string[] Channels = ["Search", "Social", "Email", "Direct", "Video", "Partner", "Events", "Print"];
 
     /// <summary>Twelve albums, each with its own hue and a track list of eight to ten songs.</summary>
@@ -93,6 +118,33 @@ public static class Datasets
 
     /// <summary>One chart point: <paramref name="Value"/> in thousands, <paramref name="Secondary"/> a percentage and <paramref name="Weight"/> 1 to 5.</summary>
     public sealed record ChartPoint(string Label, double Value, double Secondary, double Weight);
+
+    /// <summary>One mail, received at <paramref name="Received"/>. <paramref name="Accent"/> indexes <see cref="Palette.Categorical"/> and is the sender's own.</summary>
+    public sealed record Mail(string Sender, string Subject, string Preview, string Body, int Accent, DateTime Received);
+
+    /// <summary>Two thousand mails, newest first, going back from <paramref name="now"/>; built on each call, since only one page shows them.</summary>
+    public static Mail[] CreateMail(DateTime now)
+    {
+        var random = Utils.CreateSeededRandom(1618);
+        var mails = new Mail[2000];
+        for (var i = 0; i < mails.Length; i++)
+        {
+            var given = (int)random(0, GivenNames.Length - 1);
+            var family = (int)random(0, FamilyNames.Length - 1);
+            var topic = Topics[(int)random(0, Topics.Length - 1)];
+            var remark = (int)random(0, Remarks.Length - 1);
+            var (first, second, third) = (Remarks[remark], Remarks[(remark + 3) % Remarks.Length], Remarks[(remark + 7) % Remarks.Length]);
+            now = now.AddMinutes(-random(2, 240));
+            mails[i] = new Mail(
+                $"{GivenNames[given]} {FamilyNames[family]}",
+                string.Format(Subjects[(int)random(0, Subjects.Length - 1)], topic),
+                $"{first} {second}",
+                $"Hello,\n\nThis is about {topic}. {first} {second}\n\n{third}\n\nAll the best,\n{GivenNames[given]}",
+                (given + family) % Palette.Categorical.Count,
+                now);
+        }
+        return mails;
+    }
 
     private static ChartPoint[][] BuildChartPoints()
     {

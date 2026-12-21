@@ -132,7 +132,7 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
     {
         private readonly Visual _host;
         private readonly Animation? _animation;
-        private readonly Animation? _stood;
+        private readonly IRevertible? _stood;
         private readonly CompositorAnimation? _compositorAnimation;
         private readonly IDisposable? _zIndex;
         private readonly TaskCompletionSource _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -162,14 +162,14 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
                 _compositorAnimation = PrestoAvalonia.RunOnCompositor(host, parameters);
                 // Reverted once the compositor has seeded from it, so both land in one commit and the offset is never drawn twice.
                 otherThread?.Revert();
-                _ = _compositorAnimation.Then(_ => _done.TrySetResult());
+                _compositorAnimation.WhenEnded(() => _done.TrySetResult());
             }
             else
             {
                 // The UI thread reads its start values from the host, so the host has to stand where the compositor left it.
                 if (otherThread != null) _stood = otherThread._compositorAnimation!.ScratchOf(host)!.HandOver(host, otherThread.Revert);
                 _animation = Presto.Animate(host, parameters with { Autoplay = seekable ? false : parameters.Autoplay, HostLifetime = WhenDetached.Continue });
-                _ = _animation.ThenOrCancel().ContinueWith(_ => _done.TrySetResult(), TaskScheduler.FromCurrentSynchronizationContext());
+                _animation.WhenEnded(() => _done.TrySetResult());
             }
         }
 

@@ -89,7 +89,9 @@ depends:
 - **BRIDGE-DECLLAYOUT-019** — A layout pass in which the list's scroll anchor compensates for a change above the first visible row shall likewise ease no container.
   - Tests: `ScrollAnchorTests.WithItemLayoutNoContainerEasesOnTheCompensatingPass`
 - **BRIDGE-DECLLAYOUT-020** — When a row is removed, the rows below shall ease into the gap while the removed row's exit plays.
-  - Tests: `ItemLayoutTests.RemovingARowEasesTheRowsBelowWhileItsExitPlays`, `SwipeTests.ADismissPlaysTheExitAndRemovesTheRowWhileItemLayoutClosesTheGap`, `PresenceVisibilityTests.ItemLayoutClosesTheSlotOnceTheHeldExitEnds`
+  - Tests: `ItemLayoutTests.RemovingARowEasesTheRowsBelowWhileItsExitPlays`, `SwipeTests.ADismissedRowOfAVirtualizedListLeavesOneGhostWhereTheSwipeLeftItWhileTheRowsBelowEaseUp`, `PresenceVisibilityTests.ItemLayoutClosesTheSlotOnceTheHeldExitEnds`
+- **BRIDGE-DECLLAYOUT-034** — When the items change again, as by a new filter, while containers still ease and rows still enter or exit from the last change, every container shall come to rest in its slot with its content at its own values, and no ghost shall be left.
+  - Tests: `ItemLayoutTests.FilteringWhileAnItemPutBackStillEntersAndItsNeighborsEaseEndsEveryRowInItsSlotWithNoGhost`
 
 ### Precedence
 

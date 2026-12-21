@@ -20,8 +20,8 @@ namespace MonacoLabs.Presto;
 /// <remarks>
 /// The host's sole visual child is given a right and bottom margin at <see cref="BindingPriority.Animation"/> that makes up
 /// the difference between the size drawn and the size laid out, so the host and its siblings follow the eased size while
-/// the child keeps its natural constraint, and a change mid-flight is measured as it happens. Only an axis along which the
-/// host's size follows its content eases; a stretched axis moves in one frame.
+/// the child is laid out at its final size, and a change mid-flight is measured as it happens. Only an axis along which the
+/// host's size follows its content eases; a stretched axis, or one the content fills, moves in one frame.
 /// </remarks>
 public sealed class ContentSizeTransition : IRevertible, IReleasable
 {
@@ -151,10 +151,26 @@ public sealed class ContentSizeTransition : IRevertible, IReleasable
         // An axis eases only when the host grew by as much as its content did, which a stretched axis does not.
         var width = now.Width - was.Width;
         var height = now.Height - was.Height;
-        var easeWidth = Math.Abs(_childNatural.Width - lastChild.Width) > 1 && Math.Abs(width - (_childNatural.Width - lastChild.Width)) <= 1;
-        var easeHeight = Math.Abs(_childNatural.Height - lastChild.Height) > 1 && Math.Abs(height - (_childNatural.Height - lastChild.Height)) <= 1;
-        if (easeWidth || easeHeight || swapped && !Completed) Play(child, easeWidth ? _inset.Right - width : _inset.Right, easeHeight ? _inset.Bottom - height : _inset.Bottom);
+        var followsWidth = Math.Abs(_childNatural.Width - lastChild.Width) > 1 && Math.Abs(width - (_childNatural.Width - lastChild.Width)) <= 1;
+        var followsHeight = Math.Abs(_childNatural.Height - lastChild.Height) > 1 && Math.Abs(height - (_childNatural.Height - lastChild.Height)) <= 1;
+        // Avalonia caps a desired size at its constraint, so a filled axis reads back this margin rather than the content.
+        var (fillsWidth, fillsHeight) = Fills(child);
+        var easeWidth = followsWidth && !fillsWidth;
+        var easeHeight = followsHeight && !fillsHeight;
+        var right = followsWidth && fillsWidth ? 0 : easeWidth ? _inset.Right - width : _inset.Right;
+        var bottom = followsHeight && fillsHeight ? 0 : easeHeight ? _inset.Bottom - height : _inset.Bottom;
+        if (easeWidth || easeHeight || swapped && !Completed) Play(child, right, bottom);
+        else if (right == 0 && bottom == 0 && (_inset.Right != 0 || _inset.Bottom != 0)) Cancel();
+        else if (right != _inset.Right || bottom != _inset.Bottom) Play(child, right, bottom);
     }
+
+    // The clamp sets the desired size to the constraint exactly; a child that merely comes close may still grow with its margin.
+    private static (bool Width, bool Height) Fills(Layoutable child) =>
+        LayoutInformation.GetPreviousMeasureConstraint(child) is { } constraint
+            ? (child.DesiredSize.Width >= constraint.Width - Epsilon, child.DesiredSize.Height >= constraint.Height - Epsilon)
+            : default;
+
+    private const double Epsilon = 1e-6;
 
     private void Play(Layoutable child, double right, double bottom)
     {

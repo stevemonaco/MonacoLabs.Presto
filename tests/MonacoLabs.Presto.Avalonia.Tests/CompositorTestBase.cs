@@ -6,12 +6,16 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Rendering.Composition;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Controls;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -24,9 +28,22 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
 {
     protected const double Frame = 16;
 
+    protected readonly Func<Action, Action> DispatcherPolling = PopoverRun.StartPolling;
+
     protected CompositorTestBase() => CompositorClock.Install();
 
-    public virtual void Dispose() => CompositorClock.Uninstall();
+    public virtual void Dispose()
+    {
+        PopoverRun.StartPolling = DispatcherPolling;
+        CompositorClock.Uninstall();
+    }
+
+    /// <summary>Steps a held popup's poll with the engine's frames instead of real time, until the test ends.</summary>
+    protected static void StepPopoverPolling() => PopoverRun.StartPolling = poll =>
+    {
+        var timer = Presto.CreateTimer(new TimerParams { OnUpdate = _ => poll() });
+        return () => timer.Cancel();
+    };
 
     /// <summary>Shows <paramref name="canvas"/> in a window and ticks once, which is when the batched attach message reaches the handler.</summary>
     protected static (StackPanel Panel, CompositorCanvas Canvas) Show(CompositorCanvas canvas)
@@ -40,6 +57,18 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     /// <inheritdoc cref="Show"/>
     protected static (StackPanel Panel, CompositorCanvas Canvas) ShowScene(CompositorScene scene) =>
         Show(new CompositorCanvas { Scene = scene, Width = 64, Height = 64 });
+
+    /// <summary>Shows a large teal "OB" at the top left of a 200x200 window, ticked once.</summary>
+    protected static TextBlock ShowText(double opacity = 1)
+    {
+        var block = new TextBlock { Text = "OB", FontSize = 40, Foreground = Brushes.Teal, Opacity = opacity };
+        new Window { Content = new StackPanel { Children = { block } }, Width = 200, Height = 200 }.Show();
+        Tick();
+        return block;
+    }
+
+    /// <summary>The compositor canvases in the overlay layer of the window holding <paramref name="visual"/>.</summary>
+    protected static CompositorCanvas[] Overlays(Visual visual) => OverlayLayer.GetOverlayLayer(visual)!.Children.OfType<CompositorCanvas>().ToArray();
 
     /// <summary>Shows a red 40x20 bar at (30, 40) of a 100x100 window, ticked once so that it has a composition visual.</summary>
     protected static Border ShowBar()
@@ -70,6 +99,38 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     }
 
     protected static double X(Visual visual) => Convert.ToDouble(PrestoAvalonia.Get(visual, "X"));
+
+    /// <summary>Where <paramref name="visual"/> is drawn on either thread, read from the mirror while the compositor moves it.</summary>
+    internal static CompositorScratch MirrorOf(Visual visual) => CompositorScratch.Seed(visual);
+
+    protected static double XOf(Visual visual) => MirrorOf(visual).X;
+
+    /// <summary>The compositor animations holding a composition or brush property of <paramref name="visual"/>, finished ones included.</summary>
+    internal static List<CompositorAnimation> Holders(Visual visual) =>
+    [
+        .. Enum.GetValues<CompositorTrackKind>().Select(kind => CompositorRegistry.Holder(visual, kind))
+            .Append(CompositorRegistry.Holder(visual, CompositorTrackKind.Brush, Border.BackgroundProperty))
+            .OfType<CompositorAnimation>().Distinct(),
+    ];
+
+    /// <summary>The animations playing on <paramref name="visual"/> on either thread.</summary>
+    protected static List<object> PlayingOn(Visual visual) => [.. Presto.GetAnimations(visual), .. Holders(visual).Where(animation => !animation.Paused)];
+
+    /// <summary>Asserts that no animation, hold, render transform or composition transform is left on <paramref name="visual"/>.</summary>
+    protected static void AssertNothingLeft(Visual visual)
+    {
+        Assert.Empty(Presto.GetAnimations(visual));
+        Assert.Empty(Holders(visual));
+        Assert.Null(visual.RenderTransform);
+        Assert.False(visual.IsAnimating(Visual.OpacityProperty));
+        Assert.False(visual.IsAnimating(Border.BackgroundProperty));
+        var element = ElementComposition.GetElementVisual(visual)!;
+        Assert.Equal(default, element.Translation);
+        Assert.Equal(new Vector3D(1, 1, 1), element.Scale);
+        Assert.Equal(0, element.RotationAngle);
+        Assert.Equal(default, element.CenterPoint);
+        Assert.Equal(visual.Opacity, element.Opacity, 5);
+    }
 
     /// <summary>Advances frames, running the dispatcher's jobs after each, until <paramref name="done"/> holds.</summary>
     protected void Settle(Func<bool> done) => RunUntil(() =>
@@ -106,6 +167,76 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
         }
     }
 
+    /// <summary>Commits what has just started, then advances the engine and the compositor together through <paramref name="ms"/>.</summary>
+    protected void Play(double ms, double step = 10)
+    {
+        Tick();
+        for (var elapsed = 0d; elapsed < ms; elapsed += step)
+        {
+            Frames.Advance(step);
+            Tick(step);
+        }
+    }
+
+    /// <summary>What one frame shows of a <see cref="PlayCard"/> card: the box around everything that is not white, and the color at its middle.</summary>
+    protected readonly record struct CardFrame(Rect Box, Color Middle);
+
+    protected static CardFrame FrameOf(Visual card) =>
+        Extent(card, pixel => pixel != Colors.White) is { } box ? new(box, Row(card, (int)box.Center.Y)[(int)box.Center.X]) : default;
+
+    /// <summary>
+    /// What each of <paramref name="frames"/> shows of a red 40x40 card in the middle of a white window that plays on <paramref name="thread"/>.
+    /// <paramref name="act"/> gets the card before each frame.
+    /// </summary>
+    protected List<CardFrame> PlayCard(AnimationThread thread, int frames, Action<Border, int> act)
+    {
+        var card = new Border { Width = 40, Height = 40, Background = Brushes.Red, [Canvas.LeftProperty] = 80d, [Canvas.TopProperty] = 80d };
+        PrestoAvalonia.SetThread(card, thread);
+        new Window { Content = new Canvas { Children = { card } }, Background = Brushes.White, Width = 200, Height = 200 }.Show();
+        Tick();
+        var drawn = new List<CardFrame>();
+        for (var frame = 0; frame < frames; frame++)
+        {
+            act(card, frame);
+            Run(1);
+            drawn.Add(FrameOf(card));
+        }
+        return drawn;
+    }
+
+    /// <summary>Asserts that a <see cref="PlayCard"/> card that prefers the compositor is drawn as one on the UI thread is, frame by frame.</summary>
+    protected void AssertDrawsAsTheUIThread(int frames, Action<Border, int> act) =>
+        AssertDrawnAlike(PlayCard(AnimationThread.UIThread, frames, act), PlayCard(AnimationThread.PreferCompositor, frames, act));
+
+    protected static void AssertDrawnAlike(List<CardFrame> expected, List<CardFrame> actual)
+    {
+        for (var frame = 0; frame < expected.Count; frame++)
+        {
+            var (a, b) = (expected[frame].Box, actual[frame].Box);
+            Assert.True(
+                Math.Abs(a.Left - b.Left) <= 1 && Math.Abs(a.Top - b.Top) <= 1 && Math.Abs(a.Right - b.Right) <= 1 && Math.Abs(a.Bottom - b.Bottom) <= 1,
+                $"frame {frame} draws {b} instead of {a}");
+            AssertNear(expected[frame].Middle, actual[frame].Middle, 3);
+        }
+    }
+
+    /// <summary>Commits what has just started on <paramref name="card"/>, and takes back the 12 ms a UI-thread animation starts ahead, so the threads start alike.</summary>
+    protected static void Commit(Visual card)
+    {
+        Tick();
+        foreach (var animation in Presto.GetAnimations(card)) animation.ResetTime();
+    }
+
+    /// <summary>Runs the compositor alone for 240 ms, as while the UI thread is blocked, then lets the engine catch up.</summary>
+    /// <returns>What <paramref name="card"/> shows at the end of the freeze.</returns>
+    protected CardFrame Freeze(Visual card)
+    {
+        TickFor(240);
+        var drawn = FrameOf(card);
+        Frames.Advance(240);
+        return drawn;
+    }
+
     /// <summary>Ticks a <see cref="Frame"/> at a time until <paramref name="until"/> holds or <paramref name="rounds"/> run out.</summary>
     protected static bool Pump(Func<bool> until, int rounds = 120)
     {
@@ -136,16 +267,25 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     }
 
     /// <summary>The box the pixels matching <paramref name="color"/> fill in the last rendered frame, or null when it has none.</summary>
-    protected static Rect? Extent(Visual visual, Color color)
+    protected static Rect? Extent(Visual visual, Color color) => Extent(visual, pixel => pixel == color);
+
+    /// <summary>The box the pixels <paramref name="matches"/> accepts fill in the last rendered frame, or null when it has none.</summary>
+    protected static Rect? Extent(Visual visual, Func<Color, bool> matches)
     {
         var (pixels, stride) = Read(visual);
+        return Extent(pixels, stride, matches);
+    }
+
+    /// <summary>The box the matching pixels fill, or null when there are none.</summary>
+    protected static Rect? Extent(byte[] pixels, int stride, Func<Color, bool> matches)
+    {
         double left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
         for (var y = 0; y < pixels.Length / stride; y++)
         {
             for (var x = 0; x * 4 + 3 < stride; x++)
             {
                 var i = (y * stride) + (x * 4);
-                if (pixels[i] != color.R || pixels[i + 1] != color.G || pixels[i + 2] != color.B) continue;
+                if (!matches(Color.FromArgb(pixels[i + 3], pixels[i], pixels[i + 1], pixels[i + 2]))) continue;
                 left = Math.Min(left, x);
                 top = Math.Min(top, y);
                 right = Math.Max(right, x + 1);
@@ -173,6 +313,30 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     /// <summary>A lime 40x20 bar, the popup content the popup tests look for in the rendered frame.</summary>
     protected static Border Lime() => new() { Width = 40, Height = 20, Background = Brushes.Lime };
 
+    /// <summary>
+    /// Two rows that leave with a 160 ms linear fade, a 160 ms stagger apart from the last, under a root whose
+    /// <see cref="Presence.ExitOnHideProperty"/> is <paramref name="exitOnHide"/>.
+    /// </summary>
+    protected static (StackPanel Root, Border[] Rows) LeavingRows(bool exitOnHide = true, MotionOrder? order = null)
+    {
+        var exit = Presto.Build().Opacity(to: 0).Duration(160).Ease("linear").Delay(Presto.Stagger(160, new() { From = StaggerFrom.Last }));
+        Border[] rows = [Lime(), Lime()];
+        foreach (var row in rows) Presence.SetExit(row, exit);
+        var root = new StackPanel { Children = { rows[0], rows[1] } };
+        Presence.SetExitOnHide(root, exitOnHide);
+        if (order is { } set) Presence.SetHideOrder(root, set);
+        return (root, rows);
+    }
+
+    /// <summary>Asserts that no exit is left on <paramref name="rows"/> and that nothing keeps the engine running.</summary>
+    protected void AssertAtRest(Border[] rows)
+    {
+        Run(1);
+        Assert.All(rows, row => Assert.Empty(PlayingOn(row)));
+        Assert.Equal([1d, 1d], rows.Select(row => row.Opacity));
+        Assert.Null(Presto.Engine._head);
+    }
+
     /// <summary>Shows a white 200x200 window with a 60x30 button at its top left, ticked once.</summary>
     protected static (Window Window, Button Anchor) PopupStage()
     {
@@ -187,6 +351,23 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     {
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
+    }
+
+    /// <summary>Asks the newest overlay in <paramref name="window"/> to dismiss, pressing <paramref name="scrim"/> for <see cref="DismissReason.Scrim"/>, and returns whether the input reached the window handled.</summary>
+    protected static bool Ask(Window window, DismissReason reason, Point scrim)
+    {
+        if (reason == DismissReason.Scrim)
+        {
+            var handled = false;
+            window.AddHandler(InputElement.TappedEvent, (_, e) => handled = e.Handled, handledEventsToo: true);
+            Press(window, scrim);
+            return handled;
+        }
+        var args = reason == DismissReason.Escape
+            ? new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = window }
+            : new RoutedEventArgs(TopLevel.BackRequestedEvent);
+        window.RaiseEvent(args);
+        return args.Handled;
     }
 
     /// <summary>Dismisses an open popup by <paramref name="path"/>: <c>"light"</c> presses outside it, <c>"escape"</c> sends Escape to it, and anything else calls <paramref name="close"/>.</summary>
@@ -335,7 +516,12 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     {
         var window = TopLevel.GetTopLevel(visual)!;
         using var frame = window.GetLastRenderedFrame() ?? throw new InvalidOperationException("The window has not rendered yet.");
-        using var locked = frame.Lock();
+        return PixelsOf(frame);
+    }
+
+    protected static (byte[] Pixels, int Stride) PixelsOf(WriteableBitmap bitmap)
+    {
+        using var locked = bitmap.Lock();
         var pixels = new byte[locked.RowBytes * locked.Size.Height];
         Marshal.Copy(locked.Address, pixels, 0, pixels.Length);
         return (pixels, locked.RowBytes);

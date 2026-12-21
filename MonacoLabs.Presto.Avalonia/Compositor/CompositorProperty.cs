@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Media;
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Targets;
 
 namespace MonacoLabs.Presto.Compositor;
@@ -13,6 +14,15 @@ internal enum CompositorTrackKind
     RotationAngle,
     Opacity,
     Brush,
+
+    /// <summary>The 3D turn of a glyph, word or line, its flat one included, which a control has no shorthand for on the compositor.</summary>
+    Orientation,
+
+    /// <summary>Drawn by a glyph's handler rather than composed, as <see cref="Foreground"/> is.</summary>
+    Skew,
+
+    /// <summary>The place of a brush among those sampled for the track.</summary>
+    Foreground,
 }
 
 /// <summary>
@@ -29,10 +39,11 @@ internal readonly record struct CompositorProperty(CompositorTrackKind Kind, str
     public static CompositorProperty? Resolve(string property, Visual target)
     {
         if (Find(property) is { } found) return found;
-        // An opacity mask is converted to an immutable brush, which a composition brush is not.
+        // An opacity mask and the glyphs' foreground are converted to an immutable brush, which a composition brush is not.
         if (AvaloniaObjectTargetAdapter.ResolveProperty(target.GetType(), property) is { } brush
             && brush.PropertyType == typeof(IBrush)
-            && brush != Visual.OpacityMaskProperty)
+            && brush != Visual.OpacityMaskProperty
+            && !(target is AnimatedText && brush == AnimatedText.ForegroundProperty))
             return new(CompositorTrackKind.Brush, AvaloniaObjectTargetAdapter.Encode(brush), brush);
         return null;
     }
@@ -65,7 +76,16 @@ internal readonly record struct CompositorProperty(CompositorTrackKind Kind, str
         "X" or "Y" => new(CompositorTrackKind.Translation, property),
         "Scale" or "ScaleX" or "ScaleY" => new(CompositorTrackKind.Scale, property),
         "Rotate" => new(CompositorTrackKind.RotationAngle, property),
-        "Opacity" or "Visual.Opacity" => new(CompositorTrackKind.Opacity, "Opacity"),
+        "Opacity" or "Visual.Opacity" => new(CompositorTrackKind.Opacity, "Visual.Opacity"),
+        _ => null,
+    };
+
+    /// <summary>What <paramref name="member"/> of a <see cref="Text.GlyphPiece"/> feeds, or null when a piece has no such member. Beside a 3D turn <c>Rotate</c> is part of the <see cref="CompositorTrackKind.Orientation"/>.</summary>
+    public static CompositorTrackKind? KindOf(string member) => Find(member)?.Kind ?? member switch
+    {
+        "RotateX" or "RotateY" => CompositorTrackKind.Orientation,
+        "SkewX" or "SkewY" => CompositorTrackKind.Skew,
+        "Foreground" => CompositorTrackKind.Foreground,
         _ => null,
     };
 

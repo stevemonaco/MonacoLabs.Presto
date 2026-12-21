@@ -22,25 +22,12 @@ public sealed class PopoverPopupTests : CompositorTestBase
 
     private static AnimationBuilder FadeOut => Recipes.FadeOut(duration: 200, ease: "linear");
 
-    private readonly Func<Action, Action> _dispatcherPolling = PopoverRun.StartPolling;
-
-    // Steps the poll with the engine's frames, so the tests below need no real time.
-    public PopoverPopupTests() => PopoverRun.StartPolling = poll =>
-    {
-        var timer = Presto.CreateTimer(new TimerParams { OnUpdate = _ => poll() });
-        return () => timer.Cancel();
-    };
-
-    public override void Dispose()
-    {
-        PopoverRun.StartPolling = _dispatcherPolling;
-        base.Dispose();
-    }
+    public PopoverPopupTests() => StepPopoverPolling();
 
     [AvaloniaFact]
     public async Task AnOpenHeldPopupLetsTheEngineIdleAndAWriteUnderTheHoldStillStartsClose()
     {
-        PopoverRun.StartPolling = _dispatcherPolling;
+        PopoverRun.StartPolling = DispatcherPolling;
         var stage = Stage(comboBox: false, close: FadeOut);
         stage.Open();
         Tick();
@@ -257,6 +244,22 @@ public sealed class PopoverPopupTests : CompositorTestBase
         Assert.Null(Extent(window, Colors.Lime));
         Assert.Equal(1, Convert.ToDouble(PrestoAvalonia.Get(tip, "Scale")));
         Assert.Single(tip.Transitions!);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.PreferCompositor)]
+    [InlineData(AnimationThread.Compositor)]
+    public void AToolTipsGhostPlaysOnTheUIThreadWhateverItsThread(AnimationThread thread)
+    {
+        var (window, anchor) = PopupStage();
+        PrestoAvalonia.SetThread(window, thread);
+        window.Styles.Add(new Style(x => x.OfType<ToolTip>()) { Setters = { new Setter(Popover.CloseProperty, FadeOut) } });
+        var tip = Hover(window, anchor);
+        Assert.Equal(thread, PrestoAvalonia.GetThread(tip));
+
+        CloseTip(window, anchor, "local");
+
+        ExitOf(Assert.Single(GhostImages(window)), AnimationThread.UIThread);
     }
 
     [AvaloniaFact]

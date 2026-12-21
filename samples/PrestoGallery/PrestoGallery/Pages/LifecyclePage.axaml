@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
              xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+             xmlns:local="using:PrestoGallery.Pages"
              mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="700"
              x:Class="PrestoGallery.Pages.LifecyclePage">
     <UserControl.Resources>
@@ -202,5 +203,49 @@
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
                    Text="Click a row to move it to the other list. The To do list shows a FilteredView of its collection: a chip re-evaluates the filter and the view raises one change per row, never a reset, so each hidden row exits and each shown row enters while the rest ease. Both lists share Animate.ItemGroup, so a row removed from one and added to the other in the same layout pass is one item changing lists: its new row flies from where the old one was drawn, with no exit ghost and no entrance. The removal must come first, both lists need ItemLayout, and a destination that is collapsed or hidden declines the flight, so the leaver exits and the arrival enters as without a group." />
+
+        <Border Classes="stage">
+            <StackPanel Spacing="16" Margin="24">
+                <WrapPanel ItemSpacing="16" LineSpacing="8">
+                    <ToggleSwitch x:Name="HostShown" IsChecked="True" OnContent="Shown" OffContent="Hidden" />
+                    <ToggleSwitch x:Name="ContentLeaves" IsChecked="True" OnContent="ExitOnHide" OffContent="ExitOnHide" />
+                    <ComboBox x:Name="HideOrderPicker" Width="160" SelectedIndex="0" SelectedValueBinding="{Binding Tag, DataType=ComboBoxItem}">
+                        <ComboBoxItem Content="After children" Tag="{x:Static presto:MotionOrder.AfterChildren}" />
+                        <ComboBoxItem Content="Together" Tag="{x:Static presto:MotionOrder.Together}" />
+                        <ComboBoxItem Content="Before children" Tag="{x:Static presto:MotionOrder.BeforeChildren}" />
+                    </ComboBox>
+                </WrapPanel>
+                <Panel MinHeight="220">
+                    <!-- snippet: LifecycleHost -->
+                    <Border x:Name="HostCard" Classes="view" Width="260" IsVisible="{Binding #HostShown.IsChecked}"
+                            HorizontalAlignment="Left" VerticalAlignment="Top"
+                            presto:Presence.Enter="{x:Static local:LifecyclePage.CardEnter}"
+                            presto:Presence.Exit="{x:Static local:LifecyclePage.CardExit}"
+                            presto:Presence.EnterOnShow="True"
+                            presto:Presence.ExitOnHide="{Binding #ContentLeaves.IsChecked}"
+                            presto:Presence.HideOrder="{Binding #HideOrderPicker.SelectedValue}">
+                        <StackPanel>
+                            <StackPanel.Styles>
+                                <Style Selector="StackPanel > :is(Control)">
+                                    <Setter Property="presto:Presence.Enter" Value="{presto:Fade Direction=Up, Distance=14, Stagger=60}" />
+                                    <Setter Property="presto:Presence.Exit" Value="{x:Static local:LifecyclePage.Leave}" />
+                                </Style>
+                            </StackPanel.Styles>
+                            <TextBlock Classes="title" Text="Today" />
+                            <Border Classes="row" Background="#7dd3fc"><TextBlock Text="Stand-up at nine" /></Border>
+                            <Border Classes="row" Background="#7dd3fc"><TextBlock Text="Lunch with Ada" /></Border>
+                            <Border Classes="row" Background="#7dd3fc"><TextBlock Text="Design review" /></Border>
+                            <Border Classes="row" Background="#7dd3fc"><TextBlock Text="Train home" /></Border>
+                        </StackPanel>
+                    </Border>
+                    <!-- /snippet -->
+                </Panel>
+            </StackPanel>
+        </Border>
+
+        <showcase:CodeTabs SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.LifecycleHost}" CSharp="{x:Static showcase:Snippets.LifecycleHostMotion}" />
+
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="A card hidden through its own IsVisible, with content that leaves first. Presence.ExitOnHide plays the Exit of everything the card shows as one batch, on the live rows, and keeps the card visible until the last has ended; the batch knows its size, so the stagger can run from the last row up. Presence.HideOrder times the card's own exit, which fades only its background: after the rows, together with them, or before them, when they stand on the bare stage until it is their turn. Switch the card back on midway and every exit plays back together from where it stands. With ExitOnHide off only the card's own exit plays, and the rows vanish with it at the end. Presence.EnterOnShow brings the rows in again each time the card is shown." />
     </StackPanel>
 </UserControl>

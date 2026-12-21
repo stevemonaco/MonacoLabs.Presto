@@ -53,28 +53,24 @@ internal static class CompositorRegistry
         }
     }
 
-    /// <summary>Warns when <paramref name="kind"/> starts on a visual the transform shorthands already drive.</summary>
+    /// <summary>Warns when <paramref name="kind"/> starts on a visual the transform shorthands already drive, unless both sides are the element's <paramref name="own"/> motion.</summary>
     [Conditional("DEBUG")]
-    public static void WarnIfShorthandsDrive(Visual visual, CompositorTrackKind kind)
+    public static void WarnIfShorthandsDrive(Visual visual, CompositorTrackKind kind, bool own)
     {
-        if (IsTransform(kind) && RenderTransformComposer.Animates(visual)) Warn(visual, kind.ToString());
+        if (IsTransform(kind) && RenderTransformComposer.Animates(visual, exceptOwn: own)) Warn(visual, kind.ToString());
     }
 
-    /// <summary>Warns when <paramref name="shorthand"/> starts on a visual a compositor animation already drives.</summary>
+    /// <summary>Warns when <paramref name="shorthand"/> starts on a visual a compositor animation already drives, unless both sides are the element's <paramref name="own"/> motion.</summary>
     [Conditional("DEBUG")]
-    public static void WarnIfCompositorDrives(Visual visual, TransformShorthand shorthand)
+    public static void WarnIfCompositorDrives(Visual visual, TransformShorthand shorthand, bool own)
     {
-        if (DrivesTransform(visual)) Warn(visual, shorthand.ToString());
-    }
-
-    private static bool DrivesTransform(Visual visual)
-    {
-        if (!s_held.TryGetValue(visual, out var held)) return false;
-        foreach (var (key, _) in held)
+        if (!s_held.TryGetValue(visual, out var held)) return;
+        foreach (var (key, holder) in held)
         {
-            if (IsTransform(key.Kind)) return true;
+            if (!IsTransform(key.Kind) || (own && holder is LayoutTransition or CompositorAnimation { IsOwn: true })) continue;
+            Warn(visual, shorthand.ToString());
+            return;
         }
-        return false;
     }
 
     private static bool IsTransform(CompositorTrackKind kind) => kind is not (CompositorTrackKind.Opacity or CompositorTrackKind.Brush);

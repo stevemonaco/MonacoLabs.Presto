@@ -34,6 +34,7 @@ depends:
   - BRIDGE-CONTENTSIZE
   - CORE-ANIMATION
   - CORE-BUILDER
+  - CORE-DIAGNOSTICS
   - CORE-SCOPE
   - CORE-REDUCED
   - CORE-SPRING
@@ -91,6 +92,8 @@ Eases a control into the place layout gives it instead of letting it jump: where
   - Tests: `LayoutTransitionTests.ThenResolvesWhenTheMoveCompletes`, `LayoutTransitionTests.ThenOnAFreshFlightWaitsForItsMove`
 - **BRIDGE-LAYOUT-050** — When a move starts, the transition shall re-anchor its mirror, just before the commit that carries the move, to where the move begins, so `Progress`, `Then`, the corrected children's release and an interrupted move's invert follow the render thread's clock (BRIDGE-THREAD-072).
   - Tests: `LayoutTransitionTests.TheMoveIsTimedFromTheCommitThatStartsIt`
+- **BRIDGE-LAYOUT-051** — The mirror of a move shall carry the diagnostics origin (CORE-DIAGNOSTICS-018) current when its transition was created, or none when there was none, whatever origin is current in the layout pass that starts the move.
+  - Tests: `LayoutTransitionTests.AMoveCarriesTheOriginItsTransitionWasCreatedUnder`
 - **BRIDGE-LAYOUT-017** — A move in flight shall keep running and complete after its control leaves the visual tree.
   - Tests: `WhenDetachedTests.ALayoutTransitionFinishesWhenItsControlDetaches`
 
@@ -192,7 +195,7 @@ Eases a control into the place layout gives it instead of letting it jump: where
 ## Threading and lifetime
 
 - Created and measured on the UI thread on `LayoutUpdated`; the move plays on the render thread and survives a blocked UI thread except on Browser and headless (BRIDGE-THREAD: Browser's blocked-UI-thread limitation is documented, not worked around). Freeze-proofing is checked by hand on the Layout page with the freeze button.
-- The transition subscribes to the control's `LayoutUpdated` and is kept in a weak per-control table; `Revert` unsubscribes. Prepared entries hold a rectangle and a timestamp, never a control.
+- The transition subscribes to the control's `LayoutUpdated` and is kept in a weak per-control table; `Revert` unsubscribes. Prepared entries hold a rectangle, a timestamp and, from a `Connected` element, its motion (BRIDGE-CONNECTED-027), never a control.
 - Headless green is not acceptance for layout motion: new motion is watched on the Desktop head.
 
 ## Reduced motion
@@ -229,6 +232,7 @@ Eases a control into the place layout gives it instead of letting it jump: where
 - **One owner per composition property.** See BRIDGE-THREAD.
 - **Arming on attach records, never eases.** See BRIDGE-DECLLAYOUT.
 - **A content size host owns its size.** See BRIDGE-CONTENTSIZE.
+- **A flight's origin is `"Connected"`.** See BRIDGE-CONNECTED.
 - **Wall-clock reads take a `TimeProvider`.** See CORE-ENGINE.
 - **Expired prepared entries are swept when a key is prepared.** Each prepare drops every entry past the three-second lifetime. Reason: a key that leaves and never returns (a deleted row keyed by id) was otherwise kept for good, and sweeping on prepare needs no timer and costs nothing while nothing is prepared.
 - **A displaced transition is not released.** A transition that a draggable's `Reparent` flight reverts, to re-arm on landing, does not count as released until it is re-armed. Reason: a prune in between would drop it from its scope, and the re-armed transition would then escape the scope's revert.

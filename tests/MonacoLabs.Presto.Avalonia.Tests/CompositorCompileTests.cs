@@ -133,7 +133,7 @@ public sealed class CompositorCompileTests : BridgeTestBase
     {
         var exact = Assert.Single(Compile(new Border(), new() { ["X"] = 100, Duration = 400, Ease = Eases.InOutQuad, Reversed = true }));
         var sampled = Assert.Single(Compile(new Border(), new() { ["X"] = 100, ["Y"] = 50, Duration = 400, Ease = "linear", Reversed = true }));
-        var alternating = Assert.Single(Compile(new Border(), new() { ["X"] = 100, Duration = 400, Loop = 3, Alternate = true, Reversed = true }));
+        var alternating = Assert.Single(Compile(new Border(), new() { ["X"] = 100, Duration = 400, Loop = 2, Alternate = true, Reversed = true }));
 
         Assert.Equal(PlaybackDirection.Normal, exact.Direction);
         Assert.Equal(new[] { 0f, 1f }, exact.Keys);
@@ -150,6 +150,21 @@ public sealed class CompositorCompileTests : BridgeTestBase
         Assert.Equal(PlaybackDirection.Alternate, alternating.Direction);
         Assert.Equal(100, alternating.Values[0][0], 1e-6);
         Assert.Equal(0, alternating.Values[^1][0], 1e-6);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1, 1)]
+    [InlineData(3, 2)]
+    public void AnEvenNumberOfAlternatingIterationsCompilesToThereAndBackCycles(int loop, int cycles)
+    {
+        var track = Assert.Single(Compile(new Border(), new() { ["X"] = 100, Duration = 400, Loop = loop, Alternate = true, Ease = Eases.InQuad }));
+
+        Assert.Equal(PlaybackDirection.Normal, track.Direction);
+        Assert.Equal(cycles, track.IterationCount);
+        Assert.Equal(TimeSpan.FromMilliseconds(800), track.Duration);
+        Assert.Equal([0f, .5f, 1f], track.Keys);
+        Assert.Equal([0d, 100d, 0d], track.Values.Select(value => Math.Round(value[0], 9)));
+        Assert.Equal(1 - Eases.InQuad(.7), track.Easings[2].Ease(.3), 1e-9);
     }
 
     [AvaloniaFact]
@@ -294,6 +309,64 @@ public sealed class CompositorCompileTests : BridgeTestBase
         Assert.Equal(compiled[0].Mirror.Completed, compiled[1].Mirror.Completed);
     }
 
+    [AvaloniaFact]
+    public void APropertyWithItsOwnDelayKeepsItsDistanceFromAStaggeredOne()
+    {
+        object[] targets = [new Border(), new Border(), new Border()];
+        var parameters = new CompositorAnimationParams
+        {
+            ["X"] = new TweenParams { To = 100, Delay = 0, Duration = 1000 }, ["Rotate"] = 90, Duration = 100, Delay = Presto.Stagger(50),
+        };
+
+        var compiled = CompositorCompiler.Compile(targets, parameters);
+
+        for (var i = 0; i < targets.Length; i++)
+            Assert.Equal(CompositorCompiler.Compile(i, targets, parameters).Tracks[1].Values, compiled[i].Tracks[1].Values);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("nothing", true)]
+    [InlineData("delay", true)]
+    [InlineData("seed", false)]
+    [InlineData("builder", false)]
+    [InlineData("value", false)]
+    [InlineData("function value", false)]
+    [InlineData("duration", false)]
+    [InlineData("ease", false)]
+    [InlineData("rate", false)]
+    [InlineData("engine speed", false)]
+    [InlineData("default modifier", false)]
+    [InlineData("reduced form", false)]
+    public void ABatchMemberSharesTracksOnlyWhileItsBuilderValuesAndTimingAgree(string changed, bool shares)
+    {
+        object[] targets = [new Border(), new Border()];
+        var cache = new TrackCache();
+        var builder = Presto.Build().X(100).Y(50).Duration(400).Ease("outBack").Delay(Presto.Stagger(100)).WhenReduced(b => b.X(10));
+        CompiledTrack Member(int index) =>
+            Assert.Single(CompositorCompiler.Compile(index, targets, PrestoAvalonia.ForCompositor(builder.ToParams()), cache, builder).Tracks);
+
+        var first = Member(0);
+        switch (changed)
+        {
+            case "delay": builder.Delay(100); break;
+            case "seed": PrestoAvalonia.Set(targets[1], new() { ["X"] = 20 }); break;
+            case "builder": builder = builder.Clone(); break;
+            case "value": builder.X(200); break;
+            case "function value": builder.X((_, _, _) => 100); break;
+            case "duration": builder.Duration(200); break;
+            case "ease": builder.Ease("inBack"); break;
+            case "rate": builder.PlaybackRate(2); break;
+            case "engine speed": Presto.Engine.Speed = 2; break;
+            case "default modifier": Presto.Defaults.Modifier = Math.Round; break;
+            case "reduced form": Presto.Defaults.ReducedMotion = true; break;
+        }
+        var second = Member(1);
+
+        Assert.Equal(shares, ReferenceEquals(first.Values, second.Values));
+        Assert.Equal(TimeSpan.Zero, first.Delay);
+        Assert.Equal(TimeSpan.FromMilliseconds(changed is "rate" or "engine speed" ? 50 : 100), second.Delay);
+    }
+
     [AvaloniaTheory]
     [InlineData("Width")]
     [InlineData("SkewX")]
@@ -315,6 +388,15 @@ public sealed class CompositorCompileTests : BridgeTestBase
 
         Assert.StartsWith("'OpacityMask' has no composition property.", mask.Message);
         Assert.StartsWith("'Border.Background' has no composition property.", image.Message);
+        Assert.Throws<NotSupportedException>(() => Compile(new Border { Background = new ImageBrush() }, new() { ["Background"] = TweenValue.Of(Brushes.Blue), Duration = 400 }));
+    }
+
+    [AvaloniaFact]
+    public void AnExplicitStartTakesNoBrushFromAnUndecodableDrawnOne()
+    {
+        var blue = TweenValue.Of(Brushes.Blue);
+
+        Assert.NotEmpty(Compile(new Border { Background = new ImageBrush() }, new() { ["Background"] = TweenValue.FromTo(blue, blue), Duration = 400 }));
     }
 
     [AvaloniaFact]

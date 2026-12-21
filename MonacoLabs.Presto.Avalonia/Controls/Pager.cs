@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Metadata;
 using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Core;
@@ -16,8 +17,12 @@ namespace MonacoLabs.Presto.Controls;
 /// <remarks>
 /// <para>
 /// Autoplay advances one slide every <see cref="AutoplayInterval"/>, wrapping to the first, and holds while the pointer is
-/// over the pager, while it is dragged and while the keyboard has focus inside it. Paging by hand starts the interval over.
-/// <see cref="OffsetOf"/> gives each slide's distance from the center, for parallax layers through <see cref="Follow"/>.
+/// over or pressed on the pager, while it is dragged and while the keyboard has focus inside it. Paging by hand starts the
+/// interval over. <see cref="OffsetOf"/> gives each slide's distance from the center, for parallax layers through <see cref="Follow"/>.
+/// </para>
+/// <para>
+/// A release at 0.3 DIP/ms or more turns at least one slide that way, a slower one after a drag of a quarter of the width
+/// turns to the next slide, and any other snaps to the slide its fling projects to.
 /// </para>
 /// <para>
 /// Under <see cref="PrestoDefaults.ReducedMotion"/>, read at each move, a release or <see cref="GoTo"/> lands on its slide at
@@ -26,6 +31,8 @@ namespace MonacoLabs.Presto.Controls;
 /// </remarks>
 public sealed class Pager : Control
 {
+    private const double FlickSpeed = .3;
+    private const double TurningDrag = .25;
     private static readonly EaseValue s_travel = Eases.Spring(bounce: .2, duration: 700);
     private static readonly Inertia s_inertia = new();
 
@@ -47,11 +54,16 @@ public sealed class Pager : Control
     private readonly Strip _strip;
     private readonly MotionValue _position = new(Engine.Current, [], 0);
     private readonly MotionValue _autoplayProgress = new(Engine.Current, [], 0);
+    private readonly VelocityTracker _sideways = new();
     private Draggable? _drag;
     private Animation? _travel;
     private Timer? _autoplay;
     private double _width;
     private double _arrangedSlots;
+    private double _grabX;
+    private bool _released;
+    private IPointer? _pressed;
+    private TopLevel? _pressRoot;
     private bool _dragging;
     private bool _settling;
     private bool _keyboardFocus;
@@ -70,6 +82,7 @@ public sealed class Pager : Control
         LogicalChildren.Add(_strip);
         Slides.CollectionChanged += (_, _) => CoerceValue(SelectedIndexProperty);
         AddHandler(GotFocusEvent, HandleGotFocus);
+        AddHandler(PointerPressedEvent, HandlePressed, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
     /// <summary>The slides, in order.</summary>
@@ -155,16 +168,20 @@ public sealed class Pager : Control
                 ? new Rect(-Constants.MaxValue, 0, 2 * Constants.MaxValue, 0)
                 : new Rect(MinX, 0, -MinX, 0),
             Snap = x => _width > 0 ? Utils.Snap(x, _width) : x,
-            ReleaseInertia = s_inertia,
-            OnGrab = _ =>
+            ReleaseInertia = s_inertia with { ModifyTarget = ReleaseTarget },
+            OnGrab = drag =>
             {
                 _travel?.Pause();
+                _grabX = drag.X;
+                _released = true;
+                _sideways.Reset();
                 _dragging = true;
                 Hold();
             },
             OnRelease = Released,
             OnSettle = _ => Settle(),
         });
+        _drag._onPressLost = EndPress;
         _drag.Animate.Animations[Presto.Canonicalize(_strip, "X")]._onRender += _ => Moved();
         Place();
         StartAutoplay();
@@ -177,6 +194,7 @@ public sealed class Pager : Control
         _travel?.Pause();
         _autoplay?.Cancel();
         _autoplay = null;
+        EndPress();
         _drag?.Revert();
         _drag = null;
     }
@@ -237,6 +255,7 @@ public sealed class Pager : Control
 
     private void Moved()
     {
+        if (_dragging) _sideways.Add(_drag!.X, Engine.Current.Now);
         _position.Assign(_width > 0 ? -_drag!.X / _width : 0);
         if (Loop && Slots(_position.Value) != _arrangedSlots) _strip.InvalidateArrange();
     }
@@ -283,14 +302,53 @@ public sealed class Pager : Control
     private void Released(Draggable drag)
     {
         _dragging = false;
+        _released = false;
         if (Engine.Current.Defaults.ReducedMotion && _width > 0)
         {
-            var thrown = Utils.Snap(drag.X + (drag.Velocity * Math.Cos(drag.Angle) * s_inertia.TimeConstant), _width);
-            drag.X = Loop ? thrown : Math.Clamp(thrown, MinX, 0);
+            drag.X = Turn(drag);
             Settle();
         }
         RestartAutoplay();
     }
+
+    // The speed is along the whole drag, so a jiggle at lift-off does not shrink it, toward the side the strip last moved.
+    private double Turn(Draggable drag)
+    {
+        var x = drag.X;
+        if (_width <= 0) return x;
+        var dragged = x - _grabX;
+        var side = _sideways.Velocity != 0 ? Math.Sign(_sideways.Velocity) : Math.Sign(dragged);
+        var speed = side * drag.Velocity * Math.Abs(Math.Cos(drag.DragAngle));
+        var projected = Math.Round(-(x + (speed * s_inertia.TimeConstant)) / _width);
+        var from = -_grabX / _width;
+        double page;
+        if (Math.Abs(speed) >= FlickSpeed)
+        {
+            page = speed < 0 ? Math.Max(projected, Next(from, 1)) : Math.Min(projected, Next(from, -1));
+        }
+        else if (Math.Abs(dragged) >= _width * TurningDrag)
+        {
+            page = Next(from, dragged < 0 ? 1 : -1);
+        }
+        else
+        {
+            page = projected;
+        }
+        if (!Loop) page = Math.Clamp(page, 0, Math.Max(0, Slides.Count - 1));
+        return -page * _width;
+    }
+
+    // Only the release itself turns by the rule; a settle retargeted later snaps as the draggable would.
+    private double ReleaseTarget(double target)
+    {
+        if (!_released || _drag is null) return _width > 0 ? Utils.Snap(target, _width) : target;
+        _released = false;
+        return Turn(_drag);
+    }
+
+    // The first whole page past a fractional one; the tolerance keeps a strip resting on a page from counting as short of it.
+    private static double Next(double page, int direction) =>
+        direction > 0 ? Math.Floor(page + 1e-6) + 1 : Math.Ceiling(page - 1e-6) - 1;
 
     private void Settle()
     {
@@ -327,8 +385,32 @@ public sealed class Pager : Control
 
     private void Hold()
     {
-        if (_dragging || IsPointerOver || _keyboardFocus) _autoplay?.Pause();
+        if (_dragging || _pressed is not null || IsPointerOver || _keyboardFocus) _autoplay?.Pause();
         else _autoplay?.Resume();
+    }
+
+    private void HandlePressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_pressed is not null || TopLevel.GetTopLevel(this) is not { } root) return;
+        _pressed = e.Pointer;
+        _pressRoot = root;
+        // At the root, so a release goes on counting when another element holds the capture.
+        root.AddHandler(PointerReleasedEvent, HandleRootReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Hold();
+    }
+
+    private void HandleRootReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.Pointer == _pressed) EndPress();
+    }
+
+    private void EndPress()
+    {
+        if (_pressed is null) return;
+        _pressRoot?.RemoveHandler(PointerReleasedEvent, HandleRootReleased);
+        _pressed = null;
+        _pressRoot = null;
+        Hold();
     }
 
     private void HandleGotFocus(object? sender, FocusChangedEventArgs e)

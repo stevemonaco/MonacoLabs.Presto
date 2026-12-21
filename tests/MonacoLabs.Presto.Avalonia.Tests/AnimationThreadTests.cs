@@ -196,4 +196,54 @@ public sealed class AnimationThreadTests : CompositorTestBase
         Assert.Equal(Colors.Blue, Assert.IsType<SolidColorBrush>(actual.GetValue(property)).Color);
         Assert.Equal(((SolidColorBrush)expected.GetValue(property)!).Color, ((SolidColorBrush)actual.GetValue(property)!).Color);
     }
+
+    [AvaloniaTheory]
+    [InlineData("wiggle")]
+    [InlineData("wiggle reversed")]
+    [InlineData("wiggle looped")]
+    [InlineData("ends halfway")]
+    [InlineData("starts halfway")]
+    [InlineData("playback ease")]
+    public void AnEaseThatEndsAnywhereDrawsAsOnTheUIThread(string kind)
+    {
+        if (kind == "playback ease") Presto.Defaults.PlaybackEase = Eases.InQuad;
+        var parameters = new AnimationParams { ["X"] = 40, Duration = 320, Ease = Eases.Wiggle(2) };
+        AssertPlaysAsTheUIThread(kind switch
+        {
+            "wiggle" => parameters,
+            "wiggle reversed" => parameters with { Reversed = true },
+            "wiggle looped" => parameters with { Loop = 1 },
+            "ends halfway" => parameters with { Ease = (Ease)(t => t / 2) },
+            "starts halfway" => parameters with { Ease = (Ease)(t => .5 + (t / 2)) },
+            _ => parameters with { Ease = Eases.None },
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData("there and back")]
+    [InlineData("there and back twice")]
+    [InlineData("there, back and there")]
+    [InlineData("reversed")]
+    [InlineData("eased")]
+    [InlineData("sampled")]
+    public void AnAlternatingRunRestsWhereItDoesOnTheUIThread(string kind)
+    {
+        var parameters = new AnimationParams { ["X"] = 40, Duration = 160, Loop = 1, Alternate = true, Ease = "linear" };
+        AssertPlaysAsTheUIThread(kind switch
+        {
+            "there and back" => parameters,
+            "there and back twice" => parameters with { Loop = 3 },
+            "there, back and there" => parameters with { Loop = 2 },
+            "reversed" => parameters with { Reversed = true },
+            "eased" => parameters with { Ease = "outBack" },
+            _ => new() { ["X"] = 40, ["Y"] = 20, Duration = 160, Loop = 1, Alternate = true, Ease = "outQuad" },
+        });
+    }
+
+    private void AssertPlaysAsTheUIThread(AnimationParams parameters) => AssertDrawsAsTheUIThread(52, (card, frame) =>
+    {
+        if (frame != 0) return;
+        PrestoAvalonia.Animate(card, parameters, PrestoAvalonia.GetThread(card));
+        Commit(card);
+    });
 }

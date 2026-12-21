@@ -25,10 +25,13 @@ public sealed class Stagger
     private double[]? _jitterSamples;
     private double _maxValue;
     private double _fromIndex;
+    // Weak, so a shared stagger does not keep the targets it last measured alive.
+    private WeakReference? _measuredTargets;
+    private double[]? _originAt;
 
     internal Stagger(TweenValue value, StaggerParams parameters)
     {
-        _parameters = parameters;
+        _parameters = parameters.From.IsPositional ? parameters with { AutoGrid = true } : parameters;
         var range = value.Raw as TweenValue[];
         _isRange = range != null;
         _value1 = ParseNumber(range != null ? range[0] : value);
@@ -46,9 +49,27 @@ public sealed class Stagger
         }
     }
 
+    /// <summary>Whether a target's value depends on the whole group, so one resolved while the group still grows comes out wrong.</summary>
+    internal bool NeedsGroup =>
+        _isRange || _ease != null || _parameters.Reversed || _parameters.AutoGrid || _parameters.Grid != null || !_parameters.From.IsFirstOrIndex;
+
+    /// <summary>The object given to <see cref="StaggerFrom.Target"/>, if any.</summary>
+    internal object? Origin => _parameters.From.OriginTarget;
+
+    /// <summary>
+    /// Computes the distances again on the next use, for targets that moved since they were measured, and that once from where
+    /// <paramref name="origin"/> is now, when given, in place of <see cref="Origin"/>.
+    /// </summary>
+    internal void Remeasure(object? origin = null)
+    {
+        _values = [];
+        _originAt = origin is null ? null : Coordinates(origin);
+    }
+
     /// <summary>
     /// The value for one target, spaced from <paramref name="offset"/>, which the caller resolves with
-    /// <see cref="StartOffset"/> (once per timeline group). The distances are reused while the group size stays the same.
+    /// <see cref="StartOffset"/> (once per timeline group). The distances are reused while the group size stays the same
+    /// and, from a positional origin, the group is the same list.
     /// </summary>
     internal TweenValue Invoke(object target, int index, IReadOnlyList<object> targets, double offset)
     {
@@ -64,7 +85,7 @@ public sealed class Stagger
         var staggerIndex = customIndex >= 0 && customIndex < total ? (int)customIndex : index;
 
         // Deviation: upstream keeps the first count it sees, which reads past the cache once a shared stagger meets a larger group.
-        if (_values.Length != total) BuildValues(targets, total);
+        if (_values.Length != total || (_parameters.From.IsPositional && _measuredTargets?.Target != targets)) BuildValues(targets, total);
 
         // A Total below the target count leaves the trailing targets without a value, which upstream reads as undefined.
         var value = staggerIndex < _values.Length ? _values[staggerIndex] : double.NaN;
@@ -119,6 +140,8 @@ public sealed class Stagger
 
         if (_parameters.From.IsRandom) Utils.Shuffle(values, _random);
         _values = values;
+        _originAt = null;
+        if (_parameters.From.IsPositional) _measuredTargets = new WeakReference(targets);
     }
 
     private void Fill1D(double[] values)
@@ -162,10 +185,14 @@ public sealed class Stagger
 
     private bool TryFillFromPositions(double[] values, IReadOnlyList<object> targets, int total)
     {
+        var from = _parameters.From;
+        var origin = Origin is { } originTarget
+            ? _originAt ?? Coordinates(originTarget) ?? throw new ArgumentException($"The stagger origin \"{originTarget}\" has no position: StaggerParams.Coordinates does not measure it and it has no X and Y numbers.")
+            : from.IsPositional ? from.Position : null;
         var xs = new double[total];
         var ys = new double[total];
         var zs = new double[total];
-        var has3D = false;
+        var has3D = origin is { Length: >= 3 };
         double minX = double.PositiveInfinity, minY = double.PositiveInfinity, minZ = double.PositiveInfinity;
         double maxX = double.NegativeInfinity, maxY = double.NegativeInfinity, maxZ = double.NegativeInfinity;
         for (var i = 0; i < total; i++)
@@ -191,9 +218,14 @@ public sealed class Stagger
             maxZ = Math.Max(maxZ, z);
         }
 
-        var from = _parameters.From;
         double fromX = xs[0], fromY = ys[0], fromZ = zs[0];
-        if (from.Position is { } position)
+        if (origin != null)
+        {
+            fromX = origin[0];
+            fromY = origin[1];
+            fromZ = origin.Length >= 3 ? origin[2] : 0;
+        }
+        else if (from.Position is { } position)
         {
             fromX = minX + (position[0] * (maxX - minX));
             fromY = minY + (position[1] * (maxY - minY));
@@ -218,18 +250,22 @@ public sealed class Stagger
             fromZ = zs[index];
         }
 
-        var minDistance = double.PositiveInfinity;
+        var nearest = 0;
         for (var i = 0; i < total; i++)
         {
             values[i] = Distance(fromX - xs[i], fromY - ys[i], fromZ - zs[i], has3D);
-            var distance = Math.Abs(values[i]);
-            if (distance > 0 && distance < minDistance) minDistance = distance;
+            if (Math.Abs(values[i]) < Math.Abs(values[nearest])) nearest = i;
         }
-        // Normalized so the closest pair of cells sits one unit apart, matching an explicit grid's spacing.
-        if (!double.IsPositiveInfinity(minDistance))
+
+        var step = double.PositiveInfinity;
+        for (var i = 0; i < total; i++)
         {
-            for (var i = 0; i < total; i++) values[i] /= minDistance;
+            // A free origin can sit right beside a target, so its step is the gap from that target to the next one instead.
+            var distance = Math.Abs(origin != null ? Distance(xs[nearest] - xs[i], ys[nearest] - ys[i], zs[nearest] - zs[i], has3D) : values[i]);
+            if (distance > 0 && distance < step) step = distance;
         }
+        // With every target in one place the step stays infinite, which turns the distances into 0.
+        for (var i = 0; i < total; i++) values[i] /= step;
         return true;
     }
 

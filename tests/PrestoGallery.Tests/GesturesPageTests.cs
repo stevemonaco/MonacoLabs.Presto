@@ -19,7 +19,7 @@ public sealed class GesturesPageTests
         var window = SceneHarness.Show(page, 712, 440);
         var feed = page.GetControl<StackPanel>("Feed");
 
-        Drag(window, SceneHarness.Center(feed.Children[0], window), new Vector(0, 200));
+        SceneHarness.Drag(window, SceneHarness.Center(feed.Children[0], window), new Vector(0, 200));
         TestFrames.Tick(150);
 
         Assert.Equal(11, feed.Children.Count);
@@ -35,7 +35,7 @@ public sealed class GesturesPageTests
         var first = inbox.Items[0];
         var row = inbox.ContainerFromIndex(0)!;
 
-        Drag(window, SceneHarness.Center(row, window), new Vector(row.Bounds.Width * .6, 0));
+        SceneHarness.Drag(window, SceneHarness.Center(row, window), new Vector(row.Bounds.Width * .6, 0));
         TestFrames.Tick(90);
         Assert.Equal(7, inbox.ItemCount);
 
@@ -79,7 +79,7 @@ public sealed class GesturesPageTests
         var height = page.GetControl<Panel>("CurtainStage").Bounds.Height;
         var pulled = (height / 2 - 28) / (height - 28);
 
-        Drag(window, SceneHarness.Center(page.GetControl<Border>("Handle"), window), new Vector(0, (height - 28) / 2));
+        SceneHarness.Drag(window, SceneHarness.Center(page.GetControl<Border>("Handle"), window), new Vector(0, (height - 28) / 2));
         TestFrames.Tick(150);
 
         Assert.Equal(height / 2, curtain.Position.Value, 1);
@@ -87,6 +87,14 @@ public sealed class GesturesPageTests
         Assert.Equal(1 - (.06 * pulled), Convert.ToDouble(PrestoAvalonia.Get(home, "Scale")), 3);
         Assert.Equal(pulled, curtain.GetVisualChildren().OfType<Border>().First().Opacity, 3);
         SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void TheQueueSheetListsFiveAlbumsUnderItsHeading()
+    {
+        var page = new GesturesPage();
+
+        Assert.Equal(6, page.GetControl<StackPanel>("Queue").Children.Count);
     }
 
     [AvaloniaFact]
@@ -128,15 +136,15 @@ public sealed class GesturesPageTests
         var card = page.GetControl<Border>("OpenCard");
         var handle = page.GetControl<Panel>("CardHandle");
 
-        Drag(window, SceneHarness.Center(handle, window), new Vector(0, 40));
+        SceneHarness.Drag(window, SceneHarness.Center(handle, window), new Vector(0, 40));
         TestFrames.Tick(120);
         Assert.Equal(64, card.Height, 1);
 
-        Drag(window, SceneHarness.Center(handle, window), new Vector(0, 70));
+        SceneHarness.Drag(window, SceneHarness.Center(handle, window), new Vector(0, 70));
         TestFrames.Tick(120);
         Assert.Equal(154, card.Height, 2d);
 
-        Drag(window, SceneHarness.Center(handle, window), new Vector(0, 70));
+        SceneHarness.Drag(window, SceneHarness.Center(handle, window), new Vector(0, 70));
         TestFrames.Tick(120);
         Assert.Equal(244, card.Height, 1);
 
@@ -176,7 +184,7 @@ public sealed class GesturesPageTests
         Assert.Equal(40, TranslateX(lagTail), 1);
 
         var knob = page.GetControl<Border>("Knob");
-        Drag(window, SceneHarness.Center(knob, window), new Vector(120, 0));
+        SceneHarness.Drag(window, SceneHarness.Center(knob, window), new Vector(120, 0));
         var indicator = TranslateX(page.GetControl<Border>("Indicator"));
         Assert.InRange(indicator, 80.1, TranslateX(knob) - 1);
         SceneHarness.Close(window);
@@ -185,22 +193,4 @@ public sealed class GesturesPageTests
     private static double TranslateX(Control control) => Convert.ToDouble(PrestoAvalonia.Get(control, "X"));
 
     private static double TranslateY(Control control) => Convert.ToDouble(PrestoAvalonia.Get(control, "Y"));
-
-    // Held still before letting go, so the release carries no throw and the snap alone decides where it lands.
-    private static void Drag(Window window, Point grab, Vector by)
-    {
-        window.MouseDown(grab, MouseButton.Left);
-        for (var i = 1; i <= 10; i++)
-        {
-            window.MouseMove(grab + (by * i / 10));
-            TestFrames.Tick();
-        }
-        for (var i = 0; i < 8; i++)
-        {
-            window.MouseMove(grab + by);
-            TestFrames.Tick();
-        }
-        window.MouseUp(grab + by, MouseButton.Left);
-        TestFrames.Tick();
-    }
 }

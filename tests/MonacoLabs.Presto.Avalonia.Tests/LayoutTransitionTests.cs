@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Diagnostics;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -748,6 +749,30 @@ public sealed class LayoutTransitionTests : CompositorTestBase
 
         Assert.NotEqual(laidOut.Position, bar.Bounds.Position);
         Assert.Equal(start.Position, Box(bar).Position);
+    }
+
+    /// <summary>The move starts on a later layout pass, here one run inside another feature's origin.</summary>
+    [AvaloniaTheory]
+    [InlineData("Feature")]
+    [InlineData(null)]
+    public void AMoveCarriesTheOriginItsTransitionWasCreatedUnder(string? origin)
+    {
+        List<Timer> created = [];
+        var (spacer, bar) = ShowStack();
+        Presto.Engine.Diagnostics.Enabled = true;
+        Presto.Engine.Diagnostics.TimerCreated += created.Add;
+        try
+        {
+            using (origin is null ? default : PrestoDiagnostics.Origin(origin)) _ = bar.AnimateLayout(Held, Eases.None);
+            spacer.Height += Shift;
+            using (PrestoDiagnostics.Origin("Other")) WindowOf(bar).UpdateLayout();
+
+            Assert.Equal(origin, Assert.Single(created).Origin);
+        }
+        finally
+        {
+            Presto.Engine.Diagnostics.TimerCreated -= created.Add;
+        }
     }
 
     /// <summary>A red 40x20 bar under a spacer whose height is what moves it, in a 100x100 window ticked once so it has a composition visual.</summary>

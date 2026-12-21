@@ -22,14 +22,26 @@ public static class Connected
 
     /// <summary>
     /// How an element arrives: a keyed one's flight, under the rules of <see cref="PrestoAvalonia.AnimateSharedElement(Control, Control, AnimationBuilder, LayoutAnimateMode, bool)"/>,
-    /// or an anchored one's entrance, played with <see cref="PrestoAvalonia.AnimateOnCompositor(object?, AnimationBuilder)"/>.
+    /// or the entrance of an anchored one or of a container's parts, played with <see cref="PrestoAvalonia.AnimateOnCompositor(object?, AnimationBuilder)"/>.
     /// </summary>
     /// <remarks>
     /// A builder the element's role cannot carry throws <see cref="NotSupportedException"/> when it is set, or when the
-    /// element is given its <see cref="KeyProperty"/> or <see cref="AnchorProperty"/>.
+    /// element is given its <see cref="KeyProperty"/>, <see cref="AnchorProperty"/> or <see cref="AnchorAroundProperty"/>.
     /// </remarks>
     public static readonly AttachedProperty<AnimationBuilder?> MotionProperty =
         AvaloniaProperty.RegisterAttached<Control, AnimationBuilder?>("Motion", typeof(Connected));
+
+    /// <summary>
+    /// How the flight out of a keyed element moves when the arriving element sets no <see cref="MotionProperty"/>, under the
+    /// same rules: for a one-time handoff whose leaving view knows how it ends.
+    /// </summary>
+    /// <remarks>It is copied as the element leaves, so changing the builder afterwards does not change the flight.</remarks>
+    public static readonly AttachedProperty<AnimationBuilder?> MotionOutProperty =
+        AvaloniaProperty.RegisterAttached<Control, AnimationBuilder?>("MotionOut", typeof(Connected));
+
+    /// <summary>Which way a keyed element flies. Changing it on an attached element never flies it.</summary>
+    public static readonly AttachedProperty<ConnectedRole> RoleProperty =
+        AvaloniaProperty.RegisterAttached<Control, ConnectedRole>("Role", typeof(Connected));
 
     /// <summary>
     /// Makes an element enter alongside the flight of this key without flying itself: when the flight starts, or when the
@@ -38,11 +50,22 @@ public static class Connected
     public static readonly AttachedProperty<string?> AnchorProperty =
         AvaloniaProperty.RegisterAttached<Control, string?>("Anchor", typeof(Connected));
 
+    /// <summary>
+    /// Makes everything in a container enter alongside the flight of this key it arrives with, except the elements that are
+    /// flying: the outermost descendants holding none of them play <see cref="MotionProperty"/> as one batch, in visual-tree
+    /// order. Detaching reverts it.
+    /// </summary>
+    public static readonly AttachedProperty<string?> AnchorAroundProperty =
+        AvaloniaProperty.RegisterAttached<Control, string?>("AnchorAround", typeof(Connected));
+
     private static readonly AttachedProperty<Tracker?> TrackerProperty =
         AvaloniaProperty.RegisterAttached<Control, Tracker?>("Tracker", typeof(Connected));
 
     private static readonly AttachedProperty<Entrance?> EntranceProperty =
         AvaloniaProperty.RegisterAttached<Control, Entrance?>("Entrance", typeof(Connected));
+
+    private static readonly AttachedProperty<Surround?> SurroundProperty =
+        AvaloniaProperty.RegisterAttached<Control, Surround?>("Surround", typeof(Connected));
 
     private static readonly Dictionary<string, Registration> s_keys = new();
     private static AnimationBuilder s_defaultMotion = Presto.Build().Duration(500).Ease(Eases.OutQuint);
@@ -53,17 +76,19 @@ public static class Connected
     {
         KeyProperty.Changed.AddClassHandler<Control>(HandleKeyChanged);
         MotionProperty.Changed.AddClassHandler<Control>((control, _) => Validate(control));
+        MotionOutProperty.Changed.AddClassHandler<Control>((control, _) => Validate(control));
         AnchorProperty.Changed.AddClassHandler<Control>(HandleAnchorChanged);
+        AnchorAroundProperty.Changed.AddClassHandler<Control>(HandleAnchorAroundChanged);
     }
 
-    /// <summary>The flight for an arriving keyed element with no <see cref="MotionProperty"/> of its own; the getter hands out a copy.</summary>
+    /// <summary>The flight when the arriving element sets no <see cref="MotionProperty"/> and the leaving one no <see cref="MotionOutProperty"/>; the getter hands out a copy.</summary>
     public static AnimationBuilder DefaultMotion
     {
         get => s_defaultMotion.Clone();
         set => s_defaultMotion = value;
     }
 
-    /// <summary>The entrance for an anchored element with no <see cref="MotionProperty"/> of its own; the getter hands out a copy.</summary>
+    /// <summary>The entrance for an anchored element, or a container's parts, with no <see cref="MotionProperty"/> of its own; the getter hands out a copy.</summary>
     public static AnimationBuilder DefaultAnchorMotion
     {
         get => s_defaultAnchorMotion.Clone();
@@ -82,17 +107,37 @@ public static class Connected
     /// <summary>Sets how <paramref name="control"/> flies in when it arrives.</summary>
     public static void SetMotion(Control control, AnimationBuilder? value) => control.SetValue(MotionProperty, value);
 
+    /// <summary>Gets how the flight out of <paramref name="control"/> moves when the arriving element does not say.</summary>
+    public static AnimationBuilder? GetMotionOut(Control control) => control.GetValue(MotionOutProperty);
+
+    /// <summary>Sets how the flight out of <paramref name="control"/> moves when the arriving element does not say.</summary>
+    public static void SetMotionOut(Control control, AnimationBuilder? value) => control.SetValue(MotionOutProperty, value);
+
+    /// <summary>Gets which way <paramref name="control"/> flies.</summary>
+    public static ConnectedRole GetRole(Control control) => control.GetValue(RoleProperty);
+
+    /// <summary>Sets which way <paramref name="control"/> flies.</summary>
+    public static void SetRole(Control control, ConnectedRole value) => control.SetValue(RoleProperty, value);
+
     /// <summary>Gets the key whose flight <paramref name="control"/> enters alongside.</summary>
     public static string? GetAnchor(Control control) => control.GetValue(AnchorProperty);
 
     /// <summary>Sets the key whose flight <paramref name="control"/> enters alongside.</summary>
     public static void SetAnchor(Control control, string? value) => control.SetValue(AnchorProperty, value);
 
+    /// <summary>Gets the key whose flight everything else in <paramref name="control"/> enters alongside.</summary>
+    public static string? GetAnchorAround(Control control) => control.GetValue(AnchorAroundProperty);
+
+    /// <summary>Sets the key whose flight everything else in <paramref name="control"/> enters alongside.</summary>
+    public static void SetAnchorAround(Control control, string? value) => control.SetValue(AnchorAroundProperty, value);
+
     private static void Validate(Control control)
     {
-        if (Design.IsDesignMode || GetMotion(control) is not { } motion) return;
+        if (Design.IsDesignMode) return;
+        if (GetKey(control) is not null && GetMotionOut(control) is { } motionOut) LayoutMotion.From(motionOut);
+        if (GetMotion(control) is not { } motion) return;
         if (GetKey(control) is not null) LayoutMotion.From(motion);
-        if (GetAnchor(control) is not null && !PrestoAvalonia.CanAnimateOnCompositor(motion, out var unsupported))
+        if ((GetAnchor(control) ?? GetAnchorAround(control)) is not null && !PrestoAvalonia.CanAnimateOnCompositor(motion, out var unsupported))
             throw new NotSupportedException($"{unsupported} has no counterpart on the compositor, so an anchored entrance cannot carry it.");
     }
 
@@ -130,6 +175,14 @@ public static class Connected
         if (attached) Register(key, control, anchor: true);
     }
 
+    private static void HandleAnchorAroundChanged(Control control, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (Design.IsDesignMode) return;
+        Validate(control);
+        control.GetValue(SurroundProperty)?.Release();
+        control.SetValue(SurroundProperty, e.NewValue is null ? null : new Surround(control));
+    }
+
     private static Registration Register(string key, Control control, bool anchor = false)
     {
         if (!s_keys.TryGetValue(key, out var registration)) s_keys[key] = registration = new();
@@ -144,12 +197,12 @@ public static class Connected
         if (registration.Elements.Count == 0 && registration.Anchors.Count == 0) s_keys.Remove(key);
     }
 
-    private static Control? Other(string key, Control control)
+    private static Control? Other(string key, Control control, bool givesPlace = false)
     {
         if (!s_keys.TryGetValue(key, out var registration)) return null;
         foreach (var element in registration.Elements)
         {
-            if (element.TryGetTarget(out var other) && other != control) return other;
+            if (element.TryGetTarget(out var other) && other != control && !(givesPlace && GetRole(other) == ConnectedRole.Destination)) return other;
         }
         return null;
     }
@@ -157,11 +210,18 @@ public static class Connected
     private static void Arrive(string key, Control control)
     {
         var registration = Register(key, control);
-        var motion = GetMotion(control) ?? s_defaultMotion;
+        if (GetRole(control) == ConnectedRole.Source)
+        {
+            // Left in place, an older entry would outlive this element and fly a destination rebuilt after the handoff.
+            LayoutTransition.TakePrepared(key);
+            return;
+        }
+        var source = Other(key, control, givesPlace: true);
+        var motion = GetMotion(control) ?? (source is null ? LayoutTransition.PreparedMotion(key) : GetMotionOut(source)) ?? s_defaultMotion;
         using var origin = PrestoDiagnostics.Origin("Connected");
-        var flight = Other(key, control) is { } source
-            ? PrestoAvalonia.AnimateSharedElement(source, control, motion)
-            : PrestoAvalonia.AnimateSharedElement(key, control, motion);
+        var flight = source is null
+            ? PrestoAvalonia.AnimateSharedElement(key, control, motion)
+            : PrestoAvalonia.AnimateSharedElement(source, control, motion);
         if (flight is null) return;
         registration.Flight = new(flight);
         foreach (var anchor in registration.Anchors)
@@ -207,7 +267,8 @@ public static class Connected
         {
             var key = GetKey(_control)!;
             Unregister(key, _control);
-            if (_slot is { } slot && Other(key, _control) is null) LayoutTransition.Prepare(key, LayoutTransition.Drawn(_control, slot));
+            if (_slot is { } slot && GetRole(_control) != ConnectedRole.Destination && Other(key, _control) is null)
+                LayoutTransition.Prepare(key, LayoutTransition.Drawn(_control, slot), GetMotionOut(_control)?.Clone());
             _slot = null;
         }
 
@@ -240,7 +301,7 @@ public static class Connected
             Stop();
         }
 
-        private void Stop()
+        public void Stop()
         {
             _animation?.Revert();
             _animation = null;
@@ -255,6 +316,82 @@ public static class Connected
         {
             Unregister(GetAnchor(_control)!, _control, anchor: true);
             Stop();
+        }
+    }
+
+    private sealed class Surround
+    {
+        private readonly Control _container;
+        private CompositorAnimation? _batch;
+
+        public Surround(Control container)
+        {
+            _container = container;
+            container.AttachedToVisualTree += HandleAttached;
+            container.DetachedFromVisualTree += HandleDetached;
+        }
+
+        public void Release()
+        {
+            _container.AttachedToVisualTree -= HandleAttached;
+            _container.DetachedFromVisualTree -= HandleDetached;
+            Stop();
+        }
+
+        private void Stop()
+        {
+            _container.LayoutUpdated -= HandleLayoutUpdated;
+            _batch?.Revert();
+            _batch = null;
+        }
+
+        private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e) => _container.LayoutUpdated += HandleLayoutUpdated;
+
+        private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e) => Stop();
+
+        // By now the pass has built templated content, and nothing has been drawn yet.
+        private void HandleLayoutUpdated(object? sender, EventArgs e)
+        {
+            _container.LayoutUpdated -= HandleLayoutUpdated;
+            LayoutTransition? flight = null;
+            s_keys.GetValueOrDefault(GetAnchorAround(_container)!)?.Flight?.TryGetTarget(out flight);
+            if (flight?.Settle() != true) return;
+            List<Visual> parts = [];
+            Split(_container, parts);
+            foreach (var part in parts)
+            {
+                part.DetachedFromVisualTree += HandlePartDetached;
+                if (part is not Control control) continue;
+                // A from-only motion ends where the part stands, which an entrance of its own has just moved to its start.
+                Presence.RevertArrival(control);
+                control.GetValue(EntranceProperty)?.Stop();
+            }
+            using var origin = PrestoDiagnostics.Origin("Connected");
+            _batch = PrestoAvalonia.AnimateOnCompositor(parts, GetMotion(_container) ?? s_defaultAnchorMotion);
+        }
+
+        private void HandlePartDetached(object? sender, VisualTreeAttachmentEventArgs e)
+        {
+            var part = (Visual)sender!;
+            part.DetachedFromVisualTree -= HandlePartDetached;
+            _batch?.Drop(part);
+        }
+
+        private static bool Split(Visual parent, List<Visual> parts)
+        {
+            var holdsFlight = false;
+            foreach (var child in parent.GetVisualChildren())
+            {
+                var start = parts.Count;
+                if ((child is Control control && LayoutTransition.Live(control) is { Once: true } flight && flight.Settle()) || Split(child, parts))
+                {
+                    holdsFlight = true;
+                    continue;
+                }
+                parts.RemoveRange(start, parts.Count - start);
+                parts.Add(child);
+            }
+            return holdsFlight;
         }
     }
 }

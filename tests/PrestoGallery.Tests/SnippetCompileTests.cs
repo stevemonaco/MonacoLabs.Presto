@@ -36,10 +36,7 @@ public sealed class SnippetCompileTests
 
     [AvaloniaFact]
     public void CarouselPrintsACompilingParallaxRegion() => AssertCompiles(
-        """
-        const double BackgroundDepth = -.5, ArtDepth = -.2, TitleLead = .35;
-        List<(Control Background, Control Art, Control Title)> _layers = []; Pager Pager;
-        """,
+        "Panel slide, background, art, text; Pager Pager; int index;",
         Printed(new Showcase.Pages.CarouselPage(), panel => panel.Header == "How it's built"));
 
     [AvaloniaFact]
@@ -54,6 +51,14 @@ public sealed class SnippetCompileTests
         Func<string, Action<Draggable>> Record; Action<Draggable> ShowState;
         """,
         Printed(new DraggablePage(), panel => panel.Name == "SpringCode") + ";");
+
+    [AvaloniaFact]
+    public void DraggablePrintsACompilingSliderAndTouchHoldCard() => AssertCompiles(
+        "Border track, HoldCard; Canvas HoldStage;",
+        $"""
+        {Printed(new DraggablePage(), panel => panel.Name == "TouchRailCode")};
+        {Printed(new DraggablePage(), panel => panel.Name == "HoldCode")};
+        """);
 
     [AvaloniaFact]
     public void SpringLabPrintsACompilingDrop() => AssertCompiles(
@@ -98,6 +103,16 @@ public sealed class SnippetCompileTests
         $"{{\n{Snippets.SpringChain}\n}}\n{{\n{Snippets.SpringChainMove}\n}}\n{{\n{Snippets.SpringChainSwap}\n}}");
 
     [AvaloniaFact]
+    public void AnimatedTextPrintsCompilingMotionsAndCalls() => AssertCompiles(
+        $"""
+        AnimatedText GlyphParagraph; TextBlock SplitParagraph; TextSplitter? _split; ThreadedAnimation? Playing;
+        Func<AnimatedText, ThreadedAnimation>? _glyphEffect; Func<TextSplitter, MonacoLabs.Presto.Timer>? _splitEffect;
+        AnimationBuilder motion = Wave; AnimationThread thread; bool onGlyphs;
+        {Snippets.AnimatedTextMotions}
+        """,
+        $"{Snippets.AnimatedTextSplit}\n{Snippets.AnimatedTextPlay}");
+
+    [AvaloniaFact]
     public void LottiePrintsCompilingPlayback() => AssertCompiles(
         $"""
         LottieView Toggle, Switch, Picked, OneShot; TextBlock SwitchLabel, MarkerList, FileError, Completions;
@@ -106,6 +121,21 @@ public sealed class SnippetCompileTests
         {Snippets.LottieOpen}
         """,
         $"{Snippets.LottieCompleted}\n{Snippets.LottieMarkers}\n{Snippets.LottieTimeline}");
+
+    [AvaloniaFact]
+    public void StickersPrintsACompilingTimelineFlightAndRays() => AssertCompiles(
+        $$"""
+        sealed class Demo : Viewbox
+        {
+            static readonly TimelineLabel s_contact = new("contact"); StickerKind _kind; Scope? _play; Panel Rays; Ellipse RingOut;
+            Avalonia.Controls.Shapes.Path Ring, IconStroke, Icon, _fan;
+            Panel Sheet, Places, Flights; ControlScope Scope; Button? _earning; Sticker? _playing;
+            void Finish() { } void NamePlaces() { } static Sticker? Earned(Button place) => null;
+            static ISolidColorBrush Shade(Color color, double lightness) => null!;
+        {{new Showcase.Pages.StickersPage().GetControl<CodeTabs>("StickerCode").CSharp}}
+        }
+        """,
+        "");
 
     private static string Printed(Control page, Func<CodePanel, bool> panel)
     {
@@ -124,12 +154,17 @@ public sealed class SnippetCompileTests
             using System.IO;
             using System.Linq;
             using System.Threading.Tasks;
+            using Avalonia;
             using Avalonia.Controls;
+            using Avalonia.Controls.Shapes;
+            using Avalonia.Layout;
+            using Avalonia.Media;
             using MonacoLabs.Presto;
-            using MonacoLabs.Presto;
+            using MonacoLabs.Presto.Values;
             using MonacoLabs.Presto.Controls;
             using MonacoLabs.Presto.Draggables;
             using MonacoLabs.Presto.Lottie;
+            using MonacoLabs.Presto.Text;
             using PrestoGallery.Showcase;
 
             sealed class Scratch

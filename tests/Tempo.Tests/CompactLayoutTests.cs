@@ -79,9 +79,9 @@ public sealed class CompactLayoutTests : TempoTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData(685, 604)]
-    [InlineData(360, 520)]
-    public async Task AShortCompactPageShrinksTheDialBetweenTheModeAndTheControls(int width, int height)
+    [InlineData(685, 604, false)]
+    [InlineData(360, 520, true)]
+    public async Task AShortCompactPageShrinksTheDialBetweenTheModeAndTheControls(int width, int height, bool modeInDial)
     {
         var (window, vm) = await ShowSeededAsync(reduced: true, new Size(width, height));
         vm.CurrentView = AppView.Focus;
@@ -93,8 +93,42 @@ public sealed class CompactLayoutTests : TempoTestBase
         double Top(Visual v) => v.TranslatePoint(default, host)!.Value.Y;
 
         Assert.InRange(dial.Bounds.Height, 100, 299);
-        Assert.True(Top(dial) >= Top(mode) + mode.Bounds.Height, "The dial overlaps the mode label.");
+        Assert.Equal(modeInDial, mode.Parent == dial);
+        if (modeInDial)
+            Assert.InRange(Top(mode), Top(dial), Top(ClockBlock(window)));
+        else
+            Assert.True(Top(dial) >= Top(mode) + mode.Bounds.Height, "The dial overlaps the mode label.");
         Assert.True(Top(dial) + dial.Bounds.Height <= Top(controls), "The dial overlaps the controls.");
+        window.Close();
+        await vm.FlushAsync();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AShortWidePageMovesTheModeLabelIntoTheDialAndKeepsTheCountdownReadable(bool reduced)
+    {
+        var (window, vm) = await ShowSeededAsync(reduced, new Size(832, 330));
+        vm.CurrentView = AppView.Focus;
+        TestFrames.Tick(30);
+        var host = Find<TransitioningContentControl>(window, "PageHost");
+        var dial = window.GetVisualDescendants().OfType<Panel>().Single(p => p.Name == "Dial");
+        var mode = window.GetVisualDescendants().OfType<TransitioningContentControl>().Single(t => t.Classes.Contains("mode"));
+        var controls = window.GetVisualDescendants().OfType<StackPanel>().Single(s => s.Classes.Contains("controls"));
+        double Top(Visual v) => v.TranslatePoint(default, host)!.Value.Y;
+
+        Assert.False(vm.IsCompact);
+        Assert.InRange(dial.Bounds.Height, 120, 299);
+        Assert.Same(dial, mode.Parent);
+        Assert.InRange(Top(mode), Top(dial), Top(ClockBlock(window)));
+        Assert.True(Top(dial) + dial.Bounds.Height <= Top(controls), "The dial overlaps the controls.");
+        Assert.InRange(Top(controls) + controls.Bounds.Height, 0, host.Bounds.Height + .5);
+
+        window.Width = 832;
+        window.Height = 640;
+        TestFrames.Tick(30);
+        Assert.IsType<Grid>(mode.Parent);
+        Assert.True(Top(dial) >= Top(mode) + mode.Bounds.Height, "The dial overlaps the mode label.");
         window.Close();
         await vm.FlushAsync();
     }

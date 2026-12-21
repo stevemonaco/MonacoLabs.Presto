@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Text;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -238,6 +240,112 @@ public sealed class ParticleFormationTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(700)]
+    [InlineData(2500)]
+    public void AssembleGivenADurationLastsExactlyThatLong(double duration)
+    {
+        var block = ShowText();
+
+        var effect = Recipes.Assemble(block, duration);
+
+        Assert.InRange(Length(effect), duration, duration + Latency);
+        RunUntil(() => block.Opacity == 1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Recipes.Assemble(block, ParticleFormation.FadeTime));
+    }
+
+    [AvaloniaFact]
+    public void SettleBySnapsAStragglerOntoItsPointAtTheDeadline()
+    {
+        var formation = new ParticleScene().AddFormation(Line, Line.Select(p => p + new Vector(0, 1500)).ToArray(), Colors.White, 4, () => { }, null);
+        formation.SettleBy(200);
+        Assert.Equal(200, formation.Duration);
+
+        for (var t = 0; t < 12; t++) Assert.Null(formation.Step(16));
+        Assert.Contains(formation.Dots.ToArray(), d => Math.Abs(d.Y - d.TargetY) > 0.5 || Math.Abs(d.VelocityY) > 0.02);
+        Assert.NotNull(formation.Step(16));
+
+        Assert.True(AtTargets(formation));
+        Assert.All(formation.Dots.ToArray(), d => Assert.Equal((0d, 0d, 1d), (d.VelocityX, d.VelocityY, d.Opacity)));
+        for (var t = 0; t < 18; t++) formation.Step(16);
+        Assert.Equal(4, formation.Count);
+        formation.Step(16);
+        Assert.Equal(0, formation.Count);
+    }
+
+    [AvaloniaFact]
+    public void DisintegrateGivenADurationLastsExactlyThatLongAndTravelsAsFar()
+    {
+        var (slow, fast) = (ShowText(), ShowText());
+        var full = 2 * Recipes.Tokens.Long;
+
+        var slowEffect = Recipes.Disintegrate(slow);
+        TickFor(64 * Frame);
+        var slowTravel = Travel(slowEffect.Formation!);
+        Assert.True(Pump(() => slowEffect.Then().IsCompleted, 200), "the default disintegration never finished");
+        var fastEffect = Recipes.Disintegrate(fast, full / 2);
+        TickFor(32 * Frame);
+        var fastTravel = Travel(fastEffect.Formation!);
+
+        Assert.True(slowTravel > 10, $"the particles moved {slowTravel} DIPs");
+        Assert.InRange(fastTravel, 0.85 * slowTravel, 1.15 * slowTravel);
+        Assert.InRange(32 * Frame + Length(fastEffect), full / 2, full / 2 + Latency);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Recipes.Disintegrate(fast, 0));
+
+        static double Travel(ParticleFormation formation) => formation.Dots.ToArray().Average(d => d.X - d.TargetX);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(190)]
+    [InlineData(30)]
+    public void DisintegratesParticlesStartOnTheLettersOfAScaledBlock(double width)
+    {
+        var (block, letters, scale) = ShowScaled(width, layered: true);
+
+        var effect = Recipes.Disintegrate(block);
+        Tick();
+
+        var formation = effect.Formation!;
+        Assert.Equal(Math.Max(2, block.FontSize * scale / 24), formation.Size, 6);
+        AssertCovers(letters, Extent(block, Colors.Teal)!.Value, formation.Size);
+        var window = WindowOf(block);
+        Assert.Equal(Matrix.Identity, Assert.Single(Overlays(window)).TransformToVisual(window));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(190)]
+    [InlineData(30)]
+    public void AssemblesParticlesConvergeOnTheLettersOfAScaledBlock(double width)
+    {
+        var (block, letters, scale) = ShowScaled(width, layered: false);
+
+        var effect = Recipes.Assemble(block);
+        Tick();
+        var formation = effect.Formation!;
+        Assert.Equal(Math.Max(2, block.FontSize * scale / 24), formation.Size, 6);
+        Assert.True(Pump(() => effect.Fade is not null, 200), "the particles never settled");
+
+        var points = formation.Dots.ToArray().Select(d => new Point(d.X, d.Y)).ToArray();
+        var around = new Rect(new Point(points.Min(p => p.X), points.Min(p => p.Y)), new Point(points.Max(p => p.X), points.Max(p => p.Y)));
+        AssertCovers(letters, around, formation.Size);
+    }
+
+    [AvaloniaFact]
+    public void AnUnscaledBlocksParticlesAreItsFillPointsAsWideAsTheirSpacing()
+    {
+        var block = ShowText();
+        block.FontSize = 72;
+        Tick();
+        var origin = SlotOf(block).Position;
+        var first = GlyphPoints.Sample(PrestoAvalonia.GlyphOutline(block, 0), 3, GlyphSampling.Fill);
+
+        var effect = Recipes.Disintegrate(block);
+        Tick();
+
+        var formation = effect.Formation!;
+        Assert.Equal(3, formation.Size);
+        Assert.Equal(first.Select(p => origin + p), formation.Dots[..first.Count].ToArray().Select(d => new Point(d.TargetX, d.TargetY)));
+    }
+    [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
     public void StartingAgainMidEffectCancelsTheFirst(bool disintegrate)
@@ -269,7 +377,7 @@ public sealed class ParticleFormationTests : CompositorTestBase
         Frames.Advance(Recipes.Tokens.Short / 2);
 
         Assert.True(effect.Then().IsCompleted);
-        Assert.Empty(OverlayLayer.GetOverlayLayer(block)!.Children.OfType<CompositorCanvas>());
+        Assert.Empty(Overlays(block));
         Assert.InRange(block.Opacity, 0.01, 0.99);
         RunUntil(() => block.Opacity is 0 or 1);
         Assert.Equal(disintegrate ? 0 : 1, block.Opacity);
@@ -314,6 +422,108 @@ public sealed class ParticleFormationTests : CompositorTestBase
         Assert.Equal(0, effect.Formation.Count);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void CompleteRemovesTheParticlesAndLeavesTheBlockInItsEndState(bool disintegrate, bool drawn)
+    {
+        var block = ShowText();
+        var effect = disintegrate ? Recipes.Disintegrate(block) : Recipes.Assemble(block);
+        if (drawn) TickFor(Recipes.Tokens.Short);
+
+        effect.Complete();
+        Assert.True(effect.Then().IsCompleted);
+        Assert.Equal(disintegrate ? 0 : 1, block.Opacity);
+        Tick();
+        Assert.Equal(0, effect.Formation!.Count);
+
+        Presto.Set(block, b => b.Opacity(0.5));
+        effect.Complete();
+        Play(500);
+        Assert.Equal(0.5, block.Opacity);
+    }
+
+    [AvaloniaFact]
+    public void CompleteAndCancelEndAssemblesClosingFade()
+    {
+        var (completed, canceled) = (ShowText(), ShowText());
+        ParticleEffect[] effects = [Recipes.Assemble(completed), Recipes.Assemble(canceled)];
+        Assert.True(Pump(() => effects.All(effect => effect.Fade is not null), 200), "the particles never settled");
+        Frames.Advance(50);
+        var opacity = canceled.Opacity;
+        Assert.InRange(opacity, 0.01, 0.99);
+
+        effects[0].Complete();
+        effects[1].Cancel();
+        Assert.Equal(1, completed.Opacity);
+        Presto.Set(completed, b => b.Opacity(0.5));
+        Play(500);
+
+        Assert.All(effects, effect => Assert.True(effect.Then().IsCompleted));
+        Assert.Equal(0.5, completed.Opacity);
+        Assert.Equal(opacity, canceled.Opacity);
+    }
+
+    [AvaloniaFact]
+    public void PauseHoldsAssemblesClosingFade()
+    {
+        var block = ShowText();
+        var effect = Recipes.Assemble(block);
+        Assert.True(Pump(() => effect.Fade is not null, 200), "the particles never settled");
+        Frames.Advance(50);
+
+        effect.Pause();
+        var opacity = block.Opacity;
+        Play(500);
+        Assert.Equal(opacity, block.Opacity);
+
+        effect.Resume();
+        Play(500);
+        Assert.Equal(1, block.Opacity);
+        Assert.True(effect.Then().IsCompleted);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PauseResumeAndCompleteReachTheReducedFade(bool disintegrate)
+    {
+        var block = ShowText();
+        Presto.Defaults.ReducedMotion = true;
+        var effect = disintegrate ? Recipes.Disintegrate(block) : Recipes.Assemble(block);
+        Frames.Advance(50);
+
+        effect.Pause();
+        var opacity = block.Opacity;
+        Assert.InRange(opacity, 0.01, 0.99);
+        Frames.Advance(50);
+        Assert.Equal(opacity, block.Opacity);
+
+        effect.Resume();
+        Frames.Advance(16);
+        Assert.NotEqual(opacity, block.Opacity);
+
+        effect.Complete();
+        Assert.Equal(disintegrate ? 0 : 1, block.Opacity);
+    }
+
+    /// <summary>Shows a teal "OB" scaled to <paramref name="width"/> by a <see cref="Viewbox"/>, with the box its letters are drawn in and their scale.</summary>
+    private static (TextBlock Block, Rect Letters, double Scale) ShowScaled(double width, bool layered)
+    {
+        var block = new TextBlock { Text = "OB", FontSize = 40, Foreground = Brushes.Teal };
+        ShowWhite(new Viewbox { Child = layered ? new VisualLayerManager { Child = block } : block, Width = width });
+        return (block, Extent(block, Colors.Teal)!.Value, width / block.Bounds.Width);
+    }
+
+    private static void AssertCovers(Rect letters, Rect particles, double size)
+    {
+        Assert.Equal(letters.Left, particles.Left, size);
+        Assert.Equal(letters.Top, particles.Top, size);
+        Assert.Equal(letters.Right, particles.Right, size);
+        Assert.Equal(letters.Bottom, particles.Bottom, size);
+    }
     private static (ParticleScene Scene, CompositorCanvas Canvas) ShowScene(ParticleScene? scene = null)
     {
         scene ??= new ParticleScene();
@@ -323,12 +533,15 @@ public sealed class ParticleFormationTests : CompositorTestBase
         return (scene, canvas);
     }
 
-    private static TextBlock ShowText()
+    // Frames lost reaching the render thread, to its first zero step, to steps that overrun a time, and posting back.
+    private const double Latency = 5 * Frame;
+
+    /// <summary>Ticks a <see cref="Frame"/> at a time until <paramref name="effect"/> completes, and returns how long that took.</summary>
+    private static double Length(ParticleEffect effect)
     {
-        var block = new TextBlock { Text = "OB", FontSize = 40, Foreground = Brushes.Teal };
-        new Window { Content = new StackPanel { Children = { block } }, Width = 200, Height = 200 }.Show();
-        Tick();
-        return block;
+        var elapsed = 0d;
+        for (; !effect.Then().IsCompleted && elapsed < 10000; elapsed += Frame) Tick(Frame);
+        return elapsed;
     }
 
     private static bool AtTargets(ParticleFormation formation)

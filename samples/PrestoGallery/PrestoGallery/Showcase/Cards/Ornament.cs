@@ -75,7 +75,7 @@ internal static class Ornament
         return geometry;
     }
 
-    private static Point Polar(double x, double y, double radius, double degrees) =>
+    public static Point Polar(double x, double y, double radius, double degrees) =>
         new(x + (radius * Math.Sin(degrees * Math.PI / 180)), y - (radius * Math.Cos(degrees * Math.PI / 180)));
 
     public static Geometry Moved(Geometry geometry, Matrix matrix)

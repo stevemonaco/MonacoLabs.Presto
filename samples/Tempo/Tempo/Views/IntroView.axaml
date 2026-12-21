@@ -42,7 +42,8 @@
         </Border>
 
         <StackPanel Spacing="28" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <Panel x:Name="Ring" Width="240" Height="240" presto:Connected.Key="ring">
+            <Panel x:Name="Ring" Width="240" Height="240" presto:Connected.Key="ring" presto:Connected.Role="Source"
+                   presto:Connected.MotionOut="{x:Static m:TempoMotion.IntroFlight}">
                 <Path x:Name="Track" Stroke="{DynamicResource TempoLine}" Data="{StaticResource IntroRing}" />
                 <Panel x:Name="Arcs">
                     <Path Stroke="{DynamicResource FocusAccentBrush}" Data="M130.11,4.44 A116,116 0 0 1 235.56,109.89" />
@@ -56,7 +57,8 @@
             </Panel>
             <!-- Three times the title-bar wordmark, letter spacing included, so the flight only scales it. -->
             <TextBlock x:Name="Wordmark" Classes="wordmark" Text="tempo" FontSize="51" LetterSpacing="4.5" Opacity="0"
-                       HorizontalAlignment="Center" presto:Connected.Key="wordmark" />
+                       HorizontalAlignment="Center" presto:Connected.Key="wordmark" presto:Connected.Role="Source"
+                       presto:Connected.MotionOut="{x:Static m:TempoMotion.IntroFlight}" />
             <StackPanel x:Name="Tagline" Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
                 <TextBlock Text="one" />
                 <TextBlock Text="thing" />

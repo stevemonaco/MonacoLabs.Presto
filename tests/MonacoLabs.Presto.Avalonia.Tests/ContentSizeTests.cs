@@ -283,6 +283,36 @@ public sealed class ContentSizeTests : CompositorTestBase
         Assert.InRange(host.Bounds.Height, Small + 5, Large - 5);
     }
 
+    /// <summary>Avalonia caps the content's desired size at the 40 it is given, which once read back the transition's own margin.</summary>
+    [AvaloniaFact]
+    public void AnAxisWhoseContentFillsItsSpaceLandsAtOnceAndShrinkingStillEases()
+    {
+        const double Space = 40;
+        var inner = new Border { Height = Small };
+        var content = new StackPanel { Children = { inner } };
+        var host = new Border { Background = Brushes.Red, Child = content, VerticalAlignment = VerticalAlignment.Top };
+        ShowWhite(new Border { Height = Space, Child = host });
+        var transition = host.AnimateContentSize(Duration, "linear");
+
+        inner.Height = Large;
+        Tick();
+        Assert.Equal(Space, host.Bounds.Height);
+        Assert.False(content.IsSet(Layoutable.MarginProperty));
+        Assert.True(transition.Completed);
+        Frames.Advance(Duration);
+        Tick();
+        Assert.Equal(Space, host.Bounds.Height);
+
+        inner.Height = Small;
+        Tick();
+        Frames.Advance(Duration / 2);
+        Tick();
+        Assert.InRange(host.Bounds.Height, Small + 5, Space - 5);
+        Frames.Advance(Duration);
+        Tick();
+        Assert.Equal(Small, host.Bounds.Height);
+    }
+
     [AvaloniaFact]
     public void AHostWithSeveralChildrenNeverEases()
     {

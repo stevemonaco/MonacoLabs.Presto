@@ -60,6 +60,7 @@ depends:
 
 - `Magnetic` owns `Follow.X` and `Follow.Y` while enabled and attached: a value the app set on them is replaced, and cleared on disable or detach.
 - An animation of `"X"` or `"Y"` on the same control, such as a `Motion.Hover` `Lift`, replaces the pull on that axis while it holds it, so a hover that starts at the edge of the pull can move the control out from under the pointer and loop. To combine them, put the magnet on a wrapper.
+- `Enabled` on an element that a `Parallax.Depth` moves throws (BRIDGE-PARALLAX-022).
 - A `Radius` or `Spring` change rebuilds the graph, so the spring restarts at the current pull instead of springing to it.
 - Turning reduced motion on while pulled leaves the pull until the next pointer move, which springs it back to 0.
 

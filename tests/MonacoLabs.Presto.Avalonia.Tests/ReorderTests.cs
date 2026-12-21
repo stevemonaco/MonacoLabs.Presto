@@ -435,6 +435,26 @@ public sealed class ReorderTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void ASelectedItemMovedIntoTheLastSlotKeepsTheNeighborsContainerAndEasesIt()
+    {
+        var (list, items) = ReorderList(virtualized: true, itemLayout: true);
+        Reorder.SetEnabled(list, true);
+        var listBox = Assert.IsType<ListBox>(list);
+        listBox.SelectedItem = "d";
+        list.ContainerFromItem("d")!.Focus();
+        var e = list.ContainerFromItem("e");
+
+        WindowOf(list).KeyPress(Key.Down, RawInputModifiers.Alt, PhysicalKey.ArrowDown, null);
+        Tick();
+
+        Assert.Equal(["a", "red", "green", "e", "d"], items);
+        Assert.Same(e, list.ContainerFromItem("e"));
+        Assert.Equal(60, SlotOf(e!).Y);
+        // Easing from its old slot at 80, "e"'s row is not yet drawn in its new one.
+        Assert.NotEqual(Colors.Blue, Row(list, 70)[10]);
+    }
+
+    [AvaloniaFact]
     public void HoldingThePointerInTheBottomEdgeBandScrollsTheListAndKeepsMovingTheItemDownInOrder()
     {
         var items = new ObservableCollection<string>(Enumerable.Range(0, 100).Select(i => i == 1 ? "red" : $"row{i}"));

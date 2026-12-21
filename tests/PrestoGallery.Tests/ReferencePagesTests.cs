@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Lottie;
+using MonacoLabs.Presto.Tests;
 using PrestoGallery.Pages;
 using PrestoGallery.Showcase;
 
@@ -360,6 +361,92 @@ public sealed class ReferencePagesTests
     public void TheLifecycleWizardPrintsItsMarkup() =>
         Assert.Equal($"{Snippets.LifecycleWizard}\n\n{Snippets.LifecycleStep}", new LifecyclePage().GetControl<CodePanel>("WizardCode").Code);
 
+    [AvaloniaTheory]
+    [InlineData(MotionOrder.AfterChildren, false)]
+    [InlineData(MotionOrder.AfterChildren, true)]
+    [InlineData(MotionOrder.Together, false)]
+    [InlineData(MotionOrder.Together, true)]
+    [InlineData(MotionOrder.BeforeChildren, false)]
+    [InlineData(MotionOrder.BeforeChildren, true)]
+    public void TheLifecycleCardsContentLeavesFromTheLastRowUpInThePickedOrder(MotionOrder order, bool reduced)
+    {
+        using var motion = reduced ? ReducedMotion.On() : null;
+        var (window, page, card, content) = HostCard();
+        page.GetControl<ComboBox>("HideOrderPicker").SelectedValue = order;
+        Assert.Equal(order, Presence.GetHideOrder(card));
+
+        page.GetControl<ToggleSwitch>("HostShown").IsChecked = false;
+        TestFrames.Tick(12);
+        Assert.Equal(order == MotionOrder.AfterChildren, BackgroundAlpha(card) == 255);
+        Assert.Equal(order != MotionOrder.BeforeChildren, content[^1].Opacity < content[0].Opacity);
+
+        TestFrames.Tick(20);
+        Assert.Equal(order != MotionOrder.Together, card.IsVisible);
+        TestFrames.Tick(30);
+        AssertHostCardAtRest(card, content, visible: false);
+
+        page.GetControl<ToggleSwitch>("HostShown").IsChecked = true;
+        TestFrames.Tick(4);
+        Assert.True(content[0].Opacity > content[^1].Opacity);
+        TestFrames.Tick(60);
+        AssertHostCardAtRest(card, content, visible: true);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void WithExitOnHideOffTheLifecycleCardTakesItsContentAlong()
+    {
+        var (window, page, card, content) = HostCard();
+        page.GetControl<ToggleSwitch>("ContentLeaves").IsChecked = false;
+
+        page.GetControl<ToggleSwitch>("HostShown").IsChecked = false;
+        TestFrames.Tick(12);
+        Assert.InRange(BackgroundAlpha(card), 1, 254);
+        Assert.All(content, element => Assert.Equal(1, element.Opacity));
+        TestFrames.Tick(10);
+        AssertHostCardAtRest(card, content, visible: false);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SwitchedBackOnMidwayTheLifecycleCardsContentPlaysBackFromWhereItStands(bool reduced)
+    {
+        using var motion = reduced ? ReducedMotion.On() : null;
+        var (window, page, card, content) = HostCard();
+        page.GetControl<ToggleSwitch>("HostShown").IsChecked = false;
+        TestFrames.Tick(12);
+        var left = content[^2].Opacity;
+        Assert.InRange(left, .01, .99);
+
+        page.GetControl<ToggleSwitch>("HostShown").IsChecked = true;
+        TestFrames.Tick(2);
+        Assert.InRange(content[^2].Opacity, left, left + .4);
+        Assert.Equal(1, content[0].Opacity);
+        TestFrames.Tick(40);
+        AssertHostCardAtRest(card, content, visible: true);
+        SceneHarness.Close(window);
+    }
+
+    private static (Window Window, LifecyclePage Page, Border Card, Avalonia.Controls.Controls Content) HostCard()
+    {
+        var page = new LifecyclePage();
+        var window = SceneHarness.Show(page, 900, 900);
+        TestFrames.Tick(60);
+        var card = page.GetControl<Border>("HostCard");
+        return (window, page, card, ((Panel)card.Child!).Children);
+    }
+
+    private static int BackgroundAlpha(Border card) => ((ISolidColorBrush)card.Background!).Color.A;
+
+    private static void AssertHostCardAtRest(Border card, IEnumerable<Control> content, bool visible)
+    {
+        Assert.Equal(visible, card.IsVisible);
+        Assert.Equal(255, BackgroundAlpha(card));
+        Assert.All(content, element => Assert.Equal((1d, 0d), (element.Opacity, element.RenderTransform?.Value.M32 ?? 0)));
+    }
+
     [AvaloniaFact]
     public void AHoveredStatesCardLiftsAndReturns()
     {
@@ -377,6 +464,73 @@ public sealed class ReferencePagesTests
         TestFrames.Tick(30);
         Assert.Empty(Presto.GetAnimations(card));
         Assert.True(card.RenderTransform?.Value.IsIdentity ?? true, "the card kept its lift");
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void TheRenderThreadSwitchMovesTheStagesStatesToTheCompositorWhereTheyReturnToRest()
+    {
+        var page = new StatesPage();
+        var window = SceneHarness.Show(page, 1100, 1000);
+        var card = page.GetControl<Border>("InboxCard");
+        var chip = page.GetControl<Border>("StatusChip");
+        var panel = page.GetControl<Border>("MenuPanel");
+        page.GetControl<ToggleSwitch>("RenderThread").IsChecked = true;
+        SceneHarness.Flood(card, SceneHarness.Tint(0));
+        TestFrames.Tick();
+        var rest = SceneHarness.Extent(page, SceneHarness.Tint(0))!.Value;
+
+        window.MouseMove(SceneHarness.Center(card, window));
+        page.Status = "Done";
+        page.GetControl<ToggleButton>("MenuToggle").IsChecked = true;
+        TestFrames.Tick(10);
+        Assert.Empty(page.GetControl<Border>("Stage").GetLogicalDescendants().SelectMany(target => Presto.GetAnimations(target)));
+        TestFrames.Tick(60);
+        Assert.Equal(rest.Translate(new Vector(0, -4)), SceneHarness.Extent(page, SceneHarness.Tint(0)));
+        Assert.Null(card.RenderTransform);
+        Assert.Equal(Palette.Aqua.Color, Background(chip));
+        Assert.Equal(1, panel.Opacity);
+
+        window.MouseMove(new Avalonia.Point(1, 1));
+        page.Status = "Idle";
+        page.GetControl<ToggleButton>("MenuToggle").IsChecked = false;
+        TestFrames.Tick(70);
+        Assert.Equal(rest, SceneHarness.Extent(page, SceneHarness.Tint(0)));
+        Assert.Equal(Palette.AccentDeep.Color, Background(chip));
+        Assert.Equal(0, panel.Opacity);
+
+        page.GetControl<TextBox>("SearchBox").Focus();
+        TestFrames.Tick(30);
+        Assert.Equal(280, page.GetControl<TextBox>("SearchBox").Width);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void AReplayedEntranceOnTheRenderThreadJoinsTheHoverOnTheUIThreadAndEndsAtRest()
+    {
+        var page = new StatesPage();
+        var window = SceneHarness.Show(page, 1100, 1000);
+        var card = page.GetControl<Border>("DraftsCard");
+        page.GetControl<ToggleSwitch>("RenderThread").IsChecked = true;
+        SceneHarness.Flood(card, SceneHarness.Tint(0));
+        TestFrames.Tick(160);
+        var rest = SceneHarness.Extent(page, SceneHarness.Tint(0))!.Value;
+
+        SceneHarness.Click(window, Button(page, "Replay entrance"));
+        TestFrames.Tick(10);
+        Assert.Empty(Presto.GetAnimations(card));
+        Assert.InRange(SceneHarness.Extent(page, SceneHarness.Tint(0))!.Value.Width, rest.Width * .5, rest.Width * .8);
+
+        window.MouseMove(SceneHarness.Center(card, window));
+        TestFrames.Tick(5);
+        Assert.Contains(Presto.GetAnimations(card, "Scale"), animation => !animation.Completed);
+        Assert.Contains(Presto.GetAnimations(card, "Y"), animation => !animation.Completed);
+        TestFrames.Tick(160);
+        window.MouseMove(new Avalonia.Point(1, 1));
+        TestFrames.Tick(30);
+
+        Assert.Equal(rest, SceneHarness.Extent(page, SceneHarness.Tint(0)));
+        Assert.Empty(Presto.GetAnimations(card));
         SceneHarness.Close(window);
     }
 
@@ -475,10 +629,11 @@ public sealed class ReferencePagesTests
     {
         var page = new StatesPage();
         var code = page.GetControl<CodeTabs>("Code");
-        string[] snippets = [Snippets.StatesButton, Snippets.StatesTextBox, Snippets.StatesCheckBox, Snippets.StatesArrow, Snippets.StatesCard,
+        string[] snippets = [Snippets.StatesButton, Snippets.StatesTextBox, Snippets.StatesCheckBox, Snippets.StatesArrow, Snippets.StatesCard, Snippets.StatesEntrance,
             Snippets.StatesChip, Snippets.StatesUpload, Snippets.StatesMenu, Snippets.StatesMenuItem];
         Assert.All(snippets, snippet => Assert.Contains(snippet, code.Xaml));
         Assert.Contains(Snippets.StatesBuilders, code.CSharp);
+        Assert.Contains(Snippets.StatesThread, code.CSharp);
         Assert.Equal(Snippets.StatesComposed, page.GetControl<CodePanel>("ComposedCode").Code);
         Assert.Equal(Snippets.StatesLayering, page.GetControl<CodePanel>("LayeringCode").Code);
     }
@@ -754,6 +909,55 @@ public sealed class ReferencePagesTests
     }
 
     [AvaloniaFact]
+    public void ATouchDownASliderScrollsItsListAndOneAcrossDragsIt()
+    {
+        var page = new DraggablePage();
+        var window = SceneHarness.Show(page, 900, 900);
+        var list = page.GetControl<ScrollViewer>("TouchList");
+        var knob = (Border)((Border)page.GetControl<StackPanel>("Tracks").Children[0]).Child!;
+        list.BringIntoView();
+        TestFrames.Tick();
+
+        var touch = new Touch(window);
+        touch.Drag(TestFrames.Source, SceneHarness.Center(knob, window), new Vector(0, -60), steps: 20);
+        TestFrames.Tick(60);
+        Assert.True(list.Offset.Y > 0, "the list did not scroll");
+        Assert.Equal(0, SceneHarness.At(knob));
+
+        var scrolled = list.Offset;
+        touch.Drag(TestFrames.Source, SceneHarness.Center(knob, window), new Vector(120, 0), steps: 20);
+        TestFrames.Tick(60);
+        Assert.True(SceneHarness.At(knob) > 60, "the slider did not follow the finger");
+        Assert.Equal(scrolled, list.Offset);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void ATouchThatRestsOnTheTouchHoldCardLiftsItAndDragsIt()
+    {
+        var page = new DraggablePage();
+        var window = SceneHarness.Show(page, 900, 900);
+        var card = page.GetControl<Border>("HoldCard");
+        page.GetControl<ScrollViewer>("TouchList").BringIntoView();
+        TestFrames.Tick();
+
+        var touch = new Touch(window);
+        var grab = SceneHarness.Center(card, window);
+        touch.Press(1, grab);
+        TestFrames.Tick(40);
+        Assert.Equal(1.1, SceneHarness.At(card, "Scale"));
+
+        touch.Move(1, grab + new Vector(60, 20));
+        TestFrames.Tick();
+        Assert.Equal((60, 20), (SceneHarness.At(card), SceneHarness.At(card, "Y")));
+
+        touch.Up(1, grab + new Vector(60, 20));
+        TestFrames.Tick(20);
+        Assert.Equal(1, SceneHarness.At(card, "Scale"));
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
     public void FlingCoastsTheFollowerAndKeepsItOnTheStage()
     {
         var page = new AnimatablePage();
@@ -768,6 +972,27 @@ public sealed class ReferencePagesTests
 
         var edge = page.GetControl<Border>("FollowerStage").Bounds.Width / 2 - follower.Width / 2;
         Assert.InRange((double)PrestoAvalonia.Get(follower, "X")!, -edge - 1e-6, released - 10);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void RevertSnapsTheFollowerHomeAndTheNextSetMovesItAgain()
+    {
+        var page = new AnimatablePage();
+        var window = SceneHarness.Show(page, 900, 1400);
+        var follower = page.GetControl<Border>("Follower");
+        var set = Button(page, "Set(\"X\", -140, 1200, \"inOutQuad\")");
+        SceneHarness.Click(window, set);
+        TestFrames.Tick(20);
+        Assert.True(SceneHarness.At(follower) < -1);
+
+        SceneHarness.Click(window, Button(page, "Revert()"));
+        TestFrames.Tick();
+        Assert.Equal(0, SceneHarness.At(follower));
+
+        SceneHarness.Click(window, set);
+        TestFrames.Tick(90);
+        Assert.Equal(-140, SceneHarness.At(follower), 1);
         SceneHarness.Close(window);
     }
 

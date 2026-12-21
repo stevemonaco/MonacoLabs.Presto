@@ -8,23 +8,78 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ### Added
 
+- `AnimatedText` (`MonacoLabs.Presto.Controls`), a text control for character effects on long text. It draws as a `TextBlock` does, but each glyph is a composition visual, so animating 1,800 characters takes the UI thread about a tenth of the time it does on split text. `AddEffect` runs effects over its glyphs again when the text or its width changes, and `GlyphAt` finds the glyph under a point.
+- `GlyphPiece` (`MonacoLabs.Presto.Text`), a glyph, word or line of an `AnimatedText`, which animates by name through `X`, `Y`, the scales, rotations and skews, `Opacity` and `Foreground`, on the UI or the render thread. `TextSplitter.StaggerByLine` and `LineHeightOf` take it.
+- The text reveals work on an `AnimatedText`: `TextReveal.Pieces` and `Mask`, and recipes such as `{presto:CharCascade}`, play on its own lines, words or glyphs without a split, and follow `PrestoAvalonia.Thread`.
+- `Parallax`, layered pictures with depth: a host's `Parallax.Scene` (a `ParallaxScene`, `{presto:ParallaxScene Pointer=24, Scroll=70, Drift=5}` in XAML) says how far the pointer, the scroll, an idle drift and the app's own `ShiftX` and `ShiftY` move the camera, and each control below it sets its `Parallax.Depth`. `Parallax.Cover` enlarges a layer just enough that its edges never show. Under reduced motion every layer stays at its layout position. `Scroll.Speed` remains for a single element.
+- `PrestoAvalonia.ParallaxValue`, the camera of a `Parallax` scene as a `MotionValue`, for shadows and highlights that move with it.
+- `Recipes.DepthIn` and `DepthOut`, with `{presto:Depth}`, which bring the layers of a scene in and out by their depth, and `Recipes.KenBurns`, a slow pan and zoom for a still image.
 - `Shine` (`MonacoLabs.Presto.Controls`), a band of light over other content: a white glint by default, a foil or metal ink with other `Stops`. `Position` moves it, `TiltOf` has a tilted control move it, and `RestOpacity` says how much shows while that control is flat.
 - `PrestoAvalonia.TiltValue`, how far `Tilt` leans a control as a `MotionValue`, and `Tilt.Over`, another element to follow the pointer over.
 - `DigitRoll`, a rolling number for content that draws its own text, played by a new `Recipes.RollDigits` overload.
-- `PrestoAvalonia.Thread`, an inherited attached property that has the `Animate` triggers and `Presence` arrivals under an element play on the render thread (`PreferCompositor` or `Compositor`). The default stays the UI thread.
+- `PrestoAvalonia.Thread`, an inherited attached property that has the `Animate` triggers, `Presence` arrivals and exits (held hides too), `PrestoAvalonia.AnimateExit` and `Motion` states under an element play on the render thread (`PreferCompositor` or `Compositor`). Elements arriving or leaving together with one builder share its compiled tracks. An element's states share one thread: the render thread only if it can carry all of them. Under `PreferCompositor` an element's arrivals, held exits, triggers and states play on one thread while they combine, moving to the UI thread mid-flight without a jump when one of them needs it; states and loops return afterwards. The default stays the UI thread, where split text and `Popover` always play.
+- `Connected.Role` (`ConnectedRole`: `Both`, `Source` or `Destination`), which makes a key fly one way, as from a splash into the app, so a rebuilt destination shows at rest.
+- `Connected.MotionOut`, the flight out of a leaving element when the arriving one sets no `Motion`.
+- `Connected.AnchorAround`, which has everything in a container enter alongside a keyed flight, except the elements that are flying.
 - `PrestoAvalonia.WarmUpCompositor`, which pays the first compositor animation's one-off cost up front, such as behind a splash.
+- `Presence.ExitOnHide`, which plays the exits inside an element before it hides, and `Presence.HideOrder`, which times the element's own exit against them. They work on an element hidden through `IsVisible` and on the content of flyouts, context menus, `Popup`s, `Modal` and `Sheet`.
+- `Presence.EnterOnShow` on the content of a flyout, context menu or `Popup` replays the entrances inside it on every open.
+- `StaggerFrom.Target(element)` and `StaggerFrom.Point(x, y)`, which stagger outward from an element, animated or not, or from a point. `PrestoAvalonia.Stagger` measures controls for them.
+- `StaggerFrom.Parse`, and `StaggerFrom`, `Grid` and `AutoGrid` beside `Stagger` on every recipe extension, as in `{presto:Scale Stagger=25, StaggerFrom=Last, Grid='7,5'}`.
+- `Presence` arrivals can stagger from the center or the end of their batch, over a grid or a range, or from an element or a point, on an initial load too.
 - `Recipes.MorphIcon` and `{presto:MorphIcon}`, which morph a `Path`'s icon into another and, with a hold, back, and the filled marks `Draws.FilledCheck` and `Draws.FilledCross`.
+- `hold` on `Recipes.WriteIn`, `MorphGlyphs` and `Shatter`, which keeps the pieces when the effect completes so its timeline can be sought, reversed and joined to another with `Timeline.Sync`, until it is reverted. `WriteIn` also takes a `step`, the stagger between letters, where 0 traces them all at once. Code compiled against an earlier version has to be rebuilt.
+- `timeline.AddEffect(() => Recipes.Assemble(title), position)`, which plays a particle effect as part of a timeline: started, paused, resumed, completed and undone with it. An optional `duration` reserves room for what follows.
+- `ParticleEffect.Complete()`, which ends an effect at its end state: `Recipes.Assemble` leaves its block shown and `Disintegrate` hidden.
+- A `duration` on `Recipes.Shatter`, `Disintegrate` and `Assemble`, so a timeline knows their length up front. `Shatter`'s goes before `hold` and defaults to `Tokens.Medium`. `Disintegrate`'s plays the same dispersal faster or slower, so its particles travel as far at any length. `Assemble`'s scales the spring to arrive 300 ms before the end, snaps any particle still moving onto its point there and closes with the 300 ms fade; a `duration` of 300 ms or less throws `ArgumentOutOfRangeException`. Without one, `Assemble` settles as before.
+- A `distance` on `Recipes.Burst`, how far its sparks travel beyond the anchor's edge (default 58 DIPs), and `Distance` on `{presto:Burst}`.
+- `DraggableParams.TouchHold`, how long a touch or pen has to rest on a draggable before it lifts. A touch that moves first scrolls the list around it, which is how a card dragged on both axes can sit in a scroller.
+- `CanDismiss`, `Dismissing` and `Refusal` on `Modal` and `Sheet`, so an overlay can refuse to be closed by Escape, back, a tap on the scrim or a drag. `CanDismiss` is bindable, `Dismissing` is cancelable and carries a `DismissReason`, and `Refusal` is the animation the content plays when refused, as in `Refusal="{presto:Shake}"`. `IsOpen = false` and `Close()` always close.
 
 ### Changed
 
+- The accessors of `TextReveal.Pieces` and `TextReveal.Mask` take a `Control` instead of a `TextBlock`, for `AnimatedText`. Callers recompile unchanged.
+- `PrestoAvalonia.AnimateExit` returns a `ThreadedAnimation?` instead of an `Animation?`, since the exit can play on either thread. Code that only keeps, cancels or awaits it recompiles unchanged; reach the other members through its `UIThread`.
+- A `Presence` arrival whose stagger depends on the whole batch (an origin other than the first element or an index, a range, `Grid`, `AutoGrid`, `Reversed` or `Ease`) plays with the batch's true total and laid-out positions, where each element counted only the arrivals so far. A plain `Presto.Stagger(30)` plays as before.
 - The Avalonia packages build against Avalonia 12.2.2 and depend on Avalonia >= 12.2.2.
+- A layout transition's timer carries the diagnostics origin it was started under, so DevTools shows a `Connected` flight as `Connected`.
+- `Motion` states that loop forever pause while their element is hidden and resume where they stood when it shows.
 - `Scroll.Smooth` eases mouse-wheel notches on macOS, Linux, Android and Firefox too, not only on Windows. Chromium browsers and Safari report a wheel as they do a touchpad, so there it keeps its native steps.
+- A touch or pen press on a `Draggable` inside a `ScrollViewer` that scrolls the other way waits for a direction instead of grabbing: across the drag it scrolls the list, along it the drag starts after 10 DIPs, from where the finger is then. `OnGrab` is raised only once the drag wins, and a tap raises nothing. `Pager` does the same. A mouse, and a touch nothing else could want, still grab on the press.
+- Tab and Shift+Tab stay inside an open `Modal`, where they went on to the page behind its scrim.
+- A `Modal` closes the flyouts, menus and other light-dismiss popups open on its window as it opens, where they stayed open above it. A popup without light dismiss stays.
+- `Recipes.Disintegrate`, `Assemble`, `Burst` and `Prebuilt.Particles.Burst` take their new optional parameter, so code compiled against an earlier version has to be rebuilt. Source that calls them recompiles unchanged.
+- `Recipes.Burst` starts its sparks on the anchor's edge, aimed outward, where they started at its center, so they leave an anchor of any size. A small anchor's sparks reach farther by its radius.
+- `Recipes.Scatter` and `Gather` fade `Opacity` over their whole flight with `Tokens.Ease`, while the motion keeps `Tokens.EmphasizedEase` or the given ease. Under the default overshooting ease the elements were gone about a third of the way through, so `Shatter`'s shards now stay visible until they land.
 
 ### Fixed
 
+- A compositor animation that alternates an even number of times, as with `Loop = 1, Alternate = true`, rests on the value it started from, where it jumped to the far end as it finished.
+- A compositor animation of one property draws any ease as the UI thread does: `Eases.Wiggle` stood still, an ease that starts or ends elsewhere than at 0 and 1 was drawn wrong, and a `PlaybackEase` set in `Presto.Defaults` was ignored.
+- An animation of 1,000 targets or more, or one with `Composition.Overlap`, that gives a property several keyframes keeps each target on its first value until its stagger delay is over, where it was drawn at the last keyframe's from value.
+- A `Swipe` row with `Dismiss` that is recycled or detached while it slides out runs its command once, after the layout pass and for the item that was swiped, where the command ran inside the list's own layout. A command that recycles the row no longer hides the item it shows next.
+- A tap that closes an open `Swipe` row no longer clicks a button inside it too.
+- An open `Swipe` row scrolled out of sight snaps closed, where a row with focus stayed open and kept taking Escape, and the actions of a recycled row hide at once.
+- `Draggable` raises neither `OnDrop` nor `OnDropMiss` when `Stop`, `Reset` or `Revert` is called during the release, or when its target leaves the visual tree, as the row of an archived item does.
+- Canceling or pausing `Recipes.Assemble`, or starting it again, while its block fades in stops or holds that fade, where it went on.
+- A `ScrollViewer` no longer takes a touch away from a `Draggable` that has grabbed it, which threw the target after 5 DIPs.
 - `Tilt` no longer flickers with the pointer near an edge, where the tilt turned the control out from under it.
 - A compositor fade started as its control attaches, or as it comes out of an opacity hold, is no longer dropped when the control has an opacity of its own.
+- A `PrestoPageTransition` on the render thread finishes when another compositor animation takes over its hosts, where its task never completed.
+- Reverting a compositor animation no longer stops another one that has taken over some of its properties.
+- Under a staggered delay on several compositor targets, a property with a delay of its own keeps its own timing on every target, where each target repeated the first one's.
+- A held `Presence` hide shown again during its exit's delay shows at once, and one on split text ends when its scope is reverted, where the element stayed held visible.
+- The pieces of `Recipes.MorphGlyphs` follow the opacity of their block, where they showed at full opacity over a faded one.
 - `Animate.OnTapped`, `OnChanged` and `OnCue` return the element to its base values under `PrestoDefaults.ReduceAll`, where they left it at the animation's end.
+- The particles of `Recipes.Disintegrate` and `Assemble` lie on the letters of a block scaled by a `Viewbox` or a transform, where they formed the word at its unscaled size.
+- The pieces of `Recipes.MorphGlyphs` are no longer cut off at an edge when a nested `VisualLayerManager` does not sit at its parent's origin.
+- The `Sine` and `Back` eases are exact at both ends, where a tween could rest a rounding error off its value and keep an effect such as `Distort.Turbulence` on.
+- Entering a `Motion` state that animates a brush while an image, visual or drawing brush is drawn shows the state's brush at once, on either thread, while its other properties tween, where the hover threw from the input handler.
+- On the UI thread, a `Presence` exit played back over a finished arrival rests where the arrival ended, for every property the arrival animated, where it rested at the element's base values, or at identity for a transform. The render thread already did so.
+- Reverting a `Draggable` that was never dragged, or resetting one whose axes already read 0, writes nothing, so beside an `AnimateLayout` move it no longer logs the warning about mixing threads on one element. Reverting a scope no longer reverts an `Animatable`'s animations a second time.
+- A `PullToRefresh` detached mid-refresh stops its spin and stops following `ReducedMotion`, where the engine kept it alive. Attached again while the refresh runs, it follows the current flag.
+- A compositor animation, `TextSplitter`, `Draggable` or `Transformable` used again after its scope dropped it (driving its visual again, `Refresh`, `Enable`) is reverted with that scope again, as a timer already was, unless the scope was reverted or refreshed in between.
+- `Recipes.MorphGlyphs` turns off its block's `ClipToBounds` while it morphs, so a wide character morphing into a narrow one in a block that sizes to its text is no longer cut off at the right. Whatever clips the block still clips the pieces.
 
 ## [0.4.0-preview.1] - 2026-12-18
 

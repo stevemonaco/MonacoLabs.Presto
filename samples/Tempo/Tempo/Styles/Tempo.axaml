@@ -746,6 +746,7 @@
     </Style>
     <Style Selector="StackPanel.settings > :is(Control)">
         <Setter Property="presto:Presence.Arrive" Value="{x:Static m:TempoMotion.SettingsRowArrive}" />
+        <Setter Property="presto:Presence.Exit" Value="{x:Static m:TempoMotion.SettingsRowLeave}" />
     </Style>
     <Style Selector="StackPanel.settings TextBlock.caption">
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -912,11 +913,6 @@
                 <presto:MotionState When="LongBreak" Motion="{x:Static m:TempoMotion.LongBreakFill}" />
             </presto:MotionStates>
         </Setter>
-    </Style>
-    <!-- Whatever does not fly enters with the intro's ring flight: an ancestor's fade would fade the flight too. -->
-    <Style Selector=":is(Control).handoff">
-        <Setter Property="presto:Connected.Anchor" Value="ring" />
-        <Setter Property="presto:Connected.Motion" Value="{x:Static m:TempoMotion.HandoffFade}" />
     </Style>
     <Style Selector=":is(Control).break-dim">
         <Setter Property="presto:Motion.States">

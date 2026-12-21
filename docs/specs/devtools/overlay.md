@@ -64,7 +64,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **DEVTOOLS-OVERLAY-008** — `UsePrestoDevTools` shall, after setup, call `Attach` with the given gesture on every `TopLevel` as it loads.
   - Tests: untested
 - **DEVTOOLS-OVERLAY-009** — The gesture shall work when pressed by hand on the Desktop head.
-  - Tests: manual — press Ctrl+Shift+F12 in `samples/PrestoGallery/PrestoGallery.Desktop`; DevTools input cannot send modifier chords (Phase 48 open check).
+  - Tests: manual — press Ctrl+Shift+F12 in `samples/PrestoGallery/PrestoGallery.Desktop`; DevTools input cannot send modifier chords.
 - **DEVTOOLS-OVERLAY-060** — When a `TopLevel` closes or detaches, or the overlay is detached from the visual tree while open, `PrestoDevTools` shall close DevTools for that `TopLevel`, restoring its root speeds and—when it was the last open overlay—disabling diagnostics, thawing the engine, resetting `TimeDilation` to 1, and restoring `PrestoDiagnostics.CaptureCreationTrace`; the overlay shall detach once and leave its layer on the dispatcher's next turn.
   - Tests: `DevToolsShellTests.ClosingWindowWhileDevToolsIsOpenRestoresDiagnosticsAndEngineState`, `DevToolsShellTests.ClosingTheWindowDetachesTheOverlayOnceAndThenRemovesItFromItsLayer`
 
@@ -97,6 +97,8 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
   - Tests: `DevToolsShellTests.EachNewEngineFrameIsSampledIntoTheCountersAndTheSparkline`
 - **DEVTOOLS-OVERLAY-020** (inherited) — While the engine is hidden and `PauseOnHidden` is on, the bar shall show "hidden · paused".
   - Tests: `DevToolsShellTests.TheBarShowsHiddenPausedOnlyWhileHiddenWithPauseOnHidden`
+- **DEVTOOLS-OVERLAY-064** — When the overlay is narrower than 600 DIP, the bar shall put its statistics on a second line, hide the sparkline and abbreviate the counters, so all of it stays visible, and the inspector shall be at most half the layer wide.
+  - Tests: `DevToolsShellTests.ANarrowOverlayKeepsTheWholeBarInsideTheLayer`
 
 ### Tickable list
 
@@ -150,8 +152,8 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 
 ### Scrubbing
 
-- **DEVTOOLS-OVERLAY-040** — Pressing the track shall pause the root and seek it to the time under the pointer, dragging shall keep seeking that scrubbed root, mapping the pointer through that root's own time window, and releasing shall resume the originally scrubbed root only if it was playing when the scrub began, even if the selection changed or cleared mid-scrub.
-  - Tests: `DevToolsInspectorTests.ScrubbingAPlayingRootSeeksItAndResumesOnRelease`, `DevToolsInspectorTests.ScrubbingAPausedRootLeavesItPaused`, `DevToolsInspectorTests.ScrubbingAcrossSelectionChangeResumesOriginalRoot`, `DevToolsInspectorTests.DraggingTheTrackAcrossASelectionChangeKeepsTheScrubbedRootsTimeWindow`
+- **DEVTOOLS-OVERLAY-040** — Pressing the track shall pause the root and seek it to the time under the pointer, dragging shall keep seeking that scrubbed root, mapping the pointer through the window the scrub began in, and releasing shall resume the originally scrubbed root only if it was playing when the scrub began, even if the selection changed or cleared mid-scrub; past the end of an infinitely looping root's iteration, the root shall rest on that iteration's last frame.
+  - Tests: `DevToolsInspectorTests.ScrubbingAPlayingRootSeeksItAndResumesOnRelease`, `DevToolsInspectorTests.ScrubbingAPausedRootLeavesItPaused`, `DevToolsInspectorTests.ScrubbingAcrossSelectionChangeResumesOriginalRoot`, `DevToolsInspectorTests.DraggingTheTrackAcrossASelectionChangeKeepsTheScrubbedRootsTimeWindow`, `DevToolsInspectorTests.ScrubbingPastTheEndOfAnEndlessLoopRestsOnItsIterationsLastFrame`
 - **DEVTOOLS-OVERLAY-062** — When the scrub track has non-positive width, scrubbing shall seek to the track window's start rather than `NaN`, and rendering a zero-width track or a zero-cycle root shall complete without dividing by zero or looping indefinitely.
   - Tests: `DevToolsInspectorTests.ZeroWidthScrubTrackDoesNotSeekNaN`
 - **DEVTOOLS-OVERLAY-041** — Scrubbing shall seek only the root, never a timeline child on its own.
@@ -159,7 +161,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **DEVTOOLS-OVERLAY-042** — The track shall span the root's delay through its duration, or only the current iteration for an infinitely looping root, and draw the delay, each iteration and loop delay, a timeline's child spans as a Gantt and its labels, the selection's span and the playhead.
   - Tests: `DevToolsInspectorTests.TheTrackSpansTheDelayThroughTheDuration`, `DevToolsInspectorTests.TheTrackOfAnEndlessLoopSpansOnlyTheCurrentIteration`, `DevToolsInspectorTests.TheTrackDrawsTheDelayIterationsGanttSelectionAndPlayhead`
 - **DEVTOOLS-OVERLAY-043** — Drag-scrubbing the track and hover outlines shall work by hand on the Desktop head.
-  - Tests: manual — drag the scrub track and hover list rows in `samples/PrestoGallery/PrestoGallery.Desktop`; DevTools input cannot send drags or hover (Phase 48 open check).
+  - Tests: manual — drag the scrub track and hover list rows in `samples/PrestoGallery/PrestoGallery.Desktop`; DevTools input cannot send drags or hover.
 
 ### Reviving ended roots
 
@@ -199,7 +201,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **DEVTOOLS-OVERLAY-055** (inherited) — The springs panel shall drop rows that are no longer active and hide while it has none.
   - Tests: `DevToolsHighlightTests.TheSpringsPanelDropsSettledRowsAndHidesWhenEmpty`
 - **DEVTOOLS-OVERLAY-056** — Freeze and dilation shall hold during a Draggable or Transformable drag by hand.
-  - Tests: manual — freeze and dilate during a drag in `samples/PrestoGallery/PrestoGallery.Desktop`; headless only so far (Phase 48 open check).
+  - Tests: manual — freeze and dilate during a drag in `samples/PrestoGallery/PrestoGallery.Desktop`; the tests drive it headlessly only.
 
 ## Invariants
 
@@ -248,6 +250,8 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **The tween table snapshots only the rows in view.** Reason: `GetFrom`, `GetCurrent` and `GetTo` allocate and a timeline can have hundreds of tweens; the list snapshots only the tween rows of expanded timers, and the table, which has no expansion, limits itself to what can be seen.
 - **The overlay compares what it polls instead of stopping the poll.** Each part keeps the values it last showed (a tween row a hash of its from, current and to numbers, a timer row its iteration and count, the header its time and duration, a spring its value and target, the scrub track a hash of everything it draws, the highlighter its outline rectangles) and formats or repaints only when they differ. Reason: the overlay polls every frame by design (DEVTOOLS-OVERLAY-013), which is what keeps it responsive while the engine is frozen, so the saving has to come from the refresh doing nothing when nothing moved; the outlines are compared as rectangles, not by engine time, because layout can move a target while the engine is frozen. A tween's values are keyed on a hash of its numbers, computed by the bridge's `TweenStamp` without allocating, because the public snapshots allocate. Rejected: refreshing only on new engine frames, which misses seeks, scrubs and layout while frozen; keying a tween on its parent's iteration time, which `Animatable.Set` resets to 0 on every retarget, so a second `Set` with time standing still, or one per pointer move during a drag, left the old target showing.
 - **The tickable list's cells are compiled bindings, not reflection bindings.** Each cell binds a `TickableRow` property through `CompiledBinding.Create`, and the creation frame is read through `DiagnosticMethodInfo`. Reason: the package is trimmable and AOT-compatible, and a reflection `Binding` by name loses its property under trimming. Rejected: writing the cells from `TickableRow.PropertyChanged`, which needs a handler per cell.
+- **A scrub keeps the window it began in.** The window is frozen on press, and past the end of an infinitely looping root's iteration the time is capped just below the iteration's end (`Math.BitDecrement`), so the root rests on its last frame. Reason: the track follows an infinite root's current iteration, whose end is the next one's start, so a scrub past the end wrapped into the next iteration at 0 and the window moved on with every drag.
+- **A narrow bar flows onto more lines.** The transport bar lays its controls out in lines, wrapping where the width runs out, and under 600 DIP starts the statistics on a line of their own, without the sparkline and with abbreviated counters; the inspector takes at most half the layer there instead of 560 DIP. Reason: on a phone the one-line bar ran past the window and the inspector left no room for the list.
 - **Each engine owns its time base, and dilation is separate from `Speed`.** See CORE-ENGINE.
 - **Animations pause when their controls leave the tree.** See BRIDGE-HELPERS.
 
@@ -260,5 +264,4 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 
 ## Open items
 
-- Manual: the Ctrl+Shift+F12 gesture, hover outlines, drag-scrubbing the track, and freeze/dilation during a Draggable or Transformable drag have not been driven by hand on Desktop (Phase 48).
 - Untested: `UsePrestoDevTools` (DEVTOOLS-OVERLAY-008), whose `TopLevel` loaded class handler cannot be removed, so an in-suite test would attach every later window of the run.

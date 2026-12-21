@@ -26,6 +26,9 @@ internal sealed record GestureGate(Orientation? Axis, (double Slop, double Domin
     /// <summary>A gesture along a scroller's axis, which must claim a touch before the scroller's 5 DIPs.</summary>
     public static GestureGate SameAxis(Orientation axis) => new(axis, (DefaultDragThreshold, 1));
 
+    /// <summary>Claims only by its hold, and drops out once the touch moves past the slop.</summary>
+    public static GestureGate HoldOnly(double hold) => new(null, (TouchSlop, 1)) { Accepts = static _ => false, Hold = hold };
+
     /// <summary>Whether <paramref name="travel"/> since the press claims (true) or rejects (false); null while within the slop.</summary>
     public bool? Judge(Vector travel, bool touch)
     {

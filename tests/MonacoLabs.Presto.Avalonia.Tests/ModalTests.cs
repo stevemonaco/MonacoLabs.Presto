@@ -1,11 +1,13 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Data;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Controls;
@@ -37,23 +39,6 @@ public sealed class ModalTests : CompositorTestBase
         Frames.Advance(3000, 20);
         Assert.Equal(1, Scrim(modal).Opacity, 3);
         Assert.True(modal.Backdrop!.Effect is BlurEffect { Radius: > 5 }, $"the backdrop showed {modal.Backdrop.Effect}");
-    }
-
-    [AvaloniaTheory]
-    [InlineData("escape")]
-    [InlineData("back")]
-    public void EscapeOrBackClosesIt(string how)
-    {
-        var (window, modal, _) = Opened();
-
-        window.RaiseEvent(how == "escape"
-            ? new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = window }
-            : new RoutedEventArgs(TopLevel.BackRequestedEvent));
-        Frames.Advance(3000, 20);
-
-        Assert.False(modal.IsOpen);
-        Assert.False(modal.Content!.IsEffectivelyVisible);
-        Assert.Null(modal.Backdrop!.Effect);
     }
 
     [AvaloniaFact]
@@ -382,6 +367,553 @@ public sealed class ModalTests : CompositorTestBase
         Assert.True(source.IsChecked);
     }
 
+    [AvaloniaTheory]
+    [InlineData(MotionOrder.AfterChildren)]
+    [InlineData(MotionOrder.Together)]
+    [InlineData(MotionOrder.BeforeChildren)]
+    public void TheContentLeavesInItsHideOrderWithThePanelWhileTheScrimFadesAtOnce(MotionOrder order)
+    {
+        var (root, rows) = LeavingRows(order: order == MotionOrder.AfterChildren ? null : order);
+        var (window, modal, _) = Opened(root);
+
+        modal.Close();
+        Run(6);
+
+        Assert.InRange(Scrim(modal).Opacity, .05, .95);
+        Assert.Same(modal.Backdrop, window.InputHitTest(new Point(100, 10)));
+        Assert.Equal(order != MotionOrder.AfterChildren, Panel(modal).Clip is not null);
+        Assert.Equal(1, rows[0].Opacity);
+        if (order == MotionOrder.BeforeChildren) Assert.Equal(1, rows[1].Opacity);
+        else Assert.InRange(rows[1].Opacity, .2, .8);
+
+        if (order == MotionOrder.AfterChildren)
+        {
+            Run(10);
+            Assert.Null(Panel(modal).Clip);
+            Assert.InRange(rows[0].Opacity, .2, .9);
+            Run(10);
+            Assert.True(Radius(modal) > 0);
+            Assert.Equal([0d, 0d], rows.Select(row => row.Opacity));
+        }
+        RunUntil(() => !Panel(modal).IsVisible);
+        AssertAtRest(rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(10)]
+    [InlineData(26)]
+    public void ReopenedWhileItsContentLeavesEverythingPlaysBack(int frames)
+    {
+        var (root, rows) = LeavingRows();
+        var entered = 0;
+        foreach (var row in rows) Presence.SetEnter(row, Presto.Build().X(from: 0).Duration(16).OnBegin(_ => entered++));
+        var (_, modal, opener) = Opened(root);
+        Run(3);
+        Assert.Equal(2, entered);
+        modal.Close();
+        Run(frames);
+        var left = rows[1].Opacity;
+        Assert.InRange(left, 0, .6);
+
+        modal.Open(opener);
+        Run(5);
+
+        Assert.InRange(rows[1].Opacity, left + .1, left + .7);
+        Frames.Advance(3000, 20);
+        Assert.True(Panel(modal).IsEffectivelyVisible);
+        Assert.Null(Panel(modal).Clip);
+        Assert.Equal(1, Scrim(modal).Opacity, 3);
+        Assert.Equal(2, entered);
+        AssertAtRest(rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(DismissReason.Escape)]
+    [InlineData(DismissReason.Back)]
+    public void EscapeOrBackWhileTheContentLeavesPassesAndLeavesTheCloseAlone(DismissReason reason)
+    {
+        var (root, rows) = LeavingRows();
+        var (window, modal, _) = Opened(root);
+        var closed = 0;
+        modal.Closed += (_, _) => closed++;
+        Ask(window, reason);
+        Run(6);
+        var leaving = rows[1].Opacity;
+
+        Assert.False(Ask(window, reason));
+        Run(2);
+
+        Assert.True(Panel(modal).IsVisible);
+        Assert.InRange(rows[1].Opacity, leaving - .3, leaving - .1);
+        RunUntil(() => !Panel(modal).IsVisible);
+        Assert.Equal(1, closed);
+        AssertAtRest(rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("reduced")]
+    [InlineData("reduce all")]
+    [InlineData("off")]
+    public void ReducedOrWithoutExitOnHideNoContentExitPlays(string why)
+    {
+        var (root, rows) = LeavingRows(exitOnHide: why != "off");
+        var (_, modal, _) = Opened(root);
+        Presto.Defaults.ReducedMotion = why == "reduced";
+        Presto.Defaults.ReduceAll = why == "reduce all";
+
+        modal.Close();
+
+        Assert.Equal(why == "off", Panel(modal).IsVisible);
+        Run(6);
+        Assert.Equal([1d, 1d], rows.Select(row => row.Opacity));
+        Assert.All(rows, row => Assert.Empty(Presto.GetAnimations(row)));
+    }
+
+    [AvaloniaFact]
+    public void DetachedWhileItsContentLeavesItIsClosedAndAtRest()
+    {
+        var (root, rows) = LeavingRows();
+        var (window, modal, _) = Opened(root);
+        var host = (Panel)window.Content!;
+        modal.Close();
+        Run(6);
+        Assert.InRange(rows[1].Opacity, .2, .8);
+
+        host.Children.Remove(modal);
+        Assert.Empty(Ghosts(window));
+        host.Children.Add(modal);
+        Run(60);
+
+        Assert.False(Panel(modal).IsVisible);
+        AssertAtRest(rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(DismissReason.Escape)]
+    [InlineData(DismissReason.Back)]
+    [InlineData(DismissReason.Scrim)]
+    public void AnAllowedRequestRaisesDismissingWithItsReasonThenCloses(DismissReason reason)
+    {
+        var (window, modal, _) = Opened();
+        var heard = new List<string>();
+        modal.Dismissing += (_, e) => heard.Add($"{e.Reason} {modal.IsOpen}");
+        modal.Closed += (_, _) => heard.Add("closed");
+
+        Assert.True(Ask(window, reason));
+
+        Assert.False(modal.IsOpen);
+        Assert.Equal([$"{reason} True", "closed"], heard);
+        Frames.Advance(3000, 20);
+        Assert.False(modal.Content!.IsEffectivelyVisible);
+        Assert.Null(modal.Backdrop!.Effect);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(DismissReason.Escape, true)]
+    [InlineData(DismissReason.Escape, false)]
+    [InlineData(DismissReason.Back, true)]
+    [InlineData(DismissReason.Back, false)]
+    [InlineData(DismissReason.Scrim, true)]
+    [InlineData(DismissReason.Scrim, false)]
+    public void ARefusedRequestLeavesItOpenWithTheInputHandled(DismissReason reason, bool canDismiss)
+    {
+        var (window, modal, _) = Opened();
+        modal.CanDismiss = canDismiss;
+        var raised = 0;
+        modal.Dismissing += (_, e) =>
+        {
+            raised++;
+            e.Cancel = true;
+        };
+
+        Assert.True(Ask(window, reason));
+        Run(1);
+
+        Assert.True(modal.IsOpen);
+        Assert.Equal(canDismiss ? 1 : 0, raised);
+        Assert.Empty(PlayingOn(modal.Content!));
+    }
+
+    [AvaloniaFact]
+    public void AScrimPressHeldWhileItClosesAsksNothing()
+    {
+        var (window, modal, _) = Opened();
+        var raised = 0;
+        modal.Dismissing += (_, _) => raised++;
+
+        window.MouseDown(new Point(190, 190), MouseButton.Left);
+        modal.Close();
+        window.MouseUp(new Point(190, 190), MouseButton.Left);
+
+        Assert.Equal(0, raised);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ClosingInCodeIgnoresTheRefusal(bool throughClose)
+    {
+        var (_, modal, _) = Opened();
+        modal.CanDismiss = false;
+        var raised = 0;
+        modal.Dismissing += (_, _) => raised++;
+
+        if (throughClose) modal.Close();
+        else modal.IsOpen = false;
+
+        Assert.False(modal.IsOpen);
+        Assert.Equal(0, raised);
+    }
+
+    [AvaloniaFact]
+    public void ADismissingHandlerThatClosesItClosesItOnceWithNoRefusal()
+    {
+        var (window, modal, _) = Opened();
+        modal.Refusal = Recipes.Shake();
+        var closed = 0;
+        modal.Closed += (_, _) => closed++;
+        modal.Dismissing += (_, e) =>
+        {
+            modal.Close();
+            e.Cancel = true;
+        };
+
+        Ask(window, DismissReason.Escape);
+        Run(1);
+
+        Assert.False(modal.IsOpen);
+        Assert.Equal(1, closed);
+        Assert.Empty(PlayingOn(modal.Content!));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RefusalPlaysOnTheContentRestartsOnTheNextRefusalAndReverts(bool reduced)
+    {
+        var (window, modal, _) = Opened();
+        var content = modal.Content!;
+        var completed = 0;
+        modal.CanDismiss = false;
+        modal.Refusal = Presto.Build().X(100).Duration(160).Ease("linear").OnComplete(_ => completed++)
+            .WhenReduced(b => b.Opacity(0).Duration(160).Ease("linear").OnComplete(_ => completed++));
+        Presto.Defaults.ReducedMotion = reduced;
+        double Progress() => reduced ? 1 - content.Opacity : X(content) / 100;
+
+        Ask(window, DismissReason.Escape);
+        Run(6);
+        Assert.InRange(Progress(), .4, .8);
+        Assert.Equal(reduced, X(content) == 0);
+
+        Ask(window, DismissReason.Escape);
+        Run(2);
+        Assert.InRange(Progress(), .05, .3);
+
+        Run(12);
+        Assert.Equal(1, completed);
+        AssertNothingLeft(content);
+        Assert.Equal(1, content.Opacity);
+        Assert.True(modal.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public void UnderReduceAllRefusalLeavesTheContentAtRest()
+    {
+        var (window, modal, _) = Opened();
+        modal.CanDismiss = false;
+        var completed = 0;
+        modal.Refusal = Presto.Build().X(100).OnComplete(_ => completed++);
+        Presto.Defaults.ReduceAll = true;
+
+        Ask(window, DismissReason.Escape);
+
+        Assert.Equal(1, completed);
+        AssertNothingLeft(modal.Content!);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("close")]
+    [InlineData("detach")]
+    [InlineData("replace")]
+    public void RefusalEndsAtRestWhenTheModalClosesOrTheContentLeavesWhileItPlays(string how)
+    {
+        var (window, modal, _) = Opened();
+        var content = modal.Content!;
+        modal.CanDismiss = false;
+        modal.Refusal = Presto.Build().X(100).Duration(160).Ease("linear");
+        Ask(window, DismissReason.Escape);
+        Run(4);
+        Assert.InRange(X(content), 10, 60);
+
+        if (how == "close") modal.Close();
+        else if (how == "detach") ((Panel)window.Content!).Children.Remove(modal);
+        else modal.Content = new Border();
+
+        Assert.Empty(PlayingOn(content));
+        Assert.Equal(0, X(content));
+    }
+
+    [AvaloniaFact]
+    public void ARefusingUpperOverlayLeavesTheLowerOneOpenAndUnasked()
+    {
+        var lower = new Modal { Content = new Border() };
+        var upper = new Modal { Content = new Border(), CanDismiss = false };
+        var window = new Window { Content = new Panel { Children = { lower, upper } }, Width = 200, Height = 200 };
+        window.Show();
+        var asked = 0;
+        lower.Dismissing += (_, _) => asked++;
+        lower.IsOpen = true;
+        upper.IsOpen = true;
+
+        Assert.True(Ask(window, DismissReason.Escape));
+        Assert.True(Ask(window, DismissReason.Back));
+
+        Assert.True(upper.IsOpen);
+        Assert.True(lower.IsOpen);
+        Assert.Equal(0, asked);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(RawInputModifiers.None)]
+    [InlineData(RawInputModifiers.Shift)]
+    public void TabCyclesWithinTheContentAndFocusStillReturnsToTheOpener(RawInputModifiers modifiers)
+    {
+        var (first, last) = (new Button { Width = 40, Height = 20 }, new Button { Width = 40, Height = 20 });
+        var (window, modal, opener) = Stage(new StackPanel { Children = { first, last } });
+        opener.Focus();
+        modal.Open(opener);
+        Tick();
+        var visited = new List<IInputElement>();
+
+        for (var i = 0; i < 6; i++)
+        {
+            window.KeyPress(Key.Tab, modifiers, PhysicalKey.Tab, "\t");
+            visited.Add(window.FocusManager!.GetFocusedElement()!);
+        }
+
+        IInputElement[] round = modifiers == RawInputModifiers.Shift ? [last, first, Panel(modal)] : [first, last, Panel(modal)];
+        Assert.Equal([.. round, .. round], visited);
+        modal.Close();
+        Assert.Same(opener, window.FocusManager!.GetFocusedElement());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(RawInputModifiers.None)]
+    [InlineData(RawInputModifiers.Shift)]
+    public void TabStaysInAModalWithNothingToFocus(RawInputModifiers modifiers)
+    {
+        var (window, modal, opener) = Stage();
+        modal.Open(opener);
+        Tick();
+
+        window.KeyPress(Key.Tab, modifiers, PhysicalKey.Tab, "\t");
+
+        Assert.Same(Panel(modal), window.FocusManager!.GetFocusedElement());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AButtonInAFlyoutIsItsOriginAndTheFlyoutClosesWithFocusLeftInside(bool reduced)
+    {
+        Presto.Defaults.ReducedMotion = reduced;
+        var (window, modal, opener) = Stage();
+        var inside = new Button { Width = 60, Height = 30, Command = new TestCommand(_ => modal.IsOpen = true) };
+        Modal.SetIsOrigin(inside, true);
+        var flyout = new Flyout { Content = inside };
+        Popover.SetClose(flyout, FadeOut);
+        flyout.ShowAt(opener);
+        Tick();
+        var center = inside.TranslatePoint(new Point(30, 15), window)!.Value;
+
+        Press(window, center);
+        Run(3);
+
+        Assert.True(modal.IsOpen);
+        Assert.Equal(!reduced, flyout.IsOpen);
+        Assert.Same(Panel(modal), window.FocusManager!.GetFocusedElement());
+        if (reduced) Assert.Null(Panel(modal).Clip);
+        else Assert.Equal(center, Assert.IsType<EllipseGeometry>(Panel(modal).Clip).Rect.Center);
+
+        Run(30);
+        Assert.False(flyout.IsOpen);
+        Assert.Same(Panel(modal), window.FocusManager.GetFocusedElement());
+        modal.Close();
+        Assert.Null(window.FocusManager.GetFocusedElement());
+    }
+
+    [AvaloniaTheory]
+    [InlineData("context", false)]
+    [InlineData("context", true)]
+    [InlineData("popup", false)]
+    [InlineData("popup", true)]
+    [InlineData("combo", false)]
+    [InlineData("combo", true)]
+    [InlineData("menu", false)]
+    [InlineData("menu", true)]
+    public void OpeningItClosesALightDismissPopupThatCanOpenAgain(string kind, bool close)
+    {
+        StepPopoverPolling();
+        var (window, modal, opener) = Stage();
+        var (open, isOpen) = AddPopup(window, opener, kind, close ? FadeOut : null);
+        open();
+        Tick();
+        Assert.True(isOpen());
+
+        modal.Open();
+        Run(3);
+        Assert.Equal(close, isOpen());
+        Run(30);
+        Assert.False(isOpen());
+        Assert.Same(Panel(modal), window.FocusManager!.GetFocusedElement());
+
+        modal.Close();
+        open();
+        Run(3);
+        Assert.True(isOpen());
+    }
+
+    [AvaloniaFact]
+    public void OpeningItClosesEveryLightDismissPopupAndTheMenuBarOfOne()
+    {
+        var (window, modal, opener) = Stage();
+        var popups = new[] { "popup", "combo", "menu" }.Select(kind => AddPopup(window, opener, kind, null)).ToList();
+        foreach (var popup in popups) popup.Open();
+        Assert.All(popups, popup => Assert.True(popup.IsOpen()));
+        var bar = window.GetVisualDescendants().OfType<Menu>().Single();
+        Assert.True(bar.IsOpen);
+
+        modal.Open();
+
+        Assert.All(popups, popup => Assert.False(popup.IsOpen()));
+        Assert.False(bar.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public void OpeningItLeavesStickyPopupsToolTipsAndOtherWindowsAlone()
+    {
+        var (window, modal, opener) = Stage();
+        var sticky = new Popup { Child = Lime(), PlacementTarget = opener };
+        ((Panel)window.Content!).Children.Add(sticky);
+        sticky.IsOpen = true;
+        ToolTip.SetTip(opener, "tip");
+        ToolTip.SetIsOpen(opener, true);
+        var (_, elsewhere) = PopupStage();
+        var flyout = new Flyout { Content = Lime() };
+        flyout.ShowAt(elsewhere);
+
+        modal.Open();
+        Run(3);
+
+        Assert.True(sticky.IsOpen);
+        Assert.True(ToolTip.GetIsOpen(opener));
+        Assert.True(flyout.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public void AModalInsideNestedFlyoutsClosesOnlyTheOthers()
+    {
+        var (window, outerModal, opener) = Stage();
+        var modal = new Modal { Content = Lime() };
+        var inner = new Flyout { Content = modal };
+        var button = new Button { Width = 40, Height = 20 };
+        var outer = new Flyout { Content = button };
+        var (open, isOpen) = AddPopup(window, opener, "popup", null);
+        outer.ShowAt(opener);
+        Tick();
+        inner.ShowAt(button);
+        open();
+        Tick();
+
+        modal.Open();
+
+        Assert.False(isOpen());
+        Assert.True(inner.IsOpen);
+        Assert.True(outer.IsOpen);
+
+        outerModal.Open();
+        Assert.False(inner.IsOpen);
+        Assert.False(outer.IsOpen);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APopupThatTakesFocusBackAsItClosesLeavesItWhereItWasInside(bool close)
+    {
+        StepPopoverPolling();
+        var field = new TextBox { Width = 80 };
+        var (window, modal, opener) = Stage(field);
+        // An editable ComboBox focuses itself as its drop-down closes.
+        var (open, isOpen) = AddPopup(window, opener, "combo", close ? FadeOut : null);
+        window.GetVisualDescendants().OfType<ComboBox>().Single().IsEditable = true;
+        var flyout = new Flyout { Content = Lime() };
+        flyout.Closed += (_, _) => opener.Focus();
+        if (close) Popover.SetClose(flyout, FadeOut);
+        flyout.ShowAt(opener);
+        open();
+        Tick();
+
+        modal.Open();
+        Assert.True(Panel(modal).IsKeyboardFocusWithin);
+        field.Focus();
+        Run(30);
+
+        Assert.False(isOpen());
+        Assert.False(flyout.IsOpen);
+        Assert.Same(field, window.FocusManager!.GetFocusedElement());
+    }
+
+    [AvaloniaFact]
+    public void APopupWhoseClosingClosesTheModalLeavesItClosed()
+    {
+        var (_, modal, opener) = Stage();
+        var flyout = new Flyout { Content = Lime() };
+        flyout.Closed += (_, _) => modal.Close();
+        flyout.ShowAt(opener);
+
+        modal.Open();
+        Frames.Advance(3000, 20);
+
+        Assert.False(modal.IsOpen);
+        Assert.False(Panel(modal).IsVisible);
+        Assert.False(Panel(modal).IsKeyboardFocusWithin);
+    }
+
+    private static AnimationBuilder FadeOut => Recipes.FadeOut(duration: 200, ease: "linear");
+
+    /// <summary>Adds a closed light-dismiss popup of <paramref name="kind"/>, returning how to open it and whether it is open.</summary>
+    private static (Action Open, Func<bool> IsOpen) AddPopup(Window window, Button opener, string kind, AnimationBuilder? close)
+    {
+        if (close is not null) window.Styles.Add(new Style(x => x.Is<TemplatedControl>().Template().OfType<Popup>()) { Setters = { new Setter(Popover.CloseProperty, close) } });
+        var children = ((Panel)window.Content!).Children;
+        switch (kind)
+        {
+            case "context":
+                var context = new ContextMenu { Items = { new MenuItem { Header = "a" } } };
+                Popover.SetClose(context, close);
+                opener.ContextMenu = context;
+                return (() => context.Open(opener), () => context.IsOpen);
+            case "popup":
+                var popup = new Popup { Child = Lime(), PlacementTarget = opener, IsLightDismissEnabled = true };
+                Popover.SetClose(popup, close);
+                children.Insert(1, popup);
+                return (() => popup.IsOpen = true, () => popup.IsOpen);
+            case "combo":
+                var combo = new ComboBox { ItemsSource = new[] { "a", "b" }, VerticalAlignment = VerticalAlignment.Bottom };
+                children.Insert(1, combo);
+                Tick();
+                return (() => combo.IsDropDownOpen = true, () => combo.GetVisualDescendants().OfType<Popup>().First().IsOpen);
+            default:
+                var item = new MenuItem { Header = "File", ItemsSource = new[] { "a", "b" } };
+                children.Insert(1, new Menu { Items = { item }, VerticalAlignment = VerticalAlignment.Top });
+                Tick();
+                return (item.Open, () => item.GetVisualDescendants().OfType<Popup>().First().IsOpen);
+        }
+    }
+
+    private static bool Ask(Window window, DismissReason reason) => Ask(window, reason, new Point(190, 190));
+
     private static Border Scrim(Modal modal) => modal.GetVisualChildren().OfType<Border>().First();
 
     private static double Radius(Modal modal) => ((EllipseGeometry)Panel(modal).Clip!).Rect.Width / 2;
@@ -399,9 +931,9 @@ public sealed class ModalTests : CompositorTestBase
         return (window, modal, opener);
     }
 
-    private (Window Window, Modal Modal, Button Opener) Opened()
+    private (Window Window, Modal Modal, Button Opener) Opened(Control? content = null)
     {
-        var staged = Stage();
+        var staged = Stage(content);
         staged.Modal.Open(staged.Opener);
         Frames.Advance(3000, 20);
         Tick();

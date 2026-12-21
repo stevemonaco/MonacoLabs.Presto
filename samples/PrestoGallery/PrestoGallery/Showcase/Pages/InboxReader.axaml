@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+             xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+             xmlns:local="using:PrestoGallery.Showcase.Pages"
+             x:Class="PrestoGallery.Showcase.Pages.InboxReader"
+             x:DataType="local:MailMessageViewModel"
+             Background="{x:Static showcase:Palette.Surface}">
+
+    <!-- snippet: InboxReader -->
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="20,16,20,0"
+          presto:Connected.AnchorAround="{Binding AvatarKey}" presto:Connected.Motion="{presto:Fade Direction=Up, Delay=100}">
+        <Button x:Name="Back" Content="Back" Margin="0,0,0,14"
+                Command="{Binding $parent[local:InboxPage].((local:InboxViewModel)DataContext).CloseCommand}" />
+        <TextBlock Grid.Row="1" Classes="flies" presto:Connected.Key="{Binding SubjectKey}" Text="{Binding Mail.Subject}"
+                   FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Left"
+                   Foreground="{x:Static showcase:Palette.Ink}" />
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,14,0,18">
+            <Border Classes="avatar flies" presto:Connected.Key="{Binding AvatarKey}"
+                    Background="{Binding Mail.Accent, Converter={x:Static showcase:Palette.CategoricalFill}}">
+                <TextBlock Text="{Binding Initials}" />
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Classes="sender" Text="{Binding Mail.Sender}" />
+                <TextBlock Classes="caption" Text="{Binding When}" />
+            </StackPanel>
+            <Button x:Name="Reply" Grid.Column="2" Content="Reply" presto:Modal.IsOrigin="True" VerticalAlignment="Center"
+                    Command="{Binding $parent[local:InboxPage].((local:InboxViewModel)DataContext).ReplyCommand}" />
+        </Grid>
+        <ScrollViewer Grid.Row="3">
+            <TextBlock Text="{Binding Mail.Body}" FontSize="14" LineHeight="22" TextWrapping="Wrap" MaxWidth="640"
+                       HorizontalAlignment="Left" Margin="0,0,0,20" Foreground="{x:Static showcase:Palette.Ink}" />
+        </ScrollViewer>
+    </Grid>
+    <!-- /snippet -->
+</UserControl>

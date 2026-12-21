@@ -48,7 +48,8 @@
             </Border>
 
             <Border x:Name="PageSlot" Grid.Column="1">
-                <ScrollViewer x:Name="PageScroller" HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer x:Name="PageScroller" HorizontalScrollBarVisibility="Disabled" BringIntoViewOnFocusChange="False"
+                              GotFocus="PageGotFocus">
                     <Grid x:Name="PageColumn" RowDefinitions="Auto,Auto">
                         <Grid x:Name="Header" Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,0,0,16">
                             <Button x:Name="ExpandPane" IsVisible="False" Background="Transparent" Padding="8" Margin="0,0,12,0"

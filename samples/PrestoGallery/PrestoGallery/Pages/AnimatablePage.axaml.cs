@@ -34,14 +34,19 @@ public partial class AnimatablePage : ShowcasePage
         });
         #endregion
 
-        #region snippet AnimatableFollower
-        _follower = Follower.CreateAnimatable(new() { ["X"] = 500, ["Y"] = 500, Ease = Eases.Out(3) });
-        #endregion
+        CreateFollower();
 
         #region snippet AnimatableSprings
         var spring = new Spring(stiffness: 90, damping: 9);
         _momentum = MomentumDot.CreateAnimatable(new() { ["X"] = new(), Ease = spring, PreserveVelocity = true });
         _rest = RestDot.CreateAnimatable(new() { ["X"] = new(), Ease = spring });
+        #endregion
+    }
+
+    private void CreateFollower()
+    {
+        #region snippet AnimatableFollower
+        _follower = Follower.CreateAnimatable(new() { ["X"] = 500, ["Y"] = 500, Ease = Eases.Out(3) });
         #endregion
     }
 
@@ -88,7 +93,12 @@ public partial class AnimatablePage : ShowcasePage
         #endregion
     }
 
-    private void RevertFollower(object? sender, RoutedEventArgs e) => _follower?.Revert();
+    // A reverted animatable ignores later Set calls.
+    private void RevertFollower(object? sender, RoutedEventArgs e)
+    {
+        _follower?.Revert();
+        Scope.Execute(_ => CreateFollower());
+    }
 
     private void Toss(object? sender, RoutedEventArgs e) => Scope.Execute(_ =>
     {

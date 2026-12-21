@@ -79,16 +79,11 @@ public sealed class FilteredImage : PrestoImageBase
     {
         var snapshot = _transition is not null && Bounds.Width > 0 && Bounds.Height > 0 ? Snapshot() : null;
         var outgoing = snapshot?.Bitmap ?? previous;
-        var prior = _animation;
-        _animation = null;
-        prior?.Cancel();
-        Release();
+        _animation?.Cancel();
         (_incoming, _outgoing, _snapshot, _transition) = (Source, outgoing, snapshot, transition);
         var animation = this.Animate(transition.Timing.With(b => b.Property(TransitionProgressProperty, from: 0.0, to: 1.0)));
         _animation = animation;
-        animation.Then(_ => { if (ReferenceEquals(_animation, animation)) Release(); });
-        animation._onRevert += _ => { if (ReferenceEquals(_animation, animation)) Release(); };
-        animation._onCancel += _ => { if (ReferenceEquals(_animation, animation)) Release(); };
+        animation.WhenEnded(Release);
         return animation;
     }
 
@@ -166,7 +161,6 @@ public sealed class FilteredImage : PrestoImageBase
     {
         base.OnDetachedFromVisualTree(e);
         _animation?.Complete();
-        Release();
     }
 
     private void Release()

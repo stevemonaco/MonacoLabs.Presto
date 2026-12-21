@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:scenes="clr-namespace:PrestoGallery.Showcase.Scenes"
+             xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+             x:Class="PrestoGallery.Showcase.Scenes.TheDive">
+    <Viewbox StretchDirection="DownOnly">
+        <Border CornerRadius="10" ClipToBounds="True">
+            <!-- snippet: TheDive -->
+            <Panel x:Name="Scene" Width="1040" Height="520" presto:Parallax.Scene="{presto:ParallaxScene Shift=600}">
+                <!-- No layer is behind the picture plane: the diver sinks, so all the water holds passes upwards, the nearer the faster. -->
+                <Border x:Name="Water" />
+                <Path x:Name="Shafts" Data="{x:Static scenes:KelpForest.Shafts}" presto:Parallax.Depth="0.1">
+                    <Path.Fill>
+                        <LinearGradientBrush StartPoint="0,-60" EndPoint="0,500">
+                            <GradientStop Color="#70E6FFF2" Offset="0" />
+                            <GradientStop Color="#00E6FFF2" Offset="1" />
+                        </LinearGradientBrush>
+                    </Path.Fill>
+                </Path>
+                <Canvas x:Name="FarShoal" presto:Parallax.Depth="0.15">
+                    <Path Data="{x:Static scenes:KelpForest.FarShoal}" Fill="#90052B40" />
+                </Canvas>
+                <Path x:Name="FarKelp" Data="{x:Static scenes:KelpForest.FarKelp}" Fill="#60032234" presto:Parallax.Depth="0.3" />
+                <Canvas x:Name="MiddleShoal" presto:Parallax.Depth="0.4">
+                    <Path Data="{x:Static scenes:KelpForest.MiddleShoal}" Fill="#C8CFEDE6" />
+                </Canvas>
+                <Canvas x:Name="Mooring" presto:Parallax.Depth="0.5">
+                    <Path Data="{x:Static scenes:KelpForest.Sky}" Stroke="#F4FFF6" StrokeThickness="3">
+                        <Path.Fill>
+                            <LinearGradientBrush StartPoint="0,-310" EndPoint="0,-150">
+                                <GradientStop Color="#F6B98C" Offset="0" />
+                                <GradientStop Color="#FDE9C9" Offset="1" />
+                            </LinearGradientBrush>
+                        </Path.Fill>
+                    </Path>
+                    <Ellipse Canvas.Left="212" Canvas.Top="-262" Width="56" Height="56" Fill="#FFF9EA" />
+                    <Path Data="{x:Static scenes:KelpForest.Rope}" Fill="#E8D6B4" />
+                    <Path Data="{x:Static scenes:KelpForest.Boat}" Fill="#12394A" />
+                    <Path Data="{x:Static scenes:KelpForest.Anchor}" Fill="#E8D6B4" />
+                    <Path Data="{x:Static scenes:KelpForest.Bed}" Fill="#143A52" />
+                </Canvas>
+                <Canvas x:Name="NearShoal" presto:Parallax.Depth="0.7">
+                    <Path Data="{x:Static scenes:KelpForest.NearShoal}" Fill="#F08A4B" />
+                </Canvas>
+                <Path x:Name="Kelp" Data="{x:Static scenes:KelpForest.Kelp}" Fill="#04202F" presto:Parallax.Depth="0.75" />
+                <!-- Blurred once and cached: the blur is inside the bitmap that moves. -->
+                <Canvas x:Name="NearKelp" presto:Parallax.Depth="1">
+                    <Border Canvas.Left="-200" Width="1440" Height="1240">
+                        <Border.CacheMode>
+                            <BitmapCache />
+                        </Border.CacheMode>
+                        <Canvas>
+                            <Path Canvas.Left="200" Data="{x:Static scenes:KelpForest.NearKelp}" Fill="#E0021420" Effect="blur(22)" />
+                        </Canvas>
+                    </Border>
+                </Canvas>
+                <Canvas x:Name="Diver" Margin="430,268,0,0" RenderTransform="rotate(38deg)" RenderTransformOrigin="0,0">
+                    <Path x:Name="Beam" Data="{x:Static scenes:KelpForest.Beam}" Opacity="0">
+                        <Path.Fill>
+                            <LinearGradientBrush StartPoint="76,0" EndPoint="390,0">
+                                <GradientStop Color="#C0FFE7A6" Offset="0" />
+                                <GradientStop Color="#00FFE7A6" Offset="1" />
+                            </LinearGradientBrush>
+                        </Path.Fill>
+                    </Path>
+                    <Path Data="{x:Static scenes:KelpForest.Suit}" Fill="#F08A4B" />
+                    <Path Data="{x:Static scenes:KelpForest.Gear}" Fill="#FFF1D2" />
+                </Canvas>
+                <Canvas x:Name="Bubbles" presto:Parallax.Depth="0.2" IsVisible="False" Opacity="0" />
+                <TextBlock x:Name="Gauge" Margin="36,0,0,24" VerticalAlignment="Bottom" FontFamily="{StaticResource SerifDisplayFont}"
+                           FontSize="52" FontWeight="Bold" Foreground="#FFF1D2" Text="0 m" />
+            </Panel>
+            <!-- /snippet -->
+        </Border>
+    </Viewbox>
+</UserControl>

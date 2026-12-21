@@ -14,9 +14,9 @@ public sealed class PresenceTextExitTests : BridgeTestBase
 {
     private static readonly AnimationBuilder Long = Presto.Build().Opacity(to: 0).Duration(2000).Ease("linear");
 
-    private static Canvas[] Hosts(Window window) => OverlayLayer.GetOverlayLayer(window)!.Children.OfType<Canvas>().ToArray();
+    internal static Canvas[] Hosts(Window window) => OverlayLayer.GetOverlayLayer(window)!.Children.OfType<Canvas>().ToArray();
 
-    private static Image[] Ghosts(Window window) => Assert.Single(Hosts(window)).GetVisualDescendants().OfType<Image>().ToArray();
+    internal static Image[] Ghosts(Window window) => Assert.Single(Hosts(window)).GetVisualDescendants().OfType<Image>().ToArray();
 
     private static SplitTextParams Split(TextPieces pieces, bool mask = false) => pieces switch
     {
@@ -32,12 +32,12 @@ public sealed class PresenceTextExitTests : BridgeTestBase
         _ => split.Chars,
     };
 
-    private static Window Leave(TextBlock block, AnimationBuilder exit, Action<Window>? before = null)
+    internal static Window Leave(Control text, AnimationBuilder exit, Action<Window>? before = null)
     {
-        Presence.SetExit(block, exit);
-        var window = TextRevealTests.Show(block);
+        Presence.SetExit(text, exit);
+        var window = TextRevealTests.Show(text);
         before?.Invoke(window);
-        ((Panel)window.Content!).Children.Remove(block);
+        ((Panel)window.Content!).Children.Remove(text);
         Dispatcher.UIThread.RunJobs();
         return window;
     }
@@ -131,6 +131,20 @@ public sealed class PresenceTextExitTests : BridgeTestBase
         Assert.True(Line(1, Enumerable.Min) > Line(0, Enumerable.Max));
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStaggerThatMeasuresPositionsStartsThePiecesByWhereTheirGhostsStand(bool fromPoint)
+    {
+        var (ghosts, started) = Starts(PrestoAvalonia.Stagger(50, new() { From = fromPoint ? StaggerFrom.Point(1000, 0) : StaggerFrom.Last }));
+
+        var at = ghosts.Select(ghost => new Point(Canvas.GetLeft(ghost) + (ghost.Width / 2), Canvas.GetTop(ghost) + (ghost.Height / 2))).ToArray();
+        var origin = fromPoint ? new Point(1000, 0) : at[^1];
+        var order = Enumerable.Range(0, at.Length).OrderBy(i => Point.Distance(at[i], origin)).Select(i => started[i]).ToArray();
+        Assert.Equal(order.Order(), order);
+        Assert.True(order[^1] > order[0]);
+    }
+
     private static TextBlock ExitBlock(string recipe)
     {
         var block = TextRevealTests.Block(recipe switch
@@ -143,7 +157,7 @@ public sealed class PresenceTextExitTests : BridgeTestBase
         return block;
     }
 
-    private static AnimationBuilder TextExit(string recipe) => recipe switch
+    internal static AnimationBuilder TextExit(string recipe) => recipe switch
     {
         nameof(Recipes.LineRiseOut) => Recipes.LineRiseOut(),
         nameof(Recipes.LineMaskOut) => Recipes.LineMaskOut(),
@@ -384,12 +398,12 @@ public sealed class PresenceTextExitTests : BridgeTestBase
         Assert.Null(block.Inlines);
     }
 
-    private static Window Hide(TextBlock block, AnimationBuilder exit, PresenceHideMode mode = PresenceHideMode.Hold)
+    internal static Window Hide(Control text, AnimationBuilder exit, PresenceHideMode mode = PresenceHideMode.Hold)
     {
-        Presence.SetExit(block, exit);
-        Presence.SetHideMode(block, mode);
-        var window = TextRevealTests.Show(block);
-        block.IsVisible = false;
+        Presence.SetExit(text, exit);
+        Presence.SetHideMode(text, mode);
+        var window = TextRevealTests.Show(text);
+        text.IsVisible = false;
         return window;
     }
 

@@ -48,9 +48,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
     private readonly SplitTextParams _parameters;
     private string _text;
     private readonly Timer _resize;
-    // An effect returns either an Action to undo it or a Timer that keeps running, as upstream's effectsCleanups holds both.
-    private readonly List<Func<TextSplitter, object?>> _effects = [];
-    private readonly List<object?> _cleanups = [];
+    private readonly PieceEffects<TextSplitter> _effects;
     private readonly List<Control> _lines = [];
     private readonly List<Control> _words = [];
     private readonly List<Control> _chars = [];
@@ -75,6 +73,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
         Engine.Current.CurrentScope?.Register(this);
         _host = host;
         _parameters = parameters;
+        _effects = new PieceEffects<TextSplitter>(this);
         _text = host.Text ?? "";
         using var origin = PrestoDiagnostics.Origin("TextSplitter");
         _resize = Presto.CreateTimer(new TimerParams
@@ -145,19 +144,25 @@ public sealed class TextSplitter : IRevertible, IReleasable
     public static int GetLineIndex(Control piece) => piece.GetValue(LineIndexProperty);
 
     /// <summary>
-    /// A delay for split pieces of one kind: <paramref name="start"/> plus the piece's line index times
+    /// A delay for split pieces, or the pieces of a <see cref="Controls.AnimatedText"/>, of one kind: <paramref name="start"/> plus the piece's line index times
     /// <paramref name="lineStep"/> plus its position among that line's pieces times <paramref name="pieceStep"/>.
     /// </summary>
     public static FunctionValue StaggerByLine(double lineStep, double pieceStep = 0, double? start = null)
     {
         var offset = start ?? 0;
-        return (target, _, _) => target is Control piece
-            ? offset + (GetLineIndex(piece) * lineStep) + (piece.GetValue(IndexInLineProperty) * pieceStep)
-            : offset;
+        return (target, _, _) => target switch
+        {
+            Control piece => offset + (GetLineIndex(piece) * lineStep) + (piece.GetValue(IndexInLineProperty) * pieceStep),
+            GlyphPiece piece => offset + (piece.LineIndex * lineStep) + (piece.IndexInLine * pieceStep),
+            _ => offset,
+        };
     }
 
     /// <summary>The <see cref="LineHeight"/> of the split <paramref name="piece"/> belongs to, or 0 when it is not a split piece.</summary>
     public static double LineHeightOf(Control piece) => piece.GetValue(OwnerProperty)?.LineHeight ?? piece.GetValue(LineHeightProperty);
+
+    /// <summary>The height of the first line of the <see cref="Controls.AnimatedText"/> <paramref name="piece"/> belongs to.</summary>
+    public static double LineHeightOf(GlyphPiece piece) => piece.Owner.Lines[0].Slot.Height;
 
     /// <summary>The text a character piece stands for, an outline piece's included.</summary>
     internal static string GraphemeOf(Control piece) => piece is TextPiece text ? text.Text : piece.GetValue(GraphemeProperty)!;
@@ -198,7 +203,11 @@ public sealed class TextSplitter : IRevertible, IReleasable
     /// builds all of it here and returns it through the <see cref="Timer"/> overload, whose <see cref="Utils.KeepTime"/>
     /// hands the playhead on to the next one.
     /// </remarks>
-    public TextSplitter AddEffect(Func<TextSplitter, Action?> effect) => Register(split => effect(split));
+    public TextSplitter AddEffect(Func<TextSplitter, Action?> effect)
+    {
+        _effects.Add(effect, _ready);
+        return this;
+    }
 
     /// <summary>
     /// Registers <paramref name="effect"/> the same way, handing the playback position of the timer it returns to the one
@@ -206,14 +215,29 @@ public sealed class TextSplitter : IRevertible, IReleasable
     /// </summary>
     public TextSplitter AddEffect(Func<TextSplitter, Timer> effect)
     {
-        var refreshable = Utils.KeepTime(effect);
-        return Register(split => refreshable(split));
+        _effects.Add(effect, Utils.KeepTime(effect), _ready);
+        return this;
+    }
+
+    /// <summary>Forgets the effect registered with <paramref name="effect"/> and runs the undo its current run returned.</summary>
+    public TextSplitter RemoveEffect(Func<TextSplitter, Action?> effect)
+    {
+        _effects.Undo(effect);
+        return this;
+    }
+
+    /// <summary>Forgets the effect registered with <paramref name="effect"/> and reverts the timer its current run returned.</summary>
+    public TextSplitter RemoveEffect(Func<TextSplitter, Timer> effect)
+    {
+        _effects.Undo(effect);
+        return this;
     }
 
     /// <summary>Splits the text again at the current width, running the effect cleanups first and the effects after.</summary>
     public TextSplitter Refresh()
     {
         Split();
+        Scope.Revived(this);
         return this;
     }
 
@@ -224,7 +248,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
         _host.PropertyChanged -= HandleHostChanged;
         _host.AttachedToVisualTree -= HandleAttached;
         _resize.Revert();
-        RunCleanups(true);
+        _effects.Clean(reverting: true);
         _lines.Clear();
         _words.Clear();
         _chars.Clear();
@@ -284,17 +308,10 @@ public sealed class TextSplitter : IRevertible, IReleasable
         return false;
     }
 
-    private TextSplitter Register(Func<TextSplitter, object?> effect)
-    {
-        _effects.Add(effect);
-        _cleanups.Add(_ready ? effect(this) : null);
-        return this;
-    }
-
     private void Split()
     {
         _reverted = false;
-        RunCleanups(false);
+        _effects.Clean();
         _lines.Clear();
         _words.Clear();
         _chars.Clear();
@@ -334,7 +351,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
         root.Arrange(new Rect(new Point(padding.Left + free * AlignmentFactor(), padding.Top), root.DesiredSize));
         _ready = true;
 
-        for (var i = 0; i < _effects.Count; i++) _cleanups[i] = _effects[i](this);
+        _effects.Run();
     }
 
     // Mirrors how Avalonia's TextLine offsets a line inside its paragraph.
@@ -589,17 +606,6 @@ public sealed class TextSplitter : IRevertible, IReleasable
                 while (enumerator.MoveNext()) yield return (start + enumerator.ElementIndex, ((string)enumerator.Current).Length);
             }
             start += token.Length;
-        }
-    }
-
-    private void RunCleanups(bool reverting)
-    {
-        for (var i = 0; i < _cleanups.Count; i++)
-        {
-            // A timer is reverted and re-timed by KeepTime on the next run, so only a full revert ends it here.
-            if (_cleanups[i] is Action cleanup) cleanup();
-            else if (reverting && _cleanups[i] is Timer timer) timer.Revert();
-            _cleanups[i] = null;
         }
     }
 }

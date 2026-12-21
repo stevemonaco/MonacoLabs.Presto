@@ -32,7 +32,7 @@ public sealed class MainWindowTests : TempoTestBase
         Assert.Equal(vm.IsCompact, Find<ListBox>(window, "BottomNav").IsEffectivelyVisible);
         Assert.Equal(!vm.IsCompact, Find<ListBox>(window, "Switch").IsEffectivelyVisible);
         Assert.Equal(!vm.IsCompact, Find<TasksView>(window, "TasksPane").IsEffectivelyVisible);
-        AssertHandoffLanded(window, vm);
+        AssertHandoffLanded(window);
         Navigate(window, vm, AppView.Tasks);
 
         foreach (var title in new[] { "Write", "Review", "Ship" })
@@ -71,6 +71,7 @@ public sealed class MainWindowTests : TempoTestBase
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("task-row") && b.DataContext == ship);
         Assert.Empty(OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<Image>());
         Assert.Equal(FocusMode.ShortBreak, vm.Focus.Mode);
+        Assert.Equal(.45, Find<Border>(window, "TasksColumn").Opacity, 2);
         var accent = window.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("accent-bg"));
         Assert.Equal(TempoMotion.ShortBreakAccent, Assert.IsAssignableFrom<ISolidColorBrush>(accent.Background).Color);
         var detail = Find<Sheet>(window, "DetailSheet");
@@ -88,7 +89,7 @@ public sealed class MainWindowTests : TempoTestBase
         var (window, vm) = await ShowIntroAsync(Task.CompletedTask, reduced, firstRun: true, new Size(width, height));
         TickUntilShell(window, 4000);
         TestFrames.Tick(60);
-        AssertHandoffLanded(window, vm);
+        AssertHandoffLanded(window);
         var overlay = OverlayLayer.GetOverlayLayer(window)!;
         var overlays = overlay.Children.Count;
         Assert.Equal((12, 4), (vm.Tasks.Count, vm.DoneTasks.Count));
@@ -128,13 +129,13 @@ public sealed class MainWindowTests : TempoTestBase
         Assert.Equal("24:57", ClockText(window));
 
         OpenConfirm(vm, vm.RequestClearCommand);
-        HoldToConfirm(window);
+        Hold(window);
         TestFrames.Tick(120);
         Assert.Equal((0, 0, 0), (vm.Tasks.Count, vm.DoneTasks.Count, vm.Sessions.Count));
         Assert.Equal("25:00", ClockText(window));
 
         OpenConfirm(vm, vm.RequestRestoreCommand);
-        HoldToConfirm(window);
+        Hold(window);
         TestFrames.Tick(60);
         Assert.Equal((12, 4), (vm.Tasks.Count, vm.DoneTasks.Count));
         Assert.NotEmpty(vm.Sessions);
@@ -149,6 +150,38 @@ public sealed class MainWindowTests : TempoTestBase
         await vm.FlushAsync();
         var saved = await new TempoStore(Root).LoadAsync();
         Assert.Equal((12, vm.Sessions.Count), (saved.Tasks.Count(t => !t.IsDone), saved.Sessions.Count));
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Sizes))]
+    public async Task ReturningToFocusAfterTheIntroShowsTheRingAtRest(int width, int height, bool reduced)
+    {
+        var connected = 0;
+        Presto.Engine.Diagnostics.Enabled = true;
+        Presto.Engine.Diagnostics.TimerCreated += Count;
+        var (window, vm) = await ShowIntroAsync(Task.CompletedTask, reduced, size: new Size(width, height));
+        TickUntilShell(window, 4000);
+        TestFrames.Tick(60);
+        Assert.True(connected > 2, "Nothing entered around the ring and wordmark flights.");
+        connected = 0;
+        var ring = Find<ProgressRing>(window, "Ring");
+
+        Navigate(window, vm, AppView.Stats);
+        // Moves the ring's slot, since a flight back onto the same one would not move and so go unseen.
+        window.Height -= 60;
+        Navigate(window, vm, AppView.Focus);
+        Presto.Engine.Diagnostics.TimerCreated -= Count;
+
+        Assert.Equal(0, connected);
+        Assert.NotSame(ring, Find<ProgressRing>(window, "Ring"));
+        AssertHandoffLanded(window);
+        window.Close();
+        await vm.FlushAsync();
+
+        void Count(MonacoLabs.Presto.Timer timer)
+        {
+            if (timer.Origin == "Connected") connected++;
+        }
     }
 
     [AvaloniaFact]
@@ -206,13 +239,12 @@ public sealed class MainWindowTests : TempoTestBase
         Assert.Equal(view, vm.CurrentView);
     }
 
-    private static void AssertHandoffLanded(Window window, MainViewModel vm)
+    private static void AssertHandoffLanded(Window window)
     {
         Assert.Empty(window.GetVisualDescendants().OfType<IntroView>());
         Assert.Empty(OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<Image>());
         var wordmark = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("wordmark"));
         var ring = Find<ProgressRing>(window, "Ring");
-        Assert.Equal("ring", vm.Focus.RingKey);
         foreach (var landed in new Control[] { wordmark, ring })
         {
             var slot = new Rect(landed.TranslatePoint(default, window)!.Value, landed.Bounds.Size);

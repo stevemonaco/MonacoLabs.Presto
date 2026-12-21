@@ -1,5 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
+using Avalonia.Media;
 
 namespace PrestoGallery.Showcase;
 
@@ -18,14 +19,20 @@ public static class CardView
             Children =
             {
                 new TextBlock { Classes = { "title" }, Text = record.Title },
-                new StackPanel
+                new DockPanel
                 {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 6,
                     Children =
                     {
-                        new TextBlock { Classes = { "caption" }, Text = $"#{record.Id:00} · {record.Owner}" },
-                        new TextBlock { Classes = { "mono" }, Text = $"{record.Value}", Foreground = accent },
+                        new TextBlock
+                        {
+                            [DockPanel.DockProperty] = Dock.Right, Classes = { "mono" }, Text = $"{record.Value}",
+                            Foreground = accent, Margin = new Thickness(6, 0, 0, 0),
+                        },
+                        new TextBlock
+                        {
+                            Classes = { "caption" }, Text = $"#{record.Id:00} · {record.Owner}",
+                            TextTrimming = TextTrimming.CharacterEllipsis,
+                        },
                     },
                 },
             },

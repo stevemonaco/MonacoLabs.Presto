@@ -3,7 +3,7 @@ namespace MonacoLabs.Presto;
 /// <summary>Options for <see cref="Presto.Stagger"/>.</summary>
 public sealed record StaggerParams
 {
-    /// <summary>The target the distances are measured from.</summary>
+    /// <summary>Where the distances are measured from.</summary>
     public StaggerFrom From { get; init; }
 
     /// <summary>Plays the stagger back to front.</summary>
@@ -15,7 +15,10 @@ public sealed record StaggerParams
     /// <summary>The <c>[columns, rows(, layers)]</c> the targets are laid out in, so distances are measured in two or three dimensions.</summary>
     public int[]? Grid { get; init; }
 
-    /// <summary>Derives the grid from the targets' measured positions instead of <see cref="Grid"/>.</summary>
+    /// <summary>
+    /// Derives the grid from the targets' measured positions instead of <see cref="Grid"/>. Implied when <see cref="From"/>
+    /// is a <see cref="StaggerFrom.Target"/> or a <see cref="StaggerFrom.Point"/>.
+    /// </summary>
     public bool AutoGrid { get; init; }
 
     /// <summary>

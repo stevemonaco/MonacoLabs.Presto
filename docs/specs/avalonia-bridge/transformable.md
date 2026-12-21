@@ -168,8 +168,8 @@ Direct manipulation of one control: one pointer pans it, two pan, pinch-zoom and
   - Tests: `TransformableTests.DisableDropsTheGestureAndStopsListeningUntilEnabled`, `TransformableTests.EnableAfterRevertReclaimsOwnership`
 - **BRIDGE-TRANSFORMABLE-051** — `Revert` shall disable, revert the animatable so the transform returns to what it was before, and release the target's gesture ownership.
   - Tests: `TransformableTests.ADraggableAndATransformableCannotShareATargetUntilOneIsReverted`
-- **BRIDGE-TRANSFORMABLE-067** — Once reverted, the transformable shall count as released to the scope it registered with (CORE-SCOPE).
-  - Tests: `ScopePruningTests.RevertedBridgeRevertiblesArePrunedFromTheirScope`
+- **BRIDGE-TRANSFORMABLE-067** — Once reverted, the transformable shall count as released to the scope it registered with (CORE-SCOPE); `Enable` after that shall make it live again and return it to a scope that pruned it (CORE-SCOPE-052).
+  - Tests: `ScopePruningTests.RevertedBridgeRevertiblesArePrunedFromTheirScope`, `ScopePruningTests.ABridgeRevertibleRevivedAfterAPruneIsRevertedByItsScope`
 
 ### Reduced motion
 
@@ -285,6 +285,6 @@ Direct manipulation of one control: one pointer pans it, two pan, pinch-zoom and
 - Capture loss on the last pointer running a full release is untested.
 - Under reduced motion a custom `Settle` without `WhenReduced` still animates the scale spring-back; consistent with the reduced-motion decision but untested.
 - The macOS trackpad rotate sign (`-Delta.X`) is unverified on hardware.
-- Android and Browser real-touch smoke runs are still to do, including a check that an ancestor `ScrollViewer`'s recognizer does not capture the first touch before the second lands.
+- A Browser real-touch smoke run is still to do. On an Android phone, pinch, rotate and pan on the Photo viewer page, inside the page's `ScrollViewer`, were checked by hand, and the scroller did not take the first touch.
 - Untested behaviors that should have tests: `Trigger`, `Container`, `ModifyTarget` precedence, end-to-end `PanBounds.Inside`, and `Refresh` leaving a coast alone when its rest point stays inside the new bounds (049).
 - BRIDGE-TRANSFORMABLE-005 disagrees with the code: the settle timing resolves `Settle` (the default's `WhenReduced` included) against `Engine.Current` at the pointer event, not the captured engine, so a transformable created on an engine with `ReducedMotion` on still animates an out-of-limits scale spring-back while `Presto.Engine`'s flag is off. Time, precision and the pan's reduced release do follow the captured engine (`TransformableTests.ItKeepsTheEngineThatWasCurrentAtCreation`).

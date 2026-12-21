@@ -43,7 +43,11 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     internal Action<Timer>? _onRender;
     // Upstream reverts the ScrollObserver passed as `autoplay` from revert(); Presto's observer hooks itself here instead.
     internal Action<Timer>? _onRevert;
-    internal Action<Timer>? _onCancel;
+    // For what a timeline plays but cannot seek: its child time on every render that writes, muted or not, and whether the engine played it there.
+    internal Action<double, bool>? _onPlayhead;
+    // Pause, resume and cancel, which reach no child.
+    internal Action<Timer>? _onStateChanged;
+    private Action? _onEnd;
     internal bool _released;
     internal PruneMark _pruned;
     internal MotionValue? _progressValue;
@@ -395,6 +399,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         if (Paused) return this;
         Paused = true;
         OnPause?.Invoke(this);
+        _onStateChanged?.Invoke(this);
         return this;
     }
 
@@ -406,6 +411,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         if (!Paused) return this;
         Paused = false;
         Revived();
+        _onStateChanged?.Invoke(this);
         if (Duration <= Constants.MinValue && _delay <= Constants.MinValue && !_hasChildren)
         {
             Renderer.Tick(this, Constants.MinValue, false, false, TickMode.Force);
@@ -519,7 +525,6 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     /// <summary>The engine's cancel of a completed timer, which leaves a <see cref="Scrub"/> running so it can seek back.</summary>
     internal Timer DetachTweens()
     {
-        var wasCanceled = _canceled;
         if (_orCancel is { } orCancel)
         {
             _orCancel = null;
@@ -535,8 +540,27 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
             TweenList.ForEachChildren(this, Composer.RemoveTweenSiblings);
         }
         _canceled = true;
-        if (!wasCanceled) _onCancel?.Invoke(this);
-        return PauseTimer();
+        PauseTimer();
+        _onStateChanged?.Invoke(this);
+        End();
+        return this;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="ended"/> once, after the timer's own callbacks, when it completes, is canceled or reverted, or loses its
+    /// last tween; at once when it already ended, as an instant animation does inside its creation.
+    /// </summary>
+    internal void WhenEnded(Action ended)
+    {
+        if (Completed || _canceled) ended();
+        else _onEnd = ended;
+    }
+
+    private void End()
+    {
+        var onEnd = _onEnd;
+        _onEnd = null;
+        onEnd?.Invoke();
     }
 
     /// <summary>
@@ -695,6 +719,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
             _orCancel = null;
             orCancel.SetResult(this);
         }
+        End();
         var completion = _completion;
         if (completion == null) return;
         var onResolve = _onResolve;

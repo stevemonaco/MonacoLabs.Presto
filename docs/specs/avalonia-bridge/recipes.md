@@ -53,6 +53,7 @@ tests:
   - PageBloomTests
   - PopoverRecipeTests
   - TextRevealTests
+  - GlyphRevealTests
   - PresenceTextExitTests
   - RollDigitsTests
   - DigitRollTests
@@ -61,6 +62,7 @@ tests:
   - GlyphRecipeTests
   - ShatterTests
   - RecipeMarkupTests
+  - ParallaxTests
   - PopoverFlyoutTests
   - RevealTests
   - BuilderRecipePagesTests
@@ -72,6 +74,7 @@ depends:
   - CORE-BUILDER
   - CORE-REDUCED
   - CORE-STAGGER
+  - CORE-TIMELINE
   - CORE-CALLBACKS
   - BRIDGE-TRANSFORMS
   - BRIDGE-EFFECTS
@@ -83,6 +86,8 @@ depends:
   - BRIDGE-MOTION
   - BRIDGE-GLYPHS
   - BRIDGE-SHAPES
+  - BRIDGE-PARALLAX
+  - BRIDGE-PRESENCE-EXIT
 ---
 
 # Recipes
@@ -109,7 +114,7 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
   - Tests: `RecipeTests.IntensityScalesTheTravel`, `RecipeTests.ReorderLiftGrowsOverARaisedShadowWithTheTokenTimingReadAtCallTime`
 - **BRIDGE-RECIPES-007** — Every recipe in this spec that animates shall carry a `WhenReduced` alternative, picked by `ToParams` while `PrestoDefaults.ReducedMotion` is set (CORE-REDUCED), except the stateful text recipes, which read the flag themselves.
   - Tests: `RecipeTests.EachReducedFormOnlyFades`, `RecipeTests.EachReducedFormDropsTravelAndScaleAndOnlyLoadingLoops`
-- **BRIDGE-RECIPES-008** — Recipes that blur, filter, mask, clip, draw a shadow or rotate in 3D (`BlurIn`, `BlurOut`, `FlipIn`, `FlipOut`, `Develop`, `FlashTint`, `Lift`, `ReorderLift`, `Glow`, `Colorize`, `Shimmer`, the reveals, `WordBlur`/`WordBlurOut`, `LineWipe`/`LineWipeOut`) shall be rejected by `AnimateOnCompositor` with `NotSupportedException`; every other entrance, exit, attention, loop, interaction and loading recipe shall run on both the UI thread and the compositor.
+- **BRIDGE-RECIPES-008** — Recipes that blur, filter, mask, clip, draw a shadow or rotate in 3D (`BlurIn`, `BlurOut`, `FlipIn`, `FlipOut`, `Develop`, `FlashTint`, `Lift`, `ReorderLift`, `Glow`, `Colorize`, `Shimmer`, the reveals, `WordBlur`/`WordBlurOut`, `LineWipe`/`LineWipeOut`), and `DepthIn` and `KenBurns`, shall be rejected by `AnimateOnCompositor` with `NotSupportedException`; every other entrance, exit, attention, loop, interaction and loading recipe shall run on both the UI thread and the compositor.
   - Tests: `RecipeTests.EachRecipeRunsOnTheUIThreadAndOnTheCompositorUnlessDocumentedOtherwise`, `RevealTests.TheCompositorRejectsTheShorthandsOnlyTheBridgeRenders`
 - **BRIDGE-RECIPES-009** — `Edge` shall map to a signed offset on one transform shorthand: `Left` → `X` negative, `Right` → `X` positive, `Top` → `Y` negative, `Bottom` → `Y` positive.
   - Tests: `RecipeTests.AnExitEndsAtItsStatedValues`, `RecipeMarkupTests.ARecipeOnAPageTransitionsExitsIsTheExitForm`
@@ -170,7 +175,7 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 
 ### Scatter, fall and wave
 
-- **BRIDGE-RECIPES-070** — `Scatter` shall end each target at a random `X` and `Y` offset, each within ±`distance` (default four times `Tokens.Distance`), a random `Rotate` within ±`spin` degrees (default 180), `Scale` 0.6 and `Opacity` 0, over `Tokens.Medium` with `Tokens.EmphasizedEase`; `Gather` shall start each target from the values `Scatter` with the same arguments ends it at.
+- **BRIDGE-RECIPES-070** — `Scatter` shall end each target at a random `X` and `Y` offset, each within ±`distance` (default four times `Tokens.Distance`), a random `Rotate` within ±`spin` degrees (default 180), `Scale` 0.6 and `Opacity` 0, over `Tokens.Medium` with `Tokens.EmphasizedEase` except `Opacity`, which shall fade over the whole duration with `Tokens.Ease`; `Gather` shall start each target from the values `Scatter` with the same arguments ends it at, easing `Opacity` the same way.
   - Tests: `RecipeTests.ScatterEndsEachElementWithinItsDistanceAndSpin`, `RecipeTests.AnExitEndsAtItsStatedValues`, `RecipeTests.AnEntranceLandsOnTheElementsRestingValues`, `RecipeTests.ASeedReplaysTheSameOffsetsAndGatherStartsWhereScatterEnds`, `PresenceTextExitTests.AScatterExitFliesOneGhostPerCharacter`
 - **BRIDGE-RECIPES-071** — `Fall` shall end each target at `Y = distance` (default six times `Tokens.Distance`) with `Eases.In(2)` over `Tokens.Long`, a random `X` drift within ±`distance / 4` and a random `Rotate` within ±`spin` degrees (default 45), and fade `Opacity` to 0 over the last third of its duration.
   - Tests: `RecipeTests.FallDropsItsDistanceWithASmallDriftAndFadesOverItsLastThird`, `RecipeTests.AnExitEndsAtItsStatedValues`
@@ -178,6 +183,17 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
   - Tests: `RecipeTests.ASeedReplaysTheSameOffsetsAndGatherStartsWhereScatterEnds`, `RecipeTests.ScatterEndsEachElementWithinItsDistanceAndSpin`
 - **BRIDGE-RECIPES-073** — `Wave` shall alternate `Y` to `-(distance ?? Distance / 2)` forever, each iteration `Tokens.Long` with `InOutSine`, delaying the target at each index by `delay + index × (step ?? StaggerStep)`; it takes no `stagger`.
   - Tests: `RecipeTests.WaveDelaysEachElementByItsIndexTimesTheStep`, `RecipeTests.EachRecipeRunsOnTheUIThreadAndOnTheCompositorUnlessDocumentedOtherwise`, `RecipeTests.EachReducedFormDropsTravelAndScaleAndOnlyLoadingLoops`
+
+### Depth and stills
+
+- **BRIDGE-RECIPES-117** — `DepthIn` shall start a layer of a `Parallax` scene (BRIDGE-PARALLAX) `distance` DIPs times its `Parallax.Depth` below where the camera has it, so a far layer starts above, and enlarged by `scale` − 1 times the size of its depth, `distance` defaulting to `Tokens.Distance` and `scale` to 2 − `Tokens.Scale`, and settle both to nothing while it fades in. An element whose depth is 0 shall only fade.
+  - Tests: `ParallaxTests.DepthInSettlesALayerByItsDepthOverACameraThatGoesOnMovingIt`, `ParallaxTests.DepthInOnlyFadesAtDepthZeroAndLeavesNoTransformOutsideAScene`, `RecipeMarkupTests.DepthSettlesALayerOnEnterAndSendsItBackOnExitOrWithOutTrue`
+- **BRIDGE-RECIPES-118** — While `DepthIn` plays and after it ends, reverted or not, its layer shall go on following the pointer, scroll, drift and shift of its scene and keep its `Cover`, with no jump.
+  - Tests: `ParallaxTests.DepthInSettlesALayerByItsDepthOverACameraThatGoesOnMovingIt`
+- **BRIDGE-RECIPES-119** — `DepthOut` shall end `Y` at `distance` times the target's depth past where it stands, and `Scale` at 1 + (`scale` − 1) times the size of its depth times what it is, with `DepthIn`'s defaults, on the layer itself and on its exit ghost (BRIDGE-PARALLAX-043). An element whose depth is 0 shall only fade.
+  - Tests: `ParallaxTests.DepthOutPlaysOnAGhostFromWhereTheSceneHadTheLayer`, `ParallaxTests.DepthOutOnAHeldHideStartsWhereTheSceneHasTheLayerAndAShowReturnsItToTheScene`, `RecipeTests.AnExitEndsAtItsStatedValues`, `RecipeMarkupTests.DepthSettlesALayerOnEnterAndSendsItBackOnExitOrWithOutTrue`
+- **BRIDGE-RECIPES-120** — `KenBurns` shall alternate `Scale` to 1 + 0.15 × `intensity` and `RenderTransformOrigin` to 20% across and 30% down, each pass twenty times `Tokens.Long`, so the image pans as it zooms, also when started before it has a size, and covers its layout box throughout.
+  - Tests: `RecipeTests.KenBurnsStartedBeforeLayoutPansAndZoomsAndNeverUncoversAnEdge`, `RecipeTests.EachRecipeRunsOnTheUIThreadAndOnTheCompositorUnlessDocumentedOtherwise`
 
 ### Interactions
 
@@ -241,13 +257,15 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - **BRIDGE-RECIPES-054** — Each text reveal shall delay its pieces by `TextSplitter.StaggerByLine(lineStep ?? 3 × StaggerStep, pieceStep, delay)` and take no `stagger`.
   - Tests: `TextRevealTests.WordFadeStartsEachLineAfterEveryWordOfTheLineBefore`, `PresenceTextExitTests.CharCascadeOutStartsEachLinesGhostsAfterTheLineBefore`
 - **BRIDGE-RECIPES-055** — `LineRise` shall start lines at `Opacity` 0 one line height down; `LineMask` one line height down without fading; `LineWipe` at `ClipInset` `"0 0 100% 0"` to `"0 0 0% 0"`; all over `Long` with `pieceStep` 0.
-  - Tests: `TextRevealTests.LineMaskRisesEachLineBehindItsClipToRest`, `TextRevealTests.LineWipeEndsWithNoClipOnAnyLine`
+  - Tests: `TextRevealTests.LineMaskRisesEachLineBehindItsClipToRest`, `TextRevealTests.LineWipeEndsWithNoClipOnAnyLine`, `GlyphRevealTests.AnArrivalPlaysOnEveryPieceOnceTheyExistAndEndsAtRest`
 - **BRIDGE-RECIPES-056** — `WordFade` shall start words at `Opacity` 0 and `Y = Distance`, `WordBlur` at `Opacity` 0 and `Blur = BlurRadius`, both over `Medium` with `pieceStep` half `StaggerStep`; `CharCascade` shall start characters at `Opacity` 0 and `Y = -Distance` over `Medium` with `EmphasizedEase` and `pieceStep` a fifth of `StaggerStep`.
-  - Tests: `TextRevealTests.WordFadeStartsEachLineAfterEveryWordOfTheLineBefore`, `TextRevealTests.CharCascadeAnimatesEveryCharacter`
+  - Tests: `TextRevealTests.WordFadeStartsEachLineAfterEveryWordOfTheLineBefore`, `TextRevealTests.CharCascadeAnimatesEveryCharacter`, `GlyphRevealTests.AnArrivalPlaysOnEveryPieceOnceTheyExistAndEndsAtRest`
 - **BRIDGE-RECIPES-057** — Each `Out` form shall mirror its reveal with to-values and the same timing: `LineRiseOut` to `Opacity` 0 one line up, `LineMaskOut` one line up, `LineWipeOut` `ClipInset` `"0% 0 0 0"` → `"100% 0 0 0"`, `WordFadeOut` to `Y = -Distance`, `WordBlurOut` to `Blur = BlurRadius`, `CharCascadeOut` to `Y = +Distance`.
   - Tests: `PresenceTextExitTests.TextExitRecipesAnimateEveryGhostToItsEndAndDismissTheHost`
 - **BRIDGE-RECIPES-058** — While `ReducedMotion` is set, a text reveal shall become `Opacity` from 0 and an `Out` form `Opacity` to 0, over `Short`.
-  - Tests: `TextRevealTests.ReducedTextRevealsFadeTheBlockUnsplit`, `PresenceTextExitTests.ReducedTextExitRecipesFadeOneWholeGhostOverShort`
+  - Tests: `TextRevealTests.ReducedTextRevealsFadeTheBlockUnsplit`, `PresenceTextExitTests.ReducedTextExitRecipesFadeOneWholeGhostOverShort`, `GlyphRevealTests.AReducedRevealFadesTheWholeControl`, `GlyphRevealTests.AReducedExitFadesOneWholeGhost`
+- **BRIDGE-RECIPES-129** — The text reveals and their `Out` forms shall play on the pieces of an `AnimatedText` as on those of a split block, except that where they play on live glyphs `LineWipe` and `WordBlur` throw, as a glyph has no clip or blur (BRIDGE-TEXTREVEAL-040).
+  - Tests: `GlyphRevealTests.AnArrivalPlaysOnEveryPieceOnceTheyExistAndEndsAtRest`, `GlyphRevealTests.AnExitAnimatesEveryGhostToItsEndAndDismissesTheHost`, `GlyphRevealTests.ARecipeForWhatAGlyphDoesNotHaveThrowsNamingIt`
 
 ### Stateful text recipes
 
@@ -283,9 +301,9 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
   - Tests: `MorphTextTests.AResizeMidMorphNeitherResplitsNorStallsIt`, `TypeLabPageTests.ShatterEndsAsThePlainNextWord`
 - **BRIDGE-RECIPES-082** — With `shape`, `MorphText` shall split the new text into outline pieces (BRIDGE-TEXT), and each new outline piece without a partner shall take, while any remain, the old character without a partner and with an outline whose slot center, shifted as in -075, is nearest its own slot center; it shall start at that character's slot with its outline as `Data` and move to rest while morphing (`MorphTo`, BRIDGE-SHAPES) into its own outline over `Tokens.Long` with `Tokens.Ease`, and that old character shall leave no ghost. Characters left over shall scatter or pop in as in -076; without `shape`, -074 to -081 hold unchanged.
   - Tests: `MorphTextTests.ShapeMorphsUnmatchedOldLettersIntoTheNearestUnmatchedNewOnesInsteadOfLeavingGhosts`, `MorphTextTests.ShapeLeavesOnlyTheLeftoverOldLettersAsGhosts`
-- **BRIDGE-RECIPES-083** — `WriteIn` shall hold the block's width as -081 does, split it into character outline pieces, give each a `Transparent` fill and a stroke of the block's `Foreground`, `FontSize / 32` thick, with none of it drawn, and trace it with `"Draw"` `"0 0"` → `"0 1"` over `duration ?? Tokens.Long` with `ease ?? Tokens.Ease`, each piece `Tokens.StaggerStep` after the one before in reading order, starting at `delay`.
-  - Tests: `GlyphRecipeTests.WriteInTracesUnfilledOutlinesInReadingOrderThenEndsAsPlainText`
-- **BRIDGE-RECIPES-084** — When the last trace ends, `WriteIn` shall fade each outline piece's `Fill` to the block's `Foreground` and its `StrokeThickness` to 0 over `Tokens.Medium` with `Tokens.Ease`, a character without an outline fading `Opacity` from 0 with them, and when that completes the block shall be unsplit with its own text.
+- **BRIDGE-RECIPES-083** — `WriteIn` shall hold the block's width as -081 does, split it into character outline pieces, give each a `Transparent` fill and a stroke of the block's `Foreground`, `FontSize / 32` thick, with none of it drawn, and trace it with `"Draw"` `"0 0"` → `"0 1"` over `duration ?? Tokens.Long` with `ease ?? Tokens.Ease`, each piece `step` (default `Tokens.StaggerStep`) after the one before in reading order, starting at `delay`. A `step` of 0 shall trace every letter together.
+  - Tests: `GlyphRecipeTests.WriteInTracesUnfilledOutlinesInReadingOrderThenEndsAsPlainText`, `GlyphRecipeTests.WriteInWithNoStepTracesEveryLetterTogether`
+- **BRIDGE-RECIPES-084** — When the last trace ends, `WriteIn` shall fade each outline piece's `Fill` to the block's `Foreground` and its `StrokeThickness` to 0 over `Tokens.Medium` with `Tokens.Ease`, a character without an outline fading `Opacity` from 0 with them, and when that completes the block shall be unsplit with its own text, unless the effect is held (-122).
   - Tests: `GlyphRecipeTests.WriteInTracesUnfilledOutlinesInReadingOrderThenEndsAsPlainText`
 - **BRIDGE-RECIPES-085** — `MorphGlyphs` shall pair the new text's character at index `j` (counting as a character split does) with the old one at `j`, or at `j + old count − new count` when both texts parse as numbers in the current culture, or both consist only of decimal digits, white space and punctuation with at least one digit, so the last characters pair.
   - Tests: `GlyphRecipeTests.ANumberKeepsItsUnitsColumnAndAnExtraDigitGrowsFromItsSlotCenter`, `GlyphRecipeTests.AClockLosingAMinuteDigitPairsFromTheEnd`, `GlyphRecipeTests.ALabelAndANumeralPairFromTheStart`
@@ -297,34 +315,51 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
   - Tests: `GlyphRecipeTests.MorphGlyphsAnEqualCharacterWhoseSlotMovedSlides`
 - **BRIDGE-RECIPES-087** — A new character without a partner shall grow `Scale` from 0 about its slot center, and an old one without a partner shall shrink to `Scale` 0 about its old slot center, as outline pieces filled with the block's `Foreground`, over `Tokens.Long` with `Tokens.EmphasizedEase`. In a pair where either character has no outline, the old one shall fade `Opacity` to 0 and the new one fade from 0 over `Tokens.Long` with `Tokens.Ease`. Each is drawn as its outline, or as a text piece in the block's font when it has none.
   - Tests: `GlyphRecipeTests.ANumberKeepsItsUnitsColumnAndAnExtraDigitGrowsFromItsSlotCenter`, `GlyphRecipeTests.AnExtraOldDigitCollapsesIntoItsSlotCenterAndIsDismissed`, `GlyphRecipeTests.MorphGlyphsALeavingCharacterIsAnOutlineInTheForeground`, `GlyphRecipeTests.APairWithoutAnOutlineCrossfades`
-- **BRIDGE-RECIPES-088** — While it morphs, `MorphGlyphs` shall hold the block's width as -081 does. When it completes, the block shall show `text` as plain `Text` with no character hidden, its width released and the canvas removed from the adorner layer.
+- **BRIDGE-RECIPES-088** — While it morphs, `MorphGlyphs` shall hold the block's width as -081 does. When it completes and is not held (-122), the block shall show `text` as plain `Text` with no character hidden, its width released and the canvas removed from the adorner layer.
   - Tests: `GlyphRecipeTests.MorphGlyphsMorphsEachOutlineIntoTheCharacterAtItsPositionAndEndsAsPlainText`, `GlyphRecipeTests.AnExtraOldDigitCollapsesIntoItsSlotCenterAndIsDismissed`
-- **BRIDGE-RECIPES-102** — When no pair moves, `MorphGlyphs` shall set `Text` to `text` and return a completed `Timeline`, adding no canvas, holding no width and hiding no character.
+- **BRIDGE-RECIPES-102** — When no pair moves, `MorphGlyphs` shall set `Text` to `text` and return a completed `Timeline`, adding no canvas, holding no width and hiding no character, with `hold` or without.
   - Tests: `GlyphRecipeTests.MorphGlyphsNoChangeAddsNoHostAndCompletesAtOnce`
-- **BRIDGE-RECIPES-103** — When the block's `Text` is set by anything other than the morph while `MorphGlyphs` plays on it, the morph shall complete at once and the block keep the text that was set, its binding intact.
-  - Tests: `GlyphRecipeTests.MorphGlyphsASetTextMidMorphCompletesAndKeepsIt`
-- **BRIDGE-RECIPES-089** — `WriteIn`, `MorphGlyphs` and `MorphText` shall share one running timeline per block: when any of them is called on a block another is still playing on, it shall complete that one first and start from the text it ends on.
-  - Tests: `GlyphRecipeTests.WritingInAgainMidWriteCompletesTheFirst`, `GlyphRecipeTests.MorphingGlyphsAgainMidMorphCompletesTheFirst`, `MorphTextTests.MorphingAgainMidMorphCompletesTheFirst`
-- **BRIDGE-RECIPES-096** — When a block that `WriteIn`, `MorphGlyphs`, `MorphText` or `Shatter` is still playing on leaves the visual tree, the recipe shall complete at once: the block plain at its end text with its width released, and its snapshots, shards and pieces removed from the overlay and adorner layers.
-  - Tests: `GlyphRecipeTests.ATextMorphWhoseBlockDetachesMidPlayCompletes`
+- **BRIDGE-RECIPES-103** — When the block's `Text` is set by anything other than the morph while `MorphGlyphs` plays on it, the morph shall complete at once and the block keep the text that was set, its binding intact. While a held one is on it, playing, completed or reduced, it shall revert instead, and the block also keep the text that was set.
+  - Tests: `GlyphRecipeTests.MorphGlyphsASetTextMidMorphCompletesAndKeepsIt`, `GlyphRecipeTests.AHeldMorphGlyphsRevertsToATextSetFromOutside`
+- **BRIDGE-RECIPES-089** — `WriteIn`, `MorphGlyphs` and `MorphText` shall share one running timeline per block: when any of them is called on a block another is still playing on, it shall complete that one first, or revert it if it is held, completed or not, and start from the text it ends on.
+  - Tests: `GlyphRecipeTests.WritingInAgainMidWriteCompletesTheFirst`, `GlyphRecipeTests.MorphingGlyphsAgainMidMorphCompletesTheFirst`, `MorphTextTests.MorphingAgainMidMorphCompletesTheFirst`, `GlyphRecipeTests.AnEffectOnAHeldBlockRevertsTheHeldOneFirst`
+- **BRIDGE-RECIPES-096** — When a block that `WriteIn`, `MorphGlyphs`, `MorphText` or `Shatter` is still playing on leaves the visual tree, the recipe shall complete at once: the block plain at its end text with its width released, and its snapshots, shards and pieces removed from the overlay and adorner layers. A held one, completed or not, shall be reverted instead.
+  - Tests: `GlyphRecipeTests.ATextMorphWhoseBlockDetachesMidPlayCompletes`, `GlyphRecipeTests.AHeldEffectGivesTheBlockBackForGoodWhenItIsReverted`
 - **BRIDGE-RECIPES-098** — When `WriteIn`, `MorphGlyphs`, `MorphText` or `Shatter` is called on a block that is not in a `TopLevel`, and `MorphGlyphs` on a block with no adorner layer, it shall not split the block and shall return its reduced form already completed, so the block is left at the end text and opacity at once.
-  - Tests: `GlyphRecipeTests.AMorphStartedAsItsBlockLeavesASecondWindowCompletes`, `GlyphRecipeTests.MorphGlyphsABlockWithoutAnAdornerLayerCompletesAtOnce`
+  - Tests: `GlyphRecipeTests.AMorphStartedAsItsBlockLeavesASecondWindowCompletes`, `GlyphRecipeTests.MorphGlyphsABlockWithoutAnAdornerLayerCompletesAtOnce`, `ShatterTests.AHeldShatterOfABlockInNoWindowCompletesAtOnce`
 - **BRIDGE-RECIPES-097** — `MorphText`, `MorphGlyphs`, their reduced crossfade and `RollDigits` shall write the block's `Text` with `SetCurrentValue`, so a binding on it survives and a later source change still updates the block.
   - Tests: `TextRevealTests.MorphTextKeepsTheBlocksBinding`
-- **BRIDGE-RECIPES-090** — When `ReducedMotion` is set as `WriteIn` is called, it shall not split the block and shall fade its `Opacity` from 0 over `Tokens.Short` after `delay`. As `MorphGlyphs` is called with `reduced` `Crossfade`, it shall crossfade as -080. With `Instant`, it shall set `Text` to `text`, leave `Opacity` alone and return a completed `Timeline`.
-  - Tests: `GlyphRecipeTests.ReducedWriteInFadesTheBlockInWithoutSplitting`, `GlyphRecipeTests.ReducedMorphGlyphsCrossfadesWithoutSplitting`, `GlyphRecipeTests.ReducedInstantSetsTheTextAtOnce`
-- **BRIDGE-RECIPES-105** — `{presto:MorphGlyphs}` shall provide a `CueAction` on a `TextBlock` target that first completes the block's running text morph, then sets `Text` with `SetCurrentValue` to the value's text (`ToString()`, empty for null) for a first value, for any value while the block is not loaded, and, with `MorphBlank` false, for a change to or from empty text; otherwise it shall call `MorphGlyphs` with that text and `Reduced` (default `Crossfade`). `MorphBlank` shall default to true. It shall throw `InvalidOperationException` for a target that is not a `TextBlock`. A morph it started completes when the block detaches, as -096.
+- **BRIDGE-RECIPES-090** — When `ReducedMotion` is set as `WriteIn` is called, it shall not split the block and shall fade its `Opacity` from 0 over `Tokens.Short` after `delay`. As `MorphGlyphs` is called with `reduced` `Crossfade`, it shall crossfade as -080. With `Instant`, it shall set `Text` to `text`, leave `Opacity` alone and return a completed `Timeline`. These forms shall be held too, showing the old text again when sought back before the change, and a held `Instant` shall return a 1 ms timeline that sets the text at its end.
+  - Tests: `GlyphRecipeTests.ReducedWriteInFadesTheBlockInWithoutSplitting`, `GlyphRecipeTests.ReducedMorphGlyphsCrossfadesWithoutSplitting`, `GlyphRecipeTests.ReducedInstantSetsTheTextAtOnce`, `GlyphRecipeTests.AHeldEffectDrawsWhateverItIsSoughtToAfterItCompletes`
+- **BRIDGE-RECIPES-105** — `{presto:MorphGlyphs}` shall provide a `CueAction` on a `TextBlock` target that first completes the block's running text morph, or reverts a held one, then sets `Text` with `SetCurrentValue` to the value's text (`ToString()`, empty for null) for a first value, for any value while the block is not loaded, and, with `MorphBlank` false, for a change to or from empty text; otherwise it shall call `MorphGlyphs` with that text and `Reduced` (default `Crossfade`). `MorphBlank` shall default to true. It shall throw `InvalidOperationException` for a target that is not a `TextBlock`. A morph it started completes when the block detaches, as -096.
   - Tests: `GlyphRecipeTests.MorphGlyphsOnAWatchSetsTheFirstValueAtOnceAndMorphsALaterOne`, `GlyphRecipeTests.MorphGlyphsOnAWatchSetsAValueAtOnceWhileTheBlockIsNotLoaded`, `GlyphRecipeTests.MorphGlyphsWithoutMorphBlankSetsAChangeToOrFromEmptyAtOnceAndStillMorphsWordToWord`, `GlyphRecipeTests.MorphGlyphsOnAWatchCompletesWhenTheBlockDetachesMidMorph`, `GlyphRecipeTests.MorphGlyphsOffATextBlockThrows`
-- **BRIDGE-RECIPES-091** — `Shatter` shall cut each character's outline into `GlyphShards.Of(outline, count ?? 8, (seed ?? 0) + index)` (BRIDGE-GLYPHS) and put each shard, as a `Path` filled with the block's `Foreground` turning about its bounds center, at its character's slot in a canvas at the block's origin in the window's overlay layer; a character without an outline shall leave as a snapshot there, as -076.
-  - Tests: `ShatterTests.ShardsCoverTheLettersOnTheOverlayInTheBlocksForeground`
-- **BRIDGE-RECIPES-092** — `Shatter` shall return a playing timeline that fades the block's `Opacity` to 0 over 1 ms and plays `Scatter(distance, spin, seed)` (-070) on the shards and snapshots, both at 0; when it completes, in either direction, the shards and snapshots shall leave the overlay layer with the snapshots' bitmaps disposed, so played forward the block ends at `Opacity` 0 and reversed mid-play the shards end on their slots and the block at its own opacity.
-  - Tests: `ShatterTests.ShardsFlyApartSpinningAndCompletingRemovesThemLeavingTheBlockHidden`, `ShatterTests.ReversedTheShardsReformOnTheirSlotsAndTheBlockComesBack`
-- **BRIDGE-RECIPES-093** — `Shatter` shall share -089's running timeline per block: called on a block that a text morph or another shatter is still playing on, it shall complete that one first.
-  - Tests: `ShatterTests.ShatteringAgainMidShatterCompletesTheFirst`
-- **BRIDGE-RECIPES-094** — When `ReducedMotion` is set as `Shatter` is called, or the block has no overlay layer, it shall not cut the block and shall fade its `Opacity` to 0 over `Tokens.Short` with `Tokens.Ease`.
-  - Tests: `ShatterTests.ReducedFadesTheBlockWithoutShards`
+- **BRIDGE-RECIPES-091** — `Shatter` shall cut each character's outline into `GlyphShards.Of(outline, count ?? 8, (seed ?? 0) + index)` (BRIDGE-GLYPHS) and put each shard, as a `Path` filled with the block's `Foreground` turning about its bounds center, at its character's slot in a canvas at the block's origin in the window's overlay layer; a character without an outline shall leave as a snapshot there, as -076. Held, the canvas shall be in the block's adorner layer, following the block's transforms and not clipped to it.
+  - Tests: `ShatterTests.ShardsCoverTheLettersOnTheOverlayInTheBlocksForeground`, `ShatterTests.AHeldShattersShardsStayOnTheLettersInAScaledViewboxThatIsResized`, `ShatterTests.AHeldShattersShardsFlyOutOfTheBlock`
+- **BRIDGE-RECIPES-092** — `Shatter` shall return a playing timeline that fades the block's `Opacity` to 0 over 1 ms and plays `Scatter(distance, spin, seed, duration)` (-070) on the shards and snapshots, both at 0, so they fly over `duration` (default `Tokens.Medium`); when it completes, in either direction, and is not held (-122), the shards and snapshots shall leave the overlay layer with the snapshots' bitmaps disposed, so played forward the block ends at `Opacity` 0 and reversed mid-play the shards end on their slots and the block at its own opacity.
+  - Tests: `ShatterTests.ShardsFlyApartSpinningAndCompletingRemovesThemLeavingTheBlockHidden`, `ShatterTests.ReversedTheShardsReformOnTheirSlotsAndTheBlockComesBack`, `ShatterTests.TheShardsFlyOverTheDurationAndStayVisibleLateInTheFlight`
+- **BRIDGE-RECIPES-093** — `Shatter` shall share -089's running timeline per block: called on a block that a text morph or another shatter is still playing on, it shall complete that one first, or revert it if it is held.
+  - Tests: `ShatterTests.ShatteringAgainMidShatterCompletesTheFirst`, `GlyphRecipeTests.AnEffectOnAHeldBlockRevertsTheHeldOneFirst`
+- **BRIDGE-RECIPES-094** — When `ReducedMotion` is set as `Shatter` is called, or the block has no overlay layer (held, no adorner layer), it shall not cut the block and shall fade its `Opacity` to 0 over `Tokens.Short` with `Tokens.Ease`, a fade that shall be held too.
+  - Tests: `ShatterTests.ReducedFadesTheBlockWithoutShards`, `ShatterTests.AHeldShatterDrawsWhateverItIsSoughtToAfterItCompletes`
 - **BRIDGE-RECIPES-095** — With both `explode` and `shape`, each old character `MorphText` leaves over with an outline shall leave as the shards of `GlyphShards.Of(outline, 8, index)` at its old slot, filled with the block's `Foreground`, instead of a snapshot, playing `Scatter()` with the snapshots and removed with them when the morph completes.
   - Tests: `MorphTextTests.ExplodingShapeMorphShattersTheLeftoverOldLettersIntoShards`
+
+### Held glyph recipes
+
+- **BRIDGE-RECIPES-122** — With `hold`, `WriteIn`, `MorphGlyphs` and `Shatter` shall keep their pieces, shards, snapshots, hidden characters and the block's width when they complete, in either direction, and shall draw any progress they are sought, reversed or driven to by another timeline's `Sync` (CORE-TIMELINE) as they drew it on the first pass.
+  - Tests: `GlyphRecipeTests.AHeldEffectDrawsWhateverItIsSoughtToAfterItCompletes`, `GlyphRecipeTests.AHeldEffectKeepsItsPiecesWhenItsContainerIsResized`, `ShatterTests.AHeldShatterDrawsWhateverItIsSoughtToAfterItCompletes`
+- **BRIDGE-RECIPES-123** — When a held effect is reverted, by itself, by its scope or by -089, -093 and -096, the block shall show the text it had before the effect, whole, at its own `Opacity` and with its width released, the canvas shall leave the adorner layer and the snapshots' bitmaps be disposed. A timeline that goes on driving the reverted effect shall change nothing.
+  - Tests: `GlyphRecipeTests.AHeldEffectGivesTheBlockBackForGoodWhenItIsReverted`
+- **BRIDGE-RECIPES-124** — A held effect shall show its start from the moment it is created, before the timeline it is synced into reaches it.
+  - Tests: `GlyphRecipeTests.AHeldEffectDrawsWhateverItIsSoughtToAfterItCompletes`, `ShatterTests.AHeldShatterDrawsWhateverItIsSoughtToAfterItCompletes`
+- **BRIDGE-RECIPES-125** — At its start a held `Shatter` shall show no shards and leave the block at the `Opacity` it had when the playhead last entered it, so a block that is hidden or fading in earlier in the sequence does so undisturbed.
+  - Tests: `ShatterTests.AHeldShatterLeavesTheBlockToItsSequenceUntilItStarts`
+- **BRIDGE-RECIPES-126** — A held effect's fades of the block's `Opacity` shall not cut short another animation's.
+  - Tests: `GlyphRecipeTests.AReducedHeldMorphLeavesTheFadesOfItsSequenceAlone`, `ShatterTests.AHeldShatterLeavesTheBlockToItsSequenceUntilItStarts`
+- **BRIDGE-RECIPES-127** — `MorphGlyphs`' pieces, held or not, shall follow the block's own `Opacity`.
+  - Tests: `GlyphRecipeTests.MorphGlyphsPiecesFollowTheBlocksOpacity`
+- **BRIDGE-RECIPES-128** — `MorphGlyphs`' pieces, held or not, shall be clipped by what clips the block, wherever the adorner layer sits in the window, and not by the block, whose `ClipToBounds` shall be off at `Animation` priority while it morphs and restored when it completes or, held, when it is reverted.
+  - Tests: `GlyphRecipeTests.MorphGlyphsPiecesAreClippedWhereTheBlocksTextIs`, `GlyphRecipeTests.MorphGlyphsDrawsAWideGlyphPastTheBlocksEdgeUpToWhatClipsIt`
 
 ### Digits without a block
 
@@ -341,6 +376,8 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
   - Tests: `MorphIconTests.AFilledIconLeavesAndArrivesExactlyAndNeverLosesItsInk`
 - **BRIDGE-RECIPES-110** — On a path with only a `Stroke`, `MorphIcon` shall morph the stroke when both icons have one figure, and otherwise the outlines the path's pen draws of both, filled with the `Stroke` until the morph ends.
   - Tests: `MorphIconTests.AStrokedIconLeavesAndArrivesExactly`, `MorphIconTests.AStrokeBetweenSingleFiguresStaysAStroke`, `MorphIconTests.AStrokeOfSeveralFiguresIsFilledWhileItMorphsAndGetsItsPaintBack`
+- **BRIDGE-RECIPES-121** — On a path whose stroke `DrawIn` has drawn to its end, with or without a `Fill`, `MorphIcon` shall draw the whole stroke, without gaps, during the morph and on the icon it ends on, also when it morphs back.
+  - Tests: `MorphIconTests.AnIconDrawnInMorphsThereAndBackWithItsStrokeWhole`
 - **BRIDGE-RECIPES-111** — When it completes, `MorphIcon` shall leave the path on the icon's own geometry, written with `SetCurrentValue` so a binding on `Data` survives, unless `Data` was set meanwhile, which wins.
   - Tests: `MorphIconTests.ItEndsOnTheGeometryItselfAndKeepsTheBinding`, `MorphIconTests.DataSetMidMorphWins`
 - **BRIDGE-RECIPES-112** — With `hold`, `MorphIcon` shall show the icon for that many milliseconds, morph back and release `Data`. Called again with the same icon meanwhile, it shall carry on from where it stands and hold again in full.
@@ -378,7 +415,13 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - `Recipes.Tokens = MotionTokens.Reduced` gives zero travel and linear timing without setting `ReducedMotion`.
 - `Dots` and `Indeterminate` take no `stagger`/need a `distance` respectively; `Dots`' `delay` becomes its stagger start.
 - `RollDigits`, `Typewriter`, `MorphText`, `WriteIn`, `MorphGlyphs` and `Shatter` need a laid-out block, which a `DigitRoll` does not: `RollDigits` reads `TextLayout.TextLines[0]`, `MorphGlyphs` reads its slots and outlines from `TextLayout`, the others split by wrapped lines.
-- A stretched block whose container resizes mid-morph keeps its width until the morph completes, then takes the new one (081). A block in no window morphs without ghosts and without the window-position correction.
+- A stretched block whose container resizes mid-morph keeps its width until the morph completes, or a held effect is reverted, then takes the new one (081, 122). A block in no window morphs without ghosts and without the window-position correction.
+- Pieces in the adorner layer follow the block's transforms and its own `Opacity`, not an ancestor's `Opacity`. A held `Shatter`'s emoji snapshots are rendered at the window's scale, so a scaled-up block shows them softer than its text.
+- A held effect does not follow a later change of its block's `Foreground`, font or, `MorphGlyphs` aside (103), `Text`: it has to be reverted and played again.
+- `DepthOut` holds its layer still against the camera while it plays, as every animation of `"Y"` does (BRIDGE-PARALLAX-021).
+- A block that reveals by pieces (BRIDGE-TEXTREVEAL) only fades under `DepthIn` and a held `DepthOut`: they play on its pieces, which have no depth.
+- `KenBurns` with a negative `intensity`, or an ease that undershoots, shrinks the image below its box and shows its edges.
+- `MorphIcon` on a path drawn only in part leaves gaps in the stroke: the dashes keep the first icon's length (BRIDGE-SHAPES-004) while `Data` changes.
 - `PageBloom` with no `Panel` in the incoming page reveals the page and animates no children.
 
 ## Threading and lifetime
@@ -386,11 +429,12 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - UI thread only, like all bridge calls. Builders hold no element; the stateful text recipes and `ThemeReveal` return a playing `Animation` (`MorphText`, `MorphGlyphs`, `WriteIn` and `Shatter` a `Timeline`) on the target's engine.
 - `MorphIcon` needs a path that does not stretch its `Data`, as `MorphTo` does. It tracks the running morph and the path's first icon per path in weak tables, and plays on until it ends whether or not the path is visible.
 - `PageBloom` installs one tunneling `PointerPressed`/`KeyDown` class handler on `TopLevel` on first use, process-wide, and keys the last press per window in a weak table.
-- `RollDigits`, `ThemeReveal` and the text morphs (`MorphText`, `MorphGlyphs`, `WriteIn` and `Shatter`, one table for the four) track the running animation per block/surface in a weak table. A playing `MorphGlyphs` also holds a `PropertyChanged` handler on its block until it completes.
+- `RollDigits`, `ThemeReveal` and the text morphs (`MorphText`, `MorphGlyphs`, `WriteIn` and `Shatter`, one table for the four) track the running animation per block/surface in a weak table. A `MorphGlyphs` also holds a `PropertyChanged` handler on its block until it completes or, held, is reverted.
+- A held effect stays in that table, and registered with its scope, after it completes. Reverting it, its scope or a window that closes is what releases it; reverting a timeline it was synced into does not.
 
 ## Reduced motion
 
-- Each family's reduced form is a requirement above: entrances, exits, text reveals, popovers, reveals and pages fade over `Short`; attention blinks; loops are static; loading pulses; interactions keep color, opacity and shadow; `Reflow` lands at once; `MorphText` crossfades the unsplit block, `MorphGlyphs` crossfades it or, with `Instant`, sets it at once, `WriteIn` fades it in and `Shatter` fades it out.
+- Each family's reduced form is a requirement above: entrances, exits, text reveals, popovers, reveals and pages fade over `Short`; attention blinks; loops are static; loading pulses; interactions keep color, opacity and shadow; `Reflow` lands at once; `MorphText` crossfades the unsplit block, `MorphGlyphs` crossfades it or, with `Instant`, sets it at once, `WriteIn` fades it in and `Shatter` fades it out. With `hold` these forms are held as the full ones are.
 - The reduced forms inherit the full form's settings, so delays, staggers and callbacks survive (CORE-REDUCED).
 
 ## Allocation
@@ -404,14 +448,29 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 ## Decisions
 
 - **`FlipIn` and `FlipOut` hold their perspective.** `Perspective` runs from 800 to 800 instead of to 800 from wherever it stands. Reason: on a control with no perspective yet the depth started at 0 (none) and passed through tiny depths, which magnified the control far past its bounds early in the move. Rejected: interpolating depth as its reciprocal for every `Perspective` tween, a wider behavior change.
+- **Holding is a parameter, not the default.** Reason: the recipes end as plain text on purpose ("The glyph recipes end as plain text"), and a one-off effect should clean up after itself.
+- **A held effect is owned by its timeline.** Reverting it or its scope, or the block leaving the tree, gives the block back; completion does not. Reason: something must end it, and those are the ways every other Presto object ends. A block that leaves the tree reverts it rather than completing it, because a held effect's end is not a state anyone asked to keep.
+- **`Timeline.Sync` is how a held effect joins a sequence.** Reason: it already drives a paused timer's `CurrentTime` in both directions, so the core needs nothing new. `Sync` does not own what it drives, so reverting the outer timeline leaves the held one; both register with the ambient scope, which reverts both.
+- **A second effect on a held block reverts the first.** Reason: one split per block is still the limit (-089), and completing a held effect does not release the block. A sequence that plays two effects on one word uses two blocks.
+- **`MorphText` has no `hold`.** Reason: its ghosts and width hold span two texts, and no sample needs to seek it. It can follow the same pattern later.
+- **`MorphGlyphs` turns off the compositor's adorner clip.** Avalonia 12.2 clips an adorner twice, through its `Clip` and in the compositor, and the second clip is off by the adorner layer's offset in its parent, so in a `VisualLayerManager` inside a padded element it cut the letters' edges. The recipe clears the internal `AdornerIsClipped` of its canvas and keeps the first clip. Rejected: `AdornerLayer.IsClipEnabled` false, which turns both off, so a morph in a scrolled list would draw outside it.
+- **`MorphGlyphs` unclips the block, not the adorner layer.** The block's `ClipToBounds` is set false at `Animation` priority for the morph and restored on completion, or on revert when held, as a split block's is; the adorner layer keeps its own clip, so what clips the block still clips the pieces. Reason: the block holds the new text's width, so a wide glyph morphing into a narrow one was cut at the narrow one's edge, and the block's own clip is the only one in the way.
+- **A reverted held `MorphGlyphs` shows the text from before the call.** Reason: `Revert` restores originals everywhere else. A `Text` written from outside meanwhile wins, as it does over a playing morph, so a binding's newer value is never overwritten.
+- **A held `Shatter`'s shards live in the adorner layer.** Reason: a held effect lives long enough for its block to be scrolled, resized or scaled by a `Viewbox`, which overlay shards in window coordinates do not follow ("`MorphGlyphs`' pieces live in the adorner layer, not the overlay layer"). They are not clipped, since a `TextBlock` clips to its bounds and the shards fly out of them. One that is not held stays on the overlay layer, where it is gone before any of that matters.
+- **A held `Shatter` reads the block's `Opacity` when the playhead enters it, and held fades do not compose.** Reason: the effect is created before the sequence plays, when the block may still be hidden, and it is timed from its creation rather than from where it is synced, so composing it would cut short the sequence's own fades.
+- **A held `ReducedMorph.Instant` lasts 1 ms.** Reason: a timeline with no length has no before to seek back to.
 - **Outline morphs do not overshoot.** A morphing pair moves and reshapes on `Tokens.Ease`, while unpaired characters keep `Tokens.EmphasizedEase` for their scale. Reason: an overshooting ease (`OutBack` in the standard tokens) drives the outline past its target shape and back, which reads as a wobble in the letter rather than a bounce. Rejected: `Tokens.EmphasizedEase` for the morph.
 - **Recipes are factories that read the tokens at call time.** Each recipe call returns a new `AnimationBuilder` (a page recipe a new `PrestoPageTransition`) reading `Recipes.Tokens` when called; stateful recipes are methods returning the playing `Animation` or small bridge types. Reason: chaining `.Delay(…)` onto one call never touches another caller's copy, and replacing the tokens restyles later calls while builders already made keep their values. Rejected: shared static builders.
 - **The families live in `Prebuilt`, the facade in the root namespace.** The catalog is in the bridge, one class per family in `MonacoLabs.Presto.Prebuilt`; `Recipes` (a forwarding facade), `Edge` and the markup extensions are in the root namespace. Reason: nearly every recipe names a bridge shorthand; a `MonacoLabs.Presto.Recipes` namespace cannot sit beside the `Recipes` type (CS0101), and root placement lets one `using` cover `Recipes.SlideIn(Edge.Left)` and the existing `presto` XAML prefix cover the extensions. Rejected: the namespace `MonacoLabs.Presto.Recipes`.
 - **Entrances state from-values; every other family states to-values.** `Connected.DefaultAnchorMotion` is from-only for the same reason. Reason: a from-only entrance lands on the element's own resting values (a card resting at `Opacity` 0.6 lands on 0.6), and a `Motion` state rejects from-only values.
-- **Entrances and exits are compositor-safe, with documented exceptions.** They use transform, opacity and per-property keyframes only, so they run through `AnimateOnCompositor` as well as `Presence` and `Animate.OnAttached`; `BlurIn`, `BlurOut`, `FlipIn`, `FlipOut` and `Develop` are UI-thread only. Reason: the compositor has no `RotateX`, `Perspective` or filters.
+- **Entrances and exits are compositor-safe, with documented exceptions.** They use transform, opacity and per-property keyframes only, so they run through `AnimateOnCompositor` as well as `Presence` and `Animate.OnAttached`; `BlurIn`, `BlurOut`, `FlipIn`, `FlipOut`, `DepthIn` and `Develop` are UI-thread only. Reason: the compositor has no `RotateX`, `Perspective` or filters, and `DepthIn` moves what the UI thread adds to a layer's camera.
 - **Every recipe takes the same optional arguments, and `stagger` is a bool.** `duration`, `delay`, `ease`, `distance` or `intensity`, and `stagger`, which delays each element by `Tokens.StaggerStep` after `delay`; another step is chained with `.Delay(Presto.Stagger(…))`. Interactions take no `stagger`, and `Dots` staggers itself. Reason: a `Motion` state applies to one element, and `Dots` staggers its batch by a sixth of an iteration. Rejected: `stagger` as a step value.
 - **Every recipe carries its own reduced form.** Entrances and exits become short fades, attention blinks `Opacity` 1 → 0.6 → 1, loops are static, loading indicators become a slow `Opacity` pulse, and interactions keep color and shadow but drop travel and scale. Reason: loading pulses so a wait still shows; otherwise not recorded.
 - **Loops ease with `InOutSine`, not the token ease.** `Loops` and `Loading` iterate over twice `Long` with `InOutSine`, the spins linearly. Reason: the token ease would stall a loop at each turn.
+- **`DepthIn` animates what the scene adds, not the layer's shorthands.** Its values are two internal attached amounts that `Parallax` adds to the layer's own offset and scale, at rest 0. Reason: a finished `Presence` arrival is not reverted, so an animation of `"Y"` or `"Scale"` would hide the scene's base for good, and the camera may move while the entrance plays. Rejected: reverting the entrance when it lands, which jumps by whatever the camera did meanwhile and needs a rule of its own in every trigger.
+- **`DepthOut` animates the shorthands.** Reason: it usually plays on a ghost, which is no layer, and the element is gone or hidden when it ends, so nothing is left frozen; `Y`, `Scale` and `Opacity` also run on the compositor.
+- **Every layer starts enlarged, far ones too.** Reason: a layer that started smaller would show its edges inside the frame until it landed. The travel does have a direction: near layers rise and far ones drop. Rejected: shrinking far layers, as a camera moving in depth would.
+- **`KenBurns` pans by moving the origin of its zoom.** Reason: a scale of at least 1 about a point inside the image can never uncover an edge, and it needs no size, so it can start before the first layout. The cost is that the compositor, which takes the origin as fixed, cannot play it. Rejected: `X` and `Y` computed from `Bounds`.
 - **The image recipes follow their families and have no markup extensions.** `Colorize` is an interaction, `Develop` an entrance that also fades in over `Long`, and `FlashTint` an attention recipe that sets `TintColor` with a zero-duration tween; reduced, `FlashTint` keeps the attention blink and `Colorize` its color change. Reason: interactions keep color when reduced like the others; no family has an extension for every recipe (`Grow`, `Dim`, `FlipIn`, `Pulse` have none).
 - **`Typewriter` reads the reduced flag at call time.** It plays `Fade` on the whole block when reduced instead of using `WhenReduced`; `CountUp` uses `WhenReduced`. Reason: `Typewriter`'s reduced form animates the block rather than the split characters.
 - **`Typewriter` stays the code-first form.** It keeps returning an `Animation` on a laid-out block, with `CharCascade` as the trigger form. Reason: rebuilding it on the retargeting machinery would change its return type.
@@ -456,7 +515,9 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - **`MorphGlyphs`' leaving characters are outlines, not snapshots.** Reason: a vector piece filled with `Foreground` costs no bitmap and stays sharp at any scale. Characters without an outline (emoji, color glyphs) draw as text pieces in the block's font. Rejected: keeping `Presence.Snapshot` ghosts.
 - **An outside `Text` write ends a `MorphGlyphs`.** The morph watches `Text` and completes on any write it did not make, ending on that text. Reason: the morph would otherwise end on its own text and overwrite a binding's newer value.
 - **Shards are `Path` controls on the overlay layer, not particles.** Reason: shards need the text's fill and must be seekable and reversible to re-form, which ordinary tweens give and render-thread particles do not (`FromGeometry` is white-only and the scene cannot draw geometry). Rejected: rasterized shard particles.
-- **`Shatter` is the vector `Scatter` and ends as an exit.** It plays `Scatter` itself on the shards, so `distance`, `spin` and `seed` mean what they mean there, and it hides the block with a 1 ms `Opacity` tween rather than `Timeline.Set`, because a reversed timeline that ends at 0 leaves a `Set` at 0 applied. Played forward, the block stays at `Opacity` 0 as `Scatter` leaves an element; reversed, the shards re-form and the block shows again. Reason: an exit that brought the text back would undo itself, while the reversed timeline gives the re-form. Its reduced form fades the block out, since shattering is the explosive motion reduced motion opts out of. Rejected: restoring the block when played forward.
+- **`Shatter` is the vector `Scatter` and ends as an exit.** It plays `Scatter` itself on the shards, so `distance`, `spin`, `seed` and `duration` mean what they mean there, and it hides the block with a 1 ms `Opacity` tween rather than `Timeline.Set`, because a reversed timeline that ends at 0 leaves a `Set` at 0 applied. Played forward, the block stays at `Opacity` 0 as `Scatter` leaves an element; reversed, the shards re-form and the block shows again. Reason: an exit that brought the text back would undo itself, while the reversed timeline gives the re-form. Its reduced form fades the block out, since shattering is the explosive motion reduced motion opts out of. Rejected: restoring the block when played forward.
+- **`Shatter` takes its duration as an optional parameter before `hold`, as `WriteIn` does.** The shipped signature changes, with a `*REMOVED*` line and a compatibility suppression, as this release already did for `hold`. Reason: an effect added to a timeline should know its own length rather than have the caller measure it; breaking changes between previews are allowed (ARCHITECTURE decisions). Rejected: an overload, since RS0026 is suppressed but the repo's precedent is one optional parameter.
+- **`Scatter`'s opacity gets its own ease.** `Opacity` tweens over the whole duration with `Tokens.Ease` while the flight keeps `Tokens.EmphasizedEase` or the caller's `ease`, and `Gather` mirrors it. Reason: under `OutBack(1.7)` the eased opacity reached 0 at about 37% of the span and overshot below it, and under `MotionTokens.Expressive` (an elastic ease) it blinked back in, so the shards of a shatter vanished a third of the way through their flight. Rejected: only adding a duration to `Shatter`, which would leave a shatter lopsided forwards and backwards.
 - **`MorphText` shatters only on outline splits.** Its leftover old letters become shards only with both `explode` and `shape`, `shape` being what splits the morph into outlines. Reason: the proposal ties shards to outline splits, and without `shape` existing `explode` callers keep their snapshots. Rejected: a further `shards` parameter.
 - **Shards are not capped per glyph.** Measured headless in Release on the default font: cutting takes about 0.5 ms a glyph at 72 px and 1.6 ms at 200 px for 8 shards, and fewer for more shards; a 24-character line at 72 px is about 190 `Path`s, a fraction of the controls the stress bench's UI-thread modes animate. A shard count above a glyph's triangle count already yields one shard per triangle. Reason: no cap was needed (proposal: cap only if the stress bench requires it).
 - **`ThemeReveal` waits with `ThenOrCancel`.** Its pictures are removed once the reveal's `ThenOrCancel` task completes or is canceled, on the UI thread. Reason: `Then` never resolves for an interrupted reveal, so a caller that canceled or reverted the returned animation left both snapshots on the overlay layer, the new one unclipped over the surface; library code that must finish on interruption waits with `ThenOrCancel` (CORE-CALLBACKS).
@@ -474,7 +535,5 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 ## Open items
 
 - `MorphText(explode, shape)` has no shard-count parameter (fixed at 8, BRIDGE-RECIPES-095; a `shards` parameter was rejected), so a shard-count control cannot drive a shatter-then-re-form morph: Glyph lab's Shatter panel runs `Shatter` at the slider's count and pops the next word in with `PopIn` rather than forming it from the shards.
-- `WriteIn` always staggers its characters, so an all-at-once trace has to be built by hand (Glyph lab does).
-- `WriteIn` and `Shatter` clean up when they complete (the block unsplit, the shards removed), so synced into a timeline they cannot be sought back: Kinetic poem hand-rolls both the trace and the shards.
 - The `PageSharedAxis` `Y`/`X` exit travel lacks a direct test.
 - `MorphGlyphs`' pieces live in the block's adorner layer, so they draw over in-tree overlays that cover the block (Tempo's compact Settings `Sheet` over a running countdown flashes the changed digits every second), and while an ancestor's entrance motion is not yet reflected in adorner coordinates they sit off the block (a `Stepper` morph during the `Sheet` slide-in, about 87 DIP).

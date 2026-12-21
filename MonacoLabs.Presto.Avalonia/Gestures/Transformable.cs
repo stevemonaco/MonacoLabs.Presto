@@ -155,6 +155,7 @@ public sealed class Transformable : IRevertible, IReleasable
         if (_reverted) GestureOwners.Claim(_target, this);
         _enabled = true;
         _reverted = false;
+        Scope.Revived(this);
         _trigger.PointerPressed += HandlePressed;
         _trigger.PointerMoved += HandleMoved;
         _trigger.PointerReleased += HandleReleased;
@@ -301,6 +302,7 @@ public sealed class Transformable : IRevertible, IReleasable
         if (_count == 2 || IndexOf(pointer) >= 0 || _target.GetVisualParent() is not { } parent) return;
         if (pointer.Type == PointerType.Mouse && (_count != 0 || !e.GetCurrentPoint(null).Properties.IsLeftButtonPressed)) return;
         if (_count == 1 && _pointers[0]!.Type == PointerType.Mouse) return;
+        if (GestureArena.HasDraggable(pointer)) return;
         var canGrab = _count == 1 || (_parameters.Pan && (_settling || _parameters.PanAtRest || Scale > _parameters.MinScale));
         if (!canGrab && pointer.Type == PointerType.Mouse) return;
         _pointers[_count] = pointer;

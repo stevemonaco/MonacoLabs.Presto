@@ -9,6 +9,7 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Text;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -499,7 +500,7 @@ public sealed class TextSplitTests : BridgeTestBase
         Assert.Equal(30, block.LineHeight);
     }
 
-    private static double DelayOf(FunctionValue delay, Control piece) => (double)delay(piece, 0, 0).Raw!;
+    private static double DelayOf(FunctionValue delay, object piece) => (double)delay(piece, 0, 0).Raw!;
 
     [AvaloniaFact]
     public void StaggerByLineStepsByLineAndByPositionInTheLine()
@@ -550,6 +551,23 @@ public sealed class TextSplitTests : BridgeTestBase
         Assert.Equal(0, TextSplitter.LineHeightOf(block));
     }
 
+    [AvaloniaFact]
+    public void TheLineHelpersTakeThePiecesOfAnAnimatedText()
+    {
+        var text = new AnimatedText { Text = "The quick brown fox jumps over the lazy dog", TextWrapping = TextWrapping.Wrap, FontSize = 20, Width = 160 };
+        Show(text);
+        var delay = TextSplitter.StaggerByLine(100, 20, 500);
+
+        Assert.True(text.Lines.Count > 1);
+        Assert.All(text.Words, word => Assert.Equal(500 + (word.LineIndex * 100) + (word.IndexInLine * 20), DelayOf(delay, word)));
+        Assert.Equal(600, DelayOf(delay, text.Lines[1]));
+        Assert.All(text.Glyphs, glyph => Assert.Equal(text.Lines[0].Slot.Height, TextSplitter.LineHeightOf(glyph)));
+
+        var before = TextSplitter.LineHeightOf(text.Words[0]);
+        text.LineHeight = 2 * before;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(2 * before, TextSplitter.LineHeightOf(text.Words[0]), 6);
+    }
     [AvaloniaFact]
     public void SlotOfGivesEachPiecesLayoutBoxInBlockCoordinates()
     {
@@ -1009,6 +1027,38 @@ public sealed class TextSplitTests : BridgeTestBase
 
         split.Revert();
         Assert.True(animation.Canceled);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARemovedEffectIsUndoneAndNotRunAgain(bool returnsTimer)
+    {
+        var block = ShowText();
+        var runs = 0;
+        var undone = false;
+        Animation? animation = null;
+        Func<TextSplitter, Action?> action = _ =>
+        {
+            runs++;
+            return () => undone = true;
+        };
+        Func<TextSplitter, Timer> timer = s =>
+        {
+            runs++;
+            return animation = Presto.Animate(s.Chars, new AnimationParams { ["Opacity"] = 0, Duration = 200 });
+        };
+        var split = PrestoAvalonia.SplitText(block, new() { Chars = new() });
+        if (returnsTimer) split.AddEffect(timer); else split.AddEffect(action);
+        Frames.Advance(100, 16);
+
+        if (returnsTimer) split.RemoveEffect(timer); else split.RemoveEffect(action);
+
+        Assert.Equal(!returnsTimer, undone);
+        Assert.Equal(returnsTimer, animation?.Canceled == true);
+        Assert.All(split.Chars, piece => Assert.Equal(1, piece.Opacity));
+        split.Refresh();
+        Assert.Equal(1, runs);
     }
 
     [AvaloniaFact]

@@ -68,6 +68,14 @@
         <Style Selector="MenuFlyoutPresenter > MenuItem, ContextMenu > MenuItem, ComboBoxItem">
             <Setter Property="presto:Presence.Arrive" Value="{presto:Fade Direction=Right, Distance=10, Delay=40, Stagger=32, Ease=outCubic}" />
         </Style>
+        <!-- A menu stays open until its rows have left in turn, then folds away a little faster, so a pick still feels prompt. -->
+        <Style Selector="MenuFlyoutPresenter, ContextMenu">
+            <Setter Property="presto:Presence.ExitOnHide" Value="True" />
+            <Setter Property="presto:Popover.Close" Value="{presto:Popover Out=True, Duration=140}" />
+        </Style>
+        <Style Selector="MenuFlyoutPresenter > MenuItem, ContextMenu > MenuItem">
+            <Setter Property="presto:Presence.Exit" Value="{presto:Fade Direction=Left, Distance=12, Duration=130, Stagger=40, Out=True}" />
+        </Style>
         <Style Selector="Border.avatar">
             <Setter Property="presto:Presence.Arrive" Value="{presto:Pop Scale=0.4, Delay=90, Stagger=55, Ease=outBack}" />
         </Style>

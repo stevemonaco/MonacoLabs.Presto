@@ -1,6 +1,6 @@
 namespace MonacoLabs.Presto;
 
-/// <summary>Which split pieces of a <see cref="Avalonia.Controls.TextBlock"/> a trigger animates instead of the block, set through <see cref="TextReveal.PiecesProperty"/>.</summary>
+/// <summary>Which pieces of a <see cref="Avalonia.Controls.TextBlock"/> or <see cref="Controls.AnimatedText"/> a trigger animates instead of the block, set through <see cref="TextReveal.PiecesProperty"/>.</summary>
 public enum TextPieces
 {
     /// <summary>The block itself is animated.</summary>

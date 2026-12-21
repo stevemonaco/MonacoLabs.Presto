@@ -91,33 +91,59 @@ public sealed class AdaptiveSheetPageTests
     }
 
     [AvaloniaTheory]
-    [InlineData("DetailsSheet", "click", false)]
-    [InlineData("DetailsSheet", "escape", false)]
-    [InlineData("SettingsSheet", "click", false)]
-    [InlineData("SettingsSheet", "escape", false)]
-    [InlineData("DetailsSheet", "click", true)]
-    [InlineData("SettingsSheet", "escape", true)]
-    public void ALightDismissClosesEitherSheet(string name, string path, bool reduced)
+    [InlineData("click", false)]
+    [InlineData("escape", false)]
+    [InlineData("escape", true)]
+    public void ALightDismissClosesTheSettings(string path, bool reduced)
     {
         using var _ = reduced ? ReducedMotion.On() : null;
         var (window, page) = Loaded();
-        var sheet = page.GetControl<Sheet>(name);
-        sheet.IsOpen = true;
+        var settings = page.GetControl<Sheet>("SettingsSheet");
+        settings.IsOpen = true;
         TestFrames.Tick(Frames);
 
-        if (path == "click")
-        {
-            var outside = page.GetControl<Border>("Stage").TranslatePoint(new Point(40, 300), window)!.Value;
-            window.MouseDown(outside, MouseButton.Left);
-            window.MouseUp(outside, MouseButton.Left);
-        }
-        else
-        {
-            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-        }
+        Dismiss(window, page, path);
         TestFrames.Tick(Frames);
 
-        Assert.False(sheet.IsOpen);
+        Assert.False(settings.IsOpen);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Phone, "click", false)]
+    [InlineData(Phone, "escape", false)]
+    [InlineData(Phone, "drag", false)]
+    [InlineData(Tablet, "click", false)]
+    [InlineData(Tablet, "escape", false)]
+    [InlineData(Phone, "click", true)]
+    [InlineData(Phone, "escape", true)]
+    [InlineData(Phone, "drag", true)]
+    public void TheDetailsRefuseToCloseWhileUnsavedChangesIsOn(int width, string path, bool reduced)
+    {
+        using var _ = reduced ? ReducedMotion.On() : null;
+        var (window, page) = Loaded();
+        Resize(page, width);
+        var details = page.GetControl<Sheet>("DetailsSheet");
+        details.IsOpen = true;
+        TestFrames.Tick(4 * Frames);
+        var open = details.Position.Value;
+        page.GetControl<ToggleSwitch>("UnsavedChanges").IsChecked = true;
+
+        Dismiss(window, page, path);
+        TestFrames.Tick(4 * Frames);
+
+        Assert.True(details.IsOpen);
+        Assert.Equal(1, details.DetentIndex);
+        Assert.Equal(open, details.Position.Value, 1);
+        Assert.Equal(0, SceneHarness.At(details.Content!));
+        Assert.Equal(1, details.Content!.Opacity);
+
+        page.GetControl<ToggleSwitch>("UnsavedChanges").IsChecked = false;
+        // A second click in the same place would be a double tap.
+        Dismiss(window, page, path, 160);
+        TestFrames.Tick(4 * Frames);
+
+        Assert.False(details.IsOpen);
         SceneHarness.Close(window);
     }
 
@@ -132,6 +158,25 @@ public sealed class AdaptiveSheetPageTests
         Resize(page, Phone);
         Assert.True(grab.IsVisible);
         SceneHarness.Close(window);
+    }
+
+    private static void Dismiss(Window window, AdaptiveSheetPage page, string path, double outsideY = 80)
+    {
+        if (path == "escape")
+        {
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            return;
+        }
+        var from = path == "click"
+            ? page.GetControl<Border>("Stage").TranslatePoint(new Point(40, outsideY), window)!.Value
+            : page.GetControl<DockPanel>("Details").TranslatePoint(new Point(40, 10), window)!.Value;
+        window.MouseDown(from, MouseButton.Left);
+        for (var i = 1; path == "drag" && i <= 10; i++)
+        {
+            window.MouseMove(from + new Vector(0, 30 * i));
+            TestFrames.Tick();
+        }
+        window.MouseUp(path == "drag" ? from + new Vector(0, 300) : from, MouseButton.Left);
     }
 
     private static void AssertForm(Sheet sheet, Edge edge, double edgeSwipe)

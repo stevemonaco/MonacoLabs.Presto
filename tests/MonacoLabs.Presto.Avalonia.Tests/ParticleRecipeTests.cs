@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto.Tests;
@@ -68,6 +68,29 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         Assert.All(effect.Systems, system => Assert.Equal(0, system.Live));
     }
 
+    [AvaloniaTheory]
+    [InlineData("Confetti", false)]
+    [InlineData("Confetti", true)]
+    [InlineData("Sparkles", false)]
+    [InlineData("Sparkles", true)]
+    [InlineData("Burst", false)]
+    [InlineData("Burst", true)]
+    public void CompleteOnAnEmitterClearsAndCompletesAsCancelDoes(string recipe, bool drawn)
+    {
+        var anchor = ShowAnchor();
+        var effect = Play(recipe, anchor);
+        if (drawn) TickFor(50);
+
+        effect.Complete();
+        Assert.True(effect.Then().IsCompleted);
+        Tick();
+        Assert.All(effect.Systems, system => Assert.Equal(0, system.Live));
+
+        effect.Complete();
+        Play(ParticleOverlay.IdleTime + 100);
+        Assert.Empty(Overlays(anchor));
+    }
+
     [AvaloniaFact]
     public void UnderReducedMotionNothingSpawnsAndTheReducedFormPlays()
     {
@@ -94,6 +117,53 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         Tick();
 
         Assert.Single(Overlays(anchor));
+    }
+
+    [AvaloniaFact]
+    public void BurstOnACuePassesItsDistance()
+    {
+        var anchor = new Border { Width = 20, Height = 20 };
+        new Window { Content = anchor, Background = Brushes.Black, Width = 400, Height = 400 }.Show();
+        Tick();
+        var cue = new Cue();
+        Animate.SetCue(anchor, cue);
+        Animate.SetDoOnCue(anchor, (CueAction)new BurstExtension { Color = Colors.White, Distance = 150 }.ProvideValue(null!));
+
+        cue.Raise();
+        TickFor(200);
+
+        var reach = Extent(anchor, pixel => pixel != Colors.Black)!.Value;
+        Assert.True(reach.Width > 200, $"the sparks reach only {reach.Width} DIPs across");
+    }
+
+    [AvaloniaFact]
+    public void BurstSparksStartOnTheEdgeOfAScaledAnchorAndTravelTheDistanceBeyondIt()
+    {
+        var anchor = new Border { Width = 200, Height = 100 };
+        new Window { Content = new Viewbox { Width = 100, Child = anchor }, Width = 400, Height = 400 }.Show();
+        Tick();
+        var drawn = new Rect(anchor.Bounds.Size).TransformToAABB(anchor.TransformToVisual(TopLevel.GetTopLevel(anchor)!)!.Value);
+        Assert.Equal(100, drawn.Width, 3);
+
+        var effect = Recipes.Burst(anchor, count: 8, distance: 100);
+        Tick();
+
+        Assert.Equal(8, effect.Systems.Count);
+        Assert.All(effect.Systems, system =>
+        {
+            var origin = new Point(system.X, system.Y);
+            var onEdge = drawn.Inflate(0.01).Contains(origin) && !drawn.Deflate(0.01).Contains(origin);
+            Assert.True(onEdge, $"a spark starts at {origin}, off the edge of {drawn}");
+            var aim = Utils.DegToRad(system.Params.Angle);
+            Vector outward = origin - drawn.Center;
+            Assert.True(Math.Cos(aim) * outward.X + Math.Sin(aim) * outward.Y > 0, $"a spark at {origin} aims at {system.Params.Angle} degrees, into the anchor");
+        });
+        TickFor(Recipes.Tokens.Medium - 50);
+        Assert.All(effect.Systems, system =>
+        {
+            var spark = Assert.Single(system.Particles.ToArray());
+            Assert.InRange(new Vector(spark.X - system.X, spark.Y - system.Y).Length, 80, 110);
+        });
     }
 
     [AvaloniaFact]
@@ -162,7 +232,7 @@ public sealed class ParticleRecipeTests : CompositorTestBase
 
         Assert.Equal([90, 30], confetti.Systems.Select(system => system.Params.Burst));
         Assert.Equal(30, Assert.Single(sparkles.Systems).Params.Rate);
-        Assert.Equal(24, Assert.Single(burst.Systems).Params.Burst);
+        Assert.Equal(24, burst.Systems.Sum(system => system.Params.Burst));
     }
 
     [AvaloniaFact]
@@ -258,6 +328,4 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         Tick();
         return anchor;
     }
-
-    private static CompositorCanvas[] Overlays(Visual anchor) => OverlayLayer.GetOverlayLayer(anchor)!.Children.OfType<CompositorCanvas>().ToArray();
 }

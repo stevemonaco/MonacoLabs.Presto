@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
@@ -15,22 +14,30 @@ public partial class InterruptionPage : ShowcasePage
     private const double BurstSpacing = 160;
     private const int BurstTargets = 5;
     private const int BurstSeed = 7;
-    private const int TrailLength = 24;
-    private const double TrailDot = 8;
+    private const int TrailLength = 40;
+    private const double TrailInterval = 15;
+    private const double TrailSpan = 600;
+    private const double TrailOpacity = 0.6;
+    private const double TrailDot = 6;
+    private const double Ring = 16;
+    private const double Ghost = 32;
+    private const double GhostOpacity = 0.3;
     private const double HoverDuration = 500;
     private const double HoverLift = -14;
     private const double HoverScale = 1.12;
 
     private static readonly Composition[] Modes = [Composition.Replace, Composition.Overlap, Composition.Additive];
-    private static readonly string[] Names = ["replace", "overlap", "additive"];
 
     private readonly Canvas[] _panes;
     private readonly Border[] _pucks;
-    private readonly TextBlock[] _counts;
     private readonly Ellipse[][] _trails;
-    private readonly int[] _shown = [-1, -1, -1];
+    private readonly double[] _sampledAt = new double[TrailLength];
+    private readonly List<Move>[] _moves = [[], [], []];
+    private readonly Stack<Ellipse>[] _ringPool = [new(), new(), new()];
+    private readonly Stack<Ellipse>[] _ghostPool = [new(), new(), new()];
 
     private int _trailHead;
+    private double _lastSample;
     private Timeline? _burst;
 
     public InterruptionPage()
@@ -39,7 +46,6 @@ public partial class InterruptionPage : ShowcasePage
         HowCode.Code = $"{Snippets.InterruptionRetarget}\n\n{Snippets.InterruptionCancelNewest}\n\n{Snippets.InterruptionHover}";
         _panes = [ReplacePane, OverlapPane, AdditivePane];
         _pucks = [ReplacePuck, OverlapPuck, AdditivePuck];
-        _counts = [ReplaceCount, OverlapCount, AdditiveCount];
         _trails = new Ellipse[Modes.Length][];
         for (var i = 0; i < Modes.Length; i++)
         {
@@ -48,6 +54,7 @@ public partial class InterruptionPage : ShowcasePage
             {
                 var dot = new Ellipse
                 {
+                    Classes = { "trail" },
                     Width = TrailDot,
                     Height = TrailDot,
                     Fill = _pucks[i].Background,
@@ -86,29 +93,6 @@ public partial class InterruptionPage : ShowcasePage
         #endregion
     }
 
-    protected override void OnAttached()
-    {
-        for (var i = 0; i < Modes.Length; i++) ClearTrail(i);
-        Presto.CreateTimer(new TimerParams { OnUpdate = _ => Refresh() });
-    }
-
-    private void Refresh()
-    {
-        _trailHead = (_trailHead + 1) % TrailLength;
-        for (var i = 0; i < Modes.Length; i++)
-        {
-            Place(_trails[i][_trailHead], Drawn(Modes[i]));
-            for (var age = 0; age < TrailLength; age++)
-            {
-                _trails[i][(_trailHead - age + TrailLength) % TrailLength].Opacity = 0.7 * (1 - ((double)age / TrailLength));
-            }
-            var alive = Alive(Modes[i]);
-            if (alive == _shown[i]) continue;
-            _shown[i] = alive;
-            _counts[i].Text = string.Create(CultureInfo.InvariantCulture, $"{Names[i]} · {alive} live");
-        }
-    }
-
     /// <summary>Where <paramref name="mode"/>'s puck center is drawn in its pane: its canvas slot plus the tweened translation.</summary>
     public Point Drawn(Composition mode)
     {
@@ -118,10 +102,64 @@ public partial class InterruptionPage : ShowcasePage
             Canvas.GetTop(puck) + (double)Presto.Get(puck, Y)! + (puck.Height / 2));
     }
 
-    private static void Place(Ellipse dot, Point center)
+    protected override void OnAttached()
     {
-        Canvas.SetLeft(dot, center.X - (TrailDot / 2));
-        Canvas.SetTop(dot, center.Y - (TrailDot / 2));
+        ClearTrails();
+        for (var i = 0; i < Modes.Length; i++) ReleaseMoves(i);
+        Presto.CreateTimer(new TimerParams { OnUpdate = timer => Refresh(timer.CurrentTime) });
+    }
+
+    private void Refresh(double now)
+    {
+        if (now - _lastSample >= TrailInterval)
+        {
+            _lastSample = now;
+            _trailHead = (_trailHead + 1) % TrailLength;
+            _sampledAt[_trailHead] = now;
+            for (var i = 0; i < Modes.Length; i++) Place(_trails[i][_trailHead], Drawn(Modes[i]), TrailDot);
+        }
+        for (var i = 0; i < Modes.Length; i++)
+        {
+            var trail = _trails[i];
+            for (var k = 0; k < TrailLength; k++)
+            {
+                trail[k].Opacity = TrailOpacity * Math.Clamp(1 - ((now - _sampledAt[k]) / TrailSpan), 0, 1);
+            }
+            Track(i);
+        }
+    }
+
+    // Each live move rings its target; in Overlap a ghost also shows where that move is still writing.
+    private void Track(int pane)
+    {
+        var moves = _moves[pane];
+        for (var k = moves.Count - 1; k >= 0; k--)
+        {
+            var move = moves[k];
+            if (move.Animation.Completed || move.Animation.Canceled)
+            {
+                Release(pane, move);
+                moves.RemoveAt(k);
+                continue;
+            }
+            var progress = move.Animation.Progress;
+            move.Ring.Opacity = 1 - (0.6 * progress);
+            if (move.Ghost != null)
+            {
+                // The newest move is the one the puck shows, so only the moves it overwrites get a visible ghost.
+                move.Ghost.Opacity = k == moves.Count - 1 ? 0 : GhostOpacity;
+                var eased = Eases.OutQuad(progress);
+                Place(move.Ghost, new Point(
+                    move.From.X + ((move.To.X - move.From.X) * eased),
+                    move.From.Y + ((move.To.Y - move.From.Y) * eased)), Ghost);
+            }
+        }
+    }
+
+    private static void Place(Ellipse ellipse, Point center, double size)
+    {
+        Canvas.SetLeft(ellipse, center.X - (size / 2));
+        Canvas.SetTop(ellipse, center.Y - (size / 2));
     }
 
     private void Retarget(Point relative)
@@ -131,14 +169,66 @@ public partial class InterruptionPage : ShowcasePage
             var pane = _panes[i];
             var puck = _pucks[i];
             var mode = Modes[i];
+            var from = Drawn(mode);
             #region snippet InterruptionRetarget
-            Scope.Execute(_ => puck.Animate(b => b
+            var move = Scope.Execute(_ => puck.Animate(b => b
                 .X((relative.X * pane.Bounds.Width) - Canvas.GetLeft(puck) - (puck.Width / 2))
                 .Y((relative.Y * pane.Bounds.Height) - Canvas.GetTop(puck) - (puck.Height / 2))
                 .Duration(RetargetDuration)
                 .Ease(Eases.OutQuad)
                 .Composition(mode)));
             #endregion
+            var target = new Point(relative.X * pane.Bounds.Width, relative.Y * pane.Bounds.Height);
+            var ring = Rent(i, ring: true);
+            Place(ring, target, Ring);
+            var ghost = mode == Composition.Overlap ? Rent(i, ring: false) : null;
+            if (ghost != null) Place(ghost, from, Ghost);
+            _moves[i].Add(new Move(move, from, target, ring, ghost));
+        }
+    }
+
+    private Ellipse Rent(int pane, bool ring)
+    {
+        if ((ring ? _ringPool : _ghostPool)[pane].TryPop(out var pooled))
+        {
+            pooled.Opacity = ring ? 1 : 0;
+            pooled.IsVisible = true;
+            return pooled;
+        }
+        var brush = _pucks[pane].Background;
+        var ellipse = ring
+            ? new Ellipse { Classes = { "ring" }, Width = Ring, Height = Ring, Stroke = brush, StrokeThickness = 1.5, IsHitTestVisible = false }
+            : new Ellipse { Classes = { "ghost" }, Width = Ghost, Height = Ghost, Fill = brush, Opacity = 0, IsHitTestVisible = false };
+        _panes[pane].Children.Insert(_panes[pane].Children.IndexOf(_pucks[pane]), ellipse);
+        return ellipse;
+    }
+
+    private void Release(int pane, Move move)
+    {
+        move.Ring.IsVisible = false;
+        _ringPool[pane].Push(move.Ring);
+        if (move.Ghost == null) return;
+        move.Ghost.IsVisible = false;
+        _ghostPool[pane].Push(move.Ghost);
+    }
+
+    private void ReleaseMoves(int pane)
+    {
+        foreach (var move in _moves[pane]) Release(pane, move);
+        _moves[pane].Clear();
+    }
+
+    private void ClearTrails()
+    {
+        _lastSample = double.NegativeInfinity;
+        Array.Fill(_sampledAt, double.NegativeInfinity);
+        for (var i = 0; i < Modes.Length; i++)
+        {
+            foreach (var dot in _trails[i])
+            {
+                dot.Opacity = 0;
+                Place(dot, Drawn(Modes[i]), TrailDot);
+            }
         }
     }
 
@@ -179,12 +269,10 @@ public partial class InterruptionPage : ShowcasePage
         {
             Presto.Remove(_pucks[i]);
             Presto.Set(_pucks[i], new AvaloniaAnimationParams { [X] = 0, [Y] = 0 });
-            ClearTrail(i);
+            ReleaseMoves(i);
         }
+        ClearTrails();
     }
 
-    private void ClearTrail(int pane)
-    {
-        foreach (var dot in _trails[pane]) Place(dot, Drawn(Modes[pane]));
-    }
+    private sealed record Move(Animation Animation, Point From, Point To, Ellipse Ring, Ellipse? Ghost);
 }

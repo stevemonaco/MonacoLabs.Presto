@@ -66,4 +66,7 @@ public sealed record CompositorAnimationParams
 
     /// <inheritdoc cref="AnimationParams.IsReducedMotion"/>
     internal bool IsReducedMotion { get; init; }
+
+    /// <summary><see cref="ThreadChoice.Own"/> or null, carried for what it says about the animation alone.</summary>
+    internal object? HostLifetime { get; init; }
 }

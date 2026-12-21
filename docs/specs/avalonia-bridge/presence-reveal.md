@@ -11,6 +11,7 @@ types: []
 tests:
   - PresenceLifecycleTests
   - ScrollRevealTests
+  - PresenceArrivalBatchTests
   - ScrollAnchorTests
   - ScrollStickToEndTests
   - ActivityFeedPageTests
@@ -40,9 +41,9 @@ depends:
   - Tests: `PresenceLifecycleTests.RevealAlonePlaysNothingOnFirstLoadOrOnAnAddedItem`, `ActivityFeedPageTests.ScrollingALittleRevealsTheNewlyRealizedRows`
 - **BRIDGE-REVEAL-002** — A row realized for a reveal shall be held, unanimated and not counted as seen, until a layout pass ends with its container effectively visible and intersecting the viewport; that pass shall reveal it.
   - Tests: `PresenceLifecycleTests.ARowRealizedOutOfViewRevealsOnceWhenScrolledIntoView`, `ActivityFeedPageTests.EventsInsertedAboveRevealOnlyInThePassThatBringsThemIntoView`
-- **BRIDGE-REVEAL-003** — The rows one layout pass shows shall reveal as one batch in realization order, keyed by their panel, so `Delay(Presto.Stagger(n))` ripples them, each starting from its from-values in that pass.
-  - Tests: `PresenceLifecycleTests.RowsRevealedInOnePassStaggerDownFromTheRowsAlreadyShown`
-- **BRIDGE-REVEAL-004** — With `RevealOnce` true (the default), a row whose item has been shown shall not reveal again; with it false, every realization shall reveal.
+- **BRIDGE-REVEAL-003** — The rows one layout pass shows shall reveal as one batch in realization order, keyed by their panel, so `Delay(Presto.Stagger(n))` ripples them, each starting from its from-values in that pass; a stagger that depends on the group shall see all of them (BRIDGE-PRESENCE-092).
+  - Tests: `PresenceLifecycleTests.RowsRevealedInOnePassStaggerDownFromTheRowsAlreadyShown`, `PresenceArrivalBatchTests.RowsAVirtualizingListRevealsInOnePassStaggerAsOneBatch`
+- **BRIDGE-REVEAL-004** — With `RevealOnce` true (the default), a row whose item has been shown shall not reveal again; with it false, every realization shall reveal, except as BRIDGE-REVEAL-031 says.
   - Tests: `PresenceLifecycleTests.ScrollingBackOverSeenRowsRevealsThemOnlyWithoutRevealOnce`, `ActivityFeedPageTests.ScrollingBackOverSeenRowsRevealsThemAgainOnlyEveryTime`
 - **BRIDGE-REVEAL-005** — The seen memory shall be kept per list and keyed by item, and an item shall count as seen once its row was shown by any moment, initial load and enter included.
   - Tests: `PresenceLifecycleTests.TheRowsOfTheFirstLoadAndAnAddedItemCountAsSeen`
@@ -77,8 +78,8 @@ depends:
   - Tests: `ScrollRevealTests.ElementsInViewOnAttachRevealAsOneBatchInReadingOrder`
 - **BRIDGE-REVEAL-019** — Elements that cross in the same frame shall reveal on the next engine tick as one batch per window, ordered by window position (top, then left), not attach order.
   - Tests: `ScrollRevealTests.ElementsInViewOnAttachRevealAsOneBatchInReadingOrder`
-- **BRIDGE-REVEAL-020** — Each frame's crossings shall form their own batch, so the next crossing's stagger starts again at index 0.
-  - Tests: `ScrollRevealTests.ALaterFramesCrossingsStaggerFromIndexZero`
+- **BRIDGE-REVEAL-020** — Each frame's crossings shall form their own batch, so the next crossing's stagger starts again at index 0, and one that depends on the group sees that frame's elements.
+  - Tests: `ScrollRevealTests.ALaterFramesCrossingsStaggerFromIndexZero`, `PresenceArrivalBatchTests.ElementsScrolledIntoViewInOneFrameStaggerAsOneBatch`
 - **BRIDGE-REVEAL-021** — With `RevealOnce` true, the observer shall be reverted after the reveal, and the element shall stay revealed however it is scrolled.
   - Tests: `ScrollRevealTests.ItRevealsOnceAndStopsWatching`
 - **BRIDGE-REVEAL-022** — With `RevealOnce` false, leaving the view shall revert the reveal and hold the element hidden again, and the next crossing shall reveal it again.
@@ -102,7 +103,7 @@ depends:
   - Tests: `ScrollAnchorTests.AWheelNotchBeforeTheAnchorClearsIsNotUndone`, `ScrollAnchorTests.AScrollToTheTopBeforeTheAnchorClearsStaysThereWithTheAddedRowShown`
 - **BRIDGE-REVEAL-030** — Otherwise the anchor shall end once the layout pass that realizes the change has finished.
   - Tests: `ScrollAnchorTests.TheAnchorEndsOnceThePassThatRealizesTheChangeHasFinished`
-- **BRIDGE-REVEAL-031** — Rows already revealed shall not reveal again because of a correction, and an inserted row that lands out of view shall play no `Enter`.
+- **BRIDGE-REVEAL-031** — Rows already revealed shall not reveal again because of a correction, even with `RevealOnce` false: a row realized while the list is anchoring, for an item shown in the viewport when the change came, shall show at rest; an inserted row that lands out of view shall play no `Enter`.
   - Tests: `ScrollAnchorTests.RowsAlreadyRevealedDoNotRevealAgain`, `ScrollAnchorTests.AnInsertThatLandsOutOfViewEntersNothing`
 - **BRIDGE-REVEAL-032** — With `Animate.ItemLayout` on the list, no container shall ease on the compensating pass (BRIDGE-DECLLAYOUT).
   - Tests: `ScrollAnchorTests.WithItemLayoutNoContainerEasesOnTheCompensatingPass`
@@ -156,9 +157,10 @@ depends:
 - **The seen memory lives on the item-change watcher, and `Arrive` is not a fallback for realization.** The seen set shares the watcher's one `CollectionChanged` subscription and starts with the list's first arrival; rows without a `DataContext` are neither revealed nor remembered; a reveal is opted into only through `Reveal`. Reason: first-load rows must count as seen, recycled containers first attach a template built for no item that must take no ordinal, and `Arrive` stays "every classified arrival".
 - **The same builder plays from either edge.** A reveal plays the same builder scrolling down or up, so in the default once mode scrolling back reveals nothing. Reason: not recorded beyond scoping the first version; mirroring by direction is left open.
 - **Jumps of more than one viewport snap, with no setting.** Rows realized in a pass whose scroller moved more than one viewport on either axis are marked seen and not animated, even with `RevealOnce` false. Reason: a fling or scrollbar jump should land at rest instead of fading in a screen of rows, and measurement showed one viewport separates wheel notches and slow drags from jumps and fast drags.
-- **Reveal batches keep realization order.** Rows realized in one pass share a batch whose ordinals follow realization order. Reason: realization starts next to the rows already shown and ends at the edge scrolled in from, so the ripple follows the scroll. Rejected: ordering from the leading edge, which would mean re-creating the batch's animations after the pass and running the ripple against the scroll.
+- **Reveal batches keep realization order.** Rows realized in one pass share a batch whose ordinals follow realization order. Reason: realization starts next to the rows already shown and ends at the edge scrolled in from, so the ripple follows the scroll. Rejected: ordering from the leading edge, which would run the ripple against the scroll.
 - **A revealed row counts as seen only once a pass shows it in the viewport.** A realized row is held, not marked seen, until a layout pass ends with it intersecting the viewport; that pass reveals the held rows as one batch, a pass whose anchor correction scrolled is skipped, a jump marks held rows seen, a detach drops them, and a recycle while anchoring forgets a row whose reveal had not finished. Reason: rows realized in an insert pass that the anchor correction scrolled away were marked seen before they were drawn and lost their reveal, and an insert in the same frame as a wheel notch reverted a row's reveal.
 - **Presto ships its own `ScrollAnchor`.** A bool `Presence.ScrollAnchor` keeps the first visible item in place when a change lands above it (`ScrollIntoView`, then one exact correction, at most two per change); an insert at the anchor's index counts as above, while removing the anchor row, a reset and offset 0 do not anchor. The anchor item is the container's `DataContext`, so a list whose items are their own containers does not anchor, and `ItemLayout` eases nothing on the insert and compensating passes. Reason: a live list that cannot take inserts while it is read is a common need, and Avalonia's anchoring is defeated when an insert above the realized range re-estimates and recycles the anchor, with no `CacheLength` that fixes it; it sits on `Presence` beside the list rules it owns, and the anchor is recorded before the panel's own handling, while containers still hold old indices, hence `DataContext`. Offset 0 keeps new items showing at the top. Rejected: waiting for Avalonia; `Animate.ScrollAnchor` or a separate class, since it is not an animation.
+- **An anchored change does not reveal rows that were in view, even with `RevealOnce` false.** When the anchor is recorded it also records the seen items whose rows intersect the viewport, cleared with the anchor, and a row realized for one of them while anchoring shows at rest; a row the correction moves into view still reveals (BRIDGE-REVEAL-013), and one whose reveal a recycle interrupted is no longer seen, so it reveals again (BRIDGE-REVEAL-012). Reason: the guard was only the seen memory, which `RevealOnce` false skips, while the insert's re-estimate and the correction's `ScrollIntoView` recycle every realized row, so on the Activity feed's "Every time" an insert above revealed every visible row again.
 - **A scroll anchor ends when the reader scrolls.** The list keeps the offset the anchor expects (at the change, then after each correction), and a pass ending at any other offset drops the anchor instead of correcting; otherwise the anchor waits for a background-priority clear. Reason: while the anchor lived every pass corrected, so a scroll in that window was undone, and on desktop continuous wheel or drag input kept it alive; the background wait stays because the panel's shift can show one pass after the insert.
 - **`StickToEnd` arms by position and never acts on the same change as `ScrollAnchor`.** See BRIDGE-SCROLL.
 
@@ -170,4 +172,4 @@ depends:
 
 ## Open items
 
-- The manual wheel, touchpad and thumb-drag check of the Activity feed on Desktop is still pending.
+- A touchpad fling of the Activity feed on Desktop is unchecked; a wheel and a thumb drag were checked by hand.

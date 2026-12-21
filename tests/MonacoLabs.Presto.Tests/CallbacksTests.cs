@@ -1423,4 +1423,51 @@ public sealed class CallbacksTests : EngineTestBase
         RunUntil(() => timer.Completed);
         Assert.True(timer.Completed);
     }
+
+    [Theory]
+    [InlineData("complete", "complete")]
+    [InlineData("muted", "")]
+    [InlineData("cancel", "pause")]
+    [InlineData("revert", "pause")]
+    [InlineData("takeover", "pause")]
+    [InlineData("remove", "pause")]
+    public void TheEndCallbackRunsOnceAfterTheTimersOwnHoweverItEnds(string how, string before)
+    {
+        var target = new StyleTarget();
+        var log = new List<string>();
+        var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 100, OnComplete = _ => log.Add("complete"), OnPause = _ => log.Add("pause") });
+        animation.WhenEnded(() =>
+        {
+            log.Add("end");
+            animation.Revert();
+        });
+        Frames.Advance(50);
+        Assert.Empty(log);
+
+        switch (how)
+        {
+            case "complete": break;
+            case "muted": animation.Complete(muteCallbacks: true); break;
+            case "cancel": animation.Cancel(); break;
+            case "revert": animation.Revert(); break;
+            case "takeover": Presto.Animate(target, new() { ["X"] = 0, Duration = 100 }); break;
+            default: Presto.Remove(target); break;
+        }
+        Frames.Advance(100);
+        Frames.Advance(100);
+        animation.Cancel();
+
+        Assert.Equal(before.Length == 0 ? ["end"] : [before, "end"], log);
+    }
+
+    [Fact]
+    public void TheEndCallbackOfATimerThatHasEndedRunsAtOnce()
+    {
+        var ended = 0;
+
+        Presto.Set(new StyleTarget(), new() { ["X"] = 100 }).WhenEnded(() => ended++);
+        Presto.CreateTimer().Cancel().WhenEnded(() => ended++);
+
+        Assert.Equal(2, ended);
+    }
 }

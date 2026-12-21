@@ -21,6 +21,7 @@ public partial class CompositorPage : ShowcasePage
     #region snippet XamlBuilders
     public static readonly AnimationBuilder Sway = Presto.Build().X(150).Duration(1000).Ease(Eases.InOutSine).Loop().Alternate();
     public static readonly AnimationBuilder Deal = Presto.Build().X(from: 60, to: 0).Opacity(from: 0, to: 1).Duration(700).Delay(Presto.Stagger(250)).Ease(Eases.OutQuint);
+    public static readonly AnimationBuilder Fold = Presto.Build().X(-60).Opacity(0).Duration(700).Delay(Presto.Stagger(250)).Ease(Eases.InQuad);
     #endregion
 
     #region snippet BrushBuilders
@@ -153,20 +154,32 @@ public partial class CompositorPage : ShowcasePage
 
     private void Freeze(object? sender, RoutedEventArgs e) => UiThread.Freeze(TimeSpan.FromSeconds(2));
 
-    private void DealRows()
+    /// <summary>Adds the same four rows to both lists.</summary>
+    public void DealRows()
     {
         foreach (var rows in new[] { RenderRows, UiRows })
         {
-            rows.Items.Clear();
             foreach (var row in new[] { "Queen of cups", "Two of wands", "The lantern", "Nine of coins" }) rows.Items.Add(row);
         }
+    }
+
+    /// <summary>Empties both lists, whose rows leave as ghosts.</summary>
+    public void ClearRows()
+    {
+        RenderRows.Items.Clear();
+        UiRows.Items.Clear();
     }
 
     private void DealAndFreeze(object? sender, RoutedEventArgs e)
     {
         DealRows();
-        // The rows attach in this frame's layout, so the freeze waits for the frame that commits them.
-        TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_ => UiThread.Freeze(TimeSpan.FromSeconds(2)));
+        UiThread.FreezeAfterCommit(this, TimeSpan.FromSeconds(2));
+    }
+
+    private void ClearAndFreeze(object? sender, RoutedEventArgs e)
+    {
+        ClearRows();
+        UiThread.FreezeAfterCommit(this, TimeSpan.FromSeconds(2));
     }
 
     private void PauseMotions(object? sender, RoutedEventArgs e)

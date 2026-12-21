@@ -8,10 +8,8 @@ using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Platform;
 using MonacoLabs.Presto;
-using MonacoLabs.Presto.Text;
 using static MonacoLabs.Presto.PrestoKeys;
 using SkiaSharp;
-using Path = Avalonia.Controls.Shapes.Path;
 
 namespace PrestoGallery.Showcase.Pages;
 
@@ -24,7 +22,6 @@ public partial class GlyphLabPage : ShowcasePage
 
     private static readonly string[] Words = ["SHARDS", "GLYPHS", "VECTOR"];
 
-    private Timeline? _write;
     private Timeline? _shatter;
     private int _letter;
     private int _word;
@@ -52,28 +49,7 @@ public partial class GlyphLabPage : ShowcasePage
     private void Replay(object? sender, RoutedEventArgs e) => WriteIn();
 
     #region snippet GlyphLabWriteIn
-    private void WriteIn()
-    {
-        _write?.Complete();
-        var duration = WriteTime / WriteSpeed.Value;
-        _write = LetterByLetter.IsChecked == true || Presto.Defaults.ReducedMotion ? Recipes.WriteIn(Handwriting, duration) : TraceAtOnce(duration);
-    }
-
-    // WriteIn always staggers its letters, so all at once traces the same outline split with no stagger.
-    private Timeline TraceAtOnce(double duration)
-    {
-        var split = PrestoAvalonia.SplitText(Handwriting, new SplitTextParams { Words = null, Chars = new SplitPieceParams(), Outlines = true });
-        var outlines = split.Chars.OfType<Path>().ToList();
-        foreach (var piece in outlines)
-        {
-            piece.Fill = Brushes.Transparent;
-            piece.Stroke = Handwriting.Foreground;
-            piece.StrokeThickness = Handwriting.FontSize / 32;
-        }
-        return Presto.CreateTimeline(new() { OnComplete = _ => split.Revert() })
-            .Add(outlines, b => b.Draw(from: "0 0", to: "0 1").Duration(duration).Ease(Recipes.Tokens.Ease))
-            .Add(outlines, b => b.Fill(Handwriting.Foreground!).Property("StrokeThickness", 0).Duration(Recipes.Tokens.Medium));
-    }
+    private void WriteIn() => Recipes.WriteIn(Handwriting, WriteTime / WriteSpeed.Value, step: LetterByLetter.IsChecked == true ? null : 0);
     #endregion
 
     #region snippet GlyphLabCycle

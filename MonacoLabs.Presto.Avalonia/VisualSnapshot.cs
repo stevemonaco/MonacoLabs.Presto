@@ -10,12 +10,14 @@ namespace MonacoLabs.Presto;
 /// </summary>
 internal static class VisualSnapshot
 {
-    public static WriteableBitmap Render(Visual visual, double scaling)
+    public static WriteableBitmap Render(Visual visual, double scaling) => Render(visual.Bounds.Size, scaling, rendered => rendered.Render(visual));
+
+    /// <summary>Renders what <paramref name="draw"/> draws in a box of <paramref name="size"/>.</summary>
+    public static WriteableBitmap Render(Size size, double scaling, Action<RenderTargetBitmap> draw)
     {
-        var size = visual.Bounds.Size;
         var pixels = new PixelSize(Math.Max(1, (int)Math.Ceiling(size.Width * scaling)), Math.Max(1, (int)Math.Ceiling(size.Height * scaling)));
         using var rendered = new RenderTargetBitmap(pixels, new Vector(96, 96) * scaling);
-        rendered.Render(visual);
+        draw(rendered);
         var bitmap = new WriteableBitmap(pixels, new Vector(96, 96), rendered.Format ?? PixelFormat.Bgra8888, rendered.AlphaFormat ?? AlphaFormat.Premul);
         try
         {

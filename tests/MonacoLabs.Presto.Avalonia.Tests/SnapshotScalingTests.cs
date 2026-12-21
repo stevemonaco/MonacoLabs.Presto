@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -6,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using MonacoLabs.Presto.Controls;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -13,26 +13,6 @@ namespace MonacoLabs.Presto.Tests;
 public sealed class SnapshotScalingTests : BridgeTestBase
 {
     private const double Scaling = 1.25;
-
-    private static PixelRect Ink(Window window)
-    {
-        using var frame = window.CaptureRenderedFrame()!;
-        using var locked = frame.Lock();
-        var (width, height) = (frame.PixelSize.Width, frame.PixelSize.Height);
-        var pixels = new byte[locked.RowBytes * height];
-        Marshal.Copy(locked.Address, pixels, 0, pixels.Length);
-        int left = width, top = height, right = -1, bottom = -1;
-        for (var y = 0; y < height; y++)
-        {
-            for (var x = 0; x < width; x++)
-            {
-                var at = (y * locked.RowBytes) + (x * 4);
-                if (pixels[at] + pixels[at + 1] + pixels[at + 2] > 300) continue;
-                (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
-            }
-        }
-        return new PixelRect(left, top, right - left + 1, bottom - top + 1);
-    }
 
     private static void AssertSameInk(PixelRect expected, PixelRect actual)
     {
@@ -52,11 +32,14 @@ public sealed class SnapshotScalingTests : BridgeTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData(TextPieces.None)]
-    [InlineData(TextPieces.Chars)]
-    public void AnExitGhostDrawsWhereAndAsLargeAsTheElementDid(TextPieces pieces)
+    [InlineData(TextPieces.None, false)]
+    [InlineData(TextPieces.Chars, false)]
+    [InlineData(TextPieces.Chars, true)]
+    public void AnExitGhostDrawsWhereAndAsLargeAsTheElementDid(TextPieces pieces, bool glyphs)
     {
-        var block = new TextBlock { Text = "layouts", FontSize = 40, Foreground = Brushes.Black, [TextReveal.PiecesProperty] = pieces };
+        Control block = glyphs
+            ? new AnimatedText { Text = "layouts", FontSize = 40, Foreground = Brushes.Black, [TextReveal.PiecesProperty] = pieces }
+            : new TextBlock { Text = "layouts", FontSize = 40, Foreground = Brushes.Black, [TextReveal.PiecesProperty] = pieces };
         Presence.SetExit(block, Presto.Build().Opacity(to: 0).Duration(100000).Ease("linear"));
         var window = ShowScaled(new StackPanel { Children = { block } });
         var live = Ink(window);
@@ -79,4 +62,43 @@ public sealed class SnapshotScalingTests : BridgeTestBase
 
         AssertSameInk(live, Ink(window));
     }
+
+    [AvaloniaFact]
+    public void AFilteredDrawingDrawsWhereAndAsLargeAsItsPlainDraw()
+    {
+        var image = new FilteredImage { Source = InsetDrawing(Brushes.Black), Stretch = Stretch.UniformToFill };
+        var window = ShowScaled(new Border { Width = 160, Height = 100, ClipToBounds = true, Child = image });
+        var plain = Ink(window);
+
+        image.Grayscale = 1;
+        Dispatcher.UIThread.RunJobs();
+
+        AssertSameInk(plain, Ink(window));
+    }
+
+    [AvaloniaFact]
+    public void AnInterruptedTransitionStartsFromThePictureThatWasOnScreen()
+    {
+        var image = new FilteredImage { Source = InsetDrawing(Brushes.Black), Stretch = Stretch.UniformToFill };
+        var window = ShowScaled(new Border { Width = 160, Height = 100, ClipToBounds = true, Child = image });
+        var live = Ink(window);
+        var slow = Presto.Build().Duration(100000).Ease("linear");
+
+        image.TransitionTo(InsetDrawing(Brushes.Transparent), ImageTransitionKind.Wipe, slow);
+        Dispatcher.UIThread.RunJobs();
+        image.TransitionTo(InsetDrawing(Brushes.Transparent), ImageTransitionKind.Wipe, slow);
+        Dispatcher.UIThread.RunJobs();
+
+        AssertSameInk(live, Ink(window));
+    }
+
+    // A transparent frame around the ink makes UniformToFill crop the drawing, so its raster has a source rect of its own.
+    private static DrawingImage InsetDrawing(IBrush ink) => new(new DrawingGroup
+    {
+        Children =
+        {
+            new GeometryDrawing { Brush = Brushes.Transparent, Geometry = new RectangleGeometry(new Rect(0, 0, 100, 50)) },
+            new GeometryDrawing { Brush = ink, Geometry = new RectangleGeometry(new Rect(20, 10, 60, 30)) },
+        },
+    });
 }

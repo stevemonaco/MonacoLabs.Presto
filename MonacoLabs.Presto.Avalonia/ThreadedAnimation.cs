@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Controls;
 
 namespace MonacoLabs.Presto;
 
@@ -71,4 +72,56 @@ public sealed class ThreadedAnimation
 
     /// <inheritdoc cref="Timer.GetAwaiter"/>
     public TaskAwaiter<ThreadedAnimation> GetAwaiter() => Then().GetAwaiter();
+
+    /// <summary>
+    /// <see cref="Utils.KeepTime"/> for an animation on either thread: each call reverts the animation the one before returned, and has the new one go on
+    /// as long after its creation, every target after its own delay, and back to its start if the old one was on its way there.
+    /// </summary>
+    internal static Func<AnimatedText, ThreadedAnimation> KeepTime(Func<AnimatedText, ThreadedAnimation> constructor)
+    {
+        ThreadedAnimation? tracked = null;
+        return text =>
+        {
+            var previous = tracked;
+            var (elapsed, back) = previous?.Reached() ?? default;
+            previous?.Revert();
+            tracked = constructor(text);
+            if (previous != null) tracked.GoOn(elapsed, back);
+            return tracked;
+        };
+    }
+
+    /// <inheritdoc cref="Timer.WhenEnded"/>
+    internal void WhenEnded(Action ended)
+    {
+        if (Compositor != null) Compositor.WhenEnded(ended);
+        else UIThread!.WhenEnded(ended);
+    }
+
+    private (double Elapsed, bool Back) Reached()
+    {
+        if ((UIThread ?? Compositor!.Clock) is not { } clock) return default;
+        var back = clock._reversed != clock._reverse;
+        // A finished clock has stopped counting, and on the render thread may follow the first piece, so only the end it reached counts.
+        if (clock.Completed) return (back ? 0 : double.PositiveInfinity, back);
+        var at = !back ? clock.CurrentTime : double.IsPositiveInfinity(clock.IterationCount) ? clock.IterationTime : clock.Duration - clock.CurrentTime;
+        return (at + clock._delay, back);
+    }
+
+    private void GoOn(double elapsed, bool back)
+    {
+        var end = UIThread is { } timer ? timer._delay + timer.Duration : Compositor!.End;
+        // Short of the end, which would complete a run that still has to play back.
+        elapsed = Math.Min(elapsed, back ? end - 1 : end);
+        if (Compositor != null)
+        {
+            Compositor.Move(model => model.Seek(model.CurrentTime + elapsed));
+            if (back) Compositor.Reverse();
+            return;
+        }
+        UIThread!.Seek(UIThread.CurrentTime + elapsed);
+        if (back) UIThread.Reverse();
+        // Starting a timer puts it a frame ahead, which every new width of a resize would add to.
+        UIThread.ResetTime();
+    }
 }

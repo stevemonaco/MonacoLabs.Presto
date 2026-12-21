@@ -74,7 +74,8 @@ public record AnimationParams : TimerParams
         return expanded == null ? p : p with { Properties = expanded };
     }
 
-    private AnimationParams Merge(AnimationParams r) =>
+    /// <summary>These params with the reduced form <paramref name="r"/> laid over them.</summary>
+    internal AnimationParams Merge(AnimationParams r) =>
         this with
         {
             Properties = r.Properties,

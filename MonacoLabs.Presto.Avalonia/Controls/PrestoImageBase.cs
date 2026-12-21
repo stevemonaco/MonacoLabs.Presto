@@ -313,28 +313,40 @@ public abstract class PrestoImageBase : Control
         if (scale != new Vector(1, 1) && sourceRect != new Rect(image.Size))
             source = source.Intersect(sourceRect.Deflate(0.5));
 
+        var (bitmap, pixels) = InBitmapPixels(image, source, scale);
+        if (bitmap is not null)
+        {
+            if (effect.IsIdentity) context.DrawImage(bitmap, pixels, destination);
+            else Draw(context, new ImageEffectDrawOperation(bitmap, pixels, destination, effect, owner?.Retain()));
+            return;
+        }
         if (effect.IsIdentity)
         {
             context.DrawImage(image, source, destination);
             return;
         }
+        var raster = Rasterize(image, source, destination.Size);
+        Draw(context, new ImageEffectDrawOperation(raster.Bitmap, InPixels(raster.Bitmap, new Rect(destination.Size)), destination, effect,
+            raster.Retain()));
+    }
+
+    private static (Bitmap? Bitmap, Rect Pixels) InBitmapPixels(IImage image, Rect source, Vector scale)
+    {
         switch (image)
         {
             case Bitmap bitmap:
-                Draw(context, new ImageEffectDrawOperation(bitmap, source, destination, effect, owner?.Retain()));
-                break;
+                return (bitmap, InPixels(bitmap, source));
             case CroppedBitmap { Source: Bitmap bitmap } cropped:
-                var crop = cropped.SourceRect.ToRectWithDpi(bitmap.Dpi);
-                var inBitmap = source.Translate(crop.Position);
-                if (scale != new Vector(1, 1)) inBitmap = inBitmap.Intersect(crop.Deflate(0.5));
-                Draw(context, new ImageEffectDrawOperation(bitmap, inBitmap, destination, effect));
-                break;
+                var crop = cropped.SourceRect is { Width: 0, Height: 0 } ? new Rect(bitmap.PixelSize.ToSize(1)) : cropped.SourceRect.ToRect(1);
+                var inBitmap = InPixels(bitmap, source).Translate(crop.Position);
+                return (bitmap, scale != new Vector(1, 1) ? inBitmap.Intersect(crop.Deflate(0.5)) : inBitmap);
             default:
-                var raster = Rasterize(image, source, destination.Size);
-                Draw(context, new ImageEffectDrawOperation(raster.Bitmap, new Rect(destination.Size), destination, effect, raster.Retain()));
-                break;
+                return default;
         }
     }
+
+    // Avalonia hands a source rect to Skia as pixels without converting it from the bitmap's DIPs.
+    private static Rect InPixels(Bitmap bitmap, Rect dips) => dips * (bitmap.Dpi / 96);
 
     /// <summary>Where content of <paramref name="size"/> lands when <paramref name="stretch"/> centers it in the bounds, before clipping to them.</summary>
     private protected (Rect Placed, Vector Scale) Place(Size size, Stretch stretch, StretchDirection direction)

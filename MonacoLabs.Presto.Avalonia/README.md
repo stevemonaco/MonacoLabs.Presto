@@ -13,7 +13,8 @@ controls such as `Sheet`, `Modal` and `ToastHost`.
 dotnet add package MonacoLabs.Presto.Avalonia
 ```
 
-It is built against **Avalonia 12.2.2** and targets **net10.0**. The core package comes with it.
+It requires **Avalonia 12.2.2** or later and targets **net10.0**. The core package comes with it. An app that
+references an older Avalonia fails restore with NU1605 (package downgrade) until it updates Avalonia.
 
 ## Quick start
 

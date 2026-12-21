@@ -301,6 +301,25 @@ public sealed class PageTransitionTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public async Task ACompositorAnimationReplacingTheHostsFinishesTheTransition()
+    {
+        var (a, b) = ShowPair();
+        var transition = new PrestoPageTransition { Enter = FadeIn, Exit = FadeOut, Thread = AnimationThread.Compositor };
+        var task = transition.Start(a, b, true, CancellationToken.None);
+        Run(1);
+
+        var replacing = new[] { a, b }.Select(host => host.AnimateOnCompositor(new() { ["Opacity"] = 1, Duration = 1000 })).ToArray();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(task.IsCompleted, "the transition waited on a host animation that was replaced");
+        await task;
+        Assert.False(a.IsVisible);
+        Assert.False(a.IsAnimating(Visual.ZIndexProperty));
+        Assert.False(b.IsAnimating(Visual.ZIndexProperty));
+        Assert.All(replacing, animation => Assert.False(animation.Paused));
+    }
+
+    [AvaloniaFact]
     public void AnUnclaimedHostRevertsAfterOneFrame()
     {
         var (a, b) = ShowPair();

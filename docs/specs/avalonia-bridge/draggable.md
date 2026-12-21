@@ -22,7 +22,10 @@ tests:
   - DropZoneTests
   - MotionValueSourceTests
   - DevToolsOriginTests
+  - PagerTests
   - ReorderContainerTests
+  - SheetTests
+  - SwipeTests
   - TransformableTests
   - TweenListIntegrityTests
   - ScopePruningTests
@@ -37,6 +40,7 @@ depends:
   - CORE-MOTIONVALUE
   - CORE-SCOPE
   - CORE-DIAGNOSTICS
+  - BRIDGE-GESTURES
   - BRIDGE-TRANSFORMS
   - BRIDGE-TARGETS
   - BRIDGE-HELPERS
@@ -47,7 +51,7 @@ depends:
 
 ## Purpose
 
-`Draggable`, initially ported from anime.js `createDraggable`, is single-pointer dragging of a control, written through a core `Animatable` (CORE-ANIMATABLE) over two mapped axis properties, with a drag threshold, per-axis enabling, snapping, modifiers, container bounds and friction, edge auto-scroll of the nearest `ScrollViewer`, and a release that throws the target on with the pointer's velocity, plus an opt-in inertia release (CORE-INERTIA). `Transformable` (BRIDGE-TRANSFORMABLE) is its multi-touch counterpart; `Pager`, `Reorder` and other controls reuse its edge-scroll defaults, and its 3-DIP default threshold is one of the shared drag thresholds in BRIDGE-GESTURES. Also specifies `PrestoAvalonia.CreateDraggable`.
+`Draggable`, initially ported from anime.js `createDraggable`, is single-pointer dragging of a control, written through a core `Animatable` (CORE-ANIMATABLE) over two mapped axis properties, with a drag threshold, per-axis enabling, snapping, modifiers, container bounds and friction, edge auto-scroll of the nearest `ScrollViewer`, and a release that throws the target on with the pointer's velocity, plus an opt-in inertia release (CORE-INERTIA). `Transformable` (BRIDGE-TRANSFORMABLE) is its multi-touch counterpart; `Pager`, `Reorder` and other controls reuse its edge-scroll defaults, and its 3-DIP default threshold is one of the shared drag thresholds in BRIDGE-GESTURES. A touch or pen press that a scroller around the target could also want, or that has to be held, joins BRIDGE-GESTURES's arena instead of grabbing at once. Also specifies `PrestoAvalonia.CreateDraggable`.
 
 ## Requirements
 
@@ -68,14 +72,14 @@ depends:
 
 ### Grabbing and dragging
 
-- **BRIDGE-DRAGGABLE-007** — When a pointer is pressed on the trigger (for a mouse, only with the left button pressed) and no drag is in progress, the draggable shall mark the press handled, capture the pointer on the trigger, stop any running release, re-measure the bounds, reset `Velocity` and `Angle` to 0 and raise `OnGrab` before any movement; right and middle mouse presses shall be left unhandled and ignored.
-  - Tests: `DraggableTests.OnUpdateOnlyFiresWhenTheTargetMoves`, `DraggableTests.RightClickDoesNotStartDrag`
+- **BRIDGE-DRAGGABLE-007** — When a mouse is pressed on the trigger with its left button, or a touch or pen press is not contested (BRIDGE-DRAGGABLE-094), and no drag is in progress or pending, the draggable shall mark the press handled, capture the pointer on the trigger, stop any running release, re-measure the bounds, reset `Velocity` and `Angle` to 0 and raise `OnGrab` before any movement; right and middle mouse presses shall be left unhandled and ignored.
+  - Tests: `DraggableTests.OnUpdateOnlyFiresWhenTheTargetMoves`, `DraggableTests.RightClickDoesNotStartDrag`, `DraggableTests.AMousePressGrabsAtOnceWhereATouchWouldWait`, `DraggableTests.ATouchNoScrollerContestsGrabsOnThePress`
 - **BRIDGE-DRAGGABLE-008** — While a drag is in progress, the draggable shall ignore further presses, moves, releases and capture losses from any pointer other than the one that grabbed.
   - Tests: `DraggableTests.ASecondPointerIsIgnoredMidDrag`, `DraggableTests.SecondFingerReleaseDoesNotAbortActiveDrag`
 - **BRIDGE-DRAGGABLE-009** — When the trigger's press is already handled by the time it reaches the trigger (for example a `ListBoxItem`), the draggable shall never grab.
   - Tests: `ReorderContainerTests.ADraggableOnAListBoxItemNeverGrabsBecauseTheItemHandlesThePress`
-- **BRIDGE-DRAGGABLE-010** — While the pointer has moved no more than `DragThreshold` from the grab point on every enabled axis, the draggable shall not move the target or raise `OnDrag`.
-  - Tests: `DraggableTests.MovementBelowTheDragThresholdIsSuppressed`
+- **BRIDGE-DRAGGABLE-010** — While the pointer has moved no more than `DragThreshold` from the grab point on every enabled axis, the draggable shall not move the target or raise `OnDrag`. A contested press won by moving has passed the threshold with the move that won it; one won by its hold has not.
+  - Tests: `DraggableTests.MovementBelowTheDragThresholdIsSuppressed`, `DraggableTests.AContestedTouchGrabsWhereItWinsAndDragsFromThereWithoutAJump`, `DraggableTests.ATouchHeldForTheTouchHoldGrabsAndThenDragsOnBothAxes`
 - **BRIDGE-DRAGGABLE-011** — Once a move passes the threshold, the draggable shall raise `OnDrag` on that move and on every later move of the same drag.
   - Tests: `DraggableTests.OnUpdateOnlyFiresWhenTheTargetMoves`, `DraggableTests.MovementBelowTheDragThresholdIsSuppressed`
 - **BRIDGE-DRAGGABLE-012** — While dragging, the draggable shall move each enabled axis by the pointer's delta since the grab, applied on the next engine frame.
@@ -90,6 +94,30 @@ depends:
   - Tests: `DraggableTests.DisabledCursorsLeaveTheTriggersCursorAlone`
 - **BRIDGE-DRAGGABLE-017** — When the grab happens, the draggable shall scroll the nearest `ScrollViewer` so the target is in view, over 100 ms with `Eases.Out(3)`.
   - Tests: `DraggableTests.AGrabScrollsTheTargetIntoViewOverAHundredMilliseconds`
+
+- **BRIDGE-DRAGGABLE-102** — While a pointer is grabbed, the draggable shall prevent gesture recognition on each of its moves, so no scroller around the target takes the drag.
+  - Tests: `DraggableTests.AScrollerNeverTakesAGrabbedTouch`, `DraggableTests.AContestedTouchGrabsWhereItWinsAndDragsFromThereWithoutAJump`
+- **BRIDGE-DRAGGABLE-105** — When `Lift` is set, the draggable shall play it on the target when it grabs (a contested touch when it wins, so with `TouchHold` when the hold wins), play it forward again when a release still in flight is grabbed, reverse it on release, and revert it when the release settles, before `OnSettle`; `Reset`, `Disable` and `Revert` shall revert it.
+  - Tests: `DraggableTests.ALiftPlaysWhenTheHoldWinsAndIsRevertedWhenTheReleaseSettles`, `DraggableTests.ALiftPlaysAgainWhenTheSettlingTargetIsGrabbedOnceMore`
+
+### Contested touch
+
+- **BRIDGE-DRAGGABLE-094** — A touch or pen press shall be contested when no release of the target is in flight and either `TouchHold` is above 0 or any `ScrollViewer` above the target can scroll (its extent exceeds its viewport and its scroll bar is not `Disabled`) along an axis the draggable does not drag.
+  - Tests: `DraggableTests.ATouchTheScrollerTakesFirstScrollsAndRaisesNothing`, `DraggableTests.ATouchNoScrollerContestsGrabsOnThePress`, `DraggableTests.AScrollerFurtherUpThanTheNearestContestsTheTouch`, `DraggableTests.ATouchOnATargetStillInFlightGrabsAtOnce`, `PagerTests.ATouchCatchesACoastingStripAtOnceInsideAScrollingPage`
+- **BRIDGE-DRAGGABLE-095** — When a press is contested, the draggable shall join the pointer's arena (BRIDGE-GESTURES) and, until it wins, leave the press unhandled, capture nothing, raise nothing, leave the target, its animations, `Velocity`, `Angle` and `Zone` as they are, and ignore further presses.
+  - Tests: `DraggableTests.AContestedTapRaisesNothingAndLeavesAnAnimationOfTheTargetRunning`, `DraggableTests.ASecondPressWhileOneIsPendingIsIgnored`
+- **BRIDGE-DRAGGABLE-103** — While a draggable is pending on a pointer, an uncontested `Draggable` and a `Transformable` around it shall leave the pointer's press alone, so it goes to the inner one or to the scroller.
+  - Tests: `DraggableTests.AGestureAroundAPendingDraggableLeavesItTheTouch`
+- **BRIDGE-DRAGGABLE-096** — While pending with one axis enabled, the draggable shall win when the touch moves along that axis past the larger of 10 DIPs and `DragThreshold`, and more than twice as far as across it, and lose when it passes that slop any other way. With both axes enabled it shall win only by its hold and lose when the touch moves more than 10 DIPs along either axis; with both disabled it shall never win.
+  - Tests: `DraggableTests.AContestedTouchGrabsWhereItWinsAndDragsFromThereWithoutAJump`, `DraggableTests.ADragThresholdRaisesTheContestedSlopButNeverLowersIt`, `DraggableTests.WithATouchHoldATouchThatMovesFirstScrolls`, `DraggableTests.WithBothAxesDisabledATouchHoldNeverGrabs`, `SheetTests.AContestedDraggableInTheContentAndTheSheetEachTakeTheirOwnAxis`
+- **BRIDGE-DRAGGABLE-097** — When it wins, the draggable shall grab as BRIDGE-DRAGGABLE-007 describes, at the pointer's position then, and drag from there, so the target does not move by the slop.
+  - Tests: `DraggableTests.AContestedTouchGrabsWhereItWinsAndDragsFromThereWithoutAJump`, `DraggableTests.DisablingInsideTheGrabOfAContestedTouchLetsGoOfThePointer`
+- **BRIDGE-DRAGGABLE-098** — When it loses, or the pointer is released first, the draggable shall raise no callback and leave the target, its animations, `Velocity`, `Angle` and `Zone` as they are.
+  - Tests: `DraggableTests.ATouchTheScrollerTakesFirstScrollsAndRaisesNothing`, `DraggableTests.AContestedTapRaisesNothingAndLeavesAnAnimationOfTheTargetRunning`, `SwipeTests.ASwipeWinsBeforeTheTouchHoldOfADraggableInsideTheRow`
+- **BRIDGE-DRAGGABLE-099** — When `TouchHold` is above 0, an axis is enabled and a touch or pen rests for that many milliseconds within 10 DIPs of its press, the draggable shall win; one that moves further first shall lose the hold, and one that a scroller takes first shall scroll.
+  - Tests: `DraggableTests.ATouchHeldForTheTouchHoldGrabsAndThenDragsOnBothAxes`, `DraggableTests.WithATouchHoldATouchThatMovesFirstScrolls`, `SwipeTests.ASwipeWinsBeforeTheTouchHoldOfADraggableInsideTheRow`
+- **BRIDGE-DRAGGABLE-101** — When `Disable`, `Reset` or `Revert` is called, or the trigger leaves the visual tree, while a press is pending, the draggable shall forget the press, and neither a later move nor its hold shall grab.
+  - Tests: `DraggableTests.EndingAPendingTouchLeavesNothingBehindAndALaterOneWorks`, `DropZoneTests.ARowRemovedWhileItsHandleIsPressedDraggedOrThrownDropsNothingAndItsReusedContainerStartsClean`
 
 ### Bounds and friction
 
@@ -123,8 +151,8 @@ depends:
 
 - **BRIDGE-DRAGGABLE-029** — When the grabbing pointer (and no other pointer) is released or its capture is lost, the draggable shall end the drag once, release the capture and show the hover cursor.
   - Tests: `DraggableTests.TheCursorFollowsTheDragAndRevertPutsItBack`, `DraggableTests.SecondFingerReleaseDoesNotAbortActiveDrag`
-- **BRIDGE-DRAGGABLE-030** — The draggable shall measure `Velocity` as the largest of the last three accepted samples (taken at least 17 ms apart in dilated engine time) of path length per ms, scaled by `VelocityMultiplier` and clamped to `[MinVelocity, MaxVelocity]`.
-  - Tests: `DraggableTests.ReleasingWithVelocityThrowsTheTargetOnAndSettles`, `DraggableTests.VelocityIsMeasuredInDilatedEngineTime`
+- **BRIDGE-DRAGGABLE-030** — The draggable shall measure `Velocity` as the largest of the last three accepted samples (taken at least 17 ms apart in dilated engine time) of path length per ms, scaled by `VelocityMultiplier` and clamped to `[MinVelocity, MaxVelocity]`; a displacement that arrives before 17 ms have passed shall count toward the next accepted sample.
+  - Tests: `DraggableTests.ReleasingWithVelocityThrowsTheTargetOnAndSettles`, `DraggableTests.VelocityIsMeasuredInDilatedEngineTime`, `DraggableTests.VelocityAt120HzKeepsTheMotionOfTheFramesBetweenSamples`
 - **BRIDGE-DRAGGABLE-031** — The velocity shall be the strongest of the last three samples, zero seeds included, so a negative multiplier with a negative `MinVelocity` reports a negative velocity from the first sample.
   - Tests: `DraggableTests.ANegativeMultiplierReportsANegativeVelocityAtOnce`
 - **BRIDGE-DRAGGABLE-032** — When released without `ReleaseInertia`, the draggable shall throw each enabled axis `Velocity × 150` units along the release `Angle`, cushion the throw past the bounds by `1 − ReleaseContainerFriction`, then snap and clamp it as the destination.
@@ -175,7 +203,7 @@ depends:
 ### Escape
 
 - **BRIDGE-DRAGGABLE-050** — When `CancelOnEscape` is true and Escape is pressed mid-drag, the draggable shall handle the key, end the drag, spring the target back to its value at the grab, raise `OnRelease` once and `OnSettle` once, and ignore the later pointer release.
-  - Tests: `DraggableTests.EscapeMidDragSpringsTheTargetBackToWhereItWasGrabbed`
+  - Tests: `DraggableTests.EscapeMidDragSpringsTheTargetBackToWhereItWasGrabbed`, `DropZoneTests.EscapeAfterAWonTouchReturnsTheTargetToItsValueAtTheWinAndMisses`
 - **BRIDGE-DRAGGABLE-051** — When `CancelOnEscape` is false, Escape shall not affect the drag.
   - Tests: `DraggableTests.EscapeIsIgnoredWithoutCancelOnEscape`
 
@@ -196,14 +224,16 @@ depends:
   - Tests: `DraggableTests.ResetMidOvershootLeavesAnAnimationOnAnotherControlRunning`
 - **BRIDGE-DRAGGABLE-056** — Grabbing an overshooting throw repeatedly (canceling the overshoot each time, including after its out leg completed) shall leave every engine and additive tween list acyclic and intact.
   - Tests: `DraggableTests.RegrabbingAnOvershootingThrowRepeatedlyKeepsTheTweenListsAcyclic`, `TweenListIntegrityTests.CancelingAnAdditiveAnimationTwiceKeepsTheListsIntactForTheNextOne`, `TweenListIntegrityTests.CancelingACompletedAdditiveAnimationKeepsTheListsIntact`
-- **BRIDGE-DRAGGABLE-057** — When `Reset` is called, the draggable shall stop, cancel a pending resize, end any drag state and Escape listener, write both axes to 0 without raising `OnUpdate`, and clear the velocity.
-  - Tests: `DraggableTests.ResetMidOvershootLeavesAnAnimationOnAnotherControlRunning`, `DraggableTests.ResettingInsideOnSettleLeavesBothAxesAtZero`
+- **BRIDGE-DRAGGABLE-057** — When `Reset` is called, the draggable shall stop, cancel a pending resize, end any drag state and Escape listener, aim both axes' destination and snapped values at 0, write each axis that doesn't already read 0 to 0 without raising `OnUpdate` (an axis mapped to an unset property, which reads NaN, is written), and clear the velocity.
+  - Tests: `DraggableTests.ResetMidOvershootLeavesAnAnimationOnAnotherControlRunning`, `DraggableTests.ResettingInsideOnSettleLeavesBothAxesAtZero`, `DraggableTests.ResettingAnUndraggedTargetWhoseShorthandsWereReleasedLogsNoMix`
+- **BRIDGE-DRAGGABLE-107** — A `Reset` that leaves no transform, and a direct or a scope's revert of an undragged draggable, shall log no BRIDGE-THREAD-049 warning beside a layout move (the scope's revert through CORE-ANIMATABLE-062); a layout move during a release still warns once.
+  - Tests: `DraggableTests.RevertingAnUndraggedTargetBesideALayoutMoveLogsNoMix`, `DraggableTests.ResettingAnUndraggedTargetWhoseShorthandsWereReleasedLogsNoMix`, `DraggableTests.ALayoutMoveDuringADragReleaseStillWarnsOnce`
 - **BRIDGE-DRAGGABLE-058** — When `Disable` is called, the draggable shall drop the drag in progress and the pointer capture, restore the cursor and stop listening for pointers, leaving the target where it is; `Enable` shall attach the listeners again and is a no-op while enabled.
   - Tests: `DraggableTests.DisablingDropsTheDragUntilEnabledAgain`
 - **BRIDGE-DRAGGABLE-059** — When `Revert` is called, the draggable shall reset, disable, revert its timers and animatable (restoring the axis properties and the cursor), detach its size handlers and release target ownership, after which pointer input and resizes have no effect.
   - Tests: `DraggableTests.RevertingDetachesTheResizeAndPointerHandlers`, `DraggableTests.TheCursorFollowsTheDragAndRevertPutsItBack`, `TransformableTests.ADraggableAndATransformableCannotShareATargetUntilOneIsReverted`
-- **BRIDGE-DRAGGABLE-092** — Once reverted, the draggable shall count as released to the scope it registered with (CORE-SCOPE).
-  - Tests: `ScopePruningTests.RevertedBridgeRevertiblesArePrunedFromTheirScope`
+- **BRIDGE-DRAGGABLE-092** — Once reverted, the draggable shall count as released to the scope it registered with (CORE-SCOPE); `Enable` after that shall make it live again and return it to a scope that pruned it (CORE-SCOPE-052).
+  - Tests: `ScopePruningTests.RevertedBridgeRevertiblesArePrunedFromTheirScope`, `ScopePruningTests.ABridgeRevertibleRevivedAfterAPruneIsRevertedByItsScope`
 
 ### Defaults
 
@@ -221,8 +251,12 @@ depends:
   - Tests: `DraggableTests.TheReleaseCushionsPastABoundWithTheDragFrictionByDefault`
 - **BRIDGE-DRAGGABLE-066** — When `CancelOnEscape` is not set, Escape shall cancel a drag as BRIDGE-DRAGGABLE-050 describes.
   - Tests: `DraggableTests.EscapeMidDragSpringsTheTargetBackToWhereItWasGrabbed`
-- **BRIDGE-DRAGGABLE-067** — When `DragThreshold` is not set, the drag threshold shall be 3.
-  - Tests: `DraggableTests.MovementBelowTheDragThresholdIsSuppressed`
+- **BRIDGE-DRAGGABLE-067** — When `DragThreshold` is not set, the drag threshold shall be 3, and a contested touch's slop 10.
+  - Tests: `DraggableTests.MovementBelowTheDragThresholdIsSuppressed`, `DraggableTests.AContestedTouchGrabsWhereItWinsAndDragsFromThereWithoutAJump`
+- **BRIDGE-DRAGGABLE-100** — When `TouchHold` is not set, it shall be 0, so only a scroller contests a touch.
+  - Tests: `DraggableTests.ATouchNoScrollerContestsGrabsOnThePress`
+- **BRIDGE-DRAGGABLE-106** — When `Lift` is not set, the draggable shall animate nothing on the grab.
+  - Tests: `DraggableTests.ALiftPlaysWhenTheHoldWinsAndIsRevertedWhenTheReleaseSettles`
 - **BRIDGE-DRAGGABLE-068** — When `ReleaseEase` is not set, the release shall ease with `Eases.OutQuint`.
   - Tests: `DraggableTests.TheDefaultReleaseEasesOutQuintOverAMassOneStiffnessEightyDampingTwentySpring`
 - **BRIDGE-DRAGGABLE-069** — When `ReleaseMass`, `ReleaseStiffness` or `ReleaseDamping` is not set, the release spring shall use mass 1, stiffness 80 and damping 20 respectively.
@@ -245,7 +279,7 @@ depends:
 - **BRIDGE-DRAGGABLE-077** — When `Drop.IsEnabled` is not set, the zone shall be enabled.
   - Tests: `DropZoneTests.ADisabledOrHiddenZoneIsIgnored`
 - **BRIDGE-DRAGGABLE-078** — While a draggable with a `DropGroup` is dragged past the threshold, and while the release that follows moves the target until it settles, the draggable shall hit test that group's usable zones in the target's `TopLevel` on every frame, comparing bounds as drawn in `TopLevel` coordinates (render transforms included), and never count the target or its descendants as a zone.
-  - Tests: `DropZoneTests.CenterHitsTheZoneUnderTheTargetsCenter`, `DropZoneTests.AFlungCardTracksZonesThroughTheThrow`
+  - Tests: `DropZoneTests.CenterHitsTheZoneUnderTheTargetsCenter`, `DropZoneTests.AFlungCardTracksZonesThroughTheThrow`, `DropZoneTests.ATouchThatWonTheArenaTracksZonesAndDrops`
 - **BRIDGE-DRAGGABLE-079** — With `DropHit.Center` the hit zone shall be one containing the drawn target's center; with `DropHit.Pointer`, one containing the grabbing pointer, with the zone held at release kept through the release; with `DropHit.Overlap`, the one whose bounds intersect the drawn target's over the largest non-empty area.
   - Tests: `DropZoneTests.CenterHitsTheZoneUnderTheTargetsCenter`, `DropZoneTests.PointerHitsTheZoneUnderThePointer`, `DropZoneTests.OverlapPicksTheLargestIntersection`
 - **BRIDGE-DRAGGABLE-080** — When several zones hit (or, for `Overlap`, share the largest area), the zone registered last shall win.
@@ -257,15 +291,17 @@ depends:
 - **BRIDGE-DRAGGABLE-083** — When `DropHit` is not set, the draggable shall hit test with `DropHit.Center`.
   - Tests: `DropZoneTests.CenterHitsTheZoneUnderTheTargetsCenter`
 - **BRIDGE-DRAGGABLE-084** — When the release of a drag that passed the threshold settles with `Zone` set, a draggable with a `DropGroup` shall raise `OnDrop` once, after `OnSettle`, with `Zone` naming the zone taken before `OnSettle` ran (even if `OnSettle` reset the draggable), then clear `Zone`, remove the `:dragover` pseudo-class and unsubscribe from zone-left notifications without raising `OnZoneChange`, even if `OnDrop` throws.
-  - Tests: `DropZoneTests.SettlingOverAZoneDropsAfterOnSettle`, `DropZoneTests.AResetInOnSettleStillDropsOnTheZone`, `DropZoneTests.AFlungCardTracksZonesThroughTheThrow`, `DropZoneTests.ExceptionInOnDropStillClearsZoneAndUnsubscribes`
+  - Tests: `DropZoneTests.SettlingOverAZoneDropsAfterOnSettle`, `DropZoneTests.ATouchThatWonTheArenaTracksZonesAndDrops`, `DropZoneTests.AResetInOnSettleStillDropsOnTheZone`, `DropZoneTests.AFlungCardTracksZonesThroughTheThrow`, `DropZoneTests.ExceptionInOnDropStillClearsZoneAndUnsubscribes`
 - **BRIDGE-DRAGGABLE-085** — When that release settles with no `Zone`, the draggable shall raise `OnDropMiss` once, after `OnSettle`; with `DropMiss.ReturnHome` and the target away from its value at the grab, it shall first start springing the target back there with the release spring, a return that does not hit test, resolves no drop and ends in an `OnSettle` of its own.
   - Tests: `DropZoneTests.SettlingOverNothingMissesAndReturnsHome`
 - **BRIDGE-DRAGGABLE-086** — When Escape cancels a drag that passed the threshold (BRIDGE-DRAGGABLE-050), a draggable with a `DropGroup` shall clear `Zone` and the pseudo-class without raising `OnZoneChange`, stop hit testing, raise `OnDropMiss` once after `OnRelease`, and never raise `OnDrop` for that drag.
-  - Tests: `DropZoneTests.EscapeIsAMiss`
+  - Tests: `DropZoneTests.EscapeIsAMiss`, `DropZoneTests.EscapeAfterAWonTouchReturnsTheTargetToItsValueAtTheWinAndMisses`
 - **BRIDGE-DRAGGABLE-087** — When the zone that is a draggable's `Zone` detaches, has its `Drop.Group` changed or cleared, or has `Drop.IsEnabled` set false, the draggable shall clear `Zone` and the pseudo-class and raise `OnZoneChange`, whether or not its target is moving.
   - Tests: `DropZoneTests.AZoneDetachingMidDragClearsZone`
-- **BRIDGE-DRAGGABLE-088** — When `Stop`, `Reset`, `Disable` or `Revert` is called, the draggable shall clear `Zone` and the pseudo-class and end the drop, raising neither `OnDrop` nor `OnDropMiss` for it; a grab during the release keeps `Zone`, and the drop resolves when the new release settles.
+- **BRIDGE-DRAGGABLE-088** — When `Stop`, `Reset`, `Disable` or `Revert` is called, mid-drag or while the release still moves the target, the draggable shall clear `Zone` and the pseudo-class and end the drop, raising neither `OnDrop` nor `OnDropMiss` for it; a grab during the release keeps `Zone`, and the drop resolves when the new release settles.
   - Tests: `DropZoneTests.RevertClearsZoneWithoutDropping`, `DropZoneTests.ARegrabMidThrowKeepsZoneAndDropsOnTheNextSettle`
+- **BRIDGE-DRAGGABLE-104** — When the target leaves the visual tree mid-drag or while the release still moves it, the draggable shall clear `Zone` and the pseudo-class and end the drop, raising none of `OnZoneChange`, `OnDrop` and `OnDropMiss` for it. The drag itself ends as on a capture loss, and the target keeps its position until `Reset`.
+  - Tests: `DropZoneTests.ARowRemovedWhileItsHandleIsPressedDraggedOrThrownDropsNothingAndItsReusedContainerStartsClean`
 - **BRIDGE-DRAGGABLE-089** — When `DropMiss` is not set, a miss shall leave the target where it settled.
   - Tests: `DropZoneTests.AZoneDetachingMidDragClearsZone`
 - **BRIDGE-DRAGGABLE-090** — `Reparent(panel, index)` shall measure where the target is drawn, move it from its parent panel into `panel` at `index` (appended when null), reset both axes to 0 without raising `OnUpdate`, and fly it from the measured bounds into its new slot as a position-only one-shot shared element (BRIDGE-LAYOUT) over the release settling duration with the release ease; an `AnimateLayout` armed on the target in code shall be armed again once the flight lands.
@@ -275,7 +311,7 @@ depends:
 
 ## Invariants
 
-- At most one pointer drives the draggable at a time, and the trigger holds that pointer's capture until release.
+- At most one pointer drives the draggable at a time, or waits to, and from the grab on the trigger holds that pointer's capture until release. A pending press holds none.
 - An axis with `Enabled = false` is never written, by the drag, the release, the setters or `Reset`.
 - `OnSettle` fires at most once per release, after both axes have been written; `Velocity` and `Angle` are 0 when it fires. A `DropMiss.ReturnHome` return is not a release: it ends in an `OnSettle` of its own.
 - `OnDrop` and `OnDropMiss` fire at most once per release, never both, and only for a draggable with a `DropGroup`.
@@ -291,13 +327,20 @@ depends:
 - `Reset` writes 0 even when 0 lies outside the container bounds; it does not clamp.
 - The `X`/`Y` setters do not clamp to the bounds; only `Refresh`, a drag and a release do.
 - Creating a second `Draggable` on a target that already has one does not throw (ownership only rejects a different gesture type); both then listen to the trigger.
-- A press already handled by a child or by the trigger itself (as `ListBoxItem` does) never grabs.
+- A press already handled by a child or by the trigger itself (as `ListBoxItem` does) never grabs, and never joins the arena.
+- A `ScrollViewer` that scrolls both ways contests a one-axis draggable and starts at 5 DIPs, before the draggable's 10, so a touch along the dragged axis scrolls it too, unless its content cannot scroll further that way. `TouchHold` lets such a target be dragged (`DraggableTests.ATouchTheScrollerTakesFirstScrollsAndRaisesNothing`).
+- A hold let go in place raises `OnGrab`, `OnRelease` and `OnSettle`, but resolves no drop (`DropZoneTests.AHoldLetGoInPlaceOverAZoneResolvesNoDrop`).
+- Inside a `Swipe` row, a contested draggable on X and the row have the same gate, so the deeper draggable wins and the row stays closed (`SwipeTests.AContestedDraggableInsideARowWinsTheMoveBothGatesPassOnAndTheRowStaysClosed`).
+- On an axis it shares with a `Sheet` around it, a contested draggable loses: the sheet claims after 3 DIPs, before the draggable's 10. Only when one move passes both slops does the deeper draggable win (`SheetTests.OnASharedAxisTheSheetClaimsBeforeAContestedDraggableUnlessTheFirstMovePassesBothSlops`).
 - Pointer capture loss (for example the window losing capture) ends the drag exactly like a release, including the throw.
+- A direct `Revert` after another animation of the axes released their shorthands still logs BRIDGE-THREAD-049 beside a layout move, because `Animatable.Revert` renders the live axis animations back to their start; a `Reset` or a scope's revert does not.
+- A target that returns to the tree mid-throw, as a recycled container's does, plays the throw on until `Reset`. `ItemsControl` rebuilds the content of a recycled container, so a draggable kept through recycling needs its target in the container's own template; one on the content belongs to one item and is created again with it.
 
 ## Threading and lifetime
 
 - UI thread only. The draggable captures `Engine.Current` at construction and uses that engine for pointer-time work (velocity timing, precision), since pointer events arrive when another engine may be ambient.
 - It registers with the engine's current `Scope`; the scope's revert, or `Revert`, releases every handler and reverts a `Reparent` flight still in the air. Until then the trigger's and container's event handlers keep the draggable alive as long as those controls are.
+- A pending press is held by its pointer's arena, which closes at the latest when the pointer is released; its hold runs in engine time.
 - Velocity uses dilated engine time (`Engine.Now`), so `TimeDilation` and DevTools freezes apply.
 
 ## Reduced motion
@@ -306,14 +349,14 @@ depends:
 
 ## Allocation
 
-- The per-frame drag update and the render callback allocate nothing of their own; axis writes go through `Animatable.Set` (CORE-ANIMATABLE). A release allocates its animations (and, out of bounds, two overshoot animations); `XValue`/`YValue` are created once on first read. Drop-zone hit testing allocates nothing per frame (`BridgeAllocationTests.DropHitTestingAllocatesNothingPerFrame`); only a zone change allocates, in the pseudo-class update and the zone-left subscription.
+- The per-frame drag update and the render callback allocate nothing of their own; axis writes go through `Animatable.Set` (CORE-ANIMATABLE). A release allocates its animations (and, out of bounds, two overshoot animations); `XValue`/`YValue` are created once on first read. A contested press allocates its arena, one entry and their handlers, and the moves after it allocate nothing while it is pending (`BridgeAllocationTests.APendingTouchOnADraggableAllocatesItsArenaAndNothingPerMove`); its gate is built by `Refresh`. Drop-zone hit testing allocates nothing per frame (`BridgeAllocationTests.DropHitTestingAllocatesNothingPerFrame`); only a zone change allocates, in the pseudo-class update and the zone-left subscription.
 
 ## Provenance
 
-- No `dragSpeed`, as nothing has asked for it. `DragThreshold` is one number with no mouse/touch split (upstream: 3 mouse, 7 touch), because the other Presto drags share the 3-DIP threshold (BRIDGE-GESTURES); a touch value is an open item.
+- No `dragSpeed`, as nothing has asked for it. `DragThreshold` is one number with no mouse/touch split (upstream: 3 mouse, 7 touch), because the other Presto drags share the 3-DIP threshold (BRIDGE-GESTURES); a touch gets a larger one only where it is contested (see The contested gate is `Crosswise`).
 - Parameters are plain values, not function-based (`parseDraggableFunctionParameter`), except `ContainerBounds`, which is a delegate read on every measurement; `ContainerPadding` is a `Thickness`. Reason: a draggable has one target, so per-target functions buy nothing, and the bounds are the only option a control needed to change while live (`Pager`'s `Loop`).
 - No container defaults to unbounded; upstream defaults to the document body, which has no counterpart here.
-- The grab does not raise the target's z-index, because Avalonia's `ZIndex` orders siblings within one panel only, so lifting is the app's call (the Board sample lifts in `OnDrag`). There is no touch-scroll pass-through inside scrollable children of the trigger; joining the gesture arena is a backlog candidate.
+- The grab does not raise the target's z-index, because Avalonia's `ZIndex` orders siblings within one panel only, so lifting is the app's call (the Board sample lifts in `OnDrag`). Upstream passes a touch through to a scrollable child of the trigger and sets the trigger's `touch-action` to the axis it does not drag; here the gesture arena decides between the drag and a scroller around the target, and a scroller inside the trigger gets no pass-through.
 - Cursors are set on the trigger (Hand / SizeAll), not on the document body (grab / grabbing), because Avalonia has no document body and no grab cursors.
 - Not upstream: `CancelOnEscape` (see Decisions), `ReleaseInertia` (see Decisions), `XValue`/`YValue` (MotionValue sources, CORE-MOTIONVALUE), and `Refresh` re-aiming a release in flight, because a container resized mid-throw otherwise replaced the release with a muted zero-duration write, leaving the target stopped mid-air with no `OnSettle`.
 - `Stop` cancels the overshoot and scroll animations and drops its references instead of removing the overshoot target, because canceling the overshoot on every grab removed additive tweens twice and corrupted the tween lists; the idempotent sibling removal underneath is a core deviation (CORE-COMPOSITION).
@@ -324,10 +367,19 @@ depends:
 - **One live gesture per control.** `GestureOwners.Claim` throws when the target already has a live `Draggable`, `Transformable` or swipe tracker, the same type included, until that owner is reverted. Reason: two gesture objects on one control both handle its pointer events and move it twice, and a second claim of the same type used to overwrite the owner, so its `Revert` freed a control the first still drove; in practice this is a forgotten `Revert` before rebuilding, which should fail where it happens. Multi-touch on one element is a `Transformable`'s job, and separate controls dragged at once are unaffected. Rejected: handing over by reverting the old owner, which snaps the element back to its origin; allowing it.
 - **Draggable reads engine time.** Velocity timing reads the engine's public `Now`, not the frame source's. Reason: the frame source keeps wall time while the engine is frozen or dilated.
 - **Draggable samples velocity through `VelocityTracker` with upstream's clamping.** The draggable feeds the core `VelocityTracker` through an internal overload that clamps and rounds each sample when taken, from a zero-seeded three-sample stack as `draggable.js` does, and reports the strongest sample as the public tracker does. Reason: clamping each sample once means a mid-drag `Refresh` that changes the limits applies only to later samples, and the overload allocates nothing; the draggable's samples are speeds, never negative under the default `MinVelocity` of 0, so the strongest sample is upstream's plain maximum, and one selection rule serves both. Only a negative `MinVelocity` with a negative `VelocityMultiplier` tells them apart, where the throw now runs backwards instead of upstream's 0. Rejected: upstream's plain maximum as a second rule; feeding the public tracker unchanged.
+- **The sampler keeps the motion of frames it does not sample.** A displacement that arrives under the 17 ms interval counts toward the next accepted sample instead of being dropped, as the public `Add` keeps it through its baseline (CORE-INERTIA-033); the interval and the three-sample window stay. Reason: the draggable has already applied that motion, so dropping it lost about two thirds of a fling's speed at 120 Hz and half at 60 Hz, and a throw went shorter on a phone than on a monitor. Rejected: shortening the interval, which makes one slow final frame decide the velocity.
 - **The projection release stays the default; inertia is opt-in.** Without `ReleaseInertia` the release projects the throw and eases to the snapped, clamped destination; with it, each axis is flung at `Velocity·cos/sin(Angle)` with the bounds as `Min`/`Max` and the axis snap as `ModifyTarget` unless set, bypassing overshoot, cushion and `ReleaseEase`, ignoring the template's `Velocity`, `Min` and `Max`, and re-flinging on `Refresh` only when the rest point leaves the new bounds. Reason: the projection's feel is tuned through `ReleaseEase` or a release spring and the container cushion, all of which an inertia release bypasses, so existing draggables keep their tuning; a decay suits content flicked like a page, which is where `Pager` opts in. Rejected: rebuilding the release on inertia, as first planned.
 - **Unset options drag the target freely; the feel constants are upstream's.** Without `Trigger`, an axis `Enabled` or `Composition`, `ContainerPadding` or `ReleaseContainerFriction`, the target is its own handle, both axes move and write with the core default `Replace`, the bounds are the container's box and the release cushions as the drag does (BRIDGE-DRAGGABLE-060 to 063, 065). Reason: `CreateDraggable(control)` then drags the control, and each option narrows that. The 3-DIP threshold (067) is the one the other Presto drags share on their scroll axis (BRIDGE-GESTURES). The drag friction 0.8, `Eases.OutQuint`, the release spring (mass 1, stiffness 80, damping 20), the velocity limits 0 to 50, the scroll speed 1.5 and 20-wide band, and `ScrollInView`'s 350 ms `InOutQuad` (064, 068 to 071, 073) are kept from upstream; no other reason recorded.
 - **Escape cancels a drag by default.** `CancelOnEscape` defaults to true, springing the target back to its grab value (BRIDGE-DRAGGABLE-050, 066). Reason: `Reorder` always cancels on Escape, as Windows drag and drop does, and a drag that cannot be backed out of strands the user mid-gesture. Rejected: keeping it opt-in, which left most draggables without it.
-- **One pointer, and only an unhandled left-button press, grabs.** For mouse input only the left button starts a drag so right/middle clicks pass through to context menus and other handlers; other pointers' presses, moves, releases and capture losses are ignored mid-drag, and a press already handled never grabs (BRIDGE-DRAGGABLE-007, 008, 009, 029). Reason: a second pointer is multi-touch, which is a `Transformable`'s job, lifting a second finger must not abort an active touch drag, and a control that handled the press (a `ListBoxItem` selecting) owns it, as Avalonia's routing intends.
+- **One pointer grabs, and only from an unhandled press.** A mouse and an uncontested touch or pen grab on the press; a contested one grabs when it wins the arena (see Only a contested touch waits). For mouse input only the left button starts a drag so right/middle clicks pass through to context menus and other handlers; other pointers' presses, moves, releases and capture losses are ignored mid-drag, and a press already handled never grabs (BRIDGE-DRAGGABLE-007, 008, 009, 029). Reason: a second pointer is multi-touch, which is a `Transformable`'s job, lifting a second finger must not abort an active touch drag, and a control that handled the press (a `ListBoxItem` selecting) owns it, as Avalonia's routing intends.
+- **Only a contested touch waits.** A press joins the arena when a scroller above the target scrolls across the drag, or when `TouchHold` is set; every other press grabs at once (BRIDGE-DRAGGABLE-007, 094). Reason: a wait costs 10 DIPs of travel before the target moves, which a knob on a fixed stage should not pay, and every draggable outside a scroller keeps its feel. Rejected: joining for every touch, which makes free-standing draggables lag; joining for the mouse too, which would delay `OnGrab` and the grab cursor for input that never scrolls by dragging.
+- **The contested gate is `Crosswise`, not the draggable's threshold.** 10 DIPs at 2:1, raised by a larger `DragThreshold` and not lowered by a smaller one. Reason: they are the numbers `Swipe` uses against the same scroller, whose recognizer starts at 5 DIPs on its own axis. A draggable on both axes never claims by moving, as no direction tells its drag from a scroll. Rejected: a touch `DragThreshold` of its own (upstream's 7), which would also slow the touches nothing contests.
+- **The drag starts where the arena decided.** The grab point is the pointer's position at the win, not at the press. Reason: a 10-DIP slop measured from the press would show as a 10-DIP jump. Rejected: keeping the press as the origin, as the 3-DIP mouse threshold does, where the jump is too small to see.
+- **`OnGrab` is raised at the win.** Reason: `OnGrab` means the target is held, and apps lift the card in it, so raising it at a press that turns into a scroll would flash every card a finger scrolls over. Rejected: raising it at the press with a matching `OnRelease` on a loss.
+- **Catching a moving target captures at once.** A touch on a target whose release is in flight grabs on the press. Reason: a finger on a flying card means to stop it.
+- **`TouchHold` is a number on the params, off by default.** Reason: a hold delays a lift that needs no delay outside a scroller, so it is the app's choice. Rejected: turning it on by default for two-axis draggables in scrollers, which would change every such card from a drag to a hold.
+- **`Lift` is opt-in and is reverted when the release settles.** It plays when the draggable wins its press (after a `TouchHold`, the hold), reverses on release and is reverted at the settle, before `OnSettle` and `OnDrop`. Off by default for the reason `TouchHold` is: a lift is the app's choice. The Board sets `Recipes.ReorderLift()`, which `Reorder` plays. Reason for the settle: a drop then measures the target at rest for `Reparent` and can animate the lift's own properties. Rejected: reverting when the reverse ends, which could land after an `OnDrop` animation of the same properties and undo it.
+- **A grabbed pointer is closed to scrollers.** Every move of a grabbed pointer prevents gesture recognition, whether the press grabbed at once or after the arena. Reason: Avalonia's recognizer tracks a press that was handled and captured, so it took an uncontested touch after 5 DIPs and the draggable released with a throw. Rejected: preventing it only after a contested win, which leaves a touch on a two-axis card half dragged.
 - **Teardown mid-drag is quiet.** A container leaving the tree keeps its last bounds without throwing, and a `Reset` inside `OnSettle` starts the next drag clean (BRIDGE-DRAGGABLE-023, 039). Reason: both happen while a view tears down or recycles a card, where an exception or a stale tail would break the code doing it.
 - **A draggable is animated by name through its own member table.** `X`, `Y`, `ProgressX` and `ProgressY` resolve through the core's member table (CORE-TARGETS), as do the internal overshoot and auto-scroll coordinates, so `Presto.Animate(draggable, …)` (anime.js's idiom, and how `Pager` travels) works in trimmed and NativeAOT apps. Reason: the reflected path loses these members under NativeAOT.
 - **VelocityTracker is a public core type.** See CORE-INERTIA.
@@ -348,10 +400,12 @@ depends:
 - **The `ReturnHome` return is not a release.** It starts before `OnDropMiss` (so `OnDropMiss` can stop or reset it, as `OnRelease` can cancel a release), does not hit test, resolves nothing, and ends in its own `OnSettle`, as any other non-drag motion of the axes (`AnimateInView`, a scripted `Animate.Set`) does. Reason: `OnSettle` then always means the target came to rest, and "at most once per release" stays true. Rejected: suppressing the second `OnSettle`, which would leave an app with no signal that the target is home.
 - **Only a drag that passed the threshold resolves a drop.** A press released without moving, or a settle of a motion the drag did not start, raises neither callback. Reason: a click on a card is not a drop on the zone it already sits in.
 - **A grab during the release keeps `Zone`; `Stop` clears it.** The grab halts the release without `Stop`'s zone clearing, so a card caught mid-throw resolves against the zone it is over when the new release settles. `Stop`, `Reset`, `Disable` and `Revert` end the drop with neither callback. Reason: catching a flung card continues the same gesture, while the public calls are the app taking over.
+- **A target that leaves the tree drops nothing.** Reason: a row archived mid-drag or mid-throw takes its item with it, and the drop was raised for that item from inside the removal. The app hears `OnRelease` for a drag cut short and calls `Reset` for the container's next item. Rejected: raising `OnDropMiss`, which the app would answer by sending home a card that is gone.
 - **A draggable listens for zones leaving only while it holds one.** It subscribes to the registry's internal event when `Zone` becomes non-null and unsubscribes when it clears. Reason: the event is static, so a permanent subscription would keep every draggable with a `DropGroup` alive until it is reverted.
 - **Drop targets stay small for v1.** `OnDrop` fires when the release settles only, never early at release; zones get no routed `Drop.DragEnter`/`DragLeave`/`Dropped` events, as the `:dragover` pseudo-class covers zone styling; `Reparent` lives on `Draggable`, not as a general `PrestoAvalonia` helper, as only a drop needs it; the class is named `Drop` despite Avalonia's `DragDrop`, because `presto:Drop.Group` reads as what it declares and the namespace keeps them apart. Rejected: an early `OnDrop` for long releases; zone-side routed events; the name `DropZone`.
 - **`Reparent` flies like the release settles and keeps the target's own layout transition.** The flight lasts the release spring's settling duration at rest, less the spring's rest tail (`Spring.RestDuration` × `Globals.TimeScale`) unless `ReleaseEase` is itself a spring, as a `DropMiss.ReturnHome` return does, and eases with `ReleaseEase` (`Eases.OutQuint` by default, the spring's ease when it is a spring). It is position-only and one-shot, and the draggable owns it, so a scope revert, which reverts the draggable, cannot orphan it; a code `AnimateLayout` it displaces is armed again when it lands, while a XAML `Animate.Layout` re-arms itself. Reason: the landing then reads as the end of the release, and a card keeps the reflow it had between drops. Rejected: a duration parameter, which every caller would set to the release's; easing size, as a dropped card keeps its size.
 - **`Reset` writes 0 unclamped.** Both axes go to 0 even when the container's bounds exclude it. Reason: reset means the origin, the transform the target had before the draggable, as upstream's `reset` (`setX(0)`, `setY(0)`) does. Rejected: clamping into the bounds, which would make `Reset` land somewhere other than where the target started.
+- **`Reset` skips axes already at 0.** `Reset`, and with it `Revert`, still aims the destination and snapped values at 0 but writes an axis only when it doesn't already read 0; an axis mapped to an unset property such as `Canvas.Left` reads NaN and is written. Reason: when another animation of the axis has released its shorthand, the 0 write creates a transform only for `Revert` to drop it, and that creation is what trips BRIDGE-THREAD-049 beside a layout move. Rejected: exempting identity writes from the warning, which would include the shorthand silently, so a later real write would never warn.
 - **Drop cleanup runs in `finally`.** `HandleSettle` runs `MoveZone(null)` in a `finally` block around `OnDrop`. Reason: an exception in user drop code must not leak `:dragover` or a static `DropZones.Left` subscription.
 
 ## Non-goals
@@ -363,7 +417,5 @@ depends:
 
 ## Open items
 
-- The manual Desktop check of flinging and re-grabbing cards on the Draggable page, is still open.
-- The hand-driven Desktop check of drop zones on the Board page (highlight, fling landing, bin, Escape) is still open; DevTools cannot drag, so only the resting states and the `:dragover` style were checked.
-- Whether touch should get its own, larger `DragThreshold` (upstream 7 against 3 for a mouse) is undecided.
+- A draggable that captured on the press inside a `Swipe` row loses a horizontal touch to it: the row joins the arena on handled presses too, takes the capture past its 10 DIPs, and the draggable releases with a throw. Seen with an uncontested draggable; older than the contested touch, and left as it is.
 - No tests for reduced-motion behavior of the release.

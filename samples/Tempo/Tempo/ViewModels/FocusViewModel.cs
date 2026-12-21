@@ -65,13 +65,6 @@ public sealed partial class FocusViewModel : ObservableObject
         _ => "Focus",
     };
 
-    /// <summary>
-    /// The ring's <c>Connected.Key</c>, held only until the first page swap: a keyed ring would fly on every
-    /// Stats → Focus return and replay the intro's anchored fades.
-    /// </summary>
-    [ObservableProperty]
-    public partial string? RingKey { get; set; } = "ring";
-
     /// <summary>The task a focus segment is bound to while it runs or is paused; otherwise the selected task, which the next one binds.</summary>
     [ObservableProperty]
     public partial TaskItemViewModel? ActiveTask { get; private set; }

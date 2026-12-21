@@ -21,11 +21,13 @@ namespace MonacoLabs.Presto.Controls;
 /// lies behind it, and <see cref="Backdrop"/> one named element. Opened from an origin, the content grows from there with <c>ClipCircle</c> and shrinks back into it on
 /// close. Opened without one, it shows at once, for content that animates in by itself, such as a shared element or the
 /// entrances <see cref="Presence.EnterOnShowProperty"/> replays inside it, and fades out on close.
+/// Opening it closes the light-dismiss popups on its window, such as the flyout holding the button that opened it.
 /// </para>
 /// <para>
 /// Closing hides the scrim and the content through <see cref="Presence"/>'s held hide
 /// (<see cref="PresenceHideMode.Hold"/>), so they take no input while their exits play, and opening again before those
-/// end plays the exits back from where they stand.
+/// end plays the exits back from where they stand. <see cref="Presence.ExitOnHideProperty"/> on <see cref="Content"/> also
+/// plays the exits inside it, timed against the modal's own by <see cref="Presence.HideOrderProperty"/>.
 /// </para>
 /// <para>
 /// Under <see cref="PrestoDefaults.ReducedMotion"/>, read at each open and close, the content shows and hides at once
@@ -63,6 +65,14 @@ public sealed class Modal : Control
     public static readonly StyledProperty<double> BackdropBlurProperty =
         AvaloniaProperty.Register<Modal, double>(nameof(BackdropBlur));
 
+    /// <summary>Whether the user can dismiss the modal; false refuses without raising <see cref="Dismissing"/>. Defaults to true.</summary>
+    public static readonly StyledProperty<bool> CanDismissProperty =
+        AvaloniaProperty.Register<Modal, bool>(nameof(CanDismiss), true);
+
+    /// <summary>Plays on <see cref="Content"/> each time a dismissal is refused, restarting if it still plays, and reverts when it completes; null plays nothing.</summary>
+    public static readonly StyledProperty<AnimationBuilder?> RefusalProperty =
+        AvaloniaProperty.Register<Modal, AnimationBuilder?>(nameof(Refusal));
+
     /// <summary>
     /// Makes the element's <see cref="Button.Click"/> (a <see cref="Button"/>) or <see cref="InputElement.Tapped"/> (any
     /// other element) the origin of a modal that opens without one before the dispatcher's next job, such as through a
@@ -79,9 +89,11 @@ public sealed class Modal : Control
     private readonly Decorator _panel = new() { IsVisible = false, IsHitTestVisible = false, Focusable = true };
     private Point? _origin;
     private IInputElement? _opener;
+    private IInputElement? _lastFocused;
 
     static Modal()
     {
+        KeyboardNavigation.TabNavigationProperty.OverrideDefaultValue<Modal>(KeyboardNavigationMode.Cycle);
         Button.ClickEvent.AddClassHandler<Button>((button, _) => Pend(button));
         TappedEvent.AddClassHandler<InputElement>((element, _) =>
         {
@@ -93,9 +105,14 @@ public sealed class Modal : Control
     public Modal()
     {
         _scrim.Bind(Border.BackgroundProperty, this.GetObservable(ScrimProperty));
-        _scrim.Tapped += (_, _) => IsOpen = false;
-        Dismissal.Attach(this, IsOpenProperty);
+        _scrim.Tapped += (_, e) =>
+        {
+            e.Handled = true;
+            AskToDismiss(DismissReason.Scrim);
+        };
+        Dismissal.Attach(this, IsOpenProperty, AskToDismiss);
         Presence.SetEnterOnShow(_panel, true);
+        _panel.LostFocus += (_, e) => _lastFocused = e.OldFocusedElement;
         VisualChildren.Add(_scrim);
         VisualChildren.Add(_panel);
         LogicalChildren.Add(_scrim);
@@ -104,6 +121,9 @@ public sealed class Modal : Control
 
     /// <summary>Raised when the modal starts to close, however it was closed.</summary>
     public event EventHandler? Closed;
+
+    /// <summary>Raised when the user asks to dismiss the modal, before it closes; canceling it keeps the modal open.</summary>
+    public event EventHandler<DismissingEventArgs>? Dismissing;
 
     /// <inheritdoc cref="ContentProperty"/>
     [Content]
@@ -141,6 +161,20 @@ public sealed class Modal : Control
         set => SetValue(BackdropBlurProperty, value);
     }
 
+    /// <inheritdoc cref="CanDismissProperty"/>
+    public bool CanDismiss
+    {
+        get => GetValue(CanDismissProperty);
+        set => SetValue(CanDismissProperty, value);
+    }
+
+    /// <inheritdoc cref="RefusalProperty"/>
+    public AnimationBuilder? Refusal
+    {
+        get => GetValue(RefusalProperty);
+        set => SetValue(RefusalProperty, value);
+    }
+
     /// <summary>
     /// Opens the modal, revealing its content from the center of <paramref name="from"/>, mapped through screen coordinates
     /// when it is under another visual root; without one, from the pending <see cref="IsOriginProperty"/> origin or at once.
@@ -154,7 +188,7 @@ public sealed class Modal : Control
     /// </summary>
     public void Open(Point origin) => Reveal(origin);
 
-    /// <summary>Closes the modal, shrinking its content back into the origin it opened from.</summary>
+    /// <summary>Closes the modal, shrinking its content back into the origin it opened from, whatever <see cref="CanDismiss"/> says.</summary>
     public void Close() => IsOpen = false;
 
     /// <summary>Gets whether <paramref name="element"/>'s activation is the origin of a modal opening without one.</summary>
@@ -218,6 +252,14 @@ public sealed class Modal : Control
         IsOpen = true;
     }
 
+    private void AskToDismiss(DismissReason reason)
+    {
+        // A press held while the modal closes still taps the scrim.
+        if (!IsOpen) return;
+        if (Dismissal.Allows(this, CanDismiss, Dismissing, reason)) Close();
+        else if (IsOpen) Animate.Refuse(Content, Refusal);
+    }
+
     private void Toggle(bool open)
     {
         var reduced = Engine.Current.Defaults.ReducedMotion;
@@ -233,6 +275,12 @@ public sealed class Modal : Control
             Presence.SetExit(_scrim, Recipes.FadeOut());
             Presence.SetExit(_panel, reduced ? null : _origin is { } at ? Shrink(at) : Recipes.FadeOut());
             _origin = null;
+            if (Content is { } content)
+            {
+                Animate.Refuse(content, null);
+                Presence.SetExitOnHide(_panel, !reduced && Presence.GetExitOnHide(content));
+                Presence.SetHideOrder(_panel, Presence.GetHideOrder(content));
+            }
         }
         _scrim.IsHitTestVisible = _panel.IsHitTestVisible = open;
         _scrim.IsVisible = _panel.IsVisible = open;
@@ -241,11 +289,20 @@ public sealed class Modal : Control
         if (open)
         {
             _panel.Focus();
+            // Last, since a closing popup can move focus or run code that closes the modal again.
+            OpenPopups.CloseFor(this, KeepFocus);
+            KeepFocus();
             return;
         }
         _opener?.Focus();
         _opener = null;
         Closed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // A popup can hand focus to its target as it closes.
+    private void KeepFocus()
+    {
+        if (IsOpen && !_panel.IsKeyboardFocusWithin && _lastFocused?.Focus() != true) _panel.Focus();
     }
 
     private static void BlurBackdrop(Control? backdrop, double radius) =>

@@ -36,6 +36,11 @@ public sealed class EasesTests : EngineTestBase
         Assert.Equal(.5, Sample(easeOutIn, .5));
     }
 
+    [Theory]
+    [MemberData(nameof(BuiltIns))]
+    public void BuiltInEaseTypesAreExactAtTheEnds(Ease easeIn, Ease easeOut, Ease easeInOut, Ease easeOutIn) =>
+        Assert.All([easeIn, easeOut, easeInOut, easeOutIn], ease => Assert.Equal((0, 1), (ease(0), ease(1))));
+
     public static TheoryData<Ease> AnimatedEases => new(Eases.None, Eases.InQuad, Eases.OutQuad, Eases.InOutQuad, Eases.OutElastic());
 
     [Theory]

@@ -24,9 +24,9 @@ public sealed class TextRevealTests : BridgeTestBase
         [TextReveal.PiecesProperty] = pieces,
     };
 
-    internal static Window Show(TextBlock block)
+    internal static new Window Show(Control text)
     {
-        var window = new Window { Content = new StackPanel { Children = { block } }, Width = 260, Height = 400 };
+        var window = new Window { Content = new StackPanel { Children = { text } }, Width = 260, Height = 400 };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return window;

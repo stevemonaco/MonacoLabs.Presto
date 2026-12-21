@@ -15,21 +15,15 @@ public partial class CarouselPage : ShowcasePage
 {
     private const double DotPitch = 16;
     private const double MarkDuration = 420;
-    // Each layer's offset as a share of its slide's distance from center: negative lags behind the strip, positive leads it.
-    private const double BackgroundDepth = -.5;
-    private const double ArtDepth = -.2;
-    private const double TitleLead = .35;
 
     private static readonly (string Title, string Blurb, string Icon, ImmutableSolidColorBrush Tint)[] Slides =
     [
         ("Throw it", "The Pager's x-only drag coasts on inertia and lands on a slide: flick hard to skip a few, or past the end to loop.", "PlayIcon", Palette.Accent),
-        ("Parallax", "Every layer follows its own Map of the slide's OffsetOf, so each moves at its own rate.", "StarIcon", Palette.Aqua),
+        ("Parallax", "Every slide is a Parallax scene shifted by its OffsetOf, and each layer's Depth sets its rate.", "StarIcon", Palette.Aqua),
         ("Indicators", "The PagerIndicator widens the active dot while the ring draws the autoplay's progress.", "HeartIcon", Palette.Coral),
         ("Autoplay", "The pager advances every four seconds and holds while hovered or focused from the keyboard.", "GearIcon", Palette.AccentBright),
         ("Keyboard", "Left, Right, Home and End, or the arrows, spring the pager to a slide.", "StarIcon", Palette.AccentDim),
     ];
-
-    private readonly List<(Control Background, Control Art, Control Title)> _layers = [];
 
     public CarouselPage()
     {
@@ -42,19 +36,7 @@ public partial class CarouselPage : ShowcasePage
         };
     }
 
-    protected override void OnAttached()
-    {
-        Follow.SetDraw(Ring, Pager.AutoplayProgress);
-        #region snippet CarouselParallax
-        foreach (var (slide, (background, art, title)) in _layers.Index())
-        {
-            var offset = Pager.OffsetOf(slide).Map(v => v * Pager.Bounds.Width);
-            Follow.SetX(background, offset.Map(v => v * BackgroundDepth));
-            Follow.SetX(art, offset.Map(v => v * ArtDepth));
-            Follow.SetX(title, offset.Map(v => v * TitleLead));
-        }
-        #endregion
-    }
+    protected override void OnAttached() => Follow.SetDraw(Ring, Pager.AutoplayProgress);
 
     private Panel BuildSlide(int index)
     {
@@ -75,17 +57,19 @@ public partial class CarouselPage : ShowcasePage
         };
         var text = new StackPanel
         {
+            Classes = { "copy" },
             Spacing = 10,
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
                 new TextBlock { Classes = { "eyebrow", "showcase" }, Text = $"0{index + 1} / 0{Slides.Length}" },
-                new TextBlock { Text = title, FontSize = 40, FontWeight = FontWeight.SemiBold, Foreground = Palette.Ink },
+                new TextBlock { Classes = { "headline" }, Text = title, FontWeight = FontWeight.SemiBold, Foreground = Palette.Ink },
                 new TextBlock { Text = blurb, FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = Palette.InkDim },
             },
         };
         var art = new Border
         {
+            Classes = { "art" },
             [Grid.ColumnProperty] = 1,
             Width = 220,
             Height = 160,
@@ -106,16 +90,24 @@ public partial class CarouselPage : ShowcasePage
                 Data = (Geometry)Application.Current!.FindResource(icon)!,
             },
         };
-        _layers.Add((background, art, text));
-        return new Panel
+        var slide = new Panel
         {
             ClipToBounds = true,
             Children =
             {
                 background,
-                new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Margin = new Thickness(96, 0), Children = { text, art } },
+                new Grid { Classes = { "slide" }, ColumnDefinitions = new ColumnDefinitions("*,*"), Children = { text, art } },
             },
         };
+        #region snippet CarouselParallax
+        // A depth is a share of the slide's distance from center: negative lags behind the strip, positive leads it.
+        Parallax.SetDepth(background, -.5);
+        Parallax.SetDepth(art, -.2);
+        Parallax.SetDepth(text, .35);
+        Parallax.SetShiftX(slide, Pager.OffsetOf(index));
+        Pager.SizeChanged += (_, e) => Parallax.SetScene(slide, new ParallaxScene { Shift = e.NewSize.Width });
+        #endregion
+        return slide;
     }
 
     private void PreviousClicked(object? sender, RoutedEventArgs e) => Pager.GoTo(Pager.SelectedIndex - 1);
