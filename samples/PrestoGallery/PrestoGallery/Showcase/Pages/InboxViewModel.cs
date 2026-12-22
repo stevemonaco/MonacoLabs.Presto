@@ -103,16 +103,24 @@ public sealed partial class InboxViewModel : ObservableObject
     private void Pick(MailMessageViewModel? message)
     {
         if (message is null) return;
+        MarkLastPicked(false);
         message.IsPicked = !message.IsPicked;
         if (message.IsPicked) Picked.Add(message);
         else Picked.Remove(message);
+        MarkLastPicked(true);
     }
 
     [RelayCommand]
     private void Unpick()
     {
+        MarkLastPicked(false);
         foreach (var message in Picked) message.IsPicked = false;
         Picked.Clear();
+    }
+
+    private void MarkLastPicked(bool value)
+    {
+        if (Picked is [.., var last]) last.IsLastPicked = value;
     }
 
     [RelayCommand]

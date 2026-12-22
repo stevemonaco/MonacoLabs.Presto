@@ -52,6 +52,16 @@ public static class Entrances
     }
 
     /// <summary>
+    /// Fades in while unfolding from <paramref name="edge"/>, which stays still whatever the element's <see cref="Avalonia.Visual.RenderTransformOrigin"/>,
+    /// in step with <see cref="Layouts.Reflow"/>. It measures the element as its animation is created, which <see cref="Presence"/> waits for layout to do.
+    /// </summary>
+    public static AnimationBuilder Fold(Edge edge = Edge.Top, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false)
+    {
+        var (scale, offset, distance) = FoldOffset.For(edge);
+        return Enter(duration, delay, ease, stagger).Property(scale, from: 0).Property(offset, from: distance);
+    }
+
+    /// <summary>
     /// Fades in while swinging about its horizontal axis from <paramref name="angle"/> degrees, in perspective, with
     /// <see cref="MotionTokens.EmphasizedEase"/>. UI thread only: the compositor has no 3D rotation.
     /// </summary>

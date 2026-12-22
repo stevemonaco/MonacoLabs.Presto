@@ -126,8 +126,8 @@ A `Stagger` gives each target its own value from the target's distance to an ori
 
 ### Caching and timelines
 
-- **CORE-STAGGER-031** — The stagger shall compute its distances on first use and reuse them for every target of a group of the same size, recomputing them when a group of another size uses it. For a positional origin it shall also recompute them when another target list uses it, measuring once per group.
-  - Tests: `StaggerTests.AStaggerReusedOnALargerGroupStaggersEveryTarget`, `StaggerTests.APositionalStaggerMeasuresEachGroupOnce`
+- **CORE-STAGGER-031** — The stagger shall compute its distances on first use and reuse them for every target of a group of the same size, recomputing them when a group of another size uses it. For a positional origin, or one its host finds by a test over the targets (the last that passes, else the first), it shall also recompute them when another target list uses it, once per group.
+  - Tests: `StaggerTests.AStaggerReusedOnALargerGroupStaggersEveryTarget`, `StaggerTests.APositionalStaggerMeasuresEachGroupOnce`, `StaggerTests.AMarkedOriginIsTheLastMarkedTargetOrTheFirstAndIsFoundAgainForEachGroup`
 - **CORE-STAGGER-032** — The stagger shall resolve its start offset on each use: once per group added to a timeline, against that timeline as it is when the group is added, and on every call outside a timeline (see "A stagger's start offset is computed per use").
   - Tests: `StaggerTests.AStaggerReusedAsAPositionOnAnotherTimelineUsesThatTimelinesEnd`, `StaggerTests.AStaggerReusedAfterItsTimelineGrowsUsesTheNewEnd`
 - **CORE-STAGGER-033** — As a timeline position, the stagger's offset shall be `Start`, as a number or a label, or else the timeline's end when the group is added.
@@ -154,7 +154,7 @@ A `Stagger` gives each target its own value from the target's distance to an ori
 
 ## Invariants
 
-- For a fixed group size and parameters (and, from a positional origin, the same target list), a target's value does not change between calls, except with an unseeded `Random` or `Jitter`, which are drawn once when the distances are computed.
+- For a fixed group size and parameters (and, from a positional origin or one found by a test, the same target list), a target's value does not change between calls, except with an unseeded `Random` or `Jitter`, which are drawn once when the distances are computed.
 - Without a `Use`, `Total`, `Jitter` or `Modifier`, a target sitting on the origin gets exactly the offset.
 
 ## Edge cases

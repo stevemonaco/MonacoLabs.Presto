@@ -475,8 +475,7 @@ public sealed class InboxPageTests
         Assert.Null(inbox.Opened);
         SceneHarness.Click(window, page.GetControl<Button>("ArchivePicked"));
 
-        var step = reduced ? 0 : Recipes.Tokens.StaggerStep;
-        Assert.Equal(new[] { 3, 2, 1, 0, 1, 2, 3 }.Select(away => away * step),
+        Assert.Equal(new[] { 3, 2, 1, 0, 1, 2, 3 }.Select(away => away * Recipes.Tokens.StaggerStep),
             SceneHarness.GhostDelays<MailMessageViewModel>(page).OrderBy(ghost => Array.IndexOf(before, ghost.Key)).Select(ghost => ghost.Value));
         Assert.Empty(inbox.Picked);
         TestFrames.Tick(60);

@@ -132,8 +132,7 @@
         <Style Selector="ListBox#Messages ListBoxItem">
             <Setter Property="Template">
                 <ControlTemplate>
-                    <!-- Pressed where the row has a hole, at the avatar. Around the swiped row, since inside it the swipe would take a mouse drag;
-                         with no Panel in between, which would make each row's arrival and exit a batch of its own. -->
+                    <!-- Pressed where the row has a hole, at the avatar. Around the swiped row, since inside it the swipe would take a mouse drag. -->
                     <Border x:Name="Grip" Background="Transparent" AttachedToVisualTree="GripAttached" Tapped="GripTapped"
                             presto:Motion.Hover="{x:Static local:InboxMotion.Hover}" presto:Motion.Press="{x:Static local:InboxMotion.Press}">
                         <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
@@ -242,7 +241,7 @@
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
-                <Button x:Name="ArchivePicked" Content="{Binding ArchiveLabel}" IsEnabled="{Binding !!Picked.Count}" Click="ArchiveOutward" />
+                <Button x:Name="ArchivePicked" Content="{Binding ArchiveLabel}" IsEnabled="{Binding !!Picked.Count}" Command="{Binding ArchivePickedCommand}" />
                 <Button Content="Clear" IsEnabled="{Binding !!Picked.Count}" Command="{Binding UnpickCommand}" />
                 <ToggleSwitch x:Name="Busy" OnContent="Busy UI thread" OffContent="Busy UI thread" IsCheckedChanged="BusyChanged" />
                 <!-- /snippet -->
@@ -261,18 +260,12 @@
                             <KeyBinding Gesture="Enter" Command="{Binding OpenCommand}" CommandParameter="{Binding #Messages.SelectedItem}" />
                             <KeyBinding Gesture="Space" Command="{Binding PickCommand}" CommandParameter="{Binding #Messages.SelectedItem}" />
                         </ListBox.KeyBindings>
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <!-- The rows just below the list are realized already, so they ease up with the others. -->
-                                <VirtualizingStackPanel CacheLength="0.25" />
-                            </ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="local:MailMessageViewModel">
                                 <!-- Presence sits outside the swipe, so a swiped row folds up with its action still showing. -->
-                                <Decorator RenderTransformOrigin="50%,0%"
-                                           presto:Presence.Enter="{presto:Fade Direction=Up}"
-                                           presto:Presence.Exit="{DynamicResource RowExit}">
+                                <Decorator presto:Presence.Enter="{presto:Fade Direction=Up}"
+                                           presto:Presence.Exit="{presto:Fold Stagger=50, FromOrigin=True}"
+                                           presto:Presence.IsOrigin="{Binding IsLastPicked}">
                                     <Border Classes="mail" Classes.placed="{Binding !!$self.Bounds.Width}"
                                             presto:Swipe.LeadingCommand="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).ArchiveCommand}"
                                             presto:Swipe.TrailingCommand="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).SnoozeCommand}"

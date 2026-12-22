@@ -69,6 +69,10 @@ public static partial class Recipes
     public static AnimationBuilder SlideIn(Edge edge, double? distance = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Entrances.SlideIn(edge, distance, duration, delay, ease, stagger);
 
+    /// <inheritdoc cref="Entrances.Fold"/>
+    public static AnimationBuilder Fold(Edge edge = Edge.Top, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
+        Entrances.Fold(edge, duration, delay, ease, stagger);
+
     /// <inheritdoc cref="Entrances.FlipIn"/>
     public static AnimationBuilder FlipIn(double angle = 90, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Entrances.FlipIn(angle, duration, delay, ease, stagger);
@@ -120,6 +124,10 @@ public static partial class Recipes
     /// <inheritdoc cref="Exits.SlideOut"/>
     public static AnimationBuilder SlideOut(Edge edge, double? distance = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Exits.SlideOut(edge, distance, duration, delay, ease, stagger);
+
+    /// <inheritdoc cref="Exits.FoldOut"/>
+    public static AnimationBuilder FoldOut(Edge edge = Edge.Top, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
+        Exits.FoldOut(edge, duration, delay, ease, stagger);
 
     /// <inheritdoc cref="Exits.FlipOut"/>
     public static AnimationBuilder FlipOut(double angle = -90, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>

@@ -90,3 +90,16 @@ MonacoLabs.Presto.ReducedMotionExtension.Invert.set -> void
 MonacoLabs.Presto.ReducedMotionExtension.ReducedMotionExtension() -> void
 override MonacoLabs.Presto.ReducedMotionExtension.ProvideValue(System.IServiceProvider! serviceProvider) -> object!
 static MonacoLabs.Presto.PrestoAvalonia.ReducedMotionBinding(bool invert = false) -> Avalonia.Data.BindingBase!
+MonacoLabs.Presto.FoldExtension
+MonacoLabs.Presto.FoldExtension.Edge.get -> MonacoLabs.Presto.Edge
+MonacoLabs.Presto.FoldExtension.Edge.set -> void
+MonacoLabs.Presto.FoldExtension.FoldExtension() -> void
+static MonacoLabs.Presto.Prebuilt.Entrances.Fold(MonacoLabs.Presto.Edge edge = MonacoLabs.Presto.Edge.Top, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
+static MonacoLabs.Presto.Prebuilt.Exits.FoldOut(MonacoLabs.Presto.Edge edge = MonacoLabs.Presto.Edge.Top, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
+static MonacoLabs.Presto.Recipes.Fold(MonacoLabs.Presto.Edge edge = MonacoLabs.Presto.Edge.Top, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
+static MonacoLabs.Presto.Recipes.FoldOut(MonacoLabs.Presto.Edge edge = MonacoLabs.Presto.Edge.Top, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
+MonacoLabs.Presto.RecipeExtension.FromOrigin.get -> bool?
+MonacoLabs.Presto.RecipeExtension.FromOrigin.set -> void
+static MonacoLabs.Presto.Presence.GetIsOrigin(Avalonia.Controls.Control! control) -> bool
+static MonacoLabs.Presto.Presence.SetIsOrigin(Avalonia.Controls.Control! control, bool value) -> void
+static readonly MonacoLabs.Presto.Presence.IsOriginProperty -> Avalonia.AttachedProperty<bool>!

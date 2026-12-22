@@ -32,6 +32,7 @@ public partial class RecipeGalleryPage : ShowcasePage
             Play("BlurIn", (target, duration, _) => target.Animate(Recipes.BlurIn(duration: duration))),
             Play("SlideIn", (target, duration, _) => target.Animate(Recipes.SlideIn(Edge.Left, duration: duration))),
             Play("FlipIn", (target, duration, _) => target.Animate(Recipes.FlipIn(duration: duration))),
+            Play("Fold", (target, duration, _) => target.Animate(Recipes.Fold(duration: duration))),
         ]),
         ("Exits: each restores its tile when it ends", Replay.Restore,
         [
@@ -45,6 +46,7 @@ public partial class RecipeGalleryPage : ShowcasePage
             Play("BlurOut", (target, duration, _) => target.Animate(Recipes.BlurOut(duration: duration))),
             Play("SlideOut", (target, duration, _) => target.Animate(Recipes.SlideOut(Edge.Right, duration: duration))),
             Play("FlipOut", (target, duration, _) => target.Animate(Recipes.FlipOut(duration: duration))),
+            Play("FoldOut", (target, duration, _) => target.Animate(Recipes.FoldOut(duration: duration))),
         ]),
         ("Attention", Replay.Once,
         [

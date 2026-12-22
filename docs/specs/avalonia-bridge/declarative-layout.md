@@ -38,7 +38,7 @@ depends:
 
 ## Purpose
 
-`Animate.Layout` keeps a layout transition (BRIDGE-LAYOUT) armed on a control for as long as it is attached, and `Animate.ItemLayout` does the same for every item container of a list, so layout animation needs no code-behind; `Animate.ItemGroup` lets an item removed from one such list and added to another fly between them. The attachment is the lifetime and the scope: arriving records rather than flies, recycled containers are rebased, scrolling is never a move, and one-shot flights (BRIDGE-CONNECTED) win their move. The `Animate` class is BRIDGE-ATTACH's; `{presto:Reflow}` and `Recipes.Reflow` are BRIDGE-MARKUP's and BRIDGE-RECIPES'. Also specifies `Animate.Layout`, `Animate.LayoutMode`, `Animate.ItemLayout` and `Animate.ItemGroup`.
+`Animate.Layout` keeps a layout transition (BRIDGE-LAYOUT) armed on a control for as long as it is attached, and `Animate.ItemLayout` does the same for every item container of a list, so layout animation needs no code-behind; `Animate.ItemGroup` lets an item removed from one such list and added to another fly between them. The attachment is the lifetime and the scope: arriving records rather than flies, recycled containers are rebased, rows a change realizes ease in with their neighbors, scrolling is never a move, and one-shot flights (BRIDGE-CONNECTED) win their move. The `Animate` class is BRIDGE-ATTACH's; `{presto:Reflow}` and `Recipes.Reflow` are BRIDGE-MARKUP's and BRIDGE-RECIPES'. Also specifies `Animate.Layout`, `Animate.LayoutMode`, `Animate.ItemLayout` and `Animate.ItemGroup`.
 
 ## Requirements
 
@@ -71,8 +71,10 @@ depends:
 
 - **BRIDGE-DECLLAYOUT-012** — Setting `Animate.ItemLayout` on a list shall arm every realized item container with the list's `Animate.LayoutMode`, so an insert eases the containers it moves while the new container does not fly.
   - Tests: `ItemLayoutTests.InsertingAnItemEasesTheContainersBelowAndTheNewOneDoesNotFly`
-- **BRIDGE-DECLLAYOUT-013** — When the list prepares a container, it shall be armed as if attaching, so a recycled container lands at its new index in one frame.
-  - Tests: `ItemLayoutTests.ARecycledContainerLandsAtItsNewIndexInOneFrame`
+- **BRIDGE-DECLLAYOUT-013** — When the list prepares a container that BRIDGE-DECLLAYOUT-035 does not cover, it shall be armed as if attaching, so a recycled container lands at its new index in one frame.
+  - Tests: `ItemLayoutTests.ARecycledContainerLandsAtItsNewIndexInOneFrame`, `ItemLayoutTests.AWheelScrollEasesNoRowItRealizes`, `ItemLayoutTests.AnAddedRowDoesNotFlyInWithTheRowsARemovalRealizes`
+- **BRIDGE-DECLLAYOUT-035** — When a layout pass with an item change pending, other than a reset, realizes a container for an item that was neither added nor moved, and its neighbor is drawn away from its slot by a move, the container shall start as far from its own slot as the neighbor is drawn and ease to it with the list's `ItemLayout`, a recycled container from its new slot. The neighbor is the nearest container before it by index that was realized in the previous pass, or else the nearest after it; with none, or one drawn in its slot, the container shall only record.
+  - Tests: `ItemLayoutTests.RowsRealizedByARemovalEaseInWithTheirNeighbors`, `ItemLayoutTests.RowsRealizedByRapidRemovalsStayInStep`, `ItemLayoutTests.RemovingAtTheEndOfTheListBringsTheRowsRealizedAtTheTopInWithTheirNeighbors`, `ItemLayoutTests.ARecycledContainerRealizedByARemovalStartsFromItsNewPlace`, `ItemLayoutTests.RowsRealizedByARemovalThatLeavesNoNeighborOnlyRecord`, `ItemLayoutTests.RowsRealizedBelowANeighborThatStaysOnlyRecord`
 - **BRIDGE-DECLLAYOUT-014** — When the list clears a container, its transition shall be reverted and its arm released.
   - Tests: `ItemLayoutTests.AClearedContainerIsRevertedAndReleased`
 - **BRIDGE-DECLLAYOUT-015** — Setting `Animate.ItemLayout` to null shall revert every realized container and stop listening to the list.
@@ -87,7 +89,7 @@ depends:
 - **BRIDGE-DECLLAYOUT-018** — For a container armed through `ItemLayout`, or a control with `Animate.Layout` that is an item container, a layout pass in which the list's `ScrollViewer` offset changed with no collection change pending shall cancel any move and only record.
   - Tests: `ItemLayoutTests.ScrollingAVirtualizedListEasesNothing`, `ItemLayoutTests.ScrollingEasesNothingWhenTheContainersSetTheLayoutPropertyThemselves`
 - **BRIDGE-DECLLAYOUT-019** — A layout pass in which the list's scroll anchor compensates for a change above the first visible row shall likewise ease no container.
-  - Tests: `ScrollAnchorTests.WithItemLayoutNoContainerEasesOnTheCompensatingPass`
+  - Tests: `ScrollAnchorTests.WithItemLayoutAnAnchoredChangeEasesNeitherTheRowsItKeepsNorThoseItRealizes`
 - **BRIDGE-DECLLAYOUT-020** — When a row is removed, the rows below shall ease into the gap while the removed row's exit plays.
   - Tests: `ItemLayoutTests.RemovingARowEasesTheRowsBelowWhileItsExitPlays`, `SwipeTests.ADismissedRowOfAVirtualizedListLeavesOneGhostWhereTheSwipeLeftItWhileTheRowsBelowEaseUp`, `PresenceVisibilityTests.ItemLayoutClosesTheSlotOnceTheHeldExitEnds`
 - **BRIDGE-DECLLAYOUT-034** — When the items change again, as by a new filter, while containers still ease and rows still enter or exit from the last change, every container shall come to rest in its slot with its content at its own values, and no ghost shall be left.
@@ -122,7 +124,7 @@ depends:
 ### Reduced motion
 
 - **BRIDGE-DECLLAYOUT-025** — The builder's reduced form shall be read at each arm, so under `ReducedMotion` a `{presto:Reflow}` move lands at once.
-  - Tests: `AnimateLayoutAttachedTests.AReducedMoveIsInstant`, `ItemTransferTests.UnderReducedMotionTheFlightLandsAtOnce`
+  - Tests: `AnimateLayoutAttachedTests.AReducedMoveIsInstant`, `ItemTransferTests.UnderReducedMotionTheFlightLandsAtOnce`, `ItemLayoutTests.UnderReducedMotionARowRealizedByARemovalStandsInItsSlotAtOnce`
 - **BRIDGE-DECLLAYOUT-026** — When `ReducedMotion` changes, an armed control shall re-arm at its next layout pass.
   - Tests: `AnimateLayoutAttachedTests.FlippingReducedMotionRearmsAtTheNextLayoutPass`
 
@@ -134,7 +136,7 @@ depends:
 ## Invariants
 
 - While attached with a non-null builder and not suspended, a control has exactly one arm and at most one transition from it.
-- A control's arrival (attach, realization, recycling) is never a layout move; its entrance belongs to `Presence`.
+- A control's arrival (attach, realization, recycling) is never a layout move of its own; its entrance belongs to `Presence`. A row an item change realizes borrows its neighbor's move (BRIDGE-DECLLAYOUT-035).
 
 ## Edge cases
 
@@ -144,7 +146,7 @@ depends:
 
 ## Threading and lifetime
 
-- UI thread only. Each arm subscribes to its control's attach, detach and `LayoutUpdated`; releasing the property unsubscribes. A list's arms subscribe to `ContainerPrepared` and `ContainerClearing`.
+- UI thread only. Each arm subscribes to its control's attach, detach and `LayoutUpdated`; releasing the property unsubscribes. A list's arms subscribe to its `ContainerPrepared`, `ContainerClearing` and `LayoutUpdated`.
 - The re-arm after a flight runs when the flight's `Then()` resolves, which waits for its first layout pass (BRIDGE-LAYOUT-016).
 - A grouped list's removals are kept, with the leaving container's drawn rect captured before the panel removes it, until the removing list's next layout pass has finished; a list's arms also subscribe to its `Items` changes.
 
@@ -167,7 +169,9 @@ depends:
 - **`{presto:Reflow}` is the shorthand, and its reduced form is instant.** `{presto:Reflow}` wraps `Recipes.Reflow(duration, delay, ease)` with the medium duration and standard ease tokens, has no exit form, and reduces to a zero-duration, zero-delay move. Reason: it makes `Animate.Layout="{presto:Reflow}"` the whole ceremony, and a reflow is a spatial change that reduced motion should land rather than shorten.
 - **The attachment is the lifetime and the scope.** Attaching arms, detaching reverts to identity, changing the builder or mode reverts and re-arms, null stops listening, design mode does nothing, and arming never registers with an ambient scope. Reason: follows `Animate.OnAttached`'s trigger model.
 - **Arming on attach records, never eases.** The first laid-out pass after arming on attach only records, whatever the bounds said at attach. Reason: the code API's measure-at-construction suits "arm, then change layout in the same pass" but not a container arriving with stale bounds; a control appearing is never a layout move, its entrance belongs to `Presence`.
-- **Lists arm through `Animate.ItemLayout`, and recycled containers land rather than fly.** `ItemLayout` arms every item container with the list's mode; clearing a container releases its arm and preparing it arms again as if attaching, and index changes are ignored. Reason: a virtualizing panel reuses containers without detaching them, so an armed container would otherwise measure its old slot as First; an insert or removal above a row is exactly the move that should ease; it replaces sample `ContainerPrepared` handlers and `ItemContainerTheme` workarounds. Earlier a `Rebase()` on clearing was planned; the release-and-re-arm form replaced it.
+- **Lists arm through `Animate.ItemLayout`, and recycled containers never fly from their old slot.** `ItemLayout` arms every item container with the list's mode; clearing a container releases its arm and preparing it arms again as if attaching, and index changes are ignored. Reason: a virtualizing panel reuses containers without detaching them, so an armed container would otherwise measure its old slot as First; an insert or removal above a row is exactly the move that should ease; it replaces sample `ContainerPrepared` handlers and `ItemContainerTheme` workarounds. Earlier a `Rebase()` on clearing was planned; the release-and-re-arm form replaced it.
+- **A realized row borrows its neighbor's move.** The neighbor is the nearest container before it that was realized in the previous pass, or else the nearest after it, and what is borrowed is how far from its slot that neighbor is drawn, an earlier unfinished move included. Reason: in a removal everything below the gap moves by the same distance, so the neighbor's move is where the new row would have come from, no size of an unrealized row has to be guessed, and rapid removals stay in step. Rejected: starting every new row one viewport down, which moves faster than its neighbors; asking for a larger `CacheLength`, which costs rows on every list to help one case.
+- **An anchored change stays anchored when the panel compensates first.** The list's scroll anchor ends early only when the offset changed and the anchored row is no longer where it was drawn. Reason: the panel's own anchoring can change the offset in the same pass, which read as the reader scrolling, so the rows eased by the whole correction although none had moved on screen, and the realized rows would have joined them.
 - **Scrolling a list never eases.** A container armed through `ItemLayout`, or `Animate.Layout` on an item container, cancels to identity and records on a pass where its `ScrollViewer` offset changed with no collection change pending. Reason: offsets are already taken out, but a virtualizing panel also repositions realized rows as estimated sizes are corrected during a scroll.
 - **A one-shot flight or code transition wins its move.** A keyed `Connected` or shared-element flight wins and the arm re-arms record-first after the flight's `Then()` if still attached; a persistent code `AnimateLayout` wins until the next attach or value change, with no re-arm. Reason: preserves the one-live-transition-per-control rule.
 - **One arm per container.** `Animate.Layout` on an item container whose list sets `Animate.ItemLayout` throws `InvalidOperationException` on whichever arms second. Reason: two arms on one control replace each other's transition (BRIDGE-LAYOUT-004), so the one armed last silently owned the moves and the other never re-armed; one owner at a time, as a `CompositorScene` has one canvas.

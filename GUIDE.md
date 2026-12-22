@@ -1314,7 +1314,7 @@ own moment. So "rise on page load, slide when added" is `Arrive` plus one overri
 ```
 
 The rule: an arriving element's ancestors are walked up past the new wrappers around it, such as its item container,
-and stop at the first panel or other host. A loaded host (`Control.IsLoaded`) means the element entered on its own; a host
+and stop at the first panel or other host. What an item container's template holds, panels included, never stops the walk. A loaded host (`Control.IsLoaded`) means the element entered on its own; a host
 still in its first layout means it came with its view. A departure exits only when every visual between the element and
 the root of what was removed wraps only it, and the parent it leaves has loaded. Inside a list the list itself decides: a row
 enters only when its item was just added and exits only when it was just removed, so a virtualizing `ListBox` can scroll
@@ -1375,6 +1375,34 @@ flight there has ended. Content swapped again while held leaves unseen, with no 
 ```
 
 `Animate.OnAttached` is the unclassified "while attached" trigger for loops and timers; see [From XAML](#from-xaml).
+
+#### Rows that come and go
+
+A row that folds away while the others close the gap needs three parts, all in markup:
+
+```xml
+<ListBox ItemsSource="{Binding Messages}" presto:Animate.ItemLayout="{presto:Reflow}"
+         presto:PrestoAvalonia.Thread="PreferCompositor">
+    <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="local:MessageViewModel">
+            <Border presto:Presence.Enter="{presto:Fold}"
+                    presto:Presence.Exit="{presto:Fold Stagger=30, FromOrigin=True}"
+                    presto:Presence.IsOrigin="{Binding IsLastPicked}">…</Border>
+        </DataTemplate>
+    </ListBox.ItemTemplate>
+</ListBox>
+```
+
+- **`{presto:Fold}`** unfolds the row from its top edge, or another `Edge`, and folds it back as it leaves. It lasts as long
+  as `{presto:Reflow}` with the same ease, and the row needs no `RenderTransformOrigin`.
+- **[`Animate.ItemLayout`](#layout-animation-from-xaml)** eases the other rows, and the ones a virtualizing list realizes to
+  fill the gap come in with their neighbors.
+- **`Presence.IsOrigin`** marks where the batch starts for a recipe with `FromOrigin`, here the message picked last, so a bulk
+  archive spreads from it both ways. It is read as each row leaves, so the command that removes the rows can clear it. With
+  several marked the last in order is the origin, and with none the first row.
+
+The reflow always plays on the render thread. `Thread="PreferCompositor"` puts the fold there too, which keeps the two exactly
+in step; on the UI thread, the default, the fold can run up to 12 ms ahead.
 
 #### Showing and hiding
 
@@ -1842,12 +1870,14 @@ use to-values; attention recipes end back at identity, and loops and loaders run
 | | `ScaleIn`, `PopIn` (overshoots) | `scale` | yes | 〃 |
 | | `BlurIn` | `radius` | no | 〃 |
 | | `SlideIn` | `edge`, `distance` (default 4 × `Distance`) | yes | 〃 |
+| | `Fold`: unfolds from `edge`, which stays still whatever the `RenderTransformOrigin` | `edge` (`Top`) | yes | 〃 |
 | | `Gather`: in from where `Scatter` with the same arguments sends it | `distance`, `spin`, `seed` | yes | 〃 |
 | | `DepthIn`, for a layer of a `Parallax` scene: settles from its `Parallax.Depth` × `distance` lower and enlarged to `scale`, while the scene goes on moving it; an element at depth 0 only fades | `distance`, `scale` (1.1), both per unit of depth | no | 〃 |
 | | `FlipIn` | `angle` (90°) | no | 〃 |
 | | `Develop`, for an [image](#image-filters): settles from `Sepia` 0.8, `Brightness` 1.6 and a `BlurRadius` blur over `Long` | | no | 〃 |
 | `Exits` | `FadeOut`, `FadeOutUp`, `FadeOutDown`, `FadeOutLeft`, `FadeOutRight`, `ScaleOut`, `PopOut`, `BlurOut`, `SlideOut`, `FlipOut` | as the entrance; `FlipOut`'s `angle` is −90° | all but `BlurOut` and `FlipOut` | fade out over `Short` |
 | | `Scatter` (random offset within `distance`, spin within ±`spin`°, `Scale` 0.6), `Fall` (drops `distance`, drifts and spins) | `distance`, `spin`, `seed` | yes | 〃 |
+| | `FoldOut`: folds into `edge` over `Medium`, in step with `Reflow` | `edge` (`Top`) | yes | 〃 |
 | | `DepthOut`: back to where `DepthIn` with the same arguments starts | `distance`, `scale` | yes | 〃 |
 | `Attention` | `Shake`, `Pulse`, `Wobble`, `Jelly`, `Heartbeat`, `Tada`, `Bounce` | `intensity` | yes | an Opacity blink, 1 → 0.6 → 1 over `Short` |
 | | `FlashTint`, for an [image](#image-filters): `Tint` up to `intensity` and back | `color` (`DodgerBlue`), `intensity` | no (filter) | 〃 |
@@ -1887,7 +1917,7 @@ Recipes.Wave(step: 60).Animate(split.Chars);     // or ripple until canceled
 #### Motion tokens
 
 `Recipes.Tokens` is a `MotionTokens` record read on every call, so replacing it restyles later calls but not builders
-already made. Entrances last `Medium` (`Develop` `Long`), exits and interactions `Short`, attention `Long`, and loops and loaders twice `Long` (`KenBurns` twenty times);
+already made. Entrances last `Medium` (`Develop` `Long`), exits (`FoldOut` `Medium`) and interactions `Short`, attention `Long`, and loops and loaders twice `Long` (`KenBurns` twenty times);
 pops and flips use `EmphasizedEase`.
 
 ```csharp
@@ -1927,6 +1957,7 @@ Each markup extension provides a new builder per element from its recipe:
 | `{presto:Pop}` | `PopIn` | `Scale` | `PopOut` |
 | `{presto:Blur}` | `BlurIn` | `Radius` | `BlurOut` |
 | `{presto:Slide}` | `SlideIn` | `Edge`, `Distance` | `SlideOut` |
+| `{presto:Fold}` | `Fold` | `Edge` | `FoldOut` |
 | `{presto:Depth}` | `DepthIn` | `Distance`, `Scale` | `DepthOut` |
 | `{presto:Shake}` | `Shake` | `Intensity` | |
 | `{presto:Lift}`, `{presto:PressIn}`, `{presto:Glow}` | the same | `Intensity` | |
@@ -1943,8 +1974,10 @@ on `Presence.Exit`, an extension with an exit form provides it, and one without 
 
 Beside `Stagger`, `StaggerFrom` says where it starts (`First`, `Center`, `Last`, `Random`, an index, or a position in the grid
 such as `'1,1'`, its last corner), `Grid` the columns and rows it runs over, and `AutoGrid=True` measures the grid from the
-layout as `PrestoAvalonia.Stagger` does. A value with a comma needs quotes. Any of the three without `Stagger` throws
-`InvalidOperationException`. An element or a point cannot be written here; build that [stagger](#stagger) in C#.
+layout as `PrestoAvalonia.Stagger` does. A value with a comma needs quotes. `FromOrigin=True`, in place of
+`StaggerFrom`, starts at the element of the batch marked with [`Presence.IsOrigin`](#rows-that-come-and-go). Any of the four without
+`Stagger`, or `FromOrigin` together with `StaggerFrom`, throws `InvalidOperationException`. Another element or a point cannot be
+written here; build that [stagger](#stagger) in C#.
 
 ```xml
 <Border presto:Presence.Exit="{presto:Scale From=.8, Stagger=25, StaggerFrom=Last, Grid='7,5'}" />

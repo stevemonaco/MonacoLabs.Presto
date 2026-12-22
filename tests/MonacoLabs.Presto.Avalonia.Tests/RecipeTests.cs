@@ -29,6 +29,7 @@ public sealed class RecipeTests : CompositorTestBase
         ["PopIn"] = () => Recipes.PopIn(),
         ["BlurIn"] = () => Recipes.BlurIn(),
         ["SlideIn"] = () => Recipes.SlideIn(Edge.Top),
+        ["Fold"] = () => Recipes.Fold(),
         ["FlipIn"] = () => Recipes.FlipIn(),
         ["Gather"] = () => Recipes.Gather(),
         ["DepthIn"] = () => Recipes.DepthIn(),
@@ -45,6 +46,7 @@ public sealed class RecipeTests : CompositorTestBase
         ["PopOut"] = (() => Recipes.PopOut(), "Scale", 0.9),
         ["BlurOut"] = (() => Recipes.BlurOut(), "Blur", 12),
         ["SlideOut"] = (() => Recipes.SlideOut(Edge.Right), "X", 96),
+        ["FoldOut"] = (() => Recipes.FoldOut(), "ScaleY", 0),
         ["FlipOut"] = (() => Recipes.FlipOut(), "RotateX", -90),
         ["Scatter"] = (() => Recipes.Scatter(), "Scale", 0.6),
         ["Fall"] = (() => Recipes.Fall(), "Y", 144),
@@ -152,7 +154,7 @@ public sealed class RecipeTests : CompositorTestBase
         RunUntil(() => animation.Completed);
 
         Assert.Equal(0.6, card.Opacity, 6);
-        foreach (var (property, rest) in new[] { ("X", 0.0), ("Y", 0.0), ("Scale", 1.0), ("RotateX", 0.0), ("Blur", 0.0) })
+        foreach (var (property, rest) in new[] { ("X", 0.0), ("Y", 0.0), ("Scale", 1.0), ("ScaleY", 1.0), ("RotateX", 0.0), ("Blur", 0.0) })
         {
             Assert.Equal(rest, Value(card, property), 6);
         }

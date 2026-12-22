@@ -55,6 +55,16 @@ public static class Exits
     }
 
     /// <summary>
+    /// Fades out while folding into <paramref name="edge"/>, which stays still whatever the element's <see cref="Visual.RenderTransformOrigin"/>,
+    /// over <see cref="MotionTokens.Medium"/>, in step with <see cref="Layouts.Reflow"/>.
+    /// </summary>
+    public static AnimationBuilder FoldOut(Edge edge = Edge.Top, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false)
+    {
+        var (scale, offset, distance) = FoldOffset.For(edge);
+        return Exit(duration ?? Recipes.Tokens.Medium, delay, ease, stagger).Property(scale, 0).Property(offset, distance);
+    }
+
+    /// <summary>
     /// Fades out while swinging about its horizontal axis to <paramref name="angle"/> degrees, in perspective, with
     /// <see cref="MotionTokens.EmphasizedEase"/>. UI thread only: the compositor has no 3D rotation.
     /// </summary>

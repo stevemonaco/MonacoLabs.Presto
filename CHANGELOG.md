@@ -23,9 +23,12 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `ParticleEffect.MoveTo`, which moves an effect's emitters from the UI thread, as with a dragged control, and leaves a continuous trail.
 - `CompositorCanvas.Launch`, which fires a projectile, or many as one effect: a `ProjectileHead` that flies along a path or an arc between two points, an optional trail behind it and an optional impact where it lands (`ProjectileParams`). An `arrived` callback runs on the UI thread as each head lands.
 - `{presto:ReducedMotion}`, a one-way `bool` binding that is true while `ReducedMotion` or `ReduceAll` is set on `Presto.Engine` and follows every change, with `Invert` to flip it. `PrestoAvalonia.ReducedMotionBinding` is the same from code.
+- `Recipes.Fold` and `FoldOut`, with `{presto:Fold}`, which unfold an element from an `Edge` as it arrives and fold it into one as it leaves, in step with `{presto:Reflow}` and with no `RenderTransformOrigin` to set.
+- `Presence.IsOrigin`, which marks the element a batch's stagger starts from, and `FromOrigin` beside `Stagger` on every recipe extension, as in `{presto:Fold Stagger=30, FromOrigin=True}`.
 
 ### Changed
 
+- With `Animate.ItemLayout`, the rows a virtualizing list realizes because others were removed ease in with their neighbors, where they stood in their final slots at once.
 - `ParticleCurve.From` and `To` are get-only and read the first and last stops, so `with { From = ... }` no longer compiles. Build a new curve instead.
 - An emitter with a `Rate` spreads its particles over each step, where they all appeared at its end, so they no longer clump at low frame rates and a moved emitter leaves an even trail. The particles of existing emitters shift slightly.
 - A `ParticleEffect`, a recipe's included, reverts with the scope it was created in, and completes when its canvas leaves the visual tree or is given another scene.
@@ -38,6 +41,9 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ### Fixed
 
+- A `StaggerFrom.Target` that is the item container around a leaving element starts at that element's ghost, where it threw.
+- A panel in an item container's template no longer keeps an added item's content from playing `Presence.Enter`, or splits the rows of one change into batches of one.
+- `Presence.ScrollAnchor` holds when the panel has already compensated for the change, where the rows of an `Animate.ItemLayout` list eased although none had moved on screen.
 - Exit ghosts, the leaving letters of `MorphText` and the pieces of `MorphGlyphs` and `Shatter` inside a `Sheet` or `Modal` are drawn in it, so they stay on their element while it slides and clip and close with it, where they were drawn over the whole window.
 - An exit ghost in a nested `VisualLayerManager` stands on its element when that layer is moved or scaled, and ends when the layer is hidden or removed. Wrapping a page in one keeps its motion under the sheets and modals after it.
 - `Presence` classifies content under a `VisualLayerManager` the same whether or not its overlay and adorner layers exist yet, where an earlier ghost could decide whether an element played `Initial`, `Enter` or `Exit`.

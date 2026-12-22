@@ -11,6 +11,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/Prebuilt/Attention.cs
   - MonacoLabs.Presto.Avalonia/Prebuilt/Entrances.cs
   - MonacoLabs.Presto.Avalonia/Prebuilt/Exits.cs
+  - MonacoLabs.Presto.Avalonia/Prebuilt/FoldOffset.cs
   - MonacoLabs.Presto.Avalonia/Prebuilt/Interactions.cs
   - MonacoLabs.Presto.Avalonia/Prebuilt/Layouts.cs
   - MonacoLabs.Presto.Avalonia/Prebuilt/Loading.cs
@@ -49,6 +50,7 @@ types:
   - DigitColumn
 tests:
   - RecipeTests
+  - FoldRecipeTests
   - PageTransitionTests
   - PageBloomTests
   - PopoverRecipeTests
@@ -137,10 +139,14 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
   - Tests: `RecipeTests.DevelopSettlesFromSepiaBrightnessAndBlurOntoTheImagesRestingValues`
 - **BRIDGE-RECIPES-017** — While `ReducedMotion` is set, an entrance shall become `Opacity` from 0 over `Tokens.Short`, keeping its delay or stagger.
   - Tests: `RecipeTests.EachReducedFormOnlyFades`, `RecipeTests.ReducedMotionMakesAPresenceEnterRecipePlayItsFade`, `RecipeTests.ReducedDevelopAndFlashTintOnlyFadeOrBlink`
+- **BRIDGE-RECIPES-130** — `Fold(edge)` shall start `ScaleY` (`ScaleX` for `Left` and `Right`) at 0, with a `Y` (`X`) offset under the same ease that keeps `edge` (default `Top`) of a laid-out element still at every progress, whatever its `RenderTransformOrigin`; `FoldOut(edge)` shall end there. `Presence` measures the element as BRIDGE-PRESENCE-022 and BRIDGE-PRESENCE-EXIT-059 say.
+  - Tests: `FoldRecipeTests.TheEdgeStaysStillWhateverTheOrigin`, `FoldRecipeTests.TheCompositorDrawsTheEdgeStill`, `FoldRecipeTests.AnInsertedElementFoldsAboutItsEdgeAndAgainAtAnotherSize`, `FoldRecipeTests.AGhostFoldsAboutItsEdge`, `FoldRecipeTests.TextPiecesFoldAboutTheirOwnEdge`
+- **BRIDGE-RECIPES-131** — `Fold` and `FoldOut` shall pass `CanAnimateOnCompositor`, and started with a `Reflow` on the same clock shall keep the gap between the folding element and the neighbor that closes or opens the space under 1 DIP throughout.
+  - Tests: `RecipeTests.EachRecipeRunsOnTheUIThreadAndOnTheCompositorUnlessDocumentedOtherwise`, `FoldRecipeTests.AnInsertedElementFoldsAboutItsEdgeAndAgainAtAnotherSize`, `FoldRecipeTests.TheRowsBelowFollowTheFoldingEdge`
 
 ### Exits
 
-- **BRIDGE-RECIPES-018** — Each exit shall use to-values only (except `FlipOut`'s held `Perspective`), ending at `Opacity` 0, over `Tokens.Short` with `Tokens.Ease` (`PopOut`, `FlipOut`: `Tokens.EmphasizedEase`; `Scatter` and `Fall`: BRIDGE-RECIPES-070, BRIDGE-RECIPES-071).
+- **BRIDGE-RECIPES-018** — Each exit shall use to-values only (except `FlipOut`'s held `Perspective`), ending at `Opacity` 0, over `Tokens.Short` with `Tokens.Ease` (`PopOut`, `FlipOut`: `Tokens.EmphasizedEase`; `FoldOut`: over `Tokens.Medium`; `Scatter` and `Fall`: BRIDGE-RECIPES-070, BRIDGE-RECIPES-071).
   - Tests: `RecipeTests.AnExitEndsAtItsStatedValues`
 - **BRIDGE-RECIPES-019** — `FadeOutUp` shall end `Y` at `-distance`, `FadeOutDown` at `+distance`, `FadeOutLeft` `X` at `-distance`, `FadeOutRight` at `+distance`; `ScaleOut`/`PopOut` end `Scale` at `scale`; `BlurOut` ends `Blur` at `radius`; `SlideOut(edge)` ends at its offset towards `edge` (default four times `Distance`); `FlipOut` ends `RotateX` at `angle` (default -90) with `Perspective` held at 800 from its first frame. The defaults are those of the entrances.
   - Tests: `RecipeTests.AnExitEndsAtItsStatedValues`, `RecipeTests.FlipInAndFlipOutHoldFullPerspectiveFromTheFirstFrame`
@@ -421,6 +427,8 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - A held effect does not follow a later change of its block's `Foreground`, font or, `MorphGlyphs` aside (103), `Text`: it has to be reverted and played again.
 - `DepthOut` holds its layer still against the camera while it plays, as every animation of `"Y"` does (BRIDGE-PARALLAX-021).
 - A block that reveals by pieces (BRIDGE-TEXTREVEAL) only fades under `DepthIn` and a held `DepthOut`: they play on its pieces, which have no depth.
+- `Fold` and `FoldOut` measure the element as the animation is created, so outside `Presence` it must be laid out by then.
+- A `FoldOut` on the UI thread runs up to 12 ms ahead of the `Reflow` beside it, which plays on the render thread, since a resumed timer is backdated (CORE-TIMER-037).
 - `KenBurns` with a negative `intensity`, or an ease that undershoots, shrinks the image below its box and shows its edges.
 - `MorphIcon` on a path drawn only in part leaves gaps in the stroke: the dashes keep the first icon's length (BRIDGE-SHAPES-004) while `Data` changes.
 - `PageBloom` with no `Panel` in the incoming page reveals the page and animates no children.
@@ -448,6 +456,9 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 
 ## Decisions
 
+- **`Fold` moves the element instead of setting its origin.** The offset at scale 0 is the element's size times the distance between its origin and the edge, and scale and offset share one eased progress. Reason: a recipe cannot set `RenderTransformOrigin` and the compositor cannot animate it, while scale and translation run there. Rejected: a documented requirement to set the origin, the mistake this removes.
+- **The name is `Fold`, with an exit form `FoldOut`.** Reason: it follows `Scale`/`ScaleOut` and `Blur`/`BlurOut`. Rejected: `Collapse`, which in Avalonia suggests `IsVisible` or an `Expander` and reads badly for an entrance.
+- **`FoldOut` lasts `Medium`, where other exits last `Short`.** Reason: it exists to match the `Reflow` beside it. A shorter fold would leave a gap for the rows to close, a longer one would overlap them.
 - **`FlipIn` and `FlipOut` hold their perspective.** `Perspective` runs from 800 to 800 instead of to 800 from wherever it stands. Reason: on a control with no perspective yet the depth started at 0 (none) and passed through tiny depths, which magnified the control far past its bounds early in the move. Rejected: interpolating depth as its reciprocal for every `Perspective` tween, a wider behavior change.
 - **Holding is a parameter, not the default.** Reason: the recipes end as plain text on purpose ("The glyph recipes end as plain text"), and a one-off effect should clean up after itself.
 - **A held effect is owned by its timeline.** Reverting it or its scope, or the block leaving the tree, gives the block back; completion does not. Reason: something must end it, and those are the ways every other Presto object ends. A block that leaves the tree reverts it rather than completing it, because a held effect's end is not a state anyone asked to keep.

@@ -118,6 +118,24 @@ public sealed class PresenceArrivalBatchTests : CompositorTestBase
         Assert.Equal([100d, 112, 141.5, 50, 70.5, 112], Delays(cells, thread));
     }
 
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread, new int[0], new[] { 0d, 50, 100, 150 })]
+    [InlineData(AnimationThread.UIThread, new[] { 1 }, new[] { 50d, 0, 50, 100 })]
+    [InlineData(AnimationThread.UIThread, new[] { 1, 2 }, new[] { 100d, 50, 0, 50 })]
+    [InlineData(AnimationThread.PreferCompositor, new[] { 2 }, new[] { 100d, 50, 0, 50 })]
+    public void ABatchSpreadsFromTheLastElementMarkedAsItArrivedOrFromTheFirst(AnimationThread thread, int[] origins, double[] expected)
+    {
+        var cells = Cells(4, (AnimationBuilder)new FadeExtension { Stagger = 50, FromOrigin = true }.ProvideValue(null!));
+        var panel = Loaded(thread);
+        foreach (var origin in origins) Presence.SetIsOrigin(cells[origin], true);
+
+        panel.Children.AddRange(cells);
+        foreach (var origin in origins) Presence.SetIsOrigin(cells[origin], false);
+        Tick();
+
+        Assert.Equal(expected, Delays(cells, thread));
+    }
+
     [AvaloniaFact]
     public void AStaggerInAValueOrAKeyframeSeesTheWholeBatchToo()
     {

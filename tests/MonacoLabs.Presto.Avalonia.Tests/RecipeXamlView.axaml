@@ -14,6 +14,9 @@
     <Style Selector="Border.leaving">
       <Setter Property="presto:Presence.Exit" Value="{presto:Fade Out=True}" />
     </Style>
+    <Style Selector="Border.folding">
+      <Setter Property="presto:Presence.Exit" Value="{presto:Fold Edge=Right, Out=True}" />
+    </Style>
     <Style Selector="TextBlock.revealing">
       <Setter Property="presto:Presence.Exit" Value="{presto:LineMask}" />
     </Style>
@@ -32,6 +35,8 @@
             presto:Presence.Enter="{presto:Depth Distance=40, Scale=1.2}"
             presto:Presence.Exit="{presto:Depth Distance=40, Scale=1.2}" />
     <Border x:Name="Styled" Classes="leaving" Height="20" />
+    <Border x:Name="Folded" Width="50" Height="20" presto:Presence.Enter="{presto:Fold}" presto:Presence.Exit="{presto:Fold Edge=Bottom}" />
+    <Border x:Name="StyledFold" Classes="folding" Width="50" Height="20" />
     <Border x:Name="Twin" Height="20" presto:Presence.Enter="{presto:Fade}" />
     <Border x:Name="OtherTwin" Height="20" presto:Presence.Enter="{presto:Fade}" />
     <Border x:Name="Reflowed" Height="20" presto:Presence.Enter="{presto:Reflow 320, Ease=outQuint}" />

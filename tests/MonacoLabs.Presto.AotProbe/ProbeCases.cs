@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless;
@@ -656,5 +657,30 @@ internal static partial class Program
         Presto.Defaults.ReducedMotion = false;
 
         Check(before == (false, true) && reduced == (true, false), $"the views went from {before} to {reduced}");
+    }
+
+    private static void FoldFromOrigin()
+    {
+        var view = new FoldProbeView();
+        var rows = new ObservableCollection<FoldProbeRow>();
+        view.Rows.ItemsSource = rows;
+        var window = Show(view);
+        Render();
+
+        for (var i = 0; i < 3; i++) rows.Add(new(IsOrigin: i == 2));
+        Render();
+        Advance(100);
+        var unfolding = Row(0).Bounds.Height * (double)PrestoAvalonia.Get(Row(0), "ScaleY")!;
+        Advance(600);
+        Check(unfolding is > 0 and < 20 && Count(window, Colors.Red) == 200 * 60, $"the first row unfolded through {unfolding} to {Count(window, Colors.Red)} red pixels");
+
+        rows.Clear();
+        Render();
+        var delays = OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<Image>()
+            .Select(ghost => Presto.GetAnimations(ghost).Single().Delay).ToArray();
+        Advance(700);
+        Check(delays is [60, 30, 0] && Count(window, Colors.Red) == 0, $"the ghosts folded after {string.Join(", ", delays)} and left {Count(window, Colors.Red)} red pixels");
+
+        Border Row(int index) => (Border)((ContentPresenter)view.Rows.ContainerFromIndex(index)!).Child!;
     }
 }

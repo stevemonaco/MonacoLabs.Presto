@@ -1,10 +1,13 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Avalonia.Data;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -153,6 +156,99 @@ public sealed class PresenceExitBatchTests : BridgeTestBase
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal([70.5, 50, 70.5, 50, 0, 50], InOrder(Delays(window, thread)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread, false)]
+    [InlineData(AnimationThread.UIThread, true)]
+    [InlineData(AnimationThread.PreferCompositor, false)]
+    [InlineData(AnimationThread.PreferCompositor, true)]
+    public void GhostsScatterFromTheGhostOfTheContentOfAContainer(AnimationThread thread, bool virtualized)
+    {
+        var items = new ObservableCollection<string>(Five);
+        var list = virtualized ? new ListBox() : new ItemsControl();
+        list.ItemsSource = items;
+        list.ItemTemplate = List(items, FadeOut(0)).ItemTemplate;
+        var window = Show(list, thread);
+        var exit = FadeOut(PrestoAvalonia.Stagger(50, new() { From = StaggerFrom.Target(list.ContainerFromItem("b")!) }));
+        foreach (var row in list.GetVisualDescendants().OfType<Border>().Where(border => Presence.GetExit(border) is not null)) Presence.SetExit(row, exit);
+
+        for (var i = items.Count - 1; i >= 0; i--) items.RemoveAt(i);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal([50, 0, 50, 100, 150], InOrder(Delays(window, thread)));
+    }
+
+    /// <summary>The command that removes a row clears its mark right after, as a view model that ends a selection does.</summary>
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread, false, "c", new[] { 100d, 50, 0, 50, 100 })]
+    [InlineData(AnimationThread.UIThread, true, "c", new[] { 100d, 50, 0, 50, 100 })]
+    [InlineData(AnimationThread.PreferCompositor, false, "c", new[] { 100d, 50, 0, 50, 100 })]
+    [InlineData(AnimationThread.PreferCompositor, true, "c", new[] { 100d, 50, 0, 50, 100 })]
+    [InlineData(AnimationThread.UIThread, false, "", new[] { 0d, 50, 100, 150, 200 })]
+    [InlineData(AnimationThread.PreferCompositor, true, "", new[] { 0d, 50, 100, 150, 200 })]
+    [InlineData(AnimationThread.UIThread, false, "bd", new[] { 150d, 100, 50, 0, 50 })]
+    [InlineData(AnimationThread.PreferCompositor, true, "bd", new[] { 150d, 100, 50, 0, 50 })]
+    public void AnExitBatchSpreadsFromTheLastRowMarkedAsItLeftOrFromTheFirst(AnimationThread thread, bool virtualized, string origins, double[] expected)
+    {
+        Item[] all = [.. Five.Select(name => new Item(name) { IsOrigin = origins.Contains(name) })];
+        var items = new ObservableCollection<Item>(all);
+        var exit = (AnimationBuilder)new FadeExtension { Out = true, Stagger = 50, FromOrigin = true }.ProvideValue(null!);
+        var list = virtualized ? new ListBox() : new ItemsControl();
+        list.ItemsSource = items;
+        list.ItemTemplate = new FuncDataTemplate<Item>((_, _) => new Border
+        {
+            Height = 20, Background = Brushes.Red, [Presence.ExitProperty] = exit,
+            [!Presence.IsOriginProperty] = CompiledBinding.Create((Item item) => item.IsOrigin),
+        });
+        var window = Show(list, thread);
+
+        // Bottom up, so that batch order rather than removal order decides between two marks.
+        foreach (var item in all.Reverse())
+        {
+            items.Remove(item);
+            item.IsOrigin = false;
+        }
+        Dispatcher.UIThread.RunJobs();
+
+        var delays = Delays(window, thread);
+        Assert.Equal(expected, all.Select(item => delays[item]));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void TheContentOfAHiddenHostLeavesFromTheElementMarkedAsItHid(AnimationThread thread)
+    {
+        var exit = (AnimationBuilder)new FadeExtension { Out = true, Stagger = 50, FromOrigin = true }.ProvideValue(null!);
+        Border[] rows = [.. Five.Select(_ => new Border { Height = 20, [Presence.ExitProperty] = exit })];
+        var host = new StackPanel { [Presence.ExitOnHideProperty] = true };
+        host.Children.AddRange(rows);
+        Show(host, thread);
+        Presence.SetIsOrigin(rows[3], true);
+
+        host.IsVisible = false;
+        Presence.SetIsOrigin(rows[3], false);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal([150d, 100, 50, 0, 50], rows.Select(row => ExitOf(row, thread).Delay));
+    }
+
+    private sealed class Item(string name) : INotifyPropertyChanged
+    {
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public bool IsOrigin
+        {
+            get;
+            set
+            {
+                field = value;
+                PropertyChanged?.Invoke(this, new(nameof(IsOrigin)));
+            }
+        }
+
+        public override string ToString() => name;
     }
 
     [AvaloniaTheory]

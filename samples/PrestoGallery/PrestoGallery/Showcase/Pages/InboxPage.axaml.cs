@@ -20,11 +20,10 @@ public partial class InboxPage : ShowcasePage
 
     public InboxPage()
     {
-        Resources["RowExit"] = InboxMotion.Collapse;
         InitializeComponent();
         HowCode.Xaml = string.Join("\n\n", Snippets.InboxList, Snippets.InboxTools, Snippets.InboxMenu, Snippets.InboxDrag,
             Snippets.InboxReader, Snippets.InboxFlight, Snippets.InboxReply);
-        HowCode.CSharp = $"{Snippets.InboxCarry}\n\n{Snippets.InboxOutward}";
+        HowCode.CSharp = Snippets.InboxCarry;
     }
 
     private InboxViewModel Inbox => (InboxViewModel)DataContext!;
@@ -120,18 +119,5 @@ public partial class InboxPage : ShowcasePage
     }
 
     private static MailFolder Folder(Control zone) => (MailFolder)zone.DataContext!;
-    #endregion
-
-    #region snippet InboxOutward
-    // Set for each archive: a stagger from a row throws once that row has left the window.
-    private void ArchiveOutward(object? sender, RoutedEventArgs e)
-    {
-        // The row rather than its container, as only what leaves a ghost still has a place once it is gone.
-        var clicked = (Messages.ContainerFromItem(Inbox.Picked[^1]) as ListBoxItem)?.Presenter?.Child;
-        Resources["RowExit"] = InboxMotion.Collapse.With(exit =>
-            exit.Delay(PrestoAvalonia.Stagger(Recipes.Tokens.StaggerStep, new() { From = StaggerFrom.Target(clicked ?? Messages) })));
-        Inbox.ArchivePickedCommand.Execute(null);
-        Resources["RowExit"] = InboxMotion.Collapse;
-    }
     #endregion
 }

@@ -849,6 +849,18 @@ public sealed class StaggerTests : EngineTestBase
     }
 
     [Fact]
+    public void AMarkedOriginIsTheLastMarkedTargetOrTheFirstAndIsFoundAgainForEachGroup()
+    {
+        var marked = new HashSet<object>();
+        var stagger = Presto.Stagger(1, new() { From = StaggerFrom.Marked(marked.Contains) });
+        TestObject[] none = PlainTargets(4), two = PlainTargets(4);
+        marked.UnionWith([two[1], two[2]]);
+
+        Assert.Equal([0, 1, 2, 3], none.Select((target, i) => Invoke(stagger, target, i, none)));
+        Assert.Equal([2, 1, 0, 1], two.Select((target, i) => Invoke(stagger, target, i, two)));
+    }
+
+    [Fact]
     public void APositionalStaggerDoesNotKeepItsTargetsAlive()
     {
         var stagger = Presto.Stagger(1, new() { From = StaggerFrom.Point(0, 0) });
@@ -953,6 +965,7 @@ public sealed class StaggerTests : EngineTestBase
             new() { From = StaggerFrom.At(0, 0) },
             new() { From = StaggerFrom.Target(new GridTarget()) },
             new() { From = StaggerFrom.Point(0, 0) },
+            new() { From = StaggerFrom.Marked(_ => false) },
             new() { Grid = [5, 3] },
             new() { AutoGrid = true },
             new() { Reversed = true },

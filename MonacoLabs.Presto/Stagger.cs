@@ -53,6 +53,8 @@ public sealed class Stagger
     internal bool NeedsGroup =>
         _isRange || _ease != null || _parameters.Reversed || _parameters.AutoGrid || _parameters.Grid != null || !_parameters.From.IsFirstOrIndex;
 
+    private bool DependsOnTargets => _parameters.From.IsPositional || _parameters.From.Marks != null;
+
     /// <summary>The object given to <see cref="StaggerFrom.Target"/>, if any.</summary>
     internal object? Origin => _parameters.From.OriginTarget;
 
@@ -69,7 +71,7 @@ public sealed class Stagger
     /// <summary>
     /// The value for one target, spaced from <paramref name="offset"/>, which the caller resolves with
     /// <see cref="StartOffset"/> (once per timeline group). The distances are reused while the group size stays the same
-    /// and, from a positional origin, the group is the same list.
+    /// and, from a positional or marked origin, the group is the same list.
     /// </summary>
     internal TweenValue Invoke(object target, int index, IReadOnlyList<object> targets, double offset)
     {
@@ -85,7 +87,7 @@ public sealed class Stagger
         var staggerIndex = customIndex >= 0 && customIndex < total ? (int)customIndex : index;
 
         // Deviation: upstream keeps the first count it sees, which reads past the cache once a shared stagger meets a larger group.
-        if (_values.Length != total || (_parameters.From.IsPositional && _measuredTargets?.Target != targets)) BuildValues(targets, total);
+        if (_values.Length != total || (DependsOnTargets && _measuredTargets?.Target != targets)) BuildValues(targets, total);
 
         // A Total below the target count leaves the trailing targets without a value, which upstream reads as undefined.
         var value = staggerIndex < _values.Length ? _values[staggerIndex] : double.NaN;
@@ -104,6 +106,7 @@ public sealed class Stagger
     private void BuildValues(IReadOnlyList<object> targets, int total)
     {
         var values = new double[total];
+        if (_parameters.From.Marks is { } marks) _fromIndex = LastMarked(targets, marks);
         if (_parameters.AutoGrid)
         {
             if (!TryFillFromPositions(values, targets, total)) Fill1D(values);
@@ -141,7 +144,16 @@ public sealed class Stagger
         if (_parameters.From.IsRandom) Utils.Shuffle(values, _random);
         _values = values;
         _originAt = null;
-        if (_parameters.From.IsPositional) _measuredTargets = new WeakReference(targets);
+        if (DependsOnTargets) _measuredTargets = new WeakReference(targets);
+    }
+
+    private static int LastMarked(IReadOnlyList<object> targets, Func<object, bool> marks)
+    {
+        for (var i = targets.Count - 1; i > 0; i--)
+        {
+            if (marks(targets[i])) return i;
+        }
+        return 0;
     }
 
     private void Fill1D(double[] values)
@@ -218,7 +230,7 @@ public sealed class Stagger
             maxZ = Math.Max(maxZ, z);
         }
 
-        double fromX = xs[0], fromY = ys[0], fromZ = zs[0];
+        double fromX, fromY, fromZ;
         if (origin != null)
         {
             fromX = origin[0];
@@ -243,8 +255,9 @@ public sealed class Stagger
             fromY = ys[total - 1];
             fromZ = zs[total - 1];
         }
-        else if (from.Index is { } index)
+        else
         {
+            var index = (int)_fromIndex;
             fromX = xs[index];
             fromY = ys[index];
             fromZ = zs[index];

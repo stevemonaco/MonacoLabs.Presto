@@ -295,23 +295,12 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
                 return;
             }
         }
-        var first = _first;
-        var last = window;
+        var (first, last) = Slots(window);
         // A flight from an on-screen source covers a move no resize beside it eases.
         var flight = _firstOnScreen;
-        // Adding this control's own scroll offsets moves an on-screen source into its layout frame.
-        if (_firstOnScreen && first is { } onScreen && Measure(_control, onScreen: true) is { } screenSlot) first = onScreen.Translate(window.Position - screenSlot.Position);
-        // An ancestor easing its own move draws this control along with it, so only the move within that ancestor is left to ease.
-        else if (_carrier is { } carrier && carrier == Carrier(_control) && Measure(_control, onScreen: false, carrier) is { } within)
-        {
-            first = _firstWithin;
-            last = within;
-        }
         _firstOnScreen = false;
         Record(window);
-        // A virtualizing panel also repositions realized rows as it corrects estimated sizes during a scroll,
-        // and a content size resize beside the control already eases its move, which a flight would trail behind.
-        if (List is { Scrolled: true, Pending: false } or { Anchoring: true } || (!flight && ContentSizeTransition.ResizingBeside(_control)))
+        if (Lands(flight))
         {
             Cancel();
             return;
@@ -325,6 +314,37 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
 
         Play(element, from, last, scaled);
         if (Once) _control.LayoutUpdated -= OnLayoutUpdated;
+    }
+
+    /// <summary>The slots this layout pass moves the control between, which are the same once the pass has been handled.</summary>
+    private (Rect? First, Rect Last) Slots(Rect window)
+    {
+        // Adding this control's own scroll offsets moves an on-screen source into its layout frame.
+        if (_firstOnScreen && _first is { } onScreen && Measure(_control, onScreen: true) is { } screenSlot)
+            return (onScreen.Translate(window.Position - screenSlot.Position), window);
+        // An ancestor easing its own move draws this control along with it, so only the move within that ancestor is left to ease.
+        if (_carrier is { } carrier && carrier == Carrier(_control) && Measure(_control, onScreen: false, carrier) is { } within)
+            return (_firstWithin, within);
+        return (_first, window);
+    }
+
+    // A virtualizing panel also repositions realized rows as it corrects estimated sizes during a scroll,
+    // and a content size resize beside the control already eases its move, which a flight would trail behind.
+    private bool Lands(bool flight) =>
+        List is { Scrolled: true, Pending: false } or { Anchoring: true } || (!flight && ContentSizeTransition.ResizingBeside(_control));
+
+    /// <summary>
+    /// Eases the control, which this layout pass realized, into its slot from as far away as <paramref name="neighbor"/> is
+    /// drawn from its own. Either may handle the pass before or after this.
+    /// </summary>
+    internal void Join(LayoutTransition neighbor)
+    {
+        if (Lands(flight: false) || Measure(_control) is not { } slot || Measure(neighbor._control) is not { } neighborSlot) return;
+        var (first, last) = neighbor.Slots(neighborSlot);
+        if (first is not { } from || ElementComposition.GetElementVisual(_control) is not { } element) return;
+        var offset = from.Position - last.Position + new Vector(neighbor._scratch.X, neighbor._scratch.Y);
+        if (offset == default) return;
+        Play(element, slot.Translate(offset), slot, scaled: false);
     }
 
     /// <remarks>
