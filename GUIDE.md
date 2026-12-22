@@ -995,14 +995,31 @@ The rules that come with the thread:
   `PostToUI(Action)` is the way back. `Then()` and `await` on a scene timer complete on the thread pool, because the
   render thread has no synchronization context.
 - **Drawing is `ImmediateDrawingContext`**: bitmaps, lines, rectangles, ellipses and glyph runs, with immutable brushes
-  and pens. `Brush(color, opacity)` caches them per scene, so drawing from a tween does not allocate a brush per frame. There is no path or geometry drawing: Presto's own
+  and pens. `Brush(color, opacity)` caches them per scene, so drawing from a tween does not allocate a brush per frame.
+  `PushBlend(context, blend)` combines what is drawn with what is under it. There is no path or geometry drawing: Presto's own
   render seam is internal, so if you need paths, lease the Skia canvas yourself through Avalonia's `ISkiaSharpApiLeaseFeature`.
 - **The scene's `Engine` is its own.** It starts from a copy of `Presto.Defaults`, and after that `Presto.Engine`'s
   speed, fps and pause state do not apply to it.
 
-`ParticleScene` is a ready-made scene of emitted particles: `canvas.Post(new ParticleScene.Emit(emitterParams, origin))`
-starts a core `ParticleSystem` drawn as a `ParticleShape` (rect, rounded rect, circle, streak, glyph or bitmap), capped
-at `MaxLive` particles; the [particle recipes](#confetti-sparkles-and-bursts) use it.
+Light adds up, and `PushBlend` draws it that way. Here a beam brightens the controls beneath the canvas as well as the scene:
+
+```csharp
+protected override void OnRender(ImmediateDrawingContext context, Size size)
+{
+    using (PushBlend(context, Blend.Add))                                 // or Screen, Multiply
+        context.DrawLine(new ImmutablePen(Brush(Colors.DeepSkyBlue, _beam.Opacity), 6), _origin, _impact);
+}
+```
+
+What is drawn inside one push is blended as a single layer, so for two beams to add up where they cross, give each its own
+push. On a renderer that cannot blend, it draws as usual.
+
+`ParticleScene` is a ready-made scene of emitted particles: `canvas.Emit(emitterParams, origin)`, called on the UI thread,
+starts a core `ParticleSystem` drawn as a `ParticleShape` (rect, rounded rect, circle, glow, streak, glyph or bitmap), capped
+at `MaxLive` particles, and returns a `ParticleEffect` to stop, pause, cancel or await it; see
+[Particles in your own canvas](#particles-in-your-own-canvas). Code already on the render thread, such as an
+`Invoke<ParticleScene>` callback, calls the scene's `Add(parameters, origin, finished)` instead, which returns the
+`ParticleSystem` and runs `finished` on the UI thread once its last particle dies.
 
 A scene only draws itself. To move an *existing* control on the render thread — through the composition visual Avalonia
 already gives it — there is `AnimateOnCompositor`, the anime.js `waapi.animate` analog:
@@ -1986,8 +2003,9 @@ at once, even with `StateLayer` off.
 
 #### Confetti, sparkles and bursts
 
-Particle recipes emit into one render-thread overlay per window, laid over the anchor in the window's `OverlayLayer`,
-ignoring hit tests, and removed once it has drawn nothing for a second:
+By default particle recipes emit into one render-thread overlay per window, laid over the anchor in the window's
+`OverlayLayer`, ignoring hit tests, and removed once it has drawn nothing for a second. `Confetti`, `Sparkles` and `Burst`
+can also play in [a canvas of your own](#particles-in-your-own-canvas).
 
 ```csharp
 await Recipes.Confetti(submit);                           // 120 rects and streaks from the button's center
@@ -2008,8 +2026,9 @@ ends when the particles come to rest. In XAML, `{presto:Burst Distance=120}` set
 
 Each returns a `ParticleEffect`: `Stop`, `Cancel` (clears at once; also `Revert`), `Complete` (clears at once and leaves the
 block as the effect would), `Pause`/`Resume` for its own particles, and `Then()`/`await`, which completes on the UI thread
-when the last particle dies. Under reduced motion nothing is emitted and the effect is complete at once: `reduced` plays on
-the anchor instead (default `Recipes.Pulse()`, an opacity blink when reduced), and `Disintegrate` and `Assemble` fade the block.
+when the last particle dies. An effect reverts with the [scope](#scope) it was created in. Under reduced motion nothing
+is emitted and the effect is complete at once: `reduced` plays on the anchor instead (default `Recipes.Pulse()`, an
+opacity blink when reduced), and `Disintegrate` and `Assemble` fade the block.
 
 `AddEffect` plays an effect as part of a timeline. It takes a factory, since an effect starts when it is created:
 
@@ -2026,6 +2045,111 @@ intro.Complete();                                                      // a skip
 The effect starts as the timeline plays past its position and is paused, resumed and completed with it. Particles cannot be
 sought, so a seek past the position shows the effect's end state, and one back before it undoes the effect, ready to play
 again. Add it to the outermost timeline: one joined with `Sync` is sought every frame, so its effects never play.
+
+##### Particles in your own canvas
+
+The overlay does not move with a board that pans and zooms. Put a `CompositorCanvas` inside the board, and its particles
+pan, scale and clip with everything else there:
+
+```xml
+<Border ClipToBounds="True">
+    <Canvas x:Name="Board" Width="1200" Height="800" Background="#101418">
+        <presto:CompositorCanvas x:Name="Effects" Width="1200" Height="800" ZIndex="1" IsHitTestVisible="False" />
+    </Canvas>
+</Border>
+```
+
+```csharp
+Board.CreateTransformable();                                              // pan and zoom
+
+var smoke = new EmitterParams { Rate = 40, Lifetime = (600, 900), Speed = (0.02, 0.05), Size = new(6, 18) };
+var trail = Effects.Emit(smoke, new Point(320, 200));                     // your own emitter, until trail.Stop()
+Recipes.Burst(turret, into: Effects);                                     // from a control on the board
+Recipes.Sparkles(Effects, new Rect(600, 300, 120, 80));                   // over an area of the board
+Recipes.Burst(Effects, new Rect(new Point(400, 240), default(Size)));     // from a point: a Rect with no size
+Recipes.Confetti(Effects, default, from: Edge.Bottom);                    // along the canvas's bottom edge
+```
+
+- **Points, `Rect`s and distances are in canvas coordinates**, whatever the zoom. `Emit` also takes a list of
+  `(EmitterParams, Point)` pairs, which play as one effect.
+- **`into` reads the anchor's place when it is called.** The particles do not follow a control that moves afterwards.
+- **The canvas's `Scene` is a `ParticleScene`.** One without a scene is given one, and one holding another scene throws
+  `InvalidOperationException`.
+- **An effect ends with its canvas.** When the canvas leaves the visual tree or gets another `Scene`, its effects are
+  canceled and their `Then()` completes. One started before the canvas is shown plays when it attaches.
+- **Reduced motion** does not affect `Emit`, which is your own drawing. With `into`, `reduced` plays on the anchor as usual.
+  The `Rect` recipes have no anchor, so they emit nothing and are complete at once: check
+  `Presto.Defaults.ReducedMotion` and play a form of your own.
+
+Size, opacity and color can run through several stops over a particle's life, each an age from 0 (birth) to 1 (death), a
+value and, optionally, the ease into it. One emitter makes a whole flame:
+
+```csharp
+using MonacoLabs.Presto.Values;                                           // PrestoColor
+
+static PrestoColor Hex(string color) => PrestoColor.Parse(color);
+
+var flame = new EmitterParams
+{
+    Rate = 90, Lifetime = (500, 900), Speed = (0.05, 0.12), Spread = 14, Area = (10, 0),
+    Size = ParticleCurve.Through((0, 4), (0.25, 14), (1, 3)),             // swells, then shrinks
+    Opacity = ParticleCurve.Through((0, 0), (0.1, 0.9, Eases.OutQuad), (1, 0, Eases.InQuad)),
+    ColorOverLife = new ParticleGradient(
+        (0, Hex("#FFF8E0")), (0.15, Hex("#FFC04A")), (0.45, Hex("#F0601E")), (0.75, Hex("#7A2A18")), (1, Hex("#7A2A1800"))),
+};
+Effects.Emit(flame, new Point(320, 200));
+```
+
+- **`ColorOverLife` is multiplied by the particle's color from `Colors`.** The default white palette shows the ramp as it
+  is; a palette of near-whites varies it per particle.
+- **To fade out without a change of hue**, end in the same color at alpha 0, as above. Ending in `#00000000` darkens it too.
+- **It replaces `ColorMix` and `EndColor`**, the two-color form. Setting it together with either throws `ArgumentException`.
+- **Two stops at the same age make a step.**
+
+Fire is light. `ParticleShape.Glow()` is a circle that fades out towards its edge, and with `Blend.Add` its particles add
+up, so the same flame turns soft and burns brightest where it is dense:
+
+```csharp
+using MonacoLabs.Presto.Compositor;                                       // ParticleShape, Blend
+
+var fire = flame with
+{
+    Shape = ParticleShape.Glow() with { Blend = Blend.Add },
+    Size = ParticleCurve.Through((0, 12), (0.25, 40), (1, 10)),           // larger, since the edge is faint
+    Opacity = ParticleCurve.Through((0, 0), (0.1, 0.35), (1, 0)),         // lower, since the particles add up
+};
+Effects.Emit(fire, new Point(320, 200));
+```
+
+- **`Glow(falloff)`** takes how much of the radius fades: 1, the default, from the center out, and 0 not at all. Without a
+  blend it is a soft circle, for smoke or haze. Avalonia then builds a gradient for every particle in every frame, which a blended glow avoids.
+- **`Blend` works with every shape.** `Add` is for light, such as fire, sparks and lasers, and clamps at white. `Screen`
+  brightens more gently. `Multiply` darkens, for soot and shadows. `Normal`, the default, covers.
+- **A glow lights up the controls beneath the canvas**, not only itself. It shows nothing over white, and where an
+  ancestor has an `Effect` or an `OpacityMask`, it blends only with what is inside that ancestor.
+- **Where the renderer cannot blend, everything draws as `Normal`**, and `ParticleScene.SupportsBlending` turns false once
+  a blended system has drawn. Read it on the render thread, in an `Invoke<ParticleScene>` callback, to pick another look.
+
+For a one-shot effect, build a timeline inside a scope rooted on the board. Here a shell flies, bursts where it lands and is
+removed, with no list of live shells or effects to keep:
+
+```csharp
+_shots = PrestoAvalonia.CreateScope(Board);                               // once; reverts when the board leaves the tree
+
+void Fire(Point from, Point to) => _shots.Execute(_ =>
+{
+    var shell = new Ellipse { Width = 8, Height = 8, Fill = Brushes.Orange };
+    Board.Children.Add(shell);
+    Presto.CreateTimeline()
+        .Add(shell, b => b.X(from: from.X - 4, to: to.X - 4).Y(from: from.Y - 4, to: to.Y - 4).Duration(350).Ease(Eases.None))
+        .AddEffect(() => Recipes.Burst(Effects, new Rect(to, default(Size))))
+        .Call(_ => Board.Children.Remove(shell));
+});
+```
+
+Root the scope on the board, not the shell: removing the shell would revert the timeline and its burst. The scope keeps
+finished timelines until it reverts, so where shots never stop, revert it and create a new one now and then, such as
+between waves.
 
 #### Sprite sheets and image sequences
 

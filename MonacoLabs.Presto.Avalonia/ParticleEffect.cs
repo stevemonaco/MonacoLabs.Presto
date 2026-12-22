@@ -1,19 +1,24 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
 using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto;
 
 /// <summary>
-/// The particles one <see cref="Recipes.Confetti"/>, <see cref="Recipes.Sparkles"/>, <see cref="Recipes.Burst"/>,
-/// <see cref="Recipes.Disintegrate"/> or <see cref="Recipes.Assemble"/> call put into its window's overlay, resolved on the
-/// UI thread once the last of them dies.
+/// The particles one <see cref="Recipes.Confetti(Control, int, IReadOnlyList{Color}?, Edge?, AnimationBuilder?, CompositorCanvas?)"/>,
+/// <see cref="Recipes.Sparkles(Control, double, Color?, AnimationBuilder?, CompositorCanvas?)"/>,
+/// <see cref="Recipes.Burst(Control, int, Color?, AnimationBuilder?, double?, CompositorCanvas?)"/>, <see cref="Recipes.Disintegrate"/>
+/// or <see cref="Recipes.Assemble"/> call put into its window's overlay or a <see cref="CompositorCanvas"/>, or one <c>Emit</c>
+/// call into such a canvas, resolved on the UI thread once the last of them dies.
 /// </summary>
 /// <remarks>
 /// Emitted particles cannot be sought or reversed; pausing freezes only this effect's emitters. <see cref="TimelineExtensions.AddEffect"/>
-/// plays an effect as part of a timeline.
+/// plays an effect as part of a timeline. An effect is reverted with the <see cref="Scope"/> it was created in, and ends as by
+/// <see cref="Cancel"/> when its canvas leaves the visual tree or is given another scene.
 /// </remarks>
-public sealed class ParticleEffect : IRevertible
+public sealed class ParticleEffect : IRevertible, IReleasable
 {
     private readonly TaskCompletionSource _done = new();
     private readonly CompositorCanvas? _canvas;
@@ -22,27 +27,32 @@ public sealed class ParticleEffect : IRevertible
     /// <summary>An effect that emits nothing and is already complete.</summary>
     internal ParticleEffect() => _done.SetResult();
 
-    internal ParticleEffect(CompositorCanvas canvas, IReadOnlyList<(EmitterParams Params, Point Origin)> emitters, Action systemFinished)
+    private ParticleEffect(CompositorCanvas canvas)
     {
         _canvas = canvas;
+        canvas.SceneReleasing += Cancel;
+        Engine.Current.CurrentScope?.Register(this);
+    }
+
+    internal ParticleEffect(CompositorCanvas canvas, IReadOnlyList<(EmitterParams Params, Point Origin)> emitters, Action? systemFinished = null) : this(canvas)
+    {
         _pending = emitters.Count;
         foreach (var (parameters, origin) in emitters)
         {
             canvas.Invoke<ParticleScene>(scene => Systems.Add(scene.Add(parameters, origin, () =>
             {
-                systemFinished();
-                if (--_pending == 0) _done.TrySetResult();
+                systemFinished?.Invoke();
+                if (--_pending == 0) Finish();
             })));
         }
     }
 
-    internal ParticleEffect(CompositorCanvas canvas, Func<ParticleScene, Action, ParticleFormation> add, Action finished)
+    internal ParticleEffect(CompositorCanvas canvas, Func<ParticleScene, Action, ParticleFormation> add, Action finished) : this(canvas)
     {
-        _canvas = canvas;
         canvas.Invoke<ParticleScene>(scene => Formation = add(scene, () =>
         {
             finished();
-            _done.TrySetResult();
+            Finish();
         }));
     }
 
@@ -81,7 +91,7 @@ public sealed class ParticleEffect : IRevertible
             formation.Paused = false;
             formation.Clear();
         });
-        _done.TrySetResult();
+        Finish();
     }
 
     /// <summary>
@@ -125,6 +135,14 @@ public sealed class ParticleEffect : IRevertible
         Cancel();
         Fade?.Revert();
         Restore?.Invoke();
+    }
+
+    bool IReleasable.IsReleased => _done.Task.IsCompleted;
+
+    private void Finish()
+    {
+        _canvas!.SceneReleasing -= Cancel;
+        _done.TrySetResult();
     }
 
     private void Invoke(Action<ParticleSystem> action, Action<ParticleFormation> formation)

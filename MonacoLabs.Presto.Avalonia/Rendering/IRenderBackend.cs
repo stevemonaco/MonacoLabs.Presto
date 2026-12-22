@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto.Rendering;
 
@@ -21,12 +22,18 @@ internal interface IRenderBackend
 
     /// <summary>
     /// Draws what follows, until <see cref="Pop"/>, with <paramref name="blend"/>: anything with <see cref="RenderFeature.Blending"/>,
-    /// only bitmaps with <see cref="RenderFeature.BitmapBlending"/> alone.
+    /// only bitmaps on the backend from <see cref="RenderBackends.ForBitmaps"/>.
     /// </summary>
     void PushBlend(Blend blend);
 
     /// <summary>Ends the last filter layer or blend pushed.</summary>
     void Pop();
+
+    /// <summary>
+    /// Draws <paramref name="fills"/> in order, each with <paramref name="blend"/> over what is under it, the ones before it
+    /// included; needs <see cref="RenderFeature.Blending"/>.
+    /// </summary>
+    void Fill(ReadOnlySpan<RoundedFill> fills, Blend blend);
 
     /// <summary>
     /// The outline of the glyphs <paramref name="layout"/> shaped for the text from <paramref name="start"/>, in the layout's

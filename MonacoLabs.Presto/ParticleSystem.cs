@@ -21,12 +21,15 @@ public sealed class ParticleSystem
     /// <see cref="EmitterParams.MaxParticles"/> is negative, or <see cref="EmitterParams.Lifetime"/>'s minimum is not
     /// positive or its maximum is below its minimum.
     /// </exception>
+    /// <exception cref="ArgumentException"><see cref="EmitterParams.ColorOverLife"/> is set together with <see cref="EmitterParams.ColorMix"/> or <see cref="EmitterParams.EndColor"/>.</exception>
     public ParticleSystem(EmitterParams parameters, double x = 0, double y = 0)
     {
         if (parameters.MaxParticles < 0)
             throw new ArgumentOutOfRangeException(nameof(parameters), parameters.MaxParticles, "MaxParticles must not be negative.");
         if (!(parameters.Lifetime.Min > 0) || !(parameters.Lifetime.Max >= parameters.Lifetime.Min))
             throw new ArgumentOutOfRangeException(nameof(parameters), parameters.Lifetime, "Lifetime must be positive with Max at least Min.");
+        if (parameters.ColorOverLife is not null && (parameters.ColorMix is not null || parameters.EndColor is not null))
+            throw new ArgumentException("ColorOverLife cannot be combined with ColorMix or EndColor.", nameof(parameters));
         Params = parameters;
         X = x;
         Y = y;
@@ -147,18 +150,16 @@ public sealed class ParticleSystem
         var age = p.Age / p.Lifetime;
         p.Size = Params.Size.At(age);
         p.Opacity = Params.Opacity.At(age);
-        if (_colorMix is null)
+        if (Params.ColorOverLife is { } ramp)
         {
-            p.Color = p.BaseColor;
-            return;
+            var color = ramp.At(age);
+            var tint = p.BaseColor;
+            p.Color = new(color.R * (tint.R / 255), color.G * (tint.G / 255), color.B * (tint.B / 255), color.A * tint.A);
         }
-        var mix = _colorMix.At(age);
-        var from = p.BaseColor;
-        p.Color = new(
-            from.R + (_endColor.R - from.R) * mix,
-            from.G + (_endColor.G - from.G) * mix,
-            from.B + (_endColor.B - from.B) * mix,
-            from.A + (_endColor.A - from.A) * mix);
+        else
+        {
+            p.Color = _colorMix is null ? p.BaseColor : PrestoColor.MixStraight(p.BaseColor, _endColor, _colorMix.At(age));
+        }
     }
 
     private double Draw() => _random(0, 1, 9);

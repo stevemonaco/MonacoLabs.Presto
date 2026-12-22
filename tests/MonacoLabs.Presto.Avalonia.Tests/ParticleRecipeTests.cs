@@ -6,7 +6,7 @@ using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto.Tests;
 
-/// <summary><see cref="Recipes.Confetti"/>, <see cref="Recipes.Sparkles"/> and <see cref="Recipes.Burst"/> drawn into a window's shared particle overlay.</summary>
+/// <summary>The confetti, sparkle and burst recipes drawn into a window's shared particle overlay or a canvas of the app's own.</summary>
 public sealed class ParticleRecipeTests : CompositorTestBase
 {
     [AvaloniaFact]
@@ -309,12 +309,166 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         static async Task Await(ParticleEffect effect) => await effect;
     }
 
-    private static ParticleEffect Play(string recipe, Control anchor) => recipe switch
+    [AvaloniaFact]
+    public void BurstFromAPointLaunchesARingFromIt()
     {
-        "Confetti" => Recipes.Confetti(anchor),
-        "Sparkles" => Recipes.Sparkles(anchor),
-        _ => Recipes.Burst(anchor),
+        var (_, canvas) = ShowScene(new ParticleScene());
+
+        var effect = Recipes.Burst(canvas, new Rect(20, 30, 0, 0), count: 4);
+        Tick();
+
+        Assert.All(effect.Systems, system => Assert.Equal((20d, 30d), (system.X, system.Y)));
+        Assert.Equal([0d, 90, 180, 270], effect.Systems.Select(system => Math.Round(system.Params.Angle, 6)));
+    }
+
+    [AvaloniaFact]
+    public void BurstFromAnAreaStartsOnItsEdge()
+    {
+        var (_, canvas) = ShowScene(new ParticleScene());
+
+        var effect = Recipes.Burst(canvas, new Rect(10, 20, 40, 20), count: 4);
+        Tick();
+
+        AssertOrigins([(50, 30), (30, 40), (10, 30), (30, 20)], effect);
+    }
+
+    [AvaloniaFact]
+    public void BurstOfNoCirclesFromAnAreaIsAlreadyComplete() =>
+        Assert.True(Recipes.Burst(new CompositorCanvas(), default, count: 0).Then().IsCompleted);
+
+    [AvaloniaFact]
+    public void AnAnchorInAZoomedAndPannedBoardEmitsIntoItsCanvasInCanvasCoordinates()
+    {
+        var (canvas, anchor) = ShowBoard();
+
+        var burst = Recipes.Burst(anchor, count: 4, into: canvas);
+        var confetti = Recipes.Confetti(anchor, into: canvas);
+        var sparkles = Recipes.Sparkles(anchor, into: canvas);
+        Tick();
+
+        AssertOrigins([(70, 50), (50, 60), (30, 50), (50, 40)], burst);
+        AssertOrigins([(50, 50), (50, 50)], confetti);
+        AssertOrigins([(50, 50)], sparkles);
+        Assert.Empty(Overlays(anchor));
+    }
+
+    [AvaloniaFact]
+    public void SparklesFromAnAnchorOutsideAZoomedBoardCoverItsBoundsInCanvasCoordinates()
+    {
+        var (canvas, _) = ShowBoard();
+        var outside = new Border { Width = 40, Height = 20 };
+        ((Canvas)WindowOf(canvas).Content!).Children.Add(outside);
+        Tick();
+
+        var effect = Recipes.Sparkles(outside, into: canvas);
+        Tick();
+
+        AssertOrigins([(0, 0)], effect);
+        var (width, height) = effect.Systems[0].Params.Area;
+        Assert.Equal(20, width, 6);
+        Assert.Equal(10, height, 6);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Edge.Left, 0, 60, 0, 120)]
+    [InlineData(Edge.Top, 80, 0, 160, 0)]
+    [InlineData(Edge.Right, 160, 60, 0, 120)]
+    [InlineData(Edge.Bottom, 80, 120, 160, 0)]
+    public void ConfettiFromAnEdgeInACanvasUsesTheCanvassEdges(Edge from, double x, double y, double width, double height)
+    {
+        var (canvas, anchor) = ShowBoard();
+
+        var anchored = Recipes.Confetti(anchor, from: from, into: canvas);
+        var placed = Recipes.Confetti(canvas, new Rect(10, 10, 10, 10), from: from);
+        Tick();
+
+        Assert.All([.. anchored.Systems, .. placed.Systems], system =>
+        {
+            Assert.Equal((x, y), (system.X, system.Y));
+            Assert.Equal((width, height), system.Params.Area);
+        });
+    }
+
+    [AvaloniaFact]
+    public void SparklesOverAnAreaCoverItUntilStopped()
+    {
+        var (_, canvas) = ShowScene(new ParticleScene());
+
+        var effect = Recipes.Sparkles(canvas, new Rect(10, 20, 40, 20), rate: 200);
+        TickFor(200);
+
+        var system = Assert.Single(effect.Systems);
+        Assert.Equal((30d, 30d), (system.X, system.Y));
+        Assert.Equal((40d, 20d), system.Params.Area);
+        Assert.True(system.Live > 0);
+        effect.Stop();
+        Assert.True(Pump(() => effect.Then().IsCompleted, 300), "the sparkles never finished");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Confetti")]
+    [InlineData("Sparkles")]
+    [InlineData("Burst")]
+    public void AnAnchorInAnotherWindowThanTheCanvasEmitsNothing(string recipe)
+    {
+        var (_, canvas) = ShowScene(new ParticleScene());
+        var anchor = ShowAnchor();
+
+        var effect = Play(recipe, anchor, canvas);
+        Tick();
+
+        Assert.True(effect.Then().IsCompleted);
+        Assert.Empty(effect.Systems);
+        Assert.Empty(Overlays(anchor));
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionAnAreaEmitsNothingAndAnAnchorPlaysItsReducedForm()
+    {
+        var (canvas, anchor) = ShowBoard();
+        Presto.Defaults.ReducedMotion = true;
+
+        ParticleEffect[] effects =
+        [
+            Recipes.Confetti(canvas, new Rect(10, 10, 10, 10)),
+            Recipes.Sparkles(canvas, new Rect(10, 10, 10, 10)),
+            Recipes.Burst(canvas, new Rect(10, 10, 10, 10)),
+            Recipes.Burst(anchor, reduced: Presto.Build().Opacity(0.5).Duration(100), into: canvas),
+        ];
+        RunUntil(() => anchor.Opacity == 0.5);
+
+        Assert.All(effects, effect => Assert.True(effect.Then().IsCompleted));
+        Assert.Equal(0, ((ParticleScene)canvas.Scene!).SystemCount);
+        Assert.Equal(0.5, anchor.Opacity);
+    }
+
+    private static ParticleEffect Play(string recipe, Control anchor, CompositorCanvas? into = null) => recipe switch
+    {
+        "Confetti" => Recipes.Confetti(anchor, into: into),
+        "Sparkles" => Recipes.Sparkles(anchor, into: into),
+        _ => Recipes.Burst(anchor, into: into),
     };
+
+    private static void AssertOrigins((double X, double Y)[] expected, ParticleEffect effect) =>
+        Assert.Equal(expected, effect.Systems.Select(system => (Math.Round(system.X, 6), Math.Round(system.Y, 6))));
+
+    /// <summary>A 160 × 120 canvas and an anchor at (30, 40, 40, 20) on a board zoomed 2× and moved by (20, 10).</summary>
+    private static (CompositorCanvas Canvas, Border Anchor) ShowBoard()
+    {
+        var canvas = new CompositorCanvas { Scene = new ParticleScene(), Width = 160, Height = 120 };
+        var anchor = new Border { Width = 40, Height = 20 };
+        Canvas.SetLeft(anchor, 30);
+        Canvas.SetTop(anchor, 40);
+        var board = new Canvas
+        {
+            Children = { canvas, anchor },
+            RenderTransformOrigin = RelativePoint.TopLeft,
+            RenderTransform = new MatrixTransform(Matrix.CreateScale(2, 2) * Matrix.CreateTranslation(20, 10)),
+        };
+        new Window { Content = new Canvas { Children = { board } }, Width = 400, Height = 300 }.Show();
+        Tick();
+        return (canvas, anchor);
+    }
 
     private static (int Live, double X, double Y)[] Snapshot(ParticleEffect effect) =>
         effect.Systems.Select(system => (system.Live, system.Live > 0 ? system.Particles[0].X : 0, system.Live > 0 ? system.Particles[0].Y : 0)).ToArray();

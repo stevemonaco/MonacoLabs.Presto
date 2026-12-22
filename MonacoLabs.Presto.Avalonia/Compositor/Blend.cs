@@ -1,7 +1,7 @@
-namespace MonacoLabs.Presto.Rendering;
+namespace MonacoLabs.Presto.Compositor;
 
 /// <summary>How a drawing's colors combine with what is under it.</summary>
-internal enum Blend
+public enum Blend
 {
     /// <summary>Drawn over what is under it, by its alpha.</summary>
     Normal,

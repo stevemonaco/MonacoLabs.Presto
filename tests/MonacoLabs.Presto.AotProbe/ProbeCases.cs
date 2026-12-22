@@ -12,6 +12,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.DevTools;
 using MonacoLabs.Presto.Draggables;

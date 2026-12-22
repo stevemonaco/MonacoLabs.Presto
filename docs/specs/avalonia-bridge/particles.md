@@ -10,8 +10,10 @@ sources:
   - MonacoLabs.Presto.Avalonia/Compositor/ParticleFormation.cs
   - MonacoLabs.Presto.Avalonia/Compositor/FormationTransition.cs
   - MonacoLabs.Presto.Avalonia/Compositor/ParticleShape.cs
+  - MonacoLabs.Presto.Avalonia/Compositor/Blend.cs
   - MonacoLabs.Presto.Avalonia/Compositor/ParticleOverlay.cs
   - MonacoLabs.Presto.Avalonia/ParticleEffect.cs
+  - MonacoLabs.Presto.Avalonia/CompositorCanvasExtensions.cs
   - MonacoLabs.Presto.Avalonia/TimelineExtensions.cs
   - MonacoLabs.Presto.Avalonia/Prebuilt/Particles.cs
   - MonacoLabs.Presto.Avalonia/RecipesGlyphs.cs
@@ -21,13 +23,16 @@ types:
   - ParticleFormation
   - FormationTransition
   - ParticleShape
+  - Blend
   - ParticleEffect
+  - CompositorCanvasExtensions
   - TimelineExtensions
   - BurstExtension
 tests:
   - ParticleSceneTests
   - ParticleFormationTests
   - ParticleRecipeTests
+  - ParticleCanvasTests
   - TimelineEffectTests
   - BridgeAllocationTests
   - ReferencePagesTests
@@ -38,9 +43,11 @@ upstream: []
 depends:
   - CORE-PARTICLES
   - BRIDGE-SCENES
+  - BRIDGE-BACKENDS
   - BRIDGE-RECIPES
   - BRIDGE-TOKENS
   - CORE-REDUCED
+  - CORE-SCOPE
   - CORE-CALLBACKS
   - CORE-TIMELINE
   - BRIDGE-GLYPHS
@@ -51,7 +58,7 @@ depends:
 
 ## Purpose
 
-`ParticleScene` is a `CompositorScene` (BRIDGE-SCENES) that steps any number of core `ParticleSystem`s (CORE-PARTICLES, which owns the simulation, emitter parameters and the per-system cap) and draws their particles on the render thread as one of the `ParticleShape`s. It also holds `ParticleFormation`s: particles that each spring towards a point of their own, can be pushed by a repel point and retargeted to new points, so together they draw a shape such as text. The recipes `Recipes.Confetti`, `Sparkles` and `Burst` (BRIDGE-RECIPES owns their facade) emit into one overlay scene per window, and `Recipes.Disintegrate` and `Assemble` blow a text block's letters away as a formation or gather them back; each returns a `ParticleEffect` handle that can be stopped, paused, completed, canceled and awaited. Under reduced motion they spawn nothing. `TimelineExtensions.AddEffect` plays such an effect as part of a `Timeline` (CORE-TIMELINE). Also specifies `Recipes.Confetti`, `Recipes.Sparkles`, `Recipes.Burst`, `Recipes.Disintegrate`, `Recipes.Assemble`, the copies of the first three on `Prebuilt.Particles`, and `{presto:Burst}`, a `CueAction` (BRIDGE-ATTACH) that bursts from the element it sits on.
+`ParticleScene` is a `CompositorScene` (BRIDGE-SCENES) that steps any number of core `ParticleSystem`s (CORE-PARTICLES, which owns the simulation, emitter parameters and the per-system cap) and draws their particles on the render thread as one of the `ParticleShape`s, each system with its own `Blend`. It also holds `ParticleFormation`s: particles that each spring towards a point of their own, can be pushed by a repel point and retargeted to new points, so together they draw a shape such as text. The recipes `Recipes.Confetti`, `Sparkles` and `Burst` (BRIDGE-RECIPES owns their facade) emit into one overlay scene per window, or into a `CompositorCanvas` of the app's own from an anchor or a `Rect`, and `Recipes.Disintegrate` and `Assemble` blow a text block's letters away as a formation or gather them back; each returns a `ParticleEffect` handle that can be stopped, paused, completed, canceled and awaited. Under reduced motion the recipes spawn nothing. `CompositorCanvasExtensions.Emit` starts hand-built emitters in the `ParticleScene` of any `CompositorCanvas` from the UI thread, in canvas coordinates, and returns the same handle. `TimelineExtensions.AddEffect` plays such an effect as part of a `Timeline` (CORE-TIMELINE). Also specifies `Recipes.Confetti`, `Recipes.Sparkles`, `Recipes.Burst`, `Recipes.Disintegrate`, `Recipes.Assemble`, the copies of the first three on `Prebuilt.Particles`, and `{presto:Burst}`, a `CueAction` (BRIDGE-ATTACH) that bursts from the element it sits on.
 
 ## Requirements
 
@@ -76,19 +83,33 @@ depends:
 - **BRIDGE-PARTICLES-008** — While a system is paused, the scene shall neither step nor drop it, and shall keep drawing its particles where they are.
   - Tests: `ParticleSceneTests.APausedSystemIsNeitherSteppedNorDroppedAndKeepsDrawingWhereItIs`
 
+- **BRIDGE-PARTICLES-071** — `Add(parameters, origin, finished)` shall be public and start a system as `Add(parameters, origin)` does, with `finished` (null for none) as the completion callback of BRIDGE-PARTICLES-007.
+  - Tests: `ParticleSceneTests.EachSystemReportsItsFinishOnTheUIThreadAndIsDropped`
+
+### Emitting into a canvas
+
+- **BRIDGE-PARTICLES-072** — `CompositorCanvas.Emit(parameters, origin)`, and its overload over a list of `(EmitterParams, Point)` pairs, shall start each system in the canvas's `ParticleScene` at its origin, in canvas coordinates, and return one `ParticleEffect` covering them all; for an empty list the effect shall be already complete.
+  - Tests: `ParticleCanvasTests.OriginsAreInCanvasCoordinatesUnderAScaledAndMovedParent`, `ParticleCanvasTests.ThenCompletesOnceTheLastSystemFinishes`, `ParticleCanvasTests.AnEmptyListIsAlreadyComplete`, `ParticleCanvasTests.StopLetsTheLiveParticlesFinish`, `ParticleCanvasTests.CancelAndCompleteClearTheParticlesAtOnce`, `ParticleCanvasTests.PauseFreezesOnlyItsOwnEffectAndResumeContinuesIt`
+- **BRIDGE-PARTICLES-073** — `Emit` on a canvas whose `Scene` is not a `ParticleScene` shall throw `InvalidOperationException`; on a canvas whose `Scene` is null, it shall set a new `ParticleScene` first.
+  - Tests: `ParticleCanvasTests.ACanvasWithAnotherSceneThrowsAndOneWithNoneGetsAParticleScene`
+- **BRIDGE-PARTICLES-074** — `Emit` on a canvas outside the visual tree shall queue the systems, which start when it attaches (BRIDGE-SCENES-007).
+  - Tests: `ParticleCanvasTests.ParticlesEmittedBeforeAttachStartOnAttach`
+- **BRIDGE-PARTICLES-075** — `Emit` shall emit whether or not `ReducedMotion` is set.
+  - Tests: `ParticleCanvasTests.EmitIgnoresReducedMotion`
+
 ### Drawing
 
 - **BRIDGE-PARTICLES-009** (inherited) — The scene shall draw each particle as its system's `EmitterParams.Shape` when that is a `ParticleShape`, and as `Circle` otherwise.
   - Tests: `ParticleSceneTests.EveryShapeDraws`
-- **BRIDGE-PARTICLES-010** (inherited) — A particle's size shall be the width of a `Rect`, `RoundedRect`, `Bitmap` or `FromGeometry` shape, the diameter of a `Circle`, the thickness of a `Streak` and the font size of a `Glyph`, centered on the particle.
+- **BRIDGE-PARTICLES-010** (inherited) — A particle's size shall be the width of a `Rect`, `RoundedRect`, `Bitmap` or `FromGeometry` shape, the diameter of a `Circle` or `Glow`, the thickness of a `Streak` and the font size of a `Glyph`, centered on the particle.
   - Tests: `ParticleSceneTests.EveryShapeDraws`
 - **BRIDGE-PARTICLES-011** — Every shape except `Streak` shall rotate by the particle's `Rotation` in degrees; while the emitter's `Flutter` is not zero, it shall also scale horizontally by `cos(FlutterPhase)`.
   - Tests: `ParticleSceneTests.ShapesTurnByTheParticlesRotationAndFlutterNarrowsThemByTheCosineOfItsPhase`
 - **BRIDGE-PARTICLES-012** (inherited) — A `Streak` shall point along the particle's velocity and trail behind it by its travel over 24 ms, never shorter than its size, with rounded ends.
   - Tests: `ParticleSceneTests.EveryShapeDraws`
-- **BRIDGE-PARTICLES-013** — A particle shall draw in its color at its opacity; when the emitter has both `ColorMix` and `EndColor`, its color shall be quantized to 4 bits per channel.
-  - Tests: `ParticleSceneTests.AColorMixedTowardsAnEndColorIsQuantizedToFourBitsPerChannel`
-- **BRIDGE-PARTICLES-014** — A `Bitmap` shape shall draw the image at the particle's size, keeping its aspect ratio, at the particle's opacity and ignoring its color.
+- **BRIDGE-PARTICLES-013** — A particle shall draw in its color at its opacity; when the emitter has `ColorOverLife`, or both `ColorMix` and `EndColor`, its color shall be quantized to 4 bits per channel. For a `Glow` that is the color and opacity of its center.
+  - Tests: `ParticleSceneTests.AColorMixedTowardsAnEndColorIsQuantizedToFourBitsPerChannel`, `ParticleSceneTests.ARampedColorIsQuantizedToFourBitsPerChannel`, `ParticleSceneTests.ARampOverManyFramesReusesItsBrushes`
+- **BRIDGE-PARTICLES-014** — A `Bitmap` shape shall draw the image at the particle's size, keeping its aspect ratio, at the particle's opacity and ignoring its color, and with the shape's `Blend`.
   - Tests: `ParticleSceneTests.EveryShapeDraws`
 - **BRIDGE-PARTICLES-015** — `ParticleShape.Glyph` shall throw `ArgumentOutOfRangeException` for a character outside printable ASCII (`'!'` to `'~'`).
   - Tests: `ParticleSceneTests.AGlyphOutsidePrintableAsciiIsRejected`
@@ -100,30 +121,48 @@ depends:
   - Tests: `ParticleSceneTests.DisposingFromGeometryShapeDisposesOwnedBitmapWithoutDisposingCallerBitmap`
 - **BRIDGE-PARTICLES-055** — `ParticleShape` shall implement `IDisposable`, idempotently disposing the bitmap created by `FromGeometry` while leaving caller-supplied `Bitmap` instances and the shared glyph cache untouched; a dispose from any thread shall wait for a draw of that bitmap in flight, and afterwards the shape and every `with` copy of it shall draw nothing.
   - Tests: `ParticleSceneTests.DisposingFromGeometryShapeDisposesOwnedBitmapWithoutDisposingCallerBitmap`, `ParticleSceneTests.ADisposedFromGeometryShapeAndItsCopiesDrawNothing`
+- **BRIDGE-PARTICLES-078** — A system whose shape's `Blend` is not `Normal`, the default, shall draw each particle combined by that blend with what is under it, its own earlier particles and the controls beneath the canvas included: `Add` adds, clamped at white, `Screen` brightens without clamping and `Multiply` darkens. Every shape shall keep its size, rotation, flutter, color and opacity as BRIDGE-PARTICLES-009 to -014 say.
+  - Tests: `ParticleSceneTests.OverlappingParticlesBlendWithEachOtherAndTheControlUnderTheCanvas`, `ParticleSceneTests.EveryShapeAddsEachParticleToTheOnesUnderIt`, `ParticleSceneTests.ABlendedShapeKeepsItsRotationFlutterAndSize`
+- **BRIDGE-PARTICLES-079** — The scene shall draw its systems in the order they were added, each with its own blend.
+  - Tests: `ParticleSceneTests.SystemsDrawInTheOrderAddedEachWithItsOwnBlend`
+- **BRIDGE-PARTICLES-080** — Where the render backend does not support blending (BRIDGE-BACKENDS), every blend shall draw as `Normal`. `SupportsBlending` shall be true until a system with another blend has drawn, and from then on say whether the backend it last drew with supported it.
+  - Tests: `ParticleSceneTests.WithoutBlendingABlendedSystemDrawsAsNormal`
+- **BRIDGE-PARTICLES-081** — Two `ParticleShape`s that differ only in `Blend` shall not be equal.
+  - Tests: `ParticleSceneTests.ShapesThatDifferOnlyInBlendAreNotEqual`
+- **BRIDGE-PARTICLES-082** — `ParticleShape.Glow(falloff)` shall draw a circle whose alpha stays at the particle's opacity from the center out to `1 − falloff` of its radius and falls linearly from there to 0 at the edge, with every blend and, where blending is unsupported, as `Normal`; `falloff` defaults to 1, and 0 draws a flat disc.
+  - Tests: `ParticleSceneTests.AGlowFallsFromItsOpacityInTheCenterToNothingAtItsEdge`, `ParticleSceneTests.AGlowWithoutFalloffIsAFlatDisc`, `ParticleSceneTests.EveryShapeDraws`, `ParticleSceneTests.WithoutBlendingABlendedSystemDrawsAsNormal`
+- **BRIDGE-PARTICLES-083** — `ParticleShape.Glow` shall throw `ArgumentOutOfRangeException` for a `falloff` outside 0..1 or NaN.
+  - Tests: `ParticleSceneTests.AGlowsFalloffOutsideZeroToOneIsRejected`
+- **BRIDGE-PARTICLES-084** — Two `Glow`s shall be equal only when their falloffs are.
+  - Tests: `ParticleSceneTests.GlowsAreEqualWhenTheirFalloffIs`
+- **BRIDGE-PARTICLES-085** — The gradients of `Glow` particles shall be cached: with `Normal` in the scene's brush cache, bounded as BRIDGE-SCENES-024 says, and with another blend by the render backend (BRIDGE-BACKENDS-024).
+  - Tests: `ParticleSceneTests.GlowsOfManyColorsStayWithinTheCacheBound`, `ParticleSceneTests.AFullGlowCacheDisposesItsShaders`
+- **BRIDGE-PARTICLES-086** — Once the caches are warm, drawing a system of additive `Glow` particles shall allocate no more than 128 bytes per frame (median), whatever the number of particles.
+  - Tests: `BridgeAllocationTests.AnAdditiveGlowSceneOf500DrawsWithinItsBudget`
 
 ### Window overlay
 
-- **BRIDGE-PARTICLES-017** — The particle recipes shall emit into one overlay scene per top level, created on first use in the window's `OverlayLayer`, sized to the top level and following its size, with coordinates equal to top-level coordinates.
-  - Tests: `ParticleRecipeTests.ConfettiLaunchesFromTheAnchorsCenterInTopLevelCoordinates`, `ParticleRecipeTests.OneOverlayIsSharedPerWindowAndRemovedOnceIdle`, `ParticleFormationTests.DisintegratesParticlesStartOnTheLettersOfAScaledBlock`
+- **BRIDGE-PARTICLES-017** — Unless given `into` or a canvas, the particle recipes shall emit into one overlay scene per top level, created on first use in the window's `OverlayLayer`, sized to the top level and following its size, with coordinates equal to top-level coordinates. Given one, `Confetti`, `Sparkles` and `Burst` shall emit into that canvas as `Emit` does (BRIDGE-PARTICLES-072 to -074), in canvas coordinates, an anchor being mapped to them by its transform to the canvas, and create no overlay.
+  - Tests: `ParticleRecipeTests.ConfettiLaunchesFromTheAnchorsCenterInTopLevelCoordinates`, `ParticleRecipeTests.AnAnchorInAZoomedAndPannedBoardEmitsIntoItsCanvasInCanvasCoordinates`, `ParticleRecipeTests.OneOverlayIsSharedPerWindowAndRemovedOnceIdle`, `ParticleFormationTests.DisintegratesParticlesStartOnTheLettersOfAScaledBlock`
 - **BRIDGE-PARTICLES-018** — The overlay shall not take input (`IsHitTestVisible` false).
   - Tests: `ParticleRecipeTests.OneOverlayIsSharedPerWindowAndRemovedOnceIdle`
 - **BRIDGE-PARTICLES-019** — When the overlay's last running system finishes, the overlay shall be removed one second later, unless another effect starts in that window first.
   - Tests: `ParticleRecipeTests.OneOverlayIsSharedPerWindowAndRemovedOnceIdle`
-- **BRIDGE-PARTICLES-020** — When `ReducedMotion` is clear (the reduced check runs first, BRIDGE-RECIPES-MEDIA-010) and the anchor is not in a top level with an overlay layer, `Confetti`, `Sparkles` and `Burst` shall emit nothing, play nothing on the anchor, and return an effect that is already complete.
-  - Tests: `ParticleRecipeTests.AnAnchorOutsideAWindowEmitsAndPlaysNothing`
+- **BRIDGE-PARTICLES-020** — When `ReducedMotion` is clear (the reduced check runs first, BRIDGE-RECIPES-MEDIA-010) and the anchor is not in a top level with an overlay layer, or with `into` is not in the canvas's top level, `Confetti`, `Sparkles` and `Burst` shall emit nothing, play nothing on the anchor, and return an effect that is already complete.
+  - Tests: `ParticleRecipeTests.AnAnchorOutsideAWindowEmitsAndPlaysNothing`, `ParticleRecipeTests.AnAnchorInAnotherWindowThanTheCanvasEmitsNothing`
 
 ### Recipes
 
-- **BRIDGE-PARTICLES-021** — `Confetti` shall launch from the anchor's center, in top-level coordinates, two systems: `count − count / 4` fluttering, spinning rects and `count / 4` streaks, in `colors` or a six-color accent palette, aimed up with gravity.
-  - Tests: `ParticleRecipeTests.ConfettiLaunchesFromTheAnchorsCenterInTopLevelCoordinates`
-- **BRIDGE-PARTICLES-022** — When `from` is given, `Confetti` shall launch along the middle of that window edge, spread over its length and aimed into the window.
-  - Tests: `ParticleRecipeTests.ConfettiFromAnEdgeLaunchesAlongItAndIntoTheWindow`
-- **BRIDGE-PARTICLES-023** — `Sparkles` shall emit `rate` small fading circles a second (default gold) over the anchor's bounds until the effect is stopped.
-  - Tests: `ParticleRecipeTests.SparklesRunUntilStopped`
-- **BRIDGE-PARTICLES-024** — `Burst` shall emit `count` circles at once in a ring that slows and fades, in `color` or the first accent, each from the point where a ray from the anchor's center at an angle of `360° × i / count` leaves its bounds, mapped through the anchor's transform to the top level, aimed outward from the mapped center (within `180° / count` either way), and travelling about `distance` (default 58) top-level DIPs beyond that point over the mean lifetime.
-  - Tests: `ParticleRecipeTests.OneOverlayIsSharedPerWindowAndRemovedOnceIdle`, `ParticleRecipeTests.BurstSparksStartOnTheEdgeOfAScaledAnchorAndTravelTheDistanceBeyondIt`
-- **BRIDGE-PARTICLES-025** — While `PrestoDefaults.ReducedMotion` is set when a recipe is called, it shall spawn nothing, create no overlay, play `reduced` (default `Recipes.Pulse()`) on the anchor and return an effect that is already complete.
-  - Tests: `ParticleRecipeTests.UnderReducedMotionNothingSpawnsAndTheReducedFormPlays`, `BuilderRecipePagesTests.SubmitFlowThrowsConfettiOnSuccessUnlessMotionIsReduced`, `MicroInteractionsPageTests.LikingBurstsParticlesUnlessMotionIsReducedWhenTheHeartFadesIn`
+- **BRIDGE-PARTICLES-021** — `Confetti` shall launch from the anchor's center, or that of the `Rect` given instead, two systems: `count − count / 4` fluttering, spinning rects and `count / 4` streaks, in `colors` or a six-color accent palette, aimed up with gravity.
+  - Tests: `ParticleRecipeTests.ConfettiLaunchesFromTheAnchorsCenterInTopLevelCoordinates`, `ParticleRecipeTests.AnAnchorInAZoomedAndPannedBoardEmitsIntoItsCanvasInCanvasCoordinates`
+- **BRIDGE-PARTICLES-022** — When `from` is given, `Confetti` shall launch along the middle of that edge of the window, or of the canvas it emits into, spread over its length and aimed inward.
+  - Tests: `ParticleRecipeTests.ConfettiFromAnEdgeLaunchesAlongItAndIntoTheWindow`, `ParticleRecipeTests.ConfettiFromAnEdgeInACanvasUsesTheCanvassEdges`
+- **BRIDGE-PARTICLES-023** — `Sparkles` shall emit `rate` small fading circles a second (default gold) over the anchor's bounds, as the axis-aligned box they map to when the recipe is called, or over the `Rect` given instead, until the effect is stopped.
+  - Tests: `ParticleRecipeTests.SparklesRunUntilStopped`, `ParticleRecipeTests.SparklesFromAnAnchorOutsideAZoomedBoardCoverItsBoundsInCanvasCoordinates`, `ParticleRecipeTests.SparklesOverAnAreaCoverItUntilStopped`
+- **BRIDGE-PARTICLES-024** — `Burst` shall emit `count` circles at once in a ring that slows and fades, in `color` or the first accent, each from the point where a ray from the anchor's center at an angle of `360° × i / count` leaves its bounds, mapped through the anchor's transform to the top level or canvas, aimed outward from the mapped center (within `180° / count` either way), and travelling about `distance` (default 58) DIPs of the top level or canvas beyond that point over the mean lifetime. A `Rect` shall take the place of the bounds, with no transform; where the outward vector is zero, as for a `Rect` with no size, a spark shall be aimed at its ray's angle.
+  - Tests: `ParticleRecipeTests.OneOverlayIsSharedPerWindowAndRemovedOnceIdle`, `ParticleRecipeTests.BurstSparksStartOnTheEdgeOfAScaledAnchorAndTravelTheDistanceBeyondIt`, `ParticleRecipeTests.BurstFromAPointLaunchesARingFromIt`, `ParticleRecipeTests.BurstFromAnAreaStartsOnItsEdge`, `ParticleRecipeTests.AnAnchorInAZoomedAndPannedBoardEmitsIntoItsCanvasInCanvasCoordinates`
+- **BRIDGE-PARTICLES-025** — While `PrestoDefaults.ReducedMotion` is set when a recipe is called, it shall spawn nothing, create no overlay, play `reduced` (default `Recipes.Pulse()`) on the anchor, with `into` too, and return an effect that is already complete; given a `Rect`, it shall play nothing.
+  - Tests: `ParticleRecipeTests.UnderReducedMotionNothingSpawnsAndTheReducedFormPlays`, `ParticleRecipeTests.UnderReducedMotionAnAreaEmitsNothingAndAnAnchorPlaysItsReducedForm`, `BuilderRecipePagesTests.SubmitFlowThrowsConfettiOnSuccessUnlessMotionIsReduced`, `MicroInteractionsPageTests.LikingBurstsParticlesUnlessMotionIsReducedWhenTheHeartFadesIn`
 - **BRIDGE-PARTICLES-052** — `{presto:Burst}` shall provide a `CueAction` that, for a value that is not first, calls `Recipes.Burst` on its target with `Count` (default 24), `Color`, `Distance` and `Reduced`, does nothing for a first value, and throws `InvalidOperationException` for a target that is not a `Control`.
   - Tests: `ParticleRecipeTests.BurstOnACueEmitsFromItsTarget`, `ParticleRecipeTests.BurstOnACuePassesItsDistance`, `ParticleRecipeTests.BurstSkipsAFirstValueAndThrowsOffAControl`
 
@@ -147,6 +186,11 @@ depends:
   - Tests: `ParticleFormationTests.PauseResumeAndCompleteReachTheReducedFade`
 - **BRIDGE-PARTICLES-032** — The effect shall be awaitable, completing as `Then()` does.
   - Tests: `ParticleRecipeTests.AwaitingTheEffectCompletesAsThenDoes`
+
+- **BRIDGE-PARTICLES-076** — When an effect's canvas detaches, or its `Scene` is replaced, attached or not (BRIDGE-SCENES-003, -007), the effect, if still running, shall complete as by `Cancel()`, and attaching again shall show none of its particles.
+  - Tests: `ParticleCanvasTests.DetachingTheCanvasCompletesItsEffectsAndAttachingAgainShowsNoneOfThem`, `ParticleCanvasTests.ReplacingTheSceneCompletesItsEffects`
+- **BRIDGE-PARTICLES-077** — An effect that emits, a recipe's included, shall register with the scope current as it is created, so reverting the scope reverts it, and shall count as released (CORE-SCOPE-048) once complete.
+  - Tests: `ParticleCanvasTests.RevertingAControlScopeCancelsItsEffectsAndLeavesOthersRunning`, `ParticleCanvasTests.AScopeDropsCompletedEffects`
 
 ### Defaults
 
@@ -226,11 +270,12 @@ depends:
 
 - A scene's live count, formations included, never exceeds `MaxLive`, and each system's never exceeds its `MaxParticles` (CORE-PARTICLES).
 - Systems and formations are touched only on the render thread; `ParticleEffect` reaches them through `CompositorCanvas.Invoke`.
+- An effect never outlives its scene's time on the canvas: it is complete once the canvas has detached or been given another scene.
 - An overlay exists for a window exactly while some effect in it is running or within the idle second after the last one finished.
 
 ## Edge cases
 
-- `Add`, `AddFormation`, `Live` and every member of a `ParticleFormation` belong to the render thread: call them from a scene callback or `CompositorCanvas.Invoke`; reading them from the UI thread races.
+- `Add`, `AddFormation`, `Live`, `SupportsBlending` and every member of a `ParticleFormation` belong to the render thread: call them from a scene callback or `CompositorCanvas.Invoke`; reading them from the UI thread races.
 - `Retarget` finds each point's particle through a grid of cells about two particles wide, searched outward from the point, so retargeting thousands of particles costs a few milliseconds on the render thread once; points far from every remaining particle search more cells.
 - A character with no outline, such as an emoji, spawns no particles in `Disintegrate` or `Assemble`; it disappears with the block and comes back with it.
 - `Disintegrate` and `Assemble` read the block's transform as they start, so a block scrolled, moved or resized while the effect runs leaves its particles behind.
@@ -244,23 +289,32 @@ depends:
 - Two effects that overlap on one block still follow BRIDGE-PARTICLES-047, in a timeline too.
 - Under reduced motion the `reduced` builder plays even when the anchor is outside a window; outside reduced motion such an anchor plays nothing.
 - The overlay's offset from the top level is measured once, when it is created.
-- `Burst` with a `count` of 0 or less emits nothing, creates no overlay and returns an effect that is already complete (under reduced motion it still plays `reduced`).
-- `Glyph` particles are about two orders of magnitude slower to draw than the other shapes; keep them to a few dozen live particles.
+- `Burst` with a `count` of 0 or less emits nothing, creates no overlay and returns an effect that is already complete (under reduced motion it still plays `reduced` on an anchor).
+- `Confetti` with `from` reads the canvas's size when it is called, so on a canvas not laid out yet it launches from the origin.
+- The anchor's place in the canvas is read when the recipe is called: particles stay where they are on the canvas when the anchor moves, and move with the canvas.
+- `Glyph` particles are about two orders of magnitude slower to draw than the other shapes; keep them to a few dozen live particles. Blended, each is also a layer of its own.
+- `Add` lights up the controls under the canvas, and shows nothing over white. Under an ancestor Avalonia draws into a layer of its own, as one with an `Effect` or an `OpacityMask`, particles blend only with what is in that layer.
+
+- An `await` on an effect ended by a detach resumes before the scene leaves the canvas, so an `Emit` made there plays when the canvas attaches again (`ParticleCanvasTests.AnEmitAwaitingADetachedEffectPlaysOnTheNextAttach`). One ended by a scene swap resumes there too, so an `Emit` made at once goes to the old scene and is not seen: emit into the new scene after the swap.
 
 ## Threading and lifetime
 
-- Recipes and `ParticleEffect` methods run on the UI thread; stepping and drawing run on the render thread on the scene's own engine (see BRIDGE-SCENES). Completion callbacks and `Then()` resolve on the UI thread.
+- `Emit`, recipes and `ParticleEffect` methods run on the UI thread; stepping and drawing run on the render thread on the scene's own engine (see BRIDGE-SCENES). Completion callbacks and `Then()` resolve on the UI thread.
+- A running effect is held by its canvas and by the scope it was created in; a completed one lets go of the canvas, and the scope drops it at its next prune.
 - A timeline holds the effect it plays and reaches it through hooks on its child and itself (CORE-TIMELINE-050, -051); it stays in its scope after it ends, so reverting the scope still undoes the effect.
 - Each overlay is held per `TopLevel` in a weak table; its idle timer runs on `Presto.Engine`.
 
 ## Reduced motion
 
-- The recipes spawn nothing and play their `reduced` builder on the anchor (BRIDGE-PARTICLES-025); `Disintegrate` and `Assemble` fade the block out or in (BRIDGE-PARTICLES-045). The effect keeps that animation, so a timeline can pause, complete and undo it (BRIDGE-PARTICLES-068). A hand-built `ParticleScene` is the app's own drawing and is not affected by `ReducedMotion` or `ReduceAll`, as plain timers are not (Reduced motion emits nothing; hand-built scenes are exempt).
+- The recipes spawn nothing and play their `reduced` builder on the anchor, or nothing when given a `Rect` (BRIDGE-PARTICLES-025); `Disintegrate` and `Assemble` fade the block out or in (BRIDGE-PARTICLES-045). The effect keeps that animation, so a timeline can pause, complete and undo it (BRIDGE-PARTICLES-068). A hand-built `ParticleScene`, and what `Emit` starts in one, is the app's own drawing and is not affected by `ReducedMotion` or `ReduceAll`, as plain timers are not (Reduced motion emits nothing; hand-built scenes are exempt).
 
 ## Allocation
 
 - Drawing a scene of 500 live particles allocates nothing per frame once the brush cache is warm; stepping them allocates nothing (CORE-PARTICLES).
   - Pinned by `BridgeAllocationTests.AParticleSceneOf500DrawsWithoutAllocating`.
+- A system with a blend other than `Normal` allocates a fixed amount per frame and nothing per particle: 112 bytes measured for one system of circles or glows. Avalonia allocates 88 of them to lease the canvas, 24 for the feature and 64 for the lease, so the 64 bytes of the other budgets are out of reach; the other 24 are the frame's one backend. A blended `Glyph` allocates its layer, which is not pinned.
+  - Pinned by `BridgeAllocationTests.AnAdditiveGlowSceneOf500DrawsWithinItsBudget`.
+- A `Normal` `Glow` allocates 344 bytes per particle and frame, measured at 500 particles: Avalonia builds a shader for each ellipse a gradient brush fills. Not pinned.
 - Stepping and drawing a formation of 500 particles pushed by a repel point allocates nothing per frame; `AddFormation` and `Retarget` allocate their buffers once.
   - Pinned by `BridgeAllocationTests.AFormationOf500StepsAndDrawsWithoutAllocating`.
 
@@ -272,10 +326,25 @@ depends:
 
 - **Particles are drawn on the render thread from a limited shape set.** `ParticleScene` is a public sealed `CompositorScene` holding any number of systems, stepped by a `Timer` on the scene engine with `Engine.DeltaTime`; the shapes are `Rect`, `RoundedRect`, `Circle`, `Streak`, `Glyph` and `Bitmap`, an arbitrary path is rasterized once on the UI thread (`FromGeometry`) and drawn as a bitmap, and rotation and flutter go through `PushPreTransform`. Reason: `ImmediateDrawingContext` has rectangles, ellipses, lines, glyph runs and bitmaps but no geometry, and `PushPreTransform` returns a struct, so it allocates nothing.
 - **An empty scene pauses its step timer.** The timer is created paused unless the scene already holds work, paused at the end of the step that empties the scene and resumed by `Add` and `AddFormation`. Reason: with no running timer the scene engine stops its render-thread frame source (BRIDGE-SCENES-015), which removes both the per-frame tick and the redraw; the shared recipe overlay is empty for its idle second, and a hand-built scene for most of its life. The engine's `DeltaTime` after a sleep spans the sleep, so the first step after a wake uses 0 and a burst starts at its origin. A scene holding only paused systems keeps ticking, since it still has to draw them. Rejected: keeping the infinite timer and skipping `Invalidate`, which still wakes the compositor every vsync.
-- **Color-over-life is quantized to keep the brush cache.** Palette colors are drawn as-is; a color-over-life curve is quantized to 4 bits per channel. Reason: `CompositorScene.Brush` keys on the exact color and quantizes only opacity, so quantizing lets brushes be reused.
+- **`Blend` is on `ParticleShape`, not on `EmitterParams`.** Reason: the core is free of drawing, and `EmitterParams.Shape` is already its opaque slot for it. Rejected: a core `EmitterParams.Blend`.
+- **Presto has its own `Blend` with four values.** Reason: these are the modes effects need, and the type crosses the render seam without naming a Skia type or Avalonia's `BitmapBlendingMode`; more can be added. Rejected: exposing all of `BitmapBlendingMode`, whose Porter-Duff modes make no sense for particles.
+- **`SupportsBlending` starts true.** Reason: only a drawing context can answer, and a `Normal` system does not ask one. An app that adds a blended system when it reads true finds out as that system draws, and takes its other look from then on; starting false, it would never try. How each shape blends, and what it was measured against, is in BRIDGE-BACKENDS Decisions.
+- **`Glow` is a method, `Glow(falloff = 1)`.** It is written `ParticleShape.Glow() with { Blend = Blend.Add }`. Reason: C# allows no property and method of one name, and a parameter is how `RoundedRect(radius)` takes its own. Rejected: a `Glow` property with a `Falloff` to set, which would be on every shape.
+- **A `Glow` is a `Circle` with a falloff.** The falloff is the outer part of the radius that fades, linearly. Reason: size, placement and blending are then those of a circle, and 0 is one exactly. Rejected: an exponent on the fade, whose flat end is a limit rather than a value.
+- **A `Normal` `Glow` fills its circle with Avalonia's radial gradient brush.** Reason: a soft circle is useful without blending, and that needs no render backend. It costs an allocation per particle, which a blended one does not have, so a `Normal` `Glow` is deliberately outside the scene allocation budget (BRIDGE-SCENES-025). Rejected: leasing the canvas for it too, which would leave no soft shape where there is no lease.
+- **Ordinary controls get no blend property.** Reason: Avalonia has no backend-neutral way to composite a control's subtree with a blend. Rejected: an attached property that renders the subtree to a bitmap every frame.
+- **Color-over-life is quantized to keep the brush cache.** Palette colors are drawn as-is; a color over life, mixed or ramped, is quantized to 4 bits per channel. Reason: `CompositorScene.Brush` keys on the exact color and quantizes only opacity, so quantizing lets brushes be reused.
 - **One-call helpers share one overlay canvas per top level.** `Confetti`, `Sparkles` and `Burst` measure the anchor on the UI thread and post an emitter to one hit-test-invisible `CompositorCanvas` per `TopLevel` in its `OverlayLayer`, as exit ghosts are, created on first use and removed after a second with no live particle; each returns a `ParticleEffect` handle. Reason: not recorded.
 - **Particle caps drop over-cap spawns.** `ParticleScene.MaxLive` defaults to 4 000 on desktop and 1 000 on Browser, Android and iOS (`EmitterParams.MaxParticles`, 500, bounds one system); spawns over a cap are dropped, not queued. Reason: starting points from the field sample's measurements (60 fps to about 7 500 drifting particles on the dev machine, lower on Browser), with desktop's 4 000 confirmed by measurement on the Particles page.
-- **Reduced motion emits nothing; hand-built scenes are exempt.** Under `ReducedMotion` the recipes spawn nothing, resolve `Then()` at once and play an optional `reduced` builder on the anchor (default `Recipes.Pulse()`); `ReduceAll` does not affect a hand-built `ParticleScene`. Reason: a hand-built scene is the app's own drawing, exempt as `Presto.Set` and plain timers are.
+- **Reduced motion emits nothing; hand-built scenes are exempt.** Under `ReducedMotion` the recipes spawn nothing, resolve `Then()` at once and play an optional `reduced` builder on the anchor (default `Recipes.Pulse()`); neither flag affects hand-built emission, by `ParticleScene.Add` or `Emit`. Reason: a hand-built scene is the app's own drawing, exempt as `Presto.Set` and plain timers are.
+- **`Emit` is an extension on `CompositorCanvas`, not a method on `ParticleScene`.** Reason: the scene lives on the render thread, and the UI thread reaches it only through its canvas; `Emit` posts the work as the overlay does. Rejected: a posted `ParticleScene.Emit` message, which returns no handle and needs `OnMessage` plumbing.
+- **A canvas without a `ParticleScene` throws.** Reason: emitting into a scene that cannot draw particles is a bug, and silently emitting nothing hides it. A canvas with no scene yet gets a new `ParticleScene`, the only reading of the call.
+- **`Emit` takes a point, with no anchor overload.** Reason: a caller with a control can map its bounds into the canvas in one call. Rejected: an anchor on `Emit` for symmetry with the recipes, which adds overloads nothing asked for.
+- **The `Rect` overloads reuse the anchor geometry.** A `Rect` in canvas space is the anchor's calculation with the identity transform; the overlay, `into` and a `Rect` differ only in the bounds, transform, surface size and what emits. The new `into` is appended last, and the shipped signatures change as under Effect durations. Reason: one code path, and a zero-size rect gives the obvious point burst. Rejected: separate `Point` overloads, which would duplicate `Burst`'s edge math.
+- **Under reduced motion, a `Rect` recipe emits nothing and returns a completed effect.** Reason: there is no anchor to play `reduced` on, and the caller can play its own reduced form.
+- **`Sparkles` cover the anchor's bounds as mapped.** Reason: with `into`, an anchor outside a zoomed canvas has another size in canvas coordinates, and its own width and height would cover the wrong area; the overlay takes the same path, so a scaled anchor is covered as drawn there too.
+- **Recipes join the ambient scope too.** Reason: a confetti burst started by a control that then leaves the tree should not outlive the scope that made it, and the timeline path already reverts with its scope (BRIDGE-PARTICLES-064). Rejected: registering only canvas effects, which would make two kinds of `ParticleEffect` with different lifetimes.
+- **A detached canvas completes its effects.** The canvas tells its effects before it sends the detach, so their clears still reach the scene and a reattached one does not replay them; a replaced scene, or a queue cleared with one, ends them the same way. Reason: the scene's engine stops on detach (BRIDGE-SCENES-004), so the `finished` callbacks would never run and `Then()` would hang.
 - **Particles are not seekable; pause is per effect.** A particle simulation cannot be sought or reversed; `ParticleEffect` pauses and resumes through an internal flag on each of its systems, and a seeded burst can be replayed from the start. Reason: a simulation stepped by `dt` has no seekable timeline, and per-system pause keeps other effects in the same shared overlay running. Earlier, pause went through the effect's timer; replaced because one timer steps the whole overlay.
 - **Particles are played by a timeline, never sought by one.** `AddEffect` starts, pauses, completes and undoes an effect with its timeline (hooks: CORE-TIMELINE-050, -051), and a seek past its position shows its end state. Reason: the simulation steps by elapsed time and has no state for a given moment, and showing the end state keeps the sequence around the effect right. Rejected: re-simulating from the start on every seek, which costs a full run per scrubbed frame.
 - **`AddEffect` takes a factory.** Reason: an effect starts when it is created, so the timeline has to create it, and again after a seek back or a loop. Rejected: taking a `ParticleEffect`, which would already be playing and could play only once.
@@ -306,6 +375,7 @@ depends:
 ## Non-goals
 
 - Seeking or reversing emitted particles.
+- A reduced form for `Emit`: hand-built emission is the app's own drawing, and the app decides what reduced motion leaves of it.
 - A XAML emitter surface; code plus `Recipes.Sparkles` covers continuous emission.
 - A fill or color for `FromGeometry`, and colored `Bitmap` particles.
 

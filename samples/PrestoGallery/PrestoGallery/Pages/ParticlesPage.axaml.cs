@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -9,13 +10,15 @@ using Avalonia.Platform;
 using Avalonia.Threading;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Values;
 using PrestoGallery.Showcase;
 
 namespace PrestoGallery.Pages;
 
 /// <summary>
 /// An emitter playground over a <see cref="ParticleScene"/>: every control feeds one <see cref="EmitterParams"/>, printed
-/// beneath the stage, and the live count is read from the scene on the render thread a few times a second.
+/// beneath the stage, and the live count is read from the scene on the render thread a few times a second. Below it are
+/// sections for recipes on a pannable board, curves and color ramps, and blending.
 /// </summary>
 public partial class ParticlesPage : ShowcasePage
 {
@@ -26,6 +29,55 @@ public partial class ParticlesPage : ShowcasePage
         [Palette.AccentPale.Color, Palette.AccentBright.Color, Palette.Aqua.Color],
         [Palette.Ink.Color],
     ];
+
+    private static readonly Point FlameAt = new(80, 280);
+    private static readonly Point SmokeAt = new(205, 220);
+    private static readonly Point SparksAt = new(200, 150);
+
+    #region snippet ParticlesHex
+    private static PrestoColor Hex(string color) => PrestoColor.Parse(color);
+    #endregion
+
+    #region snippet ParticlesFlame
+    private static readonly EmitterParams Flame = new()
+    {
+        Rate = 90, Lifetime = (1000, 1700), Speed = (0.06, 0.13), Spread = 9, Gravity = -0.00004, Area = (22, 4),
+        Size = ParticleCurve.Through((0, 8), (0.25, 28, Eases.OutQuad), (1, 6)),
+        Opacity = ParticleCurve.Through((0, 0), (0.06, 0.9), (1, 0.9)),
+        Colors = [Hex("#FFFFFF"), Hex("#FFF0DC"), Hex("#FFE2C4")],
+        ColorOverLife = new(
+            (0, Hex("#FFFBEA")), (0.2, Hex("#FFD84A")), (0.4, Hex("#FF8A1E")), (0.6, Hex("#D8301A")),
+            (0.75, Hex("#4A3A3A")), (1, Hex("#3A3A3A00"))),
+    };
+    #endregion
+
+    #region snippet ParticlesSmoke
+    private static readonly EmitterParams Smoke = new()
+    {
+        Burst = 26, Lifetime = (1500, 2400), Speed = (0.01, 0.07), Spread = 180, Gravity = -0.00003, Drag = 1.2, Area = (44, 28),
+        Size = ParticleCurve.Through((0, 16), (0.3, 40, Eases.OutQuad), (1, 64)),
+        Opacity = ParticleCurve.Through((0, 0), (0.3, 0.2, Eases.InQuad), (0.5, 0.18), (1, 0)),
+        Colors = [Hex("#FFFFFF"), Hex("#DDE4F0")],
+        ColorOverLife = new((0, Hex("#F4EDE4")), (0.4, Hex("#A8ADB8")), (1, Hex("#4A505C"))),
+    };
+    #endregion
+
+    #region snippet ParticlesGlows
+    private static readonly EmitterParams GlowFlame = new()
+    {
+        Rate = 45, Lifetime = (900, 1500), Speed = (0.07, 0.15), Spread = 10, Gravity = -0.00004, Area = (18, 4),
+        Size = ParticleCurve.Through((0, 24), (0.3, 64, Eases.OutQuad), (1, 20)),
+        Opacity = ParticleCurve.Through((0, 0), (0.1, 0.5), (1, 0)),
+        ColorOverLife = new((0, Hex("#FFC24A")), (0.4, Hex("#FF7A1E")), (1, Hex("#D8301A"))),
+    };
+
+    private static readonly EmitterParams Sparks = new()
+    {
+        Burst = 70, Lifetime = (500, 1100), Speed = (0.03, 0.26), Spread = 180, Gravity = 0.00012, Drag = 2.5,
+        Size = new(34, 12), Opacity = new(0.9, 0),
+        Colors = [Hex("#FFB547"), Hex("#FF6B7A"), Hex("#FFD84A")],
+    };
+    #endregion
 
     private readonly (ParticleShape Shape, string Code, double Size)[] _shapes;
 
@@ -45,12 +97,19 @@ public partial class ParticlesPage : ShowcasePage
             (ParticleShape.Rect, "ParticleShape.Rect", 8),
             (ParticleShape.RoundedRect(3), "ParticleShape.RoundedRect(3)", 10),
             (ParticleShape.Circle, "ParticleShape.Circle", 8),
+            (ParticleShape.Glow(), "ParticleShape.Glow()", 24),
             (ParticleShape.Streak, "ParticleShape.Streak", 3),
             (ParticleShape.Glyph('*'), "ParticleShape.Glyph('*')", 22),
             (ParticleShape.Bitmap(new Bitmap(AssetLoader.Open(new Uri("avares://PrestoGallery/Assets/Icon.png")))), "ParticleShape.Bitmap(icon)", 24),
             (ParticleShape.FromGeometry((Geometry)Application.Current!.FindResource("HeartIcon")!, new Size(16, 16)), "ParticleShape.FromGeometry(heart, new Size(16, 16))", 16),
         ];
         Code.Code = Format(Params());
+        BoardCode.Code = $"{Snippets.ParticlesBoard}\n\n{Snippets.ParticlesBoardSparkles}\n\n{Snippets.ParticlesBoardBurst}";
+        FireCode.Code = $"{Snippets.ParticlesHex}\n\n{Snippets.ParticlesFlame}\n\n{Snippets.ParticlesSmoke}\n\n{Snippets.ParticlesFire}";
+        BlendedCode.Code = $"{Snippets.ParticlesHex}\n\n{Snippets.ParticlesGlows}\n\n{Snippets.ParticlesBlend}\n\n{Snippets.ParticlesBlendLoop}";
+        BlendBox.ItemsSource = Enum.GetValues<Blend>();
+        BlendBox.SelectedItem = Blend.Add;
+        BlendBox.SelectionChanged += (_, _) => Scope.Execute(_ => EmitBlended());
     }
 
     protected override void OnAttached()
@@ -65,6 +124,92 @@ public partial class ParticlesPage : ShowcasePage
                 Dispatcher.UIThread.Post(() => LiveCount.Text = $"{live} live");
             }),
         });
+
+        #region snippet ParticlesBoard
+        Board.CreateTransformable(new() { PanAtRest = true, DoubleTapScale = null });
+        #endregion
+        FireStill.Children.Clear();
+        BlendedStill.Children.Clear();
+        BlendBox.IsVisible = !Presto.Defaults.ReducedMotion;
+        if (Presto.Defaults.ReducedMotion)
+        {
+            DrawStill(FireStill, Flame, FlameAt, 1600);
+            DrawStill(FireStill, Smoke, SmokeAt, 600);
+            DrawStill(BlendedStill, GlowFlame with { Shape = ParticleShape.Glow() }, FlameAt, 1600);
+            DrawStill(BlendedStill, Sparks with { Shape = ParticleShape.Glow() }, SparksAt, 350);
+            return;
+        }
+
+        #region snippet ParticlesFire
+        Fire.Emit(Flame, FlameAt);
+        Fire.Emit(Smoke, SmokeAt);
+        Presto.CreateTimer(new() { Duration = 2800, Loop = true, OnLoop = _ => Fire.Emit(Smoke, SmokeAt) });
+        #endregion
+
+        #region snippet ParticlesBlendLoop
+        EmitBlended();
+        Presto.CreateTimer(new() { Duration = 1400, Loop = true, OnLoop = _ => EmitSparks() });
+        #endregion
+
+        #region snippet ParticlesBoardSparkles
+        Card.Animate(new() { ["X"] = TweenValue.FromTo(-90, 90), Duration = 4000, Ease = Eases.InOutSine, Loop = true, Alternate = true });
+
+        // An emitter stays where it started, so the card gets a new one as it moves.
+        ParticleEffect? sparkles = null;
+        Presto.CreateTimer(new()
+        {
+            FrameRate = 5,
+            OnUpdate = _ =>
+            {
+                sparkles?.Stop();
+                var area = new Rect(Card.Bounds.Size).TransformToAABB(Card.TransformToVisual(BoardParticles)!.Value);
+                sparkles = Recipes.Sparkles(BoardParticles, area, rate: 40);
+            },
+        });
+        #endregion
+    }
+
+    #region snippet ParticlesBlend
+    private ParticleShape BlendedGlow => ParticleShape.Glow() with { Blend = (Blend)BlendBox.SelectedItem! };
+
+    private void EmitBlended()
+    {
+        Blended.Scene = new ParticleScene(); // ends the effects running in the old one
+        Blended.Emit(GlowFlame with { Shape = BlendedGlow }, FlameAt);
+        EmitSparks();
+    }
+
+    private void EmitSparks() => Blended.Emit(Sparks with { Shape = BlendedGlow }, SparksAt);
+    #endregion
+
+    // Emit ignores reduced motion, so the page shows one moment of the effect instead of playing it.
+    private void DrawStill(Canvas still, EmitterParams parameters, Point origin, double time)
+    {
+        var system = new ParticleSystem(parameters, origin.X, origin.Y);
+        system.Start();
+        for (var t = 0; t < time; t += 16) system.Step(16);
+        foreach (var particle in system.Particles)
+        {
+            var color = particle.Color.ToAvalonia();
+            IBrush fill = parameters.Shape is null
+                ? new SolidColorBrush(color, particle.Opacity)
+                : new RadialGradientBrush { Opacity = particle.Opacity, GradientStops = { new(color, 0), new(new Color(0, color.R, color.G, color.B), 1) } };
+            var dot = new Ellipse { Width = particle.Size, Height = particle.Size, Fill = fill };
+            Canvas.SetLeft(dot, particle.X - (particle.Size / 2));
+            Canvas.SetTop(dot, particle.Y - (particle.Size / 2));
+            still.Children.Add(dot);
+        }
+    }
+
+    private void BoardTapped(object? sender, TappedEventArgs e)
+    {
+        #region snippet ParticlesBoardBurst
+        var point = e.GetPosition(BoardParticles);
+        Recipes.Burst(BoardParticles, new Rect(point, new Size()));
+        #endregion
+        if (!Presto.Defaults.ReducedMotion) return;
+        TapMark.Margin = new Thickness(point.X - (TapMark.Width / 2), point.Y - (TapMark.Height / 2), 0, 0);
+        Scope.Execute(_ => TapMark.Animate(new() { ["Opacity"] = TweenValue.FromTo(.8, 0), Duration = 400 }));
     }
 
     private EmitterParams Params()

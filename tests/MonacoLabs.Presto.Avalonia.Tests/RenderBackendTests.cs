@@ -9,6 +9,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Platform;
 using Avalonia.Rendering.SceneGraph;
+using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Rendering;
 using MonacoLabs.Presto.Rendering.Skia;
@@ -49,12 +50,12 @@ public sealed partial class RenderBackendTests : CompositorTestBase
     }
 
     [AvaloniaFact]
-    public void AContextWithoutASkiaLeaseSelectsTheNeutralBackendWhichBlendsOnlyBitmaps()
+    public void AContextWithoutASkiaLeaseSelectsTheNeutralBackendWhichSupportsNoFeature()
     {
         var backend = RenderBackends.For(DistortTests.NoLease.Create([]));
 
         Assert.IsType<NeutralRenderBackend>(backend);
-        Assert.Equal([RenderFeature.BitmapBlending], Enum.GetValues<RenderFeature>().Where(backend.Supports));
+        Assert.All(Enum.GetValues<RenderFeature>(), feature => Assert.False(backend.Supports(feature)));
     }
 
     [AvaloniaFact]
@@ -86,6 +87,8 @@ public sealed partial class RenderBackendTests : CompositorTestBase
         public void PushFilterLayer(Rect bounds, IDisposable filter) => calls.Add("Push");
 
         public void Pop() => calls.Add("Pop");
+
+        public void Fill(ReadOnlySpan<RoundedFill> fills, Blend blend) => throw new NotSupportedException();
 
         public void PushBlend(Blend blend) => throw new NotSupportedException();
 
@@ -215,20 +218,20 @@ public sealed partial class RenderBackendTests : CompositorTestBase
     private static readonly Color Backdrop = Color.FromRgb(200, 100, 50);
     private static readonly Color Drawn = Color.FromRgb(100, 100, 200);
 
-    public static TheoryData<int, Color> Blends => new()
+    public static TheoryData<Blend, Color> Blends => new()
     {
-        { (int)Blend.Normal, Drawn },
-        { (int)Blend.Add, Color.FromRgb(255, 200, 250) },
-        { (int)Blend.Screen, Color.FromRgb(222, 161, 211) },
-        { (int)Blend.Multiply, Color.FromRgb(78, 39, 39) },
+        { Blend.Normal, Drawn },
+        { Blend.Add, Color.FromRgb(255, 200, 250) },
+        { Blend.Screen, Color.FromRgb(222, 161, 211) },
+        { Blend.Multiply, Color.FromRgb(78, 39, 39) },
     };
 
     [AvaloniaTheory]
     [MemberData(nameof(Blends))]
-    public void ABlendCombinesAnyDrawingWithTheBackdropUntilItsPop(int blend, Color expected)
+    public void ABlendCombinesAnyDrawingWithTheBackdropUntilItsPop(Blend blend, Color expected)
     {
         var brush = new ImmutableSolidColorBrush(Drawn);
-        var row = DrawBlended(RenderBackends.For, (Blend)blend, (context, rect) => context.FillRectangle(brush, rect));
+        var row = DrawBlended(RenderBackends.For, blend, (context, rect) => context.FillRectangle(brush, rect));
 
         AssertClose(expected, row[10]);
         AssertClose(Drawn, row[30]);
@@ -236,11 +239,11 @@ public sealed partial class RenderBackendTests : CompositorTestBase
 
     [AvaloniaTheory]
     [MemberData(nameof(Blends))]
-    public void TheNeutralBackendsBlendCombinesABitmapWithTheBackdropUntilItsPop(int blend, Color expected)
+    public void TheNeutralBackendsBlendCombinesABitmapWithTheBackdropUntilItsPop(Blend blend, Color expected)
     {
         var bitmap = new RenderTargetBitmap(new PixelSize(20, 40));
         using (var target = bitmap.CreateDrawingContext()) target.FillRectangle(new ImmutableSolidColorBrush(Drawn), new Rect(0, 0, 20, 40));
-        var row = DrawBlended(context => new NeutralRenderBackend(context), (Blend)blend, (context, rect) => context.DrawBitmap(bitmap, rect));
+        var row = DrawBlended(context => new NeutralRenderBackend(context), blend, (context, rect) => context.DrawBitmap(bitmap, rect));
 
         AssertClose(expected, row[10]);
         AssertClose(Drawn, row[30]);

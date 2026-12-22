@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -129,6 +130,13 @@ internal static class SceneHarness
     /// <summary>The overlay canvases the particle recipes draw into over <paramref name="visual"/>'s window.</summary>
     public static CompositorCanvas[] ParticleOverlays(Visual visual) =>
         OverlayLayer.GetOverlayLayer(visual)!.Children.OfType<CompositorCanvas>().ToArray();
+
+    /// <summary>The systems in <paramref name="canvas"/>'s particle scene; none before the first emission gives it one.</summary>
+    public static List<ParticleSystem> ParticleSystems(CompositorCanvas canvas) =>
+        canvas.Scene is ParticleScene scene ? [.. SystemsOf(scene).Select(entry => entry.System)] : [];
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_systems")]
+    private static extern ref List<(ParticleSystem System, Action? Finished)> SystemsOf(ParticleScene scene);
 
     /// <summary>The overlay hosts Presence draws exit ghosts into over <paramref name="visual"/>'s window.</summary>
     public static IEnumerable<Canvas> Ghosts(Visual visual) => OverlayLayer.GetOverlayLayer(visual)!.Children.OfType<Canvas>();

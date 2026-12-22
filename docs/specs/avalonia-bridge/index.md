@@ -19,7 +19,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | Spec | Id | Owns |
 |---|---|---|
 | [Animation thread and compositor animations](animation-thread.md) | BRIDGE-THREAD | `AnimationThread`, `ThreadedAnimation`, `CompositorAnimation`, `CompositorAnimationParams` |
-| [Compositor scenes](compositor-scenes.md) | BRIDGE-SCENES | `CompositorCanvas`, `CompositorScene`, `SceneText` |
+| [Compositor scenes](compositor-scenes.md) | BRIDGE-SCENES | `CompositorCanvas`, `CompositorScene`, `PushedBlend`, `SceneText` |
 
 ## Layout
 
@@ -96,7 +96,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | [Image effects and pixel transitions](image-effects.md) | BRIDGE-IMAGE | `PrestoImageBase`, `FilteredImage`, `ImageTransition`, `ImageTransitionKind` |
 | [Raster distortion](distort.md) | BRIDGE-DISTORT | `Distort` |
 | [Sprite sheets and image sequences](sprite-frames.md) | BRIDGE-FRAMES | `SpriteSheet`, `ImageSequence` |
-| [Particle drawing and particle effects](particles.md) | BRIDGE-PARTICLES | `ParticleScene`, `ParticleFormation`, `ParticleShape`, `ParticleEffect`, `TimelineExtensions`, `BurstExtension` |
+| [Particle drawing and particle effects](particles.md) | BRIDGE-PARTICLES | `ParticleScene`, `ParticleFormation`, `ParticleShape`, `Blend`, `ParticleEffect`, `CompositorCanvasExtensions`, `TimelineExtensions`, `BurstExtension` |
 | [Press ripple](press-ripple.md) | BRIDGE-RIPPLE | `Ripple` |
 
 ## Controls

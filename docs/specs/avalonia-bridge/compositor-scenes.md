@@ -8,10 +8,12 @@ sources:
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorCanvas.cs
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorScene.cs
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorSceneHandler.cs
+  - MonacoLabs.Presto.Avalonia/Compositor/PushedBlend.cs
   - MonacoLabs.Presto.Avalonia/Compositor/SceneText.cs
 types:
   - CompositorCanvas
   - CompositorScene
+  - PushedBlend
   - SceneText
 tests:
   - CompositorSceneTests
@@ -24,6 +26,7 @@ tests:
 upstream: []
 depends:
   - BRIDGE-INIT
+  - BRIDGE-BACKENDS
   - CORE-ENGINE
   - CORE-SCOPE
   - CORE-CALLBACKS
@@ -98,8 +101,10 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
   - Tests: `CompositorRenderTests.TheBrushCacheReusesInstancesAndQuantizesOpacity`
 - **BRIDGE-SCENES-024** — When the brush cache holds 1 024 brushes, the next new brush shall clear it first.
   - Tests: `CompositorSceneTests.TheBrushCacheNeverGrowsPastItsBoundAndHandsBackTheSameBrushForOneColor`
-- **BRIDGE-SCENES-025** — Once the brush cache is warm, a scene frame that tweens and draws shall allocate no more than 64 bytes per frame (median).
+- **BRIDGE-SCENES-025** — Once the brush cache is warm, a scene frame that tweens and draws, without a blend or a `Normal` `Glow` (BRIDGE-PARTICLES Allocation), shall allocate no more than 64 bytes per frame (median).
   - Tests: `BridgeAllocationTests.CompositorSceneFramesWithinBudget`
+- **BRIDGE-SCENES-035** — `PushBlend(context, blend)` shall draw what follows, until the `PushedBlend` it returns is disposed, as one layer combined by `blend` (BRIDGE-PARTICLES) with what is under it, the controls beneath the canvas included; for `Normal`, and where the render backend does not support blending (BRIDGE-BACKENDS), it shall change nothing.
+  - Tests: `CompositorRenderTests.ALineInsideAPushedBlendBlendsWithTheControlUnderTheCanvasAndOneAfterItDoesNot`, `CompositorRenderTests.WithoutBlendingAPushedBlendDrawsAsNormal`
 
 ### Reaching the UI thread
 
@@ -137,6 +142,8 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 - A canvas without a composition visual on attach (no compositor) does nothing and queues posts.
 - Messages posted to a canvas outside the visual tree before its `Scene` is first set stay queued for that scene: a canvas configured before its scene is assigned, as XAML and object initializers do in either order, loses nothing.
 - After a rejected swap the `Scene` property names the rejected scene while the canvas keeps running the previous one: setting `Scene` back to the previous scene changes nothing, any other value swaps as usual, and detaching releases the previous scene. If the canvas later attaches again it attaches what `Scene` names.
+- The effects of a `ParticleScene` complete when its canvas detaches or is given another scene (BRIDGE-PARTICLES-076).
+- Drawings that overlap inside one `PushBlend` cover each other as usual, and only their layer blends; for two beams to add up where they cross, give each its own push. The layer is as large as the clip, so a scene with many pushes should clip each.
 - After detach, `Scene.Engine` and `Scope` still name the reverted engine and scope until the next attach.
 - A plain object a scene animates by name is reached by reflection; in a trimmed or NativeAOT app its type is passed to `Presto.RegisterTarget<T>()` (CORE-TARGETS).
 
@@ -153,7 +160,7 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 
 ## Allocation
 
-- A frame is the core tick plus `OnRender`; with brushes from `Brush` and text from `SceneText` it allocates nothing beyond the budget of BRIDGE-SCENES-025. `Post` allocates per message; `Invoke` allocates a wrapper delegate.
+- A frame is the core tick plus `OnRender`; with brushes from `Brush` and text from `SceneText` it allocates nothing beyond the budget of BRIDGE-SCENES-025. `Post` allocates per message; `Invoke` allocates a wrapper delegate. A `PushBlend` other than `Normal` allocates its backend, paint and leases, but no wrapper: `PushedBlend` is a struct.
 
 ## Provenance
 
@@ -165,6 +172,7 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 - **An idle scene stops requesting frames.** The handler renews its render-loop registration only while the engine has children, and invalidates once after a frame in which the engine ticked. Reason: an idle scene costs nothing and lets the render loop sleep, as the UI-thread frame source does.
 - **The scene tick is wrapped in a try/catch that logs.** Reason: Avalonia does not catch exceptions from the animation-frame callback, so one would take the render thread down; message and render exceptions Avalonia already catches.
 - **Scenes draw with `ImmediateDrawingContext`; path drawing is the app's own business.** Scenes cache immutable brushes and pens, and a scene that needs paths leases Skia itself through the lease feature. Reason: `ImmediateDrawingContext` has no geometry drawing, and the bridge keeps Skia behind its internal render seam (BRIDGE-BACKENDS), so a scene's API names no Skia type.
+- **`PushBlend` blends a layer.** Reason: a layer takes anything Avalonia can draw, and a scene pushes a blend around a few beams or flashes. Particles, which have to add up among themselves by the thousand, take another path (BRIDGE-BACKENDS Decisions).
 - **After attach a scene belongs to the render thread.** The UI thread reaches it only through `Post` and `Invoke`, the scene reaches back with `PostToUI`, callbacks must not touch controls, and `Then()` on a scene timer completes on the thread pool; a scene built on the UI thread (in XAML) is handed over untouched at attach. Reason: the render thread has no synchronization context, and handing over at attach is safe because the composition batch queue publishes the object.
 - **The scene engine's defaults are snapshotted on the UI thread at attach.** `Presto.Engine.OwnDefaults with { }` is taken in the canvas and sent with the attach message. Reason: it satisfies "taken when the scene attaches" literally, never reads `Presto.Engine.Defaults` from the render thread, and cannot capture an active `Scope`'s temporary defaults. Rejected: locking around `Presto.Defaults`, which breaks the lock-free design.
 - **Browser's blocked-UI-thread limitation is documented, not worked around.** See BRIDGE-THREAD.

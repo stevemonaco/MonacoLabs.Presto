@@ -49,10 +49,17 @@ public sealed class ParticleSystemTests
         Assert.Equal(5, system.Live);
     }
 
-    [Fact]
-    public void SameSeedAndStepsGiveIdenticalStates()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SameSeedAndStepsGiveIdenticalStates(bool ramp)
     {
-        var parameters = new EmitterParams { Burst = 30, Rate = 200, Gravity = .001, Drag = 2, Spin = (-1, 1), Flutter = 3, Seed = 7 };
+        var parameters = new EmitterParams
+        {
+            Burst = 30, Rate = 200, Gravity = .001, Drag = 2, Spin = (-1, 1), Flutter = 3, Seed = 7,
+            Colors = [new(255, 255, 255), new(255, 200, 200)],
+            ColorOverLife = ramp ? new((0, new(255, 200, 0)), (1, new(90, 0, 0))) : null,
+        };
         var a = Run(parameters);
         var b = Run(parameters);
         var c = Run(parameters with { Seed = 8 });
@@ -161,6 +168,33 @@ public sealed class ParticleSystemTests
 
         Assert.Equal(new(100, 100, 100, .5), system.Particles[0].Color);
         Assert.Equal(new(200, 0, 100), system.Particles[0].BaseColor);
+    }
+
+    [Fact]
+    public void ColorOverLifeIsTheRampMultipliedByTheBaseColor()
+    {
+        var ramp = new ParticleGradient((0, new(200, 100, 50)), (1, new(100, 0, 50, 0)));
+
+        Assert.Equal(new(150, 50, 50, .5), Halfway(new(255, 255, 255)));
+        Assert.Equal(new(150, 25, 0, .25), Halfway(new(255, 127.5, 0, .5)));
+
+        PrestoColor Halfway(PrestoColor palette)
+        {
+            var system = new ParticleSystem(Straight with { Lifetime = (1000, 1000), Colors = [palette], ColorOverLife = ramp });
+            system.Start();
+            system.Step(500);
+            Assert.Equal(palette, system.Particles[0].BaseColor);
+            return system.Particles[0].Color;
+        }
+    }
+
+    [Fact]
+    public void ColorOverLifeWithColorMixOrEndColorThrows()
+    {
+        var ramped = Straight with { ColorOverLife = new((0, new(255, 0, 0))) };
+
+        Assert.Throws<ArgumentException>("parameters", () => new ParticleSystem(ramped with { ColorMix = new(0, 1) }));
+        Assert.Throws<ArgumentException>("parameters", () => new ParticleSystem(ramped with { EndColor = new(0, 0, 0) }));
     }
 
     [Fact]

@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Rendering.Skia;
 using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto.Tests;
@@ -89,22 +90,13 @@ public sealed class ParticleSceneTests : CompositorTestBase
     [InlineData("Glyph")]
     [InlineData("Bitmap")]
     [InlineData("FromGeometry")]
+    [InlineData("Glow")]
     public void EveryShapeDraws(string name)
     {
-        var shape = name switch
-        {
-            "Rect" => ParticleShape.Rect,
-            "RoundedRect" => ParticleShape.RoundedRect(4),
-            "Circle" => ParticleShape.Circle,
-            "Streak" => ParticleShape.Streak,
-            "Glyph" => ParticleShape.Glyph('W'),
-            "Bitmap" => ParticleShape.Bitmap(WhiteSquare()),
-            _ => ParticleShape.FromGeometry(Geometry.Parse("M 0,0 L 10,0 L 5,10 Z"), new Size(10, 10)),
-        };
         var scene = new ParticleScene();
         var canvas = ShowParticles(scene);
 
-        canvas.Invoke<ParticleScene>(s => s.Add(Still with { Burst = 1, Size = new(16, 16), Spin = (0.1, 0.1), Shape = shape }, Origin));
+        canvas.Invoke<ParticleScene>(s => s.Add(Still with { Burst = 1, Size = new(16, 16), Spin = (0.1, 0.1), Shape = Shape(name) }, Origin));
 
         Assert.True(Pump(() => CountPixels(canvas, new Rect(8, 8, 48, 48), Colors.Black) > 0), $"{name} drew nothing");
     }
@@ -191,6 +183,37 @@ public sealed class ParticleSceneTests : CompositorTestBase
 
         Assert.True(Pump(() => Row(canvas, 32)[32] != Colors.Black), "the particle never drew");
         Assert.Equal(Color.FromRgb(shown, shown, shown), Row(canvas, 32)[32]);
+    }
+
+    [AvaloniaFact]
+    public void ARampedColorIsQuantizedToFourBitsPerChannel()
+    {
+        var gray = new PrestoColor(100, 100, 100);
+        var canvas = ShowParticles(new ParticleScene());
+
+        canvas.Invoke<ParticleScene>(s => s.Add(Still with { Burst = 1, Size = new(16, 16), Shape = ParticleShape.Rect, ColorOverLife = new((0, gray)) }, Origin));
+
+        Assert.True(Pump(() => Row(canvas, 32)[32] != Colors.Black), "the particle never drew");
+        Assert.Equal(Color.FromRgb(102, 102, 102), Row(canvas, 32)[32]);
+    }
+
+    [AvaloniaFact]
+    public void ARampOverManyFramesReusesItsBrushes()
+    {
+        var scene = new ParticleScene();
+        var canvas = ShowParticles(scene);
+        ParticleSystem? system = null;
+
+        canvas.Invoke<ParticleScene>(s => system = s.Add(Still with { Burst = 1, Lifetime = (4000, 4000), ColorOverLife = new((0, new(255, 255, 255)), (1, new(0, 0, 0))) }, Origin));
+        var colors = new HashSet<PrestoColor>();
+        Assert.True(Pump(() =>
+        {
+            if (system is { Live: > 0 }) colors.Add(system.Particles[0].Color);
+            return system is { IsFinished: true };
+        }, 600), "the particle never finished");
+
+        Assert.True(colors.Count > 100, $"{colors.Count} colors");
+        Assert.InRange(scene.CachedBrushCount, 8, 16);
     }
 
     [AvaloniaTheory]
@@ -281,6 +304,220 @@ public sealed class ParticleSceneTests : CompositorTestBase
         }
     }
 
+    private static readonly Color Backdrop = Color.FromRgb(200, 100, 50);
+
+    [AvaloniaTheory]
+    [InlineData(Blend.Normal, 100, 100, 200)]
+    [InlineData(Blend.Add, 255, 255, 255)]
+    [InlineData(Blend.Screen, 235, 198, 245)]
+    [InlineData(Blend.Multiply, 31, 15, 31)]
+    public void OverlappingParticlesBlendWithEachOtherAndTheControlUnderTheCanvas(Blend blend, byte red, byte green, byte blue)
+    {
+        var canvas = ShowParticles(new ParticleScene(), Backdrop);
+
+        canvas.Invoke<ParticleScene>(s => s.Add(Square(2, new(100, 100, 200), blend), Origin));
+
+        Assert.True(Pump(() => Row(canvas, 32)[32] != Backdrop), "the particles never drew");
+        AssertNear(Color.FromRgb(red, green, blue), Row(canvas, 32)[32]);
+        Assert.Equal(Backdrop, Row(canvas, 32)[4]);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Rect")]
+    [InlineData("RoundedRect")]
+    [InlineData("Circle")]
+    [InlineData("Streak")]
+    [InlineData("Glyph")]
+    [InlineData("Bitmap")]
+    [InlineData("FromGeometry")]
+    public void EveryShapeAddsEachParticleToTheOnesUnderIt(string name)
+    {
+        var canvas = ShowParticles(new ParticleScene(), Color.FromRgb(20, 40, 60));
+
+        canvas.Invoke<ParticleScene>(s => s.Add(Still with { Burst = 2, Spread = 0, Size = new(24, 24), Opacity = new(0.2, 0.2), Colors = [new(255, 255, 255)], Shape = Shape(name) with { Blend = Blend.Add } }, Origin));
+
+        // Two white particles at 0.2 add 51 each.
+        Assert.True(Pump(() => Extent(canvas, pixel => Math.Abs(pixel.R - 122) <= 2 && Math.Abs(pixel.G - 142) <= 2 && Math.Abs(pixel.B - 162) <= 2) is not null), $"{name} never added up");
+        Assert.Null(Extent(canvas, pixel => pixel.R > 124));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ABlendedShapeKeepsItsRotationFlutterAndSize(bool flutter)
+    {
+        var parameters = Still with { Burst = 1, Size = new(24, 24), Seed = 3 };
+        parameters = flutter ? parameters with { Flutter = 1e-9 } : parameters with { Spin = (1e-9, 1e-9) };
+
+        Assert.Equal(Box(Blend.Normal), Box(Blend.Add));
+
+        Rect Box(Blend blend)
+        {
+            var canvas = ShowParticles(new ParticleScene());
+            canvas.Invoke<ParticleScene>(s => s.Add(parameters with { Shape = ParticleShape.Rect with { Blend = blend } }, Origin));
+            Assert.True(Pump(() => CountPixels(canvas, new Rect(canvas.Bounds.Size), Colors.Black) > 0), "the particle never drew");
+            return Drawn(canvas);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, 100, 100)]
+    [InlineData(true, 100, 0)]
+    public void SystemsDrawInTheOrderAddedEachWithItsOwnBlend(bool addFirst, byte red, byte green)
+    {
+        var canvas = ShowParticles(new ParticleScene());
+        EmitterParams[] systems = [Square(1, new(100, 0, 0), Blend.Normal), Square(1, new(0, 100, 0), Blend.Add)];
+        if (addFirst) Array.Reverse(systems);
+
+        canvas.Invoke<ParticleScene>(s =>
+        {
+            foreach (var system in systems) s.Add(system, Origin);
+        });
+
+        Assert.True(Pump(() => Row(canvas, 32)[32] != Colors.Black), "the particles never drew");
+        AssertNear(Color.FromRgb(red, green, 0), Row(canvas, 32)[32]);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Circle")]
+    [InlineData("Glyph")]
+    [InlineData("Bitmap")]
+    [InlineData("Glow")]
+    public void WithoutBlendingABlendedSystemDrawsAsNormal(string name)
+    {
+        var shape = Shape(name);
+
+        var (normal, _) = Calls(shape);
+        var (blended, supported) = Calls(shape with { Blend = Blend.Add });
+
+        Assert.Contains(normal, call => call.StartsWith("Draw", StringComparison.Ordinal));
+        Assert.Equal(normal, blended);
+        Assert.False(supported);
+
+        static (List<string> Calls, bool Supported) Calls(ParticleShape shape)
+        {
+            var scene = new ParticleScene();
+            var canvas = ShowParticles(scene);
+            canvas.Invoke<ParticleScene>(s => s.Add(Still with { Burst = 2, Shape = shape }, Origin));
+            Assert.True(Pump(() => scene.Live == 2), "the system never emitted");
+            Assert.True(scene.SupportsBlending);
+            List<string> calls = [];
+            bool? supported = null;
+            canvas.Invoke<ParticleScene>(s =>
+            {
+                s.Render(DistortTests.NoLease.Create(calls));
+                supported = s.SupportsBlending;
+            });
+            Assert.True(Pump(() => supported is not null), "the scene never rendered");
+            return ([.. calls.Where(call => call != "GetFeature")], supported!.Value);
+        }
+    }
+
+    [AvaloniaFact]
+    public void ShapesThatDifferOnlyInBlendAreNotEqual()
+    {
+        var add = ParticleShape.Circle with { Blend = Blend.Add };
+
+        Assert.NotEqual(ParticleShape.Circle, add);
+        Assert.Equal(ParticleShape.Circle with { Blend = Blend.Add }, add);
+        Assert.Equal(Blend.Normal, ParticleShape.Circle.Blend);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Blend.Normal, 1, 1, 149, 73)]
+    [InlineData(Blend.Add, 1, 1, 149, 73)]
+    [InlineData(Blend.Add, 2, 1, 255, 147)]
+    [InlineData(Blend.Normal, 1, 0.25, 153, 153)]
+    [InlineData(Blend.Add, 1, 0.25, 153, 153)]
+    public void AGlowFallsFromItsOpacityInTheCenterToNothingAtItsEdge(Blend blend, int count, double falloff, byte center, byte halfway)
+    {
+        var row = GlowRow(blend, count, falloff);
+
+        // The pixels' own centers are 0.5 and 12.5 of the 24 from the glow's, whose opacity is 153.
+        AssertNear(Color.FromRgb(center, 0, 0), row[32]);
+        AssertNear(Color.FromRgb(halfway, 0, 0), row[44]);
+        Assert.True(row[55].R < row[52].R && row[52].R < row[50].R, $"{row[50]}, {row[52]}, {row[55]}");
+        Assert.InRange(row[55].R, 0, (byte)(count * 14));
+        Assert.Equal(Colors.Black, row[57]);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Blend.Normal)]
+    [InlineData(Blend.Add)]
+    public void AGlowWithoutFalloffIsAFlatDisc(Blend blend)
+    {
+        var row = GlowRow(blend, 1, 0);
+
+        Assert.All(row[9..55], pixel => AssertNear(Color.FromRgb(153, 0, 0), pixel));
+        Assert.Equal(Colors.Black, row[57]);
+    }
+
+    private static Color[] GlowRow(Blend blend, int count, double falloff)
+    {
+        var canvas = ShowParticles(new ParticleScene());
+        canvas.Invoke<ParticleScene>(s => s.Add(
+            Still with { Burst = count, Size = new(48, 48), Opacity = new(0.6, 0.6), Colors = [new(255, 0, 0)], Shape = ParticleShape.Glow(falloff) with { Blend = blend } }, Origin));
+        Assert.True(Pump(() => Row(canvas, 32)[32] != Colors.Black), "the glow never drew");
+        return Row(canvas, 32);
+    }
+
+    [Theory]
+    [InlineData(-0.01)]
+    [InlineData(1.01)]
+    [InlineData(double.NaN)]
+    public void AGlowsFalloffOutsideZeroToOneIsRejected(double falloff) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => ParticleShape.Glow(falloff));
+
+    [Fact]
+    public void GlowsAreEqualWhenTheirFalloffIs()
+    {
+        Assert.Equal(ParticleShape.Glow(1), ParticleShape.Glow());
+        Assert.Equal(ParticleShape.Glow(0.5).GetHashCode(), ParticleShape.Glow(0.5).GetHashCode());
+        Assert.NotEqual(ParticleShape.Glow(0.5), ParticleShape.Glow());
+        Assert.NotEqual(ParticleShape.Circle, ParticleShape.Glow());
+    }
+
+    [AvaloniaFact]
+    public void GlowsOfManyColorsStayWithinTheCacheBound()
+    {
+        var scene = new ParticleScene();
+        var canvas = ShowParticles(scene);
+        var colors = Enumerable.Range(0, 1500).Select(i => new PrestoColor(255, (byte)(i / 256), (byte)i)).ToArray();
+
+        canvas.Invoke<ParticleScene>(s => s.Add(
+            Still with { Burst = 4000, MaxParticles = 4000, Colors = colors, Shape = ParticleShape.Glow() }, Origin));
+
+        Assert.True(Pump(() => CountPixels(canvas, new Rect(canvas.Bounds.Size), Colors.Black) > 0), "the glows never drew");
+        Assert.InRange(scene.CachedBrushCount, 1, CompositorScene.BrushCacheLimit);
+    }
+
+    [Fact]
+    public void AFullGlowCacheDisposesItsShaders()
+    {
+        var first = SkiaRenderBackend.Glow(Colors.Red, 1);
+        Assert.Same(first, SkiaRenderBackend.Glow(Colors.Red, 1));
+
+        for (var i = 0; i < CompositorScene.BrushCacheLimit; i++) SkiaRenderBackend.Glow(Color.FromUInt32((uint)i), 1);
+
+        Assert.Equal(0, first.Handle);
+        Assert.InRange(SkiaRenderBackend.CachedGlowCount, 1, CompositorScene.BrushCacheLimit);
+    }
+
+    private static EmitterParams Square(int count, PrestoColor color, Blend blend) =>
+        Still with { Burst = count, Size = new(16, 16), Colors = [color], Shape = ParticleShape.Rect with { Blend = blend } };
+
+    private static ParticleShape Shape(string name) => name switch
+    {
+        "Rect" => ParticleShape.Rect,
+        "RoundedRect" => ParticleShape.RoundedRect(4),
+        "Circle" => ParticleShape.Circle,
+        "Streak" => ParticleShape.Streak,
+        "Glyph" => ParticleShape.Glyph('W'),
+        "Bitmap" => ParticleShape.Bitmap(WhiteSquare()),
+        "Glow" => ParticleShape.Glow(),
+        _ => ParticleShape.FromGeometry(Geometry.Parse("M 0,0 L 10,0 L 5,10 Z"), new Size(10, 10)),
+    };
+
     private static Rect Drawn(Visual visual)
     {
         double left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
@@ -296,10 +533,10 @@ public sealed class ParticleSceneTests : CompositorTestBase
         return new Rect(left, top, right - left, bottom - top);
     }
 
-    private static CompositorCanvas ShowParticles(ParticleScene scene)
+    private static CompositorCanvas ShowParticles(ParticleScene scene, Color? background = null)
     {
         var canvas = new CompositorCanvas { Scene = scene, Width = 64, Height = 64 };
-        new Window { Content = canvas, Background = Brushes.Black, Width = 64, Height = 64 }.Show();
+        new Window { Content = canvas, Background = new SolidColorBrush(background ?? Colors.Black), Width = 64, Height = 64 }.Show();
         Tick();
         return canvas;
     }

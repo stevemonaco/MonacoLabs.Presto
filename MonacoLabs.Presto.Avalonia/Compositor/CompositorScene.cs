@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Threading;
+using MonacoLabs.Presto.Rendering;
 
 namespace MonacoLabs.Presto.Compositor;
 
@@ -22,7 +23,7 @@ public abstract class CompositorScene
 {
     internal const int BrushCacheLimit = 1024;
 
-    private readonly Dictionary<(uint Color, byte Alpha), ImmutableSolidColorBrush> _brushes = [];
+    private readonly Dictionary<(uint Color, byte Alpha, double Falloff), IImmutableBrush> _brushes = [];
 
     private CompositorSceneHandler? _handler;
 
@@ -78,13 +79,30 @@ public abstract class CompositorScene
     /// Meant for a small palette. The cache is cleared once it holds 1 024 brushes, so a scene
     /// that tweens colors through more distinct values than that allocates again instead of growing without bound.
     /// </remarks>
-    protected IImmutableBrush Brush(Color color, double opacity = 1)
+    protected IImmutableBrush Brush(Color color, double opacity = 1) => Brush(color, opacity, 0);
+
+    /// <summary>As <see cref="Brush(Color, double)"/>; a <paramref name="falloff"/> above 0 fades the brush out over that outer part of the circle it fills.</summary>
+    private protected IImmutableBrush Brush(Color color, double opacity, double falloff)
     {
-        var key = (color.ToUInt32(), Alpha: Quantize(opacity));
+        var key = (color.ToUInt32(), Alpha: Quantize(opacity), falloff);
         if (_brushes.TryGetValue(key, out var brush)) return brush;
         if (_brushes.Count >= BrushCacheLimit) _brushes.Clear();
-        return _brushes[key] = new ImmutableSolidColorBrush(color, key.Alpha / 255d);
+        return _brushes[key] = falloff > 0
+            ? new ImmutableRadialGradientBrush(
+                [new(1 - falloff, color), new(1, new Color(0, color.R, color.G, color.B))], key.Alpha / 255d,
+                radiusX: RelativeScalar.Middle, radiusY: RelativeScalar.Middle)
+            : new ImmutableSolidColorBrush(color, key.Alpha / 255d);
     }
+
+    /// <summary>
+    /// Draws what follows, until the result is disposed, as one layer combined with what is under it by <paramref name="blend"/>;
+    /// as <see cref="Blend.Normal"/> on a renderer that cannot blend.
+    /// </summary>
+    /// <remarks>Drawings inside one push cover each other as usual; for each to blend with the ones before it, give each its own push.</remarks>
+    protected PushedBlend PushBlend(ImmediateDrawingContext context, Blend blend) =>
+        blend != Blend.Normal && RenderBackends.For(context) is var backend && backend.Supports(RenderFeature.Blending)
+            ? new PushedBlend(backend, blend)
+            : default;
 
     internal int CachedBrushCount => _brushes.Count;
 

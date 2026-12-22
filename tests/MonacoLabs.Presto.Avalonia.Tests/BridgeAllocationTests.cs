@@ -923,7 +923,17 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void AParticleSceneOf500DrawsWithoutAllocating(bool diagnostics)
+    public void AParticleSceneOf500DrawsWithoutAllocating(bool diagnostics) =>
+        AssertDraws500Within(64, ParticleShape.Circle, diagnostics);
+
+    [AvaloniaFact]
+    public void AnAdditiveGlowSceneOf500DrawsWithinItsBudget()
+    {
+        // measured 112: 88 are Avalonia's lease feature and lease, 24 the frame's backend, whatever the number of particles.
+        AssertDraws500Within(128, ParticleShape.Glow() with { Blend = Blend.Add });
+    }
+
+    private static void AssertDraws500Within(int budget, ParticleShape shape, bool diagnostics = false)
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;
         const int blocks = 11;
@@ -936,10 +946,11 @@ public sealed class BridgeAllocationTests : CompositorTestBase
             Flutter = 2,
             Area = (64, 64),
             Colors = [new(255, 80, 80), new(80, 255, 80), new(80, 80, 255)],
+            Shape = shape,
             Seed = 3,
         };
         var (_, canvas) = ShowScene(new ParticleScene());
-        canvas.Invoke<ParticleScene>(scene => scene.Add(burst with { Burst = 0 }, default).Paused = true);
+        canvas.Invoke<ParticleScene>(scene => scene.Add(new EmitterParams(), default).Paused = true);
         ParticleSystem? system = null;
 
         var differences = new double[blocks + 1];
@@ -954,7 +965,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         Array.Sort(measured);
         var bytes = measured[blocks / 2];
 
-        Assert.True(bytes <= 64, $"{bytes:0.##} bytes per frame, median of {string.Join(", ", measured.Select(d => d.ToString("0")))}");
+        Assert.True(bytes <= budget, $"{bytes:0.##} bytes per frame, median of {string.Join(", ", measured.Select(d => d.ToString("0")))}");
     }
 
     /// <remarks>Priced as the scene above: a frame stepping and drawing a formation of 500 pushed by a repel point, minus a frame with none.</remarks>

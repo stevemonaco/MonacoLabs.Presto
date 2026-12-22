@@ -9,13 +9,19 @@ sources:
   - MonacoLabs.Presto/EmitterParams.cs
   - MonacoLabs.Presto/ParticleState.cs
   - MonacoLabs.Presto/ParticleCurve.cs
+  - MonacoLabs.Presto/ParticleGradient.cs
+  - MonacoLabs.Presto/ParticleStop.cs
+  - MonacoLabs.Presto/ParticleTrack.cs
 types:
   - ParticleSystem
   - EmitterParams
   - ParticleState
   - ParticleCurve
+  - ParticleGradient
+  - ParticleStop
 tests:
   - ParticleSystemTests
+  - ParticleCurveTests
   - AllocationTests
 upstream: []
 depends:
@@ -28,7 +34,7 @@ depends:
 
 ## Purpose
 
-`ParticleSystem` is a pooled particle emitter whose particles are integrated by `Step(dt)` rather than tweened, so particles can be spawned and retired every frame without allocating. `EmitterParams` describes how particles spawn, move and change over their lives; over-life values are `ParticleCurve`s shaped by Presto eases; each live particle is a `ParticleState` a renderer reads. The core only simulates; drawing, scene-wide caps and the confetti/sparkle/burst recipes are the bridge's (see BRIDGE-PARTICLES).
+`ParticleSystem` is a pooled particle emitter whose particles are integrated by `Step(dt)` rather than tweened, so particles can be spawned and retired every frame without allocating. `EmitterParams` describes how particles spawn, move and change over their lives; over-life values are `ParticleCurve`s, and colors `ParticleGradient`s, through stops shaped by Presto eases; each live particle is a `ParticleState` a renderer reads. The core only simulates; drawing, scene-wide caps and the confetti/sparkle/burst recipes are the bridge's (see BRIDGE-PARTICLES).
 
 ## Requirements
 
@@ -94,10 +100,20 @@ depends:
 
 - **CORE-PARTICLES-024** — On every step, each live particle's `Size` and `Opacity` shall be the `Size` and `Opacity` curves at its normalized age.
   - Tests: `ParticleSystemTests.CurvesSampleFromEasedMidpointAndTo`
-- **CORE-PARTICLES-025** — `ParticleCurve.At(age)` shall return `From + (To − From) × ease(age)`, with the ease resolved once when set and linear when unset; a spring's settling duration is ignored.
-  - Tests: `ParticleSystemTests.CurvesSampleFromEasedMidpointAndTo`
-- **CORE-PARTICLES-026** — When both `ColorMix` and `EndColor` are set, a particle's `Color` shall be its `BaseColor` mixed channel by channel, alpha included, toward `EndColor` by `ColorMix` at its age; otherwise `Color` shall be `BaseColor`.
+- **CORE-PARTICLES-025** — `ParticleCurve.At(age)` shall return the first stop's value before it, the last stop's after it, and between two stops, the first and last stops' own ages included, `a + (b − a) × ease_b((age − age_a) / (age_b − age_a))`, where `ease_b` is the ease of the later stop, resolved once when set and linear when unset; a spring's settling duration is ignored. A curve built from `from`, `to` and an ease has those two stops, at ages 0 and 1.
+  - Tests: `ParticleCurveTests.ATwoStopCurveMatchesTheEasedLerpBitForBit`, `ParticleCurveTests.ACurveHoldsItsEndValuesOutsideItsStops`, `ParticleCurveTests.EachStopEasesFromTheOneBefore`, `ParticleSystemTests.CurvesSampleFromEasedMidpointAndTo`
+- **CORE-PARTICLES-026** — Without `ColorOverLife`, when both `ColorMix` and `EndColor` are set, a particle's `Color` shall be its `BaseColor` mixed channel by channel, alpha included, toward `EndColor` by `ColorMix` at its age; otherwise `Color` shall be `BaseColor`.
   - Tests: `ParticleSystemTests.ColorMixesTowardEndColor`
+- **CORE-PARTICLES-048** — Stops of equal age shall make a step, whose value at that exact age is the later stop's.
+  - Tests: `ParticleCurveTests.EqualAgesStepToTheLaterStopAtTheirAge`, `ParticleCurveTests.ARampMixesStraightThroughItsStops`
+- **CORE-PARTICLES-049** — `ParticleCurve.From` and `To` shall read the first and last stops' values and `Ease` the last stop's ease; setting `Ease` in a `with` expression shall replace that ease in the copy only.
+  - Tests: `ParticleCurveTests.FromToAndEaseReadTheEndStopsAndEaseReplacesTheLastOneInACopy`
+- **CORE-PARTICLES-050** — Two curves, or two `ParticleGradient`s, shall be equal when their stops' ages, values and eases are.
+  - Tests: `ParticleCurveTests.CurvesAndRampsCompareByTheirStops`
+- **CORE-PARTICLES-051** — `ParticleGradient.At(age)` shall interpolate between its stops as CORE-PARTICLES-025 and -048 say, on each channel, straight alpha included.
+  - Tests: `ParticleCurveTests.ARampMixesStraightThroughItsStops`
+- **CORE-PARTICLES-052** — With `ColorOverLife`, a particle's `Color` shall be the ramp's color at its age multiplied channel by channel, alpha included, by its `BaseColor` scaled to 0..1.
+  - Tests: `ParticleSystemTests.ColorOverLifeIsTheRampMultipliedByTheBaseColor`
 
 ### Determinism
 
@@ -108,7 +124,7 @@ depends:
 
 ### Allocation
 
-- **CORE-PARTICLES-029** — `Step`, spawning and retiring shall allocate nothing, with or without diagnostics.
+- **CORE-PARTICLES-029** — `Step`, spawning and retiring shall allocate nothing, with or without diagnostics, also with curves through stops and `ColorOverLife`.
   - Tests: `AllocationTests.ParticleSystemStepsWithoutAllocating`
 
 ### Defaults
@@ -152,6 +168,10 @@ depends:
   - Tests: `ParticleSystemTests.ConstructorRejectsNegativeMaxParticlesAndNonPositiveOrInvertedLifetime`
 - **CORE-PARTICLES-047** — `Step` shall throw `ArgumentOutOfRangeException` for a negative `dt`; a `dt` of 0 is valid.
   - Tests: `ParticleSystemTests.StepRejectsNegativeDtAndAcceptsZero`
+- **CORE-PARTICLES-053** — `ParticleCurve.Through` and the `ParticleGradient` constructor shall throw `ArgumentException` for no stops, an age outside 0..1 or NaN, or ages that decrease.
+  - Tests: `ParticleCurveTests.StopsNeedAgesFrom0To1InOrder`
+- **CORE-PARTICLES-054** — The `ParticleSystem` constructor shall throw `ArgumentException` when `ColorOverLife` is set together with `ColorMix` or `EndColor`.
+  - Tests: `ParticleSystemTests.ColorOverLifeWithColorMixOrEndColorThrows`
 
 ## Invariants
 
@@ -166,6 +186,8 @@ depends:
 - `MaxParticles` 0 never spawns.
 - A `dt` of 0 resamples without moving.
 - Changing `X`/`Y` moves only later spawns.
+- The first stop's ease has nothing to ease from and is not used.
+- An ease that is not 0 at its start or 1 at its end shows as a jump at the stop.
 
 ## Threading and lifetime
 
@@ -178,7 +200,7 @@ depends:
 
 ## Allocation
 
-- Allocation-free stepping (CORE-PARTICLES-029). The constructor allocates the pool and the seeded random generator; `ParticleCurve` resolves its ease when set.
+- Allocation-free stepping (CORE-PARTICLES-029). The constructor allocates the pool and the seeded random generator; `ParticleCurve` and `ParticleGradient` copy their stops and resolve the eases when built, and sampling them allocates nothing.
 
 ## Provenance
 
@@ -186,7 +208,15 @@ depends:
 
 ## Decisions
 
-- **Emitted particles are simulated, not tweened.** Particles are integrated directly: velocity and gravity step with position taking half a step of gravity, so gravity is exact at any step size; drag is exponential (`v *= e^(−drag·dt)`), spin is a constant rate drawn per particle, and size, opacity and color over life are `from → to` curves shaped by an ease at normalized age. Reason: tweens suit a fixed population but allocate an animation and tweens per spawn, while an emitter spawns and retires particles every frame; exponential drag is frame-rate independent; plain semi-implicit Euler drifts from the parabola by 0.5·g·t·dt (it was the first design, replaced for that reason, and a spin-rate over-life curve was dropped as built). Rejected: tweening each particle.
+- **Emitted particles are simulated, not tweened.** Particles are integrated directly: velocity and gravity step with position taking half a step of gravity, so gravity is exact at any step size; drag is exponential (`v *= e^(−drag·dt)`), spin is a constant rate drawn per particle, and size, opacity and color over life are curves through stops shaped by eases at normalized age. Reason: tweens suit a fixed population but allocate an animation and tweens per spawn, while an emitter spawns and retires particles every frame; exponential drag is frame-rate independent; plain semi-implicit Euler drifts from the parabola by 0.5·g·t·dt (it was the first design, replaced for that reason, and a spin-rate over-life curve was dropped as built). Rejected: tweening each particle.
+- **Stops are age/value pairs with an ease into each, not keyframes with durations.** Reason: particle lifetimes are drawn per particle, so a curve has to be in normalized age; easing into a stop matches CSS gradient hints and the keyframe model the rest of Presto uses. Rejected: a spline through the stops, which overshoots below zero for opacity and size.
+- **Curves and ramps share one generic stop type.** `ParticleStop<T>` converts from a tuple for both. Reason: the two differ only in the value, so one type keeps validation, steps and equality the same.
+- **The ramp multiplies the base color instead of replacing it.** Reason: a white palette gives the plain ramp, and a palette keeps per-particle variety with one system; multiplying is what a tinted sprite does. Rejected: a ramp that ignores `Colors` (it loses variety); a random age offset per particle (it changes the timing of every stage).
+- **`ColorOverLife` with `ColorMix` or `EndColor` throws.** Reason: two color models on one emitter have no clear meaning, and throwing at construction catches the mistake. Rejected: one silently winning.
+- **Ramps mix in straight (not premultiplied) RGBA.** Reason: `ColorMix` already mixes that way (CORE-PARTICLES-026), and a ramp ending in transparent black then fades the color as well as the alpha; one that should keep its hue ends in the same color at alpha 0. Rejected: premultiplied mixing, which makes the two color models disagree.
+- **Sampling finds the segment by a linear scan.** Reason: curves have a handful of stops, so a scan beats a binary search and allocates nothing.
+- **`ParticleCurve.From` and `To` are get-only.** Reason: setting them on a curve with more stops has no clear meaning. Rejected: `init` accessors that replace the first and last stops.
+- **Curves and ramps compare by their stops' values.** Reason: `ParticleCurve` is a record, and two curves built alike are expected to be equal.
 - **Simulation in the core, drawing in the bridge.** `ParticleSystem` and `EmitterParams` are UI-framework-free core types (colors are `PrestoColor`) in the root `MonacoLabs.Presto` namespace, as `Spring` and `VelocityTracker` are. Reason: unit-testable with plain `Step(dt)` calls and usable by a custom renderer, and one `using` still suffices.
 - **Particle storage is pooled and allocation-free.** A system owns one preallocated struct array sized to its cap; a spawn takes a dead slot and a death swaps with the last live slot, so steady-state stepping allocates nothing. Reason: emitters spawn and retire particles every frame, on the hot path.
 - **Randomness is deterministic and seeded.** Every random draw comes from `Utils.CreateSeededRandom(Seed)`, so the same seed and `dt` sequence give identical states. A null `Seed` takes the next value of the process-wide seed counter, so unseeded systems are deterministic per process order rather than freshly seeded. Reason: not recorded (it makes a seeded burst testable and replayable from the start).

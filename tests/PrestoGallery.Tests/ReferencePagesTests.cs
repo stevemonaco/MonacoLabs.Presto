@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
+using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Lottie;
 using MonacoLabs.Presto.Tests;
@@ -825,6 +826,146 @@ public sealed class ReferencePagesTests
         Assert.Contains("Gravity = 0.002,", page.GetControl<CodePanel>("Code").Code);
         SceneHarness.Close(window);
     }
+
+    [AvaloniaFact]
+    public void ATapOnThePannedAndZoomedParticleBoardBurstsAtThatBoardPointUntilThePageLeaves()
+    {
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1600);
+        var board = page.GetControl<Panel>("Board");
+        var canvas = page.GetControl<CompositorCanvas>("BoardParticles");
+        var center = SceneHarness.Center(board, window);
+
+        SceneHarness.Drag(window, center, new Vector(60, 40));
+        Assert.Empty(BurstSystems(canvas));
+        window.MouseWheel(center, new Vector(0, 4), RawInputModifiers.Control);
+        TestFrames.Tick(60);
+        Assert.True(board.TransformToVisual(window)!.Value.M11 > 1.5, "the board did not zoom");
+        Assert.NotEqual(center, SceneHarness.Center(board, window));
+
+        var tap = center + new Vector(70, 50);
+        var point = window.TranslatePoint(tap, canvas)!.Value;
+        window.MouseDown(tap, MouseButton.Left);
+        window.MouseUp(tap, MouseButton.Left);
+        TestFrames.Tick(2);
+
+        var burst = BurstSystems(canvas);
+        Assert.Equal(24, burst.Count);
+        Assert.All(burst, system =>
+        {
+            Assert.Equal(point.X, system.X, 3);
+            Assert.Equal(point.Y, system.Y, 3);
+            Assert.Equal(1, system.Live);
+        });
+        Assert.Empty(SceneHarness.ParticleOverlays(page));
+
+        SceneHarness.Close(window);
+        TestFrames.Tick(2);
+        Assert.All(burst, system => Assert.True(system.IsFinished, "a spark outlived the page"));
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionATapOnTheParticleBoardFadesAMarkInsteadOfBursting()
+    {
+        using var reduced = ReducedMotion.On();
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1600);
+        var mark = page.GetControl<Control>("TapMark");
+
+        SceneHarness.Click(window, page.GetControl<Panel>("Board"));
+
+        Assert.True(mark.Opacity > 0, "the tap showed nothing");
+        Assert.Empty(SceneHarness.ParticleSystems(page.GetControl<CompositorCanvas>("BoardParticles")));
+        TestFrames.Tick(40);
+        Assert.Equal(0, mark.Opacity);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void TheParticlesPagesFlameAndRepeatingPuffAreOneRampedSystemEachUntilThePageLeaves()
+    {
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1600, frames: 3);
+        var canvas = page.GetControl<CompositorCanvas>("Fire");
+
+        var first = SceneHarness.ParticleSystems(canvas);
+        AssertFlameAndPuff(first);
+        TestFrames.Tick(180);
+        var second = SceneHarness.ParticleSystems(canvas);
+        AssertFlameAndPuff(second);
+        Assert.Same(first[0], second[0]);
+        Assert.NotSame(first[1], second[1]);
+
+        SceneHarness.Close(window);
+        TestFrames.Tick(2);
+        Assert.All(second, system => Assert.True(system.IsFinished, "the fire outlived the page"));
+
+        static void AssertFlameAndPuff(List<ParticleSystem> systems)
+        {
+            Assert.Collection(systems, flame => Assert.True(flame.Params.Rate > 0), puff => Assert.True(puff.Params.Burst > 0));
+            Assert.All(systems, system => Assert.NotNull(system.Params.ColorOverLife));
+        }
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionTheParticlesPagesFlameAndPuffAreAStillPicture()
+    {
+        using var reduced = ReducedMotion.On();
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1600);
+
+        Assert.NotEmpty(page.GetControl<Canvas>("FireStill").Children);
+        TestFrames.Tick(180);
+        Assert.Empty(SceneHarness.ParticleSystems(page.GetControl<CompositorCanvas>("Fire")));
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void PickingABlendRestartsTheParticlesPagesGlowsWithItUntilThePageLeaves()
+    {
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1600, frames: 3);
+        var canvas = page.GetControl<CompositorCanvas>("Blended");
+        var picker = page.GetControl<ComboBox>("BlendBox");
+
+        List<ParticleSystem> systems = [];
+        foreach (var blend in Enum.GetValues<Blend>())
+        {
+            picker.SelectedItem = blend;
+            TestFrames.Tick(2);
+            systems = SceneHarness.ParticleSystems(canvas);
+            Assert.Collection(systems, flame => Assert.True(flame.Params.Rate > 0), sparks => Assert.True(sparks.Params.Burst > 0));
+            Assert.All(systems, system => Assert.Equal(ParticleShape.Glow() with { Blend = blend }, system.Params.Shape));
+        }
+
+        var burst = systems[1];
+        TestFrames.Tick(90);
+        systems = SceneHarness.ParticleSystems(canvas);
+        Assert.NotSame(burst, systems[1]);
+        Assert.Equal(burst.Params.Shape, systems[1].Params.Shape);
+
+        SceneHarness.Close(window);
+        TestFrames.Tick(2);
+        Assert.All(systems, system => Assert.True(system.IsFinished, "a glow outlived the page"));
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionTheParticlesPagesGlowsAreAStillPictureWithNoBlendToPick()
+    {
+        using var reduced = ReducedMotion.On();
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1600);
+
+        Assert.NotEmpty(page.GetControl<Canvas>("BlendedStill").Children);
+        Assert.False(page.GetControl<ComboBox>("BlendBox").IsVisible);
+        TestFrames.Tick(90);
+        Assert.Null(page.GetControl<CompositorCanvas>("Blended").Scene);
+        SceneHarness.Close(window);
+    }
+
+    // The board's other systems are the card's sparkles, which stream.
+    private static List<ParticleSystem> BurstSystems(CompositorCanvas canvas) =>
+        [.. SceneHarness.ParticleSystems(canvas).Where(system => system.Params.Burst > 0)];
 
     [AvaloniaFact]
     public void TheValueDrivenBarEasesToANewLevelAndSnapsUnderReducedMotion()

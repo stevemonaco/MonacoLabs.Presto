@@ -10,6 +10,12 @@ internal static class RenderBackends
     public static IRenderBackend For(ImmediateDrawingContext context) =>
         (IRenderBackend?)SkiaRenderBackend.TryCreate(context) ?? new NeutralRenderBackend(context);
 
+    /// <summary>
+    /// The backend whose blend applies to each bitmap drawn into <paramref name="context"/> on its own, where the one from
+    /// <see cref="For(ImmediateDrawingContext)"/> may blend them as one layer.
+    /// </summary>
+    public static IRenderBackend ForBitmaps(ImmediateDrawingContext context) => new NeutralRenderBackend(context);
+
     /// <summary>The backend of the platform that built <paramref name="geometry"/>, for reading outlines without a drawing context.</summary>
     public static IRenderBackend For(Geometry geometry) =>
         (IRenderBackend?)SkiaRenderBackend.TryCreate(geometry) ?? NeutralRenderBackend.WithoutContext;

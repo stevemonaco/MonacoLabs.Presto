@@ -2,11 +2,12 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto;
 
 /// <summary>
-/// <c>{presto:Burst}</c>: a <see cref="CueAction"/> that calls <see cref="Recipes.Burst"/> on its <see cref="Control"/> for
+/// <c>{presto:Burst}</c>: a <see cref="CueAction"/> that calls <see cref="Recipes.Burst(Control, int, Color?, AnimationBuilder?, double?, CompositorCanvas?)"/> on its <see cref="Control"/> for
 /// each value except a first watched one.
 /// </summary>
 public sealed class BurstExtension : MarkupExtension

@@ -1,1 +1,36 @@
 #nullable enable
+MonacoLabs.Presto.Compositor.Blend
+MonacoLabs.Presto.Compositor.Blend.Add = 1 -> MonacoLabs.Presto.Compositor.Blend
+MonacoLabs.Presto.Compositor.Blend.Multiply = 3 -> MonacoLabs.Presto.Compositor.Blend
+MonacoLabs.Presto.Compositor.Blend.Normal = 0 -> MonacoLabs.Presto.Compositor.Blend
+MonacoLabs.Presto.Compositor.Blend.Screen = 2 -> MonacoLabs.Presto.Compositor.Blend
+MonacoLabs.Presto.Compositor.CompositorScene.PushBlend(Avalonia.Media.ImmediateDrawingContext! context, MonacoLabs.Presto.Compositor.Blend blend) -> MonacoLabs.Presto.Compositor.PushedBlend
+MonacoLabs.Presto.Compositor.ParticleScene.Add(MonacoLabs.Presto.EmitterParams! parameters, Avalonia.Point origin, System.Action? finished) -> MonacoLabs.Presto.ParticleSystem!
+MonacoLabs.Presto.Compositor.ParticleScene.SupportsBlending.get -> bool
+MonacoLabs.Presto.Compositor.ParticleShape.Blend.get -> MonacoLabs.Presto.Compositor.Blend
+MonacoLabs.Presto.Compositor.ParticleShape.Blend.init -> void
+MonacoLabs.Presto.Compositor.PushedBlend
+MonacoLabs.Presto.Compositor.PushedBlend.Dispose() -> void
+MonacoLabs.Presto.Compositor.PushedBlend.PushedBlend() -> void
+MonacoLabs.Presto.CompositorCanvasExtensions
+static MonacoLabs.Presto.CompositorCanvasExtensions.Emit(this MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, MonacoLabs.Presto.EmitterParams! parameters, Avalonia.Point origin) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.CompositorCanvasExtensions.Emit(this MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, System.Collections.Generic.IReadOnlyList<(MonacoLabs.Presto.EmitterParams! Params, Avalonia.Point Origin)>! emitters) -> MonacoLabs.Presto.ParticleEffect!
+*REMOVED*static MonacoLabs.Presto.Prebuilt.Particles.Burst(Avalonia.Controls.Control! anchor, int count = 24, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, double? distance = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Prebuilt.Particles.Burst(Avalonia.Controls.Control! anchor, int count = 24, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, double? distance = null, MonacoLabs.Presto.Compositor.CompositorCanvas? into = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Prebuilt.Particles.Burst(MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, Avalonia.Rect area, int count = 24, Avalonia.Media.Color? color = null, double? distance = null) -> MonacoLabs.Presto.ParticleEffect!
+*REMOVED*static MonacoLabs.Presto.Prebuilt.Particles.Confetti(Avalonia.Controls.Control! anchor, int count = 120, System.Collections.Generic.IReadOnlyList<Avalonia.Media.Color>? colors = null, MonacoLabs.Presto.Edge? from = null, MonacoLabs.Presto.AnimationBuilder? reduced = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Prebuilt.Particles.Confetti(Avalonia.Controls.Control! anchor, int count = 120, System.Collections.Generic.IReadOnlyList<Avalonia.Media.Color>? colors = null, MonacoLabs.Presto.Edge? from = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, MonacoLabs.Presto.Compositor.CompositorCanvas? into = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Prebuilt.Particles.Confetti(MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, Avalonia.Rect area, int count = 120, System.Collections.Generic.IReadOnlyList<Avalonia.Media.Color>? colors = null, MonacoLabs.Presto.Edge? from = null) -> MonacoLabs.Presto.ParticleEffect!
+*REMOVED*static MonacoLabs.Presto.Prebuilt.Particles.Sparkles(Avalonia.Controls.Control! anchor, double rate = 30, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Prebuilt.Particles.Sparkles(Avalonia.Controls.Control! anchor, double rate = 30, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, MonacoLabs.Presto.Compositor.CompositorCanvas? into = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Prebuilt.Particles.Sparkles(MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, Avalonia.Rect area, double rate = 30, Avalonia.Media.Color? color = null) -> MonacoLabs.Presto.ParticleEffect!
+*REMOVED*static MonacoLabs.Presto.Recipes.Burst(Avalonia.Controls.Control! anchor, int count = 24, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, double? distance = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Recipes.Burst(Avalonia.Controls.Control! anchor, int count = 24, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, double? distance = null, MonacoLabs.Presto.Compositor.CompositorCanvas? into = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Recipes.Burst(MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, Avalonia.Rect area, int count = 24, Avalonia.Media.Color? color = null, double? distance = null) -> MonacoLabs.Presto.ParticleEffect!
+*REMOVED*static MonacoLabs.Presto.Recipes.Confetti(Avalonia.Controls.Control! anchor, int count = 120, System.Collections.Generic.IReadOnlyList<Avalonia.Media.Color>? colors = null, MonacoLabs.Presto.Edge? from = null, MonacoLabs.Presto.AnimationBuilder? reduced = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Recipes.Confetti(Avalonia.Controls.Control! anchor, int count = 120, System.Collections.Generic.IReadOnlyList<Avalonia.Media.Color>? colors = null, MonacoLabs.Presto.Edge? from = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, MonacoLabs.Presto.Compositor.CompositorCanvas? into = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Recipes.Confetti(MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, Avalonia.Rect area, int count = 120, System.Collections.Generic.IReadOnlyList<Avalonia.Media.Color>? colors = null, MonacoLabs.Presto.Edge? from = null) -> MonacoLabs.Presto.ParticleEffect!
+*REMOVED*static MonacoLabs.Presto.Recipes.Sparkles(Avalonia.Controls.Control! anchor, double rate = 30, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Recipes.Sparkles(Avalonia.Controls.Control! anchor, double rate = 30, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, MonacoLabs.Presto.Compositor.CompositorCanvas? into = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Recipes.Sparkles(MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, Avalonia.Rect area, double rate = 30, Avalonia.Media.Color? color = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Compositor.ParticleShape.Glow(double falloff = 1) -> MonacoLabs.Presto.Compositor.ParticleShape!

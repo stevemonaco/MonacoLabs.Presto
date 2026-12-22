@@ -129,16 +129,23 @@ public sealed class AllocationTests : EngineTestBase
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ParticleSystemStepsWithoutAllocating(bool diagnostics)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void ParticleSystemStepsWithoutAllocating(bool diagnostics, bool stops)
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;
-        var system = new ParticleSystem(new()
+        var parameters = new EmitterParams
         {
-            Burst = 500, Rate = 5000, Lifetime = (100, 200), Gravity = .001, Drag = 1, Spin = (-1, 1), Flutter = 2,
-            Size = new(4, 8, "outQuad"), ColorMix = new(0, 1), EndColor = new(0, 0, 0), Seed = 1,
-        });
+            Burst = 500, Rate = 5000, Lifetime = (100, 200), Gravity = .001, Drag = 1, Spin = (-1, 1), Flutter = 2, Seed = 1,
+        };
+        var system = new ParticleSystem(stops
+            ? parameters with
+            {
+                Size = ParticleCurve.Through((0, 2), (.25, 9, "outQuad"), (1, 3)),
+                ColorOverLife = new((0, new(255, 240, 200)), (.4, new(240, 90, 30), "outQuad"), (1, new(60, 60, 60, 0))),
+            }
+            : parameters with { Size = new(4, 8, "outQuad"), ColorMix = new(0, 1), EndColor = new(0, 0, 0) });
         system.Start();
         for (var i = 0; i < 10; i++) system.Step(16);
 

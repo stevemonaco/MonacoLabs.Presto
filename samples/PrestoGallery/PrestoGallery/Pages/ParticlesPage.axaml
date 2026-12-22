@@ -41,6 +41,7 @@
                         <ComboBoxItem Content="Rect" />
                         <ComboBoxItem Content="RoundedRect" />
                         <ComboBoxItem Content="Circle" />
+                        <ComboBoxItem Content="Glow" />
                         <ComboBoxItem Content="Streak" />
                         <ComboBoxItem Content="Glyph" />
                         <ComboBoxItem Content="Bitmap" />
@@ -62,5 +63,55 @@
         </Grid>
 
         <showcase:CodePanel x:Name="Code" />
+
+        <TextBlock Classes="eyebrow showcase" Text="IN YOUR OWN CANVAS" Margin="0,16,0,0" />
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="Click or tap the board for a burst, drag to pan it, and pinch or Ctrl+wheel to zoom. The canvas lies on the board, so its particles move and scale with it." />
+        <Border Height="360" CornerRadius="10" ClipToBounds="True" BorderThickness="1"
+                Background="{x:Static showcase:Palette.Background}" BorderBrush="{x:Static showcase:Palette.Border}">
+            <!-- Wider and taller than the stage, so there is somewhere to pan to at rest. -->
+            <Panel x:Name="Board" Classes="bleed" Margin="-160,-100" Background="{StaticResource BoardGrid}" Tapped="BoardTapped">
+                <Border x:Name="Card" Width="110" Height="64" CornerRadius="10" IsHitTestVisible="False" BorderThickness="1"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Background="{x:Static showcase:Palette.AccentDeep}" BorderBrush="{x:Static showcase:Palette.Accent}">
+                    <TextBlock Text="Sparkles" Foreground="{x:Static showcase:Palette.Ink}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <Ellipse x:Name="TapMark" Width="24" Height="24" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top"
+                         Fill="{x:Static showcase:Palette.Coral}" />
+                <presto:CompositorCanvas x:Name="BoardParticles" IsHitTestVisible="False" />
+            </Panel>
+        </Border>
+        <showcase:CodePanel x:Name="BoardCode" />
+
+        <TextBlock Classes="eyebrow showcase" Text="CURVES AND COLOR RAMPS" Margin="0,16,0,0" />
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="A flame and a smoke puff, one emitter each. Size and opacity run through several stops over a particle's life, and ColorOverLife takes it from white-hot to smoke, tinted by its own color from the palette." />
+        <Border Height="320" CornerRadius="10" ClipToBounds="True" BorderThickness="1"
+                Background="{x:Static showcase:Palette.Background}" BorderBrush="{x:Static showcase:Palette.Border}">
+            <Panel Width="280" Height="318">
+                <presto:CompositorCanvas x:Name="Fire" />
+                <Canvas x:Name="FireStill" />
+            </Panel>
+        </Border>
+        <showcase:CodePanel x:Name="FireCode" />
+
+        <TextBlock Classes="eyebrow showcase" Text="BLENDING" Margin="0,16,0,0" />
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="A flame and a spark burst of soft glows, combined with each other and the backdrop by the blend you pick. Add burns towards white where glows overlap, Screen brightens more gently and Multiply darkens. Under reduced motion they are a still picture, drawn with Normal." />
+        <ComboBox x:Name="BlendBox" Width="130" />
+        <Border Height="320" CornerRadius="10" ClipToBounds="True" BorderThickness="1" BorderBrush="{x:Static showcase:Palette.Border}">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Color="#1B2A52" Offset="0.3" />
+                    <GradientStop Color="#4A5FA5" Offset="0.5" />
+                    <GradientStop Color="#8FC7C9" Offset="0.7" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <Panel Width="280" Height="318">
+                <presto:CompositorCanvas x:Name="Blended" />
+                <Canvas x:Name="BlendedStill" />
+            </Panel>
+        </Border>
+        <showcase:CodePanel x:Name="BlendedCode" />
     </StackPanel>
 </showcase:ShowcasePage>

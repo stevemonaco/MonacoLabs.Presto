@@ -7,6 +7,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Prebuilt;
 using MonacoLabs.Presto.Text;
 using MonacoLabs.Presto.Diagnostics;
@@ -343,17 +344,29 @@ public static partial class Recipes
     public static AnimationBuilder CharCascadeOut(double? duration = null, double? delay = null, EaseValue? ease = null, double? lineStep = null, double? pieceStep = null) =>
         TextReveals.CharCascadeOut(duration, delay, ease, lineStep, pieceStep);
 
-    /// <inheritdoc cref="Particles.Confetti"/>
-    public static ParticleEffect Confetti(Control anchor, int count = 120, IReadOnlyList<Color>? colors = null, Edge? from = null, AnimationBuilder? reduced = null) =>
-        Particles.Confetti(anchor, count, colors, from, reduced);
+    /// <inheritdoc cref="Particles.Confetti(Control, int, IReadOnlyList{Color}?, Edge?, AnimationBuilder?, CompositorCanvas?)"/>
+    public static ParticleEffect Confetti(Control anchor, int count = 120, IReadOnlyList<Color>? colors = null, Edge? from = null, AnimationBuilder? reduced = null, CompositorCanvas? into = null) =>
+        Particles.Confetti(anchor, count, colors, from, reduced, into);
 
-    /// <inheritdoc cref="Particles.Sparkles"/>
-    public static ParticleEffect Sparkles(Control anchor, double rate = 30, Color? color = null, AnimationBuilder? reduced = null) =>
-        Particles.Sparkles(anchor, rate, color, reduced);
+    /// <inheritdoc cref="Particles.Confetti(CompositorCanvas, Rect, int, IReadOnlyList{Color}?, Edge?)"/>
+    public static ParticleEffect Confetti(CompositorCanvas canvas, Rect area, int count = 120, IReadOnlyList<Color>? colors = null, Edge? from = null) =>
+        Particles.Confetti(canvas, area, count, colors, from);
 
-    /// <inheritdoc cref="Particles.Burst"/>
-    public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, AnimationBuilder? reduced = null, double? distance = null) =>
-        Particles.Burst(anchor, count, color, reduced, distance);
+    /// <inheritdoc cref="Particles.Sparkles(Control, double, Color?, AnimationBuilder?, CompositorCanvas?)"/>
+    public static ParticleEffect Sparkles(Control anchor, double rate = 30, Color? color = null, AnimationBuilder? reduced = null, CompositorCanvas? into = null) =>
+        Particles.Sparkles(anchor, rate, color, reduced, into);
+
+    /// <inheritdoc cref="Particles.Sparkles(CompositorCanvas, Rect, double, Color?)"/>
+    public static ParticleEffect Sparkles(CompositorCanvas canvas, Rect area, double rate = 30, Color? color = null) =>
+        Particles.Sparkles(canvas, area, rate, color);
+
+    /// <inheritdoc cref="Particles.Burst(Control, int, Color?, AnimationBuilder?, double?, CompositorCanvas?)"/>
+    public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, AnimationBuilder? reduced = null, double? distance = null, CompositorCanvas? into = null) =>
+        Particles.Burst(anchor, count, color, reduced, distance, into);
+
+    /// <inheritdoc cref="Particles.Burst(CompositorCanvas, Rect, int, Color?, double?)"/>
+    public static ParticleEffect Burst(CompositorCanvas canvas, Rect area, int count = 24, Color? color = null, double? distance = null) =>
+        Particles.Burst(canvas, area, count, color, distance);
 
     /// <summary>
     /// Types out <paramref name="textBlock"/>'s text: it is split into characters, each starting <paramref name="charDelay"/> ms

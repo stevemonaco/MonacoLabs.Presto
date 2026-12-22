@@ -6,8 +6,23 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ## [Unreleased]
 
+### Added
+
+- `CompositorCanvas.Emit`, which starts one emitter, or a list of them as one effect, in a canvas of the app's own and returns a `ParticleEffect`. The particles are in canvas coordinates, so they pan, zoom and clip with the content around the canvas.
+- `into` on `Recipes.Confetti`, `Sparkles` and `Burst`, which plays them in a `CompositorCanvas` instead of the window's overlay, and overloads that take a canvas and a `Rect` in its coordinates instead of an anchor. `Prebuilt.Particles` has the same.
+- `ParticleScene.Add(parameters, origin, finished)`, which runs a callback on the UI thread once the system's last particle dies.
+- `ParticleCurve.Through`, a particle size or opacity through several stops, each an age and a value with an optional ease into it (`ParticleStop<T>`), as in `Through((0, 2), (0.25, 9), (1, 3))`.
+- `EmitterParams.ColorOverLife` and `ParticleGradient`, a color ramp over a particle's life, multiplied by its color from `Colors`, so one emitter can go from white through orange to smoke. It cannot be combined with `ColorMix` or `EndColor`.
+- `ParticleShape.Blend`, which draws an emitter's particles with `Add`, `Screen` or `Multiply` over each other and the controls beneath the canvas, for fire, sparks and soot. `ParticleScene.SupportsBlending` says whether the renderer can; where it cannot, they draw as `Normal`.
+- `ParticleShape.Glow`, a circle that fades out towards its edge, by a `falloff` from 0 (a flat disc) to 1.
+- `CompositorScene.PushBlend`, which blends what a scene of your own draws, such as a laser beam.
+
 ### Changed
 
+- `ParticleCurve.From` and `To` are get-only and read the first and last stops, so `with { From = ... }` no longer compiles. Build a new curve instead.
+- A `ParticleEffect`, a recipe's included, reverts with the scope it was created in, and completes when its canvas leaves the visual tree or is given another scene.
+- `Recipes.Confetti`, `Sparkles` and `Burst`, and their `Prebuilt.Particles` twins, take a new optional parameter, so code compiled against an earlier version has to be rebuilt. Source that calls them recompiles unchanged.
+- `Recipes.Sparkles` covers a scaled or rotated anchor as it is drawn, where it covered its unscaled width and height.
 - Image effects, `Distort` and glyph outlines draw through an internal render backend, which keeps Skia in one place. The public API does not change.
 
 ## [0.5.0-preview.1] - 2026-12-20

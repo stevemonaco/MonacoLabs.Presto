@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Platform;
+using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto.Rendering;
 
@@ -14,7 +15,7 @@ internal sealed class NeutralRenderBackend(ImmediateDrawingContext? context) : I
 
     private IDrawingContextImpl Impl => PlatformImpl(context ?? throw new NotSupportedException());
 
-    public bool Supports(RenderFeature feature) => feature == RenderFeature.BitmapBlending && context != null;
+    public bool Supports(RenderFeature feature) => false;
 
     public IDisposable Compile(FilterChain chain, Rect bounds) => throw new NotSupportedException();
 
@@ -32,6 +33,8 @@ internal sealed class NeutralRenderBackend(ImmediateDrawingContext? context) : I
     });
 
     public void Pop() => PopRenderOptions(Impl);
+
+    public void Fill(ReadOnlySpan<RoundedFill> fills, Blend blend) => throw new NotSupportedException();
 
     public OutlineSegment[] ReadOutline(TextLayout layout, int start, int length) => throw new NotSupportedException();
 

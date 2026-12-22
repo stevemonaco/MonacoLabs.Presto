@@ -50,6 +50,9 @@ public sealed record EmitterParams
     /// <summary>The color <see cref="ColorMix"/> blends toward.</summary>
     public PrestoColor? EndColor { get; init; }
 
+    /// <summary>A color ramp over life, multiplied by each particle's color from <see cref="Colors"/>; cannot be combined with <see cref="ColorMix"/> or <see cref="EndColor"/>.</summary>
+    public ParticleGradient? ColorOverLife { get; init; }
+
     /// <summary>Confetti flips per second, 0 for none.</summary>
     public double Flutter { get; init; }
 

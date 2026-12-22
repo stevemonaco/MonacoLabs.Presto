@@ -1,1 +1,35 @@
 #nullable enable
+MonacoLabs.Presto.EmitterParams.ColorOverLife.get -> MonacoLabs.Presto.ParticleGradient?
+MonacoLabs.Presto.EmitterParams.ColorOverLife.init -> void
+*REMOVED*MonacoLabs.Presto.ParticleCurve.From.init -> void
+MonacoLabs.Presto.ParticleCurve.Stops.get -> System.Collections.Generic.IReadOnlyList<MonacoLabs.Presto.ParticleStop<double>>!
+static MonacoLabs.Presto.ParticleCurve.Through(params System.ReadOnlySpan<MonacoLabs.Presto.ParticleStop<double>> stops) -> MonacoLabs.Presto.ParticleCurve!
+*REMOVED*MonacoLabs.Presto.ParticleCurve.To.init -> void
+MonacoLabs.Presto.ParticleGradient
+MonacoLabs.Presto.ParticleGradient.<Clone>$() -> MonacoLabs.Presto.ParticleGradient!
+MonacoLabs.Presto.ParticleGradient.At(double age) -> MonacoLabs.Presto.Values.PrestoColor
+MonacoLabs.Presto.ParticleGradient.Equals(MonacoLabs.Presto.ParticleGradient? other) -> bool
+override MonacoLabs.Presto.ParticleGradient.Equals(object? obj) -> bool
+override MonacoLabs.Presto.ParticleGradient.GetHashCode() -> int
+static MonacoLabs.Presto.ParticleGradient.operator !=(MonacoLabs.Presto.ParticleGradient? left, MonacoLabs.Presto.ParticleGradient? right) -> bool
+static MonacoLabs.Presto.ParticleGradient.operator ==(MonacoLabs.Presto.ParticleGradient? left, MonacoLabs.Presto.ParticleGradient? right) -> bool
+MonacoLabs.Presto.ParticleGradient.ParticleGradient(params System.ReadOnlySpan<MonacoLabs.Presto.ParticleStop<MonacoLabs.Presto.Values.PrestoColor>> stops) -> void
+override MonacoLabs.Presto.ParticleGradient.ToString() -> string!
+MonacoLabs.Presto.ParticleStop<T>
+MonacoLabs.Presto.ParticleStop<T>.Age.get -> double
+MonacoLabs.Presto.ParticleStop<T>.Age.init -> void
+MonacoLabs.Presto.ParticleStop<T>.Deconstruct(out double Age, out T Value, out MonacoLabs.Presto.EaseValue Ease) -> void
+MonacoLabs.Presto.ParticleStop<T>.Ease.get -> MonacoLabs.Presto.EaseValue
+MonacoLabs.Presto.ParticleStop<T>.Ease.init -> void
+MonacoLabs.Presto.ParticleStop<T>.Equals(MonacoLabs.Presto.ParticleStop<T> other) -> bool
+~override MonacoLabs.Presto.ParticleStop<T>.Equals(object obj) -> bool
+override MonacoLabs.Presto.ParticleStop<T>.GetHashCode() -> int
+static MonacoLabs.Presto.ParticleStop<T>.implicit operator MonacoLabs.Presto.ParticleStop<T>((double Age, T Value, MonacoLabs.Presto.EaseValue Ease) stop) -> MonacoLabs.Presto.ParticleStop<T>
+static MonacoLabs.Presto.ParticleStop<T>.implicit operator MonacoLabs.Presto.ParticleStop<T>((double Age, T Value) stop) -> MonacoLabs.Presto.ParticleStop<T>
+static MonacoLabs.Presto.ParticleStop<T>.operator !=(MonacoLabs.Presto.ParticleStop<T> left, MonacoLabs.Presto.ParticleStop<T> right) -> bool
+static MonacoLabs.Presto.ParticleStop<T>.operator ==(MonacoLabs.Presto.ParticleStop<T> left, MonacoLabs.Presto.ParticleStop<T> right) -> bool
+MonacoLabs.Presto.ParticleStop<T>.ParticleStop() -> void
+MonacoLabs.Presto.ParticleStop<T>.ParticleStop(double Age, T Value, MonacoLabs.Presto.EaseValue Ease = default(MonacoLabs.Presto.EaseValue)) -> void
+~override MonacoLabs.Presto.ParticleStop<T>.ToString() -> string
+MonacoLabs.Presto.ParticleStop<T>.Value.get -> T
+MonacoLabs.Presto.ParticleStop<T>.Value.init -> void

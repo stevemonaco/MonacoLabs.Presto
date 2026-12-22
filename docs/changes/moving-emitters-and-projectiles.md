@@ -1,6 +1,6 @@
 # Moving emitters, attached particles and projectiles
 
-Depends on [particle-effects-in-any-canvas](particle-effects-in-any-canvas.md) (`CompositorCanvas.Emit` and its `ParticleEffect`).
+Builds on `CompositorCanvas.Emit` and its `ParticleEffect` ([BRIDGE-PARTICLES](../specs/avalonia-bridge/particles.md)).
 
 ## Why
 

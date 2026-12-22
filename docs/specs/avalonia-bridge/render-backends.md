@@ -11,6 +11,7 @@ tests:
   - FilteredImageTests
   - DistortTests
   - GlyphOutlineTests
+  - ParticleSceneTests
 upstream: []
 depends: []
 ---
@@ -19,7 +20,7 @@ depends: []
 
 ## Purpose
 
-The internal seam between the bridge's features and what draws them, for drawing Avalonia's own API cannot express. A feature describes what it draws as plain data and asks the backend of its drawing context to draw it, or asks the platform's backend for an outline as plain data; everything that names a SkiaSharp or Avalonia.Skia type is inside the Skia backend. BRIDGE-IMAGE and BRIDGE-DISTORT draw their filter layers through it, and BRIDGE-GLYPHS reads text and geometry outlines, for itself and for BRIDGE-SHAPES' morphs. It can also blend what is drawn, which no feature uses yet. It has no public types.
+The internal seam between the bridge's features and what draws them, for drawing Avalonia's own API cannot express. A feature describes what it draws as plain data and asks the backend of its drawing context to draw it, or asks the platform's backend for an outline as plain data; everything that names a SkiaSharp or Avalonia.Skia type is inside the Skia backend. BRIDGE-IMAGE and BRIDGE-DISTORT draw their filter layers through it, and BRIDGE-GLYPHS reads text and geometry outlines, for itself and for BRIDGE-SHAPES' morphs. BRIDGE-PARTICLES draws its blended particles through it, and BRIDGE-SCENES a scene's own blended drawing. It has no public types.
 
 ## Requirements
 
@@ -28,9 +29,9 @@ The internal seam between the bridge's features and what draws them, for drawing
 - **BRIDGE-BACKENDS-001** — When the drawing context offers a Skia API lease, the Skia backend shall draw into it and report every feature supported.
   - Tests: `RenderBackendTests.AContextWithASkiaLeaseSelectsTheSkiaBackend`
 - **BRIDGE-BACKENDS-002** — When the drawing context offers no Skia API lease, the neutral backend shall draw into it.
-  - Tests: `RenderBackendTests.AContextWithoutASkiaLeaseSelectsTheNeutralBackendWhichBlendsOnlyBitmaps`
-- **BRIDGE-BACKENDS-003** — The neutral backend of a drawing context shall report bitmap blending supported, and filter layers, blending of other drawings and outlines unsupported.
-  - Tests: `RenderBackendTests.AContextWithoutASkiaLeaseSelectsTheNeutralBackendWhichBlendsOnlyBitmaps`
+  - Tests: `RenderBackendTests.AContextWithoutASkiaLeaseSelectsTheNeutralBackendWhichSupportsNoFeature`
+- **BRIDGE-BACKENDS-003** — The neutral backend shall report every feature unsupported: filter layers, blending and outlines.
+  - Tests: `RenderBackendTests.AContextWithoutASkiaLeaseSelectsTheNeutralBackendWhichSupportsNoFeature`
 - **BRIDGE-BACKENDS-016** — When an outline is read, on the UI thread with no drawing context, the backend shall be the Skia one when Avalonia.Skia built the platform's geometries, and otherwise the neutral one, which shall report outlines unsupported.
   - Tests: `RenderBackendTests.AGeometrySkiaDidNotBuildSelectsTheNeutralBackendWhichReadsNoOutline`
 - **BRIDGE-BACKENDS-004** — When the backend reports a feature unsupported, the caller shall take that feature's own fallback; for a filter layer, the bitmap unfiltered.
@@ -65,6 +66,13 @@ The internal seam between the bridge's features and what draws them, for drawing
   - Tests: `RenderBackendTests.ABlendCombinesAnyDrawingWithTheBackdropUntilItsPop`
 - **BRIDGE-BACKENDS-021** — Between the push and the pop of a blend, the neutral backend shall combine each bitmap drawn with what is under it, to the same colors as BRIDGE-BACKENDS-020.
   - Tests: `RenderBackendTests.TheNeutralBackendsBlendCombinesABitmapWithTheBackdropUntilItsPop`
+- **BRIDGE-BACKENDS-022** — A fill shall draw rounded rectangles in order, each through its own transform, in its color at its opacity times the context's, and each combined by the blend with what is under it, the ones before it included. The Skia backend shall do it in one lease; the neutral backend does not support it.
+  - Tests: `ParticleSceneTests.EveryShapeAddsEachParticleToTheOnesUnderIt`, `ParticleSceneTests.OverlappingParticlesBlendWithEachOtherAndTheControlUnderTheCanvas`, `ParticleSceneTests.ABlendedShapeKeepsItsRotationFlutterAndSize`
+- **BRIDGE-BACKENDS-023** — The backend asked for by a caller that draws only bitmaps shall be the neutral one on every context, a Skia one included, so each bitmap also blends with the ones before it.
+  - Tests: `RenderBackendTests.TheNeutralBackendsBlendCombinesABitmapWithTheBackdropUntilItsPop`, `ParticleSceneTests.EveryShapeAddsEachParticleToTheOnesUnderIt`
+
+- **BRIDGE-BACKENDS-024** — A fill with a falloff above 0 shall draw the circle in its box, its alpha falling linearly to 0 at the edge over that outer part of the radius. The Skia backend shall cache one shader per color and falloff, and dispose all of them when a new one would exceed 1 024.
+  - Tests: `ParticleSceneTests.AGlowFallsFromItsOpacityInTheCenterToNothingAtItsEdge`, `ParticleSceneTests.AFullGlowCacheDisposesItsShaders`
 
 ### Outlines
 
@@ -83,20 +91,23 @@ The internal seam between the bridge's features and what draws them, for drawing
 ## Invariants
 
 - No member of the seam has a Skia type in its signature.
-- The Skia canvas is leased only to push and only to pop a layer, never while Avalonia draws into it (BRIDGE-IMAGE Decisions).
-- A draw queries its context for a backend once.
+- The Skia canvas is leased only to push a layer, to pop one or to fill, never while Avalonia draws into it (BRIDGE-IMAGE Decisions).
+- A draw queries its context for a backend once, again only for the backend that blends bitmaps, and once per `CompositorScene.PushBlend` of a blend other than `Normal`.
 
 ## Edge cases
 
 - An empty chain draws a plain layer; the features draw without one when every effect is at identity.
-- Asking a backend for a feature it does not support throws `NotSupportedException`; callers ask `Supports` first. The Skia backend chosen for reading outlines has no canvas, so it does not support filter layers or blending; neither does the neutral one chosen for that.
+- Asking a backend for a feature it does not support throws `NotSupportedException`; callers ask `Supports` first. The exception is a blend on the neutral backend of a drawing context, which applies to bitmaps although `Blending` is unsupported; a caller that draws only bitmaps pushes it without asking. The Skia backend chosen for reading outlines has no canvas, so it does not support filter layers or blending; neither does the neutral one chosen for that.
 - On the Skia backend, drawings that overlap between one push and pop cover each other as usual and blend with the backdrop as one layer; on the neutral backend each bitmap also blends with the ones before it.
+- A blend combines with whatever has been drawn into the surface it draws on: the controls beneath the canvas too, unless an ancestor is drawn into a layer of its own, as one with an `Effect` or an `OpacityMask` is, which then holds all there is to blend with.
+- With `SkiaOptions.UseOpacitySaveLayer` set, Avalonia draws a bitmap's opacity through a layer of its own, so a bitmap drawn at an opacity under a bitmap blend is drawn as `Normal`.
 - When Avalonia no longer has `ImmediateDrawingContext.PlatformImpl`, or `PushRenderOptions` and `PopRenderOptions` on `IDrawingContextImpl`, the neutral backend's first blend throws `MissingMethodException`.
 
 ## Threading and lifetime
 
 - A chain is immutable data built on the UI thread. A backend is selected, and compiles, pushes and pops, on the thread that renders the context: the render thread, or the UI thread for an offscreen draw.
 - A backend holds its context or that context's lease feature, so it lives no longer than one render. Outlines are read on the UI thread, through a backend without a context that is shared by every read; the Skia one caches a typeface per Avalonia glyph typeface (BRIDGE-GLYPHS).
+- The paint and the falloff shaders of the Skia backend's fills outlive the render: they are held per thread, so without a lock, and the next fills reuse them.
 - The compiled chain belongs to the draw operation's filter layer, which disposes it; each native stage is released once the next one holds its own reference to it.
 
 ## Reduced motion
@@ -105,7 +116,7 @@ The internal seam between the bridge's features and what draws them, for drawing
 
 ## Allocation
 
-- Not budgeted. Each draw operation allocates its chain, and its first draw the native filters; each render allocates one backend, and each blend on Skia one paint. Reading an outline allocates its segments, and for text an empty geometry to select the backend by.
+- Not budgeted. Each draw operation allocates its chain, and its first draw the native filters; each render allocates one backend, plus one per pushed scene blend, and on Skia a lease per push, pop or fill and a paint per pushed blend. A fill allocates 112 bytes, backend included, whatever the number of rectangles (BRIDGE-PARTICLES-086). Reading an outline allocates its segments, and for text an empty geometry to select the backend by.
 
 ## Provenance
 
@@ -120,8 +131,21 @@ The internal seam between the bridge's features and what draws them, for drawing
 - **Selection is by drawing-context feature, not by platform.** Reason: the same app can draw through Skia on screen and through another implementation offscreen or in headless tests. The feature query is what Avalonia exposes per context. Rejected: one backend chosen for the platform at startup, which would be wrong for such a context.
 - **An outline's backend is chosen by the assembly of a geometry's platform implementation.** A geometry is judged by its own, text by an empty geometry's. Reason: the read has no drawing context to query, and the implementation is what the Skia backend reads. Rejected: asking `AvaloniaLocator` for the render interface, which Avalonia marks as private API.
 - **The bridge references `Avalonia.Skia`.** Reason: it provides the lease feature and SkiaSharp, Skia is the renderer on every head the repo ships, and every head already carries it.
-- **Blending has a path on each backend, and no feature uses it yet.** Skia blends a layer of anything drawn, leased as filter layers are; the neutral backend sets `RenderOptions.BitmapBlendingMode`, which Avalonia applies to bitmaps only, so `Supports` tells `BitmapBlending` from `Blending`. Reason: the seam's shape has to hold for both before a feature builds on it. Which path particles and scenes take is decided by the measurements that work starts with.
-- **The neutral blend reaches Avalonia's drawing context through `[UnsafeAccessor]`.** Reason: `ImmediateDrawingContext` has no `PushRenderOptions` in Avalonia 12.2; its `PlatformImpl` has one, but both are hidden from the reference assembly. The NativeAOT probe runs the accessors. Rejected: reporting bitmap blending unsupported, since the accessors work.
+- **Blending has a path on each backend.** Skia blends a layer of anything drawn, leased as filter layers are; the neutral backend sets `RenderOptions.BitmapBlendingMode`, which Avalonia applies to bitmaps only, so it reports `Blending` unsupported. Rejected: a feature of its own for bitmap blending, which no caller would ask for.
+- **Blended particles are filled on the leased Skia canvas, not drawn as blended sprites.** Measured in a custom visual over a colored control, 1 000 overlapping 16 DIP discs added in 16 colors, median of 120 frames in Release, recording plus a synchronous GPU flush:
+
+  | Path | Desktop (Windows, OpenGL) | Browser (WASM Release publish, headless Edge, WebGL) |
+  |---|---|---|
+  | `Normal` ellipses, for reference | 0.8 ms | 1.3 ms |
+  | Tinted 64 px sprites under `BitmapBlendingMode` | 3.9 ms | 4.1 ms |
+  | One Skia lease, a paint with the blend mode | 0.7 ms | 1.1 ms |
+  | One Skia layer per particle | 18 to 25 ms | 12 ms |
+
+  All three blended paths gave the same pixels on both heads, combined with the control under the visual and with each other. Reason: the lease costs what normal drawing does, and one rounded rectangle is exactly a rect, a rounded rect, a circle or a streak at any size, where a sprite would need a texture per color and would distort a corner radius or a streak's ends as it stretches. So where both paths are available the lease wins. Rejected: sprites, although they allocate nothing per frame; one layer around a system, inside which its particles cover each other instead of adding up.
+- **Falloff shaders are cached per color, opaque, on a circle of radius 1.** Reason: the paint's alpha gives each particle its opacity and the canvas its size, so a system needs one shader per color. They are held by the backend's thread rather than by a scene. Reason: a shader depends on nothing of the scene's, and the seam needs no member to build and release one. Rejected: a white shader tinted by a color filter, which needs a filter per color instead.
+- **Bitmaps blend through `BitmapBlendingMode` on Skia too.** Reason: Avalonia's `Bitmap` does not give out its Skia image, the mode applies to each bitmap on its own, and a layer per bitmap is the slow path above. Glyph runs do not give theirs out either and take no bitmap blend, so each blended glyph is a layer clipped to the glyph, which holds for the few dozen glyphs a scene can draw anyway (BRIDGE-PARTICLES).
+- **A backend that blends only bitmaps draws every particle as `Normal`.** Reason: one answer for the app, `ParticleScene.SupportsBlending`, instead of one per shape. Rejected: blending `Bitmap` particles there alone.
+- **The neutral blend reaches Avalonia's drawing context through `[UnsafeAccessor]`.** Reason: `ImmediateDrawingContext` has no `PushRenderOptions` in Avalonia 12.2; its `PlatformImpl` has one, but both are hidden from the reference assembly. The NativeAOT probe runs the accessors. Rejected: no blend on the neutral backend, since the accessors work.
 - **The glitch's bands are computed before the seam.** `Distort` seeds the band heights and offsets, and the chain carries the results. Reason: every backend then draws the same bands without repeating the random sequence. Rejected: passing the seed and strength.
 
 ## Non-goals
