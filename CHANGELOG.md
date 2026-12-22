@@ -6,6 +6,10 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ## [Unreleased]
 
+## [0.6.0-preview.1] - 2026-12-22
+
+Particle effects inside your own `CompositorCanvas`, with projectiles, moving emitters, color ramps and blending, drags that carry a copy out of a list with `DraggableParams.Carry`, loading skeletons on the render thread, the `Fold` recipe, connected flights between views that stay in the tree, `ImmediateRender`, and a `{presto:ReducedMotion}` binding.
+
 ### Added
 
 - `CompositorCanvas.Emit`, which starts one emitter, or a list of them as one effect, in a canvas of the app's own and returns a `ParticleEffect`. The particles are in canvas coordinates, so they pan, zoom and clip with the content around the canvas.
