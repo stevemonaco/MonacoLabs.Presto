@@ -25,6 +25,8 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `{presto:ReducedMotion}`, a one-way `bool` binding that is true while `ReducedMotion` or `ReduceAll` is set on `Presto.Engine` and follows every change, with `Invert` to flip it. `PrestoAvalonia.ReducedMotionBinding` is the same from code.
 - `Recipes.Fold` and `FoldOut`, with `{presto:Fold}`, which unfold an element from an `Edge` as it arrives and fold it into one as it leaves, in step with `{presto:Reflow}` and with no `RenderTransformOrigin` to set.
 - `Presence.IsOrigin`, which marks the element a batch's stagger starts from, and `FromOrigin` beside `Stagger` on every recipe extension, as in `{presto:Fold Stagger=30, FromOrigin=True}`.
+- `DraggableParams.Carry` and `DragCarry`, which drag a copy above the whole window while the element it came from stays put, so one draggable on a list carries any of its rows out of it. `DragCarry.Source` picks the element from the visual that was pressed, `ContentTemplate` builds the copy in place of a snapshot, and `SourceOpacity` dims the source.
+- `Draggable.Source` and `Draggable.Item`, the element a carry took its copy from and that element's `DataContext`, both as they were at the grab.
 
 ### Changed
 

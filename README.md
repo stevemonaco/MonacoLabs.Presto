@@ -75,7 +75,7 @@ public static AppBuilder BuildAvaloniaApp()
 | [Eases](GUIDE.md#eases) | The full anime.js set, springs, and a string parser for XAML |
 | [Animatable](GUIDE.md#animatable) | Push values into paused animations, for followers and live input |
 | [Scope](GUIDE.md#scope) | Revert everything built inside together |
-| [Draggable](GUIDE.md#draggable) and [inertia](GUIDE.md#inertia) | Drag with bounds, snapping, release velocity and drag to reorder |
+| [Draggable](GUIDE.md#draggable) and [inertia](GUIDE.md#inertia) | Drag with bounds, snapping and release velocity, out of a list or to reorder it |
 | [Transformable](GUIDE.md#transformable) | Pan, pinch-zoom and rotate a control |
 | [onScroll](GUIDE.md#onscroll) | Drive or trigger animations from a `ScrollViewer` |
 | [Parallax](GUIDE.md#parallax) | Pictures in layers that move with depth as the pointer, the scroll or a value moves the camera |

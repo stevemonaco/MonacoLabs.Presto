@@ -787,6 +787,21 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void ACarriedMoveAllocatesNothingPerFrame(bool diagnostics)
+    {
+        Presto.Engine.Diagnostics.Enabled = diagnostics;
+        var target = Box();
+        var window = Show(new ScrollViewer { Content = new Panel { Height = 1000, Children = { target } } });
+
+        var plain = BytesPerDragFrame(window, target, new());
+        var carried = BytesPerDragFrame(window, target, new() { Carry = new() { SourceOpacity = .4 } });
+
+        Assert.True(carried - plain <= 0, $"{carried:0.##} bytes per frame carried, {plain:0.##} in place");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void APendingTouchOnADraggableAllocatesItsArenaAndNothingPerMove(bool diagnostics)
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;

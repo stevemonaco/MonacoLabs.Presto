@@ -1276,6 +1276,76 @@ public sealed class ReferencePagesTests
     }
 
     [AvaloniaFact]
+    public void AMouseDragCarriesAnItemToTheOtherListAndBack()
+    {
+        var (window, toPack, suitcase) = ShowPacking();
+
+        CarryTo(window, toPack, "Charger", suitcase);
+        Assert.DoesNotContain("Charger", toPack.Items);
+        Assert.Contains("Charger", suitcase.Items);
+
+        CarryTo(window, suitcase, "Charger", toPack);
+        Assert.DoesNotContain("Charger", suitcase.Items);
+        Assert.Contains("Charger", toPack.Items);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void SelectedItemsAreCarriedTogetherUnderACountAndAnUnselectedOneAlone()
+    {
+        var (window, toPack, suitcase) = ShowPacking();
+        SceneHarness.Click(window, toPack.ContainerFromItem("Passport")!);
+        SceneHarness.Click(window, toPack.ContainerFromItem("Toothbrush")!);
+
+        Assert.Equal("1 item", CarryTo(window, toPack, "Charger", suitcase));
+        Assert.Equal(["Passport", "Toothbrush"], toPack.SelectedItems!.Cast<string>());
+
+        Assert.Equal("2 items", CarryTo(window, toPack, "Toothbrush", suitcase));
+        Assert.Equal(["Charger", "Passport", "Toothbrush"], suitcase.Items.Cast<string>().TakeLast(3));
+        Assert.Equal("Rain jacket", toPack.Items[0]);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void ACarryThatMissesLeavesBothListsAsTheyWere()
+    {
+        var (window, toPack, suitcase) = ShowPacking();
+        var before = (toPack.Items.ToList(), suitcase.Items.ToList());
+
+        CarryTo(window, toPack, "Charger", toPack);
+
+        Assert.Equal(before.Item1, toPack.Items);
+        Assert.Equal(before.Item2, suitcase.Items);
+        Assert.Equal(1, toPack.ContainerFromItem("Charger")!.Opacity);
+        SceneHarness.Close(window);
+    }
+
+    private static (Window Window, ListBox ToPack, ListBox Suitcase) ShowPacking()
+    {
+        var page = new DraggablePage();
+        var window = SceneHarness.Show(page, 900, 900);
+        page.GetControl<ListBox>("ToPack").BringIntoView();
+        TestFrames.Tick();
+        return (window, page.GetControl<ListBox>("ToPack"), page.GetControl<ListBox>("Suitcase"));
+    }
+
+    // Returns what the badge read on the way.
+    private static string CarryTo(Window window, ListBox from, string item, ListBox to)
+    {
+        var row = from.ContainerFromItem(item)!;
+        var grab = SceneHarness.Center(row, window);
+        window.MouseDown(grab, MouseButton.Left);
+        window.MouseMove(SceneHarness.Center(to, window));
+        TestFrames.Tick(4);
+        Assert.Equal(.35, row.Opacity);
+        var badge = Assert.Single(SceneHarness.Ghosts(window)).GetVisualDescendants().OfType<TextBlock>().Single().Text!;
+        window.MouseUp(SceneHarness.Center(to, window), MouseButton.Left);
+        TestFrames.Tick(120);
+        Assert.Empty(SceneHarness.Ghosts(window));
+        return badge;
+    }
+
+    [AvaloniaFact]
     public void FlingCoastsTheFollowerAndKeepsItOnTheStage()
     {
         var page = new AnimatablePage();

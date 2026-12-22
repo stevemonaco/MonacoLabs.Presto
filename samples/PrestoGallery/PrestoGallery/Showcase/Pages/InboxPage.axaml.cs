@@ -1,7 +1,6 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Draggables;
 using Timer = MonacoLabs.Presto.Timer;
@@ -15,13 +14,12 @@ namespace PrestoGallery.Showcase.Pages;
 /// </summary>
 public partial class InboxPage : ShowcasePage
 {
-    private readonly Dictionary<Border, Draggable> _drags = [];
     private Timer? _stalls;
 
     public InboxPage()
     {
         InitializeComponent();
-        HowCode.Xaml = string.Join("\n\n", Snippets.InboxList, Snippets.InboxTools, Snippets.InboxMenu, Snippets.InboxDrag,
+        HowCode.Xaml = string.Join("\n\n", Snippets.InboxList, Snippets.InboxTools, Snippets.InboxMenu, Snippets.InboxTint,
             Snippets.InboxReader, Snippets.InboxFlight, Snippets.InboxReply);
         HowCode.CSharp = Snippets.InboxCarry;
     }
@@ -30,9 +28,7 @@ public partial class InboxPage : ShowcasePage
 
     protected override void OnAttached()
     {
-        // The scope reverted the draggables of the page's last visit.
-        _drags.Clear();
-        Carried.Children.Clear();
+        CarryAvatars();
         Busy.IsChecked = false;
         _stalls = Presto.CreateTimer(new TimerParams
         {
@@ -50,73 +46,15 @@ public partial class InboxPage : ShowcasePage
     }
 
     #region snippet InboxCarry
-    // The grip belongs to the container's template, so its draggable outlives every message the container shows.
-    private void GripAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    // One for the whole list, so a recycled row needs none of its own.
+    private void CarryAvatars() => PrestoAvalonia.CreateDraggable(Messages, new DraggableParams
     {
-        var grip = (Border)sender!;
-        if (_drags.ContainsKey(grip)) return;
-
-        // Dragged in place of the grip, which the list would clip and scroll back into view as it lands.
-        var carried = new ContentControl { IsVisible = false };
-        Carried.Children.Add(carried);
-        Animation? fade = null;
-        Scope.Execute(_ => _drags[grip] = PrestoAvalonia.CreateDraggable(carried, new DraggableParams
-        {
-            Trigger = grip,
-            TouchHold = 350,
-            MaxVelocity = 0,
-            DropGroup = "folders",
-            CanDrop = (_, zone) => Folder(zone) != Inbox.Folder,
-            OnGrab = _ =>
-            {
-                fade?.Revert();
-                fade = null;
-            },
-            OnDrag = _ => Lift(grip, carried),
-            OnSettle = drag => carried.IsVisible = (drag.X, drag.Y) != (0, 0),
-            OnDrop = drag =>
-            {
-                var folder = Folder(drag.Zone!);
-                PutBack(drag, carried);
-                Inbox.Move(folder, (MailMessageViewModel)carried.Content!);
-            },
-            // Faded where it was let go: a spring home would aim at a row the list may have scrolled or recycled.
-            OnDropMiss = drag => Scope.Execute(_ => fade = carried.Animate(new()
-            {
-                ["Opacity"] = 0,
-                Duration = Recipes.Tokens.Short,
-                OnComplete = faded =>
-                {
-                    fade = null;
-                    PutBack(drag, carried);
-                    faded.Revert();
-                },
-            })),
-        }));
-        // A recycled container detaches on its way to its next message.
-        grip.DetachedFromVisualTree += (_, _) => PutBack(_drags[grip], carried);
-    }
-
-    private void GripTapped(object? sender, TappedEventArgs e)
-    {
-        if (e.Source == sender) Inbox.PickCommand.Execute(((Border)sender!).DataContext);
-    }
-
-    private void Lift(Border grip, ContentControl carried)
-    {
-        if (carried.IsVisible) return;
-        var at = grip.TranslatePoint(default, Carried)!.Value;
-        Canvas.SetLeft(carried, at.X);
-        Canvas.SetTop(carried, at.Y);
-        carried.Content = grip.DataContext;
-        carried.IsVisible = true;
-    }
-
-    private static void PutBack(Draggable drag, ContentControl carried)
-    {
-        drag.Reset();
-        carried.IsVisible = false;
-    }
+        Carry = new() { Source = pressed => pressed.FindAncestorOfType<Button>(includeSelf: true) is { Name: "Avatar" } avatar ? avatar : null },
+        TouchHold = 350,
+        DropGroup = "folders",
+        CanDrop = (_, zone) => Folder(zone) != Inbox.Folder,
+        OnDrop = drag => Inbox.Move(Folder(drag.Zone!), (MailMessageViewModel)drag.Item!),
+    });
 
     private static MailFolder Folder(Control zone) => (MailFolder)zone.DataContext!;
     #endregion

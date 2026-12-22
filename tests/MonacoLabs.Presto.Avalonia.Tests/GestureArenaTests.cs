@@ -321,6 +321,22 @@ public sealed class GestureArenaTests : BridgeTestBase
         Assert.Equal(["inner tap"], nest.Log);
     }
 
+    [AvaloniaTheory]
+    [InlineData(3, null, 0, 3, null)]
+    [InlineData(3, null, 0, -4, true)]
+    [InlineData(3, null, 4, 4, true)]
+    [InlineData(8, null, 7, 0, null)]
+    [InlineData(8, null, 9, 0, true)]
+    [InlineData(8, Orientation.Horizontal, 9, 0, true)]
+    [InlineData(8, Orientation.Horizontal, 2, 9, false)]
+    public void AGatePastASlopTakesEveryPointerAlikeAndAnyDirectionWithoutAnAxis(double slop, Orientation? axis, double x, double y, bool? verdict)
+    {
+        var gate = GestureGate.SameAxis(axis, slop);
+
+        Assert.Equal(verdict, gate.Judge(new Vector(x, y), touch: false));
+        Assert.Equal(verdict, gate.Judge(new Vector(x, y), touch: true));
+    }
+
     [AvaloniaFact]
     public void AMemberIsToldWhereThePointerIsWhenItWins()
     {

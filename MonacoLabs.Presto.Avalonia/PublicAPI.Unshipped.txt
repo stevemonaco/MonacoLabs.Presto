@@ -15,6 +15,25 @@ MonacoLabs.Presto.Compositor.PushedBlend
 MonacoLabs.Presto.Compositor.PushedBlend.Dispose() -> void
 MonacoLabs.Presto.Compositor.PushedBlend.PushedBlend() -> void
 MonacoLabs.Presto.CompositorCanvasExtensions
+MonacoLabs.Presto.Draggables.DragCarry
+MonacoLabs.Presto.Draggables.DragCarry.<Clone>$() -> MonacoLabs.Presto.Draggables.DragCarry!
+MonacoLabs.Presto.Draggables.DragCarry.ContentTemplate.get -> Avalonia.Controls.Templates.IDataTemplate?
+MonacoLabs.Presto.Draggables.DragCarry.ContentTemplate.init -> void
+MonacoLabs.Presto.Draggables.DragCarry.DragCarry() -> void
+MonacoLabs.Presto.Draggables.DragCarry.Equals(MonacoLabs.Presto.Draggables.DragCarry? other) -> bool
+MonacoLabs.Presto.Draggables.DragCarry.Source.get -> System.Func<Avalonia.Visual!, Avalonia.Controls.Control?>?
+MonacoLabs.Presto.Draggables.DragCarry.Source.init -> void
+MonacoLabs.Presto.Draggables.DragCarry.SourceOpacity.get -> double
+MonacoLabs.Presto.Draggables.DragCarry.SourceOpacity.init -> void
+MonacoLabs.Presto.Draggables.Draggable.Item.get -> object?
+MonacoLabs.Presto.Draggables.Draggable.Source.get -> Avalonia.Controls.Control?
+MonacoLabs.Presto.Draggables.DraggableParams.Carry.get -> MonacoLabs.Presto.Draggables.DragCarry?
+MonacoLabs.Presto.Draggables.DraggableParams.Carry.init -> void
+override MonacoLabs.Presto.Draggables.DragCarry.Equals(object? obj) -> bool
+override MonacoLabs.Presto.Draggables.DragCarry.GetHashCode() -> int
+override MonacoLabs.Presto.Draggables.DragCarry.ToString() -> string!
+static MonacoLabs.Presto.Draggables.DragCarry.operator !=(MonacoLabs.Presto.Draggables.DragCarry? left, MonacoLabs.Presto.Draggables.DragCarry? right) -> bool
+static MonacoLabs.Presto.Draggables.DragCarry.operator ==(MonacoLabs.Presto.Draggables.DragCarry? left, MonacoLabs.Presto.Draggables.DragCarry? right) -> bool
 static MonacoLabs.Presto.CompositorCanvasExtensions.Emit(this MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, MonacoLabs.Presto.EmitterParams! parameters, Avalonia.Point origin) -> MonacoLabs.Presto.ParticleEffect!
 static MonacoLabs.Presto.CompositorCanvasExtensions.Emit(this MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, System.Collections.Generic.IReadOnlyList<(MonacoLabs.Presto.EmitterParams! Params, Avalonia.Point Origin)>! emitters) -> MonacoLabs.Presto.ParticleEffect!
 *REMOVED*static MonacoLabs.Presto.Prebuilt.Particles.Burst(Avalonia.Controls.Control! anchor, int count = 24, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, double? distance = null) -> MonacoLabs.Presto.ParticleEffect!

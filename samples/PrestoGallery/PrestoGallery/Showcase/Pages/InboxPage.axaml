@@ -128,33 +128,15 @@
             <Setter Property="Padding" Value="20" />
         </Style>
 
-        <!-- snippet: InboxDrag -->
-        <Style Selector="ListBox#Messages ListBoxItem">
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <!-- Pressed where the row has a hole, at the avatar. Around the swiped row, since inside it the swipe would take a mouse drag. -->
-                    <Border x:Name="Grip" Background="Transparent" AttachedToVisualTree="GripAttached" Tapped="GripTapped"
-                            presto:Motion.Hover="{x:Static local:InboxMotion.Hover}" presto:Motion.Press="{x:Static local:InboxMotion.Press}">
-                        <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
-                    </Border>
-                </ControlTemplate>
-            </Setter>
+        <!-- snippet: InboxTint -->
+        <!-- On the container's own presenter, which a swipe leaves in place and scrolling recycles. -->
+        <Style Selector="ListBox#Messages ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="presto:Motion.Hover" Value="{x:Static local:InboxMotion.Hover}" />
+            <Setter Property="presto:Motion.Press" Value="{x:Static local:InboxMotion.Press}" />
         </Style>
-        <Style Selector="ListBox#Messages ListBoxItem:selected /template/ Border#Grip">
+        <Style Selector="ListBox#Messages ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{x:Static showcase:Palette.AccentDeep}" />
             <Setter Property="presto:Motion.Hover" Value="{x:Null}" />
-        </Style>
-        <Style Selector="Canvas#Carried > ContentControl">
-            <Setter Property="Width" Value="68" />
-            <Setter Property="Height" Value="84" />
-            <Setter Property="ContentTemplate">
-                <DataTemplate x:DataType="local:MailMessageViewModel">
-                    <Border Classes="avatar" BoxShadow="0 6 16 0 #90000000"
-                            Background="{Binding Mail.Accent, Converter={x:Static showcase:Palette.CategoricalFill}}">
-                        <TextBlock Text="{Binding Initials}" />
-                    </Border>
-                </DataTemplate>
-            </Setter>
         </Style>
         <!-- /snippet -->
 
@@ -283,14 +265,18 @@
                                         </DataTemplate>
                                     </presto:Swipe.Trailing>
                                     <Grid ColumnDefinitions="68,*">
-                                        <Border Classes="avatar flies" Classes.picked="{Binding IsPicked}" IsHitTestVisible="False"
-                                                presto:Connected.Key="{Binding AvatarKey}"
-                                                Background="{Binding Mail.Accent, Converter={x:Static showcase:Palette.CategoricalFill}}">
-                                            <Panel>
-                                                <TextBlock Text="{Binding Initials}" IsVisible="{Binding !IsPicked}" />
-                                                <TextBlock Text="✓" IsVisible="{Binding IsPicked}" />
-                                            </Panel>
-                                        </Border>
+                                        <Button x:Name="Avatar" Classes="bare" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                                CommandParameter="{Binding}"
+                                                Command="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).PickCommand}">
+                                            <Border Classes="avatar flies" Classes.picked="{Binding IsPicked}"
+                                                    presto:Connected.Key="{Binding AvatarKey}"
+                                                    Background="{Binding Mail.Accent, Converter={x:Static showcase:Palette.CategoricalFill}}">
+                                                <Panel>
+                                                    <TextBlock Text="{Binding Initials}" IsVisible="{Binding !IsPicked}" />
+                                                    <TextBlock Text="✓" IsVisible="{Binding IsPicked}" />
+                                                </Panel>
+                                            </Border>
+                                        </Button>
                                         <!-- A button rather than the selection opens the message, since a mouse press already selects. -->
                                         <Button Grid.Column="1" Classes="bare" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                                                 HorizontalContentAlignment="Stretch" CommandParameter="{Binding}"
@@ -356,9 +342,6 @@
         </Border>
 
         <showcase:CodeTabs Grid.Row="2" x:Name="HowCode" Header="How it's built" IsExpanded="False" SelectedLanguage="Xaml" MaxHeight="280" />
-
-        <!-- Over the whole page, since the list clips whatever leaves it. -->
-        <Canvas x:Name="Carried" Grid.RowSpan="3" IsHitTestVisible="False" />
 
         <!-- snippet: InboxReply -->
         <presto:Modal x:Name="ReplyModal" Grid.RowSpan="3" IsOpen="{Binding IsReplying}" Refusal="{presto:Shake}"

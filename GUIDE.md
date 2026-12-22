@@ -459,13 +459,45 @@ PrestoAvalonia.CreateDraggable(SpringCard, new()
 Escape mid-drag, which anime.js does not handle, ends the drag and springs the target back to where it was grabbed,
 then `OnRelease` and `OnSettle` run as for a release; `CancelOnEscape = false` turns that off.
 
-A mouse grabs on the press. Inside a `ScrollViewer` that scrolls across the drag, a touch or pen waits for a direction:
+Without `Carry` (see [below](#dragging-out-of-a-list)), a mouse grabs on the press. Inside a `ScrollViewer` that scrolls across the drag, a touch or pen waits for a direction:
 along the drag it grabs after 10 DIPs, any other way it scrolls, and `OnGrab` runs only once the drag has won. A target
 dragged on both axes has no such direction, so it grabs on the press unless `TouchHold` has the finger rest first:
 
 ```csharp
 PrestoAvalonia.CreateDraggable(BoardCard, new() { TouchHold = 350 });   // rest 350 ms to lift, move first to scroll
 ```
+
+#### Dragging out of a list
+
+A target inside a scroller is clipped by it. With `Carry` the pointer drags a copy above the whole window instead, while
+the element it came from stays put, and one draggable created on the list serves every row, recycled or not:
+
+```csharp
+PrestoAvalonia.CreateDraggable(Messages, new DraggableParams
+{
+    Carry = new() { Source = pressed => pressed.FindAncestorOfType<Avatar>(includeSelf: true) },
+    TouchHold = 350,
+    DropGroup = "folders",   // the zones: presto:Drop.Group="folders"
+    CanDrop = (_, zone) => Folder(zone) != Inbox.Folder,
+    OnDrop = drag => Inbox.Move(Folder(drag.Zone!), (MailMessageViewModel)drag.Item!),
+});
+```
+
+- `DragCarry.Source` picks the element to carry from the visual that was pressed, or returns null to leave the press
+  alone. Unset, it is the draggable's own target.
+- `DragCarry.ContentTemplate` builds the copy from the item, as for a "3 items" badge. Unset, the copy is a snapshot of
+  the source. `DragCarry.SourceOpacity` dims the source while its copy is out.
+- `Draggable.Source` and `Draggable.Item`, its `DataContext`, stay as they were at the grab. The drag outlives its row, so
+  scrolling or recycling it, or removing its item, does not end the drag.
+- The copy stops where it is let go, with no throw unless `MaxVelocity` is set. After a drop it is removed once `OnDrop`
+  has run, and on a miss it fades. With `DropMiss.ReturnHome` it springs back to its source, or fades when that is gone or
+  out of view.
+- `Container` and `Reparent` do not work with `Carry` and throw; `ContainerBounds` does work.
+
+A carry grabs once the pointer has moved past `DragThreshold`, a mouse included, so clicks still reach the row. Set
+`TouchHold` when a whole row is the source: a finger that moves first then scrolls the list. Unset, a touch grabs after 3
+DIPs in any direction, before the scroller's 5, so a finger that starts on a source never scrolls, which suits a drag
+handle.
 
 #### Drag to reorder
 

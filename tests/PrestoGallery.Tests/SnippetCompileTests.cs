@@ -66,6 +66,11 @@ public sealed class SnippetCompileTests
         """);
 
     [AvaloniaFact]
+    public void DraggablePrintsACompilingListToListCarry() => AssertCompiles(
+        "ListBox list, other;",
+        Printed(new DraggablePage(), panel => panel.Name == "CarryCode").Replace("private static ", "static "));
+
+    [AvaloniaFact]
     public void SpringLabPrintsACompilingDrop() => AssertCompiles(
         "Border Weight; const double Drop = 120; void DrawCoil(double y) { }",
         Printed(new SpringsPage(), panel => panel.Name == "LabCode"));
@@ -168,6 +173,7 @@ public sealed class SnippetCompileTests
         var source = $$"""
             using System;
             using System.Collections.Generic;
+            using System.Collections.ObjectModel;
             using System.Globalization;
             using System.IO;
             using System.Linq;
@@ -176,9 +182,11 @@ public sealed class SnippetCompileTests
             using Avalonia;
             using Avalonia.Controls;
             using Avalonia.Controls.Shapes;
+            using Avalonia.Controls.Templates;
             using Avalonia.Input;
             using Avalonia.Layout;
             using Avalonia.Media;
+            using Avalonia.VisualTree;
             using MonacoLabs.Presto;
             using MonacoLabs.Presto.Compositor;
             using MonacoLabs.Presto.Values;
