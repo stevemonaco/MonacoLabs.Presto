@@ -659,6 +659,33 @@ internal static partial class Program
         Check(before == (false, true) && reduced == (true, false), $"the views went from {before} to {reduced}");
     }
 
+    private static void SkeletonSpan()
+    {
+        var border = new Border { Background = Brushes.Red, Width = 40, Height = 20 };
+        var shape = new Avalonia.Controls.Shapes.Rectangle { Fill = Brushes.Red, Width = 40, Height = 20 };
+        Canvas.SetLeft(shape, 60);
+        var span = new Canvas { Width = 100, Height = 20, Children = { border, shape } };
+        foreach (var bone in span.Children) Skeleton.SetIsBone(bone, true);
+        Skeleton.SetHighlight(span, Colors.Blue);
+        Skeleton.SetIsActive(span, true);
+        var window = Show(new Canvas { Children = { span } }, 100, 100);
+
+        // The engine stands still here, so only the render thread can move the band.
+        var (first, second) = (false, false);
+        for (var i = 0; i < 180 && !(first && second); i++)
+        {
+            Thread.Sleep(16);
+            Render();
+            first |= At(window, 20, 10) != Colors.Red;
+            second |= At(window, 80, 10) != Colors.Red;
+        }
+        Skeleton.SetIsActive(span, false);
+        Render();
+        Render();
+
+        Check(first && second && Count(window, Colors.Red) == 2 * 40 * 20, $"the band crossed the border: {first}, the shape: {second}, and left {Count(window, Colors.Red)} red pixels");
+    }
+
     private static void FoldFromOrigin()
     {
         var view = new FoldProbeView();

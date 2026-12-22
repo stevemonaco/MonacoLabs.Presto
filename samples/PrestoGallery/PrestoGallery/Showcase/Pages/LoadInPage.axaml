@@ -1,0 +1,314 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+                       xmlns:local="using:PrestoGallery.Showcase.Pages"
+                       xmlns:sys="using:System"
+                       mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="760"
+                       x:Class="PrestoGallery.Showcase.Pages.LoadInPage" FillsViewport="True"
+                       x:DataType="local:LoadInViewModel"
+                       presto:PrestoAvalonia.Thread="PreferCompositor">
+    <showcase:ShowcasePage.DataContext>
+        <local:LoadInViewModel />
+    </showcase:ShowcasePage.DataContext>
+
+    <showcase:ShowcasePage.Resources>
+        <ItemsPanelTemplate x:Key="KpiPanel">
+            <UniformGrid Classes="kpis" RowSpacing="12" />
+        </ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="ChartPanel">
+            <UniformGrid Rows="1" ColumnSpacing="8" />
+        </ItemsPanelTemplate>
+    </showcase:ShowcasePage.Resources>
+
+    <showcase:ShowcasePage.Styles>
+        <Style Selector="Border.panel.showcase">
+            <Setter Property="Padding" Value="16,14" />
+        </Style>
+        <Style Selector="TextBlock.name">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.caption">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <!-- A bone's row is as tall as the content's, so nothing moves when they swap. -->
+        <Style Selector="Grid.row">
+            <Setter Property="Height" Value="36" />
+        </Style>
+        <Style Selector="UniformGrid.kpis">
+            <Setter Property="Columns" Value="4" />
+        </Style>
+        <ContainerQuery Name="page" Query="max-width:599">
+            <Style Selector="UniformGrid.kpis">
+                <Setter Property="Columns" Value="2" />
+            </Style>
+        </ContainerQuery>
+
+        <Style Selector="Border.request">
+            <Setter Property="Background" Value="{x:Static showcase:Palette.SurfaceHigh}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="8,3" />
+        </Style>
+        <Style Selector="Border.request TextBlock">
+            <Setter Property="FontFamily" Value="Consolas,Menlo,monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.InkDim}" />
+        </Style>
+        <Style Selector="Border.request TextBlock.status">
+            <Setter Property="MinWidth" Value="92" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Aqua}" />
+        </Style>
+        <Style Selector="Border.request.failed TextBlock.status">
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Coral}" />
+        </Style>
+        <Style Selector="Border.request.pending TextBlock.status">
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Amber}" />
+        </Style>
+
+        <!-- snippet: LoadInSwap -->
+        <Style Selector="Border.bone">
+            <Setter Property="presto:Skeleton.IsBone" Value="True" />
+            <Setter Property="Background" Value="{x:Static showcase:Palette.Border}" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style Selector="Panel.skeleton">
+            <Setter Property="presto:Presence.EnterOnShow" Value="True" />
+            <Setter Property="presto:Presence.ExitOnHide" Value="True" />
+        </Style>
+        <!-- Fades the bones' layout, as the span pulses their own opacity under reduced motion. -->
+        <Style Selector="Panel.skeleton > :is(Control)">
+            <Setter Property="presto:Presence.Enter" Value="{presto:Fade Duration=200}" />
+            <Setter Property="presto:Presence.Exit" Value="{presto:Fade Out=True}" />
+        </Style>
+        <Style Selector="Panel.content">
+            <Setter Property="presto:Presence.EnterOnShow" Value="True" />
+            <Setter Property="presto:Presence.Exit" Value="{presto:Fade Out=True}" />
+        </Style>
+        <Style Selector=":is(Control).rises">
+            <Setter Property="presto:Presence.Enter" Value="{x:Static local:LoadInMotion.Rise}" />
+        </Style>
+        <!-- /snippet -->
+        <Style Selector="Border.bone.line">
+            <Setter Property="Height" Value="12" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Border.avatar">
+            <Setter Property="Width" Value="52" />
+            <Setter Property="Height" Value="52" />
+            <Setter Property="CornerRadius" Value="26" />
+        </Style>
+    </showcase:ShowcasePage.Styles>
+
+    <Grid Container.Name="page" Container.Sizing="Width" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10">
+        <Border Classes="rail showcase">
+            <WrapPanel ItemSpacing="12" LineSpacing="8">
+                <ComboBox x:Name="Network" Width="130" ItemsSource="{x:Static local:FakeApi.Presets}" SelectedItem="{Binding Network}"
+                          DisplayMemberBinding="{Binding Name, DataType=local:FakeApi+Preset}" />
+                <Button x:Name="Reload" Content="Reload" Command="{Binding ReloadCommand}" />
+                <Button Content="Freeze 2 s" Click="Freeze" />
+                <ToggleSwitch OnContent="Heavy parse" OffContent="Heavy parse" IsChecked="{Binding Api.ParsesHeavily}" />
+            </WrapPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="1">
+            <!-- snippet: LoadInSpan -->
+            <StackPanel x:Name="Overview" Spacing="10">
+                <!-- A skeleton stays visible until its bones have faded out, so the last ones sweep to the end. -->
+                <presto:Skeleton.IsActive>
+                    <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                        <Binding Path="#ProfileBones.IsVisible" />
+                        <Binding Path="#KpiBones.IsVisible" />
+                        <Binding Path="#RevenueBones.IsVisible" />
+                        <Binding Path="#OrderBones.IsVisible" />
+                        <Binding Path="#TeamBones.IsVisible" />
+                    </MultiBinding>
+                </presto:Skeleton.IsActive>
+
+                <Border Classes="panel showcase" DataContext="{Binding Profile}">
+                    <Panel>
+                        <Panel x:Name="ProfileBones" Classes="skeleton" IsVisible="{Binding IsLoading}">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                                <Border Classes="bone avatar" />
+                                <Grid Grid.Column="1" RowDefinitions="30,22">
+                                    <Border Classes="bone line" Width="190" Height="16" />
+                                    <Border Grid.Row="1" Classes="bone line" Width="120" />
+                                </Grid>
+                            </Grid>
+                        </Panel>
+                        <Panel x:Name="ProfileContent" Classes="content" IsVisible="{Binding !IsLoading}">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                                <Border Classes="avatar" Background="{x:Static showcase:Palette.Accent}" presto:Presence.Enter="{presto:Fade Duration=320}">
+                                    <TextBlock Classes="name" Text="{Binding Data?.Initials}" HorizontalAlignment="Center" Foreground="{x:Static showcase:Palette.Background}" />
+                                </Border>
+                                <Grid Grid.Column="1" RowDefinitions="30,22">
+                                    <TextBlock Classes="name rises" FontSize="20" Text="{Binding Data?.Name}" />
+                                    <TextBlock Grid.Row="1" Classes="caption rises" Text="{Binding Data?.Plan}" />
+                                </Grid>
+                            </Grid>
+                        </Panel>
+                    </Panel>
+                </Border>
+                <!-- snippet-skip -->
+
+                <Border Classes="panel showcase" DataContext="{Binding Kpis}">
+                    <Panel>
+                        <Panel x:Name="KpiBones" Classes="skeleton" IsVisible="{Binding IsLoading}">
+                            <ItemsControl ItemsSource="{x:Static local:LoadInViewModel.FourBones}" ItemsPanel="{StaticResource KpiPanel}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid RowDefinitions="20,36">
+                                            <Border Classes="bone line" Width="60" />
+                                            <Border Grid.Row="1" Classes="bone line" Width="96" Height="24" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Panel>
+                        <Panel x:Name="KpiContent" Classes="content" IsVisible="{Binding !IsLoading}">
+                            <ItemsControl ItemsSource="{Binding Data}" ItemsPanel="{StaticResource KpiPanel}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="local:FakeApi+Kpi">
+                                        <Grid RowDefinitions="20,36" presto:Presence.Enter="{x:Static local:LoadInMotion.RiseTile}">
+                                            <TextBlock Classes="caption" Text="{Binding Label}" />
+                                            <!-- Text has no compositor counterpart. -->
+                                            <TextBlock Grid.Row="1" Classes="name figure" FontSize="26" Text="{Binding Value, StringFormat=N0}" FontFeatures="+tnum"
+                                                       presto:PrestoAvalonia.Thread="UIThread" presto:Presence.Enter="{x:Static local:LoadInMotion.Count}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Panel>
+                    </Panel>
+                </Border>
+
+                <showcase:SplitPanel Widths="*,250" Spacing="10">
+                    <Border Classes="panel showcase" DataContext="{Binding Revenue}">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="eyebrow showcase" Text="REVENUE BY MONTH" />
+                            <Panel Height="144">
+                                <Panel x:Name="RevenueBones" Classes="skeleton" IsVisible="{Binding IsLoading}">
+                                    <ItemsControl ItemsSource="{x:Static local:LoadInViewModel.ChartBones}" ItemsPanel="{StaticResource ChartPanel}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="sys:Double">
+                                                <Border Classes="bone" Height="{Binding}" VerticalAlignment="Bottom" CornerRadius="4,4,0,0" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Panel>
+                                <Panel x:Name="RevenueContent" Classes="content" IsVisible="{Binding !IsLoading}">
+                                    <ItemsControl ItemsSource="{Binding Data}" ItemsPanel="{StaticResource ChartPanel}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="sys:Double">
+                                                <Border Classes="bar" Height="{Binding}" VerticalAlignment="Bottom" CornerRadius="4,4,0,0"
+                                                        Background="{x:Static showcase:Palette.Accent}" RenderTransformOrigin="50%,100%"
+                                                        presto:Presence.Enter="{x:Static local:LoadInMotion.Grow}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Panel>
+                            </Panel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="panel showcase" DataContext="{Binding Team}">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="eyebrow showcase" Text="TEAM" />
+                            <Panel>
+                                <Panel x:Name="TeamBones" Classes="skeleton" IsVisible="{Binding IsLoading}">
+                                    <ItemsControl ItemsSource="{x:Static local:LoadInViewModel.FourBones}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Classes="row" ColumnDefinitions="*,Auto">
+                                                    <Border Classes="bone line" Width="96" />
+                                                    <Border Grid.Column="1" Classes="bone line" Width="56" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Panel>
+                                <Panel x:Name="TeamContent" Classes="content" IsVisible="{Binding !IsLoading}">
+                                    <ItemsControl ItemsSource="{Binding Data}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="local:FakeApi+Member">
+                                                <Grid Classes="row rises" ColumnDefinitions="*,Auto">
+                                                    <TextBlock Classes="name" Text="{Binding Name}" />
+                                                    <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Role}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Panel>
+                            </Panel>
+                        </StackPanel>
+                    </Border>
+                </showcase:SplitPanel>
+                <!-- /snippet-skip -->
+
+                <!-- Fewer orders than bones, or a failure, ease the section to its new height. -->
+                <Border Classes="panel showcase" DataContext="{Binding Orders}" presto:Animate.ContentSize="{presto:Reflow}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="eyebrow showcase" Text="RECENT ORDERS" />
+                        <Panel>
+                            <Panel x:Name="OrderBones" Classes="skeleton" IsVisible="{Binding IsLoading}">
+                                <ItemsControl ItemsSource="{x:Static local:LoadInViewModel.SixBones}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Classes="row" ColumnDefinitions="*,*,Auto">
+                                                <Border Classes="bone line" Width="110" />
+                                                <Border Grid.Column="1" Classes="bone line" Width="80" />
+                                                <Border Grid.Column="2" Classes="bone line" Width="48" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Panel>
+                            <Panel x:Name="OrderContent" Classes="content" IsVisible="{Binding !IsLoading}">
+                                <ItemsControl ItemsSource="{Binding Data}" IsVisible="{Binding !HasFailed}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="showcase:Datasets+Card">
+                                            <Grid Classes="row rises" ColumnDefinitions="*,*,Auto">
+                                                <TextBlock Classes="name" Text="{Binding Title}" />
+                                                <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Owner}" />
+                                                <TextBlock Grid.Column="2" Classes="name" Text="{Binding Value, StringFormat='{}${0}'}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <WrapPanel x:Name="Failure" Classes="rises" IsVisible="{Binding HasFailed}" ItemSpacing="12" LineSpacing="8">
+                                    <TextBlock Classes="caption" Text="The orders did not load." />
+                                    <Button x:Name="Retry" Content="Retry" Command="{Binding RetryCommand}" />
+                                </WrapPanel>
+                            </Panel>
+                        </Panel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <!-- /snippet -->
+        </ScrollViewer>
+
+        <ItemsControl Grid.Row="2" x:Name="Requests" ItemsSource="{Binding Sections}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="8" LineSpacing="6" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="local:LoadInSection">
+                    <Border Classes="request" Classes.failed="{Binding HasFailed}" Classes.pending="{Binding IsLoading}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="{Binding Path, StringFormat='GET {0}'}" />
+                            <TextBlock Classes="status" Text="{Binding Status}" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <showcase:CodeTabs Grid.Row="3" x:Name="HowCode" Header="How it's built" IsExpanded="False" SelectedLanguage="Xaml" MaxHeight="280" />
+    </Grid>
+</showcase:ShowcasePage>

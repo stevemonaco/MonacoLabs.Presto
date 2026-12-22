@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using PrestoGallery.Showcase.Pages;
@@ -191,7 +192,7 @@ public sealed class ActivityFeedPageTests
     private static ContentControl PillHost(ActivityFeedPage page) => page.GetControl<ContentControl>("PillHost");
 
     [AvaloniaFact]
-    public void NearTheBottomSkeletonRowsShimmerUntilTheNextPageIsAppended()
+    public void NearTheBottomTheSkeletonRowsSweepAsOneSpanUntilTheNextPageIsAppended()
     {
         var (window, page) = Loaded();
         var scroll = Feed(page).Scroll!;
@@ -199,17 +200,36 @@ public sealed class ActivityFeedPageTests
 
         TickUntil(() =>
         {
-            scroll.Offset = new Vector(0, scroll.Extent.Height);
+            scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height - 300);
             return page.ViewModel.Loading;
+        });
+        TestFrames.Tick(); // the panel settles the rows it realized by estimate
+        TickUntil(() =>
+        {
+            scroll.Offset += new Vector(0, 30);
+            return Bones(page).Count > 0;
+        });
+        var first = Bones(page);
+        Assert.InRange(first.Count, 1, 2);
+        TestFrames.Tick(5);
+        var start = BandTop(first[0], page);
+
+        TickUntil(() =>
+        {
+            scroll.Offset += new Vector(0, 30);
+            return Bones(page).Count == 3;
         });
         TestFrames.Tick();
 
-        var skeletons = page.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("skeleton")).ToList();
-        Assert.NotEmpty(skeletons);
-        Assert.All(skeletons, skeleton => Assert.NotEmpty(Presto.GetAnimations(skeleton)));
+        var bones = Bones(page);
+        Assert.Contains(first[0], bones);
+        Assert.All(bones, bone => Assert.Equal(BandTop(bones[0], page), BandTop(bone, page), 0.01));
+        Assert.True(BandTop(bones[0], page) > start, "the band did not go on from where it was");
+        Assert.All(Rows(page), row => Assert.False(row.IsAnimating(Border.BackgroundProperty)));
 
         TestFrames.Tick((int)(ActivityFeedPage.PageDelay / 16) + 2);
         Assert.False(page.ViewModel.Loading);
+        Assert.False(Skeleton.GetIsActive(Feed(page)));
         Assert.Equal(events + ActivityFeedViewModel.PageSize, page.ViewModel.Items.OfType<ActivityEvent>().Count());
         SceneHarness.Close(window);
     }
@@ -451,6 +471,13 @@ public sealed class ActivityFeedPageTests
 
     private static IEnumerable<Border> Rows(Visual page) =>
         page.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("event") && border.IsEffectivelyVisible);
+
+    private static List<Border> Bones(Visual page) =>
+        [.. page.GetVisualDescendants().OfType<Border>().Where(border => Skeleton.GetIsBone(border) && border.IsEffectivelyVisible)];
+
+    /// <summary>Where the band crossing <paramref name="bone"/> starts, in the feed's coordinates.</summary>
+    private static double BandTop(Border bone, ActivityFeedPage page) =>
+        bone.TranslatePoint(Assert.IsType<ILinearGradientBrush>(Presto.Get(bone, "Background"), exactMatch: false).StartPoint.Point, Feed(page))!.Value.Y;
 
     private static Border Row(Visual page, object? item) => Rows(page).Single(row => ReferenceEquals(row.DataContext, item));
 

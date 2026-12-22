@@ -89,6 +89,7 @@ Found while running the checks above by hand on the Win32 Desktop heads and an A
 - [SAMPLE] The Gestures page trail and resist stages share the panel's background, so their edges are hard to see; done when the stages read as distinct.
 - [SAMPLE] On Kinetic poem under reduced motion, setting the transport bar's Duration slider to 2x leaves earlier phrases on screen over later ones; done when every phrase is gone by the next one's beat at any duration.
 - [SAMPLE] The Storefront and Inbox pages can draw their own exit ghosts over their own in-page `Modal`, since the shell's `PageLayers` holds both the page and its modal. Done when the content behind the modal in `StorefrontPage.axaml` and `InboxPage.axaml` sits in a `VisualLayerManager` of its own.
+- [SAMPLE] `InboxPageTests.PickingAFolderFromTheMenuOpensItOrFilesThePickedMessagesWhileTheItemsLeaveInTurn(move: True)` and `ATouchSwipeThatStartsOnAnAvatarSwipesItsRow` failed on every run of the suite in one git worktree, yet passed alone, in the main tree and in another copy of the same commit, so they seem to depend on test order. Done when the cause is found and both pass in any order.
 
 ## Tooling and tests
 

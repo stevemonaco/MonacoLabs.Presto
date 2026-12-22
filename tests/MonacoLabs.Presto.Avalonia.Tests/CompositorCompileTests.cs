@@ -477,9 +477,8 @@ public sealed class CompositorCompileTests : BridgeTestBase
     [AvaloniaFact]
     public void ASinglePlainConicAngleTweenCompilesToTwoExactKeyFramesWhileColorsAreSampled()
     {
-        GradientStops Stops() => [new GradientStop(Colors.Red, 0), new GradientStop(Colors.Blue, 1)];
-        var border = new Border { Background = new ConicGradientBrush { GradientStops = Stops() } };
-        var to = new ConicGradientBrush { Angle = 90, GradientStops = Stops() };
+        var border = new Border { Background = new ConicGradientBrush { GradientStops = [new GradientStop(Colors.Red, 0), new GradientStop(Colors.Blue, 1)] } };
+        var to = new ConicGradientBrush { Angle = 90, GradientStops = [new GradientStop(Colors.Blue, 0), new GradientStop(Colors.Red, 1)] };
 
         var tracks = Compile(border, new() { ["Background"] = TweenValue.Of(to), Duration = 400, Ease = Eases.InOutQuad });
 
@@ -488,6 +487,65 @@ public sealed class CompositorCompileTests : BridgeTestBase
         Assert.Equal(new double[][] { [0], [90] }, angle.Values);
         Assert.Equal(Eases.InOutQuad(.3), Assert.IsType<PrestoEasing>(angle.Easings[1]).Ease(.3), 1e-9);
         Assert.All(tracks.Where(t => t.Address.Member == "Color"), color => Assert.Equal(101, color.Keys.Length));
+    }
+
+    [AvaloniaFact]
+    public void StopColorsThatNeverChangeCompileToOneKeyFrameBesideExactGeometry()
+    {
+        var tracks = Compile(new Border(), new() { ["Background"] = Sweep(), Duration = 400, Loop = true, Ease = Eases.InOutQuad });
+
+        var colors = tracks.Where(t => t.Address.Member == "Color").ToArray();
+        Assert.Equal([Colors.Red.ToUInt32(), Colors.Blue.ToUInt32()], colors.Select(color => Assert.Single(color.Values)[0]));
+        Assert.All(colors, color => Assert.Equal([0f], color.Keys));
+        Assert.All(tracks.Where(t => t.Address.Member is "StartPoint" or "EndPoint"), point => Assert.Equal([0f, 1f], point.Keys));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1, 0, false)]
+    [InlineData(2, 0, true)]
+    [InlineData(2, 100, false)]
+    [InlineData(2, 100, true)]
+    [InlineData(-1, 100, true)]
+    public void AnUnchangingColorKeepsOneKeyFrameForTheWholeRunHoweverItLoops(int loop, double loopDelay, bool alternate)
+    {
+        var (mirror, tracks) = CompositorCompiler.Compile(0, [new Border()], new()
+        {
+            ["Background"] = Sweep(), Duration = 400, Loop = loop < 0 ? true : (LoopCount)loop, LoopDelay = loopDelay, Alternate = alternate, Reversed = true,
+        });
+        mirror.Seek(150, muteCallbacks: true);
+
+        foreach (var compiled in new[] { tracks, CompositorCompiler.CompileFrom(mirror, tracks) })
+        {
+            var geometry = compiled.Single(t => t.Address.Member == "StartPoint");
+            foreach (var color in compiled.Where(t => t.Address.Member == "Color"))
+            {
+                Assert.Equal([0f], color.Keys);
+                Assert.Equal(geometry.Forever, color.Forever);
+                Assert.Equal(geometry.Duration * geometry.IterationCount, color.Duration * color.IterationCount);
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void AColorThatChangesOnlyAtAMiddleKeyframeIsSampled()
+    {
+        TweenValue[] frames = ["#ff0000", "#0000ff", "#ff0000"];
+
+        var track = Assert.Single(Compile(new Border { Background = Brushes.Red }, new() { ["Background"] = frames, Duration = 400, Ease = "linear" }));
+
+        Assert.Equal(101, track.Keys.Length);
+        Assert.Equal(track.Values[0], track.Values[^1]);
+        Assert.Equal(Colors.Blue.ToUInt32(), track.Values[50][0]);
+    }
+
+    [AvaloniaFact]
+    public void AnUnchangingColorWithAModifierIsSampled()
+    {
+        var red = TweenValue.Of(Brushes.Red);
+
+        var track = Assert.Single(Compile(new Border(), new() { ["Background"] = new TweenParams { From = red, To = red, Modifier = channel => channel / 2 }, Duration = 400 }));
+
+        Assert.Equal(101, track.Keys.Length);
     }
 
     [AvaloniaFact]
@@ -583,6 +641,17 @@ public sealed class CompositorCompileTests : BridgeTestBase
 
     private static CompiledTrack[] Compile(Visual visual, CompositorAnimationParams parameters) =>
         CompositorCompiler.Compile(0, [visual], parameters).Tracks;
+
+    private static TweenValue Sweep()
+    {
+        static LinearGradientBrush At(double x) => new()
+        {
+            StartPoint = new(x, 0, RelativeUnit.Absolute),
+            EndPoint = new(x + 100, 0, RelativeUnit.Absolute),
+            GradientStops = [new GradientStop(Colors.Red, 0), new GradientStop(Colors.Blue, 1)],
+        };
+        return TweenValue.FromTo(TweenValue.Of(At(-100)), TweenValue.Of(At(200)));
+    }
 
     private static LinearGradientBrush Linear(params GradientStop[] stops) => new() { GradientStops = [.. stops] };
 }

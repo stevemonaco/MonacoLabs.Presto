@@ -428,6 +428,41 @@ public sealed class CompositorAnimationTests : CompositorTestBase
         AssertNear(OverWhite(midway), Center(bar), 1);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AGradientDrawsItsUnchangingColorsThroughEveryIteration(bool alternate)
+    {
+        var bar = ShowBar();
+        static TweenValue At(double x) => TweenValue.Of(new LinearGradientBrush
+        {
+            StartPoint = new(x, 0, RelativeUnit.Absolute),
+            EndPoint = new(x + 20, 0, RelativeUnit.Absolute),
+            GradientStops = [new GradientStop(Colors.Blue, 0), new GradientStop(Colors.Lime, 1)],
+        });
+        var animation = bar.AnimateOnCompositor(new() { ["Background"] = TweenValue.FromTo(At(-60), At(60)), Duration = 200, Loop = 3, Alternate = alternate, Ease = "linear" });
+
+        Tick();
+        for (var iteration = 0; iteration < 4; iteration++)
+        {
+            var backwards = alternate && iteration % 2 == 1;
+            // The band starts left of the bar, leaving its last color there, and ends right of it.
+            Tick(20);
+            Assert.Equal(backwards ? Colors.Blue : Colors.Lime, Center(bar));
+            Tick(160);
+            Assert.Equal(backwards ? Colors.Lime : Colors.Blue, Center(bar));
+            Tick(20);
+        }
+
+        animation.Pause().Seek(20);
+        Tick();
+        Assert.Equal(Colors.Lime, Center(bar));
+        animation.Resume();
+        Tick(100);
+        Tick(60);
+        Assert.Equal(Colors.Blue, Center(bar));
+    }
+
     [AvaloniaFact]
     public void TheMirrorStartsWithTheCommitThatStartsTheRenderThread()
     {

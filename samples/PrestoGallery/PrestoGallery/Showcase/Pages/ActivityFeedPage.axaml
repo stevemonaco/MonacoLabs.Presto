@@ -41,6 +41,11 @@
             <Setter Property="CornerRadius" Value="10" />
             <Setter Property="Background" Value="{x:Static showcase:Palette.SurfaceHigh}" />
         </Style>
+        <!-- snippet: ActivityFeedBones -->
+        <Style Selector="Border.skeleton">
+            <Setter Property="presto:Skeleton.IsBone" Value="True" />
+        </Style>
+        <!-- /snippet -->
         <Style Selector="Border.event">
             <Setter Property="Padding" Value="14,0" />
             <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.Border}" />
@@ -108,7 +113,8 @@
             <Panel>
                 <!-- snippet: ActivityFeedRows -->
                 <ListBox x:Name="Feed" Classes="feed" ItemsSource="{Binding Items}"
-                         presto:Animate.ItemLayout="{presto:Reflow}" presto:Presence.ScrollAnchor="True">
+                         presto:Animate.ItemLayout="{presto:Reflow}" presto:Presence.ScrollAnchor="True"
+                         presto:Skeleton.IsActive="{Binding Loading}">
                     <ListBox.DataTemplates>
                         <!-- snippet-skip -->
                         <DataTemplate x:DataType="local:DayHeader">
@@ -142,7 +148,7 @@
                             </Border>
                         </DataTemplate>
                         <DataTemplate x:DataType="local:SkeletonRow">
-                            <Border Classes="skeleton" presto:Animate.OnAttached="{StaticResource SkeletonShimmer}" />
+                            <Border Classes="skeleton" />
                         </DataTemplate>
                     </ListBox.DataTemplates>
                 </ListBox>
@@ -161,7 +167,6 @@
             </Panel>
         </Border>
 
-        <showcase:CodePanel Grid.Row="3" Header="How it's built" IsExpanded="False"
-                            Language="Xaml" Code="{x:Static showcase:Snippets.ActivityFeedRows}" />
+        <showcase:CodePanel x:Name="HowCode" Grid.Row="3" Header="How it's built" IsExpanded="False" Language="Xaml" />
     </Grid>
 </showcase:ShowcasePage>

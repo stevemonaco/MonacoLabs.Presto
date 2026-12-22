@@ -31,6 +31,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/ScaleExtension.cs
   - MonacoLabs.Presto.Avalonia/ScatterExtension.cs
   - MonacoLabs.Presto.Avalonia/ShakeExtension.cs
+  - MonacoLabs.Presto.Avalonia/SheenExtension.cs
   - MonacoLabs.Presto.Avalonia/ShimmerExtension.cs
   - MonacoLabs.Presto.Avalonia/SlideExtension.cs
   - MonacoLabs.Presto.Avalonia/WordBlurExtension.cs
@@ -62,6 +63,7 @@ types:
   - ScaleExtension
   - ScatterExtension
   - ShakeExtension
+  - SheenExtension
   - ShimmerExtension
   - SlideExtension
   - WordBlurExtension
@@ -103,7 +105,7 @@ The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each ex
   - Tests: `RecipeMarkupTests.AFadeIsAnEntranceOnEnterAndAnExitOnExit`
 - **BRIDGE-MARKUP-005** — When `Out` is true the extension shall provide the exit form, and when false the entrance form, whatever the target.
   - Tests: `RecipeMarkupTests.OutTrueGivesTheExitFormInAStyleSetter`, `RecipeMarkupTests.TextRevealExtensionsProvideTheirRecipe`
-- **BRIDGE-MARKUP-006** — When the exit form is asked for (BRIDGE-MARKUP-002/003/005) of an extension whose recipe has none (`Shake`, `Lift`, `PressIn`, `Glow`, `Shimmer`, `Recolor`, `Reflow`, `PlayFrames`, and BRIDGE-REORDER's `Reorder`), `ProvideValue` shall throw `NotSupportedException`; asked for the entrance form, it shall provide its recipe.
+- **BRIDGE-MARKUP-006** — When the exit form is asked for (BRIDGE-MARKUP-002/003/005) of an extension whose recipe has none (`Shake`, `Lift`, `PressIn`, `Glow`, `Shimmer`, `Sheen`, `Recolor`, `Reflow`, `PlayFrames`, and BRIDGE-REORDER's `Reorder`), `ProvideValue` shall throw `NotSupportedException`; asked for the entrance form, it shall provide its recipe.
   - Tests: `RecipeMarkupTests.AnExtensionWithNoExitFormThrowsWhereTheExitFormIsAskedFor`
 - **BRIDGE-MARKUP-007** — `Duration` and `Delay` shall be passed to the factory, null leaving the recipe's token defaults.
   - Tests: `RecipeMarkupTests.TextRevealExtensionsProvideTheirRecipe`, `RecipeMarkupTests.ReflowTakesItsDurationPositionallyAndParsesItsEase`
@@ -132,6 +134,8 @@ The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each ex
   - Tests: `RecipeMarkupTests.LiftPlaysOnHoverAndShakePlaysOnAttach`
 - **BRIDGE-MARKUP-015** — `{presto:Shimmer}` shall provide `Shimmer`.
   - Tests: `RecipeMarkupTests.ShimmerProvidesALoopingMaskSweep`
+- **BRIDGE-MARKUP-032** — `{presto:Sheen Highlight=… Band=… Angle=…}` shall provide `Sheen` with those members (defaults: the raised base, twice `Distance`, 20).
+  - Tests: `RecipeMarkupTests.SheenProvidesTheSweepWithItsSettings`
 - **BRIDGE-MARKUP-016** — `{presto:Recolor To=… Property=… Space=… Hue=…}` shall provide `Recolor` with those members (defaults `DodgerBlue`, `"Background"`, the token space and hue).
   - Tests: `RecipeTests.RecolorIsTheSameUnderReducedMotionAndFromXaml`
 - **BRIDGE-MARKUP-017** — `{presto:Reflow}` shall provide `Reflow`, and `{presto:Reflow 320}` shall set `Duration` positionally.

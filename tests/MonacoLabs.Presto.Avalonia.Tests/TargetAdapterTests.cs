@@ -244,6 +244,18 @@ public sealed class TargetAdapterTests : BridgeTestBase
         Assert.Contains(nameof(Border), error.Message);
         Assert.Contains("Nope", error.Message);
     }
+
+    [AvaloniaFact]
+    public void BackgroundOnAShapeIsItsFill()
+    {
+        var shape = new Avalonia.Controls.Shapes.Rectangle { Fill = Brushes.Red };
+
+        shape.Animate(new() { ["Background"] = TweenValue.Of(Brushes.Blue), Duration = 100 });
+
+        Assert.Single(Presto.GetAnimations(shape, "Fill"));
+        RunUntil(() => Presto.GetAnimations(shape).Count == 0);
+        Assert.Equal(Colors.Blue, ((ISolidColorBrush)shape.Fill!).Color);
+    }
 }
 
 /// <summary>A target whose animated property is direct, which no write can leave at animation priority.</summary>

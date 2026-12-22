@@ -80,6 +80,7 @@ public partial class RecipeGalleryPage : ShowcasePage
         ("Loading: play toggles", Replay.Toggle,
         [
             Play("Shimmer", (target, duration, _) => target.Animate(Recipes.Shimmer(duration)), () => new Border { Classes = { "skeleton" } }),
+            Play("Sheen", (target, duration, _) => target.Animate(Recipes.Sheen(duration: duration)), () => new Border { Classes = { "skeleton" } }),
             Play("Spinner", (target, duration, _) => target.Animate(Recipes.Spinner(duration)), () => new Border { Classes = { "ring" } }),
             Play("Dots", (dots, duration, _) => Recipes.Dots(duration: duration).Animate(((Panel)dots).Children), Dots),
             Play("Indeterminate", (target, duration, _) => target.Animate(Recipes.Indeterminate(90, duration)), () => new Border { Classes = { "fill" } }),

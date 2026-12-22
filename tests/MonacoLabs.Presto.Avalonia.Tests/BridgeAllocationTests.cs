@@ -538,6 +538,29 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void ThirtyLoopingGradientsWithUnchangingStopsCompileWithinBudget()
+    {
+        object[] bones = [.. Enumerable.Range(0, 30).Select(_ => new Border())];
+        static LinearGradientBrush Band(double left) => new()
+        {
+            StartPoint = new(left, 0, RelativeUnit.Absolute),
+            EndPoint = new(left + 100, 0, RelativeUnit.Absolute),
+            GradientStops = { new GradientStop(Colors.Gray, 0), new GradientStop(Colors.White, .5), new GradientStop(Colors.Gray, 1) },
+        };
+        var sweep = new CompositorAnimationParams
+        {
+            ["Background"] = TweenValue.FromTo(TweenValue.Of(Band(-100)), TweenValue.Of(Band(300))), Duration = 1500, Loop = true, Ease = "linear",
+        };
+        for (var i = 0; i < 20; i++) CompositorCompiler.Compile(bones, sweep);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 10; i++) CompositorCompiler.Compile(bones, sweep);
+        var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / 10;
+
+        // measured about 551,000, down from 2,334,000 when the stop colors that never change were sampled too.
+        Assert.True(bytes <= 620000, $"{bytes} bytes for all thirty");
+    }
+    [AvaloniaFact]
     public void ACompositorGradientsMirrorTicksWithoutAllocating()
     {
         var bar = ShowBar();

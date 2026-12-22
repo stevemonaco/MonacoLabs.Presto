@@ -1110,10 +1110,11 @@ var recolor = swatch.AnimateOnCompositor(new() { ["Background"] = "#0000ff", Dur
 ```
 
 The run looks the same as on the UI thread, because the same brush codec reconciles the start and end brushes (stops,
-color space, hue rule) and samples them; for the length of the run the property holds a composition brush, and
-completion leaves an ordinary `SolidColorBrush` or gradient brush there. `PrestoAvalonia.Get` on a brush property a
-compositor animation drives reads what is drawn, not the composition brush's start values. `OpacityMask` stays on the
-UI thread, and with it `Loading.Shimmer` and the mask recipes; image, visual and drawing brushes are rejected; and
+color space, hue rule) and samples them, except for colors that never change; for the length of the run the property
+holds a composition brush, and completion leaves an ordinary `SolidColorBrush` or gradient brush there.
+`PrestoAvalonia.Get` on a brush property a compositor animation drives reads what is drawn, not the composition brush's
+start values. `OpacityMask` stays on the UI thread, and with it `Loading.Shimmer` and the mask recipes (for a skeleton
+that keeps moving, use `Recipes.Sheen` or [`Skeleton`](#skeletons)); image, visual and drawing brushes are rejected; and
 `CompositorScene` drawing still takes only immutable brushes.
 
 #### Choosing the thread
@@ -1961,6 +1962,7 @@ use to-values; attention recipes end back at identity, and loops and loaders run
 | | `Dim` | `intensity` | yes | unchanged |
 | | `Colorize`, for an [image](#image-filters) at rest in grayscale: `Grayscale` 0, `Saturate` 1 | | no (filter) | unchanged |
 | `Loading` | `Shimmer` (a `MaskSweep` skeleton) | | no (mask) | a slow Opacity pulse |
+| | `Sheen`, for a solid [skeleton](#skeletons) bone: a band of light across its `Background` or `Fill` | `highlight` (its own color, lighter), `band` (2 × `Distance`), `angle` (20°) | yes | 〃 |
 | | `Spinner` | | yes | 〃 |
 | | `Dots` (staggers a panel's children itself) | `distance` | yes | 〃, still staggered |
 | | `Indeterminate` | `distance`, the track width (required) | yes | 〃 |
@@ -1981,6 +1983,54 @@ Recipes.Scatter(seed: 5).Animate(split.Chars);   // letters burst apart
 Recipes.Fall(seed: 4).Animate(split.Chars);      // and drop away
 Recipes.Wave(step: 60).Animate(split.Chars);     // or ripple until canceled
 ```
+
+#### Skeletons
+
+`Skeleton.IsActive` on a container sweeps one band of light across every control below it marked `Skeleton.IsBone`:
+
+```xml
+<Style Selector="Border.bone">
+    <Setter Property="Background" Value="#2a3140" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="presto:Skeleton.IsBone" Value="True" />
+    <Setter Property="presto:Presence.Exit" Value="{presto:Fade Out=True}" />
+</Style>
+
+<Panel presto:PrestoAvalonia.Thread="PreferCompositor">
+    <StackPanel IsVisible="{Binding IsLoading}" presto:Skeleton.IsActive="{Binding IsLoading}"
+                presto:Presence.ExitOnHide="True">
+        <Border Classes="bone" Width="48" Height="48" />
+        <Border Classes="bone" Width="180" Height="14" />
+    </StackPanel>
+    <StackPanel IsVisible="{Binding !IsLoading}" presto:Presence.EnterOnShow="True">
+        <Image Source="{Binding Avatar}" presto:Presence.Enter="{presto:Fade Direction=Up, Stagger=50}" />
+        <TextBlock Text="{Binding Name}" presto:Presence.Enter="{presto:Fade Direction=Up, Stagger=50}" />
+    </StackPanel>
+</Panel>
+```
+
+One flag drives the swap: the bones stop sweeping and [fade out](#showing-and-hiding) as the content enters.
+
+The sweep always runs on the [render thread](#render-thread), because the UI thread is busiest just as the response lands:
+parsing it, building view models and laying out the content would freeze a UI-thread skeleton. The Browser is the
+exception, as its render loop is the UI thread ([Platforms and status](#platforms-and-status)).
+
+- A bone needs a solid `Background`, or `Fill` for a shape. Any other fill sweeps from gray and logs a warning.
+- The band is each bone's own color, slightly lighter. `Skeleton.Highlight="#3d4760"` on the container sets it instead.
+- Bones that arrive late, such as realized rows, join in phase, and so does everything after a resize. A bone belongs to
+  the nearest active container above it.
+- When bones scroll, put `IsActive` on the scrolled content rather than around the `ScrollViewer`, or the sweep is rebuilt
+  every frame.
+- Under [reduced motion](#reduced-motion) the bones pulse in opacity together, and they follow the flag as it changes.
+
+`Recipes.Sheen` is the same sweep for a single element, sized to that element:
+
+```csharp
+bone.AnimateOnCompositor(Recipes.Sheen());   // once it is laid out; {presto:Sheen} on Animate.OnAttached follows its size
+```
+
+Use `Shimmer`, which runs on the UI thread, for content that is not a solid bone, such as text or an image.
 
 #### Motion tokens
 
@@ -2030,6 +2080,7 @@ Each markup extension provides a new builder per element from its recipe:
 | `{presto:Shake}` | `Shake` | `Intensity` | |
 | `{presto:Lift}`, `{presto:PressIn}`, `{presto:Glow}` | the same | `Intensity` | |
 | `{presto:Shimmer}` | `Shimmer` | | |
+| `{presto:Sheen}` | `Sheen` | `Highlight`, `Band`, `Angle` | |
 | `{presto:PlayFrames}` | `PlayFrames` | `Fps`, `Loop`, `Reverse` | |
 | `{presto:PlayLottie}` ([Lottie package](#lottie)) | `PlayLottie` | `Segment`, `Loop`, `Reverse`, `Speed` | |
 | `{presto:LineRise}`, `{presto:LineMask}`, `{presto:LineWipe}`, `{presto:WordFade}`, `{presto:WordBlur}`, `{presto:CharCascade}` | the same | `LineStep`, `PieceStep` | |

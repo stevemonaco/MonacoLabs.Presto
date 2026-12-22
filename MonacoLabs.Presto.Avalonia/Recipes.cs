@@ -250,6 +250,11 @@ public static partial class Recipes
     public static AnimationBuilder Shimmer(double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Loading.Shimmer(duration, delay, ease, stagger);
 
+    /// <inheritdoc cref="Loading.Sheen"/>
+    public static AnimationBuilder Sheen(Color? highlight = null, double? band = null, double angle = 20,
+                                         double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
+        Loading.Sheen(highlight, band, angle, duration, delay, ease, stagger);
+
     /// <inheritdoc cref="Loading.Spinner"/>
     public static AnimationBuilder Spinner(double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Loading.Spinner(duration, delay, ease, stagger);

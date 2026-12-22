@@ -19,7 +19,7 @@ namespace MonacoLabs.Presto.Compositor;
 public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorTrackOwner
 {
     private CompositorPart[] _parts;
-    private readonly Timer? _control;
+    private Timer? _control;
     private readonly Action<Timer>? _onComplete;
     private TaskCompletionSource<CompositorAnimation>? _completion;
     private Action<CompositorAnimation>? _onResolve;
@@ -51,12 +51,8 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         }
         _parts = [.. parts];
 
-        foreach (var part in _parts)
-        {
-            part.Clock.OnComplete = part.OnComplete;
-            // Upstream reports the timing of the animation that finishes last, its controlAnimation.
-            if (_control == null || part.Clock._delay + part.Clock.Duration > _control._delay + _control.Duration) _control = part.Clock;
-        }
+        foreach (var part in _parts) part.Clock.OnComplete = part.OnComplete;
+        _control = LastToFinish();
         foreach (var part in _parts)
         {
             if (part.Clock != _control) part.Clock.OnBegin = null;
@@ -267,6 +263,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             target.Clock.OnComplete = null;
         }
         _parts = Array.FindAll(_parts, part => (part as TargetAnimation)?.Visual != visual);
+        _control = LastToFinish();
     }
 
     bool IReleasable.IsReleased => _released;
@@ -327,6 +324,9 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     }
 
     private IEnumerable<TargetAnimation> Targets => _parts.OfType<TargetAnimation>();
+
+    // Upstream reports the timing of the animation that finishes last, its controlAnimation.
+    private Timer? LastToFinish() => _parts.MaxBy(static part => part.Clock._delay + part.Clock.Duration)?.Clock;
 
     private static IReadOnlyList<object> Supported(object? targets)
     {

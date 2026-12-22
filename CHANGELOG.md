@@ -27,9 +27,13 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `Presence.IsOrigin`, which marks the element a batch's stagger starts from, and `FromOrigin` beside `Stagger` on every recipe extension, as in `{presto:Fold Stagger=30, FromOrigin=True}`.
 - `DraggableParams.Carry` and `DragCarry`, which drag a copy above the whole window while the element it came from stays put, so one draggable on a list carries any of its rows out of it. `DragCarry.Source` picks the element from the visual that was pressed, `ContentTemplate` builds the copy in place of a snapshot, and `SourceOpacity` dims the source.
 - `Draggable.Source` and `Draggable.Item`, the element a carry took its copy from and that element's `DataContext`, both as they were at the grab.
+- `Recipes.Sheen` (`Loading.Sheen`) and `{presto:Sheen}`, a loading recipe that sweeps a band of light across an element's solid `Background`, or a shape's `Fill`. Unlike `Shimmer`, it can run on the render thread.
+- `Skeleton`, attached properties for loading skeletons. While `Skeleton.IsActive` is true on a container, one band of light sweeps every `Skeleton.IsBone` control below it in phase on the render thread, and `Skeleton.Highlight` sets its color.
 
 ### Changed
 
+- A compositor brush animation whose colors do not change, such as a gradient that only moves, compiles far fewer key frames: one for each such color, where it took 100 samples per iteration.
+- The name `Background` on a `Shape` animates its `Fill`, so one animation can cover shapes and other elements.
 - With `Animate.ItemLayout`, the rows a virtualizing list realizes because others were removed ease in with their neighbors, where they stood in their final slots at once.
 - `ParticleCurve.From` and `To` are get-only and read the first and last stops, so `with { From = ... }` no longer compiles. Build a new curve instead.
 - An emitter with a `Rate` spreads its particles over each step, where they all appeared at its end, so they no longer clump at low frame rates and a moved emitter leaves an even trail. The particles of existing emitters shift slightly.

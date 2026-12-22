@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -343,7 +345,7 @@ public sealed class RecipeMarkupTests : BridgeTestBase
     public void AnExtensionWithNoExitFormThrowsWhereTheExitFormIsAskedFor()
     {
         var card = new Avalonia.Controls.Border();
-        RecipeExtension[] exitless = [new ShakeExtension(), new LiftExtension(), new PressInExtension(), new GlowExtension(), new ShimmerExtension(),
+        RecipeExtension[] exitless = [new ShakeExtension(), new LiftExtension(), new PressInExtension(), new GlowExtension(), new ShimmerExtension(), new SheenExtension(),
             new RecolorExtension(), new ReflowExtension(), new PlayFramesExtension(), new ReorderExtension()];
 
         Assert.Throws<NotSupportedException>(() => new ShakeExtension().ProvideValue(new ProvidedTarget(card, Presence.ExitProperty)));
@@ -361,6 +363,28 @@ public sealed class RecipeMarkupTests : BridgeTestBase
         Assert.Equal(0d, From(parameters, "MaskSweep"));
         Assert.Equal(Recipes.Shimmer().ToParams().Loop, parameters.Loop);
         Assert.Throws<NotSupportedException>(() => new ShimmerExtension { Out = true }.ProvideValue(null!));
+    }
+
+    [AvaloniaFact]
+    public void SheenProvidesTheSweepWithItsSettings()
+    {
+        var bone = new Avalonia.Controls.Border { Width = 40, Height = 20, Background = Brushes.Red };
+        Show(new Avalonia.Controls.Canvas { Children = { bone } });
+
+        Assert.Equal(Drawn(Recipes.Sheen()), Drawn((AnimationBuilder)new SheenExtension().ProvideValue(null!)));
+        Assert.Equal(
+            Drawn(Recipes.Sheen(Colors.Gold, 30, 45, 500)),
+            Drawn((AnimationBuilder)new SheenExtension { Highlight = Colors.Gold, Band = 30, Angle = 45, Duration = 500 }.ProvideValue(null!)));
+
+        (double, Point, Point, Color) Drawn(AnimationBuilder sheen)
+        {
+            var animation = sheen.Autoplay(false).Animate(bone);
+            animation.Seek(100);
+            var brush = (ILinearGradientBrush)bone.Background!;
+            var drawn = (animation.IterationDuration, brush.StartPoint.Point, brush.EndPoint.Point, brush.GradientStops[1].Color);
+            animation.Revert();
+            return drawn;
+        }
     }
 
     [AvaloniaTheory]

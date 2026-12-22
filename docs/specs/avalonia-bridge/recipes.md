@@ -19,6 +19,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/Prebuilt/Pages.cs
   - MonacoLabs.Presto.Avalonia/Prebuilt/Popovers.cs
   - MonacoLabs.Presto.Avalonia/Prebuilt/Reveals.cs
+  - MonacoLabs.Presto.Avalonia/Prebuilt/SheenGradient.cs
   - MonacoLabs.Presto.Avalonia/Prebuilt/TextReveals.cs
   - MonacoLabs.Presto.Avalonia/Edge.cs
   - MonacoLabs.Presto.Avalonia/FadeDirection.cs
@@ -78,6 +79,8 @@ depends:
   - CORE-STAGGER
   - CORE-TIMELINE
   - CORE-CALLBACKS
+  - CORE-COLORS
+  - BRIDGE-TARGETS
   - BRIDGE-TRANSFORMS
   - BRIDGE-EFFECTS
   - BRIDGE-THREAD
@@ -172,8 +175,14 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
   - Tests: `RecipeTests.EachRecipeRunsOnTheUIThreadAndOnTheCompositorUnlessDocumentedOtherwise`
 - **BRIDGE-RECIPES-027** — While `ReducedMotion` is set, a `Loops` recipe shall animate no property and play one iteration without alternating.
   - Tests: `RecipeTests.EachReducedFormDropsTravelAndScaleAndOnlyLoadingLoops`
-- **BRIDGE-RECIPES-028** — `Shimmer` shall sweep `MaskSweep` 0 → 1; `Spinner` shall turn `Rotate` to 360 linearly over `Tokens.Long`; `Indeterminate(distance)` shall move `X` from `-distance` to `distance`.
-  - Tests: `RecipeTests.EachRecipeRunsOnTheUIThreadAndOnTheCompositorUnlessDocumentedOtherwise`
+- **BRIDGE-RECIPES-028** — `Shimmer` shall sweep `MaskSweep` 0 → 1; `Spinner` shall turn `Rotate` to 360 linearly over `Tokens.Long`; `Indeterminate(distance)` shall move `X` from `-distance` to `distance`; `Sheen` shall pass `CanAnimateOnCompositor`.
+  - Tests: `RecipeTests.EachRecipeRunsOnTheUIThreadAndOnTheCompositorUnlessDocumentedOtherwise`, `RecipeTests.SheenDrawsItsBandOffTheElementAtBothEndsAndAcrossItBetween`
+- **BRIDGE-RECIPES-132** — `Sheen(highlight, band, angle, duration, delay, ease, stagger)` shall animate the element's `Background` (or a shape's `Fill`) through a three-stop `Pad` linear gradient (base, highlight, base) in absolute units. Its band, `band` DIPs wide (default 2 × `Distance`, which is 48), is tilted by `angle` (default 20°) and travels from fully left of the element, every corner clear of it, to a third of its width past its right edge each iteration, so the band is at the middle of that travel at the iteration's midpoint.
+  - Tests: `RecipeTests.SheenDrawsItsBandOffTheElementAtBothEndsAndAcrossItBetween`, `RecipeTests.ATiltedSheenClearsEveryCornerAtBothEnds`, `RecipeTests.SheenSweepsAShapesFillAndRevertRestoresIt`
+- **BRIDGE-RECIPES-133** — `Sheen`'s base shall be the element's own solid brush, its opacity folded into the alpha, even while another animation holds the property, and gray when that brush is not solid or there is none; its highlight shall be `highlight`, or the base raised by 0.06 in OKLCH lightness, clamped to the gamut. Reverting shall uncover the element's own brush.
+  - Tests: `RecipeTests.SheenTakesItsColorsFromTheElementsOwnSolidBrushOrTheHighlight`, `RecipeTests.ASheenOverARunningOneKeepsTheElementsColorAndRevertRestoresItsBrush`, `RecipeTests.SheenSweepsAShapesFillAndRevertRestoresIt`
+- **BRIDGE-RECIPES-134** — Played by `Animate.OnAttached`, `Sheen` shall replay when the element's `Bounds` change (BRIDGE-ATTACH-046), so its travel fits the size layout gives the element.
+  - Tests: `RecipeTests.AnAttachedSheenFitsTheSizeLayoutGivesTheElement`
 - **BRIDGE-RECIPES-029** — `Dots` shall hop each element of a batch to `Y = -(distance ?? Distance / 3)` and back, each a sixth of an iteration after the one before, starting at `delay`.
   - Tests: `RecipeTests.DotsHopOneAfterAnother`
 - **BRIDGE-RECIPES-030** — While `ReducedMotion` is set, a `Loading` recipe shall keep looping as an alternating `Opacity` pulse to 0.6 over three times `Long` with `InOutSine`, keeping `Dots`' stagger.
@@ -429,6 +438,7 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - A block that reveals by pieces (BRIDGE-TEXTREVEAL) only fades under `DepthIn` and a held `DepthOut`: they play on its pieces, which have no depth.
 - `Fold` and `FoldOut` measure the element as the animation is created, so outside `Presence` it must be laid out by then.
 - A `FoldOut` on the UI thread runs up to 12 ms ahead of the `Reflow` beside it, which plays on the render thread, since a resumed timer is backdated (CORE-TIMER-037).
+- `Sheen` measures the element as the animation is created, so outside `Animate.OnAttached` it must be laid out by then, and a later resize leaves its travel as it was.
 - `KenBurns` with a negative `intensity`, or an ease that undershoots, shrinks the image below its box and shows its edges.
 - `MorphIcon` on a path drawn only in part leaves gaps in the stroke: the dashes keep the first icon's length (BRIDGE-SHAPES-004) while `Data` changes.
 - `PageBloom` with no `Panel` in the incoming page reveals the page and animates no children.
@@ -478,6 +488,12 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - **Entrances and exits are compositor-safe, with documented exceptions.** They use transform, opacity and per-property keyframes only, so they run through `AnimateOnCompositor` as well as `Presence` and `Animate.OnAttached`; `BlurIn`, `BlurOut`, `FlipIn`, `FlipOut`, `DepthIn` and `Develop` are UI-thread only. Reason: the compositor has no `RotateX`, `Perspective` or filters, and `DepthIn` moves what the UI thread adds to a layer's camera.
 - **Every recipe takes the same optional arguments, and `stagger` is a bool.** `duration`, `delay`, `ease`, `distance` or `intensity`, and `stagger`, which delays each element by `Tokens.StaggerStep` after `delay`; another step is chained with `.Delay(Presto.Stagger(…))`. Interactions take no `stagger`, and `Dots` staggers itself. Reason: a `Motion` state applies to one element, and `Dots` staggers its batch by a sixth of an iteration. Rejected: `stagger` as a step value.
 - **Every recipe carries its own reduced form.** Entrances and exits become short fades, attention blinks `Opacity` 1 → 0.6 → 1, loops are static, loading indicators become a slow `Opacity` pulse, and interactions keep color and shadow but drop travel and scale. Reason: loading pulses so a wait still shows; otherwise not recorded.
+- **`Sheen` moves a gradient's points; it does not mask or translate a child.** Reason: a linear gradient's `StartPoint` and `EndPoint` compile to exact two-key-frame composition tracks (BRIDGE-THREAD-016/063), with no extra visual per bone, on any element with a solid fill. Rejected: a translated highlight child clipped by the bone, which needs a template part per bone and relies on rounded-corner clipping of children; an `OpacityMask` on the compositor, which Avalonia does not offer; a `CompositorScene` drawing every bone, which separates the bones from layout and allocates a brush per frame.
+- **`Sheen`'s rest between passes is part of the travel.** The band runs on past the right edge by a third of the width. Reason: it keeps the animation to one plain tween per point, the shape that compiles exactly. Rejected: `LoopDelay`, a requirement on the compositor path only to make a pause.
+- **`Sheen`'s highlight is the base raised in OKLCH lightness.** By 0.06, clamped, unless `highlight` is given. Reason: skeleton bones are a step off their background on either theme, lightening them reads correctly on both, and a perceptual space keeps the step even across hues. Rejected: a white overlay at fixed alpha, which one brush cannot express and which washes out light bones.
+- **`Sheen` sweeps a fill that is not a solid color from gray.** Reason: a gradient or image bone is a styling slip. Rejected: throwing, which a style setter turns into a crash at template time.
+- **`Sheen` replays on `Bounds` under `OnAttached`.** Reason: an attach comes before the first layout, when the element has no size to travel, and the points are absolute. Rejected: relative points, which tilt the band differently on every element and cannot give it a width in DIPs.
+- **The recipe is called `Sheen`, despite the `Shine` control.** Reason: `Shine` is a control that draws a glint and `Sheen` a loading recipe. Rejected: `Sweep`, which reads like `MaskSweep`, the technique `Sheen` replaces for bones.
 - **Loops ease with `InOutSine`, not the token ease.** `Loops` and `Loading` iterate over twice `Long` with `InOutSine`, the spins linearly. Reason: the token ease would stall a loop at each turn.
 - **`DepthIn` animates what the scene adds, not the layer's shorthands.** Its values are two internal attached amounts that `Parallax` adds to the layer's own offset and scale, at rest 0. Reason: a finished `Presence` arrival is not reverted, so an animation of `"Y"` or `"Scale"` would hide the scene's base for good, and the camera may move while the entrance plays. Rejected: reverting the entrance when it lands, which jumps by whatever the camera did meanwhile and needs a rule of its own in every trigger.
 - **`DepthOut` animates the shorthands.** Reason: it usually plays on a ghost, which is no layer, and the element is gone or hidden when it ends, so nothing is left frozen; `Y`, `Scale` and `Opacity` also run on the compositor.

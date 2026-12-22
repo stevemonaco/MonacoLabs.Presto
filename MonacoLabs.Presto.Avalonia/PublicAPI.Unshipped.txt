@@ -122,3 +122,23 @@ MonacoLabs.Presto.RecipeExtension.FromOrigin.set -> void
 static MonacoLabs.Presto.Presence.GetIsOrigin(Avalonia.Controls.Control! control) -> bool
 static MonacoLabs.Presto.Presence.SetIsOrigin(Avalonia.Controls.Control! control, bool value) -> void
 static readonly MonacoLabs.Presto.Presence.IsOriginProperty -> Avalonia.AttachedProperty<bool>!
+MonacoLabs.Presto.SheenExtension
+MonacoLabs.Presto.SheenExtension.Angle.get -> double
+MonacoLabs.Presto.SheenExtension.Angle.set -> void
+MonacoLabs.Presto.SheenExtension.Band.get -> double?
+MonacoLabs.Presto.SheenExtension.Band.set -> void
+MonacoLabs.Presto.SheenExtension.Highlight.get -> Avalonia.Media.Color?
+MonacoLabs.Presto.SheenExtension.Highlight.set -> void
+MonacoLabs.Presto.SheenExtension.SheenExtension() -> void
+static MonacoLabs.Presto.Prebuilt.Loading.Sheen(Avalonia.Media.Color? highlight = null, double? band = null, double angle = 20, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
+static MonacoLabs.Presto.Recipes.Sheen(Avalonia.Media.Color? highlight = null, double? band = null, double angle = 20, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
+MonacoLabs.Presto.Skeleton
+static MonacoLabs.Presto.Skeleton.GetHighlight(Avalonia.Controls.Control! control) -> Avalonia.Media.Color?
+static MonacoLabs.Presto.Skeleton.GetIsActive(Avalonia.Controls.Control! control) -> bool
+static MonacoLabs.Presto.Skeleton.GetIsBone(Avalonia.Controls.Control! control) -> bool
+static MonacoLabs.Presto.Skeleton.SetHighlight(Avalonia.Controls.Control! control, Avalonia.Media.Color? value) -> void
+static MonacoLabs.Presto.Skeleton.SetIsActive(Avalonia.Controls.Control! control, bool value) -> void
+static MonacoLabs.Presto.Skeleton.SetIsBone(Avalonia.Controls.Control! control, bool value) -> void
+static readonly MonacoLabs.Presto.Skeleton.HighlightProperty -> Avalonia.AttachedProperty<Avalonia.Media.Color?>!
+static readonly MonacoLabs.Presto.Skeleton.IsActiveProperty -> Avalonia.AttachedProperty<bool>!
+static readonly MonacoLabs.Presto.Skeleton.IsBoneProperty -> Avalonia.AttachedProperty<bool>!
