@@ -79,6 +79,19 @@ Found while running the checks above by hand on the Win32 Desktop heads and an A
 - [SAMPLE] A skeleton-to-content `IsLoading` presenter (Storefront, Activity feed); judged low value.
 - [SAMPLE] Chart helpers for the Dashboard and ChartMorph pages; judged niche.
 - [RIVE] Rive playback; not planned while Rive has no official .NET runtime outside Unity.
+- [CORE-TIMELINE] Moving to a label and pause points: a timeline can only `Seek` or `Scrub`, so playing from where it is to a label, or stopping at one, takes a tween of `"CurrentTime"` by name (GSAP's `tweenTo`, `tweenFromTo` and `addPause`). Done when a timeline can play to a label and pause at one.
+- [BRIDGE-DRAGGABLE] A direction lock: a drag that commits to the axis it first moves along (Motion's `dragDirectionLock`, GSAP Draggable's `lockAxis`); draggable.md does not mention one.
+- [CORE-SCOPE] Responsive scopes: animations built for a width or container-query condition and reverted when it stops matching, as GSAP's `matchMedia()` does. The only media match today is the reduced-motion probe.
+- [BRIDGE-SCROLL] An intent observer that turns wheel, touch and drag into up, down, left and right with a tolerance, for full-screen section paging (GSAP's Observer); only `Scroll` and `Transformable` read the wheel, and pager.md rules out vertical paging.
+- [BRIDGE-SCROLLOBSERVER] A horizontal section scrubbed by vertical scroll (ScrollTrigger's `containerAnimation`); `Axis` only picks which offset is measured (BRIDGE-SCROLLOBSERVER-011). Also debug markers for thresholds, in the observer or the DevTools overlay.
+- [CORE-MOTIONVALUE] A time motion value, milliseconds since it started, beside `ScrollValue` and `PointerValue` (Motion's `useTime`).
+- [CORE-UTILS] Interpolators beyond numbers: `Lerp` takes only numbers, so there is no `Interpolate` over colors, points or codec values, nor `Normalize`, `Distribute` or `Pipe` (GSAP utils, Motion's `mix` and `transform`).
+- [BRIDGE-LAYOUT] Layout state properties: upstream `createLayout` eases `properties` (background, corner radius) between the two states and takes `enterFrom`, `leaveTo` and `swapAt` (layout.js); layout-transitions.md has none of them.
+- [BRIDGE-LAYOUT] Corner-radius and shadow correction under a size inversion reaches only direct children (`PositionAndSizeCorrected`, BRIDGE-LAYOUT-026), where Motion corrects them at any depth.
+- [BRIDGE-CONNECTED] A crossfade between dissimilar shared elements (Motion's `layoutId`, View Transitions), a non-goal in connected.md and layout-transitions.md; a shader dissolve between the two snapshots (docs/changes/shader-source-effects.md) makes it reachable.
+- [BRIDGE-PARTICLES] A `ParticleShape` drawn through a shader program, one shader per system per frame with each particle varied by its transform and alpha; deferred by docs/changes/shader-fills.md until a sample asks.
+- [BRIDGE-SHADERS] `Repeat` and `Mirror` tile modes for source effects beside `Clamp` and `Decal` (docs/changes/shader-source-effects.md); add when a sample asks.
+- [CORE-COLORS] An `oklch()` / `lab()` string syntax and named colors; colors inside gradients and shadows blend as plain numbers rather than in the chosen space.
 
 ## Sample gallery
 
@@ -86,6 +99,9 @@ Found while running the checks above by hand on the Win32 Desktop heads and an A
 - [SAMPLE] ChartMorph's tooltip at an anchor is hand-built (`ShowTip`); move it to `Popover`.
 - [SAMPLE] Add a README showcase section with captures of the showcase pages.
 - [SAMPLE] Give the Gallery and Tempo Android and iOS heads (and Tempo's web head, which has no favicon) their own launcher icons in place of Avalonia's; done when no head ships an Avalonia icon.
+- [SAMPLE] A horizontal chapter in the Scroll story, scrubbed by vertical scroll, once a horizontal section exists (BRIDGE-SCROLLOBSERVER above).
+- [SAMPLE] A full-screen section pager on the intent observer (BRIDGE-SCROLL above), each section's arrival a timeline.
+- [SAMPLE] A responsive Dashboard whose chart motion is rebuilt per breakpoint, once responsive scopes exist (CORE-SCOPE above).
 - [SAMPLE] The Gestures page trail and resist stages share the panel's background, so their edges are hard to see; done when the stages read as distinct.
 - [SAMPLE] On Kinetic poem under reduced motion, setting the transport bar's Duration slider to 2x leaves earlier phrases on screen over later ones; done when every phrase is gone by the next one's beat at any duration.
 - [SAMPLE] The Storefront and Inbox pages can draw their own exit ghosts over their own in-page `Modal`, since the shell's `PageLayers` holds both the page and its modal. Done when the content behind the modal in `StorefrontPage.axaml` and `InboxPage.axaml` sits in a `VisualLayerManager` of its own.
