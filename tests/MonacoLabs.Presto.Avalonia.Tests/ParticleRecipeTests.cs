@@ -1,8 +1,10 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto.Tests;
@@ -48,7 +50,7 @@ public sealed class ParticleRecipeTests : CompositorTestBase
     [InlineData("Burst")]
     [InlineData("Disintegrate")]
     [InlineData("Assemble")]
-    public void AFirstEffectFromInsideANestedLayerUsesTheWindowsAndOutlivesTheNestedOne(string recipe)
+    public void AFirstEffectFromInsideANestedLayerUsesTheWindowsWhichPlaysTheNextOneToo(string recipe)
     {
         var anchor = new TextBlock { Text = "OB", FontSize = 40, Foreground = Brushes.White };
         var manager = new VisualLayerManager { EnableOverlayLayer = true, Child = anchor, RenderTransform = new TranslateTransform(100, 80) };
@@ -58,12 +60,7 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         Tick();
         var slot = SlotOf(anchor).Inflate(1);
 
-        var effect = recipe switch
-        {
-            "Disintegrate" => Recipes.Disintegrate(anchor),
-            "Assemble" => Recipes.Assemble(anchor),
-            _ => Play(recipe, anchor),
-        };
+        var effect = Play(recipe, anchor);
         Tick();
 
         Assert.Empty(Overlays(anchor));
@@ -74,8 +71,9 @@ public sealed class ParticleRecipeTests : CompositorTestBase
 
         var other = new Border { Width = 20, Height = 20 };
         panel.Children[0] = other;
-        TickFor(150);
-        Assert.True(CountPixels(window, new Rect(window.Bounds.Size), Colors.Black) > 0);
+        Tick();
+        Assert.True(effect.Then().IsCompleted);
+        AssertNothingDrawn(window);
 
         var later = Recipes.Burst(other, count: 4);
         TickFor(50);
@@ -484,10 +482,264 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         Assert.Equal(0.5, anchor.Opacity);
     }
 
+    /// <summary>Every anchored recipe over the window's overlay and, where it takes one, into a canvas, its anchor hidden and detached.</summary>
+    public static TheoryData<string, bool, bool> Anchored => new()
+    {
+        { "Confetti", false, false }, { "Confetti", true, false }, { "Confetti", false, true }, { "Confetti", true, true },
+        { "Sparkles", false, false }, { "Sparkles", true, false }, { "Sparkles", false, true }, { "Sparkles", true, true },
+        { "Burst", false, false }, { "Burst", true, false }, { "Burst", false, true }, { "Burst", true, true },
+        { "Disintegrate", false, false }, { "Disintegrate", false, true },
+        { "Assemble", false, false }, { "Assemble", false, true },
+    };
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Anchored))]
+    public void AnEffectEndsWhenItsAnchorIsHiddenOrDetached(string recipe, bool into, bool detached)
+    {
+        var (root, page, anchor, canvas) = ShowPage(into);
+        var effect = Play(recipe, anchor, canvas);
+        TickFor(100);
+        Assert.True(LiveOf(effect) > 0);
+
+        if (detached) page.Children.Remove(anchor);
+        else page.IsVisible = false;
+        Assert.False(effect.Then().IsCompleted);
+        Tick();
+
+        Assert.True(effect.Then().IsCompleted);
+        Assert.Equal(0, LiveOf(effect));
+        AssertNothingDrawn(root);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AnAnchorShownAgainStartsNothing(bool into, bool detached)
+    {
+        var (root, page, anchor, canvas) = ShowPage(into);
+        var effect = Recipes.Sparkles(anchor, rate: 200, into: canvas);
+        TickFor(100);
+
+        if (detached) root.Children.Remove(page);
+        else page.IsVisible = false;
+        Tick();
+        if (detached) root.Children.Insert(0, page);
+        else page.IsVisible = true;
+        TickFor(100);
+
+        Assert.True(effect.Then().IsCompleted);
+        Assert.Equal(0, ((ParticleScene)(canvas ?? Assert.Single(Overlays(root))).Scene!).Live);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AnAnchorMovedToAnotherParentKeepsItsEffect(bool into, bool hiddenInstead)
+    {
+        var (root, page, anchor, canvas) = ShowPage(into);
+        var effect = Recipes.Sparkles(anchor, rate: 200, into: canvas);
+        TickFor(50);
+
+        if (hiddenInstead)
+        {
+            page.IsVisible = false;
+            page.IsVisible = true;
+        }
+        else
+        {
+            page.Children.Remove(anchor);
+            root.Children.Add(anchor);
+        }
+        TickFor(100);
+        Assert.False(effect.Then().IsCompleted);
+        Assert.True(LiveOf(effect) > 0);
+
+        root.IsVisible = false;
+        Tick();
+        Assert.True(effect.Then().IsCompleted);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AnAnchorShownInTheTurnOfTheCallGetsItsEffect(bool into, bool staysHidden)
+    {
+        var (root, page, anchor, canvas) = ShowPage(into);
+        page.IsVisible = false;
+        Tick();
+
+        var effect = Recipes.Sparkles(anchor, rate: 200, into: canvas);
+        page.IsVisible = !staysHidden;
+        TickFor(100);
+
+        Assert.Equal(staysHidden, effect.Then().IsCompleted);
+        Assert.Equal(staysHidden, LiveOf(effect) == 0);
+        if (staysHidden) AssertNothingDrawn(root);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFadedOrScrolledAwayAnchorKeepsItsEffect(bool scrolled)
+    {
+        var anchor = new Border { Width = 40, Height = 20 };
+        var viewer = new ScrollViewer { Content = new StackPanel { Children = { anchor, new Border { Height = 1000 } } } };
+        Show(viewer);
+        Tick();
+        var effect = Recipes.Sparkles(anchor, rate: 200);
+
+        if (scrolled) viewer.Offset = new Vector(0, 500);
+        else viewer.Opacity = 0;
+        TickFor(100);
+
+        if (scrolled) Assert.True(SlotOf(anchor).Bottom < 0);
+        Assert.False(effect.Then().IsCompleted);
+        Assert.True(LiveOf(effect) > 0);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Assemble", false, 1)]
+    [InlineData("Assemble", true, 1)]
+    [InlineData("Disintegrate", false, 0)]
+    public void AnAssembleWhoseBlockIsHiddenLeavesItShown(string recipe, bool closing, double opacity)
+    {
+        var (_, page, block, _) = ShowPage(into: false);
+        var effect = Play(recipe, block);
+        TickFor(50);
+        if (closing)
+        {
+            Assert.True(Pump(() => effect.Fade is not null, 200), "the particles never settled");
+            Frames.Advance(50);
+            Assert.InRange(block.Opacity, 0.01, 0.99);
+        }
+
+        page.IsVisible = false;
+        Tick();
+        Assert.Equal(opacity, block.Opacity);
+
+        page.IsVisible = true;
+        Play(500);
+        Assert.Equal(opacity, block.Opacity);
+    }
+
+    [AvaloniaFact]
+    public async Task AwaitingAnEffectEndedByItsAnchorCompletesNormally()
+    {
+        var (_, page, anchor, _) = ShowPage(into: false);
+        var sibling = new Border();
+        page.Children.Add(sibling);
+        var effect = Recipes.Confetti(anchor);
+        Tick();
+        var awaited = RemoveSiblingAfterwards();
+
+        page.IsVisible = false;
+        Tick();
+
+        await awaited;
+        Assert.Same(anchor, Assert.Single(page.Children));
+
+        async Task RemoveSiblingAfterwards()
+        {
+            await effect;
+            page.Children.Remove(sibling);
+        }
+    }
+
+    [AvaloniaFact]
+    public void EffectsWithoutAnAnchorIgnoreHiddenControls()
+    {
+        var (_, page, _, _) = ShowPage(into: false);
+        var canvas = new CompositorCanvas();
+        page.Children.Add(canvas);
+        Tick();
+        ParticleEffect[] effects =
+        [
+            Recipes.Sparkles(canvas, new Rect(10, 10, 40, 20)),
+            canvas.Emit(new EmitterParams { Rate = 100 }, new Point(50, 50)),
+            canvas.Launch(new ProjectileParams { From = new Point(0, 0), To = new Point(100, 100), Duration = 5000, Head = new ProjectileHead(ParticleShape.Circle, 4, Colors.White) }),
+        ];
+
+        page.IsVisible = false;
+        TickFor(100);
+
+        Assert.All(effects, effect => Assert.False(effect.Then().IsCompleted));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("finish", false)]
+    [InlineData("finish", true)]
+    [InlineData("stop", false)]
+    [InlineData("stop", true)]
+    [InlineData("cancel", false)]
+    [InlineData("cancel", true)]
+    public void ACompletedEffectLetsGoOfItsAnchor(string end, bool into)
+    {
+        var (root, _, anchor, canvas) = ShowPage(into);
+
+        var effect = PlayToItsEnd(end, anchor, canvas);
+        FlushAndCollect(WindowOf(root));
+
+        Assert.False(effect.IsAlive);
+        GC.KeepAlive(anchor);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference PlayToItsEnd(string end, Control anchor, CompositorCanvas? into)
+    {
+        var effect = end == "finish" ? Recipes.Burst(anchor, into: into) : Recipes.Sparkles(anchor, into: into);
+        TickFor(100);
+        if (end == "stop") effect.Stop();
+        else if (end == "cancel") effect.Cancel();
+        Assert.True(Pump(() => effect.Then().IsCompleted, 300), "the effect never ended");
+        TickFor(50);
+        return new WeakReference(effect);
+    }
+
+    [AvaloniaFact]
+    public void TheReducedFormPlaysOnWhenItsAnchorIsHidden()
+    {
+        var (_, page, anchor, _) = ShowPage(into: false);
+        Presto.Defaults.ReducedMotion = true;
+        Recipes.Confetti(anchor, reduced: Presto.Build().Opacity(0.5).Duration(200));
+        Play(50);
+
+        page.IsVisible = false;
+        Play(50);
+        Assert.InRange(anchor.Opacity, 0.51, 0.99);
+        Play(200);
+
+        Assert.Equal(0.5, anchor.Opacity);
+    }
+
+    private static int LiveOf(ParticleEffect effect) => effect.Formation?.Count ?? effect.Systems.Sum(system => system.Live);
+
+    private static void AssertNothingDrawn(Visual visual) => Assert.Equal(0, CountPixels(visual, new Rect(visual.Bounds.Size), Colors.Black));
+
+    /// <summary>A black 200 × 200 window with a page holding white text and, for <paramref name="into"/>, a canvas over the page.</summary>
+    private static (Panel Root, Panel Page, TextBlock Anchor, CompositorCanvas? Into) ShowPage(bool into)
+    {
+        var anchor = new TextBlock { Text = "OB", FontSize = 40, Foreground = Brushes.White };
+        var page = new Panel { Children = { anchor } };
+        var root = new Panel { Children = { page } };
+        var canvas = into ? new CompositorCanvas() : null;
+        if (canvas is not null) root.Children.Add(canvas);
+        new Window { Content = root, Background = Brushes.Black, Width = 200, Height = 200 }.Show();
+        Tick();
+        return (root, page, anchor, canvas);
+    }
+
     private static ParticleEffect Play(string recipe, Control anchor, CompositorCanvas? into = null) => recipe switch
     {
         "Confetti" => Recipes.Confetti(anchor, into: into),
         "Sparkles" => Recipes.Sparkles(anchor, into: into),
+        "Disintegrate" => Recipes.Disintegrate((TextBlock)anchor),
+        "Assemble" => Recipes.Assemble((TextBlock)anchor),
         _ => Recipes.Burst(anchor, into: into),
     };
 

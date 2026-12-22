@@ -2,6 +2,8 @@ using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto;
@@ -16,7 +18,9 @@ namespace MonacoLabs.Presto;
 /// <remarks>
 /// Emitted particles cannot be sought or reversed; pausing freezes only this effect's emitters. <see cref="TimelineExtensions.AddEffect"/>
 /// plays an effect as part of a timeline. An effect is reverted with the <see cref="Scope"/> it was created in, and ends as by
-/// <see cref="Cancel"/> when its canvas leaves the visual tree or is given another scene.
+/// <see cref="Cancel"/> when its canvas leaves the visual tree or is given another scene. One launched from a control ends as by
+/// <see cref="Complete"/> when that control has left the visual tree or is hidden, itself or by an ancestor, at the end of the
+/// dispatcher job in which that happened, and does not start again when it is back.
 /// </remarks>
 public sealed class ParticleEffect : IRevertible, IReleasable
 {
@@ -24,6 +28,7 @@ public sealed class ParticleEffect : IRevertible, IReleasable
     private readonly CompositorCanvas? _canvas;
     private readonly ProjectileFlight[] _flights = [];
     private int _pending;
+    private Visual? _anchor;
 
     /// <summary>An effect that emits nothing and is already complete.</summary>
     internal ParticleEffect() => _done.SetResult();
@@ -83,6 +88,17 @@ public sealed class ParticleEffect : IRevertible, IReleasable
     internal Action? Restore { get; set; }
 
     private Animation? PlayingFade => Fade is { Completed: false, Canceled: false } fade ? fade : null;
+
+    /// <summary>Has the effect, while it runs, end as by <see cref="Complete"/> once <paramref name="anchor"/> is detached or not effectively visible.</summary>
+    internal ParticleEffect EndWith(Visual anchor)
+    {
+        if (_done.Task.IsCompleted) return this;
+        _anchor = anchor;
+        anchor.DetachedFromVisualTree += HandleAnchorChanged;
+        Animate.AddVisibilityHandler(anchor, HandleAnchorChanged);
+        if (!anchor.IsEffectivelyVisible) HandleAnchorChanged(null, EventArgs.Empty);
+        return this;
+    }
 
     /// <summary>This effect's systems, touched only on the render thread.</summary>
     internal List<ParticleSystem> Systems { get; } = [];
@@ -169,8 +185,20 @@ public sealed class ParticleEffect : IRevertible, IReleasable
     private void Finish()
     {
         _canvas!.SceneReleasing -= Cancel;
+        if (_anchor is { } anchor)
+        {
+            anchor.DetachedFromVisualTree -= HandleAnchorChanged;
+            Animate.RemoveVisibilityHandler(anchor, HandleAnchorChanged);
+            _anchor = null;
+        }
         _done.TrySetResult();
     }
+
+    // Send priority: after a move to another parent or a hide and show in one turn has settled, before layout and render.
+    private void HandleAnchorChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
+    {
+        if (_anchor is { } anchor && !(anchor.IsAttachedToVisualTree() && anchor.IsEffectivelyVisible)) Complete();
+    }, DispatcherPriority.Send);
 
     private void Invoke(Action<ParticleSystem> action, Action<ProjectileFlight>? flight = null, Action<ParticleFormation>? formation = null)
     {

@@ -12,11 +12,15 @@ namespace MonacoLabs.Presto.Prebuilt;
 /// overloads taking a <see cref="Rect"/> launch from that area of a canvas, in its own coordinates.
 /// </summary>
 /// <remarks>
+/// The anchor's place is read once, and the effect ends, its particles cleared, when the anchor leaves the visual tree or is
+/// hidden, itself or by an ancestor. For one that should outlive a control, use a parent that stays, or a <see cref="Rect"/>.
+/// <para>
 /// While <see cref="PrestoDefaults.ReducedMotion"/> is set they emit nothing and play <c>reduced</c> on the anchor instead,
 /// by default <see cref="Recipes.Pulse"/>, which reduced motion turns into an opacity blink; the effect is then already
 /// complete, even for an anchor outside a window; the <see cref="Rect"/> overloads, with no anchor, play nothing. Otherwise an
 /// anchor outside a window, or in another one than <c>into</c>, emits and plays nothing. A canvas is used as
 /// <see cref="CompositorCanvasExtensions.Emit(CompositorCanvas, EmitterParams, Point)"/> uses it.
+/// </para>
 /// </remarks>
 public static class Particles
 {
@@ -166,11 +170,11 @@ public static class Particles
         if (into is not null)
         {
             return TopLevel.GetTopLevel(anchor) is not null && anchor.TransformToVisual(into) is { } toCanvas
-                ? new Stage(bounds, toCanvas, into.Bounds.Size, into.Emit)
+                ? new Stage(bounds, toCanvas, into.Bounds.Size, emitters => into.Emit(emitters).EndWith(anchor))
                 : null;
         }
         return ParticleOverlay.For(anchor) is { } overlay
-            ? new Stage(bounds, anchor.TransformToVisual(overlay.Top) ?? Matrix.Identity, overlay.Top.Bounds.Size, overlay.Play)
+            ? new Stage(bounds, anchor.TransformToVisual(overlay.Top) ?? Matrix.Identity, overlay.Top.Bounds.Size, emitters => overlay.Play(emitters).EndWith(anchor))
             : null;
     }
 

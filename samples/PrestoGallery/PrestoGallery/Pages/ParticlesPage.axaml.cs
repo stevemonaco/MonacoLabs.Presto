@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -18,7 +19,8 @@ namespace PrestoGallery.Pages;
 /// <summary>
 /// An emitter playground over a <see cref="ParticleScene"/>: every control feeds one <see cref="EmitterParams"/>, printed
 /// beneath the stage, and the live count is read from the scene on the render thread a few times a second. Below it are
-/// sections for recipes on a pannable board, curves and color ramps, blending, a comet on a path and inherited velocity.
+/// sections for recipes on a pannable board, curves and color ramps, blending, a comet on a path, inherited velocity
+/// and particles over and under a sheet.
 /// </summary>
 public partial class ParticlesPage : ShowcasePage
 {
@@ -124,6 +126,7 @@ public partial class ParticlesPage : ShowcasePage
     private double _lap;
     private ParticleEffect? _amber;
     private IPointer? _held;
+    private ParticleEffect? _overSheet;
 
     public ParticlesPage()
     {
@@ -177,6 +180,7 @@ public partial class ParticlesPage : ShowcasePage
         #region snippet ParticlesCometTrack
         CometTrack.Data = PrestoAvalonia.MotionPathGeometry(Track);
         #endregion
+        AfterFirstArrange(OverSheet, Sparkle);
         BlendBox.IsVisible = InheritPanel.IsVisible = !Presto.Defaults.ReducedMotion;
         if (Presto.Defaults.ReducedMotion)
         {
@@ -280,6 +284,26 @@ public partial class ParticlesPage : ShowcasePage
         _held = null;
         Scope.Execute(_ => FlyAmber());
     }
+    #endregion
+
+    #region snippet ParticlesUnderTheUi
+    private void Sparkle()
+    {
+        _overSheet = Recipes.Sparkles(OverSheet);
+        Recipes.Sparkles(UnderSheet, into: BehindSheet);
+    }
+
+    // Hiding the page ends both effects, and they stay ended when it is back.
+    private void SwitchPageClicked(object? sender, RoutedEventArgs e)
+    {
+        OtherPage.IsVisible = BadgePage.IsVisible;
+        BadgePage.IsVisible = !BadgePage.IsVisible;
+        if (BadgePage.IsVisible) AfterFirstArrange(OverSheet, Sparkle);
+    }
+
+    // The window's overlay does not scroll with the page.
+    private void FollowScroll(object? sender, EffectiveViewportChangedEventArgs e) =>
+        _overSheet?.MoveTo(OverSheet.TranslatePoint(new Rect(OverSheet.Bounds.Size).Center, TopLevel.GetTopLevel(OverSheet)!)!.Value);
     #endregion
 
     #region snippet ParticlesBlend

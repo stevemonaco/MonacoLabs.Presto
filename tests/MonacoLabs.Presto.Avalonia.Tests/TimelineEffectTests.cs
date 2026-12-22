@@ -407,6 +407,32 @@ public sealed class TimelineEffectTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AnEffectEndedByItsAnchorLeavesTheTimelinePlaying()
+    {
+        var timeline = Show(disintegrate: false).Add(new TimerParams { Duration = 500 }, 0);
+        var page = (Panel)_block.Parent!;
+        Play(Start + 50);
+
+        page.IsVisible = false;
+        Play(50);
+        Assert.True(Latest.Then().IsCompleted);
+        Assert.Equal(1, _block.Opacity);
+        Assert.False(timeline.Completed);
+        Play(500);
+        Assert.True(timeline.Completed);
+        Assert.Single(_effects);
+
+        page.IsVisible = true;
+        timeline.Seek(50);
+        Assert.Equal(Before, _block.Opacity);
+        timeline.Play();
+        Play(100);
+        Assert.Equal(2, _effects.Count);
+        Assert.False(Latest.Then().IsCompleted);
+        Assert.Equal(0, _block.Opacity);
+    }
+
+    [AvaloniaFact]
     public void AnEmittersReducedFormFollowsTheTimelineToo()
     {
         Show(null);

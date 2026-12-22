@@ -341,6 +341,7 @@ public static partial class Recipes
             hide.Revert();
             RestoreAnimated();
         };
+        effect.EndWith(block);
         ParticleTexts.AddOrUpdate(block, effect);
         effect.Then().ContinueWith(_ =>
         {

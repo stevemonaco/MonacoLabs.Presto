@@ -858,7 +858,7 @@ public sealed class ReferencePagesTests
             Assert.Equal(point.Y, system.Y, 3);
             Assert.Equal(1, system.Live);
         });
-        Assert.Empty(SceneHarness.ParticleOverlays(page));
+        Assert.All(SceneHarness.ParticleOverlays(page), overlay => Assert.Empty(BurstSystems(overlay)));
 
         SceneHarness.Close(window);
         TestFrames.Tick(2);
@@ -1132,6 +1132,93 @@ public sealed class ReferencePagesTests
         Assert.Null(canvas.Scene);
         SceneHarness.Close(window);
     }
+
+    [AvaloniaFact]
+    public void OverTheOpenSheetTheOverlayBadgeSparklesAndTheOneInACanvasBeneathItIsCovered()
+    {
+        var page = ShowBadges(out var window);
+        var (over, under) = (page.GetControl<Border>("OverSheet"), page.GetControl<Border>("UnderSheet"));
+        SceneHarness.Click(window, page.GetControl<Control>("SheetToggle"));
+        TestFrames.Tick(120);
+
+        Assert.All(BadgeSystems(page), system => Assert.True(system.Live > 0, "a badge stopped sparkling"));
+        Assert.True(SheetPixels(over) > 0, "the overlay's sparkles are under the sheet");
+        Assert.Equal(0, SheetPixels(under));
+        SceneHarness.Close(window);
+
+        int SheetPixels(Border badge) => SceneHarness.CountPixels(window, SceneHarness.Slot(badge, window), Palette.SurfaceHigh.Color);
+    }
+
+    [AvaloniaFact]
+    public void SwitchingTheFramedPageEndsBothBadgesSparklesAndSwitchingBackStartsNewOnes()
+    {
+        var page = ShowBadges(out var window);
+        var first = BadgeSystems(page);
+        var button = page.GetControl<Button>("SwitchPage");
+
+        SceneHarness.Click(window, button);
+        TestFrames.Tick(2);
+        Assert.False(page.GetControl<Control>("BadgePage").IsVisible);
+        Assert.All(first, system => Assert.True(system.IsFinished, "a badge's sparkles outlived its page"));
+
+        SceneHarness.Click(window, button);
+        TestFrames.Tick(20);
+        var second = BadgeSystems(page);
+        Assert.Empty(first.Intersect(second));
+        Assert.All(second, system => Assert.True(system.Live > 0, "a badge did not sparkle again"));
+
+        SceneHarness.Close(window);
+        TestFrames.Tick(2);
+        Assert.All(second, system => Assert.True(system.IsFinished, "a badge's sparkles outlived its page"));
+    }
+
+    [AvaloniaFact]
+    public void TheOverlayBadgesSparklesStayOnItAsThePageScrolls()
+    {
+        var page = ShowBadges(out var window);
+        var badge = page.GetControl<Border>("OverSheet");
+        var before = SceneHarness.Center(badge, window);
+
+        ((ScrollViewer)page.Parent!).Offset -= new Vector(0, 200);
+        TestFrames.Tick(2);
+
+        var after = SceneHarness.Center(badge, window);
+        Assert.Equal(before.Y + 200, after.Y, 3);
+        var system = BadgeSystems(page)[0];
+        Assert.Equal(after.X, system.X, 3);
+        Assert.Equal(after.Y, system.Y, 3);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionTheBadgesPulseAndEmitNothing()
+    {
+        using var reduced = ReducedMotion.On();
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1600, frames: 3);
+
+        Assert.NotEmpty(Presto.GetAnimations(page.GetControl<Border>("OverSheet")));
+        Assert.NotEmpty(Presto.GetAnimations(page.GetControl<Border>("UnderSheet")));
+        Assert.Empty(SceneHarness.ParticleOverlays(page));
+        Assert.Null(page.GetControl<CompositorCanvas>("BehindSheet").Scene);
+        SceneHarness.Close(window);
+    }
+
+    private static ParticlesPage ShowBadges(out Window window)
+    {
+        var page = new ParticlesPage();
+        window = SceneHarness.Show(page, 1100, 1600);
+        page.GetControl<Control>("BehindSheet").BringIntoView();
+        TestFrames.Tick(20);
+        return page;
+    }
+
+    // The overlay badge's system, then that of the one with a canvas.
+    private static ParticleSystem[] BadgeSystems(ParticlesPage page) =>
+    [
+        Assert.Single(SceneHarness.ParticleSystems(Assert.Single(SceneHarness.ParticleOverlays(page)))),
+        Assert.Single(SceneHarness.ParticleSystems(page.GetControl<CompositorCanvas>("BehindSheet"))),
+    ];
 
     // The systems still emitting; a stopped one lets its last sparks finish.
     private static List<ParticleSystem> Flying(CompositorCanvas canvas) =>

@@ -175,7 +175,7 @@ depends:
 ### Window overlay
 
 - **BRIDGE-PARTICLES-017** — Unless given `into` or a canvas, the particle recipes shall emit into one overlay scene per top level, created on first use in the top level's own `OverlayLayer`, never one nested around the anchor, sized to the top level and following its size, with coordinates equal to top-level coordinates. Given one, `Confetti`, `Sparkles` and `Burst` shall emit into that canvas as `Emit` does (BRIDGE-PARTICLES-072 to -074), in canvas coordinates, an anchor being mapped to them by its transform to the canvas, and create no overlay.
-  - Tests: `ParticleRecipeTests.ConfettiLaunchesFromTheAnchorsCenterInTopLevelCoordinates`, `ParticleRecipeTests.AnAnchorInAZoomedAndPannedBoardEmitsIntoItsCanvasInCanvasCoordinates`, `ParticleRecipeTests.OneOverlayIsSharedPerWindowAndRemovedOnceIdle`, `ParticleRecipeTests.AFirstEffectFromInsideANestedLayerUsesTheWindowsAndOutlivesTheNestedOne`, `ParticleFormationTests.DisintegratesParticlesStartOnTheLettersOfAScaledBlock`
+  - Tests: `ParticleRecipeTests.ConfettiLaunchesFromTheAnchorsCenterInTopLevelCoordinates`, `ParticleRecipeTests.AnAnchorInAZoomedAndPannedBoardEmitsIntoItsCanvasInCanvasCoordinates`, `ParticleRecipeTests.OneOverlayIsSharedPerWindowAndRemovedOnceIdle`, `ParticleRecipeTests.AFirstEffectFromInsideANestedLayerUsesTheWindowsWhichPlaysTheNextOneToo`, `ParticleFormationTests.DisintegratesParticlesStartOnTheLettersOfAScaledBlock`, `ReferencePagesTests.OverTheOpenSheetTheOverlayBadgeSparklesAndTheOneInACanvasBeneathItIsCovered`
 - **BRIDGE-PARTICLES-018** — The overlay shall not take input (`IsHitTestVisible` false).
   - Tests: `ParticleRecipeTests.OneOverlayIsSharedPerWindowAndRemovedOnceIdle`
 - **BRIDGE-PARTICLES-019** — When the overlay's last running system finishes, the overlay shall be removed one second later, unless another effect starts in that window first.
@@ -225,6 +225,17 @@ depends:
   - Tests: `ParticleCanvasTests.RevertingAControlScopeCancelsItsEffectsAndLeavesOthersRunning`, `ParticleCanvasTests.AScopeDropsCompletedEffects`
 - **BRIDGE-PARTICLES-098** — `MoveTo(origin)` shall set the origin of every system of the effect, in canvas coordinates, on the next scene frame, the next step spreading its spawns over the move (CORE-PARTICLES-055), so an emitter moved every UI frame leaves no gap wider than its spawn spacing. It shall not move a system that rides `Along`, a formation or an effect of `Launch`, and shall do nothing on a completed effect.
   - Tests: `ParticleCanvasTests.AnEmitterMovedEveryFrameLeavesNoGapInItsTrail`, `ParticleCanvasTests.MoveToMovesEveryEmitterExceptOnesRidingAPath`, `ParticleCanvasTests.MoveToDoesNothingOnACompletedEffect`, `ProjectileCanvasTests.MoveToLeavesProjectilesOnTheirPaths`
+
+### Ending with the anchor
+
+- **BRIDGE-PARTICLES-099** — When the anchor of a running effect of `Confetti`, `Sparkles`, `Burst`, `Disintegrate` or `Assemble`, in the overlay or with `into`, is detached from the visual tree or not effectively visible at the end of the dispatcher job in which it became so, the effect shall end as by `Complete()` (BRIDGE-PARTICLES-057), and no frame drawn after that shall show its particles.
+  - Tests: `ParticleRecipeTests.AnEffectEndsWhenItsAnchorIsHiddenOrDetached`, `ParticleRecipeTests.AnAnchorMovedToAnotherParentKeepsItsEffect`, `ParticleRecipeTests.AnAssembleWhoseBlockIsHiddenLeavesItShown`, `ParticleRecipeTests.AwaitingAnEffectEndedByItsAnchorCompletesNormally`, `ParticleRecipeTests.EffectsWithoutAnAnchorIgnoreHiddenControls`, `ParticleRecipeTests.TheReducedFormPlaysOnWhenItsAnchorIsHidden`, `ReferencePagesTests.SwitchingTheFramedPageEndsBothBadgesSparklesAndSwitchingBackStartsNewOnes`
+- **BRIDGE-PARTICLES-100** — When such a recipe is called with an anchor in a window that is not effectively visible, and the anchor is still not at the end of that dispatcher job, the effect shall end the same way, no frame having shown its particles.
+  - Tests: `ParticleRecipeTests.AnAnchorShownInTheTurnOfTheCallGetsItsEffect`
+- **BRIDGE-PARTICLES-101** — Showing or attaching the anchor again shall not start the effect again.
+  - Tests: `ParticleRecipeTests.AnAnchorShownAgainStartsNothing`
+- **BRIDGE-PARTICLES-102** — A completed effect shall hold no subscription on its anchor, however it completed.
+  - Tests: `ParticleRecipeTests.ACompletedEffectLetsGoOfItsAnchor`
 
 ### Defaults
 
@@ -326,6 +337,9 @@ depends:
 - `Burst` with a `count` of 0 or less emits nothing, creates no overlay and returns an effect that is already complete (under reduced motion it still plays `reduced` on an anchor).
 - `Confetti` with `from` reads the canvas's size when it is called, so on a canvas not laid out yet it launches from the origin.
 - The anchor's place in the canvas is read when the recipe is called: particles stay where they are on the canvas when the anchor moves, and move with the canvas.
+- Fading, clipping, scrolling away or covering the anchor ends nothing (`ParticleRecipeTests.AFadedOrScrolledAwayAnchorKeepsItsEffect`).
+- During a page transition the old page stays visible, so its particles last until it is hidden or removed. A hide that `Presence` holds for an exit ends the effect once the element is hidden.
+- An effect in a timeline that ends with its anchor leaves the timeline playing (`TimelineEffectTests.AnEffectEndedByItsAnchorLeavesTheTimelinePlaying`), and a loop that creates it again under a hidden anchor shows nothing.
 - `MoveTo` gives every system of the effect the same origin, so those of a list emitted at different points gather on it. It runs one frame behind the UI thread, and of several calls between two scene frames only the last counts.
 - A `Streak` head draws as a dot, since a head has no velocity of its own: use another shape, or a trail of streaks.
 - A `Trail` with a `Duration` of its own emits for that long, at the path's end once the head has landed. An `Impact` that sets `Along` rides that path instead of starting where the head landed.
@@ -339,7 +353,7 @@ depends:
 ## Threading and lifetime
 
 - `Emit`, `Launch`, recipes and `ParticleEffect` methods run on the UI thread; stepping and drawing run on the render thread on the scene's own engine (see BRIDGE-SCENES). Completion callbacks and `Then()` resolve on the UI thread.
-- A running effect is held by its canvas and by the scope it was created in; a completed one lets go of the canvas, and the scope drops it at its next prune.
+- A running effect is held by its canvas, its anchor and the scope it was created in; a completed one lets go of the canvas and the anchor, and the scope drops it at its next prune.
 - A timeline holds the effect it plays and reaches it through hooks on its child and itself (CORE-TIMELINE-050, -051); it stays in its scope after it ends, so reverting the scope still undoes the effect.
 - Each overlay is held per `TopLevel` in a weak table; its idle timer runs on `Presto.Engine`.
 
@@ -401,6 +415,18 @@ depends:
 - **`Complete` on an emitter equals `Cancel`.** Reason: the end state of confetti is no confetti.
 - **A reduced effect keeps the animation that plays in its place.** `Then()` still completes at once, but `Pause`, `Resume` and `Complete`, and the timeline, reach it. Reason: a skip is one `Complete()` in both motion modes. `Cancel` and `Revert` still leave it alone, since code that awaits an effect and then cancels it would stop the fade midway. Rejected: completing `Then()` with the fade, which changes what awaiting code sees under reduced motion.
 - **An effect nothing can resume is completed, not frozen.** Canceling the timeline, or its targets leaving the tree, completes the effect. Reason: frozen particles would stay over the window, whatever it shows by then, and canceling an `Assemble` would leave its block invisible.
+- **An anchored effect ends when its anchor is gone, by default.** Reason: whatever outlives a page is drawn over the next one, and nobody who writes `_ = Recipes.Burst(control)` expects sparks there. Rejected: a parameter that opts in, which would have to be known before the bug is met.
+- **There is no parameter to opt out, or to choose between stopping and clearing.** Reason: an effect that should outlive a control has the wrong anchor. One that stays works: a parent, the page, or the window for `Confetti` from an edge, where the anchor only picks the window; an effect at the place of something being removed is a `Rect` in a canvas. Rejected: `outlive: true`, one more optional argument on three recipes and `{presto:Burst}` for a case that has a spelling.
+- **It breaks three uses.** A burst on a row that is then deleted, confetti from a button in a dialog that closes on the same click, and `into` with a game piece destroyed as it explodes now show nothing or are cut short. Reason: each has a fix in the choice of anchor above. A window used as the anchor pulses whole under reduced motion, so it should be given `reduced`.
+- **Effective visibility counts, not only attachment.** Reason: a page kept hidden for a swipe back is the case an app cannot catch, since nothing unloads; `Animate.OnAttached`, `Motion` and the marquee follow the same signal.
+- **Opacity, clipping, scrolling and being covered do not count.** Reason: `Disintegrate` and `Assemble` set their own block's `Opacity` to 0, and a fade-out often launches the burst that goes with it; an anchor scrolled away usually comes back, and knowing about it takes a check on every layout pass. Particles that should scroll, clip or be covered with their surroundings go `into` a canvas there. Rejected: the in-view test of `Parallax`, which suits a loop that pauses and resumes.
+- **The particles are cleared at once.** Reason: any that stay are drawn over the next page. Rejected: `Stop`, which leaves up to 2.6 s of them; fading them out over `Tokens.Short`, the same bug for a shorter time.
+- **The effect ends as by `Complete()`, not `Cancel()`.** Reason: for the emitters the two are equal, but a canceled `Assemble` leaves its title at `Opacity` 0, and the page would come back without it.
+- **The anchor is judged at the end of the turn, in a job of `Send` priority.** Reason: a control that is reparented detaches and attaches in one turn, a badge is often shown by the change that fires its burst, and code awaiting the effect must not run inside Avalonia's walk over the tree. The job runs before the next layout and render, so nothing is drawn late; `Presence` ends its batches the same way. Rejected: ending inside the event.
+- **An effect that ended with its anchor does not resume.** Reason: it has completed, `Then()` has resolved, its scope has dropped it, and a one-shot would play its last half second out of context. Rejected: pausing `Sparkles` while hidden, as `Animate.OnAttached` does with loops, since the effect would never complete on a page that stays hidden and the two kinds of recipe would follow different rules.
+- **`Then()` completes normally when the anchor ends the effect.** Reason: it does so after `Cancel` and after the canvas detaches (BRIDGE-PARTICLES-028, -076), so the code after an `await` runs when the user navigates away, as it does for those. Rejected: a canceled task, which would throw `TaskCanceledException` into every `await Recipes.Confetti(submit)`.
+- **The reduced form does not follow the anchor's rule.** Reason: it animates the anchor itself, so it is hidden with it, and ending it midway would leave the anchor's opacity between two values. The effect returned with it is already complete.
+- **An effect watches its anchor through two events, without polling.** It subscribes to `DetachedFromVisualTree` and `IsEffectivelyVisibleChanged`, which Avalonia raises from the walk it already does, and drops both as it completes. Reason: a burst costs two subscriptions once, and a long-lived anchor holds no finished effect. Rejected: tracking anchors in the overlay, since `into` effects need the same rule.
 - **An effect restores the opacity it found.** Undone, it reverts its own writes, then writes back an opacity another animation had left there. Reason: reverting a write uncovers the block's own value, which is not what it showed when a tween before the effect had faded it. Rejected: always writing the old value, which would pin the opacity over the app's own later changes.
 - **No XAML emitter surface.** Continuous emission is code plus `Recipes.Sparkles`; a one-off burst is `{presto:Burst}` on a cue. Reason: not recorded. Rejected: an attached `Particles.Emitter` started while attached or hovered.
 - **Simulation in the core, drawing in the bridge.** See CORE-PARTICLES.

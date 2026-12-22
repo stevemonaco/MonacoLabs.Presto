@@ -1575,7 +1575,8 @@ settings sheet, wrap the page and put the overlays after it:
 ```
 
 A modal's `Backdrop` should be the wrapper, as here, so that the ghosts blur with the page. [Particle
-recipes](#confetti-sparkles-and-bursts) stay on the window's overlay, above the sheet, unless given `into`.
+recipes](#confetti-sparkles-and-bursts) stay on the window's overlay, above the sheet, unless given `into`. They end
+when the control they came from is hidden or removed.
 
 Two limits come from Avalonia:
 
@@ -2241,6 +2242,19 @@ block as the effect would), `Pause`/`Resume` for its own particles, and `Then()`
 when the last particle dies. An effect reverts with the [scope](#scope) it was created in. Under reduced motion nothing
 is emitted and the effect is complete at once: `reduced` plays on the anchor instead (default `Recipes.Pulse()`, an
 opacity blink when reduced), and `Disintegrate` and `Assemble` fade the block.
+
+**An effect ends with its anchor.** When the control it was launched from leaves the visual tree or is hidden, itself or with
+a page around it, the particles are cleared at once and the effect completes as by `Complete`, so none are left over the
+next page. A control moved to another parent, or hidden and shown again, in one turn keeps its effect. Fading, clipping,
+scrolling away and being covered end nothing.
+
+- **To outlive a control**, such as a row being deleted or a button in a dialog that closes, launch from something that stays:
+  a parent, the page or the window, or a `Rect` in [a canvas of your own](#particles-in-your-own-canvas).
+- **With the window as the anchor, pass `reduced`**: the default would pulse the whole window under reduced motion.
+- **Nothing starts again by itself.** When a page comes back, call `Sparkles` again.
+
+The window's overlay is above everything in the window, sheets included. To have a control cover the particles, pass
+[`into`](#particles-in-your-own-canvas) a canvas that lies under it.
 
 `AddEffect` plays an effect as part of a timeline. It takes a factory, since an effect starts when it is created:
 

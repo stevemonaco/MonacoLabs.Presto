@@ -133,15 +133,17 @@ public sealed class SnippetCompileTests
         $"{Snippets.LottieCompleted}\n{Snippets.LottieMarkers}\n{Snippets.LottieTimeline}");
 
     [AvaloniaFact]
-    public void ParticlesPrintsACompilingBoardCometAndSparkler() => AssertCompiles(
+    public void ParticlesPrintsACompilingBoardCometSparklerAndPageSwitch() => AssertCompiles(
         $$"""
         Border Card; Panel Board, SparklerStage; CompositorCanvas BoardParticles, Comet, Sparklers; Slider InheritSlider; Avalonia.Controls.Shapes.Path CometTrack; ControlScope Scope;
         double _lap; ParticleEffect? _amber; IPointer? _held; TappedEventArgs e;
+        Border OverSheet, UnderSheet; StackPanel BadgePage; TextBlock OtherPage; CompositorCanvas BehindSheet; ParticleEffect? _overSheet; void AfterFirstArrange(Control control, Action place) { }
         {{Snippets.ParticlesHex}}
         {{Snippets.ParticlesCometEmitters}}
         {{Snippets.ParticlesSparkler}}
         {{Snippets.ParticlesLaps}}
         {{Snippets.ParticlesTakeover}}
+        {{Snippets.ParticlesUnderTheUi}}
         """,
         $"{Snippets.ParticlesBoard}\n{Snippets.ParticlesBoardSparkles}\n{Snippets.ParticlesBoardBurst}\n{Snippets.ParticlesCometTrack}\n{Snippets.ParticlesComet}\n{Snippets.ParticlesFly}");
 
@@ -184,6 +186,7 @@ public sealed class SnippetCompileTests
             using Avalonia.Controls.Shapes;
             using Avalonia.Controls.Templates;
             using Avalonia.Input;
+            using Avalonia.Interactivity;
             using Avalonia.Layout;
             using Avalonia.Media;
             using Avalonia.VisualTree;

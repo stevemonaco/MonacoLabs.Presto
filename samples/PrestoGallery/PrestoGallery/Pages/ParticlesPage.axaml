@@ -147,5 +147,40 @@
             </Viewbox>
         </Border>
         <showcase:CodePanel x:Name="SparklerCode" />
+
+        <TextBlock Classes="eyebrow showcase" Text="UNDER THE UI" Margin="0,16,0,0" />
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="Two sparkling badges and a sheet. One badge sparkles in the window's overlay, on top of the sheet; the other sparkles in a canvas between the page and the sheet, passed as into, so the sheet covers its particles. Switch the page and both effects end with it, with no code to stop them; back on it, new ones start. Under reduced motion nothing is emitted, and each badge pulses once instead." />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <ToggleButton x:Name="SheetToggle" Content="Show the sheet" IsChecked="{Binding #AppSheet.IsOpen}" />
+            <Button x:Name="SwitchPage" Content="Switch page" Click="SwitchPageClicked" />
+        </StackPanel>
+        <Border Height="300" CornerRadius="10" ClipToBounds="True" BorderThickness="1"
+                Background="{x:Static showcase:Palette.Background}" BorderBrush="{x:Static showcase:Palette.Border}">
+            <!-- snippet: ParticlesUnderTheUiLayers -->
+            <Panel>
+                <StackPanel x:Name="BadgePage" Orientation="Horizontal" Spacing="32" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Border x:Name="OverSheet" Width="120" Height="64" CornerRadius="10" Background="{x:Static showcase:Palette.AccentDeep}"
+                            EffectiveViewportChanged="FollowScroll">
+                        <TextBlock Text="Overlay" Foreground="{x:Static showcase:Palette.Ink}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <Border x:Name="UnderSheet" Width="120" Height="64" CornerRadius="10" Background="{x:Static showcase:Palette.AccentDeep}">
+                        <TextBlock Text="into: canvas" Foreground="{x:Static showcase:Palette.Ink}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </StackPanel>
+                <TextBlock x:Name="OtherPage" IsVisible="False" Text="Another page" Foreground="{x:Static showcase:Palette.InkDim}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+                <presto:CompositorCanvas x:Name="BehindSheet" IsHitTestVisible="False" />
+
+                <presto:Sheet x:Name="AppSheet" Detents="0,0.8">
+                    <Border CornerRadius="10,10,0,0" Background="{x:Static showcase:Palette.SurfaceHigh}">
+                        <TextBlock Text="A sheet over the page" Margin="16,12" Foreground="{x:Static showcase:Palette.Ink}" />
+                    </Border>
+                </presto:Sheet>
+            </Panel>
+            <!-- /snippet -->
+        </Border>
+        <showcase:CodeTabs SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.ParticlesUnderTheUiLayers}" CSharp="{x:Static showcase:Snippets.ParticlesUnderTheUi}" />
     </StackPanel>
 </showcase:ShowcasePage>
