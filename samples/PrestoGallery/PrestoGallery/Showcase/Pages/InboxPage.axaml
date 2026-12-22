@@ -171,22 +171,19 @@
         <!-- /snippet -->
 
         <!-- snippet: InboxFlight -->
-        <Style Selector=":is(Control).flies">
-            <Setter Property="presto:Connected.Motion" Value="{x:Static local:InboxMotion.Flight}" />
-        </Style>
-        <Style Selector="ListBoxItem :is(Control).flies">
-            <Setter Property="presto:Connected.Role" Value="Source" />
-        </Style>
         <Style Selector="ListBoxItem, Button.bare, TransitioningContentControl, local|InboxReader">
             <Setter Property="ClipToBounds" Value="False" />
         </Style>
 
-        <!-- Side by side on a wide stage, otherwise the reader takes the place of the list. -->
+        <!-- Side by side on a wide stage, where only the reader flies in. Otherwise the reader takes the place of the list, and both fly. -->
         <Style Selector="Panel#Panes.wide ListBox#Messages">
             <Setter Property="Width" Value="340" />
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.Border}" />
             <Setter Property="BorderThickness" Value="0,0,1,0" />
+        </Style>
+        <Style Selector="Panel#Panes.wide ListBox#Messages :is(Control).flies">
+            <Setter Property="presto:Connected.Role" Value="Source" />
         </Style>
         <Style Selector="Panel#Panes.wide local|InboxReader :is(Control).flies">
             <Setter Property="presto:Connected.Role" Value="Destination" />
@@ -196,14 +193,6 @@
         </Style>
         <Style Selector="Panel#Panes.wide > Panel#ReaderPane">
             <Setter Property="Margin" Value="340,0,0,0" />
-        </Style>
-        <!-- Takes the list out of the tree and keeps it, scroll offset included, so its rows arrive again on Back. -->
-        <Style Selector="Panel#Panes.reading:not(.wide) > ContentControl#ListPane">
-            <Setter Property="Template" Value="{x:Null}" />
-        </Style>
-        <!-- A row scrolled into view is placed only after it has attached, so it arrives as a Source and never flies. -->
-        <Style Selector="Panel#Panes:not(.wide) Border.placed :is(Control).flies">
-            <Setter Property="presto:Connected.Role" Value="Both" />
         </Style>
         <!-- /snippet -->
     </showcase:ShowcasePage.Styles>
@@ -250,73 +239,78 @@
         </Border>
 
         <Border Grid.Row="1" Classes="stage" Container.Name="inbox" Container.Sizing="Width">
-            <Panel x:Name="Panes" Classes.wide="{Binding #Nothing.IsVisible}" Classes.reading="{Binding Opened, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Panel x:Name="Panes" Classes.wide="{Binding #Nothing.IsVisible}">
                 <!-- snippet: InboxList -->
-                <ContentControl x:Name="ListPane" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                    <ListBox x:Name="Messages" ItemsSource="{Binding Messages}" SelectedItem="{Binding Opened, Mode=OneWay}"
-                             presto:Animate.ItemLayout="{presto:Reflow}"
-                             presto:Animate.Cue="{Binding FolderOpened}" presto:Animate.DoOnCue="{presto:ScrollToItem Alignment=Start}">
-                        <ListBox.KeyBindings>
-                            <KeyBinding Gesture="Enter" Command="{Binding OpenCommand}" CommandParameter="{Binding #Messages.SelectedItem}" />
-                            <KeyBinding Gesture="Space" Command="{Binding PickCommand}" CommandParameter="{Binding #Messages.SelectedItem}" />
-                        </ListBox.KeyBindings>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="local:MailMessageViewModel">
-                                <!-- Presence sits outside the swipe, so a swiped row folds up with its action still showing. -->
-                                <Decorator presto:Presence.Enter="{presto:Fade Direction=Up}"
-                                           presto:Presence.Exit="{presto:Fold Stagger=50, FromOrigin=True}"
-                                           presto:Presence.IsOrigin="{Binding IsLastPicked}">
-                                    <Border Classes="mail" Classes.placed="{Binding !!$self.Bounds.Width}"
-                                            presto:Swipe.LeadingCommand="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).ArchiveCommand}"
-                                            presto:Swipe.TrailingCommand="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).SnoozeCommand}"
-                                            presto:Swipe.CommandParameter="{Binding}"
-                                            presto:Swipe.Dismiss="True">
-                                        <presto:Swipe.Leading>
-                                            <DataTemplate x:DataType="local:MailMessageViewModel">
-                                                <Button Classes="action" Background="{x:Static showcase:Palette.Aqua}"
-                                                        Content="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).ArchiveLabel}"
-                                                        Command="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).ArchiveCommand}"
-                                                        CommandParameter="{Binding}" />
-                                            </DataTemplate>
-                                        </presto:Swipe.Leading>
-                                        <presto:Swipe.Trailing>
-                                            <DataTemplate x:DataType="local:MailMessageViewModel">
-                                                <Button Classes="action" Background="{x:Static showcase:Palette.Amber}"
-                                                        Content="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).SnoozeLabel}"
-                                                        Command="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).SnoozeCommand}"
-                                                        CommandParameter="{Binding}" />
-                                            </DataTemplate>
-                                        </presto:Swipe.Trailing>
-                                        <Grid ColumnDefinitions="68,*">
-                                            <Border Classes="avatar flies" Classes.picked="{Binding IsPicked}" IsHitTestVisible="False"
-                                                    presto:Connected.Key="{Binding AvatarKey}"
-                                                    Background="{Binding Mail.Accent, Converter={x:Static showcase:Palette.CategoricalFill}}">
-                                                <Panel>
-                                                    <TextBlock Text="{Binding Initials}" IsVisible="{Binding !IsPicked}" />
-                                                    <TextBlock Text="✓" IsVisible="{Binding IsPicked}" />
-                                                </Panel>
-                                            </Border>
-                                            <!-- A button rather than the selection opens the message, since a mouse press already selects. -->
-                                            <Button Grid.Column="1" Classes="bare" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                                    HorizontalContentAlignment="Stretch" CommandParameter="{Binding}"
-                                                    Command="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).OpenCommand}">
-                                                <StackPanel Spacing="2" Margin="0,0,14,0">
-                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                                        <TextBlock Classes="sender" Text="{Binding Mail.Sender}" />
-                                                        <TextBlock Grid.Column="1" Classes="caption" Text="{Binding When}" VerticalAlignment="Center" />
-                                                    </Grid>
-                                                    <TextBlock Classes="subject flies" Text="{Binding Mail.Subject}" HorizontalAlignment="Left"
-                                                               presto:Connected.Key="{Binding SubjectKey}" />
-                                                    <TextBlock Classes="caption preview" Text="{Binding Mail.Preview}" />
-                                                </StackPanel>
-                                            </Button>
-                                        </Grid>
-                                    </Border>
-                                </Decorator>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </ContentControl>
+                <ListBox x:Name="Messages" ItemsSource="{Binding Messages}" SelectedItem="{Binding Opened, Mode=OneWay}"
+                         presto:Animate.ItemLayout="{presto:Reflow}"
+                         presto:Animate.Cue="{Binding FolderOpened}" presto:Animate.DoOnCue="{presto:ScrollToItem Alignment=Start}">
+                    <!-- Bound rather than styled, so that widening the page turns the rows to Source before it shows them. -->
+                    <ListBox.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                            <Binding Path="#Nothing.IsVisible" />
+                            <Binding Path="Opened" Converter="{x:Static ObjectConverters.IsNull}" />
+                        </MultiBinding>
+                    </ListBox.IsVisible>
+                    <ListBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding OpenCommand}" CommandParameter="{Binding #Messages.SelectedItem}" />
+                        <KeyBinding Gesture="Space" Command="{Binding PickCommand}" CommandParameter="{Binding #Messages.SelectedItem}" />
+                    </ListBox.KeyBindings>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="local:MailMessageViewModel">
+                            <!-- Presence sits outside the swipe, so a swiped row folds up with its action still showing. -->
+                            <Decorator presto:Presence.Enter="{presto:Fade Direction=Up}"
+                                       presto:Presence.Exit="{presto:Fold Stagger=50, FromOrigin=True}"
+                                       presto:Presence.IsOrigin="{Binding IsLastPicked}">
+                                <Border Classes="mail"
+                                        presto:Swipe.LeadingCommand="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).ArchiveCommand}"
+                                        presto:Swipe.TrailingCommand="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).SnoozeCommand}"
+                                        presto:Swipe.CommandParameter="{Binding}"
+                                        presto:Swipe.Dismiss="True">
+                                    <presto:Swipe.Leading>
+                                        <DataTemplate x:DataType="local:MailMessageViewModel">
+                                            <Button Classes="action" Background="{x:Static showcase:Palette.Aqua}"
+                                                    Content="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).ArchiveLabel}"
+                                                    Command="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).ArchiveCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </DataTemplate>
+                                    </presto:Swipe.Leading>
+                                    <presto:Swipe.Trailing>
+                                        <DataTemplate x:DataType="local:MailMessageViewModel">
+                                            <Button Classes="action" Background="{x:Static showcase:Palette.Amber}"
+                                                    Content="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).SnoozeLabel}"
+                                                    Command="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).SnoozeCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </DataTemplate>
+                                    </presto:Swipe.Trailing>
+                                    <Grid ColumnDefinitions="68,*">
+                                        <Border Classes="avatar flies" Classes.picked="{Binding IsPicked}" IsHitTestVisible="False"
+                                                presto:Connected.Key="{Binding AvatarKey}"
+                                                Background="{Binding Mail.Accent, Converter={x:Static showcase:Palette.CategoricalFill}}">
+                                            <Panel>
+                                                <TextBlock Text="{Binding Initials}" IsVisible="{Binding !IsPicked}" />
+                                                <TextBlock Text="✓" IsVisible="{Binding IsPicked}" />
+                                            </Panel>
+                                        </Border>
+                                        <!-- A button rather than the selection opens the message, since a mouse press already selects. -->
+                                        <Button Grid.Column="1" Classes="bare" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                                HorizontalContentAlignment="Stretch" CommandParameter="{Binding}"
+                                                Command="{Binding $parent[ListBox].((local:InboxViewModel)DataContext).OpenCommand}">
+                                            <StackPanel Spacing="2" Margin="0,0,14,0">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <TextBlock Classes="sender" Text="{Binding Mail.Sender}" />
+                                                    <TextBlock Grid.Column="1" Classes="caption" Text="{Binding When}" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <TextBlock Classes="subject flies" Text="{Binding Mail.Subject}" HorizontalAlignment="Left"
+                                                           presto:Connected.Key="{Binding SubjectKey}" />
+                                                <TextBlock Classes="caption preview" Text="{Binding Mail.Preview}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                            </Decorator>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
 
                 <Panel x:Name="ReaderPane">
                     <TextBlock x:Name="Nothing" Classes="caption" Text="Open a message to read it here"

@@ -1260,11 +1260,46 @@ the prepare and start calls can move into markup, and neither view needs code:
 | `Anchor` | `string?` | Which keyed flight does this element arrive with, without flying itself? | Elements around the destination |
 | `AnchorAround` | `string?` | Which keyed flight does everything in here arrive with, except what is flying? | A container around the destination |
 
-Arrival is attachment to the visual tree: a keyed element flies from another attached element with its key, or else
-from where the last one to leave was drawn, and otherwise shows normally. The arriving element's `Motion` wins,
-then the leaving element's `MotionOut`; the leaving element's `Motion` is never used. With neither, flights use
-`Connected.DefaultMotion` (500 ms, `OutQuint`), and anchored entrances with no `Motion` use
-`Connected.DefaultAnchorMotion` (rise 24 px and fade in over 400 ms, `OutQuart`, 150 ms delay); both are settable.
+An element arrives when it attaches to the visual tree or becomes effectively visible, and leaves when it detaches or is
+hidden, itself or through an ancestor; `Anchor` and `AnchorAround` follow the same rule. An arriving keyed element flies
+from another visible element with its key, or else from where the last one to leave was drawn, and otherwise shows
+normally, as it does when it is hidden and shown again with no counterpart in between. A row that a virtualizing list
+recycles while its item is still in the list neither leaves nor arrives, so scrolling back shows it at rest.
+
+The arriving element's `Motion` wins, then the leaving element's `MotionOut`; the leaving element's `Motion` is never
+used. With neither, flights use `Connected.DefaultMotion` (500 ms, `OutQuint`), and anchored entrances with no `Motion`
+use `Connected.DefaultAnchorMotion` (rise 24 px and fade in over 400 ms, `OutQuart`, 150 ms delay); both are settable.
+
+Under [reduced motion](#reduced-motion) the default flight lands at once and the default entrance is a short fade.
+A `Motion` of your own needs its own `WhenReduced`, such as `.WhenReduced(b => b.Duration(0))` on a flight with no delay.
+Entrances still play around a flight that reduced motion made instant.
+
+So a list can stay in the tree under the view that covers it, and rows fly out and back while it keeps its scroll offset,
+selection and realized rows:
+
+```xml
+<Panel>
+    <ListBox ItemsSource="{Binding Photos}" SelectedItem="{Binding Selected}" IsVisible="{Binding !IsReading}">
+        <ListBox.Styles>
+            <Style Selector="ListBoxItem"><Setter Property="ClipToBounds" Value="False" /></Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="local:Photo">
+                <Border Classes="photo" presto:Connected.Key="{Binding Id, StringFormat=photo-{0}}" />
+            </DataTemplate>
+        </ListBox.ItemTemplate>
+    </ListBox>
+    <Border Classes="photo hero" IsVisible="{Binding IsReading}"
+            presto:Connected.Key="{Binding Selected.Id, StringFormat=photo-{0}}" />
+</Panel>
+```
+
+Themes clip a `ListBoxItem`, which would hide a flight into a row until it is inside it. Set `Selected` before
+`IsReading`: a key that changes on a visible element does not fly it.
+
+For the same reason nothing flies between two messages shown in one `ContentControl`: it reuses its view for content of
+the same type, so only the keys change. Use a host that builds a new view each time, such as a
+`TransitioningContentControl` with `PageTransition="{x:Null}"`.
 
 A splash, a login or an onboarding screen hands over once. Give its element the `Source` role and the app's the
 `Destination` role, and the app's view shows at rest whenever it is rebuilt later:
@@ -1284,10 +1319,11 @@ A splash, a login or an onboarding screen hands over once. Give its element the 
 
 `AnchorAround` animates the largest pieces of the container that hold no flying element, since fading an ancestor would
 fade the flight with it: here the title bar and the controls, or the title bar's own parts if a wordmark in it flies under
-another key. They are one animation in visual-tree order, so a `Presto.Stagger` delay in `Motion` cascades them, and it
-replaces a `Presence` arrival or an `Anchor` entrance of their own. The container enters once, as it arrives: with no
-flight on its key it shows normally, and swapping a view inside it later does not replay it. A flight that lands in one
-frame plays nothing around it either, so give a reduced flight a duration if the container should still fade.
+another key. Parts that are not visible are left out. The rest are one animation in visual-tree order, so a
+`Presto.Stagger` delay in `Motion` cascades them, and it replaces a `Presence` arrival or an `Anchor` entrance of their
+own. The container enters once each time it arrives, being shown again included: with no flight on its key it shows
+normally, and swapping a view inside it later does not replay it. A flight that did not move, or one that is instant in
+full motion, plays nothing around it.
 
 ### Lifecycle animations
 

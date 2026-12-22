@@ -195,12 +195,12 @@ Eases a control into the place layout gives it instead of letting it jump: where
 ## Threading and lifetime
 
 - Created and measured on the UI thread on `LayoutUpdated`; the move plays on the render thread and survives a blocked UI thread except on Browser and headless (BRIDGE-THREAD: Browser's blocked-UI-thread limitation is documented, not worked around). Freeze-proofing is checked by hand on the Layout page with the freeze button.
-- The transition subscribes to the control's `LayoutUpdated` and is kept in a weak per-control table; `Revert` unsubscribes. Prepared entries hold a rectangle, a timestamp and, from a `Connected` element, its motion (BRIDGE-CONNECTED-027), never a control.
+- The transition subscribes to the control's `LayoutUpdated` and is kept in a weak per-control table; `Revert` unsubscribes. Prepared entries hold a rectangle, a timestamp and, from a `Connected` element, its motion (BRIDGE-CONNECTED-027) and a token that identifies its entries (BRIDGE-CONNECTED-040), never a control.
 - Headless green is not acceptance for layout motion: new motion is watched on the Desktop head.
 
 ## Reduced motion
 
-- BRIDGE-LAYOUT-041 and -042. The `(duration, ease)` overloads read the flag per move (CORE-REDUCED); builder overloads only at creation, through the builder's `WhenReduced`.
+- BRIDGE-LAYOUT-041 and -042. The `(duration, ease)` overloads read the flag per move (CORE-REDUCED); builder overloads only at creation, through the builder's `WhenReduced`. The owner of a one-shot can tell, internally and until the dispatcher runs its next job, a move that landed in one frame because that form has no duration and no delay from one that had no distance to cover (BRIDGE-CONNECTED-033).
 
 ## Allocation
 

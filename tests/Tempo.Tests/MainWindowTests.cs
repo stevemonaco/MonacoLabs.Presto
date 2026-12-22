@@ -184,6 +184,35 @@ public sealed class MainWindowTests : TempoTestBase
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APageSwapDuringTheHandoffEndsAtFullOpacity(bool reduced)
+    {
+        var (window, vm) = await ShowIntroAsync(Task.CompletedTask, reduced);
+        TickUntilShell(window, 4000);
+        TestFrames.Tick(5);
+        Assert.InRange(DrawnOpacity(Find<Border>(window, "TasksColumn")), 0, .99);
+
+        vm.CurrentView = AppView.Stats;
+        TestFrames.Tick();
+        var stats = window.GetVisualDescendants().OfType<StatsView>().Single().GetVisualParent()!;
+        var focus = window.GetVisualDescendants().OfType<FocusView>().Single().GetVisualParent()!;
+        var drawn = 0d;
+        for (var i = 0; i < 60 && focus.IsVisible; i++)
+        {
+            drawn = DrawnOpacity(stats);
+            TestFrames.Tick();
+        }
+
+        // Read before the swap ends, which would put the page at full opacity from anywhere.
+        Assert.False(focus.IsVisible);
+        Assert.Equal(1, drawn, .02);
+        Assert.Equal(1, DrawnOpacity(stats));
+        window.Close();
+        await vm.FlushAsync();
+    }
+
     [AvaloniaFact]
     public async Task TheMotionSettingReachesTheFlagThroughTheWindowBinding()
     {

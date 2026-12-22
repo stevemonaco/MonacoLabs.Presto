@@ -11,9 +11,4 @@ public static class InboxMotion
 
     /// <inheritdoc cref="Hover"/>
     public static readonly AnimationBuilder Press = Hover.With(press => press.Background(Palette.Border));
-
-    /// <summary>Flies an avatar or a subject between its row and the reader; reduced, it stays long enough for the reader to fade in around it.</summary>
-    public static readonly AnimationBuilder Flight = Presto.Build()
-        .Duration(Recipes.Tokens.Medium).Ease(Recipes.Tokens.Ease)
-        .WhenReduced(reduced => reduced.Duration(Recipes.Tokens.Short));
 }

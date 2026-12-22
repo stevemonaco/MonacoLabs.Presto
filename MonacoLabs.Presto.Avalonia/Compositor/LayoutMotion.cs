@@ -11,7 +11,8 @@ internal readonly record struct LayoutMotion(
     EaseValue? EaseX = null,
     EaseValue? EaseY = null,
     EaseValue? EaseScale = null,
-    bool LandsWhenReduced = false)
+    bool LandsWhenReduced = false,
+    bool IsReduced = false)
 {
     /// <summary>The motion for a move starting now: one frame while <see cref="LandsWhenReduced"/> and <see cref="PrestoDefaults.ReducedMotion"/> are both set.</summary>
     public LayoutMotion Current => LandsWhenReduced && Engine.Current.Defaults.ReducedMotion ? new(0, Ease: Eases.None) : this;
@@ -64,7 +65,8 @@ internal readonly record struct LayoutMotion(
             p.Ease,
             easeX,
             easeY,
-            easeScale);
+            easeScale,
+            IsReduced: p.IsReducedMotion);
     }
 
     /// <summary><see cref="From"/> for a motion whose owner decides every value, so it takes timing and an ease but no property.</summary>

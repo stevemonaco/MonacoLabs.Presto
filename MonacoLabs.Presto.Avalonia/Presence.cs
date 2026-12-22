@@ -528,6 +528,10 @@ public static class Presence
         return container is not null && IsItemContainer(container) ? container : null;
     }
 
+    /// <summary>The item container <paramref name="element"/> left with when it, or the container itself, was cut from <paramref name="cutFrom"/>; null for anything else.</summary>
+    internal static Control? ContainerLeftWith(Control element, Visual? cutFrom) =>
+        cutFrom is Panel { IsItemsHost: true } ? element.GetSelfAndVisualAncestors().Last() as Control : ItemContainerOf(cutFrom);
+
     // What the theme builds between an item's content and its container; an items panel in there groups rows of its own.
     private static bool IsContainerPart(Control control) =>
         control is not Panel { IsItemsHost: true } && ItemContainerOf(control) is { } container && container != control;
@@ -1762,7 +1766,7 @@ public static class Presence
             _order = batch.Count == 0 ? 0 : batch[^1]._order + 1;
             _batch = batch;
             _element = element;
-            _container = anchor is Panel { IsItemsHost: true } ? element.GetSelfAndVisualAncestors().Last() as Control : ItemContainerOf(anchor);
+            _container = ContainerLeftWith(element, anchor);
             batch.Add(this);
         }
 

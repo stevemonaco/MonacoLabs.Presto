@@ -38,9 +38,13 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - A `Marquee` scrolls under reduced motion, where it used to stand still and clip its content. For a still form, hide it with `IsVisible="{presto:ReducedMotion Invert=True}"` and show another control with `IsVisible="{presto:ReducedMotion}"`.
 - A `Marquee` out of view or hidden stops ticking, so the engine can idle, and goes on from where it was once it is back.
 - The content of a `Sheet` or `Modal` has overlay and adorner layers of its own. Avalonia dismisses popups through them, so a flyout, menu flyout or drop-down opened in a sheet no longer closes on a press outside the sheet.
+- Elements with a `Connected.Key`, `Anchor` or `AnchorAround` arrive and leave when `IsVisible` shows or hides them or an ancestor, as they do when attached or detached, so a list covered in place by a detail view gives and takes flights.
+- A keyed row that a virtualizing list recycles while its item is still in the list no longer flies in when it is scrolled back.
+- `Connected.DefaultMotion` and `DefaultAnchorMotion` have reduced forms: the flight lands at once and the entrance is a short fade. Entrances play around a flight that reduced motion made instant.
 
 ### Fixed
 
+- `Connected.AnchorAround` leaves out parts that are not visible, such as the spare presenter of a `TransitioningContentControl`, which could end at a partial opacity.
 - A `StaggerFrom.Target` that is the item container around a leaving element starts at that element's ghost, where it threw.
 - A panel in an item container's template no longer keeps an added item's content from playing `Presence.Enter`, or splits the rows of one change into batches of one.
 - `Presence.ScrollAnchor` holds when the panel has already compensated for the change, where the rows of an `Animate.ItemLayout` list eased although none had moved on screen.

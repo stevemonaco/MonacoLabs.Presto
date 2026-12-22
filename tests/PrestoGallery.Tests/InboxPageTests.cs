@@ -128,7 +128,8 @@ public sealed class InboxPageTests
         TestFrames.Tick(60);
         Assert.Same(message, inbox.Opened);
         Assert.Equal(list, SceneHarness.Slot(Reader(page)!, window));
-        Assert.False(Messages(page).IsAttachedToVisualTree());
+        Assert.True(Messages(page).IsAttachedToVisualTree());
+        Assert.False(Messages(page).IsEffectivelyVisible);
 
         inbox.CloseCommand.Execute(null);
         TestFrames.Tick();
@@ -136,8 +137,12 @@ public sealed class InboxPageTests
         TestFrames.Tick();
         Assert.Null(Reader(page));
         Assert.Equal(4_000, Messages(page).Scroll!.Offset.Y);
-        Assert.True(Drawn(page, AvatarTint).Y < SceneHarness.Slot(avatar, window).Y - 20);
-        Assert.True(Drawn(page, SubjectTint).Y < SceneHarness.Slot(subject, window).Y - 20);
+        if (reduced) AssertInPlace(page, avatar, subject);
+        else
+        {
+            Assert.True(Drawn(page, AvatarTint).Y < SceneHarness.Slot(avatar, window).Y - 20);
+            Assert.True(Drawn(page, SubjectTint).Y < SceneHarness.Slot(subject, window).Y - 20);
+        }
 
         TestFrames.Tick(60);
         AssertAtRest(page, avatar, subject);
@@ -162,9 +167,13 @@ public sealed class InboxPageTests
             (body.Background, body.Foreground) = (new ImmutableSolidColorBrush(BodyTint), new ImmutableSolidColorBrush(BodyTint));
             TestFrames.Tick();
 
-            var divider = SceneHarness.Slot(Messages(page), window).Right;
-            Assert.True(Drawn(page, AvatarTint).X < divider);
-            Assert.True(Drawn(page, SubjectTint).X < divider);
+            if (reduced) AssertInPlace(page, avatar, subject);
+            else
+            {
+                var divider = SceneHarness.Slot(Messages(page), window).Right;
+                Assert.True(Drawn(page, AvatarTint).X < divider);
+                Assert.True(Drawn(page, SubjectTint).X < divider);
+            }
             Assert.Null(SceneHarness.Extent(page, BodyTint));
             if (message == inbox.Messages[2]) continue;
 
@@ -213,6 +222,51 @@ public sealed class InboxPageTests
 
         Assert.Null(inbox.Opened);
         AssertAtRest(page, avatar, subject);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void ACompactPageWidenedWithAMessageOpenShowsItsListAgainWithNoFlight()
+    {
+        var (window, page, inbox) = Show(Compact);
+        SceneHarness.Click(window, Row(page, inbox.Messages[1]));
+        TestFrames.Tick(60);
+
+        window.Width = Wide;
+        TestFrames.Tick();
+        var (_, subject) = Flood(Row(page, inbox.Messages[1]));
+        TestFrames.Tick();
+
+        // The list's own reflow slides the row down its column, whereas a flight would come from the side.
+        Assert.Equal(SceneHarness.Slot(subject, window).X, Drawn(page, SubjectTint).X, 3.0);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void AfterBackOnACompactPageRowsStillSwipeDragAndCloseUp()
+    {
+        var (window, page, inbox) = Show(Compact);
+        var (swiped, dragged, below) = (inbox.Messages[1], inbox.Messages[2], inbox.Messages[4]);
+        Swipe(window, Row(page, swiped), .25);
+        TestFrames.Tick(60);
+        var open = SceneHarness.At(Row(page, swiped));
+        inbox.OpenCommand.Execute(inbox.Messages[3]);
+        TestFrames.Tick(60);
+        inbox.CloseCommand.Execute(null);
+        TestFrames.Tick(60);
+        Assert.Equal(open, SceneHarness.At(Row(page, swiped)), 1);
+
+        Swipe(window, Row(page, swiped), .7);
+        Assert.True(SceneHarness.Pump(() => swiped.Folder == MailFolder.Archive).Result);
+        TestFrames.Tick(60);
+
+        var grab = SceneHarness.Center(Avatar(Row(page, dragged)), window);
+        SceneHarness.Drag(window, grab, SceneHarness.Center(Folder(page, MailFolder.Projects), window) - grab);
+        Assert.True(SceneHarness.Pump(() => dragged.Folder == MailFolder.Projects).Result);
+        var avatar = Avatar(Row(page, below));
+        SceneHarness.Flood(avatar, AvatarTint);
+        TestFrames.Tick();
+        Assert.True(Drawn(page, AvatarTint).Y > SceneHarness.Slot(avatar, window).Y + 20);
         SceneHarness.Close(window);
     }
 
@@ -611,6 +665,11 @@ public sealed class InboxPageTests
     private static void AssertAtRest(InboxPage page, Border avatar, TextBlock subject)
     {
         Assert.False(CompositorClock.IsAnimating());
+        AssertInPlace(page, avatar, subject);
+    }
+
+    private static void AssertInPlace(InboxPage page, Border avatar, TextBlock subject)
+    {
         var window = TopLevel.GetTopLevel(page)!;
         Assert.True(SceneHarness.Near(Drawn(page, AvatarTint), SceneHarness.Slot(avatar, window)));
         Assert.True(SceneHarness.Near(Drawn(page, SubjectTint), SceneHarness.Slot(subject, window)));
