@@ -85,8 +85,9 @@ internal static class CompositorCompiler
 
         var seed = scratch.Key;
         var mirror = Presto.Animate(scratch, mirrorParams);
+        var wait = Hold(mirror);
         foreach (var slot in brushes) AddBrushChannels(channels, mirror, slot);
-        if (cache == null || brushes.Count > 0 || !IsUniform(parameters)) return (mirror, Build(mirror, Reading(scratch), channels));
+        if (cache == null || brushes.Count > 0 || !IsUniform(parameters)) return Sampled(Build(mirror, Reading(scratch), channels));
         var key = new TrackKey(
             builder,
             seed,
@@ -101,19 +102,57 @@ internal static class CompositorCompiler
             mirror._loopDelay,
             mirror._alternate,
             mirror._reversed,
+            mirror._deferred,
             WallClock(mirror));
         if (!cache.TryGetValue(key, out var cached) || !SameValues(cached.Properties, parameters.Properties))
         {
             var built = Build(mirror, Reading(scratch), channels);
             cache[key] = (parameters.Properties, built);
-            return (mirror, built);
+            return Sampled(built);
         }
 
         var delay = TimeSpan.FromMilliseconds(mirror._delay * WallClock(mirror));
         var tracks = Array.ConvertAll(cached.Tracks, track => track with { Delay = delay });
         // Leave the mirror where sampling would have, so it reads the same before it starts.
         SeekSample(mirror, mirror.IterationDuration);
-        return (mirror, tracks);
+        return Sampled(tracks);
+
+        (Animation, CompiledTrack[]) Sampled(CompiledTrack[] tracks)
+        {
+            wait?.Invoke();
+            return (mirror, tracks);
+        }
+    }
+
+    /// <summary>
+    /// Whether the compositor cannot leave the properties of a visual, or of <paramref name="glyphs"/>, alone until their delay ends, as
+    /// <see cref="AnimationParams.ImmediateRender"/> false asks.
+    /// </summary>
+    public static bool CannotWait(bool? immediateRender, TweenValue? delay, OrderedDictionary<string, TweenValue> properties, bool glyphs) =>
+        !(immediateRender ?? Engine.Current.Defaults.ImmediateRender)
+        && (properties.Values.Any(DelaysItself) || (IsDelayed(delay) && (glyphs || properties.Keys.Any(CompositorProperty.NamesBrush))));
+
+    private static bool IsDelayed(TweenValue? delay) => (delay ?? Engine.Current.Defaults.Delay) is not { AsDouble: 0 };
+
+    /// <summary>
+    /// Remembers which tweens of <paramref name="mirror"/> its playhead has not reached. A seek past them reaches them, so the returned
+    /// action, run back at the same position, has them wait again; null when none waits.
+    /// </summary>
+    public static Action? Hold(Timer mirror)
+    {
+        if (!mirror._deferred) return null;
+        var waiting = new List<Tween>();
+        for (var tween = mirror._headTween; tween != null; tween = tween._next)
+        {
+            if (tween._awaitsStart) waiting.Add(tween);
+        }
+        if (waiting is not [{ Target: CompositorScratch scratch }, ..]) return null;
+        var stood = scratch.Key;
+        return () =>
+        {
+            scratch.Key = stood;
+            foreach (var tween in waiting) Composer.Await(tween);
+        };
     }
 
     /// <summary>Builds the paused animation of <paramref name="scratch"/>, a copy of the glyph, word or line at <paramref name="index"/>, that the tracks of every piece starting alike are sampled from.</summary>
@@ -144,6 +183,8 @@ internal static class CompositorCompiler
     {
         var defaults = Engine.Current.Defaults;
         var target = targets[index];
+        if (CannotWait(parameters.ImmediateRender, parameters.Delay, parameters.Properties, target is GlyphPiece))
+            throw new NotSupportedException($"{nameof(parameters.ImmediateRender)} has no counterpart on the compositor.");
         var resolved = Pure(parameters.Ease ?? defaults.Ease, target, index, targets.Count, out var spring);
         return new AnimationParams
         {
@@ -156,6 +197,8 @@ internal static class CompositorCompiler
             Reversed = parameters.Reversed,
             PlaybackRate = parameters.PlaybackRate,
             Autoplay = false,
+            // Without a delay there is nothing to hold back, and a brush could not be.
+            ImmediateRender = !IsDelayed(parameters.Delay) || (parameters.ImmediateRender ?? defaults.ImmediateRender),
             IsReducedMotion = parameters.IsReducedMotion,
         };
     }
@@ -285,13 +328,16 @@ internal static class CompositorCompiler
         for (var k = 0; k < tracks.Length; k++) kinds[k] = tracks[k].Address;
 
         var forever = double.IsPositiveInfinity(mirror.IterationCount);
-        var position = mirror.CurrentTime;
+        // Reversing one in its delay puts the playhead past the end, which reaches no waiting tween where the end itself would.
+        var position = Math.Max(mirror._currentTime, mirror.CurrentTime);
+        var wait = Hold(mirror);
         var start = Math.Max(position, 0);
         var span = forever
             ? (mirror._alternate ? 2 : 1) * (mirror.IterationDuration + mirror._loopDelay)
             : Math.Max(mirror.Duration - start, 0);
         var compiled = Sample(mirror, Reading((CompositorScratch)head.Target), kinds, start, span, Math.Max(-position, 0), forever);
         mirror.Seek(position, muteCallbacks: true);
+        wait?.Invoke();
         return compiled;
     }
 
@@ -398,6 +444,7 @@ internal static class CompositorCompiler
 
         var segments = allExact ? 1 : SamplesPerIteration;
         var samples = new double[segments + 1][][];
+        // In the order they play: a key frame instance ends on its last frame in any direction, so a reversed run plays mirrored frames forwards.
         for (var s = 0; s <= segments; s++)
         {
             SeekSample(mirror, iteration * s / segments);
@@ -408,8 +455,6 @@ internal static class CompositorCompiler
                 if (exact[k] == null || s == 0 || s == segments) samples[s][k] = read(kinds[k]);
             }
         }
-        // A key frame instance ends on its last frame in any direction, so a reversed run plays mirrored frames forwards.
-        if (mirror._reversed) Array.Reverse(samples);
 
         var timeScale = WallClock(mirror);
         var iterations = forever ? 1 : (int)mirror.IterationCount;
@@ -461,10 +506,9 @@ internal static class CompositorCompiler
         return tracks;
     }
 
-    private static void SeekSample(Animation mirror, double forward)
+    private static void SeekSample(Animation mirror, double time)
     {
         var iteration = mirror.IterationDuration;
-        var time = mirror._reversed ? iteration - forward : forward;
         // A looping mirror renders the start of the next iteration at the boundary rather than the end of this one.
         mirror.Seek(mirror.IterationCount > 1 && time >= iteration ? Math.BitDecrement(iteration) : time, muteCallbacks: true);
     }
@@ -510,7 +554,7 @@ internal static class CompositorCompiler
 
     private static Func<TrackAddress, double[]> Reading(CompositorScratch scratch) => address => Read(scratch, address);
 
-    private static double[] Read(CompositorScratch scratch, TrackAddress address) => address.Kind switch
+    internal static double[] Read(CompositorScratch scratch, TrackAddress address) => address.Kind switch
     {
         CompositorTrackKind.Translation => [scratch.X, scratch.Y, 0],
         // The uniform scale multiplies the per axis ones, as RenderTransformComposer does on the UI thread.

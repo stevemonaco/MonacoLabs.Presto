@@ -156,7 +156,7 @@ Eases a control into the place layout gives it instead of letting it jump: where
 
 - **BRIDGE-LAYOUT-039** — The builder overloads shall take the builder's `Duration` (the engine default when unset), `Delay` (0 when unset) and `Ease`, and per-axis eases given as `.X(ease:)`, `.Y(ease:)` and `.Scale(ease:)`; the lambda overloads shall behave as the builder they build.
   - Tests: `AnimationBuilderBridgeTests.ALambdaGivesALayoutTransitionTheMotionItsBuilderGives`, `LayoutTransitionTests.DifferentAxisEasesFlyTheSharedElementInAnArc`
-- **BRIDGE-LAYOUT-040** — When the builder animates a property other than X, Y or Scale, gives one of those anything but an ease, sets `Keyframes`, a loop, direction, autoplay, frame rate, playback rate or ease, composition, modifier, id, priority or any callback, or gives a per-target duration or delay, the factory shall throw `NotSupportedException` naming it.
+- **BRIDGE-LAYOUT-040** — When the builder animates a property other than X, Y or Scale, gives one of those anything but an ease, sets `Keyframes`, a loop, direction, autoplay, frame rate, playback rate or ease, composition, `ImmediateRender`, modifier, id, priority or any callback, or gives a per-target duration or delay, the factory shall throw `NotSupportedException` naming it.
   - Tests: `LayoutTransitionTests.ABuilderThatGivesALayoutAxisAValueOrSetsAnythingElseThrows`
 
 ### Reduced motion

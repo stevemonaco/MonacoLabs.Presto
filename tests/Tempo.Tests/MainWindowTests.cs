@@ -69,7 +69,7 @@ public sealed class MainWindowTests : TempoTestBase
         Assert.Equal([review], vm.DoneTasks);
         Assert.Equal(1, write.CompletedSessions);
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("task-row") && b.DataContext == ship);
-        Assert.Empty(OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<Image>());
+        Assert.Empty(PagesOverlay(window).Children);
         Assert.Equal(FocusMode.ShortBreak, vm.Focus.Mode);
         Assert.Equal(.45, Find<Border>(window, "TasksColumn").Opacity, 2);
         var accent = window.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("accent-bg"));
@@ -144,7 +144,7 @@ public sealed class MainWindowTests : TempoTestBase
         Assert.False(Find<Modal>(window, "ConfirmModal").IsOpen);
         Assert.Empty(window.GetVisualDescendants().OfType<FlyoutPresenter>());
         Assert.Equal(overlays, overlay.Children.Count);
-        Assert.Empty(overlay.GetVisualDescendants().OfType<Image>());
+        Assert.Empty(PagesOverlay(window).Children);
 
         window.Close();
         await vm.FlushAsync();
@@ -243,6 +243,7 @@ public sealed class MainWindowTests : TempoTestBase
     {
         Assert.Empty(window.GetVisualDescendants().OfType<IntroView>());
         Assert.Empty(OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<Image>());
+        Assert.Empty(PagesOverlay(window).Children);
         var wordmark = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("wordmark"));
         var ring = Find<ProgressRing>(window, "Ring");
         foreach (var landed in new Control[] { wordmark, ring })

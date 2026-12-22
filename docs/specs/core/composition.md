@@ -25,6 +25,7 @@ tests:
   - UtilsTargetsTests
   - EnginesTests
   - AllocationTests
+  - ImmediateRenderTests
 upstream:
   - src/animation/composition.js
   - src/animation/additive.js
@@ -47,7 +48,7 @@ Composition decides what happens when a new tween animates a target property tha
 
 ### Sibling registry
 
-- **CORE-COMPOSITION-001** — Every tween whose composition is not `Overlap` shall be registered in its owner engine's replace sibling list for its target and canonical property, keyed weakly by target, so tweens on different engines never compose.
+- **CORE-COMPOSITION-001** — Every tween whose composition is not `Overlap`, except one of a root animation still waiting under `ImmediateRender` false (CORE-COMPOSITION-046), shall be registered in its owner engine's replace sibling list for its target and canonical property, keyed weakly by target, so tweens on different engines never compose.
   - Tests: `CompositionTests.ReplacedTweensAreSortedByAbsoluteStartTime`, `EnginesTests.ReplaceTweensDoNotComposeAcrossEngines`
 - **CORE-COMPOSITION-002** — The replace siblings shall be kept sorted by absolute start time, an inserted tween going before any overridden tail siblings.
   - Tests: `CompositionTests.ReplacedTweensAreSortedByAbsoluteStartTime`, `CompositionTests.OverriddenTweensAreSkippedWhenInsertingASibling`
@@ -85,6 +86,11 @@ Composition decides what happens when a new tween animates a target property tha
 - **CORE-COMPOSITION-037** — When CORE-COMPOSITION-007 overrides every tween of a looping animation, that animation shall be canceled as CORE-COMPOSITION-008 describes, so it stops without completing.
   - Tests: `TweensTests.ProperlyOverrideLoopedTween`
 
+- **CORE-COMPOSITION-046** — While a root animation's `ImmediateRender` is false, its tweens shall be registered and composed as CORE-COMPOSITION-001 to -008, -020, -021 and -028 describe only when their property is reached (CORE-ANIMATION-067), so an earlier animation of that property, a looping one included, plays on until then; `Reset` shall take them out of their sibling lists until they are reached again.
+  - Tests: `ImmediateRenderTests.AnEarlierAnimationKeepsPlayingUntilTheTweenStartsAndIsThenCanceled`, `ImmediateRenderTests.AnEarlierAnimationWithAnotherPropertyGivesUpOnlyTheSharedOneAndByDefaultAtCreation`, `ImmediateRenderTests.ALoopingAnimationKeepsLoopingUntilTheTweenStarts`, `ImmediateRenderTests.RestartingHoldsOffTheTakeoverUntilTheDelayEndsAgain`, `ImmediateRenderTests.ANewerAnimationDoesNotOverrideAWaitingOne`
+- **CORE-COMPOSITION-047** — When a `Replace` animation with a delay is created while `ImmediateRender` is true, it shall truncate an earlier animation of the property at once, canceling a fully overlapped one, and the property shall hold its value through the delay.
+  - Tests: `ImmediateRenderTests.ByDefaultAnEarlierAnimationIsCanceledWhenTheDelayedOneIsCreated`, `ImmediateRenderTests.AnEarlierAnimationWithAnotherPropertyGivesUpOnlyTheSharedOneAndByDefaultAtCreation`
+
 ### Lifecycle of siblings
 
 - **CORE-COMPOSITION-014** — Pausing an animation shall leave its tweens in their sibling lists.
@@ -113,6 +119,8 @@ Composition decides what happens when a new tween animates a target property tha
   - Tests: `CompositionTests.AdditiveTweensShareOneLookupTweenPerProperty`
 - **CORE-COMPOSITION-022** — On every engine update, after the timers have ticked, the additive pass shall write each lookup's base plus the current deltas of all its additive tweens, channel by channel for color and complex values.
   - Tests: `CompositionTests.AdditiveUpdateSumsTheAdditiveTweensIntoTheLookupTween`, `TweensTests.ProperlySumTweensWithCompositionAdditive`, `CompositionTests.AdditiveColorAndComplexSumsAreTheBasePlusTheDeltasOnEveryFrame`
+- **CORE-COMPOSITION-048** — While every additive tween of a property waits for its start under `ImmediateRender` false, the additive pass shall not write that property.
+  - Tests: `ImmediateRenderTests.AnAdditiveTweenWritesNothingUntilItStarts`, `ImmediateRenderTests.AWaitingAdditiveTweenLeavesTheOneBeforeItRunning`
 - **CORE-COMPOSITION-023** — A `Additive` tween shall never write its target directly; only the additive pass does.
   - Tests: `TweensTests.ProperlySumTweensWithCompositionAdditive`
 - **CORE-COMPOSITION-040** — When a timer is seeked, other than an internal render, the additive pass shall run right after the seek renders, so a paused timer shows its additive values at the new time.
@@ -170,6 +178,9 @@ Composition decides what happens when a new tween animates a target property tha
 
 - A tween inserted before every registered sibling overrides none of them; the later siblings keep rendering in their own windows.
 - A plain timer or `Call` child has no tweens, so it counts as fully overlapped when composition decides whether to cancel its timeline.
+- A timeline child whose `ImmediateRender` is false is composed when it is added, so a fully overlapped animation outside the timeline is canceled there and the property is frozen until the child starts (`ImmediateRenderTests.ATimelineChildCancelsAFullyOverlappedAnimationWhenItIsAdded`).
+- A waiting root tween keeps the absolute times it was created with, so one restarted, or played late, after a newer animation of the property was created does not cancel that one; both write, as with `ImmediateRender` true.
+- A waiting additive timeline child counts in the sum as soon as another additive tween of the property writes, so an explicit from value of its own can show early.
 - Restarting a canceled `Additive` animation recomposes it against the current base, so its from value can differ from its first run.
 - A timer completing while parked unparks the whole entry of each of its targets (CORE-COMPOSITION-043), so the remaining tweens of another paused root on that target are rendered and held strongly again until that root's next park.
 
@@ -209,6 +220,7 @@ Composition decides what happens when a new tween animates a target property tha
 
 - **`Composition` is a plain enum, not a function value.** It is set per animation, keyframe, tween or animatable property, never per target. Reason: upstream resolves it per target through `getFunctionValue`, but nothing needs targets of one call to compose differently, two `Animate` calls (or two timeline `Add`s) express it, and a `CompositionValue` union across five parameter types and the builder costs more than it gives. Rejected: a function-based `CompositionValue`.
 - **`Overlap` keyframes know each other, but nothing else.** The keyframes one animation declares for a property are linked to each other without entering the sibling lists (CORE-COMPOSITION-045), so `Overlap` still overrides no other animation and needs no registry. Reason: upstream leaves them unlinked, so every keyframe writes on a forced render and the last one's from value wins; a staggered keyframe animation of 1000 targets or more, which defaults to `Overlap`, drew every waiting target there. Rejected: dropping the 1000-target default, which costs large groups the sibling bookkeeping and leaves a chosen `Overlap` wrong.
+- **A waiting root animation composes when it starts.** With `ImmediateRender` false its tweens join their sibling lists at their property's start (CORE-COMPOSITION-046). Reason: composing at creation stops the earlier animation there and freezes the property through the delay, which defeats a move queued behind one still running; staying out of the lists needs no exception in the takeover rules. Timeline children still compose when added, because their windows and implicit from values are resolved against their siblings while the timeline is built. Rejected: composing at creation and postponing only the cancel, which still overrides a looping animation at once.
 - **Sibling removal is idempotent.** Removing a tween that is not in a list is a no-op, and a repeat cancel, complete, revert or engine detach leaves composition alone; `Reset` and `Seek` recompose and clear the flag. Reason: upstream's `removeChild` assumes membership, and a double removal (Draggable canceling its overshoot animations on every grab) orphaned additive tweens, spliced one animation's list into another and hung the UI thread in a reverse walk; upstream 4.5.0 has the same shape.
 - **Debug integrity checks run only before walks and sorted inserts.** Debug builds check a tween list for cycles and inconsistent head and tail with a bounded, allocation-free tortoise-and-hare, and throw instead of hanging; Release builds compile the check out. Reason: checking on every add and remove made a 20 000-tween `Additive` build quadratic (6.5 s in Debug).
 - **A forward jump does not depend on the path.** A timeline child past its end gates its next replace sibling's takeover on the timeline's playhead, not its own clamped end time, when that sibling's tween was created first and so has already rendered this frame. Reason: anime.js 4.5.0 renders children in insertion order and clamps a past-end child's time to its end, so a `.Set` at 0 added after a fade at 1000 rendered last on a jump from 0 to the end and left opacity 0, while seeking through 1500 first left 1 (the Title sequence cards ended hidden); limited to siblings created first because a sibling rendering after the child overwrites its end anyway, and skipping that end would change what the child's `OnComplete` sees. Rejected: upstream parity; gating on the playhead for every past-end child; rendering a jump's children in start-time order.
@@ -232,4 +244,5 @@ Composition decides what happens when a new tween animates a target property tha
 
 ## Open items
 
-- A `Replace` animation with an animation-level `Delay` truncates an earlier sibling on the same property when it is created, not when its delay ends: its tweens' update start is 0 while their start is the delay, so CORE-COMPOSITION-005 reads the earlier time. Not decided whether that is intended; `CompositionTests` pins 005 with hand-built tweens instead.
+- A `Replace` animation with an animation-level `Delay` truncates an earlier sibling on the same property when it is created, not when its delay ends, while `ImmediateRender` is true (CORE-COMPOSITION-047): its tweens' update start is 0 while their start is the delay, so CORE-COMPOSITION-005 reads the earlier time. Not decided whether that is intended.
+- With `ImmediateRender` false, a timeline child still cancels a fully overlapped animation outside its timeline when it is added, not when it starts.

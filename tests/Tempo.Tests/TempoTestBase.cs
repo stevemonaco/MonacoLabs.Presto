@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
@@ -159,7 +160,14 @@ public abstract class TempoTestBase : IDisposable
         AssertAtRest(rows);
     }
 
+    /// <summary>The overlay layer around the shell's pages, where their rows leave their ghosts.</summary>
+    protected static OverlayLayer PagesOverlay(Window window) => OverlayLayer.GetOverlayLayer(Find<DockPanel>(window, "Panels"))!;
+
     protected static TextBlock ClockBlock(Window window) => Find<TextBlock>(window, "Remaining");
+
+    /// <summary>The canvas of digits morphing over <paramref name="block"/>, if any.</summary>
+    protected static Control? Morph(TextBlock block) =>
+        AdornerLayer.GetAdornerLayer(block)!.Children.SingleOrDefault(c => AdornerLayer.GetAdornedElement(c) == block);
 
     protected static string? ClockText(Window window) => ClockBlock(window).Text;
 

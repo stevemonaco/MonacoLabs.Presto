@@ -26,6 +26,7 @@ tests:
   - EngineTimeTests
   - MotionValueDynamicsTests
   - SettleTests
+  - ImmediateRenderTests
   - TimelinesTests
 upstream:
   - src/timer/timer.js
@@ -169,6 +170,8 @@ depends:
   - Tests: `ControlsTests.SettingReversedReversesOrPlaysAndResumesTheTimer`
 - **CORE-TIMER-046** — `Reset(softReset)` shall revive a canceled timer, restore its initial direction, render it at 0 with callbacks muted (without writing targets when soft), and leave it and its children paused, not began and not completed.
   - Tests: `ControlsTests.ResetAPlayingTimer`, `ControlsTests.ResetACanceledTimer`
+- **CORE-TIMER-076** — While an animation's `ImmediateRender` is false, `Init`, `Reset` and `Restart` shall reset its timing state as usual without writing to its targets, whatever was written before (CORE-ANIMATION-067).
+  - Tests: `ImmediateRenderTests.ResetAndRestartHoldTheTargetThroughTheDelayAgain`, `ImmediateRenderTests.RestartingACompletedAnimationHoldsTheTargetThroughTheDelayAgain`, `ImmediateRenderTests.RevivingACanceledAnimationHoldsTheTargetThroughTheDelayAgain`, `ImmediateRenderTests.ReversingMidwayStartsNothingThePlayheadHasNotReached`
 - **CORE-TIMER-047** — `Restart` shall `Reset` and then `Resume`.
   - Tests: `PromisesTests.ARestartedTimerResolvesANewThen`
 - **CORE-TIMER-048** — `Cancel` shall end any scrub, cancel the children in reverse order or detach the tweens from their composition siblings, set `Canceled`, and `Pause`, leaving animated values where they stand.

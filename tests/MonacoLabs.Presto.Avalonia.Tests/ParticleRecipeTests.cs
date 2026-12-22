@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using MonacoLabs.Presto.Compositor;
@@ -39,6 +40,47 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         Assert.Single(Overlays(anchor));
         RunUntil(() => Overlays(anchor).Length == 0, max: 200);
         Assert.Empty(Overlays(anchor));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Confetti")]
+    [InlineData("Sparkles")]
+    [InlineData("Burst")]
+    [InlineData("Disintegrate")]
+    [InlineData("Assemble")]
+    public void AFirstEffectFromInsideANestedLayerUsesTheWindowsAndOutlivesTheNestedOne(string recipe)
+    {
+        var anchor = new TextBlock { Text = "OB", FontSize = 40, Foreground = Brushes.White };
+        var manager = new VisualLayerManager { EnableOverlayLayer = true, Child = anchor, RenderTransform = new TranslateTransform(100, 80) };
+        var panel = new Canvas { Children = { manager } };
+        var window = new Window { Content = panel, Background = Brushes.Black, Width = 200, Height = 200 };
+        window.Show();
+        Tick();
+        var slot = SlotOf(anchor).Inflate(1);
+
+        var effect = recipe switch
+        {
+            "Disintegrate" => Recipes.Disintegrate(anchor),
+            "Assemble" => Recipes.Assemble(anchor),
+            _ => Play(recipe, anchor),
+        };
+        Tick();
+
+        Assert.Empty(Overlays(anchor));
+        var overlay = Assert.Single(Overlays(window));
+        Assert.Equal(Matrix.Identity, overlay.TransformToVisual(window));
+        var origins = effect.Formation?.Dots.ToArray().Select(dot => new Point(dot.TargetX, dot.TargetY)) ?? effect.Systems.Select(system => new Point(system.X, system.Y));
+        Assert.All(origins, origin => Assert.True(slot.Contains(origin), $"a particle starts at {origin}, off {slot}"));
+
+        var other = new Border { Width = 20, Height = 20 };
+        panel.Children[0] = other;
+        TickFor(150);
+        Assert.True(CountPixels(window, new Rect(window.Bounds.Size), Colors.Black) > 0);
+
+        var later = Recipes.Burst(other, count: 4);
+        TickFor(50);
+        Assert.Same(overlay, Assert.Single(Overlays(window)));
+        Assert.All(later.Systems, system => Assert.Equal(1, system.Live));
     }
 
     [AvaloniaFact]

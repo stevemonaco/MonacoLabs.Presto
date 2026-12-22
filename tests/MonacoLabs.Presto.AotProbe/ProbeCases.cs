@@ -645,4 +645,16 @@ internal static partial class Program
             Check(MovedOnScreen(window, stem, stem + 100), $"the glyph never turned red 100 to the right on {thread}");
         }
     }
+
+    private static void ReducedMotionBinding()
+    {
+        var view = new ReducedMotionProbeView();
+        var before = (view.Still.IsVisible, view.Moving.IsVisible);
+
+        Presto.Defaults.ReducedMotion = true;
+        var reduced = (view.Still.IsVisible, view.Moving.IsVisible);
+        Presto.Defaults.ReducedMotion = false;
+
+        Check(before == (false, true) && reduced == (true, false), $"the views went from {before} to {reduced}");
+    }
 }

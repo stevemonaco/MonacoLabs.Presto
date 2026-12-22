@@ -99,9 +99,11 @@ internal sealed class Additive(Engine engine)
                 if (additiveNumbers != null) Array.Copy(lookupTween._fromNumbers, additiveNumbers, additiveNumbers.Length);
                 var additiveNumber = lookupTween._fromNumber;
 
+                var waiting = true;
                 var tween = siblings._tail;
                 while (tween != null && tween != lookupTween)
                 {
+                    waiting &= tween._awaitsStart;
                     if (additiveNumbers != null)
                     {
                         for (var i = 0; i < tween._numbers.Length; i++) additiveNumbers[i] += tween._numbers[i];
@@ -114,6 +116,8 @@ internal sealed class Additive(Engine engine)
                 }
 
                 lookupTween._toNumber = additiveNumber;
+                // An overridden tween does not write.
+                lookupTween._isOverridden = waiting;
             }
         }
 

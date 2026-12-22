@@ -310,6 +310,14 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
         Tick();
     }
 
+    /// <summary>A red <see cref="BridgeTestBase.Box()"/> whose 5 s fade to half opacity plays as it leaves.</summary>
+    protected static Border Leaving(Action? completed = null)
+    {
+        var row = Box();
+        Presence.SetExit(row, Presto.Build().Opacity(to: .5).Duration(5000).OnComplete(_ => completed?.Invoke()));
+        return row;
+    }
+
     /// <summary>A lime 40x20 bar, the popup content the popup tests look for in the rendered frame.</summary>
     protected static Border Lime() => new() { Width = 40, Height = 20, Background = Brushes.Lime };
 

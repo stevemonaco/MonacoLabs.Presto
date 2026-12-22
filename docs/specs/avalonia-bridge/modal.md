@@ -15,6 +15,7 @@ tests:
 upstream: []
 depends:
   - BRIDGE-PRESENCE
+  - BRIDGE-PRESENCE-EXIT
   - BRIDGE-RECIPES
   - BRIDGE-EFFECTS
   - BRIDGE-TOKENS
@@ -41,6 +42,11 @@ depends:
   - Tests: `ModalTests.OpeningShowsTheScrimBlursTheBackdropAndRevealsFromTheOriginsCenter`
 - **BRIDGE-MODAL-003** — While closed, the scrim and the content's panel shall be invisible and take no hits.
   - Tests: `ModalTests.TheClosedModalNeitherHitTestsNorShows`
+
+- **BRIDGE-MODAL-047** — The modal shall host its content under a `VisualLayerManager` with an adorner and an overlay layer, inside the panel that reveals and shrinks, so a ghost, shard or glyph morph in the content is drawn in the modal and clips and fades with it, and one from a page in a manager of its own stays under the scrim.
+  - Tests: `ModalTests.ALeavingRowsGhostStandsInTheModalAndEndsWhenItCloses`, `ModalTests.AGhostFromAPageInItsOwnLayerManagerStaysUnderTheScrim`, `ModalTests.EachShowReplaysTheEntrancesInsideTheContent`
+- **BRIDGE-MODAL-048** — When the modal is measured with an infinite dimension, its content's layers shall not break the layout, whatever they hold.
+  - Tests: `ModalTests.AGhostInAModalMeasuredWithInfiniteSpaceDoesNotBreakTheLayout`
 
 ### Opening
 
@@ -162,6 +168,8 @@ depends:
 - Closing a popup can run code that closes the modal again; it then stays closed (`ModalTests.APopupWhoseClosingClosesTheModalLeavesItClosed`).
 - A popup opened before the bridge was initialized is not closed (BRIDGE-POPOVER, Edge cases).
 - Under `HideOrder` `BeforeChildren` the panel has shrunk or faded away before the content's exits start, so they play unseen while the modal stays in the tree.
+- A ghost in the modal's layer is clipped with its panel, and closing the modal ends its exit as the panel hides (BRIDGE-PRESENCE-EXIT-058; `ModalTests.ALeavingRowsGhostStandsInTheModalAndEndsWhenItCloses`).
+- Avalonia dismisses a flyout, menu or drop-down opened from the content through a layer inside the panel, so a press outside the modal on a sibling drawn after it (`ModalTests.APressOnASiblingDrawnAfterItLeavesADropDownInsideOpen`), or under a clip above it, does not close one, nor does any press once the panel has hidden under an open flyout (ARCHITECTURE §4).
 - The modal itself is not focusable; the content's panel is.
 - A press on the scrim held while the modal closes asks nothing on its release (`ModalTests.AScrimPressHeldWhileItClosesAsksNothing`).
 
@@ -185,11 +193,12 @@ depends:
 ## Decisions
 
 - **The newest open overlay wins Escape and back.** See BRIDGE-SHEET.
+- **`Sheet` and `Modal` nest one by themselves; a page does not.** The content sits in a `VisualLayerManager` with both layers on, inside the panel. See BRIDGE-SHEET, which also has why the overlay layer has a maximum size.
 - **Modal is a control with `Open` methods.** `Modal` exposes `Open(element)`, `Open(point)` and `Close()` over a two-way `IsOpen`. Reason: every page hosts it over a particular view under its own chrome, which a static builder would have to locate and draw above, and the scrim is a sibling of the content, which an attached property could add only by reaching into a parent's children. Rejected: a static `Modal.Open(content, from:)` building an overlay in the window's `OverlayLayer`; an attached `IsOpen` on an overlay control.
 - **The origin is an argument to `Open`, or the activating element, held for one dispatcher job.** The reveal origin is passed to each `Open`, not held in a property; an opening without one takes the element with `Modal.IsOrigin` whose `Button.Click` or `Tapped` was raised in the same dispatcher job. Reason: it belongs to one opening. In MVVM the button runs a command and the view model opens the modal, so nothing that knows the button calls `Open`; `Click` is raised before the command executes, so the origin is pending before a bound `IsOpen` flips. Holding it for one job means a later origin-less open, such as a keyboard shortcut, does not grow from a stale button. Rejected: the focused element as origin (a flyout's button has focus in the popup's top level, not the modal's); an `Origin` property on `Modal` (an element binding would not cross a `UserControl` boundary such as Tempo's `SettingsFlyout`).
 - **`Open(from)` under another visual root maps through screen coordinates.** `from`'s center goes through `PointToScreen` and the modal's `PointToClient` when `TranslatePoint` finds no common root. Reason: a button in a flyout's popup sits under another root, and screen coordinates are correct for popups on every desktop head (it was Tempo's workaround). A root with no top level still gives no origin.
 - **A reopened modal follows its latest input.** `Open` while open replaces the origin the close shrinks into, and a `Backdrop` replaced while open unblurs as the new one blurs. Reason: the latest call or setting is what the caller means now; keeping the first origin shrank the content into an element the caller had moved on from, and a replaced backdrop stayed blurred for good. Rejected: ignoring `Open` while open.
-- **`Modal` keeps `Backdrop` and adds `BackdropBlur`.** `BackdropBlur` animates the scrim's own `BackdropBlur` shorthand (BRIDGE-EFFECTS), so it blurs whatever lies behind the scrim, needs no reference to the control behind, and does not re-render that control as an effect layer. Reason: the two blur different things. `Backdrop` blurs one named control wherever it is, even when the modal does not cover it, while `BackdropBlur` blurs only what the scrim covers. Content above the scrim, Presence ghosts included, stays sharp under both. Rejected: replacing `Backdrop`, which apps that blur a control the modal does not cover still need.
+- **`Modal` keeps `Backdrop` and adds `BackdropBlur`.** `BackdropBlur` animates the scrim's own `BackdropBlur` shorthand (BRIDGE-EFFECTS), so it blurs whatever lies behind the scrim, needs no reference to the control behind, and does not re-render that control as an effect layer. Reason: the two blur different things. `Backdrop` blurs one named control wherever it is, even when the modal does not cover it, while `BackdropBlur` blurs only what the scrim covers. Content above the scrim, ghosts in the window's own layer included, stays sharp under both. Rejected: replacing `Backdrop`, which apps that blur a control the modal does not cover still need.
 - **The motion is fixed by `Recipes.Tokens`.** The reveal, shrink and fades use the token durations and ease, with no builders exposed. Reason: all three pages that hosted a modal wanted the same circle or none.
 - **It measures as its content even while closed.** Reason: opening then never changes an auto-sized host's layout.
 - **Closing goes through `Presence`'s held hide.** The modal sets the scrim's and content's `Presence.Enter`/`Exit` at each open and close, then flips their `IsVisible`. Reason: neither takes input once closing starts, and reopening mid-close plays the exits back from where they stand.

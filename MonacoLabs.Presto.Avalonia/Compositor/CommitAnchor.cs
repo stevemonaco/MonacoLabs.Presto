@@ -16,12 +16,17 @@ internal static class CommitAnchor
     public static void AtNextCommit(AvaloniaCompositor compositor, Timer mirror)
     {
         var compiledAt = mirror.CurrentTime;
+        var wait = CompositorCompiler.Hold(mirror);
         compositor.RequestCompositionUpdate(() =>
         {
             // One moved to the UI thread meanwhile has no track to be in step with.
             if (mirror.Paused || mirror.Completed || mirror._headTween?.Target is Visual) return;
             // An engine tick between the start and its commit moved the mirror on from where the tracks begin.
-            if (mirror.CurrentTime != compiledAt) mirror.Seek(compiledAt, muteCallbacks: true);
+            if (mirror.CurrentTime != compiledAt)
+            {
+                mirror.Seek(compiledAt, muteCallbacks: true);
+                wait?.Invoke();
+            }
             mirror.ResetTime();
         });
     }

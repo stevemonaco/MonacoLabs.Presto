@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
+using Avalonia.Rendering.Composition.Animations;
 using Avalonia.Threading;
 using MonacoLabs.Presto.Compositor;
 
@@ -88,6 +89,106 @@ public sealed class CompositorAnimationTests : CompositorTestBase
         Tick();
 
         Assert.Equal(new Rect(30, 50, 40, 10), Extent(bar, Colors.Red));
+    }
+
+    private static CompositorAnimationParams Flash(bool immediateRender) =>
+        new() { ["Opacity"] = TweenValue.FromTo(0, 1), ["X"] = TweenValue.FromTo(20, 0), Delay = 160, Duration = 160, Ease = "linear", ImmediateRender = immediateRender };
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ImmediateRenderFalseLeavesTheVisualAloneUntilTheDelayEnds(bool immediateRender)
+    {
+        var bar = ShowBar();
+        var untouched = Capture(bar);
+        bar.AnimateOnCompositor(Flash(immediateRender));
+
+        Tick();
+        // The compositor alone, as while the UI thread is blocked.
+        for (var elapsed = 0; elapsed < 144; elapsed += 16)
+        {
+            Tick(Frame);
+            Assert.Equal(immediateRender, Difference(untouched, Capture(bar)) > 0);
+        }
+        Tick(32);
+
+        Assert.True(Difference(untouched, Capture(bar)) > 0);
+        TickFor(192);
+        Assert.Equal(0, Difference(untouched, Capture(bar)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("pause", 30)]
+    [InlineData("pause before the commit", 30)]
+    [InlineData("speed", 30)]
+    [InlineData("seek inside the delay", 30)]
+    [InlineData("seek past it", 50)]
+    [InlineData("seek past it and back", 50)]
+    [InlineData("restart", 50)]
+    [InlineData("reverse", 30)]
+    public void ControllingAWaitingAnimationWritesOnlyWhatThePlayheadHasReached(string kind, double left)
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["X"] = TweenValue.FromTo(20, 0), Delay = 320, Duration = 60000, Ease = "linear", ImmediateRender = false });
+        if (kind != "pause before the commit") Play(80);
+
+        switch (kind)
+        {
+            case "speed": animation.Speed = .5; break;
+            case "seek inside the delay": animation.Seek(-200); break;
+            case "seek past it": animation.Pause().Seek(10); break;
+            case "seek past it and back": animation.Pause().Seek(10).Seek(-100); break;
+            case "restart": animation.Restart(); break;
+            case "reverse": animation.Reverse(); break;
+            default: animation.Pause(); break;
+        }
+        Play(48);
+        Assert.Equal(left, Box(bar).Left, 1d);
+
+        animation.Resume();
+        Play(48);
+        Assert.Equal(left, Box(bar).Left, 1d);
+        if (kind == "reverse") Assert.True(animation.Completed);
+        Play(640);
+        Assert.Equal(kind == "reverse" ? 30 : 50, Box(bar).Left, 1d);
+    }
+
+    /// <summary>Why the delay is drawn from a key frame of its own. Re-run this whenever <c>AvaloniaVersion</c> moves.</summary>
+    [AvaloniaFact]
+    public void AvaloniasSetInitialValueAfterDelayDrawsZeroThroughTheDelay()
+    {
+        var bar = ShowBar();
+        var element = ElementComposition.GetElementVisual(bar)!;
+        var fade = element.Compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(1, 1);
+        fade.DelayTime = TimeSpan.FromMilliseconds(500);
+        fade.DelayBehavior = AnimationDelayBehavior.SetInitialValueAfterDelay;
+
+        element.StartAnimation("Opacity", fade);
+        Tick(Frame);
+
+        Assert.Equal(Colors.White, Center(bar));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("running", 40)]
+    [InlineData("completed", 50)]
+    [InlineData("reverted", 30)]
+    public void AWaitingAnimationHoldsWhatTheOneBeforeItLeft(string earlier, double left)
+    {
+        var bar = ShowBar();
+        var first = bar.AnimateOnCompositor(new() { ["X"] = 20, ["Opacity"] = TweenValue.FromTo(.5, .5), Duration = 160, Ease = "linear" });
+        Play(earlier == "running" ? 80 : 240);
+        if (earlier == "reverted") first.Revert();
+        var before = Capture(bar);
+
+        bar.AnimateOnCompositor(new() { ["X"] = TweenValue.FromTo(-20, 0), ["Opacity"] = TweenValue.FromTo(1, 1), Delay = 160, Duration = 160, Ease = "linear", ImmediateRender = false });
+        Play(80);
+
+        Assert.Equal(left, Extent(bar, pixel => pixel != Colors.White)!.Value.Left, 1d);
+        if (earlier == "completed") Assert.Equal(0, Difference(before, Capture(bar)));
+        Play(100);
+        Assert.Equal(11, Box(bar).Left, 2d);
     }
 
     [AvaloniaFact]

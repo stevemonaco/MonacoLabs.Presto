@@ -17,6 +17,8 @@ public partial class ArenaPage : ShowcasePage
     private const double MuzzleReach = 40;
     private const double ShellSpeed = 0.9;
     private const double FlameSpeed = 0.9;
+    private const double MissileSpeed = 0.5;
+    private const double TracerSpeed = 1.1;
 
     #region snippet ArenaEmitters
     private static readonly EmitterParams Shell = new()
@@ -52,12 +54,39 @@ public partial class ArenaPage : ShowcasePage
         Burst = 18, Lifetime = (900, 1600), Speed = (0.01, 0.09), Spread = 180, Drag = 2, Area = (24, 24),
         Size = new(14, 46), Opacity = new(.35, 0), Colors = [Palette.InkDim.Color.ToPresto(), Palette.Border.Color.ToPresto()],
     };
+
+    private static readonly EmitterParams MissileSmoke = new()
+    {
+        Rate = 110, Lifetime = (400, 700), Speed = (0, 0.015), Spread = 180,
+        Size = new(5, 16), Opacity = new(.45, 0), Colors = [Palette.InkDim.Color.ToPresto()],
+    };
+
+    private static readonly EmitterParams TracerLine = new()
+    {
+        Rate = 600, Lifetime = (90, 90), Speed = (0, 0), Size = new(3, 1), Colors = [Palette.Amber.Color.ToPresto()],
+    };
+
+    private static readonly EmitterParams Dust = new()
+    {
+        Burst = 5, Lifetime = (200, 400), Speed = (0.03, 0.14), Spread = 180, Drag = 3,
+        Size = new(5, 12), Opacity = new(.6, 0), Colors = [Palette.Amber.Color.ToPresto(), Palette.InkDim.Color.ToPresto()],
+    };
+
+    private static readonly EmitterParams Sparks = new()
+    {
+        Rate = 240, Lifetime = (300, 700), Speed = (0.03, 0.16), Spread = 180, Gravity = 0.0004, Area = (96, 36),
+        Size = new(4, 1), Colors = [Palette.Amber.Color.ToPresto(), Palette.Coral.Color.ToPresto()], Shape = ParticleShape.Streak,
+    };
     #endregion
+
+    private IPointer? _dragging;
+    private Point _grip;
+    private ParticleEffect? _sparks;
 
     public ArenaPage()
     {
         InitializeComponent();
-        HowCode.Code = $"{Snippets.ArenaTransform}\n\n{Snippets.ArenaFire}\n\n{Snippets.ArenaShell}\n\n{Snippets.ArenaFlamer}\n\n{Snippets.ArenaLaser}\n\n{Snippets.ArenaBeam}\n\n{Snippets.ArenaExplosion}\n\n{Snippets.ArenaEmitters}";
+        HowCode.Code = $"{Snippets.ArenaTransform}\n\n{Snippets.ArenaFire}\n\n{Snippets.ArenaShell}\n\n{Snippets.ArenaFlamer}\n\n{Snippets.ArenaLaser}\n\n{Snippets.ArenaBeam}\n\n{Snippets.ArenaMissiles}\n\n{Snippets.ArenaTracer}\n\n{Snippets.ArenaSparks}\n\n{Snippets.ArenaExplosion}\n\n{Snippets.ArenaEmitters}";
     }
 
     protected override void OnAttached()
@@ -73,6 +102,41 @@ public partial class ArenaPage : ShowcasePage
         var at = e.GetPosition(Targets);
         if (Targets.Children.FirstOrDefault(target => target.Bounds.Inflate(8).Contains(at)) is { } hit) Fire(hit);
     }
+
+    #region snippet ArenaSparks
+    // Moved by hand, since a Draggable measures in window units and would outrun the pointer on a zoomed board.
+    private void CardPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_dragging is not null || !e.GetCurrentPoint(Card).Properties.IsLeftButtonPressed) return;
+        // Handled, so the board does not pan, and the page around it must not scroll either.
+        e.Handled = true;
+        e.PreventGestureRecognition();
+        e.Pointer.Capture(Card);
+        _dragging = e.Pointer;
+        _grip = e.GetPosition(Card);
+        if (!Presto.Defaults.ReducedMotion) _sparks = Effects.Emit(Sparks, Card.Bounds.Center);
+    }
+
+    private void CardMoved(object? sender, PointerEventArgs e)
+    {
+        if (e.Pointer != _dragging) return;
+        var corner = e.GetPosition(Board) - _grip;
+        Canvas.SetLeft(Card, corner.X);
+        Canvas.SetTop(Card, corner.Y);
+        _sparks?.MoveTo(new Rect(corner, Card.Bounds.Size).Center);
+    }
+
+    private void CardReleased(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (e.Pointer != _dragging) return;
+        _dragging = null;
+        _sparks?.Stop();
+        _sparks = null;
+    }
+    #endregion
+
+    // A tap on the card would otherwise fire at a target beneath it.
+    private void CardTapped(object? sender, TappedEventArgs e) => e.Handled = true;
 
     #region snippet ArenaFire
     private void Fire(Control target) => Scope.Execute(_ =>
@@ -95,6 +159,8 @@ public partial class ArenaPage : ShowcasePage
             .Add(turret.Barrel, b => b.Rotate(facing + turn).Duration(240).Ease(Eases.OutCubic));
         if (Flamer.IsSelected) FireFlamer(shot, muzzle, distance, heading);
         else if (Laser.IsSelected) FireLaser(shot, muzzle, target.Bounds.Center);
+        else if (Missiles.IsSelected) FireMissiles(shot, muzzle, target.Bounds.Center, distance);
+        else if (Tracer.IsSelected) FireTracer(shot, muzzle, target.Bounds.Center, distance);
         else FireShell(shot, turret, muzzle, distance, heading);
         shot.Label("impact")
             .AddEffect(() => Recipes.Burst(Effects, target.Bounds, color: Palette.Amber.Color, distance: 40), "impact")
@@ -130,6 +196,46 @@ public partial class ArenaPage : ShowcasePage
     #region snippet ArenaLaser
     private void FireLaser(Timeline shot, Point muzzle, Point hit) =>
         shot.Add(new TimerParams { Duration = BeamScene.FlashIn, OnBegin = _ => Beams.Invoke<BeamScene>(beams => beams.Fire(muzzle, hit)) });
+    #endregion
+
+    #region snippet ArenaMissiles
+    private void FireMissiles(Timeline shot, Point muzzle, Point target, double distance)
+    {
+        const int count = 8;
+        const double stagger = 50;
+        var flight = distance / MissileSpeed;
+        // Seeded, so every salvo spreads the same way.
+        var random = new Random(8);
+        ProjectileParams[] salvo = [.. Enumerable.Range(0, count).Select(i => new ProjectileParams
+        {
+            From = muzzle,
+            To = target + new Vector((random.NextDouble() * 40) - 20, (random.NextDouble() * 40) - 20),
+            Arc = distance > 250 ? distance * .35 : 0,
+            Duration = flight,
+            Delay = i * stagger,
+            Head = new(ParticleShape.RoundedRect(2), 9, Palette.Ink.Color),
+            Trail = MissileSmoke,
+            Impact = Dust,
+        })];
+        shot.AddEffect(() => Effects.Launch(salvo), duration: flight + ((count - 1) * stagger));
+    }
+    #endregion
+
+    #region snippet ArenaTracer
+    private void FireTracer(Timeline shot, Point muzzle, Point target, double distance)
+    {
+        const int count = 10;
+        const double stagger = 45;
+        var flight = distance / TracerSpeed;
+        var round = new ProjectileParams
+        {
+            From = muzzle, To = target, Duration = flight,
+            Head = new(ParticleShape.Circle, 5, Palette.AccentPale.Color), Trail = TracerLine, Impact = Dust,
+        };
+        shot.AddEffect(
+            () => Effects.Launch(Enumerable.Range(0, count).Select(i => round with { Delay = i * stagger })),
+            duration: flight + ((count - 1) * stagger));
+    }
     #endregion
 
     #region snippet ArenaExplosion

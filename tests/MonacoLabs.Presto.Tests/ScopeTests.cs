@@ -665,6 +665,7 @@ public sealed class ScopeTests : EngineTestBase
         Assert.False(defaults.Reversed);
         Assert.False(defaults.Alternate);
         Assert.True(defaults.Autoplay);
+        Assert.True(defaults.ImmediateRender);
         Assert.Equal(0, defaults.Delay.AsDouble);
         Assert.Equal(0, defaults.LoopDelay);
         Assert.Null(defaults.PlaybackEase);

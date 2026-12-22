@@ -17,6 +17,8 @@ public sealed class AnimationThreadTests : CompositorTestBase
         "keyframes" => Presto.Build().Keyframes(k => k.Frame(f => f.X(10))).Duration(100),
         "recolor" => Presto.Build().Property("Background", "#0000ff").Duration(100).Ease("linear"),
         "mask" => Presto.Build().Property("OpacityMask", "#0000ff").Duration(100).Ease("linear"),
+        "waiting" => Presto.Build().X(from: 40, to: 20).Delay(64).ImmediateRender(false).Duration(100).Ease("linear"),
+        "waiting recolor" => Presto.Build().Property("Background", "#0000ff").Delay(64).ImmediateRender(false).Duration(100).Ease("linear"),
         "image" => Presto.Build().Property("Background", TweenValue.Of(new ImageBrush())).Duration(100).Ease("linear"),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
@@ -30,6 +32,8 @@ public sealed class AnimationThreadTests : CompositorTestBase
     [InlineData("setting", AnimationThread.UIThread, false)]
     [InlineData("setting", AnimationThread.PreferCompositor, false)]
     [InlineData("recolor", AnimationThread.PreferCompositor, true)]
+    [InlineData("waiting", AnimationThread.PreferCompositor, true)]
+    [InlineData("waiting recolor", AnimationThread.PreferCompositor, false)]
     public void TheHandleReportsTheThreadTheModePicked(string kind, AnimationThread thread, bool onCompositor)
     {
         var animation = ShowBar().Animate(Builder(kind), thread);
@@ -41,6 +45,7 @@ public sealed class AnimationThreadTests : CompositorTestBase
     [AvaloniaTheory]
     [InlineData("property", "'Width' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity and brush properties only.")]
     [InlineData("setting", "OnUpdate has no counterpart on the compositor.")]
+    [InlineData("waiting recolor", "ImmediateRender has no counterpart on the compositor.")]
     [InlineData("mask", "'OpacityMask' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity and brush properties only.")]
     public void ForcingTheCompositorThrowsWhatAnimateOnCompositorThrows(string kind, string message)
     {
@@ -168,6 +173,8 @@ public sealed class AnimationThreadTests : CompositorTestBase
     [InlineData("setting", "OnUpdate")]
     [InlineData("keyframes", "Keyframes")]
     [InlineData("recolor", null)]
+    [InlineData("waiting", null)]
+    [InlineData("waiting recolor", "ImmediateRender")]
     [InlineData("mask", "OpacityMask")]
     [InlineData("image", "Background")]
     public void CanAnimateOnCompositorNamesWhatDoesNotFit(string kind, string? reason)
@@ -237,6 +244,36 @@ public sealed class AnimationThreadTests : CompositorTestBase
             "reversed" => parameters with { Reversed = true },
             "eased" => parameters with { Ease = "outBack" },
             _ => new() { ["X"] = 40, ["Y"] = 20, Duration = 160, Loop = 1, Alternate = true, Ease = "outQuad" },
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData("exact")]
+    [InlineData("sampled")]
+    [InlineData("reversed")]
+    [InlineData("reversed, one longer than the other")]
+    [InlineData("looped")]
+    [InlineData("there and back")]
+    [InlineData("without a delay")]
+    [InlineData("engine default")]
+    public void AWaitingAnimationDrawsAsOnTheUIThread(string kind)
+    {
+        var parameters = new AnimationParams { ["X"] = TweenValue.FromTo(40, 20), ["Opacity"] = TweenValue.FromTo(.2, 1), Duration = 160, Delay = 160, Ease = "linear", ImmediateRender = false };
+        if (kind == "engine default") Presto.Defaults.ImmediateRender = false;
+        AssertPlaysAsTheUIThread(kind switch
+        {
+            "exact" => parameters,
+            "sampled" => parameters with { Ease = "outBack" },
+            "reversed" => parameters with { Reversed = true },
+            "reversed, one longer than the other" => new()
+            {
+                ["X"] = new TweenParams { From = 40, To = 20, Duration = 160 }, ["ScaleY"] = TweenValue.FromTo(.5, 1),
+                Duration = 320, Delay = 96, Ease = "linear", Reversed = true, ImmediateRender = false,
+            },
+            "looped" => parameters with { Loop = 1, LoopDelay = 64 },
+            "there and back" => parameters with { Loop = 1, Alternate = true },
+            "without a delay" => parameters with { Delay = 0 },
+            _ => parameters with { ImmediateRender = null },
         });
     }
 

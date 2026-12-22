@@ -4,6 +4,8 @@ MonacoLabs.Presto.Compositor.Blend.Add = 1 -> MonacoLabs.Presto.Compositor.Blend
 MonacoLabs.Presto.Compositor.Blend.Multiply = 3 -> MonacoLabs.Presto.Compositor.Blend
 MonacoLabs.Presto.Compositor.Blend.Normal = 0 -> MonacoLabs.Presto.Compositor.Blend
 MonacoLabs.Presto.Compositor.Blend.Screen = 2 -> MonacoLabs.Presto.Compositor.Blend
+MonacoLabs.Presto.Compositor.CompositorAnimationParams.ImmediateRender.get -> bool?
+MonacoLabs.Presto.Compositor.CompositorAnimationParams.ImmediateRender.init -> void
 MonacoLabs.Presto.Compositor.CompositorScene.PushBlend(Avalonia.Media.ImmediateDrawingContext! context, MonacoLabs.Presto.Compositor.Blend blend) -> MonacoLabs.Presto.Compositor.PushedBlend
 MonacoLabs.Presto.Compositor.ParticleScene.Add(MonacoLabs.Presto.EmitterParams! parameters, Avalonia.Point origin, System.Action? finished) -> MonacoLabs.Presto.ParticleSystem!
 MonacoLabs.Presto.Compositor.ParticleScene.SupportsBlending.get -> bool
@@ -34,3 +36,57 @@ static MonacoLabs.Presto.Recipes.Confetti(MonacoLabs.Presto.Compositor.Composito
 static MonacoLabs.Presto.Recipes.Sparkles(Avalonia.Controls.Control! anchor, double rate = 30, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, MonacoLabs.Presto.Compositor.CompositorCanvas? into = null) -> MonacoLabs.Presto.ParticleEffect!
 static MonacoLabs.Presto.Recipes.Sparkles(MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, Avalonia.Rect area, double rate = 30, Avalonia.Media.Color? color = null) -> MonacoLabs.Presto.ParticleEffect!
 static MonacoLabs.Presto.Compositor.ParticleShape.Glow(double falloff = 1) -> MonacoLabs.Presto.Compositor.ParticleShape!
+static MonacoLabs.Presto.CompositorCanvasExtensions.Launch(this MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, MonacoLabs.Presto.ProjectileParams! projectile, System.Action<MonacoLabs.Presto.ProjectileParams!>? arrived = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.CompositorCanvasExtensions.Launch(this MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, System.Collections.Generic.IEnumerable<MonacoLabs.Presto.ProjectileParams!>! projectiles, System.Action<MonacoLabs.Presto.ProjectileParams!>? arrived = null) -> MonacoLabs.Presto.ParticleEffect!
+MonacoLabs.Presto.ParticleEffect.MoveTo(Avalonia.Point origin) -> void
+MonacoLabs.Presto.ProjectileHead
+MonacoLabs.Presto.ProjectileHead.<Clone>$() -> MonacoLabs.Presto.ProjectileHead!
+MonacoLabs.Presto.ProjectileHead.Color.get -> Avalonia.Media.Color
+MonacoLabs.Presto.ProjectileHead.Color.init -> void
+MonacoLabs.Presto.ProjectileHead.Deconstruct(out MonacoLabs.Presto.Compositor.ParticleShape! Shape, out double Size, out Avalonia.Media.Color Color) -> void
+MonacoLabs.Presto.ProjectileHead.Equals(MonacoLabs.Presto.ProjectileHead? other) -> bool
+override MonacoLabs.Presto.ProjectileHead.Equals(object? obj) -> bool
+override MonacoLabs.Presto.ProjectileHead.GetHashCode() -> int
+static MonacoLabs.Presto.ProjectileHead.operator !=(MonacoLabs.Presto.ProjectileHead? left, MonacoLabs.Presto.ProjectileHead? right) -> bool
+static MonacoLabs.Presto.ProjectileHead.operator ==(MonacoLabs.Presto.ProjectileHead? left, MonacoLabs.Presto.ProjectileHead? right) -> bool
+MonacoLabs.Presto.ProjectileHead.ProjectileHead(MonacoLabs.Presto.Compositor.ParticleShape! Shape, double Size, Avalonia.Media.Color Color) -> void
+MonacoLabs.Presto.ProjectileHead.Shape.get -> MonacoLabs.Presto.Compositor.ParticleShape!
+MonacoLabs.Presto.ProjectileHead.Shape.init -> void
+MonacoLabs.Presto.ProjectileHead.Size.get -> double
+MonacoLabs.Presto.ProjectileHead.Size.init -> void
+override MonacoLabs.Presto.ProjectileHead.ToString() -> string!
+MonacoLabs.Presto.ProjectileParams
+MonacoLabs.Presto.ProjectileParams.<Clone>$() -> MonacoLabs.Presto.ProjectileParams!
+MonacoLabs.Presto.ProjectileParams.Arc.get -> double
+MonacoLabs.Presto.ProjectileParams.Arc.init -> void
+MonacoLabs.Presto.ProjectileParams.Delay.get -> double
+MonacoLabs.Presto.ProjectileParams.Delay.init -> void
+MonacoLabs.Presto.ProjectileParams.Duration.get -> double
+MonacoLabs.Presto.ProjectileParams.Duration.init -> void
+MonacoLabs.Presto.ProjectileParams.Ease.get -> MonacoLabs.Presto.EaseValue
+MonacoLabs.Presto.ProjectileParams.Ease.init -> void
+MonacoLabs.Presto.ProjectileParams.Equals(MonacoLabs.Presto.ProjectileParams? other) -> bool
+override MonacoLabs.Presto.ProjectileParams.Equals(object? obj) -> bool
+MonacoLabs.Presto.ProjectileParams.From.get -> Avalonia.Point?
+MonacoLabs.Presto.ProjectileParams.From.init -> void
+override MonacoLabs.Presto.ProjectileParams.GetHashCode() -> int
+MonacoLabs.Presto.ProjectileParams.Head.get -> MonacoLabs.Presto.ProjectileHead!
+MonacoLabs.Presto.ProjectileParams.Head.init -> void
+MonacoLabs.Presto.ProjectileParams.Impact.get -> MonacoLabs.Presto.EmitterParams?
+MonacoLabs.Presto.ProjectileParams.Impact.init -> void
+static MonacoLabs.Presto.ProjectileParams.operator !=(MonacoLabs.Presto.ProjectileParams? left, MonacoLabs.Presto.ProjectileParams? right) -> bool
+static MonacoLabs.Presto.ProjectileParams.operator ==(MonacoLabs.Presto.ProjectileParams? left, MonacoLabs.Presto.ProjectileParams? right) -> bool
+MonacoLabs.Presto.ProjectileParams.Path.get -> MonacoLabs.Presto.MotionPath?
+MonacoLabs.Presto.ProjectileParams.Path.init -> void
+MonacoLabs.Presto.ProjectileParams.ProjectileParams() -> void
+MonacoLabs.Presto.ProjectileParams.To.get -> Avalonia.Point?
+MonacoLabs.Presto.ProjectileParams.To.init -> void
+override MonacoLabs.Presto.ProjectileParams.ToString() -> string!
+MonacoLabs.Presto.ProjectileParams.Trail.get -> MonacoLabs.Presto.EmitterParams?
+MonacoLabs.Presto.ProjectileParams.Trail.init -> void
+MonacoLabs.Presto.ReducedMotionExtension
+MonacoLabs.Presto.ReducedMotionExtension.Invert.get -> bool
+MonacoLabs.Presto.ReducedMotionExtension.Invert.set -> void
+MonacoLabs.Presto.ReducedMotionExtension.ReducedMotionExtension() -> void
+override MonacoLabs.Presto.ReducedMotionExtension.ProvideValue(System.IServiceProvider! serviceProvider) -> object!
+static MonacoLabs.Presto.PrestoAvalonia.ReducedMotionBinding(bool invert = false) -> Avalonia.Data.BindingBase!

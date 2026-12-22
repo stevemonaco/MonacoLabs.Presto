@@ -59,6 +59,7 @@ internal static partial class Program
         Case("icon-morph", IconMorph);
         Case("parallax", ParallaxLayers);
         Case("animated-text", AnimatedTextMembers);
+        Case("reduced-motion-binding", ReducedMotionBinding);
         return s_failures;
     }
 

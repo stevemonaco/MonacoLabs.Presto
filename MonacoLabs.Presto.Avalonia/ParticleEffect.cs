@@ -11,7 +11,7 @@ namespace MonacoLabs.Presto;
 /// <see cref="Recipes.Sparkles(Control, double, Color?, AnimationBuilder?, CompositorCanvas?)"/>,
 /// <see cref="Recipes.Burst(Control, int, Color?, AnimationBuilder?, double?, CompositorCanvas?)"/>, <see cref="Recipes.Disintegrate"/>
 /// or <see cref="Recipes.Assemble"/> call put into its window's overlay or a <see cref="CompositorCanvas"/>, or one <c>Emit</c>
-/// call into such a canvas, resolved on the UI thread once the last of them dies.
+/// or <c>Launch</c> call into such a canvas, resolved on the UI thread once the last of them dies.
 /// </summary>
 /// <remarks>
 /// Emitted particles cannot be sought or reversed; pausing freezes only this effect's emitters. <see cref="TimelineExtensions.AddEffect"/>
@@ -22,6 +22,7 @@ public sealed class ParticleEffect : IRevertible, IReleasable
 {
     private readonly TaskCompletionSource _done = new();
     private readonly CompositorCanvas? _canvas;
+    private readonly ProjectileFlight[] _flights = [];
     private int _pending;
 
     /// <summary>An effect that emits nothing and is already complete.</summary>
@@ -44,6 +45,22 @@ public sealed class ParticleEffect : IRevertible, IReleasable
                 systemFinished?.Invoke();
                 if (--_pending == 0) Finish();
             })));
+        }
+    }
+
+    internal ParticleEffect(CompositorCanvas canvas, ProjectileFlight[] flights, Action<ProjectileParams>? arrived) : this(canvas)
+    {
+        _flights = flights;
+        _pending = flights.Length;
+        foreach (var flight in flights)
+        {
+            // A cancel can overtake an arrival already posted to the UI thread.
+            if (arrived is not null) flight.Arrived = () => { if (!_done.Task.IsCompleted) arrived(flight.Projectile); };
+            canvas.Invoke<ParticleScene>(scene =>
+            {
+                Systems.AddRange(flight.Systems);
+                scene.Launch(flight, () => { if (--_pending == 0) Finish(); });
+            });
         }
     }
 
@@ -73,8 +90,18 @@ public sealed class ParticleEffect : IRevertible, IReleasable
     /// <summary>This effect's formation, touched only on the render thread.</summary>
     internal ParticleFormation? Formation { get; private set; }
 
-    /// <summary>Stops emitting and lets the live particles finish.</summary>
-    public void Stop() => Invoke(static system => system.Stop(), static _ => { });
+    /// <summary>Stops emitting and lets the live particles finish; projectiles still in their delay are dropped, and those in flight go on to land.</summary>
+    public void Stop() => Invoke(static system => system.Stop(), static flight => flight.Stop());
+
+    /// <summary>
+    /// Moves the origin of every emitter of the effect to <paramref name="origin"/>, in canvas coordinates, on the next frame,
+    /// spreading what it emits meanwhile over the way there.
+    /// </summary>
+    /// <remarks>An emitter that rides <see cref="EmitterParams.Along"/>, a formation, a launched projectile and a completed effect are not moved.</remarks>
+    public void MoveTo(Point origin)
+    {
+        if (_flights.Length == 0) Invoke(system => (system.X, system.Y) = (origin.X, origin.Y));
+    }
 
     /// <summary>Removes every particle now and completes <see cref="Then"/>.</summary>
     public void Cancel()
@@ -86,7 +113,7 @@ public sealed class ParticleEffect : IRevertible, IReleasable
             system.Paused = false;
             system.Stop();
             system.Clear();
-        }, static formation =>
+        }, static flight => flight.Cancel(), static formation =>
         {
             formation.Paused = false;
             formation.Clear();
@@ -110,14 +137,14 @@ public sealed class ParticleEffect : IRevertible, IReleasable
     public void Pause()
     {
         PlayingFade?.Pause();
-        Invoke(static system => system.Paused = true, static formation => formation.Paused = true);
+        Invoke(static system => system.Paused = true, formation: static formation => formation.Paused = true);
     }
 
     /// <summary>Continues after <see cref="Pause"/>.</summary>
     public void Resume()
     {
         PlayingFade?.Resume();
-        Invoke(static system => system.Paused = false, static formation => formation.Paused = false);
+        Invoke(static system => system.Paused = false, formation: static formation => formation.Paused = false);
     }
 
     /// <summary>Same as <see cref="Cancel"/>.</summary>
@@ -145,13 +172,14 @@ public sealed class ParticleEffect : IRevertible, IReleasable
         _done.TrySetResult();
     }
 
-    private void Invoke(Action<ParticleSystem> action, Action<ParticleFormation> formation)
+    private void Invoke(Action<ParticleSystem> action, Action<ProjectileFlight>? flight = null, Action<ParticleFormation>? formation = null)
     {
         if (_done.Task.IsCompleted) return;
         _canvas!.Invoke<ParticleScene>(_ =>
         {
             foreach (var system in Systems) action(system);
-            if (Formation is { } held) formation(held);
+            if (flight is not null) Array.ForEach(_flights, flight);
+            if (Formation is { } held) formation?.Invoke(held);
         });
     }
 }

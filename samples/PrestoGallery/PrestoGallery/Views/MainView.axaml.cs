@@ -93,7 +93,7 @@ public partial class MainView : UserControl
         _gallery.IsCompact = compact;
         _compact = compact;
         Move(Navigation, compact ? Home : SidebarSlot);
-        Move(PageScroller, compact ? PageLevel : PageSlot);
+        Move(PageLayers, compact ? PageLevel : PageSlot);
         Navigation.Classes.Set("compact", compact);
         PageColumn.Classes.Set("compact", compact);
         Shell.IsVisible = !compact;

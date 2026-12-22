@@ -369,22 +369,125 @@ public sealed class MarqueeTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData(true)]
     [InlineData(false)]
-    public void UnderReducedMotionTheMarqueeRestsAtZeroWithNoCopies(bool fromTheStart)
+    [InlineData(true)]
+    public void UnderAReducedMotionFlagTheMarqueeScrollsWithCopiesAndEases(bool all)
     {
-        Presto.Defaults.ReducedMotion = fromTheStart;
-        var marquee = Stage(new Marquee { Content = Bar(300) });
-        Frames.Advance(500, 16);
+        SetReducedMotion(all, true);
+        var marquee = Moving(new Marquee { Content = Bar(50), Gap = 950 });
 
-        Presto.Defaults.ReducedMotion = true;
-        Frames.Advance(16);
-        Tick();
+        Assert.Equal(2, Instances(marquee).Count);
+        Frames.Advance(1000, 16);
+        Assert.Equal(-60, Offset(marquee), 3);
+        marquee.Speed = 120;
+        Frames.Advance(100, 16);
+        Assert.InRange(Velocity(marquee), 70, 110);
         Frames.Advance(500, 16);
+        marquee.IsPaused = true;
+        Frames.Advance(100, 16);
+        Assert.InRange(Velocity(marquee), 1, 110);
+    }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FlippingAReducedMotionFlagMidScrollChangesNeitherPhaseNorSpeed(bool all)
+    {
+        var marquee = Moving(new Marquee { Content = Bar(50), Gap = 950 });
+        Frames.Advance(500, 16);
+        var before = Offset(marquee);
+
+        foreach (var value in new[] { true, false })
+        {
+            SetReducedMotion(all, value);
+            Tick();
+            Assert.Equal(before, Offset(marquee), 3);
+            Frames.Advance(500, 16);
+            Assert.Equal(before -= 30, Offset(marquee), 3);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OutOfViewOrHiddenTheMarqueeStopsAndGoesOnFromItsPhaseAtSpeed(bool hidden)
+    {
+        var (marquee, scroller) = Scrolled();
+        Frames.Advance(500, 16);
+        var before = Offset(marquee);
+
+        Show(false);
+        Frames.Advance(500, 16);
         Assert.False(Presto.Engine.IsRunning);
-        Assert.Equal(0, Offset(marquee));
-        Assert.Equal(new Rect(0, 0, 300, 200), Assert.Single(Instances(marquee)).Bounds);
+        Assert.Equal(before, Offset(marquee));
+        Show(true);
+        Frames.Advance(16);
+        Assert.Equal(before, Offset(marquee));
+
+        Assert.Equal(60, Velocity(marquee), 3);
+
+        void Show(bool shown)
+        {
+            if (hidden) scroller.IsVisible = shown;
+            else scroller.Offset = new Vector(0, shown ? 0 : 500);
+            Tick();
+        }
+    }
+
+    [AvaloniaFact]
+    public void AMarqueeDrawnIntoViewByARenderTransformKeepsScrolling()
+    {
+        var (marquee, scroller) = Scrolled();
+        marquee.RenderTransform = new TranslateTransform(0, 500);
+
+        scroller.Offset = new Vector(0, 500);
+        Tick();
+        Frames.Advance(16);
+
+        Assert.Equal(60, Velocity(marquee), 3);
+    }
+
+    [AvaloniaFact]
+    public void IsPausedSurvivesLeavingTheView()
+    {
+        var (marquee, scroller) = Scrolled();
+        marquee.IsPaused = true;
+        Frames.Advance(100, 16);
+        var before = Offset(marquee);
+
+        scroller.Offset = new Vector(0, 500);
+        Tick();
+        Frames.Advance(32, 16);
+        Assert.False(Presto.Engine.IsRunning);
+        scroller.Offset = default;
+        Tick();
+        Frames.Advance(32, 16);
+
+        Assert.True(marquee.IsPaused);
+        Assert.False(Presto.Engine.IsRunning);
+        Assert.Equal(before, Offset(marquee));
+    }
+
+    [AvaloniaFact]
+    public void ASpeedChangeOutOfViewShowsOnReturnWithoutAnEaseAndLaterOnesEase()
+    {
+        var (marquee, scroller) = Scrolled();
+        marquee.Speed = 90;
+        Frames.Advance(100, 16);
+
+        scroller.Offset = new Vector(0, 500);
+        Tick();
+        marquee.Speed = 120;
+        Frames.Advance(32, 16);
+        Assert.False(Presto.Engine.IsRunning);
+        scroller.Offset = default;
+        Tick();
+        Frames.Advance(16);
+
+        Assert.Equal(120, Velocity(marquee), 3);
+        marquee.Speed = 240;
+        Frames.Advance(100, 16);
+        Assert.InRange(Velocity(marquee), 130, 230);
     }
 
     [AvaloniaFact]
@@ -492,6 +595,8 @@ public sealed class MarqueeTests : CompositorTestBase
         window.Content = marquee;
         Tick();
         Assert.True(Frames.IsRunning);
+        Frames.Advance(16);
+        Assert.InRange(Velocity(marquee), midway - 5, 118);
         Frames.Advance(500, 16);
         Assert.Equal(120, Velocity(marquee), 3);
         GC.KeepAlive(marquee);
@@ -526,6 +631,23 @@ public sealed class MarqueeTests : CompositorTestBase
         Frames.Advance(16);
         Assert.Equal(0, Offset(marquee));
         return marquee;
+    }
+
+    /// <summary>A moving marquee, 50 high, at the top of a scroller that can scroll it out of view.</summary>
+    private (Marquee Marquee, ScrollViewer Scroller) Scrolled()
+    {
+        var marquee = new Marquee { Content = Bar(50), Gap = 950, Height = 50 };
+        var scroller = new ScrollViewer { Content = new StackPanel { Children = { marquee, new Border { Height = 1000 } } } };
+        new Window { Content = scroller, Width = 200, Height = 200 }.Show();
+        Tick();
+        Frames.Advance(16);
+        return (marquee, scroller);
+    }
+
+    private static void SetReducedMotion(bool all, bool value)
+    {
+        if (all) Presto.Defaults.ReduceAll = value;
+        else Presto.Defaults.ReducedMotion = value;
     }
 
     private static double Offset(Marquee marquee, TransformShorthand axis = TransformShorthand.X) =>

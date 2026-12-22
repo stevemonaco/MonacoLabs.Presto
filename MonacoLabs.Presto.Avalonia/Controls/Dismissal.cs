@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -23,6 +24,16 @@ internal static class Dismissal
             if (e.Key == Key.Escape) Request(root, e, DismissReason.Escape);
         });
         TopLevel.BackRequestedEvent.AddClassHandler<TopLevel>((root, e) => Request(root, e, DismissReason.Back));
+    }
+
+    /// <summary>The adorner and overlay layers an overlay's content sits under.</summary>
+    internal static VisualLayerManager CreateLayers()
+    {
+        var layers = new VisualLayerManager { EnableOverlayLayer = true };
+        // Avalonia's overlay layer desires all the space it is offered, which throws in a host that measures with infinity.
+        var overlay = OverlayLayer.GetOverlayLayer(layers)!;
+        overlay.MaxWidth = overlay.MaxHeight = short.MaxValue;
+        return layers;
     }
 
     /// <summary>

@@ -35,6 +35,10 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     internal bool _canceled;
     internal bool _alternate;
     internal bool _autoplay;
+    // An animation whose ImmediateRender is false.
+    internal bool _deferred;
+    // While set, no waiting tween starts, wherever the playhead lands.
+    internal bool _holding;
     internal Timer? _prev;
     internal Timer? _next;
     internal Tween? _headTween;
@@ -328,11 +332,17 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         {
             TweenList.ForEachChildren(timer, static tween =>
             {
-                if (tween._composition != Composition.Overlap) Composer.ComposeTween(tween, Composer.GetTweenSiblings(tween.Target, tween.Property, tween.Parent.OwnerEngine));
+                if (tween.IsComposed) Composer.ComposeTween(tween, Composer.GetTweenSiblings(tween.Target, tween.Property, tween.Parent.OwnerEngine));
             });
         }
         timer._canceled = false;
         timer.Revived();
+    }
+
+    private static void HoldTweens(Timer timer)
+    {
+        if (timer._hasChildren) Helpers.ForEachChildren(timer, HoldTweens);
+        else if (timer._deferred) TweenList.ForEachChildren(timer, Composer.Await);
     }
 
     private void Revived()
@@ -354,10 +364,17 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     public Timer Reset(bool softReset = false)
     {
         OwnerEngine.AssertThreadAffinity();
+        // Before the revive, which would compose the tweens.
+        HoldTweens(this);
         ReviveTimer(this);
-        if (_reversed && !_reverse) Reversed = false;
+        if (_reversed && !_reverse)
+        {
+            _holding = true;
+            Reversed = false;
+            _holding = false;
+        }
         _iterationTime = IterationDuration;
-        Renderer.Tick(this, 0, true, softReset, TickMode.Force);
+        Renderer.Tick(this, 0, true, softReset || _deferred, TickMode.Force);
         ResetTimerProperties(this);
         if (_hasChildren) Helpers.ForEachChildren(this, ResetTimerProperties);
         return this;
@@ -659,7 +676,9 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     public virtual Timer Revert()
     {
         EndSettle();
+        _holding = true;
         Renderer.Tick(this, 0, true, false, TickMode.Auto);
+        _holding = false;
         _onRevert?.Invoke(this);
         Cancel();
         _released = true;

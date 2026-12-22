@@ -1,6 +1,39 @@
 #nullable enable
+MonacoLabs.Presto.AnimationBuilder.ImmediateRender(bool immediateRender) -> MonacoLabs.Presto.AnimationBuilder!
+MonacoLabs.Presto.AnimationParams.ImmediateRender.get -> bool?
+MonacoLabs.Presto.AnimationParams.ImmediateRender.init -> void
+MonacoLabs.Presto.DefaultsParams.ImmediateRender.get -> bool?
+MonacoLabs.Presto.DefaultsParams.ImmediateRender.init -> void
+MonacoLabs.Presto.PrestoDefaults.ImmediateRender.get -> bool
+MonacoLabs.Presto.PrestoDefaults.ImmediateRender.set -> void
+MonacoLabs.Presto.TimelineParams.ImmediateRender.get -> bool?
+MonacoLabs.Presto.TimelineParams.ImmediateRender.init -> void
 MonacoLabs.Presto.EmitterParams.ColorOverLife.get -> MonacoLabs.Presto.ParticleGradient?
 MonacoLabs.Presto.EmitterParams.ColorOverLife.init -> void
+MonacoLabs.Presto.EmitterParams.Along.get -> MonacoLabs.Presto.EmitterPath?
+MonacoLabs.Presto.EmitterParams.Along.init -> void
+MonacoLabs.Presto.EmitterParams.Attached.get -> bool
+MonacoLabs.Presto.EmitterParams.Attached.init -> void
+MonacoLabs.Presto.EmitterParams.InheritVelocity.get -> double
+MonacoLabs.Presto.EmitterParams.InheritVelocity.init -> void
+MonacoLabs.Presto.EmitterPath
+MonacoLabs.Presto.EmitterPath.<Clone>$() -> MonacoLabs.Presto.EmitterPath!
+MonacoLabs.Presto.EmitterPath.AlignAngle.get -> bool
+MonacoLabs.Presto.EmitterPath.AlignAngle.init -> void
+MonacoLabs.Presto.EmitterPath.Deconstruct(out MonacoLabs.Presto.MotionPath! Path, out double Duration, out MonacoLabs.Presto.EaseValue Ease, out bool AlignAngle) -> void
+MonacoLabs.Presto.EmitterPath.Duration.get -> double
+MonacoLabs.Presto.EmitterPath.Duration.init -> void
+MonacoLabs.Presto.EmitterPath.Ease.get -> MonacoLabs.Presto.EaseValue
+MonacoLabs.Presto.EmitterPath.Ease.init -> void
+MonacoLabs.Presto.EmitterPath.EmitterPath(MonacoLabs.Presto.MotionPath! Path, double Duration, MonacoLabs.Presto.EaseValue Ease = default(MonacoLabs.Presto.EaseValue), bool AlignAngle = false) -> void
+MonacoLabs.Presto.EmitterPath.Equals(MonacoLabs.Presto.EmitterPath? other) -> bool
+override MonacoLabs.Presto.EmitterPath.Equals(object? obj) -> bool
+override MonacoLabs.Presto.EmitterPath.GetHashCode() -> int
+static MonacoLabs.Presto.EmitterPath.operator !=(MonacoLabs.Presto.EmitterPath? left, MonacoLabs.Presto.EmitterPath? right) -> bool
+static MonacoLabs.Presto.EmitterPath.operator ==(MonacoLabs.Presto.EmitterPath? left, MonacoLabs.Presto.EmitterPath? right) -> bool
+MonacoLabs.Presto.EmitterPath.Path.get -> MonacoLabs.Presto.MotionPath!
+MonacoLabs.Presto.EmitterPath.Path.init -> void
+override MonacoLabs.Presto.EmitterPath.ToString() -> string!
 *REMOVED*MonacoLabs.Presto.ParticleCurve.From.init -> void
 MonacoLabs.Presto.ParticleCurve.Stops.get -> System.Collections.Generic.IReadOnlyList<MonacoLabs.Presto.ParticleStop<double>>!
 static MonacoLabs.Presto.ParticleCurve.Through(params System.ReadOnlySpan<MonacoLabs.Presto.ParticleStop<double>> stops) -> MonacoLabs.Presto.ParticleCurve!

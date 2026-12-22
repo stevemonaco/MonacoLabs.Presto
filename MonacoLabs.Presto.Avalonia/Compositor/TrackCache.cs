@@ -22,4 +22,5 @@ internal readonly record struct TrackKey(
     double LoopDelay,
     bool Alternate,
     bool Reversed,
+    bool Waits,
     double WallClock);

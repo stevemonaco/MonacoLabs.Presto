@@ -15,15 +15,33 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `EmitterParams.ColorOverLife` and `ParticleGradient`, a color ramp over a particle's life, multiplied by its color from `Colors`, so one emitter can go from white through orange to smoke. It cannot be combined with `ColorMix` or `EndColor`.
 - `ParticleShape.Blend`, which draws an emitter's particles with `Add`, `Screen` or `Multiply` over each other and the controls beneath the canvas, for fire, sparks and soot. `ParticleScene.SupportsBlending` says whether the renderer can; where it cannot, they draw as `Normal`.
 - `ParticleShape.Glow`, a circle that fades out towards its edge, by a `falloff` from 0 (a flat disc) to 1.
+- `ImmediateRender` on `AnimationParams`, `CompositorAnimationParams`, `TimelineParams`, `DefaultsParams`, `PrestoDefaults` and `AnimationBuilder`. Set to `false`, a delayed animation leaves its targets alone until its delay ends, instead of showing its start values through it. The default, `true`, changes nothing. On the render thread it is not supported with a delay on brushes and `AnimatedText` pieces, or with a delay on a single property; `PreferCompositor` plays those on the UI thread.
 - `CompositorScene.PushBlend`, which blends what a scene of your own draws, such as a laser beam.
+- `EmitterParams.Along` and `EmitterPath`, which move a particle emitter along a `MotionPath` over a duration and an ease, as for a comet. With `AlignAngle`, the launch angle is measured from the path's heading, so 180 is exhaust.
+- `EmitterParams.Attached`, whose live particles move with their emitter.
+- `EmitterParams.InheritVelocity`, the share of a moving emitter's velocity its particles launch with. It cannot be combined with `Attached`.
+- `ParticleEffect.MoveTo`, which moves an effect's emitters from the UI thread, as with a dragged control, and leaves a continuous trail.
+- `CompositorCanvas.Launch`, which fires a projectile, or many as one effect: a `ProjectileHead` that flies along a path or an arc between two points, an optional trail behind it and an optional impact where it lands (`ProjectileParams`). An `arrived` callback runs on the UI thread as each head lands.
+- `{presto:ReducedMotion}`, a one-way `bool` binding that is true while `ReducedMotion` or `ReduceAll` is set on `Presto.Engine` and follows every change, with `Invert` to flip it. `PrestoAvalonia.ReducedMotionBinding` is the same from code.
 
 ### Changed
 
 - `ParticleCurve.From` and `To` are get-only and read the first and last stops, so `with { From = ... }` no longer compiles. Build a new curve instead.
+- An emitter with a `Rate` spreads its particles over each step, where they all appeared at its end, so they no longer clump at low frame rates and a moved emitter leaves an even trail. The particles of existing emitters shift slightly.
 - A `ParticleEffect`, a recipe's included, reverts with the scope it was created in, and completes when its canvas leaves the visual tree or is given another scene.
 - `Recipes.Confetti`, `Sparkles` and `Burst`, and their `Prebuilt.Particles` twins, take a new optional parameter, so code compiled against an earlier version has to be rebuilt. Source that calls them recompiles unchanged.
 - `Recipes.Sparkles` covers a scaled or rotated anchor as it is drawn, where it covered its unscaled width and height.
 - Image effects, `Distort` and glyph outlines draw through an internal render backend, which keeps Skia in one place. The public API does not change.
+- A `Marquee` scrolls under reduced motion, where it used to stand still and clip its content. For a still form, hide it with `IsVisible="{presto:ReducedMotion Invert=True}"` and show another control with `IsVisible="{presto:ReducedMotion}"`.
+- A `Marquee` out of view or hidden stops ticking, so the engine can idle, and goes on from where it was once it is back.
+- The content of a `Sheet` or `Modal` has overlay and adorner layers of its own. Avalonia dismisses popups through them, so a flyout, menu flyout or drop-down opened in a sheet no longer closes on a press outside the sheet.
+
+### Fixed
+
+- Exit ghosts, the leaving letters of `MorphText` and the pieces of `MorphGlyphs` and `Shatter` inside a `Sheet` or `Modal` are drawn in it, so they stay on their element while it slides and clip and close with it, where they were drawn over the whole window.
+- An exit ghost in a nested `VisualLayerManager` stands on its element when that layer is moved or scaled, and ends when the layer is hidden or removed. Wrapping a page in one keeps its motion under the sheets and modals after it.
+- `Presence` classifies content under a `VisualLayerManager` the same whether or not its overlay and adorner layers exist yet, where an earlier ghost could decide whether an element played `Initial`, `Enter` or `Exit`.
+- `Recipes.Confetti`, `Sparkles`, `Burst`, `Disintegrate` and `Assemble` always use the window's own overlay, where a first effect started inside a nested `VisualLayerManager` put it there, cut off by that layer and lost with it.
 
 ## [0.5.0-preview.1] - 2026-12-20
 

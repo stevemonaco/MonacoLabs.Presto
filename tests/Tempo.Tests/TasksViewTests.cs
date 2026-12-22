@@ -453,5 +453,5 @@ public sealed class TasksViewTests : TempoTestBase
 
     private static Point? Offset(Visual visual, Visual relativeTo) => visual.TranslatePoint(default, relativeTo);
 
-    private static IEnumerable<Image> Ghosts(Window window) => OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<Image>();
+    private static IEnumerable<Image> Ghosts(Window window) => PagesOverlay(window).GetVisualDescendants().OfType<Image>();
 }

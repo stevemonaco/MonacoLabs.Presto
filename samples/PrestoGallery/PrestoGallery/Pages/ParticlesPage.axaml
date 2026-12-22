@@ -113,5 +113,39 @@
             </Panel>
         </Border>
         <showcase:CodePanel x:Name="BlendedCode" />
+
+        <TextBlock Classes="eyebrow showcase" Text="RIDING A PATH" Margin="0,16,0,0" />
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="A comet on a spline track. Its head is one particle attached to an emitter that rides the path, and its tail is a second emitter on the same path, throwing backwards from the heading and leaving its particles behind." />
+        <Border Height="300" CornerRadius="10" ClipToBounds="True" BorderThickness="1"
+                Background="{x:Static showcase:Palette.Background}" BorderBrush="{x:Static showcase:Palette.Border}">
+            <Viewbox StretchDirection="DownOnly">
+                <Panel Width="640" Height="298">
+                    <Path x:Name="CometTrack" Stretch="None" Stroke="{x:Static showcase:Palette.Border}" StrokeThickness="2" />
+                    <presto:CompositorCanvas x:Name="Comet" />
+                    <Canvas x:Name="CometStill" />
+                </Panel>
+            </Viewbox>
+        </Border>
+        <showcase:CodePanel x:Name="CometCode" />
+
+        <TextBlock Classes="eyebrow showcase" Text="INHERITED VELOCITY" Margin="0,16,0,0" />
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="Two sparklers fly the same figure-eight. The slider sets how much of the amber one's velocity its sparks take with them, while the aqua one stays at 0 and leaves its sparks hanging. Press and drag to take the amber one over, and flick it to throw the sparks onward." />
+        <StackPanel x:Name="InheritPanel" Width="260" HorizontalAlignment="Left" Spacing="2">
+            <TextBlock Classes="caption" Text="{Binding #InheritSlider.Value, StringFormat='InheritVelocity {0:0.00}'}" />
+            <Slider x:Name="InheritSlider" Minimum="0" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="0.6" />
+        </StackPanel>
+        <Border Height="300" CornerRadius="10" ClipToBounds="True" BorderThickness="1"
+                Background="{x:Static showcase:Palette.Background}" BorderBrush="{x:Static showcase:Palette.Border}">
+            <Viewbox StretchDirection="DownOnly">
+                <Panel x:Name="SparklerStage" Width="640" Height="298" Background="Transparent"
+                       PointerPressed="SparklerPressed" PointerMoved="SparklerMoved" PointerCaptureLost="SparklerReleased">
+                    <presto:CompositorCanvas x:Name="Sparklers" />
+                    <Canvas x:Name="SparklerStill" />
+                </Panel>
+            </Viewbox>
+        </Border>
+        <showcase:CodePanel x:Name="SparklerCode" />
     </StackPanel>
 </showcase:ShowcasePage>

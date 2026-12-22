@@ -397,7 +397,7 @@ public sealed class FocusViewTests : TempoTestBase
     }
 
     private static IEnumerable<Control> Pieces(TextBlock block) =>
-        AdornerLayer.GetAdornerLayer(block)!.Children.Where(c => AdornerLayer.GetAdornedElement(c) == block).SelectMany(c => ((Canvas)c).Children);
+        Morph(block) is Canvas canvas ? canvas.Children : [];
 
     private static ProgressRing Ring(Window window) => window.GetVisualDescendants().OfType<ProgressRing>().Single(r => r.Name == "Ring");
 }

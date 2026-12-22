@@ -220,7 +220,7 @@ public static partial class Recipes
     /// <summary>
     /// Shatters <paramref name="textBlock"/>: it is hidden and each character's outline, cut into about <paramref name="count"/>
     /// (default 8) <see cref="GlyphShards"/> cut with <paramref name="seed"/> (default 0) plus its index, flies apart from its slot
-    /// in the window's overlay layer as <see cref="Scatter"/> flies elements, over <paramref name="duration"/> (default
+    /// in the nearest overlay layer as <see cref="Scatter"/> flies elements, over <paramref name="duration"/> (default
     /// <see cref="MotionTokens.Medium"/>), filled with the block's <c>Foreground</c>. Reversed mid-play, the shards re-form on
     /// their slots and the block comes back. Reduced, the block fades out.
     /// </summary>

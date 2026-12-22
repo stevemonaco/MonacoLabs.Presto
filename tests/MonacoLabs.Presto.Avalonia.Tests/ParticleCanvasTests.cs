@@ -261,6 +261,55 @@ public sealed class ParticleCanvasTests : CompositorTestBase
         Assert.Equal(1, effect.Systems[0].Live);
     }
 
+    [AvaloniaFact]
+    public void AnEmitterMovedEveryFrameLeavesNoGapInItsTrail()
+    {
+        var (_, canvas) = ShowScene(new ParticleScene());
+        var effect = canvas.Emit(Still with { Burst = 0, Rate = 1000 }, new Point(0, 32));
+        Tick();
+
+        for (var i = 1; i <= 8; i++)
+        {
+            effect.MoveTo(new Point(i * 8, 32));
+            Tick(Frame);
+        }
+        Tick(Frame);
+
+        Assert.Equal(64, effect.Systems[0].X);
+        var trail = effect.Systems[0].Particles.ToArray().Select(particle => particle.X).Append(0).Append(64).Order().ToArray();
+        Assert.All(trail.Zip(trail.Skip(1), (a, b) => b - a), gap => Assert.InRange(gap, 0, .501));
+    }
+
+    [AvaloniaFact]
+    public void MoveToMovesEveryEmitterExceptOnesRidingAPath()
+    {
+        var (_, canvas) = ShowScene(new ParticleScene());
+        var riding = Still with { Along = new(MotionPath.Through([(0, 0), (10, 0)]), 10) };
+        var effect = canvas.Emit([(Still, Origin), (Still with { Attached = true }, Origin), (riding, Origin)]);
+        Tick();
+
+        effect.MoveTo(new Point(50, 40));
+        Tick(Frame);
+        Tick(Frame);
+
+        Assert.Equal([(50, 40), (50, 40), (10, 0)], effect.Systems.Select(system => (system.X, system.Y)));
+        Assert.Equal([(32, 32), (50, 40), (0, 0)], effect.Systems.Select(system => (system.Particles[0].X, system.Particles[0].Y)));
+    }
+
+    [AvaloniaFact]
+    public void MoveToDoesNothingOnACompletedEffect()
+    {
+        var (_, canvas) = ShowScene(new ParticleScene());
+        var effect = canvas.Emit(Still, Origin);
+        Tick();
+        effect.Cancel();
+
+        effect.MoveTo(new Point(50, 40));
+        Tick(Frame);
+
+        Assert.Equal(32, effect.Systems[0].X);
+    }
+
     private sealed class OtherScene : CompositorScene
     {
         protected override void OnRender(ImmediateDrawingContext context, Size size)

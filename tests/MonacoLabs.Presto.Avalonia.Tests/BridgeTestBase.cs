@@ -45,6 +45,16 @@ public abstract class BridgeTestBase : MonacoLabs.Presto.Tests.EngineTestBase
         return window;
     }
 
+    /// <summary>Shows <paramref name="content"/> in a layer manager of its own, moved by (40, 30) and, when <paramref name="zoomed"/>, scaled by a <see cref="Viewbox"/>.</summary>
+    protected static (Window Window, Border Moved, VisualLayerManager Manager) ShowNested(Control content, bool zoomed = false)
+    {
+        var manager = new VisualLayerManager { EnableOverlayLayer = true, Child = content };
+        // A Viewbox measures with infinite space, which Avalonia's OverlayLayer returns as its own size, and that throws.
+        if (zoomed) (manager.Width, manager.Height) = (100, 80);
+        var moved = new Border { Child = zoomed ? new Viewbox { Child = manager, Width = 150 } : manager, RenderTransform = new TranslateTransform(40, 30) };
+        return (Show(moved), moved, manager);
+    }
+
     /// <summary>The compositor animation driving the opacity of <paramref name="visual"/>, or null while the UI thread owns it.</summary>
     internal static CompositorAnimation? FadeOf(Visual visual) => CompositorRegistry.Holder(visual, CompositorTrackKind.Opacity) as CompositorAnimation;
 

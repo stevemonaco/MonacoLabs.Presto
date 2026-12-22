@@ -62,9 +62,16 @@
                         </presto:CompositorCanvas.Scene>
                     </presto:CompositorCanvas>
                     <presto:CompositorCanvas x:Name="Effects" IsHitTestVisible="False" />
+                    <Canvas>
+                        <Border x:Name="Card" Canvas.Left="630" Canvas.Top="600" Width="110" Height="44" CornerRadius="10" BorderThickness="2"
+                                Background="{x:Static showcase:Palette.SurfaceHigh}" BorderBrush="{x:Static showcase:Palette.Amber}" Cursor="Hand"
+                                PointerPressed="CardPressed" PointerMoved="CardMoved" PointerCaptureLost="CardReleased" Tapped="CardTapped">
+                            <TextBlock Text="Drag me" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Canvas>
                 </Panel>
                 <TextBlock Classes="caption" Margin="12,8" TextWrapping="Wrap" VerticalAlignment="Top" IsHitTestVisible="False"
-                           Text="Pick a weapon, then click or tap a target to fire at it. Drag to pan the board, and pinch or Ctrl+wheel to zoom." />
+                           Text="Pick a weapon, then click or tap a target to fire at it. Drag the card to trail sparks, drag the board to pan it, and pinch or Ctrl+wheel to zoom." />
                 <TabStrip x:Name="Weapons" SelectedIndex="0" Margin="8" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                           Background="{x:Static showcase:Palette.Surface}">
                     <TabStrip.ItemsPanel>
@@ -75,6 +82,8 @@
                     <TabStripItem Content="Shell" />
                     <TabStripItem x:Name="Flamer" Content="Flamer" />
                     <TabStripItem x:Name="Laser" Content="Laser" />
+                    <TabStripItem x:Name="Missiles" Content="Missiles" />
+                    <TabStripItem x:Name="Tracer" Content="Tracer" />
                 </TabStrip>
             </Panel>
         </Border>

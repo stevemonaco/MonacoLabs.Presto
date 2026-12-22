@@ -76,10 +76,17 @@
 
             <Border Classes="lane" Padding="16">
                 <StackPanel Spacing="12" VerticalAlignment="Center">
-                    <Border Width="240" HorizontalAlignment="Left" Padding="12,8" CornerRadius="8"
-                            Background="{x:Static showcase:Palette.SurfaceHigh}">
-                        <presto:Marquee x:Name="NowPlaying" Mode="WhenOverflowing" FontSize="16" Foreground="{x:Static showcase:Palette.Ink}"
-                                        Content="Harbor Light" />
+                    <Border Width="240" HorizontalAlignment="Left" Padding="12,12,12,0" CornerRadius="8" TextElement.FontSize="16"
+                            TextElement.Foreground="{x:Static showcase:Palette.Ink}" Background="{x:Static showcase:Palette.SurfaceHigh}">
+                        <!-- snippet: MarqueeReducedMotionSwap -->
+                        <Panel>
+                            <presto:Marquee x:Name="NowPlaying" Mode="WhenOverflowing" Margin="0,0,0,12" Content="Harbor Light"
+                                            IsVisible="{presto:ReducedMotion Invert=True}" />
+                            <ScrollViewer x:Name="StillTitle" HorizontalScrollBarVisibility="Auto" IsVisible="{presto:ReducedMotion}">
+                                <TextBlock Margin="0,0,0,12" Text="{Binding #NowPlaying.Content}" />
+                            </ScrollViewer>
+                        </Panel>
+                        <!-- /snippet -->
                     </Border>
                     <ToggleButton x:Name="LongTitle" Content="Long title" IsCheckedChanged="LongTitleChanged" />
                 </StackPanel>
@@ -88,5 +95,7 @@
 
         <showcase:CodePanel Header="How it's built" IsExpanded="False"
                             Language="Xaml" Code="{x:Static showcase:Snippets.MarqueeLogoWall}" />
+        <showcase:CodePanel Header="A still title under reduced motion" IsExpanded="False"
+                            Language="Xaml" Code="{x:Static showcase:Snippets.MarqueeReducedMotionSwap}" />
     </StackPanel>
 </showcase:ShowcasePage>

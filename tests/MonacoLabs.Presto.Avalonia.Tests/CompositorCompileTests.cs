@@ -333,6 +333,7 @@ public sealed class CompositorCompileTests : BridgeTestBase
     [InlineData("function value", false)]
     [InlineData("duration", false)]
     [InlineData("ease", false)]
+    [InlineData("immediate render", false)]
     [InlineData("rate", false)]
     [InlineData("engine speed", false)]
     [InlineData("default modifier", false)]
@@ -355,6 +356,7 @@ public sealed class CompositorCompileTests : BridgeTestBase
             case "function value": builder.X((_, _, _) => 100); break;
             case "duration": builder.Duration(200); break;
             case "ease": builder.Ease("inBack"); break;
+            case "immediate render": builder.ImmediateRender(false); break;
             case "rate": builder.PlaybackRate(2); break;
             case "engine speed": Presto.Engine.Speed = 2; break;
             case "default modifier": Presto.Defaults.Modifier = Math.Round; break;
@@ -538,6 +540,45 @@ public sealed class CompositorCompileTests : BridgeTestBase
         Assert.Equal(TimeSpan.FromMilliseconds(250), track.Duration);
         Assert.Equal(TimeSpan.FromMilliseconds(50), track.Delay);
         Assert.Equal(Eases.InQuad(.3), Assert.IsType<PrestoEasing>(track.Easings[1]).Ease(.3), 1e-9);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null, true, false)]
+    [InlineData(null, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    public void ImmediateRenderComesFromTheParamsThenTheEngineDefaults(bool? set, bool byDefault, bool waits)
+    {
+        Presto.Defaults.ImmediateRender = byDefault;
+        var parameters = new CompositorAnimationParams { ["X"] = TweenValue.FromTo(20, 100), Duration = 400, Delay = 200, ImmediateRender = set };
+
+        var (mirror, tracks) = CompositorCompiler.Compile(0, [new Border()], parameters);
+        mirror.Reset();
+
+        Assert.Equal(waits ? 0 : 20, ((CompositorScratch)mirror.Targets[0]).X);
+        // Sampling reads the start value either way.
+        Assert.Equal([20d, 100d], Assert.Single(tracks).Values.Select(value => value[0]));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("a brush", false)]
+    [InlineData("a brush without a delay", true)]
+    [InlineData("a delay of its own", false)]
+    [InlineData("a staggered delay", true)]
+    public void ImmediateRenderFalseIsRejectedWhereNothingCanWait(string kind, bool compiles)
+    {
+        CompositorAnimationParams parameters = kind switch
+        {
+            "a brush" => new() { ["Background"] = "#0000ff", Delay = 200, ImmediateRender = false },
+            "a brush without a delay" => new() { ["Background"] = "#0000ff", ImmediateRender = false },
+            "a delay of its own" => new() { ["X"] = new TweenParams { To = 20, Delay = 100 }, ImmediateRender = false },
+            _ => new() { ["X"] = 20, Delay = Presto.Stagger(100), ImmediateRender = false },
+        };
+
+        var thrown = Record.Exception(() => Compile(new Border(), parameters));
+
+        if (compiles) Assert.Null(thrown);
+        else Assert.Equal("ImmediateRender has no counterpart on the compositor.", Assert.IsType<NotSupportedException>(thrown).Message);
     }
 
     private static CompiledTrack[] Compile(Visual visual, CompositorAnimationParams parameters) =>

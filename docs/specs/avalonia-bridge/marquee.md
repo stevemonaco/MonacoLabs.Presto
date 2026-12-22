@@ -23,14 +23,14 @@ depends:
   - BRIDGE-INIT
   - CORE-ANIMATABLE
   - CORE-TIMER
-  - CORE-REDUCED
+  - BRIDGE-PARALLAX
 ---
 
 # Marquee
 
 ## Purpose
 
-`Marquee` is a `ContentControl` for continuously scrolling content: logo walls, tickers, a title too long for its label. Its content is laid out once and repeated end to end, `Gap` apart, on a private strip that moves along the axis through the `X`/`Y` shorthand (BRIDGE-TRANSFORMS) at a speed held in an `Animatable` channel (CORE-ANIMATABLE), so speed changes, direction flips and pauses ease. It has fade edges, a `WhenOverflowing` mode and a static reduced-motion form.
+`Marquee` is a `ContentControl` for continuously scrolling content: logo walls, tickers, a title too long for its label. Its content is laid out once and repeated end to end, `Gap` apart, on a private strip that moves along the axis through the `X`/`Y` shorthand (BRIDGE-TRANSFORMS) at a speed held in an `Animatable` channel (CORE-ANIMATABLE), so speed changes, direction flips and pauses ease. It has fade edges and a `WhenOverflowing` mode, scrolls under reduced motion too, and stops while out of view.
 
 ## Requirements
 
@@ -113,8 +113,13 @@ depends:
 
 ### Reduced motion
 
-- **BRIDGE-MARQUEE-027** — While `ReducedMotion` is set, read when it is next checked (each attach, size change and frame), the marquee shall set the phase to 0, stop ticking and show the content once with no copies: placed as in BRIDGE-MARQUEE-022 when it fits, and otherwise start-aligned and clipped.
-  - Tests: `MarqueeTests.UnderReducedMotionTheMarqueeRestsAtZeroWithNoCopies`, `MarqueePageTests.UnderReducedMotionNothingMoves`
+- ~~**BRIDGE-MARQUEE-027**~~ — Removed: standing still clipped content that overflows, which then could not be read; superseded by BRIDGE-MARQUEE-038.
+- **BRIDGE-MARQUEE-038** — The marquee shall scroll, and ease its speed changes and pauses, the same whether or not `ReducedMotion` or `ReduceAll` is set.
+  - Tests: `MarqueeTests.UnderAReducedMotionFlagTheMarqueeScrollsWithCopiesAndEases`, `MarqueeTests.FlippingAReducedMotionFlagMidScrollChangesNeitherPhaseNorSpeed`
+### Out of view
+
+- **BRIDGE-MARQUEE-039** — While the marquee is out of view, by the test of BRIDGE-PARALLAX-026, or not effectively visible, it shall run no timer and no speed animation. When it is back, it shall go on from the phase it had, at once at the speed it should show (0 while paused). It shall never write `IsPaused`.
+  - Tests: `MarqueeTests.OutOfViewOrHiddenTheMarqueeStopsAndGoesOnFromItsPhaseAtSpeed`, `MarqueeTests.AMarqueeDrawnIntoViewByARenderTransformKeepsScrolling`, `MarqueeTests.IsPausedSurvivesLeavingTheView`, `MarqueeTests.ASpeedChangeOutOfViewShowsOnReturnWithoutAnEaseAndLaterOnesEase`
 
 ### Lifetime
 
@@ -143,20 +148,22 @@ depends:
 - Content of zero length, a period of 0 or less (a negative `Gap`), or a 0-long viewport: no copies, the content shown once.
 - With `Mode` `Always` and content that fits, the marquee still scrolls with copies.
 - A `FadeEdges` above 0 replaces any `OpacityMask` set on the marquee, and returning it to 0 clears it.
-- Overflowing content shown once (reduced motion, or a period of 0 or less) is start-aligned at its full length whatever the content alignment, so `Stretch` never squeezes it into the viewport.
+- Overflowing content shown once (a period of 0 or less) is start-aligned at its full length whatever the content alignment, so `Stretch` never squeezes it into the viewport.
 - A negative `Speed` runs against `Direction`.
-- A property set while detached takes effect at the next attach, easing from the speed the marquee had.
+- A property set while detached takes effect at the next attach, easing from the speed the marquee had, or at once if it was out of view or hidden when detached.
+- An attached marquee counts as in view until the first layout pass measures it, and one in no `ScrollViewer` always does.
 - Hover and keyboard focus pause only while `PauseOnHover` is true; turning it off resumes.
 
 ## Threading and lifetime
 
 - UI thread only. Active copy hosts are reused across layouts; `Content` and `ContentTemplate` are forwarded directly to presenters in `CreatePresenter` and `OnPropertyChanged` with no per-presenter bindings, so removed copy presenters are never retained by the marquee.
-- The speed channel (an `Animatable` over a private one-property target, resolved through its member table rather than reflection, CORE-TARGETS) is created at the first attach, and the endless engine timer at the first start; both live as long as the marquee. The timer runs only while attached, scrolling and not settled at speed 0; detaching pauses both the timer and the speed channel's animation, keeping the phase and current velocity until re-attach.
+- The speed channel (an `Animatable` over a private one-property target, resolved through its member table rather than reflection, CORE-TARGETS) is created when the marquee is first seen, reverted when it goes out of view or is hidden, and created again at the target speed when it is back. The endless engine timer is created at the first start and lives as long as the marquee. The timer runs only while attached, seen, scrolling and not settled at speed 0; detaching pauses both the timer and the speed channel's animation, keeping the phase and current velocity until re-attach.
+- While attached, the marquee listens to its effective visibility and, inside a `ScrollViewer`, to `LayoutUpdated`, where it reads whether it is in view; it drops both on detach, and the tick never reads either.
 - Engine time stops while `Engine.Hidden` or `Frozen`, so the phase holds and resumes from where it was; `Engine.Resume` rebases the timer, and the marquee ignores the frame its own resume skips ahead (BRIDGE-MARQUEE-029).
 
 ## Reduced motion
 
-- Static, not slower: the marquee rests at phase 0 with the content shown once, start-aligned and clipped when it overflows (BRIDGE-MARQUEE-027). The flag is read in one place at each attach, arrange and frame, so a flag turned on mid-scroll stops the strip on its next frame; one turned off is seen at the next attach or size change.
+- Not affected: the marquee scrolls the same under `ReducedMotion` and `ReduceAll` (BRIDGE-MARQUEE-038), because its motion is what makes its content readable. An app that wants a still form shows one in its place.
 
 ## Allocation
 
@@ -180,7 +187,10 @@ depends:
 - **Direction is signed velocity.** Switching between `Left` and `Right` (or `Up` and `Down`) eases through 0 and keeps the phase; switching axis resets the phase to 0. Reason: a direction toggle should look like a reversal, not a jump.
 - **Pausing on hover and focus follows `Pager`'s autoplay rules.** Focus that arrives by Tab or directional navigation pauses; focus by pointer or programmatically does not (BRIDGE-PAGER-023/024). Reason: one consistent hold rule across controls, and a pause mechanism is what WCAG 2.2.2 (Pause, Stop, Hide) asks of auto-moving content.
 - **Hover stops the marquee rather than slowing it.** Reason: a slowdown does not satisfy WCAG 2.2.2. Rejected: a `HoverSpeed` factor.
-- **Reduced motion is static, not slower.** Reason: continuous motion is exactly what reduced-motion users opt out of; a slower crawl still moves.
+- **A marquee ignores reduced motion.** Reason: a marquee's motion is how its content is read, so removing the motion removes the content, and a slow, steady scroll that can be paused meets WCAG 2.2.2. Only the app knows whether its marquee is a decoration, which should stop, or a label, which should be readable another way. Rejected: a static form, which clips what overflows; keeping it for `Mode` `Always` only, since a ticker of data content is also `Always`; an ellipsis form, which still hides the rest; a `WhenReduced` property on the marquee, since an app can swap in a still form itself.
+- **The speed channel is created in a scope whose defaults clear `ReduceAll`.** Reason: an `Animatable` reads the flag at each retarget from the defaults it was created under (CORE-ANIMATABLE-055), so its eases are left alone without changing `Animatable` for others.
+- **The marquee uses `Parallax`' test for in view.** Reason: BRIDGE-PARALLAX-026 already defines it, including a box that is drawn away from its slot, and two definitions would disagree on the same page. Rejected: `EffectiveViewportChanged`, which ignores render transforms.
+- **It resumes at speed.** Reason: easing up is for a pause the viewer sees ending; a marquee coming into view should already be moving, as on its first attach (BRIDGE-MARQUEE-032). Rejected: writing the speed under the old channel, whose next ease would start from the value it last rendered; the channel is created again instead.
 - **The phase is advanced from an endless timer's own time.** The timer's `CurrentTime` delta, divided by 1000 in milliseconds mode, is the elapsed seconds. Reason: a timer's time already carries `Engine.Speed`, `TimeDilation` and the hidden and frozen rebasing, so the marquee inherits them for free. Rejected: the engine's `DeltaTime`, which is not rebased after a hidden interval and ignores `Engine.Speed`.
 - **The speed channel is read from its target, not through `Animatable.Get`.** Reason: the animation writes the private target's field every frame, so reading it costs nothing, where `Get` canonicalizes the property name per call.
 - **Speed 0 eases to rest like a pause.** Reason: a `Speed` binding driven to 0 should decelerate as any other speed change does; only a period of 0, where nothing can scroll, rests at once.

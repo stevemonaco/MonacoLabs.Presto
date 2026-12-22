@@ -57,7 +57,7 @@ public sealed class SheetPresentationTests : CompositorTestBase
 
         Assert.False(stage.Flyout!.IsOpen);
         Assert.False(stage.Sheet.IsOpen);
-        Assert.Same(Panel(stage.Sheet), stage.Content.Parent);
+        Assert.Same(Panel(stage.Sheet), stage.Content.Parent?.Parent);
         Assert.False(Panel(stage.Sheet).IsVisible);
         AssertSynced(stage.Sheet);
     }
@@ -87,7 +87,7 @@ public sealed class SheetPresentationTests : CompositorTestBase
         RunUntil(() => !flyout.IsOpen);
 
         Assert.False(stage.Sheet.IsOpen);
-        Assert.Same(Panel(stage.Sheet), stage.Content.Parent);
+        Assert.Same(Panel(stage.Sheet), stage.Content.Parent?.Parent);
         AssertSynced(stage.Sheet);
     }
 
@@ -151,7 +151,7 @@ public sealed class SheetPresentationTests : CompositorTestBase
         Frames.Advance(3000, 20);
 
         Assert.False(stage.Flyout!.IsOpen);
-        Assert.Same(Panel(stage.Sheet), stage.Content.Parent);
+        Assert.Same(Panel(stage.Sheet), stage.Content.Parent?.Parent);
         Assert.True(stage.Content.IsEffectivelyVisible);
         Assert.Equal(100, stage.Sheet.Position.Value, 1);
         AssertSynced(stage.Sheet);
@@ -187,7 +187,7 @@ public sealed class SheetPresentationTests : CompositorTestBase
         RunUntil(() => !flyout.IsOpen);
         stage.Window.UpdateLayout();
 
-        Assert.Same(Panel(stage.Sheet), stage.Content.Parent);
+        Assert.Same(Panel(stage.Sheet), stage.Content.Parent?.Parent);
         Assert.True(Panel(stage.Sheet).IsVisible);
         Assert.Equal(100, stage.Sheet.Position.Value, 1);
         Assert.True(Scrim(stage.Sheet).IsHitTestVisible);
@@ -231,7 +231,7 @@ public sealed class SheetPresentationTests : CompositorTestBase
         Tick();
 
         Assert.False(stage.Flyout!.IsOpen);
-        Assert.Same(Panel(stage.Sheet), stage.Content.Parent);
+        Assert.Same(Panel(stage.Sheet), stage.Content.Parent?.Parent);
         Assert.Equal(0, stage.Sheet.DetentIndex);
         AssertSynced(stage.Sheet);
     }
@@ -252,7 +252,7 @@ public sealed class SheetPresentationTests : CompositorTestBase
 
         Assert.False(stage.Flyout!.IsOpen);
         Assert.True(stage.Sheet.IsOpen);
-        Assert.Same(Panel(stage.Sheet), stage.Content.Parent);
+        Assert.Same(Panel(stage.Sheet), stage.Content.Parent?.Parent);
         Assert.Equal(100, stage.Sheet.Position.Value, 1);
         AssertSynced(stage.Sheet);
     }
@@ -340,7 +340,7 @@ public sealed class SheetPresentationTests : CompositorTestBase
         sheet.IsOpen = false;
         Tick();
         Assert.False(flyout.IsOpen);
-        Assert.Same(Panel(sheet), content.Parent);
+        Assert.Same(Panel(sheet), content.Parent?.Parent);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -371,7 +371,7 @@ public sealed class SheetPresentationTests : CompositorTestBase
 
         Assert.False(flyout.IsOpen);
         Assert.Null(flyout.Content);
-        Assert.Same(Panel(sheet), content.Parent);
+        Assert.Same(Panel(sheet), content.Parent?.Parent);
 
         anchor.IsVisible = false;
         window.UpdateLayout();
@@ -407,7 +407,7 @@ public sealed class SheetPresentationTests : CompositorTestBase
         Assert.Equal(1, presenter.Opacity);
 
         RunUntil(() => !flyout.IsOpen);
-        Assert.Same(Panel(stage.Sheet), root.Parent);
+        Assert.Same(Panel(stage.Sheet), root.Parent?.Parent);
         AssertSynced(stage.Sheet);
         Assert.False(stage.Sheet.IsOpen);
         AssertAtRest(rows);
@@ -488,7 +488,7 @@ public sealed class SheetPresentationTests : CompositorTestBase
         }
 
         Assert.False(flyout.IsOpen);
-        Assert.Same(Panel(stage.Sheet), root.Parent);
+        Assert.Same(Panel(stage.Sheet), root.Parent?.Parent);
         Assert.Empty(Ghosts(stage.Window));
         AssertAtRest(rows);
     }
@@ -641,7 +641,7 @@ public sealed class SheetPresentationTests : CompositorTestBase
         Assert.False(stage.Sheet.IsOpen);
         Assert.Equal(1, raised);
         Assert.False(stage.Flyout.Popup.IsOpen);
-        Assert.Same(Panel(stage.Sheet), stage.Content.Parent);
+        Assert.Same(Panel(stage.Sheet), stage.Content.Parent?.Parent);
 
         stage.Sheet.IsOpen = true;
         Tick();
@@ -666,7 +666,7 @@ public sealed class SheetPresentationTests : CompositorTestBase
         Assert.False(stage.Sheet.IsOpen);
         Assert.True(modal.IsOpen);
         Assert.Equal(0, raised);
-        Assert.Same(Panel(stage.Sheet), stage.Content.Parent);
+        Assert.Same(Panel(stage.Sheet), stage.Content.Parent?.Parent);
     }
 
     private sealed record Staged(Window Window, Button Anchor, Sheet Sheet, Flyout? Flyout, Control Content);

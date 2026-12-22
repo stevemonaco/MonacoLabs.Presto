@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -962,6 +963,182 @@ public sealed class ReferencePagesTests
         Assert.Null(page.GetControl<CompositorCanvas>("Blended").Scene);
         SceneHarness.Close(window);
     }
+
+    [AvaloniaFact]
+    public void TheParticleBoardsSparklesFollowTheDriftingCardAsOneEmitter()
+    {
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1600, frames: 3);
+        var canvas = page.GetControl<CompositorCanvas>("BoardParticles");
+        var card = page.GetControl<Border>("Card");
+        var sparkles = Assert.Single(SceneHarness.ParticleSystems(canvas));
+        var start = sparkles.X;
+
+        TestFrames.Tick(120);
+
+        Assert.Same(sparkles, Assert.Single(SceneHarness.ParticleSystems(canvas)));
+        Assert.True(sparkles.X > start + 20, "the sparkles stayed behind");
+        Assert.InRange(sparkles.X - SceneHarness.Center(card, canvas).X, -5, 5);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void TheCometsHeadRidesTheDrawnTrackAheadOfItsTailAndFliesAgainUntilThePageLeaves()
+    {
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1600, frames: 3);
+        var canvas = page.GetControl<CompositorCanvas>("Comet");
+        var track = page.GetControl<Avalonia.Controls.Shapes.Path>("CometTrack").Data!;
+        var pen = new Pen(Brushes.White, 3);
+        var last = double.NegativeInfinity;
+
+        var first = SceneHarness.ParticleSystems(canvas);
+        for (var i = 0; i < 10; i++)
+        {
+            TestFrames.Tick(14);
+            var systems = SceneHarness.ParticleSystems(canvas);
+            Assert.Equal(2, systems.Count);
+            var head = Assert.Single(systems[1].Particles.ToArray());
+            Assert.True(track.StrokeContains(pen, new Point(head.X, head.Y)), $"the head left the track at {head.X:0}, {head.Y:0}");
+            Assert.True(head.X > last, "the head stood still");
+            Assert.Contains(systems[0].Particles.ToArray(), spark => spark.X < head.X - 5);
+            last = head.X;
+        }
+
+        TestFrames.Tick(100);
+        var second = SceneHarness.ParticleSystems(canvas);
+        Assert.Equal(2, second.Count);
+        Assert.Empty(first.Intersect(second));
+        SceneHarness.Close(window);
+        TestFrames.Tick(2);
+        Assert.All(second, system => Assert.True(system.IsFinished, "the comet outlived the page"));
+    }
+
+    [AvaloniaFact]
+    public void TheSliderSetsTheFirstSparklersInheritedVelocityMidLapAndLeavesTheSecondsAtZero()
+    {
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1600, frames: 60);
+        var canvas = page.GetControl<CompositorCanvas>("Sparklers");
+        var second = Flying(canvas)[0];
+        var before = At(Flying(canvas)[1]);
+
+        foreach (var share in new[] { 1, 0.25 })
+        {
+            page.GetControl<Slider>("InheritSlider").Value = share;
+            TestFrames.Tick(2);
+            var flying = Flying(canvas);
+            Assert.Same(second, flying[0]);
+            Assert.Equal([0, share], flying.Select(system => system.Params.InheritVelocity));
+            var at = At(flying[1]);
+            Assert.InRange(Point.Distance(before, at), 0, 25);
+            before = at;
+        }
+
+        var laps = Flying(canvas);
+        TestFrames.Tick(300);
+        Assert.Equal(laps, Flying(canvas));
+        SceneHarness.Close(window);
+        TestFrames.Tick(2);
+        Assert.All(laps, system => Assert.True(system.IsFinished, "a sparkler outlived the page"));
+
+        static Point At(ParticleSystem system) => new(system.X, system.Y);
+    }
+
+    [AvaloniaFact]
+    public void PressingTakesTheFirstSparklerOverUntilReleasedWhileTheSecondFliesOn()
+    {
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1600, frames: 3);
+        var canvas = page.GetControl<CompositorCanvas>("Sparklers");
+        canvas.BringIntoView();
+        TestFrames.Tick(2);
+        var second = Flying(canvas)[0];
+        var grab = SceneHarness.Center(canvas, window) + new Vector(-60, 40);
+
+        window.MouseDown(grab, MouseButton.Left);
+        TestFrames.Tick(2);
+        Assert.Same(second, Flying(canvas)[0]);
+        var held = Flying(canvas)[1];
+        AssertHeldAt(grab);
+        Assert.Equal(0.6, held.Params.InheritVelocity);
+
+        for (var i = 1; i <= 5; i++)
+        {
+            window.MouseMove(grab + new Vector(20 * i, 0));
+            TestFrames.Tick(2);
+            AssertHeldAt(grab + new Vector(20 * i, 0));
+        }
+        Assert.Same(held, Flying(canvas)[1]);
+
+        window.MouseUp(grab + new Vector(100, 0), MouseButton.Left);
+        TestFrames.Tick(2);
+        Assert.DoesNotContain(held, Flying(canvas));
+        AssertLapping();
+
+        window.MouseDown(grab, MouseButton.Left);
+        TestFrames.Tick(2);
+        var last = SceneHarness.ParticleSystems(canvas);
+        var host = (ScrollViewer)page.Parent!;
+        host.Content = null;
+        TestFrames.Tick(2);
+        Assert.All(last, system => Assert.True(system.IsFinished, "a held sparkler outlived the page"));
+
+        // Shown again, the page flies its laps once, none left from the hold it closed under, and can be taken over again.
+        host.Content = page;
+        TestFrames.Tick();
+        canvas.BringIntoView();
+        TestFrames.Tick(2);
+        AssertLapping();
+        window.MouseUp(grab, MouseButton.Left);
+        window.MouseDown(grab, MouseButton.Left);
+        TestFrames.Tick(2);
+        held = Flying(canvas)[1];
+        AssertHeldAt(grab);
+        SceneHarness.Close(window);
+
+        void AssertLapping()
+        {
+            var flying = Flying(canvas);
+            Assert.Equal(2, flying.Count);
+            Assert.All(flying, system => Assert.NotNull(system.Params.Along));
+        }
+
+        void AssertHeldAt(Point at)
+        {
+            var point = window.TranslatePoint(at, canvas)!.Value;
+            Assert.Null(held.Params.Along);
+            Assert.Equal(point.X, held.X, 3);
+            Assert.Equal(point.Y, held.Y, 3);
+        }
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionTheParticlesPagesCometAndSparklersAreStillPicturesThatCannotBeTakenOver()
+    {
+        using var reduced = ReducedMotion.On();
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1600);
+        var canvas = page.GetControl<CompositorCanvas>("Sparklers");
+        canvas.BringIntoView();
+        TestFrames.Tick(2);
+
+        SceneHarness.Drag(window, SceneHarness.Center(canvas, window), new Vector(60, 0));
+
+        Assert.NotEmpty(page.GetControl<Canvas>("CometStill").Children);
+        Assert.NotEmpty(page.GetControl<Canvas>("SparklerStill").Children);
+        Assert.False(page.GetControl<Slider>("InheritSlider").IsEffectivelyVisible);
+        Assert.Null(page.GetControl<CompositorCanvas>("Comet").Scene);
+        Assert.Null(canvas.Scene);
+        SceneHarness.Close(window);
+    }
+
+    // The systems still emitting; a stopped one lets its last sparks finish.
+    private static List<ParticleSystem> Flying(CompositorCanvas canvas) =>
+        [.. SceneHarness.ParticleSystems(canvas).Where(system => EmittingOf(system))];
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_emitting")]
+    private static extern ref bool EmittingOf(ParticleSystem system);
 
     // The board's other systems are the card's sparkles, which stream.
     private static List<ParticleSystem> BurstSystems(CompositorCanvas canvas) =>

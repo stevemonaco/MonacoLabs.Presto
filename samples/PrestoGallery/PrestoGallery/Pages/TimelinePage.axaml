@@ -69,5 +69,22 @@
         </WrapPanel>
 
         <showcase:CodePanel x:Name="Code" />
+
+        <WrapPanel ItemSpacing="12" LineSpacing="8">
+            <StackPanel Spacing="4" Width="160">
+                <TextBlock Classes="caption" Text="ImmediateRender = true: shows through its delay" />
+                <Border Classes="demo" Height="112">
+                    <Ellipse x:Name="ImmediateFlash" Width="60" Height="60" Fill="{x:Static showcase:Palette.Amber}" Opacity="0" />
+                </Border>
+            </StackPanel>
+            <StackPanel Spacing="4" Width="160">
+                <TextBlock Classes="caption" Text="ImmediateRender = false: hidden until it is due" />
+                <Border Classes="demo" Height="112">
+                    <Ellipse x:Name="DeferredFlash" Width="60" Height="60" Fill="{x:Static showcase:Palette.Amber}" Opacity="0" />
+                </Border>
+            </StackPanel>
+        </WrapPanel>
+        <Button Content="Flash" Click="PlayFlashes" />
+        <showcase:CodePanel x:Name="FlashCode" />
     </StackPanel>
 </showcase:ShowcasePage>

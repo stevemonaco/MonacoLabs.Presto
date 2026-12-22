@@ -418,7 +418,7 @@ public sealed class PopupSpikeTests : CompositorTestBase
         Assert.True(toolTip.Opacity < 1);
     }
 
-    private static (Action Open, Action Close) Owner(string owner, Window window, Control anchor, Control content)
+    internal static (Action Open, Action Close) Owner(string owner, Window window, Control anchor, Control content)
     {
         switch (owner)
         {

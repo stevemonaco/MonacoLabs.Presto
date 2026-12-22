@@ -36,6 +36,12 @@ public record AnimationParams : TimerParams
     /// <summary>How these tweens meet tweens already running on the same target properties.</summary>
     public Composition? Composition { get; init; }
 
+    /// <summary>
+    /// Whether creating, resetting or restarting the animation writes its start values at once, through its delay; <c>true</c> by default.
+    /// When false, each property is left alone until the playhead reaches its tween.
+    /// </summary>
+    public bool? ImmediateRender { get; init; }
+
     /// <summary>Animates the properties through a sequence of frames rather than straight to a single value.</summary>
     public Keyframes? Keyframes { get; init; }
 
@@ -86,6 +92,7 @@ public record AnimationParams : TimerParams
             PlaybackEase = r.PlaybackEase ?? PlaybackEase,
             Modifier = r.Modifier ?? Modifier,
             Composition = r.Composition ?? Composition,
+            ImmediateRender = r.ImmediateRender ?? ImmediateRender,
             OnRender = r.OnRender ?? OnRender,
             Id = r.Id ?? Id,
             LoopDelay = r.LoopDelay ?? LoopDelay,

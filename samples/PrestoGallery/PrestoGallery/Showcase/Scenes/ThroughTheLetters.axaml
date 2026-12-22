@@ -61,7 +61,7 @@
             <!-- /snippet -->
         </Viewbox>
         <!-- Outside the Viewbox, so that it keeps its size on a narrow page. -->
-        <ToggleButton x:Name="Pause" AutomationProperties.Name="Pause the train" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+        <ToggleButton x:Name="Pause" AutomationProperties.Name="Pause the train" IsVisible="{presto:ReducedMotion Invert=True}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                       Width="32" Height="32" Margin="2" Padding="0" CornerRadius="16"
                       HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
             <Path />

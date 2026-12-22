@@ -124,7 +124,7 @@ public sealed class AnimationBuilderTests : EngineTestBase
             {
                 ["X"] = 1,
                 Duration = 400, Delay = delay, Ease = "outExpo", PlaybackEase = Eases.InQuad, Composition = Composition.Overlap,
-                Modifier = modifier, Id = "builder", Loop = 3, LoopDelay = 20, Alternate = true, Reversed = true,
+                ImmediateRender = false, Modifier = modifier, Id = "builder", Loop = 3, LoopDelay = 20, Alternate = true, Reversed = true,
                 Autoplay = false, FrameRate = 30, PlaybackRate = 2, Priority = 5,
                 OnBegin = onBegin, OnBeforeUpdate = onBeforeUpdate, OnUpdate = onUpdate, OnLoop = onLoop,
                 OnPause = onPause, OnComplete = onComplete, OnRender = onRender,
@@ -132,7 +132,7 @@ public sealed class AnimationBuilderTests : EngineTestBase
             Presto.Build()
                 .Property("X", 1)
                 .Duration(400).Delay(delay).Ease("outExpo").PlaybackEase(Eases.InQuad).Composition(Composition.Overlap)
-                .Modifier(modifier).Id("builder").Loop(3).LoopDelay(20).Alternate().Reversed()
+                .ImmediateRender(false).Modifier(modifier).Id("builder").Loop(3).LoopDelay(20).Alternate().Reversed()
                 .Autoplay(false).FrameRate(30).PlaybackRate(2).Priority(5)
                 .OnBegin(onBegin).OnBeforeUpdate(onBeforeUpdate).OnUpdate(onUpdate).OnLoop(onLoop)
                 .OnPause(onPause).OnComplete(onComplete).OnRender(onRender)

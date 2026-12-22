@@ -57,7 +57,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | [Inertia, velocity tracking and projectiles](inertia.md) | CORE-INERTIA | `Inertia`, `VelocityTracker`, `Projectile` |
 | [Motion values](motion-values.md) | CORE-MOTIONVALUE | `MotionValue`, `MotionObjectValue` |
 | [Motion path through points](motion-path.md) | CORE-MOTIONPATH | `MotionPath` |
-| [Particle simulation](particles.md) | CORE-PARTICLES | `ParticleSystem`, `EmitterParams`, `ParticleState`, `ParticleCurve`, `ParticleGradient`, `ParticleStop` |
+| [Particle simulation](particles.md) | CORE-PARTICLES | `ParticleSystem`, `EmitterParams`, `EmitterPath`, `ParticleState`, `ParticleCurve`, `ParticleGradient`, `ParticleStop` |
 
 ## Collections
 

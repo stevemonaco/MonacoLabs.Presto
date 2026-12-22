@@ -46,6 +46,8 @@ public sealed class ArenaPageTests
     [AvaloniaTheory]
     [InlineData("Shell")]
     [InlineData("Laser")]
+    [InlineData("Missiles")]
+    [InlineData("Tracer")]
     public void UnderReducedMotionAShotBlinksTheTargetAndDrawsNothing(string weapon)
     {
         using var reduced = ReducedMotion.On();
@@ -118,6 +120,110 @@ public sealed class ArenaPageTests
         Assert.True(SceneHarness.Pump(() => impact.All(system => system.IsFinished), rounds: 150).Result);
         TestFrames.Tick(40);
         Assert.Equal(1, target.Opacity);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Missiles", 0, 8, false)]
+    [InlineData("Missiles", 9, 8, true)]
+    [InlineData("Tracer", 0, 10, false)]
+    public void EachRoundLeavesTheMuzzleWithATrailAndTheImpactPlaysAsTheLastOneLands(string weapon, int index, int rounds, bool lob)
+    {
+        var page = new ArenaPage();
+        var window = SceneHarness.Show(page, 1700, 1300);
+        var target = page.GetControl<Canvas>("Targets").Children[index];
+        Choose(page, window, weapon);
+        SceneHarness.Click(window, target);
+
+        HashSet<ParticleSystem> flown = [];
+        Assert.True(SceneHarness.Pump(() =>
+        {
+            flown.UnionWith(Systems(page).Where(system => system.Params.Along is not null));
+            var landed = flown.Count(system => system.Params.Attached && system.IsFinished);
+            Assert.True(landed >= rounds - 1 || Impact(page, target, rounds: 0).Count == 0, "the target blew up with rounds still in the air");
+            return landed == rounds;
+        }, rounds: 200).Result);
+        Assert.NotEmpty(Impact(page, target, rounds: 3));
+
+        var turret = NearestTurret(page, target);
+        Assert.Equal(rounds * 2, flown.Count);
+        Assert.All(flown, system =>
+        {
+            var path = system.Params.Along!.Path;
+            var (from, to) = (At(path, 0), At(path, path.Length));
+            Assert.Equal(40, Point.Distance(from, turret.Bounds.Center), 3);
+            Assert.InRange(Point.Distance(to, target.Bounds.Center), 0, 30);
+            Assert.Equal(lob, path.Length > Point.Distance(from, to) * 1.05);
+        });
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Missiles")]
+    [InlineData("Tracer")]
+    public void LeavingThePageMidFlightLandsNoRound(string weapon)
+    {
+        var page = new ArenaPage();
+        var window = SceneHarness.Show(page, 1700, 1300);
+        var target = page.GetControl<Canvas>("Targets").Children[9];
+        Choose(page, window, weapon);
+        SceneHarness.Click(window, target);
+        Assert.True(SceneHarness.Pump(() => Systems(page).Count(system => system.Params.Attached) > 2).Result);
+        var systems = Systems(page);
+
+        SceneHarness.Close(window);
+        TestFrames.Tick(100);
+
+        Assert.All(systems, system => Assert.True(system.IsFinished, "a round outlived the page"));
+        Assert.Equal(1, target.Opacity);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DraggingTheCardOnTheZoomedBoardTrailsSparksUntilReleasedAndNeitherPansNorFires(bool touch)
+    {
+        var page = new ArenaPage();
+        var window = SceneHarness.Show(page, 900, 700);
+        var board = page.GetControl<Panel>("Board");
+        var card = page.GetControl<Border>("Card");
+        window.MouseWheel(SceneHarness.Center(board, window), new Vector(0, 3), RawInputModifiers.Control);
+        TestFrames.Tick(60);
+        var zoom = board.TransformToVisual(window)!.Value;
+        Assert.True(zoom.M11 > 1.3, "the board did not zoom");
+        var start = card.Bounds.Center;
+        var toTarget = SceneHarness.Center(Target(page), window) - SceneHarness.Center(card, window);
+
+        SceneHarness.Drag(window, SceneHarness.Center(card, window), toTarget, touch);
+
+        Assert.Equal(zoom, board.TransformToVisual(window)!.Value);
+        Assert.InRange(Point.Distance(Target(page).Bounds.Center, card.Bounds.Center), 0, .01);
+        var sparks = Assert.Single(Systems(page));
+        Assert.InRange(Point.Distance(card.Bounds.Center, new Point(sparks.X, sparks.Y)), 0, .01);
+        var reach = sparks.Particles.ToArray().Max(spark => Point.Distance(card.Bounds.Center, new Point(spark.X, spark.Y)));
+        Assert.True(reach > Point.Distance(start, card.Bounds.Center) / 2, "the sparks did not stay behind along the way");
+
+        Assert.True(SceneHarness.Pump(() => sparks.IsFinished).Result);
+        SceneHarness.Click(window, card);
+        TestFrames.Tick(60);
+        Assert.Empty(Systems(page));
+        Assert.Equal(1, Target(page).Opacity);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionTheCardDragsWithoutSparks()
+    {
+        using var reduced = ReducedMotion.On();
+        var page = new ArenaPage();
+        var window = SceneHarness.Show(page, 900, 700);
+        var card = page.GetControl<Border>("Card");
+        var start = card.Bounds.Center;
+
+        SceneHarness.Drag(window, SceneHarness.Center(card, window), new Vector(60, 0));
+
+        Assert.Equal(start + new Vector(60, 0), card.Bounds.Center);
+        Assert.Empty(Systems(page));
         SceneHarness.Close(window);
     }
 
@@ -195,12 +301,18 @@ public sealed class ArenaPageTests
     private static Control NearestTurret(ArenaPage page, Control target) =>
         page.GetControl<Canvas>("Turrets").Children.MinBy(turret => Point.Distance(turret.Bounds.Center, target.Bounds.Center))!;
 
-    /// <summary>Ticks until the smoke and debris start at <paramref name="target"/>'s center, and returns their systems.</summary>
-    private static List<ParticleSystem> Impact(ArenaPage page, Control target)
+    /// <summary>Ticks until the smoke and debris, larger bursts than a round's own dust, start at <paramref name="target"/>'s center, and returns their systems.</summary>
+    private static List<ParticleSystem> Impact(ArenaPage page, Control target, int rounds = 90)
     {
         List<ParticleSystem> found = [];
-        SceneHarness.Pump(() => (found = [.. Systems(page).Where(system => system.Params.Burst > 1 && Near(system, target, .001))]).Count > 0, rounds: 90);
+        SceneHarness.Pump(() => (found = [.. Systems(page).Where(system => system.Params.Burst > 5 && Near(system, target, .001))]).Count > 0, rounds);
         return found;
+    }
+
+    private static Point At(MotionPath path, double distance)
+    {
+        path.Sample(distance, out var x, out var y, out _);
+        return new Point(x, y);
     }
 
     private static bool Near(ParticleSystem system, Control target, double distance) =>

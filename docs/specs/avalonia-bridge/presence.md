@@ -31,6 +31,7 @@ tests:
   - ReorderContainerTests
   - ItemTransferTests
   - PopupSpikeTests
+  - NestedLayerTests
   - TextRevealTests
   - GlyphRevealTests
   - GlyphRevealThreadTests
@@ -80,9 +81,9 @@ depends:
 
 - **BRIDGE-PRESENCE-005** — `Presence` shall classify an arrival once, when the control attaches to the visual tree, never at `Loaded`.
   - Tests: `PresenceLifecycleTests.EverythingShownWithTheWindowArrivesAsInitial`
-- **BRIDGE-PRESENCE-006** — The arrival shall walk up the control's visual ancestors past those that are not loaded, are not a `Panel` and have exactly one visual child, and shall classify as `Enter` when the first ancestor that stops the walk is loaded (`Control.IsLoaded`).
-  - Tests: `PresenceLifecycleTests.AChildAddedToALoadedPanelEnters`, `PresenceLifecycleTests.SwappedInContentEntersWhileTheContentOfItsViewIsInitial`
-- **BRIDGE-PRESENCE-007** — When the walk stops at an ancestor that is not loaded (a `Panel` or one with other than one visual child) or reaches the root, the arrival shall classify as `Initial`.
+- **BRIDGE-PRESENCE-006** — The arrival shall walk up the control's visual ancestors past those that are not loaded, are not a `Panel` and have exactly one visual child or are a `VisualLayerManager`, whatever layers it holds, and shall classify as `Enter` when the first ancestor that stops the walk is loaded (`Control.IsLoaded`).
+  - Tests: `NestedLayerTests.ContentUnderAManagerClassifiesTheSameWhateverLayersItHolds`, `PresenceLifecycleTests.AChildAddedToALoadedPanelEnters`, `PresenceLifecycleTests.SwappedInContentEntersWhileTheContentOfItsViewIsInitial`
+- **BRIDGE-PRESENCE-007** — When the walk stops at an ancestor that is not loaded (a `Panel`, or one other than a `VisualLayerManager` with other than one visual child) or reaches the root, the arrival shall classify as `Initial`.
   - Tests: `PresenceLifecycleTests.EverythingShownWithTheWindowArrivesAsInitial`, `PresenceLifecycleTests.ElementsAddedTogetherInOneSubtreeAreInitial`, `PresenceLifecycleTests.TheOnlyRowOfAListNavigatedInIsInitialEvenThroughSingleChildWrappers`, `PopupSpikeTests.PopupContentArrivesAsInitialAndOnReopenAsEnterUnlessItsTemplateWrapsItWithSiblings`
 - **BRIDGE-PRESENCE-008** — When a view is shown again, the arrivals inside it shall classify as `Initial` again.
   - Tests: `PresenceLifecycleTests.AViewShownAgainIsInitialAgain`, `PresenceLifecycleTests.AViewPutStraightBackIsInitialAgainWithoutGhosts`
@@ -340,6 +341,7 @@ depends:
 - **Classification happens at attach, never at `Loaded`.** An arrival into a loaded host (`Control.IsLoaded`) is an Enter, anything else Initial. Reason: `Loaded` runs after the first render, so an animation started there shows one frame at rest; `IsLoaded` is set after first layout and render and cleared by `Unloaded`, so a re-shown cached view counts as Initial.
 - **One tracker per element; a detach snapshots the exit before reverting the arrival.** The tracker owns every `Presence` property; a re-attach while its own ghost exits dismisses the ghost, and every attach is classified afresh. Reason: with independent handlers the order depended on XAML attribute order, so a ghost of a row removed mid-entrance started from either look, and a recycled control must be left clean.
 - **Arrivals stop at panels.** The walk passes non-panel, single-child, not-yet-loaded ancestors and stops at the first panel, multi-child or loaded one. Reason: an `ItemsControl` realizing its first item holds one child for a moment, so a "wraps only it" walk passed the panel, misclassifying a view's only row or splitting one list into several batches.
+- **A manager counts as a single-child wrapper to `Presence`.** The walk passes a `VisualLayerManager` by its `Child`, and a departure does the same (BRIDGE-PRESENCE-EXIT-002). Its layers are extra visual children, created on first use. Reason: whether some earlier ghost created a layer must not decide whether an element plays `Initial` or `Enter`, or leaves a ghost.
 - **Arrival batches are keyed by the nearest `Panel`.** Exit batches are BRIDGE-PRESENCE-EXIT's. Each animation is created at its own attach. Reason: creating it at attach lets the first frame show from-values, and keying by the deciding ancestor split a list once its containers had loaded.
 - **A batch whose stagger depends on the group is resolved at the end of the layout pass, not at the next tick.** In `LayoutUpdated` each member is replaced by an animation with the batch's final index and targets. Reason: only then are the total and the positions known, and nothing has been drawn; `EnterOnShow` plays from the same event (BRIDGE-PRESENCE-045). Rejected: deferring to the first engine tick, which runs before layout, so realized rows would render a frame at rest; predicting the total from `ItemsSource.Count`, wrong under virtualization and for panels.
 - **Until then a stand-in holds the start values.** It is the arrival itself as the only member of a batch, paused and without its callbacks; on the compositor it plays, since nothing is committed before the pass ends. Reason: states, exits and `Presto.Remove` in the same turn find an arrival to take over from, as they do without a batch, and the resolved one then plays only what is left to it. Rejected: writing the start values without an animation, which none of them would see.

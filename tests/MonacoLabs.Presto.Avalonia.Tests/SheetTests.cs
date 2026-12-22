@@ -1053,6 +1053,166 @@ public sealed class SheetTests : CompositorTestBase
         Assert.Equal(0, X(content));
     }
 
+    [AvaloniaFact]
+    public void ALeavingRowsGhostStandsInTheSheetAndFollowsItsDrag()
+    {
+        var (window, sheet, content, row) = OpenedOverLeavingRow();
+        var ghostAt = row.TranslatePoint(default, window)!.Value;
+
+        content.Children.Remove(row);
+        Tick();
+
+        Assert.Empty(Ghosts(window));
+        var ghost = Assert.Single(GhostImages(content));
+        Assert.True(Panel(sheet).IsVisualAncestorOf(ghost));
+        Assert.Equal(ghostAt, ghost.TranslatePoint(default, window));
+        var touch = new Touch(window);
+        touch.Down(1, new Point(100, 150));
+        for (var i = 1; i <= 5; i++)
+        {
+            Frames.Advance(20);
+            touch.Move(1, new Point(100, 150 - (10 * i)));
+        }
+        Frames.Advance(20);
+        Assert.Equal(150, sheet.Position.Value, 1);
+        Assert.Equal(ghostAt.Y - 50, ghost.TranslatePoint(default, window)!.Value.Y, 1);
+        touch.Up(1, new Point(100, 100));
+    }
+
+    [AvaloniaFact]
+    public void ClosingTheSheetMidExitEndsTheExitAndLeavesNoGhost()
+    {
+        var completed = 0;
+        var (window, sheet, content, row) = OpenedOverLeavingRow(() => completed++);
+        content.Children.Remove(row);
+        Tick();
+        var layer = OverlayLayer.GetOverlayLayer(content)!;
+
+        sheet.IsOpen = false;
+        Frames.Advance(100, 20);
+        Assert.Single(layer.Children);
+        Assert.Equal(0, completed);
+        RunUntil(() => !Panel(sheet).IsVisible);
+
+        Assert.Empty(layer.Children);
+        Assert.Empty(Ghosts(window));
+        Assert.Equal(1, completed);
+    }
+
+    [AvaloniaFact]
+    public void AMorphStartedDuringTheSlideInStaysOnItsBlockOnEveryFrame()
+    {
+        var block = new TextBlock { Text = "12", FontFamily = Inter, FontSize = 40 };
+        var (window, sheet) = Stage(new StackPanel { Children = { block } });
+        sheet.IsOpen = true;
+        Tick();
+        Frames.Advance(40, 20);
+        Assert.InRange(sheet.Position.Value, 1, 60);
+
+        Recipes.MorphGlyphs(block, "34");
+        block.UpdateLayout();
+        var host = (Canvas)Assert.Single(AdornerLayer.GetAdornerLayer(block)!.Children);
+        Assert.NotEmpty(host.Children);
+        for (var i = 0; i < 20; i++)
+        {
+            Frames.Advance(20);
+            var off = block.TranslatePoint(default, window)!.Value;
+            Assert.All(host.Children, piece =>
+            {
+                var from = piece.TranslatePoint(default, host)!.Value + off;
+                Assert.InRange(Point.Distance(from, piece.TranslatePoint(default, window)!.Value), 0, 1);
+            });
+        }
+        Assert.True(sheet.Position.Value > 60, $"the sheet slid only to {sheet.Position.Value}");
+    }
+
+    [AvaloniaFact]
+    public void TheEntrancesInsidePlayTheSameOnASecondOpenAfterAGhost()
+    {
+        var row = new Border { Height = 20, Background = Brushes.Blue };
+        Presence.SetEnter(row, Presto.Build().Opacity(from: 0).Duration(100).Ease("linear"));
+        var leaving = Leaving();
+        var content = new StackPanel { Children = { row, leaving } };
+        var (_, sheet) = Stage(content);
+
+        for (var i = 0; i < 2; i++)
+        {
+            sheet.IsOpen = true;
+            Tick();
+            Frames.Advance(50, 10);
+            Assert.InRange(row.Opacity, .3, .7);
+
+            Frames.Advance(3000, 20);
+            Assert.Equal(1, row.Opacity);
+            if (i == 0)
+            {
+                content.Children.Remove(leaving);
+                Tick();
+                Assert.Single(GhostImages(content));
+            }
+            sheet.IsOpen = false;
+            Frames.Advance(3000, 20);
+        }
+    }
+
+    [AvaloniaFact]
+    public void APressOnTheScrimClosesADropDownOpenedInsideAndDoesNotGrabTheSheet()
+    {
+        var combo = new ComboBox { Items = { "a", "b" } };
+        var (window, sheet) = Opened(new StackPanel { Children = { combo } });
+        combo.IsDropDownOpen = true;
+        Tick();
+
+        new Touch(window).Drag(Frames, new Point(190, 60), new Vector(0, 60));
+        Frames.Advance(3000, 20);
+
+        Assert.False(combo.IsDropDownOpen);
+        Assert.True(sheet.IsOpen);
+        Assert.Equal(100, sheet.Position.Value, 1);
+    }
+
+    [AvaloniaFact]
+    public void APressOutsideASheetNarrowerThanTheWindowLeavesADropDownInsideOpen()
+    {
+        var combo = new ComboBox { Items = { "a", "b" } };
+        var (window, sheet) = Opened(new StackPanel { Children = { combo } });
+        sheet.Width = 100;
+        Tick();
+        combo.IsDropDownOpen = true;
+        Tick();
+
+        Press(window, new Point(190, 60));
+
+        Assert.True(combo.IsDropDownOpen);
+        Assert.True(sheet.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public void AGhostInASheetMeasuredWithInfiniteSpaceDoesNotBreakTheLayout()
+    {
+        var row = Leaving();
+        var content = new StackPanel { Children = { row, new Border { Height = 40 } } };
+        var sheet = new Sheet { Content = content, IsOpen = true };
+        Show(new StackPanel { Children = { sheet } });
+        Tick();
+        Assert.Equal(90, sheet.Bounds.Height);
+
+        content.Children.Remove(row);
+        Tick();
+
+        Assert.Single(GhostImages(content));
+        Assert.Equal(40, sheet.Bounds.Height);
+    }
+
+    /// <summary>A sheet open at 100 of 200 whose content starts with a red row that fades for 5 s as it leaves.</summary>
+    private (Window Window, Sheet Sheet, StackPanel Content, Border Row) OpenedOverLeavingRow(Action? completed = null)
+    {
+        var row = Leaving(completed);
+        var content = new StackPanel { Background = Brushes.White, Children = { row } };
+        var (window, sheet) = Opened(content);
+        return (window, sheet, content, row);
+    }
+
     /// <summary>Asks the open sheet in <paramref name="window"/> to dismiss, returning whether the input reached the window handled.</summary>
     private bool Ask(Window window, DismissReason reason)
     {
@@ -1080,7 +1240,7 @@ public sealed class SheetTests : CompositorTestBase
         AssertAtRest(rows);
     }
 
-    private static Decorator Panel(Sheet sheet) => (Decorator)sheet.Content!.GetVisualParent()!;
+    private static Decorator Panel(Sheet sheet) => (Decorator)sheet.Content!.GetVisualParent()!.GetVisualParent()!;
 
     private static Border Scrim(Sheet sheet) => sheet.GetVisualChildren().OfType<Border>().First();
 

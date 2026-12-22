@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Controls;
@@ -160,6 +162,69 @@ public sealed class SurfaceTests : TempoTestBase
         Assert.False(button.IsEffectivelyVisible);
         Assert.True(Find<Button>(window, "SettingsButton").IsEffectivelyVisible);
 
+        window.Close();
+        await vm.FlushAsync();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheCountdownMorphsInThePagesLayerUnderTheOpenSettingsSheet(bool reduced)
+    {
+        var (window, vm) = await ShowAsync(reduced, new Size(360, 780));
+        vm.Focus.StartPauseCommand.Execute(null);
+        vm.OpenSettingsCommand.Execute(null);
+        TestFrames.Tick(60);
+        var pages = Find<VisualLayerManager>(window, "Pages");
+        var sheet = Find<Sheet>(window, "SettingsSheet");
+        var shell = Assert.IsType<Grid>(pages.Parent);
+
+        Time.Advance(TimeSpan.FromSeconds(1));
+        Ticks.Raise();
+        TestFrames.Tick(5);
+
+        Assert.Equal(!reduced, Morph(ClockBlock(window)) is { } morph && pages.IsVisualAncestorOf(morph));
+        Assert.Empty(AdornerLayer.GetAdornerLayer(window)!.Children);
+        Assert.Equal(0, pages.ZIndex);
+        Assert.True(shell.Children.IndexOf(pages) < shell.Children.IndexOf(sheet));
+        window.Close();
+        await vm.FlushAsync();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARowLeavingAsTheConfirmDialogOpensIsGhostedInsideTheBlur(bool reduced)
+    {
+        var (window, vm) = await ShowSeededAsync(reduced);
+        Find<ListBox>(window, "TagChips").SelectedIndex = 1;
+        vm.RequestClearCommand.Execute(null);
+        TestFrames.Tick(3);
+
+        var backdrop = Find<Modal>(window, "ConfirmModal").Backdrop!;
+        var ghosts = PagesOverlay(window).GetVisualDescendants().OfType<Image>().ToList();
+        Assert.NotEmpty(ghosts);
+        Assert.All(ghosts, ghost => Assert.True(backdrop.IsVisualAncestorOf(ghost)));
+        Assert.IsType<BlurEffect>(backdrop.Effect);
+        window.Close();
+        await vm.FlushAsync();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AStepInTheSettingsSheetMorphsInTheSheetsOwnLayer(bool reduced)
+    {
+        var (window, vm) = await ShowAsync(reduced, new Size(360, 780));
+        vm.OpenSettingsCommand.Execute(null);
+        TestFrames.Tick(60);
+        var number = Find<Stepper>(window, "WorkStepper").GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "Number");
+
+        vm.WorkMinutes++;
+        TestFrames.Tick(5);
+
+        Assert.Equal(!reduced, Morph(number) is { } morph && Find<Sheet>(window, "SettingsSheet").IsVisualAncestorOf(morph));
+        Assert.Empty(AdornerLayer.GetAdornerLayer(window)!.Children);
         window.Close();
         await vm.FlushAsync();
     }

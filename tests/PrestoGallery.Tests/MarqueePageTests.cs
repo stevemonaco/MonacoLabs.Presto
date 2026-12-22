@@ -80,21 +80,35 @@ public sealed class MarqueePageTests
     }
 
     [AvaloniaFact]
-    public void UnderReducedMotionNothingMoves()
+    public void TheTitleSwapsToAScrollerWithTheSameTextUnderReducedMotion()
     {
-        using var _ = ReducedMotion.On();
         var page = new MarqueePage();
         var window = SceneHarness.Show(page, 1100, 700);
-        SceneHarness.Click(window, page.GetControl<ToggleButton>("LongTitle"));
+        var title = page.GetControl<Marquee>("NowPlaying");
+        var still = page.GetControl<ScrollViewer>("StillTitle");
+        AssertShown(reduced: false);
 
-        TestFrames.Tick(60);
-
-        Assert.All(["Logos", "Ticker", "NowPlaying"], name =>
+        using (ReducedMotion.On())
         {
-            Assert.Equal(0, Offset(page, name));
-            Assert.Single(Strip(page, name).Children);
-        });
+            TestFrames.Tick();
+            AssertShown(reduced: true);
+            Assert.True(still.Extent.Width <= still.Viewport.Width);
+
+            SceneHarness.Click(window, page.GetControl<ToggleButton>("LongTitle"));
+            TestFrames.Tick();
+            AssertShown(reduced: true);
+            Assert.True(still.Extent.Width > still.Viewport.Width);
+        }
+
+        AssertShown(reduced: false);
         SceneHarness.Close(window);
+
+        void AssertShown(bool reduced)
+        {
+            Assert.Equal(!reduced, title.IsVisible);
+            Assert.Equal(reduced, still.IsVisible);
+            Assert.Equal(title.Content, ((TextBlock)still.Content!).Text);
+        }
     }
 
     private static Panel Strip(MarqueePage page, string name) =>

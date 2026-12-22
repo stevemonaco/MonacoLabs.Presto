@@ -52,6 +52,31 @@ public sealed class ThreadMoveTests : CompositorTestBase
     public void AStaggeredArrivalMovesUnseenBeforeItsCommitInItsDelayMidwayAndDone(int moveAt) =>
         AssertMovesUnseen(Slide() with { Delay = Presto.Stagger(64) }, moveAt);
 
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(16)]
+    [InlineData(36)]
+    public void AnAnimationThatWaitsForItsDelayMovesUnseen(int moveAt) =>
+        AssertMovesUnseen(Slide() with { Delay = Presto.Stagger(64), ImmediateRender = false }, moveAt);
+
+    [AvaloniaFact]
+    public void AMovedLoopThatStillWaitsReturnsToTheCompositorWaiting()
+    {
+        var bar = ShowBar();
+        var loop = Start(bar, new() { ["X"] = TweenValue.FromTo(20, 30), Duration = 160, Delay = 320, Loop = true, Ease = "linear", ImmediateRender = false });
+        Play(80);
+        loop.MoveToUIThread();
+        Play(80);
+        loop.MoveToCompositor();
+        Play(80);
+        Assert.Equal(30, Box(bar).Left);
+
+        Play(160);
+
+        Assert.InRange(Box(bar).Left, 50, 60);
+    }
+
     [AvaloniaFact]
     public void AnUnseededGatherGoesOnFromTheValuesItDrew()
     {

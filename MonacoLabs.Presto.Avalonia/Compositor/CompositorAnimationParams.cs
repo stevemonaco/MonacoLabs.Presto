@@ -40,6 +40,10 @@ public sealed record CompositorAnimationParams
     /// <inheritdoc cref="AnimationParams.Ease"/>
     public EaseValue? Ease { get; init; }
 
+    /// <inheritdoc cref="AnimationParams.ImmediateRender"/>
+    /// <remarks>False throws <see cref="NotSupportedException"/> with a delay on a brush property or a <see cref="Text.GlyphPiece"/>, and with a property that has a delay of its own.</remarks>
+    public bool? ImmediateRender { get; init; }
+
     /// <inheritdoc cref="TimerParams.Loop"/>
     public LoopCount? Loop { get; init; }
 

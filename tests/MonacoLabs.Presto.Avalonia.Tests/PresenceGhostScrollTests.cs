@@ -27,22 +27,24 @@ public sealed class PresenceGhostScrollTests : BridgeTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ScrollingMidExitMovesTheGhostWithItsAnchorAndReclipsIt(bool pieces)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void ScrollingMidExitMovesTheGhostWithItsAnchorAndReclipsIt(bool pieces, bool nested)
     {
         Control element = pieces ? TextRevealTests.Block(TextPieces.Words) : Box();
         Presence.SetExit(element, Long);
         var anchor = new Panel { Children = { element } };
         var card = new Border { Width = 240, Height = 120, ClipToBounds = true, Child = anchor };
         var scroll = new ScrollViewer { Content = new StackPanel { Children = { new Border { Height = 40 }, card, new Border { Height = 400 } } } };
-        var window = new Window { Content = scroll, Width = 260, Height = 200 };
+        var window = new Window { Content = nested ? new VisualLayerManager { EnableOverlayLayer = true, Child = scroll, Margin = new Thickness(10) } : scroll, Width = 260, Height = 200 };
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
         anchor.Children.Remove(element);
         Dispatcher.UIThread.RunJobs();
-        var box = Assert.IsType<Canvas>(Assert.Single(Assert.Single(OverlayLayer.GetOverlayLayer(window)!.Children.OfType<Canvas>()).Children));
+        var box = Assert.IsType<Canvas>(Assert.Single(Assert.Single(OverlayLayer.GetOverlayLayer(anchor)!.Children.OfType<Canvas>()).Children));
         var ghosts = box.GetVisualDescendants().OfType<Image>().ToArray();
         Assert.Equal(pieces, ghosts.Length > 1);
         var before = ghosts.Select(ghost => ghost.TranslatePoint(default, window)!.Value).ToArray();

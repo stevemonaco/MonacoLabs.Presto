@@ -18,7 +18,7 @@ namespace PrestoGallery.Pages;
 /// <summary>
 /// An emitter playground over a <see cref="ParticleScene"/>: every control feeds one <see cref="EmitterParams"/>, printed
 /// beneath the stage, and the live count is read from the scene on the render thread a few times a second. Below it are
-/// sections for recipes on a pannable board, curves and color ramps, and blending.
+/// sections for recipes on a pannable board, curves and color ramps, blending, a comet on a path and inherited velocity.
 /// </summary>
 public partial class ParticlesPage : ShowcasePage
 {
@@ -79,6 +79,39 @@ public partial class ParticlesPage : ShowcasePage
     };
     #endregion
 
+    #region snippet ParticlesCometEmitters
+    private static readonly Point[] Track = [new(40, 220), new(170, 70), new(320, 200), new(470, 80), new(600, 190)];
+
+    private static readonly EmitterPath Ride = new(
+        MotionPath.Through([.. Track.Select(p => (p.X, p.Y))]), 2600, Eases.InOutSine, AlignAngle: true);
+
+    private static readonly EmitterParams CometHead = new()
+    {
+        Along = Ride, Attached = true, Burst = 1, Lifetime = (Ride.Duration, Ride.Duration), Speed = (0, 0),
+        Size = new(34, 34), Opacity = new(1, 1), Colors = [Hex("#DDF3FF")], Shape = ParticleShape.Glow(),
+    };
+
+    private static readonly EmitterParams CometTail = new()
+    {
+        Along = Ride, Rate = 260, Lifetime = (500, 1100), Speed = (0.02, 0.07), Angle = 180, Spread = 14,
+        Size = new(7, 0), Opacity = new(0.9, 0), Colors = [Hex("#82B4FF"), Hex("#2DD4BF"), Hex("#C3DBFF")],
+    };
+    #endregion
+
+    #region snippet ParticlesSparkler
+    private const double LapTime = 3600;
+    private const double Laps = 1e6;
+
+    private static readonly MotionPath Eight = MotionPath.Through(
+        [(320, 149), (470, 50), (590, 149), (470, 248), (320, 149), (170, 50), (50, 149), (170, 248)], closed: true);
+
+    private static readonly EmitterParams Sparkler = new()
+    {
+        Rate = 260, Lifetime = (500, 1100), Speed = (0.01, 0.07), Spread = 180, Gravity = 0.0002, Drag = 1.2,
+        Size = new(3, 1), Colors = [Hex("#FFB547"), Hex("#FFE8A3")], Shape = ParticleShape.Streak,
+    };
+    #endregion
+
     private readonly (ParticleShape Shape, string Code, double Size)[] _shapes;
 
     // Touched only on the render thread, from Invoke.
@@ -88,6 +121,9 @@ public partial class ParticlesPage : ShowcasePage
     private double _angle = -90;
     private bool _aiming;
     private bool _streaming;
+    private double _lap;
+    private ParticleEffect? _amber;
+    private IPointer? _held;
 
     public ParticlesPage()
     {
@@ -107,6 +143,12 @@ public partial class ParticlesPage : ShowcasePage
         BoardCode.Code = $"{Snippets.ParticlesBoard}\n\n{Snippets.ParticlesBoardSparkles}\n\n{Snippets.ParticlesBoardBurst}";
         FireCode.Code = $"{Snippets.ParticlesHex}\n\n{Snippets.ParticlesFlame}\n\n{Snippets.ParticlesSmoke}\n\n{Snippets.ParticlesFire}";
         BlendedCode.Code = $"{Snippets.ParticlesHex}\n\n{Snippets.ParticlesGlows}\n\n{Snippets.ParticlesBlend}\n\n{Snippets.ParticlesBlendLoop}";
+        CometCode.Code = $"{Snippets.ParticlesHex}\n\n{Snippets.ParticlesCometEmitters}\n\n{Snippets.ParticlesCometTrack}\n{Snippets.ParticlesComet}";
+        SparklerCode.Code = $"{Snippets.ParticlesHex}\n\n{Snippets.ParticlesSparkler}\n\n{Snippets.ParticlesFly}\n\n{Snippets.ParticlesLaps}\n\n{Snippets.ParticlesTakeover}";
+        InheritSlider.ValueChanged += (_, _) =>
+        {
+            if (_held is null) Scope.Execute(_ => FlyAmber());
+        };
         BlendBox.ItemsSource = Enum.GetValues<Blend>();
         BlendBox.SelectedItem = Blend.Add;
         BlendBox.SelectionChanged += (_, _) => Scope.Execute(_ => EmitBlended());
@@ -130,13 +172,22 @@ public partial class ParticlesPage : ShowcasePage
         #endregion
         FireStill.Children.Clear();
         BlendedStill.Children.Clear();
-        BlendBox.IsVisible = !Presto.Defaults.ReducedMotion;
+        CometStill.Children.Clear();
+        SparklerStill.Children.Clear();
+        #region snippet ParticlesCometTrack
+        CometTrack.Data = PrestoAvalonia.MotionPathGeometry(Track);
+        #endregion
+        BlendBox.IsVisible = InheritPanel.IsVisible = !Presto.Defaults.ReducedMotion;
         if (Presto.Defaults.ReducedMotion)
         {
             DrawStill(FireStill, Flame, FlameAt, 1600);
             DrawStill(FireStill, Smoke, SmokeAt, 600);
             DrawStill(BlendedStill, GlowFlame with { Shape = ParticleShape.Glow() }, FlameAt, 1600);
             DrawStill(BlendedStill, Sparks with { Shape = ParticleShape.Glow() }, SparksAt, 350);
+            DrawStill(CometStill, CometTail, default, 1500);
+            DrawStill(CometStill, CometHead, default, 1500);
+            DrawStill(SparklerStill, Amber(0.25) with { Shape = null }, default, 1500);
+            DrawStill(SparklerStill, Aqua with { Shape = null }, default, 1500);
             return;
         }
 
@@ -151,23 +202,85 @@ public partial class ParticlesPage : ShowcasePage
         Presto.CreateTimer(new() { Duration = 1400, Loop = true, OnLoop = _ => EmitSparks() });
         #endregion
 
-        #region snippet ParticlesBoardSparkles
-        Card.Animate(new() { ["X"] = TweenValue.FromTo(-90, 90), Duration = 4000, Ease = Eases.InOutSine, Loop = true, Alternate = true });
+        #region snippet ParticlesComet
+        Launch();
+        Presto.CreateTimer(new() { Duration = 3600, Loop = true, OnLoop = _ => Launch() });
 
-        // An emitter stays where it started, so the card gets a new one as it moves.
-        ParticleEffect? sparkles = null;
-        Presto.CreateTimer(new()
-        {
-            FrameRate = 5,
-            OnUpdate = _ =>
-            {
-                sparkles?.Stop();
-                var area = new Rect(Card.Bounds.Size).TransformToAABB(Card.TransformToVisual(BoardParticles)!.Value);
-                sparkles = Recipes.Sparkles(BoardParticles, area, rate: 40);
-            },
-        });
+        void Launch() => Comet.Emit([(CometTail, default), (CometHead, default)]);
         #endregion
+
+        #region snippet ParticlesFly
+        _lap = 0;
+        Sparklers.Emit(Aqua, default(Point));
+        FlyAmber();
+        #endregion
+
+        AfterFirstArrange(Card, () =>
+        {
+            #region snippet ParticlesBoardSparkles
+            var sparkles = Recipes.Sparkles(BoardParticles, CardArea(), rate: 40);
+            Card.Animate(new()
+            {
+                ["X"] = TweenValue.FromTo(-90, 90), Duration = 4000, Ease = Eases.InOutSine, Loop = true, Alternate = true,
+                OnUpdate = _ => sparkles.MoveTo(CardArea().Center),
+            });
+
+            Rect CardArea() => new Rect(Card.Bounds.Size).TransformToAABB(Card.TransformToVisual(BoardParticles)!.Value);
+            #endregion
+        });
     }
+
+    #region snippet ParticlesLaps
+    // An EmitterPath runs once, so each sparkler's ease wraps around the closed path lap after lap.
+    private EmitterParams Amber(double start) => Sparkler with
+    {
+        InheritVelocity = InheritSlider.Value,
+        Along = new(Eight, LapTime * Laps, new Ease(t => (start + t * Laps) % 1)),
+    };
+
+    // Its ease, called on the render thread, also reports where its lap is, for the amber one to stay a quarter lap ahead.
+    private EmitterParams Aqua => Sparkler with
+    {
+        Colors = [Hex("#2DD4BF"), Hex("#C3F5EC")],
+        Along = new(Eight, LapTime * Laps, new Ease(t =>
+        {
+            var lap = t * Laps % 1;
+            Volatile.Write(ref _lap, lap);
+            return lap;
+        })),
+    };
+
+    // Emitter parameters cannot change in flight, so a new share takes a new effect.
+    private void FlyAmber()
+    {
+        _amber?.Stop();
+        _amber = Sparklers.Emit(Amber(Volatile.Read(ref _lap) + 0.25), default(Point));
+    }
+    #endregion
+
+    #region snippet ParticlesTakeover
+    private void SparklerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (Presto.Defaults.ReducedMotion || _held is not null || !e.GetCurrentPoint(SparklerStage).Properties.IsLeftButtonPressed) return;
+        e.PreventGestureRecognition(); // the page must not scroll under the drag
+        e.Pointer.Capture(SparklerStage);
+        _held = e.Pointer;
+        _amber?.Stop();
+        Scope.Execute(_ => _amber = Sparklers.Emit(Sparkler with { InheritVelocity = InheritSlider.Value }, e.GetPosition(Sparklers)));
+    }
+
+    private void SparklerMoved(object? sender, PointerEventArgs e)
+    {
+        if (e.Pointer == _held) _amber?.MoveTo(e.GetPosition(Sparklers));
+    }
+
+    private void SparklerReleased(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (e.Pointer != _held) return;
+        _held = null;
+        Scope.Execute(_ => FlyAmber());
+    }
+    #endregion
 
     #region snippet ParticlesBlend
     private ParticleShape BlendedGlow => ParticleShape.Glow() with { Blend = (Blend)BlendBox.SelectedItem! };

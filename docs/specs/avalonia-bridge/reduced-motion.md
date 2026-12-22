@@ -9,12 +9,16 @@ sources:
   - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
   - MonacoLabs.Presto.Avalonia/Motion.cs
   - MonacoLabs.Presto.Avalonia/ReducedMotionFollowers.cs
+  - MonacoLabs.Presto.Avalonia/ReducedMotionExtension.cs
+  - MonacoLabs.Presto.Avalonia/Bindings/ReducedMotionSource.cs
   - MonacoLabs.Presto.Avalonia/Compositor/LayoutMotion.cs
   - MonacoLabs.Presto.Avalonia/Events/ScrollMotion.cs
-types: []
+types:
+  - ReducedMotionExtension
 tests:
   - SystemReducedMotionTests
   - MotionPreferenceTests
+  - ReducedMotionBindingTests
   - AnimateAttachedTests
   - MotionStateTests
   - BridgeAllocationTests
@@ -51,7 +55,7 @@ depends:
 
 ## Purpose
 
-The core owns the flags: `PrestoDefaults.ReducedMotion` picks each builder's `WhenReduced` form and `ReduceAll` collapses the rest (CORE-REDUCED). This spec adds what the bridge does with them: an opt-in that keeps `ReducedMotion` in step with the OS setting, a preference that switches between following it and fixing the flag, and the rules every bridge trigger, helper and control follows to honor the flag, including the APIs that take no builder. Also specifies `PrestoAvalonia.FollowSystemReducedMotion`, `WatchSystemReducedMotion`, `RefreshSystemReducedMotion`, `PrestoAvalonia.MotionPreference`, `PrestoAvalonia.SystemReducedMotionProbe` and the `Motion.Preference` attached property.
+The core owns the flags: `PrestoDefaults.ReducedMotion` picks each builder's `WhenReduced` form and `ReduceAll` collapses the rest (CORE-REDUCED). This spec adds what the bridge does with them: an opt-in that keeps `ReducedMotion` in step with the OS setting, a preference that switches between following it and fixing the flag, a binding that shows a view the flags, and the rules every bridge trigger, helper and control follows to honor the flag, including the APIs that take no builder. Also specifies `PrestoAvalonia.FollowSystemReducedMotion`, `WatchSystemReducedMotion`, `RefreshSystemReducedMotion`, `PrestoAvalonia.MotionPreference`, `PrestoAvalonia.SystemReducedMotionProbe`, `PrestoAvalonia.ReducedMotionBinding` and the `Motion.Preference` attached property.
 
 ## Requirements
 
@@ -106,6 +110,17 @@ The core owns the flags: `PrestoDefaults.ReducedMotion` picks each builder's `Wh
   - Tests: `MotionPreferenceTests.ABindingToSystemFromXamlStartsFollowing`
 - **BRIDGE-REDUCED-041** — While `Design.IsDesignMode` is true, `Motion.Preference` shall do nothing.
   - Tests: `MotionPreferenceTests.DesignModeIgnoresTheAttachedProperty`
+
+### Binding to the flags
+
+- **BRIDGE-REDUCED-047** — `{presto:ReducedMotion}` and `PrestoAvalonia.ReducedMotionBinding` shall give a one-way `bool` binding whose value is whether `ReducedMotion` or `ReduceAll` is set on `Presto.Engine`'s own defaults (never a scope's copy), negated with `Invert`, at once and after each `ReducedMotionChanged` of that engine.
+  - Tests: `ReducedMotionBindingTests.ItIsTrueWhileEitherFlagIsSet`, `ReducedMotionBindingTests.AScopesOwnDefaultsDoNotChangeIt`
+- **BRIDGE-REDUCED-048** — `{presto:ReducedMotion}` shall work on a control's attribute, in control and data templates, in a style `Setter` shared by several controls, and as a child of a `MultiBinding`.
+  - Tests: `ReducedMotionBindingTests.CompiledXamlFollowsTheFlagWhereverItIsSet`
+- **BRIDGE-REDUCED-049** — The binding shall not keep a bound element alive.
+  - Tests: `ReducedMotionBindingTests.ABoundViewIsCollectableAndTheNextChangeDropsTheSubscription`
+- **BRIDGE-REDUCED-050** — All such bindings shall share one `ReducedMotionChanged` subscription, taken with the first and dropped with the last; when the last was collected rather than disposed, the next change shall drop it.
+  - Tests: `ReducedMotionBindingTests.TheEngineSubscriptionLastsFromTheFirstBindingToTheLast`, `ReducedMotionBindingTests.ABoundViewIsCollectableAndTheNextChangeDropsTheSubscription`
 
 ### When the flag is read
 
@@ -166,14 +181,14 @@ The core owns the flags: `PrestoDefaults.ReducedMotion` picks each builder's `Wh
 
 - **BRIDGE-REDUCED-027** — Every recipe shall carry a reduced form as BRIDGE-RECIPES and BRIDGE-RECIPES-MEDIA state per family.
   - Tests: `RecipeTests.EachReducedFormOnlyFades`, `RecipeTests.EachReducedFormDropsTravelAndScaleAndOnlyLoadingLoops`
-- **BRIDGE-REDUCED-028** — A bridge control or gesture that moves on its own shall, while the flag is set, land its travel at once and keep only color, opacity or a fade, as its own spec states (e.g. `Tilt` stays flat, `Magnetic` stays at rest, the layers of a `Parallax` scene stand at their layout positions, a `Sheet` lands with its scrim fading, a `Pager` lands each page, a `Marquee` rests at its start).
-  - Tests: `TiltTests.ReducedMotionLeavesTheElementFlat`, `MagneticTests.ReducedMotionStaysAtRest`, `ParallaxTests.UnderReducedMotionEveryLayerStandsAtItsLayoutPositionAndAChangeShowsAtOnce`, `SheetTests.UnderReducedMotionItLandsAtOnceAndTheScrimFades`, `PagerTests.UnderReducedMotionPagingLandsAtOnceAndAutoplayStillPages`, `TransformableTests.UnderReducedMotionTheReleaseLandsOnItsClampedTargetAtOnce`, `MarqueeTests.UnderReducedMotionTheMarqueeRestsAtZeroWithNoCopies`
+- **BRIDGE-REDUCED-028** — A bridge control or gesture that moves on its own shall, while the flag is set, land its travel at once and keep only color, opacity or a fade, as its own spec states (e.g. `Tilt` stays flat, `Magnetic` stays at rest, the layers of a `Parallax` scene stand at their layout positions, a `Sheet` lands with its scrim fading, a `Pager` lands each page). A control whose motion is what makes its content readable is the exception and moves the same: `Marquee` (BRIDGE-MARQUEE).
+  - Tests: `TiltTests.ReducedMotionLeavesTheElementFlat`, `MagneticTests.ReducedMotionStaysAtRest`, `ParallaxTests.UnderReducedMotionEveryLayerStandsAtItsLayoutPositionAndAChangeShowsAtOnce`, `SheetTests.UnderReducedMotionItLandsAtOnceAndTheScrimFades`, `PagerTests.UnderReducedMotionPagingLandsAtOnceAndAutoplayStillPages`, `TransformableTests.UnderReducedMotionTheReleaseLandsOnItsClampedTargetAtOnce`
 - **BRIDGE-REDUCED-029** — Every sample page shall run under the reduced setting without error and revert when detached.
   - Tests: `GalleryPageTests.RunsForASecondAndRevertsWhenDetached`
 
 ## Invariants
 
-- The flag is per engine (`Engine.Defaults`); everything here reads `Engine.Current.Defaults` at its trigger, except a follower, which keeps the engine current at its creation.
+- The flag is per engine (`Engine.Defaults`); everything here reads `Engine.Current.Defaults` at its trigger, except a follower, which keeps the engine current at its creation, and `MotionPreference` and `ReducedMotionBinding`, which use `Presto.Engine`.
 - A reduced form is never itself collapsed by `ReduceAll`.
 
 ## Edge cases
@@ -186,6 +201,7 @@ The core owns the flags: `PrestoDefaults.ReducedMotion` picks each builder's `Wh
 
 - UI thread. The window-activation and browser hooks are installed once per process with the first follower or watcher, the app-activation hook once the lifetime is found (BRIDGE-INIT-027), and none is removed; disposing a handle only removes its reader from the list.
 - An engine gets one `ReducedMotionChanged` subscription when the first trigger or state registers on it, kept for the engine's life; followers replay on the signalling engine, made current for the call.
+- The reduced-motion bindings share one source with its own subscription on `Presto.Engine`, held only while something is bound (BRIDGE-REDUCED-050). The source holds its bindings weakly, and each bound element holds its own.
 
 ## Reduced motion
 
@@ -193,7 +209,7 @@ The core owns the flags: `PrestoDefaults.ReducedMotion` picks each builder's `Wh
 
 ## Allocation
 
-- Not on the tick path; each read of the flag is a field read. A signal with nothing live allocates nothing; a replay allocates its params and animation. The probe allocates nothing on Windows, iOS and macOS beyond the interop call.
+- Not on the tick path; each read of the flag is a field read. A signal with nothing live allocates nothing; a replay allocates its params and animation. Each `ReducedMotionBinding` call allocates a binding; a flip with bindings live allocates its event arguments and what Avalonia's bindings need. The probe allocates nothing on Windows, iOS and macOS beyond the interop call.
 
 ## Provenance
 
@@ -214,7 +230,12 @@ The core owns the flags: `PrestoDefaults.ReducedMotion` picks each builder's `Wh
 - **The bridge holds one subscription per engine and registers live triggers only.** A trigger or tracker enters the engine's list while it has a live animation on an attached element, and leaves it on detach, revert or `null`. Reason: the engine outlives every view, so a per-trigger delegate on it would root detached controls. Registering only live triggers keeps the reaction cost proportional to what is on screen. A `Motion` tracker also stays registered while it holds a state whose builder loops forever in either form. Reason: a looping state whose reduced form moves nothing (Tempo's ring breathe) leaves nothing live, so it would otherwise never loop again when the flag clears. Rejected: giving such a state a placeholder animation to stay live.
 - **Compositor scenes keep their snapshot.** Reason: a scene engine ticks off the UI thread (BRIDGE-SCENES), so propagating the main engine's signal into it would cross threads in a single-threaded core. A scene re-reads the flags when it attaches again.
 - **Caller-owned compositor loops do not re-resolve on their own.** An `AnimateOnCompositor` with an infinite `Loop` keeps its form, and its owner reacts to `ReducedMotionChanged`. A loop that should follow the flag on its own goes on `Animate.OnAttached` with `PrestoAvalonia.Thread`, whose trigger replays it (Tempo's backdrop drift). Reason: the same params on the UI thread do not re-resolve, and a restart under a caller's handle breaks its `Then` and seek state.
-- **Every feature states its reduced form.** Every trigger, recipe and control added from the reduced-motion fixes on states its reduced-motion form in its own spec, and its tests run under both settings. Reason: the post-Phase-54 review found four places where `ReducedMotion` was ignored and samples worked around it; stating the reduced form up front stops new holes.
+- **Every feature states its reduced form.** Every trigger, recipe and control added from the reduced-motion fixes on states its reduced-motion form in its own spec, and its tests run under both settings. Reason: the post-Phase-54 review found four places where `ReducedMotion` was ignored and samples worked around it; stating the reduced form up front stops new holes. `Marquee`'s form is "not affected" (BRIDGE-MARQUEE), because its motion is how its content is read, so removing the motion would remove the content; an app that wants a still form swaps one in with `{presto:ReducedMotion}`.
+- **The bindable signal is a markup extension that returns a binding.** Reason: it reads as what it means at the place it is used and needs no name in the visual tree, and an ordinary binding works in a shared style `Setter`, which `{presto:Follow}` cannot. Rejected: a pseudo-class on the `TopLevel`, which covers styles only and sits on a window Presto does not own; an inherited attached property, which every control would carry for an app-wide value; an `x:Static` observable, which exposes a type nobody else needs.
+- **The binding is true under `ReduceAll` as well.** Reason: an app that turns off all motion wants the still form too, and `ReducedMotionChanged` already reports both flags. Rejected: `ReducedMotion` alone.
+- **The binding follows `Presto.Engine`.** Reason: `Motion.Preference` governs that engine (see The preference governs `Presto.Engine`, not `Engine.Current`), and the two should agree wherever the XAML is loaded. Rejected: `Engine.Current`, which depends on what is current when a template is built.
+- **The bindings share one subscription, and views are held weakly.** Reason: the engine outlives every view, as in The bridge holds one subscription per engine and registers live triggers only. Avalonia's bindings already listen weakly to `INotifyPropertyChanged`, so one source object that subscribes on its first listener is enough. Rejected: `ReducedMotionFollowers`, which registers on `Engine.Current` and holds its followers strongly until they detach.
+- **Core enums keep needing their own XAML prefix.** A plain attribute value (`presto:Motion.Preference="System"`) needs none, but `x:Static` on `MotionPreference` needs `xmlns:core="using:MonacoLabs.Presto"`. Reason: Avalonia maps a prefix only to namespaces of the assembly that declares the mapping, and the core must not reference Avalonia. Rejected: moving the enum to the bridge, a breaking change to save one line of XAML.
 - **Reduced motion is an app-set flag with a per-builder alternative.** See CORE-REDUCED.
 - **Reduced motion is read at arm time.** See BRIDGE-DECLLAYOUT.
 - **The tracker re-reads a state when the reduced flag has flipped.** See BRIDGE-MOTION.
@@ -224,7 +245,7 @@ The core owns the flags: `PrestoDefaults.ReducedMotion` picks each builder's `Wh
 ## Non-goals
 
 - Following the OS by default, or resetting the flag when following stops (see Following the OS setting is opt-in, with Presto's own probes).
-- A change event on `PrestoDefaults` itself (see CORE-REDUCED); apps that must react at once subscribe to `Engine.ReducedMotionChanged`.
+- A change event on `PrestoDefaults` itself (see CORE-REDUCED); code that must react at once subscribes to `Engine.ReducedMotionChanged`, and a view binds with `{presto:ReducedMotion}`.
 - Re-forming caller-owned animations (see Caller-owned handles keep their form, on both threads).
 - Propagating the signal into compositor scenes (see Compositor scenes keep their snapshot).
 - Android and Linux probes: Avalonia exposes no setting and no platform TFM is targeted.

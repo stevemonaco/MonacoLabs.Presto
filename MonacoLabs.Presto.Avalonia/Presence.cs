@@ -30,7 +30,7 @@ namespace MonacoLabs.Presto;
 /// <remarks>
 /// <para>
 /// A removed control cannot be kept, since an items container may be recycled and a panel child re-added the moment it
-/// leaves, so an exit plays on a ghost: a snapshot of the element shown in the window's <see cref="OverlayLayer"/>, where
+/// leaves, so an exit plays on a ghost: a snapshot of the element shown in the nearest <see cref="OverlayLayer"/>, where
 /// the element was drawn and clipped as it was. The ghost is an <see cref="Image"/>, so an exit animates the transform
 /// shorthands and <c>Opacity</c>, and content that was animating inside the element holds still. The transform the
 /// shorthands hold moves onto the ghost; any other render transform, such as a style's pressed scale, is drawn into the
@@ -446,7 +446,8 @@ public static class Presence
             if (IsPrestoPage(ancestor)) return PresenceMoment.Initial;
             if (ancestor.IsLoaded) return PresenceMoment.Enter;
             // A panel realizing its first item has one child for a moment, so only a child count outside panels means a wrapper.
-            if (ancestor is Panel || ancestor.GetVisualChildren().Count() != 1) break;
+            // A layer manager's layers, made on first use, are visual children beside the one it wraps.
+            if (ancestor is Panel || (ancestor is not VisualLayerManager && ancestor.GetVisualChildren().Count() != 1)) break;
         }
         return PresenceMoment.Initial;
     }
@@ -478,7 +479,7 @@ public static class Presence
             if (visual.Opacity == 0 || (visual != control && !visual.IsVisible)) return (PresenceMoment.Unload, default);
             position += visual.Bounds.Position;
             if (visual.GetVisualParent() is not { } above) break;
-            if (above.GetVisualChildren().Count() != 1) return (PresenceMoment.Unload, default);
+            if (above is VisualLayerManager manager ? manager.Child != visual : above.GetVisualChildren().Count() != 1) return (PresenceMoment.Unload, default);
             visual = above;
         }
         // Content its popup waits for has left by now, and goes with the popup when that could not wait.
@@ -773,7 +774,8 @@ public static class Presence
 
         private void RecordSlot(object? sender, EventArgs e)
         {
-            if (TopLevel.GetTopLevel(_control) is { } top && _control.GetVisualParent() is { } parent) _slot = parent.TranslatePoint(_control.Bounds.Position, top);
+            // Kept in the layer's space, since a layer slid by a render transform brings no layout pass to record a slot again.
+            if (_control.GetVisualParent() is { } parent && parent.FindAncestorOfType<VisualLayerManager>() is { } layer) _slot = parent.TranslatePoint(_control.Bounds.Position, layer);
         }
 
         private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e)
@@ -1042,7 +1044,8 @@ public static class Presence
             if (leaving is not null) StandWhereDrawn();
             if (leaving is { } exit && ClassifyDeparture(_control, e.AttachmentPoint) is (PresenceMoment.Exit, var position))
             {
-                _ghost = PlayGhost(e.AttachmentPoint!, _slot ?? position, exit, batched: true);
+                if (_slot is { } slot && e.AttachmentPoint!.FindAncestorOfType<VisualLayerManager>() is { } layer) position = layer.TranslatePoint(slot, TopLevel.GetTopLevel(layer)!) ?? position;
+                _ghost = PlayGhost(e.AttachmentPoint!, position, exit, batched: true);
                 if (_ghost is { } ghost && _control.DataContext is { } item && OwnerOfItem(e.AttachmentPoint) is { } owner && Animate.GetItemGroup(owner) is not null)
                     ItemTransfers.Claim(owner, item, ghost);
             }
@@ -1555,7 +1558,7 @@ public static class Presence
     }
 
     /// <summary>
-    /// Snapshots <paramref name="element"/> into the overlay of <paramref name="anchor"/>'s window at <paramref name="position"/>
+    /// Snapshots <paramref name="element"/> into the overlay layer nearest <paramref name="anchor"/> at <paramref name="position"/> in its window
     /// and plays <paramref name="exit"/> on it at once, in no batch, on <paramref name="thread"/>; see <see cref="ExitGhost.Place"/>.
     /// </summary>
     /// <returns>The exit animation, whose completion or cancellation removes the ghost; null when there is nothing to draw or nowhere to draw it.</returns>
@@ -1571,6 +1574,7 @@ public static class Presence
     {
         private static readonly Dictionary<Visual, List<ExitGhost>> s_open = [];
 
+        private readonly TopLevel _top;
         private readonly OverlayLayer _overlay;
         private readonly Canvas _host;
         private readonly Image[] _ghosts;
@@ -1588,8 +1592,9 @@ public static class Presence
         private int _order;
         private bool _dismissed;
 
-        private ExitGhost(OverlayLayer overlay, Canvas host, Image[] ghosts, AnimationBuilder exit, AnimationParams parameters, bool split, bool onCompositor, Action? onDismissed)
+        private ExitGhost(TopLevel top, OverlayLayer overlay, Canvas host, Image[] ghosts, AnimationBuilder exit, AnimationParams parameters, bool split, bool onCompositor, Action? onDismissed)
         {
+            _top = top;
             _overlay = overlay;
             _host = host;
             _ghosts = ghosts;
@@ -1598,6 +1603,8 @@ public static class Presence
             _split = split;
             _onCompositor = onCompositor;
             _onDismissed = onDismissed;
+            overlay.DetachedFromVisualTree += HandleLayerDetached;
+            Animate.AddVisibilityHandler(overlay, HandleLayerVisibility);
         }
 
         /// <summary>
@@ -1607,7 +1614,7 @@ public static class Presence
         public bool Batches => !_split && (_parameters.IsReducedMotion || !Engine.Current.Defaults.ReduceAll);
 
         /// <summary>
-        /// Snapshots <paramref name="element"/> into the overlay of <paramref name="anchor"/>'s window at <paramref name="position"/>,
+        /// Snapshots <paramref name="element"/> into the overlay layer nearest <paramref name="anchor"/> at <paramref name="position"/> in its window,
         /// clipped to the boxes of <paramref name="anchor"/> and its ancestors that clip, where it stands until started.
         /// A <see cref="TextBlock"/> or <see cref="Controls.AnimatedText"/> with <see cref="TextReveal.PiecesProperty"/> leaves as one ghost per piece, the exit's
         /// targets in reading order, unless <paramref name="exit"/> is a reduced form or there are more than <see cref="PieceGhosts.Max"/>.
@@ -1618,7 +1625,9 @@ public static class Presence
         {
             var size = element.Bounds.Size;
             if (size.Width <= 0 || size.Height <= 0 || TopLevel.GetTopLevel(anchor) is not { } top || OverlayLayer.GetOverlayLayer(anchor) is not { } overlay) return null;
-            if (overlay.TranslatePoint(default, top) is not { } overlayOrigin) return null;
+            // The layer fills its manager from the corner, and unlike it the manager is laid out by now.
+            var layer = overlay.FindAncestorOfType<VisualLayerManager>()!;
+            if (top.TranslatePoint(position, layer) is not { } drawnAt) return null;
 
             var parameters = exit.Resolve() with { HostLifetime = null };
             var context = element.DataContext;
@@ -1651,29 +1660,29 @@ public static class Presence
 
                 // An item container leaves with its item, or is recycled for another, so only what is outside it clips the ghost.
                 var clipping = ItemContainerOf(anchor)?.GetVisualParent() ?? anchor;
-                var from = clipping.TranslatePoint(default, top) ?? default;
-                var clips = Clips(clipping);
-                var box = new Canvas { ClipToBounds = true, Children = { ghost } };
+                var from = clipping.TranslatePoint(default, layer) ?? default;
+                var clips = Clips(clipping, layer, top);
+                var box = new Canvas { ClipToBounds = clips.Length > 0, Children = { ghost } };
                 // A zero-size canvas draws its children unclipped, so this host lays out the same whether or not the overlay positions it.
                 var host = new Canvas { IsHitTestVisible = false, Children = { box } };
                 Place(from);
                 // A scroll moves the anchor and its clip by a layout pass, so the ghost follows; the handler leaves with the host.
                 host.LayoutUpdated += (_, _) =>
                 {
-                    if (clipping.TranslatePoint(default, top) is { } at) Place(at);
+                    if (clipping.TranslatePoint(default, layer) is { } at) Place(at);
                 };
                 overlay.Children.Add(host);
-                return new ExitGhost(overlay, host, ghosts, exit, parameters, split, onCompositor, dismissed);
+                return new ExitGhost(top, overlay, host, ghosts, exit, parameters, split, onCompositor, dismissed);
 
                 void Place(Point at)
                 {
-                    var clip = Clip(clips, top);
-                    Canvas.SetLeft(ghost, position.X + at.X - from.X - clip.X);
-                    Canvas.SetTop(ghost, position.Y + at.Y - from.Y - clip.Y);
+                    var clip = Clip(clips, layer);
+                    Canvas.SetLeft(ghost, drawnAt.X + at.X - from.X - clip.X);
+                    Canvas.SetTop(ghost, drawnAt.Y + at.Y - from.Y - clip.Y);
                     box.Width = clip.Width;
                     box.Height = clip.Height;
-                    Canvas.SetLeft(box, clip.X - overlayOrigin.X);
-                    Canvas.SetTop(box, clip.Y - overlayOrigin.Y);
+                    Canvas.SetLeft(box, clip.X);
+                    Canvas.SetTop(box, clip.Y);
                 }
             }
             catch
@@ -1791,12 +1800,30 @@ public static class Presence
             Dismiss();
         }
 
+        private void HandleLayerDetached(object? sender, VisualTreeAttachmentEventArgs e) => EndWithLayer();
+
+        private void HandleLayerVisibility(object? sender, EventArgs e)
+        {
+            if (!_overlay.IsEffectivelyVisible) EndWithLayer();
+        }
+
+        private void EndWithLayer()
+        {
+            // A closing window hides first, and its exits run to completion.
+            if (!_top.IsVisible) return;
+            if (_animation is null) Cancel();
+            _animation?.UIThread?.Complete();
+            _animation?.Compositor?.Complete();
+        }
+
         private void Dismiss()
         {
             _animation?.UIThread?._released = true;
             _animation?.Compositor?.Discard();
             if (_dismissed) return;
             _dismissed = true;
+            _overlay.DetachedFromVisualTree -= HandleLayerDetached;
+            Animate.RemoveVisibilityHandler(_overlay, HandleLayerVisibility);
             _overlay.Children.Remove(_host);
             DisposeBitmaps(_ghosts);
             _onDismissed?.Invoke();
@@ -1875,27 +1902,31 @@ public static class Presence
         }
     }
 
-    private static (Visual Visual, Size Size)[] Clips(Visual anchor)
+    private static (Visual Visual, Size Size)[] Clips(Visual anchor, VisualLayerManager layer, TopLevel top)
     {
         var clips = new List<(Visual, Size)>();
-        for (Visual? visual = anchor; visual is not null and not TopLevel; visual = visual.GetVisualParent())
+        for (Visual? visual = anchor; visual is not null and not TopLevel && visual != layer; visual = visual.GetVisualParent())
         {
             if (visual.ClipToBounds || ContentSizeTransition.Clips(visual)) clips.Add((visual, visual.Bounds.Size));
         }
+        // What is above a nested layer clips the layer itself, which a slide moves without a layout pass.
+        if (layer.FindAncestorOfType<VisualLayerManager>() is null) clips.Add((top, top.Bounds.Size));
         return clips.ToArray();
     }
 
     /// <summary>
-    /// The intersection of <paramref name="clips"/> where they stand now in <paramref name="top"/>'s coordinates. Each keeps the
-    /// size it had when the exit started, so a list shrinking as the element leaves does not cut off its ghost.
+    /// The intersection of <paramref name="clips"/> where they stand now in <paramref name="layer"/>'s coordinates, empty when there
+    /// are none. Each keeps the size it had when the exit started, so a list shrinking as the element leaves does not cut off its ghost.
     /// </summary>
-    private static Rect Clip((Visual Visual, Size Size)[] clips, TopLevel top)
+    private static Rect Clip((Visual Visual, Size Size)[] clips, VisualLayerManager layer)
     {
-        var clip = new Rect(top.Bounds.Size);
+        Rect? clip = null;
         foreach (var (visual, size) in clips)
         {
-            if (visual.TranslatePoint(default, top) is { } origin) clip = clip.Intersect(new Rect(origin, size));
+            if (visual.TranslatePoint(default, layer) is not { } origin) continue;
+            var box = new Rect(origin, size);
+            clip = clip?.Intersect(box) ?? box;
         }
-        return clip;
+        return clip ?? default;
     }
 }

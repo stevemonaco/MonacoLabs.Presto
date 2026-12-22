@@ -25,6 +25,9 @@ public sealed class AnimationBuilder : PropertyBuilder<AnimationBuilder>
     /// <inheritdoc cref="AnimationParams.Composition"/>
     public AnimationBuilder Composition(Composition composition) { _settings = _settings with { Composition = composition }; return this; }
 
+    /// <inheritdoc cref="AnimationParams.ImmediateRender"/>
+    public AnimationBuilder ImmediateRender(bool immediateRender) { _settings = _settings with { ImmediateRender = immediateRender }; return this; }
+
     /// <inheritdoc cref="AnimationParams.Modifier"/>
     public AnimationBuilder Modifier(Func<double, double> modifier) { _settings = _settings with { Modifier = modifier }; return this; }
 

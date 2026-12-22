@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto.Text;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -606,6 +607,50 @@ public sealed class GlyphRecipeTests : BridgeTestBase
             outer.Seek(2200);
             Assert.Equal(0.5, block.Opacity, 0.01);
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("MorphGlyphs")]
+    [InlineData("MorphText")]
+    [InlineData("Shatter")]
+    public void ATextMorphWhoseLayerLeavesTheTreeMidPlayCompletes(string recipe)
+    {
+        var block = new TextBlock { Text = "12", FontSize = 40 };
+        var (window, moved, _) = ShowNested(block);
+        var (overlay, adorners) = (OverlayLayer.GetOverlayLayer(block)!, AdornerLayer.GetAdornerLayer(block)!);
+        var morph = recipe switch
+        {
+            "MorphGlyphs" => Recipes.MorphGlyphs(block, "9"),
+            "MorphText" => Recipes.MorphText(block, "9"),
+            _ => Recipes.Shatter(block),
+        };
+        Frames.Advance(100, 10);
+        Assert.Single(overlay.Children.Concat(adorners.Children));
+
+        moved.Child = null;
+
+        Assert.True(morph.Completed);
+        Assert.Empty(overlay.Children.Concat(adorners.Children));
+        Assert.Empty(OverlayLayer.GetOverlayLayer(window)!.Children);
+        Assert.True(double.IsNaN(block.Width));
+        AssertPlain(block, recipe == "Shatter" ? "12" : "9");
+    }
+
+    [AvaloniaFact]
+    public void MorphGlyphsPiecesInANestedLayerStayOnTheBlockAsAnAncestorMoves()
+    {
+        var block = new TextBlock { Text = "12", FontSize = 40 };
+        var (window, moved, manager) = ShowNested(block);
+        Recipes.MorphGlyphs(block, "34").Pause();
+        var pieces = Pieces(block);
+        Vector[] Offsets() => [.. pieces.Select(p => p.TranslatePoint(default, window)!.Value - block.TranslatePoint(default, window)!.Value)];
+        var before = Offsets();
+        Assert.All(pieces, p => Assert.Contains(manager, p.GetVisualAncestors()));
+        AssertAt(Slot(block, 1).Position, (Point)before.MaxBy(o => o.X));
+
+        ((TranslateTransform)moved.RenderTransform!).Y = 87;
+
+        Assert.Equal(before, Offsets());
     }
 
     [AvaloniaFact]

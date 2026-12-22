@@ -22,6 +22,7 @@ public sealed class ParticleScene : CompositorScene
 
     private readonly List<(ParticleSystem System, Action? Finished)> _systems = [];
     private readonly List<(ParticleFormation Formation, Action? Finished)> _formations = [];
+    private readonly List<(ProjectileFlight Flight, Action Finished)> _flights = [];
     private readonly List<RoundedFill> _fills = [];
     private Timer? _timer;
     private bool _woke;
@@ -49,15 +50,16 @@ public sealed class ParticleScene : CompositorScene
 
     internal int SystemCount => _systems.Count;
 
+    private bool IsEmpty => _systems.Count == 0 && _formations.Count == 0 && _flights.Count == 0;
+
     /// <summary>Starts a system emitting from <paramref name="origin"/>; call on the render thread, from a scene callback or <see cref="CompositorCanvas.Invoke{TScene}"/>.</summary>
     public ParticleSystem Add(EmitterParams parameters, Point origin) => Add(parameters, origin, null);
 
     /// <summary>As <see cref="Add(EmitterParams, Point)"/>, on the render thread too; <paramref name="finished"/> runs on the UI thread once the system is dropped.</summary>
     public ParticleSystem Add(EmitterParams parameters, Point origin, Action? finished)
     {
-        var system = new ParticleSystem(parameters, origin.X, origin.Y) { SpawnBudget = MaxLive - Live };
-        system.Start();
-        _systems.Add((system, finished));
+        var system = new ParticleSystem(parameters, origin.X, origin.Y);
+        Start(system, 0, finished);
         Wake();
         return system;
     }
@@ -72,7 +74,7 @@ public sealed class ParticleScene : CompositorScene
 
     /// <inheritdoc/>
     protected override void OnAttached() =>
-        _timer = Presto.CreateTimer(new TimerParams { Autoplay = _systems.Count > 0 || _formations.Count > 0, OnUpdate = Step });
+        _timer = Presto.CreateTimer(new TimerParams { Autoplay = !IsEmpty, OnUpdate = Step });
 
     /// <inheritdoc/>
     protected override void OnRender(ImmediateDrawingContext context, Size size)
@@ -115,6 +117,23 @@ public sealed class ParticleScene : CompositorScene
         return formation;
     }
 
+    /// <summary>Launches a projectile, at once unless it has a delay; <paramref name="finished"/> runs on the UI thread once nothing of it is left.</summary>
+    internal void Launch(ProjectileFlight flight, Action finished)
+    {
+        flight.Step(this, 0);
+        _flights.Add((flight, finished));
+        Wake();
+    }
+
+    /// <summary>Starts <paramref name="system"/> as if <paramref name="late"/> ms ago.</summary>
+    internal void Start(ParticleSystem system, double late, Action? finished = null)
+    {
+        system.SpawnBudget = MaxLive - Live;
+        system.Start();
+        system.Step(late);
+        _systems.Add((system, finished));
+    }
+
     private void Wake()
     {
         if (_timer is not { Paused: true } timer) return;
@@ -148,8 +167,15 @@ public sealed class ParticleScene : CompositorScene
             _formations.RemoveAt(i--);
             if (finished is not null) PostToUI(finished);
         }
+        for (var i = 0; i < _flights.Count; i++)
+        {
+            var (flight, finished) = _flights[i];
+            if (flight.Paused || !flight.Step(this, dt)) continue;
+            _flights.RemoveAt(i--);
+            PostToUI(finished);
+        }
         Invalidate();
-        if (_systems.Count == 0 && _formations.Count == 0) timer.Pause();
+        if (IsEmpty) timer.Pause();
     }
 
     private void DrawBlended(ImmediateDrawingContext context, IRenderBackend backend, ParticleSystem system, ParticleShape shape)

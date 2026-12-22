@@ -51,6 +51,7 @@ public partial class TimelinePage : ShowcasePage
         #endregion
 
         Code.Code = Snippets.TimelinePageChain;
+        FlashCode.Code = Snippets.TimelinePageFlashes;
         UpdateReadouts();
     }
 
@@ -61,6 +62,24 @@ public partial class TimelinePage : ShowcasePage
     private void Restart(object? sender, RoutedEventArgs e) => Run(static t => t.Restart());
 
     private void Reverse(object? sender, RoutedEventArgs e) => Run(static t => t.Reverse());
+
+    private void PlayFlashes(object? sender, RoutedEventArgs e) => Scope.Execute(_ =>
+    {
+        #region snippet TimelinePageFlashes
+        static AvaloniaAnimationParams Flash(bool immediateRender) => new()
+        {
+            ["Opacity"] = TweenValue.FromTo(1, 0),
+            ["Scale"] = TweenValue.FromTo(.35, 1.4),
+            Delay = 1000,
+            Duration = 600,
+            Ease = Eases.OutQuad,
+            ImmediateRender = immediateRender,
+        };
+
+        ImmediateFlash.Animate(Flash(immediateRender: true));
+        DeferredFlash.Animate(Flash(immediateRender: false));
+        #endregion
+    });
 
     private void Run(Action<Timeline> control)
     {

@@ -55,26 +55,29 @@
             </Grid>
         </Border>
 
-        <!-- Compact hides the Tasks column, and the Tasks page borrows its TasksPane. -->
-        <DockPanel x:Name="Panels" Grid.Row="1" Margin="16">
-            <Border x:Name="TasksColumn" DockPanel.Dock="Left" Width="340" Margin="0,0,16,0" Classes="panel break-dim">
-                <v:TasksView x:Name="TasksPane" />
-            </Border>
-            <Border Classes="panel">
-                <!-- A fresh view per swap, so the Stats bars replay; a Carousel would only hide the other view. -->
-                <TransitioningContentControl x:Name="PageHost" Content="{Binding CurrentPage}" PageTransition="{x:Static m:TempoMotion.PageSwap}"
-                                             IsTransitionReversed="{Binding IsBack}">
-                    <TransitioningContentControl.DataTemplates>
-                        <DataTemplate DataType="vm:FocusViewModel">
-                            <v:FocusView />
-                        </DataTemplate>
-                        <DataTemplate DataType="vm:StatsViewModel">
-                            <v:StatsView />
-                        </DataTemplate>
-                    </TransitioningContentControl.DataTemplates>
-                </TransitioningContentControl>
-            </Border>
-        </DockPanel>
+        <!-- Layers of the pages' own, so a row's ghost or a digit's morph stays under the toasts, sheets and dialog.
+             Compact hides the Tasks column, and the Tasks page borrows its TasksPane. -->
+        <VisualLayerManager x:Name="Pages" Grid.Row="1" EnableOverlayLayer="True">
+            <DockPanel x:Name="Panels" Margin="16">
+                <Border x:Name="TasksColumn" DockPanel.Dock="Left" Width="340" Margin="0,0,16,0" Classes="panel break-dim">
+                    <v:TasksView x:Name="TasksPane" />
+                </Border>
+                <Border Classes="panel">
+                    <!-- A fresh view per swap, so the Stats bars replay; a Carousel would only hide the other view. -->
+                    <TransitioningContentControl x:Name="PageHost" Content="{Binding CurrentPage}" PageTransition="{x:Static m:TempoMotion.PageSwap}"
+                                                 IsTransitionReversed="{Binding IsBack}">
+                        <TransitioningContentControl.DataTemplates>
+                            <DataTemplate DataType="vm:FocusViewModel">
+                                <v:FocusView />
+                            </DataTemplate>
+                            <DataTemplate DataType="vm:StatsViewModel">
+                                <v:StatsView />
+                            </DataTemplate>
+                        </TransitioningContentControl.DataTemplates>
+                    </TransitioningContentControl>
+                </Border>
+            </DockPanel>
+        </VisualLayerManager>
 
         <!-- Settings is a button beside the pages, not a fourth item: it opens the sheet over the page, so the pill stays put. -->
         <Border x:Name="BottomBar" Grid.Row="2" Classes="bottom-bar">
@@ -145,7 +148,7 @@
 
         <!-- Over the title bar too, so nothing opens settings again behind the dialog. -->
         <presto:Modal x:Name="ConfirmModal" Grid.RowSpan="3" ZIndex="2" IsOpen="{Binding IsConfirmOpen}"
-                      Backdrop="{Binding #Panels}" CanDismiss="{Binding !IsConfirmPressed}" Refusal="{x:Static m:TempoMotion.DialogShake}">
+                      Backdrop="{Binding #Pages}" CanDismiss="{Binding !IsConfirmPressed}" Refusal="{x:Static m:TempoMotion.DialogShake}">
             <v:ConfirmDialog />
         </presto:Modal>
     </Grid>
