@@ -26,6 +26,7 @@ tests:
   - KeyframesTests
   - OriginTests
   - ReducedMotionTests
+  - ImmediateRenderTests
 upstream:
   - src/scope/scope.js
   - src/core/globals.js
@@ -58,8 +59,8 @@ depends:
   - Tests: `TimelinesTests.DefaultParametersAreInheritedByChildren`
 - **CORE-SCOPE-003** — A plain timer shall not take `Duration` from the defaults (it is infinite unless set), and shall fall back to a 0 delay when the default `Delay` is function-based.
   - Tests: `ScopeTests.APlainTimerTakesNoDurationAndNoFunctionBasedDelayFromTheDefaults`
-- **CORE-SCOPE-004** — An animation shall additionally take `Duration`, `Delay`, `Ease`, `PlaybackEase`, `Composition`, `Modifier` and `OnRender` from the same defaults when its params leave them null.
-  - Tests: `ScopeTests.AppliesScopedDefaultsToChildrenCreatedInside`
+- **CORE-SCOPE-004** — An animation shall additionally take `Duration`, `Delay`, `Ease`, `PlaybackEase`, `Composition`, `ImmediateRender`, `Modifier` and `OnRender` from the same defaults when its params leave them null.
+  - Tests: `ScopeTests.AppliesScopedDefaultsToChildrenCreatedInside`, `ImmediateRenderTests.AScopesDefaultsApplyToWhatItCreates`
 - **CORE-SCOPE-005** — Changing a `PrestoDefaults` member shall affect only timers constructed afterwards.
   - Tests: `ScopeTests.ChangingADefaultAffectsOnlyTimersCreatedAfterwards`
 - **CORE-SCOPE-006** — When the engine's time unit changes, the engine shall rescale a numeric default `Duration` to the new unit (see CORE-ENGINE).
@@ -114,6 +115,8 @@ depends:
   - Tests: `ScopeTests.RegisteringAtPowerOfTwoBoundaryDoesNotPruneOnEveryCall`, `ScopeTests.CompletedAnimationsStayRegistered`, `ScopeTests.ClearingAListReturnsItsPruneThresholdToTheFirst`
 - **CORE-SCOPE-024** — When a prune runs, the scope shall drop each canceled root animation, completed or not, with no bridge revert hook, whose every captured original value it can hand to a later registered animation of the same target and property, and hand them over.
   - Tests: `ScopeTests.ReplacedAnimationsDoNotAccumulateAndRevertStillRestoresTheOriginal`, `ScopeTests.ReAnimatingATargetThatFinishesEachTimeStaysBounded`
+- **CORE-SCOPE-056** — An original captured for a property `ImmediateRender` false kept from being written shall need no handover, and an animation still waiting shall restore an original handed to it.
+  - Tests: `ImmediateRenderTests.AScopeLeavesAPropertyAloneThatNoAnimationWrote`, `ImmediateRenderTests.AScopeRestoresTheOriginalAWaitingAnimationInheritedFromAPrunedOne`
 - **CORE-SCOPE-025** — Pruning shall keep a completed animation that holds an original no later animation can take, so its targets are still restored on revert.
   - Tests: `ScopeTests.CompletedAnimationsStayRegistered`
 - **CORE-SCOPE-048** — A registered entry shall be released when reverting it again would restore nothing: a timer reverted and not revived since, a canceled and paused timer with no tweens, no children, no revert hook and no scrub or settle running, an animatable after its `Revert`, a `MotionValue` after its `Dispose`, a nested scope reverted with nothing registered or added since, or a library revertible after its own `Revert` and until it is used again (a compositor animation driving its visual again, `Enable`, a re-split).
@@ -171,6 +174,8 @@ depends:
   - Tests: `ScopeTests.ANewPrestoDefaultsHoldsThePlainTimerChoices`
 - **CORE-SCOPE-042** — When `Autoplay` is not set, a new `PrestoDefaults` shall hold true.
   - Tests: `ScopeTests.ANewPrestoDefaultsHoldsThePlainTimerChoices`
+- **CORE-SCOPE-055** — When `ImmediateRender` is not set, a new `PrestoDefaults` shall hold true.
+  - Tests: `ScopeTests.ANewPrestoDefaultsHoldsThePlainTimerChoices`
 - **CORE-SCOPE-043** — When `Delay` and `LoopDelay` are not set, a new `PrestoDefaults` shall hold 0 for both.
   - Tests: `ScopeTests.ANewPrestoDefaultsHoldsThePlainTimerChoices`
 - **CORE-SCOPE-044** — When `PlaybackEase` is not set, a new `PrestoDefaults` shall hold null, so playback is not eased.
@@ -223,7 +228,7 @@ depends:
 
 - **The default ease is `out(2)`.** `PrestoDefaults.Ease` starts as `Eases.Out(2)`, not linear. Kept from upstream; no other reason recorded.
 - **Timeline defaults: explicit ones are snapshotted, engine ones are read live.** A timeline given `Defaults` merges them over a copy of its engine's defaults at construction; one without reads the engine's defaults instance as each child is added (CORE-SCOPE-009, 010). Reason: explicit defaults are a value passed in, and engine defaults are global settings every animation reads when it is built.
-- **A new `PrestoDefaults` holds the timer's plain choices.** Its timing values are the ones CORE-TIMER's "Unset timer parameters are the plain choices" gives, the modifier is the identity and no callback is set (CORE-SCOPE-038 to 047). Reason: an unchanged engine then adds nothing to a call, so only the parameters a call sets change it.
+- **A new `PrestoDefaults` holds the timer's plain choices.** Its timing values are the ones CORE-TIMER's "Unset timer parameters are the plain choices" gives, the modifier is the identity and no callback is set (CORE-SCOPE-038 to 047); `ImmediateRender` is true for the reason CORE-ANIMATION gives. Reason: an unchanged engine then adds nothing to a call, so only the parameters a call sets change it.
 
 - **Prune by released, not by finished.** An entry leaves the scope when reverting it would restore nothing, not when it completes. A canceled plain timer counts only once paused and with no bridge revert hook, scrub or settle left, since reverting it would end those. Reason: a completed animation still holds the original values `Revert` must write back (CORE-SCOPE-025), so pruning finished work would break the scope's one promise. Rejected: pruning completed animations outright; capping the list and reverting the oldest.
 - **`Revert` skips released entries even when no prune has dropped them yet.** Reason: otherwise a scope's result would depend on whether its count had reached a prune threshold. Reverting an already reverted animation only writes stale originals over values the app has set since. Rejected: keeping upstream's re-revert, which makes the pruned and unpruned paths differ.

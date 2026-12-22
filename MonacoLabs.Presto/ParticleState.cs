@@ -41,6 +41,6 @@ public struct ParticleState
     /// <summary>The current opacity, sampled from <see cref="EmitterParams.Opacity"/>.</summary>
     public double Opacity { get; internal set; }
 
-    /// <summary>The current color: <see cref="BaseColor"/> mixed toward <see cref="EmitterParams.EndColor"/> by <see cref="EmitterParams.ColorMix"/>.</summary>
+    /// <summary>The current color: <see cref="BaseColor"/> multiplied by <see cref="EmitterParams.ColorOverLife"/>, or mixed toward <see cref="EmitterParams.EndColor"/> by <see cref="EmitterParams.ColorMix"/>.</summary>
     public PrestoColor Color { get; internal set; }
 }

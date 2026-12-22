@@ -467,9 +467,9 @@ public sealed class TextSplitter : IRevertible, IReleasable
     /// <summary>Gives an outline piece the outline and slot of <paramref name="text"/> at <paramref name="variations"/>; false when the text has no outline.</summary>
     private bool Draw(Path piece, string text, FontVariationSettings? variations)
     {
-        using var outline = GlyphOutlines.Path(text, new Typeface(_host.FontFamily, _host.FontStyle, _host.FontWeight, _host.FontStretch, variations),
+        var outline = GlyphOutlines.Path(text, new Typeface(_host.FontFamily, _host.FontStyle, _host.FontWeight, _host.FontStretch, variations),
             _host.FontSize, _host.LetterSpacing, _host.FontFeatures);
-        if (outline.IsEmpty) return false;
+        if (outline.Length == 0) return false;
 
         var slot = Copy(text);
         slot.FontVariations = variations;

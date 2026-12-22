@@ -1,6 +1,9 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Rendering.Composition;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using MonacoLabs.Presto;
@@ -159,10 +162,35 @@ public abstract class TempoTestBase : IDisposable
         AssertAtRest(rows);
     }
 
+    /// <summary>The overlay layer around the shell's pages, where their rows leave their ghosts.</summary>
+    protected static OverlayLayer PagesOverlay(Window window) => OverlayLayer.GetOverlayLayer(Find<DockPanel>(window, "Panels"))!;
+
     protected static TextBlock ClockBlock(Window window) => Find<TextBlock>(window, "Remaining");
+
+    /// <summary>The canvas of digits morphing over <paramref name="block"/>, if any.</summary>
+    protected static Control? Morph(TextBlock block) =>
+        AdornerLayer.GetAdornerLayer(block)!.Children.SingleOrDefault(c => AdornerLayer.GetAdornedElement(c) == block);
 
     protected static string? ClockText(Window window) => ClockBlock(window).Text;
 
     protected static T Find<T>(Window window, string name) where T : Control =>
         window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+
+    /// <summary>The opacity the compositor draws, which a render-thread page transition moves without touching <c>Opacity</c>.</summary>
+    protected static double DrawnOpacity(Visual visual)
+    {
+        var server = Member(ElementComposition.GetElementVisual(visual)!, "Server");
+        return Convert.ToDouble(Member(server, "Opacity"));
+    }
+
+    // Walks declared members only: the composition types re-declare Server with narrower types.
+    private static object Member(object owner, string name)
+    {
+        for (var type = owner.GetType(); type != null; type = type.BaseType)
+        {
+            if (type.GetProperty(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly) is { } property)
+                return property.GetValue(owner)!;
+        }
+        throw new InvalidOperationException($"{owner.GetType()} has no {name}.");
+    }
 }

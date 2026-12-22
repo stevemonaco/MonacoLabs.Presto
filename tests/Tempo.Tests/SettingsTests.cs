@@ -248,7 +248,7 @@ public sealed class SettingsTests : TempoTestBase
 
         var modal = Find<Modal>(window, "ConfirmModal");
         Assert.True(modal.IsOpen);
-        var clip = modal.Content!.GetVisualParent()!.Clip;
+        var clip = modal.Content!.GetVisualParent()!.GetVisualParent()!.Clip;
         if (reduced)
             Assert.Null(clip);
         else

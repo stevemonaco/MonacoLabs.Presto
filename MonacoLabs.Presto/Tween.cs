@@ -50,6 +50,10 @@ public sealed class Tween
     internal bool _isOverridden;
     internal object? _inlineValue;
     internal bool _hasInlineValue;
+    // Under ImmediateRender false: no write until the playhead reaches the property, again after every Reset.
+    internal bool _awaitsStart;
+    // Set until the property is first reached, so there is nothing to revert.
+    internal bool _untouched;
     // Set only on a discrete tween, whose channel runs 0 to 1 and picks one of these whole.
     internal DiscreteRule? _discrete;
     internal object? _fromObject;
@@ -120,6 +124,9 @@ public sealed class Tween
 
     /// <summary>True once a newer tween on the same property starts before this one ends, cutting it short.</summary>
     public bool IsOverlapped => _isOverlapped;
+
+    /// <summary>Whether the tween belongs in its sibling lists; one of a root animation joins them only once its property starts.</summary>
+    internal bool IsComposed => _composition != Composition.Overlap && !(_awaitsStart && Parent.Parent == null);
 
     /// <summary>What kind of value is interpolated, which decides how it is recomposed.</summary>
     public ValueKind ValueKind => _valueType;

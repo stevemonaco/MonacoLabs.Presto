@@ -2,7 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace PrestoGallery.Showcase.Pages;
 
-/// <summary>One message: its text never changes, only the folder it is filed in and whether it is picked.</summary>
+/// <summary>One message: its text never changes, only the folder it is filed in and how it is picked.</summary>
 public sealed partial class MailMessageViewModel(int id, Datasets.Mail mail, DateTime now) : ObservableObject
 {
     public Datasets.Mail Mail => mail;
@@ -22,4 +22,8 @@ public sealed partial class MailMessageViewModel(int id, Datasets.Mail mail, Dat
 
     [ObservableProperty]
     public partial bool IsPicked { get; set; }
+
+    /// <summary>Whether this is the last message picked, which the picked ones leave outward from.</summary>
+    [ObservableProperty]
+    public partial bool IsLastPicked { get; set; }
 }

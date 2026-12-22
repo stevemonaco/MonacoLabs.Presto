@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
@@ -78,6 +79,32 @@ public sealed class CompositorRenderTests : CompositorTestBase
         Assert.NotEqual(first, Capture(canvas));
     }
 
+    [AvaloniaTheory]
+    [InlineData(Blend.Normal, 100, 100, 200)]
+    [InlineData(Blend.Add, 255, 200, 250)]
+    public void ALineInsideAPushedBlendBlendsWithTheControlUnderTheCanvasAndOneAfterItDoesNot(Blend blend, byte red, byte green, byte blue)
+    {
+        var canvas = new CompositorCanvas { Scene = new LineScene(blend) };
+        new Window { Content = canvas, Background = new SolidColorBrush(Color.FromRgb(200, 100, 50)), Width = 64, Height = 64 }.Show();
+        Tick();
+        Tick();
+
+        AssertNear(Color.FromRgb(red, green, blue), Row(canvas, 16)[32]);
+        AssertNear(LineScene.Color, Row(canvas, 48)[32]);
+    }
+
+    [AvaloniaFact]
+    public void WithoutBlendingAPushedBlendDrawsAsNormal()
+    {
+        var (_, canvas) = ShowScene(new LineScene(Blend.Add));
+        List<string> calls = [];
+
+        canvas.Invoke<LineScene>(s => s.Render(DistortTests.NoLease.Create(calls)));
+        Tick();
+
+        Assert.Equal(["DrawLine", "DrawLine"], calls.Where(call => call != "GetFeature" && !call.StartsWith("get_", StringComparison.Ordinal)));
+    }
+
     private static bool Contains(byte[] pixels, Color color)
     {
         for (var i = 0; i + 3 < pixels.Length; i += 4)
@@ -108,6 +135,19 @@ public sealed class CompositorRenderTests : CompositorTestBase
         private sealed class Mover
         {
             public double X { get; set; }
+        }
+    }
+
+    /// <summary>One line inside a pushed blend, and one after it.</summary>
+    private sealed class LineScene(Blend blend) : CompositorScene
+    {
+        public static readonly Color Color = Color.FromRgb(100, 100, 200);
+
+        protected override void OnRender(ImmediateDrawingContext context, Size size)
+        {
+            var pen = new ImmutablePen(Brush(Color), 10);
+            using (PushBlend(context, blend)) context.DrawLine(pen, new Point(0, 16), new Point(64, 16));
+            context.DrawLine(pen, new Point(0, 48), new Point(64, 48));
         }
     }
 

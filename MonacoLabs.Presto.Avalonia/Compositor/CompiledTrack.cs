@@ -45,6 +45,10 @@ internal readonly record struct CompiledTrack(
         return this with { Keys = keys, Values = values, Easings = easings, Duration = Duration * 2, IterationCount = IterationCount / 2, Direction = PlaybackDirection.Normal };
     }
 
+    /// <summary>The same run drawing <paramref name="value"/> through its delay, which draws the first key frame; past it the second one at 0 starts the run.</summary>
+    public CompiledTrack WaitingAt(double[] value) =>
+        this with { Keys = [0, .. Keys], Values = [value, .. Values], Easings = [Easings[0], .. Easings] };
+
     /// <summary>The same run in three key frames when its values lie on one line, with an easing that reads the sampled ones, because every start of an animation copies its key frames.</summary>
     public CompiledTrack Straightened()
     {

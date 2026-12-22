@@ -497,6 +497,7 @@ public static class Animate
     private sealed class ItemArms
     {
         private readonly ItemsControl _list;
+        private readonly HashSet<Control> _realized = [];
 
         public ItemArms(ItemsControl list)
         {
@@ -504,6 +505,7 @@ public static class Animate
             list.ContainerPrepared += HandlePrepared;
             list.ContainerClearing += HandleClearing;
             list.Items.CollectionChanged += HandleItemsChanged;
+            list.LayoutUpdated += HandleLayoutUpdated;
         }
 
         public void Arm()
@@ -516,6 +518,7 @@ public static class Animate
             _list.ContainerPrepared -= HandlePrepared;
             _list.ContainerClearing -= HandleClearing;
             _list.Items.CollectionChanged -= HandleItemsChanged;
+            _list.LayoutUpdated -= HandleLayoutUpdated;
             foreach (var container in _list.GetRealizedContainers()) Disarm(container);
         }
 
@@ -541,6 +544,32 @@ public static class Animate
         {
             ItemTransfers.Arrive(_list, e.Container, _list.Items[e.Index]);
             Arm(e.Container, attaching: true);
+            if (ItemChanges.For(_list).Pending) _realized.Add(e.Container);
+        }
+
+        /// <summary>Eases the rows a change to the items realized, but did not add or move, in with their neighbors.</summary>
+        private void HandleLayoutUpdated(object? sender, EventArgs e)
+        {
+            if (_realized.Count == 0) return;
+            if (ItemChanges.For(_list) is { Pending: true, Reset: false } changes)
+            {
+                foreach (var container in _realized)
+                {
+                    if (_list.ItemFromContainer(container) is not { } item || changes.Added.Contains(item) || changes.Moved.Contains(item)) continue;
+                    if (LayoutTransition.Live(container) is { List: not null } arriving && Neighbor(_list.IndexFromContainer(container)) is { } neighbor)
+                        arriving.Join(neighbor);
+                }
+            }
+            _realized.Clear();
+        }
+
+        /// <summary>The transition of the nearest container before <paramref name="index"/>, or else after it, that this pass did not realize.</summary>
+        private LayoutTransition? Neighbor(int index)
+        {
+            var nearest = _list.GetRealizedContainers()
+                .Where(container => !_realized.Contains(container) && LayoutTransition.Live(container) is { List: not null })
+                .MinBy(container => _list.IndexFromContainer(container) is var at && at < index ? index - at : _list.ItemCount + at);
+            return nearest is null ? null : LayoutTransition.Live(nearest);
         }
 
         private void HandleClearing(object? sender, ContainerClearingEventArgs e) => Disarm(e.Container);

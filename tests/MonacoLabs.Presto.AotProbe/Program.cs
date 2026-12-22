@@ -46,6 +46,7 @@ internal static partial class Program
         Case("selection-glide", SelectionGlide);
         Case("follow-channels", FollowChannels);
         Case("distort-redraw", DistortRedraw);
+        Case("neutral-blend", NeutralBlend);
         Case("glyph-shards", GlyphShardsOf);
         Case("glyph-morph", GlyphMorph);
         Case("reorder-move", ReorderMove);
@@ -58,6 +59,9 @@ internal static partial class Program
         Case("icon-morph", IconMorph);
         Case("parallax", ParallaxLayers);
         Case("animated-text", AnimatedTextMembers);
+        Case("reduced-motion-binding", ReducedMotionBinding);
+        Case("fold-from-origin", FoldFromOrigin);
+        Case("skeleton-span", SkeletonSpan);
         return s_failures;
     }
 

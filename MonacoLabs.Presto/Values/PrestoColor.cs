@@ -132,6 +132,13 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
         }
     }
 
+    /// <summary>Mixes channel by channel with straight alpha, unclamped, as a particle's color over life does.</summary>
+    internal static PrestoColor MixStraight(PrestoColor from, PrestoColor to, double t) => new(
+        from.R + (to.R - from.R) * t,
+        from.G + (to.G - from.G) * t,
+        from.B + (to.B - from.B) * t,
+        from.A + (to.A - from.A) * t);
+
     /// <summary>This color with the given OKLCH channels replaced (CSS relative color), gamut mapped and keeping its alpha; a gray's hue counts as 0.</summary>
     public PrestoColor WithOklch(double? l = null, double? c = null, double? h = null)
     {

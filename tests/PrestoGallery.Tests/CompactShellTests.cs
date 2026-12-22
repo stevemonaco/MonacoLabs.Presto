@@ -9,6 +9,7 @@ using Avalonia.Media.Immutable;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Controls;
 using PrestoGallery.Pages;
+using PrestoGallery.Showcase.Pages;
 using PrestoGallery.ViewModels;
 using PrestoGallery.Views;
 using static PrestoGallery.Tests.NavScene;
@@ -232,6 +233,38 @@ public sealed class CompactShellTests
         Assert.False(gallery.AtHome);
         Assert.Same(springs, gallery.CurrentPage);
         Assert.True(springs!.IsEffectivelyVisible);
+    });
+
+    [AvaloniaTheory]
+    [InlineData(400)]
+    [InlineData(1400)]
+    public void APagesExitGhostStandsInThePagesOwnLayer(double width) => With((window, gallery, _) =>
+    {
+        gallery.OpenFromNav(Page("Activity feed"));
+        Assert.True(width > 400 || Rested(window));
+        TestFrames.Tick(60);
+        var row = gallery.CurrentPage!.GetVisualDescendants().OfType<ListBoxItem>().First(row => row.DataContext is ActivityEvent);
+
+        SceneHarness.Click(window, row.GetVisualDescendants().OfType<Button>().Single());
+
+        Assert.Single(SceneHarness.Ghosts(gallery.CurrentPage!));
+        Assert.Empty(SceneHarness.Ghosts(window));
+    }, width: width);
+
+    [AvaloniaTheory]
+    [InlineData("SidebarSlot")]
+    [InlineData("Splitter")]
+    public void ADropDownOnAPageClosesOnAPressAnywhereInTheShell(string pressed) => With((window, gallery, _) =>
+    {
+        gallery.OpenFromNav(Page("Eases"));
+        TestFrames.Tick(60);
+        var combo = gallery.CurrentPage!.GetVisualDescendants().OfType<ComboBox>().First();
+        combo.IsDropDownOpen = true;
+        TestFrames.Tick();
+
+        SceneHarness.Click(window, Named<Control>(window, pressed));
+
+        Assert.False(combo.IsDropDownOpen);
     });
 
     private static bool Back(Window window)

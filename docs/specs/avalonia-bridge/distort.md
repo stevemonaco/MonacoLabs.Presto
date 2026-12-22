@@ -7,12 +7,15 @@ namespaces:
 sources:
   - MonacoLabs.Presto.Avalonia/Controls/Distort.cs
   - MonacoLabs.Presto.Avalonia/Controls/DistortDrawOperation.cs
+  - MonacoLabs.Presto.Avalonia/Rendering/Skia/SkiaFilterCompiler.cs
 types:
   - Distort
 tests:
   - DistortTests
+  - RenderBackendTests
 upstream: []
 depends:
+  - BRIDGE-BACKENDS
   - BRIDGE-IMAGE
   - CORE-REDUCED
 ---
@@ -47,7 +50,7 @@ depends:
   - Tests: `DistortTests.DetachingDropsTheSnapshot`
 - **BRIDGE-DISTORT-009** (inherited) — When `Child` changes, the control shall dispose the snapshot and draw the previous child live again.
   - Tests: `DistortTests.ANewChildDropsTheSnapshotAndShowsThePreviousChildAgain`
-- **BRIDGE-DISTORT-010** (inherited) — When the drawing context offers no Skia API lease, the control shall draw the snapshot unfiltered and not throw.
+- **BRIDGE-DISTORT-010** (inherited) — When the backend does not support filter layers (BRIDGE-BACKENDS), the control shall draw the snapshot unfiltered and not throw.
   - Tests: `DistortTests.WithoutASkiaLeaseTheSnapshotDrawsUnfiltered`
 - **BRIDGE-DISTORT-021** — When the control renders into an offscreen `RenderTargetBitmap` or snapshot, it shall dispose the draw operation immediately after the synchronous draw so the retained snapshot and native filters are released.
   - Tests: `DistortTests.RenderingDistortIntoAnOffscreenBitmapReleasesItsSnapshotRefCount`
@@ -55,7 +58,7 @@ depends:
 ### Effects
 
 - **BRIDGE-DISTORT-011** — The effects shall apply in the order Turbulence → Goo → Glitch, each stage skipped at its identity value.
-  - Tests: `DistortTests.TheEffectsApplyAsTurbulenceThenGooThenGlitch`, `DistortTests.EachEffectAtItsIdentityIsSkipped`
+  - Tests: `DistortTests.TheEffectsApplyAsTurbulenceThenGooThenGlitch`, `DistortTests.EachEffectAtItsIdentityIsSkipped`, `RenderBackendTests.ADistortIsATurbulenceGooAndGlitchChain`, `RenderBackendTests.ADistortLeavesOutTheStagesAtIdentity`
 - **BRIDGE-DISTORT-012** — `Turbulence` shall displace pixels by up to `Turbulence` DIPs through fractal noise of feature size `TurbulenceScale`, seeded with 0 and moved `TurbulencePhase × TurbulenceScale` DIPs along x, with the edges extended as BRIDGE-IMAGE's `Ripple` extends them.
   - Tests: `DistortTests.EachEffectDrawsASnapshotThatChangesPixelsInsteadOfTheChild`
 - **BRIDGE-DISTORT-013** — `Goo` shall blur by a radius of `Goo` DIPs, converted to a sigma as `BlurEffect` converts its radius, and then map alpha to `19·a − 9`, so shapes closer than about the radius fuse with hard edges.
@@ -98,7 +101,7 @@ depends:
 
 ## Threading and lifetime
 
-- UI thread only: properties, snapshots and `Render` run on the UI thread; the draw operation runs on the render thread and owns its native filters and paint, disposed with the operation.
+- UI thread only: properties, snapshots and `Render` run on the UI thread; the draw operation builds its filter chain on the UI thread, compiles it on the render thread the first time it draws, and owns the compiled chain, disposed with the operation.
 - While a snapshot is held, the control checks the child's subtree for redraws after each commit of its window's compositor, on the UI thread, and stops when the snapshot is released.
 - While attached, the control is registered for its engine's `ReducedMotionChanged` signal (BRIDGE-REDUCED).
 
@@ -119,7 +122,7 @@ depends:
 - **Raster distortion uses Skia built-in filters, as image effects do.** Reason: BRIDGE-IMAGE already decided against SkSL until built-ins prove insufficient; turbulence, displacement, blur and color matrix cover liquid, goo and glitch. `Distort` is a decorator rather than filters on arbitrary visuals because a draw operation cannot render child visuals, so it draws a snapshot while active.
 - **Identity draws the child live.** Reason: at rest the content stays crisp and costs nothing, as BRIDGE-IMAGE's identity draws plain.
 - **The child is hidden by scaling its composition visual to nothing.** Reason: the child keeps its layout and every property a user or Presto may animate (`Opacity`, `Clip`, `OpacityMask`, `RenderTransform`), and Avalonia re-syncs every other composition property from the control whenever it redraws, which would show the child again. Rejected: writing the child's `Opacity`, `OpacityMask` or `Clip` (conflicts with animations at the same priority), and moving it out of the visual tree (a detach completes its animations).
-- **A redraw is detected through the composition draw lists of the child's subtree.** Each render of a visual replaces its draw list, read through `[UnsafeAccessor]` as `GlyphContours` reads Avalonia.Skia's path (BRIDGE-GLYPHS), and compared after each commit while a snapshot is held (see the next decision). Reason: Avalonia raises no event when a visual is invalidated, and Presto changes transforms and brushes in place, which raises no property change. Rejected: property-change subscriptions (miss in-place changes) and a snapshot every frame.
+- **A redraw is detected through the composition draw lists of the child's subtree.** Each render of a visual replaces its draw list, read through `[UnsafeAccessor]` as the Skia backend reads Avalonia.Skia's path (BRIDGE-BACKENDS), and compared after each commit while a snapshot is held (see the next decision). Reason: Avalonia raises no event when a visual is invalidated, and Presto changes transforms and brushes in place, which raises no property change. Rejected: property-change subscriptions (miss in-place changes) and a snapshot every frame.
 - **The redraw check runs after each commit, not on a frame request.** The control subscribes, through `[UnsafeAccessor]`, to the compositor's internal `AfterCommit`, which runs on the UI thread after every batch and so after every redraw. Reason: a redraw always ends in a commit, while a frame request every frame kept a static `Distort` rendering at the display rate with nothing changing. Rejected: polling through `TopLevel.RequestAnimationFrame` (the earlier design), and stopping the poll after idle frames, which misses a later redraw.
 - **A distorted child is hit-tested over the control's bounds.** While an effect is active, the draw operation reports a hit anywhere in the control's bounds, and the child, scaled to nothing, is not hit. Reason: displaced, blurred and shifted pixels no longer sit where the child's layout is, so the bounds are the only stable hit area; the control is aimed at display text, which takes no input.
 - **The snapshot is drawn at the render scaling through `VisualSnapshot`.** Reason: a 96-DPI bitmap at device resolution draws one pixel per device pixel, so text stays sharp on scaled displays.

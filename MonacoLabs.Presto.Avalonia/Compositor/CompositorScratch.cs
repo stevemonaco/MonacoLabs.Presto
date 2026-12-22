@@ -42,8 +42,11 @@ internal sealed class CompositorScratch : IMemberTarget
 
     public double Opacity { get; set; }
 
-    internal (double X, double Y, double Rotate, double Scale, double ScaleX, double ScaleY, double Opacity) Key =>
-        (X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity);
+    internal (double X, double Y, double Rotate, double Scale, double ScaleX, double ScaleY, double Opacity) Key
+    {
+        get => (X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity);
+        set => (X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity) = value;
+    }
 
     IReadOnlyDictionary<string, IPropertyAccessor> IMemberTarget.Members => _members ?? s_members;
 
@@ -107,7 +110,7 @@ internal sealed class CompositorScratch : IMemberTarget
     {
         // Read before the revert, which winds the mirror back to its start.
         var stood = Key;
-        var stand = new AnimationParams { HostLifetime = ThreadChoice.Own };
+        var stand = new AnimationParams { HostLifetime = ThreadChoice.Own, ImmediateRender = true };
         // Snapshotted, since the codec reuses the mirror's brush.
         var brushes = Brushes.Select(slot => (slot.Property, Drawn: slot.Value, Stood: slot.Value?.ToImmutable())).ToArray();
         revert();

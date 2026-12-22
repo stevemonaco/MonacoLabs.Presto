@@ -7,6 +7,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Prebuilt;
 using MonacoLabs.Presto.Text;
 using MonacoLabs.Presto.Diagnostics;
@@ -68,6 +69,10 @@ public static partial class Recipes
     public static AnimationBuilder SlideIn(Edge edge, double? distance = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Entrances.SlideIn(edge, distance, duration, delay, ease, stagger);
 
+    /// <inheritdoc cref="Entrances.Fold"/>
+    public static AnimationBuilder Fold(Edge edge = Edge.Top, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
+        Entrances.Fold(edge, duration, delay, ease, stagger);
+
     /// <inheritdoc cref="Entrances.FlipIn"/>
     public static AnimationBuilder FlipIn(double angle = 90, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Entrances.FlipIn(angle, duration, delay, ease, stagger);
@@ -119,6 +124,10 @@ public static partial class Recipes
     /// <inheritdoc cref="Exits.SlideOut"/>
     public static AnimationBuilder SlideOut(Edge edge, double? distance = null, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Exits.SlideOut(edge, distance, duration, delay, ease, stagger);
+
+    /// <inheritdoc cref="Exits.FoldOut"/>
+    public static AnimationBuilder FoldOut(Edge edge = Edge.Top, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
+        Exits.FoldOut(edge, duration, delay, ease, stagger);
 
     /// <inheritdoc cref="Exits.FlipOut"/>
     public static AnimationBuilder FlipOut(double angle = -90, double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
@@ -241,6 +250,11 @@ public static partial class Recipes
     public static AnimationBuilder Shimmer(double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Loading.Shimmer(duration, delay, ease, stagger);
 
+    /// <inheritdoc cref="Loading.Sheen"/>
+    public static AnimationBuilder Sheen(Color? highlight = null, double? band = null, double angle = 20,
+                                         double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
+        Loading.Sheen(highlight, band, angle, duration, delay, ease, stagger);
+
     /// <inheritdoc cref="Loading.Spinner"/>
     public static AnimationBuilder Spinner(double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Loading.Spinner(duration, delay, ease, stagger);
@@ -343,17 +357,29 @@ public static partial class Recipes
     public static AnimationBuilder CharCascadeOut(double? duration = null, double? delay = null, EaseValue? ease = null, double? lineStep = null, double? pieceStep = null) =>
         TextReveals.CharCascadeOut(duration, delay, ease, lineStep, pieceStep);
 
-    /// <inheritdoc cref="Particles.Confetti"/>
-    public static ParticleEffect Confetti(Control anchor, int count = 120, IReadOnlyList<Color>? colors = null, Edge? from = null, AnimationBuilder? reduced = null) =>
-        Particles.Confetti(anchor, count, colors, from, reduced);
+    /// <inheritdoc cref="Particles.Confetti(Control, int, IReadOnlyList{Color}?, Edge?, AnimationBuilder?, CompositorCanvas?)"/>
+    public static ParticleEffect Confetti(Control anchor, int count = 120, IReadOnlyList<Color>? colors = null, Edge? from = null, AnimationBuilder? reduced = null, CompositorCanvas? into = null) =>
+        Particles.Confetti(anchor, count, colors, from, reduced, into);
 
-    /// <inheritdoc cref="Particles.Sparkles"/>
-    public static ParticleEffect Sparkles(Control anchor, double rate = 30, Color? color = null, AnimationBuilder? reduced = null) =>
-        Particles.Sparkles(anchor, rate, color, reduced);
+    /// <inheritdoc cref="Particles.Confetti(CompositorCanvas, Rect, int, IReadOnlyList{Color}?, Edge?)"/>
+    public static ParticleEffect Confetti(CompositorCanvas canvas, Rect area, int count = 120, IReadOnlyList<Color>? colors = null, Edge? from = null) =>
+        Particles.Confetti(canvas, area, count, colors, from);
 
-    /// <inheritdoc cref="Particles.Burst"/>
-    public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, AnimationBuilder? reduced = null, double? distance = null) =>
-        Particles.Burst(anchor, count, color, reduced, distance);
+    /// <inheritdoc cref="Particles.Sparkles(Control, double, Color?, AnimationBuilder?, CompositorCanvas?)"/>
+    public static ParticleEffect Sparkles(Control anchor, double rate = 30, Color? color = null, AnimationBuilder? reduced = null, CompositorCanvas? into = null) =>
+        Particles.Sparkles(anchor, rate, color, reduced, into);
+
+    /// <inheritdoc cref="Particles.Sparkles(CompositorCanvas, Rect, double, Color?)"/>
+    public static ParticleEffect Sparkles(CompositorCanvas canvas, Rect area, double rate = 30, Color? color = null) =>
+        Particles.Sparkles(canvas, area, rate, color);
+
+    /// <inheritdoc cref="Particles.Burst(Control, int, Color?, AnimationBuilder?, double?, CompositorCanvas?)"/>
+    public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, AnimationBuilder? reduced = null, double? distance = null, CompositorCanvas? into = null) =>
+        Particles.Burst(anchor, count, color, reduced, distance, into);
+
+    /// <inheritdoc cref="Particles.Burst(CompositorCanvas, Rect, int, Color?, double?)"/>
+    public static ParticleEffect Burst(CompositorCanvas canvas, Rect area, int count = 24, Color? color = null, double? distance = null) =>
+        Particles.Burst(canvas, area, count, color, distance);
 
     /// <summary>
     /// Types out <paramref name="textBlock"/>'s text: it is split into characters, each starting <paramref name="charDelay"/> ms

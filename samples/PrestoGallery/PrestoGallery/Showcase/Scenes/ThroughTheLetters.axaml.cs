@@ -1,5 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Data;
+using Avalonia.Data.Converters;
 using Avalonia.Layout;
 using Avalonia.Media;
 using MonacoLabs.Presto;
@@ -13,38 +16,19 @@ public partial class ThroughTheLetters : UserControl
 {
     private static readonly FontFamily Archivo = new("avares://PrestoGallery/Assets/Fonts/Archivo#Archivo");
 
-    private bool _inView = true;
-
     public ThroughTheLetters()
     {
         InitializeComponent();
         Lay();
-        Pause.IsCheckedChanged += (_, _) => Run();
-        EffectiveViewportChanged += (_, e) =>
-        {
-            var seen = e.EffectiveViewport.Intersect(new Rect(Bounds.Size));
-            _inView = seen is { Width: > 0, Height: > 0 };
-            Run();
-        };
     }
 
     /// <summary>The cut-out, centered in the 1040 by 520 sheet.</summary>
     public static Geometry Word { get; } = Centered(PrestoAvalonia.TextOutline("DAWN", new Typeface(Archivo, weight: FontWeight.Bold, stretch: FontStretch.ExtraCondensed), 455));
 
-    private IEnumerable<Marquee> Strips => Land.Children.Cast<Marquee>();
-
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         Look();
-        Presto.Engine.ReducedMotionChanged += FollowReducedMotion;
-        FollowReducedMotion(Presto.Engine);
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        Presto.Engine.ReducedMotionChanged -= FollowReducedMotion;
     }
 
     private static Geometry Centered(Geometry word) => At(word, 520 - word.Bounds.Center.X, 260 - word.Bounds.Center.Y);
@@ -63,25 +47,20 @@ public partial class ThroughTheLetters : UserControl
 
     private void Lay()
     {
+        // The land is a picture and not text, so it stands still under reduced motion.
+        var stands = new MultiBinding
+        {
+            Converter = BoolConverters.Or,
+            Mode = BindingMode.OneWay,
+            Bindings = { CompiledBinding.Create((ToggleButton pause) => pause.IsChecked, Pause), PrestoAvalonia.ReducedMotionBinding() },
+        };
         foreach (var land in TrainLand.Strips)
         {
             var strip = new Marquee { Speed = land.Speed, Gap = 0, PauseOnHover = false, Margin = WindowCamera.Overhang, Content = land, ContentTemplate = TrainLand.Drawing };
+            strip.Bind(Marquee.IsPausedProperty, stands);
             Parallax.SetDepth(strip, land.Depth);
             Land.Children.Add(strip);
         }
     }
-
-    // A Marquee goes on ticking in a scroller when nobody can see it.
-    private void Run()
-    {
-        foreach (var strip in Strips) strip.IsPaused = Pause.IsChecked == true || !_inView;
-    }
     #endregion
-
-    private void FollowReducedMotion(Engine engine)
-    {
-        Pause.IsVisible = !engine.Defaults.ReducedMotion;
-        // A Marquee at rest reads the flag again only when it is arranged.
-        foreach (var strip in Strips) strip.InvalidateArrange();
-    }
 }

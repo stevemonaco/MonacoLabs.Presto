@@ -1,8 +1,7 @@
-using System.Runtime.CompilerServices;
+using System.Numerics;
 using Avalonia;
 using Avalonia.Media;
-using Avalonia.Platform;
-using SkiaSharp;
+using MonacoLabs.Presto.Rendering;
 
 namespace MonacoLabs.Presto.Text;
 
@@ -27,35 +26,32 @@ internal sealed class GlyphContours
     /// <summary>The perimeter of the longest figure.</summary>
     public double LongestLength { get; }
 
-    /// <summary>Flattens every figure of <paramref name="path"/> into segments of at most <paramref name="segment"/>, closing open ones as a fill does.</summary>
-    public static GlyphContours From(SKPath path, double segment = MaxSegment)
+    /// <summary>Flattens every figure of <paramref name="outline"/> into segments of at most <paramref name="segment"/>, closing open ones as a fill does.</summary>
+    public static GlyphContours From(OutlineSegment[] outline, double segment = MaxSegment)
     {
         var contours = new List<Contour>();
         var points = new List<Point>();
-        var p = new SKPoint[4];
-        using var iterator = path.CreateRawIterator();
-        SKPathVerb verb;
-        while ((verb = iterator.Next(p)) != SKPathVerb.Done)
+        foreach (var (verb, p, weight) in outline)
         {
             switch (verb)
             {
-                case SKPathVerb.Move:
+                case OutlineVerb.Move:
                     Close();
                     points.Add(new Point(p[0].X, p[0].Y));
                     break;
-                case SKPathVerb.Line:
+                case OutlineVerb.Line:
                     AddLine(points, new Point(p[1].X, p[1].Y), segment);
                     break;
-                case SKPathVerb.Quad:
+                case OutlineVerb.Quad:
                     AddCurve(points, p, 2, 1, segment);
                     break;
-                case SKPathVerb.Conic:
-                    AddCurve(points, p, 2, iterator.ConicWeight(), segment);
+                case OutlineVerb.Conic:
+                    AddCurve(points, p, 2, weight, segment);
                     break;
-                case SKPathVerb.Cubic:
+                case OutlineVerb.Cubic:
                     AddCurve(points, p, 3, 1, segment);
                     break;
-                case SKPathVerb.Close:
+                case OutlineVerb.Close:
                     Close();
                     break;
             }
@@ -77,21 +73,12 @@ internal sealed class GlyphContours
         }
     }
 
-    /// <summary>Flattens every figure of <paramref name="geometry"/>, or returns null when Skia does not draw it.</summary>
-    public static GlyphContours? From(Geometry geometry, double segment = MaxSegment) => PathOf(geometry) is { } path ? From(path, segment) : null;
-
-    /// <summary>The path Avalonia.Skia fills <paramref name="geometry"/> with, or null when Skia does not draw it.</summary>
-    public static SKPath? PathOf(Geometry geometry) => PlatformImpl(geometry) is { } impl ? PathOf(impl) : null;
-
-    /// <summary>The path Avalonia.Skia fills <paramref name="impl"/> with, or null when Skia did not build it.</summary>
-    public static SKPath? PathOf(IGeometryImpl impl) => impl.GetType().Assembly == typeof(SkiaOptions).Assembly ? FillPath(impl) : null;
-
-    // A Geometry hides its figures; Avalonia.Skia keeps them on its internal implementation as an SKPath.
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_PlatformImpl")]
-    private static extern IGeometryImpl? PlatformImpl(Geometry geometry);
-
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_FillPath")]
-    private static extern SKPath? FillPath([UnsafeAccessorType("Avalonia.Skia.GeometryImpl, Avalonia.Skia")] object geometry);
+    /// <summary>Flattens every figure of <paramref name="geometry"/>, or returns null when its backend cannot read them.</summary>
+    public static GlyphContours? From(Geometry geometry, double segment = MaxSegment)
+    {
+        var backend = RenderBackends.For(geometry);
+        return backend.Supports(RenderFeature.Outlines) && backend.ReadOutline(geometry) is { } outline ? From(outline, segment) : null;
+    }
 
     // Containment decides the nesting and winding decides the kind, so a font of either winding convention classifies
     // alike, and a contour overlapping its container with the same winding stays the container's kind.
@@ -118,10 +105,10 @@ internal sealed class GlyphContours
     }
 
     // Steps by the control polygon's length, an upper bound of the arc's; AddLine caps any chord that still comes out long.
-    private static void AddCurve(List<Point> points, SKPoint[] p, int degree, float weight, double segment)
+    private static void AddCurve(List<Point> points, Vector2[] p, int degree, float weight, double segment)
     {
         var length = 0d;
-        for (var i = 0; i < degree; i++) length += SKPoint.Distance(p[i], p[i + 1]);
+        for (var i = 0; i < degree; i++) length += Vector2.Distance(p[i], p[i + 1]);
         var steps = Math.Max(1, (int)Math.Ceiling(length / segment));
         for (var k = 1; k <= steps; k++)
         {

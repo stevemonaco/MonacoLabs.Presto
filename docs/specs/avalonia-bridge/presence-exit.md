@@ -12,6 +12,7 @@ sources:
 types: []
 tests:
   - PresenceTests
+  - FoldRecipeTests
   - PresenceLifecycleTests
   - PresenceThreadTests
   - PresencePageTransitionTests
@@ -33,6 +34,7 @@ tests:
   - PresenceExitOnHideTests
   - PopoverContentExitTests
   - GlyphRevealThreadTests
+  - NestedLayerTests
 upstream: []
 depends:
   - BRIDGE-PRESENCE
@@ -52,7 +54,7 @@ depends:
 
 ## Purpose
 
-The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Presence.Exit`, and the ghost they play on. A removed control cannot be kept, since a list may recycle it and a panel re-add it at once, so an exit plays on a snapshot of the element in the window's `OverlayLayer`, on the thread `PrestoAvalonia.Thread` asks for, drawn and clipped where the element was. `PrestoAvalonia.AnimateExit` is the same ghost for code that removes a control itself. This spec owns no types; it specifies `Presence.ExitProperty`'s departure behavior and the `AnimateExit` members of `PrestoAvalonia` (owned by BRIDGE-HELPERS).
+The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Presence.Exit`, and the ghost they play on. A removed control cannot be kept, since a list may recycle it and a panel re-add it at once, so an exit plays on a snapshot of the element in the nearest `OverlayLayer`, on the thread `PrestoAvalonia.Thread` asks for, drawn and clipped where the element was. `PrestoAvalonia.AnimateExit` is the same ghost for code that removes a control itself. This spec owns no types; it specifies `Presence.ExitProperty`'s departure behavior and the `AnimateExit` members of `PrestoAvalonia` (owned by BRIDGE-HELPERS).
 
 ## Requirements
 
@@ -60,8 +62,8 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 
 - **BRIDGE-PRESENCE-EXIT-001** — When an element with `Exit` detaches and its attachment point has no top level or is itself detached (the window closed, a whole view removed above it), `Presence` shall play nothing.
   - Tests: `PresenceTests.ClosingTheWindowLeavesNoGhost`
-- **BRIDGE-PRESENCE-EXIT-002** — When any visual between the element and the root of the removed branch has other than one visual child, the departure shall play nothing, so an element removed with its view leaves no ghost.
-  - Tests: `PresenceTests.RemovingTheWholeViewAnElementLivesInLeavesNoGhost`
+- **BRIDGE-PRESENCE-EXIT-002** — When any visual between the element and the root of the removed branch has other than one visual child, the departure shall play nothing, so an element removed with its view leaves no ghost. A `VisualLayerManager` counts as having only its `Child`, whatever layers it holds.
+  - Tests: `PresenceTests.RemovingTheWholeViewAnElementLivesInLeavesNoGhost`, `NestedLayerTests.ContentUnderAManagerClassifiesTheSameWhateverLayersItHolds`, `PresenceLifecycleTests.ARowUnderAPanelInItsContainersTemplateExits`
 - **BRIDGE-PRESENCE-EXIT-003** — When the nearest control at or above the attachment point is not loaded (a view shown again re-creating its item containers), the departure shall play nothing.
   - Tests: `PresenceLifecycleTests.AListInAViewShownAgainLeavesNoGhostsOfTheContainersItReCreates`, `PresenceLifecycleTests.AViewPutStraightBackIsInitialAgainWithoutGhosts`
 - **BRIDGE-PRESENCE-EXIT-004** — When the attachment point is the content of a page host whose `PageTransition` is a `PrestoPageTransition`, the departure shall play nothing, so a page root leaves no ghost.
@@ -85,35 +87,39 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 
 ### The ghost
 
-- **BRIDGE-PRESENCE-EXIT-011** — The ghost shall be an `Image` of the element in a non-hit-testable host added to the `OverlayLayer` of the attachment point's top level, and the exit shall animate the ghost, never the element.
-  - Tests: `PresenceTests.TheExitPlaysOnTheGhost`, `PresenceTests.ABlurExitBlursTheGhostAndLeavesTheElementUntouched`
+- **BRIDGE-PRESENCE-EXIT-011** — The ghost shall be an `Image` of the element in a non-hit-testable host added to the `OverlayLayer` nearest the attachment point (that of the nearest `VisualLayerManager` with one, else the top level's), and the exit shall animate the ghost, never the element.
+  - Tests: `NestedLayerTests.AGhostAndAMorphStandInTheNestedLayersUnderASiblingDrawnAfter`, `PresenceTests.TheExitPlaysOnTheGhost`, `PresenceTests.ABlurExitBlursTheGhostAndLeavesTheElementUntouched`
 - **BRIDGE-PRESENCE-EXIT-012** — The ghost shall stand where the element was drawn in its former parent: a removed panel child's slot, a removed item's row, replaced content's box beside the new content.
   - Tests: `PresenceTests.ARemovedPanelChildLeavesAGhostInItsSlotUntilItsExitEnds`, `PresenceTests.AnItemRemovedFromItsCollectionLeavesAGhost`, `PresenceTests.ReplacedContentLeavesAGhostBesideTheNewContent`, `ActivityFeedPageTests.DismissingARowRemovesItsEventAndCollapsesAGhost`
-- **BRIDGE-PRESENCE-EXIT-013** — While the element's item container sits in a `VirtualizingPanel`, `Presence` shall record where the element is drawn after every layout pass and place its ghost there, since the panel moves the container before the content detaches.
-  - Tests: `PresenceLifecycleTests.ARowRemovedFromAScrolledVirtualizedListIsGhostedWhereItWasDrawn`
+- **BRIDGE-PRESENCE-EXIT-013** — While the element's item container sits in a `VirtualizingPanel`, `Presence` shall record where the element is drawn after every layout pass and place its ghost there, since the panel moves the container before the content detaches. A layer slid since that pass carries the recorded place with it.
+  - Tests: `NestedLayerTests.ARowOfAVirtualizedListInASlidingLayerIsGhostedWhereItIsDrawn`, `PresenceLifecycleTests.ARowRemovedFromAScrolledVirtualizedListIsGhostedWhereItWasDrawn`
 - **BRIDGE-PRESENCE-EXIT-014** — The snapshot shall draw the element with the styles, dynamic resources and inherited values it had where it was drawn, lending the removed branch's logical root to the nearest logically attached ancestor with its `DataContext` pinned for the render.
   - Tests: `PresenceTests.AGhostKeepsTheStylesAndResourcesTheRemovedItemHad`, `PresenceLifecycleTests.AGhostOfARecycledRowKeepsWhatItInheritedFromItsContainer`
 - **BRIDGE-PRESENCE-EXIT-015** — The transform the shorthands hold (BRIDGE-TRANSFORMS) shall move onto the ghost as a `MatrixTransform` about the element's `RenderTransformOrigin`, and any other render transform shall be drawn into a snapshot cropped to the element's untransformed box, so the ghost draws where the transform had moved the element.
   - Tests: `PresenceTests.AGhostIsDrawnWhereTheElementsRenderTransformHadMovedIt`, `SwipeTests.ADismissedRowOfAVirtualizedListLeavesOneGhostWhereTheSwipeLeftItWhileTheRowsBelowEaseUp`
 - **BRIDGE-PRESENCE-EXIT-016** — The snapshot shall be rendered at device resolution into a 96-DPI bitmap sized ÷ render scaling, so on a scaled display the ghost draws where and as large as the element did.
   - Tests: `SnapshotScalingTests.AnExitGhostDrawsWhereAndAsLargeAsTheElementDid`, `ContentSizePresenceTests.TheHostRemovedMidResizeGhostsAtItsDrawnSize`
-- **BRIDGE-PRESENCE-EXIT-017** — The ghost shall be clipped to the intersection of the top level's bounds and the boxes of the clipping ancestors (`ClipToBounds`, or a `ContentSize` host) from the attachment point up, starting above the item container when the attachment point is one.
+- **BRIDGE-PRESENCE-EXIT-017** — The ghost shall be clipped to the boxes of the clipping ancestors (`ClipToBounds`, or a `ContentSize` host) from the attachment point up to its layer's `VisualLayerManager`, starting above the item container when the attachment point is one, and in the window's own layer to the top level's bounds too. What is above a nested layer clips the layer itself.
   - Tests: `PresenceTests.AGhostLeavingAScrolledListIsClippedToTheViewport`, `ContentSizePresenceTests.ASwapMidResizeRetargetsFromTheCurrentSizeAndClipsItsGhostThere`, `ContentSizePresenceTests.ASwapGhostsTheOldContentEntersTheNewAndResizesBetween`
 - **BRIDGE-PRESENCE-EXIT-018** (inherited) — Each clipping box shall keep the size it had when the exit started, so a list or host shrinking as the element leaves does not cut off its ghost.
   - Tests: `PresenceTests.AClippingAncestorShrinkingAsTheElementLeavesKeepsItsExitStartSizeForTheGhost`
 - **BRIDGE-PRESENCE-EXIT-019** — When the attachment point and its clipping ancestors move during the exit (a scroll), `Presence` shall re-place the ghost and recompute its clip on each layout pass of the ghost's host, so the ghost follows its anchor and never draws outside the clip.
   - Tests: `PresenceGhostScrollTests.ScrollingMidExitMovesTheGhostWithItsAnchorAndReclipsIt`
+- **BRIDGE-PRESENCE-EXIT-057** — A ghost shall be placed, clipped and kept in step with its anchor in its layer's coordinates, so in a layer that is translated or scaled it stands on its element, and a render transform on or above the layer moves the ghost and its clip with it, with no layout pass.
+  - Tests: `NestedLayerTests.AGhostStandsOnItsElementWhereverItsLayerIs`, `PresenceGhostScrollTests.ScrollingMidExitMovesTheGhostWithItsAnchorAndReclipsIt`
 - **BRIDGE-PRESENCE-EXIT-020** — When the exit completes or is canceled, `Presence` shall remove the ghost's host from the overlay and dispose every ghost bitmap exactly once; an exit that completes inside its creation (as under `ReduceAll`) shall do so in the same call.
   - Tests: `PresenceTests.ARemovedPanelChildLeavesAGhostInItsSlotUntilItsExitEnds`, `PresenceTests.CancelingTheExitRemovesTheGhost`, `PresenceTests.ClosingTheWindowMidExitOrBeforeItStartsStillDismissesTheGhost`, `PresenceTextExitTests.TheHostIsDismissedWhenTheLastGhostEnds`, `PresenceTextExitTests.ReduceAllLeavesNoGhost`
 - **BRIDGE-PRESENCE-EXIT-047** — Dismissing an exit ghost shall be idempotent and shall dispose its snapshot `WriteableBitmap`s and release any `PresenceMode.Wait` barrier even when its host was already removed from the overlay or when creating or starting the exit animation throws (in which case the ghost's host is removed from the overlay before the exception propagates).
   - Tests: `PresenceTests.ExitGhostDisposesBitmapWhenOverlayIsClearedBeforeDismiss`, `PresenceTests.ExitGhostStartExceptionDisposesBitmapRemovesHostAndReleasesWait`
 - **BRIDGE-PRESENCE-EXIT-049** — A ghost shall be dismissed, its bitmaps disposed and its `Wait` released once, however its exit ends (completion, a cancel, a revert, another animation taking its last property), on either thread.
   - Tests: `PresenceTests.AGhostIsDismissedOnceHoweverItsExitEnds`, `CompositorRegistryTests.TheEndCallbackRunsOnceAfterOnCompleteHoweverTheAnimationEnds`
+- **BRIDGE-PRESENCE-EXIT-058** — When a ghost's layer leaves the visual tree or stops being effectively visible while its window stays shown, the ghost's exit shall complete, or not start when its batch is still waiting, and the ghost shall be dismissed (BRIDGE-PRESENCE-EXIT-047) in the same call, on either thread. Minimizing the window is not hiding.
+  - Tests: `NestedLayerTests.ALayerThatLeavesOrHidesEndsItsGhostsAtOnce`, `NestedLayerTests.MinimizingTheWindowKeepsAGhost`
 - **BRIDGE-PRESENCE-EXIT-021** — A ghost's exit shall run to completion even when its window closes (`WhenDetached.Continue` on the UI thread; a compositor animation has no lifetime to carry).
   - Tests: `WhenDetachedTests.AnExitGhostRunsToCompletionWhenItsWindowCloses`, `PresenceTests.ClosingTheWindowMidExitOrBeforeItStartsStillDismissesTheGhost`
 - **BRIDGE-PRESENCE-EXIT-037** — Once an exit's ghosts are dismissed, its ghost animation shall count as released to the scope it registered with (CORE-SCOPE).
   - Tests: `ScopePruningTests.TextSwapsWithPresenceInsideAScopeStayBounded`, `ScopePruningTests.SwappedOutBlocksAreCollectableWhileTheScopeLives`
-- **BRIDGE-PRESENCE-EXIT-022** (inherited) — When the element has a zero width or height, or its top level has no overlay layer, no ghost shall be created and nothing shall play.
+- **BRIDGE-PRESENCE-EXIT-022** (inherited) — When the element has a zero width or height, or there is no overlay layer above it or in its top level, no ghost shall be created and nothing shall play.
   - Tests: `PresenceTests.AZeroSizedElementLeavesNoGhost`
 - **BRIDGE-PRESENCE-EXIT-023** — The exit animation shall carry the diagnostics origin `"Presence"`.
   - Tests: `PresenceTests.TheExitCarriesThePresenceOrigin`
@@ -129,7 +135,7 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 
 ### Batches
 
-- **BRIDGE-PRESENCE-EXIT-038** — Departures that start a ghost under the same nearest ancestor `Panel` of their attachment point (else its top level) in one dispatcher turn shall form an exit batch.
+- **BRIDGE-PRESENCE-EXIT-038** — Departures that start a ghost under the same nearest `Panel` at or above their attachment point, outside an item container's template (else its top level), in one dispatcher turn shall form an exit batch.
   - Tests: `PresenceExitBatchTests.ClearingAListBottomUpStaggersTheGhostsTopRowFirst`, `PresenceExitBatchTests.TwoListsClearedInOneJobStaggerIndependently`
 - **BRIDGE-PRESENCE-EXIT-039** — An exit batch shall start its members' exits in one job posted at `DispatcherPriority.Send` by its first departure, so they start before the next layout pass and render.
   - Tests: `PresenceExitBatchTests.AGhostStandsInTheOverlayUntilTheJobStartsItsExitBeforeAnyLayoutPass`
@@ -137,8 +143,10 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
   - Tests: `PresenceExitBatchTests.ClearingAListBottomUpStaggersTheGhostsTopRowFirst`, `PresenceExitBatchTests.AStaggerFromLastDelaysTheTopGhostMost`, `PresenceExitBatchTests.AGridStaggerOverAClearedUniformGridDelaysByCellDistance`, `PresenceExitBatchTests.ASingleRemovalPlaysAtIndexZeroOfOne`
 - **BRIDGE-PRESENCE-EXIT-055** — When a member's stagger measures positions (an auto grid, `StaggerFrom.Target` or `StaggerFrom.Point`), it shall measure where the batch's ghosts stand, in the top level's coordinates (BRIDGE-HELPERS-017), again for each batch, the piece ghosts of a text (BRIDGE-PRESENCE-EXIT-045) included.
   - Tests: `PresenceExitBatchTests.AnAutoGridMeasuresWhereTheGhostsStandForEachBatch`, `PresenceExitBatchTests.GhostsScatterFromAnElementThatStays`, `PresenceTextExitTests.AStaggerThatMeasuresPositionsStartsThePiecesByWhereTheirGhostsStand`
-- **BRIDGE-PRESENCE-EXIT-056** — When the origin of a member's stagger is an element that leaves in the same batch, or is inside one, it shall be where that element's ghost stands.
-  - Tests: `PresenceExitBatchTests.GhostsScatterFromTheGhostOfAnElementThatLeavesWithThem`
+- **BRIDGE-PRESENCE-EXIT-059** — When an exit's value depends on the element's size (`FoldOut`, BRIDGE-RECIPES-130), it shall measure the ghost laid out, in a batch or alone.
+  - Tests: `FoldRecipeTests.AGhostFoldsAboutItsEdge`, `FoldRecipeTests.AGhostInNoBatchFoldsAboutItsEdge`
+- **BRIDGE-PRESENCE-EXIT-056** — When the origin of a member's stagger is an element that leaves in the same batch, is inside one, or is the item container around one, it shall be where that element's ghost stands.
+  - Tests: `PresenceExitBatchTests.GhostsScatterFromTheGhostOfAnElementThatLeavesWithThem`, `PresenceExitBatchTests.GhostsScatterFromTheGhostOfTheContentOfAContainer`
 - **BRIDGE-PRESENCE-EXIT-041** — Until its batch starts, a ghost shall stand in the overlay as its element was drawn.
   - Tests: `PresenceExitBatchTests.AGhostStandsInTheOverlayUntilTheJobStartsItsExitBeforeAnyLayoutPass`
 - **BRIDGE-PRESENCE-EXIT-042** — When an element attaches again before its batch starts, `Presence` shall dismiss its ghost with no exit, end the wait it started, and leave the other members' order unchanged.
@@ -192,7 +200,7 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 
 ## Invariants
 
-- A ghost exists only while its exit waits for its batch or runs; its host is in the overlay exactly from the departure to the exit's completion or cancellation, or to its dismissal by a re-attach before its batch starts or by a confirmed transfer.
+- A ghost exists only while its exit waits for its batch or runs; its host is in the overlay exactly from the departure to the exit's completion or cancellation, or to its dismissal by a re-attach before its batch starts, by a confirmed transfer or with its layer.
 - The leaving element is never animated by its exit and is left at its base values.
 
 ## Edge cases
@@ -204,7 +212,7 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 
 ## Threading and lifetime
 
-- UI thread only. The ghost host's `LayoutUpdated` handler lives as long as the host and leaves with it.
+- UI thread only. The ghost host's `LayoutUpdated` handler lives as long as the host and leaves with it, and so do the ghost's handlers on its layer's detach and visibility.
 - Open exit batches are a static, process-wide map keyed by visual, emptied by the job that starts them.
 - A UI-thread exit runs with `WhenDetached.Continue` and a compositor one through its mirror, both on the current engine; dismissal is idempotent and always disposes the snapshot bitmaps and releases any `PresenceMode.Wait` barrier, even if the overlay was already cleared or starting the exit threw.
 
@@ -222,7 +230,11 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 
 ## Decisions
 
-- **Exits play on a ghost.** On removal the element is snapshotted at the window's render scaling into a non-hit-testable `Image` in the window's `OverlayLayer` at its drawn slot, clipped to its former ancestors' clip boxes; the exit plays on the ghost, the real control is untouched, and the ghost leaves the overlay when its animation completes or is canceled or reverted, so a scope revert clears it. `Presence.Exit` (attached) and `PrestoAvalonia.AnimateExit` (imperative, `null` when not on screen) are the two surfaces. Reason: Avalonia cannot keep a removed control mounted as Framer's `AnimatePresence` does, since an item container can be recycled and a panel child re-added the moment it leaves, while at `DetachedFromVisualTree` the control still renders into a bitmap and `AttachmentPoint` is the still-attached parent; clipping keeps a row leaving a scrolled list inside the list, and render scaling keeps it crisp. Rejected: enter and leave inside layout transitions, which need a presenter hook, not a layout hook.
+- **Exits play on a ghost.** On removal the element is snapshotted at the window's render scaling into a non-hit-testable `Image` in the nearest `OverlayLayer` at its drawn slot, clipped to its former ancestors' clip boxes; the exit plays on the ghost, the real control is untouched, and the ghost leaves the overlay when its animation completes or is canceled or reverted, so a scope revert clears it. `Presence.Exit` (attached) and `PrestoAvalonia.AnimateExit` (imperative, `null` when not on screen) are the two surfaces. Reason: Avalonia cannot keep a removed control mounted as Framer's `AnimatePresence` does, since an item container can be recycled and a panel child re-added the moment it leaves, while at `DetachedFromVisualTree` the control still renders into a bitmap and `AttachmentPoint` is the still-attached parent; clipping keeps a row leaving a scrolled list inside the list, and render scaling keeps it crisp. Rejected: enter and leave inside layout transitions, which need a presenter hook, not a layout hook.
+- **Ghosts of a leaving sheet's content leave with it.** A ghost in a nested layer, such as a sheet's, is clipped by what the layer is in and hidden when it closes, and its exit then ends at once. Reason: a row should not outlive the surface it was on. A window that closes or hides is another case: its exits run to completion (BRIDGE-PRESENCE-EXIT-021). Rejected: handing the ghosts to the window's layer as the sheet closes.
+- **A nested layer's ghosts are not clipped by what is above the layer.** Reason: the layer is clipped there already, and a clip computed from it would go stale while the layer slides by a render transform, which brings no layout pass.
+- **Motion drawn outside its element uses the nearest layer.** See ARCHITECTURE §4.
+- **A manager counts as a single-child wrapper to `Presence`.** See BRIDGE-PRESENCE.
 - **A ghost only when the element leaves on its own.** An element is ghosted only when `AttachmentPoint` is still attached and every visual between it and the removed subtree's root has exactly one visual child. Reason: it separates an item removed from a list (its container wraps only it) from a page navigated away, which takes many elements with it and should leave no ghost of each; a closing window has a null `AttachmentPoint`.
 - **An exit needs a loaded parent.** A departure exits only out of a loaded parent, the mirror of the arrival rule. Reason: a view shown again re-creates its item containers before it has loaded, which ghosted every row.
 - **The snapshot borrows the removed branch's styles.** The branch's logical root is lent to the nearest logically attached ancestor with its `DataContext` pinned for the render, then released; the transform the shorthands hold is suspended by emptying the composer's group and moved onto the ghost as a `MatrixTransform`, while other render transforms stay baked in. The snapshot is a still frame. Reason: Avalonia strips a removed branch's styles and dynamic resources before any detach event fires, and a compositor snapshot is impossible once the composition visual is gone; emptying the group changes no property, so the composer does not re-assert; `RenderTargetBitmap` bakes in the render transform and crops to the untransformed box.
@@ -234,7 +246,7 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 - **Exit ghost animations stay registered and become released once dismissed.** A ghost's exit registers with the scope current at the departure, and counts as released (CORE-SCOPE) once its ghosts are dismissed. Reason: a scope's revert mid-exit still cancels the exit and dismisses the ghosts, and once dismissed nothing the exit changed is on screen, so a long-lived scope that swaps content does not grow by one exit per swap. Rejected: creating them outside the current scope, as `PieceGhosts` does for its split, which would let ghosts keep playing over the next page after a navigation.
 - **Exit batches close at the end of the dispatcher turn, not after the next layout pass.** Reason: a collection change detaches its containers synchronously, within the job that changed the collection (`Clear`, a run of `RemoveAt`, an `ItemsSource` swap), so a job posted at `DispatcherPriority.Send` from the first departure runs after every departure of the change, and before layout and render. One job drains every batch open in the turn. Rejected: closing on `ItemChanges.AfterLayout` as arrivals do, which runs after a render, so every ghost would draw a frame at rest and the stagger would start a frame late.
 - **Ghosts stand still until their batch starts.** A ghost added to the overlay at its detach shows the element as drawn until the batch's job starts its exit. Reason: no frame is drawn in between, and if one were, the ghost would look as the element did. Accepted: an exit with explicit `from` values would show its element's look for that frame.
-- **Exit batches are keyed by the nearest `Panel` at or above the attachment point, else its top level.** Reason: this mirrors the arrival key, so a list's rows form one batch and two lists cleared together form two, each with its own index. Rejected: one batch per turn, which would stagger the second list on from the first list's last row.
+- **Exit batches are keyed by the nearest `Panel` at or above the attachment point outside an item container's template, else its top level.** Reason: this mirrors the arrival key, so a list's rows form one batch and two lists cleared together form two, each with its own index. Rejected: one batch per turn, which would stagger the second list on from the first list's last row.
 - **Members are ordered by their ghosts' positions, not by departure order.** Top to bottom, then left to right, or right to left when the attachment point's `FlowDirection` is `RightToLeft`; ties keep departure order. Reason: removal order is whatever the view model did, while where a ghost stands is what the reader sees. Rejected: the items' former indices, which a `Reset` does not report and a non-list panel does not have.
 - **A ghost carries its element's `DataContext`.** Reason: function values on an exit receive the ghost (an `Image`), so without it a per-item exit could not read its item. The ghost has no bindings, so pinning the context has no other effect.
 - **One `Exit` per element, no batch-only exit.** A delete and a clear use the same builder, and a lone delete is index 0 of 1. Reason: a stagger already does nothing for one element, and function values see the total, so a builder can tell a clear from a delete if it must. Rejected: a `Presence.BatchExit`, which would double every exit rule (pieces, reduced forms, `Wait`).
@@ -243,7 +255,7 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 - **Split text starts its piece ghosts at the departure.** A leaving split `TextBlock` is its own batch of pieces in reading order, never merged with sibling rows. Reason: its targets and order are complete at the departure, as its arrival plays on its pieces, so deferring it would change nothing a reader sees.
 - **An element attaching again before its batch starts leaves the batch.** Its ghost is dismissed with no exit played, the `Wait` it started ends, and the other members keep their order. Reason: a remove-then-insert in one turn is not a departure, as BRIDGE-PRESENCE-EXIT-010 says for a ghost that has started.
 - **A confirmed transfer dismisses the leaver's ghost; the ghost is still made.** A row leaving a grouped list is ghosted at its detach as any removed row is, and the transfer's confirmation, in the arriving container's first layout pass, dismisses the ghost the way an element attaching again does (BRIDGE-PRESENCE-EXIT-010, -042). Reason: the removal detaches the row before the matching add is known, and confirmation needs the arriving container laid out, after the batch job has already started the exit; layout comes before render, so the ghost is never drawn, and a declined transfer keeps it, so a row never vanishes without motion. Rejected: deferring a grouped list's ghosts to its next layout pass, which would leave every ordinary removal in a grouped list a frame late.
-- **A batch's ghosts are laid out before its exits are created when a stagger depends on the group.** Only the ghosts' own hosts are measured and arranged. Reason: the job starts the exits before the layout pass that would place the ghosts, so every one would be measured in the overlay's corner. Rejected: `UpdateLayout` on the window, which would lay out the list that is still changing; starting the exits after the next layout pass, which BRIDGE-PRESENCE-EXIT-039 rules out.
+- **A batch's ghosts are laid out before its exits are created when a stagger depends on the group or a value on the ghost's size.** Only the ghosts' own hosts are measured and arranged. Reason: the job starts the exits before the layout pass that would place the ghosts, so every one would be measured in the overlay's corner. Rejected: `UpdateLayout` on the window, which would lay out the list that is still changing; starting the exits after the next layout pass, which BRIDGE-PRESENCE-EXIT-039 rules out.
 - **An origin that leaves is its ghost.** Reason: a clicked row that is removed with the others is the natural origin, and once detached it has no position of its own.
 - **Batched exits register with the scope of their departure.** The job makes the scope current at each departure current while it creates that exit. Reason: the job runs outside the code that removed the element, and BRIDGE-PRESENCE-EXIT-037 ties an exit to that scope.
 - **Ghost dismissal is idempotent and never gates bitmap disposal or `Wait` release on overlay removal.** `ExitGhost.Dismiss` tracks a `_dismissed` flag, removes the host from the overlay without returning early when it is already absent, clears each ghost's `Source` and disposes its bitmap, and invokes the wait-release callback; `ExitGhost.Place` disposes snapshot bitmaps on exception and `ExitGhost.Start` calls `Dismiss` on exception after restoring `CurrentScope`. Reason: gating cleanup on `_overlay.Children.Remove(_host)` leaked native `WriteableBitmap`s and wedged `PresenceMode.Wait` whenever the overlay was cleared first, and a bad exit property (such as a non-`Image` property) threw out of `Start` leaving an orphaned ghost, live bitmap, and permanent wait hold.
@@ -274,5 +286,5 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 
 ## Open items
 
-- BRIDGE-PRESENCE-EXIT-022: only the zero-size half is pinned; a top level without an overlay layer is not built headlessly.
+- BRIDGE-PRESENCE-EXIT-022: only the zero-size half is pinned; an element with no overlay layer above it or in its top level is not built headlessly.
 - An exit that does not autoplay is dismissed at once on the compositor, where on the UI thread its ghost stands until the exit is played: an unstarted compositor animation reads as finished (BRIDGE-THREAD, Open items).

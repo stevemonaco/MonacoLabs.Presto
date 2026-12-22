@@ -24,6 +24,9 @@ public sealed class CompositorCanvas : Control
     /// <summary>Creates an empty canvas; a <see cref="Scene"/> is handed to the render thread once the canvas enters the visual tree.</summary>
     public CompositorCanvas() => PrestoAvalonia.EnsureInitialized();
 
+    /// <summary>Raised as the canvas detaches or its scene is replaced; on an attached canvas, while messages still reach the old scene.</summary>
+    internal event Action? SceneReleasing;
+
     /// <summary>The scene this canvas draws; replacing it while attached reverts the old scene and attaches the new one.</summary>
     /// <remarks>Attaching a scene another attached canvas holds throws <see cref="InvalidOperationException"/>.</remarks>
     public CompositorScene? Scene
@@ -75,6 +78,7 @@ public sealed class CompositorCanvas : Control
     {
         base.OnDetachedFromVisualTree(e);
         HiddenSignal.Changed -= SendHidden;
+        SceneReleasing?.Invoke();
         _visual?.SendHandlerMessage(CompositorSceneHandler.DetachMessage);
         Release();
         ElementComposition.SetElementChildVisual(this, null);
@@ -102,7 +106,9 @@ public sealed class CompositorCanvas : Control
         base.OnPropertyChanged(change);
         if (_visual is not { } visual)
         {
-            if (change.Property == SceneProperty && change.OldValue is not null) _queued = null;
+            if (change.Property != SceneProperty || change.OldValue is null) return;
+            _queued = null;
+            SceneReleasing?.Invoke();
             return;
         }
         if (change.Property == BoundsProperty)
@@ -116,6 +122,7 @@ public sealed class CompositorCanvas : Control
             if (scene == _held) return;
             var old = _held;
             if (scene != null) Claim(scene);
+            SceneReleasing?.Invoke();
             visual.SendHandlerMessage(CompositorSceneHandler.DetachMessage);
             old?.Canvas = null;
             _held = scene;

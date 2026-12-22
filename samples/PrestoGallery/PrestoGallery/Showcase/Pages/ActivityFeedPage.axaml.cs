@@ -7,12 +7,13 @@ namespace PrestoGallery.Showcase.Pages;
 /// <summary>
 /// A long, live activity feed in a virtualized <see cref="ListBox"/> that uses every <see cref="Presence"/> trigger:
 /// Initial on open, Reveal on scroll, Enter for live events and the new-events pill, Exit on dismiss, plus
-/// <c>Animate.OnAttached</c> for the paging skeleton and <c>Animate.OnChanged</c> for the unread badge. Each builder counts
-/// its plays from <c>OnBegin</c>, so the overlay shows what Presence classified.
+/// <c>Animate.OnAttached</c> as a switchable stand-in for Reveal and <c>Animate.OnChanged</c> for the unread badge. Each
+/// builder counts its plays from <c>OnBegin</c>, so the overlay shows what Presence classified. The paging rows are the bones
+/// of one <see cref="Skeleton"/> span.
 /// </summary>
 public partial class ActivityFeedPage : ShowcasePage
 {
-    public const double PageDelay = 600;
+    public const double PageDelay = 1200;
     private const double LiveInterval = 4000;
     private const double NearBottom = 600;
 
@@ -25,12 +26,10 @@ public partial class ActivityFeedPage : ShowcasePage
         _attached = Recipes.FadeUp(distance: 12).OnBegin(_ => ViewModel.AttachedPlayed++);
         Resources["RowInitial"] = Recipes.FadeUp().Delay(Presto.Stagger(40)).OnBegin(_ => ViewModel.InitialPlayed++);
         Resources["RowEnter"] = Recipes.SlideIn(Edge.Top).OnBegin(_ => ViewModel.EnterPlayed++);
-        Resources["RowExit"] = Presto.Build().ScaleY(0).Opacity(0).Duration(260).Ease(Eases.InQuad)
-            .WhenReduced(reduced => reduced.Opacity(0))
-            .OnBegin(_ => ViewModel.ExitPlayed++);
-        Resources["SkeletonShimmer"] = Recipes.Shimmer().OnBegin(_ => ViewModel.AttachedPlayed++);
+        Resources["RowExit"] = Recipes.FoldOut().OnBegin(_ => ViewModel.ExitPlayed++);
         Resources["BadgePop"] = Recipes.PopIn().OnBegin(_ => ViewModel.ChangedPlayed++);
         InitializeComponent();
+        HowCode.Code = $"{Snippets.ActivityFeedBones}\n\n{Snippets.ActivityFeedRows}";
         RevealBox.SelectedIndex = 1;
         Feed.AddHandler(ScrollViewer.ScrollChangedEvent, FeedScrolled);
     }

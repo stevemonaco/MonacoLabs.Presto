@@ -12,14 +12,21 @@ public sealed class ParticleSystem
     private readonly RandomGenerator _random;
     private readonly ParticleCurve? _colorMix;
     private readonly PrestoColor _endColor;
+    private readonly Ease _alongEase = Eases.None;
+    private Origin _origin;
+    private double _time;
     private bool _emitting;
-    private double _emitted;
     private double _pending;
 
     /// <summary>Creates a stopped system emitting from (<paramref name="x"/>, <paramref name="y"/>).</summary>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <see cref="EmitterParams.MaxParticles"/> is negative, or <see cref="EmitterParams.Lifetime"/>'s minimum is not
-    /// positive or its maximum is below its minimum.
+    /// <see cref="EmitterParams.MaxParticles"/> is negative, <see cref="EmitterParams.Lifetime"/>'s minimum is not
+    /// positive or its maximum is below its minimum, <see cref="EmitterParams.Along"/>'s duration is not positive and
+    /// finite, or <see cref="EmitterParams.InheritVelocity"/> is not finite.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <see cref="EmitterParams.ColorOverLife"/> is set together with <see cref="EmitterParams.ColorMix"/> or
+    /// <see cref="EmitterParams.EndColor"/>, or <see cref="EmitterParams.InheritVelocity"/> with <see cref="EmitterParams.Attached"/>.
     /// </exception>
     public ParticleSystem(EmitterParams parameters, double x = 0, double y = 0)
     {
@@ -27,6 +34,18 @@ public sealed class ParticleSystem
             throw new ArgumentOutOfRangeException(nameof(parameters), parameters.MaxParticles, "MaxParticles must not be negative.");
         if (!(parameters.Lifetime.Min > 0) || !(parameters.Lifetime.Max >= parameters.Lifetime.Min))
             throw new ArgumentOutOfRangeException(nameof(parameters), parameters.Lifetime, "Lifetime must be positive with Max at least Min.");
+        if (parameters.ColorOverLife is not null && (parameters.ColorMix is not null || parameters.EndColor is not null))
+            throw new ArgumentException("ColorOverLife cannot be combined with ColorMix or EndColor.", nameof(parameters));
+        if (parameters.Along is { } along)
+        {
+            if (!(along.Duration > 0) || !double.IsFinite(along.Duration))
+                throw new ArgumentOutOfRangeException(nameof(parameters), along.Duration, "Along.Duration must be positive and finite.");
+            _alongEase = along.Ease.Resolve(this, 0, 1, out _);
+        }
+        if (!double.IsFinite(parameters.InheritVelocity))
+            throw new ArgumentOutOfRangeException(nameof(parameters), parameters.InheritVelocity, "InheritVelocity must be finite.");
+        if (parameters.Attached && parameters.InheritVelocity != 0)
+            throw new ArgumentException("InheritVelocity cannot be combined with Attached.", nameof(parameters));
         Params = parameters;
         X = x;
         Y = y;
@@ -42,10 +61,10 @@ public sealed class ParticleSystem
     /// <summary>The parameters the system was built from.</summary>
     public EmitterParams Params { get; }
 
-    /// <summary>The horizontal origin new particles spawn around.</summary>
+    /// <summary>The horizontal origin new particles spawn around; a change is spread over the next step, and <see cref="EmitterParams.Along"/> overwrites it.</summary>
     public double X { get; set; }
 
-    /// <summary>The vertical origin new particles spawn around.</summary>
+    /// <summary>The vertical origin new particles spawn around; a change is spread over the next step, and <see cref="EmitterParams.Along"/> overwrites it.</summary>
     public double Y { get; set; }
 
     /// <summary>The number of live particles.</summary>
@@ -62,13 +81,17 @@ public sealed class ParticleSystem
 
     internal bool Paused { get; set; }
 
-    /// <summary>Spawns <see cref="EmitterParams.Burst"/> particles, then emits at <see cref="EmitterParams.Rate"/> for <see cref="EmitterParams.Duration"/>.</summary>
+    /// <summary>How long <see cref="EmitterParams.Rate"/> emits, in ms; infinite until <see cref="Stop"/> when nothing bounds it.</summary>
+    internal double EmissionDuration => Params.Duration > 0 ? Params.Duration : Params.Along?.Duration ?? double.PositiveInfinity;
+
+    /// <summary>Spawns <see cref="EmitterParams.Burst"/> particles, then emits at <see cref="EmitterParams.Rate"/> for <see cref="EmitterParams.Duration"/>; <see cref="EmitterParams.Along"/> starts over.</summary>
     public void Start()
     {
         _emitting = Params.Rate > 0;
-        _emitted = 0;
         _pending = 0;
-        for (var i = 0; i < Params.Burst; i++) Spawn();
+        _time = 0;
+        _origin = CurrentOrigin();
+        for (var i = 0; i < Params.Burst; i++) Spawn(_origin, 0, 0, 0);
     }
 
     /// <summary>Stops emitting and lets the live particles finish.</summary>
@@ -82,64 +105,95 @@ public sealed class ParticleSystem
     public void Step(double dt)
     {
         if (dt < 0) throw new ArgumentOutOfRangeException(nameof(dt), dt, "The step must not be negative.");
-        var gravity = Params.Gravity;
-        var damping = Math.Exp(-Params.Drag * dt / 1000);
-        var flutter = Params.Flutter * 2 * Math.PI * dt / 1000;
+        // An origin moved since the last step stays pending, to be spread over the next one that takes time.
+        if (dt == 0) return;
+        var from = _origin;
+        _time += dt;
+        _origin = CurrentOrigin();
+        var change = _origin - from;
+        var move = Params.Attached ? change : default;
+        var damping = Damping(dt);
         var i = 0;
         while (i < Live)
         {
-            ref var p = ref _particles[i];
-            p.Age += dt;
-            if (p.Age >= p.Lifetime)
-            {
-                p = _particles[--Live];
-                continue;
-            }
-            // Half a step of gravity in the position keeps constant acceleration exact at any step size.
-            p.X += p.VelocityX * dt;
-            p.Y += (p.VelocityY + gravity * dt / 2) * dt;
-            p.VelocityY += gravity * dt;
-            p.VelocityX *= damping;
-            p.VelocityY *= damping;
-            p.Rotation += p.Spin * dt;
-            p.FlutterPhase += flutter;
-            Sample(ref p);
-            i++;
+            if (Advance(ref _particles[i], dt, damping, move)) i++;
+            else _particles[i] = _particles[--Live];
         }
-        if (_emitting) Emit(dt);
+        if (_emitting) Emit(dt, change);
     }
 
-    private void Emit(double dt)
+    private double Damping(double dt) => Math.Exp(-Params.Drag * dt / 1000);
+
+    private bool Advance(ref ParticleState p, double dt, double damping, Origin move)
     {
-        var duration = Params.Duration > 0 ? Params.Duration : double.PositiveInfinity;
-        var span = Math.Min(dt, duration - _emitted);
-        _emitted += dt;
-        _pending += Params.Rate * span / 1000;
-        for (; _pending >= 1; _pending--) Spawn();
-        if (_emitted >= duration) _emitting = false;
+        p.Age += dt;
+        if (p.Age >= p.Lifetime) return false;
+        var gravity = Params.Gravity;
+        // Half a step of gravity in the position keeps constant acceleration exact at any step size.
+        p.X += p.VelocityX * dt + move.X;
+        p.Y += (p.VelocityY + gravity * dt / 2) * dt + move.Y;
+        p.VelocityY += gravity * dt;
+        p.VelocityX *= damping;
+        p.VelocityY *= damping;
+        p.Rotation += p.Spin * dt + move.Heading;
+        p.FlutterPhase += Params.Flutter * 2 * Math.PI * dt / 1000;
+        Sample(ref p);
+        return true;
     }
 
-    private void Spawn()
+    private void Emit(double dt, Origin change)
+    {
+        var overrun = Math.Max(0, _time - EmissionDuration);
+        _pending += Params.Rate * (dt - overrun) / 1000;
+        var share = Params.InheritVelocity / dt;
+        for (; _pending >= 1; _pending--)
+        {
+            var sinceEmission = overrun + (_pending - 1) * 1000 / Params.Rate;
+            var origin = Params.Along is null
+                ? new(_origin.X - change.X * sinceEmission / dt, _origin.Y - change.Y * sinceEmission / dt, 0)
+                : PathOrigin(_time - sinceEmission);
+            Spawn(origin, sinceEmission, change.X * share, change.Y * share);
+        }
+        if (_time >= EmissionDuration) _emitting = false;
+    }
+
+    private Origin CurrentOrigin()
+    {
+        if (Params.Along is null) return new(X, Y, 0);
+        var origin = PathOrigin(_time);
+        X = origin.X;
+        Y = origin.Y;
+        return origin;
+    }
+
+    private Origin PathOrigin(double time)
+    {
+        var along = Params.Along!;
+        along.Path.Sample(along.Path.Length * _alongEase(Math.Min(time / along.Duration, 1)), out var x, out var y, out var heading);
+        return new(x, y, along.AlignAngle ? heading : 0);
+    }
+
+    private void Spawn(Origin origin, double sinceEmission, double inheritedX, double inheritedY)
     {
         if (Live >= _particles.Length || SpawnBudget <= 0) return;
         SpawnBudget--;
         var parameters = Params;
         ref var p = ref _particles[Live++];
-        var angle = Utils.DegToRad(parameters.Angle + parameters.Spread * (Draw() * 2 - 1));
+        var angle = Utils.DegToRad(origin.Heading + parameters.Angle + parameters.Spread * (Draw() * 2 - 1));
         var speed = Draw(parameters.Speed);
         var spin = Draw(parameters.Spin);
         var colors = parameters.Colors;
-        p.X = X + (Draw() - .5) * parameters.Area.Width;
-        p.Y = Y + (Draw() - .5) * parameters.Area.Height;
-        p.VelocityX = Math.Cos(angle) * speed;
-        p.VelocityY = Math.Sin(angle) * speed;
+        p.X = origin.X + (Draw() - .5) * parameters.Area.Width;
+        p.Y = origin.Y + (Draw() - .5) * parameters.Area.Height;
+        p.VelocityX = Math.Cos(angle) * speed + inheritedX;
+        p.VelocityY = Math.Sin(angle) * speed + inheritedY;
         p.Age = 0;
         p.Lifetime = Draw(parameters.Lifetime);
         p.Spin = spin;
-        p.Rotation = spin == 0 ? 0 : Draw() * 360;
+        p.Rotation = (spin == 0 ? 0 : Draw() * 360) + (parameters.Attached ? origin.Heading : 0);
         p.FlutterPhase = Draw() * 2 * Math.PI;
         p.BaseColor = colors[Math.Min((int)(Draw() * colors.Count), colors.Count - 1)];
-        Sample(ref p);
+        if (!Advance(ref p, sinceEmission, Damping(sinceEmission), parameters.Attached ? _origin - origin : default)) Live--;
     }
 
     private void Sample(ref ParticleState p)
@@ -147,21 +201,24 @@ public sealed class ParticleSystem
         var age = p.Age / p.Lifetime;
         p.Size = Params.Size.At(age);
         p.Opacity = Params.Opacity.At(age);
-        if (_colorMix is null)
+        if (Params.ColorOverLife is { } ramp)
         {
-            p.Color = p.BaseColor;
-            return;
+            var color = ramp.At(age);
+            var tint = p.BaseColor;
+            p.Color = new(color.R * (tint.R / 255), color.G * (tint.G / 255), color.B * (tint.B / 255), color.A * tint.A);
         }
-        var mix = _colorMix.At(age);
-        var from = p.BaseColor;
-        p.Color = new(
-            from.R + (_endColor.R - from.R) * mix,
-            from.G + (_endColor.G - from.G) * mix,
-            from.B + (_endColor.B - from.B) * mix,
-            from.A + (_endColor.A - from.A) * mix);
+        else
+        {
+            p.Color = _colorMix is null ? p.BaseColor : PrestoColor.MixStraight(p.BaseColor, _endColor, _colorMix.At(age));
+        }
     }
 
     private double Draw() => _random(0, 1, 9);
 
     private double Draw((double Min, double Max) range) => range.Min + (range.Max - range.Min) * Draw();
+
+    private readonly record struct Origin(double X, double Y, double Heading)
+    {
+        public static Origin operator -(Origin a, Origin b) => new(a.X - b.X, a.Y - b.Y, a.Heading - b.Heading);
+    }
 }

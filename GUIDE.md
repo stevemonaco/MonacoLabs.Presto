@@ -231,6 +231,19 @@ Hold between animations with `Presto.Delay`: it waits in engine time, so it foll
 and a manually advanced frame source in tests, and it takes a `CancellationToken`. Use `Task.Delay` only for simulated
 work that should take wall-clock time.
 
+An animation writes its start values when it is created, also when it has a delay, which is what a staggered entrance needs:
+the items hide at once and appear in turn. For an effect that must stay out of sight until its turn, set `ImmediateRender` to
+false, and each property is left alone until the playhead reaches it:
+
+```csharp
+flash.Animate(b => b.Opacity(from: 1, to: 0).Scale(from: 0.35, to: 1.4).Delay(150).Duration(400).ImmediateRender(false));
+```
+
+`Restart` and `Reset` make it wait again, and an earlier animation of the same property plays on until the new one starts
+(a [timeline](#timelines)'s children take over when they are added). A start value you do not give is still read when the
+animation is created, so give a `from` if the property may change during the delay. `Presto.Defaults.ImmediateRender` sets it
+for every animation.
+
 ### Values
 
 ```csharp
@@ -321,6 +334,9 @@ var tl = Presto.CreateTimeline()
 
 tl.Seek(flash);
 ```
+
+`Init`, `Reset` and `Restart` write the start values of every child, also of those that play later. With
+`ImmediateRender = false` in the `TimelineParams`, children that do not set their own wait until the playhead reaches them.
 
 `Recipes.WriteIn`, `Shatter` and `MorphGlyphs` join a timeline through `Sync` with `hold: true`, and particle effects through
 [`AddEffect`](#confetti-sparkles-and-bursts).
@@ -443,13 +459,45 @@ PrestoAvalonia.CreateDraggable(SpringCard, new()
 Escape mid-drag, which anime.js does not handle, ends the drag and springs the target back to where it was grabbed,
 then `OnRelease` and `OnSettle` run as for a release; `CancelOnEscape = false` turns that off.
 
-A mouse grabs on the press. Inside a `ScrollViewer` that scrolls across the drag, a touch or pen waits for a direction:
+Without `Carry` (see [below](#dragging-out-of-a-list)), a mouse grabs on the press. Inside a `ScrollViewer` that scrolls across the drag, a touch or pen waits for a direction:
 along the drag it grabs after 10 DIPs, any other way it scrolls, and `OnGrab` runs only once the drag has won. A target
 dragged on both axes has no such direction, so it grabs on the press unless `TouchHold` has the finger rest first:
 
 ```csharp
 PrestoAvalonia.CreateDraggable(BoardCard, new() { TouchHold = 350 });   // rest 350 ms to lift, move first to scroll
 ```
+
+#### Dragging out of a list
+
+A target inside a scroller is clipped by it. With `Carry` the pointer drags a copy above the whole window instead, while
+the element it came from stays put, and one draggable created on the list serves every row, recycled or not:
+
+```csharp
+PrestoAvalonia.CreateDraggable(Messages, new DraggableParams
+{
+    Carry = new() { Source = pressed => pressed.FindAncestorOfType<Avatar>(includeSelf: true) },
+    TouchHold = 350,
+    DropGroup = "folders",   // the zones: presto:Drop.Group="folders"
+    CanDrop = (_, zone) => Folder(zone) != Inbox.Folder,
+    OnDrop = drag => Inbox.Move(Folder(drag.Zone!), (MailMessageViewModel)drag.Item!),
+});
+```
+
+- `DragCarry.Source` picks the element to carry from the visual that was pressed, or returns null to leave the press
+  alone. Unset, it is the draggable's own target.
+- `DragCarry.ContentTemplate` builds the copy from the item, as for a "3 items" badge. Unset, the copy is a snapshot of
+  the source. `DragCarry.SourceOpacity` dims the source while its copy is out.
+- `Draggable.Source` and `Draggable.Item`, its `DataContext`, stay as they were at the grab. The drag outlives its row, so
+  scrolling or recycling it, or removing its item, does not end the drag.
+- The copy stops where it is let go, with no throw unless `MaxVelocity` is set. After a drop it is removed once `OnDrop`
+  has run, and on a miss it fades. With `DropMiss.ReturnHome` it springs back to its source, or fades when that is gone or
+  out of view.
+- `Container` and `Reparent` do not work with `Carry` and throw; `ContainerBounds` does work.
+
+A carry grabs once the pointer has moved past `DragThreshold`, a mouse included, so clicks still reach the row. Set
+`TouchHold` when a whole row is the source: a finger that moves first then scrolls the list. Unset, a touch grabs after 3
+DIPs in any direction, before the scroller's 5, so a finger that starts on a source never scrolls, which suits a drag
+handle.
 
 #### Drag to reorder
 
@@ -810,8 +858,9 @@ the one that takes its place, as a clock or a label wants. `Recipes.Shatter(bloc
 
 Each cleans up when it completes. To play one inside a longer timeline, pass `hold: true`: it keeps its pieces, so the
 timeline can be sought and reversed through it, and gives the block back when it or its scope is reverted or the block
-leaves the window. A block holds one effect at a time, so a second one reverts the first. The shards draw in the nearest
+leaves the window. A block holds one effect at a time, so a second one reverts the first. Held shards draw in the nearest
 adorner layer, past any `ClipToBounds` around the block; put a `VisualLayerManager` inside the clipping element to clip them.
+To keep any of these effects under a sheet or a modal, see [Motion behind an overlay](#motion-behind-an-overlay).
 
 ```csharp
 var sequence = Presto.CreateTimeline()
@@ -931,8 +980,18 @@ content once. `FadeEdges` fades both ends over that many DIPs.
 Every change of speed or direction eases rather than snaps. `IsPaused` (two-way by default, for a pause button) eases
 the strip to a stop, and so does the pointer over it or keyboard focus brought in by Tab while `PauseOnHover` is on.
 `Mode="WhenOverflowing"` scrolls only while the content is longer than the marquee, and otherwise shows it once, placed
-by the content alignment. Under reduced motion it does not move at all: the content shows once, start-aligned and
-clipped.
+by the content alignment. A marquee scrolled out of view or hidden stops ticking, and goes on from where it was once it
+is back.
+
+It scrolls under [reduced motion](#reduced-motion) too, since its motion is how the content is read. An app that wants a
+still form swaps one in:
+
+```xml
+<presto:Marquee IsVisible="{presto:ReducedMotion Invert=True}" Content="{Binding TrackTitle}" />
+<ScrollViewer IsVisible="{presto:ReducedMotion}" HorizontalScrollBarVisibility="Auto">
+    <TextBlock Text="{Binding TrackTitle}" />
+</ScrollViewer>
+```
 
 ### Render thread
 
@@ -995,14 +1054,31 @@ The rules that come with the thread:
   `PostToUI(Action)` is the way back. `Then()` and `await` on a scene timer complete on the thread pool, because the
   render thread has no synchronization context.
 - **Drawing is `ImmediateDrawingContext`**: bitmaps, lines, rectangles, ellipses and glyph runs, with immutable brushes
-  and pens. `Brush(color, opacity)` caches them per scene, so drawing from a tween does not allocate a brush per frame. There is no path or geometry drawing — reach for the Skia lease feature if you
-  need one.
+  and pens. `Brush(color, opacity)` caches them per scene, so drawing from a tween does not allocate a brush per frame.
+  `PushBlend(context, blend)` combines what is drawn with what is under it. There is no path or geometry drawing: Presto's own
+  render seam is internal, so if you need paths, lease the Skia canvas yourself through Avalonia's `ISkiaSharpApiLeaseFeature`.
 - **The scene's `Engine` is its own.** It starts from a copy of `Presto.Defaults`, and after that `Presto.Engine`'s
   speed, fps and pause state do not apply to it.
 
-`ParticleScene` is a ready-made scene of emitted particles: `canvas.Post(new ParticleScene.Emit(emitterParams, origin))`
-starts a core `ParticleSystem` drawn as a `ParticleShape` (rect, rounded rect, circle, streak, glyph or bitmap), capped
-at `MaxLive` particles; the [particle recipes](#confetti-sparkles-and-bursts) use it.
+Light adds up, and `PushBlend` draws it that way. Here a beam brightens the controls beneath the canvas as well as the scene:
+
+```csharp
+protected override void OnRender(ImmediateDrawingContext context, Size size)
+{
+    using (PushBlend(context, Blend.Add))                                 // or Screen, Multiply
+        context.DrawLine(new ImmutablePen(Brush(Colors.DeepSkyBlue, _beam.Opacity), 6), _origin, _impact);
+}
+```
+
+What is drawn inside one push is blended as a single layer, so for two beams to add up where they cross, give each its own
+push. On a renderer that cannot blend, it draws as usual.
+
+`ParticleScene` is a ready-made scene of emitted particles: `canvas.Emit(emitterParams, origin)`, called on the UI thread,
+starts a core `ParticleSystem` drawn as a `ParticleShape` (rect, rounded rect, circle, glow, streak, glyph or bitmap), capped
+at `MaxLive` particles, and returns a `ParticleEffect` to stop, pause, cancel or await it; see
+[Particles in your own canvas](#particles-in-your-own-canvas). Code already on the render thread, such as an
+`Invoke<ParticleScene>` callback, calls the scene's `Add(parameters, origin, finished)` instead, which returns the
+`ParticleSystem` and runs `finished` on the UI thread once its last particle dies.
 
 A scene only draws itself. To move an *existing* control on the render thread — through the composition visual Avalonia
 already gives it — there is `AnimateOnCompositor`, the anime.js `waapi.animate` analog:
@@ -1020,8 +1096,10 @@ frames, so there are no per-frame callbacks, no `Additive` composition and no ti
 `Reverse`, `Alternate`, `Seek`, `Restart`, `Complete`, `Progress` and `Speed` are there, but a composition key frame
 animation has none of them of its own: each one stops what is running and starts a freshly compiled animation from
 where the UI-side model stands, so the two are a frame apart until the next call. `Cancel`, `Revert` and `Then` finish
-the surface. Everything else about a control is an `AvaloniaProperty` write, which is UI-thread work and stops with the
-UI thread. WebAssembly has a caveat of its own, in [Platforms and status](#platforms-and-status).
+the surface. With `ImmediateRender` false the control stays as it is until the delay ends, even while the UI thread is
+blocked, though an earlier compositor animation of the same property stops at once and `Restart` skips the delay; a delay on
+a brush or an `AnimatedText` piece, or on a single property, throws with it. Everything else about a control is an `AvaloniaProperty` write, which is UI-thread work and stops with
+the UI thread. WebAssembly has a caveat of its own, in [Platforms and status](#platforms-and-status).
 
 A brush property is any `IBrush` property of the target (`Background`, `Foreground`, `BorderBrush`, `Fill`,
 `Stroke`…), by key or by name, and its end value is what the UI thread takes: a color, a color string, a
@@ -1032,10 +1110,11 @@ var recolor = swatch.AnimateOnCompositor(new() { ["Background"] = "#0000ff", Dur
 ```
 
 The run looks the same as on the UI thread, because the same brush codec reconciles the start and end brushes (stops,
-color space, hue rule) and samples them; for the length of the run the property holds a composition brush, and
-completion leaves an ordinary `SolidColorBrush` or gradient brush there. `PrestoAvalonia.Get` on a brush property a
-compositor animation drives reads what is drawn, not the composition brush's start values. `OpacityMask` stays on the
-UI thread, and with it `Loading.Shimmer` and the mask recipes; image, visual and drawing brushes are rejected; and
+color space, hue rule) and samples them, except for colors that never change; for the length of the run the property
+holds a composition brush, and completion leaves an ordinary `SolidColorBrush` or gradient brush there.
+`PrestoAvalonia.Get` on a brush property a compositor animation drives reads what is drawn, not the composition brush's
+start values. `OpacityMask` stays on the UI thread, and with it `Loading.Shimmer` and the mask recipes (for a skeleton
+that keeps moving, use `Recipes.Sheen` or [`Skeleton`](#skeletons)); image, visual and drawing brushes are rejected; and
 `CompositorScene` drawing still takes only immutable brushes.
 
 #### Choosing the thread
@@ -1059,7 +1138,8 @@ bool fits = PrestoAvalonia.CanAnimateOnCompositor(builder, out var reason);   //
 An animation fits when every property is one of `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY` and `Opacity`, or a
 brush property other than `OpacityMask` whose brushes the brush codec decodes (any member, on the pieces of an
 [`AnimatedText`](#animatedtext)), and it sets none of `Keyframes`, `FrameRate`, `PlaybackEase`, `Composition`, `Modifier`,
-`Id`, `Priority`, `OnBeforeUpdate`, `OnUpdate`, `OnLoop`, `OnPause` or `OnRender`. `CanAnimateOnCompositor` answers without running
+`Id`, `Priority`, `OnBeforeUpdate`, `OnUpdate`, `OnLoop`, `OnPause` or `OnRender`, nor `ImmediateRender` false where the
+compositor cannot wait, as above. `CanAnimateOnCompositor` answers without running
 anything and names the first property or setting that fails. [Page transitions](#page-transitions) and a `LottieView`'s [`Playback`](#lottie) default to `PreferCompositor`.
 
 From XAML, `PrestoAvalonia.Thread` picks the thread for the `Animate` triggers (`OnAttached`, `OnTapped`, `OnChanged`,
@@ -1213,11 +1293,46 @@ the prepare and start calls can move into markup, and neither view needs code:
 | `Anchor` | `string?` | Which keyed flight does this element arrive with, without flying itself? | Elements around the destination |
 | `AnchorAround` | `string?` | Which keyed flight does everything in here arrive with, except what is flying? | A container around the destination |
 
-Arrival is attachment to the visual tree: a keyed element flies from another attached element with its key, or else
-from where the last one to leave was drawn, and otherwise shows normally. The arriving element's `Motion` wins,
-then the leaving element's `MotionOut`; the leaving element's `Motion` is never used. With neither, flights use
-`Connected.DefaultMotion` (500 ms, `OutQuint`), and anchored entrances with no `Motion` use
-`Connected.DefaultAnchorMotion` (rise 24 px and fade in over 400 ms, `OutQuart`, 150 ms delay); both are settable.
+An element arrives when it attaches to the visual tree or becomes effectively visible, and leaves when it detaches or is
+hidden, itself or through an ancestor; `Anchor` and `AnchorAround` follow the same rule. An arriving keyed element flies
+from another visible element with its key, or else from where the last one to leave was drawn, and otherwise shows
+normally, as it does when it is hidden and shown again with no counterpart in between. A row that a virtualizing list
+recycles while its item is still in the list neither leaves nor arrives, so scrolling back shows it at rest.
+
+The arriving element's `Motion` wins, then the leaving element's `MotionOut`; the leaving element's `Motion` is never
+used. With neither, flights use `Connected.DefaultMotion` (500 ms, `OutQuint`), and anchored entrances with no `Motion`
+use `Connected.DefaultAnchorMotion` (rise 24 px and fade in over 400 ms, `OutQuart`, 150 ms delay); both are settable.
+
+Under [reduced motion](#reduced-motion) the default flight lands at once and the default entrance is a short fade.
+A `Motion` of your own needs its own `WhenReduced`, such as `.WhenReduced(b => b.Duration(0))` on a flight with no delay.
+Entrances still play around a flight that reduced motion made instant.
+
+So a list can stay in the tree under the view that covers it, and rows fly out and back while it keeps its scroll offset,
+selection and realized rows:
+
+```xml
+<Panel>
+    <ListBox ItemsSource="{Binding Photos}" SelectedItem="{Binding Selected}" IsVisible="{Binding !IsReading}">
+        <ListBox.Styles>
+            <Style Selector="ListBoxItem"><Setter Property="ClipToBounds" Value="False" /></Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="local:Photo">
+                <Border Classes="photo" presto:Connected.Key="{Binding Id, StringFormat=photo-{0}}" />
+            </DataTemplate>
+        </ListBox.ItemTemplate>
+    </ListBox>
+    <Border Classes="photo hero" IsVisible="{Binding IsReading}"
+            presto:Connected.Key="{Binding Selected.Id, StringFormat=photo-{0}}" />
+</Panel>
+```
+
+Themes clip a `ListBoxItem`, which would hide a flight into a row until it is inside it. Set `Selected` before
+`IsReading`: a key that changes on a visible element does not fly it.
+
+For the same reason nothing flies between two messages shown in one `ContentControl`: it reuses its view for content of
+the same type, so only the keys change. Use a host that builds a new view each time, such as a
+`TransitioningContentControl` with `PageTransition="{x:Null}"`.
 
 A splash, a login or an onboarding screen hands over once. Give its element the `Source` role and the app's the
 `Destination` role, and the app's view shows at rest whenever it is rebuilt later:
@@ -1237,10 +1352,11 @@ A splash, a login or an onboarding screen hands over once. Give its element the 
 
 `AnchorAround` animates the largest pieces of the container that hold no flying element, since fading an ancestor would
 fade the flight with it: here the title bar and the controls, or the title bar's own parts if a wordmark in it flies under
-another key. They are one animation in visual-tree order, so a `Presto.Stagger` delay in `Motion` cascades them, and it
-replaces a `Presence` arrival or an `Anchor` entrance of their own. The container enters once, as it arrives: with no
-flight on its key it shows normally, and swapping a view inside it later does not replay it. A flight that lands in one
-frame plays nothing around it either, so give a reduced flight a duration if the container should still fade.
+another key. Parts that are not visible are left out. The rest are one animation in visual-tree order, so a
+`Presto.Stagger` delay in `Motion` cascades them, and it replaces a `Presence` arrival or an `Anchor` entrance of their
+own. The container enters once each time it arrives, being shown again included: with no flight on its key it shows
+normally, and swapping a view inside it later does not replay it. A flight that did not move, or one that is instant in
+full motion, plays nothing around it.
 
 ### Lifecycle animations
 
@@ -1267,7 +1383,7 @@ own moment. So "rise on page load, slide when added" is `Arrive` plus one overri
 ```
 
 The rule: an arriving element's ancestors are walked up past the new wrappers around it, such as its item container,
-and stop at the first panel or other host. A loaded host (`Control.IsLoaded`) means the element entered on its own; a host
+and stop at the first panel or other host. What an item container's template holds, panels included, never stops the walk. A loaded host (`Control.IsLoaded`) means the element entered on its own; a host
 still in its first layout means it came with its view. A departure exits only when every visual between the element and
 the root of what was removed wraps only it, and the parent it leaves has loaded. Inside a list the list itself decides: a row
 enters only when its item was just added and exits only when it was just removed, so a virtualizing `ListBox` can scroll
@@ -1303,10 +1419,11 @@ fling that moves the list more than one viewport in a pass snaps instead: its ro
 ```
 
 A removed control is gone in the same frame, since an items container may be recycled at once and a panel child
-re-added. So an exit plays on a *ghost*: a snapshot of the element, drawn in the window's overlay where the element was
-and clipped as it was. The ghost is an `Image`, so an exit animates the transform shorthands, the [effect](#effects) shorthands and `Opacity`. It keeps the
-element's styles and resources, and a transform the shorthands held moves onto it; content that was animating inside the
-element holds still. The snapshot is taken before the element's own entrance is reverted, so a row removed mid-entrance
+re-added. So an exit plays on a *ghost*: a snapshot of the element, drawn where the element was and clipped as it was, in
+the nearest overlay layer: the window's, or [one nested around the element](#motion-behind-an-overlay). The ghost is an `Image`,
+so an exit animates the transform shorthands, the [effect](#effects) shorthands and `Opacity`. It keeps the element's
+styles and resources, and a transform the shorthands held moves onto it; content that was animating inside the element
+holds still. The snapshot is taken before the element's own entrance is reverted, so a row removed mid-entrance
 leaves from where it was drawn. An element added back while its ghost is still exiting dismisses the ghost. Code that
 removes a control itself can call `PrestoAvalonia.AnimateExit(control, builder)` first, in the same frame. It plays on the
 control's [`PrestoAvalonia.Thread`](#choosing-the-thread) and returns a `ThreadedAnimation?`, `null` when the control is
@@ -1327,6 +1444,34 @@ flight there has ended. Content swapped again while held leaves unseen, with no 
 ```
 
 `Animate.OnAttached` is the unclassified "while attached" trigger for loops and timers; see [From XAML](#from-xaml).
+
+#### Rows that come and go
+
+A row that folds away while the others close the gap needs three parts, all in markup:
+
+```xml
+<ListBox ItemsSource="{Binding Messages}" presto:Animate.ItemLayout="{presto:Reflow}"
+         presto:PrestoAvalonia.Thread="PreferCompositor">
+    <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="local:MessageViewModel">
+            <Border presto:Presence.Enter="{presto:Fold}"
+                    presto:Presence.Exit="{presto:Fold Stagger=30, FromOrigin=True}"
+                    presto:Presence.IsOrigin="{Binding IsLastPicked}">…</Border>
+        </DataTemplate>
+    </ListBox.ItemTemplate>
+</ListBox>
+```
+
+- **`{presto:Fold}`** unfolds the row from its top edge, or another `Edge`, and folds it back as it leaves. It lasts as long
+  as `{presto:Reflow}` with the same ease, and the row needs no `RenderTransformOrigin`.
+- **[`Animate.ItemLayout`](#layout-animation-from-xaml)** eases the other rows, and the ones a virtualizing list realizes to
+  fill the gap come in with their neighbors.
+- **`Presence.IsOrigin`** marks where the batch starts for a recipe with `FromOrigin`, here the message picked last, so a bulk
+  archive spreads from it both ways. It is read as each row leaves, so the command that removes the rows can clear it. With
+  several marked the last in order is the origin, and with none the first row.
+
+The reflow always plays on the render thread. `Thread="PreferCompositor"` puts the fold there too, which keeps the two exactly
+in step; on the UI thread, the default, the fold can run up to 12 ms ahead.
 
 #### Showing and hiding
 
@@ -1410,6 +1555,36 @@ neither, since the page beside it can stay in use.
 
 Under [reduced motion](#reduced-motion) a modal's content shows and hides at once while its scrim still fades, a sheet
 lands on its detent at once, and `Refusal` plays its reduced form: `{presto:Shake}` blinks the opacity.
+
+#### Motion behind an overlay
+
+Exit ghosts, the leaving letters of `MorphText` and the pieces of `MorphGlyphs` and `Shatter` draw in Avalonia's overlay
+and adorner layers, above everything else in the nearest `VisualLayerManager`. The content of a `Sheet` or a `Modal` has one
+of its own, so what plays in it moves, clips and closes with it. A page has only the window's, which is above the sheet and
+the modal too. When a page can play one of these while an overlay in the same window is open, such as a countdown behind a
+settings sheet, wrap the page and put the overlays after it:
+
+```xml
+<Panel>
+    <VisualLayerManager x:Name="Pages" EnableOverlayLayer="True">
+        <local:Pages />
+    </VisualLayerManager>
+    <presto:Sheet IsOpen="{Binding IsSettingsOpen}">…</presto:Sheet>
+    <presto:Modal IsOpen="{Binding IsConfirmOpen}" Backdrop="{Binding #Pages}">…</presto:Modal>
+</Panel>
+```
+
+A modal's `Backdrop` should be the wrapper, as here, so that the ghosts blur with the page. [Particle
+recipes](#confetti-sparkles-and-bursts) stay on the window's overlay, above the sheet, unless given `into`. They end
+when the control they came from is hidden or removed.
+
+Two limits come from Avalonia:
+
+- A flyout, menu flyout or drop-down opened inside the wrapper closes on a press outside it only if that press can reach the
+  wrapper's layers. A clip above the wrapper, or a control drawn after it, keeps the press away and the popup stays open.
+  The same goes for one opened in a sheet or a modal: a press outside a sheet's bounds does not close it.
+- The wrapper has to be measured with a finite size. Directly in a `ScrollViewer`, a `Viewbox` or an auto-sized panel, give
+  it a `Width` and `Height`, or layout throws once a ghost is drawn. Around the `ScrollViewer` it needs neither.
 
 ### State motion
 
@@ -1765,12 +1940,14 @@ use to-values; attention recipes end back at identity, and loops and loaders run
 | | `ScaleIn`, `PopIn` (overshoots) | `scale` | yes | 〃 |
 | | `BlurIn` | `radius` | no | 〃 |
 | | `SlideIn` | `edge`, `distance` (default 4 × `Distance`) | yes | 〃 |
+| | `Fold`: unfolds from `edge`, which stays still whatever the `RenderTransformOrigin` | `edge` (`Top`) | yes | 〃 |
 | | `Gather`: in from where `Scatter` with the same arguments sends it | `distance`, `spin`, `seed` | yes | 〃 |
 | | `DepthIn`, for a layer of a `Parallax` scene: settles from its `Parallax.Depth` × `distance` lower and enlarged to `scale`, while the scene goes on moving it; an element at depth 0 only fades | `distance`, `scale` (1.1), both per unit of depth | no | 〃 |
 | | `FlipIn` | `angle` (90°) | no | 〃 |
 | | `Develop`, for an [image](#image-filters): settles from `Sepia` 0.8, `Brightness` 1.6 and a `BlurRadius` blur over `Long` | | no | 〃 |
 | `Exits` | `FadeOut`, `FadeOutUp`, `FadeOutDown`, `FadeOutLeft`, `FadeOutRight`, `ScaleOut`, `PopOut`, `BlurOut`, `SlideOut`, `FlipOut` | as the entrance; `FlipOut`'s `angle` is −90° | all but `BlurOut` and `FlipOut` | fade out over `Short` |
 | | `Scatter` (random offset within `distance`, spin within ±`spin`°, `Scale` 0.6), `Fall` (drops `distance`, drifts and spins) | `distance`, `spin`, `seed` | yes | 〃 |
+| | `FoldOut`: folds into `edge` over `Medium`, in step with `Reflow` | `edge` (`Top`) | yes | 〃 |
 | | `DepthOut`: back to where `DepthIn` with the same arguments starts | `distance`, `scale` | yes | 〃 |
 | `Attention` | `Shake`, `Pulse`, `Wobble`, `Jelly`, `Heartbeat`, `Tada`, `Bounce` | `intensity` | yes | an Opacity blink, 1 → 0.6 → 1 over `Short` |
 | | `FlashTint`, for an [image](#image-filters): `Tint` up to `intensity` and back | `color` (`DodgerBlue`), `intensity` | no (filter) | 〃 |
@@ -1786,6 +1963,7 @@ use to-values; attention recipes end back at identity, and loops and loaders run
 | | `Dim` | `intensity` | yes | unchanged |
 | | `Colorize`, for an [image](#image-filters) at rest in grayscale: `Grayscale` 0, `Saturate` 1 | | no (filter) | unchanged |
 | `Loading` | `Shimmer` (a `MaskSweep` skeleton) | | no (mask) | a slow Opacity pulse |
+| | `Sheen`, for a solid [skeleton](#skeletons) bone: a band of light across its `Background` or `Fill` | `highlight` (its own color, lighter), `band` (2 × `Distance`), `angle` (20°) | yes | 〃 |
 | | `Spinner` | | yes | 〃 |
 | | `Dots` (staggers a panel's children itself) | `distance` | yes | 〃, still staggered |
 | | `Indeterminate` | `distance`, the track width (required) | yes | 〃 |
@@ -1807,10 +1985,58 @@ Recipes.Fall(seed: 4).Animate(split.Chars);      // and drop away
 Recipes.Wave(step: 60).Animate(split.Chars);     // or ripple until canceled
 ```
 
+#### Skeletons
+
+`Skeleton.IsActive` on a container sweeps one band of light across every control below it marked `Skeleton.IsBone`:
+
+```xml
+<Style Selector="Border.bone">
+    <Setter Property="Background" Value="#2a3140" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="presto:Skeleton.IsBone" Value="True" />
+    <Setter Property="presto:Presence.Exit" Value="{presto:Fade Out=True}" />
+</Style>
+
+<Panel presto:PrestoAvalonia.Thread="PreferCompositor">
+    <StackPanel IsVisible="{Binding IsLoading}" presto:Skeleton.IsActive="{Binding IsLoading}"
+                presto:Presence.ExitOnHide="True">
+        <Border Classes="bone" Width="48" Height="48" />
+        <Border Classes="bone" Width="180" Height="14" />
+    </StackPanel>
+    <StackPanel IsVisible="{Binding !IsLoading}" presto:Presence.EnterOnShow="True">
+        <Image Source="{Binding Avatar}" presto:Presence.Enter="{presto:Fade Direction=Up, Stagger=50}" />
+        <TextBlock Text="{Binding Name}" presto:Presence.Enter="{presto:Fade Direction=Up, Stagger=50}" />
+    </StackPanel>
+</Panel>
+```
+
+One flag drives the swap: the bones stop sweeping and [fade out](#showing-and-hiding) as the content enters.
+
+The sweep always runs on the [render thread](#render-thread), because the UI thread is busiest just as the response lands:
+parsing it, building view models and laying out the content would freeze a UI-thread skeleton. The Browser is the
+exception, as its render loop is the UI thread ([Platforms and status](#platforms-and-status)).
+
+- A bone needs a solid `Background`, or `Fill` for a shape. Any other fill sweeps from gray and logs a warning.
+- The band is each bone's own color, slightly lighter. `Skeleton.Highlight="#3d4760"` on the container sets it instead.
+- Bones that arrive late, such as realized rows, join in phase, and so does everything after a resize. A bone belongs to
+  the nearest active container above it.
+- When bones scroll, put `IsActive` on the scrolled content rather than around the `ScrollViewer`, or the sweep is rebuilt
+  every frame.
+- Under [reduced motion](#reduced-motion) the bones pulse in opacity together, and they follow the flag as it changes.
+
+`Recipes.Sheen` is the same sweep for a single element, sized to that element:
+
+```csharp
+bone.AnimateOnCompositor(Recipes.Sheen());   // once it is laid out; {presto:Sheen} on Animate.OnAttached follows its size
+```
+
+Use `Shimmer`, which runs on the UI thread, for content that is not a solid bone, such as text or an image.
+
 #### Motion tokens
 
 `Recipes.Tokens` is a `MotionTokens` record read on every call, so replacing it restyles later calls but not builders
-already made. Entrances last `Medium` (`Develop` `Long`), exits and interactions `Short`, attention `Long`, and loops and loaders twice `Long` (`KenBurns` twenty times);
+already made. Entrances last `Medium` (`Develop` `Long`), exits (`FoldOut` `Medium`) and interactions `Short`, attention `Long`, and loops and loaders twice `Long` (`KenBurns` twenty times);
 pops and flips use `EmphasizedEase`.
 
 ```csharp
@@ -1850,10 +2076,12 @@ Each markup extension provides a new builder per element from its recipe:
 | `{presto:Pop}` | `PopIn` | `Scale` | `PopOut` |
 | `{presto:Blur}` | `BlurIn` | `Radius` | `BlurOut` |
 | `{presto:Slide}` | `SlideIn` | `Edge`, `Distance` | `SlideOut` |
+| `{presto:Fold}` | `Fold` | `Edge` | `FoldOut` |
 | `{presto:Depth}` | `DepthIn` | `Distance`, `Scale` | `DepthOut` |
 | `{presto:Shake}` | `Shake` | `Intensity` | |
 | `{presto:Lift}`, `{presto:PressIn}`, `{presto:Glow}` | the same | `Intensity` | |
 | `{presto:Shimmer}` | `Shimmer` | | |
+| `{presto:Sheen}` | `Sheen` | `Highlight`, `Band`, `Angle` | |
 | `{presto:PlayFrames}` | `PlayFrames` | `Fps`, `Loop`, `Reverse` | |
 | `{presto:PlayLottie}` ([Lottie package](#lottie)) | `PlayLottie` | `Segment`, `Loop`, `Reverse`, `Speed` | |
 | `{presto:LineRise}`, `{presto:LineMask}`, `{presto:LineWipe}`, `{presto:WordFade}`, `{presto:WordBlur}`, `{presto:CharCascade}` | the same | `LineStep`, `PieceStep` | |
@@ -1866,8 +2094,10 @@ on `Presence.Exit`, an extension with an exit form provides it, and one without 
 
 Beside `Stagger`, `StaggerFrom` says where it starts (`First`, `Center`, `Last`, `Random`, an index, or a position in the grid
 such as `'1,1'`, its last corner), `Grid` the columns and rows it runs over, and `AutoGrid=True` measures the grid from the
-layout as `PrestoAvalonia.Stagger` does. A value with a comma needs quotes. Any of the three without `Stagger` throws
-`InvalidOperationException`. An element or a point cannot be written here; build that [stagger](#stagger) in C#.
+layout as `PrestoAvalonia.Stagger` does. A value with a comma needs quotes. `FromOrigin=True`, in place of
+`StaggerFrom`, starts at the element of the batch marked with [`Presence.IsOrigin`](#rows-that-come-and-go). Any of the four without
+`Stagger`, or `FromOrigin` together with `StaggerFrom`, throws `InvalidOperationException`. Another element or a point cannot be
+written here; build that [stagger](#stagger) in C#.
 
 ```xml
 <Border presto:Presence.Exit="{presto:Scale From=.8, Stagger=25, StaggerFrom=Last, Grid='7,5'}" />
@@ -1986,8 +2216,9 @@ at once, even with `StateLayer` off.
 
 #### Confetti, sparkles and bursts
 
-Particle recipes emit into one render-thread overlay per window, laid over the anchor in the window's `OverlayLayer`,
-ignoring hit tests, and removed once it has drawn nothing for a second:
+By default particle recipes emit into one render-thread overlay per window, laid over the anchor in the window's
+`OverlayLayer`, ignoring hit tests, and removed once it has drawn nothing for a second. `Confetti`, `Sparkles` and `Burst`
+can also play in [a canvas of your own](#particles-in-your-own-canvas).
 
 ```csharp
 await Recipes.Confetti(submit);                           // 120 rects and streaks from the button's center
@@ -2008,8 +2239,22 @@ ends when the particles come to rest. In XAML, `{presto:Burst Distance=120}` set
 
 Each returns a `ParticleEffect`: `Stop`, `Cancel` (clears at once; also `Revert`), `Complete` (clears at once and leaves the
 block as the effect would), `Pause`/`Resume` for its own particles, and `Then()`/`await`, which completes on the UI thread
-when the last particle dies. Under reduced motion nothing is emitted and the effect is complete at once: `reduced` plays on
-the anchor instead (default `Recipes.Pulse()`, an opacity blink when reduced), and `Disintegrate` and `Assemble` fade the block.
+when the last particle dies. An effect reverts with the [scope](#scope) it was created in. Under reduced motion nothing
+is emitted and the effect is complete at once: `reduced` plays on the anchor instead (default `Recipes.Pulse()`, an
+opacity blink when reduced), and `Disintegrate` and `Assemble` fade the block.
+
+**An effect ends with its anchor.** When the control it was launched from leaves the visual tree or is hidden, itself or with
+a page around it, the particles are cleared at once and the effect completes as by `Complete`, so none are left over the
+next page. A control moved to another parent, or hidden and shown again, in one turn keeps its effect. Fading, clipping,
+scrolling away and being covered end nothing.
+
+- **To outlive a control**, such as a row being deleted or a button in a dialog that closes, launch from something that stays:
+  a parent, the page or the window, or a `Rect` in [a canvas of your own](#particles-in-your-own-canvas).
+- **With the window as the anchor, pass `reduced`**: the default would pulse the whole window under reduced motion.
+- **Nothing starts again by itself.** When a page comes back, call `Sparkles` again.
+
+The window's overlay is above everything in the window, sheets included. To have a control cover the particles, pass
+[`into`](#particles-in-your-own-canvas) a canvas that lies under it.
 
 `AddEffect` plays an effect as part of a timeline. It takes a factory, since an effect starts when it is created:
 
@@ -2026,6 +2271,184 @@ intro.Complete();                                                      // a skip
 The effect starts as the timeline plays past its position and is paused, resumed and completed with it. Particles cannot be
 sought, so a seek past the position shows the effect's end state, and one back before it undoes the effect, ready to play
 again. Add it to the outermost timeline: one joined with `Sync` is sought every frame, so its effects never play.
+
+##### Particles in your own canvas
+
+The overlay does not move with a board that pans and zooms. Put a `CompositorCanvas` inside the board, and its particles
+pan, scale and clip with everything else there:
+
+```xml
+<Border ClipToBounds="True">
+    <Canvas x:Name="Board" Width="1200" Height="800" Background="#101418">
+        <presto:CompositorCanvas x:Name="Effects" Width="1200" Height="800" ZIndex="1" IsHitTestVisible="False" />
+    </Canvas>
+</Border>
+```
+
+```csharp
+Board.CreateTransformable();                                              // pan and zoom
+
+var smoke = new EmitterParams { Rate = 40, Lifetime = (600, 900), Speed = (0.02, 0.05), Size = new(6, 18) };
+var trail = Effects.Emit(smoke, new Point(320, 200));                     // your own emitter, until trail.Stop()
+Recipes.Burst(turret, into: Effects);                                     // from a control on the board
+Recipes.Sparkles(Effects, new Rect(600, 300, 120, 80));                   // over an area of the board
+Recipes.Burst(Effects, new Rect(new Point(400, 240), default(Size)));     // from a point: a Rect with no size
+Recipes.Confetti(Effects, default, from: Edge.Bottom);                    // along the canvas's bottom edge
+```
+
+- **Points, `Rect`s and distances are in canvas coordinates**, whatever the zoom. `Emit` also takes a list of
+  `(EmitterParams, Point)` pairs, which play as one effect.
+- **`into` reads the anchor's place when it is called.** To have your own emitter follow a control that
+  moves, call [`MoveTo`](#moving-emitters).
+- **The canvas's `Scene` is a `ParticleScene`.** One without a scene is given one, and one holding another scene throws
+  `InvalidOperationException`.
+- **An effect ends with its canvas.** When the canvas leaves the visual tree or gets another `Scene`, its effects are
+  canceled and their `Then()` completes. One started before the canvas is shown plays when it attaches.
+- **Reduced motion** does not affect `Emit`, which is your own drawing. With `into`, `reduced` plays on the anchor as usual.
+  The `Rect` recipes have no anchor, so they emit nothing and are complete at once: check
+  `Presto.Defaults.ReducedMotion` and play a form of your own.
+
+Size, opacity and color can run through several stops over a particle's life, each an age from 0 (birth) to 1 (death), a
+value and, optionally, the ease into it. One emitter makes a whole flame:
+
+```csharp
+using MonacoLabs.Presto.Values;                                           // PrestoColor
+
+static PrestoColor Hex(string color) => PrestoColor.Parse(color);
+
+var flame = new EmitterParams
+{
+    Rate = 90, Lifetime = (500, 900), Speed = (0.05, 0.12), Spread = 14, Area = (10, 0),
+    Size = ParticleCurve.Through((0, 4), (0.25, 14), (1, 3)),             // swells, then shrinks
+    Opacity = ParticleCurve.Through((0, 0), (0.1, 0.9, Eases.OutQuad), (1, 0, Eases.InQuad)),
+    ColorOverLife = new ParticleGradient(
+        (0, Hex("#FFF8E0")), (0.15, Hex("#FFC04A")), (0.45, Hex("#F0601E")), (0.75, Hex("#7A2A18")), (1, Hex("#7A2A1800"))),
+};
+Effects.Emit(flame, new Point(320, 200));
+```
+
+- **`ColorOverLife` is multiplied by the particle's color from `Colors`.** The default white palette shows the ramp as it
+  is; a palette of near-whites varies it per particle.
+- **To fade out without a change of hue**, end in the same color at alpha 0, as above. Ending in `#00000000` darkens it too.
+- **It replaces `ColorMix` and `EndColor`**, the two-color form. Setting it together with either throws `ArgumentException`.
+- **Two stops at the same age make a step.**
+
+Fire is light. `ParticleShape.Glow()` is a circle that fades out towards its edge, and with `Blend.Add` its particles add
+up, so the same flame turns soft and burns brightest where it is dense:
+
+```csharp
+using MonacoLabs.Presto.Compositor;                                       // ParticleShape, Blend
+
+var fire = flame with
+{
+    Shape = ParticleShape.Glow() with { Blend = Blend.Add },
+    Size = ParticleCurve.Through((0, 12), (0.25, 40), (1, 10)),           // larger, since the edge is faint
+    Opacity = ParticleCurve.Through((0, 0), (0.1, 0.35), (1, 0)),         // lower, since the particles add up
+};
+Effects.Emit(fire, new Point(320, 200));
+```
+
+- **`Glow(falloff)`** takes how much of the radius fades: 1, the default, from the center out, and 0 not at all. Without a
+  blend it is a soft circle, for smoke or haze. Avalonia then builds a gradient for every particle in every frame, which a blended glow avoids.
+- **`Blend` works with every shape.** `Add` is for light, such as fire, sparks and lasers, and clamps at white. `Screen`
+  brightens more gently. `Multiply` darkens, for soot and shadows. `Normal`, the default, covers.
+- **A glow lights up the controls beneath the canvas**, not only itself. It shows nothing over white, and where an
+  ancestor has an `Effect` or an `OpacityMask`, it blends only with what is inside that ancestor.
+- **Where the renderer cannot blend, everything draws as `Normal`**, and `ParticleScene.SupportsBlending` turns false once
+  a blended system has drawn. Read it on the render thread, in an `Invoke<ParticleScene>` callback, to pick another look.
+
+For a one-shot effect, build a timeline inside a scope rooted on the board. Here a shell flies, bursts where it lands and is
+removed, with no list of live shells or effects to keep:
+
+```csharp
+_shots = PrestoAvalonia.CreateScope(Board);                               // once; reverts when the board leaves the tree
+
+void Fire(Point from, Point to) => _shots.Execute(_ =>
+{
+    var shell = new Ellipse { Width = 8, Height = 8, Fill = Brushes.Orange };
+    Board.Children.Add(shell);
+    Presto.CreateTimeline()
+        .Add(shell, b => b.X(from: from.X - 4, to: to.X - 4).Y(from: from.Y - 4, to: to.Y - 4).Duration(350).Ease(Eases.None))
+        .AddEffect(() => Recipes.Burst(Effects, new Rect(to, default(Size))))
+        .Call(_ => Board.Children.Remove(shell));
+});
+```
+
+Root the scope on the board, not the shell: removing the shell would revert the timeline and its burst. The scope keeps
+finished timelines until it reverts, so where shots never stop, revert it and create a new one now and then, such as
+between waves.
+
+##### Moving emitters
+
+An emitter can ride a [`MotionPath`](#shapes). This comet crosses the board in two seconds and throws its sparks backwards:
+
+```csharp
+var path = MotionPath.Through([(80, 400), (420, 160), (900, 320)]);
+var comet = new EmitterParams
+{
+    Rate = 300, Lifetime = (400, 900), Speed = (0.02, 0.08), Spread = 12, Size = new(5, 0),
+    Along = new EmitterPath(path, 2000, Eases.InOutSine, AlignAngle: true),
+    Angle = 180,                                                          // from the path's heading: backwards
+};
+await Effects.Emit(comet, default(Point));                                // the path sets the origin
+```
+
+To follow something the UI thread moves, such as a dragged card, call `MoveTo` on the effect:
+
+```csharp
+var sparks = Effects.Emit(new EmitterParams { Rate = 200, Lifetime = (300, 600), Size = new(3, 0) }, new Point(100, 100));
+card.PointerMoved += (_, e) => sparks.MoveTo(e.GetPosition(Effects));
+card.PointerReleased += (_, _) => sparks.Stop();
+```
+
+- **The particles spread over the way moved**, not only at its end, so the trail has no gaps however fast the emitter goes.
+- **With `Along` and no `Duration`, emission lasts as long as the path.** The path moves at constant speed, shaped by its ease.
+- **`AlignAngle`** measures `Angle` from the path's heading. Without it, `Angle` stays fixed to the canvas.
+- **`Attached`** moves the live particles with the emitter instead of leaving them behind, such as a glow around it. With
+  `AlignAngle` they turn with the path too.
+- **`MoveTo` takes canvas coordinates** and is one frame behind the UI thread. It moves every emitter of the effect to the same
+  point, except those that ride `Along`.
+
+##### Inheriting velocity
+
+Sparks from a moving emitter leave as if it stood still. `InheritVelocity` adds a share of its velocity to theirs: at 1 they
+carry on with it, then fall behind as `Drag` and `Gravity` act.
+
+```csharp
+var sparkler = comet with { InheritVelocity = 0.6, Drag = 2, Gravity = 0.0004, Spread = 180 };
+Effects.Emit(sparkler, default(Point));
+```
+
+It works with `Along` and `MoveTo` alike, but not for the `Burst` an emitter starts with, and it throws together with
+`Attached`, whose particles already move with their emitter.
+
+##### Projectiles
+
+`Launch` fires a head along a path, with an optional trail behind it and an optional impact where it lands:
+
+```csharp
+var smoke = new EmitterParams { Rate = 120, Lifetime = (400, 700), Speed = (0, 0.02), Spread = 180, Size = new(3, 10), Opacity = new(0.5, 0) };
+var dust = new EmitterParams { Burst = 14, Lifetime = (200, 450), Speed = (0.05, 0.15), Spread = 180, Size = new(4, 1) };
+
+var salvo = Enumerable.Range(0, 10).Select(i => new ProjectileParams
+{
+    From = new Point(80, 500), To = new Point(700 + 12 * i, 420), Arc = 120,
+    Duration = 520, Delay = i * 35, Ease = Eases.None,
+    Head = new(ParticleShape.Circle, 3, Colors.White),
+    Trail = smoke, Impact = dust,
+});
+await Effects.Launch(salvo, arrived: shot => ShowDamage(shot.To!.Value)); // on the UI thread, as each head lands
+```
+
+- **`Arc`** is how far above the middle of the line the shot passes, whichever way it goes; a negative one passes below. For
+  another curve, set `Path` instead of `From` and `To`.
+- **Head, trail and impact share the render thread's clock**, so they stay together while the UI thread is busy.
+- **The trail's `Angle` is measured from the heading**, so 180 points backwards. `Launch` gives it the path, so a trail that
+  sets `Along` or `Attached` throws.
+- **It is one effect**, complete once the last trail or impact particle dies. `Stop` drops the shots still in their `Delay` and
+  ends the trails, while the heads in flight go on to land. `Cancel` clears everything, and nothing arrives after it.
+- **The head turns with the path**, so a `Bitmap` or `FromGeometry` missile should point right. A `Streak` head shows as a dot.
+- **Reduced motion** does not affect `Launch`, as it does not affect `Emit`.
 
 #### Sprite sheets and image sequences
 
@@ -2171,7 +2594,22 @@ PrestoAvalonia.MotionPreference = MotionPreference.System;   // or Full, Reduced
 
 `Full` and `Reduced` write `ReducedMotion` on `Presto.Engine`; `System` follows the OS setting (Motion's
 `reducedMotion="user"`) as `FollowSystemReducedMotion` below does. `ReduceAll` is never written. The view model holds the
-core `MotionPreference` enum, so it needs no Avalonia reference.
+core `MotionPreference` enum, so it needs no Avalonia reference. A plain value (`presto:Motion.Preference="System"`)
+works as well. Only `x:Static` on a core enum needs a prefix of its own, `xmlns:core="using:MonacoLabs.Presto"`, because
+`presto:` maps only namespaces of the assembly that declares it.
+
+To show something else under reduced motion, rather than the same thing animated differently, bind to the signal.
+`{presto:ReducedMotion}` is a one-way `bool` binding that is true while `ReducedMotion` or `ReduceAll` is set on
+`Presto.Engine`, and follows every change; `Invert=True` flips it. It works on a control, in templates and in style
+setters:
+
+```xml
+<Image Source="{Binding Poster}" IsVisible="{presto:ReducedMotion}" />
+```
+
+```csharp
+poster.Bind(Visual.IsVisibleProperty, PrestoAvalonia.ReducedMotionBinding());   // invert: true flips it
+```
 
 When either flag of an engine's own defaults changes, the engine raises `ReducedMotionChanged`. The bridge's own triggers
 (`Animate.OnAttached`, a running `OnTapped`/`OnChanged`), `Motion` states and a `LottieView`'s `Playback` replay in their
@@ -2246,7 +2684,7 @@ Every entry point of anime.js 4.5.0's `src/index.js`:
 | *CSS, not anime.js:* `rotateX()` / `rotateY()`, `perspective()` | `RotateX` / `RotateY`, `Perspective` |
 | *CSS, not anime.js:* `clip-path: inset()` / `circle()` | `ClipInset`, `ClipCircle` with `ClipCircleCenter` |
 | *CSS, not anime.js:* a `mask-image` linear-gradient sweep | `MaskSweep` with `MaskSweepAngle` and `MaskSweepFeather` |
-| *Framer Motion, not anime.js:* `useReducedMotion()`, `<MotionConfig reducedMotion="always">` | `Presto.Defaults.ReducedMotion`, with `WhenReduced` for each builder's alternative and `ReduceAll` for the rest; for `reducedMotion="user"`, `Motion.Preference="System"` (or `PrestoAvalonia.MotionPreference`). See [Reduced motion](#reduced-motion) |
+| *Framer Motion, not anime.js:* `useReducedMotion()`, `<MotionConfig reducedMotion="always">` | `Presto.Defaults.ReducedMotion`, with `WhenReduced` for each builder's alternative and `ReduceAll` for the rest; for `reducedMotion="user"`, `Motion.Preference="System"` (or `PrestoAvalonia.MotionPreference`). To read it in a view, `{presto:ReducedMotion}` (or `PrestoAvalonia.ReducedMotionBinding`). See [Reduced motion](#reduced-motion) |
 
 The XAML surface is the `Presence` lifecycle properties for entrances, scroll reveals and exits ([Lifecycle animations](#lifecycle-animations)), `Animate.OnAttached` for loops and timers while a visual is attached ([From XAML](#from-xaml)), `Connected`'s keys,
 the `Motion` states and the `Animate.OnTapped` / `OnChanged` one-shots ([State motion](#state-motion)), and the recipe markup extensions and `Tilt` ([Recipes](#recipes)); other triggers belong in code-behind or a view model.
@@ -2277,6 +2715,8 @@ anime.js parameter objects become `init`-only records with the same names in Pas
 | stagger `from`, `reversed`, `ease`, `grid`, `axis`, `start`, `total`, `use`, `modifier`, `jitter` | `StaggerParams.From`, `.Reversed`, `.Ease`, `.Grid`, `.Axis`, `.Start`, `.Total`, `.Use`, `.Modifier`, `.Jitter` |
 | spring `mass`, `stiffness`, `damping`, `velocity`, `bounce`, `duration` | `Eases.Spring(mass:, stiffness:, damping:, velocity:, bounce:, duration:)` |
 | `persist` | Not ported — it only exists on anime.js's WAAPI path. |
+
+`ImmediateRender` is Presto's own, with no anime.js equivalent; the name is GSAP's (see [Playback control](#playback-control)).
 
 ## C# differences
 

@@ -415,6 +415,7 @@ public sealed class LayoutTransitionTests : CompositorTestBase
         Assert.Throws<NotSupportedException>(() => bar.AnimateLayout(Presto.Build().Y(from: 0, ease: Eases.OutQuad)));
         Assert.Throws<NotSupportedException>(() => bar.AnimateLayout(Presto.Build().Opacity(0.5)));
         Assert.Throws<NotSupportedException>(() => bar.AnimateLayout(Presto.Build().Loop()));
+        Assert.Throws<NotSupportedException>(() => bar.AnimateLayout(Presto.Build().ImmediateRender(false)));
         Assert.Throws<NotSupportedException>(() => bar.AnimateLayout(Presto.Build().Delay(Presto.Stagger(10))));
     }
 

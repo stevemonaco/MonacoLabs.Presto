@@ -110,8 +110,8 @@ internal sealed class ItemChanges
         var corrected = false;
         if (_anchor is { } anchor && !_correcting)
         {
-            // Any other scroll is the reader's, and correcting it would take it back.
-            if (Scroller?.Offset != _anchorOffset) EndAnchor();
+            // The panel's own anchoring can already have compensated; any other scroll is the reader's, and correcting it would take it back.
+            if (Scroller?.Offset != _anchorOffset && !InPlace(anchor)) EndAnchor();
             // The panel can re-estimate its start again after the first correction, so a second one is allowed.
             else if (_corrections < 2) corrected = Correct(anchor);
         }
@@ -185,6 +185,9 @@ internal sealed class ItemChanges
         _anchor = null;
         _inView.Clear();
     }
+
+    private bool InPlace(object anchor) =>
+        _owner.ContainerFromItem(anchor) is { } container && LayoutTransition.MeasureOnScreen(container) is { } slot && slot.Position == _anchorAt;
 
     private bool Correct(object anchor)
     {

@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+             x:Class="MonacoLabs.Presto.Tests.ReducedMotionXamlView">
+  <UserControl.Styles>
+    <Style Selector="CheckBox.styled">
+      <Setter Property="IsChecked" Value="{presto:ReducedMotion}" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel>
+    <CheckBox x:Name="Plain" IsChecked="{presto:ReducedMotion}" />
+    <CheckBox x:Name="Inverted" IsChecked="{presto:ReducedMotion Invert=True}" />
+    <CheckBox x:Name="FirstStyled" Classes="styled" />
+    <CheckBox x:Name="SecondStyled" Classes="styled" />
+    <CheckBox x:Name="Multi">
+      <CheckBox.IsChecked>
+        <MultiBinding Converter="{x:Static BoolConverters.Or}">
+          <Binding Path="IsChecked" ElementName="Other" />
+          <presto:ReducedMotion />
+        </MultiBinding>
+      </CheckBox.IsChecked>
+    </CheckBox>
+    <CheckBox x:Name="Other" />
+    <ContentControl x:Name="Data" Content="item">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="x:String">
+          <CheckBox IsChecked="{presto:ReducedMotion}" />
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+    <ContentControl x:Name="Templated">
+      <ContentControl.Template>
+        <ControlTemplate TargetType="ContentControl">
+          <CheckBox IsChecked="{presto:ReducedMotion}" />
+        </ControlTemplate>
+      </ContentControl.Template>
+    </ContentControl>
+  </StackPanel>
+</UserControl>

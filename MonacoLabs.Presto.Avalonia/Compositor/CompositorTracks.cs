@@ -70,6 +70,14 @@ internal static class CompositorTracks
         return animation;
     }
 
+    /// <summary>What <paramref name="kind"/> was last written, which a running animation does not change.</summary>
+    public static double[] Read(CompositionVisual element, CompositorTrackKind kind) => kind switch
+    {
+        CompositorTrackKind.Translation => [element.Translation.X, element.Translation.Y, element.Translation.Z],
+        CompositorTrackKind.Scale => [element.Scale.X, element.Scale.Y, element.Scale.Z],
+        _ => [element.RotationAngle],
+    };
+
     /// <summary>Writes one composition property directly, which is also what detaches any animation still holding it.</summary>
     public static void Write(CompositionVisual element, CompositorTrackKind kind, double[] value)
     {

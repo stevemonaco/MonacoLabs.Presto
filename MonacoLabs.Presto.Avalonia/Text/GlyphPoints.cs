@@ -14,11 +14,11 @@ public static class GlyphPoints
     /// </summary>
     /// <returns>The points in the outline's coordinates, edge points first.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="spacing"/> is not positive.</exception>
-    /// <exception cref="ArgumentException">Avalonia.Skia does not draw <paramref name="outline"/>.</exception>
+    /// <exception cref="ArgumentException">The renderer cannot read the figures of <paramref name="outline"/>.</exception>
     public static IReadOnlyList<Point> Sample(Geometry outline, double spacing, GlyphSampling mode, int seed = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(spacing);
-        var contours = GlyphContours.From(outline) ?? throw new ArgumentException("The geometry is not drawn by Avalonia.Skia.", nameof(outline));
+        var contours = GlyphContours.From(outline) ?? throw new ArgumentException("The renderer cannot read the geometry's figures.", nameof(outline));
         var points = new List<Point>();
         if (mode.HasFlag(GlyphSampling.Edge))
         {

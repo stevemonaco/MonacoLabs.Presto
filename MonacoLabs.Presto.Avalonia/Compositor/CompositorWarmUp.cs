@@ -26,6 +26,7 @@ internal static class CompositorWarmUp
             ["Opacity"] = .5,
             [Border.BackgroundProperty] = TweenValue.Of(Brushes.Black),
             Duration = 1,
+            ImmediateRender = true,
             Ease = Eases.OutBack(),
         };
         var target = new Border { Background = Brushes.White };

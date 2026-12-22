@@ -1,18 +1,24 @@
 using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using Avalonia.Media.Imaging;
 using Avalonia.Rendering.Composition;
+using Avalonia.Rendering.SceneGraph;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.DevTools;
 using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Lottie;
+using MonacoLabs.Presto.Rendering;
 using MonacoLabs.Presto.Text;
 
 namespace MonacoLabs.Presto.AotProbe;
@@ -391,6 +397,48 @@ internal static partial class Program
         Check(Count(window, Colors.Red) == 0 && Count(window, Colors.Blue) > 0, "the snapshot was not retaken after the child redrew");
     }
 
+    private static void NeutralBlend()
+    {
+        var window = Show(new BlendedSquare(), 100, 100);
+
+        Check(At(window, 10, 10) == Colors.Yellow, $"red added to green drew {At(window, 10, 10)}");
+        Check(At(window, 30, 10) == Colors.Red, $"red after the pop drew {At(window, 30, 10)}");
+    }
+
+    /// <summary>A red bitmap drawn over green twice: added through the neutral backend, then plainly beside it.</summary>
+    private sealed class BlendedSquare : Control, ICustomDrawOperation
+    {
+        private readonly RenderTargetBitmap _red = new(new PixelSize(20, 20));
+
+        public BlendedSquare()
+        {
+            using var context = _red.CreateDrawingContext();
+            context.FillRectangle(Brushes.Red, new Rect(0, 0, 20, 20));
+        }
+
+        Rect ICustomDrawOperation.Bounds => new(0, 0, 40, 20);
+
+        public override void Render(DrawingContext context) => context.Custom(this);
+
+        public void Render(ImmediateDrawingContext context)
+        {
+            context.FillRectangle(new ImmutableSolidColorBrush(Colors.Lime), new Rect(0, 0, 40, 20));
+            var backend = new NeutralRenderBackend(context);
+            backend.PushBlend(Blend.Add);
+            context.DrawBitmap(_red, new Rect(0, 0, 20, 20));
+            backend.Pop();
+            context.DrawBitmap(_red, new Rect(20, 0, 20, 20));
+        }
+
+        public bool HitTest(Point p) => false;
+
+        public bool Equals(ICustomDrawOperation? other) => ReferenceEquals(this, other);
+
+        public void Dispose()
+        {
+        }
+    }
+
     private static void GlyphShardsOf()
     {
         var outline = PrestoAvalonia.TextOutline("B", new Typeface(FontFamily.Default), 100);
@@ -597,5 +645,69 @@ internal static partial class Program
 
             Check(MovedOnScreen(window, stem, stem + 100), $"the glyph never turned red 100 to the right on {thread}");
         }
+    }
+
+    private static void ReducedMotionBinding()
+    {
+        var view = new ReducedMotionProbeView();
+        var before = (view.Still.IsVisible, view.Moving.IsVisible);
+
+        Presto.Defaults.ReducedMotion = true;
+        var reduced = (view.Still.IsVisible, view.Moving.IsVisible);
+        Presto.Defaults.ReducedMotion = false;
+
+        Check(before == (false, true) && reduced == (true, false), $"the views went from {before} to {reduced}");
+    }
+
+    private static void SkeletonSpan()
+    {
+        var border = new Border { Background = Brushes.Red, Width = 40, Height = 20 };
+        var shape = new Avalonia.Controls.Shapes.Rectangle { Fill = Brushes.Red, Width = 40, Height = 20 };
+        Canvas.SetLeft(shape, 60);
+        var span = new Canvas { Width = 100, Height = 20, Children = { border, shape } };
+        foreach (var bone in span.Children) Skeleton.SetIsBone(bone, true);
+        Skeleton.SetHighlight(span, Colors.Blue);
+        Skeleton.SetIsActive(span, true);
+        var window = Show(new Canvas { Children = { span } }, 100, 100);
+
+        // The engine stands still here, so only the render thread can move the band.
+        var (first, second) = (false, false);
+        for (var i = 0; i < 180 && !(first && second); i++)
+        {
+            Thread.Sleep(16);
+            Render();
+            first |= At(window, 20, 10) != Colors.Red;
+            second |= At(window, 80, 10) != Colors.Red;
+        }
+        Skeleton.SetIsActive(span, false);
+        Render();
+        Render();
+
+        Check(first && second && Count(window, Colors.Red) == 2 * 40 * 20, $"the band crossed the border: {first}, the shape: {second}, and left {Count(window, Colors.Red)} red pixels");
+    }
+
+    private static void FoldFromOrigin()
+    {
+        var view = new FoldProbeView();
+        var rows = new ObservableCollection<FoldProbeRow>();
+        view.Rows.ItemsSource = rows;
+        var window = Show(view);
+        Render();
+
+        for (var i = 0; i < 3; i++) rows.Add(new(IsOrigin: i == 2));
+        Render();
+        Advance(100);
+        var unfolding = Row(0).Bounds.Height * (double)PrestoAvalonia.Get(Row(0), "ScaleY")!;
+        Advance(600);
+        Check(unfolding is > 0 and < 20 && Count(window, Colors.Red) == 200 * 60, $"the first row unfolded through {unfolding} to {Count(window, Colors.Red)} red pixels");
+
+        rows.Clear();
+        Render();
+        var delays = OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<Image>()
+            .Select(ghost => Presto.GetAnimations(ghost).Single().Delay).ToArray();
+        Advance(700);
+        Check(delays is [60, 30, 0] && Count(window, Colors.Red) == 0, $"the ghosts folded after {string.Join(", ", delays)} and left {Count(window, Colors.Red)} red pixels");
+
+        Border Row(int index) => (Border)((ContentPresenter)view.Rows.ContainerFromIndex(index)!).Child!;
     }
 }

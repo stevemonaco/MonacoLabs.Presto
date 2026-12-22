@@ -14,6 +14,13 @@ public sealed class ParticleSystemTests
         Seed = 1,
     };
 
+    // A MotionPath measures its arc length in 64 chords per segment.
+    private const double PathTolerance = .02;
+
+    private static readonly EmitterParams Trail = Straight with { Burst = 0, Rate = 100, Speed = (0, 0) };
+
+    private static readonly MotionPath Corner = MotionPath.Through([(0, 0), (100, 0), (100, 100)], curviness: 0);
+
     [Fact]
     public void BurstSpawnsItsCount()
     {
@@ -49,10 +56,20 @@ public sealed class ParticleSystemTests
         Assert.Equal(5, system.Live);
     }
 
-    [Fact]
-    public void SameSeedAndStepsGiveIdenticalStates()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void SameSeedAndStepsGiveIdenticalStates(bool ramp, bool along)
     {
-        var parameters = new EmitterParams { Burst = 30, Rate = 200, Gravity = .001, Drag = 2, Spin = (-1, 1), Flutter = 3, Seed = 7 };
+        var parameters = new EmitterParams
+        {
+            Burst = 30, Rate = 200, Gravity = .001, Drag = 2, Spin = (-1, 1), Flutter = 3, Seed = 7,
+            Colors = [new(255, 255, 255), new(255, 200, 200)],
+            ColorOverLife = ramp ? new((0, new(255, 200, 0)), (1, new(90, 0, 0))) : null,
+            Along = along ? new(Corner, 80, "outQuad", AlignAngle: true) : null,
+            InheritVelocity = along ? .5 : 0,
+        };
         var a = Run(parameters);
         var b = Run(parameters);
         var c = Run(parameters with { Seed = 8 });
@@ -161,6 +178,33 @@ public sealed class ParticleSystemTests
 
         Assert.Equal(new(100, 100, 100, .5), system.Particles[0].Color);
         Assert.Equal(new(200, 0, 100), system.Particles[0].BaseColor);
+    }
+
+    [Fact]
+    public void ColorOverLifeIsTheRampMultipliedByTheBaseColor()
+    {
+        var ramp = new ParticleGradient((0, new(200, 100, 50)), (1, new(100, 0, 50, 0)));
+
+        Assert.Equal(new(150, 50, 50, .5), Halfway(new(255, 255, 255)));
+        Assert.Equal(new(150, 25, 0, .25), Halfway(new(255, 127.5, 0, .5)));
+
+        PrestoColor Halfway(PrestoColor palette)
+        {
+            var system = new ParticleSystem(Straight with { Lifetime = (1000, 1000), Colors = [palette], ColorOverLife = ramp });
+            system.Start();
+            system.Step(500);
+            Assert.Equal(palette, system.Particles[0].BaseColor);
+            return system.Particles[0].Color;
+        }
+    }
+
+    [Fact]
+    public void ColorOverLifeWithColorMixOrEndColorThrows()
+    {
+        var ramped = Straight with { ColorOverLife = new((0, new(255, 0, 0))) };
+
+        Assert.Throws<ArgumentException>("parameters", () => new ParticleSystem(ramped with { ColorMix = new(0, 1) }));
+        Assert.Throws<ArgumentException>("parameters", () => new ParticleSystem(ramped with { EndColor = new(0, 0, 0) }));
     }
 
     [Fact]
@@ -446,6 +490,297 @@ public sealed class ParticleSystemTests
     }
 
     [Fact]
+    public void SpawnsAreSpreadOverTheStepAndAdvancedByTheRestOfIt()
+    {
+        const double g = .002;
+        var system = new ParticleSystem(Straight with { Burst = 0, Rate = 1000, Gravity = g, Spin = (.5, .5) }, 10, 20);
+        var dragged = new ParticleSystem(Straight with { Burst = 0, Rate = 1000, Drag = 2, Lifetime = (100, 100) });
+        system.Start();
+        dragged.Start();
+
+        system.Step(50);
+        dragged.Step(50);
+
+        var angle = Utils.DegToRad(30);
+        AssertEqual(Enumerable.Range(0, 50).Select(age => (double)age), system.Particles.ToArray().Select(p => p.Age).Order());
+        foreach (var p in system.Particles)
+        {
+            Assert.Equal(10 + Math.Cos(angle) * .4 * p.Age, p.X, 1e-9);
+            Assert.Equal(20 + Math.Sin(angle) * .4 * p.Age + g * p.Age * p.Age / 2, p.Y, 1e-9);
+        }
+        foreach (var p in dragged.Particles)
+        {
+            Assert.Equal(Math.Cos(angle) * .4 * Math.Exp(-2 * p.Age / 1000), p.VelocityX, 1e-9);
+            Assert.Equal(1 - p.Age / 100, p.Opacity, 1e-9);
+        }
+    }
+
+    [Fact]
+    public void AParticleOutlivedByTheRestOfItsStepIsNotLive()
+    {
+        var system = new ParticleSystem(Trail with { Rate = 1000, Lifetime = (10, 10) });
+        system.Start();
+
+        system.Step(50);
+
+        AssertEqual(Enumerable.Range(0, 10).Select(age => (double)age), system.Particles.ToArray().Select(p => p.Age).Order());
+    }
+
+    [Fact]
+    public void AnOriginMovedBetweenStepsSpacesTheNextStepsSpawnsEvenlyAndLeavesLiveParticles()
+    {
+        var system = new ParticleSystem(Trail, 0, 10);
+        system.Start();
+
+        (system.X, system.Y) = (100, 60);
+        system.Step(100);
+        system.X = 300;
+        system.Step(100);
+
+        var spawns = OldestFirst(system);
+        AssertEqual([10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 140, 160, 180, 200, 220, 240, 260, 280, 300], spawns.Select(p => p.X));
+        AssertEqual([15, 20, 25, 30, 35, 40, 45, 50, 55, 60], spawns.Take(10).Select(p => p.Y));
+        Assert.All(spawns.Skip(10), p => Assert.Equal(60, p.Y));
+    }
+
+    [Fact]
+    public void AStepOfZeroLeavesAMovedOriginToTheNextStep()
+    {
+        var system = new ParticleSystem(Trail with { InheritVelocity = 1 });
+        system.Start();
+
+        system.X = 100;
+        system.Step(0);
+        Assert.Equal(0, system.Live);
+        system.Step(100);
+
+        var spawns = OldestFirst(system);
+        Assert.All(spawns, p => Assert.Equal(1, p.VelocityX, 1e-9));
+        AssertEqual(Enumerable.Repeat(100.0, 10), spawns.Select(p => p.X));
+    }
+
+    [Theory]
+    [InlineData("linear", 1000)]
+    [InlineData("linear", 40)]
+    [InlineData("inQuad", 1000)]
+    [InlineData("inQuad", 40)]
+    public void AlongMovesTheOriginByTheEasedArcLengthAtEachEmissionTime(string ease, double dt)
+    {
+        var system = new ParticleSystem(Trail with { Along = new(Corner, 1000, ease) }, 500, 500);
+        system.Start();
+        Assert.Equal((0, 0), (system.X, system.Y));
+
+        for (var t = 0.0; t < 1000; t += dt) system.Step(dt);
+
+        Assert.Equal(100, system.Live);
+        foreach (var p in system.Particles)
+        {
+            var distance = 200 * EaseParser.Parse(ease)((1000 - p.Age) / 1000);
+            Assert.Equal(Math.Min(distance, 100), p.X, PathTolerance);
+            Assert.Equal(Math.Max(distance - 100, 0), p.Y, PathTolerance);
+        }
+        (system.X, system.Y) = (500, 500);
+        system.Step(dt);
+        Assert.Equal((100, 100), (system.X, system.Y));
+    }
+
+    [Theory]
+    [InlineData(0, 50)]
+    [InlineData(200, 20)]
+    [InlineData(800, 80)]
+    public void AlongSetsTheEmissionDurationOnlyWhenItIsUnset(double duration, int spawned)
+    {
+        var system = new ParticleSystem(Trail with { Duration = duration, Along = new(Corner, 500) });
+        system.Start();
+
+        for (var i = 0; i < 10; i++) system.Step(100);
+
+        Assert.Equal(spawned, system.Live);
+        system.Clear();
+        Assert.True(system.IsFinished);
+    }
+
+    [Theory]
+    [InlineData(false, 0, 0)]
+    [InlineData(true, 0, 90)]
+    [InlineData(true, 20, 90)]
+    public void AlignAngleMeasuresTheLaunchAngleFromTheHeading(bool align, double spread, double turn)
+    {
+        var system = new ParticleSystem(Straight with
+        {
+            Rate = 100, Spread = spread, Along = new(Corner, 1000, AlignAngle: align),
+        });
+        system.Start();
+        for (var i = 0; i < 10; i++) system.Step(100);
+
+        foreach (var p in system.Particles)
+        {
+            // The path turns the corner at 500 ms, where either heading is right.
+            if (Math.Abs(p.Age - 500) < 1) continue;
+            var heading = p.Age < 500 ? turn : 0;
+            Assert.InRange(Utils.RadToDeg(Math.Atan2(p.VelocityY, p.VelocityX)), heading + 30 - spread - 1e-6, heading + 30 + spread + 1e-6);
+            Assert.Equal(0, p.Rotation);
+        }
+    }
+
+    [Fact]
+    public void AttachedParticlesMoveWithTheOriginOnTopOfTheirOwnMotion()
+    {
+        var still = new ParticleSystem(Trail with { Burst = 20, Area = (40, 40), Attached = true });
+        var drifting = new ParticleSystem(Straight with { Attached = true, Gravity = .001 });
+        var free = new ParticleSystem(Straight with { Gravity = .001 });
+        var emitted = new ParticleSystem(Trail with { Attached = true });
+        ParticleSystem[] all = [still, drifting, free, emitted];
+        foreach (var system in all) system.Start();
+        var offsets = still.Particles.ToArray();
+
+        foreach (var (x, y) in new[] { (50.0, 10.0), (50.0, 10.0), (-30.0, 200.0) })
+        {
+            foreach (var system in all)
+            {
+                (system.X, system.Y) = (x, y);
+                system.Step(35);
+            }
+
+            AssertEqual(offsets.Select(p => p.X + x), still.Particles[..20].ToArray().Select(p => p.X));
+            AssertEqual(offsets.Select(p => p.Y + y), still.Particles[..20].ToArray().Select(p => p.Y));
+            Assert.Equal(free.Particles[0].X + x, drifting.Particles[0].X, 1e-9);
+            Assert.Equal(free.Particles[0].Y + y, drifting.Particles[0].Y, 1e-9);
+            AssertEqual(Enumerable.Repeat(x, emitted.Live), emitted.Particles.ToArray().Select(p => p.X));
+        }
+        Assert.Equal(10, emitted.Live);
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(true, .1)]
+    [InlineData(false, .1)]
+    public void AnAttachedParticlesRotationFollowsTheHeadingWithAlignAngle(bool align, double spin)
+    {
+        var system = new ParticleSystem(Straight with
+        {
+            Rate = 100, Spin = (spin, spin), Attached = true, Along = new(Corner, 1000, AlignAngle: align),
+        });
+        system.Start();
+        system.Step(400);
+        var before = system.Particles.ToArray();
+
+        system.Step(400);
+
+        for (var i = 0; i < before.Length; i++)
+            Assert.Equal(before[i].Rotation + 400 * spin + (align ? 90 : 0), system.Particles[i].Rotation, 1e-9);
+        if (spin == 0) Assert.All(system.Particles.ToArray(), p => Assert.Equal(90, p.Rotation, 1e-9));
+    }
+
+    [Theory]
+    [InlineData(0, false, 10)]
+    [InlineData(.5, false, 10)]
+    [InlineData(.5, false, 100)]
+    [InlineData(1, false, 25)]
+    [InlineData(0, true, 10)]
+    [InlineData(.5, true, 10)]
+    [InlineData(.5, true, 100)]
+    [InlineData(1, true, 25)]
+    public void SpawnsInheritTheirShareOfTheOriginsVelocityAtAnyStepSize(double share, bool along, double dt)
+    {
+        var system = new ParticleSystem(Straight with
+        {
+            Burst = 0, Rate = 100, InheritVelocity = share,
+            // Curviness 2 spaces a two-point path evenly, so its arc length has no sampling error.
+            Along = along ? new(MotionPath.Through([(0, 0), (300, 400)], curviness: 2), 2500) : null,
+        });
+        system.Start();
+
+        for (var t = 0.0; t < 500; t += dt)
+        {
+            if (!along) (system.X, system.Y) = (system.X + .12 * dt, system.Y + .16 * dt);
+            system.Step(dt);
+        }
+
+        var angle = Utils.DegToRad(30);
+        Assert.Equal(50, system.Live);
+        foreach (var p in system.Particles)
+        {
+            Assert.Equal(Math.Cos(angle) * .4 + share * .12, p.VelocityX, 1e-9);
+            Assert.Equal(Math.Sin(angle) * .4 + share * .16, p.VelocityY, 1e-9);
+        }
+    }
+
+    [Fact]
+    public void AStillEmitterAndTheStartBurstInheritNothing()
+    {
+        var still = new ParticleSystem(Trail with { InheritVelocity = 1 }, 30, 40);
+        var burst = new ParticleSystem(Trail with { Burst = 1, Rate = 0, InheritVelocity = 1, Along = new(Corner, 1000) });
+        still.Start();
+        burst.Start();
+        still.Step(100);
+        burst.Step(100);
+        burst.Start();
+        burst.Step(100);
+
+        Assert.Equal(10, still.Live);
+        Assert.Equal(2, burst.Live);
+        Assert.All([.. still.Particles, .. burst.Particles], p => Assert.Equal((0, 0), (p.VelocityX, p.VelocityY)));
+    }
+
+    [Fact]
+    public void RestartingStartsThePathOverWithoutAStreakOrMovingAttachedParticles()
+    {
+        var parameters = Trail with { Burst = 1, Along = new(Corner, 1000) };
+        var trail = new ParticleSystem(parameters);
+        var attached = new ParticleSystem(parameters with { Rate = 0, Attached = true });
+        trail.Start();
+        attached.Start();
+        trail.Step(1000);
+        attached.Step(1000);
+        trail.Clear();
+
+        trail.Start();
+        attached.Start();
+        Assert.Equal((0, 0), (trail.X, trail.Y));
+        trail.Step(100);
+        attached.Step(100);
+
+        AssertEqual(Enumerable.Range(0, 11).Select(i => i * 2.0), OldestFirst(trail).Select(p => p.X), PathTolerance);
+        AssertEqual([120, 20], attached.Particles.ToArray().Select(p => p.X), PathTolerance);
+
+        var moved = new ParticleSystem(Trail);
+        moved.Start();
+        moved.X = 100;
+        moved.Start();
+        moved.Step(100);
+        AssertEqual(Enumerable.Repeat(100.0, 10), moved.Particles.ToArray().Select(p => p.X));
+    }
+
+    [Fact]
+    public void ABurstOnlySystemKeepsRidingItsPathAfterStop()
+    {
+        var system = new ParticleSystem(Trail with { Burst = 1, Rate = 0, Attached = true, Lifetime = (1000, 1000), Along = new(Corner, 1000) });
+        system.Start();
+        system.Step(250);
+        Assert.Equal(50, system.Particles[0].X, 1e-9);
+
+        system.Stop();
+        system.Step(500);
+
+        Assert.Equal(100, system.Particles[0].X, 1e-9);
+        Assert.Equal(50, system.Particles[0].Y, 1e-9);
+        system.Step(250);
+        Assert.True(system.IsFinished);
+    }
+
+    [Fact]
+    public void ConstructorRejectsABadPathDurationAndInheritVelocity()
+    {
+        foreach (var duration in new[] { 0, -1, double.NaN, double.PositiveInfinity })
+            Assert.Throws<ArgumentOutOfRangeException>("parameters", () => new ParticleSystem(Trail with { Along = new(Corner, duration) }));
+        foreach (var share in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+            Assert.Throws<ArgumentOutOfRangeException>("parameters", () => new ParticleSystem(Trail with { InheritVelocity = share }));
+        Assert.Throws<ArgumentException>("parameters", () => new ParticleSystem(Trail with { InheritVelocity = .5, Attached = true }));
+    }
+
+
+    [Fact]
     public void ClearRemovesLiveParticlesAtOnce()
     {
         var system = new ParticleSystem(Straight with { Burst = 10 });
@@ -456,4 +791,9 @@ public sealed class ParticleSystemTests
         Assert.Equal(0, system.Live);
         Assert.True(system.IsFinished);
     }
+
+    private static ParticleState[] OldestFirst(ParticleSystem system) => [.. system.Particles.ToArray().OrderByDescending(p => p.Age)];
+
+    private static void AssertEqual(IEnumerable<double> expected, IEnumerable<double> actual, double tolerance = 1e-9) =>
+        Assert.Equal(expected, actual, (a, b) => Math.Abs(a - b) < tolerance);
 }

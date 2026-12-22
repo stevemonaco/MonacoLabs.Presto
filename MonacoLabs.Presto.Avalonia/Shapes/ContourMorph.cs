@@ -14,7 +14,7 @@ internal static class ContourMorph
 {
     /// <summary>
     /// The path data of both ends, one <c>M…Z</c> figure per contour pair, and their total point count; or null when neither
-    /// geometry has more than one figure, or Skia does not draw one of them.
+    /// geometry has more than one figure, or the figures of one cannot be read.
     /// </summary>
     public static (string From, string To, int Points)? Of(Geometry from, Geometry to, double precision)
     {

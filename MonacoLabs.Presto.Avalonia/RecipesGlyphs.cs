@@ -220,7 +220,7 @@ public static partial class Recipes
     /// <summary>
     /// Shatters <paramref name="textBlock"/>: it is hidden and each character's outline, cut into about <paramref name="count"/>
     /// (default 8) <see cref="GlyphShards"/> cut with <paramref name="seed"/> (default 0) plus its index, flies apart from its slot
-    /// in the window's overlay layer as <see cref="Scatter"/> flies elements, over <paramref name="duration"/> (default
+    /// in the nearest overlay layer as <see cref="Scatter"/> flies elements, over <paramref name="duration"/> (default
     /// <see cref="MotionTokens.Medium"/>), filled with the block's <c>Foreground</c>. Reversed mid-play, the shards re-form on
     /// their slots and the block comes back. Reduced, the block fades out.
     /// </summary>
@@ -341,6 +341,7 @@ public static partial class Recipes
             hide.Revert();
             RestoreAnimated();
         };
+        effect.EndWith(block);
         ParticleTexts.AddOrUpdate(block, effect);
         effect.Then().ContinueWith(_ =>
         {
@@ -381,8 +382,8 @@ public static partial class Recipes
 
     private static Geometry? OutlineOf(TextBlock block, string grapheme)
     {
-        using var path = GlyphOutlines.Path(grapheme, block);
-        return path.IsEmpty ? null : GlyphOutlines.Geometry(path);
+        var outline = GlyphOutlines.Path(grapheme, block);
+        return outline.Length == 0 ? null : GlyphOutlines.Geometry(outline);
     }
 
     // One particle per fill point, as wide as the spacing on screen so the particles tile the letters.

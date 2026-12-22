@@ -64,16 +64,19 @@ public sealed partial class ActivityFeedViewModel : ObservableObject
     [ObservableProperty]
     public partial int ChangedPlayed { get; set; }
 
-    public bool Loading => Items[^1] is SkeletonRow;
+    [ObservableProperty]
+    public partial bool Loading { get; private set; }
 
     public void BeginLoad()
     {
         for (var i = 0; i < SkeletonRows; i++) Items.Add(new SkeletonRow());
+        Loading = true;
     }
 
     public void EndLoad()
     {
-        while (Loading) Items.RemoveAt(Items.Count - 1);
+        Loading = false;
+        while (Items[^1] is SkeletonRow) Items.RemoveAt(Items.Count - 1);
         Append(PageSize);
     }
 

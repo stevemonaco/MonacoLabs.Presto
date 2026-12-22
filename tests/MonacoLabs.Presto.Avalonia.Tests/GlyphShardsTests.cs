@@ -1,8 +1,8 @@
 using Avalonia;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using MonacoLabs.Presto.Rendering;
 using MonacoLabs.Presto.Text;
-using SkiaSharp;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -36,18 +36,15 @@ public sealed class GlyphShardsTests : BridgeTestBase
     {
         foreach (var shard in GlyphShards.Of(Outline("B"), 8, seed: 1))
         {
-            using var iterator = GlyphContours.PathOf(shard)!.CreateRawIterator();
-            var points = new SKPoint[4];
             var (open, figures) = (false, 0);
-            SKPathVerb verb;
-            while ((verb = iterator.Next(points)) != SKPathVerb.Done)
+            foreach (var (verb, _, _) in RenderBackends.For(shard).ReadOutline(shard)!)
             {
-                if (verb == SKPathVerb.Move)
+                if (verb == OutlineVerb.Move)
                 {
                     Assert.False(open);
                     (open, figures) = (true, figures + 1);
                 }
-                else if (verb == SKPathVerb.Close) open = false;
+                else if (verb == OutlineVerb.Close) open = false;
             }
             Assert.False(open);
             Assert.True(figures > 0);

@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Media;
+using MonacoLabs.Presto.Rendering;
 using Kind = MonacoLabs.Presto.Compositor.ParticleShape.ShapeKind;
 using Timer = MonacoLabs.Presto.Timer;
 
@@ -20,6 +22,8 @@ public sealed class ParticleScene : CompositorScene
 
     private readonly List<(ParticleSystem System, Action? Finished)> _systems = [];
     private readonly List<(ParticleFormation Formation, Action? Finished)> _formations = [];
+    private readonly List<(ProjectileFlight Flight, Action Finished)> _flights = [];
+    private readonly List<RoundedFill> _fills = [];
     private Timer? _timer;
     private bool _woke;
 
@@ -38,10 +42,27 @@ public sealed class ParticleScene : CompositorScene
         }
     }
 
+    /// <summary>
+    /// Whether the renderer can draw a <see cref="ParticleShape.Blend"/> other than <see cref="Blend.Normal"/>; where it cannot,
+    /// such particles draw as normal. True until a blended system has drawn and found otherwise; read it on the render thread.
+    /// </summary>
+    public bool SupportsBlending { get; private set; } = true;
+
     internal int SystemCount => _systems.Count;
+
+    private bool IsEmpty => _systems.Count == 0 && _formations.Count == 0 && _flights.Count == 0;
 
     /// <summary>Starts a system emitting from <paramref name="origin"/>; call on the render thread, from a scene callback or <see cref="CompositorCanvas.Invoke{TScene}"/>.</summary>
     public ParticleSystem Add(EmitterParams parameters, Point origin) => Add(parameters, origin, null);
+
+    /// <summary>As <see cref="Add(EmitterParams, Point)"/>, on the render thread too; <paramref name="finished"/> runs on the UI thread once the system is dropped.</summary>
+    public ParticleSystem Add(EmitterParams parameters, Point origin, Action? finished)
+    {
+        var system = new ParticleSystem(parameters, origin.X, origin.Y);
+        Start(system, 0, finished);
+        Wake();
+        return system;
+    }
 
     /// <summary>
     /// Places one particle of <paramref name="color"/>, a square <paramref name="size"/> DIPs wide, on each of
@@ -53,23 +74,26 @@ public sealed class ParticleScene : CompositorScene
 
     /// <inheritdoc/>
     protected override void OnAttached() =>
-        _timer = Presto.CreateTimer(new TimerParams { Autoplay = _systems.Count > 0 || _formations.Count > 0, OnUpdate = Step });
+        _timer = Presto.CreateTimer(new TimerParams { Autoplay = !IsEmpty, OnUpdate = Step });
 
     /// <inheritdoc/>
     protected override void OnRender(ImmediateDrawingContext context, Size size)
     {
+        IRenderBackend? backend = null;
         foreach (var (system, _) in _systems)
         {
-            var parameters = system.Params;
-            var shape = parameters.Shape as ParticleShape ?? ParticleShape.Circle;
-            var mixed = parameters is { ColorMix: not null, EndColor: not null };
-            var flutter = parameters.Flutter != 0;
-            foreach (ref readonly var particle in system.Particles)
+            var shape = system.Params.Shape as ParticleShape ?? ParticleShape.Circle;
+            if (shape.Blend != Blend.Normal)
             {
-                var color = particle.Color.ToAvalonia();
-                var brush = Brush(mixed ? Quantize(color) : color, particle.Opacity);
-                using (context.PushPreTransform(Placement(shape.Kind, particle, flutter))) Draw(context, shape, particle, brush);
+                backend ??= RenderBackends.For(context);
+                SupportsBlending = backend.Supports(RenderFeature.Blending);
+                if (SupportsBlending)
+                {
+                    DrawBlended(context, backend, system, shape);
+                    continue;
+                }
             }
+            DrawParticles(context, system, shape);
         }
         foreach (var (formation, _) in _formations)
         {
@@ -93,13 +117,21 @@ public sealed class ParticleScene : CompositorScene
         return formation;
     }
 
-    internal ParticleSystem Add(EmitterParams parameters, Point origin, Action? finished)
+    /// <summary>Launches a projectile, at once unless it has a delay; <paramref name="finished"/> runs on the UI thread once nothing of it is left.</summary>
+    internal void Launch(ProjectileFlight flight, Action finished)
     {
-        var system = new ParticleSystem(parameters, origin.X, origin.Y) { SpawnBudget = MaxLive - Live };
-        system.Start();
-        _systems.Add((system, finished));
+        flight.Step(this, 0);
+        _flights.Add((flight, finished));
         Wake();
-        return system;
+    }
+
+    /// <summary>Starts <paramref name="system"/> as if <paramref name="late"/> ms ago.</summary>
+    internal void Start(ParticleSystem system, double late, Action? finished = null)
+    {
+        system.SpawnBudget = MaxLive - Live;
+        system.Start();
+        system.Step(late);
+        _systems.Add((system, finished));
     }
 
     private void Wake()
@@ -135,8 +167,60 @@ public sealed class ParticleScene : CompositorScene
             _formations.RemoveAt(i--);
             if (finished is not null) PostToUI(finished);
         }
+        for (var i = 0; i < _flights.Count; i++)
+        {
+            var (flight, finished) = _flights[i];
+            if (flight.Paused || !flight.Step(this, dt)) continue;
+            _flights.RemoveAt(i--);
+            PostToUI(finished);
+        }
         Invalidate();
-        if (_systems.Count == 0 && _formations.Count == 0) timer.Pause();
+        if (IsEmpty) timer.Pause();
+    }
+
+    private void DrawBlended(ImmediateDrawingContext context, IRenderBackend backend, ParticleSystem system, ParticleShape shape)
+    {
+        switch (shape.Kind)
+        {
+            case Kind.Bitmap:
+                using (new PushedBlend(RenderBackends.ForBitmaps(context), shape.Blend)) DrawParticles(context, system, shape);
+                break;
+            case Kind.Glyph:
+                DrawParticles(context, system, shape, backend);
+                break;
+            default:
+                var mixed = IsMixed(system.Params);
+                var flutter = system.Params.Flutter != 0;
+                _fills.Clear();
+                foreach (ref readonly var particle in system.Particles)
+                {
+                    var (box, radius) = Outline(shape, particle);
+                    _fills.Add(new(Placement(shape.Kind, particle, flutter), box, radius, ColorOf(particle, mixed), particle.Opacity, shape.Falloff));
+                }
+                backend.Fill(CollectionsMarshal.AsSpan(_fills), shape.Blend);
+                break;
+        }
+    }
+
+    private void DrawParticles(ImmediateDrawingContext context, ParticleSystem system, ParticleShape shape, IRenderBackend? layers = null)
+    {
+        var mixed = IsMixed(system.Params);
+        var flutter = system.Params.Flutter != 0;
+        foreach (ref readonly var particle in system.Particles)
+        {
+            var brush = Brush(ColorOf(particle, mixed), particle.Opacity, shape.Falloff);
+            using (context.PushPreTransform(Placement(shape.Kind, particle, flutter)))
+            {
+                if (layers is null)
+                {
+                    Draw(context, shape, particle, brush);
+                    continue;
+                }
+                // The clip bounds the layer, which would otherwise be as large as the scene.
+                using (context.PushClip(new Rect(default(Size)).Inflate(ParticleShape.GlyphFontSize)))
+                using (new PushedBlend(layers, shape.Blend)) Draw(context, shape, particle, brush);
+            }
+        }
     }
 
     private static Matrix Placement(Kind kind, in ParticleState particle, bool flutter)
@@ -150,35 +234,42 @@ public sealed class ParticleScene : CompositorScene
 
     private static void Draw(ImmediateDrawingContext context, ParticleShape shape, in ParticleState particle, IImmutableBrush brush)
     {
-        var size = particle.Size;
-        var box = new Rect(-size / 2, -size / 2, size, size);
         switch (shape.Kind)
         {
-            case Kind.Rect:
-                context.FillRectangle(brush, box);
-                break;
-            case Kind.RoundedRect:
-                context.FillRectangle(brush, box, (float)shape.Radius);
-                break;
             case Kind.Circle:
-                context.DrawEllipse(brush, null, default, size / 2, size / 2);
-                break;
-            case Kind.Streak:
-                var speed = Math.Sqrt((particle.VelocityX * particle.VelocityX) + (particle.VelocityY * particle.VelocityY));
-                var length = Math.Max(size, speed * StreakTime);
-                context.FillRectangle(brush, new Rect(-length, -size / 2, length, size), (float)(size / 2));
+                context.DrawEllipse(brush, null, default, particle.Size / 2, particle.Size / 2);
                 break;
             case Kind.Glyph:
                 var text = shape.Text!;
                 text.Draw(context, shape.Character, new Point(-text.Measure(shape.Character) / 2, -text.Height / 2), brush);
                 break;
             case Kind.Bitmap:
-                shape.DrawImage(context, size, particle.Opacity);
+                shape.DrawImage(context, particle.Size, particle.Opacity);
+                break;
+            default:
+                var (box, radius) = Outline(shape, particle);
+                context.FillRectangle(brush, box, (float)radius);
                 break;
         }
     }
 
-    // A color mixed over life takes a new value every frame, so it is coarsened to 4 bits per channel to reuse its brushes.
+    private static (Rect Box, double Radius) Outline(ParticleShape shape, in ParticleState particle)
+    {
+        var size = particle.Size;
+        if (shape.Kind == Kind.Streak)
+        {
+            var speed = Math.Sqrt((particle.VelocityX * particle.VelocityX) + (particle.VelocityY * particle.VelocityY));
+            var length = Math.Max(size, speed * StreakTime);
+            return (new Rect(-length, -size / 2, length, size), size / 2);
+        }
+        return (new Rect(-size / 2, -size / 2, size, size), shape.Kind == Kind.Circle ? size / 2 : shape.Radius);
+    }
+
+    private static bool IsMixed(EmitterParams parameters) => parameters is { ColorOverLife: not null } or { ColorMix: not null, EndColor: not null };
+
+    private static Color ColorOf(in ParticleState particle, bool mixed) => mixed ? Quantize(particle.Color.ToAvalonia()) : particle.Color.ToAvalonia();
+
+    // A color mixed or ramped over life takes a new value every frame, so it is coarsened to 4 bits per channel to reuse its brushes.
     private static Color Quantize(Color color) => Color.FromArgb(Quantize(color.A), Quantize(color.R), Quantize(color.G), Quantize(color.B));
 
     private static byte Quantize(byte channel) => (byte)((channel + 8) / 17 * 17);

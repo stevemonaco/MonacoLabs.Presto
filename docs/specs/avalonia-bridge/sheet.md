@@ -32,6 +32,7 @@ depends:
   - CORE-REDUCED
   - BRIDGE-FOLLOW
   - BRIDGE-PRESENCE
+  - BRIDGE-PRESENCE-EXIT
   - BRIDGE-POPOVER
   - BRIDGE-TOKENS
   - BRIDGE-RECIPES
@@ -65,6 +66,11 @@ depends:
   - Tests: `SheetTests.TheScrimOpacityTracksThePosition`, `GesturesPageTests.PullingTheCurtainHalfwaySinksShrinksAndDimsTheContentWithIt`
 - **BRIDGE-SHEET-039** — The sheet shall carry exactly one of the pseudo-classes `:left`, `:top`, `:right`, `:bottom`, matching `Edge`.
   - Tests: `SheetTests.TheEdgePseudoClassFollowsTheEdge`, `SheetTests.AStyleOnTheBottomEdgeReachesTheContent`
+
+- **BRIDGE-SHEET-068** — The sheet shall host its content under a `VisualLayerManager` with an adorner and an overlay layer, inside the panel that slides, so a ghost, shard or glyph morph in the content is drawn in the sheet and moves with it; particle recipes keep the window's overlay (BRIDGE-PARTICLES-017), and in anchored presentation the content uses the flyout's layers.
+  - Tests: `SheetTests.ALeavingRowsGhostStandsInTheSheetAndFollowsItsDrag`, `SheetTests.AMorphStartedDuringTheSlideInStaysOnItsBlockOnEveryFrame`, `SheetTests.TheEntrancesInsidePlayTheSameOnASecondOpenAfterAGhost`
+- **BRIDGE-SHEET-069** — When the sheet is measured with an infinite dimension, its content's layers shall not break the layout, whatever they hold.
+  - Tests: `SheetTests.AGhostInASheetMeasuredWithInfiniteSpaceDoesNotBreakTheLayout`
 
 ### Open state
 
@@ -134,8 +140,8 @@ depends:
 
 ### Drag
 
-- **BRIDGE-SHEET-016** — The sheet shall consider a press only on its panel or a descendant of it, or on its edge strip, one pointer at a time, and for a mouse only with the left button.
-  - Tests: `DrawerTests.ASwipeAwayFromTheEdgeDoesNothing`
+- **BRIDGE-SHEET-016** — The sheet shall consider a press only on its content or a descendant of it, or on its edge strip, one pointer at a time, and for a mouse only with the left button. A press that only dismisses a popup opened from the content shall not count.
+  - Tests: `DrawerTests.ASwipeAwayFromTheEdgeDoesNothing`, `SheetTests.APressOnTheScrimClosesADropDownOpenedInsideAndDoesNotGrabTheSheet`
 - **BRIDGE-SHEET-017** — A press the sheet considers shall join the pointer's gesture arena (BRIDGE-GESTURES) with a same-axis gate along the sheet's axis, whose `Accepts` is the scroller hand-off of BRIDGE-SHEET-018; when the gate drops out, as on a first move at least as far across as along, the sheet shall forget the press.
   - Tests: `SheetTests.ACrosswiseFirstMoveDropsThePressAndTheSheetStays`
 - **BRIDGE-SHEET-018** — When the press began inside a `ScrollViewer` within the panel that can still scroll the way the pointer moves, the gate's `Accepts` shall refuse the move, leaving the drag to the scroller, unless the move opens the sheet further while it is below its last detent.
@@ -234,6 +240,8 @@ depends:
 - A content exit that changes the content's own size moves an `Auto` detent, which lands the sheet closed at once (BRIDGE-SHEET-005).
 - An anchored sheet is dismissed by its flyout, so `CanDismiss = false` cancels that flyout's `Closing` when light dismiss or Escape raised it (BRIDGE-SHEET-065). Light dismiss includes the window losing focus, which Avalonia treats as an outside press.
 - A refused Escape leaves the flyout popup's `IsOpen` false under the canceled close, as Avalonia cleared it, so the sheet writes it true again; without that the next dismissal would close and ask nothing.
+- A ghost in the sheet's layer is clipped by the sheet, and closing the sheet ends its exit as the panel hides (BRIDGE-PRESENCE-EXIT-058; `SheetTests.ClosingTheSheetMidExitEndsTheExitAndLeavesNoGhost`).
+- Avalonia dismisses a flyout, menu or drop-down opened from the content through a layer inside the panel. A press within the sheet's bounds closes it, but one outside them does not, since the sheet clips (`SheetTests.APressOutsideASheetNarrowerThanTheWindowLeavesADropDownInsideOpen`), and neither does any press once the panel has hidden under an open flyout (ARCHITECTURE §4).
 - A flyout whose `ShowMode` dismisses it as the pointer moves away closes with no `Closing`, so that cannot be refused.
 
 ## Threading and lifetime
@@ -263,6 +271,8 @@ depends:
 - **An edge or detent change while open keeps the sheet open and lands at once.** Reason: a breakpoint flip is a layout change, not a user gesture, so moving the open panel to its new edge without a glide matches what the rest of the layout does on resize; it reuses BRIDGE-SHEET-005's land-at-once. Rejected: closing on a flip (it loses the user's place); gliding to the new edge (the panel would slide across the content while the window is being dragged).
 - **Extend `Sheet` rather than add a new adaptive control.** Reason: `Edge` and `Detents` are already styled properties, so most of the feature is making the rest styleable and keeping the open state across a change; one control keeps one `IsOpen`, one `Content`, and the one Escape/back registration (`Dismissal`). Rejected: an `AdaptiveSurface` that hosts a `Drawer`, a `Sheet` and a flyout and moves content between them (three open states to reconcile); a `Breakpoints` collection of edge/detent sets on the sheet (duplicates styles).
 - **No breakpoint API; the switch is a style.** Reason: Avalonia has container queries and classes, and an app's breakpoint drives more than its surfaces (Tempo's bottom bar, Tasks page and Stats layout all key off `.compact`). Rejected: a `Sheet.CompactWidth` threshold (a second, competing breakpoint).
+- **`Sheet` and `Modal` nest one by themselves; a page does not.** Their content sits in a `VisualLayerManager` with both layers on, inside the panel that moves. Reason: they own that panel, and content that moves is exactly where the window's layers are wrong: a `MorphGlyphs` started during the slide-in was drawn about 87 DIPs off its block. The page behind belongs to the app, and a control cannot wrap its siblings. Rejected: an open sheet or modal moving itself into the overlay layer, which breaks its place in the app's tree, its styles and its data context.
+- **The nested overlay layer has a maximum size.** Reason: Avalonia's `OverlayLayer` desires all the space it is offered, so a sheet or modal in a `StackPanel` or an auto-sized row would throw in layout once a ghost had made the layer. Rejected: measuring the panel with the content's size, which hides a later growth of the content from the host.
 - **Anchored presentation reuses Avalonia's `Flyout`.** Reason: placement, light dismiss, popup windows and `Popover` motion already work there; the sheet only owns the content's move and the open state, which is the part apps get wrong (moving content out of a popup that is still playing its close). Rejected: arranging the sheet's own panel beside the anchor (reimplements popup placement and leaves the window's bounds); making `FlyoutBase.IsOpen` bindable in `Popover` (still two contents).
 - **The content returns to the panel only after the flyout has closed.** Reason: `Popover.Close` plays on the live presenter (BRIDGE-POPOVER-010), so moving the content earlier empties the flyout mid-close; for the same reason a reopen or a flip while it closes waits for `Closed`, as Avalonia's `ShowAt` returns early on a flyout still open. Rejected: moving it on `Closing` (blank close).
 - **Anchored falls back to the edge when `Anchor` is null or not effectively visible, also while open.** Reason: a style may hide the anchor at the same breakpoint (Tempo hides the gear in compact), and opening a flyout on a hidden element fails or places it at the origin. Avalonia closes a flyout when its target leaves the tree (BRIDGE-POPOVER-013) but not when a style hides it, so the sheet watches the anchor's effective visibility while presented anchored and moves to its edge, open, as on a presentation flip. Rejected: throwing or staying closed; closing the sheet when the anchor hides (the proposal assumed the flyout closes on its own, and closing would lose the user's place at the breakpoint).

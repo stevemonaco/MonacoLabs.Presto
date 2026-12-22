@@ -19,7 +19,7 @@ public sealed class ShatterTests : BridgeTestBase
     {
         var block = Shown("OB");
         var overlay = OverlayLayer.GetOverlayLayer(block)!;
-        var letters = Letters(block, overlay);
+        var letters = InWindow(block, Letters(block));
 
         var shatter = Recipes.Shatter(block, count: 6);
         var shards = Shards(block);
@@ -27,14 +27,28 @@ public sealed class ShatterTests : BridgeTestBase
 
         Assert.Equal(12, shards.Length);
         Assert.All(shards, s => Assert.Same(block.Foreground, s.Fill));
-        var covered = shards.Select(s => s.Data!.Bounds.Translate(s.TranslatePoint(default, overlay)!.Value)).Aggregate((a, b) => a.Union(b));
-        Assert.Equal(letters.X, covered.X, 0.5);
-        Assert.Equal(letters.Y, covered.Y, 0.5);
-        Assert.Equal(letters.Width, covered.Width, 0.5);
-        Assert.Equal(letters.Height, covered.Height, 0.5);
+        AssertCovers(letters, shards, 0.5);
         Frames.Advance(16, 1);
         Assert.Equal(0, block.Opacity);
         RunUntil(() => shatter.Completed);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ShardsCoverTheLettersInTheNearestOverlayLayer(bool zoomed)
+    {
+        var block = new TextBlock { Text = "OB", FontSize = 40 };
+        var (window, _, manager) = ShowNested(block, zoomed);
+        var letters = InWindow(block, Letters(block));
+
+        Recipes.Shatter(block).Pause();
+        window.UpdateLayout();
+
+        var shards = Shards(block);
+        Assert.All(shards, s => Assert.Contains(manager, s.GetVisualAncestors()));
+        AssertCovers(letters, shards, 1);
+        Assert.Empty(OverlayLayer.GetOverlayLayer(window)!.Children);
     }
 
     [AvaloniaFact]
@@ -171,7 +185,7 @@ public sealed class ShatterTests : BridgeTestBase
     {
         var block = new TextBlock { Text = "OB", FontSize = 40 };
         var box = new Viewbox { Child = block, Width = 190 };
-        var window = Show(box);
+        Show(box);
         var shatter = Recipes.Shatter(block, hold: true);
         shatter.Pause();
         shatter.Seek(shatter.Duration);
@@ -181,15 +195,10 @@ public sealed class ShatterTests : BridgeTestBase
         shatter.Seek(0);
 
         // Avalonia translates a point between two scaled branches wrongly, so both are measured in the window.
-        var slots = Letters(block, block);
-        Rect InWindow(Visual visual, Rect bounds) => new(visual.TranslatePoint(bounds.TopLeft, window)!.Value, visual.TranslatePoint(bounds.BottomRight, window)!.Value);
+        var slots = Letters(block);
         var letters = InWindow(block, slots);
-        var covered = Host(block)!.Children.OfType<Path>().Select(s => InWindow(s, s.Data!.Bounds)).Aggregate((a, b) => a.Union(b));
         Assert.True(letters.Width > 1.5 * slots.Width);
-        Assert.Equal(letters.X, covered.X, 0.1);
-        Assert.Equal(letters.Y, covered.Y, 0.1);
-        Assert.Equal(letters.Right, covered.Right, 0.1);
-        Assert.Equal(letters.Bottom, covered.Bottom, 0.1);
+        AssertCovers(letters, Host(block)!.Children.OfType<Path>(), 0.1);
     }
 
     [AvaloniaFact]
@@ -233,14 +242,28 @@ public sealed class ShatterTests : BridgeTestBase
     private static Path[] Shards(TextBlock block) =>
         OverlayLayer.GetOverlayLayer(block)!.Children.SelectMany(c => c.GetVisualDescendants()).OfType<Path>().ToArray();
 
-    /// <summary>The union of the block's glyph outlines, each on its character's slot, in the overlay's coordinates.</summary>
-    private static Rect Letters(TextBlock block, Visual overlay)
+    private static Rect InWindow(Visual visual, Rect bounds)
+    {
+        var window = TopLevel.GetTopLevel(visual)!;
+        return new(visual.TranslatePoint(bounds.TopLeft, window)!.Value, visual.TranslatePoint(bounds.BottomRight, window)!.Value);
+    }
+
+    private static void AssertCovers(Rect letters, IEnumerable<Path> shards, double precision)
+    {
+        var covered = shards.Select(s => InWindow(s, s.Data!.Bounds)).Aggregate((a, b) => a.Union(b));
+        Assert.Equal(letters.X, covered.X, precision);
+        Assert.Equal(letters.Y, covered.Y, precision);
+        Assert.Equal(letters.Right, covered.Right, precision);
+        Assert.Equal(letters.Bottom, covered.Bottom, precision);
+    }
+
+    /// <summary>The union of the block's glyph outlines, each on its character's slot, in the block's coordinates.</summary>
+    private static Rect Letters(TextBlock block)
     {
         var split = PrestoAvalonia.SplitText(block, new() { Words = null, Chars = new() });
         try
         {
-            var origin = (Vector)block.TranslatePoint(default, overlay)!.Value;
-            return split.Chars.Select((c, i) => PrestoAvalonia.GlyphOutline(block, i).Bounds.Translate(split.SlotOf(c).Position + origin)).Aggregate((a, b) => a.Union(b));
+            return split.Chars.Select((c, i) => PrestoAvalonia.GlyphOutline(block, i).Bounds.Translate(split.SlotOf(c).Position)).Aggregate((a, b) => a.Union(b));
         }
         finally
         {

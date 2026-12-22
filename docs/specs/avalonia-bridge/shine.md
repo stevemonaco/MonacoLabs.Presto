@@ -92,7 +92,7 @@ depends:
 
 ## Non-goals
 
-- Blend modes other than alpha.
+- Blend modes other than alpha. BRIDGE-BACKENDS makes them possible; they stay a non-goal until something asks for them.
 - A noise or diffraction shader.
 
 ## Open items

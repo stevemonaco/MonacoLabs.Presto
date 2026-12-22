@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -87,6 +88,7 @@ public sealed class Modal : Control
 
     private readonly Border _scrim = new() { IsVisible = false, IsHitTestVisible = false };
     private readonly Decorator _panel = new() { IsVisible = false, IsHitTestVisible = false, Focusable = true };
+    private readonly VisualLayerManager _layers = Dismissal.CreateLayers();
     private Point? _origin;
     private IInputElement? _opener;
     private IInputElement? _lastFocused;
@@ -111,6 +113,7 @@ public sealed class Modal : Control
             AskToDismiss(DismissReason.Scrim);
         };
         Dismissal.Attach(this, IsOpenProperty, AskToDismiss);
+        _panel.Child = _layers;
         Presence.SetEnterOnShow(_panel, true);
         _panel.LostFocus += (_, e) => _lastFocused = e.OldFocusedElement;
         VisualChildren.Add(_scrim);
@@ -202,7 +205,7 @@ public sealed class Modal : Control
     {
         base.OnPropertyChanged(change);
         if (change.Property == IsOpenProperty) Toggle(IsOpen);
-        else if (change.Property == ContentProperty) _panel.Child = Content;
+        else if (change.Property == ContentProperty) _layers.Child = Content;
         else if (change.Property == BackdropProperty && IsOpen)
         {
             BlurBackdrop(change.GetOldValue<Control?>(), 0);
@@ -217,8 +220,8 @@ public sealed class Modal : Control
         _scrim.Measure(availableSize);
         _panel.Measure(availableSize);
         // Measured even while the panel is hidden, so opening and closing never change the host's layout.
-        Content?.Measure(availableSize);
-        return Content?.DesiredSize ?? default;
+        _layers.Measure(availableSize);
+        return _layers.DesiredSize;
     }
 
     /// <inheritdoc/>

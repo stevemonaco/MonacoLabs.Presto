@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
@@ -29,6 +30,7 @@ public sealed class RecipeTests : CompositorTestBase
         ["PopIn"] = () => Recipes.PopIn(),
         ["BlurIn"] = () => Recipes.BlurIn(),
         ["SlideIn"] = () => Recipes.SlideIn(Edge.Top),
+        ["Fold"] = () => Recipes.Fold(),
         ["FlipIn"] = () => Recipes.FlipIn(),
         ["Gather"] = () => Recipes.Gather(),
         ["DepthIn"] = () => Recipes.DepthIn(),
@@ -45,6 +47,7 @@ public sealed class RecipeTests : CompositorTestBase
         ["PopOut"] = (() => Recipes.PopOut(), "Scale", 0.9),
         ["BlurOut"] = (() => Recipes.BlurOut(), "Blur", 12),
         ["SlideOut"] = (() => Recipes.SlideOut(Edge.Right), "X", 96),
+        ["FoldOut"] = (() => Recipes.FoldOut(), "ScaleY", 0),
         ["FlipOut"] = (() => Recipes.FlipOut(), "RotateX", -90),
         ["Scatter"] = (() => Recipes.Scatter(), "Scale", 0.6),
         ["Fall"] = (() => Recipes.Fall(), "Y", 144),
@@ -85,6 +88,7 @@ public sealed class RecipeTests : CompositorTestBase
     private static readonly Dictionary<string, Func<AnimationBuilder>> Loading = new()
     {
         ["Shimmer"] = () => Recipes.Shimmer(),
+        ["Sheen"] = () => Recipes.Sheen(),
         ["Spinner"] = () => Recipes.Spinner(),
         ["Dots"] = () => Recipes.Dots(),
         ["Indeterminate"] = () => Recipes.Indeterminate(100),
@@ -152,7 +156,7 @@ public sealed class RecipeTests : CompositorTestBase
         RunUntil(() => animation.Completed);
 
         Assert.Equal(0.6, card.Opacity, 6);
-        foreach (var (property, rest) in new[] { ("X", 0.0), ("Y", 0.0), ("Scale", 1.0), ("RotateX", 0.0), ("Blur", 0.0) })
+        foreach (var (property, rest) in new[] { ("X", 0.0), ("Y", 0.0), ("Scale", 1.0), ("ScaleY", 1.0), ("RotateX", 0.0), ("Blur", 0.0) })
         {
             Assert.Equal(rest, Value(card, property), 6);
         }
@@ -978,6 +982,160 @@ public sealed class RecipeTests : CompositorTestBase
 
         Assert.Equal(Colors.Blue, Background(border));
         Assert.Equal(Colors.Gold, ((ISolidColorBrush)border.BorderBrush!).Color);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void SheenDrawsItsBandOffTheElementAtBothEndsAndAcrossItBetween(AnimationThread thread)
+    {
+        var bar = ShowBar();
+        var sheen = Recipes.Sheen(Colors.White, band: 40, angle: 0, duration: 800);
+        Assert.True(PrestoAvalonia.CanAnimateOnCompositor(sheen, out var reason), reason);
+        var animation = bar.Animate(sheen, thread);
+        Assert.Equal(thread == AnimationThread.PreferCompositor, animation.OnCompositor);
+
+        Assert.All(Drawn(0), pixel => AssertNear(Colors.Red, pixel));
+        Assert.All(Drawn(799.99), pixel => AssertNear(Colors.Red, pixel));
+        var middle = Drawn(400);
+        // Halfway from -40 to 40 + 40 / 3, plus half a band.
+        Assert.InRange(Array.IndexOf(middle, middle.MaxBy(pixel => pixel.G)), 25, 27);
+        AssertNear(Colors.White, middle.MaxBy(pixel => pixel.G), 6);
+
+        Color[] Drawn(double time)
+        {
+            animation.UIThread?.Pause().Seek(time);
+            animation.Compositor?.Pause().Seek(time);
+            Tick();
+            return Row(bar, 50)[30..70];
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(20)]
+    [InlineData(-30)]
+    [InlineData(120)]
+    [InlineData(180)]
+    public void ATiltedSheenClearsEveryCornerAtBothEnds(double angle)
+    {
+        var (from, to) = Sweep(new Border { Width = 200, Height = 90, Background = Brushes.Red }, Recipes.Sheen(angle: angle));
+
+        Assert.All(new[] { from, to }, brush =>
+        {
+            Assert.Equal(GradientSpreadMethod.Pad, brush.SpreadMethod);
+            Assert.Equal([0, 0.5, 1], brush.GradientStops.Select(stop => stop.Offset));
+            Assert.Equal((RelativeUnit.Absolute, RelativeUnit.Absolute), (brush.StartPoint.Unit, brush.EndPoint.Unit));
+            var band = brush.EndPoint.Point - brush.StartPoint.Point;
+            Assert.Equal(2 * MotionTokens.Standard.Distance, Math.Sqrt((band.X * band.X) + (band.Y * band.Y)), 6);
+            Assert.Equal(Math.Cos(angle * Math.PI / 180), band.X / (2 * MotionTokens.Standard.Distance), 6);
+        });
+        Assert.Equal(1, Corners(from).Min(), 6);
+        // A third of the width past the last corner, in bands.
+        Assert.Equal(-200d / 3 * Math.Abs(Math.Cos(angle * Math.PI / 180)) / (2 * MotionTokens.Standard.Distance), Corners(to).Max(), 6);
+
+        static IEnumerable<double> Corners(ILinearGradientBrush brush)
+        {
+            var (start, end) = (brush.StartPoint.Point, brush.EndPoint.Point);
+            var axis = end - start;
+            return new Point[] { new(0, 0), new(200, 0), new(0, 90), new(200, 90) }
+                .Select(corner => (((corner - start).X * axis.X) + ((corner - start).Y * axis.Y)) / ((axis.X * axis.X) + (axis.Y * axis.Y)));
+        }
+    }
+
+    [AvaloniaFact]
+    public void SheenTakesItsColorsFromTheElementsOwnSolidBrushOrTheHighlight()
+    {
+        var bone = Color.FromRgb(60, 64, 90);
+        var half = Color.FromArgb(128, 60, 64, 90);
+
+        Assert.Equal([bone, bone.ToPresto().ShiftOklch(0.06).ToAvalonia(), bone], Colored(new SolidColorBrush(bone), Recipes.Sheen()));
+        Assert.Equal([half, half.ToPresto().ShiftOklch(0.06).ToAvalonia(), half], Colored(new SolidColorBrush(bone, 0.5), Recipes.Sheen()));
+        Assert.Equal([bone, Colors.Gold, bone], Colored(new SolidColorBrush(bone), Recipes.Sheen(Colors.Gold)));
+        Assert.Equal([Colors.White, Colors.White, Colors.White], Colored(Brushes.White, Recipes.Sheen()));
+        var gradient = new LinearGradientBrush { GradientStops = { new(Colors.Red, 0), new(Colors.Blue, 1) } };
+        Assert.All(new IBrush?[] { gradient, null }, fill => Assert.Equal([Colors.Gray, Colors.Gold, Colors.Gray], Colored(fill, Recipes.Sheen(Colors.Gold))));
+
+        static Color[] Colored(IBrush? fill, AnimationBuilder sheen) =>
+            [.. Sweep(new Border { Width = 40, Height = 20, Background = fill }, sheen).From.GradientStops.Select(stop => stop.Color)];
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ASheenOverARunningOneKeepsTheElementsColorAndRevertRestoresItsBrush(AnimationThread thread)
+    {
+        var bar = ShowBar();
+        var first = bar.Animate(Recipes.Sheen(Colors.Gold), thread);
+        Frames.Advance(300);
+        Tick();
+
+        var second = bar.Animate(Recipes.Sheen(Colors.White), thread);
+
+        var drawn = Assert.IsAssignableFrom<IGradientBrush>(Presto.Get(bar, "Background"));
+        Assert.Equal([Colors.Red, Colors.White, Colors.Red], drawn.GradientStops.Select(stop => stop.Color));
+        second.Revert();
+        first.Revert();
+        Assert.Same(Brushes.Red, bar.Background);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void SheenSweepsAShapesFillAndRevertRestoresIt(AnimationThread thread)
+    {
+        var shape = new Rectangle { Width = 40, Height = 20, Fill = Brushes.Red };
+        ShowWhite(shape);
+
+        var animation = shape.Animate(Recipes.Sheen(), thread);
+        Tick();
+
+        Assert.Equal(thread == AnimationThread.PreferCompositor, animation.OnCompositor);
+        Assert.IsAssignableFrom<IGradientBrush>(shape.Fill);
+        animation.Revert();
+        Assert.Same(Brushes.Red, shape.Fill);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AnAttachedSheenFitsTheSizeLayoutGivesTheElement(AnimationThread thread)
+    {
+        var bone = new Border { Width = 40, Height = 20, Background = Brushes.Red };
+        PrestoAvalonia.SetThread(bone, thread);
+        Animate.SetOnAttached(bone, Recipes.Sheen(band: 40, angle: 0));
+        ShowWhite(bone);
+        AssertTravels(40);
+
+        bone.Width = 90;
+        Tick();
+        AssertTravels(90);
+
+        void AssertTravels(double width)
+        {
+            var furthest = 0d;
+            for (var time = 0d; time < 2 * MotionTokens.Standard.Long; time += 10)
+            {
+                Frames.Advance(10);
+                furthest = Math.Max(furthest, ((ILinearGradientBrush)Presto.Get(bone, "Background")!).StartPoint.Point.X);
+            }
+            Assert.Equal(width * 4 / 3, furthest, 1d);
+        }
+    }
+
+    /// <summary>The brushes <paramref name="sheen"/> starts and ends an iteration with on <paramref name="element"/>, laid out.</summary>
+    private static (ILinearGradientBrush From, ILinearGradientBrush To) Sweep(Border element, AnimationBuilder sheen)
+    {
+        Show(new Canvas { Children = { element } });
+        return (At(0), At(1));
+
+        ILinearGradientBrush At(double progress)
+        {
+            var animation = sheen.Loop(0).Autoplay(false).Animate(element);
+            animation.Seek(animation.Duration * progress);
+            var brush = (ILinearGradientBrush)((ILinearGradientBrush)element.Background!).ToImmutable();
+            animation.Revert();
+            return brush;
+        }
     }
 
     private static Color Background(Border border) => ((ISolidColorBrush)border.Background!).Color;

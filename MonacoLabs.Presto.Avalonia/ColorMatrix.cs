@@ -5,9 +5,8 @@ using Avalonia.Media;
 namespace MonacoLabs.Presto;
 
 /// <summary>
-/// A 5×4 color matrix in the row-major layout <c>SKColorFilter.CreateColorMatrix</c> takes: four rows (R, G, B, A) of
-/// four channel weights and an offset. Offsets are in normalized 0..1 units, which is what Skia applies (verified by
-/// drawing; SkiaSharp's doc remark about 0..255 is stale). The CSS factories follow Filter Effects Level 1 §13.
+/// A 5×4 color matrix in row-major layout: four rows (R, G, B, A) of four channel weights and an offset. Offsets are in
+/// normalized 0..1 units. The CSS factories follow Filter Effects Level 1 §13.
 /// </summary>
 /// <remarks>
 /// Twenty plain fields rather than an <c>[InlineArray]</c>: Mono on Android drew an inline-array matrix as if it were all

@@ -1,0 +1,93 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       xmlns:pages="clr-namespace:PrestoGallery.Showcase.Pages"
+                       mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="760"
+                       x:Class="PrestoGallery.Showcase.Pages.ArenaPage">
+    <UserControl.Styles>
+        <Style Selector="ContentControl.target">
+            <Setter Property="Width" Value="52" />
+            <Setter Property="Height" Value="52" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border CornerRadius="10" BorderThickness="2" Padding="8"
+                            Background="{x:Static showcase:Palette.SurfaceHigh}" BorderBrush="{x:Static showcase:Palette.Coral}">
+                        <Panel>
+                            <Ellipse Stroke="{x:Static showcase:Palette.Coral}" StrokeThickness="2" />
+                            <Ellipse Width="10" Height="10" Fill="{x:Static showcase:Palette.Coral}" />
+                        </Panel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="TabStripItem">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="Padding" Value="12,0" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="*,Auto" RowSpacing="12">
+        <Border Classes="stage" Padding="0" MinHeight="460">
+            <Panel>
+                <!-- The margin keeps the board's height from stretching the stage. -->
+                <Panel x:Name="Board" Classes="bleed" Width="1600" Height="1100" Margin="0,-320"
+                       Background="{StaticResource BoardGrid}" Tapped="BoardTapped">
+                    <Canvas x:Name="Turrets" IsHitTestVisible="False">
+                        <pages:Turret Canvas.Left="472" Canvas.Top="612" />
+                        <pages:Turret Canvas.Left="772" Canvas.Top="712" />
+                        <pages:Turret Canvas.Left="1072" Canvas.Top="612" />
+                    </Canvas>
+                    <Canvas x:Name="Targets" IsHitTestVisible="False">
+                        <ContentControl Classes="target" Canvas.Left="774" Canvas.Top="524" />
+                        <ContentControl Classes="target" Canvas.Left="394" Canvas.Top="374" />
+                        <ContentControl Classes="target" Canvas.Left="614" Canvas.Top="354" />
+                        <ContentControl Classes="target" Canvas.Left="854" Canvas.Top="334" />
+                        <ContentControl Classes="target" Canvas.Left="1034" Canvas.Top="454" />
+                        <ContentControl Classes="target" Canvas.Left="1214" Canvas.Top="354" />
+                        <ContentControl Classes="target" Canvas.Left="274" Canvas.Top="574" />
+                        <ContentControl Classes="target" Canvas.Left="594" Canvas.Top="834" />
+                        <ContentControl Classes="target" Canvas.Left="974" Canvas.Top="834" />
+                        <ContentControl Classes="target" Canvas.Left="94" Canvas.Top="224" />
+                        <ContentControl Classes="target" Canvas.Left="1454" Canvas.Top="224" />
+                        <ContentControl Classes="target" Canvas.Left="1374" Canvas.Top="874" />
+                        <ContentControl Classes="target" Canvas.Left="174" Canvas.Top="874" />
+                    </Canvas>
+                    <presto:CompositorCanvas x:Name="Beams" IsHitTestVisible="False">
+                        <presto:CompositorCanvas.Scene>
+                            <pages:BeamScene />
+                        </presto:CompositorCanvas.Scene>
+                    </presto:CompositorCanvas>
+                    <presto:CompositorCanvas x:Name="Effects" IsHitTestVisible="False" />
+                    <Canvas>
+                        <Border x:Name="Card" Canvas.Left="630" Canvas.Top="600" Width="110" Height="44" CornerRadius="10" BorderThickness="2"
+                                Background="{x:Static showcase:Palette.SurfaceHigh}" BorderBrush="{x:Static showcase:Palette.Amber}" Cursor="Hand"
+                                PointerPressed="CardPressed" PointerMoved="CardMoved" PointerCaptureLost="CardReleased" Tapped="CardTapped">
+                            <TextBlock Text="Drag me" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Canvas>
+                </Panel>
+                <TextBlock Classes="caption" Margin="12,8" TextWrapping="Wrap" VerticalAlignment="Top" IsHitTestVisible="False"
+                           Text="Pick a weapon, then click or tap a target to fire at it. Drag the card to trail sparks, drag the board to pan it, and pinch or Ctrl+wheel to zoom." />
+                <TabStrip x:Name="Weapons" SelectedIndex="0" Margin="8" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                          Background="{x:Static showcase:Palette.Surface}">
+                    <TabStrip.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </TabStrip.ItemsPanel>
+                    <TabStripItem Content="Shell" />
+                    <TabStripItem x:Name="Flamer" Content="Flamer" />
+                    <TabStripItem x:Name="Laser" Content="Laser" />
+                    <TabStripItem x:Name="Missiles" Content="Missiles" />
+                    <TabStripItem x:Name="Tracer" Content="Tracer" />
+                </TabStrip>
+            </Panel>
+        </Border>
+
+        <showcase:CodePanel Grid.Row="1" x:Name="HowCode" Header="How it's built" IsExpanded="False" MaxHeight="280" />
+    </Grid>
+</showcase:ShowcasePage>

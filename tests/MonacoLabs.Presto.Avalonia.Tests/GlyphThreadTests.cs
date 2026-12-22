@@ -389,6 +389,11 @@ public sealed class GlyphThreadTests : CompositorTestBase
         Assert.Contains("X, Y, Scale", Assert.Throws<ArgumentException>(() => Start(Mix("Blur:2"), AnimationThread.Compositor)).Message);
         Assert.Contains("X, Y, Scale", Assert.Throws<ArgumentException>(() => Start(Mix("Blur:2"), AnimationThread.PreferCompositor)).Message);
 
+        var waiting = Mix("Y:20") with { Delay = 100, ImmediateRender = false };
+        Assert.False(Start(waiting, AnimationThread.PreferCompositor));
+        Assert.True(Start(waiting with { Delay = 0 }, AnimationThread.PreferCompositor));
+        Assert.Equal("ImmediateRender has no counterpart on the compositor.", Assert.Throws<NotSupportedException>(() => Start(waiting, AnimationThread.Compositor)).Message);
+
         // A control still has no skew there, with or without pieces beside it.
         Assert.False(PrestoAvalonia.CanAnimateOnCompositor(Mix("SkewX:20"), out var reason));
         Assert.Equal("SkewX", reason);

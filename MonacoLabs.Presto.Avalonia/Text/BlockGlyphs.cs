@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
+using Vector2 = System.Numerics.Vector2;
 
 namespace MonacoLabs.Presto.Text;
 
@@ -22,10 +23,10 @@ internal static class BlockGlyphs
     /// <summary>The glyphs the block's layout shaped for the character at <paramref name="c"/>, relative to its <paramref name="slot"/>; null when it has none.</summary>
     internal static Geometry? OutlineOf(TextBlock block, (int Start, int Length) c, Rect slot)
     {
-        using var path = GlyphOutlines.Path(block.TextLayout, c.Start, c.Length);
-        if (path.IsEmpty) return null;
-        path.Offset((float)(block.Padding.Left - slot.X), (float)(block.Padding.Top - slot.Y));
-        return GlyphOutlines.Geometry(path);
+        var outline = GlyphOutlines.Path(block.TextLayout, c.Start, c.Length);
+        if (outline.Length == 0) return null;
+        var offset = new Vector2((float)(block.Padding.Left - slot.X), (float)(block.Padding.Top - slot.Y));
+        return GlyphOutlines.Geometry(Array.ConvertAll(outline, segment => segment with { Points = Array.ConvertAll(segment.Points, point => point + offset) }));
     }
 
     /// <summary>

@@ -26,6 +26,7 @@ tests:
   - StaggerTests
   - IntrospectionTests
   - CallbacksTests
+  - ImmediateRenderTests
 upstream:
   - src/timeline/timeline.js
   - src/timeline/position.js
@@ -71,6 +72,9 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 - **CORE-TIMELINE-009** — The timeline shall invoke `OnRender` after rendering its children each frame.
   - Tests: `CallbacksTests.OnRenderOnTimeline`
 
+- **CORE-TIMELINE-055** — `TimelineParams.ImmediateRender` shall apply to every child that does not set its own, ahead of the timeline's `Defaults` (CORE-ANIMATION-068).
+  - Tests: `ImmediateRenderTests.TheValueComesFromTheParamsThenTheTimelineThenItsDefaultsThenTheEngines`
+
 ### Positions
 
 - **CORE-TIMELINE-010** — When no position is given, the child shall be placed at the timeline's current end, a `Constants.MinValue` end counting as 0.
@@ -114,6 +118,13 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
   - Tests: `StaggerTests.StaggersTimelinePositions`
 - **CORE-TIMELINE-025** — In a staggered group, function-based and staggered values shall see the whole group: the child's index and the group's target count.
   - Tests: `StaggerTests.StaggersATweenValueInATimeline`
+
+- **CORE-TIMELINE-052** — Adding a child shall write nothing to its targets; `Init`, `Reset` and `Restart` shall write the children's start values, those not yet reached included, `Init` rendering them at their end first.
+  - Tests: `ImmediateRenderTests.ATimelineWritesAtInitResetAndRestartRatherThanWhenAChildIsAdded`
+- **CORE-TIMELINE-053** — `Init`, `Reset` and `Restart` shall write nothing for a child whose `ImmediateRender` is false, whatever its frame rate, and go on writing its siblings.
+  - Tests: `ImmediateRenderTests.ATimelinesRewindsSkipOnlyTheChildrenThatAreNotImmediate`, `ImmediateRenderTests.AThrottledChildIsNotWrittenByARewindEither`
+- **CORE-TIMELINE-054** — A child whose `ImmediateRender` is false, `Set` and `Sync` children included, shall first write when the timeline's playhead reaches its position plus its delay (CORE-ANIMATION-067); in a reversed timeline, its end. From the timeline's second iteration on it shall render as usual.
+  - Tests: `ImmediateRenderTests.TimelineChildrenWaitForTheirPositionAndDelay`, `ImmediateRenderTests.SetChildrenWriteWhenThePlayheadReachesThem`, `ImmediateRenderTests.ASyncedTimerIsNotDrivenBeforeItsPosition`, `ImmediateRenderTests.AReversedTimelineReachesItsLastChildFirst`, `ImmediateRenderTests.ALoopingTimelineWritesStartValuesFromItsSecondIteration`, `ImmediateRenderTests.ReversingMidwayStartsNothingThePlayheadHasNotReached`
 
 ### Set, Call, Label, Sync
 
@@ -184,6 +195,7 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 - Any string starting with `"<"` reads as a previous-child position, whatever follows the angle brackets.
 - A child placed earlier than existing children still extends nothing; one placed past the end extends the timeline.
 - A `Stagger` used as a group position caches its start offset on first use, so reusing it on another timeline or group keeps the first offset (CORE-STAGGER).
+- A synced timer keeps its own `ImmediateRender`: the timeline's decides only when the timer is first driven.
 - `Refresh` reaches animation children only; a synced timer is driven through an animation child, so it is covered.
 
 ## Threading and lifetime
@@ -218,6 +230,7 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 - **Typed positions resolve exactly as their string twins.** `label + n` is `"label+=n"`, `PreviousEnd - n` is `"<-=n"`, `End + n` is `"+=n"`, and a typed label not on the timeline throws like an unknown string label (CORE-TIMELINE-016). Successive `+`/`-` fold into one offset. Reason: one resolution rule; the `out` overload makes an unplaced label rare.
 - **`+`/`-` on a string position add to its resolved time.** `(TimelinePosition)"L" + 10` resolves the string as before, then adds the folded offset, so it equals `"L+=10"`. Reason: one rule for every anchor (resolve, then add the offset), and the string parse path stays untouched. Rejected: rewriting the string (allocates, and has no meaning for `"*=2"`).
 - **Unknown labels throw.** A position naming a label the timeline does not have throws `ArgumentException` when the child is added, in every form. Reason: a mistyped label otherwise placed the child at the end silently (or at NaN upstream, before an operator), a mistake that showed only as a mistimed sequence. Rejected: upstream's end fallback, kept earlier for the operator form too.
+- **`TimelineParams.ImmediateRender` wins over the timeline's `Defaults`.** Reason: it is the more specific of the two, and a plain member reads as the timeline's own setting. It is read beside the defaults, not merged into them. Reason: merging would copy the engine's defaults, which a timeline without `Defaults` reads live (CORE-SCOPE-010).
 - **`Set` never mutates its params.** `Timeline.Set` adds a copy with the setter's duration and `Replace` composition. Reason: upstream's `.set()` writes both into the caller's object, so reusing it for a later `.add()` quietly made that a setter too. Rejected: upstream's mutation.
 - **`Seek(TimelineLabel)` seeks to the label's raw time and throws for an unknown label.** It is `Seek(Labels[label.Name], muteCallbacks)` returning the timeline, and a label not on the timeline throws `KeyNotFoundException`, as the `Labels` lookup it replaces does. Reason: seeking to a section is what labels are kept for, and a seek has no upstream end-fallback to stay consistent with; silently seeking to the end would hide the mistake. Rejected: `TimeOf(TimelinePosition)` (resolving relative anchors like `PreviousEnd` at seek time has no clear meaning once children are added); seeking to the end for an unknown label.
 - **Unset timeline parameters compose and inherit.** Without `Composition` a timeline composes its children, and without `PlaybackEase` or `OnRender` it takes the engine defaults' (CORE-TIMELINE-041 to 043). Reason: overlapping children that animate one property then hand it over in order, as separate animations would; the ease and render callback fall back to the defaults like every other timer parameter.

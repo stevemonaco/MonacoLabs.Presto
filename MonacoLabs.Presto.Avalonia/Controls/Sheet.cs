@@ -112,6 +112,7 @@ public class Sheet : Control, IGestureMember, IHideExit
 
     private readonly Border _scrim = new() { IsHitTestVisible = false, Opacity = 0 };
     private readonly Decorator _panel = new();
+    private readonly VisualLayerManager _layers = Dismissal.CreateLayers();
     private readonly Border _edge = new() { Background = Brushes.Transparent, IsVisible = false };
     private readonly VelocityTracker _velocity = new();
     private readonly MotionValue _position = new(Engine.Current, [], 0);
@@ -156,6 +157,7 @@ public class Sheet : Control, IGestureMember, IHideExit
         Dismissal.Attach(this, IsOpenProperty, AskToDismiss, () => _held is null);
         var progress = _position.Map(p => _stops.Length > 1 && _stops[^1] > _stops[0] ? Math.Clamp((p - _stops[0]) / (_stops[^1] - _stops[0]), 0, 1) : 0);
         Follow.Bind(_scrim, OpacityProperty, progress, new FollowParams { Duration = 0, AnimateInitial = true, WhenReduced = Presto.Build().Duration(Recipes.Tokens.Short).Ease(Eases.None) });
+        _panel.Child = _layers;
         Presence.SetEnterOnShow(_panel, true);
         VisualChildren.Add(_scrim);
         VisualChildren.Add(_panel);
@@ -310,7 +312,7 @@ public class Sheet : Control, IGestureMember, IHideExit
         else if (change.Property == ContentProperty)
         {
             if (_held is not null) _held.Content = Content;
-            else _panel.Child = Content;
+            else _layers.Child = Content;
         }
         else if (change.Property == PresentationProperty || change.Property == AnchorProperty)
         {
@@ -351,8 +353,8 @@ public class Sheet : Control, IGestureMember, IHideExit
         _scrim.Measure(availableSize);
         _panel.Measure(availableSize);
         // Measured even while the panel is hidden, for an Auto detent.
-        _panel.Child?.Measure(availableSize);
-        var content = _panel.Child?.DesiredSize ?? default;
+        _layers.Measure(availableSize);
+        var content = _layers.DesiredSize;
         return new Size(
             double.IsInfinity(availableSize.Width) ? content.Width : availableSize.Width,
             double.IsInfinity(availableSize.Height) ? content.Height : availableSize.Height);
@@ -363,7 +365,7 @@ public class Sheet : Control, IGestureMember, IHideExit
     {
         var (width, height) = (finalSize.Width, finalSize.Height);
         var length = Horizontal ? width : height;
-        var content = Horizontal ? _panel.Child?.DesiredSize.Width ?? 0 : _panel.Child?.DesiredSize.Height ?? 0;
+        var content = Horizontal ? _layers.DesiredSize.Width : _layers.DesiredSize.Height;
         var stops = Detents.Select(d => Math.Clamp(d.IsStar ? d.Value * length : d.IsAuto ? content : d.Value, 0, length)).DefaultIfEmpty(0).ToArray();
         var deepest = stops[^1];
         var edge = EdgeSwipe;
@@ -428,7 +430,8 @@ public class Sheet : Control, IGestureMember, IHideExit
 
     private void HandlePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_pointer is not null || !(e.Source is Visual v && (v == _panel || _panel.IsVisualAncestorOf(v)) || e.Source == _edge)) return;
+        // The panel's layers hold Avalonia's light-dismiss layer too, whose presses land anywhere.
+        if (_pointer is not null || !(e.Source is Visual v && (v == Content || Content?.IsVisualAncestorOf(v) == true) || e.Source == _edge)) return;
         if (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         _pointer = e.Pointer;
         _pressedAt = e.GetPosition(null);
@@ -654,7 +657,7 @@ public class Sheet : Control, IGestureMember, IHideExit
         Show(false);
         ReleaseBatch();
         _scrim.IsHitTestVisible = false;
-        _panel.Child = null;
+        _layers.Child = null;
         _held = Flyout ?? (_defaultFlyout ??= new Flyout());
         _held.Content = Content;
         _popupCloses = _closing = false;
@@ -679,7 +682,7 @@ public class Sheet : Control, IGestureMember, IHideExit
         _held = null;
         _hiding = false;
         held.Content = null;
-        _panel.Child = Content;
+        _layers.Child = Content;
         return held;
     }
 

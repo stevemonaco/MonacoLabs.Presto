@@ -31,10 +31,60 @@ internal static class Composer
         tween._currentTime = Constants.MinValue;
     }
 
+    /// <summary>
+    /// The latest live sibling starting at or before <paramref name="absoluteStartTime"/>; <paramref name="overrideLater"/> overrides
+    /// the siblings starting after it, as a tween composed there replaces them.
+    /// </summary>
+    public static Tween? PreviousSibling(TweenSiblings siblings, double absoluteStartTime, bool overrideLater)
+    {
+        Tween? previous = null;
+        var sibling = siblings._head;
+        while (sibling != null && sibling._absoluteStartTime <= absoluteStartTime)
+        {
+            // Overridden siblings are skipped so the chain resolves to the latest live value.
+            if (!sibling._isOverridden) previous = sibling;
+            sibling = sibling._nextRep;
+            if (!overrideLater || sibling == null || sibling._absoluteStartTime < absoluteStartTime) continue;
+            for (; sibling != null; sibling = sibling._nextRep) OverrideTween(sibling);
+        }
+        return previous;
+    }
+
+    /// <summary>
+    /// Ends the wait of the property <paramref name="tween"/> animates, all its keyframes at once. A root animation's join their
+    /// siblings here, so an earlier animation of the property plays on until this one starts.
+    /// </summary>
+    public static void StartProperty(Tween tween)
+    {
+        var first = tween;
+        while (first._prev is { } previous && IsSameProperty(previous, tween)) first = previous;
+        for (var each = first; each != null && IsSameProperty(each, tween); each = each._next)
+        {
+            var composes = !each.IsComposed && each._composition != Composition.Overlap;
+            each._awaitsStart = false;
+            each._untouched = false;
+            if (!composes) continue;
+            var siblings = GetTweenSiblings(each.Target, each.Property, each.Parent.OwnerEngine);
+            // The time it was created would cut the earlier tween short of where it has already played to.
+            each._absoluteUpdateStartTime = each._absoluteStartTime;
+            PreviousSibling(siblings, each._absoluteStartTime, overrideLater: true);
+            ComposeTween(each, siblings);
+        }
+    }
+
+    private static bool IsSameProperty(Tween tween, Tween other) => tween.Target == other.Target && tween.Property == other.Property;
+
     public static void ComposeTween(Tween tween, TweenSiblings siblings)
     {
         if (tween._composition == Composition.Replace) ComposeReplacedTween(tween, siblings);
         else if (tween._composition == Composition.Additive) ComposeAdditiveTween(tween);
+    }
+
+    /// <summary>Has <paramref name="tween"/> wait for its property to be reached, a root animation's outside its sibling lists.</summary>
+    public static void Await(Tween tween)
+    {
+        tween._awaitsStart = true;
+        if (!tween.IsComposed) RemoveTweenSiblings(tween);
     }
 
     public static void RemoveTweenSiblings(Tween tween)
@@ -221,6 +271,7 @@ internal static class Composer
             lookupTween._number = 0;
             lookupTween._prev = null;
             lookupTween._next = null;
+            lookupTween._awaitsStart = false;
             TweenList.AddChild(additiveSiblings, lookupTween, TweenLink.Additive);
             TweenList.AddChild(additiveAnimation, lookupTween);
         }

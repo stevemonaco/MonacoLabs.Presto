@@ -138,7 +138,11 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
     {
         var dot = name.IndexOf('.');
         // FindRegistered throws on a qualified name, and attached properties are only listed separately.
-        if (dot < 0) return AvaloniaPropertyRegistry.Instance.FindRegistered(targetType, name);
+        if (dot < 0)
+        {
+            return AvaloniaPropertyRegistry.Instance.FindRegistered(targetType, name)
+                ?? (name == "Background" && targetType.IsAssignableTo(typeof(Shape)) ? Shape.FillProperty : null);
+        }
 
         var owner = name[..dot];
         var property = name[(dot + 1)..];

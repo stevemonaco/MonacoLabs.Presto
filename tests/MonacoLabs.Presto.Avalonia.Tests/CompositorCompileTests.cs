@@ -333,6 +333,7 @@ public sealed class CompositorCompileTests : BridgeTestBase
     [InlineData("function value", false)]
     [InlineData("duration", false)]
     [InlineData("ease", false)]
+    [InlineData("immediate render", false)]
     [InlineData("rate", false)]
     [InlineData("engine speed", false)]
     [InlineData("default modifier", false)]
@@ -355,6 +356,7 @@ public sealed class CompositorCompileTests : BridgeTestBase
             case "function value": builder.X((_, _, _) => 100); break;
             case "duration": builder.Duration(200); break;
             case "ease": builder.Ease("inBack"); break;
+            case "immediate render": builder.ImmediateRender(false); break;
             case "rate": builder.PlaybackRate(2); break;
             case "engine speed": Presto.Engine.Speed = 2; break;
             case "default modifier": Presto.Defaults.Modifier = Math.Round; break;
@@ -475,9 +477,8 @@ public sealed class CompositorCompileTests : BridgeTestBase
     [AvaloniaFact]
     public void ASinglePlainConicAngleTweenCompilesToTwoExactKeyFramesWhileColorsAreSampled()
     {
-        GradientStops Stops() => [new GradientStop(Colors.Red, 0), new GradientStop(Colors.Blue, 1)];
-        var border = new Border { Background = new ConicGradientBrush { GradientStops = Stops() } };
-        var to = new ConicGradientBrush { Angle = 90, GradientStops = Stops() };
+        var border = new Border { Background = new ConicGradientBrush { GradientStops = [new GradientStop(Colors.Red, 0), new GradientStop(Colors.Blue, 1)] } };
+        var to = new ConicGradientBrush { Angle = 90, GradientStops = [new GradientStop(Colors.Blue, 0), new GradientStop(Colors.Red, 1)] };
 
         var tracks = Compile(border, new() { ["Background"] = TweenValue.Of(to), Duration = 400, Ease = Eases.InOutQuad });
 
@@ -486,6 +487,65 @@ public sealed class CompositorCompileTests : BridgeTestBase
         Assert.Equal(new double[][] { [0], [90] }, angle.Values);
         Assert.Equal(Eases.InOutQuad(.3), Assert.IsType<PrestoEasing>(angle.Easings[1]).Ease(.3), 1e-9);
         Assert.All(tracks.Where(t => t.Address.Member == "Color"), color => Assert.Equal(101, color.Keys.Length));
+    }
+
+    [AvaloniaFact]
+    public void StopColorsThatNeverChangeCompileToOneKeyFrameBesideExactGeometry()
+    {
+        var tracks = Compile(new Border(), new() { ["Background"] = Sweep(), Duration = 400, Loop = true, Ease = Eases.InOutQuad });
+
+        var colors = tracks.Where(t => t.Address.Member == "Color").ToArray();
+        Assert.Equal([Colors.Red.ToUInt32(), Colors.Blue.ToUInt32()], colors.Select(color => Assert.Single(color.Values)[0]));
+        Assert.All(colors, color => Assert.Equal([0f], color.Keys));
+        Assert.All(tracks.Where(t => t.Address.Member is "StartPoint" or "EndPoint"), point => Assert.Equal([0f, 1f], point.Keys));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1, 0, false)]
+    [InlineData(2, 0, true)]
+    [InlineData(2, 100, false)]
+    [InlineData(2, 100, true)]
+    [InlineData(-1, 100, true)]
+    public void AnUnchangingColorKeepsOneKeyFrameForTheWholeRunHoweverItLoops(int loop, double loopDelay, bool alternate)
+    {
+        var (mirror, tracks) = CompositorCompiler.Compile(0, [new Border()], new()
+        {
+            ["Background"] = Sweep(), Duration = 400, Loop = loop < 0 ? true : (LoopCount)loop, LoopDelay = loopDelay, Alternate = alternate, Reversed = true,
+        });
+        mirror.Seek(150, muteCallbacks: true);
+
+        foreach (var compiled in new[] { tracks, CompositorCompiler.CompileFrom(mirror, tracks) })
+        {
+            var geometry = compiled.Single(t => t.Address.Member == "StartPoint");
+            foreach (var color in compiled.Where(t => t.Address.Member == "Color"))
+            {
+                Assert.Equal([0f], color.Keys);
+                Assert.Equal(geometry.Forever, color.Forever);
+                Assert.Equal(geometry.Duration * geometry.IterationCount, color.Duration * color.IterationCount);
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void AColorThatChangesOnlyAtAMiddleKeyframeIsSampled()
+    {
+        TweenValue[] frames = ["#ff0000", "#0000ff", "#ff0000"];
+
+        var track = Assert.Single(Compile(new Border { Background = Brushes.Red }, new() { ["Background"] = frames, Duration = 400, Ease = "linear" }));
+
+        Assert.Equal(101, track.Keys.Length);
+        Assert.Equal(track.Values[0], track.Values[^1]);
+        Assert.Equal(Colors.Blue.ToUInt32(), track.Values[50][0]);
+    }
+
+    [AvaloniaFact]
+    public void AnUnchangingColorWithAModifierIsSampled()
+    {
+        var red = TweenValue.Of(Brushes.Red);
+
+        var track = Assert.Single(Compile(new Border(), new() { ["Background"] = new TweenParams { From = red, To = red, Modifier = channel => channel / 2 }, Duration = 400 }));
+
+        Assert.Equal(101, track.Keys.Length);
     }
 
     [AvaloniaFact]
@@ -540,8 +600,58 @@ public sealed class CompositorCompileTests : BridgeTestBase
         Assert.Equal(Eases.InQuad(.3), Assert.IsType<PrestoEasing>(track.Easings[1]).Ease(.3), 1e-9);
     }
 
+    [AvaloniaTheory]
+    [InlineData(null, true, false)]
+    [InlineData(null, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    public void ImmediateRenderComesFromTheParamsThenTheEngineDefaults(bool? set, bool byDefault, bool waits)
+    {
+        Presto.Defaults.ImmediateRender = byDefault;
+        var parameters = new CompositorAnimationParams { ["X"] = TweenValue.FromTo(20, 100), Duration = 400, Delay = 200, ImmediateRender = set };
+
+        var (mirror, tracks) = CompositorCompiler.Compile(0, [new Border()], parameters);
+        mirror.Reset();
+
+        Assert.Equal(waits ? 0 : 20, ((CompositorScratch)mirror.Targets[0]).X);
+        // Sampling reads the start value either way.
+        Assert.Equal([20d, 100d], Assert.Single(tracks).Values.Select(value => value[0]));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("a brush", false)]
+    [InlineData("a brush without a delay", true)]
+    [InlineData("a delay of its own", false)]
+    [InlineData("a staggered delay", true)]
+    public void ImmediateRenderFalseIsRejectedWhereNothingCanWait(string kind, bool compiles)
+    {
+        CompositorAnimationParams parameters = kind switch
+        {
+            "a brush" => new() { ["Background"] = "#0000ff", Delay = 200, ImmediateRender = false },
+            "a brush without a delay" => new() { ["Background"] = "#0000ff", ImmediateRender = false },
+            "a delay of its own" => new() { ["X"] = new TweenParams { To = 20, Delay = 100 }, ImmediateRender = false },
+            _ => new() { ["X"] = 20, Delay = Presto.Stagger(100), ImmediateRender = false },
+        };
+
+        var thrown = Record.Exception(() => Compile(new Border(), parameters));
+
+        if (compiles) Assert.Null(thrown);
+        else Assert.Equal("ImmediateRender has no counterpart on the compositor.", Assert.IsType<NotSupportedException>(thrown).Message);
+    }
+
     private static CompiledTrack[] Compile(Visual visual, CompositorAnimationParams parameters) =>
         CompositorCompiler.Compile(0, [visual], parameters).Tracks;
+
+    private static TweenValue Sweep()
+    {
+        static LinearGradientBrush At(double x) => new()
+        {
+            StartPoint = new(x, 0, RelativeUnit.Absolute),
+            EndPoint = new(x + 100, 0, RelativeUnit.Absolute),
+            GradientStops = [new GradientStop(Colors.Red, 0), new GradientStop(Colors.Blue, 1)],
+        };
+        return TweenValue.FromTo(TweenValue.Of(At(-100)), TweenValue.Of(At(200)));
+    }
 
     private static LinearGradientBrush Linear(params GradientStop[] stops) => new() { GradientStops = [.. stops] };
 }

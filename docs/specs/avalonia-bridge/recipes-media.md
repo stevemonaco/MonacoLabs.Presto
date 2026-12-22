@@ -38,7 +38,7 @@ depends:
 
 ## Purpose
 
-The recipe families that drive a medium rather than a transform: stroke drawing on shapes, particle bursts in a window overlay, frame-by-frame playback of sprite sheets and image sequences, and color changes along a perceptual mix. They follow BRIDGE-RECIPES' shared rules (new builder per call, tokens read at call time, `stagger`), and each is forwarded from `Recipes` under the same name.
+The recipe families that drive a medium rather than a transform: stroke drawing on shapes, particle bursts in a window overlay or a canvas of the app's own, frame-by-frame playback of sprite sheets and image sequences, and color changes along a perceptual mix. They follow BRIDGE-RECIPES' shared rules (new builder per call, tokens read at call time, `stagger`), and each is forwarded from `Recipes` under the same name.
 
 ## Requirements
 
@@ -57,20 +57,20 @@ The recipe families that drive a medium rather than a transform: stroke drawing 
 
 ### Particles
 
-- **BRIDGE-RECIPES-MEDIA-005** — A particle recipe shall emit into one shared overlay per window, laid over the anchor in top-level coordinates, and return the `ParticleEffect` for its emitters.
-  - Tests: `ParticleRecipeTests.ConfettiLaunchesFromTheAnchorsCenterInTopLevelCoordinates`, `ParticleRecipeTests.OneOverlayIsSharedPerWindowAndRemovedOnceIdle`
-- **BRIDGE-RECIPES-MEDIA-006** — `Confetti` shall launch two systems from the anchor's center: three quarters of `count` as spinning, fluttering rectangles and one quarter as streaks, in `colors` (default a six-color accent palette), aimed upward with a 35° spread, falling under gravity over 1.8–2.6 s.
+- **BRIDGE-RECIPES-MEDIA-005** — A particle recipe shall emit into one shared overlay per window, laid over the anchor in top-level coordinates, or into the `CompositorCanvas` given as `into` or together with a `Rect`, in canvas coordinates (BRIDGE-PARTICLES-017), and return the `ParticleEffect` for its emitters.
+  - Tests: `ParticleRecipeTests.ConfettiLaunchesFromTheAnchorsCenterInTopLevelCoordinates`, `ParticleRecipeTests.OneOverlayIsSharedPerWindowAndRemovedOnceIdle`, `ParticleRecipeTests.AnAnchorInAZoomedAndPannedBoardEmitsIntoItsCanvasInCanvasCoordinates`
+- **BRIDGE-RECIPES-MEDIA-006** — `Confetti` shall launch two systems from the center of the anchor, or of the `Rect` given instead: three quarters of `count` as spinning, fluttering rectangles and one quarter as streaks, in `colors` (default a six-color accent palette), aimed upward with a 35° spread, falling under gravity over 1.8–2.6 s.
   - Tests: `ParticleRecipeTests.ConfettiLaunchesFromTheAnchorsCenterInTopLevelCoordinates`
-- **BRIDGE-RECIPES-MEDIA-007** — When `from` is given, `Confetti` shall launch from the middle of that window edge, spread along its whole length, aimed into the window, with a 20° spread.
-  - Tests: `ParticleRecipeTests.ConfettiFromAnEdgeLaunchesAlongItAndIntoTheWindow`
-- **BRIDGE-RECIPES-MEDIA-008** — `Sparkles` shall emit `rate` small circles a second in `color` (default gold) over the anchor's bounds, each living `Medium` to `Long` and fading, until the effect is stopped.
-  - Tests: `ParticleRecipeTests.SparklesRunUntilStopped`
-- **BRIDGE-RECIPES-MEDIA-009** — `Burst` shall emit `count` circles in `color` (default the first accent) from the anchor's edge, aimed outward in a full ring, that slow and fade over `Medium` to `Long` and travel about `distance` (default 58 DIPs) beyond the edge (BRIDGE-PARTICLES-024).
-  - Tests: `ParticleRecipeTests.OneOverlayIsSharedPerWindowAndRemovedOnceIdle`, `ParticleRecipeTests.BurstSparksStartOnTheEdgeOfAScaledAnchorAndTravelTheDistanceBeyondIt`
-- **BRIDGE-RECIPES-MEDIA-010** — While `ReducedMotion` is set, a particle recipe shall emit nothing, play `reduced` (default `Recipes.Pulse()`, itself reduced to a blink) on the anchor, and return an effect that is already complete; this check runs before the window check, so it holds for an anchor outside a window too.
-  - Tests: `ParticleRecipeTests.UnderReducedMotionNothingSpawnsAndTheReducedFormPlays`, `BuilderRecipePagesTests.SubmitFlowThrowsConfettiOnSuccessUnlessMotionIsReduced`
-- **BRIDGE-RECIPES-MEDIA-011** — When `ReducedMotion` is clear and the anchor is not in a window, a particle recipe shall emit nothing, play nothing on the anchor, and return an effect that is already complete.
-  - Tests: `ParticleRecipeTests.AnAnchorOutsideAWindowEmitsAndPlaysNothing`
+- **BRIDGE-RECIPES-MEDIA-007** — When `from` is given, `Confetti` shall launch from the middle of that edge of the window, or of the canvas it emits into, spread along its whole length, aimed inward, with a 20° spread.
+  - Tests: `ParticleRecipeTests.ConfettiFromAnEdgeLaunchesAlongItAndIntoTheWindow`, `ParticleRecipeTests.ConfettiFromAnEdgeInACanvasUsesTheCanvassEdges`
+- **BRIDGE-RECIPES-MEDIA-008** — `Sparkles` shall emit `rate` small circles a second in `color` (default gold) over the bounds of the anchor, or the `Rect` given instead, each living `Medium` to `Long` and fading, until the effect is stopped.
+  - Tests: `ParticleRecipeTests.SparklesRunUntilStopped`, `ParticleRecipeTests.SparklesOverAnAreaCoverItUntilStopped`
+- **BRIDGE-RECIPES-MEDIA-009** — `Burst` shall emit `count` circles in `color` (default the first accent) from the edge of the anchor, or of the `Rect` given instead, aimed outward in a full ring, that slow and fade over `Medium` to `Long` and travel about `distance` (default 58 DIPs) beyond the edge (BRIDGE-PARTICLES-024).
+  - Tests: `ParticleRecipeTests.OneOverlayIsSharedPerWindowAndRemovedOnceIdle`, `ParticleRecipeTests.BurstSparksStartOnTheEdgeOfAScaledAnchorAndTravelTheDistanceBeyondIt`, `ParticleRecipeTests.BurstFromAPointLaunchesARingFromIt`, `ParticleRecipeTests.BurstFromAnAreaStartsOnItsEdge`
+- **BRIDGE-RECIPES-MEDIA-010** — While `ReducedMotion` is set, a particle recipe shall emit nothing, play `reduced` (default `Recipes.Pulse()`, itself reduced to a blink) on the anchor, or nothing when given a `Rect`, and return an effect that is already complete; this check runs before the window check, so it holds for an anchor outside a window too.
+  - Tests: `ParticleRecipeTests.UnderReducedMotionNothingSpawnsAndTheReducedFormPlays`, `ParticleRecipeTests.UnderReducedMotionAnAreaEmitsNothingAndAnAnchorPlaysItsReducedForm`, `BuilderRecipePagesTests.SubmitFlowThrowsConfettiOnSuccessUnlessMotionIsReduced`
+- **BRIDGE-RECIPES-MEDIA-011** — When `ReducedMotion` is clear and the anchor is not in a window, or with `into` not in the canvas's window, a particle recipe shall emit nothing, play nothing on the anchor, and return an effect that is already complete.
+  - Tests: `ParticleRecipeTests.AnAnchorOutsideAWindowEmitsAndPlaysNothing`, `ParticleRecipeTests.AnAnchorInAnotherWindowThanTheCanvasEmitsNothing`
 - **BRIDGE-RECIPES-MEDIA-012** — Canceling a particle effect shall clear its particles and complete it at once.
   - Tests: `ParticleRecipeTests.CancelClearsAndCompletesAtOnce`
 
@@ -123,7 +123,7 @@ The recipe families that drive a medium rather than a transform: stroke drawing 
 
 ## Reduced motion
 
-- Draws land at once; particles emit nothing and play `reduced` on the anchor; sprites hold frame 0 (deliberately unlike Lottie's end frame; see Reduced playback holds frame 0); tints are unchanged, and `ReduceAll` leaves them alone.
+- Draws land at once; particles emit nothing and play `reduced` on the anchor, if there is one; sprites hold frame 0 (deliberately unlike Lottie's end frame; see Reduced playback holds frame 0); tints are unchanged, and `ReduceAll` leaves them alone.
 
 ## Allocation
 

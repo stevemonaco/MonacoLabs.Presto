@@ -44,6 +44,9 @@ public sealed record PrestoDefaults
     /// <summary>How a new tween composes with the tweens already running on the same target property (upstream <c>composition</c>).</summary>
     public Composition Composition { get; set; } = Composition.Replace;
 
+    /// <inheritdoc cref="AnimationParams.ImmediateRender"/>
+    public bool ImmediateRender { get; set; } = true;
+
     /// <summary>Applied to every tween value after easing, before it is written to the target (upstream <c>modifier</c>).</summary>
     public Func<double, double> Modifier { get; set; } = static v => v;
 

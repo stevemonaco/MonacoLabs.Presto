@@ -146,7 +146,7 @@ The everyday C# surface of the bridge: `control.Animate(...)` and the other `Ani
 - **BRIDGE-HELPERS-028** — Reattaching shall not resume a root the user paused, and a user resume while detached shall resume it.
   - Tests: `WhenDetachedTests.AUserPauseBeforeDetachIsNotResumedOnReattach`, `WhenDetachedTests.AUserResumeWhileDetachedResumes`
 - **BRIDGE-HELPERS-029** — Under `Revert`, when the last attached visual leaves the tree, the root shall revert, writing back the values underneath, every child of a timeline included.
-  - Tests: `WhenDetachedTests.RevertWritesTheBaseValuesBack`, `WhenDetachedTests.RevertRevertsEveryChild`
+  - Tests: `WhenDetachedTests.RevertWritesTheBaseValuesBack`, `WhenDetachedTests.RevertLeavesAPropertyStillInItsDelayAlone`, `WhenDetachedTests.RevertRevertsEveryChild`
 - **BRIDGE-HELPERS-030** — A root timeline shall gather the visuals of the child animations added to it and pause or revert only once every one has detached; a child never pauses on its own.
   - Tests: `WhenDetachedTests.ATimelinePausesOnlyOnceEveryChildsVisualHasDetachedAndResumesOnReattach`
 - **BRIDGE-HELPERS-031** — A control detached for good shall be collectable together with its paused animation, under every composition mode.

@@ -10,10 +10,12 @@ namespace MonacoLabs.Presto;
 public static class Connected
 {
     /// <summary>
-    /// Marks elements in two views as the same thing: when one attaches while another with the key is attached, or one that
-    /// left prepared it on detach, it flies from where that one is drawn.
+    /// Marks elements in two views as the same thing: when one arrives while another with the key is present, or one that
+    /// left has prepared it, it flies from where that one is drawn.
     /// </summary>
     /// <remarks>
+    /// An element is present while it is attached and effectively visible, so a view hidden with <see cref="Visual.IsVisible"/>
+    /// leaves as one that is removed does. What a list does to its item containers as it scrolls is neither arriving nor leaving.
     /// A keyed element measures itself on every layout pass, one parent walk each; fine for a page or a list of dozens, but a
     /// virtualizing list of thousands should key only the items it needs.
     /// </remarks>
@@ -39,21 +41,21 @@ public static class Connected
     public static readonly AttachedProperty<AnimationBuilder?> MotionOutProperty =
         AvaloniaProperty.RegisterAttached<Control, AnimationBuilder?>("MotionOut", typeof(Connected));
 
-    /// <summary>Which way a keyed element flies. Changing it on an attached element never flies it.</summary>
+    /// <summary>Which way a keyed element flies. Changing it on a present element never flies it.</summary>
     public static readonly AttachedProperty<ConnectedRole> RoleProperty =
         AvaloniaProperty.RegisterAttached<Control, ConnectedRole>("Role", typeof(Connected));
 
     /// <summary>
     /// Makes an element enter alongside the flight of this key without flying itself: when the flight starts, or when the
-    /// element attaches while it is in progress. Detaching reverts the entrance.
+    /// element is attached or shown while it is in progress. Detaching or hiding the element reverts the entrance.
     /// </summary>
     public static readonly AttachedProperty<string?> AnchorProperty =
         AvaloniaProperty.RegisterAttached<Control, string?>("Anchor", typeof(Connected));
 
     /// <summary>
-    /// Makes everything in a container enter alongside the flight of this key it arrives with, except the elements that are
+    /// Makes everything in a container enter alongside the flight of this key it is attached or shown with, except the elements that are
     /// flying: the outermost descendants holding none of them play <see cref="MotionProperty"/> as one batch, in visual-tree
-    /// order. Detaching reverts it.
+    /// order. Detaching or hiding the container reverts it.
     /// </summary>
     public static readonly AttachedProperty<string?> AnchorAroundProperty =
         AvaloniaProperty.RegisterAttached<Control, string?>("AnchorAround", typeof(Connected));
@@ -68,9 +70,10 @@ public static class Connected
         AvaloniaProperty.RegisterAttached<Control, Surround?>("Surround", typeof(Connected));
 
     private static readonly Dictionary<string, Registration> s_keys = new();
-    private static AnimationBuilder s_defaultMotion = Presto.Build().Duration(500).Ease(Eases.OutQuint);
+    private static AnimationBuilder s_defaultMotion = Presto.Build().Duration(500).Ease(Eases.OutQuint).WhenReduced(reduced => reduced.Duration(0));
     private static AnimationBuilder s_defaultAnchorMotion =
-        Presto.Build().Y(from: 24).Opacity(from: 0).Duration(400).Delay(150).Ease(Eases.OutQuart);
+        Presto.Build().Y(from: 24).Opacity(from: 0).Duration(400).Delay(150).Ease(Eases.OutQuart)
+            .WhenReduced(reduced => reduced.Opacity(from: 0).Duration(Recipes.Tokens.Short).Delay(0));
 
     static Connected()
     {
@@ -145,34 +148,32 @@ public static class Connected
     {
         if (Design.IsDesignMode) return;
         Validate(control);
-        var attached = control.IsAttachedToVisualTree();
-        if (attached && e.OldValue is string old) Unregister(old, control);
         var tracker = control.GetValue(TrackerProperty);
+        if (tracker is { IsPresent: true }) Unregister((string)e.OldValue!, control);
         if (e.NewValue is not string key)
         {
             tracker?.Release();
             control.ClearValue(TrackerProperty);
             return;
         }
-        if (tracker is null) control.SetValue(TrackerProperty, new Tracker(control));
-        if (attached) Register(key, control);
+        if (tracker is null) control.SetValue(TrackerProperty, tracker = new Tracker(control));
+        if (tracker.IsPresent) Register(key, control);
     }
 
     private static void HandleAnchorChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
         if (Design.IsDesignMode) return;
         Validate(control);
-        var attached = control.IsAttachedToVisualTree();
-        if (attached && e.OldValue is string old) Unregister(old, control, anchor: true);
         var entrance = control.GetValue(EntranceProperty);
+        if (entrance is { IsPresent: true }) Unregister((string)e.OldValue!, control, anchor: true);
         if (e.NewValue is not string key)
         {
             entrance?.Release();
             control.ClearValue(EntranceProperty);
             return;
         }
-        if (entrance is null) control.SetValue(EntranceProperty, new Entrance(control));
-        if (attached) Register(key, control, anchor: true);
+        if (entrance is null) control.SetValue(EntranceProperty, entrance = new Entrance(control));
+        if (entrance.IsPresent) Register(key, control, anchor: true);
     }
 
     private static void HandleAnchorAroundChanged(Control control, AvaloniaPropertyChangedEventArgs e)
@@ -202,7 +203,8 @@ public static class Connected
         if (!s_keys.TryGetValue(key, out var registration)) return null;
         foreach (var element in registration.Elements)
         {
-            if (element.TryGetTarget(out var other) && other != control && !(givesPlace && GetRole(other) == ConnectedRole.Destination)) return other;
+            // An element in a container its list keeps hidden is still registered, but is not drawn.
+            if (element.TryGetTarget(out var other) && other != control && other.IsEffectivelyVisible && !(givesPlace && GetRole(other) == ConnectedRole.Destination)) return other;
         }
         return null;
     }
@@ -240,64 +242,130 @@ public static class Connected
         public WeakReference<LayoutTransition>? Flight { get; set; }
     }
 
-    private sealed class Tracker
+    private abstract class Follower
     {
-        private readonly Control _control;
-        private Rect? _slot;
-
-        public Tracker(Control control)
+        protected Follower(Control control)
         {
-            _control = control;
+            Control = control;
+            IsPresent = IsShown(control);
             control.AttachedToVisualTree += HandleAttached;
             control.DetachedFromVisualTree += HandleDetached;
-            control.LayoutUpdated += HandleLayoutUpdated;
+            Animate.AddVisibilityHandler(control, HandleVisibilityChanged);
         }
 
-        public void Release()
+        public bool IsPresent { get; private set; }
+
+        protected Control Control { get; }
+
+        public virtual void Release()
         {
-            _control.AttachedToVisualTree -= HandleAttached;
-            _control.DetachedFromVisualTree -= HandleDetached;
-            _control.LayoutUpdated -= HandleLayoutUpdated;
+            Control.AttachedToVisualTree -= HandleAttached;
+            Control.DetachedFromVisualTree -= HandleDetached;
+            Animate.RemoveVisibilityHandler(Control, HandleVisibilityChanged);
         }
 
-        private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e) => Arrive(GetKey(_control)!, _control);
+        protected static bool IsShown(Control control)
+        {
+            if (!control.IsAttachedToVisualTree()) return false;
+            for (Visual? visual = control; visual is not null; visual = visual.GetVisualParent())
+            {
+                if (!visual.IsVisible && visual.GetVisualParent() is not Panel { IsItemsHost: true }) return false;
+            }
+            return true;
+        }
 
-        // The leaving view is already cut from the window here, so the slot recorded on its last layout pass is all there is.
+        protected abstract void Arrive();
+
+        // cutFrom is null when the element was hidden rather than detached.
+        protected abstract void Leave(Visual? cutFrom);
+
+        private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e) => Follow();
+
         private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e)
         {
-            var key = GetKey(_control)!;
-            Unregister(key, _control);
-            if (_slot is { } slot && GetRole(_control) != ConnectedRole.Destination && Other(key, _control) is null)
-                LayoutTransition.Prepare(key, LayoutTransition.Drawn(_control, slot), GetMotionOut(_control)?.Clone());
-            _slot = null;
+            if (!IsPresent) return;
+            IsPresent = false;
+            Leave(e.AttachmentPoint);
         }
 
-        private void HandleLayoutUpdated(object? sender, EventArgs e) => _slot = LayoutTransition.MeasureOnScreen(_control);
+        private void HandleVisibilityChanged(object? sender, EventArgs e)
+        {
+            // A subtree that has been cut off reports its visibility before its detach, which says where it was cut from.
+            if (TopLevel.GetTopLevel(Control) is not null) Follow();
+        }
+
+        private void Follow()
+        {
+            if (IsShown(Control) == IsPresent) return;
+            IsPresent = !IsPresent;
+            if (IsPresent) Arrive();
+            else Leave(null);
+        }
     }
 
-    private sealed class Entrance
+    private sealed class Tracker : Follower
     {
-        private readonly Control _control;
-        private CompositorAnimation? _animation;
+        // Marks the entries this element prepared, which hold no control.
+        private readonly object _token = new();
+        private Rect? _slot;
+        private object? _item;
 
-        public Entrance(Control control)
+        public Tracker(Control control) : base(control) => control.LayoutUpdated += HandleLayoutUpdated;
+
+        public override void Release()
         {
-            _control = control;
-            control.AttachedToVisualTree += HandleAttached;
-            control.DetachedFromVisualTree += HandleDetached;
+            base.Release();
+            Control.LayoutUpdated -= HandleLayoutUpdated;
         }
+
+        protected override void Arrive()
+        {
+            var key = GetKey(Control)!;
+            LayoutTransition.DiscardPrepared(key, _token);
+            Connected.Arrive(key, Control);
+        }
+
+        // A removed view is already cut from the window here, so the slot recorded on its last layout pass is all there is.
+        protected override void Leave(Visual? cutFrom)
+        {
+            var key = GetKey(Control)!;
+            Unregister(key, Control);
+            if (_slot is { } slot && GetRole(Control) != ConnectedRole.Destination && Other(key, Control) is null && !IsRecycled(cutFrom))
+                LayoutTransition.Prepare(key, LayoutTransition.Drawn(Control, slot), GetMotionOut(Control)?.Clone(), _token);
+            _slot = null;
+            _item = null;
+        }
+
+        private bool IsRecycled(Visual? cutFrom)
+        {
+            if (Presence.OwnerOfItem(cutFrom) is not { } list || !IsShown(list)) return false;
+            var container = Presence.ContainerLeftWith(Control, cutFrom)!;
+            // A presenter used as the container loses its data context as it is cleared, before it is cut off.
+            return list.Items.Contains(container == Control ? _item : container.DataContext);
+        }
+
+        private void HandleLayoutUpdated(object? sender, EventArgs e)
+        {
+            if (!IsPresent) return;
+            _slot = Control.IsEffectivelyVisible ? LayoutTransition.MeasureOnScreen(Control) : null;
+            _item = Control.DataContext;
+        }
+    }
+
+    private sealed class Entrance(Control control) : Follower(control)
+    {
+        private CompositorAnimation? _animation;
 
         public void Play()
         {
             Stop();
             using var origin = PrestoDiagnostics.Origin("Connected");
-            _animation = PrestoAvalonia.AnimateOnCompositor(_control, GetMotion(_control) ?? s_defaultAnchorMotion);
+            _animation = PrestoAvalonia.AnimateOnCompositor(Control, GetMotion(Control) ?? s_defaultAnchorMotion);
         }
 
-        public void Release()
+        public override void Release()
         {
-            _control.AttachedToVisualTree -= HandleAttached;
-            _control.DetachedFromVisualTree -= HandleDetached;
+            base.Release();
             Stop();
         }
 
@@ -307,57 +375,48 @@ public static class Connected
             _animation = null;
         }
 
-        private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e)
+        protected override void Arrive()
         {
-            if (Register(GetAnchor(_control)!, _control, anchor: true).Flight?.TryGetTarget(out var flight) == true && flight.InFlight) Play();
+            if (Register(GetAnchor(Control)!, Control, anchor: true).Flight?.TryGetTarget(out var flight) == true && (flight.InFlight || flight.LandedReduced)) Play();
         }
 
-        private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e)
+        protected override void Leave(Visual? cutFrom)
         {
-            Unregister(GetAnchor(_control)!, _control, anchor: true);
+            Unregister(GetAnchor(Control)!, Control, anchor: true);
             Stop();
         }
     }
 
-    private sealed class Surround
+    private sealed class Surround(Control container) : Follower(container)
     {
-        private readonly Control _container;
         private CompositorAnimation? _batch;
 
-        public Surround(Control container)
+        public override void Release()
         {
-            _container = container;
-            container.AttachedToVisualTree += HandleAttached;
-            container.DetachedFromVisualTree += HandleDetached;
-        }
-
-        public void Release()
-        {
-            _container.AttachedToVisualTree -= HandleAttached;
-            _container.DetachedFromVisualTree -= HandleDetached;
+            base.Release();
             Stop();
         }
 
         private void Stop()
         {
-            _container.LayoutUpdated -= HandleLayoutUpdated;
+            Control.LayoutUpdated -= HandleLayoutUpdated;
             _batch?.Revert();
             _batch = null;
         }
 
-        private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e) => _container.LayoutUpdated += HandleLayoutUpdated;
+        protected override void Arrive() => Control.LayoutUpdated += HandleLayoutUpdated;
 
-        private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e) => Stop();
+        protected override void Leave(Visual? cutFrom) => Stop();
 
         // By now the pass has built templated content, and nothing has been drawn yet.
         private void HandleLayoutUpdated(object? sender, EventArgs e)
         {
-            _container.LayoutUpdated -= HandleLayoutUpdated;
+            Control.LayoutUpdated -= HandleLayoutUpdated;
             LayoutTransition? flight = null;
-            s_keys.GetValueOrDefault(GetAnchorAround(_container)!)?.Flight?.TryGetTarget(out flight);
+            s_keys.GetValueOrDefault(GetAnchorAround(Control)!)?.Flight?.TryGetTarget(out flight);
             if (flight?.Settle() != true) return;
             List<Visual> parts = [];
-            Split(_container, parts);
+            Split(Control, parts);
             foreach (var part in parts)
             {
                 part.DetachedFromVisualTree += HandlePartDetached;
@@ -367,7 +426,7 @@ public static class Connected
                 control.GetValue(EntranceProperty)?.Stop();
             }
             using var origin = PrestoDiagnostics.Origin("Connected");
-            _batch = PrestoAvalonia.AnimateOnCompositor(parts, GetMotion(_container) ?? s_defaultAnchorMotion);
+            _batch = PrestoAvalonia.AnimateOnCompositor(parts, GetMotion(Control) ?? s_defaultAnchorMotion);
         }
 
         private void HandlePartDetached(object? sender, VisualTreeAttachmentEventArgs e)
@@ -382,6 +441,7 @@ public static class Connected
             var holdsFlight = false;
             foreach (var child in parent.GetVisualChildren())
             {
+                if (!child.IsVisible) continue;
                 var start = parts.Count;
                 if ((child is Control control && LayoutTransition.Live(control) is { Once: true } flight && flight.Settle()) || Split(child, parts))
                 {

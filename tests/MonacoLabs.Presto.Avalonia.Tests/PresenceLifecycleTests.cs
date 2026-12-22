@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless;
@@ -209,6 +210,103 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
         items.Insert(1, "added");
         Tick();
         Assert.Equal(0, rows["added"].Opacity);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APanelInAContainersTemplateDoesNotDecideTheMoment(bool grid)
+    {
+        var moments = new Dictionary<string, PresenceMoment>();
+        var items = new ObservableCollection<string>(Enumerable.Range(0, 50).Select(i => $"row{i}"));
+        var list = InPanel(VirtualizedList(items, decorate: row =>
+        {
+            Presence.SetEnter(row, FadeIn);
+            row.AttachedToVisualTree += (_, _) =>
+            {
+                if (row.DataContext is string item) moments[item] = Presence.ClassifyArrival(row);
+            };
+        }), grid);
+        Show(list);
+        Assert.NotEmpty(moments);
+        Assert.All(moments.Values, moment => Assert.Equal(PresenceMoment.Initial, moment));
+
+        items.Insert(1, "red");
+        Tick();
+        Assert.Equal(PresenceMoment.Enter, moments["red"]);
+        Assert.Equal(0, Row(list, Brushes.Red).Opacity);
+
+        moments.Clear();
+        list.Scroll!.Offset = new Vector(0, 300);
+        Tick();
+        Assert.NotEmpty(moments);
+        Assert.All(moments.Values, moment => Assert.Equal(PresenceMoment.Realize, moment));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RowsUnderAPanelInTheirContainersTemplateShareOneBatch(bool grid)
+    {
+        var enter = Presto.Build().Opacity(from: 0, to: 1).Duration(100).Delay(Presto.Stagger(50));
+        var items = new ObservableCollection<string>(["a", "b"]);
+        var added = new List<Border>();
+        Show(InPanel(VirtualizedList(items, decorate: row =>
+        {
+            Presence.SetEnter(row, enter);
+            added.Add(row);
+        }), grid));
+        added.Clear();
+
+        foreach (var item in new[] { "c", "d", "e" }) items.Add(item);
+        Tick();
+
+        Assert.Equal([0d, 50, 100], added.Where(row => row.IsAttachedToVisualTree()).Select(row => ExitOf(row, AnimationThread.UIThread).Delay));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ARowUnderAPanelInItsContainersTemplateExits(bool grid, bool virtualized)
+    {
+        var items = new ObservableCollection<string>(["a", "red", "c"]);
+        var list = InPanel(VirtualizedList(items, decorate: row => Presence.SetExit(row, FadeOut)), grid);
+        if (!virtualized) list.ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel());
+        var panel = Show(list);
+
+        items.Remove("red");
+        Tick();
+
+        Assert.Equal("red", Assert.Single(GhostImages(panel)).DataContext);
+    }
+
+    /// <summary>Gives the containers of <paramref name="list"/> a template that holds their content beside another control.</summary>
+    private static ListBox InPanel(ListBox list, bool grid)
+    {
+        list.Styles.Add(new Style(x => x.OfType<ListBoxItem>())
+        {
+            Setters =
+            {
+                new Setter(TemplatedControl.TemplateProperty, new FuncControlTemplate<ListBoxItem>((item, _) =>
+                {
+                    Panel panel = grid ? new Grid() : new Panel();
+                    panel.Children.AddRange(
+                    [
+                        new Border(),
+                        new ContentPresenter
+                        {
+                            Name = "PART_ContentPresenter",
+                            [!ContentPresenter.ContentProperty] = item[!ContentControl.ContentProperty],
+                            [!ContentPresenter.ContentTemplateProperty] = item[!ContentControl.ContentTemplateProperty],
+                        },
+                    ]);
+                    return panel;
+                })),
+            },
+        });
+        return list;
     }
 
     [AvaloniaFact]

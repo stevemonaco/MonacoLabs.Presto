@@ -73,7 +73,7 @@ internal static class CompositorCompiler
             {
                 var slot = scratch.AddBrush(visual, brush);
                 // The core would reject an undecodable brush naming its type; the compositor names the property instead. A from-to never reads the drawn start.
-                if (!Decodes(to.Raw, slot.Codec) || (!Decodes(slot.Value, slot.Codec) && to.Raw is not (TweenValue[] and [{ IsParams: false }, ..])))
+                if (!Decodes(to.Raw, slot.Codec) || (!Decodes(slot.Value, slot.Codec) && to.Raw is not (TweenParams { From: not null, To: not null } or TweenValue[] and [{ IsParams: false }, ..])))
                     throw CompositorProperty.Unsupported(name);
                 if (!brushes.Contains(slot)) brushes.Add(slot);
             }
@@ -85,8 +85,9 @@ internal static class CompositorCompiler
 
         var seed = scratch.Key;
         var mirror = Presto.Animate(scratch, mirrorParams);
+        var wait = Hold(mirror);
         foreach (var slot in brushes) AddBrushChannels(channels, mirror, slot);
-        if (cache == null || brushes.Count > 0 || !IsUniform(parameters)) return (mirror, Build(mirror, Reading(scratch), channels));
+        if (cache == null || brushes.Count > 0 || !IsUniform(parameters)) return Sampled(Build(mirror, Reading(scratch), channels));
         var key = new TrackKey(
             builder,
             seed,
@@ -101,19 +102,57 @@ internal static class CompositorCompiler
             mirror._loopDelay,
             mirror._alternate,
             mirror._reversed,
+            mirror._deferred,
             WallClock(mirror));
         if (!cache.TryGetValue(key, out var cached) || !SameValues(cached.Properties, parameters.Properties))
         {
             var built = Build(mirror, Reading(scratch), channels);
             cache[key] = (parameters.Properties, built);
-            return (mirror, built);
+            return Sampled(built);
         }
 
         var delay = TimeSpan.FromMilliseconds(mirror._delay * WallClock(mirror));
         var tracks = Array.ConvertAll(cached.Tracks, track => track with { Delay = delay });
         // Leave the mirror where sampling would have, so it reads the same before it starts.
         SeekSample(mirror, mirror.IterationDuration);
-        return (mirror, tracks);
+        return Sampled(tracks);
+
+        (Animation, CompiledTrack[]) Sampled(CompiledTrack[] tracks)
+        {
+            wait?.Invoke();
+            return (mirror, tracks);
+        }
+    }
+
+    /// <summary>
+    /// Whether the compositor cannot leave the properties of a visual, or of <paramref name="glyphs"/>, alone until their delay ends, as
+    /// <see cref="AnimationParams.ImmediateRender"/> false asks.
+    /// </summary>
+    public static bool CannotWait(bool? immediateRender, TweenValue? delay, OrderedDictionary<string, TweenValue> properties, bool glyphs) =>
+        !(immediateRender ?? Engine.Current.Defaults.ImmediateRender)
+        && (properties.Values.Any(DelaysItself) || (IsDelayed(delay) && (glyphs || properties.Keys.Any(CompositorProperty.NamesBrush))));
+
+    private static bool IsDelayed(TweenValue? delay) => (delay ?? Engine.Current.Defaults.Delay) is not { AsDouble: 0 };
+
+    /// <summary>
+    /// Remembers which tweens of <paramref name="mirror"/> its playhead has not reached. A seek past them reaches them, so the returned
+    /// action, run back at the same position, has them wait again; null when none waits.
+    /// </summary>
+    public static Action? Hold(Timer mirror)
+    {
+        if (!mirror._deferred) return null;
+        var waiting = new List<Tween>();
+        for (var tween = mirror._headTween; tween != null; tween = tween._next)
+        {
+            if (tween._awaitsStart) waiting.Add(tween);
+        }
+        if (waiting is not [{ Target: CompositorScratch scratch }, ..]) return null;
+        var stood = scratch.Key;
+        return () =>
+        {
+            scratch.Key = stood;
+            foreach (var tween in waiting) Composer.Await(tween);
+        };
     }
 
     /// <summary>Builds the paused animation of <paramref name="scratch"/>, a copy of the glyph, word or line at <paramref name="index"/>, that the tracks of every piece starting alike are sampled from.</summary>
@@ -144,6 +183,8 @@ internal static class CompositorCompiler
     {
         var defaults = Engine.Current.Defaults;
         var target = targets[index];
+        if (CannotWait(parameters.ImmediateRender, parameters.Delay, parameters.Properties, target is GlyphPiece))
+            throw new NotSupportedException($"{nameof(parameters.ImmediateRender)} has no counterpart on the compositor.");
         var resolved = Pure(parameters.Ease ?? defaults.Ease, target, index, targets.Count, out var spring);
         return new AnimationParams
         {
@@ -156,6 +197,8 @@ internal static class CompositorCompiler
             Reversed = parameters.Reversed,
             PlaybackRate = parameters.PlaybackRate,
             Autoplay = false,
+            // Without a delay there is nothing to hold back, and a brush could not be.
+            ImmediateRender = !IsDelayed(parameters.Delay) || (parameters.ImmediateRender ?? defaults.ImmediateRender),
             IsReducedMotion = parameters.IsReducedMotion,
         };
     }
@@ -285,13 +328,16 @@ internal static class CompositorCompiler
         for (var k = 0; k < tracks.Length; k++) kinds[k] = tracks[k].Address;
 
         var forever = double.IsPositiveInfinity(mirror.IterationCount);
-        var position = mirror.CurrentTime;
+        // Reversing one in its delay puts the playhead past the end, which reaches no waiting tween where the end itself would.
+        var position = Math.Max(mirror._currentTime, mirror.CurrentTime);
+        var wait = Hold(mirror);
         var start = Math.Max(position, 0);
         var span = forever
             ? (mirror._alternate ? 2 : 1) * (mirror.IterationDuration + mirror._loopDelay)
             : Math.Max(mirror.Duration - start, 0);
         var compiled = Sample(mirror, Reading((CompositorScratch)head.Target), kinds, start, span, Math.Max(-position, 0), forever);
         mirror.Seek(position, muteCallbacks: true);
+        wait?.Invoke();
         return compiled;
     }
 
@@ -311,24 +357,28 @@ internal static class CompositorCompiler
         var keys = new float[segments + 1];
         var easings = new Easing[segments + 1];
         var values = new double[kinds.Count][][];
-        for (var k = 0; k < kinds.Count; k++) values[k] = new double[segments + 1][];
+        for (var k = 0; k < kinds.Count; k++) values[k] = new double[IsConstantColor(mirror, kinds[k]) ? 1 : segments + 1][];
         for (var s = 0; s <= segments; s++)
         {
             keys[s] = (float)s / segments;
             easings[s] = s_linear;
             mirror.Seek(start + (span * s / segments), muteCallbacks: true);
-            for (var k = 0; k < kinds.Count; k++) values[k][s] = read(kinds[k]);
+            for (var k = 0; k < kinds.Count; k++)
+            {
+                if (s < values[k].Length) values[k][s] = read(kinds[k]);
+            }
         }
 
         var timeScale = WallClock(mirror);
         var compiled = new CompiledTrack[kinds.Count];
         for (var k = 0; k < kinds.Count; k++)
         {
+            var constant = values[k].Length == 1;
             compiled[k] = new CompiledTrack(
                 kinds[k],
-                keys,
+                constant ? [0] : keys,
                 values[k],
-                easings,
+                constant ? [s_linear] : easings,
                 TimeSpan.FromMilliseconds(span * timeScale),
                 TimeSpan.FromMilliseconds(delay * timeScale),
                 1,
@@ -389,35 +439,44 @@ internal static class CompositorCompiler
         var cycle = expanded ? 2 * (iteration + loopDelay) : iteration + loopDelay;
 
         var exact = new Tween?[kinds.Count];
-        var allExact = true;
+        var constant = new bool[kinds.Count];
+        var anySampled = false;
         for (var k = 0; k < kinds.Count; k++)
         {
             exact[k] = expanded ? null : ExactTween(mirror, kinds[k]);
-            allExact &= exact[k] != null;
+            constant[k] = IsConstantColor(mirror, kinds[k]);
+            anySampled |= exact[k] == null && !constant[k];
         }
 
-        var segments = allExact ? 1 : SamplesPerIteration;
+        var segments = anySampled ? SamplesPerIteration : 1;
         var samples = new double[segments + 1][][];
+        // In the order they play: a key frame instance ends on its last frame in any direction, so a reversed run plays mirrored frames forwards.
         for (var s = 0; s <= segments; s++)
         {
             SeekSample(mirror, iteration * s / segments);
             samples[s] = new double[kinds.Count][];
             for (var k = 0; k < kinds.Count; k++)
             {
-                // An exact track keeps only its ends.
-                if (exact[k] == null || s == 0 || s == segments) samples[s][k] = read(kinds[k]);
+                // An exact track keeps only its ends, and a constant one its start.
+                if (s == 0 || (!constant[k] && (exact[k] == null || s == segments))) samples[s][k] = read(kinds[k]);
             }
         }
-        // A key frame instance ends on its last frame in any direction, so a reversed run plays mirrored frames forwards.
-        if (mirror._reversed) Array.Reverse(samples);
 
         var timeScale = WallClock(mirror);
+        var duration = TimeSpan.FromMilliseconds(cycle * timeScale);
+        var delay = TimeSpan.FromMilliseconds(mirror._delay * timeScale);
         var iterations = forever ? 1 : (int)mirror.IterationCount;
         var direction = mirror._alternate && !expanded ? PlaybackDirection.Alternate : PlaybackDirection.Normal;
 
         var tracks = new CompiledTrack[kinds.Count];
         for (var k = 0; k < kinds.Count; k++)
         {
+            if (constant[k])
+            {
+                tracks[k] = new CompiledTrack(kinds[k], [0], [samples[0][k]], [s_linear], duration, delay, iterations, forever, PlaybackDirection.Normal);
+                continue;
+            }
+
             var keys = new List<float>();
             var values = new List<double[]>();
             var easings = new List<Easing>();
@@ -452,8 +511,8 @@ internal static class CompositorCompiler
                 [.. keys],
                 [.. values],
                 [.. easings],
-                TimeSpan.FromMilliseconds(cycle * timeScale),
-                TimeSpan.FromMilliseconds(mirror._delay * timeScale),
+                duration,
+                delay,
                 iterations,
                 forever,
                 direction).Paired();
@@ -461,10 +520,9 @@ internal static class CompositorCompiler
         return tracks;
     }
 
-    private static void SeekSample(Animation mirror, double forward)
+    private static void SeekSample(Animation mirror, double time)
     {
         var iteration = mirror.IterationDuration;
-        var time = mirror._reversed ? iteration - forward : forward;
         // A looping mirror renders the start of the next iteration at the boundary rather than the end of this one.
         mirror.Seek(mirror.IterationCount > 1 && time >= iteration ? Math.BitDecrement(iteration) : time, muteCallbacks: true);
     }
@@ -495,6 +553,23 @@ internal static class CompositorCompiler
                 : null;
     }
 
+    // Judged by the ends of every tween, since a color may leave and come back between two samples; a modifier may change even a constant.
+    private static bool IsConstantColor(Animation mirror, TrackAddress address)
+    {
+        if (address.Member != "Color") return false;
+        ReadOnlySpan<double> color = default;
+        for (var tween = mirror._headTween; tween != null; tween = tween._next)
+        {
+            if ((tween.Accessor as CompositorScratch.BrushSlot)?.Property != address.Brush) continue;
+            if (color.IsEmpty) color = ColorChannels(tween._fromNumbers, address);
+            if (!ReferenceEquals(tween._modifier, s_noModifier)
+                || !color.SequenceEqual(ColorChannels(tween._fromNumbers, address))
+                || !color.SequenceEqual(ColorChannels(tween._toNumbers, address)))
+                return false;
+        }
+        return true;
+    }
+
     // The two key frames hold the values at the ends of the run, so an ease that stops elsewhere, as a wiggle does, has nothing to ease between.
     private static bool RunsFromStartToEnd(Ease ease) => Math.Abs(ease(0)) < 1e-6 && Math.Abs(ease(1) - 1) < 1e-6;
 
@@ -510,7 +585,7 @@ internal static class CompositorCompiler
 
     private static Func<TrackAddress, double[]> Reading(CompositorScratch scratch) => address => Read(scratch, address);
 
-    private static double[] Read(CompositorScratch scratch, TrackAddress address) => address.Kind switch
+    internal static double[] Read(CompositorScratch scratch, TrackAddress address) => address.Kind switch
     {
         CompositorTrackKind.Translation => [scratch.X, scratch.Y, 0],
         // The uniform scale multiplies the per axis ones, as RenderTransformComposer does on the UI thread.
@@ -524,11 +599,10 @@ internal static class CompositorCompiler
     private static double[] ReadBrush(Tween tween, TrackAddress address)
     {
         var numbers = tween._numbers;
-        var at = BrushCodec.Stops + (address.Stop * BrushCodec.StopSize);
         return address.Member switch
         {
-            "Color" => [PrestoColor.FromChannels(numbers.AsSpan(address.Stop < 0 ? 0 : at + 1)).ToAvalonia().ToUInt32()],
-            "Offset" => [numbers[at]],
+            "Color" => [PrestoColor.FromChannels(ColorChannels(numbers, address)).ToAvalonia().ToUInt32()],
+            "Offset" => [numbers[BrushCodec.Stops + (address.Stop * BrushCodec.StopSize)]],
             "Opacity" => [Math.Clamp(numbers[BrushCodec.Opacity], 0, 1)],
             "StartPoint" or "Center" => Relative(tween, BrushCodec.Geometry, 0, true),
             "EndPoint" or "GradientOrigin" => Relative(tween, BrushCodec.Geometry + 2, 1, true),
@@ -537,6 +611,9 @@ internal static class CompositorCompiler
             _ => [numbers[BrushCodec.Geometry + 2]],
         };
     }
+
+    private static ReadOnlySpan<double> ColorChannels(double[] numbers, TrackAddress address) =>
+        numbers.AsSpan(address.Stop < 0 ? 0 : BrushCodec.Stops + (address.Stop * BrushCodec.StopSize) + 1, 4);
 
     // Units are discrete, so they come from the end value.
     private static double[] Relative(Tween tween, int at, int unitBit, bool point)

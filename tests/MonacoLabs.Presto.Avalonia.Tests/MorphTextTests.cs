@@ -232,6 +232,31 @@ public sealed class MorphTextTests : BridgeTestBase
         Assert.Null(TextSplitter.Of(block));
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LeavingLettersStandOnTheirSlotsInTheNearestOverlayLayer(bool zoomed)
+    {
+        var block = new TextBlock { Text = "cat", FontSize = 20, Width = 60 };
+        var (window, _, manager) = ShowNested(block, zoomed);
+        var split = PrestoAvalonia.SplitText(block, new() { Words = null, Chars = new() });
+        var slots = split.Chars.Skip(1).Select(c => block.TranslatePoint(split.SlotOf(c).Position, window)!.Value).ToArray();
+        split.Revert();
+
+        var morph = Recipes.MorphText(block, "c");
+        morph.Seek(0);
+        window.UpdateLayout();
+
+        var ghosts = Ghosts(block);
+        Assert.Equal(2, ghosts.Length);
+        Assert.All(ghosts, ghost => Assert.Contains(manager, ghost.GetVisualAncestors()));
+        for (var i = 0; i < ghosts.Length; i++) AssertAt(slots[i], ghosts[i].TranslatePoint(default, window)!.Value, 1);
+        Assert.Empty(OverlayLayer.GetOverlayLayer(window)!.Children);
+        morph.Resume();
+        RunUntil(() => morph.Completed);
+        Assert.Empty(OverlayLayer.GetOverlayLayer(block)!.Children);
+    }
+
     [AvaloniaFact]
     public void ShapeLeavesOnlyTheLeftoverOldLettersAsGhosts()
     {

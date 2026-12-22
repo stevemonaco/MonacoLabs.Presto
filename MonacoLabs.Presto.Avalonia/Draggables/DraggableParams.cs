@@ -15,7 +15,14 @@ public sealed record DraggableParams
     /// <summary>The vertical axis, with the same settings.</summary>
     public DraggableAxisParams? Y { get; init; }
 
-    /// <summary>Keeps the target inside this control, which has to be one of its visual ancestors.</summary>
+    /// <summary>
+    /// Drags a copy above the whole window while the element it came from stays where it is, as out of a list; null drags the
+    /// target itself. The axes, <see cref="Lift"/>, drop zones and callbacks then act on the copy, <see cref="MaxVelocity"/>
+    /// defaults to 0 and nothing is scrolled into view.
+    /// </summary>
+    public DragCarry? Carry { get; init; }
+
+    /// <summary>Keeps the target inside this control, which has to be one of its visual ancestors, so not with <see cref="Carry"/>.</summary>
     public Control? Container { get; init; }
 
     /// <summary>
@@ -34,7 +41,8 @@ public sealed record DraggableParams
     public double? ReleaseContainerFriction { get; init; }
 
     /// <summary>
-    /// Lets Escape end a drag in progress and spring the target back to where it was grabbed, true by default.
+    /// Lets Escape end a drag in progress and spring the target back to where it was grabbed, or a carried copy as
+    /// <see cref="Draggables.DropMiss.ReturnHome"/> does, true by default.
     /// <see cref="OnRelease"/> and <see cref="OnSettle"/> then run as they do for a release.
     /// </summary>
     public bool CancelOnEscape { get; init; } = true;
@@ -45,6 +53,8 @@ public sealed record DraggableParams
     /// <summary>
     /// How long in ms a touch or pen has to rest before it takes hold, 0 by default; one that moves first is left to a
     /// <see cref="ScrollViewer"/> around the target, or drags when only one axis does and it moves along it. A mouse grabs on the press.
+    /// With <see cref="Carry"/> a mouse, and a touch unless this is set, grabs past <see cref="DragThreshold"/>, so without it
+    /// a finger that starts on a source never scrolls the list.
     /// </summary>
     public double TouchHold { get; init; }
 
@@ -73,7 +83,7 @@ public sealed record DraggableParams
     /// </summary>
     public Inertia? ReleaseInertia { get; init; }
 
-    /// <summary>Floor and ceiling of the pointer speed the release throw is scaled by, 0 and 50 by default.</summary>
+    /// <summary>Floor and ceiling of the pointer speed the release throw is scaled by, 0 and 50 by default, or no throw with <see cref="Carry"/>.</summary>
     public double? MinVelocity { get; init; }
 
     /// <inheritdoc cref="MinVelocity"/>
@@ -88,7 +98,7 @@ public sealed record DraggableParams
     /// <summary>Width of that edge band, 20 by default.</summary>
     public double? ScrollThreshold { get; init; }
 
-    /// <summary>The trigger's hover and drag cursors; <c>new() { Enabled = false }</c> leaves the cursor alone.</summary>
+    /// <summary>The trigger's hover and drag cursors; <c>new() { Enabled = false }</c> leaves the cursor alone. With a <see cref="DragCarry.Source"/> there is no default hover cursor.</summary>
     public DraggableCursorParams? Cursor { get; init; }
 
     /// <summary>Snaps both axes on release, and reports the steps crossed while dragging through <see cref="OnSnap"/>: <c>Utils.Snap(50)</c>, or <c>Utils.Snap([0, 100, 250])</c> for fixed stops.</summary>

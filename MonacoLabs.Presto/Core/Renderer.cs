@@ -109,6 +109,16 @@ internal static class Renderer
                 var tween = tickable._headTween;
                 while (tween != null)
                 {
+                    if (tween._awaitsStart && !internalRender)
+                    {
+                        if (!HasReached(tickable, tween, iterationTime, isReversed))
+                        {
+                            tween = tween._next;
+                            continue;
+                        }
+                        Composer.StartProperty(tween);
+                    }
+
                     var tweenComposition = tween._composition;
                     var tweenCurrentTime = tween._currentTime;
                     var tweenChangeDuration = tween._changeDuration;
@@ -218,6 +228,24 @@ internal static class Renderer
 
         return hasRendered;
     }
+
+    // Judged by the way the root first plays: reversing a timer midway does not change it.
+    private static bool HasReached(Timer tickable, Tween tween, double iterationTime, bool isReversed)
+    {
+        var parent = tickable.Parent;
+        if (tickable._holding || parent?._holding == true) return false;
+        if (parent != null && parent._currentIteration != FirstIteration(parent, IsFlipped(parent))) return true;
+        var mirrored = IsFlipped(tickable) ^ (parent?._reverse == true);
+        if (mirrored ? tickable._currentTime > tickable.Duration : tickable._currentTime < 0) return false;
+        return tickable._currentIteration != FirstIteration(tickable, mirrored) ||
+            (isReversed ^ mirrored ? iterationTime <= tween._startTime + tween._updateDuration : iterationTime >= tween._startTime);
+    }
+
+    private static bool IsFlipped(Timer timer) => timer._reversed != timer._reverse;
+
+    // Flipping a finite timer mirrors its playhead across every iteration, an infinite one's only within the current one.
+    private static double FirstIteration(Timer timer, bool mirrored) =>
+        mirrored && !double.IsPositiveInfinity(timer.IterationCount) ? timer.IterationCount - 1 : 0;
 
     private static bool Write(Tween tween, bool internalRender)
     {
@@ -330,7 +358,9 @@ internal static class Renderer
                 if (!(tlIsRunningBackwards && childTime > activeChild._delay + activeChild.Duration))
                 {
                     var childTickMode = activeChild._fps < tickable._fps ? activeChild.RequestTick(tlChildrenTickTime) : tickMode;
-                    tlChildrenHasRendered |= Render(activeChild, childTime, muteCallbacks, internalRender, childTickMode);
+                    // Only Init and Reset force a timeline, and neither writes a deferred child.
+                    var childInternalRender = internalRender || (activeChild._deferred && tickMode == TickMode.Force);
+                    tlChildrenHasRendered |= Render(activeChild, childTime, muteCallbacks, childInternalRender, childTickMode);
                     if (!activeChild.Completed && tlChildrenHaveCompleted) tlChildrenHaveCompleted = false;
                 }
                 activeChild = tickable._nextChild;

@@ -244,7 +244,7 @@ public sealed class DistortTests : CompositorTestBase
     public void WithoutASkiaLeaseTheSnapshotDrawsUnfiltered()
     {
         var drawn = new List<string>();
-        var context = NewContext(NoLease.Create(drawn), ownsImpl: false);
+        var context = NoLease.Create(drawn);
         using var bitmap = new WriteableBitmap(new PixelSize(10, 10), new Vector(96, 96));
         var owner = new Owner();
 
@@ -270,11 +270,11 @@ public sealed class DistortTests : CompositorTestBase
     {
         private List<string> _calls = [];
 
-        public static IDrawingContextImpl Create(List<string> calls)
+        public static ImmediateDrawingContext Create(List<string> calls)
         {
             var proxy = Create<IDrawingContextImpl, NoLease>();
             ((NoLease)(object)proxy)._calls = calls;
-            return proxy;
+            return NewContext(proxy, ownsImpl: false);
         }
 
         protected override object? Invoke(MethodInfo? method, object?[]? args)

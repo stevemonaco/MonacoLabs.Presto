@@ -21,6 +21,7 @@ public sealed class Timeline : Timer
         Labels = new();
         _defaults = parameters.Defaults?.Merge(engineDefaults) ?? engineDefaults;
         Composition = parameters.Composition ?? true;
+        ImmediateRender = parameters.ImmediateRender;
         _onRender = parameters.OnRender ?? engineDefaults.OnRender;
         _ease = playbackEase is { } ease ? ease.Resolve(this, 0, 1, out _) : null;
     }
@@ -31,6 +32,8 @@ public sealed class Timeline : Timer
 
     /// <inheritdoc cref="TimelineParams.Composition"/>
     public bool Composition { get; }
+
+    internal bool? ImmediateRender { get; }
 
     internal override PrestoDefaults ChildDefaults => _defaults;
 

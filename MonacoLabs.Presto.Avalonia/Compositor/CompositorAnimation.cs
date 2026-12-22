@@ -19,7 +19,7 @@ namespace MonacoLabs.Presto.Compositor;
 public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorTrackOwner
 {
     private CompositorPart[] _parts;
-    private readonly Timer? _control;
+    private Timer? _control;
     private readonly Action<Timer>? _onComplete;
     private TaskCompletionSource<CompositorAnimation>? _completion;
     private Action<CompositorAnimation>? _onResolve;
@@ -51,12 +51,8 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         }
         _parts = [.. parts];
 
-        foreach (var part in _parts)
-        {
-            part.Clock.OnComplete = part.OnComplete;
-            // Upstream reports the timing of the animation that finishes last, its controlAnimation.
-            if (_control == null || part.Clock._delay + part.Clock.Duration > _control._delay + _control.Duration) _control = part.Clock;
-        }
+        foreach (var part in _parts) part.Clock.OnComplete = part.OnComplete;
+        _control = LastToFinish();
         foreach (var part in _parts)
         {
             if (part.Clock != _control) part.Clock.OnBegin = null;
@@ -267,6 +263,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             target.Clock.OnComplete = null;
         }
         _parts = Array.FindAll(_parts, part => (part as TargetAnimation)?.Visual != visual);
+        _control = LastToFinish();
     }
 
     bool IReleasable.IsReleased => _released;
@@ -327,6 +324,9 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     }
 
     private IEnumerable<TargetAnimation> Targets => _parts.OfType<TargetAnimation>();
+
+    // Upstream reports the timing of the animation that finishes last, its controlAnimation.
+    private Timer? LastToFinish() => _parts.MaxBy(static part => part.Clock._delay + part.Clock.Duration)?.Clock;
 
     private static IReadOnlyList<object> Supported(object? targets)
     {
@@ -389,6 +389,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         private static readonly Vector3D s_one = new(1, 1, 1);
 
         private readonly List<CompositorBrush> _brushes = [];
+        private readonly Dictionary<CompositorTrackKind, double[]> _untouched = [];
         private CompositionVisual? _element;
         private AnimatedValue<double>? _opacity;
         private bool _centered;
@@ -419,8 +420,9 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             owner.Revive();
             // Sampling left the mirror sitting completed at the end of its last iteration, unless playback has since moved it.
             if (!_moved) mirror.Reset();
+            if (Waiting) Observe(element);
             CommitAnchor.AtNextCommit(element.Compositor, mirror);
-            foreach (var track in _moved ? CompositorCompiler.CompileFrom(mirror, tracks) : tracks)
+            foreach (var track in Drawn(_moved ? CompositorCompiler.CompileFrom(mirror, tracks) : tracks))
             {
                 CompositorRegistry.WarnIfShorthandsDrive(visual, track.Kind, owner.IsOwn);
                 // Taking the property over stops whoever held it, which has to happen before this one starts.
@@ -535,7 +537,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
                 var property = CompositorProperty.Parse(tween.Property, visual);
                 if (property.Brush is { } brush) scratch.AddBrush(visual, brush);
                 fed.Add((property.Kind, property.Brush));
-                tween.Accessor.Revert(visual, null);
+                if (!tween._awaitsStart) tween.Accessor.Revert(visual, null);
             });
             tracks = Array.FindAll(tracks, track => fed.Contains((track.Kind, track.Address.Brush)));
             _stand?.Revert();
@@ -598,7 +600,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         {
             if (_element is not { } element || _running == 0) return;
             if (playing) CommitAnchor.AtNextCommit(element.Compositor, mirror);
-            foreach (var track in CompositorCompiler.CompileFrom(mirror, tracks))
+            foreach (var track in Drawn(CompositorCompiler.CompileFrom(mirror, tracks)))
             {
                 if ((_running & (1 << (int)track.Kind)) == 0) continue;
                 if (track.Kind == CompositorTrackKind.Brush)
@@ -611,6 +613,33 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
                 else Write(element, track.Kind, track.Values[0]);
             }
         }
+
+        private bool Waiting
+        {
+            get
+            {
+                for (var tween = mirror._headTween; tween != null; tween = tween._next)
+                {
+                    if (!tween._awaitsStart) return false;
+                }
+                return mirror._headTween != null;
+            }
+        }
+
+        private void Observe(CompositionVisual element)
+        {
+            var scratch = (CompositorScratch)mirror._headTween!.Target;
+            scratch.Key = CompositorScratch.Seed(visual).Key;
+            foreach (var track in tracks)
+            {
+                // Only the mirror of the animation driving it knows where a transform is drawn, and the seed adds the control's own to one nothing drives.
+                _untouched[track.Kind] = track.Kind == CompositorTrackKind.Opacity || CompositorRegistry.Holder(visual, track.Kind) is CompositorAnimation
+                    ? CompositorCompiler.Read(scratch, track.Address)
+                    : CompositorTracks.Read(element, track.Kind);
+            }
+        }
+
+        private CompiledTrack[] Drawn(CompiledTrack[] compiled) => Waiting ? Array.ConvertAll(compiled, track => track.WaitingAt(_untouched[track.Kind])) : compiled;
 
         private void Restore(CompositionVisual element)
         {

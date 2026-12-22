@@ -206,6 +206,31 @@ public sealed class ReferencePageCodeTests
     }
 
     [AvaloniaFact]
+    public void OnlyTheImmediateFlashShowsThroughItsDelayOnEveryPlay()
+    {
+        var page = new TimelinePage();
+        var window = SceneHarness.Show(page, 900, 2400);
+        var immediate = page.GetControl<Avalonia.Controls.Shapes.Ellipse>("ImmediateFlash");
+        var deferred = page.GetControl<Avalonia.Controls.Shapes.Ellipse>("DeferredFlash");
+        Assert.Contains("ImmediateRender = immediateRender", page.GetControl<CodePanel>("FlashCode").Code);
+
+        for (var play = 0; play < 2; play++)
+        {
+            SceneHarness.Click(window, ButtonNamed(page, "Flash"));
+            TestFrames.Tick(30);
+            Assert.Equal((1, 0), (immediate.Opacity, deferred.Opacity));
+
+            TestFrames.Tick(40);
+            Assert.InRange(deferred.Opacity, .01, .99);
+            Assert.Equal(immediate.Opacity, deferred.Opacity);
+
+            TestFrames.Tick(40);
+            Assert.Equal((0, 0), (immediate.Opacity, deferred.Opacity));
+        }
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
     public void ScrubbingTheTimelineSeeksWithoutTheReadoutEchoReseeking()
     {
         var page = new TimelinePage();
@@ -237,6 +262,8 @@ public sealed class ReferencePageCodeTests
         Assert.Contains("Trigger = Handle", page.GetControl<CodePanel>("RailCode").Code);
         Assert.Contains("Y = new DraggableAxisParams { Enabled = false }", page.GetControl<CodePanel>("TouchRailCode").Code);
         Assert.Contains("TouchHold = 350", page.GetControl<CodePanel>("HoldCode").Code);
+        Assert.Contains("Carry = new()", page.GetControl<CodePanel>("CarryCode").Code);
+        Assert.EndsWith(Snippets.DraggableCarryMove, page.GetControl<CodePanel>("CarryCode").Code);
         Assert.Contains("ReleaseStiffness = 40", spring.Code);
         Assert.Contains("OnGrab = Record(\"OnGrab\")", spring.Code);
 

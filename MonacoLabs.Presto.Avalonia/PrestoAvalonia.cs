@@ -4,10 +4,12 @@ using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Bindings;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Events;
@@ -252,6 +254,7 @@ public static class PrestoAvalonia
             Duration = p.Duration,
             Delay = p.Delay,
             Ease = p.Ease,
+            ImmediateRender = p.ImmediateRender,
             Loop = p.Loop,
             LoopDelay = p.LoopDelay,
             Alternate = p.Alternate,
@@ -280,7 +283,7 @@ public static class PrestoAvalonia
         var onlyPieces = pieces.Length > 0 && pieces.Length == parsed.Count;
         if (!onlyPieces && !CanAnimateOnCompositor(parameters, out var reason)) return reason;
         parameters = parameters.Resolve(Engine.Current);
-        if (onlyPieces && UnsupportedOnCompositor(parameters) is { } unsupported) return unsupported;
+        if (pieces.Length > 0 && UnsupportedOnCompositor(parameters, glyphs: true) is { } unsupported) return unsupported;
         var properties = parameters.Properties;
         var codec = Presto.Codecs[typeof(IBrush)];
         foreach (var target in parsed)
@@ -297,12 +300,13 @@ public static class PrestoAvalonia
         return pieces.Length > 0 ? GlyphTracks.FallbackReason(pieces, properties) : null;
     }
 
-    private static string? UnsupportedOnCompositor(AnimationParams p) =>
+    private static string? UnsupportedOnCompositor(AnimationParams p, bool glyphs = false) =>
         p.Keyframes != null ? nameof(p.Keyframes) :
         p.FrameRate != null ? nameof(p.FrameRate) :
         p.PlaybackEase != null ? nameof(p.PlaybackEase) :
         p.Composition != null ? nameof(p.Composition) :
         p.Modifier != null ? nameof(p.Modifier) :
+        CompositorCompiler.CannotWait(p.ImmediateRender, p.Delay, p.Properties, glyphs) ? nameof(p.ImmediateRender) :
         p.Id != null ? nameof(p.Id) :
         p.Priority != new TimerParams().Priority ? nameof(p.Priority) :
         p.OnBeforeUpdate != null ? nameof(p.OnBeforeUpdate) :
@@ -321,7 +325,7 @@ public static class PrestoAvalonia
     private static bool CarriesEverySetting(AnimationParams p) =>
         p with
         {
-            Properties = s_uncarried.Properties, Duration = null, Delay = null, Ease = null, Loop = null, LoopDelay = null, Alternate = null,
+            Properties = s_uncarried.Properties, Duration = null, Delay = null, Ease = null, ImmediateRender = null, Loop = null, LoopDelay = null, Alternate = null,
             Reversed = null, Autoplay = null, PlaybackRate = null, OnBegin = null, OnComplete = null, WhenReduced = null, IsReducedMotion = false,
             ReplayOn = null, HostLifetime = null,
         } == (p is AvaloniaAnimationParams ? s_uncarriedAvalonia ??= new() { Properties = s_uncarried.Properties } : s_uncarried);
@@ -692,8 +696,8 @@ public static class PrestoAvalonia
     /// split makes pieces of), in the coordinates of that character's piece, with the font's nonzero fill rule.
     /// </summary>
     /// <remarks>
-    /// Empty for a character with no outline, such as an emoji or a glyph of another color or bitmap font. The outline is
-    /// unhinted, so it differs slightly from the block's own rendering at small sizes.
+    /// Empty for a character with no outline, such as an emoji or a glyph of another color or bitmap font, and when the
+    /// renderer cannot read outlines. The outline is unhinted, so it differs slightly from the block's own rendering at small sizes.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not the index of one of the block's characters.</exception>
     public static Geometry GlyphOutline(TextBlock block, int index)
@@ -701,8 +705,7 @@ public static class PrestoAvalonia
         EnsureInitialized();
         var text = TextSplitter.Of(block)?.Text ?? block.Text ?? "";
         var grapheme = TextSplitter.CharsOf(text).ElementAtOrDefault(index) ?? throw new ArgumentOutOfRangeException(nameof(index), index, "The block has no character at that index.");
-        using var path = GlyphOutlines.Path(grapheme, block);
-        return GlyphOutlines.Geometry(path);
+        return GlyphOutlines.Geometry(GlyphOutlines.Path(grapheme, block));
     }
 
     /// <summary>
@@ -1022,6 +1025,12 @@ public static class PrestoAvalonia
             if (s_motionPreference == MonacoLabs.Presto.MotionPreference.System) ApplyMotionPreference();
         }
     }
+
+    /// <summary>
+    /// A one-way <c>bool</c> binding that is true while <see cref="PrestoDefaults.ReducedMotion"/> or <see cref="PrestoDefaults.ReduceAll"/>
+    /// is set on <see cref="Presto.Engine"/>, or while neither is with <paramref name="invert"/>; <c>{presto:ReducedMotion}</c> is the XAML form.
+    /// </summary>
+    public static BindingBase ReducedMotionBinding(bool invert = false) => ReducedMotionSource.Shared.Bind(invert);
 
     private static void ApplyMotionPreference()
     {

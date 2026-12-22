@@ -11,7 +11,7 @@ public sealed record EmitterParams
     /// <summary>Particles spawned at once when started.</summary>
     public int Burst { get; init; }
 
-    /// <summary>Milliseconds of continuous emission; infinite when <see cref="Rate"/> is positive and this is unset.</summary>
+    /// <summary>Milliseconds of continuous emission; when unset, as long as <see cref="Along"/>, or infinite without it.</summary>
     public double Duration { get; init; }
 
     /// <summary>Milliseconds each particle lives, drawn per particle.</summary>
@@ -50,6 +50,9 @@ public sealed record EmitterParams
     /// <summary>The color <see cref="ColorMix"/> blends toward.</summary>
     public PrestoColor? EndColor { get; init; }
 
+    /// <summary>A color ramp over life, multiplied by each particle's color from <see cref="Colors"/>; cannot be combined with <see cref="ColorMix"/> or <see cref="EndColor"/>.</summary>
+    public ParticleGradient? ColorOverLife { get; init; }
+
     /// <summary>Confetti flips per second, 0 for none.</summary>
     public double Flutter { get; init; }
 
@@ -61,6 +64,15 @@ public sealed record EmitterParams
 
     /// <summary>The spawn area centered on the origin; zero spawns at the origin itself.</summary>
     public (double Width, double Height) Area { get; init; }
+
+    /// <summary>A path the origin rides from <see cref="ParticleSystem.Start"/> on, in place of <see cref="ParticleSystem.X"/> and <see cref="ParticleSystem.Y"/> set from outside.</summary>
+    public EmitterPath? Along { get; init; }
+
+    /// <summary>Moves live particles with the origin, on top of their own motion.</summary>
+    public bool Attached { get; init; }
+
+    /// <summary>The share of the origin's velocity added to each launch, 0 for none; the <see cref="Burst"/> never inherits. Cannot be combined with <see cref="Attached"/>.</summary>
+    public double InheritVelocity { get; init; }
 
     /// <summary>What each particle looks like, resolved by the renderer.</summary>
     public object? Shape { get; init; }

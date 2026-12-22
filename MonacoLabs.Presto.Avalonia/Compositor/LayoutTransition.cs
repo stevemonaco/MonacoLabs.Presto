@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Rendering.Composition;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Diagnostics;
 
@@ -24,7 +25,7 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     // Matches the Toolkit's ConnectedAnimationService, which discards a prepared animation not started within about three seconds.
     private static readonly TimeSpan s_preparedLifetime = TimeSpan.FromSeconds(3);
     private static readonly ConditionalWeakTable<Control, LayoutTransition> s_live = new();
-    private static readonly Dictionary<string, (Rect OnScreen, AnimationBuilder? Motion, long At)> s_prepared = new();
+    private static readonly Dictionary<string, (Rect OnScreen, AnimationBuilder? Motion, object? Token, long At)> s_prepared = new();
     private static readonly Vector3D s_one = new(1, 1, 1);
 
     internal static TimeProvider TimeProvider { get; set; } = TimeProvider.System;
@@ -79,11 +80,17 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     /// <summary>True from creation until the first move it plays has finished, unlike <see cref="Completed"/>, which is true until that move starts.</summary>
     internal bool InFlight => _armed || _mirror is { Completed: false };
 
-    /// <summary>Handles the layout pass being reported now if no pass has been handled yet, and returns whether a move is under way.</summary>
+    /// <summary>
+    /// True from when a one-shot's move lands in one frame because its builder's reduced form is instant until the dispatcher's
+    /// next job; a move with no distance to cover, or instant for another reason, never sets it.
+    /// </summary>
+    internal bool LandedReduced { get; private set; }
+
+    /// <summary>Handles the layout pass being reported now if no pass has been handled yet, and returns whether a move is under way or <see cref="LandedReduced"/>.</summary>
     internal bool Settle()
     {
         if (_armed) OnLayoutUpdated(null, EventArgs.Empty);
-        return _mirror is { Completed: false };
+        return LandedReduced || _mirror is { Completed: false };
     }
 
     /// <summary>How far from its slot the move has the control.</summary>
@@ -202,14 +209,14 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
         return true;
     }
 
-    /// <summary>Records <paramref name="drawn"/> under <paramref name="key"/>, replacing any earlier entry and dropping expired ones.</summary>
-    internal static void Prepare(string key, Rect drawn, AnimationBuilder? motion = null)
+    /// <summary>Records <paramref name="drawn"/> under <paramref name="key"/>, replacing any earlier entry and dropping expired ones; <paramref name="token"/> lets its owner <see cref="DiscardPrepared"/> it.</summary>
+    internal static void Prepare(string key, Rect drawn, AnimationBuilder? motion = null, object? token = null)
     {
         foreach (var (other, prepared) in s_prepared)
         {
             if (TimeProvider.GetElapsedTime(prepared.At) > s_preparedLifetime) s_prepared.Remove(other);
         }
-        s_prepared[key] = (drawn, motion, TimeProvider.GetTimestamp());
+        s_prepared[key] = (drawn, motion, token, TimeProvider.GetTimestamp());
     }
 
     internal static bool IsPrepared(string key) => s_prepared.ContainsKey(key);
@@ -222,6 +229,12 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     {
         if (!s_prepared.Remove(key, out var prepared)) return null;
         return TimeProvider.GetElapsedTime(prepared.At) <= s_preparedLifetime ? prepared.OnScreen : null;
+    }
+
+    /// <summary>Removes the entry under <paramref name="key"/> if it was prepared with <paramref name="token"/>.</summary>
+    internal static void DiscardPrepared(string key, object token)
+    {
+        if (s_prepared.GetValueOrDefault(key).Token == token) s_prepared.Remove(key);
     }
 
     private static Rect? Measure(Control control, bool onScreen, Visual? within = null)
@@ -295,23 +308,12 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
                 return;
             }
         }
-        var first = _first;
-        var last = window;
+        var (first, last) = Slots(window);
         // A flight from an on-screen source covers a move no resize beside it eases.
         var flight = _firstOnScreen;
-        // Adding this control's own scroll offsets moves an on-screen source into its layout frame.
-        if (_firstOnScreen && first is { } onScreen && Measure(_control, onScreen: true) is { } screenSlot) first = onScreen.Translate(window.Position - screenSlot.Position);
-        // An ancestor easing its own move draws this control along with it, so only the move within that ancestor is left to ease.
-        else if (_carrier is { } carrier && carrier == Carrier(_control) && Measure(_control, onScreen: false, carrier) is { } within)
-        {
-            first = _firstWithin;
-            last = within;
-        }
         _firstOnScreen = false;
         Record(window);
-        // A virtualizing panel also repositions realized rows as it corrects estimated sizes during a scroll,
-        // and a content size resize beside the control already eases its move, which a flight would trail behind.
-        if (List is { Scrolled: true, Pending: false } or { Anchoring: true } || (!flight && ContentSizeTransition.ResizingBeside(_control)))
+        if (Lands(flight))
         {
             Cancel();
             return;
@@ -325,6 +327,37 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
 
         Play(element, from, last, scaled);
         if (Once) _control.LayoutUpdated -= OnLayoutUpdated;
+    }
+
+    /// <summary>The slots this layout pass moves the control between, which are the same once the pass has been handled.</summary>
+    private (Rect? First, Rect Last) Slots(Rect window)
+    {
+        // Adding this control's own scroll offsets moves an on-screen source into its layout frame.
+        if (_firstOnScreen && _first is { } onScreen && Measure(_control, onScreen: true) is { } screenSlot)
+            return (onScreen.Translate(window.Position - screenSlot.Position), window);
+        // An ancestor easing its own move draws this control along with it, so only the move within that ancestor is left to ease.
+        if (_carrier is { } carrier && carrier == Carrier(_control) && Measure(_control, onScreen: false, carrier) is { } within)
+            return (_firstWithin, within);
+        return (_first, window);
+    }
+
+    // A virtualizing panel also repositions realized rows as it corrects estimated sizes during a scroll,
+    // and a content size resize beside the control already eases its move, which a flight would trail behind.
+    private bool Lands(bool flight) =>
+        List is { Scrolled: true, Pending: false } or { Anchoring: true } || (!flight && ContentSizeTransition.ResizingBeside(_control));
+
+    /// <summary>
+    /// Eases the control, which this layout pass realized, into its slot from as far away as <paramref name="neighbor"/> is
+    /// drawn from its own. Either may handle the pass before or after this.
+    /// </summary>
+    internal void Join(LayoutTransition neighbor)
+    {
+        if (Lands(flight: false) || Measure(_control) is not { } slot || Measure(neighbor._control) is not { } neighborSlot) return;
+        var (first, last) = neighbor.Slots(neighborSlot);
+        if (first is not { } from || ElementComposition.GetElementVisual(_control) is not { } element) return;
+        var offset = from.Position - last.Position + new Vector(neighbor._scratch.X, neighbor._scratch.Y);
+        if (offset == default) return;
+        Play(element, slot.Translate(offset), slot, scaled: false);
     }
 
     /// <remarks>
@@ -374,6 +407,11 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
         if (move.Duration == TimeSpan.Zero && move.Delay == TimeSpan.Zero)
         {
             Cancel();
+            if (Once && motion.IsReduced)
+            {
+                LandedReduced = true;
+                Dispatcher.UIThread.Post(() => LandedReduced = false);
+            }
             return;
         }
         CommitAnchor.AtNextCommit(element.Compositor, mirror);

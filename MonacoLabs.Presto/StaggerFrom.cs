@@ -18,19 +18,22 @@ public readonly struct StaggerFrom
         Position,
         Target,
         Point,
+        Marked,
     }
 
     private readonly Origin _origin;
     private readonly int _index;
     private readonly double[]? _position;
     private readonly object? _target;
+    private readonly Func<object, bool>? _marks;
 
-    private StaggerFrom(Origin origin, int index = 0, double[]? position = null, object? target = null)
+    private StaggerFrom(Origin origin, int index = 0, double[]? position = null, object? target = null, Func<object, bool>? marks = null)
     {
         _origin = origin;
         _index = index;
         _position = position;
         _target = target;
+        _marks = marks;
     }
 
     /// <summary>The first target, so the stagger runs front to back.</summary>
@@ -88,6 +91,9 @@ public readonly struct StaggerFrom
     /// <summary>The target at this index, which the stagger spreads outwards from.</summary>
     public static implicit operator StaggerFrom(int index) => new(Origin.Index, index);
 
+    /// <summary>The last target <paramref name="marks"/> holds for, or the first when it holds for none.</summary>
+    internal static StaggerFrom Marked(Func<object, bool> marks) => new(Origin.Marked, marks: marks);
+
     internal bool IsCenter => _origin == Origin.Center;
 
     internal bool IsLast => _origin == Origin.Last;
@@ -104,4 +110,7 @@ public readonly struct StaggerFrom
     internal bool IsPositional => _origin is Origin.Target or Origin.Point;
 
     internal object? OriginTarget => _target;
+
+    /// <summary>The test of a <see cref="Marked"/> origin.</summary>
+    internal Func<object, bool>? Marks => _marks;
 }

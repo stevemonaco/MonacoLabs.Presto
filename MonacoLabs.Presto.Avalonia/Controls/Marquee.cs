@@ -6,7 +6,9 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto.Core;
+using MonacoLabs.Presto.Events;
 using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Transforms;
 
@@ -61,7 +63,7 @@ public sealed class Marquee : ContentControl
     private double _offset;
     private double _time;
     private bool _attached;
-    private bool _reduced;
+    private bool _inView = true;
     private bool _keyboardFocus;
     private bool _mirrors;
     private bool _scrolling;
@@ -186,7 +188,8 @@ public sealed class Marquee : ContentControl
     {
         base.OnAttachedToVisualTree(e);
         _attached = true;
-        CheckReducedMotion();
+        Animate.AddVisibilityHandler(this, HandleVisibilityChanged);
+        if (this.FindAncestorOfType<ScrollViewer>() is not null) LayoutUpdated += HandleLayoutUpdated;
         Run();
     }
 
@@ -195,6 +198,9 @@ public sealed class Marquee : ContentControl
     {
         base.OnDetachedFromVisualTree(e);
         _attached = false;
+        Animate.RemoveVisibilityHandler(this, HandleVisibilityChanged);
+        LayoutUpdated -= HandleLayoutUpdated;
+        _inView = true;
         _timer?.Pause();
         if (_speed is not null)
         {
@@ -215,12 +221,11 @@ public sealed class Marquee : ContentControl
     /// <inheritdoc/>
     protected override Size ArrangeOverride(Size finalSize)
     {
-        CheckReducedMotion();
         var horizontal = Horizontal;
         var viewport = horizontal ? finalSize.Width : finalSize.Height;
         _length = horizontal ? _content.DesiredSize.Width : _content.DesiredSize.Height;
         _period = _length + Gap;
-        _scrolling = !_reduced && _length > 0 && _period > 0 && (Mode == MarqueeMode.Always || _length > viewport);
+        _scrolling = _length > 0 && _period > 0 && (Mode == MarqueeMode.Always || _length > viewport);
         SetCopies(_scrolling ? (int)Math.Ceiling(viewport / _period) : 0);
         _strip.Arrange(new Rect(finalSize));
         UpdateMask(viewport, horizontal);
@@ -230,12 +235,13 @@ public sealed class Marquee : ContentControl
 
     private static bool IsHorizontal(MarqueeDirection direction) => direction is MarqueeDirection.Left or MarqueeDirection.Right;
 
-    private void CheckReducedMotion()
+    private void HandleVisibilityChanged(object? sender, EventArgs e) => Run();
+
+    private void HandleLayoutUpdated(object? sender, EventArgs e)
     {
-        var reduced = Engine.Current.Defaults.ReducedMotion;
-        if (reduced == _reduced) return;
-        _reduced = reduced;
-        InvalidateArrange();
+        var inView = ScrollGeometry.IsInView(this);
+        if (inView == _inView) return;
+        _inView = inView;
         Run();
     }
 
@@ -244,10 +250,19 @@ public sealed class Marquee : ContentControl
     {
         if (!_attached) return;
         var target = Held ? 0 : Direction is MarqueeDirection.Left or MarqueeDirection.Up ? -Speed : Speed;
-        if (_speed is null)
+        var seen = _inView && IsEffectivelyVisible;
+        if (!seen)
+        {
+            // Made again at the target once seen, so the marquee comes back at speed.
+            _speed?.Revert();
+            _speed = null;
+        }
+        else if (_speed is null)
         {
             _velocity.Value = target;
-            _speed = Presto.CreateAnimatable(_velocity, new AnimatableParams { [nameof(Velocity.Value)] = Recipes.Tokens.Medium * Globals.TimeScale });
+            // An animatable keeps the defaults it was made under, so ReduceAll cannot collapse the eases of one made in this scope.
+            _speed = new Scope(new ScopeParams { Defaults = defaults => defaults.ReduceAll = false }).Execute(_ =>
+                Presto.CreateAnimatable(_velocity, new AnimatableParams { [nameof(Velocity.Value)] = Recipes.Tokens.Medium * Globals.TimeScale }));
         }
         else if (target != _target)
         {
@@ -261,7 +276,7 @@ public sealed class Marquee : ContentControl
             }
         }
         _target = target;
-        if (!_scrolling || _reduced)
+        if (!_scrolling)
         {
             _offset = 0;
             RenderTransformComposer.Revert(_strip, Shorthand);
@@ -269,7 +284,7 @@ public sealed class Marquee : ContentControl
             return;
         }
         Write();
-        if (target == 0 && _velocity.Value == 0)
+        if (!seen || (target == 0 && _velocity.Value == 0))
         {
             _timer?.Pause();
             return;
@@ -286,8 +301,6 @@ public sealed class Marquee : ContentControl
         var time = timer.CurrentTime;
         var elapsed = double.IsNaN(_time) ? 0 : time - _time;
         _time = time;
-        CheckReducedMotion();
-        if (timer.Paused) return;
         var velocity = _velocity.Value;
         // Speed is DIPs per second, so seconds mode does not rescale it.
         _offset += velocity * elapsed / (Constants.K * Globals.TimeScale);

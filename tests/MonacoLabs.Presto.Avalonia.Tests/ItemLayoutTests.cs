@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -215,6 +216,183 @@ public sealed class ItemLayoutTests : CompositorTestBase
 
         Assert.Equal(40, red.Bounds.Height);
         Assert.Equal(30, Box(list).Height);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(20, 20, 5, new[] { 1 })]
+    [InlineData(20, 20, 5, new[] { 1, 2 })]
+    [InlineData(20, 20, 5, new[] { 0 })]
+    [InlineData(10, 30, 6, new[] { 1 })]
+    [InlineData(10, 30, 6, new[] { 1, 2 })]
+    public void RowsRealizedByARemovalEaseInWithTheirNeighbors(double even, double odd, int red, int[] removed)
+    {
+        var items = Items(50);
+        items[red] = "red";
+        var list = ShowLinear(VirtualizedList(items, item => int.Parse(item[3..]) % 2 == 0 ? even : odd));
+        var before = Realized(list);
+        Assert.DoesNotContain("red", before);
+        var gap = removed.Sum(index => list.ContainerFromIndex(index)!.Bounds.Height);
+
+        foreach (var index in removed.Reverse()) items.RemoveAt(index);
+        Tick();
+
+        Assert.Equal(gap, OffsetOf(list, "red"));
+        AssertInStep(list, from: removed[0]);
+        for (var sample = 0; sample < 5; sample++)
+        {
+            Run(4);
+            AssertInStep(list, from: removed[0]);
+        }
+        Assert.InRange(OffsetOf(list, "red"), .1, gap / 2);
+        Assert.Equal(SlotOf(list.ContainerFromItem("red")!).Y + OffsetOf(list, "red"), Top(list), 1d);
+        Run(20);
+        Assert.All(Realized(list), item => Assert.Equal(0, OffsetOf(list, item)));
+    }
+
+    [AvaloniaFact]
+    public void RowsRealizedByRapidRemovalsStayInStep()
+    {
+        var items = Items(50);
+        var list = ShowLinear(VirtualizedList(items));
+
+        for (var removal = 0; removal < 4; removal++)
+        {
+            var before = Realized(list);
+            items.RemoveAt(1);
+            Tick();
+            Assert.NotEmpty(Realized(list).Except(before));
+            AssertInStep(list, from: 1);
+            Run(5);
+            AssertInStep(list, from: 1);
+        }
+        Assert.True(OffsetOf(list, items[4]) > RowHeight);
+    }
+
+    [AvaloniaFact]
+    public void RemovingAtTheEndOfTheListBringsTheRowsRealizedAtTheTopInWithTheirNeighbors()
+    {
+        var items = Items(50);
+        var list = ShowLinear(VirtualizedList(items));
+        list.Scroll!.Offset = new Vector(0, 900);
+        Tick();
+        var before = Realized(list);
+
+        items.RemoveAt(45);
+        Tick();
+
+        Assert.Equal(880, list.Scroll.Offset.Y);
+        Assert.Contains("row44", Realized(list).Except(before));
+        Assert.Equal(RowHeight, OffsetOf(list, "row44"));
+        AssertInStep(list, from: 44);
+        Run(8);
+        AssertInStep(list, from: 44);
+    }
+
+    [AvaloniaFact]
+    public void ARecycledContainerRealizedByARemovalStartsFromItsNewPlace()
+    {
+        var items = Items(50);
+        var list = ShowLinear(VirtualizedList(items));
+        var container = list.ContainerFromIndex(1)!;
+
+        items.RemoveAt(1);
+        Tick();
+
+        Assert.Same(container, list.ContainerFromItem("row5"));
+        Assert.Equal(RowHeight, OffsetOf(list, "row5"));
+    }
+
+    [AvaloniaFact]
+    public void AWheelScrollEasesNoRowItRealizes()
+    {
+        var list = ShowLinear(VirtualizedList(Items(50)));
+        var before = Realized(list);
+
+        WindowOf(list).MouseWheel(new Point(20, 50), new Vector(0, -1));
+        Tick();
+
+        Assert.NotEmpty(Realized(list).Except(before));
+        Assert.All(Realized(list), item => Assert.Equal(0, OffsetOf(list, item)));
+    }
+
+    [AvaloniaFact]
+    public void RowsRealizedByARemovalThatLeavesNoNeighborOnlyRecord()
+    {
+        var items = Items(50);
+        var list = ShowLinear(VirtualizedList(items));
+        var before = Realized(list);
+
+        for (var i = 0; i < before.Length; i++) items.RemoveAt(0);
+        Tick();
+
+        Assert.Empty(Realized(list).Intersect(before));
+        Assert.All(Realized(list), item => Assert.Equal(0, OffsetOf(list, item)));
+    }
+
+    [AvaloniaFact]
+    public void RowsRealizedBelowANeighborThatStaysOnlyRecord()
+    {
+        var items = Items(50);
+        var list = ShowLinear(VirtualizedList(items));
+
+        items.RemoveAt(4);
+        Tick();
+
+        Assert.Equal(0, OffsetOf(list, "row5"));
+    }
+
+    [AvaloniaFact]
+    public void AnAddedRowDoesNotFlyInWithTheRowsARemovalRealizes()
+    {
+        var items = Items(50);
+        var list = ShowLinear(VirtualizedList(items));
+
+        items.RemoveAt(1);
+        items.RemoveAt(1);
+        items.Insert(3, "green");
+        Tick();
+
+        Assert.Equal(0, OffsetOf(list, "green"));
+        Assert.Equal(2 * RowHeight, OffsetOf(list, "row5"));
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionARowRealizedByARemovalStandsInItsSlotAtOnce()
+    {
+        Presto.Defaults.ReducedMotion = true;
+        var items = Items(50);
+        items[5] = "red";
+        var list = VirtualizedList(items);
+        Animate.SetItemLayout(list, Recipes.Reflow());
+        ShowInWindow(list);
+
+        items.RemoveAt(1);
+        Tick();
+
+        Assert.Equal(SlotOf(Row(list, Brushes.Red)), Box(list));
+    }
+
+    private static ObservableCollection<string> Items(int count) => new(Enumerable.Range(0, count).Select(i => $"row{i}"));
+
+    private static ListBox ShowLinear(ListBox list)
+    {
+        Animate.SetItemLayout(list, Presto.Build().Duration(400).Ease("linear"));
+        ShowInWindow(list);
+        Assert.Equal(0, ((VirtualizingStackPanel)list.ItemsPanelRoot!).CacheLength);
+        return list;
+    }
+
+    private static string[] Realized(ListBox list) =>
+        [.. list.GetRealizedContainers().OrderBy(list.IndexFromContainer).Select(container => (string)list.ItemFromContainer(container)!)];
+
+    private static double OffsetOf(ListBox list, string item) => LayoutTransition.Live(list.ContainerFromItem(item)!)!.Offset.Y;
+
+    /// <summary>Asserts that the realized rows of <paramref name="list"/> from index <paramref name="from"/> on are drawn one right below the other.</summary>
+    private static void AssertInStep(ListBox list, int from)
+    {
+        var drawn = list.GetRealizedContainers().Where(container => list.IndexFromContainer(container) >= from)
+            .OrderBy(list.IndexFromContainer).Select(container => LayoutTransition.MeasureDrawn(container)!.Value).ToList();
+        for (var i = 1; i < drawn.Count; i++) Assert.Equal(drawn[i - 1].Bottom, drawn[i].Top, 6);
     }
 
     private static T Show<T>(T list) where T : ItemsControl

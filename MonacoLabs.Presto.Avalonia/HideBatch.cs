@@ -33,6 +33,8 @@ internal sealed class HideBatch(Control? host, MotionOrder order, AnimationThrea
     // Hosts hidden this turn, whose batch waits for the hosts around them that the same change hides.
     private static readonly List<Presence.Tracker> s_pending = [];
 
+    // Read as the hide begins, since a view model can clear the flags before the batch starts.
+    private readonly Control? _host = ReadOrigins(host);
     private readonly Scope? _scope = Engine.Current.CurrentScope;
     private readonly List<Presence.Tracker> _joined = [];
     private readonly List<Presence.Tracker> _unseen = [];
@@ -77,7 +79,7 @@ internal sealed class HideBatch(Control? host, MotionOrder order, AnimationThrea
     public void Start()
     {
         var leaving = new List<(Presence.Tracker Tracker, AnimationBuilder Exit)>();
-        foreach (var tracker in host is null ? [] : Shown(host).ToList())
+        foreach (var tracker in _host is null ? [] : Shown(_host).ToList())
         {
             tracker.Join(this);
             _joined.Add(tracker);
@@ -126,7 +128,7 @@ internal sealed class HideBatch(Control? host, MotionOrder order, AnimationThrea
         }
         tracker.Part();
         // A surface that has closed takes its content out one by one, which is not the content ending.
-        if (host!.IsAttachedToVisualTree()) Advance();
+        if (_host!.IsAttachedToVisualTree()) Advance();
     }
 
     /// <summary>Reverts every exit and lets go of the elements.</summary>
@@ -185,6 +187,12 @@ internal sealed class HideBatch(Control? host, MotionOrder order, AnimationThrea
     private void StartContent()
     {
         for (var i = 0; i < _content.Count; i++) _content[i].Start();
+    }
+
+    private static Control? ReadOrigins(Control? host)
+    {
+        if (host is not null) foreach (var tracker in Shown(host)) tracker.ReadOrigin();
+        return host;
     }
 
     private static IEnumerable<Presence.Tracker> Shown(Visual parent)

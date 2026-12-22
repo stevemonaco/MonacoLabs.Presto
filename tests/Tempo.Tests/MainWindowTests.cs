@@ -69,7 +69,7 @@ public sealed class MainWindowTests : TempoTestBase
         Assert.Equal([review], vm.DoneTasks);
         Assert.Equal(1, write.CompletedSessions);
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("task-row") && b.DataContext == ship);
-        Assert.Empty(OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<Image>());
+        Assert.Empty(PagesOverlay(window).Children);
         Assert.Equal(FocusMode.ShortBreak, vm.Focus.Mode);
         Assert.Equal(.45, Find<Border>(window, "TasksColumn").Opacity, 2);
         var accent = window.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("accent-bg"));
@@ -144,7 +144,7 @@ public sealed class MainWindowTests : TempoTestBase
         Assert.False(Find<Modal>(window, "ConfirmModal").IsOpen);
         Assert.Empty(window.GetVisualDescendants().OfType<FlyoutPresenter>());
         Assert.Equal(overlays, overlay.Children.Count);
-        Assert.Empty(overlay.GetVisualDescendants().OfType<Image>());
+        Assert.Empty(PagesOverlay(window).Children);
 
         window.Close();
         await vm.FlushAsync();
@@ -182,6 +182,35 @@ public sealed class MainWindowTests : TempoTestBase
         {
             if (timer.Origin == "Connected") connected++;
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APageSwapDuringTheHandoffEndsAtFullOpacity(bool reduced)
+    {
+        var (window, vm) = await ShowIntroAsync(Task.CompletedTask, reduced);
+        TickUntilShell(window, 4000);
+        TestFrames.Tick(5);
+        Assert.InRange(DrawnOpacity(Find<Border>(window, "TasksColumn")), 0, .99);
+
+        vm.CurrentView = AppView.Stats;
+        TestFrames.Tick();
+        var stats = window.GetVisualDescendants().OfType<StatsView>().Single().GetVisualParent()!;
+        var focus = window.GetVisualDescendants().OfType<FocusView>().Single().GetVisualParent()!;
+        var drawn = 0d;
+        for (var i = 0; i < 60 && focus.IsVisible; i++)
+        {
+            drawn = DrawnOpacity(stats);
+            TestFrames.Tick();
+        }
+
+        // Read before the swap ends, which would put the page at full opacity from anywhere.
+        Assert.False(focus.IsVisible);
+        Assert.Equal(1, drawn, .02);
+        Assert.Equal(1, DrawnOpacity(stats));
+        window.Close();
+        await vm.FlushAsync();
     }
 
     [AvaloniaFact]
@@ -243,6 +272,7 @@ public sealed class MainWindowTests : TempoTestBase
     {
         Assert.Empty(window.GetVisualDescendants().OfType<IntroView>());
         Assert.Empty(OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<Image>());
+        Assert.Empty(PagesOverlay(window).Children);
         var wordmark = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("wordmark"));
         var ring = Find<ProgressRing>(window, "Ring");
         foreach (var landed in new Control[] { wordmark, ring })

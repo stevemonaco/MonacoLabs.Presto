@@ -25,9 +25,16 @@ public sealed record ParticleShape : IDisposable
     /// <summary>A rounded line trailing the particle along its velocity, longer the faster it moves.</summary>
     public static ParticleShape Streak { get; } = new(ShapeKind.Streak);
 
+    /// <summary>How each particle combines with what is under it, the particles before it included; <see cref="Blend.Normal"/> by default.</summary>
+    /// <remarks>Set it with <c>with</c>: <c>ParticleShape.Circle with { Blend = Blend.Add }</c>.</remarks>
+    public Blend Blend { get; init; }
+
     internal ShapeKind Kind { get; }
 
     internal double Radius { get; private init; }
+
+    /// <summary>The outer part of a circle's radius, 0..1, over which its alpha falls to 0.</summary>
+    internal double Falloff { get; private init; }
 
     internal SceneText? Text { get; private init; }
 
@@ -37,6 +44,16 @@ public sealed record ParticleShape : IDisposable
 
     /// <summary>A square with corners of <paramref name="radius"/>.</summary>
     public static ParticleShape RoundedRect(double radius) => new(ShapeKind.RoundedRect) { Radius = radius };
+
+    /// <summary>
+    /// A soft circle whose alpha falls from the particle's own to 0 at the edge, over the outer <paramref name="falloff"/> of its
+    /// radius: 0 is a flat disc, 1 fades all the way from the center.
+    /// </summary>
+    public static ParticleShape Glow(double falloff = 1)
+    {
+        if (!(falloff is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(falloff), falloff, "The falloff must be from 0 to 1.");
+        return new(ShapeKind.Circle) { Falloff = falloff };
+    }
 
     /// <summary>A printable ASCII character in the default typeface; call on the UI thread, which builds its glyph runs.</summary>
     public static ParticleShape Glyph(char glyph)
@@ -104,13 +121,15 @@ public sealed record ParticleShape : IDisposable
     public bool Equals(ParticleShape? other) =>
         other is not null &&
         Kind == other.Kind &&
+        Blend == other.Blend &&
         Radius.Equals(other.Radius) &&
+        Falloff.Equals(other.Falloff) &&
         Equals(Text, other.Text) &&
         Character == other.Character &&
         Equals(Image, other.Image);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Kind, Radius, Text, Character, Image);
+    public override int GetHashCode() => HashCode.Combine(Kind, Blend, Radius, Falloff, Text, Character, Image);
 
     private sealed class Rasterized
     {

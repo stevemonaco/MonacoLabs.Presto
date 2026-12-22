@@ -94,21 +94,29 @@ public sealed class ScrollAnchorTests : CompositorTestBase
         if (offset == 0) Assert.Equal(("added", 0d), Reading(anchored));
     }
 
-    [AvaloniaFact]
-    public void WithItemLayoutNoContainerEasesOnTheCompensatingPass()
+    /// <summary>At 3010 the panel's own anchoring has already compensated when the list's anchor looks; at 3100 it has not.</summary>
+    [AvaloniaTheory]
+    [InlineData(true, 3010)]
+    [InlineData(true, 3100)]
+    [InlineData(false, 3010)]
+    [InlineData(false, 3100)]
+    public void WithItemLayoutAnAnchoredChangeEasesNeitherTheRowsItKeepsNorThoseItRealizes(bool insert, double offset)
     {
         var items = Rows(200);
         var list = Feed(items);
         Animate.SetItemLayout(list, HeldMove);
         Show(list);
-        Jump(list, 3100);
+        Jump(list, offset);
         var (item, y) = Reading(list);
+        var before = list.GetRealizedContainers().Select(container => list.ItemFromContainer(container)).ToHashSet();
 
-        items.Insert(1, "added");
+        if (insert) items.Insert(1, "added");
+        else items.RemoveAt(items.IndexOf((string)item) - 1);
         Tick();
 
         Assert.Equal(y, YOf(list, item));
-        Assert.All(list.GetRealizedContainers(), container => Assert.True(LayoutTransition.Live(container) is null or { Completed: true }, "a row eased"));
+        Assert.Equal(!insert, list.GetRealizedContainers().Any(container => !before.Contains(list.ItemFromContainer(container))));
+        Assert.All(list.GetRealizedContainers(), container => Assert.Equal((0, 0), LayoutTransition.Live(container)!.Offset));
     }
 
     [AvaloniaTheory]

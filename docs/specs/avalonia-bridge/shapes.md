@@ -17,6 +17,7 @@ tests:
   - BridgeAllocationTests
   - MotionPathTests
   - MorphLabPageTests
+  - RenderBackendTests
   - ChartMorphPageTests
 upstream:
   - src/svg/drawable.js
@@ -35,6 +36,7 @@ depends:
   - CORE-TIMELINE
   - CORE-VALUES
   - BRIDGE-GLYPHS
+  - BRIDGE-BACKENDS
 ---
 
 # Shapes
@@ -142,7 +144,7 @@ Ports of anime.js's `svg` helpers onto Avalonia shapes and geometries: `CreateDr
 - A zero-length contour or zero stroke thickness records the slice but draws nothing new (005).
 - A geometry animated to a plain `Geometry` value (`Data(Geometry)`) rather than `MorphTo` goes through the codec, which samples each end separately at the default precision and pads the shorter (BRIDGE-CODECS).
 - A `Polyline`'s or `Polygon`'s `Points` is not a `Geometry` and cannot be morphed.
-- A geometry whose figures cannot be read (a renderer other than Skia) morphs as one figure (032).
+- A geometry whose figures the render backend cannot read (BRIDGE-BACKENDS) morphs as one figure (032).
 - A collapsed contour stays in the morph's end value as a figure of identical points, so a chained morph reads it as a zero-area contour.
 - A multi-figure morph closes every contour, so an open figure among several (a stroke-only line) is morphed and drawn closed.
 - A path that stretches its data (`Stretch` other than `None`) is drawn scaled while the morph and motion path read unscaled coordinates.
@@ -186,7 +188,7 @@ Ports of anime.js's `svg` helpers onto Avalonia shapes and geometries: `CreateDr
 - **A contour pair's point count is its own.** Each pair samples `max(ceil(max(L_from, L_to) × precision), 2)` points and `MorphPointCount` is their sum. Reason: one count for every pair would oversample small contours (a dot, a counter) by the ratio of the perimeters.
 - **Morph and warp frames fill nonzero, with each contour wound by its role.** Outer contours run clockwise and holes counter-clockwise, so a pair is never reversed to save travel, and an unpaired hole collapses into ink rather than to a centroid. Reason: even-odd drew any overlap as a hole, so variable fonts' overlapping contours and contours crossing mid-morph flickered, and a hole collapsing to the centroid of an `O` or `0` sat inside the counter, where hole on hole drew as a sliver of ink; the outline at rest is the font's nonzero fill, so motion now matches rest. Rejected: even-odd with reversal allowed (the earlier rule); collapsing a hole in place, which can still land in a counter.
 - **Contour breaks travel in the value's template.** A multi-contour end value is path data with an `M…Z` per contour pair and no fill-rule prefix; the codec starts a figure where the template between two coordinates holds `M` and closes every figure, filled nonzero, when it ends in `Z` (BRIDGE-CODECS-027). Reason: the numbers stay one flat run that the core lerps as it does a single polyline, and each frame still writes one `StreamGeometry`. Rejected: an `F0` prefix, whose `0` the core would parse as a coordinate.
-- **Figures are read from Skia's path.** `Geometry` exposes no figures, so the morph reads the `SKPath` that Avalonia.Skia keeps on the geometry's internal platform implementation, and falls back to the single-figure morph when there is none. Reason: the morph must split any `Geometry` (a `StreamGeometry` parsed from text, a chained morph's value), not only the outlines BRIDGE-GLYPHS reads from the font.
+- **Figures are read through the render backend.** `Geometry` exposes no figures, so the morph asks the backend for them (BRIDGE-BACKENDS), which on Skia reads the path the geometry is filled with, and falls back to the single-figure morph when it cannot read them. Reason: the morph must split any `Geometry` (a `StreamGeometry` parsed from text, a chained morph's value), not only the outlines BRIDGE-GLYPHS reads from the font.
 
 ## Non-goals
 

@@ -39,6 +39,7 @@ public sealed class Animation : Timer
         var animDefaults = parent?.ChildDefaults ?? OwnerEngine.Defaults;
         var reduceAll = !fastSet && !parameters.IsReducedMotion && OwnerEngine.Defaults.ReduceAll;
         if (reduceAll) IterationCount = 1;
+        _deferred = !fastSet && !(parameters.ImmediateRender ?? (parent as Timeline)?.ImmediateRender ?? animDefaults.ImmediateRender);
 
         var properties = parameters.Keyframes is { } keyframes
             // Keyframes fall back to the engine's default duration, not the parent timeline's.
@@ -180,23 +181,11 @@ public sealed class Animation : Timer
 
                     var prevSibling = prevTween;
 
-                    if (tweenComposition != Composition.Overlap)
+                    // The previous keyframe of a property that joins its siblings later is not among them yet.
+                    var joinsLater = _deferred && parent == null;
+                    if (tweenComposition != Composition.Overlap && !(joinsLater && prevTween != null))
                     {
-                        var nextSibling = siblings!._head;
-                        // Overridden siblings are skipped so the chain resolves to the latest live value.
-                        while (nextSibling != null && nextSibling._absoluteStartTime <= absoluteStartTime)
-                        {
-                            if (!nextSibling._isOverridden) prevSibling = nextSibling;
-                            nextSibling = nextSibling._nextRep;
-                            if (nextSibling != null && nextSibling._absoluteStartTime >= absoluteStartTime)
-                            {
-                                while (nextSibling != null)
-                                {
-                                    Composer.OverrideTween(nextSibling);
-                                    nextSibling = nextSibling._nextRep;
-                                }
-                            }
-                        }
+                        prevSibling = Composer.PreviousSibling(siblings!, absoluteStartTime, overrideLater: !joinsLater) ?? prevTween;
                     }
 
                     if (isFromToValue)
@@ -304,6 +293,8 @@ public sealed class Animation : Timer
                         _composition = tweenComposition,
                         _inlineValue = inlineValue,
                         _hasInlineValue = hasInlineValue,
+                        _awaitsStart = _deferred,
+                        _untouched = _deferred,
                         _discrete = codec is DiscreteCodec discrete ? key?.Discrete ?? discrete.Rule : null,
                         _fromObject = ScratchFrom.Discrete,
                         _toObject = ScratchTo.Discrete,
@@ -311,8 +302,8 @@ public sealed class Animation : Timer
                     inlineValue = null;
                     hasInlineValue = false;
 
-                    if (tweenComposition != Composition.Overlap) Composer.ComposeTween(tween, siblings!);
-                    else if (prevTween?._composition == Composition.Overlap)
+                    if (tween.IsComposed) Composer.ComposeTween(tween, siblings!);
+                    else if (tweenComposition == Composition.Overlap && prevTween?._composition == Composition.Overlap)
                     {
                         // Linked outside the registry, so the keyframes of one property take turns while other animations are left alone.
                         tween._prevRep = prevTween;
@@ -392,7 +383,7 @@ public sealed class Animation : Timer
         _ease = playbackEase;
         _delay = iterationDelay;
 
-        if (!_autoplay && shouldTriggerRender) _onRender?.Invoke(this);
+        if (!_autoplay && shouldTriggerRender && !_deferred) _onRender?.Invoke(this);
     }
 
     /// <summary>The targets this animation tweens, flattened out of the targets parameter with duplicates dropped.</summary>
@@ -455,7 +446,7 @@ public sealed class Animation : Timer
         {
             tween.Target = target;
             tween.Accessor = Presto.ResolveAccessor(target, tween.Property);
-            if (tween._composition != Composition.Overlap) Composer.ComposeTween(tween, Composer.GetTweenSiblings(target, tween.Property, OwnerEngine));
+            if (tween.IsComposed) Composer.ComposeTween(tween, Composer.GetTweenSiblings(target, tween.Property, OwnerEngine));
         }
         Renderer.Tick(this, _currentTime + _delay, true, false, TickMode.Force);
         // A completed animation only holds its values, so it is composed for the render alone.
@@ -514,13 +505,16 @@ public sealed class Animation : Timer
         return this;
     }
 
-    /// <summary>Cancels the animation and writes every animated property back to the value it held before the animation ran.</summary>
+    /// <summary>
+    /// Cancels the animation and writes every animated property back to the value it held before the animation ran, except
+    /// one <see cref="AnimationParams.ImmediateRender"/> kept it from writing at all.
+    /// </summary>
     public override Animation Revert()
     {
         base.Revert();
         for (var tween = _headTween; tween != null; tween = tween._next)
         {
-            if (tween._hasInlineValue) tween.Accessor.Revert(tween.Target, tween._inlineValue);
+            if (tween is { _hasInlineValue: true, _untouched: false }) tween.Accessor.Revert(tween.Target, tween._inlineValue);
         }
         return this;
     }

@@ -120,6 +120,27 @@ public sealed class WhenDetachedTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void RevertLeavesAPropertyStillInItsDelayAlone()
+    {
+        var box = Attached();
+        var animation = Presto.Animate(box, new AvaloniaAnimationParams
+        {
+            [Visual.OpacityProperty] = TweenValue.FromTo(0, 1),
+            Duration = 200,
+            Delay = 1000,
+            ImmediateRender = false,
+            WhenDetached = WhenDetached.Revert,
+        });
+        Frames.Advance(200, 16);
+        box.Opacity = .5;
+
+        Detach(box);
+
+        Assert.Equal(.5, box.Opacity);
+        Assert.True(animation.Canceled);
+    }
+
+    [AvaloniaFact]
     public void ContinueKeepsPlaying()
     {
         PrestoAvalonia.WhenDetached = WhenDetached.Continue;

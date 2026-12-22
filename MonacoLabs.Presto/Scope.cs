@@ -303,7 +303,7 @@ public class Scope : IRevertible, IReleasable
     {
         for (var tween = animation._headTween; tween != null; tween = tween._next)
         {
-            if (tween._hasInlineValue && FindSuccessor(tween, revertibles, start) == null) return false;
+            if (tween is { _hasInlineValue: true, _untouched: false } && FindSuccessor(tween, revertibles, start) == null) return false;
         }
         return true;
     }
@@ -313,10 +313,11 @@ public class Scope : IRevertible, IReleasable
     {
         for (var tween = animation._headTween; tween != null; tween = tween._next)
         {
-            if (!tween._hasInlineValue) continue;
+            if (!tween._hasInlineValue || tween._untouched) continue;
             var successor = FindSuccessor(tween, revertibles, start)!;
             successor._inlineValue = tween._inlineValue;
             successor._hasInlineValue = true;
+            successor._untouched = false;
         }
     }
 

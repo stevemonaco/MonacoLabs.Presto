@@ -16,11 +16,11 @@ public static class GlyphShards
     /// to the outline's. A shard turns about its <see cref="Geometry.Bounds"/> center as <see cref="Recipes.Shatter"/> spins it.
     /// </returns>
     /// <remarks>Separate parts of an outline, such as the dot of an <c>i</c>, never merge, so an outline of many parts can give more than <paramref name="count"/>.</remarks>
-    /// <exception cref="ArgumentException">Avalonia.Skia does not draw <paramref name="outline"/>.</exception>
+    /// <exception cref="ArgumentException">The renderer cannot read the figures of <paramref name="outline"/>.</exception>
     public static IReadOnlyList<Geometry> Of(Geometry outline, int count, int seed)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
-        var contours = GlyphContours.From(outline) ?? throw new ArgumentException("The geometry is not drawn by Avalonia.Skia.", nameof(outline));
+        var contours = GlyphContours.From(outline) ?? throw new ArgumentException("The renderer cannot read the geometry's figures.", nameof(outline));
         var points = new List<Point>();
         var triangles = new List<(int A, int B, int C)>();
         foreach (var outer in contours.Contours.Where(c => !c.IsHole))

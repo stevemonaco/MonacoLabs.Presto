@@ -7,8 +7,8 @@ using Timer = MonacoLabs.Presto.Timer;
 namespace MonacoLabs.Presto.Compositor;
 
 /// <summary>
-/// The one <see cref="ParticleScene"/> canvas a window's particle recipes share, laid over the window in its
-/// <see cref="OverlayLayer"/> in top-level coordinates and removed once it has drawn nothing for a second.
+/// The one <see cref="ParticleScene"/> canvas a window's particle recipes share, laid over the window in its own
+/// <see cref="OverlayLayer"/>, never one nested around the anchor, in top-level coordinates and removed once it has drawn nothing for a second.
 /// </summary>
 internal sealed class ParticleOverlay
 {
@@ -41,7 +41,7 @@ internal sealed class ParticleOverlay
     {
         if (TopLevel.GetTopLevel(anchor) is not { } top) return null;
         if (s_overlays.TryGetValue(top, out var overlay)) return overlay;
-        if (OverlayLayer.GetOverlayLayer(anchor) is not { } layer) return null;
+        if (OverlayLayer.GetOverlayLayer(top) is not { } layer) return null;
         overlay = new ParticleOverlay(top, layer);
         s_overlays.Add(top, overlay);
         return overlay;

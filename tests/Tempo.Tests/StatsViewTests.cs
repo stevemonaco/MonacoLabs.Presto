@@ -1,10 +1,8 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
-using Avalonia.Rendering.Composition;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Controls;
@@ -188,24 +186,6 @@ public sealed class StatsViewTests : TempoTestBase
         vm.Sessions.Add(new SessionRecord(vm.Tasks[0].Id, FocusMode.Focus, Time.GetUtcNow(), TimeSpan.FromMinutes(25), true));
         vm.CurrentView = AppView.Stats;
         return (window, vm);
-    }
-
-    /// <summary>The opacity the compositor draws, which a render-thread page transition moves without touching <c>Opacity</c>.</summary>
-    private static double DrawnOpacity(Visual visual)
-    {
-        var server = Member(ElementComposition.GetElementVisual(visual)!, "Server");
-        return Convert.ToDouble(Member(server, "Opacity"));
-    }
-
-    // Walks declared members only: the composition types re-declare Server with narrower types.
-    private static object Member(object owner, string name)
-    {
-        for (var type = owner.GetType(); type != null; type = type.BaseType)
-        {
-            if (type.GetProperty(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly) is { } property)
-                return property.GetValue(owner)!;
-        }
-        throw new InvalidOperationException($"{owner.GetType()} has no {name}.");
     }
 
     private static List<Border> Cells(Window window) =>

@@ -2,6 +2,7 @@
                        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
                        xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
                        xmlns:vm="clr-namespace:PrestoGallery.ViewModels"
                        mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="600"
@@ -36,6 +37,21 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Foreground" Value="#101010" />
+        </Style>
+
+        <Style Selector="ListBox.carry">
+            <Setter Property="Height" Value="184" />
+            <Setter Property="Background" Value="{x:Static showcase:Palette.SurfaceHigh}" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+
+        <Style Selector="ListBox.carry:dragover">
+            <Setter Property="Background" Value="{x:Static showcase:Palette.AccentDeep}" />
+        </Style>
+
+        <!-- Selects on release, so the press that starts a carry leaves the selection as it was. -->
+        <Style Selector="ListBox.carry ListBoxItem">
+            <Setter Property="InputElement.IsHoldWithMouseEnabled" Value="True" />
         </Style>
     </showcase:ShowcasePage.Styles>
 
@@ -148,6 +164,24 @@
 
         <showcase:CodePanel x:Name="TouchRailCode" Header="Slider in a list" />
         <showcase:CodePanel x:Name="HoldCode" Header="TouchHold card" />
+
+        <Border Classes="stage compact">
+            <showcase:SplitPanel>
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="caption" Text="To pack" />
+                    <ListBox x:Name="ToPack" Classes="carry" SelectionMode="Multiple,Toggle" presto:Drop.Group="packing" />
+                </StackPanel>
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="caption" Text="Suitcase" />
+                    <ListBox x:Name="Suitcase" Classes="carry" SelectionMode="Multiple,Toggle" presto:Drop.Group="packing" />
+                </StackPanel>
+            </showcase:SplitPanel>
+        </Border>
+
+        <TextBlock Classes="caption"
+                   Text="Click or tap items to select several, then drag one of them to the other list: a badge is carried and the rows stay put. An item that is not selected moves alone, and a miss springs home. A mouse carries as soon as it moves; a finger has to rest for 350 ms first, so a swipe still scrolls the list." />
+
+        <showcase:CodePanel x:Name="CarryCode" Header="List to list" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
                    Text="A draggable follows one pointer. For two-finger pan, pinch-zoom and rotate, see Transformable on the Photo viewer showcase page." />

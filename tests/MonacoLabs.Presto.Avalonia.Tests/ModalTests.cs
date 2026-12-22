@@ -293,7 +293,9 @@ public sealed class ModalTests : CompositorTestBase
     {
         var row = new Border { Width = 40, Height = 20, Background = Brushes.Red };
         Presence.SetEnter(row, Presto.Build().Opacity(from: 0).Duration(100).Ease("linear"));
-        var (_, modal, _) = Stage(new StackPanel { Children = { row } });
+        var leaving = Leaving();
+        var content = new StackPanel { Children = { row, leaving } };
+        var (_, modal, _) = Stage(content);
 
         for (var i = 0; i < 2; i++)
         {
@@ -304,6 +306,12 @@ public sealed class ModalTests : CompositorTestBase
 
             Frames.Advance(3000, 20);
             Assert.Equal(1, row.Opacity);
+            if (i == 0)
+            {
+                content.Children.Remove(leaving);
+                Tick();
+                Assert.Single(GhostImages(content));
+            }
             modal.Close();
             Frames.Advance(3000, 20);
         }
@@ -880,6 +888,75 @@ public sealed class ModalTests : CompositorTestBase
         Assert.False(Panel(modal).IsKeyboardFocusWithin);
     }
 
+    [AvaloniaFact]
+    public void ALeavingRowsGhostStandsInTheModalAndEndsWhenItCloses()
+    {
+        var completed = 0;
+        var row = Leaving(() => completed++);
+        var content = new StackPanel { Children = { row } };
+        var (window, modal, _) = Opened(content);
+
+        content.Children.Remove(row);
+        Tick();
+
+        Assert.Empty(Ghosts(window));
+        Assert.True(Panel(modal).IsVisualAncestorOf(Assert.Single(GhostImages(content))));
+        modal.Close();
+        RunUntil(() => !Panel(modal).IsVisible);
+        Assert.Empty(GhostImages(content));
+        Assert.Equal(1, completed);
+    }
+
+    [AvaloniaFact]
+    public void AGhostFromAPageInItsOwnLayerManagerStaysUnderTheScrim()
+    {
+        var row = Leaving();
+        var page = new Panel { Children = { row } };
+        var modal = new Modal { Scrim = Brushes.Lime, Content = new Border { Width = 20, Height = 20 } };
+        var window = Show(new Panel { Children = { new VisualLayerManager { EnableOverlayLayer = true, Child = page }, modal } });
+        modal.Open();
+        Frames.Advance(3000, 20);
+        Tick();
+
+        page.Children.Remove(row);
+        Tick();
+
+        Assert.Single(GhostImages(page));
+        Assert.Equal(new Rect(0, 0, 200, 200), Extent(window, Colors.Lime));
+        Assert.Null(Extent(window, pixel => pixel != Colors.Lime));
+    }
+
+    [AvaloniaFact]
+    public void APressOnASiblingDrawnAfterItLeavesADropDownInsideOpen()
+    {
+        var combo = new ComboBox { Items = { "a", "b" } };
+        var (window, modal, _) = Opened(combo);
+        ((Panel)window.Content!).Children.Add(new Border { Background = Brushes.Lime, Margin = new Thickness(180, 180, 0, 0) });
+        combo.IsDropDownOpen = true;
+        Tick();
+
+        Press(window, new Point(190, 190));
+
+        Assert.True(combo.IsDropDownOpen);
+        Assert.True(modal.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public void AGhostInAModalMeasuredWithInfiniteSpaceDoesNotBreakTheLayout()
+    {
+        var row = Leaving();
+        var content = new StackPanel { Children = { row, new Border { Height = 40 } } };
+        var modal = new Modal { Content = content, IsOpen = true };
+        Show(new StackPanel { Children = { modal } });
+        Tick();
+
+        content.Children.Remove(row);
+        Tick();
+
+        Assert.Single(GhostImages(content));
+        Assert.Equal(40, modal.Bounds.Height);
+    }
+
     private static AnimationBuilder FadeOut => Recipes.FadeOut(duration: 200, ease: "linear");
 
     /// <summary>Adds a closed light-dismiss popup of <paramref name="kind"/>, returning how to open it and whether it is open.</summary>
@@ -918,7 +995,7 @@ public sealed class ModalTests : CompositorTestBase
 
     private static double Radius(Modal modal) => ((EllipseGeometry)Panel(modal).Clip!).Rect.Width / 2;
 
-    private static Decorator Panel(Modal modal) => (Decorator)modal.Content!.GetVisualParent()!;
+    private static Decorator Panel(Modal modal) => (Decorator)modal.Content!.GetVisualParent()!.GetVisualParent()!;
 
     private static (Window Window, Modal Modal, Button Opener) Stage(Control? content = null)
     {

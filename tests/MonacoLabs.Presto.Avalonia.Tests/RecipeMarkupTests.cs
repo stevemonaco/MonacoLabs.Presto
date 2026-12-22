@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -8,6 +10,15 @@ public sealed class RecipeMarkupTests : BridgeTestBase
 {
     private static object? From(AnimationParams parameters, string property) =>
         Assert.IsType<TweenParams>(parameters.Properties[property].Raw).From?.Raw;
+
+    private static double[] Ends(Avalonia.Controls.Control target, AnimationBuilder builder, bool atEnd, params string[] properties)
+    {
+        var animation = builder.Autoplay(false).Animate(target);
+        animation.Seek(atEnd ? animation.Duration : 0);
+        double[] ends = [.. properties.Select(p => Math.Round(Convert.ToDouble(Presto.Get(target, p, withUnit: false)), 6))];
+        animation.Revert();
+        return ends;
+    }
 
     [AvaloniaFact]
     public void PageMarkupExtensionsProduceTransitionsWithTheirSettings()
@@ -51,13 +62,8 @@ public sealed class RecipeMarkupTests : BridgeTestBase
     public void ScatterGathersOnEnterAndScattersOnExitOrWithOutTrue()
     {
         var view = new RecipeXamlView();
-        static double[] At(AnimationBuilder builder, bool atEnd)
-        {
-            var card = new Avalonia.Controls.Border();
-            var animation = builder.Autoplay(false).Animate(card);
-            animation.Seek(atEnd ? animation.Duration : 0);
-            return [.. new[] { "X", "Y", "Rotate", "Scale" }.Select(p => Math.Round(Convert.ToDouble(Presto.Get(card, p, withUnit: false)), 6)), card.Opacity];
-        }
+        static double[] At(AnimationBuilder builder, bool atEnd) =>
+            Ends(new Avalonia.Controls.Border(), builder, atEnd, "X", "Y", "Rotate", "Scale", "Opacity");
 
         var gather = At(Presence.GetEnter(view.Scattered)!, atEnd: false);
         var scatter = At(Presence.GetExit(view.Scattered)!, atEnd: true);
@@ -69,21 +75,28 @@ public sealed class RecipeMarkupTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void FoldUnfoldsFromTheTopOnEnterAndFoldsIntoItsEdgeOnExitOrWithOutTrueInAStyleSetter()
+    {
+        var view = new RecipeXamlView();
+        Show(view);
+        string[] properties = ["X", "Y", "ScaleX", "ScaleY", "Opacity"];
+        var (enter, exit, styled) = (Presence.GetEnter(view.Folded)!, Presence.GetExit(view.Folded)!, Presence.GetExit(view.StyledFold)!);
+
+        Assert.Equal([0, -10, 1, 0, 0], Ends(view.Folded, enter, atEnd: false, properties));
+        Assert.Equal([0, 10, 1, 0, 0], Ends(view.Folded, exit, atEnd: true, properties));
+        Assert.Equal([25, 0, 0, 1, 0], Ends(view.StyledFold, styled, atEnd: true, properties));
+        Assert.All([enter, exit, styled], builder => Assert.Equal((TweenValue)MotionTokens.Standard.Medium, builder.ToParams().Duration));
+    }
+
+    [AvaloniaFact]
     public void DepthSettlesALayerOnEnterAndSendsItBackOnExitOrWithOutTrue()
     {
         var view = new RecipeXamlView();
-        static (double Y, double Scale, double Opacity) At(AnimationBuilder builder, Avalonia.Controls.Control layer, bool atEnd)
-        {
-            var animation = builder.Autoplay(false).Animate(layer);
-            animation.Seek(atEnd ? animation.Duration : 0);
-            var at = (Math.Round((double)Presto.Get(layer, "Y")!, 6), Math.Round((double)Presto.Get(layer, "Scale")!, 6), layer.Opacity);
-            animation.Revert();
-            return at;
-        }
+        string[] properties = ["Y", "Scale", "Opacity"];
 
-        Assert.Equal((-20, 1.1, 0), At(Presence.GetEnter(view.Deep)!, view.Deep, atEnd: false));
-        Assert.Equal((-20, 1.1, 0), At(Presence.GetExit(view.Deep)!, view.Deep, atEnd: true));
-        Assert.Equal((-12, 1.05, 0), At((AnimationBuilder)new DepthExtension { Out = true }.ProvideValue(null!), view.Deep, atEnd: true));
+        Assert.Equal([-20, 1.1, 0], Ends(view.Deep, Presence.GetEnter(view.Deep)!, atEnd: false, properties));
+        Assert.Equal([-20, 1.1, 0], Ends(view.Deep, Presence.GetExit(view.Deep)!, atEnd: true, properties));
+        Assert.Equal([-12, 1.05, 0], Ends(view.Deep, (AnimationBuilder)new DepthExtension { Out = true }.ProvideValue(null!), atEnd: true, properties));
     }
 
     [AvaloniaFact]
@@ -209,11 +222,15 @@ public sealed class RecipeMarkupTests : BridgeTestBase
     [AvaloniaFact]
     public void AStaggerSettingWithoutAStaggerThrows()
     {
-        RecipeExtension[] extensions = [new FadeExtension { StaggerFrom = StaggerFrom.First }, new FadeExtension { Grid = [7, 5] }, new FadeExtension { AutoGrid = true }];
+        RecipeExtension[] extensions = [new FadeExtension { StaggerFrom = StaggerFrom.First }, new FadeExtension { Grid = [7, 5] }, new FadeExtension { AutoGrid = true }, new FadeExtension { FromOrigin = false }];
 
         Assert.All(extensions, extension => Assert.Throws<InvalidOperationException>(() => extension.ProvideValue(null!)));
         Assert.Throws<InvalidOperationException>(() => BuildTemplate("OriginWithoutStagger"));
     }
+
+    [AvaloniaFact]
+    public void FromOriginBesideStaggerFromThrows() =>
+        Assert.Throws<InvalidOperationException>(() => new FadeExtension { Stagger = 30, StaggerFrom = StaggerFrom.First, FromOrigin = true }.ProvideValue(null!));
 
     [AvaloniaFact]
     public void AnUnknownOriginInXamlThrowsQuotingIt() =>
@@ -328,7 +345,7 @@ public sealed class RecipeMarkupTests : BridgeTestBase
     public void AnExtensionWithNoExitFormThrowsWhereTheExitFormIsAskedFor()
     {
         var card = new Avalonia.Controls.Border();
-        RecipeExtension[] exitless = [new ShakeExtension(), new LiftExtension(), new PressInExtension(), new GlowExtension(), new ShimmerExtension(),
+        RecipeExtension[] exitless = [new ShakeExtension(), new LiftExtension(), new PressInExtension(), new GlowExtension(), new ShimmerExtension(), new SheenExtension(),
             new RecolorExtension(), new ReflowExtension(), new PlayFramesExtension(), new ReorderExtension()];
 
         Assert.Throws<NotSupportedException>(() => new ShakeExtension().ProvideValue(new ProvidedTarget(card, Presence.ExitProperty)));
@@ -346,6 +363,28 @@ public sealed class RecipeMarkupTests : BridgeTestBase
         Assert.Equal(0d, From(parameters, "MaskSweep"));
         Assert.Equal(Recipes.Shimmer().ToParams().Loop, parameters.Loop);
         Assert.Throws<NotSupportedException>(() => new ShimmerExtension { Out = true }.ProvideValue(null!));
+    }
+
+    [AvaloniaFact]
+    public void SheenProvidesTheSweepWithItsSettings()
+    {
+        var bone = new Avalonia.Controls.Border { Width = 40, Height = 20, Background = Brushes.Red };
+        Show(new Avalonia.Controls.Canvas { Children = { bone } });
+
+        Assert.Equal(Drawn(Recipes.Sheen()), Drawn((AnimationBuilder)new SheenExtension().ProvideValue(null!)));
+        Assert.Equal(
+            Drawn(Recipes.Sheen(Colors.Gold, 30, 45, 500)),
+            Drawn((AnimationBuilder)new SheenExtension { Highlight = Colors.Gold, Band = 30, Angle = 45, Duration = 500 }.ProvideValue(null!)));
+
+        (double, Point, Point, Color) Drawn(AnimationBuilder sheen)
+        {
+            var animation = sheen.Autoplay(false).Animate(bone);
+            animation.Seek(100);
+            var brush = (ILinearGradientBrush)bone.Background!;
+            var drawn = (animation.IterationDuration, brush.StartPoint.Point, brush.EndPoint.Point, brush.GradientStops[1].Color);
+            animation.Revert();
+            return drawn;
+        }
     }
 
     [AvaloniaTheory]

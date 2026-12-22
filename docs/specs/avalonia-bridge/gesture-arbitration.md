@@ -11,6 +11,7 @@ sources:
 types: []
 tests:
   - GestureArenaTests
+  - DraggableCarryTests
 upstream: []
 depends:
   - BRIDGE-DRAGGABLE
@@ -20,7 +21,7 @@ depends:
 
 ## Purpose
 
-An internal gesture arena, one per pressed pointer, modelled on Flutter's and running on Avalonia's pointer capture. Each Presto gesture whose press rules pass joins the pointer's arena with a gate (an axis, a slop and dominance ratio for a mouse and for touch or a pen, an optional `Accepts(travel)` check, an optional touch or pen hold), and the arena decides which one gets the press and tells every other one it lost. Its members are Swipe, Reorder, Sheet, PullToRefresh and, for a contested touch, `Draggable` (BRIDGE-DRAGGABLE), which also share the drag thresholds it holds.
+An internal gesture arena, one per pressed pointer, modelled on Flutter's and running on Avalonia's pointer capture. Each Presto gesture whose press rules pass joins the pointer's arena with a gate (an axis, a slop and dominance ratio for a mouse and for touch or a pen, an optional `Accepts(travel)` check, an optional touch or pen hold), and the arena decides which one gets the press and tells every other one it lost. Its members are Swipe, Reorder, Sheet, PullToRefresh and, for a contested touch or any press of a carry, `Draggable` (BRIDGE-DRAGGABLE), which also share the drag thresholds it holds.
 
 ## Requirements
 
@@ -58,8 +59,8 @@ An internal gesture arena, one per pressed pointer, modelled on Flutter's and ru
 
 ### Gates
 
-- **BRIDGE-GESTURES-011** — The mouse slop shall be 3 DIPs with a 1:1 dominance. The crosswise touch and pen slop shall be 10 DIPs with a 2:1 dominance. A same-axis touch or pen gesture shall use 3 DIPs with a 1:1 dominance.
-  - Tests: `GestureArenaTests.AGateClaimsPastItsSlopAlongItsAxisByItsDominance`, `SwipeTests.APenSwipesWithTouchsSlop`
+- **BRIDGE-GESTURES-011** — The mouse slop shall be 3 DIPs with a 1:1 dominance. The crosswise touch and pen slop shall be 10 DIPs with a 2:1 dominance. A same-axis touch or pen gesture shall use 3 DIPs with a 1:1 dominance. A carry (BRIDGE-DRAGGABLE-112) shall use its own slop, 3 DIPs by default, for every pointer, in any direction or, with one axis, along it with a 1:1 dominance.
+  - Tests: `GestureArenaTests.AGateClaimsPastItsSlopAlongItsAxisByItsDominance`, `GestureArenaTests.AGatePastASlopTakesEveryPointerAlikeAndAnyDirectionWithoutAnAxis`, `DraggableCarryTests.AMouseCarriesPastTheDragThresholdInAnyDirection`, `SwipeTests.APenSwipesWithTouchsSlop`
 - **BRIDGE-GESTURES-012** — A gate's travel shall be within its slop while neither axis has moved more than the slop, and a hold's slop shall be 10 DIPs of straight-line travel.
   - Tests: `GestureArenaTests.AGateClaimsPastItsSlopAlongItsAxisByItsDominance`, `GestureArenaTests.AMovePastTheHoldSlopStopsTheHoldAndLeavesTheMemberPending`
 

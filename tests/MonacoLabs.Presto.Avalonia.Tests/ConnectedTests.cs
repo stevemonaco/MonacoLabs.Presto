@@ -1,17 +1,21 @@
+using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto.Tests;
 
 /// <summary>
-/// <see cref="Connected"/> (CONNECTED-ANIMATIONS-PLAN §6): keyed elements prepare on detach and claim on attach, and
+/// <see cref="Connected"/> (CONNECTED-ANIMATIONS-PLAN §6): keyed elements prepare as they leave and claim as they arrive, and
 /// anchored ones enter with the flight. Leaving elements are blue, arriving ones red and anchored ones lime, measured in pixels.
 /// </summary>
 public sealed class ConnectedTests : CompositorTestBase
@@ -597,6 +601,21 @@ public sealed class ConnectedTests : CompositorTestBase
         Assert.Equal(Eases.OutQuart(.5), border.Opacity, 1e-6);
     }
 
+    [AvaloniaFact]
+    public void UnderReducedMotionTheDefaultFlightIsInstantAndTheDefaultEntranceAShortFade()
+    {
+        Presto.Defaults.ReducedMotion = true;
+        var flight = LayoutMotion.From(Connected.DefaultMotion);
+        var border = new Border();
+        var entrance = Presto.Animate(border, Connected.DefaultAnchorMotion.ToParams() with { Autoplay = false });
+
+        entrance.Seek(0);
+
+        Assert.Equal((0, 0), (flight.Duration, flight.Delay));
+        Assert.Equal((Recipes.Tokens.Short, 0), (entrance.Duration, entrance._delay));
+        Assert.Equal(0, border.Opacity);
+        Assert.Null(border.RenderTransform);
+    }
     /// <summary>The title bar holds a flight under a key of its own two levels down, so it is split although the container names the ring's key.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
@@ -702,14 +721,17 @@ public sealed class ConnectedTests : CompositorTestBase
 
     /// <summary>Templated content attaches after the container, so there the container hears of the layout pass before the flight does.</summary>
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AContainerWhoseFlightDidNotMoveShowsNormally(bool templated)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void AContainerWhoseFlightDidNotMoveShowsNormally(bool templated, bool reduced)
     {
-        var key = $"{nameof(AContainerWhoseFlightDidNotMoveShowsNormally)}-{templated}";
+        Presto.Defaults.ReducedMotion = reduced;
+        var key = $"{nameof(AContainerWhoseFlightDidNotMoveShowsNormally)}-{templated}-{reduced}";
         var host = ShowHost(View(Keyed(key, Brushes.Blue), 0, 50));
         var part = Bar(100, 20);
-        var ring = View(Keyed(key, Brushes.Red, ConnectedRecipes.Held), 0, 50);
+        var ring = View(Keyed(key, Brushes.Red, reduced ? null : ConnectedRecipes.Held), 0, 50);
         host.Content = Around(key, null, part, templated ? Templated(ring) : ring);
         Tick();
 
@@ -730,6 +752,101 @@ public sealed class ConnectedTests : CompositorTestBase
         Assert.Equal(SlotOf(part), Extent(host, Colors.Lime));
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UnderReducedMotionAnAnchorAndAContainersPartsFadeAroundAFlightThatLandsAtOnce(bool templated)
+    {
+        Presto.Defaults.ReducedMotion = true;
+        var key = $"{nameof(UnderReducedMotionAnAnchorAndAContainersPartsFadeAroundAFlightThatLandsAtOnce)}-{templated}";
+        var host = ShowHost(View(Keyed(key, Brushes.Blue), 0, 50));
+        var ring = Keyed(key, Brushes.Red);
+        var view = View(ring, 80, 130);
+        var (anchored, part) = (Anchored(key), Bar(100, 60));
+        host.Content = new Panel { Children = { anchored, Around(key, null, part, templated ? Templated(view) : view) } };
+        Tick();
+
+        Assert.Equal(SlotOf(ring), Box(ring));
+        Assert.Null(Extent(host, Colors.Lime));
+        Assert.Empty(Holders(ring));
+        Assert.True(Pump(() => Extent(host, Colors.Lime) == SlotOf(anchored).Union(SlotOf(part))), "the entrances did not come to rest");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(130, true)]
+    [InlineData(50, false)]
+    public void AnAnchorArrivingRightAfterAReducedFlightLandedEntersOnlyIfItMoved(double y, bool enters)
+    {
+        Presto.Defaults.ReducedMotion = true;
+        var key = $"{nameof(AnAnchorArrivingRightAfterAReducedFlightLandedEntersOnlyIfItMoved)}-{y}";
+        var host = ShowHost(View(Keyed(key, Brushes.Blue), 0, 50));
+        var ring = Keyed(key, Brushes.Red);
+        var view = View(ring, 0, y);
+        host.Content = view;
+        var anchored = Anchored(key);
+        ring.LayoutUpdated += Join;
+        Tick();
+
+        Assert.Equal(enters, Holders(anchored).Count == 1);
+
+        void Join(object? sender, EventArgs e)
+        {
+            ring.LayoutUpdated -= Join;
+            view.Children.Add(anchored);
+        }
+    }
+
+    [AvaloniaFact]
+    public void AnAnchorOrAContainerThatArrivesAfterAReducedFlightLandedShowsNormally()
+    {
+        Presto.Defaults.ReducedMotion = true;
+        const string key = nameof(AnAnchorOrAContainerThatArrivesAfterAReducedFlightLandedShowsNormally);
+        var host = ShowHost(View(Keyed(key, Brushes.Blue), 0, 50));
+        var view = View(Keyed(key, Brushes.Red), 80, 130);
+        host.Content = view;
+        Tick();
+
+        var (anchored, part) = (Anchored(key), Bar(100, 60));
+        view.Children.AddRange([anchored, Around(key, null, part)]);
+        Tick();
+
+        Assert.Equal(SlotOf(anchored).Union(SlotOf(part)), Extent(host, Colors.Lime));
+    }
+
+    [AvaloniaFact]
+    public void AReducedFormWithADurationFliesAndThePartsEnterAroundIt()
+    {
+        Presto.Defaults.ReducedMotion = true;
+        const string key = nameof(AReducedFormWithADurationFliesAndThePartsEnterAroundIt);
+        var host = ShowHost(View(Keyed(key, Brushes.Blue), 0, 50));
+        var part = Bar(100, 20);
+        var ring = Keyed(key, Brushes.Red, Presto.Build().Duration(100).WhenReduced(reduced => reduced.Duration(600000).Ease(Eases.None)));
+        host.Content = Around(key, null, part, View(ring, 80, 130));
+
+        AssertEnters(host, part);
+        AssertNear(new Rect(0, 50, 40, 20), Box(ring));
+    }
+
+    [AvaloniaFact]
+    public void ABatchLeavesTheSparePresenterOfATransitioningContentControlAloneForALaterSwap()
+    {
+        const string key = nameof(ABatchLeavesTheSparePresenterOfATransitioningContentControlAloneForALaterSwap);
+        var host = ShowHost(View(Keyed(key, Brushes.Blue), 0, 50));
+        var pages = new TransitioningContentControl { PageTransition = null, Content = View(Keyed(key, Brushes.Red, ConnectedRecipes.Held), 80, 130) };
+        var part = Bar(100, 20);
+        host.Content = Around(key, Presto.Build().Opacity(from: 0).Duration(600000), part, pages);
+        Tick();
+        var spare = pages.GetVisualDescendants().OfType<ContentPresenter>().Single(presenter => !presenter.IsVisible);
+        Assert.Single(Holders(part));
+        Assert.Empty(Holders(spare));
+
+        var next = Bar(100, 60);
+        pages.Content = next;
+        Tick();
+
+        Assert.True(spare.IsVisible);
+        Assert.Equal(SlotOf(next), Extent(host, Colors.Lime));
+    }
     [AvaloniaTheory]
     [InlineData("clear")]
     [InlineData("change")]
@@ -807,7 +924,7 @@ public sealed class ConnectedTests : CompositorTestBase
         return new(part);
     }
 
-    /// <summary>The list is taken out while the reader shows, as in a compact layout, so every row prepares its key and claims it back.</summary>
+    /// <summary>The list is taken out while the reader shows, as in a compact layout, so every row prepares its key, and the opened one claims it from the reader.</summary>
     [AvaloniaFact]
     public void AReaderOpenedFromAVirtualizedRowAndClosedMidFlightFliesBackFromWhereItWasDrawnAndLeavesNothingLive()
     {
@@ -847,6 +964,295 @@ public sealed class ConnectedTests : CompositorTestBase
         Play(600);
         Assert.Equal(SlotOf(avatar), Box(host));
         Assert.Equal(SlotOf(first).Union(SlotOf(second)), Extent(host, Colors.Lime));
+    }
+
+    /// <summary>Whichever of the two is flipped first decides the path: the leaving view is still live, or it has just prepared its key.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AListAndAReaderThatStayInTheTreeFlyBothWaysWhicheverIsFlippedFirst(bool showFirst)
+    {
+        var key = $"{nameof(AListAndAReaderThatStayInTheTreeFlyBothWaysWhicheverIsFlippedFirst)}-{showFirst}";
+        var list = VirtualizedList([.. Items(10), "red", .. Items(30)], decorate: row => KeyRed(row, key));
+        // The theme clips a flight to the row's container.
+        list.Styles.Add(new Style(x => x.OfType<ListBoxItem>()) { Setters = { new Setter(Visual.ClipToBoundsProperty, false) } });
+        var avatar = Keyed(key, Brushes.Red, Presto.Build().Duration(100).Ease(Eases.None));
+        var reader = View(avatar, 80, 60);
+        reader.IsVisible = false;
+        var root = ShowRoot();
+        root.Children.AddRange([list, reader]);
+        Tick();
+        ScrollTo(list, 180);
+        var row = new Rect(0, 20, 40, 20);
+        Assert.Equal(row, Box(root));
+
+        Flip(list, reader);
+        AssertNear(row, Box(root));
+        Play(200);
+        Assert.Equal(SlotOf(avatar), Box(root));
+
+        Flip(reader, list);
+        Assert.Equal(SlotOf(avatar), Box(root));
+        Assert.Equal(new Vector(0, 180), list.Scroll!.Offset);
+        Assert.False(LayoutTransition.IsPrepared(key));
+
+        void Flip(Control from, Control to)
+        {
+            if (showFirst) to.IsVisible = true;
+            from.IsVisible = false;
+            Assert.Equal(!showFirst, LayoutTransition.IsPrepared(key));
+            to.IsVisible = true;
+            Tick();
+        }
+    }
+
+    [AvaloniaFact]
+    public void AHiddenElementIsNoSourceAndLeavesTheKeyToOthersEvenAsItDetaches()
+    {
+        const string key = nameof(AHiddenElementIsNoSourceAndLeavesTheKeyToOthersEvenAsItDetaches);
+        var hidden = new Panel { Children = { View(Keyed(key, Brushes.Blue), 0, 50) } };
+        var root = ShowRoot();
+        root.Children.Add(hidden);
+        Tick();
+        hidden.IsVisible = false;
+        Assert.NotNull(LayoutTransition.TakePrepared(key));
+
+        var arriving = Keyed(key, Brushes.Red, ConnectedRecipes.Held);
+        var view = View(arriving, 80, 130);
+        root.Children.Add(view);
+        Tick();
+        var slot = SlotOf(arriving);
+        Assert.Equal(slot, Box(arriving));
+
+        root.Children.Remove(view);
+        hidden.Children.Clear();
+        Assert.Equal(slot, LayoutTransition.TakePrepared(key));
+    }
+
+    [AvaloniaFact]
+    public void AnElementAttachedHiddenArrivesWhenFirstShown()
+    {
+        const string key = nameof(AnElementAttachedHiddenArrivesWhenFirstShown);
+        var root = ShowRoot();
+        root.Children.Add(View(Keyed(key, Brushes.Blue), 0, 50));
+        var arriving = Keyed(key, Brushes.Red, ConnectedRecipes.Held);
+        var view = View(arriving, 80, 130);
+        view.IsVisible = false;
+        root.Children.Add(view);
+        Tick();
+        Assert.Null(LayoutTransition.Live(arriving));
+
+        view.IsVisible = true;
+        Tick();
+
+        Assert.Equal(new Rect(0, 50, 40, 20), Box(arriving));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEntranceIsRevertedWhenHiddenAndReplaysWhenShownAgain(bool around)
+    {
+        var key = $"{nameof(AnEntranceIsRevertedWhenHiddenAndReplaysWhenShownAgain)}-{around}";
+        var list = View(Keyed(key, Brushes.Blue), 0, 50);
+        var avatar = View(Keyed(key, Brushes.Red, ConnectedRecipes.Held), 80, 130);
+        var part = around ? Bar(100, 20) : Anchored(key);
+        var reader = around ? Around(key, null, avatar, part) : new Panel { Children = { avatar, part } };
+        reader.IsVisible = false;
+        var root = ShowRoot();
+        root.Children.AddRange([list, reader]);
+        Tick();
+
+        for (var i = 0; i < 2; i++)
+        {
+            (list.IsVisible, reader.IsVisible) = (false, true);
+            Tick();
+            Assert.NotEmpty(Holders(part));
+            AssertEnters(root, part);
+
+            (list.IsVisible, reader.IsVisible) = (true, false);
+            Assert.Empty(Holders(part));
+            Tick();
+        }
+    }
+
+    [AvaloniaFact]
+    public void AnElementShownAgainWithNoCounterpartDiscardsItsOwnEntryAndDoesNotFly()
+    {
+        const string key = nameof(AnElementShownAgainWithNoCounterpartDiscardsItsOwnEntryAndDoesNotFly);
+        var element = Keyed(key, Brushes.Red, ConnectedRecipes.Held);
+        var view = View(element, 0, 50);
+        ShowRoot().Children.Add(view);
+        Tick();
+
+        view.IsVisible = false;
+        Assert.True(LayoutTransition.IsPrepared(key));
+        element.Margin = new Thickness(80, 130, 0, 0);
+        view.IsVisible = true;
+        Tick();
+
+        Assert.Equal(SlotOf(element), Box(element));
+        Assert.False(LayoutTransition.IsPrepared(key));
+    }
+
+    [AvaloniaFact]
+    public void AnExitOnHideViewLeavesWhenItsHeldHideEnds()
+    {
+        const string key = nameof(AnExitOnHideViewLeavesWhenItsHeldHideEnds);
+        var view = View(Keyed(key, Brushes.Blue), 0, 50);
+        Presence.SetExit(view, Presto.Build().Opacity(to: 0).Duration(200));
+        Presence.SetExitOnHide(view, true);
+        ShowRoot().Children.Add(view);
+        Tick();
+
+        view.IsVisible = false;
+        Play(100);
+        Assert.False(LayoutTransition.IsPrepared(key));
+
+        Play(200);
+        Assert.True(LayoutTransition.IsPrepared(key));
+    }
+
+    /// <summary>The list comes back to rest at another offset, so a row that claimed its own place would be drawn away from its slot.</summary>
+    [AvaloniaTheory]
+    [InlineData("content", true)]
+    [InlineData("content", false)]
+    [InlineData("container", true)]
+    [InlineData("container", false)]
+    [InlineData("presenter", true)]
+    [InlineData("presenter", false)]
+    public void ARowScrolledOutAndBackStaysAtRest(string keyed, bool recycles)
+    {
+        var key = $"{nameof(ARowScrolledOutAndBackStaysAtRest)}-{keyed}-{recycles}";
+        var (list, _) = KeyedRows(key, keyed, recycles);
+
+        ScrollTo(list, 400);
+        Assert.Null(list.ContainerFromIndex(2));
+        Assert.False(LayoutTransition.IsPrepared(key));
+
+        ScrollTo(list, 20);
+        Assert.Equal(new Rect(0, 20, 40, 20), Box(list));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("content", "item")]
+    [InlineData("container", "item")]
+    [InlineData("presenter", "item")]
+    [InlineData("content", "remove")]
+    [InlineData("container", "remove")]
+    [InlineData("content", "hide")]
+    [InlineData("container", "hide")]
+    public void ARowWhoseItemOrWholeListLeavesPreparesItsKey(string keyed, string leaves)
+    {
+        var key = $"{nameof(ARowWhoseItemOrWholeListLeavesPreparesItsKey)}-{keyed}-{leaves}";
+        var (list, items) = KeyedRows(key, keyed);
+
+        if (leaves == "item") items.Remove("red");
+        else if (leaves == "hide") list.IsVisible = false;
+        else ((ContentControl)list.Parent!).Content = null;
+
+        Assert.Equal(new Point(0, 40), LayoutTransition.TakePrepared(key)?.Position);
+    }
+
+    /// <summary>A panel keeps a container that is its own item in the tree, hidden, while it is scrolled out.</summary>
+    [AvaloniaFact]
+    public void AContainerItsListHidesAndShowsNeitherLeavesNorArrivesAndIsNoSourceMeanwhile()
+    {
+        const string key = nameof(AContainerItsListHidesAndShowsNeitherLeavesNorArrivesAndIsNoSourceMeanwhile);
+        var element = Keyed(key, Brushes.Red, ConnectedRecipes.Held);
+        var item = Item(element);
+        var list = new ListBox { Height = 100, VerticalAlignment = VerticalAlignment.Top, Items = { item } };
+        for (var i = 0; i < 40; i++) list.Items.Add(Item(new Border { Height = 20 }));
+        var root = ShowRoot();
+        root.Children.Add(list);
+        Tick();
+
+        ScrollTo(list, 400);
+        Assert.False(item.IsVisible);
+        Assert.False(LayoutTransition.IsPrepared(key));
+
+        var arriving = Keyed(key, Brushes.Blue, ConnectedRecipes.Held);
+        var view = View(arriving, 80, 130);
+        root.Children.Add(view);
+        Tick();
+        Assert.Equal(SlotOf(arriving), Extent(root, Colors.Blue));
+
+        ScrollTo(list, 5);
+        Assert.Equal(new Rect(0, 0, 40, 15), Box(root));
+
+        root.Children.Remove(view);
+        ScrollTo(list, 400);
+        root.Children.Remove(list);
+        Assert.False(LayoutTransition.IsPrepared(key));
+
+        static ListBoxItem Item(Control content) => new() { Content = content, Padding = default, MinHeight = 0, HorizontalContentAlignment = HorizontalAlignment.Left };
+    }
+
+    /// <summary>A shown list whose third item, "red", has <paramref name="key"/> on its content, on its container, or on a presenter used as one.</summary>
+    private static (ItemsControl List, ObservableCollection<string> Items) KeyedRows(string key, string keyed, bool recycles = true)
+    {
+        ObservableCollection<string> items = [.. Items(2), "red", .. Items(40)];
+        var list = new KeyedListBox(recycles, presenters: keyed == "presenter");
+        list.Height = 100;
+        list.VerticalAlignment = VerticalAlignment.Top;
+        list.ItemsSource = items;
+        list.ItemTemplate = Rows(decorate: row =>
+        {
+            if (keyed == "content") KeyRed(row, key);
+        });
+        if (keyed != "content")
+        {
+            list.ContainerPrepared += (_, e) =>
+            {
+                Connected.SetMotion(e.Container, ConnectedRecipes.Held);
+                Connected.SetKey(e.Container, e.Container.DataContext is "red" ? key : null);
+            };
+        }
+        ShowHost(list);
+        return (list, items);
+    }
+
+    private static void KeyRed(Border row, string key)
+    {
+        if (row.Background != Brushes.Red) return;
+        Connected.SetMotion(row, ConnectedRecipes.Held);
+        Connected.SetKey(row, key);
+    }
+
+    private static IEnumerable<string> Items(int count) => Enumerable.Range(0, count).Select(i => $"row{count}-{i}");
+
+    private static void ScrollTo(ItemsControl list, double offset)
+    {
+        list.FindDescendantOfType<ScrollViewer>()!.Offset = new Vector(0, offset);
+        Tick();
+    }
+
+    private sealed class KeyedListBox : ListBox
+    {
+        private readonly bool _recycles;
+        private readonly bool _presenters;
+
+        public KeyedListBox(bool recycles, bool presenters)
+        {
+            _recycles = recycles;
+            _presenters = presenters;
+            Styles.Add(new Style(x => x.OfType<ListBoxItem>())
+            {
+                Setters = { new Setter(PaddingProperty, new Thickness(0)), new Setter(MinHeightProperty, 0d) },
+            });
+        }
+
+        protected override Type StyleKeyOverride => typeof(ListBox);
+
+        protected override bool NeedsContainerOverride(object? item, int index, out object? recycleKey)
+        {
+            var needs = base.NeedsContainerOverride(item, index, out recycleKey);
+            if (!_recycles) recycleKey = null;
+            return needs;
+        }
+
+        protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) =>
+            _presenters ? new ContentPresenter() : base.CreateContainerForItemOverride(item, index, recycleKey);
     }
 
     /// <summary>A panel whose children enter around the flight of <paramref name="key"/>.</summary>

@@ -15,6 +15,9 @@ public record TimelineParams : TimerParams
     /// </summary>
     public bool? Composition { get; init; }
 
+    /// <summary>The <see cref="AnimationParams.ImmediateRender"/> of children that do not set their own, ahead of <see cref="Defaults"/>.</summary>
+    public bool? ImmediateRender { get; init; }
+
     /// <summary>An ease applied to the timeline's playhead, so every child is driven through the eased time rather than the raw one.</summary>
     public EaseValue? PlaybackEase { get; init; }
 

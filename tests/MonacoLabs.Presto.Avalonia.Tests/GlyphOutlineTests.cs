@@ -4,8 +4,9 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
+using MonacoLabs.Presto.Rendering;
 using MonacoLabs.Presto.Text;
-using SkiaSharp;
+using Vector2 = System.Numerics.Vector2;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -14,11 +15,8 @@ public sealed class GlyphOutlineTests : BridgeTestBase
 {
     private static readonly Typeface Font = new(FontFamily.Default);
 
-    private static Contour[] ContoursOf(string text, double fontSize = 100)
-    {
-        using var path = GlyphOutlines.Path(text, Font, fontSize);
-        return GlyphContours.From(path).Contours;
-    }
+    private static Contour[] ContoursOf(string text, double fontSize = 100) =>
+        GlyphContours.From(GlyphOutlines.Path(text, Font, fontSize)).Contours;
 
     private static Rect InkOf(TextLayout layout) =>
         layout.TextLines[0].TextRuns.OfType<ShapedTextRun>().Single().GlyphRun.BuildGeometry().Bounds;
@@ -139,19 +137,26 @@ public sealed class GlyphOutlineTests : BridgeTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData(SKPathDirection.Clockwise)]
-    [InlineData(SKPathDirection.CounterClockwise)]
-    public void ClassifiesHolesWhicheverWayTheOuterContourWinds(SKPathDirection outerDirection)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ClassifiesHolesWhicheverWayTheOuterContourWinds(bool outerClockwise)
     {
-        var innerDirection = outerDirection == SKPathDirection.Clockwise ? SKPathDirection.CounterClockwise : SKPathDirection.Clockwise;
-        using var path = new SKPath();
-        path.AddRect(new SKRect(0, 0, 100, 100), outerDirection);
-        path.AddRect(new SKRect(20, 20, 40, 40), innerDirection);
-        path.AddRect(new SKRect(60, 60, 80, 80), outerDirection);
+        OutlineSegment[] outline = [.. Square(0, 100, outerClockwise), .. Square(20, 40, !outerClockwise), .. Square(60, 80, outerClockwise)];
 
-        var contours = GlyphContours.From(path).Contours;
+        var contours = GlyphContours.From(outline).Contours;
 
         Assert.Equal([false, true, false], contours.Select(c => c.IsHole));
+    }
+
+    private static OutlineSegment[] Square(float from, float to, bool clockwise)
+    {
+        var (start, next, last) = (new Vector2(from, from), new Vector2(to, from), new Vector2(from, to));
+        if (!clockwise) (next, last) = (last, next);
+        return
+        [
+            new(OutlineVerb.Move, [start]), new(OutlineVerb.Line, [start, next]), new(OutlineVerb.Line, [next, new(to, to)]),
+            new(OutlineVerb.Line, [new(to, to), last]), new(OutlineVerb.Close, []),
+        ];
     }
 
     [AvaloniaFact]

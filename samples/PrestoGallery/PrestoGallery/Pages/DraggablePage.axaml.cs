@@ -1,4 +1,9 @@
+using System.Collections.ObjectModel;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Layout;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Draggables;
 using PrestoGallery.Showcase;
@@ -14,7 +19,12 @@ public partial class DraggablePage : ShowcasePage
     private int _updates;
     private Draggable? _spring;
 
-    public DraggablePage() => InitializeComponent();
+    public DraggablePage()
+    {
+        InitializeComponent();
+        ToPack.ItemsSource = new ObservableCollection<string>(["Passport", "Charger", "Toothbrush", "Rain jacket", "Socks", "Camera", "Sunscreen", "Notebook"]);
+        Suitcase.ItemsSource = new ObservableCollection<string>(["Shirts", "Jeans", "Sneakers", "Swimwear", "Umbrella", "Headphones"]);
+    }
 
     protected override void OnAttached()
     {
@@ -40,8 +50,51 @@ public partial class DraggablePage : ShowcasePage
             OnGrab = _ => HoldCard.Animate(new() { ["Scale"] = 1.1, Duration = 150 }),
             OnRelease = _ => HoldCard.Animate(new() { ["Scale"] = 1, Duration = 150 }),
         })).Code;
+        foreach (var (list, other) in new[] { (ToPack, Suitcase), (Suitcase, ToPack) })
+        {
+            CarryCode.Code = Snippet.Of(PrestoAvalonia.CreateDraggable(list, new()
+            {
+                Carry = new()
+                {
+                    Source = pressed => pressed.FindAncestorOfType<ListBoxItem>(includeSelf: true),
+                    ContentTemplate = new FuncDataTemplate<string>((item, _) => Badge(Picked(list, item).Count)),
+                    SourceOpacity = .35,
+                },
+                TouchHold = 350,
+                DropGroup = "packing",
+                DropHit = DropHit.Pointer,
+                DropMiss = DropMiss.ReturnHome,
+                CanDrop = (_, zone) => zone == other,
+                OnDrop = drag => Move(list, other, (string)drag.Item!),
+            })).Code + $";\n\n{Snippets.DraggableCarryMove}";
+        }
         CreateSpring();
     }
+
+    #region snippet DraggableCarryMove
+    private static List<string> Picked(ListBox list, string pressed) =>
+        list.SelectedItems!.Contains(pressed) ? [.. list.SelectedItems.Cast<string>()] : [pressed];
+
+    private static void Move(ListBox from, ListBox to, string pressed)
+    {
+        foreach (var item in Picked(from, pressed))
+        {
+            ((ObservableCollection<string>)from.ItemsSource!).Remove(item);
+            ((ObservableCollection<string>)to.ItemsSource!).Add(item);
+        }
+        to.ScrollIntoView(pressed);
+    }
+
+    private static Border Badge(int count) => new()
+    {
+        Background = Palette.Accent,
+        CornerRadius = new CornerRadius(12),
+        Padding = new Thickness(12, 4),
+        HorizontalAlignment = HorizontalAlignment.Left,
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = new TextBlock { Text = count == 1 ? "1 item" : $"{count} items", Foreground = Palette.Background },
+    };
+    #endregion
 
     private void ReleaseChanged(object? sender, SelectionChangedEventArgs e)
     {
