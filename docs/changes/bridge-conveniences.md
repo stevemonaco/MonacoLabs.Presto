@@ -16,6 +16,7 @@ None of them changes timing or drawing. They target 0.7.0 beside the shader prop
 - **The method.** `ThenOrCancel(CancellationToken cancellationToken = default)`, spelled as on `Timer`:
   - `ThreadedAnimation`, `CompositorAnimation`, `LayoutTransition` and `ContentSizeTransition` return `Task<TSelf>`.
   - `ParticleEffect` returns `Task`, as its `Then` does.
+  - `ShaderAnimation` (`ShaderCanvas.Animate`, added by the shader work after this proposal was written) returns `Task`, as its `Then` does. What interrupts it is read from BRIDGE-SHADERS, as for the others; the BRIDGE-SHADERS spec takes its requirement and test.
 - **When it completes.** The task completes when `Then` would. It is canceled when the handle is interrupted first, and a pause leaves it pending. The token cancels the wait, not the handle. As in the core, an interrupted wait stays canceled when the handle is revived, a later call gets a new task, and continuations never run inside a tick or a layout pass.
 - **What interrupts each handle:**
   - `ThreadedAnimation`: whatever interrupts the live animation. It returns the core `Animation.ThenOrCancel`, or `CompositorAnimation.ThenOrCancel`, with the handle.
