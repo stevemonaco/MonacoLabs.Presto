@@ -109,6 +109,80 @@ public sealed class ParticleRecipeTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData("died")]
+    [InlineData("complete")]
+    [InlineData("anchor")]
+    [InlineData("reduced")]
+    public async Task ThenOrCancelCompletesWhenTheLastParticleDiesOrOnComplete(string ending)
+    {
+        var (_, page, anchor, _) = ShowPage(into: false);
+        Presto.Defaults.ReducedMotion = ending == "reduced";
+        var effect = Recipes.Burst(anchor, count: 4);
+        var wait = effect.ThenOrCancel();
+        if (ending == "reduced")
+        {
+            Assert.True(wait.IsCompletedSuccessfully, "a reduced effect that emitted nothing left its wait pending");
+            return;
+        }
+        Tick();
+        using var abandon = new CancellationTokenSource();
+        var abandoned = effect.ThenOrCancel(abandon.Token);
+        abandon.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => abandoned);
+        Assert.False(effect.Then().IsCompleted, "the token ended the effect");
+
+        switch (ending)
+        {
+            case "died":
+                Assert.True(Pump(() => wait.IsCompleted, 300), "the burst never finished");
+                break;
+            case "complete":
+                effect.Complete();
+                break;
+            default:
+                page.IsVisible = false;
+                Tick();
+                break;
+        }
+
+        await wait;
+        Assert.True(effect.ThenOrCancel().IsCompletedSuccessfully);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("cancel")]
+    [InlineData("revert")]
+    [InlineData("undo")]
+    [InlineData("canvas")]
+    public async Task ThenOrCancelIsCanceledByCancelRevertAndADetachedCanvas(string ending)
+    {
+        var (root, _, anchor, canvas) = ShowPage(into: true);
+        var effect = Recipes.Confetti(anchor, into: canvas);
+        Tick();
+        var wait = effect.ThenOrCancel();
+
+        switch (ending)
+        {
+            case "cancel":
+                effect.Cancel();
+                break;
+            case "revert":
+                effect.Revert();
+                break;
+            case "undo":
+                effect.Undo();
+                break;
+            default:
+                root.Children.Remove(canvas!);
+                break;
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => wait);
+        Assert.True(effect.Then().IsCompletedSuccessfully);
+        Assert.True(effect.ThenOrCancel().IsCanceled);
+    }
+
+    [AvaloniaTheory]
     [InlineData("Confetti", false)]
     [InlineData("Confetti", true)]
     [InlineData("Sparkles", false)]
@@ -480,6 +554,69 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         Assert.All(effects, effect => Assert.True(effect.Then().IsCompleted));
         Assert.Equal(0, ((ParticleScene)canvas.Scene!).SystemCount);
         Assert.Equal(0.5, anchor.Opacity);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RunningSparklesStopOnceReducedMotionIsSetAndPlayNothing(bool area)
+    {
+        var anchor = ShowAnchor();
+        var (_, canvas) = ShowScene(new ParticleScene());
+        var effect = area
+            ? Recipes.Sparkles(canvas, new Rect(10, 10, 40, 20), rate: 200)
+            : Recipes.Sparkles(anchor, rate: 200, reduced: Presto.Build().Opacity(0.5).Duration(100));
+        TickFor(100);
+
+        Presto.Defaults.ReducedMotion = true;
+        TickFor(50);
+
+        Assert.True(LiveOf(effect) > 0, "the flip cleared the live sparkles instead of letting them finish");
+        Assert.True(Pump(() => effect.Then().IsCompleted, 300), "the sparkles never stopped");
+        Assert.Equal(1, anchor.Opacity);
+    }
+
+    [AvaloniaFact]
+    public void StoppedSparklesStayStoppedWhenTheFlagClears()
+    {
+        var anchor = ShowAnchor();
+        var effect = Recipes.Sparkles(anchor, rate: 200);
+        TickFor(100);
+
+        Presto.Defaults.ReducedMotion = true;
+        Presto.Defaults.ReducedMotion = false;
+        Assert.True(Pump(() => effect.Then().IsCompleted, 300), "the sparkles started again");
+        TickFor(100);
+
+        Assert.Equal(0, ((ParticleScene)Assert.Single(Overlays(anchor)).Scene!).Live);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("stop")]
+    [InlineData("cancel")]
+    [InlineData("complete")]
+    [InlineData("anchor")]
+    [InlineData("canvas")]
+    [InlineData("flip")]
+    public void ACompleteSparklesEffectHoldsNoSignalRegistration(string end)
+    {
+        var (root, page, anchor, canvas) = ShowPage(into: true);
+        var effect = Recipes.Sparkles(anchor, rate: 200, into: canvas);
+        TickFor(50);
+        Assert.Single(ReducedMotionFollowers.Of(Presto.Engine));
+
+        switch (end)
+        {
+            case "stop": effect.Stop(); break;
+            case "cancel": effect.Cancel(); break;
+            case "complete": effect.Complete(); break;
+            case "anchor": page.IsVisible = false; break;
+            case "canvas": root.Children.Remove(canvas!); break;
+            default: Presto.Defaults.ReducedMotion = true; break;
+        }
+        Assert.True(Pump(() => effect.Then().IsCompleted, 300), "the sparkles never ended");
+
+        Assert.Empty(ReducedMotionFollowers.Of(Presto.Engine));
     }
 
     /// <summary>Every anchored recipe over the window's overlay and, where it takes one, into a canvas, its anchor hidden and detached.</summary>

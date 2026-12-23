@@ -15,6 +15,9 @@ namespace MonacoLabs.Presto.Gestures;
 internal sealed class GestureArena
 {
     private static readonly Dictionary<IPointer, GestureArena> s_open = [];
+    private static readonly Dictionary<IPointer, TopLevel> s_grabbed = [];
+    // Ends a grab whose gesture never let go, so the pointer's next press can open an arena.
+    private static readonly EventHandler<PointerReleasedEventArgs> s_letGoOnRelease = (_, e) => LetGo(e.Pointer);
 
     private readonly IPointer _pointer;
     private readonly TopLevel _root;
@@ -41,8 +44,11 @@ internal sealed class GestureArena
         if (_watched is not null) _watched.PointerCaptureLost += HandleCaptureLost;
     }
 
-    public static void Join(PointerPressedEventArgs e, IGestureMember member, GestureGate gate)
+    /// <summary>Adds <paramref name="member"/> to the pointer's arena, opening one, unless a gesture outside the arena grabbed the pointer.</summary>
+    /// <returns>Whether the member joined; a refused member arms nothing.</returns>
+    public static bool Join(PointerPressedEventArgs e, IGestureMember member, GestureGate gate)
     {
+        if (s_grabbed.ContainsKey(e.Pointer)) return false;
         if (!s_open.TryGetValue(e.Pointer, out var arena))
         {
             var root = TopLevel.GetTopLevel(member.Element)!;
@@ -50,6 +56,23 @@ internal sealed class GestureArena
         }
         arena._members.Add(new Entry(member, gate) { Holding = arena._touch && gate.Hold > 0 });
         arena.ArmHold();
+        return true;
+    }
+
+    /// <summary>
+    /// Records <paramref name="pointer"/> as grabbed by a gesture outside the arena, on <paramref name="element"/>'s press: an open
+    /// arena closes, telling its members they lost, and later joins are refused until <see cref="LetGo"/> or the pointer's release.
+    /// </summary>
+    public static void Grabbed(IPointer pointer, Visual element)
+    {
+        if (s_open.TryGetValue(pointer, out var arena)) arena.Abandon();
+        if (TopLevel.GetTopLevel(element) is not { } root || !s_grabbed.TryAdd(pointer, root)) return;
+        root.AddHandler(InputElement.PointerReleasedEvent, s_letGoOnRelease, RoutingStrategies.Tunnel, handledEventsToo: true);
+    }
+
+    public static void LetGo(IPointer pointer)
+    {
+        if (s_grabbed.Remove(pointer, out var root)) root.RemoveHandler(InputElement.PointerReleasedEvent, s_letGoOnRelease);
     }
 
     /// <summary>Takes <paramref name="member"/> out of the pointer's arena without telling it anything, if the arena is still open.</summary>
@@ -110,7 +133,11 @@ internal sealed class GestureArena
 
     private void HandleCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
-        if (e.Pointer != _pointer) return;
+        if (e.Pointer == _pointer) Abandon();
+    }
+
+    private void Abandon()
+    {
         Close();
         foreach (var entry in _members) entry.Member.Lost();
     }

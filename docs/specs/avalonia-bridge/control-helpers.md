@@ -11,6 +11,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/PropertyBuilderExtensions.cs
   - MonacoLabs.Presto.Avalonia/PrestoKeys.cs
   - MonacoLabs.Presto.Avalonia/ControlScope.cs
+  - MonacoLabs.Presto.Avalonia/ArrangeWait.cs
   - MonacoLabs.Presto.Avalonia/WhenDetached.cs
   - MonacoLabs.Presto.Avalonia/Targets/DetachTracker.cs
 types:
@@ -28,6 +29,8 @@ tests:
   - PropertyNamingTests
   - AnimatableBridgeTests
   - ControlScopeTests
+  - AfterArrangeTests
+  - ScopePruningTests
   - WhenDetachedTests
   - StaggerLayoutTests
   - TargetAdapterTests
@@ -53,7 +56,7 @@ depends:
 
 ## Purpose
 
-The everyday C# surface of the bridge: `control.Animate(...)` and the other `AnimateExtensions`, the typed builder methods (`.X(320)`, `.Blur(4)`), which are the documented typed spelling of property keys, `PrestoAvalonia`'s `Get`/`Set`/`Remove` that install the bridge first, `ControlScope` that reverts with a control, and `WhenDetached`, which pauses or reverts animations whose controls leave the visual tree. Each entry point installs the bridge (BRIDGE-INIT) and resolves properties through BRIDGE-TARGETS.
+The everyday C# surface of the bridge: `control.Animate(...)` and the other `AnimateExtensions`, the typed builder methods (`.X(320)`, `.Blur(4)`), which are the documented typed spelling of property keys, `PrestoAvalonia`'s `Get`/`Set`/`Remove` that install the bridge first, `ControlScope` that reverts with a control, `AfterArrange` that runs code once a control has a current size, and `WhenDetached`, which pauses or reverts animations whose controls leave the visual tree. Each entry point installs the bridge (BRIDGE-INIT) and resolves properties through BRIDGE-TARGETS.
 
 ## Requirements
 
@@ -129,6 +132,17 @@ The everyday C# surface of the bridge: `control.Animate(...)` and the other `Ani
 - **BRIDGE-HELPERS-021** (inherited) — Once the scope is reverted, by hand, by its detach or by an enclosing scope reverting it, it shall stop listening, so a later detach does nothing.
   - Tests: `ControlScopeTests.RevertingByHandMakesTheDetachANoOp`, `ControlScopeTests.RevertingAnEnclosingScopeMakesTheDetachANoOp`
 
+### AfterArrange
+
+- **BRIDGE-HELPERS-042** — `PrestoAvalonia.AfterArrange` shall run its action once, after the first layout pass following the call in which the control has a nonzero width and height, never at the call itself, and shall invalidate the control's arrange so such a pass comes (see AfterArrange waits for a pass after the call, not the control's first one).
+  - Tests: `AfterArrangeTests.RunsAfterTheFirstPassThatGivesTheControlASize`, `AfterArrangeTests.WaitsForAPassEvenWhenTheControlKeepsItsOldBounds`
+- **BRIDGE-HELPERS-043** — The action shall run inside the scope current at the call, so what it creates registers there, and the wait shall register with that scope, a revert dropping it unrun.
+  - Tests: `AfterArrangeTests.RunsInsideTheScopeCurrentAtTheCallAndARevertDropsIt`
+- **BRIDGE-HELPERS-044** — When the control detaches from the visual tree before such a pass, or the returned handle is reverted, the action shall not run, and the wait shall stop listening for layout and detach (see AfterArrange ends unrun on detach, with or without a scope).
+  - Tests: `AfterArrangeTests.NeverRunsOnceTheControlDetaches`, `AfterArrangeTests.RevertingTheHandleStopsTheWait`
+- **BRIDGE-HELPERS-045** — Once the action has run, the wait shall count as released, so its scope drops it at its next prune.
+  - Tests: `ScopePruningTests.AnAfterArrangeThatRanIsDroppedFromItsScope`
+
 ### WhenDetached
 
 - **BRIDGE-HELPERS-022** — When an animation or timeline is created on `Presto.Engine`, its mode shall be its own `WhenDetached` (params or builder, inherited by its reduced form), else `PrestoAvalonia.WhenDetached` read at that moment, which defaults to `Pause`.
@@ -169,6 +183,7 @@ The everyday C# surface of the bridge: `control.Animate(...)` and the other `Ani
 
 - `GetAnimations` does not install the bridge; before installation the typed key matches nothing.
 - A `ControlScope` reverts at most once on its own: reattaching the root does not re-arm it, and a root that never attaches never reverts automatically.
+- `AfterArrange` on a control not yet in the visual tree waits for the first sized pass after it attaches; until it attaches, only a revert ends the wait.
 - `PrestoAvalonia.Set` has no builder overload; a builder is applied with `Presto.Set` or with a zero-duration animation.
 - Changing `PrestoAvalonia.WhenDetached` affects only animations created afterwards.
 - A user `Resume` while detached (BRIDGE-HELPERS-028) leaves the root's additive entries parked, so its additive values are not written until the tracker's resume on reattach, or until it completes (CORE-COMPOSITION-043); the target draws nothing meanwhile.
@@ -200,6 +215,9 @@ The everyday C# surface of the bridge: `control.Animate(...)` and the other `Ani
 - **Timelines pause as a whole.** A root timeline gathers its children's visuals and pauses once all have detached, resuming when any returns; a child never pauses alone, and a non-visual target makes its root continue for good. Reason: not recorded.
 - **Features that manage their own lifetimes pass `WhenDetached.Continue`.** Presence (ghosts included), Motion and page transitions pass it themselves; Connected and the compositor mirrors animate a plain scratch object, which the tracker never pauses. Reason: those features already decide when their animations end.
 - **`ControlScope` reverts on detach, not `Unloaded`.** `PrestoAvalonia.CreateScope(control)` reverts when the root detaches from the visual tree, with no `AutoRevert` parameter. Reason: `Unloaded` never fires for a root detached before its `Loaded` job runs. Rejected: reverting on `Unloaded`.
+- **AfterArrange waits for a pass after the call, not the control's first one.** It is named `AfterArrange`, not `AfterFirstArrange`, for that reason, and the call invalidates the control's arrange so such a pass comes even when nothing else is pending. Reason: a re-attached control keeps the `Bounds` of its last arrange, and calls come from every `OnAttached`, so only a pass after the call proves the size is current. Rejected: `Loaded`, which fires for a control still sized 0 (a collapsed or hidden page) and never for a root detached before its job ran (see `ControlScope` reverts on detach, not `Unloaded`); running at once when `Bounds` is nonzero, which acts on a stale size.
+- **AfterArrange ends unrun on detach, with or without a scope.** Reason: the action places things for the layout it was asked about, and a page calls it again from its next `OnAttached`, so a wait that survived a detach would run twice on a return. Rejected: keeping the wait across a detach until a later attach's pass.
+- **AfterArrange returns `IRevertible`.** Reason: it is the interface scopes hold, so the handle a caller keeps and the one a scope reverts are the same. Rejected: `IDisposable`, a second way to stop the same wait.
 - **Bridge builder extensions self-initialize.** Every typed builder method and `control.Animate(builder)` calls `PrestoAvalonia.EnsureInitialized()`, as `AvaloniaAnimationParams`' constructor does. Reason: a builder naming a shorthand, or using only core `Property(PropertyKey, …)`, must work on a control without `UsePresto()`. `PrestoKeys` access does not install the bridge: a key is only a name, and the API it is passed to installs it.
 - **Typed methods cover the most-used properties.** They cover the eight transform shorthands, `Opacity`, `Width`, `Height`, `Background`, `Foreground`, `Fill`, `Stroke`, `CornerRadius`, `BorderThickness`, `Margin`, `Padding` and the `Draw`/`Text`/`Data` pseudo-properties; everything else is `Property(SomeControl.SomeProperty, …)`. Reason: chosen by string-key frequency across the samples; the typed `AvaloniaProperty` overload is refactor-safe, so the list need not grow to cover every control. `Fill` and `Stroke` take `Background`'s overloads and write the plain names, which resolve on every `Shape` and on `ProgressRing.Fill`. Reason: they are the shape paints, used by name about as often in the samples as `Foreground`, and a typed `AvaloniaProperty` overload would bind to one owner type and miss the ring. Rejected: `Track` or other control-specific brushes (use `Property(ProgressRing.TrackProperty, …)`).
 - **The key-to-method check is a reflection test.** For each `PrestoKeys` field, `PropertyBuilderExtensions` must declare a method of that name whose `TweenValue` overload writes that key; the warp shorthands are an explicit exemption, citing BRIDGE-WARP's non-goal. Reason: a new shorthand fails it until it gets a method or a reasoned exemption. Rejected: a source generator for the methods (too heavy for about 40 names); checking method names only (a misspelled key would pass).

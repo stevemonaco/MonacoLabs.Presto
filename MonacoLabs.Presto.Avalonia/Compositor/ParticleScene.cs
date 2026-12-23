@@ -56,10 +56,13 @@ public sealed class ParticleScene : CompositorScene
     public ParticleSystem Add(EmitterParams parameters, Point origin) => Add(parameters, origin, null);
 
     /// <summary>As <see cref="Add(EmitterParams, Point)"/>, on the render thread too; <paramref name="finished"/> runs on the UI thread once the system is dropped.</summary>
-    public ParticleSystem Add(EmitterParams parameters, Point origin, Action? finished)
+    public ParticleSystem Add(EmitterParams parameters, Point origin, Action? finished) => Add(parameters, origin, finished, 0);
+
+    /// <summary>As <see cref="Add(EmitterParams, Point, Action?)"/>, with the path's clock starting <paramref name="ahead"/> ms past its offset.</summary>
+    internal ParticleSystem Add(EmitterParams parameters, Point origin, Action? finished, double ahead)
     {
         var system = new ParticleSystem(parameters, origin.X, origin.Y);
-        Start(system, 0, finished);
+        Start(system, 0, finished, ahead);
         Wake();
         return system;
     }
@@ -125,11 +128,11 @@ public sealed class ParticleScene : CompositorScene
         Wake();
     }
 
-    /// <summary>Starts <paramref name="system"/> as if <paramref name="late"/> ms ago.</summary>
-    internal void Start(ParticleSystem system, double late, Action? finished = null)
+    /// <summary>Starts <paramref name="system"/> as if <paramref name="late"/> ms ago, its path's clock <paramref name="ahead"/> ms past its offset.</summary>
+    internal void Start(ParticleSystem system, double late, Action? finished = null, double ahead = 0)
     {
         system.SpawnBudget = MaxLive - Live;
-        system.Start();
+        system.Start(ahead);
         system.Step(late);
         _systems.Add((system, finished));
     }

@@ -109,6 +109,20 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         }
     }
 
+    /// <remarks>Without targets, so what is measured is the cancel path's own hook rather than the detaching of tracks, which allocates on its own.</remarks>
+    [AvaloniaFact]
+    public void CancelingACompositorAnimationWithoutAPendingThenOrCancelAllocatesNothing()
+    {
+        var animations = new CompositorAnimation[100];
+        for (var i = 0; i < animations.Length; i++) animations[i] = PrestoAvalonia.AnimateOnCompositor(Array.Empty<Visual>(), new() { ["X"] = 40, Duration = 200 });
+        animations[0].Cancel();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 1; i < animations.Length; i++) animations[i].Cancel();
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
     [AvaloniaFact]
     public void ASignalWithNothingLiveAllocatesNothing()
     {
@@ -365,6 +379,21 @@ public sealed class BridgeAllocationTests : CompositorTestBase
 
         // measured 200 more: 80 for the shadow's opacity change and 120 for the stop's, whose brush tracks it through INotifyPropertyChanged.
         Assert.True(cued - bare <= 224, $"{cued:0.##} bytes per offset write with the cues, {bare:0.##} without");
+    }
+
+    [AvaloniaFact]
+    public void AScrollProgressBarAddsOnlyItsPropertyChangeToAnOffsetWrite()
+    {
+        var bare = BytesPerOffsetWrite(ScrollStage.Show().Scroller);
+        var stage = ScrollStage.Show();
+        var rail = new Border();
+        Scroll.SetProgressFor(rail, stage.Scroller);
+        stage.Panel.Children.Add(rail);
+
+        var shown = BytesPerOffsetWrite(stage.Scroller);
+
+        // measured 80 more: the change args Avalonia raises for the scale transform.
+        Assert.True(shown - bare <= 96, $"{shown:0.##} bytes per offset write with the bar, {bare:0.##} without");
     }
 
     [AvaloniaTheory]
@@ -826,13 +855,36 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void APendingTouchOnADraggableAllocatesItsArenaAndNothingPerMove(bool diagnostics)
+    public void ADragUnderAScaledAncestorAllocatesNothingPerFrame(bool diagnostics)
+    {
+        Presto.Engine.Diagnostics.Enabled = diagnostics;
+        var plainTarget = Box();
+        var plainWindow = Show(new Canvas { Children = { plainTarget } });
+        var target = Box();
+        var window = Show(new LayoutTransformControl
+        {
+            LayoutTransform = new ScaleTransform(2, 2),
+            Child = new Canvas { Width = 100, Height = 100, Children = { target } },
+        });
+
+        var plain = BytesPerDragFrame(plainWindow, plainTarget, new());
+        var scaled = BytesPerDragFrame(window, target, new());
+
+        // measured equal, as with the conversion to the parent's units skipped.
+        Assert.True(scaled - plain <= 0,$"{scaled:0.##} bytes per frame under a scaled ancestor, {plain:0.##} without one");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void APendingTouchOnADraggableAllocatesItsArenaAndNothingPerMove(bool diagnostics, bool locked)
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;
         var target = Box();
         var bystander = new Border();
         var window = Show(new ScrollViewer { Content = new Panel { Height = 1000, Children = { target, bystander } } });
-        PrestoAvalonia.CreateDraggable(target, new() { Y = new() { Enabled = false } });
+        PrestoAvalonia.CreateDraggable(target, locked ? new() { DirectionLock = true } : new() { Y = new() { Enabled = false } });
         var touch = new Touch(window);
         touch.Press(1, new Point(20, 20));
         PointerEventArgs[] moves = [touch.Move(1, new Point(22, 20)), touch.Move(1, new Point(20, 20))];

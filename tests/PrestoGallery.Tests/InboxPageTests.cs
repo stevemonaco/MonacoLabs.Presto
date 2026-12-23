@@ -299,6 +299,18 @@ public sealed class InboxPageTests
     }
 
     [AvaloniaFact]
+    public void TheReplyOpensWithItsTextBoxFocused()
+    {
+        var (window, page, inbox) = Show(Wide);
+        Reply(window, page, inbox);
+
+        window.KeyTextInput("On my way");
+
+        Assert.Equal("On my way", inbox.Draft);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
     public void EscapeClosesAnEmptyReplyAndTheNextOneStartsEmptyAndSendsWithAToast()
     {
         var (window, page, inbox) = Show(Wide);
@@ -374,6 +386,8 @@ public sealed class InboxPageTests
     {
         var (window, page, inbox) = Show(Compact);
         var count = inbox.Messages.Count;
+        // Avalonia fits the fling to wall-clock input timestamps, which can throw the list back up under load.
+        Assert.IsType<ScrollViewer>(Messages(page).Scroll).IsScrollInertiaEnabled = false;
 
         SceneHarness.Drag(window, SceneHarness.Center(Avatar(Row(page, inbox.Messages[5])), window), new Vector(0, -200), touch: true);
         TestFrames.Tick(60);

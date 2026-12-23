@@ -5,26 +5,36 @@ using Avalonia.Data;
 using Avalonia.Diagnostics;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Transforms;
 
 namespace MonacoLabs.Presto.Events;
 
 /// <summary>
 /// Writes an element's opacity, or the ends of a fading control's opacity mask, from how far a scroller's content goes past
-/// its edges.
+/// its edges, or a scroller's progress into a range's <see cref="RangeBase.Value"/> or any other element's followed <c>ScaleX</c>.
 /// </summary>
 internal sealed class ScrollCue
 {
     private readonly Visual _element;
     private readonly Control _target;
+    private readonly bool _progress;
     private readonly LinearGradientBrush? _mask;
+    private readonly StyledProperty<double>? _written;
     private ScrollContainer? _container;
-    private double? _localOpacity;
+    private double? _localValue;
 
-    public ScrollCue(Visual element, Control target, bool fade = false)
+    public ScrollCue(Visual element, Control target, CueKind kind = CueKind.Edge)
     {
         _element = element;
         _target = target;
-        if (fade)
+        _progress = kind == CueKind.Progress;
+        _written = kind switch
+        {
+            CueKind.Edge => Visual.OpacityProperty,
+            CueKind.Progress when element is RangeBase => RangeBase.ValueProperty,
+            _ => null,
+        };
+        if (kind == CueKind.Fade)
         {
             _mask = new LinearGradientBrush
             {
@@ -35,6 +45,8 @@ internal sealed class ScrollCue
         element.DetachedFromVisualTree += HandleDetached;
         if (element.IsAttachedToVisualTree()) HandleAttached(null, null);
     }
+
+    internal enum CueKind { Edge, Fade, Progress }
 
     /// <summary>The scroller <paramref name="control"/> is, or the one its own template holds; scrollers in its content never count.</summary>
     public static ScrollViewer? ScrollerOf(Control control)
@@ -56,7 +68,14 @@ internal sealed class ScrollCue
 
     public void Update()
     {
-        if (_container is not { Scroller: var scroller }) return;
+        if (_container is not { Scroller: var scroller } container) return;
+        if (_progress)
+        {
+            var progress = container.Read(ScrollGeometry.IsHorizontal(scroller), ScrollContainer.ScrollMeasure.Progress);
+            if (_element is RangeBase range) range.SetCurrentValue(RangeBase.ValueProperty, range.Minimum + (progress * (range.Maximum - range.Minimum)));
+            else RenderTransformComposer.Follow(_element, TransformShorthand.ScaleX, progress);
+            return;
+        }
         if (_mask == null)
         {
             _element.SetCurrentValue(Visual.OpacityProperty, Strength(scroller, Scroll.GetCueEdge(_element)));
@@ -119,10 +138,10 @@ internal sealed class ScrollCue
             _target.OpacityMask = _mask;
             _target.PropertyChanged += HandleTargetPropertyChanged;
         }
-        else
+        else if (_written != null)
         {
             // SetCurrentValue overwrites a local value in place, and ClearValue would drop it, so it is kept to restore.
-            _localOpacity = _element.GetDiagnostic(Visual.OpacityProperty).Priority == BindingPriority.LocalValue ? _element.Opacity : null;
+            _localValue = _element.GetDiagnostic(_written).Priority == BindingPriority.LocalValue ? _element.GetValue(_written) : null;
         }
         _container = ScrollContainer.Register(scroller, this);
         Update();
@@ -136,8 +155,9 @@ internal sealed class ScrollCue
             _target.PropertyChanged -= HandleTargetPropertyChanged;
             _target.ClearValue(Visual.OpacityMaskProperty);
         }
-        else if (_localOpacity is { } local) _element.SetValue(Visual.OpacityProperty, local);
-        else _element.ClearValue(Visual.OpacityProperty);
+        else if (_written == null) RenderTransformComposer.Unfollow(_element, TransformShorthand.ScaleX);
+        else if (_localValue is { } local) _element.SetValue(_written, local);
+        else _element.ClearValue(_written);
         _container.Remove(this);
         _container = null;
     }

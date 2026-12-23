@@ -750,6 +750,10 @@ public sealed class AnimatablesTests : EngineTestBase
     }
 
     [Fact]
+    public void AnOffsetPropertyThrows() =>
+        Assert.Throws<ArgumentException>(() => Presto.CreateAnimatable(new StyleTarget(), new() { ["X"] = new() { Composition = Composition.Offset } }));
+
+    [Fact]
     public void PlaybackRateAndFrameRateReachEveryPropertyAnimation()
     {
         var animatable = Presto.CreateAnimatable(new StyleTarget(), new() { ["X"] = 100, ["Y"] = 100, PlaybackRate = 2, FrameRate = 30 });

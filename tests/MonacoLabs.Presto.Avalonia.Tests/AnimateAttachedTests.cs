@@ -1,8 +1,10 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -338,6 +340,93 @@ public sealed class AnimateAttachedTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void WatchFromPlaysAnEnteringRowsFirstValueWhenItDiffers()
+    {
+        var rows = new Dictionary<CountModel, Border>();
+        var items = new ObservableCollection<CountModel> { new() { Count = 1 } };
+        Show(WatchedList(new ItemsControl(), items, rows));
+        var (differs, same) = (new CountModel { Count = 1 }, new CountModel { Count = 0 });
+
+        items.Add(differs);
+        items.Add(same);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Empty(Presto.GetAnimations(rows[items[0]]));
+        Assert.Single(Presto.GetAnimations(rows[differs]));
+        Assert.Empty(Presto.GetAnimations(rows[same]));
+        Frames.Advance(200, 16);
+        Assert.Empty(Presto.GetAnimations(rows[differs]));
+        Assert.Equal(0d, PrestoAvalonia.Get(rows[differs], "X"));
+
+        same.Count = 2;
+        Assert.Single(Presto.GetAnimations(rows[same]));
+
+        var panel = ShowPanel();
+        var late = new Border { [Animate.WatchFromProperty] = 0, [Animate.OnChangedProperty] = SlideX(100) };
+        var baselineNull = new Border { [Animate.WatchFromProperty] = null, [Animate.WatchProperty] = 1, [Animate.OnChangedProperty] = SlideX(100) };
+        var cleared = new Border { [Animate.WatchFromProperty] = 0, [Animate.WatchProperty] = 1, [Animate.OnChangedProperty] = SlideX(100) };
+        cleared.ClearValue(Animate.WatchFromProperty);
+        panel.Children.AddRange([late, baselineNull, cleared]);
+        Animate.SetWatch(late, 1);
+        Assert.Single(Presto.GetAnimations(late));
+        Assert.Single(Presto.GetAnimations(baselineNull));
+        Assert.Empty(Presto.GetAnimations(cleared));
+    }
+
+    [AvaloniaFact]
+    public void WatchFromLeavesTheFirstValueOfTheInitialLoadAndOfARealizedRowSeen()
+    {
+        var rows = new Dictionary<CountModel, Border>();
+        var items = new ObservableCollection<CountModel>(Enumerable.Range(1, 50).Select(i => new CountModel { Count = i }));
+        var list = WatchedList(new ListBox { Height = 100 }, items, rows);
+        Show(list);
+        var initial = rows.Values.ToList();
+        Assert.NotEmpty(initial);
+
+        list.Scroll!.Offset = new Vector(0, 300);
+        Dispatcher.UIThread.RunJobs();
+        var realized = rows.Values.Except(initial).ToList();
+        Assert.NotEmpty(realized);
+        Assert.All(rows.Values, row => Assert.Empty(Presto.GetAnimations(row)));
+
+        var again = new Border { [Animate.WatchFromProperty] = 0, [Animate.WatchProperty] = 1, [Animate.OnChangedProperty] = SlideX(100) };
+        var panel = new StackPanel { Children = { again } };
+        Show(panel);
+        Assert.Empty(Presto.GetAnimations(again));
+        panel.Children.Remove(again);
+        panel.Children.Add(again);
+        Assert.Empty(Presto.GetAnimations(again));
+    }
+
+    [AvaloniaFact]
+    public void AStringWatchFromMatchesABoolByItsText()
+    {
+        var panel = ShowPanel();
+        Border Entering(object? from, object watch) =>
+            new() { [Animate.WatchFromProperty] = from, [Animate.WatchProperty] = watch, [Animate.OnChangedProperty] = SlideX(100) };
+        var (unfilled, filled, alike, text) = (Entering("False", false), Entering("false", true), Entering(true, true), Entering("TRUE", "true"));
+
+        panel.Children.AddRange([unfilled, filled, alike, text]);
+
+        Assert.Empty(Presto.GetAnimations(unfilled));
+        Assert.Single(Presto.GetAnimations(filled));
+        Assert.Empty(Presto.GetAnimations(alike));
+        Assert.Single(Presto.GetAnimations(text));
+    }
+
+    private static T WatchedList<T>(T list, ObservableCollection<CountModel> items, Dictionary<CountModel, Border> rows) where T : ItemsControl
+    {
+        list.ItemsSource = items;
+        list.ItemTemplate = new FuncDataTemplate<CountModel>((model, _) =>
+        {
+            var row = new Border { Height = 20, [Animate.WatchFromProperty] = 0, [Animate.OnChangedProperty] = SlideX(100) };
+            row.Bind(Animate.WatchProperty, new Binding(nameof(CountModel.Count)));
+            if (model is not null) rows[model] = row;
+            return row;
+        });
+        return list;
+    }
+
+    [AvaloniaFact]
     public void OnChangedAndOnCueAnimateATextBlockItselfNotItsPieces()
     {
         var panel = ShowPanel();
@@ -422,6 +511,7 @@ public sealed class AnimateAttachedTests : BridgeTestBase
         Assert.Null(Animate.GetOnTapped(border));
         Assert.Null(Animate.GetOnChanged(border));
         Assert.Null(Animate.GetWatch(border));
+        Assert.False(border.IsSet(Animate.WatchFromProperty));
         Assert.Null(Animate.GetCue(border));
         Assert.Null(Animate.GetOnCue(border));
         Assert.Null(Animate.GetDoOnCue(border));

@@ -365,6 +365,21 @@ public sealed class ParticleFormationTests : CompositorTestBase
         RunUntil(() => block.Opacity == (disintegrate ? 0 : 1));
     }
 
+    [AvaloniaFact]
+    public async Task ASecondDisintegrateCancelsTheFirstsThenOrCancel()
+    {
+        var block = ShowText();
+        var first = Recipes.Disintegrate(block);
+        TickFor(Recipes.Tokens.Short);
+        var wait = first.ThenOrCancel();
+
+        var second = Recipes.Disintegrate(block);
+        Tick();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => wait);
+        Assert.False(second.ThenOrCancel().IsCompleted, "the second effect's wait ended with the first");
+    }
+
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]

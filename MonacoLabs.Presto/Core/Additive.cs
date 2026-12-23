@@ -31,7 +31,7 @@ internal sealed class Additive(Engine engine)
         for (var tween = root._headTween; tween != null; tween = tween._next)
         {
             var target = tween.Target;
-            if (tween._composition != Composition.Additive || !Lookups.TryGetValue(target, out var properties) || !AllPaused(properties)) continue;
+            if (tween._composition is not (Composition.Additive or Composition.Offset) || !Lookups.TryGetValue(target, out var properties) || !AllPaused(properties)) continue;
             Lookups.Remove(target);
             Parked.AddOrUpdate(target, properties);
             foreach (var siblings in properties.Values)
@@ -49,7 +49,7 @@ internal sealed class Additive(Engine engine)
         var unparked = false;
         for (var tween = root._headTween; tween != null; tween = tween._next)
         {
-            if (tween._composition == Composition.Additive) unparked |= UnparkTarget(tween.Target);
+            if (tween._composition is Composition.Additive or Composition.Offset) unparked |= UnparkTarget(tween.Target);
         }
         for (var child = root._head; child != null; child = child._next) unparked |= Unpark(child);
         return unparked;

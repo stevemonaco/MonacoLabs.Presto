@@ -1,1 +1,13 @@
 #nullable enable
+MonacoLabs.Presto.Composition.Offset = 3 -> MonacoLabs.Presto.Composition
+MonacoLabs.Presto.EmitterParams.SpinOverLife.get -> MonacoLabs.Presto.ParticleCurve?
+MonacoLabs.Presto.EmitterParams.SpinOverLife.init -> void
+MonacoLabs.Presto.EmitterPath.Loop.get -> MonacoLabs.Presto.LoopCount
+MonacoLabs.Presto.EmitterPath.Loop.init -> void
+MonacoLabs.Presto.EmitterPath.Offset.get -> double
+MonacoLabs.Presto.EmitterPath.Offset.init -> void
+MonacoLabs.Presto.ParticleSystem.PathTime.get -> double
+MonacoLabs.Presto.Timeline.AddPause(MonacoLabs.Presto.TimelinePosition position = default(MonacoLabs.Presto.TimelinePosition), System.Action<MonacoLabs.Presto.Timeline!>? onPause = null) -> MonacoLabs.Presto.Timeline!
+MonacoLabs.Presto.Timeline.Sync(MonacoLabs.Presto.Timer! synced, double from, double to, MonacoLabs.Presto.TimelinePosition position = default(MonacoLabs.Presto.TimelinePosition), double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Timeline!
+MonacoLabs.Presto.Timeline.TweenFromTo(MonacoLabs.Presto.TimelinePosition from, MonacoLabs.Presto.TimelinePosition to, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!
+MonacoLabs.Presto.Timeline.TweenTo(MonacoLabs.Presto.TimelinePosition time, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!

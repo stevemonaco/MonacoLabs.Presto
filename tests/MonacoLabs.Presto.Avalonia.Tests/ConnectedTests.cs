@@ -79,6 +79,25 @@ public sealed class ConnectedTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AKeyedElementFliesOnlyFromAnElementOrEntryOfItsOwnWindow()
+    {
+        const string key = nameof(AKeyedElementFliesOnlyFromAnElementOrEntryOfItsOwnWindow);
+        var host = ShowHost(View(Keyed(key, Brushes.Blue), 0, 50));
+        var drawn = Extent(host, Colors.Blue)!.Value;
+        var elsewhere = Keyed(key, Brushes.Red, ConnectedRecipes.Held);
+        Show(View(elsewhere, 80, 130));
+
+        host.Content = null;
+        Tick();
+        var arriving = Keyed(key, Brushes.Red, ConnectedRecipes.Held);
+        host.Content = View(arriving, 80, 130);
+        Tick();
+
+        Assert.Equal(SlotOf(elsewhere), Box(elsewhere));
+        Assert.Equal(drawn, Box(arriving));
+    }
+
+    [AvaloniaFact]
     public void APreparedRectIsTakenWithinThreeSecondsAndExpiresAfter()
     {
         const string key = nameof(APreparedRectIsTakenWithinThreeSecondsAndExpiresAfter);
@@ -185,6 +204,21 @@ public sealed class ConnectedTests : CompositorTestBase
         var box = Box(arriving);
         Assert.InRange(box.Left, 37, 43);
         Assert.InRange(box.Top, 87, 93);
+    }
+
+    /// <summary>A fifth of the way through an 80-each-way flight, X has eased out about halfway while Y has barely left.</summary>
+    [AvaloniaFact]
+    public void AnArcFlightLeadsWithXAndPassesTheSharedElementRules()
+    {
+        const string key = nameof(AnArcFlightLeadsWithXAndPassesTheSharedElementRules);
+        var host = ShowHost(View(Keyed(key, Brushes.Blue), 0, 50));
+        var arriving = Keyed(key, Brushes.Red, Recipes.ArcFlight(800));
+        host.Content = View(arriving, 80, 130);
+        Play(160);
+
+        var box = Box(arriving);
+        Assert.InRange(box.Left, 80 * Eases.OutCubic(.2) - 4, 80 * Eases.OutCubic(.2) + 4);
+        Assert.InRange(box.Top, 50, 50 + 80 * Eases.InOutCubic(.2) + 2);
     }
 
     [AvaloniaFact]

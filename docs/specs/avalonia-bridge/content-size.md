@@ -25,6 +25,7 @@ depends:
   - BRIDGE-PRESENCE
   - CORE-ANIMATION
   - CORE-BUILDER
+  - CORE-CALLBACKS
   - CORE-SCOPE
 ---
 
@@ -62,6 +63,8 @@ Eases a host's real layout size whenever its content changes size (Compose's `an
   - Tests: `ContentSizeTests.AReducedResizeIsInstant`
 - **BRIDGE-CONTENTSIZE-011** — `Then` shall resolve with the transition when the resize in flight lands, and at once when none has started.
   - Tests: `ContentSizeTests.ThenCompletesWhenTheResizeLands`
+- **BRIDGE-CONTENTSIZE-033** — `ThenOrCancel` shall complete with the transition when the resize in flight at the call lands, and be canceled when that resize is canceled, reverted, retargeted by a later size change, or the transition is replaced on its host. With no resize in flight, it shall return a completed task. The token shall cancel only the wait, as in BRIDGE-LAYOUT-076.
+  - Tests: `ContentSizeTests.ThenOrCancelCompletesWhenTheResizeLandsAndIsCanceledByCancel`
 
 ### Content swaps
 
@@ -163,6 +166,7 @@ Eases a host's real layout size whenever its content changes size (Compose's `an
 - **A content size host owns its size.** A layout transition on the host eases only position; while it resizes, layout moves anywhere else in its top level (outside it and not above it) land in one frame; a content swap resizes from the drawn size while `Presence` ghosts the old content clipped to the box at the swap. Reason: the resize already eases whatever it moves and a compositor flight would trail behind it; before this, `ItemLayout` neighbors of an expanding row lagged, and limiting it to the host's parent let a list nested under a sibling (the gallery nav's pages in a section below one that unfolds) fly after the move. Accepted: an unrelated layout move elsewhere in the window during a resize also lands in one frame.
 - **A flight from an on-screen source plays beside a resize.** A shared-element transition, `Connected` or an item transfer (BRIDGE-DECLLAYOUT) is not canceled by BRIDGE-CONTENTSIZE-016. Reason: the resize does not ease a move from somewhere else, so landing it skipped the flight entirely; in Tempo, unchecking a task shrinks the Done expander (an `Accordion` content size host) in the same pass, and the row snapped into the open list. Accepted: when the resize also moves the destination slot, the flying row rides that move on top of its flight.
 - **Duration overloads land at once under the flag.** See BRIDGE-LAYOUT.
+- **`ThenOrCancel` follows the move in flight at the call.** See BRIDGE-LAYOUT.
 - **The signal is an event on `Engine`, not on `PrestoDefaults`.** See CORE-REDUCED.
 
 ## Non-goals

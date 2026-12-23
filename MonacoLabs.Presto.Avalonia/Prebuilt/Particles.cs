@@ -19,7 +19,7 @@ namespace MonacoLabs.Presto.Prebuilt;
 /// by default <see cref="Recipes.Pulse"/>, which reduced motion turns into an opacity blink; the effect is then already
 /// complete, even for an anchor outside a window; the <see cref="Rect"/> overloads, with no anchor, play nothing. Otherwise an
 /// anchor outside a window, or in another one than <c>into</c>, emits and plays nothing. A canvas is used as
-/// <see cref="CompositorCanvasExtensions.Emit(CompositorCanvas, EmitterParams, Point)"/> uses it.
+/// <see cref="CompositorCanvasExtensions.Emit(CompositorCanvas, EmitterParams, Point, ParticleEffect?)"/> uses it.
 /// </para>
 /// </remarks>
 public static class Particles
@@ -78,12 +78,16 @@ public static class Particles
 
     /// <summary>
     /// Twinkles <paramref name="rate"/> small circles a second in <paramref name="color"/> (default gold) over
-    /// <paramref name="anchor"/>'s bounds until <see cref="ParticleEffect.Stop"/>, each drifting a little and fading quickly.
+    /// <paramref name="anchor"/>'s bounds until <see cref="ParticleEffect.Stop"/>, each drifting a little and fading quickly. They also
+    /// stop once <see cref="PrestoDefaults.ReducedMotion"/> is set, and do not start again when it clears.
     /// </summary>
     public static ParticleEffect Sparkles(Control anchor, double rate = 30, Color? color = null, AnimationBuilder? reduced = null, CompositorCanvas? into = null) =>
         At(anchor, reduced, into, out var none) is { } stage ? Sparkles(stage, rate, color) : none;
 
-    /// <summary>Twinkles as over an anchor, over <paramref name="area"/> of <paramref name="canvas"/>, until <see cref="ParticleEffect.Stop"/>.</summary>
+    /// <summary>
+    /// Twinkles as over an anchor, over <paramref name="area"/> of <paramref name="canvas"/>, until <see cref="ParticleEffect.Stop"/>
+    /// or until <see cref="PrestoDefaults.ReducedMotion"/> is set.
+    /// </summary>
     public static ParticleEffect Sparkles(CompositorCanvas canvas, Rect area, double rate = 30, Color? color = null) =>
         At(canvas, area) is { } stage ? Sparkles(stage, rate, color) : new ParticleEffect();
 
@@ -102,7 +106,7 @@ public static class Particles
             Colors = [(color ?? Colors.Gold).ToPresto()],
             Area = (area.Width, area.Height),
         };
-        return stage.Emit([(sparkles, area.Center)]);
+        return stage.Emit([(sparkles, area.Center)]).StopWhenReduced();
     }
 
     /// <summary>
@@ -179,7 +183,7 @@ public static class Particles
     }
 
     private static Stage? At(CompositorCanvas canvas, Rect area) =>
-        Engine.Current.Defaults.ReducedMotion ? null : new Stage(area, Matrix.Identity, canvas.Bounds.Size, canvas.Emit);
+        Engine.Current.Defaults.ReducedMotion ? null : new Stage(area, Matrix.Identity, canvas.Bounds.Size, emitters => canvas.Emit(emitters));
 
     private readonly record struct Stage(Rect Bounds, Matrix Transform, Size Size, Func<IReadOnlyList<(EmitterParams Params, Point Origin)>, ParticleEffect> Emit);
 }

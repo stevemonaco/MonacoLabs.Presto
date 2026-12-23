@@ -27,7 +27,7 @@ public partial class ChatLogPage : ShowcasePage
 
     protected override void OnAttached()
     {
-        AfterFirstArrange(Log, () => ((ScrollViewer)Log.Scroll!).ScrollToEnd());
+        PrestoAvalonia.AfterArrange(Log, () => ((ScrollViewer)Log.Scroll!).ScrollToEnd());
         Presto.CreateTimer(new TimerParams { Duration = MessageInterval, Loop = true, OnLoop = _ => ViewModel.Receive() });
     }
 

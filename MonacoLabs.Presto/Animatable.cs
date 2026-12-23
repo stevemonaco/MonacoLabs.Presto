@@ -30,6 +30,10 @@ public sealed class Animatable : IRevertible, IReleasable
 
     internal Animatable(object? targets, AnimatableParams parameters)
     {
+        foreach (var (property, settings) in parameters.Properties)
+        {
+            if (settings.Composition == Composition.Offset) throw new ArgumentException($"'{property}' cannot be an Offset: an animatable property is retargeted to where it should be.", nameof(parameters));
+        }
         var engine = Engine.Current;
         _defaults = engine.Defaults;
         engine.CurrentScope?.Register(this);

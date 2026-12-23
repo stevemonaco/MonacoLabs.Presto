@@ -437,10 +437,11 @@ public class Sheet : Control, IGestureMember, IHideExit
         _pressedAt = e.GetPosition(null);
         _scroller = (e.Source as Visual)?.GetSelfAndVisualAncestors().TakeWhile(visual => visual != _panel).OfType<ScrollViewer>().FirstOrDefault();
         var horizontal = Horizontal;
-        GestureArena.Join(e, this, GestureGate.SameAxis(horizontal ? Orientation.Horizontal : Orientation.Vertical) with
+        var joined = GestureArena.Join(e, this, GestureGate.SameAxis(horizontal ? Orientation.Horizontal : Orientation.Vertical) with
         {
             Accepts = travel => TakesFromScroller(horizontal ? travel.X : travel.Y),
         });
+        if (!joined) _pointer = null;
     }
 
     private void HandleMoved(object? sender, PointerEventArgs e)

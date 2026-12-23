@@ -199,6 +199,7 @@ internal static class CompositorCompiler
             Autoplay = false,
             // Without a delay there is nothing to hold back, and a brush could not be.
             ImmediateRender = !IsDelayed(parameters.Delay) || (parameters.ImmediateRender ?? defaults.ImmediateRender),
+            ResolvesAtCreation = true,
             IsReducedMotion = parameters.IsReducedMotion,
         };
     }

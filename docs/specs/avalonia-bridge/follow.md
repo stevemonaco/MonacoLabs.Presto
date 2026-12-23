@@ -30,6 +30,7 @@ tests:
   - MotionValueCodecTests
   - BridgeAllocationTests
   - ScopePruningTests
+  - ScrollProgressTests
 upstream: []
 depends:
   - CORE-MOTIONVALUE
@@ -173,6 +174,8 @@ Makes a bound property ease to each new value instead of jumping to it (≈ Comp
   - Tests: `FollowTests.DrawEasesToANumber`, `FollowTests.DrawTracksAMotionValueAndReleasingRestoresTheDashes`
 - **BRIDGE-FOLLOW-046** — `Follow.Draw` shall have no base layer: it writes the dashes as a `"Draw"` tween does, so the later write wins, and releasing it shall restore the dashes the shape had.
   - Tests: `FollowTests.DrawTracksAMotionValueAndReleasingRestoresTheDashes`
+- **BRIDGE-FOLLOW-081** — Setting `Follow.ScaleX` on an element with `Scroll.ProgressFor` set shall throw `InvalidOperationException` naming both, the reverse of BRIDGE-SCROLL-095; `Follow.ScaleX` shall hold the value that was set and have no effect.
+  - Tests: `ScrollProgressTests.ProgressForAndFollowScaleXOnOneElementThrowWhicheverComesSecond`
 
 ### Motion value sources
 
@@ -246,7 +249,7 @@ Makes a bound property ease to each new value instead of jumping to it (≈ Comp
 - A `Follow.Timing` change rebuilds the animation on the next value from the displayed value, so velocity across a retime is not kept.
 - A `Follow.Timing` builder with a non-numeric duration throws from the next shorthand value or from the `Timing` change itself.
 - A `Spring` bounce outside -1..1 or duration outside the spring's range is clamped by `Spring` itself (CORE-SPRING), not rejected.
-- `Follow.X` or `Follow.Y` on an element that a `Parallax.Depth` moves throws (BRIDGE-PARALLAX-022).
+- `Follow.X` or `Follow.Y` on an element that a `Parallax.Depth` moves throws (BRIDGE-PARALLAX-022), and `Follow.ScaleX` on a `Scroll.ProgressFor` element (BRIDGE-FOLLOW-081).
 - A gradient-to-solid or stop-count-changing brush change passes through; same-shape gradients ease per stop (MotionObjectValue maps: `MotionValueCodecTests`).
 
 ## Threading and lifetime

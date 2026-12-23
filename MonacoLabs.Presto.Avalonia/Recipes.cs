@@ -246,6 +246,10 @@ public static partial class Recipes
     public static AnimationBuilder Reflow(double? duration = null, double? delay = null, EaseValue? ease = null) =>
         Layouts.Reflow(duration, delay, ease);
 
+    /// <inheritdoc cref="Layouts.ArcFlight"/>
+    public static AnimationBuilder ArcFlight(double? duration = null, double? delay = null, EaseValue? ease = null, EaseValue? arc = null) =>
+        Layouts.ArcFlight(duration, delay, ease, arc);
+
     /// <inheritdoc cref="Loading.Shimmer"/>
     public static AnimationBuilder Shimmer(double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Loading.Shimmer(duration, delay, ease, stagger);

@@ -475,7 +475,7 @@ public static class PrestoAvalonia
     /// the slot layout gives it next, taking the entry: the Toolkit's <c>GetAnimation(key)?.TryStart(target)</c>.
     /// A move that starts while <see cref="PrestoDefaults.ReducedMotion"/> is set lands in one frame.
     /// </summary>
-    /// <returns>The transition, or <c>null</c> when nothing live is prepared under the key.</returns>
+    /// <returns>The transition, or <c>null</c> when nothing live is prepared under the key, or it was prepared in a window other than <paramref name="target"/>'s.</returns>
     public static LayoutTransition? AnimateSharedElement(
         string key,
         Control target,
@@ -508,7 +508,7 @@ public static class PrestoAvalonia
     private static LayoutTransition? AnimateSharedElement(string key, Control target, LayoutMotion motion, LayoutAnimateMode mode, bool once)
     {
         EnsureInitialized();
-        return LayoutTransition.TakePrepared(key) is { } from
+        return LayoutTransition.TakePrepared(key, TopLevel.GetTopLevel(target)) is { } from
             ? new LayoutTransition(target, from, firstOnScreen: true, motion, mode, once)
             : null;
     }
@@ -996,6 +996,17 @@ public static class PrestoAvalonia
     {
         EnsureInitialized();
         return new ControlScope(root, parameters);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> once, after the first layout pass following the call that leaves <paramref name="control"/> with a
+    /// nonzero size, inside the scope current at the call. The wait ends unrun when the control leaves the visual tree first or the
+    /// returned handle, or that scope, is reverted.
+    /// </summary>
+    public static IRevertible AfterArrange(Control control, Action action)
+    {
+        EnsureInitialized();
+        return new ArrangeWait(control, action);
     }
 
     /// <summary>

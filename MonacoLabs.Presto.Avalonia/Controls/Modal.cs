@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Metadata;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto.Effects;
 
 namespace MonacoLabs.Presto.Controls;
@@ -81,6 +82,13 @@ public sealed class Modal : Control
     /// </summary>
     public static readonly AttachedProperty<bool> IsOriginProperty =
         AvaloniaProperty.RegisterAttached<Modal, InputElement, bool>("IsOrigin");
+
+    /// <summary>
+    /// Makes the element, inside the content, take focus as the modal opens: the first such element in tree order that is
+    /// focusable, enabled and effectively visible, or else the content's panel.
+    /// </summary>
+    public static readonly AttachedProperty<bool> IsInitialFocusProperty =
+        AvaloniaProperty.RegisterAttached<Modal, InputElement, bool>("IsInitialFocus");
 
     private const double BackdropRadius = 6;
 
@@ -200,6 +208,12 @@ public sealed class Modal : Control
     /// <summary>Sets whether <paramref name="element"/>'s activation is the origin of a modal opening without one.</summary>
     public static void SetIsOrigin(InputElement element, bool value) => element.SetValue(IsOriginProperty, value);
 
+    /// <summary>Gets whether <paramref name="element"/> takes focus as the modal it is in opens.</summary>
+    public static bool GetIsInitialFocus(InputElement element) => element.GetValue(IsInitialFocusProperty);
+
+    /// <summary>Sets whether <paramref name="element"/> takes focus as the modal it is in opens.</summary>
+    public static void SetIsInitialFocus(InputElement element, bool value) => element.SetValue(IsInitialFocusProperty, value);
+
     /// <inheritdoc/>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -291,7 +305,7 @@ public sealed class Modal : Control
         BlurBehind(open ? BackdropBlur : 0);
         if (open)
         {
-            _panel.Focus();
+            FocusInitial();
             // Last, since a closing popup can move focus or run code that closes the modal again.
             OpenPopups.CloseFor(this, KeepFocus);
             KeepFocus();
@@ -305,7 +319,15 @@ public sealed class Modal : Control
     // A popup can hand focus to its target as it closes.
     private void KeepFocus()
     {
-        if (IsOpen && !_panel.IsKeyboardFocusWithin && _lastFocused?.Focus() != true) _panel.Focus();
+        if (IsOpen && !_panel.IsKeyboardFocusWithin && _lastFocused?.Focus() != true) FocusInitial();
+    }
+
+    private void FocusInitial()
+    {
+        if (Content is { } content)
+            foreach (var visual in content.GetSelfAndVisualDescendants())
+                if (visual is InputElement element && GetIsInitialFocus(element) && element.Focus()) return;
+        _panel.Focus();
     }
 
     private static void BlurBackdrop(Control? backdrop, double radius) =>

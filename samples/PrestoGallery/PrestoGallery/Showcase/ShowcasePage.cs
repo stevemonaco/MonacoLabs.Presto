@@ -21,41 +21,37 @@ public abstract class ShowcasePage : UserControl
     /// </summary>
     public bool FillsViewport { get; set; }
 
+    /// <summary>
+    /// Whether a flip of reduced motion while the page is attached reverts and rebuilds it, as a detach and an attach
+    /// would, for a page whose reduced form is a different picture. Set it before the page is attached.
+    /// </summary>
+    public bool FollowsReducedMotion { get; set; }
+
     /// <summary>Builds the page's animations, with <see cref="Scope"/> current so they register with it.</summary>
     protected virtual void OnAttached()
     {
     }
 
-    /// <summary>
-    /// Runs <paramref name="place"/> inside <see cref="Scope"/> after the first layout pass that gives
-    /// <paramref name="control"/> a size, and never once the page has detached.
-    /// </summary>
-    protected void AfterFirstArrange(Control control, Action place)
-    {
-        void Arranged(object? sender, EventArgs e)
-        {
-            if (control.Bounds is { Width: 0 } or { Height: 0 }) return;
-            control.LayoutUpdated -= Arranged;
-            Scope.Execute(_ => place());
-        }
-
-        Scope.Add(_ =>
-        {
-            control.LayoutUpdated += Arranged;
-            return () => control.LayoutUpdated -= Arranged;
-        });
-    }
-
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        if (FollowsReducedMotion) Presto.Engine.ReducedMotionChanged += HandleReducedMotionChanged;
         Scope.Execute(_ => OnAttached());
     }
 
-    // ControlScope stops listening for detach after its first revert, and a page can be attached again.
+    // ControlScope stops listening for detach after its first revert, and a page can be attached again or replayed.
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        Presto.Engine.ReducedMotionChanged -= HandleReducedMotionChanged;
         Scope.Revert();
+    }
+
+    // The measure pass reruns the placements OnAttached waits on through PrestoAvalonia.AfterArrange.
+    private void HandleReducedMotionChanged(Engine engine)
+    {
+        Scope.Revert();
+        Scope.Execute(_ => OnAttached());
+        InvalidateMeasure();
     }
 }

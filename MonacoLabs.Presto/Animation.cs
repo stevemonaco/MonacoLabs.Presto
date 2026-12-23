@@ -40,6 +40,7 @@ public sealed class Animation : Timer
         var reduceAll = !fastSet && !parameters.IsReducedMotion && OwnerEngine.Defaults.ReduceAll;
         if (reduceAll) IterationCount = 1;
         _deferred = !fastSet && !(parameters.ImmediateRender ?? (parent as Timeline)?.ImmediateRender ?? animDefaults.ImmediateRender);
+        var resolvesLater = _deferred && parent == null && !parameters.ResolvesAtCreation;
 
         var properties = parameters.Keyframes is { } keyframes
             // Keyframes fall back to the engine's default duration, not the parent timeline's.
@@ -104,13 +105,7 @@ public sealed class Animation : Timer
                 Tween? prevTween = null;
                 var firstTweenChangeStartTime = double.NaN;
                 var lastTweenChangeEndTime = 0d;
-
-                object? ReadOriginalValue()
-                {
-                    // Deviation from upstream, which skips nil and empty originals: any read original, null included, is restored by Revert.
-                    hasInlineValue = true;
-                    return inlineValue = accessor.GetValue(target);
-                }
+                var propertyResolvesLater = resolvesLater;
 
                 for (var tweenIndex = 0; tweenIndex < frames.Length; tweenIndex++)
                 {
@@ -121,7 +116,7 @@ public sealed class Animation : Timer
                     Func<TweenValue>? fromFunc = null;
 
                     var tweenComposition = key?.Composition ?? tComposition;
-                    if (codec is DiscreteCodec && tweenComposition == Composition.Additive) throw new ArgumentException($"'{declaredName}' is discrete, so it cannot be additive.", nameof(parameters));
+                    if (codec is DiscreteCodec && tweenComposition is Composition.Additive or Composition.Offset) throw new ArgumentException($"'{declaredName}' is discrete, so it cannot be {tweenComposition}.", nameof(parameters));
                     if (siblings == null && tweenComposition != Composition.Overlap) siblings = Composer.GetTweenSiblings(target, propertyName, OwnerEngine);
                     // A timeline child chains off the tail sibling of the same timeline; anything else off its own previous keyframe.
                     var tailTween = siblings?._tail;
@@ -147,6 +142,7 @@ public sealed class Animation : Timer
                         if (propertyValue.IsArray) throw new ArgumentException($"An {physics.GetType().Name} cannot be a keyframe or part of a from/to pair ('{declaredName}').", nameof(parameters));
                         tweenToValue = null;
                         toFunc = null;
+                        propertyResolvesLater = false;
                     }
 
                     var tweenFromValue = GetFunctionValue(key?.From, target, ti, groupTargets, chainedTween, ref fromFunc);
@@ -168,7 +164,6 @@ public sealed class Animation : Timer
 
                     var hasFromValue = tweenFromValue != null;
                     var isFromToArray = tweenToValue?.IsArray == true;
-                    var isFromToValue = isFromToArray || (hasFromValue && tweenToValue != null);
                     // The update start in local time: the previous keyframe's end, or zero for the first one.
                     var tweenUpdateStartLocal = prevTween != null ? lastTweenChangeEndTime : 0;
                     var tweenStartTime = prevTween != null ? lastTweenChangeEndTime + tweenDelay : tweenDelay;
@@ -188,67 +183,11 @@ public sealed class Animation : Timer
                         prevSibling = Composer.PreviousSibling(siblings!, absoluteStartTime, overrideLater: !joinsLater) ?? prevTween;
                     }
 
-                    if (isFromToValue)
-                    {
-                        ValueParser.Decompose(
-                            isFromToArray ? GetFunctionValue(ArrayItem(tweenToValue!.Value, 0), target, ti, groupTargets, chainedTween, ref fromFunc)?.Raw : tweenFromValue?.Raw,
-                            ScratchFrom,
-                            codec);
-                        ValueParser.Decompose(
-                            isFromToArray ? GetFunctionValue(ArrayItem(tweenToValue!.Value, 1), target, ti, groupTargets, chainedTween, ref toFunc)?.Raw : tweenToValue?.Raw,
-                            ScratchTo,
-                            codec);
-                        var originalValue = ReadOriginalValue();
-                        if (ScratchFrom.Kind == ValueKind.Number)
-                        {
-                            if (prevSibling != null)
-                            {
-                                if (prevSibling._valueType == ValueKind.Unit)
-                                {
-                                    ScratchFrom.Kind = ValueKind.Unit;
-                                    ScratchFrom.Unit = prevSibling._unit;
-                                }
-                            }
-                            else
-                            {
-                                ValueParser.Decompose(originalValue, ScratchOriginal, codec);
-                                if (ScratchOriginal.Kind == ValueKind.Unit)
-                                {
-                                    ScratchFrom.Kind = ValueKind.Unit;
-                                    ScratchFrom.Unit = ScratchOriginal.Unit;
-                                }
-                            }
-                        }
-                    }
-                    else
-                    {
-                        // A tween whose previous sibling belongs to the same timeline continues from that sibling's end value.
-                        var inheritsFromSibling = parent != null && prevSibling != null && prevSibling.Parent.Parent == parent;
-                        if (tweenToValue != null) ValueParser.Decompose(tweenToValue.Value.Raw, ScratchTo, codec);
-                        else if (prevTween != null) ValueParser.DecomposeTween(prevTween, ScratchTo);
-                        else ValueParser.Decompose(inheritsFromSibling ? prevSibling!._value : ReadOriginalValue(), ScratchTo, codec);
-
-                        if (hasFromValue) ValueParser.Decompose(tweenFromValue!.Value.Raw, ScratchFrom, codec);
-                        else if (prevTween != null) ValueParser.DecomposeTween(prevTween, ScratchFrom);
-                        else ValueParser.Decompose(inheritsFromSibling ? prevSibling!._value : ReadOriginalValue(), ScratchFrom, codec);
-                    }
-
-                    if (ScratchFrom.Operator != '\0')
-                    {
-                        double relativeTo;
-                        if (prevSibling != null)
-                        {
-                            relativeTo = prevSibling._toNumber;
-                        }
-                        else
-                        {
-                            ValueParser.Decompose(ReadOriginalValue(), ScratchOriginal, codec);
-                            relativeTo = ScratchOriginal.Number;
-                        }
-                        ScratchFrom.Number = ValueParser.GetRelativeValue(relativeTo, ScratchFrom.Number, ScratchFrom.Operator);
-                    }
-
-                    Reconcile(ScratchFrom, ScratchTo, codec);
+                    var fromEnd = isFromToArray ? GetFunctionValue(ArrayItem(tweenToValue!.Value, 0), target, ti, groupTargets, chainedTween, ref fromFunc) : tweenFromValue;
+                    var toEnd = isFromToArray ? GetFunctionValue(ArrayItem(tweenToValue!.Value, 1), target, ti, groupTargets, chainedTween, ref toFunc) : tweenToValue;
+                    // A tween whose previous sibling belongs to the same timeline continues from that sibling's end value.
+                    var inheritsFromSibling = parent != null && prevSibling != null && prevSibling.Parent.Parent == parent;
+                    ResolveEnds(fromEnd, toEnd, prevTween, prevSibling, inheritsFromSibling, tweenComposition == Composition.Offset, target, accessor, ref inlineValue, ref hasInlineValue);
 
                     if (physics != null)
                     {
@@ -295,6 +234,9 @@ public sealed class Animation : Timer
                         _hasInlineValue = hasInlineValue,
                         _awaitsStart = _deferred,
                         _untouched = _deferred,
+                        _resolvesAtStart = propertyResolvesLater,
+                        _rawFrom = propertyResolvesLater ? fromEnd : null,
+                        _rawTo = propertyResolvesLater ? toEnd : null,
                         _discrete = codec is DiscreteCodec discrete ? key?.Discrete ?? discrete.Rule : null,
                         _fromObject = ScratchFrom.Discrete,
                         _toObject = ScratchTo.Discrete,
@@ -310,34 +252,7 @@ public sealed class Animation : Timer
                         prevTween._nextRep = tween;
                     }
 
-                    // Pre-computed so a later function based value can chain off this tween's end value.
-                    if (tween._discrete != null)
-                    {
-                        tween._value = tween._toObject;
-                    }
-                    else if (tweenTextModifier != null)
-                    {
-                        tween._value = tweenTextModifier(tween._toNumber);
-                    }
-                    else
-                    {
-                        switch (tween._valueType)
-                        {
-                            case ValueKind.Complex:
-                                for (var i = 0; i < tween._numbers.Length; i++) tween._numbers[i] = tweenModifier(tween._toNumbers[i]);
-                                tween._value = tween.ComposeComplexString();
-                                break;
-                            case ValueKind.Unit:
-                                tween._value = JsNumber.Format(tweenModifier(tween._toNumber)) + tween._unit;
-                                break;
-                            case ValueKind.Color:
-                                tween._value = PrestoColor.FormatRgba(ScratchTo.Numbers!);
-                                break;
-                            default:
-                                tween._value = tweenModifier(tween._toNumber);
-                                break;
-                        }
-                    }
+                    tween._value = ChainValue(tween);
 
                     if (double.IsNaN(firstTweenChangeStartTime)) firstTweenChangeStartTime = tween._startTime;
 
@@ -392,9 +307,15 @@ public sealed class Animation : Timer
     /// <inheritdoc cref="Timer.Stretch"/>
     public override Animation Stretch(double newDuration)
     {
-        var currentDuration = Duration;
-        if (currentDuration == Helpers.NormalizeTime(newDuration)) return this;
-        var timeScale = newDuration / currentDuration;
+        base.Stretch(newDuration);
+        return this;
+    }
+
+    internal override void StretchBy(double timeScale, double newDuration)
+    {
+        // A top level offset, a timeline's included, stays put (Timer.Stretch), so the absolute times are rebuilt from the
+        // scaled local ones as the constructor builds them; scaling them would scale that offset and its rounding noise too.
+        var absoluteOffset = Parent == null ? _offset : (_offset * timeScale) + Parent._offset;
         for (var tween = _headTween; tween != null; tween = tween._next)
         {
             tween._updateDuration = Helpers.NormalizeTime(tween._updateDuration * timeScale);
@@ -402,23 +323,11 @@ public sealed class Animation : Timer
             tween._currentTime *= timeScale;
             tween._delay *= timeScale;
             tween._startTime *= timeScale;
-            if (Parent == null)
-            {
-                // A top level animation keeps its offset (Timer.Stretch), so the absolute times are rebuilt from the scaled local
-                // ones as the constructor builds them; scaling them instead would multiply their rounding noise as well.
-                tween._absoluteStartTime = Helpers.Round(_offset + tween._startTime, 12);
-                tween._absoluteUpdateStartTime = Helpers.Round(_offset + tween._startTime - tween._delay, 12);
-                tween._absoluteEndTime = Helpers.Round(_offset + Helpers.Round(tween._startTime + tween._updateDuration, 12), 12);
-            }
-            else
-            {
-                tween._absoluteStartTime *= timeScale;
-                tween._absoluteUpdateStartTime *= timeScale;
-                tween._absoluteEndTime *= timeScale;
-            }
+            tween._absoluteStartTime = Helpers.Round(absoluteOffset + tween._startTime, 12);
+            tween._absoluteUpdateStartTime = Helpers.Round(absoluteOffset + tween._startTime - tween._delay, 12);
+            tween._absoluteEndTime = Helpers.Round(absoluteOffset + Helpers.Round(tween._startTime + tween._updateDuration, 12), 12);
         }
-        base.Stretch(newDuration);
-        return this;
+        base.StretchBy(timeScale, newDuration);
     }
 
     internal void ShiftOffset(double delta)
@@ -446,6 +355,7 @@ public sealed class Animation : Timer
         {
             tween.Target = target;
             tween.Accessor = Presto.ResolveAccessor(target, tween.Property);
+            tween._resolvesAtStart = false;
             if (tween.IsComposed) Composer.ComposeTween(tween, Composer.GetTweenSiblings(target, tween.Property, OwnerEngine));
         }
         Renderer.Tick(this, _currentTime + _delay, true, false, TickMode.Force);
@@ -575,6 +485,160 @@ public sealed class Animation : Timer
         Stagger stagger => () => stagger.Invoke(target, index, targets, stagger.StartOffset(null)).Coerce(),
         _ => null,
     };
+
+    /// <summary>
+    /// Resolves <paramref name="tween"/>'s ends again from its raw ones, against its target and the replace siblings as they stand, once
+    /// its property is first reached; <paramref name="prevTween"/> is its previous keyframe, already resolved.
+    /// </summary>
+    internal static void ResolveAtStart(Tween tween, Tween? prevTween)
+    {
+        var prevSibling = prevTween ?? (tween._composition == Composition.Overlap ? null
+            : Composer.PreviousSibling(Composer.GetTweenSiblings(tween.Target, tween.Property, tween.Parent.OwnerEngine), tween._absoluteStartTime, overrideLater: false));
+        object? inlineValue = null;
+        var hasInlineValue = false;
+        ResolveEnds(tween._rawFrom, tween._rawTo, prevTween, prevSibling, false, tween._composition == Composition.Offset, tween.Target, tween.Accessor, ref inlineValue, ref hasInlineValue);
+
+        tween._fromNumbers = Refill(tween._fromNumbers, ScratchFrom.Numbers);
+        tween._toNumbers = Refill(tween._toNumbers, ScratchTo.Numbers);
+        tween._numbers = Refill(tween._numbers, ScratchFrom.Numbers);
+        tween._strings = Refill(tween._strings, ScratchTo.Strings);
+        tween._fromNumber = ScratchFrom.Number;
+        tween._toNumber = ScratchTo.Number;
+        tween._number = ScratchFrom.Number;
+        tween._unit = ScratchTo.Unit;
+        tween._valueType = ScratchTo.Kind;
+        tween._fromObject = ScratchFrom.Discrete;
+        tween._toObject = ScratchTo.Discrete;
+        // A tween still untouched has no original handed over from an earlier animation (Scope) to keep.
+        if (tween._untouched)
+        {
+            tween._inlineValue = inlineValue;
+            tween._hasInlineValue = hasInlineValue;
+        }
+        tween._value = ChainValue(tween);
+        tween._resolvesAtStart = false;
+    }
+
+    private static void ResolveEnds(
+        TweenValue? from,
+        TweenValue? to,
+        Tween? prevTween,
+        Tween? prevSibling,
+        bool inheritsFromSibling,
+        bool offset,
+        object target,
+        IPropertyAccessor accessor,
+        ref object? inlineValue,
+        ref bool hasInlineValue)
+    {
+        var codec = accessor.Codec;
+        // An offset's ends are amounts, chained off its own keyframes alone; the original is still read for Revert.
+        if (offset)
+        {
+            prevSibling = prevTween;
+            inheritsFromSibling = false;
+            if (prevTween == null) ReadOriginalValue(target, accessor, ref inlineValue, ref hasInlineValue);
+        }
+        if (from != null && to != null)
+        {
+            ValueParser.Decompose(from.Value.Raw, ScratchFrom, codec);
+            ValueParser.Decompose(to.Value.Raw, ScratchTo, codec);
+            var originalValue = ReadOriginalValue(target, accessor, ref inlineValue, ref hasInlineValue);
+            if (ScratchFrom.Kind == ValueKind.Number)
+            {
+                if (prevSibling != null)
+                {
+                    if (prevSibling._valueType == ValueKind.Unit)
+                    {
+                        ScratchFrom.Kind = ValueKind.Unit;
+                        ScratchFrom.Unit = prevSibling._unit;
+                    }
+                }
+                else
+                {
+                    ValueParser.Decompose(originalValue, ScratchOriginal, codec);
+                    if (ScratchOriginal.Kind == ValueKind.Unit)
+                    {
+                        ScratchFrom.Kind = ValueKind.Unit;
+                        ScratchFrom.Unit = ScratchOriginal.Unit;
+                    }
+                }
+            }
+        }
+        else
+        {
+            if (to != null) ValueParser.Decompose(to.Value.Raw, ScratchTo, codec);
+            else if (prevTween != null) DecomposeChained(prevTween, ScratchTo);
+            else ValueParser.Decompose(offset ? null : inheritsFromSibling ? prevSibling!._value : ReadOriginalValue(target, accessor, ref inlineValue, ref hasInlineValue), ScratchTo, codec);
+
+            if (from != null) ValueParser.Decompose(from.Value.Raw, ScratchFrom, codec);
+            else if (prevTween != null) DecomposeChained(prevTween, ScratchFrom);
+            else ValueParser.Decompose(offset ? null : inheritsFromSibling ? prevSibling!._value : ReadOriginalValue(target, accessor, ref inlineValue, ref hasInlineValue), ScratchFrom, codec);
+        }
+
+        if (ScratchFrom.Operator != '\0')
+        {
+            double relativeTo;
+            if (prevSibling != null)
+            {
+                relativeTo = offset && prevSibling._ownToNumbers != null ? prevSibling._ownToNumber : prevSibling._toNumber;
+            }
+            else if (offset)
+            {
+                relativeTo = 0;
+            }
+            else
+            {
+                ValueParser.Decompose(ReadOriginalValue(target, accessor, ref inlineValue, ref hasInlineValue), ScratchOriginal, codec);
+                relativeTo = ScratchOriginal.Number;
+            }
+            ScratchFrom.Number = ValueParser.GetRelativeValue(relativeTo, ScratchFrom.Number, ScratchFrom.Operator);
+        }
+
+        Reconcile(ScratchFrom, ScratchTo, codec);
+    }
+
+    private static void DecomposeChained(Tween prevTween, DecomposedValue into)
+    {
+        ValueParser.DecomposeTween(prevTween, into);
+        // A composed offset keyframe holds only its change over the one before, so chain its own amount.
+        if (prevTween is not { _composition: Composition.Offset, _ownToNumbers: { } ownToNumbers }) return;
+        into.Number = prevTween._ownToNumber;
+        into.Numbers = Helpers.CloneNumbers(ownToNumbers);
+    }
+
+    private static object? ReadOriginalValue(object target, IPropertyAccessor accessor, ref object? inlineValue, ref bool hasInlineValue)
+    {
+        // Deviation from upstream, which skips nil and empty originals: any read original, null included, is restored by Revert.
+        hasInlineValue = true;
+        return inlineValue = accessor.GetValue(target);
+    }
+
+    private static object? ChainValue(Tween tween)
+    {
+        if (tween._discrete != null) return tween._toObject;
+        if (tween._textModifier != null) return tween._textModifier(tween._toNumber);
+        switch (tween._valueType)
+        {
+            case ValueKind.Complex:
+                for (var i = 0; i < tween._numbers.Length; i++) tween._numbers[i] = tween._modifier(tween._toNumbers[i]);
+                return tween.ComposeComplexString();
+            case ValueKind.Unit:
+                return JsNumber.Format(tween._modifier(tween._toNumber)) + tween._unit;
+            case ValueKind.Color:
+                return PrestoColor.FormatRgba(ScratchTo.Numbers!);
+            default:
+                return tween._modifier(tween._toNumber);
+        }
+    }
+
+    private static T[] Refill<T>(T[] into, T[]? from)
+    {
+        if (from is null or { Length: 0 }) return [];
+        if (into.Length != from.Length) return (T[])from.Clone();
+        Array.Copy(from, into, from.Length);
+        return into;
+    }
 
     private static void Reconcile(DecomposedValue from, DecomposedValue to, IValueCodec? codec)
     {

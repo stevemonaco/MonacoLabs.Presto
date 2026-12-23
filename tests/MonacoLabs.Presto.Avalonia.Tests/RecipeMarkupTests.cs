@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -155,6 +156,16 @@ public sealed class RecipeMarkupTests : BridgeTestBase
 
         Assert.Equal((TweenValue)320, reflow.Duration);
         Assert.Same(EaseParser.Parse("outQuint"), reflow.Ease?.Raw);
+    }
+
+    [AvaloniaFact]
+    public void ArcFlightTakesItsDurationPositionallyAndParsesItsArc()
+    {
+        var flight = LayoutMotion.From(Connected.GetMotion(new RecipeXamlView().Arced)!);
+
+        Assert.Equal(620, flight.Duration);
+        Assert.Same(EaseParser.Parse("inOutQuad"), flight.EaseY?.Raw);
+        Assert.Same(Recipes.Tokens.Ease.Raw, flight.Ease?.Raw);
     }
 
     [AvaloniaFact]
@@ -346,7 +357,7 @@ public sealed class RecipeMarkupTests : BridgeTestBase
     {
         var card = new Avalonia.Controls.Border();
         RecipeExtension[] exitless = [new ShakeExtension(), new LiftExtension(), new PressInExtension(), new GlowExtension(), new ShimmerExtension(), new SheenExtension(),
-            new RecolorExtension(), new ReflowExtension(), new PlayFramesExtension(), new ReorderExtension()];
+            new RecolorExtension(), new ReflowExtension(), new ArcFlightExtension(), new PlayFramesExtension(), new ReorderExtension()];
 
         Assert.Throws<NotSupportedException>(() => new ShakeExtension().ProvideValue(new ProvidedTarget(card, Presence.ExitProperty)));
         Assert.Throws<NotSupportedException>(() => new ShakeExtension().ProvideValue(new ProvidedTarget(new Avalonia.Controls.Flyout(), Popover.CloseProperty)));

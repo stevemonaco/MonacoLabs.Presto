@@ -156,6 +156,22 @@ public sealed class ScopePruningTests : BridgeTestBase
         });
     }
 
+    [AvaloniaFact]
+    public void AnAfterArrangeThatRanIsDroppedFromItsScope()
+    {
+        var box = Box();
+        var window = Show(new StackPanel { Children = { box } });
+        var scope = new Scope();
+        var runs = 0;
+
+        scope.Execute(_ => PrestoAvalonia.AfterArrange(box, () => runs++));
+        Assert.Equal(1, scope.RevertibleCount);
+        window.UpdateLayout();
+
+        Assert.Equal(1, runs);
+        Prune(scope);
+    }
+
     private static void Prune(Scope scope)
     {
         for (var count = scope.RevertibleCount; count < 32; count++) scope.Register(new Scope().Revert());

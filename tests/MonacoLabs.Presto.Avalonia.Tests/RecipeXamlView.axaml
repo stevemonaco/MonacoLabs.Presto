@@ -40,6 +40,7 @@
     <Border x:Name="Twin" Height="20" presto:Presence.Enter="{presto:Fade}" />
     <Border x:Name="OtherTwin" Height="20" presto:Presence.Enter="{presto:Fade}" />
     <Border x:Name="Reflowed" Height="20" presto:Presence.Enter="{presto:Reflow 320, Ease=outQuint}" />
+    <Border x:Name="Arced" Height="20" presto:Connected.Motion="{presto:ArcFlight 620, Arc=inOutQuad}" />
     <Border x:Name="Tuned" Height="20" presto:Presence.Enter="{presto:Pop Ease=outBack, Stagger=60}" />
     <Border x:Name="FromCenter" Height="20" presto:Presence.Enter="{presto:Fade Stagger=30, StaggerFrom=Center}" />
     <Border x:Name="FromLastCell" Height="20" presto:Presence.Enter="{presto:Slide Stagger=25, StaggerFrom=Last, Grid='7,5', Delay=40}" />

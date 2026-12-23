@@ -270,8 +270,8 @@ internal static class Renderer
             var tn = tween._toNumbers;
             var channelEases = tween._channelEases;
             // RGB channels lerp in pseudo-linear space (square inputs, square-root result) to approximate gamma correct blending.
-            // Additive deltas have no meaningful alpha to premultiply by, so they stay on straight alpha.
-            var premultiplied = fn[3] != tn[3] && tweenComposition != Composition.Additive;
+            // Additive deltas and offset amounts have no meaningful alpha to premultiply by, so they stay on straight alpha.
+            var premultiplied = fn[3] != tn[3] && tweenComposition is not (Composition.Additive or Composition.Offset);
             ns[0] = tweenModifier(ColorLerp(fn[0], tn[0], fn[3], tn[3], premultiplied, channelEases == null ? tweenProgress : channelEases[0](tweenTime)));
             ns[1] = tweenModifier(ColorLerp(fn[1], tn[1], fn[3], tn[3], premultiplied, channelEases == null ? tweenProgress : channelEases[1](tweenTime)));
             ns[2] = tweenModifier(ColorLerp(fn[2], tn[2], fn[3], tn[3], premultiplied, channelEases == null ? tweenProgress : channelEases[2](tweenTime)));
@@ -286,7 +286,7 @@ internal static class Renderer
 
         tween._number = number;
 
-        if (!internalRender && tweenComposition != Composition.Additive)
+        if (!internalRender && tweenComposition is not (Composition.Additive or Composition.Offset))
         {
             tween.Accessor.SetValue(tween.Target, number, tween);
             return true;

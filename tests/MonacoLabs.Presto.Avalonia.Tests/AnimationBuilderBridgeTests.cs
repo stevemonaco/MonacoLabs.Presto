@@ -329,8 +329,8 @@ public sealed class AnimationBuilderBridgeTests : CompositorTestBase
         PrestoAvalonia.PrepareSharedElement("builder", source);
         PrestoAvalonia.PrepareSharedElement("lambda", source);
         Assert.Equal(
-            MotionOf(PrestoAvalonia.AnimateSharedElement("builder", ShowBar(), expected)!),
-            MotionOf(PrestoAvalonia.AnimateSharedElement("lambda", ShowBar(), build)!));
+            MotionOf(PrestoAvalonia.AnimateSharedElement("builder", new Border(), expected)!),
+            MotionOf(PrestoAvalonia.AnimateSharedElement("lambda", new Border(), build)!));
     }
 
     [AvaloniaFact]

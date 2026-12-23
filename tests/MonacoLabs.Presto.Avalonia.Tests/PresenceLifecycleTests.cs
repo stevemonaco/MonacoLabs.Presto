@@ -929,6 +929,7 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
     {
         var row = new Border { Width = 40, Height = 20 };
         var panel = Show(row);
+        Assert.True(row.IsLoaded);
 
         Presence.SetEnter(row, FadeIn);
 
@@ -939,6 +940,56 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
         panel.Children.Add(row);
 
         Assert.Equal(0, row.Opacity);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEnterAContainerQuerySetsOnANewRowPlaysAsItArrives(bool matchesInLayout)
+    {
+        var panel = new StackPanel { [Container.NameProperty] = "list", [Container.SizingProperty] = ContainerSizing.Width, Children = { new Border { Height = 10 } } };
+        var window = new Window
+        {
+            Width = matchesInLayout ? 100 : 300, Height = 100, Background = Brushes.White, Content = panel,
+            Styles =
+            {
+                new ContainerQuery(query => StyleQueries.Width(query, StyleQueryComparisonOperator.GreaterThanOrEquals, 200), "list")
+                {
+                    Children = { new Style(x => x.OfType<Border>().Class("row")) { Setters = { new Setter(Presence.EnterProperty, FadeIn) } } },
+                },
+            },
+        };
+        window.Show();
+        Tick();
+        var row = new Border { Classes = { "row" }, Width = 40, Height = 20, Background = Brushes.Red, HorizontalAlignment = HorizontalAlignment.Left };
+
+        panel.Children.Add(row);
+        // The setter lands in the attach when the query already matches, and in the container's measure when it matches as it is laid out.
+        Assert.Equal(!matchesInLayout, Presence.GetEnter(row) is not null);
+        if (matchesInLayout) window.Width = 300;
+        Tick();
+
+        Assert.NotNull(Presence.GetEnter(row));
+        Assert.All(Row(row, 20)[..40], pixel => Assert.Equal(Colors.White, pixel));
+        Run(14);
+        Assert.Equal(1, row.Opacity);
+        Assert.All(Row(row, 20)[..40], pixel => Assert.Equal(Colors.Red, pixel));
+    }
+
+    [AvaloniaFact]
+    public void ABuilderSetBeforeLoadedJoinsItsPassesBatch()
+    {
+        var staggered = Presto.Build().Opacity(from: 0, to: 1).Duration(100).Delay(Presto.Stagger(100)).Ease("linear");
+        var panel = Show();
+        var first = Arriving(enter: staggered);
+        var second = new Border { Width = 40, Height = 20 };
+
+        panel.Children.Add(first);
+        panel.Children.Add(second);
+        Presence.SetEnter(second, staggered);
+
+        Assert.Equal(0, second.Opacity);
+        Assert.Equal([0d, 100d], new[] { first, second }.Select(row => Assert.Single(Presto.GetAnimations(row)).Delay));
     }
 
     [AvaloniaFact]

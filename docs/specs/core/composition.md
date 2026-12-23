@@ -42,7 +42,7 @@ depends:
 
 ## Purpose
 
-Composition decides what happens when a new tween animates a target property that other tweens already animate. `Replace`, the default, truncates or overrides the earlier tweens and cancels animations left with nothing to do; `Overlap` leaves them alone; `Additive` adds the new tween's motion on top through the engine's additive pass. This spec also covers the tween sibling lists composition walks, their integrity guarantees, and `Presto.Remove`, which takes targets out of composition. CORE-ANIMATION builds the tweens; CORE-TIMELINE adds the timeline-specific rules.
+Composition decides what happens when a new tween animates a target property that other tweens already animate. `Replace`, the default, truncates or overrides the earlier tweens and cancels animations left with nothing to do; `Overlap` leaves them alone; `Additive` adds the new tween's motion on top through the engine's additive pass; `Offset` joins the same additive group with values that are amounts added to wherever the property is. This spec also covers the tween sibling lists composition walks, their integrity guarantees, and `Presto.Remove`, which takes targets out of composition. CORE-ANIMATION builds the tweens; CORE-TIMELINE adds the timeline-specific rules.
 
 ## Requirements
 
@@ -119,18 +119,18 @@ Composition decides what happens when a new tween animates a target property tha
   - Tests: `CompositionTests.AdditiveTweensShareOneLookupTweenPerProperty`
 - **CORE-COMPOSITION-022** — On every engine update, after the timers have ticked, the additive pass shall write each lookup's base plus the current deltas of all its additive tweens, channel by channel for color and complex values.
   - Tests: `CompositionTests.AdditiveUpdateSumsTheAdditiveTweensIntoTheLookupTween`, `TweensTests.ProperlySumTweensWithCompositionAdditive`, `CompositionTests.AdditiveColorAndComplexSumsAreTheBasePlusTheDeltasOnEveryFrame`
-- **CORE-COMPOSITION-048** — While every additive tween of a property waits for its start under `ImmediateRender` false, the additive pass shall not write that property.
-  - Tests: `ImmediateRenderTests.AnAdditiveTweenWritesNothingUntilItStarts`, `ImmediateRenderTests.AWaitingAdditiveTweenLeavesTheOneBeforeItRunning`
-- **CORE-COMPOSITION-023** — A `Additive` tween shall never write its target directly; only the additive pass does.
-  - Tests: `TweensTests.ProperlySumTweensWithCompositionAdditive`
+- **CORE-COMPOSITION-048** — While every `Additive` or `Offset` tween of a property waits for its start under `ImmediateRender` false, the additive pass shall not write that property.
+  - Tests: `ImmediateRenderTests.AnAdditiveTweenWritesNothingUntilItStarts`, `ImmediateRenderTests.AWaitingAdditiveTweenLeavesTheOneBeforeItRunning`, `ImmediateRenderTests.AWaitingOffsetTakesItsBaseWhenItStarts`
+- **CORE-COMPOSITION-023** — An `Additive` or `Offset` tween shall never write its target directly; only the additive pass does.
+  - Tests: `TweensTests.ProperlySumTweensWithCompositionAdditive`, `CompositionTests.AnOffsetAddsItsAmountWithoutMovingTheBase`
 - **CORE-COMPOSITION-040** — When a timer is seeked, other than an internal render, the additive pass shall run right after the seek renders, so a paused timer shows its additive values at the new time.
   - Tests: `CompositionTests.SeekingAPausedAdditiveAnimationWritesTheSumWithoutAnEngineUpdate`
 - **CORE-COMPOSITION-041** — When an `Additive` tween leaves its sibling list, it shall take back its own from and to values, so composing it again (CORE-COMPOSITION-016) applies CORE-COMPOSITION-021 to them rather than to its delta; and each composition shall start its current delta at its from value, so a keyframe that has not rendered since is summed where it starts.
   - Tests: `CompositionTests.SeekingACanceledAdditiveAnimationRecomposesItFromItsOwnValues`, `CompositionTests.SeekingACanceledAdditiveColorAnimationSumsTheKeyframeThatHasNotRenderedAtItsFrom`
 - **CORE-COMPOSITION-024** — While a additive tween on a property is live, the additive pass shall overwrite a `Replace` tween's write to that property in the same frame.
   - Tests: `CompositionTests.TheAdditivePassOverwritesAReplaceTweenWritingTheSameFrame`
-- **CORE-COMPOSITION-025** — A additive color tween shall interpolate with straight alpha.
-  - Tests: `PremultipliedColorTests.AdditiveColorTweensKeepTheStraightBlend`
+- **CORE-COMPOSITION-025** — An `Additive` or `Offset` color tween shall interpolate with straight alpha.
+  - Tests: `PremultipliedColorTests.AdditiveColorTweensKeepTheStraightBlend`, `PremultipliedColorTests.OffsetColorTweensKeepTheStraightBlend`
 - **CORE-COMPOSITION-026** — When the last additive tween of a property leaves, its lookup tween shall leave the sibling list and the additive animation, and the target's entry shall go once none of its properties has additive tweens.
   - Tests: `CompositionTests.RemoveTweenSiblingsDropsTheLookupTweenWithTheLastAdditiveTween`, `TweenListIntegrityTests.RemovingATargetAfterRepeatedCancelsEmptiesTheLists`
 - **CORE-COMPOSITION-027** — Additive state shall be per engine, so additive tweens on one engine are neither summed nor written by another.
@@ -141,10 +141,27 @@ Composition decides what happens when a new tween animates a target property tha
   - Tests: `CompositionTests.ParkingAPausedAdditiveAnimationTakesItsTargetsOutOfTheRenderedLookups`, `CompositionTests.UnparkingRestoresTheEntryAndResumeContinuesFromTheSameProgress`, `CompositionTests.ComposingAnAdditiveTweenOnAParkedTargetUnparksItAndSums`, `CompositionTests.CancelingOrRevertingAParkedAnimationRemovesItsTweensInPlace`, `CompositionTests.AnEntryWithATweenOfAPlayingRootIsNotParked`, `CompositionTests.AParkedTargetIsCollectableOnceNothingHoldsItsAnimation`
 - **CORE-COMPOSITION-043** — When a timer that completed while its additive entries were parked detaches its tweens, it shall first unpark them and run the additive pass, so the target shows the final composed value.
   - Tests: `CompositionTests.ATimerCompletedWhileParkedWritesItsFinalSumAsItsTweensDetach`
-- **CORE-COMPOSITION-044** — Ticking active `Additive` number, color and complex tweens through the engine update, the additive pass included, shall allocate 0 bytes per tick.
-  - Tests: `AllocationTests.AdditiveNumberColorAndComplexTweensTickWithoutAllocating`
-- **CORE-COMPOSITION-029** — When a discrete property is given `Additive`, the animation constructor shall throw `ArgumentException`.
-  - Tests: `DiscreteValuesTests.AdditiveThrows`
+- **CORE-COMPOSITION-044** — Ticking active `Additive` and `Offset` number, color and complex tweens through the engine update, the additive pass included, shall allocate 0 bytes per tick.
+  - Tests: `AllocationTests.AdditiveNumberColorAndComplexTweensTickWithoutAllocating`, `AllocationTests.OffsetNumberColorAndComplexTweensTickWithoutAllocating`
+- **CORE-COMPOSITION-029** — When a discrete property is given `Additive` or `Offset`, the animation constructor shall throw `ArgumentException`.
+  - Tests: `DiscreteValuesTests.AdditiveThrows`, `DiscreteValuesTests.OffsetThrows`
+
+### Offset
+
+- **CORE-COMPOSITION-049** — An `Offset` tween shall join its property's additive group as an `Additive` tween does, with CORE-COMPOSITION-020, -022, -024, -026, -027, -040 and -042 to -044 applying to it. It shall add its current amount to the sum and leave the base unchanged.
+  - Tests: `CompositionTests.AnOffsetAddsItsAmountWithoutMovingTheBase`, `CompositionTests.ParkingAPausedOffsetAnimationTakesItsTargetOutOfTheRenderedLookups`
+- **CORE-COMPOSITION-050** — An `Offset` tween's implicit from shall be the amount 0, with zero channels for color and complex values. Its later keyframes shall start from the previous keyframe's amount, and a relative from value shall apply to that amount, or to 0.
+  - Tests: `CompositionTests.AnOffsetKeyframeHopLandsWhereItStarted`, `CompositionTests.OffsetColorAndComplexAmountsAddChannelByChannel`
+- **CORE-COMPOSITION-051** — An `Offset` tween that creates its property's group shall set the base to the property's value when it composes.
+  - Tests: `CompositionTests.AnOffsetAloneTakesThePropertysValueAsItsBase`, `ImmediateRenderTests.AWaitingOffsetTakesItsBaseWhenItStarts`
+- **CORE-COMPOSITION-052** — When an `Additive` tween composes while an `Offset` tween is live, the offset's current amount shall stay in the sum.
+  - Tests: `CompositionTests.ARetargetDuringAnOffsetEndsWithTheAmountOnTop`
+- **CORE-COMPOSITION-053** — When an `Offset` tween leaves its group other than by `Revert`, its current amount shall first be added to the group's base, so the property stays where it stands; the group then goes as CORE-COMPOSITION-026 describes.
+  - Tests: `CompositionTests.ACompletedOffsetLeavesItsAmountInTheBase`, `CompositionTests.ACanceledOffsetStaysWhereItStands`, `CompositionTests.RevertingAnOffsetLeavesNoAmount`, `TweenListIntegrityTests.CancelingAnOffsetAnimationTwiceKeepsTheListsIntact`
+- **CORE-COMPOSITION-054** — When an `Offset` tween composes again (CORE-COMPOSITION-016), it shall first subtract the amount it left from the base of the group it left it in, while that group still exists.
+  - Tests: `CompositionTests.SeekingACompletedOffsetBackDoesNotCountItTwice`
+- **CORE-COMPOSITION-055** — An `Offset` tween shall override the replace siblings registered at or after its start, as CORE-COMPOSITION-028 describes.
+  - Tests: `CompositionTests.AnOffsetOverridesTheReplaceSiblingsAtOrAfterItsStart`
 
 ### List integrity
 
@@ -182,6 +199,10 @@ Composition decides what happens when a new tween animates a target property tha
 - A waiting root tween keeps the absolute times it was created with, so one restarted, or played late, after a newer animation of the property was created does not cancel that one; both write, as with `ImmediateRender` true.
 - A waiting additive timeline child counts in the sum as soon as another additive tween of the property writes, so an explicit from value of its own can show early.
 - Restarting a canceled `Additive` animation recomposes it against the current base, so its from value can differ from its first run.
+- `Presto.Set` with `Offset` adds the amount at once and leaves it in the value: the set completes as it is created, so its amount joins the base (CORE-COMPOSITION-053).
+- A revived offset whose group has gone finds its amount already part of the property's value, which the new group takes as its base (CORE-COMPOSITION-051), so seeking an offset that played alone back counts its amount twice.
+- A canceled `Additive` tween drops its delta from a group that lives on, but a canceled `Offset` keeps its amount (CORE-COMPOSITION-053).
+- An explicit from value on a later `Offset` keyframe counts in the sum from creation, as the gap from the previous keyframe's end, since each keyframe adds only its change over the one before it.
 - A timer completing while parked unparks the whole entry of each of its targets (CORE-COMPOSITION-043), so the remaining tweens of another paused root on that target are rendered and held strongly again until that root's next park.
 
 ## Threading and lifetime
@@ -196,7 +217,7 @@ Composition decides what happens when a new tween animates a target property tha
 ## Allocation
 
 - Replace composition allocates nothing per frame, and neither do additive number, color and complex tweens or the additive pass (CORE-COMPOSITION-044): each lookup tween sums color and complex channels into a buffer it owns. What the target's accessor allocates to take the written value, such as the string of a string-typed property, is its own.
-- Composing an additive color or complex tween allocates its lookup tween's sum buffer.
+- Composing an additive color or complex tween allocates its lookup tween's sum buffer, and an `Offset` tween that creates its group also allocates what reading and decomposing the property's value costs. An `Offset` color or complex tween leaving its group copies its amount's channels.
 - Registering the first tween on a target property allocates its sibling list.
 
 ## Provenance
@@ -214,13 +235,15 @@ Composition decides what happens when a new tween animates a target property tha
 - Parking additive entries has no upstream counterpart; upstream's lookups are one global strong map, so a paused animation holds its targets for good (see "Additive entries are parked by the detach tracker, not on every pause").
 - Looped-sibling composition identifies animations by instance reference rather than `Id`, and additive composition links the lookup tween into its additive sibling list with the additive link pair rather than the parent link pair (see "Reference equality for `Composer` animation identity").
 - An additive tick leaves `Tween._value` alone and the pass sums into a reused buffer, where upstream composes the value and clones the channel array every frame (see "An additive tick does not compose `Tween._value`").
+- `Offset` has no upstream counterpart; upstream's additive mode (`blend`, here `Additive`) only blends toward a value, and the nearest relative is WAAPI's `composite: 'add'` (see "A delta is a composition mode, `Offset`").
 - Additive color tweens keep straight alpha while other color tweens are premultiplied; the premultiplied-alpha decision exempts `Additive` without a recorded reason (see CORE-COLORS, "Colors interpolate with premultiplied alpha").
 
 ## Decisions
 
 - **`Composition` is a plain enum, not a function value.** It is set per animation, keyframe, tween or animatable property, never per target. Reason: upstream resolves it per target through `getFunctionValue`, but nothing needs targets of one call to compose differently, two `Animate` calls (or two timeline `Add`s) express it, and a `CompositionValue` union across five parameter types and the builder costs more than it gives. Rejected: a function-based `CompositionValue`.
 - **`Overlap` keyframes know each other, but nothing else.** The keyframes one animation declares for a property are linked to each other without entering the sibling lists (CORE-COMPOSITION-045), so `Overlap` still overrides no other animation and needs no registry. Reason: upstream leaves them unlinked, so every keyframe writes on a forced render and the last one's from value wins; a staggered keyframe animation of 1000 targets or more, which defaults to `Overlap`, drew every waiting target there. Rejected: dropping the 1000-target default, which costs large groups the sibling bookkeeping and leaves a chosen `Overlap` wrong.
-- **A waiting root animation composes when it starts.** With `ImmediateRender` false its tweens join their sibling lists at their property's start (CORE-COMPOSITION-046). Reason: composing at creation stops the earlier animation there and freezes the property through the delay, which defeats a move queued behind one still running; staying out of the lists needs no exception in the takeover rules. Timeline children still compose when added, because their windows and implicit from values are resolved against their siblings while the timeline is built. Rejected: composing at creation and postponing only the cancel, which still overrides a looping animation at once.
+- **A waiting root animation composes when it starts, and resolves its ends then (CORE-ANIMATION).** With `ImmediateRender` false its tweens join their sibling lists at their property's start (CORE-COMPOSITION-046). Reason: composing at creation stops the earlier animation there and freezes the property through the delay, which defeats a move queued behind one still running; staying out of the lists needs no exception in the takeover rules. Timeline children still compose when added (CORE-ANIMATION "Timeline children, physics tweens and retargeted animations resolve at creation, and timeline children compose when added"). Rejected: composing at creation and postponing only the cancel, which still overrides a looping animation at once.
+- **A delayed `Replace` under `ImmediateRender` true takes over when it is created.** Its from value is read then, so the earlier animation stops there, the property holds that value through the delay, and the start is continuous (CORE-COMPOSITION-047); `ImmediateRender` false moves both the takeover and the read to the start, so one flag decides when an animation takes the property and when it reads it. Reason: under true the from value is read at creation, so if the earlier animation played on, the new one would jump back to that value when its delay ended. Upstream composes at creation too (`ImmediateRenderTests.ByDefaultAnEarlierAnimationIsCanceledWhenTheDelayedOneIsCreated`). Rejected: truncating at the delay's end under true as well, which would bring back the jump that `ImmediateRender` false avoids.
 - **Sibling removal is idempotent.** Removing a tween that is not in a list is a no-op, and a repeat cancel, complete, revert or engine detach leaves composition alone; `Reset` and `Seek` recompose and clear the flag. Reason: upstream's `removeChild` assumes membership, and a double removal (Draggable canceling its overshoot animations on every grab) orphaned additive tweens, spliced one animation's list into another and hung the UI thread in a reverse walk; upstream 4.5.0 has the same shape.
 - **Debug integrity checks run only before walks and sorted inserts.** Debug builds check a tween list for cycles and inconsistent head and tail with a bounded, allocation-free tortoise-and-hare, and throw instead of hanging; Release builds compile the check out. Reason: checking on every add and remove made a 20 000-tween `Additive` build quadratic (6.5 s in Debug).
 - **A forward jump does not depend on the path.** A timeline child past its end gates its next replace sibling's takeover on the timeline's playhead, not its own clamped end time, when that sibling's tween was created first and so has already rendered this frame. Reason: anime.js 4.5.0 renders children in insertion order and clamps a past-end child's time to its end, so a `.Set` at 0 added after a fade at 1000 rendered last on a jump from 0 to the end and left opacity 0, while seeking through 1500 first left 1 (the Title sequence cards ended hidden); limited to siblings created first because a sibling rendering after the child overwrites its end anyway, and skipping that end would change what the child's `OnComplete` sees. Rejected: upstream parity; gating on the playhead for every past-end child; rendering a jump's children in start-time order.
@@ -231,18 +254,20 @@ Composition decides what happens when a new tween animates a target property tha
 - **An additive tick does not compose `Tween._value`.** The renderer composes it only on an internal render, where upstream also does on every tick of an additive tween (CORE-COMPOSITION-044). Reason: composing boxed a number or built an `rgba(…)` or complex string per additive tween per frame, and `_value` is read only when an animation is built, to chain a timeline child off its replace sibling (additive tweens are not in the replace list) or a function value and `TextScrambler` off the previous keyframe, which then see an additive keyframe's last internal render, as they do for any other tween. Rejected: removing `_value` (breaks timeline sibling chaining).
 - **Property keys are canonicalized, not keyed on accessors.** See CORE-TARGETS.
 - **Defaults, scope and composition state are per engine; a few statics are process-wide and documented, not locked.** See CORE-THREADING.
-- **Discrete values reject relative values and `Additive`.** See CORE-TARGETS.
+- **Discrete values reject relative values, `Additive` and `Offset`.** See CORE-TARGETS.
 - **Colors interpolate with premultiplied alpha.** See CORE-COLORS.
-- **The modes are `Replace`, `Overlap` and `Additive`.** Reason: `None` read as "no animation" rather than "tweens overlap without composing", and `Additive` is the standard term for summed animation. Rejected: keeping the upstream names `none` and `blend`.
+- **A delta is a composition mode, `Offset`, not a spelling of `To`.** Its values are amounts added to the property, its implicit from is 0, and it never sets the group's base. Reason: `Composition` already decides how a tween meets the property's other tweens, and what an additive value means is part of that; a mode covers every value kind, keyframes, and the bridge's typed builder methods, which take numbers and structs, not strings. The name says the values are offsets from wherever the property is. Rejected: `"+="` under `Additive` as the delta (numbers and units only, no typed values, `*=` means nothing as a delta, and keyframes would chain amounts with operators); `TweenParams.By` (under `Replace` it repeats `"+="`, and under `Additive` one parameter would have two meanings); reading an `Additive` tween's `To` relative to the base, which changes every existing additive animation; the names `Delta` (jargon in an enum users read), `Layer` (says nothing about the values) and WAAPI's `Add`, which would sit beside `Additive`.
+- **An offset's amount joins the base when its tween leaves.** Completing, canceling or removing an `Offset` tween adds its current amount to the base, and a revived one takes it back out while its group lives (CORE-COMPOSITION-053, -054). Reason: the engine releases a completed animation and its tweens leave the group (CORE-COMPOSITION-015), so an amount kept only in the tween would vanish and the property jump back; a cancel keeps it as a canceled `Replace` tween stays where it stands, and a revived offset takes it back so a scrub does not count it twice, as "A revived additive tween recomposes from its own values" does. After that the amount is part of the base, so a later `Additive` tween blends from it to its own `To`. `Revert` leaves none, and is told apart by a flag `Timer.Revert` raises around its cancel. Each later keyframe of an offset adds only its change over the previous keyframe's amount, which stays in the sum at its end, so the keyframes' amounts sum to the current one, and the chain reads each keyframe's own amount. Rejected: a separate offset sum that `Additive` tweens never overwrite, which lasts only while the group lives, so whether an amount survived a later retarget would depend on whether some unrelated tween was still live; requiring offsets to end at 0, which rules out a nudge or a held lift.
+- **Offsets layer on the additive group, not on a `Replace` tween beneath.** An offset overrides the replace siblings at or after its start, as `Additive` does (CORE-COMPOSITION-055), and an `Additive` tween composed while it plays leaves its amount on top (CORE-COMPOSITION-052). Reason: the additive pass writes the property itself (CORE-COMPOSITION-024) and knows only its group's base, not what a `Replace` tween wrote that frame; reading the target back would feed the pass's own last write into the sum. To layer on a moving property, move that property additively. Rejected: following a `Replace` tween beneath.
+- **The modes are `Replace`, `Overlap`, `Additive` and `Offset`.** Reason: `None` read as "no animation" rather than "tweens overlap without composing", and `Additive` is the standard term for summed animation. Rejected: keeping the upstream names `none` and `blend`.
 - **Reference equality for `Composer` animation identity.** `ComposeReplacedTween` compares `tween.Parent != prevParent` and `prevPrevSibling.Parent == prevParent` by object reference rather than comparing `Timer.Id` (CORE-COMPOSITION-007). Reason: `Timer.Id` is a user-assignable string that two distinct animations may share; comparing by `Id` prevented a newer animation from overriding a looped sibling given the same `Id`. Rejected: upstream's `id` string comparison.
 - **Unset composition replaces.** With no `Composition` set anywhere, a tween composes with `Replace` (CORE-COMPOSITION-034). Reason: a new animation of a property then takes it over from the running one, so the latest call wins without the caller canceling anything; `Overlap` and `Additive` are opt-ins for effects that want both.
 
 ## Non-goals
 
 - No per-frame weighting between additive tweens; deltas are summed.
-- Discrete values cannot be additive.
+- Discrete values cannot be `Additive` or `Offset`.
 
 ## Open items
 
-- A `Replace` animation with an animation-level `Delay` truncates an earlier sibling on the same property when it is created, not when its delay ends, while `ImmediateRender` is true (CORE-COMPOSITION-047): its tweens' update start is 0 while their start is the delay, so CORE-COMPOSITION-005 reads the earlier time. Not decided whether that is intended.
-- With `ImmediateRender` false, a timeline child still cancels a fully overlapped animation outside its timeline when it is added, not when it starts.
+- None.

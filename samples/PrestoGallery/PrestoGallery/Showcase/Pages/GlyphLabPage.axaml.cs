@@ -36,7 +36,7 @@ public partial class GlyphLabPage : ShowcasePage
     protected override void OnAttached()
     {
         OneFigure.Data = OneFigureOf(Paired.Text!);
-        AfterFirstArrange(Handwriting, WriteIn);
+        PrestoAvalonia.AfterArrange(Handwriting, WriteIn);
         Presto.CreateTimer(new TimerParams
         {
             Duration = Step,

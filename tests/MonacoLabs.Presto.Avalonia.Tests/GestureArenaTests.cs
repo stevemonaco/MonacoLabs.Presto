@@ -397,6 +397,57 @@ public sealed class GestureArenaTests : BridgeTestBase
         Assert.Empty(nest.Log);
     }
 
+    [AvaloniaFact]
+    public void AGrabOutsideTheArenaTellsItsPendingMembersTheyLost()
+    {
+        var nest = Nested();
+        nest.Joins("outer", nest.Outer, GestureGate.SameAxis(Orientation.Vertical));
+        nest.Joins("inner", nest.Inner, GestureGate.Crosswise(Orientation.Horizontal) with { Hold = 400 });
+        nest.Inner.PointerPressed += (_, e) => GestureArena.Grabbed(e.Pointer, nest.Inner);
+        var touch = new Touch(nest.Window);
+
+        touch.Press(1, Middle);
+        Frames.Advance(500);
+        touch.Move(1, Middle + new Point(40, 0));
+        touch.Up(1, Middle + new Point(40, 0));
+
+        Assert.Equal(["outer lost", "inner lost"], nest.Log);
+    }
+
+    [AvaloniaFact]
+    public void AJoinOnAGrabbedPointerOpensNoArenaUntilTheGrabLetsGo()
+    {
+        var nest = Nested();
+        var member = new Member("outer", nest.Outer, nest.Outer, nest.Log);
+        var gate = GestureGate.SameAxis(Orientation.Horizontal);
+        var joins = new List<bool>();
+        var grabs = true;
+        nest.Inner.PointerPressed += (_, e) =>
+        {
+            if (grabs) GestureArena.Grabbed(e.Pointer, nest.Inner);
+        };
+        nest.Outer.AddHandler(InputElement.PointerPressedEvent, (_, e) => joins.Add(GestureArena.Join(e, member, gate)), handledEventsToo: true);
+        var touch = new Touch(nest.Window);
+
+        var pressed = touch.Down(1, Middle);
+        touch.Move(1, Middle + new Point(40, 0));
+        Assert.Empty(nest.Log);
+        GestureArena.LetGo(pressed.Pointer);
+        joins.Add(GestureArena.Join(pressed, member, gate));
+        touch.Move(1, Middle + new Point(60, 0));
+        touch.Up(1, Middle + new Point(60, 0));
+        // A grab never let go ends with its pointer's release.
+        nest.Window.MouseDown(Middle, MouseButton.Left);
+        nest.Window.MouseUp(Middle, MouseButton.Left);
+        grabs = false;
+        nest.Window.MouseDown(Middle, MouseButton.Left);
+        nest.Window.MouseMove(Middle + new Point(40, 0));
+        nest.Window.MouseUp(Middle + new Point(40, 0), MouseButton.Left);
+
+        Assert.Equal([false, true, false, true], joins);
+        Assert.Equal(["outer won", "outer won"], nest.Log);
+    }
+
     // Joined in the tunnel, so an outer member joins before the inner one.
     private static Member Joins(Control element, string name, GestureGate gate, List<string> log, IInputElement? capture = null)
     {

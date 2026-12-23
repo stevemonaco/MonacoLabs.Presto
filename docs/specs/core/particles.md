@@ -96,29 +96,35 @@ depends:
   - Tests: `ParticleSystemTests.GravityFollowsTheClosedFormParabola`
 - **CORE-PARTICLES-022** — Drag shall decay velocity by `e^(−Drag · seconds)`, independent of the step size.
   - Tests: `ParticleSystemTests.DragHalvesSpeedAfterLn2OverDragSecondsAtAnyStepSize`
-- **CORE-PARTICLES-023** — Rotation shall advance by `Spin × dt`, and the flutter phase by `Flutter × 2π` radians per second.
-  - Tests: `ParticleSystemTests.RotationAdvancesBySpinAndFlutterPhaseByFlutterTurnsPerSecond`
+- **CORE-PARTICLES-023** — Rotation shall advance by `Spin × dt`, times `SpinOverLife` at the particle's normalized age halfway through the step when it is set, and the flutter phase by `Flutter × 2π` radians per second.
+  - Tests: `ParticleSystemTests.RotationAdvancesBySpinAndFlutterPhaseByFlutterTurnsPerSecond`, `ParticleSystemTests.SpinOverLifeScalesTheRateAtTheMidpointOfEachStep`, `ParticleSystemTests.ALinearSpinCurveTurnsTheSameAtAnyStepSize`
+- **CORE-PARTICLES-069** — Without `SpinOverLife`, a particle's rate shall stay its drawn `Spin`. With it, `Spin` shall still read the drawn rate.
+  - Tests: `ParticleSystemTests.RotationAdvancesBySpinAndFlutterPhaseByFlutterTurnsPerSecond`, `ParticleSystemTests.SpinStillReadsTheDrawnRate`
 
 ### Moving the emitter
 
 - **CORE-PARTICLES-055** — Without `Along`, the origin during a step shall be interpolated linearly from its value at the previous step (or `Start`) to `X`, `Y` as they are now, so setting `X`/`Y` between steps spreads the next step's spawns evenly over the move.
   - Tests: `ParticleSystemTests.AnOriginMovedBetweenStepsSpacesTheNextStepsSpawnsEvenlyAndLeavesLiveParticles`
-- **CORE-PARTICLES-056** — With `Along`, the origin at time `t` on the path's clock shall be the path's point, in absolute coordinates, at distance `Length × ease(t / Along.Duration)`, staying at the end once `t` passes the duration; each spawn shall take the point at its own emission time. Every step shall write the origin to `X` and `Y`, overwriting values set from outside. The ease is linear when unset and resolved once, at construction; a spring's settling duration is ignored.
+- **CORE-PARTICLES-056** — With `Along`, the origin at time `t` on the path's clock shall be the path's point, in absolute coordinates, at distance `Length × ease(u)`. Here `u` is `t / Along.Duration` while the path does not loop, staying at the end once `t` passes the duration. With `Loop`, it is `t / Along.Duration` less the laps already run, until the last lap ends, and 1 from then on. The path's clock is `Along.Offset` plus the time stepped since `Start`, unless the host started it elsewhere (BRIDGE-PARTICLES). Each spawn shall take the point at its own emission time. Every step shall write the origin to `X` and `Y`, overwriting values set from outside. The ease is linear when unset and resolved once, at construction; a spring's settling duration is ignored.
   - Tests: `ParticleSystemTests.AlongMovesTheOriginByTheEasedArcLengthAtEachEmissionTime`
-- **CORE-PARTICLES-057** — With `Along` and no `Duration`, emission shall last `Along.Duration`.
-  - Tests: `ParticleSystemTests.AlongSetsTheEmissionDurationOnlyWhenItIsUnset`
+- **CORE-PARTICLES-057** — With `Along` and no `Duration`, emission shall last until the path's clock reaches `Along.Duration` times its laps (1 plus `Loop`), or until `Stop` when `Loop` is infinite.
+  - Tests: `ParticleSystemTests.AlongSetsTheEmissionDurationOnlyWhenItIsUnset`, `ParticleSystemTests.ALoopingPathEmitsUntilItsLastLapOrStop`, `ParticleSystemTests.OffsetStartsThePathClockAndShortensTheEmission`
 - **CORE-PARTICLES-058** — With `Along.AlignAngle`, each launch angle shall be the path's heading at the emission time plus `Angle ± Spread`.
   - Tests: `ParticleSystemTests.AlignAngleMeasuresTheLaunchAngleFromTheHeading`
-- **CORE-PARTICLES-059** — `Start` shall set the path's clock to 0 and take the origin as it then is (the path's start, with `Along`) as the previous one, so the burst spawns there, no spawn falls between the old origin and it, and live attached particles do not move with the jump.
+- **CORE-PARTICLES-059** — `Start` shall set the path's clock to `Along.Offset` and take the origin as it then is (with `Along`, the path's point at the clock's start: its offset, or where the host started it) as the previous one, so the burst spawns there, no spawn falls between the old origin and it, and live attached particles do not move with the jump.
   - Tests: `ParticleSystemTests.RestartingStartsThePathOverWithoutAStreakOrMovingAttachedParticles`
 - **CORE-PARTICLES-060** — The path's clock shall run on every step after `Start`, whether or not the system is emitting: with `Rate` 0, and after `Stop`, too.
   - Tests: `ParticleSystemTests.ABurstOnlySystemKeepsRidingItsPathAfterStop`
-- **CORE-PARTICLES-061** — With `Attached`, each step shall move every live particle by the origin's change over the step, on top of its own velocity and forces, and a particle emitted during the step by the change since its emission. Without it, live particles shall not follow the origin.
-  - Tests: `ParticleSystemTests.AttachedParticlesMoveWithTheOriginOnTopOfTheirOwnMotion`, `ParticleSystemTests.AnOriginMovedBetweenStepsSpacesTheNextStepsSpawnsEvenlyAndLeavesLiveParticles`
+- **CORE-PARTICLES-061** — With `Attached`, each step shall move every live particle by the origin's change over the step, a lap's jump on an open path included, on top of its own velocity and forces, and a particle emitted during the step by the change since its emission. Without it, live particles shall not follow the origin.
+  - Tests: `ParticleSystemTests.AttachedParticlesMoveWithTheOriginOnTopOfTheirOwnMotion`, `ParticleSystemTests.AnOriginMovedBetweenStepsSpacesTheNextStepsSpawnsEvenlyAndLeavesLiveParticles`, `ParticleSystemTests.OnAnOpenLoopingPathAttachedParticlesJumpWithTheOriginAndSpawnsInheritOnlyTheMoveAlongIt`
 - **CORE-PARTICLES-062** — With `Attached` and `Along.AlignAngle`, a particle's `Rotation` shall be the heading plus its own spin rotation; otherwise the heading shall not affect it.
   - Tests: `ParticleSystemTests.AnAttachedParticlesRotationFollowsTheHeadingWithAlignAngle`, `ParticleSystemTests.AlignAngleMeasuresTheLaunchAngleFromTheHeading`
-- **CORE-PARTICLES-063** — Each particle emitted during a step shall launch with its own velocity plus `InheritVelocity` times the origin's displacement over the step divided by `dt`, with or without `Along`; the `Start` burst shall launch with its own velocity only. When `InheritVelocity` is not set, nothing shall be added.
-  - Tests: `ParticleSystemTests.SpawnsInheritTheirShareOfTheOriginsVelocityAtAnyStepSize`, `ParticleSystemTests.AStillEmitterAndTheStartBurstInheritNothing`
+- **CORE-PARTICLES-063** — Each particle emitted during a step shall launch with its own velocity plus `InheritVelocity` times the origin's displacement over the step divided by `dt`, with or without `Along`; the `Start` burst shall launch with its own velocity only. When `InheritVelocity` is not set, nothing shall be added. With `Along`, the displacement is the origin's move along the path: on a step that crosses a lap's end, from the step's start to the path's end, plus from the path's start to the step's end; elsewhere the plain change.
+  - Tests: `ParticleSystemTests.SpawnsInheritTheirShareOfTheOriginsVelocityAtAnyStepSize`, `ParticleSystemTests.AStillEmitterAndTheStartBurstInheritNothing`, `ParticleSystemTests.OnAnOpenLoopingPathAttachedParticlesJumpWithTheOriginAndSpawnsInheritOnlyTheMoveAlongIt`
+- **CORE-PARTICLES-067** — With `Loop`, the origin shall run the path from start to end once per `Along.Duration`, each lap shaped by the ease, for 1 plus `Loop` laps or forever, and then stay at the end.
+  - Tests: `ParticleSystemTests.ALoopingPathLapsOnItsClockEasingEachLap`
+- **CORE-PARTICLES-068** — `PathTime` shall be the path's clock, unwrapped: `Along.Offset` plus the time stepped since `Start`, or since the time it was started at. It is 0 before `Start`, and without `Along` it is the time stepped since `Start`.
+  - Tests: `ParticleSystemTests.PathTimeCountsOnThroughTheLaps`, `ParticleSystemTests.RestartingStartsThePathOverWithoutAStreakOrMovingAttachedParticles`
 - **CORE-PARTICLES-064** — A step of 0 shall leave a pending change of `X`/`Y` to the next step with a positive `dt`.
   - Tests: `ParticleSystemTests.AStepOfZeroLeavesAMovedOriginToTheNextStep`
 
@@ -150,7 +156,7 @@ depends:
 
 ### Allocation
 
-- **CORE-PARTICLES-029** — `Step`, spawning and retiring shall allocate nothing, with or without diagnostics, also with curves through stops, `ColorOverLife`, `Along`, `Attached` and `InheritVelocity`.
+- **CORE-PARTICLES-029** — `Step`, spawning and retiring shall allocate nothing, with or without diagnostics, also with curves through stops, `ColorOverLife`, `Along` (a looping one with an `Offset` too), `Attached`, `InheritVelocity` and `SpinOverLife`.
   - Tests: `AllocationTests.ParticleSystemStepsWithoutAllocating`
 
 ### Defaults
@@ -198,7 +204,7 @@ depends:
   - Tests: `ParticleCurveTests.StopsNeedAgesFrom0To1InOrder`
 - **CORE-PARTICLES-054** — The `ParticleSystem` constructor shall throw `ArgumentException` when `ColorOverLife` is set together with `ColorMix` or `EndColor`.
   - Tests: `ParticleSystemTests.ColorOverLifeWithColorMixOrEndColorThrows`
-- **CORE-PARTICLES-065** — The `ParticleSystem` constructor shall throw `ArgumentOutOfRangeException` when `Along.Duration` is not positive and finite.
+- **CORE-PARTICLES-065** — The `ParticleSystem` constructor shall throw `ArgumentOutOfRangeException` when `Along.Duration` is not positive and finite, or when `Along.Offset` is negative or not finite.
   - Tests: `ParticleSystemTests.ConstructorRejectsABadPathDurationAndInheritVelocity`
 - **CORE-PARTICLES-066** — The `ParticleSystem` constructor shall throw `ArgumentOutOfRangeException` when `InheritVelocity` is not finite, and `ArgumentException` when it is not 0 together with `Attached`.
   - Tests: `ParticleSystemTests.ConstructorRejectsABadPathDurationAndInheritVelocity`
@@ -220,6 +226,8 @@ depends:
 - With `Along`, the constructor's `x` and `y` are not used.
 - The first stop's ease has nothing to ease from and is not used.
 - An ease that is not 0 at its start or 1 at its end shows as a jump at the stop.
+- On an open looping path, the origin and attached particles jump back to the start at each lap's end. On a closed one, an ease that is not 0 at its start or 1 at its end shows as a jump at the seam.
+- A spin curve with eased segments turns slightly differently at different step sizes.
 
 ## Threading and lifetime
 
@@ -240,7 +248,7 @@ depends:
 
 ## Decisions
 
-- **Emitted particles are simulated, not tweened.** Particles are integrated directly: velocity and gravity step with position taking half a step of gravity, so gravity is exact at any step size; drag is exponential (`v *= e^(−drag·dt)`), spin is a constant rate drawn per particle, and size, opacity and color over life are curves through stops shaped by eases at normalized age. Reason: tweens suit a fixed population but allocate an animation and tweens per spawn, while an emitter spawns and retires particles every frame; exponential drag is frame-rate independent; plain semi-implicit Euler drifts from the parabola by 0.5·g·t·dt (it was the first design, replaced for that reason, and a spin-rate over-life curve was dropped as built). Rejected: tweening each particle.
+- **Emitted particles are simulated, not tweened.** Particles are integrated directly: velocity and gravity step with position taking half a step of gravity, so gravity is exact at any step size; drag is exponential (`v *= e^(−drag·dt)`), spin is a rate drawn per particle, and size, opacity and color over life are curves through stops shaped by eases at normalized age. Reason: tweens suit a fixed population but allocate an animation and tweens per spawn, while an emitter spawns and retires particles every frame; exponential drag is frame-rate independent; plain semi-implicit Euler drifts from the parabola by 0.5·g·t·dt (it was the first design, replaced for that reason). Rejected: tweening each particle.
 - **Stops are age/value pairs with an ease into each, not keyframes with durations.** Reason: particle lifetimes are drawn per particle, so a curve has to be in normalized age; easing into a stop matches CSS gradient hints and the keyframe model the rest of Presto uses. Rejected: a spline through the stops, which overshoots below zero for opacity and size.
 - **Curves and ramps share one generic stop type.** `ParticleStop<T>` converts from a tuple for both. Reason: the two differ only in the value, so one type keeps validation, steps and equality the same.
 - **The ramp multiplies the base color instead of replacing it.** Reason: a white palette gives the plain ramp, and a palette keeps per-particle variety with one system; multiplying is what a tinted sprite does. Rejected: a ramp that ignores `Colors` (it loses variety); a random age offset per particle (it changes the timing of every stage).
@@ -255,6 +263,14 @@ depends:
 - **Sub-step spawning is always on.** Reason: spawning at the step's end is a sampling artifact that clumps fast emitters at low frame rates and leaves gaps behind moving ones, not a behavior anyone relies on, and an opt-in would keep it as the default for every moving emitter. Rejected: an `Interpolate` switch.
 - **A path is driven by the system's own clock, from `Start`, and not by its emission.** Reason: a trail, the head it follows and what happens on arrival must agree to the frame, and only the step sees them all; a head is a burst with no emission, and has to fly on after `Stop`. Rejected: animating the head elsewhere and moving the emitter from it, on two clocks that drift apart.
 - **`Attached` moves particles by the origin's change each step.** The rotation follows the heading the same way. Reason: it needs no new fields in `ParticleState`, and velocity and forces still apply in world space on top, so an attached particle can also drift. Rejected: a separate local-space position, which doubles the work of the step for a rarely used mode.
+- **A path loops through a `LoopCount`, not a flag.** Reason: a comet that flies two laps and lands is as natural as an endless orbit, and `LoopCount` is how every other Presto clock counts repeats, `true` included. Rejected: a `bool`, which leaves the finite case to a timer outside the scene's clock; `Alternate`, which no sample asks for, since a path that should come back can be drawn closed or there and back.
+- **`Loop` and `Offset` are init-only properties, not positional parameters.** Reason: `EmitterPath`'s primary constructor is shipped, and a new positional parameter changes its signature; both are also rarely set, which the positional list is not for.
+- **`Offset` is in milliseconds.** Reason: time is milliseconds in every Presto API; `Duration / 4` reads as a quarter lap at the call site, and one unit serves paths of different durations in step. It must be finite and not negative: on a looping path, three quarters ahead is a quarter behind. Rejected: a fraction of a lap, a second unit for the same clock.
+- **`PathTime` counts on through the laps, unwrapped.** Reason: in step then means the same clock for paths of any `Duration` or lap count, and a rider started in step on lap 3 of 5 finishes with the one it follows. Rejected: a lap-relative progress, which loses which lap it is on.
+- **An open path's seam jumps; attached particles jump with it; inherited velocity does not.** Reason: attached particles belong to the emitter wherever it is, while a spawn's inherited velocity is the emitter's motion, and a jump of a whole path in one step is not motion. Using the move along the path is one rule: on a closed path it is the plain displacement. Rejected: making a looping path close itself, which changes the curve a caller drew.
+- **Spin over life scales the drawn rate.** Reason: per-particle variety survives, as with `ColorOverLife` multiplying the base color, and a curve from 1 to 0 reads as "slows to a stop" whatever the `Spin` range. Rejected: a curve of absolute rates, which loses the variety; a curve of rotation angles, which is a different feature (a tumble keyframed over life).
+- **The rate is sampled at the step's midpoint age.** Reason: it is exact for the linear two-stop curve and close for eased ones at frame-sized steps, and it costs one curve sample per spinning particle per step, only when the curve is set. Rejected: the start or end age, which drifts with the step size even for linear curves; integrating the eased curve exactly, which has no closed form for most eases.
+- **`ParticleState.Spin` stays the drawn rate.** Reason: renderers read `Rotation`, and writing the scaled rate every step costs a store per particle for a value nobody draws.
 - **`InheritVelocity` uses the origin's average velocity over the step.** Reason: one rule serves `X`/`Y` and `Along`, and it agrees with the linear interpolation of an origin set from outside. Rejected: the derivative of the path and its ease, which only `Along` has.
 - **The `Start` burst inherits nothing.** Reason: it is spawned outside any step, where the emitter has no velocity yet, and a restart would otherwise reuse a stale one.
 - **`InheritVelocity` with `Attached` throws.** Reason: an attached particle already moves with its emitter, so inheriting would count that motion twice. Rejected: one silently winning.

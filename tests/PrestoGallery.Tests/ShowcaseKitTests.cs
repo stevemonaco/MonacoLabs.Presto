@@ -28,26 +28,57 @@ public sealed class ShowcaseKitTests
     }
 
     [AvaloniaFact]
-    public void AfterFirstArrangeRunsOnceTheControlHasASizeAndNotForADetachedPage()
+    public void APageThatFollowsReducedMotionReplaysOnAFlipAndStopsListeningOnceDetached()
     {
-        var page = new ArrangeProbePage();
+        var follower = new ProbePage { FollowsReducedMotion = true };
+        var other = new ProbePage();
+        var window = new Window { Content = new StackPanel { Children = { follower, other } }, Width = 400, Height = 300 };
+        window.Show();
+        try
+        {
+            Presto.Defaults.ReducedMotion = true;
+            Assert.Equal(2, follower.Builds);
+            Assert.Equal(1, follower.Reverts);
+            Assert.Equal(1, other.Builds);
+            Assert.Equal(0, other.Reverts);
+
+            window.Content = null;
+            Assert.Equal(2, follower.Reverts);
+            Assert.Equal(1, other.Reverts);
+
+            Presto.Defaults.ReducedMotion = false;
+            Assert.Equal(2, follower.Builds);
+            Assert.Equal(2, follower.Reverts);
+        }
+        finally
+        {
+            Presto.Defaults.ReducedMotion = false;
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void AReplayRunsThePlacementsOnAttachedMadeAfterArrangeAgain()
+    {
+        var page = new ProbePage { FollowsReducedMotion = true };
         var window = new Window { Content = page, Width = 400, Height = 300 };
         window.Show();
-        Assert.Equal(0, page.Runs);
+        try
+        {
+            window.UpdateLayout();
+            Assert.Equal(1, page.Placements);
 
-        window.Content = null;
-        page.Target.Width = 50;
-        window.UpdateLayout();
-        window.Content = page;
-        window.UpdateLayout();
-        Assert.Equal(1, page.Runs);
-
-        page.Target.Width = 80;
-        window.UpdateLayout();
-        Assert.Equal(1, page.Runs);
-
-        window.Content = null;
-        window.Close();
+            Presto.Defaults.ReducedMotion = true;
+            Assert.Equal(1, page.Placements);
+            window.UpdateLayout();
+            Assert.Equal(2, page.Placements);
+        }
+        finally
+        {
+            Presto.Defaults.ReducedMotion = false;
+            window.Content = null;
+            window.Close();
+        }
     }
 
     [AvaloniaFact]
@@ -143,23 +174,17 @@ public sealed class ShowcaseKitTests
 
     private sealed class ProbePage : ShowcasePage
     {
-        public ProbePage() => Scope.Add(_ => () => Reverts++);
-
         public int Builds { get; private set; }
 
         public int Reverts { get; private set; }
 
-        protected override void OnAttached() => Builds++;
-    }
+        public int Placements { get; private set; }
 
-    private sealed class ArrangeProbePage : ShowcasePage
-    {
-        public ArrangeProbePage() => Content = Target;
-
-        public Border Target { get; } = new() { Width = 0 };
-
-        public int Runs { get; private set; }
-
-        protected override void OnAttached() => AfterFirstArrange(Target, () => Runs++);
+        protected override void OnAttached()
+        {
+            Builds++;
+            Scope.Add(_ => () => Reverts++);
+            PrestoAvalonia.AfterArrange(this, () => Placements++);
+        }
     }
 }

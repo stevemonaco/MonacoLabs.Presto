@@ -81,6 +81,22 @@ public sealed class DraggableCarryTests : BridgeTestBase
         Assert.Equal(carries ? (dx, dy) : (0, 0), (stage.Draggable.X, stage.Draggable.Y));
     }
 
+    [AvaloniaTheory]
+    [InlineData(5, 2, Orientation.Horizontal)]
+    [InlineData(2, 5, Orientation.Vertical)]
+    public void ALockedCarryFollowsOnlyTheAxisItWonAlong(double dx, double dy, Orientation locked)
+    {
+        var stage = Inbox(new() { DirectionLock = true });
+
+        stage.Window.MouseDown(OnAvatar, MouseButton.Left);
+        MoveTo(stage, OnAvatar + new Vector(dx, dy));
+        Assert.Equal(["grab", "drag"], stage.Log);
+        Assert.Equal(locked, stage.Draggable.LockedAxis);
+        MoveTo(stage, OnAvatar + new Vector(30, 30));
+
+        Assert.Equal(locked == Orientation.Horizontal ? (30d, 0d) : (0d, 30d), (stage.Draggable.X, stage.Draggable.Y));
+    }
+
     [AvaloniaFact]
     public void ATouchThatMovesFirstScrollsWithATouchHoldAndOneThatRestsCarries()
     {

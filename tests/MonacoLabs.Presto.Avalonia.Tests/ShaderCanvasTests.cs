@@ -173,6 +173,51 @@ public sealed class ShaderCanvasTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public async Task ThenOrCancelCompletesWhenTheAnimationCompletes()
+    {
+        var canvas = ShowCanvas(Still);
+        var handle = canvas.Animate(Presto.Build().Property("level", to: .2).Duration(100));
+        using var source = new CancellationTokenSource();
+        var tokened = handle.ThenOrCancel(source.Token);
+        var task = handle.ThenOrCancel();
+
+        source.Cancel();
+        Assert.True(Pump(() => task.IsCompleted), "the animation never completed");
+
+        await task;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => tokened);
+        Assert.True(handle.ThenOrCancel().IsCompletedSuccessfully);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("cancel")]
+    [InlineData("detach")]
+    [InlineData("swap")]
+    [InlineData("replace")]
+    public async Task ThenOrCancelIsCanceledByCancelADetachOrAnEffectSwap(string how)
+    {
+        var canvas = ShowCanvas(Still);
+        var handle = canvas.Animate(Presto.Build().Property("level", to: 1).Duration(1000));
+        var task = handle.ThenOrCancel();
+        Assert.True(Pump(() => Level(canvas) > 0), "the animation never advanced");
+
+        switch (how)
+        {
+            case "cancel": _ = handle.Cancel(); break;
+            case "detach": WindowOf(canvas).Content = null; break;
+            case "swap": canvas.ShaderEffect = new ShaderEffect(ShaderProgram.Shader(Still)); break;
+            case "replace":
+                _ = canvas.Animate(Presto.Build().Property("level", to: 0).Duration(1000));
+                Pump(() => task.IsCompleted);
+                break;
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        Assert.True(handle.ThenOrCancel().IsCanceled);
+        Assert.False(handle.Then().IsCompleted);
+    }
+
+    [AvaloniaFact]
     public void SwappingTheEffectSendsItsProgramAndValuesAndEndsTheAnimation()
     {
         var canvas = ShowCanvas(Still);

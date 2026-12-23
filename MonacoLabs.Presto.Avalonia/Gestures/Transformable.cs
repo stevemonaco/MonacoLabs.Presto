@@ -252,7 +252,7 @@ public sealed class Transformable : IRevertible, IReleasable
         UnwatchPending();
         Stop();
         IsManipulating = true;
-        for (var i = 0; i < _count; i++) _pointers[i]!.Capture(_trigger);
+        for (var i = 0; i < _count; i++) Take(_pointers[i]!);
         // Inverting the rubber band picks up where the friction left off, as Draggable does.
         var inverse = _parameters.ScaleFriction == 0 ? 1 : 1 / _parameters.ScaleFriction;
         var scale = Animate.Get("Scale");
@@ -261,6 +261,12 @@ public sealed class Transformable : IRevertible, IReleasable
             PanRange(parent, scale, Animate.Get("Rotate")), inverse);
         ResetVelocity();
         _parameters.OnGrab?.Invoke(this);
+    }
+
+    private void Take(IPointer pointer)
+    {
+        pointer.Capture(_trigger);
+        GestureArena.Grabbed(pointer, _trigger);
     }
 
     // Pans by `pan`, then zooms by `ratio` and turns by `turn` about `focal`.
@@ -310,7 +316,7 @@ public sealed class Transformable : IRevertible, IReleasable
         _count++;
         if (IsManipulating)
         {
-            pointer.Capture(_trigger);
+            Take(pointer);
             ResetVelocity();
         }
         else if (canGrab)
@@ -415,6 +421,7 @@ public sealed class Transformable : IRevertible, IReleasable
         if (_count == 0) UnwatchPending();
         if (!IsManipulating) return;
         if (ReferenceEquals(pointer.Captured, _trigger)) pointer.Capture(null);
+        GestureArena.LetGo(pointer);
         if (_count > 0)
         {
             ResetVelocity();

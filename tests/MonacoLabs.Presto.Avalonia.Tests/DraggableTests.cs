@@ -178,6 +178,369 @@ public sealed class DraggableTests : BridgeTestBase
         Assert.Equal(0d, draggable.Y);
     }
 
+    /// <summary>A target at the top left of a 400x400 canvas drawn under <paramref name="transform"/>, applied about the canvas's top left.</summary>
+    private static (Window Window, Border Target) ShowUnder(Transform transform)
+    {
+        var target = Box();
+        var board = new Canvas
+        {
+            Width = 400,
+            Height = 400,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            RenderTransformOrigin = RelativePoint.TopLeft,
+            RenderTransform = transform,
+            Children = { target },
+        };
+        var window = new Window { Content = board, Width = 600, Height = 600 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (window, target);
+    }
+
+    [AvaloniaFact]
+    public void ADragUnderAScaledAncestorFollowsThePointer()
+    {
+        var (window, target) = ShowUnder(new ScaleTransform(2, 2));
+        var draggable = PrestoAvalonia.CreateDraggable(target);
+
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        window.MouseMove(new Point(65, 45));
+        Frames.Advance(16);
+
+        Assert.Equal(20d, draggable.X);
+        Assert.Equal(10d, draggable.Y);
+        Assert.Equal(new Point(65, 45), target.TranslatePoint(new Point(12.5, 12.5), window));
+    }
+
+    [AvaloniaFact]
+    public void ADragUnderARotatedAncestorFollowsThePointer()
+    {
+        // Turned a quarter clockwise and moved back into the window, so the canvas's X runs down the screen and its Y leftwards.
+        var (window, target) = ShowUnder(new TransformGroup { Children = { new RotateTransform(90), new TranslateTransform(400, 0) } });
+        var draggable = PrestoAvalonia.CreateDraggable(target);
+
+        window.MouseDown(new Point(375, 25), MouseButton.Left);
+        window.MouseMove(new Point(395, 25));
+        Frames.Advance(16);
+
+        Assert.Equal(0, draggable.X, 3);
+        Assert.Equal(-20, draggable.Y, 3);
+        var under = target.TranslatePoint(new Point(25, 25), window)!.Value;
+        Assert.Equal(395, under.X, 3);
+        Assert.Equal(25, under.Y, 3);
+    }
+
+    [AvaloniaFact]
+    public void AnAncestorZoomedMidDragMovesTheTargetInItsNewUnitsFromThen()
+    {
+        var zoom = new ScaleTransform(1, 1);
+        var (window, target) = ShowUnder(zoom);
+        var draggable = PrestoAvalonia.CreateDraggable(target);
+
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        window.MouseMove(new Point(45, 25));
+        Frames.Advance(16);
+        Assert.Equal(20d, draggable.X);
+
+        (zoom.ScaleX, zoom.ScaleY) = (2, 2);
+        window.MouseMove(new Point(65, 25));
+        Frames.Advance(16);
+
+        Assert.Equal(30d, draggable.X);
+    }
+
+    [AvaloniaFact]
+    public void TheDragThresholdIsMeasuredInWindowUnitsUnderAScaledAncestor()
+    {
+        var (window, target) = ShowUnder(new ScaleTransform(2, 2));
+        var drags = 0;
+        var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams { OnDrag = _ => drags++ });
+
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        window.MouseMove(new Point(28, 25));
+        Frames.Advance(16);
+        Assert.Equal(0, drags);
+
+        // 5 DIPs in the window pass the 3-DIP threshold, though they are only 2.5 of the canvas's units.
+        window.MouseMove(new Point(30, 25));
+        Frames.Advance(16);
+
+        Assert.Equal(1, drags);
+        Assert.Equal(2.5, draggable.X);
+    }
+
+    [AvaloniaFact]
+    public void AThrowUnderAScaledAncestorCoversTheSameDistanceOnScreen()
+    {
+        var (window, target) = ShowUnder(new ScaleTransform(2, 2));
+        var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams { Y = new DraggableAxisParams { Enabled = false } });
+
+        Drag(window, 20, 4);
+        window.MouseUp(new Point(105, 25), MouseButton.Left);
+        Assert.Equal(.5, draggable.Velocity);
+        Frames.Advance(3000, 20);
+
+        // Half of the 230 an unscaled throw lands at (ReleasingWithVelocityThrowsTheTargetOnAndSettles), drawn twice as far.
+        Assert.Equal(115d, draggable.X);
+    }
+
+    [AvaloniaFact]
+    public void AnInertiaReleaseUnderAScaledAncestorCoastsTheSameDistanceOnScreen()
+    {
+        var plain = Coast(1);
+        var zoomed = Coast(2);
+
+        Assert.Equal(plain.X, zoomed.X * 2, 1);
+        Assert.Equal(plain.Y, zoomed.Y * 2, 1);
+        Assert.True(plain.X > 80 && plain.Y > 40, $"the flick coasted only to {plain}");
+
+        Point Coast(double scale)
+        {
+            var (window, target) = ShowUnder(new ScaleTransform(scale, scale));
+            var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams { ReleaseInertia = new Inertia() });
+            Flick(window, 20, 10, 4);
+            Frames.Advance(5000, 20);
+            return new Point(draggable.X, draggable.Y);
+        }
+    }
+
+    private static (Window Window, ScrollViewer Scroller, Border Target) ShowInScaledScroller()
+    {
+        var target = Box();
+        var scroller = new ScrollViewer
+        {
+            Width = ContainerSize,
+            Height = ContainerSize,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Content = new LayoutTransformControl
+            {
+                LayoutTransform = new ScaleTransform(2, 2),
+                Child = new Canvas { Width = 100, Height = 500, Children = { target } },
+            },
+        };
+        var window = new Window { Content = scroller, Width = 300, Height = 300 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (window, scroller, target);
+    }
+
+    [AvaloniaFact]
+    public void AutoScrollInsideScaledContentKeepsTheTargetUnderThePointer()
+    {
+        var (window, scroller, target) = ShowInScaledScroller();
+        PrestoAvalonia.CreateDraggable(target);
+
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        window.MouseMove(new Point(25, ContainerSize - 4));
+        Frames.Advance(100, 20);
+        window.UpdateLayout();
+
+        Assert.True(scroller.Offset.Y > 0, "the pointer sat in the bottom band but nothing scrolled");
+        var under = target.TranslatePoint(new Point(12.5, 12.5), window)!.Value;
+        Assert.Equal(25, under.X, 3);
+        Assert.Equal(ContainerSize - 4, under.Y, 3);
+    }
+
+    [AvaloniaFact]
+    public void AnimateInViewUnderScaledContentBringsTheTargetGapInsideTheViewport()
+    {
+        var (_, scroller, target) = ShowInScaledScroller();
+        Canvas.SetLeft(target, 20);
+        Canvas.SetTop(target, 60);
+        Dispatcher.UIThread.RunJobs();
+        var draggable = PrestoAvalonia.CreateDraggable(target);
+
+        // Drawn 20 past the bottom: 40 of the scroller's units with the gap, but only 20 of the canvas's.
+        draggable.AnimateInView(200, 20);
+        Frames.Advance(400, 20);
+        scroller.UpdateLayout();
+
+        Assert.Equal((0d, -20d), (draggable.X, draggable.Y));
+        Assert.Equal(scroller.Viewport.Height - 20, target.TranslatePoint(new Point(0, 50), scroller)!.Value.Y, 3);
+    }
+
+    [AvaloniaFact]
+    public void ANonInvertibleAncestorMovesNothing()
+    {
+        var zoom = new ScaleTransform(1, 1);
+        var (window, target) = ShowUnder(zoom);
+        var draggable = PrestoAvalonia.CreateDraggable(target);
+
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        window.MouseMove(new Point(45, 25));
+        Frames.Advance(16);
+
+        zoom.ScaleX = 0;
+        window.MouseMove(new Point(65, 35));
+        Frames.Advance(16);
+        Assert.Equal(20d, draggable.X);
+        Assert.Equal(0d, draggable.Y);
+
+        zoom.ScaleX = 1;
+        window.MouseMove(new Point(75, 35));
+        Frames.Advance(16);
+        Assert.Equal(30d, draggable.X);
+        Assert.Equal(0d, draggable.Y);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(10, 4, Orientation.Horizontal)]
+    [InlineData(4, 10, Orientation.Vertical)]
+    [InlineData(6, 6, Orientation.Horizontal)]
+    public void ADirectionLockCommitsToTheAxisTheDragFirstMovesAlong(double dx, double dy, Orientation locked)
+    {
+        var (window, _, target) = Show();
+        var atFirstDrag = new List<Orientation?>();
+        var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams { DirectionLock = true, OnDrag = d => atFirstDrag.Add(d.LockedAxis) });
+
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        window.MouseMove(new Point(27, 26));
+        Frames.Advance(16);
+        Assert.Null(draggable.LockedAxis);
+        window.MouseMove(new Point(25 + dx, 25 + dy));
+        Frames.Advance(16);
+        window.MouseMove(new Point(55, 55));
+        Frames.Advance(16);
+
+        Assert.Equal(locked, atFirstDrag[0]);
+        Assert.Equal(locked, draggable.LockedAxis);
+        Assert.Equal(locked == Orientation.Horizontal ? (30d, 0d) : (0d, 30d), (draggable.X, draggable.Y));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALockedDragThrowsOnlyAlongItsAxis(bool inertia)
+    {
+        var (window, _, target) = Show();
+        var atRelease = (Velocity: 0d, Angle: 1d);
+        var snaps = 0;
+        var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams
+        {
+            DirectionLock = true,
+            // Y sits off its snap, which a release that took Y in would land on and report.
+            Y = new DraggableAxisParams { Snap = Utils.Snap(25) },
+            ReleaseInertia = inertia ? new Inertia() : null,
+            OnRelease = d => atRelease = (d.Velocity, d.Angle),
+            OnSnap = _ => snaps++,
+        });
+        draggable.Y = 10;
+
+        Flick(window, -20, 10, 4);
+        Frames.Advance(5000, 20);
+
+        // 20 units per 20 ms along X alone, where the diagonal would measure 1.118, and leftwards.
+        Assert.Equal((1d, Math.PI), atRelease);
+        Assert.Equal(10d, draggable.Y);
+        Assert.Equal(0, snaps);
+        if (inertia) Assert.True(draggable.X < -80, $"the inertia release stopped at {draggable.X}");
+        else Assert.Equal(-230d, draggable.X);
+    }
+
+    [AvaloniaFact]
+    public void ALockIsJudgedInTheParentsUnitsUnderARotatedAncestor()
+    {
+        // As ADragUnderARotatedAncestorFollowsThePointer: rightward on screen is the canvas's -Y, downward its +X.
+        var (window, target) = ShowUnder(new TransformGroup { Children = { new RotateTransform(90), new TranslateTransform(400, 0) } });
+        var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams { DirectionLock = true });
+
+        window.MouseDown(new Point(375, 25), MouseButton.Left);
+        window.MouseMove(new Point(385, 27));
+        Frames.Advance(16);
+        window.MouseMove(new Point(405, 55));
+        Frames.Advance(16);
+
+        Assert.Equal(Orientation.Vertical, draggable.LockedAxis);
+        Assert.Equal(0, draggable.X, 3);
+        Assert.Equal(-30, draggable.Y, 3);
+    }
+
+    [AvaloniaFact]
+    public void WithOneAxisDisabledADirectionLockChangesNothing()
+    {
+        var (window, _, target) = Show();
+        var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams { DirectionLock = true, Y = new DraggableAxisParams { Enabled = false } });
+
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        window.MouseMove(new Point(30, 45));
+        Frames.Advance(16);
+        window.MouseMove(new Point(55, 55));
+        Frames.Advance(16);
+
+        Assert.Null(draggable.LockedAxis);
+        Assert.Equal((30d, 0d), (draggable.X, draggable.Y));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Reset")]
+    [InlineData("Disable")]
+    public void TheLockedAxisStaysThroughTheReleaseAndClearsAtTheNextGrabAndOnReset(string how)
+    {
+        var (window, _, target) = Show();
+        var log = new List<string>();
+        var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams
+        {
+            DirectionLock = true,
+            // The throw lands back on the right bound, under the second press.
+            ContainerBounds = _ => new Rect(0, 0, 30, 100),
+            OnGrab = d => log.Add($"grab {d.LockedAxis}"),
+            OnRelease = d => log.Add($"release {d.LockedAxis}"),
+            OnSettle = d => log.Add($"settle {d.LockedAxis}"),
+        });
+
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        window.MouseMove(new Point(35, 27));
+        Frames.Advance(20);
+        window.MouseMove(new Point(45, 30));
+        Frames.Advance(20);
+        window.MouseUp(new Point(45, 30), MouseButton.Left);
+        Frames.Advance(3000, 20);
+        Assert.Equal((30d, 0d), (draggable.X, draggable.Y));
+        Assert.Equal(Orientation.Horizontal, draggable.LockedAxis);
+
+        window.MouseDown(new Point(55, 25), MouseButton.Left);
+        window.MouseMove(new Point(60, 45));
+        Frames.Advance(16);
+        Assert.Equal(["grab ", "release Horizontal", "settle Horizontal", "grab "], log);
+        Assert.Equal(Orientation.Vertical, draggable.LockedAxis);
+
+        if (how == "Reset") draggable.Reset();
+        else draggable.Disable();
+
+        Assert.Null(draggable.LockedAxis);
+    }
+
+    [AvaloniaFact]
+    public void ALockedEdgeScrollScrollsOnlyAlongTheLockedAxis()
+    {
+        var target = Box();
+        var scroller = new ScrollViewer
+        {
+            Width = ContainerSize,
+            Height = ContainerSize,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = new Canvas { Width = 1000, Height = 1000, Children = { target } },
+        };
+        var window = new Window { Content = scroller, Width = 300, Height = 300 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams { DirectionLock = true });
+
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        window.MouseMove(new Point(27, 35));
+        Frames.Advance(20);
+        window.MouseMove(new Point(ContainerSize - 4, ContainerSize - 4));
+        Frames.Advance(100, 20);
+
+        Assert.True(scroller.Offset.Y > 0, "the pointer sat in the bottom band but nothing scrolled");
+        Assert.Equal(0d, scroller.Offset.X);
+        Assert.Equal(0d, draggable.X);
+    }
+
     [AvaloniaFact]
     public void AContainerClampsToItsBoundsMinusPadding()
     {
@@ -1657,6 +2020,80 @@ public sealed class DraggableTests : BridgeTestBase
         stage.Touch.Up(1, OnTarget);
 
         Assert.Empty(stage.Log);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void InAListALockedTouchAcrossItDragsAndOneAlongItScrolls(bool across)
+    {
+        var stage = Contested(new() { Y = new(), DirectionLock = true });
+
+        stage.Touch.Press(1, OnTarget);
+        Assert.Empty(stage.Log);
+        for (var i = 3; i <= 24; i += 3)
+        {
+            Frames.Advance(16);
+            stage.Touch.Move(1, OnTarget + (across ? new Point(i, i / 6.0) : new Point(i / 6.0, -i)));
+        }
+        Frames.Advance(16);
+
+        if (across)
+        {
+            Assert.Equal(["grab", "drag", "drag", "drag", "drag", "drag"], stage.Log);
+            Assert.Equal(Orientation.Horizontal, stage.Draggable.LockedAxis);
+            Assert.Equal((12d, 0d), (stage.Draggable.X, stage.Draggable.Y));
+            Assert.Equal(default, stage.Scroller.Offset);
+        }
+        else
+        {
+            Assert.Empty(stage.Log);
+            Assert.True(stage.Scroller.Offset.Y > 0, "a touch along the list did not scroll it");
+            Assert.Equal((0d, 0d), (stage.Draggable.X, stage.Draggable.Y));
+        }
+    }
+
+    [AvaloniaFact]
+    public void ALockedTouchHeldInAListLocksToTheAxisItThenMovesAlong()
+    {
+        var stage = Contested(new() { Y = new(), DirectionLock = true, TouchHold = 350 });
+
+        stage.Touch.Press(1, OnTarget);
+        stage.Touch.Move(1, OnTarget + new Point(2, 1));
+        Frames.Advance(400);
+        Assert.Equal(["grab"], stage.Log);
+        Assert.Null(stage.Draggable.LockedAxis);
+
+        for (var i = 1; i <= 3; i++)
+        {
+            stage.Touch.Move(1, OnTarget + new Point(2 + (10 * (i - 1)), 1 - (10 * i)));
+            Frames.Advance(16);
+        }
+
+        Assert.Equal(Orientation.Vertical, stage.Draggable.LockedAxis);
+        Assert.Equal((0d, -30d), (stage.Draggable.X, stage.Draggable.Y));
+        Assert.Equal(default, stage.Scroller.Offset);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(350)]
+    public void WithScrollersOnBothAxesALockedTouchIsContestedAsAnyTwoAxisOne(double hold)
+    {
+        var stage = Contested(new() { Y = new(), DirectionLock = true, TouchHold = hold }, new Size(1000, 1000));
+
+        if (hold == 0)
+        {
+            Assert.True(stage.Touch.Down(1, OnTarget).Handled);
+            Assert.Equal(["grab"], stage.Log);
+            return;
+        }
+        stage.Touch.Press(1, OnTarget);
+        for (var i = 3; i <= 24; i += 3) stage.Touch.Move(1, OnTarget - new Point(i, 0));
+        Frames.Advance(500);
+
+        Assert.Empty(stage.Log);
+        Assert.True(stage.Scroller.Offset.X > 0, "a moving touch did not scroll the list across");
     }
 
     [AvaloniaFact]

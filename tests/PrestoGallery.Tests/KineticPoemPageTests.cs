@@ -40,6 +40,16 @@ public sealed class KineticPoemPageTests
     }
 
     [AvaloniaFact]
+    public void EveryLaterPhraseIsHiddenOnTheFirstFrame()
+    {
+        var page = new KineticPoemPage();
+        var window = SceneHarness.Show(page, 1000, 900);
+
+        Assert.All(Phrases.Skip(1), phrase => Assert.All(Pieces(page, phrase), piece => Assert.Equal(0, Shown(piece), 3)));
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
     public void ReversedFromItsEndEveryPieceReturnsToItsStartValues()
     {
         var page = new KineticPoemPage();
@@ -87,6 +97,42 @@ public sealed class KineticPoemPageTests
         Assert.Contains(page.GetControl<TextBlock>("Broken"), shown);
         Assert.Empty(Shards(page));
         SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionEveryPhraseIsGoneByTheNextOnesBeatAtAnyDuration()
+    {
+        using var reduced = ReducedMotion.On();
+        // A page opened well after the app started, as in the gallery: a timeline's offset is the engine time it was made at.
+        Presto.Engine.Step(30000);
+        var page = new KineticPoemPage();
+        var window = SceneHarness.Show(page, 1000, 900, frames: 2);
+        var timeline = Timeline(page);
+        var slider = page.GetControl<TransportBar>("Bar").GetControl<Slider>("StretchSlider");
+        timeline.Pause();
+
+        for (var step = 1; step <= 50; step++)
+        {
+            slider.Value = 1 + (step * .02);
+            AssertEachPhraseAlone(slider.Value);
+        }
+        slider.Value = .5;
+        AssertEachPhraseAlone(.5);
+        SceneHarness.Close(window);
+
+        void AssertEachPhraseAlone(double factor)
+        {
+            for (var p = 0; p < Phrases.Length; p++)
+            {
+                timeline.Seek(timeline.Labels[Phrases[p].ToLowerInvariant()] + 1000 * factor);
+                for (var other = 0; other < Phrases.Length; other++)
+                {
+                    var pieces = Pieces(page, Phrases[other]);
+                    if (other == p) Assert.Contains(pieces, piece => Shown(piece) > .5);
+                    else Assert.All(pieces, piece => Assert.True(Shown(piece) < .001, $"{Phrases[other]} shows at {Phrases[p]}'s beat at {factor:0.00}x"));
+                }
+            }
+        }
     }
 
     [AvaloniaFact]

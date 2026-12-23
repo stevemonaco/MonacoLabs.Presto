@@ -123,6 +123,7 @@ public static class Follow
     public static object? GetScaleX(Visual visual) => visual.GetValue(ScaleXProperty);
 
     /// <summary>Sets the value <paramref name="visual"/>'s horizontal scale follows.</summary>
+    /// <exception cref="InvalidOperationException"><see cref="Scroll.ProgressForProperty"/> is set on <paramref name="visual"/>.</exception>
     public static void SetScaleX(Visual visual, object? value) => visual.SetValue(ScaleXProperty, value);
 
     /// <summary>Gets the value <paramref name="visual"/>'s vertical scale follows.</summary>
@@ -214,6 +215,7 @@ public static class Follow
             return;
         }
         if (e.Property == XProperty || e.Property == YProperty) Parallax.ThrowIfLayer(visual, $"Follow.{e.Property.Name}");
+        else if (e.Property == ScaleXProperty) Scroll.ThrowIfProgress(visual);
         PrestoAvalonia.EnsureInitialized();
         var value = e.NewValue is string text ? ToNumber(index, text) : e.NewValue;
         if (followed is null) visual.SetValue(FollowedProperty, followed = new Followed(visual));

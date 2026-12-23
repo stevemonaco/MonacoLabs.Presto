@@ -119,8 +119,8 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
   - Tests: `ValuesTests.FromAndFromToValues`
 - **CORE-ANIMATION-023** — When a property's value is an array of plain values, one value shall be a to value, two a from/to pair, and more than two a from/to first keyframe followed by one keyframe per remaining value.
   - Tests: `KeyframesTests.AnArrayOfOneRawValueIsASimpleValue`, `KeyframesTests.AnArrayOfTwoRawValuesBecomesFromToValues`, `KeyframesTests.TheFirstOfMoreThanTwoRawValuesIsUsedAsAFromValue`, `ValuesTests.FromToValuesShorthand`
-- **CORE-ANIMATION-024** — When a to value carries a relative operator (`+=`, `-=`, `*=`), it shall apply to the tween's from value; a relative from value shall apply to the previous sibling's to value, or else to the target's original value.
-  - Tests: `ValuesTests.RelativeValuesWithOperators`, `ValuesTests.RelativeFromValues`, `ValuesTests.RelativeFromToValues`, `ValuesTests.RelativeValuesInsideKeyframes`
+- **CORE-ANIMATION-024** — When a to value carries a relative operator (`+=`, `-=`, `*=`), it shall apply to the tween's from value; a relative from value shall apply to the previous sibling's to value, or else to the target's original value, as they stand when the tween resolves its ends.
+  - Tests: `ValuesTests.RelativeValuesWithOperators`, `ValuesTests.RelativeFromValues`, `ValuesTests.RelativeFromToValues`, `ValuesTests.RelativeValuesInsideKeyframes`, `ImmediateRenderTests.ARelativeFromAppliesToTheSiblingLiveAtTheStart`
 - **CORE-ANIMATION-025** — When a from value has no unit, it shall take the unit of the previous sibling, or else of the target's original value; when the two ends' units still differ, the from value shall be converted to the to value's unit (CORE-VALUES).
   - Tests: `UnitsTests.ShouldMatchAnyUnitsFromOriginalValues`, `UnitsTests.ConvertsAngleUnitsAgainstTheOriginalValue`, `KeyframesTests.ArrayKeyframesInheritUnitsFromTheKeyframeBeforeThem`
 - **CORE-ANIMATION-026** — When the two ends are of different kinds, the animation shall promote the simpler end: a number to every channel of a complex value, a number to a unit value, and a non-color to a color with zeroed channels.
@@ -131,8 +131,8 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
   - Tests: `TimelinesTests.TimelineValues`, `TimelineCallbacksTests.TimelineMixSetAndAdd`
 - **CORE-ANIMATION-029** — When the property is discrete, its tween shall run one channel from 0 to 1 and write the from or to object whole, switching by the `TweenParams.Discrete` rule or else the property's own rule.
   - Tests: `DiscreteValuesTests.ABoolSwitchesHalfwayByDefault`, `DiscreteValuesTests.EachRuleSwitchesAtItsOwnPoint`
-- **CORE-ANIMATION-030** — When a discrete property is given `Composition.Additive`, the constructor shall throw `ArgumentException`.
-  - Tests: `DiscreteValuesTests.AdditiveThrows`
+- **CORE-ANIMATION-030** — When a discrete property is given `Composition.Additive` or `Composition.Offset`, the constructor shall throw `ArgumentException`.
+  - Tests: `DiscreteValuesTests.AdditiveThrows`, `DiscreteValuesTests.OffsetThrows`
 - **CORE-ANIMATION-031** — When an `Inertia` or `Projectile` is a keyframe or part of a from/to pair, or targets a color or complex property, the constructor shall throw `ArgumentException`.
   - Tests: `InertiaTests.AnInertiaInAKeyframeArrayThrows`, `InertiaTests.AColorPropertyThrows`
 - **CORE-ANIMATION-032** — When a `TweenParams` has a `TextModifier`, the tween shall write the string it returns for the current number instead of the composed value.
@@ -173,6 +173,16 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
   - Tests: `ImmediateRenderTests.AnInternalSeekDoesNotCountAsAWrite`, `ImmediateRenderTests.RetargetingBeforeTheStartWritesNothing`
 - **CORE-ANIMATION-071** — While `ImmediateRender` is false, a zero-duration animation shall write its end value when its delay ends, or at once without one.
   - Tests: `ImmediateRenderTests.SettersLandWhenTheirDelayEndsAndAtOnceWithoutOne`
+- **CORE-ANIMATION-073** — While `ImmediateRender` is false, a root animation shall resolve a property's implicit from value, relative from value, a unitless from value's unit and its relative to values when the property is reached (CORE-ANIMATION-067). It shall resolve them against the target and the property's replace siblings as they stand then, chain the property's later keyframes again, and then compose the property (CORE-COMPOSITION-046).
+  - Tests: `ImmediateRenderTests.AnImplicitFromIsReadWhenThePropertyIsReached`, `ImmediateRenderTests.AQueuedMoveTakesOverFromWhereTheEarlierOneStands`, `ImmediateRenderTests.ARelativeToAppliesToTheValueReadAtTheStart`, `ImmediateRenderTests.ARelativeFromAppliesToTheSiblingLiveAtTheStart`, `ImmediateRenderTests.LaterKeyframesChainOffTheStartValue`, `ImmediateRenderTests.AUnitlessFromTakesTheUnitReadAtTheStart`, `ImmediateRenderTests.AnAdditiveTweenThatCreatesItsGroupAtTheStartTakesTheValueThen`
+- **CORE-ANIMATION-074** — The values resolved at a property's first reach shall be kept through `Reset`, `Restart`, loops and seeks.
+  - Tests: `ImmediateRenderTests.RestartReplaysTheValuesReadAtTheFirstStart`
+- **CORE-ANIMATION-075** — An `Inertia` or `Projectile` tween, a timeline child, and an animation moved to another target before a property is reached shall resolve their ends at creation, whatever `ImmediateRender` says.
+  - Tests: `ImmediateRenderTests.AnInertiaReadsItsStartAtCreation`, `ImmediateRenderTests.ATimelineChildResolvesWhenItIsAdded`, `ImmediateRenderTests.RetargetingBeforeTheStartKeepsTheResolvedValues`
+- **CORE-ANIMATION-076** — A function value shall be evaluated at creation; a relative value it returns shall apply when the tween resolves its ends.
+  - Tests: `ImmediateRenderTests.AFunctionIsEvaluatedAtCreationAndTheRelativeValueItReturnsAppliesAtTheStart`
+- **CORE-ANIMATION-077** — Until a property is reached, `GetFrom` and `GetTo` shall report the ends resolved at creation.
+  - Tests: `ImmediateRenderTests.GetFromReportsTheCreationValueUntilTheStart`
 - **CORE-ANIMATION-043** — The animation shall frame-throttle rendering by its `FrameRate` and scale it by its `PlaybackRate` as any timer does.
   - Tests: `ParametersTests.FrameRateThrottlesAnimationRendering`, `ParametersTests.PlaybackRateOnAnimation`, `AnimationsTests.AdvancesByOneFrameImmediatelyAfterBeingPlayed`
 
@@ -199,8 +209,8 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
 
 ### Revert
 
-- **CORE-ANIMATION-051** — The animation shall capture each property's original value from the target when it first reads it, 0, `""` and `null` included (CORE-TARGETS "Revert restores falsy originals").
-  - Tests: `ControlsTests.RevertAnAnimation`, `ObjectTargetAdapterTests.RevertRemovesADictionaryKeyTheAnimationAdded`, `ObjectTargetAdapterTests.RevertRestoresANullMember`
+- **CORE-ANIMATION-051** — The animation shall capture each property's original value from the target when it resolves the property: at creation, or when a waiting root animation's property is reached; 0, `""` and `null` included (CORE-TARGETS "Revert restores falsy originals").
+  - Tests: `ControlsTests.RevertAnAnimation`, `ObjectTargetAdapterTests.RevertRemovesADictionaryKeyTheAnimationAdded`, `ObjectTargetAdapterTests.RevertRestoresANullMember`, `ImmediateRenderTests.RevertRestoresTheValueReadAtTheStart`
 - **CORE-ANIMATION-052** — When `Revert` is called, the animation shall seek to 0 without callbacks, cancel, and write the captured original value of every property it has written back through its accessor's `Revert`; a property `ImmediateRender` false kept from being written, ever, shall be left as it is.
   - Tests: `ControlsTests.RevertAnAnimation`, `DiscreteValuesTests.RevertRestoresTheOriginalValue`, `InertiaTests.RevertRestoresTheStart`, `ImmediateRenderTests.RevertLeavesAPropertyThatWasNeverWrittenAlone`, `ImmediateRenderTests.RevertRestoresOnlyThePropertiesThatWereWritten`, `ImmediateRenderTests.RevertInTheDelayAfterARestartRestoresTheOriginal`, `ImmediateRenderTests.RevertRestoresAReversedPropertyOfWhichOnlyTheLastKeyframeRendered`
 - **CORE-ANIMATION-053** — When an animation that replaced earlier ones is reverted, the property shall return to the value captured before the first of them.
@@ -210,8 +220,8 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
 
 - **CORE-ANIMATION-054** — When `Stretch` is called, the animation shall scale every tween's durations, delay, start and current time by the new over the old duration.
   - Tests: `ControlsTests.StretchAnAnimation`, `ControlsTests.StretchScalesKeyframeDelaysProportionally`, `ControlsTests.StretchScalesGlobalDelayAndKeyframeDelaysProportionally`
-- **CORE-ANIMATION-055** — When a top-level animation is stretched, it shall keep its offset and rebuild its tweens' absolute times from their scaled local times; a timeline child shall scale them.
-  - Tests: `AnimatablesTests.RetargetingAZeroDurationPropertyLongAfterTheEngineStartedStillEases`
+- **CORE-ANIMATION-055** — When an animation is stretched, it shall rebuild its tweens' absolute times from their scaled local times: a top-level animation from its kept offset, a timeline child from its scaled offset plus its timeline's unchanged one (see CORE-TIMER, "Stretch keeps a root timer's offset").
+  - Tests: `AnimatablesTests.RetargetingAZeroDurationPropertyLongAfterTheEngineStartedStillEases`, `ControlsTests.StretchATimelineCreatedAfterTheEngineStartedKeepsItsChildrensTweensInStep`
 - **CORE-ANIMATION-056** — When stretched to 0, every tween shall collapse to `Constants.MinValue`, and a later stretch shall give every tween the same duration.
   - Tests: `ControlsTests.StretchAnAnimation`
 - **CORE-ANIMATION-057** — `Then` and `await` shall complete with the animation itself when it completes (CORE-CALLBACKS).
@@ -252,7 +262,9 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
 - A keyframe array of length 1 is one plain keyframe; a `TweenParams` array of any length is keyframes even at length 2.
 - `Refresh` does not re-run function-based durations, delays or eases.
 - Animating a `Timer` or `Animation` as a target (its `CurrentTime` or `Progress`) works through the plain object adapter (`AnimationsTests.AnimateTheProgressOfAnAnimationWithZeroDurationTweens`).
-- While `ImmediateRender` is false, an implicit from value is still read when the animation is created, so a change of the property during the delay shows as a jump back when the tween starts: created at 0 and changed to 60 while waiting, it starts from 0 (`ImmediateRenderTests.AnImplicitFromIsReadAtCreationSoAChangeDuringTheDelayJumpsBack`).
+- While `ImmediateRender` is false, an implicit from value is read when the property is reached: created at 0 and changed to 60 while waiting, it starts from 60 (`ImmediateRenderTests.AnImplicitFromIsReadWhenThePropertyIsReached`).
+- A `ChainedFunctionValue` on a later keyframe of a waiting root animation is evaluated at creation, so it saw the previous keyframe's end as resolved then, not as it resolves at the start.
+- A `Refresh` before a waiting root animation's property is reached is overtaken by the read at the start, which resolves again from the values the functions returned at creation.
 - Under `ReduceAll` delays are dropped (CORE-ANIMATION-064), so on a playing animation `ImmediateRender` has no visible effect (`ImmediateRenderTests.UnderReduceAllTheEndValueIsWrittenAtOnce`).
 - `Reverse` on a finite, alternating animation with an even iteration count mirrors the playhead into the last iteration, which reaches every property whatever `ImmediateRender` says.
 - The indexer's dictionary is shared by a `with` copy; nothing mutates it after construction.
@@ -270,19 +282,20 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
 ## Allocation
 
 - Construction allocates the tweens, their channel arrays and closures for function-based values; it reuses thread-static `DecomposedValue` scratch.
-- Waiting under `ImmediateRender` false allocates nothing per frame (`ImmediateRenderTests.WaitingAndRunningTicksDoNotAllocate`).
+- Waiting under `ImmediateRender` false allocates nothing per frame (`ImmediateRenderTests.WaitingAndRunningTicksDoNotAllocate`). Resolving a property at its start allocates what reading the target costs, plus channel arrays only when a complex value's channel count changed.
 - Rendering a number or unit tween allocates nothing beyond what the accessor's write costs; complex and color strings are composed only when a target needs a string.
 - `Tweens` enumerates without allocating. `GetFrom`, `GetTo` and `GetCurrent` allocate and are meant for tools.
 
 ## Provenance
 
 - Original values are captured even when 0, empty or null, so `Revert` restores them; upstream skips falsy originals.
-- `Stretch` of a top-level animation keeps its offset and rebuilds absolute times: a top-level offset is the engine time the timer was created at, and multiplying it by the factor of a stretch from a `Constants.MinValue` duration lost the precision a frame needs, so a release tween started late or never.
+- `Stretch` of a top-level animation keeps its offset and rebuilds absolute times: a top-level offset is the engine time the timer was created at, and multiplying it by the factor of a stretch from a `Constants.MinValue` duration lost the precision a frame needs, so a release tween started late or never. A timeline child rebuilds them too, around its timeline's offset, which a stretch keeps for the same reason.
 - Color channels interpolate with premultiplied alpha, so a fade from a transparent color does not take on its RGB mid-way (CORE-COLORS).
 - Discrete properties tween instead of throwing, so `bool` and enum properties can be animated (CORE-TARGETS).
 - A zero-duration animation with a delay waits it out, where upstream `resume()` renders it once inside the delay (see "A zero-duration animation honors its delay").
 - Every tween stores its rendered number; upstream skips it for `composition: 'none'`, which left `GetCurrent` on an `Overlap` tween reading its from value.
 - `ImmediateRender` has no upstream counterpart: upstream always renders the start values (see "`ImmediateRender` defaults to true").
+- Resolving a waiting root animation's ends at its start has no upstream counterpart: upstream resolves every tween at creation.
 - `TextModifier`, `Inertia`/`Projectile` values, `WhenReduced` and `ReduceAll` have no upstream counterpart.
 - No DOM-specific tween types, `persist` or WAAPI conversion: there is no DOM, and upstream's `persist` exists only on its WAAPI path.
 
@@ -295,14 +308,16 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
 - **Function values receive the group's target list.** Reason: it lets `Stagger` resolve auto-grids from the targets.
 - **Dictionary params take `WhenReduced`; timers and timelines do not.** `AnimationParams.WhenReduced` has the builder's semantics: under the flag its properties replace these and the settings it sets override them, and a nested `WhenReduced` is ignored. Reason: a timer animates nothing, and each timeline child picks its own form.
 - **A zero-duration animation honors its delay.** `Resume` renders a zero-duration timer at once only when it has no delay; otherwise it waits the delay out and lands (CORE-ANIMATION-066, CORE-TIMER-038). Reason: a delay is part of the schedule (stagger, orchestration). Upstream's render lands inside the delay and never links the timer into the engine, so whenever float noise left the duration at or below `Constants.MinValue` (a 50 ms delay, not a 100 ms one) the animation held its start for good, which broke zero-duration motion-state returns under `StaggerChildren`/`DelayChildren`. Rejected: keeping upstream and documenting a 1 ms duration as the workaround.
-- **`ImmediateRender` defaults to true.** Reason: staggered entrances, `from` animations and every recipe rely on start values being written at once; otherwise each would flash its end state before it starts. An effect that must stay out of sight until its turn opts out. Rejected: flipping the default and setting `ImmediateRender = true` in the recipes.
+- **`ImmediateRender` defaults to true.** Reason: staggered entrances, `from` animations and every recipe rely on start values being written at once; otherwise each would flash its end state before it starts. An effect that must stay out of sight until its turn opts out. Timeline children get their start before the timeline's first frame (CORE-TIMELINE). Rejected: flipping the default and setting `ImmediateRender = true` in the recipes.
 - **The name is GSAP's `immediateRender`.** Reason: it says what it does and users coming from GSAP know it; anime.js has no equivalent. Rejected: `DelayBehavior` with `SetInitialValueBeforeDelay`/`AfterDelay` (long, and names the delay rather than the write); an inverted `HoldUntilStart`.
 - **`ImmediateRender` governs every render at the start, not only creation.** `Reset` and `Restart` hold the targets again (CORE-TIMER-076). Reason: one rule is easier to predict, and a restart is the same situation as creation. Rejected: creation only, which would show a restarted flash early.
 - **Once a property has been reached, it renders as usual.** Seeking back before its start writes its start value. Reason: the animation then owns the property, and a scrub must show what the animation shows; only the moment of the first write moves.
 - **Waiting is per property, not per keyframe.** The keyframes of one target's property start together at the first one reached. Reason: they already take turns (CORE-COMPOSITION-012, -045), so a wait of their own would add nothing.
 - **`Revert` leaves a never-written property alone.** Reason: there is nothing to undo, and the app may have changed the value in the meantime. Rejected: writing the value captured at creation, which would overwrite that change.
 - **`Presto.Set` ignores `ImmediateRender`.** Reason: `Set` promises that the values are written before it returns, and a builder shared with `Animate` may carry the flag.
-- **Implicit from values are still read at creation.** Reason: reading them at the first render (GSAP's lazy start values) changes how tweens are built, relative values and units included, and is work of its own (docs/BACKLOG.md).
+- **A waiting root animation resolves its ends when its property is reached.** Everything that reads the target or its siblings moves together: the implicit from, relative from and to values, a unitless from's unit and the original `Revert` restores. Reason: CORE-COMPOSITION-046 already moved the takeover to the start, and a from value read at creation made a queued move jump back at exactly the moment it took over; GSAP reads start values lazily under `immediateRender: false` for the same reason. A relative to value or a unit taken from a from value read at creation would be as stale as that from value. Rejected: moving only the implicit from (`"+=50"` would apply to a from the tween no longer starts at); resolving nothing at creation (`Duration`, `GetFrom` and `GetTo` would read nothing until the start, and a physics tween's duration needs its start).
+- **The start is read once.** Reason: re-reading on a `Restart` of a finished `to` animation would read its own end, so it would stand still; keeping the first reach's values matches `ImmediateRender` true, which replays the values it read at creation. Rejected: re-reading at every reach.
+- **Timeline children, physics tweens and retargeted animations resolve at creation, and timeline children compose when added.** Timeline children: a timeline chains each child's implicit from off the sibling before it while it is built (CORE-ANIMATION-028, CORE-TIMELINE-018), and a seek must land on the same values whatever played before, so a child resolved at its first reach would make the values depend on the path; for the same reason a waiting child composes, and cancels a fully overlapped outside animation, when it is added. Physics tweens: an `Inertia` or `Projectile` duration is solved from its start, and the animation's duration is fixed when it is created. Retargeted animations: `Retarget` promises to go on from the values the animation resolved (CORE-ANIMATION-070), and the compositor has already drawn from them; the compositor's mirror resolves at creation for the same reason. Rejected: reading a timeline child lazily when it is the first of its property, which would make that one child behave unlike the rest.
 - **`persist` is not ported.** Reason: in anime.js 4.5.0 it exists only on the WAAPI path.
 - **Inertia is a to-value, shaped like Spring is an ease.** See CORE-INERTIA.
 - **The builder is the documented, typed spelling; the indexer stays beside it.** See CORE-BUILDER.

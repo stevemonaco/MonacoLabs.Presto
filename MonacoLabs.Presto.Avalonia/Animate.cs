@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -41,9 +42,9 @@ public static class Animate
         AvaloniaProperty.RegisterAttached<InputElement, AnimationBuilder?>("OnTapped", typeof(Animate));
 
     /// <summary>
-    /// Plays the builder each time <see cref="WatchProperty"/> changes after its first value, restarting it on every change,
-    /// and reverts it when it completes or the visual detaches; changing the value while it plays reverts it and plays the
-    /// new builder, and <see langword="null"/> stops listening.
+    /// Plays the builder each time <see cref="WatchProperty"/> changes after its first value, or for the first value when
+    /// <see cref="WatchFromProperty"/> says so, restarting it on every change, and reverts it when it completes or the visual
+    /// detaches; changing the value while it plays reverts it and plays the new builder, and <see langword="null"/> stops listening.
     /// </summary>
     public static readonly AttachedProperty<AnimationBuilder?> OnChangedProperty =
         AvaloniaProperty.RegisterAttached<Visual, AnimationBuilder?>("OnChanged", typeof(Animate));
@@ -51,6 +52,15 @@ public static class Animate
     /// <summary>The value whose changes play <see cref="OnChangedProperty"/>, usually bound to a view-model property.</summary>
     public static readonly AttachedProperty<object?> WatchProperty =
         AvaloniaProperty.RegisterAttached<Visual, object?>("Watch", typeof(Animate));
+
+    /// <summary>
+    /// The value a visual that <see cref="Presence"/> would classify as entering is taken to have changed from, so
+    /// <see cref="OnChangedProperty"/> plays for its first <see cref="WatchProperty"/> value when that differs. Unset, the
+    /// first value plays nothing; an explicit <see langword="null"/> is a baseline of null.
+    /// </summary>
+    /// <remarks>A string also matches a value whose invariant-culture text equals it, ignoring case, so <c>WatchFrom="False"</c> matches a <see cref="bool"/>.</remarks>
+    public static readonly AttachedProperty<object?> WatchFromProperty =
+        AvaloniaProperty.RegisterAttached<Visual, object?>("WatchFrom", typeof(Animate));
 
     /// <summary>
     /// Invokes the action with every <see cref="WatchProperty"/> value while the visual is attached, telling it which value
@@ -208,6 +218,12 @@ public static class Animate
 
     /// <summary>Sets the value whose changes play the <see cref="OnChangedProperty"/> builder.</summary>
     public static void SetWatch(Visual visual, object? value) => visual.SetValue(WatchProperty, value);
+
+    /// <summary>Gets the value an entering <paramref name="visual"/>'s watched value is taken to have changed from.</summary>
+    public static object? GetWatchFrom(Visual visual) => visual.GetValue(WatchFromProperty);
+
+    /// <summary>Sets the value an entering <paramref name="visual"/>'s watched value is taken to have changed from.</summary>
+    public static void SetWatchFrom(Visual visual, object? value) => visual.SetValue(WatchFromProperty, value);
 
     /// <summary>Gets the action invoked with each watched value of <paramref name="visual"/>.</summary>
     public static CueAction? GetDoOnChanged(Visual visual) => visual.GetValue(DoOnChangedProperty);
@@ -372,11 +388,7 @@ public static class Animate
 
     private static void HandleWatchChanged(Visual visual, AvaloniaPropertyChangedEventArgs e)
     {
-        if (visual.GetValue(ChangedTriggerProperty) is { } trigger)
-        {
-            if (trigger.Seen) trigger.Play();
-            trigger.Seen = true;
-        }
+        visual.GetValue(ChangedTriggerProperty)?.WatchChanged();
         visual.GetValue(ChangedActionProperty)?.Changed(e.NewValue);
     }
 
@@ -597,6 +609,8 @@ public static class Animate
         private Engine? _engine;
         private ReducedMotionFollowers.Form _form;
         private AvaloniaProperty? _replayOn;
+        // From an entering first attach with no Watch value yet until its layout pass ends.
+        private bool _entering;
 
         public Trigger(Visual visual, AttachedProperty<AnimationBuilder?> builder)
         {
@@ -610,9 +624,39 @@ public static class Animate
                 AddVisibilityHandler(visual, HandleVisibilityChanged);
             }
             else if (builder == OnTappedProperty && visual is InputElement element) element.Tapped += HandleTapped;
+            else if (builder == OnChangedProperty && !visual.IsAttachedToVisualTree()) visual.AttachedToVisualTree += HandleFirstAttach;
         }
 
         public bool Seen { get; set; }
+
+        public void WatchChanged()
+        {
+            if (Seen || (_entering && DiffersFromWatchFrom())) Play();
+            Seen = true;
+        }
+
+        private bool DiffersFromWatchFrom()
+        {
+            if (!_visual.IsSet(WatchFromProperty)) return false;
+            var (from, value) = (GetWatchFrom(_visual), GetWatch(_visual));
+            return !(Equals(from, value) || (from is string text && value is not (null or string) &&
+                string.Equals(Convert.ToString(value, CultureInfo.InvariantCulture), text, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        private void HandleFirstAttach(object? sender, VisualTreeAttachmentEventArgs e)
+        {
+            _visual.AttachedToVisualTree -= HandleFirstAttach;
+            if (!_visual.IsSet(WatchFromProperty) || _visual is not Control control) return;
+            Presence.WatchOwnerList(control);
+            if (Presence.ClassifyArrival(control) != PresenceMoment.Enter) return;
+            if (Seen)
+            {
+                if (DiffersFromWatchFrom()) Play();
+                return;
+            }
+            _entering = true;
+            ItemChanges.AfterLayout(control, () => _entering = false, posted: false);
+        }
 
         public bool Running => _animation != null;
 
@@ -678,6 +722,7 @@ public static class Animate
         public void Release()
         {
             _visual.AttachedToVisualTree -= HandleAttached;
+            _visual.AttachedToVisualTree -= HandleFirstAttach;
             RemoveVisibilityHandler(_visual, HandleVisibilityChanged);
             _visual.DetachedFromVisualTree -= HandleDetached;
             if (_visual is InputElement element) element.Tapped -= HandleTapped;

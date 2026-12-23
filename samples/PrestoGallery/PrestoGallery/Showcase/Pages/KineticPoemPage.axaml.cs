@@ -17,7 +17,7 @@ public partial class KineticPoemPage : ShowcasePage
 
     public KineticPoemPage() => InitializeComponent();
 
-    protected override void OnAttached() => AfterFirstArrange(Stage, Build);
+    protected override void OnAttached() => PrestoAvalonia.AfterArrange(Stage, Build);
 
     private void Build()
     {
@@ -61,10 +61,9 @@ public partial class KineticPoemPage : ShowcasePage
             .Add(Melt, b => b.Property(PrestoKeys.Warp, TweenValue.FromTo(0, 6)).Duration(Measure - 750).Ease(Eases.InQuad), _melt + 750)
             .Add(melt, Recipes.FadeOut(), _melt + 1750)
             .Label(_again, 6 * Measure)
-            .Add(again, Recipes.PopIn(scale: 2.5).Delay(Presto.Stagger(Beat)), _again);
+            .Add(again, Recipes.PopIn(scale: 2.5).Delay(Presto.Stagger(Beat)), _again)
+            .Init();
 
-        // A tween renders nothing before it starts, so one pass to the end and back hides every piece before the first frame.
-        timeline.Pause().Seek(timeline.Duration).Seek(0).Play();
         Bar.Timer = timeline;
         #endregion
     }

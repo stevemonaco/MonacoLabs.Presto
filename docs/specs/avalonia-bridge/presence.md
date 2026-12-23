@@ -72,7 +72,7 @@ depends:
   - Tests: `PresenceLifecycleTests.InitialPlaysOnlyWithTheViewAndEnterOnlyOnItsOwn`, `PresenceExitOnHideTests.HidingTheHostPlaysItsContentsExitsInPlaceInTreeOrderAndThenHidesIt`
 - **BRIDGE-PRESENCE-002** — When every lifecycle builder is cleared and `EnterOnShow` and `ExitOnHide` are false, `Presence` shall stop tracking and revert the running arrival and any held hide.
   - Tests: `PresenceLifecycleTests.ClearingEveryLifecycleBuilderRevertsTheArrival`, `PresenceVisibilityTests.ClearingTheBuildersMidHoldReleasesTheHold`, `PresenceExitOnHideTests.HoweverTheHideEndsNothingIsLeftAndTheEngineIdles`
-- **BRIDGE-PRESENCE-003** (inherited) — Setting a builder on a control that is already attached, with no arrival running, shall play nothing until the control's next arrival or show.
+- **BRIDGE-PRESENCE-003** (inherited) — Setting a builder on a control that is attached and loaded (`Control.IsLoaded`), with no arrival running, shall play nothing until the control's next arrival or show.
   - Tests: `PresenceLifecycleTests.ABuilderSetOnAnAttachedElementPlaysNothingUntilItsNextArrival`
 - **BRIDGE-PRESENCE-057** — When `Initial`, `Enter`, `Arrive` or `Reveal` is changed or cleared while another lifecycle builder stays set and an arrival is running, `Presence` shall revert the arrival and play its moment's builder from the builders now set (BRIDGE-PRESENCE-014), or nothing when that moment has none left.
   - Tests: `PresenceLifecycleTests.ChangingOrClearingOneBuilderWhileOthersStaySetRestartsTheArrivalWithTheNewSet`
@@ -81,8 +81,8 @@ depends:
 
 ### Classifying an arrival
 
-- **BRIDGE-PRESENCE-005** — `Presence` shall classify an arrival once, when the control attaches to the visual tree, never at `Loaded`.
-  - Tests: `PresenceLifecycleTests.EverythingShownWithTheWindowArrivesAsInitial`
+- **BRIDGE-PRESENCE-005** — `Presence` shall classify an arrival once: when the control attaches to the visual tree, or, for an arrival builder first set between the attach and `Loaded`, when that builder is set; never at `Loaded`.
+  - Tests: `PresenceLifecycleTests.EverythingShownWithTheWindowArrivesAsInitial`, `PresenceLifecycleTests.AnEnterAContainerQuerySetsOnANewRowPlaysAsItArrives`
 - **BRIDGE-PRESENCE-006** — The arrival shall walk up the control's visual ancestors past those that are not loaded, are not a `Panel` and have exactly one visual child or are a `VisualLayerManager`, whatever layers it holds, and shall classify as `Enter` when the first ancestor that stops the walk is loaded (`Control.IsLoaded`). From an item container's template, whatever panels it holds, the walk shall continue at the container itself.
   - Tests: `NestedLayerTests.ContentUnderAManagerClassifiesTheSameWhateverLayersItHolds`, `PresenceLifecycleTests.AChildAddedToALoadedPanelEnters`, `PresenceLifecycleTests.SwappedInContentEntersWhileTheContentOfItsViewIsInitial`, `PresenceLifecycleTests.APanelInAContainersTemplateDoesNotDecideTheMoment`
 - **BRIDGE-PRESENCE-007** — When the walk stops at an ancestor that is not loaded (a `Panel`, or one other than a `VisualLayerManager` with other than one visual child, neither in an item container's template) or reaches the root, the arrival shall classify as `Initial`.
@@ -110,6 +110,8 @@ depends:
   - Tests: `PresenceLifecycleTests.InitialPlaysOnlyWithTheViewAndEnterOnlyOnItsOwn`, `PresenceLifecycleTests.ASetInitialOrEnterWinsOverArriveForItsOwnMoment`
 - **BRIDGE-PRESENCE-015** — An arrival animation shall apply its start values in the turn the control attaches, before its first frame is drawn.
   - Tests: `PresenceLifecycleTests.InitialPlaysOnlyWithTheViewAndEnterOnlyOnItsOwn`
+- **BRIDGE-PRESENCE-098** — When `Initial`, `Enter` or `Arrive` is set on a control that is attached and not yet loaded, and no arrival has played since that attach, `Presence` shall play the arrival its classification calls for (BRIDGE-PRESENCE-014), as if the builder had been set at the attach. It shall join the batch of its layout pass while that batch is open (BRIDGE-PRESENCE-020) and write its start values before the next frame (BRIDGE-PRESENCE-015).
+  - Tests: `PresenceLifecycleTests.AnEnterAContainerQuerySetsOnANewRowPlaysAsItArrives`, `PresenceLifecycleTests.ABuilderSetBeforeLoadedJoinsItsPassesBatch`
 - **BRIDGE-PRESENCE-016** — When the control attaches again, `Presence` shall revert its previous arrival before classifying the new one.
   - Tests: `PresenceLifecycleTests.AnElementAddedBackWhileItsGhostExitsDismissesTheGhostAndEnters`
 - **BRIDGE-PRESENCE-017** — When the control detaches, `Presence` shall revert its arrival (after any exit has snapshotted it), rather than leave it paused by the detach rule (arrivals use `WhenDetached.Continue`).
@@ -302,6 +304,7 @@ depends:
 
 ## Edge cases
 
+- A `ContainerQuery`'s setter lands on a new element after its `AttachedToVisualTree` handlers have run: within the attach when the query already matches, and in the container's measure, before the element's first measure and render, when the query first matches as the container is laid out (`PresenceLifecycleTests.AnEnterAContainerQuerySetsOnANewRowPlaysAsItArrives`). Either way it lands before the first frame, so the arrival it sets plays as one set at the attach (BRIDGE-PRESENCE-098). A builder whose setter lands after the first render but before `Loaded` draws the element at rest for that frame.
 - A list is watched from the first lifecycle arrival in it with a `DataContext`; until the first layout pass after that ends, its rows are classified by the general walk (BRIDGE-PRESENCE-006/007).
 - An item container with lifecycle builders of its own (a `TreeViewItem` styled with `Presence.Exit`) is classified by its list like row content, top-level containers included.
 - A host whose nearest `Mode` setter is `Sync` shadows a `Wait` further up.
@@ -342,6 +345,7 @@ depends:
 ## Decisions
 
 - **Every arrival and departure is classified once, by one rule.** One internal classification sorts each into Initial, Enter, Exit or Unload (plus the internal Realize, Recycle and Move), and Unload (leaving with the view) plays nothing. Reason: the earlier pairing of an unfiltered `Animate.OnAttached` with a filtered `Presence.Exit` had different rules and undefined ordering, and could not tell a view's initial load from an item added later. Rejected: a `Presence.Unload` ghost of a whole view, since page transitions belong to the navigation host.
+- **A builder set before `Loaded` counts as set at the attach.** An arrival builder set on an attached control that has not loaded, with no arrival played since the attach, classifies (if the tracker was made after the attach) and plays then. Reason: a style setter can land after the attach and still before the first frame, as a `ContainerQuery` does when its query first matches; `Exit` is read at the departure, so the same style made `Exit` play and `Enter` not. `Loaded` comes after the first render, so before it the arrival can still start unseen. Rejected: recording a classification on every attached control, which would add a tracker to every control in an app; classifying at `Loaded`, which shows one frame at rest (below); recording the limit, as `ContainerQuery` is Avalonia's own adaptive-layout tool and the Inbox and Tempo already use it.
 - **Classification happens at attach, never at `Loaded`.** An arrival into a loaded host (`Control.IsLoaded`) is an Enter, anything else Initial. Reason: `Loaded` runs after the first render, so an animation started there shows one frame at rest; `IsLoaded` is set after first layout and render and cleared by `Unloaded`, so a re-shown cached view counts as Initial.
 - **One tracker per element; a detach snapshots the exit before reverting the arrival.** The tracker owns every `Presence` property; a re-attach while its own ghost exits dismisses the ghost, and every attach is classified afresh. Reason: with independent handlers the order depended on XAML attribute order, so a ghost of a row removed mid-entrance started from either look, and a recycled control must be left clean.
 - **Arrivals stop at panels.** The walk passes non-panel, single-child, not-yet-loaded ancestors and stops at the first panel, multi-child or loaded one. Reason: an `ItemsControl` realizing its first item holds one child for a moment, so a "wraps only it" walk passed the panel, misclassifying a view's only row or splitting one list into several batches.

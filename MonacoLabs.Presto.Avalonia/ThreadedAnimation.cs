@@ -70,6 +70,15 @@ public sealed class ThreadedAnimation
         return this;
     }
 
+    /// <summary>Completes when the live animation's <c>ThenOrCancel</c> does, and is canceled when that one is.</summary>
+    /// <param name="cancellationToken">Cancels the wait only; the animation keeps playing.</param>
+    public async Task<ThreadedAnimation> ThenOrCancel(CancellationToken cancellationToken = default)
+    {
+        if (Compositor != null) await Compositor.ThenOrCancel(cancellationToken);
+        else await UIThread!.ThenOrCancel(cancellationToken);
+        return this;
+    }
+
     /// <inheritdoc cref="Timer.GetAwaiter"/>
     public TaskAwaiter<ThreadedAnimation> GetAwaiter() => Then().GetAwaiter();
 

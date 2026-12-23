@@ -254,6 +254,42 @@ public sealed class RecipeTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void ArcFlightTakesItsTimingFromTheTokensAndEasesYApart()
+    {
+        Recipes.Tokens = MotionTokens.Standard with { Long = 999 };
+        try
+        {
+            var flight = LayoutMotion.From(Recipes.ArcFlight(delay: 40));
+            var retuned = LayoutMotion.From(Recipes.ArcFlight(300, ease: Eases.OutQuint, arc: Eases.InOutQuad));
+
+            Assert.Equal(999, flight.Duration);
+            Assert.Equal(40, flight.Delay);
+            Assert.Same(MotionTokens.Standard.Ease.Raw, flight.Ease?.Raw);
+            Assert.Same(Eases.InOutCubic, flight.EaseY?.Raw);
+            Assert.Null(flight.EaseX);
+            Assert.Null(flight.EaseScale);
+            Assert.Equal(300, retuned.Duration);
+            Assert.Same(Eases.OutQuint, retuned.Ease?.Raw);
+            Assert.Same(Eases.InOutQuad, retuned.EaseY?.Raw);
+        }
+        finally
+        {
+            Recipes.Tokens = MotionTokens.Standard;
+        }
+    }
+
+    [AvaloniaFact]
+    public void ReducedArcFlightMovesInstantly()
+    {
+        Presto.Defaults.ReducedMotion = true;
+
+        var reduced = Recipes.ArcFlight(delay: 100).Resolve();
+
+        Assert.Equal((TweenValue)0, reduced.Duration);
+        Assert.Equal((TweenValue)0, reduced.Delay);
+    }
+
+    [AvaloniaFact]
     public void NamedArgumentsOverrideTheTokens()
     {
         var card = new Border();
@@ -374,6 +410,7 @@ public sealed class RecipeTests : CompositorTestBase
             Assert.All(animations, animation => Assert.All(Tweens(animation), tween => Assert.Same(ease, tween.Ease)));
             Assert.All(animations, animation => Assert.NotEmpty(Tweens(animation)));
             Assert.NotSame(ease, Tweens(Recipes.CharCascade().Autoplay(false).Animate(new TextBlock()))[0].Ease);
+            Assert.Same(ease, LayoutMotion.From(Recipes.ArcFlight()).Ease?.Raw);
         }
         finally
         {

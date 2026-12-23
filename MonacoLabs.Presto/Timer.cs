@@ -39,6 +39,9 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     internal bool _deferred;
     // While set, no waiting tween starts, wherever the playhead lands.
     internal bool _holding;
+    // Set while Revert cancels, so an offset tween leaves no amount behind.
+    internal bool _reverting;
+    internal FrameWork _frameWork;
     internal Timer? _prev;
     internal Timer? _next;
     internal Tween? _headTween;
@@ -314,7 +317,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         }
     }
 
-    private static void ResetTimerProperties(Timer timer)
+    internal static void ResetTimerProperties(Timer timer)
     {
         timer.Paused = true;
         timer.Began = false;
@@ -377,6 +380,8 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         Renderer.Tick(this, 0, true, softReset || _deferred, TickMode.Force);
         ResetTimerProperties(this);
         if (_hasChildren) Helpers.ForEachChildren(this, ResetTimerProperties);
+        // After the flip back above, whose seek would leave the start.
+        if (!softReset && this is Timeline) _frameWork = (_frameWork | FrameWork.AtStart) & ~FrameWork.StartPass;
         return this;
     }
 
@@ -491,6 +496,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         Completed = false;
         var isPaused = Paused;
         Paused = true;
+        if (!internalRender && _frameWork != 0) ((Timeline)this).LeaveStart();
         Renderer.Tick(this, time + _delay, muteCallbacks, internalRender, TickMode.Auto);
         // A paused timer leaves the engine, whose update would otherwise be the only additive pass to show this render.
         if (!internalRender) OwnerEngine.Additive.Update();
@@ -657,19 +663,21 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     /// <remarks><see cref="CurrentTime"/> stays where it was and <see cref="Progress"/> is not preserved.</remarks>
     public virtual Timer Stretch(double newDuration)
     {
-        var currentDuration = Duration;
-        var normalizedDuration = Helpers.NormalizeTime(newDuration);
-        if (currentDuration == normalizedDuration) return this;
-        var timeScale = newDuration / currentDuration;
+        if (Duration != Helpers.NormalizeTime(newDuration)) StretchBy(newDuration / Duration, newDuration);
+        return this;
+    }
+
+    /// <summary>The body of <see cref="Stretch"/>, which a timeline runs on each child even when the child's stretched duration rounds to its current one.</summary>
+    internal virtual void StretchBy(double timeScale, double newDuration)
+    {
         var isSetter = newDuration <= Constants.MinValue;
-        Duration = isSetter ? Constants.MinValue : normalizedDuration;
+        Duration = isSetter ? Constants.MinValue : Helpers.NormalizeTime(newDuration);
         IterationDuration = isSetter ? Constants.MinValue : Helpers.NormalizeTime(IterationDuration * timeScale);
         // Deviates from upstream: a top level offset is the engine time the timer was created at, not a position in a parent,
         // and stretching from a setter's 1e-11 duration would scale it past the precision a frame needs.
         if (Parent != null) _offset *= timeScale;
         _delay *= timeScale;
         _loopDelay *= timeScale;
-        return this;
     }
 
     /// <summary>Seeks back to 0 without callbacks, then cancels.</summary>
@@ -680,7 +688,9 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         Renderer.Tick(this, 0, true, false, TickMode.Auto);
         _holding = false;
         _onRevert?.Invoke(this);
+        _reverting = true;
         Cancel();
+        _reverting = false;
         _released = true;
         return this;
     }

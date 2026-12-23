@@ -12,6 +12,7 @@ types:
 tests:
   - ModalTests
   - StorefrontPageTests
+  - InboxPageTests
 upstream: []
 depends:
   - BRIDGE-PRESENCE
@@ -68,15 +69,17 @@ depends:
   - Tests: `ModalTests.AnOriginLessOpenInALaterJobShowsAtOnce`
 - **BRIDGE-MODAL-010** — Each time the panel shows, the entrances inside the content shall replay through `Presence.EnterOnShow` on the panel.
   - Tests: `ModalTests.EachShowReplaysTheEntrancesInsideTheContent`
-- **BRIDGE-MODAL-011** — When it opens, the modal shall record the top level's focused element and move focus to the content's panel.
-  - Tests: `ModalTests.FocusMovesIntoItAndReturnsToTheOpener`
+- **BRIDGE-MODAL-011** — When it opens, the modal shall record the top level's focused element and move focus to the content's initial focus: the first element in the content, in visual tree order, with `Modal.IsInitialFocus` true that is focusable, enabled and effectively visible, or else the content's panel.
+  - Tests: `ModalTests.FocusMovesIntoItAndReturnsToTheOpener`, `ModalTests.TheMarkedElementTakesFocusAsItOpensAndTheOpenerGetsItBack`, `ModalTests.AMarkedElementThatCannotTakeFocusLeavesFocusOnThePanel`, `InboxPageTests.TheReplyOpensWithItsTextBoxFocused`
+- **BRIDGE-MODAL-049** — An element marked with `Modal.IsInitialFocus` outside an open modal's content shall be left alone.
+  - Tests: `ModalTests.TheMarkedElementTakesFocusAsItOpensAndTheOpenerGetsItBack`
 - **BRIDGE-MODAL-012** — When it opens with `Backdrop` set, the backdrop shall animate its `Blur` to 6 over `Tokens.Medium` with `Tokens.Ease`.
   - Tests: `ModalTests.OpeningShowsTheScrimBlursTheBackdropAndRevealsFromTheOriginsCenter`
 - **BRIDGE-MODAL-030** — When it opens with `BackdropBlur` above 0, the scrim shall animate its `BackdropBlur` shorthand to that radius over `Tokens.Medium` with `Tokens.Ease`.
   - Tests: `ModalTests.BackdropBlurBlursBehindTheScrimWhileOpenAndUnblursOnClose`, `StorefrontPageTests.ClickingACardOpensItsQuickViewOverABlurredGridAndCloseHidesIt`
 - **BRIDGE-MODAL-045** — When it opens, after recording its origin and opener, the modal shall close the light-dismiss popups open on its window, those opened from inside another popup included, newest first: a flyout through `Hide()`, a context menu or menu bar through `Close()`, any other popup so that its `Popover.Close` plays (BRIDGE-POPOVER-041). It shall leave a popup without light dismiss, such as a tooltip, one on another window, and every popup the modal sits in.
   - Tests: `ModalTests.AButtonInAFlyoutIsItsOriginAndTheFlyoutClosesWithFocusLeftInside`, `ModalTests.OpeningItClosesALightDismissPopupThatCanOpenAgain`, `ModalTests.OpeningItClosesEveryLightDismissPopupAndTheMenuBarOfOne`, `ModalTests.OpeningItLeavesStickyPopupsToolTipsAndOtherWindowsAlone`, `ModalTests.AModalInsideNestedFlyoutsClosesOnlyTheOthers`
-- **BRIDGE-MODAL-046** — When a popup it closed moves focus out of the modal as it closes, at once or after its `Close`, the modal shall give focus back to the element inside it that last had it, or else to the content's panel.
+- **BRIDGE-MODAL-046** — When a popup it closed moves focus out of the modal as it closes, at once or after its `Close`, the modal shall give focus back to the element inside it that last had it, or else to the content's initial focus (BRIDGE-MODAL-011).
   - Tests: `ModalTests.APopupThatTakesFocusBackAsItClosesLeavesItWhereItWasInside`, `ModalTests.AButtonInAFlyoutIsItsOriginAndTheFlyoutClosesWithFocusLeftInside`
 
 ### Closing
@@ -155,6 +158,8 @@ depends:
 
 - **BRIDGE-MODAL-044** — When they are not set, `CanDismiss` shall be true and `Refusal` null.
   - Tests: `ModalTests.AnAllowedRequestRaisesDismissingWithItsReasonThenCloses`, `ModalTests.ARefusedRequestLeavesItOpenWithTheInputHandled`
+- **BRIDGE-MODAL-050** — When `Modal.IsInitialFocus` is not set, it shall be false.
+  - Tests: `ModalTests.FocusMovesIntoItAndReturnsToTheOpener`
 
 ## Invariants
 
@@ -209,6 +214,8 @@ depends:
 - **A bindable flag beside the event.** `CanDismiss` refuses without raising `Dismissing`. Reason: most refusals are a state the view model already has, and an event needs code-behind; when the flag is false there is nothing left to decide. Rejected: only the event.
 - **The overlay plays the refusal.** `Refusal` plays on the content as a one-shot trigger does, and nothing plays when it is unset. Reason: a refused Escape with no feedback looks broken, and only the control knows that a dismissal was refused. Rejected: a default shake, which nobody asked for.
 - **Tab cycles.** The modal's `KeyboardNavigation.TabNavigation` defaults to `Cycle`, with the panel as one of the stops. Reason: focus behind a scrim is invisible to a sighted user and a trap for a screen reader, and a click cannot leave already. Rejected: an opt-in, since no dialog wants the other behavior; `Cycle` on the panel, which Avalonia does not apply to Tab from the panel itself, where focus starts; a panel that is no tab stop, which lets Tab out of content with nothing to focus.
+- **The content marks its initial focus with an attached flag.** `Modal.IsInitialFocus` on an element inside the content; a modal without one focuses its panel as before. Reason: the element belongs to the app's content, often behind a `UserControl` boundary that an element binding cannot cross, the reason `Modal.IsOrigin` is a flag too, and a flag reads in place in XAML. Rejected: an `InitialFocus` element property on `Modal`; focusing the first focusable element by default, which changes every modal and can put focus on a destructive button.
+- **A marked element that cannot take focus is skipped.** The next marked element that is focusable, enabled and effectively visible takes focus, or else the panel. Reason: a hidden or disabled field (a "Send" kept disabled until there is text) is a state, not an error. Rejected: throwing, or leaving focus nowhere.
 
 ## Non-goals
 

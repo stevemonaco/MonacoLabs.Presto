@@ -84,6 +84,7 @@ internal sealed class ShaderCanvasScene(ShaderEffect? source, ImmutableArray<flo
         if (effect != _source || Effect is not { } copy) return;
         var animation = handle.Animation = Presto.Animate(copy, parameters);
         animation.Then(_ => PostToUI(handle.Resolve));
+        animation.ThenOrCancel().ContinueWith(_ => PostToUI(handle.Interrupt), TaskContinuationOptions.OnlyOnCanceled);
     }
 
     /// <summary>Applies <paramref name="control"/> to <paramref name="handle"/>'s animation and redraws, since a seek on a paused one ticks no frame.</summary>

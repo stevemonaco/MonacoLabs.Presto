@@ -24,7 +24,7 @@ public partial class LiquidTypePage : ShowcasePage
         if (Presto.Defaults.ReducedMotion) return;
         Flow();
         Fuse();
-        AfterFirstArrange(VectorWord, Wave);
+        PrestoAvalonia.AfterArrange(VectorWord, Wave);
     }
 
     #region snippet LiquidTypeFlow

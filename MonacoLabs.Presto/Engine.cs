@@ -183,12 +183,11 @@ public sealed class Engine : Clock
             _nextChild = activeTickable._next;
             if (!activeTickable.Paused)
             {
-                Renderer.Tick(
-                    activeTickable,
-                    (time - activeTickable._startTime) * activeTickable._speed * engineSpeed,
-                    false,
-                    false,
-                    activeTickable._fps < engineFps ? activeTickable.RequestTick(time) : TickMode.Auto);
+                var tickTime = (time - activeTickable._startTime) * activeTickable._speed * engineSpeed;
+                var tickMode = activeTickable._fps < engineFps ? activeTickable.RequestTick(time) : TickMode.Auto;
+                // Only a timeline has frame work.
+                if (activeTickable._frameWork != 0) ((Timeline)activeTickable).PlayFrame(tickTime, tickMode);
+                else Renderer.Tick(activeTickable, tickTime, false, false, tickMode);
             }
             else
             {

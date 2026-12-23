@@ -46,6 +46,24 @@ public sealed class StickerMotionTests
     }
 
     [AvaloniaTheory]
+    [InlineData("Leaf")]
+    [InlineData("Flame")]
+    [InlineData("Sun")]
+    public void EveryLayerStartsHiddenOnTheFirstFrame(string name)
+    {
+        var (sticker, surface, window) = Show(name);
+
+        _ = sticker.Play(surface);
+        TestFrames.Tick();
+
+        Assert.All(new[] { sticker.Ring, sticker.IconStroke }, line => Assert.Equal(new[] { 0d, 0 }, Presto.Get(line, "Draw")));
+        Assert.Equal(0, sticker.Icon.Opacity);
+        Assert.Equal(0, sticker.RingOut.Opacity);
+        Assert.Equal(0, sticker.Rays.Opacity);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaTheory]
     [InlineData("Leaf", 12)]
     [InlineData("Flame", 22)]
     [InlineData("Sun", 40)]
@@ -56,6 +74,7 @@ public sealed class StickerMotionTests
         _ = sticker.Play(surface);
         TestFrames.Tick(frames);
         _ = sticker.Play(surface);
+        TestFrames.Tick();
 
         Assert.Equal(0, sticker.Icon.Opacity);
         Assert.Equal(0, sticker.Rays.Opacity);
@@ -134,7 +153,6 @@ public sealed class StickerMotionTests
         var (sticker, surface, window) = Show(name);
 
         _ = sticker.Play(surface).Call(_ => sticker.Morph());
-        Assert.Equal(0, sticker.Opacity);
         for (var i = 0; i < 6; i++)
         {
             TestFrames.Tick();

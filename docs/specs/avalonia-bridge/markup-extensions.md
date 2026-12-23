@@ -6,6 +6,7 @@ namespaces:
   - MonacoLabs.Presto
 sources:
   - MonacoLabs.Presto.Avalonia/RecipeExtension.cs
+  - MonacoLabs.Presto.Avalonia/ArcFlightExtension.cs
   - MonacoLabs.Presto.Avalonia/BlurExtension.cs
   - MonacoLabs.Presto.Avalonia/CharCascadeExtension.cs
   - MonacoLabs.Presto.Avalonia/DepthExtension.cs
@@ -38,6 +39,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/WordFadeExtension.cs
 types:
   - RecipeExtension
+  - ArcFlightExtension
   - BlurExtension
   - CharCascadeExtension
   - DepthExtension
@@ -105,7 +107,7 @@ The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each ex
   - Tests: `RecipeMarkupTests.AFadeIsAnEntranceOnEnterAndAnExitOnExit`
 - **BRIDGE-MARKUP-005** — When `Out` is true the extension shall provide the exit form, and when false the entrance form, whatever the target.
   - Tests: `RecipeMarkupTests.OutTrueGivesTheExitFormInAStyleSetter`, `RecipeMarkupTests.TextRevealExtensionsProvideTheirRecipe`
-- **BRIDGE-MARKUP-006** — When the exit form is asked for (BRIDGE-MARKUP-002/003/005) of an extension whose recipe has none (`Shake`, `Lift`, `PressIn`, `Glow`, `Shimmer`, `Sheen`, `Recolor`, `Reflow`, `PlayFrames`, and BRIDGE-REORDER's `Reorder`), `ProvideValue` shall throw `NotSupportedException`; asked for the entrance form, it shall provide its recipe.
+- **BRIDGE-MARKUP-006** — When the exit form is asked for (BRIDGE-MARKUP-002/003/005) of an extension whose recipe has none (`Shake`, `Lift`, `PressIn`, `Glow`, `Shimmer`, `Sheen`, `Recolor`, `Reflow`, `ArcFlight`, `PlayFrames`, and BRIDGE-REORDER's `Reorder`), `ProvideValue` shall throw `NotSupportedException`; asked for the entrance form, it shall provide its recipe.
   - Tests: `RecipeMarkupTests.AnExtensionWithNoExitFormThrowsWhereTheExitFormIsAskedFor`
 - **BRIDGE-MARKUP-007** — `Duration` and `Delay` shall be passed to the factory, null leaving the recipe's token defaults.
   - Tests: `RecipeMarkupTests.TextRevealExtensionsProvideTheirRecipe`, `RecipeMarkupTests.ReflowTakesItsDurationPositionallyAndParsesItsEase`
@@ -140,6 +142,8 @@ The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each ex
   - Tests: `RecipeTests.RecolorIsTheSameUnderReducedMotionAndFromXaml`
 - **BRIDGE-MARKUP-017** — `{presto:Reflow}` shall provide `Reflow`, and `{presto:Reflow 320}` shall set `Duration` positionally.
   - Tests: `RecipeMarkupTests.ReflowTakesItsDurationPositionallyAndParsesItsEase`
+- **BRIDGE-MARKUP-033** — `{presto:ArcFlight}` shall provide `ArcFlight`, `{presto:ArcFlight 620}` shall set `Duration` positionally, and `Arc` shall be parsed with `EaseParser.Parse` and passed as its `arc`.
+  - Tests: `RecipeMarkupTests.ArcFlightTakesItsDurationPositionallyAndParsesItsArc`
 - **BRIDGE-MARKUP-018** (inherited) — `{presto:PlayFrames Fps=… Loop=… Reverse=…}` shall provide `PlayFrames` with `Delay`; a set `Duration` or `Ease` shall replace the frame timing.
   - Tests: `RecipeMarkupTests.PlayFramesReadsEachSheetsFrameCount`, `RecipeMarkupTests.PlayFramesTakesAnExplicitDurationAndEaseOverTheFrameTiming`
 

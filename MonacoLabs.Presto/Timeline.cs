@@ -1,4 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Targets;
 
@@ -11,6 +12,8 @@ namespace MonacoLabs.Presto;
 public sealed class Timeline : Timer
 {
     private readonly PrestoDefaults _defaults;
+    // Iteration times in ascending order.
+    private List<(double Time, Action<Timeline>? OnPause)>? _pausePoints;
 
     internal Timeline(TimelineParams parameters) : base(parameters, null, 0)
     {
@@ -110,6 +113,24 @@ public sealed class Timeline : Timer
     public Timeline Call(Action<Timeline> callback, TimelinePosition position = default) =>
         Add(new TimerParams { Duration = 0, Delay = 0, OnComplete = _ => callback(this) }, position);
 
+    /// <summary>
+    /// Stops the timeline at <paramref name="position"/>, by default its end, whenever a frame it plays would carry the playhead
+    /// across it, then invokes <paramref name="onPause"/>; seeks pass through, and the point the playhead rests on does not stop it.
+    /// </summary>
+    /// <remarks>The point is a time on the iteration, where the children are, so it holds when the timeline plays reversed or under a <see cref="Timer.PlaybackEase"/>.</remarks>
+    /// <exception cref="ArgumentException"><paramref name="position"/> names a label the timeline does not have.</exception>
+    public Timeline AddPause(TimelinePosition position = default, Action<Timeline>? onPause = null)
+    {
+        var time = ResolvePosition(position);
+        var points = _pausePoints ??= [];
+        var index = points.Count;
+        while (index > 0 && points[index - 1].Time > time) index--;
+        points.Insert(index, (time, onPause));
+        _frameWork |= FrameWork.PausePoints;
+        FitChildren();
+        return this;
+    }
+
     /// <summary>Names the time <paramref name="position"/> resolves to, so later children can be added at <paramref name="name"/>.</summary>
     public Timeline Label(string name, TimelinePosition position = default)
     {
@@ -136,18 +157,54 @@ public sealed class Timeline : Timer
     }
 
     /// <summary>Pauses an existing timer or animation and drives its <see cref="Timer.CurrentTime"/> from the timeline instead.</summary>
-    public Timeline Sync(Timer synced, TimelinePosition position = default)
+    public Timeline Sync(Timer synced, TimelinePosition position = default) => Sync(synced, 0, synced.Duration, position);
+
+    /// <summary>
+    /// Pauses <paramref name="synced"/> and drives its <see cref="Timer.CurrentTime"/> from <paramref name="from"/> to <paramref name="to"/>,
+    /// backwards when <paramref name="to"/> is below <paramref name="from"/>, over <paramref name="duration"/> (by default the distance).
+    /// </summary>
+    public Timeline Sync(Timer synced, double from, double to, TimelinePosition position = default, double? duration = null, EaseValue? ease = null)
     {
         synced.Pause();
-        var duration = synced.Duration;
         return Add(synced, new AnimationParams
         {
-            ["CurrentTime"] = TweenValue.FromTo(0, duration),
-            Duration = duration,
+            ["CurrentTime"] = TweenValue.FromTo(from, to),
+            Duration = duration ?? Math.Abs(to - from),
             Delay = 0,
-            Ease = "linear",
+            Ease = ease ?? "linear",
             PlaybackEase = "linear",
         }, position);
+    }
+
+    /// <summary>
+    /// Pauses the timeline and returns a playing animation of its <see cref="Timer.CurrentTime"/> to the time <paramref name="time"/> resolves to,
+    /// over <paramref name="duration"/> (by default the distance); a later call takes over from where this one is.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="time"/> names a label the timeline does not have.</exception>
+    public Animation TweenTo(TimelinePosition time, double? duration = null, EaseValue? ease = null)
+    {
+        var to = ResolvePosition(time);
+        Pause();
+        using var current = OwnerEngine.MakeCurrent();
+        return Presto.Animate(this, new AnimationParams
+        {
+            ["CurrentTime"] = to,
+            Duration = duration ?? Math.Abs(to - CurrentTime),
+            Delay = 0,
+            Ease = ease ?? "linear",
+            PlaybackEase = "linear",
+            Composition = MonacoLabs.Presto.Composition.Replace,
+        });
+    }
+
+    /// <summary>Seeks the timeline to the time <paramref name="from"/> resolves to, then plays it as <see cref="TweenTo"/> does.</summary>
+    /// <exception cref="ArgumentException"><paramref name="from"/> or <paramref name="to"/> names a label the timeline does not have.</exception>
+    public Animation TweenFromTo(TimelinePosition from, TimelinePosition to, double? duration = null, EaseValue? ease = null)
+    {
+        var start = ResolvePosition(from);
+        var end = ResolvePosition(to);
+        CurrentTime = start;
+        return TweenTo(end, duration, ease);
     }
 
     /// <summary>Stops this timeline from animating <paramref name="targets"/>, or only their <paramref name="property"/> tweens when one is named.</summary>
@@ -167,13 +224,16 @@ public sealed class Timeline : Timer
     /// <inheritdoc cref="Timer.Stretch"/>
     public override Timeline Stretch(double newDuration)
     {
-        var currentDuration = Duration;
-        if (currentDuration == Helpers.NormalizeTime(newDuration)) return this;
-        var timeScale = newDuration / currentDuration;
-        Helpers.ForEachChildren(this, child => child.Stretch(child.Duration * timeScale));
-        foreach (var name in Labels.Keys) Labels[name] *= timeScale;
         base.Stretch(newDuration);
         return this;
+    }
+
+    internal override void StretchBy(double timeScale, double newDuration)
+    {
+        Helpers.ForEachChildren(this, child => child.StretchBy(timeScale, child.Duration * timeScale));
+        foreach (var name in Labels.Keys) Labels[name] *= timeScale;
+        foreach (ref var point in CollectionsMarshal.AsSpan(_pausePoints)) point.Time *= timeScale;
+        base.StretchBy(timeScale, newDuration);
     }
 
     /// <summary>Re-evaluates the function based values of every child animation against the targets' current state.</summary>
@@ -186,10 +246,112 @@ public sealed class Timeline : Timer
     /// <inheritdoc cref="Timer.Revert"/>
     public override Timeline Revert()
     {
+        _frameWork &= ~(FrameWork.AtStart | FrameWork.StartPass);
         base.Revert();
         // Upstream passes the revert method to forEachChildren without calling it, so its children keep their animated values.
         Helpers.ForEachChildren(this, static child => child.Revert(), true);
         return this;
+    }
+
+    /// <summary>A frame the engine plays: the start pass, then a stop exactly on the first pause point the frame would cross.</summary>
+    internal void PlayFrame(double time, TickMode tickMode)
+    {
+        LeaveStart();
+        var index = FirstPausePoint(time - _delay, out var stop);
+        if (index < 0)
+        {
+            Renderer.Tick(this, time, false, false, tickMode);
+            return;
+        }
+        Renderer.Tick(this, stop + _delay, false, false, TickMode.Auto);
+        Pause();
+        _pausePoints![index].OnPause?.Invoke(this);
+    }
+
+    /// <summary>The first render that is not internal since the last rewind: a timeline given children since then writes their starts first, as <see cref="Init"/> does.</summary>
+    internal void LeaveStart()
+    {
+        var startPass = (_frameWork & FrameWork.StartPass) != 0;
+        _frameWork &= ~(FrameWork.AtStart | FrameWork.StartPass);
+        if (!startPass) return;
+        // Init's rewind, in the order its tick visits the children, made on the children alone so the timeline's playhead, state and hooks are untouched.
+        var start = _reverse ? IterationDuration : 0;
+        _holding = true;
+        for (var child = _reverse ? _head : _tail; child != null; child = _reverse ? child._next : child._prev) RenderStart(child, start);
+        _holding = false;
+    }
+
+    // A tween taking its property over from an outside animation awaits, which the holding timeline skips, so that value is left alone.
+    private void RenderStart(Timer child, double time)
+    {
+        if (child._deferred) return;
+        for (var tween = child._headTween; tween != null; tween = tween._next)
+        {
+            tween._awaitsStart = tween._prevRep is { _isOverridden: false } prev && prev.Parent.Parent != this;
+        }
+        Renderer.Render(child, Helpers.Round((time - child._offset) * child._speed, 12), true, false, TickMode.Force);
+        for (var tween = child._headTween; tween != null; tween = tween._next) tween._awaitsStart = false;
+        ResetTimerProperties(child);
+    }
+
+    // Points at 0 or at the end stop nothing beyond what the end does, so every iteration with a point to stop at holds one.
+    private int FirstPausePoint(double to, out double stop)
+    {
+        stop = 0;
+        var points = _pausePoints;
+        var from = _currentTime;
+        to = Math.Min(to, Duration);
+        if (points == null || to <= from) return -1;
+        // A delay or Alternate's mirrored seek can leave the playhead a rounding error short of the point it rests on.
+        var resting = (Math.Abs(to) + _delay) * 1e-12;
+        var iterationDuration = IterationDuration;
+        var period = iterationDuration + _loopDelay;
+        for (var iteration = Math.Floor(Math.Max(from, 0) / period); iteration < IterationCount && iteration * period < to; iteration++)
+        {
+            var start = iteration * period;
+            var reversed = _reversed ^ (_alternate && iteration % 2 == 1);
+            var found = -1;
+            for (var i = 0; i < points.Count; i++)
+            {
+                var point = points[i].Time;
+                if (point <= 0 || point >= iterationDuration) continue;
+                var time = _ease == null
+                    ? start + (reversed ? iterationDuration - point : point)
+                    : Bisect(Math.Max(from, start), Math.Min(to, start + iterationDuration), start, reversed, point);
+                if (time - from > resting && time <= to && (found < 0 || time < stop))
+                {
+                    found = i;
+                    stop = time;
+                }
+            }
+            if (found >= 0) return found;
+        }
+        return -1;
+    }
+
+    // The first time in (from, to] at which the eased iteration time reaches point, or NaN when it does not cross it there.
+    private double Bisect(double from, double to, double start, bool reversed, double point)
+    {
+        if (to <= from) return double.NaN;
+        var before = EasedIterationTime(from - start, reversed) - point;
+        var after = EasedIterationTime(to - start, reversed) - point;
+        var rising = before < 0;
+        if (before == 0 || (rising ? after < 0 : after > 0)) return double.NaN;
+        while (true)
+        {
+            var middle = from + (to - from) / 2;
+            if (middle <= from || middle >= to) return to;
+            var value = EasedIterationTime(middle - start, reversed);
+            if (rising ? value >= point : value <= point) to = middle;
+            else from = middle;
+        }
+    }
+
+    // The iteration time the renderer derives from the time elapsed in an iteration.
+    private double EasedIterationTime(double elapsed, bool reversed)
+    {
+        var iterationDuration = IterationDuration;
+        return iterationDuration * _ease!((reversed ? iterationDuration - elapsed : elapsed) / iterationDuration);
     }
 
     // Parsed even under ReduceAll, so an unknown label still throws.
@@ -217,11 +379,16 @@ public sealed class Timeline : Timer
         Helpers.AddChild(this, child);
         FitChildren();
         if (Composition) Init(true);
+        if ((_frameWork & FrameWork.AtStart) != 0) _frameWork |= FrameWork.StartPass;
         OwnerEngine.TimerCreated?.Invoke(child);
     }
 
+    // The latest pause point, which the iteration may not end before.
+    internal double PausePointsEnd => _pausePoints is [.., var last] ? last.Time : 0;
+
     internal void FitChildren()
     {
+        if (PausePointsEnd > IterationDuration) IterationDuration = PausePointsEnd;
         for (var sibling = _head; sibling != null; sibling = sibling._next)
         {
             var siblingEnd = sibling._offset + sibling._delay + sibling.Duration;

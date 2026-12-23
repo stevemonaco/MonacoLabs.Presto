@@ -13,8 +13,10 @@ public sealed class ParticleSystem
     private readonly ParticleCurve? _colorMix;
     private readonly PrestoColor _endColor;
     private readonly Ease _alongEase = Eases.None;
+    private readonly double _laps;
     private Origin _origin;
     private double _time;
+    private double _pathStart;
     private bool _emitting;
     private double _pending;
 
@@ -22,7 +24,7 @@ public sealed class ParticleSystem
     /// <exception cref="ArgumentOutOfRangeException">
     /// <see cref="EmitterParams.MaxParticles"/> is negative, <see cref="EmitterParams.Lifetime"/>'s minimum is not
     /// positive or its maximum is below its minimum, <see cref="EmitterParams.Along"/>'s duration is not positive and
-    /// finite, or <see cref="EmitterParams.InheritVelocity"/> is not finite.
+    /// finite or its offset is negative or not finite, or <see cref="EmitterParams.InheritVelocity"/> is not finite.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// <see cref="EmitterParams.ColorOverLife"/> is set together with <see cref="EmitterParams.ColorMix"/> or
@@ -40,7 +42,10 @@ public sealed class ParticleSystem
         {
             if (!(along.Duration > 0) || !double.IsFinite(along.Duration))
                 throw new ArgumentOutOfRangeException(nameof(parameters), along.Duration, "Along.Duration must be positive and finite.");
+            if (!(along.Offset >= 0) || !double.IsFinite(along.Offset))
+                throw new ArgumentOutOfRangeException(nameof(parameters), along.Offset, "Along.Offset must be finite and not negative.");
             _alongEase = along.Ease.Resolve(this, 0, 1, out _);
+            _laps = along.Loop.IsInfinite ? double.PositiveInfinity : 1 + along.Loop.Value;
         }
         if (!double.IsFinite(parameters.InheritVelocity))
             throw new ArgumentOutOfRangeException(nameof(parameters), parameters.InheritVelocity, "InheritVelocity must be finite.");
@@ -81,15 +86,27 @@ public sealed class ParticleSystem
 
     internal bool Paused { get; set; }
 
-    /// <summary>How long <see cref="EmitterParams.Rate"/> emits, in ms; infinite until <see cref="Stop"/> when nothing bounds it.</summary>
-    internal double EmissionDuration => Params.Duration > 0 ? Params.Duration : Params.Along?.Duration ?? double.PositiveInfinity;
+    /// <summary>
+    /// The path's clock in ms, counting on through its laps: <see cref="EmitterPath.Offset"/> plus the time stepped since
+    /// <see cref="Start()"/>, or just that time without <see cref="EmitterParams.Along"/>. Read it on the thread that steps the system.
+    /// </summary>
+    public double PathTime => _pathStart + _time;
 
-    /// <summary>Spawns <see cref="EmitterParams.Burst"/> particles, then emits at <see cref="EmitterParams.Rate"/> for <see cref="EmitterParams.Duration"/>; <see cref="EmitterParams.Along"/> starts over.</summary>
-    public void Start()
+    /// <summary>How long <see cref="EmitterParams.Rate"/> emits from <see cref="Start()"/>, in ms; infinite until <see cref="Stop"/> when nothing bounds it.</summary>
+    internal double EmissionDuration => Params.Duration > 0 ? Params.Duration
+        : Params.Along is { } along ? Math.Max(0, along.Duration * _laps - _pathStart)
+        : double.PositiveInfinity;
+
+    /// <summary>Spawns <see cref="EmitterParams.Burst"/> particles, then emits at <see cref="EmitterParams.Rate"/> for <see cref="EmitterParams.Duration"/>; <see cref="EmitterParams.Along"/> starts over at its offset.</summary>
+    public void Start() => Start(0);
+
+    /// <summary>As <see cref="Start()"/>, with the path's clock starting <paramref name="ahead"/> ms past its offset.</summary>
+    internal void Start(double ahead)
     {
         _emitting = Params.Rate > 0;
         _pending = 0;
         _time = 0;
+        _pathStart = Params.Along is { } along ? along.Offset + ahead : 0;
         _origin = CurrentOrigin();
         for (var i = 0; i < Params.Burst; i++) Spawn(_origin, 0, 0, 0);
     }
@@ -108,6 +125,7 @@ public sealed class ParticleSystem
         // An origin moved since the last step stays pending, to be spread over the next one that takes time.
         if (dt == 0) return;
         var from = _origin;
+        var fromTime = PathTime;
         _time += dt;
         _origin = CurrentOrigin();
         var change = _origin - from;
@@ -119,7 +137,10 @@ public sealed class ParticleSystem
             if (Advance(ref _particles[i], dt, damping, move)) i++;
             else _particles[i] = _particles[--Live];
         }
-        if (_emitting) Emit(dt, change);
+        if (!_emitting) return;
+        // A lap's jump back to the start is not motion, so spawns inherit only the move along the path.
+        var moved = Params.Along is null || Lap(fromTime) == Lap(PathTime) ? change : change - (PathPoint(0) - PathPoint(1));
+        Emit(dt, moved);
     }
 
     private double Damping(double dt) => Math.Exp(-Params.Drag * dt / 1000);
@@ -135,7 +156,9 @@ public sealed class ParticleSystem
         p.VelocityY += gravity * dt;
         p.VelocityX *= damping;
         p.VelocityY *= damping;
-        p.Rotation += p.Spin * dt + move.Heading;
+        var spin = p.Spin;
+        if (spin != 0 && Params.SpinOverLife is { } curve) spin *= curve.At((p.Age - dt / 2) / p.Lifetime);
+        p.Rotation += spin * dt + move.Heading;
         p.FlutterPhase += Params.Flutter * 2 * Math.PI * dt / 1000;
         Sample(ref p);
         return true;
@@ -151,7 +174,7 @@ public sealed class ParticleSystem
             var sinceEmission = overrun + (_pending - 1) * 1000 / Params.Rate;
             var origin = Params.Along is null
                 ? new(_origin.X - change.X * sinceEmission / dt, _origin.Y - change.Y * sinceEmission / dt, 0)
-                : PathOrigin(_time - sinceEmission);
+                : PathOrigin(PathTime - sinceEmission);
             Spawn(origin, sinceEmission, change.X * share, change.Y * share);
         }
         if (_time >= EmissionDuration) _emitting = false;
@@ -160,7 +183,7 @@ public sealed class ParticleSystem
     private Origin CurrentOrigin()
     {
         if (Params.Along is null) return new(X, Y, 0);
-        var origin = PathOrigin(_time);
+        var origin = PathOrigin(PathTime);
         X = origin.X;
         Y = origin.Y;
         return origin;
@@ -168,8 +191,16 @@ public sealed class ParticleSystem
 
     private Origin PathOrigin(double time)
     {
+        var duration = Params.Along!.Duration;
+        return PathPoint(time >= duration * _laps ? 1 : time / duration - Lap(time));
+    }
+
+    private double Lap(double time) => Math.Min(Math.Floor(time / Params.Along!.Duration), _laps - 1);
+
+    private Origin PathPoint(double progress)
+    {
         var along = Params.Along!;
-        along.Path.Sample(along.Path.Length * _alongEase(Math.Min(time / along.Duration, 1)), out var x, out var y, out var heading);
+        along.Path.Sample(along.Path.Length * _alongEase(progress), out var x, out var y, out var heading);
         return new(x, y, along.AlignAngle ? heading : 0);
     }
 

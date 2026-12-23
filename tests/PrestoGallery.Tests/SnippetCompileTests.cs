@@ -24,10 +24,15 @@ public sealed class SnippetCompileTests
     public void TimelinePrintsACompilingChain() => AssertCompiles(
         """
         Button SyncedButton, AbsoluteButton, LabelButton; ToggleSwitch AppendToggle; Slider RelativeSlider;
-        TextBox PreviousEndTextBox; CheckBox PreviousStartCheck; TextBlock TimerChildText, CallText;
+        TextBox PreviousEndTextBox; CheckBox PreviousStartCheck; TextBlock TimerChildText, CallText, ReadoutText;
         Timeline? _timeline; int _callHits; void UpdateReadouts() { }
         """,
         Printed(new TimelinePage(), panel => panel.Name == "Code"));
+
+    [AvaloniaFact]
+    public void TimelinePrintsACompilingTweenTo() => AssertCompiles(
+        "Timeline timeline;",
+        Printed(new TimelinePage(), panel => panel.Name == "ToFlashCode"));
 
     [AvaloniaFact]
     public void TimelinePrintsCompilingFlashes() => AssertCompiles(
@@ -136,8 +141,8 @@ public sealed class SnippetCompileTests
     public void ParticlesPrintsACompilingBoardCometSparklerAndPageSwitch() => AssertCompiles(
         $$"""
         Border Card; Panel Board, SparklerStage; CompositorCanvas BoardParticles, Comet, Sparklers; Slider InheritSlider; Avalonia.Controls.Shapes.Path CometTrack; ControlScope Scope;
-        double _lap; ParticleEffect? _amber; IPointer? _held; TappedEventArgs e;
-        Border OverSheet, UnderSheet; StackPanel BadgePage; TextBlock OtherPage; CompositorCanvas BehindSheet; ParticleEffect? _overSheet; void AfterFirstArrange(Control control, Action place) { }
+        ParticleEffect? _aqua, _amber; IPointer? _held; TappedEventArgs e;
+        Border OverSheet, UnderSheet; StackPanel BadgePage; TextBlock OtherPage; CompositorCanvas BehindSheet; ParticleEffect? _overSheet;
         {{Snippets.ParticlesHex}}
         {{Snippets.ParticlesCometEmitters}}
         {{Snippets.ParticlesSparkler}}

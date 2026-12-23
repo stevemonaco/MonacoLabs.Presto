@@ -25,7 +25,7 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     // Matches the Toolkit's ConnectedAnimationService, which discards a prepared animation not started within about three seconds.
     private static readonly TimeSpan s_preparedLifetime = TimeSpan.FromSeconds(3);
     private static readonly ConditionalWeakTable<Control, LayoutTransition> s_live = new();
-    private static readonly Dictionary<string, (Rect OnScreen, AnimationBuilder? Motion, object? Token, long At)> s_prepared = new();
+    private static readonly Dictionary<string, (Rect OnScreen, AnimationBuilder? Motion, object? Token, WeakReference<TopLevel>? Root, long At)> s_prepared = new();
     private static readonly Vector3D s_one = new(1, 1, 1);
 
     internal static TimeProvider TimeProvider { get; set; } = TimeProvider.System;
@@ -163,6 +163,23 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
         return this;
     }
 
+    /// <summary>
+    /// Completes when <see cref="Then"/> would, but is canceled when the move in flight is canceled, reverted, retargeted by a
+    /// later layout change or displaced, or the transition is replaced on its control.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the wait only; the move keeps playing.</param>
+    /// <remarks>A one-shot awaited before its first layout pass waits for that pass, and is canceled if reverted before it.</remarks>
+    public async Task<LayoutTransition> ThenOrCancel(CancellationToken cancellationToken = default)
+    {
+        if (Once && _armed)
+        {
+            await (_firstPass ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task.WaitAsync(cancellationToken);
+            if (_reverted) throw new OperationCanceledException();
+        }
+        if (_mirror is { } mirror) await mirror.ThenOrCancel(cancellationToken);
+        return this;
+    }
+
     /// <inheritdoc cref="Timer.GetAwaiter"/>
     public TaskAwaiter<LayoutTransition> GetAwaiter() => Then().GetAwaiter();
 
@@ -205,18 +222,21 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
             s_prepared.Remove(key);
             return false;
         }
-        Prepare(key, drawn);
+        Prepare(key, drawn, root: TopLevel.GetTopLevel(source));
         return true;
     }
 
-    /// <summary>Records <paramref name="drawn"/> under <paramref name="key"/>, replacing any earlier entry and dropping expired ones; <paramref name="token"/> lets its owner <see cref="DiscardPrepared"/> it.</summary>
-    internal static void Prepare(string key, Rect drawn, AnimationBuilder? motion = null, object? token = null)
+    /// <summary>
+    /// Records <paramref name="drawn"/>, in <paramref name="root"/>'s coordinates, under <paramref name="key"/>, replacing any earlier
+    /// entry and dropping expired ones; <paramref name="token"/> lets its owner <see cref="DiscardPrepared"/> it.
+    /// </summary>
+    internal static void Prepare(string key, Rect drawn, AnimationBuilder? motion = null, object? token = null, TopLevel? root = null)
     {
         foreach (var (other, prepared) in s_prepared)
         {
             if (TimeProvider.GetElapsedTime(prepared.At) > s_preparedLifetime) s_prepared.Remove(other);
         }
-        s_prepared[key] = (drawn, motion, token, TimeProvider.GetTimestamp());
+        s_prepared[key] = (drawn, motion, token, root is null ? null : new(root), TimeProvider.GetTimestamp());
     }
 
     internal static bool IsPrepared(string key) => s_prepared.ContainsKey(key);
@@ -224,10 +244,15 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     /// <summary>The motion the element that prepared <paramref name="key"/> asked for, if any; the entry stays until it is taken.</summary>
     internal static AnimationBuilder? PreparedMotion(string key) => s_prepared.GetValueOrDefault(key).Motion;
 
-    /// <summary>Removes and returns the rect prepared under <paramref name="key"/>, unless there is none or it has expired.</summary>
-    internal static Rect? TakePrepared(string key)
+    /// <summary>
+    /// Removes and returns the rect prepared under <paramref name="key"/>, unless there is none or it has expired; an entry
+    /// prepared in a top level other than <paramref name="root"/> is left for its own.
+    /// </summary>
+    internal static Rect? TakePrepared(string key, TopLevel? root = null)
     {
-        if (!s_prepared.Remove(key, out var prepared)) return null;
+        if (!s_prepared.TryGetValue(key, out var prepared)) return null;
+        if (root is not null && prepared.Root is { } preparedIn && (!preparedIn.TryGetTarget(out var other) || other != root)) return null;
+        s_prepared.Remove(key);
         return TimeProvider.GetElapsedTime(prepared.At) <= s_preparedLifetime ? prepared.OnScreen : null;
     }
 

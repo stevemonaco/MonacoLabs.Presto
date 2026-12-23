@@ -32,6 +32,10 @@ public sealed class Tween
     internal double _ownToNumber;
     internal double[]? _ownFromNumbers;
     internal double[]? _ownToNumbers;
+    // The amount an offset left in the base of its group's lookup tween, taken back out if it composes into that group again.
+    internal double _leftNumber;
+    internal double[] _leftNumbers = [];
+    internal Tween? _leftIn;
     internal string? _unit;
     internal Func<double, double> _modifier = static v => v;
     internal Func<double, string>? _textModifier;
@@ -54,6 +58,10 @@ public sealed class Tween
     internal bool _awaitsStart;
     // Set until the property is first reached, so there is nothing to revert.
     internal bool _untouched;
+    // Set only on a waiting root animation's tween until its property is first reached, when its ends resolve again from these.
+    internal bool _resolvesAtStart;
+    internal TweenValue? _rawFrom;
+    internal TweenValue? _rawTo;
     // Set only on a discrete tween, whose channel runs 0 to 1 and picks one of these whole.
     internal DiscreteRule? _discrete;
     internal object? _fromObject;

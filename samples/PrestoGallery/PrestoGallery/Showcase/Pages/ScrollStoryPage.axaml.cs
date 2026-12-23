@@ -90,7 +90,6 @@ public partial class ScrollStoryPage : ShowcasePage
         var velocity = PrestoAvalonia.ScrollValue(Scroller).VelocityOf();
         var backward = false;
         var direction = velocity.Map(v => (backward = v < 0 || (backward && v == 0)) ? 180 : 0);
-        Follow.SetScaleX(RailFill, progress);
         Follow.SetRotate(Vane, direction.Spring(Springs.Gentle));
         Follow.SetScaleY(Vane, velocity.Map(v => 1 + (Math.Min(Math.Abs(v), 4) * .5)).Spring(Springs.Stiff));
         Action<MotionValue> show = _ => RailText.Text =

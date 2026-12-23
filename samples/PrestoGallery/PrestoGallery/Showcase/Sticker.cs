@@ -112,8 +112,6 @@ public sealed class Sticker : Viewbox
             if (_kind.Strength == StickerStrength.Grand) AddRays(timeline, _play);
         }
 
-        // A tween writes nothing before it starts, so one silent pass to the end and back hides every layer before the first frame.
-        timeline.Pause().Seek(timeline.Duration, muteCallbacks: true).Seek(0, muteCallbacks: true).Play();
         return timeline;
     }
 

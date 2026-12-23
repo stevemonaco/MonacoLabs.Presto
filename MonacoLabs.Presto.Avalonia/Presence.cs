@@ -520,6 +520,13 @@ public static class Presence
         // Found through the panel: a container being recycled has already lost the logical parent ItemsControlFromItemContainer reads.
         (parent is Panel { IsItemsHost: true } ? parent : ItemContainerOf(parent)?.GetVisualParent())?.FindAncestorOfType<ItemsControl>();
 
+    /// <summary>
+    /// Watches the list whose item <paramref name="control"/> shows, which keeps a virtualized list's realizations from
+    /// classifying as entering; null when it shows no list item.
+    /// </summary>
+    internal static ItemChanges? WatchOwnerList(Control control) =>
+        control.DataContext is not null && OwnerOfItem(control.GetVisualParent()) is { } owner ? ItemChanges.For(owner) : null;
+
     /// <summary>The item container <paramref name="parent"/> is, or is part of the template of; null for anything else.</summary>
     internal static Control? ItemContainerOf(Visual? parent)
     {
@@ -608,15 +615,11 @@ public static class Presence
         {
             tracker?.Release();
             control.ClearValue(TrackerProperty);
+            return;
         }
-        else if (tracker is null)
-        {
-            control.SetValue(TrackerProperty, new Tracker(control));
-        }
-        else if (e.Property != ExitProperty && e.Property != EnterOnShowProperty && e.Property != ExitOnHideProperty)
-        {
-            tracker.Restart();
-        }
+        if (tracker is null) control.SetValue(TrackerProperty, tracker = new Tracker(control));
+        if (e.Property == InitialProperty || e.Property == EnterProperty || e.Property == ArriveProperty) tracker.ArrivalChanged();
+        else if (e.Property == RevealProperty) tracker.Restart();
     }
 
     private static bool IsBeingRemoved(Control control) => control.IsAttachedToVisualTree() && !((ILogical)control).IsAttachedToLogicalTree;
@@ -740,6 +743,8 @@ public static class Presence
         // Has the states join an arrival on the UI thread, until it is reverted.
         private StateLoan? _arrivalLoan;
         private PresenceMoment _moment;
+        // Whether _moment is this attach's: a tracker made after its control attached classifies at its first arrival builder.
+        private bool _classified;
         private ItemChanges? _list;
         private ExitGhost? _ghost;
         private Point? _slot;
@@ -841,11 +846,19 @@ public static class Presence
             _ghost = null;
             RevertArrival();
             ReadOrigin();
+            Classify();
+            if (_moment is PresenceMoment.Initial or PresenceMoment.Enter) PlayArrival(laidOut: false);
+            if (GetReveal(_control) is not null && PlainScroller(_control) is { } scroller) Watch(scroller);
+            if (GetExit(_control) is not null) StartRecording();
+        }
 
-            var changes = _control.DataContext is not null && OwnerOfItem(_control.GetVisualParent()) is { } owner ? ItemChanges.For(owner) : null;
-            var moment = ClassifyArrival(_control);
+        private void Classify()
+        {
+            _classified = true;
+            var changes = WatchOwnerList(_control);
+            _moment = ClassifyArrival(_control);
             // A container being recycled first hosts its template built for no item, which is not a row to reveal.
-            if (moment == PresenceMoment.Realize && changes is { Jumped: false } && GetReveal(_control) is not null &&
+            if (_moment == PresenceMoment.Realize && changes is { Jumped: false } && GetReveal(_control) is not null &&
                 (GetRevealOnce(_control) ? !changes.Seen.Contains(_control.DataContext!) : !changes.KeptInView(_control.DataContext!)))
             {
                 // A panel re-estimating after a change above can realize rows out of view, so the pass that shows the row reveals it.
@@ -855,11 +868,23 @@ public static class Presence
             else
             {
                 changes?.Seen.Add(_control.DataContext!);
-                _moment = moment;
-                if (moment is PresenceMoment.Initial or PresenceMoment.Enter) PlayArrival(laidOut: false);
             }
-            if (GetReveal(_control) is not null && PlainScroller(_control) is { } scroller) Watch(scroller);
-            if (GetExit(_control) is not null) StartRecording();
+        }
+
+        /// <summary>
+        /// Plays the arrival a builder set between the attach and <see cref="Control.Loaded"/> calls for, as if it had been set
+        /// at the attach, unless an arrival has played since; otherwise replays a running arrival (<see cref="Restart"/>).
+        /// </summary>
+        public void ArrivalChanged()
+        {
+            if (!_control.IsAttachedToVisualTree() || _control.IsLoaded || _arrival is not null || _shown is not null)
+            {
+                Restart();
+                return;
+            }
+            ReadOrigin();
+            if (!_classified) Classify();
+            if (_moment is PresenceMoment.Initial or PresenceMoment.Enter) PlayArrival(laidOut: false);
         }
 
         private void PlayArrival(bool laidOut)
@@ -1634,6 +1659,8 @@ public static class Presence
     internal sealed class ExitGhost
     {
         private static readonly Dictionary<Visual, List<ExitGhost>> s_open = [];
+        private static readonly Comparer<ExitGhost> s_inLine = Comparer<ExitGhost>.Create((a, b) =>
+            a._box.X != b._box.X ? (a._rightToLeft ? b._box.X.CompareTo(a._box.X) : a._box.X.CompareTo(b._box.X)) : a._order.CompareTo(b._order));
 
         private readonly TopLevel _top;
         private readonly OverlayLayer _overlay;
@@ -1649,7 +1676,7 @@ public static class Presence
         private List<ExitGhost>? _batch;
         private Control? _element;
         private Control? _container;
-        private Point _at;
+        private Rect _box;
         private bool _rightToLeft;
         private int _order;
         private bool _dismissed;
@@ -1761,7 +1788,7 @@ public static class Presence
             if (isOrigin) SetIsOrigin(_ghosts[0], true);
             EndTurnLater();
             if (!s_open.TryGetValue(key, out var batch)) s_open[key] = batch = [];
-            _at = at;
+            _box = new Rect(at, element.Bounds.Size);
             _rightToLeft = anchor.FlowDirection == FlowDirection.RightToLeft;
             _order = batch.Count == 0 ? 0 : batch[^1]._order + 1;
             _batch = batch;
@@ -1777,7 +1804,7 @@ public static class Presence
             ExceptionDispatchInfo? failure = null;
             foreach (var batch in batches)
             {
-                batch.Sort(InPosition);
+                ByLine(batch);
                 var targets = new object[batch.Count];
                 for (var i = 0; i < batch.Count; i++) targets[i] = batch[i]._ghosts[0];
                 if (batch.Exists(ghost => NeedsLayout(ghost._parameters))) LayOut(batch);
@@ -1815,12 +1842,30 @@ public static class Presence
             }
         }
 
-        private static int InPosition(ExitGhost a, ExitGhost b)
+        // Two ghosts share a line when the vertical center of either lies within the other; each line is measured against its topmost, so masonry does not chain.
+        private static void ByLine(List<ExitGhost> batch)
         {
-            if (a._at.Y != b._at.Y) return a._at.Y.CompareTo(b._at.Y);
-            if (a._at.X != b._at.X) return a._rightToLeft ? b._at.X.CompareTo(a._at.X) : a._at.X.CompareTo(b._at.X);
-            return a._order.CompareTo(b._order);
+            batch.Sort(ByTop);
+            for (var start = 0; start < batch.Count;)
+            {
+                var first = batch[start]._box;
+                var end = start + 1;
+                for (var i = end; i < batch.Count && batch[i]._box.Top <= first.Bottom; i++)
+                {
+                    var box = batch[i]._box;
+                    if (!Within(first.Center.Y, box) && !Within(box.Center.Y, first)) continue;
+                    var member = batch[i];
+                    batch.RemoveAt(i);
+                    batch.Insert(end++, member);
+                }
+                batch.Sort(start, end - start, s_inLine);
+                start = end;
+            }
+
+            static bool Within(double y, Rect box) => y >= box.Top && y <= box.Bottom;
         }
+
+        private static int ByTop(ExitGhost a, ExitGhost b) => a._box.Y != b._box.Y ? a._box.Y.CompareTo(b._box.Y) : a._order.CompareTo(b._order);
 
         /// <summary>Starts the exit as member <paramref name="index"/> of <paramref name="allTargets"/>, or of its own ghosts when null, sharing compiled tracks through <paramref name="tracks"/>.</summary>
         public ThreadedAnimation Start(int index, IReadOnlyList<object>? allTargets, TrackCache? tracks = null)

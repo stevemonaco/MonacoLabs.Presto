@@ -97,6 +97,14 @@ public sealed class ContentSizeTransition : IRevertible, IReleasable
         return this;
     }
 
+    /// <summary>Completes when <see cref="Then"/> would, but is canceled when the resize in flight is canceled, reverted, retargeted by a later size change, or replaced on its host.</summary>
+    /// <param name="cancellationToken">Cancels the wait only; the resize keeps playing.</param>
+    public async Task<ContentSizeTransition> ThenOrCancel(CancellationToken cancellationToken = default)
+    {
+        if (_mirror is { } mirror) await mirror.ThenOrCancel(cancellationToken);
+        return this;
+    }
+
     /// <inheritdoc cref="Timer.GetAwaiter"/>
     public TaskAwaiter<ContentSizeTransition> GetAwaiter() => Then().GetAwaiter();
 

@@ -50,6 +50,13 @@ public partial class DraggablePage : ShowcasePage
             OnGrab = _ => HoldCard.Animate(new() { ["Scale"] = 1.1, Duration = 150 }),
             OnRelease = _ => HoldCard.Animate(new() { ["Scale"] = 1, Duration = 150 }),
         })).Code;
+        LockCode.Code = Snippet.Of(PrestoAvalonia.CreateDraggable(LockCard, new()
+        {
+            Container = LockStage,
+            DirectionLock = true,
+            OnGrab = _ => LockText.Text = "Not locked",
+            OnDrag = drag => LockText.Text = $"Locked {drag.LockedAxis}",
+        })).Code;
         foreach (var (list, other) in new[] { (ToPack, Suitcase), (Suitcase, ToPack) })
         {
             CarryCode.Code = Snippet.Of(PrestoAvalonia.CreateDraggable(list, new()

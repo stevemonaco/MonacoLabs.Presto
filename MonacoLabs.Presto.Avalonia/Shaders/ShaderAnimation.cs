@@ -16,6 +16,7 @@ public sealed class ShaderAnimation
     private readonly ShaderCanvas _owner;
     private readonly int _generation;
     private readonly TaskCompletionSource _done = new();
+    private TaskCompletionSource? _orCancel;
     private bool _ended;
 
     internal ShaderAnimation(ShaderCanvas owner)
@@ -41,16 +42,53 @@ public sealed class ShaderAnimation
     {
         Control(static animation => animation.Cancel());
         _ended = true;
+        Interrupt();
         return this;
     }
 
     /// <summary>Completes on the UI thread once the animation completes.</summary>
     public Task Then() => _done.Task;
 
+    /// <summary>
+    /// Completes when <see cref="Then"/> would, but is canceled when the animation ends first: by <see cref="Cancel"/>, a later
+    /// animation of the same uniform, or the canvas leaving the visual tree or taking another <see cref="ShaderCanvas.ShaderEffect"/>.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the wait only; the animation keeps playing.</param>
+    public Task ThenOrCancel(CancellationToken cancellationToken = default)
+    {
+        if (_done.Task.IsCompleted) return Task.CompletedTask;
+        if (_ended || _owner.Generation != _generation) return Task.FromCanceled(new CancellationToken(canceled: true));
+        if (_orCancel is null)
+        {
+            _orCancel = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _owner.AnimationsEnded += Interrupt;
+        }
+        return cancellationToken.CanBeCanceled ? _orCancel.Task.WaitAsync(cancellationToken) : _orCancel.Task;
+    }
+
     /// <summary>Lets the animation be awaited, as <see cref="Then"/>.</summary>
     public TaskAwaiter GetAwaiter() => _done.Task.GetAwaiter();
 
-    internal void Resolve() => _done.TrySetResult();
+    internal void Resolve()
+    {
+        _done.TrySetResult();
+        Release()?.SetResult();
+    }
+
+    internal void Interrupt()
+    {
+        _ended = true;
+        Release()?.SetCanceled();
+    }
+
+    private TaskCompletionSource? Release()
+    {
+        var orCancel = _orCancel;
+        if (orCancel is null) return null;
+        _orCancel = null;
+        _owner.AnimationsEnded -= Interrupt;
+        return orCancel;
+    }
 
     private ShaderAnimation Control(Action<Animation> control)
     {

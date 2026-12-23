@@ -114,6 +114,16 @@ public sealed class PremultipliedColorTests : EngineTestBase
     }
 
     [Fact]
+    public void OffsetColorTweensKeepTheStraightBlend()
+    {
+        var (animation, tween) = Fade("rgba(45, 212, 191, .2)", Gray, composition: Composition.Offset);
+
+        animation.Seek(40);
+        var progress = Progress(tween);
+        for (var i = 0; i < 3; i++) Assert.Equal(Straight(tween._fromNumbers[i], tween._toNumbers[i], progress), tween._numbers[i]);
+    }
+
+    [Fact]
     public void RetargetingAChannelFadeBetweenAlphasCarriesOnWithoutAJump()
     {
         var animatable = Presto.CreateAnimatable(new StyleTarget(), new()

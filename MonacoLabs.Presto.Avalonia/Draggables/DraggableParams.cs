@@ -51,6 +51,12 @@ public sealed record DraggableParams
     public double? DragThreshold { get; init; }
 
     /// <summary>
+    /// Commits a drag on both axes to the one it first moves along past <see cref="DragThreshold"/> until the release, as
+    /// <see cref="Draggable.LockedAxis"/> reports; false by default. Inside a list it lets a touch across the list drag and one along it scroll.
+    /// </summary>
+    public bool DirectionLock { get; init; }
+
+    /// <summary>
     /// How long in ms a touch or pen has to rest before it takes hold, 0 by default; one that moves first is left to a
     /// <see cref="ScrollViewer"/> around the target, or drags when only one axis does and it moves along it. A mouse grabs on the press.
     /// With <see cref="Carry"/> a mouse, and a touch unless this is set, grabs past <see cref="DragThreshold"/>, so without it

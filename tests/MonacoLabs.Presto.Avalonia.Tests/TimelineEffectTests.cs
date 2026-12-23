@@ -69,6 +69,20 @@ public sealed class TimelineEffectTests : CompositorTestBase
         Assert.Single(_effects);
     }
 
+    [AvaloniaFact]
+    public void APausePointAtThePositionStartsTheEffectOnResume()
+    {
+        var timeline = Show(disintegrate: false).AddPause(Start).Add(new TimerParams { Duration = 500 }, 0);
+        Play(300);
+        Assert.True(timeline.Paused);
+        Assert.Empty(_effects);
+
+        timeline.Resume();
+        Play(20);
+
+        Assert.Single(_effects);
+    }
+
     [AvaloniaTheory]
     [InlineData(true, false)]
     [InlineData(true, true)]

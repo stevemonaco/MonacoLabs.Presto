@@ -1040,6 +1040,7 @@ public sealed class ReferencePagesTests
             var flying = Flying(canvas);
             Assert.Same(second, flying[0]);
             Assert.Equal([0, share], flying.Select(system => system.Params.InheritVelocity));
+            Assert.Equal(second.PathTime + QuarterLap, flying[1].PathTime, 6);
             var at = At(flying[1]);
             Assert.InRange(Point.Distance(before, at), 0, 25);
             before = at;
@@ -1048,6 +1049,7 @@ public sealed class ReferencePagesTests
         var laps = Flying(canvas);
         TestFrames.Tick(300);
         Assert.Equal(laps, Flying(canvas));
+        Assert.True(second.PathTime > 4 * QuarterLap, "the first sparkler flew less than a lap");
         SceneHarness.Close(window);
         TestFrames.Tick(2);
         Assert.All(laps, system => Assert.True(system.IsFinished, "a sparkler outlived the page"));
@@ -1111,7 +1113,8 @@ public sealed class ReferencePagesTests
         {
             var flying = Flying(canvas);
             Assert.Equal(2, flying.Count);
-            Assert.All(flying, system => Assert.NotNull(system.Params.Along));
+            Assert.All(flying, system => Assert.True(system.Params.Along?.Loop.IsInfinite, "a sparkler does not lap"));
+            Assert.Equal(flying[0].PathTime + QuarterLap, flying[1].PathTime, 6);
         }
 
         void AssertHeldAt(Point at)
@@ -1120,6 +1123,86 @@ public sealed class ReferencePagesTests
             Assert.Null(held.Params.Along);
             Assert.Equal(point.X, held.X, 3);
             Assert.Equal(point.Y, held.Y, 3);
+        }
+    }
+
+    [AvaloniaFact]
+    public void TurningReducedMotionOnWithTheParticlesPageOpenSwapsEveryEffectForItsStillAndOffBringsThemBack()
+    {
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1600, frames: 3);
+        string[] canvases = ["Fire", "Blended", "Comet", "Sparklers", "BoardParticles", "BehindSheet"];
+        string[] stills = ["FireStill", "BlendedStill", "CometStill", "SparklerStill"];
+        var card = page.GetControl<Border>("Card");
+        AssertFull();
+        var running = canvases.SelectMany(name => Flying(page.GetControl<CompositorCanvas>(name))).ToList();
+        var reduced = ReducedMotion.On();
+        try
+        {
+            TestFrames.Tick(3);
+            Assert.All(running, system => Assert.True(system.IsFinished, "an effect ran on under reduced motion"));
+            Assert.All(canvases, name => Assert.Empty(Flying(page.GetControl<CompositorCanvas>(name))));
+            Assert.Empty(SceneHarness.ParticleOverlays(page).SelectMany(Flying));
+            Assert.All(stills, name => Assert.NotEmpty(page.GetControl<Canvas>(name).Children));
+            Assert.False(page.GetControl<ComboBox>("BlendBox").IsVisible);
+            Assert.False(page.GetControl<Slider>("InheritSlider").IsEffectivelyVisible);
+            Assert.NotEmpty(Presto.GetAnimations(page.GetControl<Border>("OverSheet")));
+            TestFrames.Tick(60);
+            Assert.Equal(0, SceneHarness.At(card));
+        }
+        finally
+        {
+            reduced.Dispose();
+        }
+
+        TestFrames.Tick(3);
+        AssertFull();
+        SceneHarness.Close(window);
+
+        void AssertFull()
+        {
+            Assert.All(canvases, name => Assert.NotEmpty(Flying(page.GetControl<CompositorCanvas>(name))));
+            Assert.NotEmpty(SceneHarness.ParticleOverlays(page).SelectMany(Flying));
+            Assert.All(stills, name => Assert.Empty(page.GetControl<Canvas>(name).Children));
+            Assert.True(page.GetControl<ComboBox>("BlendBox").IsVisible);
+            Assert.True(page.GetControl<Slider>("InheritSlider").IsEffectivelyVisible);
+            var x = SceneHarness.At(card);
+            TestFrames.Tick(10);
+            Assert.NotEqual(x, SceneHarness.At(card));
+        }
+    }
+
+    [AvaloniaFact]
+    public void TheParticlePlaygroundsSpinPickerSetsSpinOverLifeAndPrintsIt()
+    {
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1000);
+        var picker = page.GetControl<ComboBox>("SpinBox");
+        var code = page.GetControl<CodePanel>("Code");
+        Assert.DoesNotContain("SpinOverLife", code.Code);
+
+        picker.SelectedIndex = 1;
+        Assert.Contains("SpinOverLife = new(1, 0, Eases.OutQuad),", code.Code);
+        var settles = Emitted();
+        Assert.Equal((1, 0, 0.25), (settles.From, settles.To, settles.At(0.5)));
+
+        picker.SelectedIndex = 2;
+        Assert.Contains("SpinOverLife = new(1, -1),", code.Code);
+        var reverses = Emitted();
+        Assert.Equal((1, -1, 0), (reverses.From, reverses.To, reverses.At(0.5)));
+
+        picker.SelectedIndex = 0;
+        Assert.DoesNotContain("SpinOverLife", code.Code);
+        SceneHarness.Click(window, Button(page, "Emit"));
+        TestFrames.Tick(2);
+        Assert.Null(SceneHarness.ParticleSystems(page.GetControl<CompositorCanvas>("Particles"))[^1].Params.SpinOverLife);
+        SceneHarness.Close(window);
+
+        ParticleCurve Emitted()
+        {
+            SceneHarness.Click(window, Button(page, "Emit"));
+            TestFrames.Tick(2);
+            return SceneHarness.ParticleSystems(page.GetControl<CompositorCanvas>("Particles"))[^1].Params.SpinOverLife!;
         }
     }
 
@@ -1229,6 +1312,9 @@ public sealed class ReferencePagesTests
         Assert.Single(SceneHarness.ParticleSystems(Assert.Single(SceneHarness.ParticleOverlays(page)))),
         Assert.Single(SceneHarness.ParticleSystems(page.GetControl<CompositorCanvas>("BehindSheet"))),
     ];
+
+    // The amber sparkler's Offset: a quarter of the page's 3 600 ms lap.
+    private const double QuarterLap = 900;
 
     // The systems still emitting; a stopped one lets its last sparks finish.
     private static List<ParticleSystem> Flying(CompositorCanvas canvas) =>

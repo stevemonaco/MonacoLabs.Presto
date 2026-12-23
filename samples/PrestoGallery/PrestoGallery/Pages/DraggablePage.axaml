@@ -155,15 +155,25 @@
                             <Border Classes="knob"><TextBlock Text="Echo" /></Border>
                         </Border>
                     </StackPanel>
+
+                    <Canvas x:Name="LockStage" Height="130">
+                        <Border x:Name="LockCard" Classes="card" Canvas.Left="0" Canvas.Top="30" Background="{x:Static showcase:Palette.Lime}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="DirectionLock" FontWeight="SemiBold" />
+                                <TextBlock x:Name="LockText" Text="Not locked" FontSize="11" />
+                            </StackPanel>
+                        </Border>
+                    </Canvas>
                 </StackPanel>
             </ScrollViewer>
         </Border>
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="A mouse drags at once; touch decides by direction or by holding. Across drags a slider and down scrolls the list, while the card, which moves both ways, lifts once a finger has rested on it for 350 ms." />
+                   Text="A mouse drags at once; touch decides by direction or by holding. Across drags a slider and down scrolls the list, while the amber card, which moves both ways, lifts once a finger has rested on it for 350 ms. The lime card at the end of the list also moves both ways, but each drag commits to the axis it first moves along, so a finger across it drags and one down it scrolls." />
 
         <showcase:CodePanel x:Name="TouchRailCode" Header="Slider in a list" />
         <showcase:CodePanel x:Name="HoldCode" Header="TouchHold card" />
+        <showcase:CodePanel x:Name="LockCode" Header="Direction lock" />
 
         <Border Classes="stage compact">
             <showcase:SplitPanel>

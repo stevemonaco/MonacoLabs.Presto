@@ -27,7 +27,7 @@ public partial class TitleSequencePage : ShowcasePage
         BuildDotField();
         PrestoAvalonia.CreateDrawable(Monogram);
         PrestoAvalonia.CreateDrawable(Trail);
-        AfterFirstArrange(Headline, Build);
+        PrestoAvalonia.AfterArrange(Headline, Build);
     }
 
     // One jump from the start would render the cards' Set at 0 after their flip, so the playhead passes the cards label first.

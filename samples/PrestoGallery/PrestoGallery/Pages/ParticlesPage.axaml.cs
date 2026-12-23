@@ -102,7 +102,6 @@ public partial class ParticlesPage : ShowcasePage
 
     #region snippet ParticlesSparkler
     private const double LapTime = 3600;
-    private const double Laps = 1e6;
 
     private static readonly MotionPath Eight = MotionPath.Through(
         [(320, 149), (470, 50), (590, 149), (470, 248), (320, 149), (170, 50), (50, 149), (170, 248)], closed: true);
@@ -112,7 +111,20 @@ public partial class ParticlesPage : ShowcasePage
         Rate = 260, Lifetime = (500, 1100), Speed = (0.01, 0.07), Spread = 180, Gravity = 0.0002, Drag = 1.2,
         Size = new(3, 1), Colors = [Hex("#FFB547"), Hex("#FFE8A3")], Shape = ParticleShape.Streak,
     };
+
+    private static readonly EmitterParams Aqua = Sparkler with
+    {
+        Colors = [Hex("#2DD4BF"), Hex("#C3F5EC")],
+        Along = new(Eight, LapTime) { Loop = true },
+    };
     #endregion
+
+    private static readonly (ParticleCurve? Curve, string Code)[] SpinCurves =
+    [
+        (null, ""),
+        (new(1, 0, Eases.OutQuad), "new(1, 0, Eases.OutQuad)"),
+        (new(1, -1), "new(1, -1)"),
+    ];
 
     private readonly (ParticleShape Shape, string Code, double Size)[] _shapes;
 
@@ -123,7 +135,7 @@ public partial class ParticlesPage : ShowcasePage
     private double _angle = -90;
     private bool _aiming;
     private bool _streaming;
-    private double _lap;
+    private ParticleEffect? _aqua;
     private ParticleEffect? _amber;
     private IPointer? _held;
     private ParticleEffect? _overSheet;
@@ -180,7 +192,21 @@ public partial class ParticlesPage : ShowcasePage
         #region snippet ParticlesCometTrack
         CometTrack.Data = PrestoAvalonia.MotionPathGeometry(Track);
         #endregion
-        AfterFirstArrange(OverSheet, Sparkle);
+        PrestoAvalonia.AfterArrange(OverSheet, Sparkle);
+        PrestoAvalonia.AfterArrange(Card, () =>
+        {
+            #region snippet ParticlesBoardSparkles
+            var sparkles = Recipes.Sparkles(BoardParticles, CardArea(), rate: 40);
+            Card.Animate(new()
+            {
+                ["X"] = TweenValue.FromTo(-90, 90), Duration = 4000, Ease = Eases.InOutSine, Loop = true, Alternate = true,
+                OnUpdate = _ => sparkles.MoveTo(CardArea().Center),
+                WhenReduced = new() { ["X"] = 0, Duration = 0, Loop = false },
+            });
+
+            Rect CardArea() => new Rect(Card.Bounds.Size).TransformToAABB(Card.TransformToVisual(BoardParticles)!.Value);
+            #endregion
+        });
         BlendBox.IsVisible = InheritPanel.IsVisible = !Presto.Defaults.ReducedMotion;
         if (Presto.Defaults.ReducedMotion)
         {
@@ -190,7 +216,7 @@ public partial class ParticlesPage : ShowcasePage
             DrawStill(BlendedStill, Sparks with { Shape = ParticleShape.Glow() }, SparksAt, 350);
             DrawStill(CometStill, CometTail, default, 1500);
             DrawStill(CometStill, CometHead, default, 1500);
-            DrawStill(SparklerStill, Amber(0.25) with { Shape = null }, default, 1500);
+            DrawStill(SparklerStill, Amber with { Shape = null }, default, 1500);
             DrawStill(SparklerStill, Aqua with { Shape = null }, default, 1500);
             return;
         }
@@ -214,51 +240,23 @@ public partial class ParticlesPage : ShowcasePage
         #endregion
 
         #region snippet ParticlesFly
-        _lap = 0;
-        Sparklers.Emit(Aqua, default(Point));
+        _aqua = Sparklers.Emit(Aqua, default(Point));
         FlyAmber();
         #endregion
-
-        AfterFirstArrange(Card, () =>
-        {
-            #region snippet ParticlesBoardSparkles
-            var sparkles = Recipes.Sparkles(BoardParticles, CardArea(), rate: 40);
-            Card.Animate(new()
-            {
-                ["X"] = TweenValue.FromTo(-90, 90), Duration = 4000, Ease = Eases.InOutSine, Loop = true, Alternate = true,
-                OnUpdate = _ => sparkles.MoveTo(CardArea().Center),
-            });
-
-            Rect CardArea() => new Rect(Card.Bounds.Size).TransformToAABB(Card.TransformToVisual(BoardParticles)!.Value);
-            #endregion
-        });
     }
 
     #region snippet ParticlesLaps
-    // An EmitterPath runs once, so each sparkler's ease wraps around the closed path lap after lap.
-    private EmitterParams Amber(double start) => Sparkler with
+    private EmitterParams Amber => Sparkler with
     {
         InheritVelocity = InheritSlider.Value,
-        Along = new(Eight, LapTime * Laps, new Ease(t => (start + t * Laps) % 1)),
+        Along = new(Eight, LapTime) { Loop = true, Offset = LapTime / 4 },
     };
 
-    // Its ease, called on the render thread, also reports where its lap is, for the amber one to stay a quarter lap ahead.
-    private EmitterParams Aqua => Sparkler with
-    {
-        Colors = [Hex("#2DD4BF"), Hex("#C3F5EC")],
-        Along = new(Eight, LapTime * Laps, new Ease(t =>
-        {
-            var lap = t * Laps % 1;
-            Volatile.Write(ref _lap, lap);
-            return lap;
-        })),
-    };
-
-    // Emitter parameters cannot change in flight, so a new share takes a new effect.
+    // Emitter parameters cannot change in flight, so a new share takes a new effect, which picks up the aqua one's lap.
     private void FlyAmber()
     {
         _amber?.Stop();
-        _amber = Sparklers.Emit(Amber(Volatile.Read(ref _lap) + 0.25), default(Point));
+        _amber = Sparklers.Emit(Amber, default(Point), inStepWith: _aqua);
     }
     #endregion
 
@@ -298,7 +296,7 @@ public partial class ParticlesPage : ShowcasePage
     {
         OtherPage.IsVisible = BadgePage.IsVisible;
         BadgePage.IsVisible = !BadgePage.IsVisible;
-        if (BadgePage.IsVisible) AfterFirstArrange(OverSheet, Sparkle);
+        if (BadgePage.IsVisible) Scope.Execute(_ => PrestoAvalonia.AfterArrange(OverSheet, Sparkle));
     }
 
     // The window's overlay does not scroll with the page.
@@ -363,6 +361,7 @@ public partial class ParticlesPage : ShowcasePage
             Gravity = GravitySlider.Value,
             Drag = DragSlider.Value,
             Spin = (-SpinSlider.Value, SpinSlider.Value),
+            SpinOverLife = SpinCurves[SpinBox.SelectedIndex].Curve,
             Size = new(size, size),
             Colors = [.. Palettes[PaletteBox.SelectedIndex].Select(ColorExtensions.ToPresto)],
             Flutter = FlutterSlider.Value,
@@ -373,6 +372,7 @@ public partial class ParticlesPage : ShowcasePage
     private string Format(EmitterParams p)
     {
         var colors = string.Join(", ", Palettes[PaletteBox.SelectedIndex].Select(c => $"new(0x{c.R:X2}, 0x{c.G:X2}, 0x{c.B:X2})"));
+        var spinOverLife = p.SpinOverLife is null ? "" : $"{Environment.NewLine}    SpinOverLife = {SpinCurves[SpinBox.SelectedIndex].Code},";
         return $$"""
             new EmitterParams
             {
@@ -384,7 +384,7 @@ public partial class ParticlesPage : ShowcasePage
                 Spread = {{N(p.Spread)}},
                 Gravity = {{N(p.Gravity)}},
                 Drag = {{N(p.Drag)}},
-                Spin = ({{N(p.Spin.Min)}}, {{N(p.Spin.Max)}}),
+                Spin = ({{N(p.Spin.Min)}}, {{N(p.Spin.Max)}}),{{spinOverLife}}
                 Size = new({{N(p.Size.From)}}, {{N(p.Size.To)}}),
                 Colors = [{{colors}}],
                 Flutter = {{N(p.Flutter)}},

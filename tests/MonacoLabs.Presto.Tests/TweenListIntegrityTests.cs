@@ -35,6 +35,25 @@ public sealed class TweenListIntegrityTests : EngineTestBase
     }
 
     [Fact]
+    public void CancelingAnOffsetAnimationTwiceKeepsTheListsIntact()
+    {
+        var target = new StyleTarget();
+        var first = Presto.Animate(target, new() { ["X"] = 10, Duration = 100, Composition = Composition.Offset });
+        var second = Additive(target, 50);
+        Frames.Advance(50);
+
+        first.Cancel();
+        var lookupTween = Presto.Engine.Additive.Lookups[target]["X"]._head!;
+        var leftBase = lookupTween._fromNumber;
+        first.Cancel();
+
+        Assert.Equal(leftBase, lookupTween._fromNumber);
+        var third = Additive(target, 25);
+        AssertAllIntact(target, first, second, third);
+        Assert.Same(second._headTween, third._headTween!._prevAdd);
+    }
+
+    [Fact]
     public void RemovingATargetAfterRepeatedCancelsEmptiesTheLists()
     {
         var target = new StyleTarget();

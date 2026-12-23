@@ -47,10 +47,12 @@ public partial class TimelinePage : ShowcasePage
                 OnUpdate = timer => TimerChildText.Text = timer.CurrentTime.ToString("0", CultureInfo.InvariantCulture),
             }, 20)
             .Call(_ => CallText.Text = $"{++_callHits} hits", "flash")
+            .AddPause("flash", _ => ReadoutText.Text += " · stopped at flash")
             .Sync(synced, 0);
         #endregion
 
         Code.Code = Snippets.TimelinePageChain;
+        ToFlashCode.Code = Snippets.TimelinePageToFlash;
         FlashCode.Code = Snippets.TimelinePageFlashes;
         UpdateReadouts();
     }
@@ -62,6 +64,13 @@ public partial class TimelinePage : ShowcasePage
     private void Restart(object? sender, RoutedEventArgs e) => Run(static t => t.Restart());
 
     private void Reverse(object? sender, RoutedEventArgs e) => Run(static t => t.Reverse());
+
+    private void ToFlash(object? sender, RoutedEventArgs e) => Scope.Execute(_ => Run(static timeline =>
+    {
+        #region snippet TimelinePageToFlash
+        timeline.TweenTo("flash", ease: Eases.InOutQuad);
+        #endregion
+    }));
 
     private void PlayFlashes(object? sender, RoutedEventArgs e) => Scope.Execute(_ =>
     {

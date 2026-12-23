@@ -86,7 +86,7 @@ public partial class LiquidPage : ShowcasePage
         {
             if (i != _selected) PrestoAvalonia.Set(_labels[i], new AvaloniaAnimationParams { [Y] = LabelDrop, ["Opacity"] = 0 });
         }
-        AfterFirstArrange(Tabs, () =>
+        PrestoAvalonia.AfterArrange(Tabs, () =>
         {
             var slot = Slot(_selected);
             (_edges.Left, _edges.Right) = (slot.Left, slot.Right);

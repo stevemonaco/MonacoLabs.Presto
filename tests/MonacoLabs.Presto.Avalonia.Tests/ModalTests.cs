@@ -65,9 +65,39 @@ public sealed class ModalTests : CompositorTestBase
         modal.Open(opener);
         var focused = (Visual)window.FocusManager!.GetFocusedElement()!;
         Assert.True(modal.IsVisualAncestorOf(focused), $"{focused} had focus while the modal was open");
+        Assert.False(Modal.GetIsInitialFocus((InputElement)focused));
+        Assert.False(Modal.GetIsInitialFocus(opener));
 
         modal.Close();
         Assert.Same(opener, window.FocusManager.GetFocusedElement());
+    }
+
+    [AvaloniaFact]
+    public void TheMarkedElementTakesFocusAsItOpensAndTheOpenerGetsItBack()
+    {
+        var field = new TextBox { Width = 80 };
+        Modal.SetIsInitialFocus(field, true);
+        var (window, modal, opener) = Stage(new StackPanel { Children = { new TextBox { Width = 80 }, field } });
+        Modal.SetIsInitialFocus(opener, true);
+        opener.Focus();
+
+        modal.Open(opener);
+        Assert.Same(field, window.FocusManager!.GetFocusedElement());
+
+        modal.Close();
+        Assert.Same(opener, window.FocusManager.GetFocusedElement());
+    }
+
+    [AvaloniaFact]
+    public void AMarkedElementThatCannotTakeFocusLeavesFocusOnThePanel()
+    {
+        var (disabled, hidden, unfocusable) = (new TextBox { IsEnabled = false }, new TextBox(), new Border { Width = 40, Height = 20 });
+        foreach (var element in new Control[] { disabled, hidden, unfocusable }) Modal.SetIsInitialFocus(element, true);
+        var (window, modal, _) = Stage(new StackPanel { Children = { disabled, new Border { IsVisible = false, Child = hidden }, unfocusable, new TextBox() } });
+
+        modal.Open();
+
+        Assert.Same(Panel(modal), window.FocusManager!.GetFocusedElement());
     }
 
     [AvaloniaFact]
@@ -845,12 +875,15 @@ public sealed class ModalTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void APopupThatTakesFocusBackAsItClosesLeavesItWhereItWasInside(bool close)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void APopupThatTakesFocusBackAsItClosesLeavesItWhereItWasInside(bool close, bool marked)
     {
         StepPopoverPolling();
         var field = new TextBox { Width = 80 };
+        Modal.SetIsInitialFocus(field, marked);
         var (window, modal, opener) = Stage(field);
         // An editable ComboBox focuses itself as its drop-down closes.
         var (open, isOpen) = AddPopup(window, opener, "combo", close ? FadeOut : null);
@@ -864,7 +897,7 @@ public sealed class ModalTests : CompositorTestBase
 
         modal.Open();
         Assert.True(Panel(modal).IsKeyboardFocusWithin);
-        field.Focus();
+        if (!marked) field.Focus();
         Run(30);
 
         Assert.False(isOpen());

@@ -35,6 +35,7 @@ depends:
   - BRIDGE-INIT
   - BRIDGE-SCENES
   - BRIDGE-REDUCED
+  - CORE-CALLBACKS
 ---
 
 # Shaders (SkSL programs and effects)
@@ -160,6 +161,8 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
   - Tests: `ShaderCanvasTests.AnAnimationAdvancesWhileTheMainEngineNeverTicks`, `ShaderCanvasTests.AnAnimationStartedBeforeTheCanvasIsShownPlaysOnceItIs`
 - **BRIDGE-SHADERS-027** — `ShaderAnimation.Pause`, `Resume`, `Seek` and `Cancel` shall reach the animation on the next compositor frame and redraw the canvas. `Then` shall complete on the UI thread once the animation completes and stay pending after `Cancel`. Once the handle was canceled, or the canvas detached or swapped its effect, its controls shall do nothing.
   - Tests: `ShaderCanvasTests.TheHandlePausesSeeksCancelsAndResolvesThenOnTheUIThread`, `ShaderCanvasTests.SwappingTheEffectSendsItsProgramAndValuesAndEndsTheAnimation`
+- **BRIDGE-SHADERS-045** — `ShaderAnimation.ThenOrCancel` shall complete on the UI thread when `Then` would, and be canceled by `Cancel`, by a later `Animate` of the same uniform replacing it, and by the canvas detaching or swapping its effect first; called after either, it shall return a completed or canceled task by how the animation ended. When the token is canceled first, the task shall be canceled and the animation keep playing. Its continuations shall run asynchronously.
+  - Tests: `ShaderCanvasTests.ThenOrCancelCompletesWhenTheAnimationCompletes`, `ShaderCanvasTests.ThenOrCancelIsCanceledByCancelADetachOrAnEffectSwap`
 - **BRIDGE-SHADERS-028** — The builder shall play the form that `Presto.Engine`'s `ReducedMotion` picks when `Animate` is called, whatever the flag when it starts.
   - Tests: `ShaderCanvasTests.AnimatePlaysTheReducedFormByTheFlagWhenItIsCalled`
 
@@ -217,7 +220,7 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 - A program can be built on any thread. Its compiled effect is held in a process-wide, thread-safe weak table keyed by the program, so it is shared by the UI and render threads and released with the program.
 - An effect is set and animated on the UI thread. A host takes an immutable snapshot of its values there, which the render thread draws from. An effect a `CompositorScene` owns is instead set and animated on the render thread, from the scene's own code, and drawn there through `FillShader` (BRIDGE-SCENES-036).
 - A source image is made on the UI thread by its host and retained there by each draw operation; the backend copies its pixels on the thread that renders, at the first draw, and the last reference releases the copy on whichever thread disposes it. An offscreen draw on the UI thread (`FilteredImage.Snapshot()`, a `Distort` inside a `VisualSnapshot` or `RenderTargetBitmap`) and the render thread may race for the first copy; only one copy is kept and the other is released at once.
-- `ShaderCanvas` is used on the UI thread. Each attach builds its internal scene there, from the effect's snapshot and the canvas's properties, and hands it to the render thread untouched (BRIDGE-SCENES); from then on the UI thread reaches it only through `CompositorCanvas.Invoke`, with snapshots, property changes, reduced-motion flags, swaps and handle controls. `ShaderAnimation.Then` completes through `PostToUI`.
+- `ShaderCanvas` is used on the UI thread. Each attach builds its internal scene there, from the effect's snapshot and the canvas's properties, and hands it to the render thread untouched (BRIDGE-SCENES); from then on the UI thread reaches it only through `CompositorCanvas.Invoke`, with snapshots, property changes, reduced-motion flags, swaps and handle controls. `ShaderAnimation.Then` and `ThenOrCancel` complete through `PostToUI`.
 
 ## Reduced motion
 

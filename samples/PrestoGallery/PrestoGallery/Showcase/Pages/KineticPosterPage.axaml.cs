@@ -23,7 +23,7 @@ public partial class KineticPosterPage : ShowcasePage
 
     public KineticPosterPage() => InitializeComponent();
 
-    protected override void OnAttached() => AfterFirstArrange(Poster, Build);
+    protected override void OnAttached() => PrestoAvalonia.AfterArrange(Poster, Build);
 
     private void Build()
     {
@@ -57,7 +57,7 @@ public partial class KineticPosterPage : ShowcasePage
             .Add(Breaks, Recipes.Fade(), Break)
             .Sync(shatter, Break + 600)
             // The print keeps the line, so the shatter is driven back to its start at its own pace.
-            .Add(shatter, b => b.Property("CurrentTime", TweenValue.FromTo(shatter.Duration, 0)).Duration(shatterTime).Ease(Eases.OutQuad), Break + 1500)
+            .Sync(shatter, shatter.Duration, 0, Break + 1500, ease: Eases.OutQuad)
             .Label(Dust, 10000)
             .Add(Noise, Recipes.Fade(), Dust)
             .AddEffect(() => Recipes.Disintegrate(Noise, duration: disintegrateTime), Dust + 550, duration: disintegrateTime)
@@ -65,12 +65,11 @@ public partial class KineticPosterPage : ShowcasePage
             .Label(Melt, 13000)
             .Add(Sheet, b => b.Property("Turbulence", k => k.To(40, ease: Eases.OutSine).To(0, ease: Eases.InOutSine)).Duration(2000), Melt)
             // Fractal noise does not repeat, so the phase flows forth and back instead of jumping on its loop.
-            .Add(Sheet, b => b.Property("TurbulencePhase", TweenValue.FromTo(0, 1.5)).Duration(1000).Ease(Eases.InOutSine).Loop(1).Alternate(), Melt);
+            .Add(Sheet, b => b.Property("TurbulencePhase", TweenValue.FromTo(0, 1.5)).Duration(1000).Ease(Eases.InOutSine).Loop(1).Alternate(), Melt)
+            .Init();
 
         // Unlike OnUpdate, the progress value also moves when a seek lands on 0.
         timeline.ProgressValue.Changed += _ => Caption.Text = Acts.Last(act => timeline.Labels[act.Label.Name] <= timeline.IterationCurrentTime).Caption;
-        // A tween renders nothing before it starts, so one pass to the end and back hides every line before the first frame.
-        timeline.Pause().Seek(timeline.Duration).Seek(0).Play();
         Bar.Timer = timeline;
         #endregion
     }

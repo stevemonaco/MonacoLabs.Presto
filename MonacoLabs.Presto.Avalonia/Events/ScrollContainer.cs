@@ -315,7 +315,7 @@ public sealed class ScrollContainer
         }
     }
 
-    private double Read(bool horizontal, ScrollMeasure measure)
+    internal double Read(bool horizontal, ScrollMeasure measure)
     {
         var scroll = horizontal ? ScrollX : ScrollY;
         if (measure == ScrollMeasure.Offset) return scroll;

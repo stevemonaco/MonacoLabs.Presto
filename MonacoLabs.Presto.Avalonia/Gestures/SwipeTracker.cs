@@ -66,7 +66,7 @@ internal sealed class SwipeTracker : IGestureMember
 
     private double X => _animate?.Get("X") ?? 0;
 
-    private bool Commits(int side) => Swipe.GetDismiss(_row) || Command(side) is ({ } command, var parameter) && command.CanExecute(parameter);
+    private bool Commits(int side) => Command(side) is ({ } command, var parameter) ? command.CanExecute(parameter) : Swipe.GetDismiss(_row);
 
     public void Rebuild()
     {
@@ -118,7 +118,7 @@ internal sealed class SwipeTracker : IGestureMember
         if (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(_row).Properties.IsLeftButtonPressed) return;
         _pointer = e.Pointer;
         _pressedAt = e.GetPosition(null);
-        GestureArena.Join(e, this, s_gate);
+        if (!GestureArena.Join(e, this, s_gate)) _pointer = null;
     }
 
     private void HandleMoved(object? sender, PointerEventArgs e)

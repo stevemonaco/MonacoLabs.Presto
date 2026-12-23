@@ -70,6 +70,7 @@ tests:
   - RevealTests
   - BuilderRecipePagesTests
   - TypeLabPageTests
+  - ConnectedTests
 upstream: []
 depends:
   - BRIDGE-TOKENS
@@ -93,6 +94,7 @@ depends:
   - BRIDGE-SHAPES
   - BRIDGE-PARALLAX
   - BRIDGE-PRESENCE-EXIT
+  - BRIDGE-LAYOUT
 ---
 
 # Recipes
@@ -227,6 +229,12 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 
 - **BRIDGE-RECIPES-036** — `Reflow` shall set only timing (`duration ?? Medium`, `delay`, `ease ?? Ease`), usable as a layout motion; reduced, its duration and delay shall be 0.
   - Tests: `RecipeTests.ReflowTakesItsTimingFromTheTokensAndIsALayoutMotion`, `RecipeTests.ReducedReflowMovesInstantly`
+- **BRIDGE-RECIPES-135** — `ArcFlight` shall set only timing, usable as a layout motion: `duration ?? Long`, `delay`, `ease ?? Ease` for every axis but Y, and `arc ?? InOutCubic` as Y's ease.
+  - Tests: `RecipeTests.ArcFlightTakesItsTimingFromTheTokensAndEasesYApart`
+- **BRIDGE-RECIPES-136** — Reduced, `ArcFlight`'s duration and delay shall be 0.
+  - Tests: `RecipeTests.ReducedArcFlightMovesInstantly`
+- **BRIDGE-RECIPES-137** — As a connected flight, `ArcFlight` shall pass the shared-element builder rules (BRIDGE-CONNECTED-005) and its X shall lead its Y, so the element's path bends away from the straight line between its two slots.
+  - Tests: `ConnectedTests.AnArcFlightLeadsWithXAndPassesTheSharedElementRules`
 - **BRIDGE-RECIPES-037** — `PopoverIn` shall start at `Opacity` 0, `Scale` `scale ?? Tokens.Scale` and an `X`/`Y` offset of `distance ?? Distance / 2` towards the anchor from the presenter's edge facing it; `PopoverOut` shall end at the same values; both over `Tokens.Short`.
   - Tests: `PopoverRecipeTests.ThePresenterSlidesFromAndBackIntoTheEdgeFacingItsAnchor`, `RecipeMarkupTests.PopoverIsAnEntranceOnOpenAndAnExitOnClose`
 - **BRIDGE-RECIPES-038** — When the popover recipe resolves the facing edge, it shall read the presenter's placed rect for `PopoverOut`, and for `PopoverIn` predict it from `Popup.Placement`, flipped where the presenter would not fit in the window (or screen for a native popup); a `Center` placement shall travel nowhere and a target that is not a popup's child shall use `Top`.
@@ -410,7 +418,7 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 
 - **BRIDGE-RECIPES-066** (inherited) — When `angle` is not given, `FlipIn` shall start `RotateX` at 90 degrees.
   - Tests: `RecipeTests.FlipInStartsAtNinetyDegreesByDefault`
-- **BRIDGE-RECIPES-067** — When `ease` is not given, the popover recipes, `CircularReveal`, `ThemeReveal`, the text reveals other than `CharCascade` and `CharCascadeOut`, `Typewriter`, `CountUp` and `RollDigits` shall use `Tokens.Ease`, and `ThemeReveal` shall last `Tokens.Long` when `duration` is not given.
+- **BRIDGE-RECIPES-067** — When `ease` is not given, the popover recipes, `ArcFlight`, `CircularReveal`, `ThemeReveal`, the text reveals other than `CharCascade` and `CharCascadeOut`, `Typewriter`, `CountUp` and `RollDigits` shall use `Tokens.Ease`, and `ThemeReveal` shall last `Tokens.Long` when `duration` is not given.
   - Tests: `RecipeTests.WithoutAnEaseTheseRecipesUseTheTokenEase`, `RecipeTests.ThemeRevealDefaultsToTheSurfacesCenterTheLongDurationAndTheTokenEase`
 - **BRIDGE-RECIPES-068** (inherited) — When `from` is not given, `ThemeReveal` shall reveal from the surface's center.
   - Tests: `RecipeTests.ThemeRevealDefaultsToTheSurfacesCenterTheLongDurationAndTheTokenEase`
@@ -453,7 +461,7 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 
 ## Reduced motion
 
-- Each family's reduced form is a requirement above: entrances, exits, text reveals, popovers, reveals and pages fade over `Short`; attention blinks; loops are static; loading pulses; interactions keep color, opacity and shadow; `Reflow` lands at once; `MorphText` crossfades the unsplit block, `MorphGlyphs` crossfades it or, with `Instant`, sets it at once, `WriteIn` fades it in and `Shatter` fades it out. With `hold` these forms are held as the full ones are.
+- Each family's reduced form is a requirement above: entrances, exits, text reveals, popovers, reveals and pages fade over `Short`; attention blinks; loops are static; loading pulses; interactions keep color, opacity and shadow; `Reflow` and `ArcFlight` land at once; `MorphText` crossfades the unsplit block, `MorphGlyphs` crossfades it or, with `Instant`, sets it at once, `WriteIn` fades it in and `Shatter` fades it out. With `hold` these forms are held as the full ones are.
 - The reduced forms inherit the full form's settings, so delays, staggers and callbacks survive (CORE-REDUCED).
 
 ## Allocation
@@ -509,6 +517,7 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - **An icon morph called again carries on from where it stands.** Reason: a second copy while the check shows should keep it there rather than replay it, and a toggle flipped back mid-morph should turn around rather than jump.
 - **`RollDigits` builds its own column row.** It builds clipped columns inside one `InlineUIContainer`, with margins from the first line's metrics so the line box matches the plain text, and rolls straight from old to new. Reason: a `TextSplitter` piece holds a single glyph and cannot gain or lose a column; without the margins Consolas drew 3 px taller on desktop. Rejected: `TextSplitter`; counting through the values between, as `CountUp` does.
 - **`Reflow` is a `Layouts` family of its own and takes no `stagger`.** Reason: the `Interactions` family's "short, reduced keeps color" shape does not fit, and a stagger makes the delay per-target, which `LayoutMotion.From` rejects. Rejected: placing it in `Interactions`.
+- **`ArcFlight` reads the tokens, with Y's arc ease fixed.** Duration is `Tokens.Long` and the travel ease `Tokens.Ease`, read at the call as every recipe does; `arc` defaults to `InOutCubic` whatever the tokens. Reason: a flight across a view is the "large or deliberate move" `Long` is for, and the arc comes from the contrast between an ease-out travel and an in-out Y; each token set's ease is out-shaped or linear, so the path bends under all three. Rejected: `OutQuint` and 620 ms, the gallery's values, which would ignore `Recipes.Tokens` (the sample states its own duration); a parameter choosing which axis leads, since swapping `ease` and `arc` already does.
 - **Page recipes are transform and opacity only.** They live in `Prebuilt.Pages` and return a new transition reading the tokens when called. Reason: so they run on the compositor.
 - **Page recipe shapes.** `PageFadeThrough` spends 30% of its duration on the exit, delays the enter by as much, and plays the same pair going back; `PageSharedAxis` enters over `duration` (default `Medium`), exits over the same share of it that `Short` is of `Medium`, and ignores `distance` along Z; `PagePush` dims the outgoing page to 0.6. Reason: fade-through stages the same way both ways; shared-axis timing matches the entrance and exit families, and scaling both sides keeps that ratio while taking a duration like `PageFade` and `PageFadeThrough`.
 - **`PageBloom` is a page recipe whose origin is the last press.** It returns a `PrestoPageTransition` (a `ClipCircle` reveal, `IncomingAbove`); a tunneling `TopLevel` handler records the last press per window, a key press clears it and the bloom that uses it spends it; its tiles are the first `Panel`'s children. Reason: it inherits the take-over and revert rules of the page recipes, and a transition is handed only the two hosts. Rejected: a transition type of its own; a colored disk over the old page.

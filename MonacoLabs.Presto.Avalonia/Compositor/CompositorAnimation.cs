@@ -23,6 +23,8 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     private readonly Action<Timer>? _onComplete;
     private TaskCompletionSource<CompositorAnimation>? _completion;
     private Action<CompositorAnimation>? _onResolve;
+    private TaskCompletionSource<CompositorAnimation>? _orCancel;
+    private bool _canceled;
     private Action? _onEnd;
     private bool _moving;
     private Timer? _finishedWhileMoving;
@@ -197,7 +199,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     public CompositorAnimation Cancel()
     {
         foreach (var part in _parts) part.Cancel();
-        NotifyEnded();
+        Interrupt();
         return this;
     }
 
@@ -206,7 +208,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     {
         foreach (var part in _parts) part.Revert();
         _released = true;
-        NotifyEnded();
+        Interrupt();
         return this;
     }
 
@@ -282,6 +284,19 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         return _completion.Task;
     }
 
+    /// <summary>
+    /// Completes when <see cref="Then"/> would resolve, but is canceled when the animation is canceled first (<see cref="Cancel"/>,
+    /// <see cref="Revert"/>, or losing its last track to a takeover or <see cref="Presto.Remove"/>), so code that must not hang can wait on it.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the wait only; the animation keeps playing.</param>
+    public Task<CompositorAnimation> ThenOrCancel(CancellationToken cancellationToken = default)
+    {
+        if (Completed) return Task.FromResult(this);
+        if (_canceled) return Task.FromCanceled<CompositorAnimation>(new CancellationToken(canceled: true));
+        _orCancel ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
+        return cancellationToken.CanBeCanceled ? _orCancel.Task.WaitAsync(cancellationToken) : _orCancel.Task;
+    }
+
     /// <inheritdoc cref="Timer.GetAwaiter"/>
     public TaskAwaiter<CompositorAnimation> GetAwaiter() => Then().GetAwaiter();
 
@@ -355,6 +370,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     internal void Revive()
     {
         _released = false;
+        _canceled = false;
         Scope.Revived(this);
     }
 
@@ -368,12 +384,28 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         }
         if (!Completed) return;
         _onComplete?.Invoke(mirror);
+        if (_orCancel is { } orCancel)
+        {
+            _orCancel = null;
+            orCancel.SetResult(this);
+        }
         var completion = _completion;
         var onResolve = _onResolve;
         _completion = null;
         _onResolve = null;
         onResolve?.Invoke(this);
         completion?.SetResult(this);
+        NotifyEnded();
+    }
+
+    private void Interrupt()
+    {
+        _canceled = true;
+        if (_orCancel is { } orCancel)
+        {
+            _orCancel = null;
+            orCancel.SetCanceled();
+        }
         NotifyEnded();
     }
 
@@ -511,7 +543,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             // Nothing else tells that a UI-thread animation has replaced every tween.
             mirror.WhenEnded(() =>
             {
-                if (!owner.Running) owner.NotifyEnded();
+                if (!owner.Running) owner.Interrupt();
             });
         }
 

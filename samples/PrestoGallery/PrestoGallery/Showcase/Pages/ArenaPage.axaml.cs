@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Values;
 
 namespace PrestoGallery.Showcase.Pages;
@@ -79,8 +80,6 @@ public partial class ArenaPage : ShowcasePage
     };
     #endregion
 
-    private IPointer? _dragging;
-    private Point _grip;
     private ParticleEffect? _sparks;
 
     public ArenaPage()
@@ -94,7 +93,26 @@ public partial class ArenaPage : ShowcasePage
         #region snippet ArenaTransform
         Board.CreateTransformable(new() { PanAtRest = true, DoubleTapScale = null });
         #endregion
+
+        #region snippet ArenaSparks
+        // No throw: the card is aimed at a target and lands where it is let go.
+        PrestoAvalonia.CreateDraggable(Card, new()
+        {
+            X = new DraggableAxisParams { MapTo = "Canvas.Left" },
+            Y = new DraggableAxisParams { MapTo = "Canvas.Top" },
+            MaxVelocity = 0,
+            OnGrab = card => { if (!Presto.Defaults.ReducedMotion) _sparks = Effects.Emit(Sparks, CardCenter(card)); },
+            OnUpdate = card => _sparks?.MoveTo(CardCenter(card)),
+            OnRelease = _ =>
+            {
+                _sparks?.Stop();
+                _sparks = null;
+            },
+        });
+        #endregion
     }
+
+    private Point CardCenter(Draggable card) => new Rect(new Point(card.X, card.Y), Card.Bounds.Size).Center;
 
     // The board captures the pointer to pan, so no target sees a tap of its own.
     private void BoardTapped(object? sender, TappedEventArgs e)
@@ -102,38 +120,6 @@ public partial class ArenaPage : ShowcasePage
         var at = e.GetPosition(Targets);
         if (Targets.Children.FirstOrDefault(target => target.Bounds.Inflate(8).Contains(at)) is { } hit) Fire(hit);
     }
-
-    #region snippet ArenaSparks
-    // Moved by hand, since a Draggable measures in window units and would outrun the pointer on a zoomed board.
-    private void CardPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (_dragging is not null || !e.GetCurrentPoint(Card).Properties.IsLeftButtonPressed) return;
-        // Handled, so the board does not pan, and the page around it must not scroll either.
-        e.Handled = true;
-        e.PreventGestureRecognition();
-        e.Pointer.Capture(Card);
-        _dragging = e.Pointer;
-        _grip = e.GetPosition(Card);
-        if (!Presto.Defaults.ReducedMotion) _sparks = Effects.Emit(Sparks, Card.Bounds.Center);
-    }
-
-    private void CardMoved(object? sender, PointerEventArgs e)
-    {
-        if (e.Pointer != _dragging) return;
-        var corner = e.GetPosition(Board) - _grip;
-        Canvas.SetLeft(Card, corner.X);
-        Canvas.SetTop(Card, corner.Y);
-        _sparks?.MoveTo(new Rect(corner, Card.Bounds.Size).Center);
-    }
-
-    private void CardReleased(object? sender, PointerCaptureLostEventArgs e)
-    {
-        if (e.Pointer != _dragging) return;
-        _dragging = null;
-        _sparks?.Stop();
-        _sparks = null;
-    }
-    #endregion
 
     // A tap on the card would otherwise fire at a target beneath it.
     private void CardTapped(object? sender, TappedEventArgs e) => e.Handled = true;

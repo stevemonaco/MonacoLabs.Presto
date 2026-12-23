@@ -122,7 +122,8 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:SessionDot">
                                     <Ellipse Classes="dot" Classes.filled="{Binding IsFilled}"
-                                             presto:Animate.Watch="{Binding IsFilled}" presto:Animate.OnChanged="{x:Static m:TempoMotion.DotPop}" />
+                                             presto:Animate.Watch="{Binding IsFilled}" presto:Animate.WatchFrom="False"
+                                             presto:Animate.OnChanged="{x:Static m:TempoMotion.DotPop}" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

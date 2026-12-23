@@ -100,6 +100,9 @@ public sealed class ShaderCanvas : Control
     /// <summary>Counts the detaches and effect swaps, each of which ends the animations started before it.</summary>
     internal int Generation { get; private set; }
 
+    /// <summary>Raised after each detach and effect swap moves <see cref="Generation"/> on.</summary>
+    internal event Action? AnimationsEnded;
+
     /// <summary>Plays <paramref name="builder"/> on the render thread, its targets the uniforms of <see cref="ShaderEffect"/>; call it from the UI thread only.</summary>
     /// <remarks>
     /// The builder's reduced form is picked by <see cref="Presto.Engine"/>'s flags now. Called before the canvas is shown, the
@@ -153,6 +156,7 @@ public sealed class ShaderCanvas : Control
         FilteredImage.Resubscribe(ShaderEffect, null, OnEffectChanged);
         Presto.Engine.ReducedMotionChanged -= OnReducedMotionChanged;
         Generation++;
+        AnimationsEnded?.Invoke();
         Canvas.Scene = Scene = null;
         TrackPointer();
         _pointer = ShaderCanvasScene.Outside;
@@ -168,6 +172,7 @@ public sealed class ShaderCanvas : Control
             var effect = change.GetNewValue<ShaderEffect?>();
             FilteredImage.Resubscribe(change.GetOldValue<ShaderEffect?>(), effect, OnEffectChanged);
             Generation++;
+            AnimationsEnded?.Invoke();
             var snapshot = effect?.Snapshot ?? default;
             Canvas.Invoke<ShaderCanvasScene>(scene => scene.Use(effect, snapshot));
             TrackPointer();

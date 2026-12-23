@@ -38,7 +38,7 @@ public partial class GalleryFlipPage : ShowcasePage
         Reorder(Wanted());
         // AutoGrid staggers from where the first layout pass put the cards, and starting inside that pass renders the
         // from-values before the first frame shows them.
-        AfterFirstArrange(Field, () => Enter(_shown, PrestoAvalonia.Stagger(20)));
+        PrestoAvalonia.AfterArrange(Field, () => Enter(_shown, PrestoAvalonia.Stagger(20)));
     }
 
     private Border BuildCard(Datasets.Card record)

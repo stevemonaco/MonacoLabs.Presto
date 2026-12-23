@@ -65,7 +65,7 @@
                     <Canvas>
                         <Border x:Name="Card" Canvas.Left="630" Canvas.Top="600" Width="110" Height="44" CornerRadius="10" BorderThickness="2"
                                 Background="{x:Static showcase:Palette.SurfaceHigh}" BorderBrush="{x:Static showcase:Palette.Amber}" Cursor="Hand"
-                                PointerPressed="CardPressed" PointerMoved="CardMoved" PointerCaptureLost="CardReleased" Tapped="CardTapped">
+                                Tapped="CardTapped">
                             <TextBlock Text="Drag me" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Canvas>

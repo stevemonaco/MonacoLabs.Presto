@@ -182,7 +182,7 @@ public sealed class PullToRefresh : Control, IGestureMember
         _pointer = e.Pointer;
         _pressedAt = e.GetPosition(null);
         _scroller = (e.Source as Visual)?.GetSelfAndVisualAncestors().TakeWhile(visual => visual != this).OfType<ScrollViewer>().FirstOrDefault();
-        GestureArena.Join(e, this, _gate);
+        if (!GestureArena.Join(e, this, _gate)) _pointer = null;
     }
 
     private void HandleMoved(object? sender, PointerEventArgs e)

@@ -198,13 +198,15 @@ public static class Connected
         if (registration.Elements.Count == 0 && registration.Anchors.Count == 0) s_keys.Remove(key);
     }
 
-    private static Control? Other(string key, Control control, bool givesPlace = false)
+    private static Control? Other(string key, Control control, TopLevel? root, bool givesPlace = false)
     {
         if (!s_keys.TryGetValue(key, out var registration)) return null;
         foreach (var element in registration.Elements)
         {
             // An element in a container its list keeps hidden is still registered, but is not drawn.
-            if (element.TryGetTarget(out var other) && other != control && other.IsEffectivelyVisible && !(givesPlace && GetRole(other) == ConnectedRole.Destination)) return other;
+            if (element.TryGetTarget(out var other) && other != control && other.IsEffectivelyVisible && TopLevel.GetTopLevel(other) == root &&
+                !(givesPlace && GetRole(other) == ConnectedRole.Destination))
+                return other;
         }
         return null;
     }
@@ -212,13 +214,14 @@ public static class Connected
     private static void Arrive(string key, Control control)
     {
         var registration = Register(key, control);
+        var root = TopLevel.GetTopLevel(control);
         if (GetRole(control) == ConnectedRole.Source)
         {
             // Left in place, an older entry would outlive this element and fly a destination rebuilt after the handoff.
-            LayoutTransition.TakePrepared(key);
+            LayoutTransition.TakePrepared(key, root);
             return;
         }
-        var source = Other(key, control, givesPlace: true);
+        var source = Other(key, control, root, givesPlace: true);
         var motion = GetMotion(control) ?? (source is null ? LayoutTransition.PreparedMotion(key) : GetMotionOut(source)) ?? s_defaultMotion;
         using var origin = PrestoDiagnostics.Origin("Connected");
         var flight = source is null
@@ -329,9 +332,10 @@ public static class Connected
         protected override void Leave(Visual? cutFrom)
         {
             var key = GetKey(Control)!;
+            var root = TopLevel.GetTopLevel(cutFrom ?? Control);
             Unregister(key, Control);
-            if (_slot is { } slot && GetRole(Control) != ConnectedRole.Destination && Other(key, Control) is null && !IsRecycled(cutFrom))
-                LayoutTransition.Prepare(key, LayoutTransition.Drawn(Control, slot), GetMotionOut(Control)?.Clone(), _token);
+            if (_slot is { } slot && GetRole(Control) != ConnectedRole.Destination && Other(key, Control, root) is null && !IsRecycled(cutFrom))
+                LayoutTransition.Prepare(key, LayoutTransition.Drawn(Control, slot), GetMotionOut(Control)?.Clone(), _token, root);
             _slot = null;
             _item = null;
         }

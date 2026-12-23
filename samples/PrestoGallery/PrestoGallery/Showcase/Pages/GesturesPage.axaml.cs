@@ -90,7 +90,7 @@ public partial class GesturesPage : ShowcasePage
         });
         #endregion
 
-        AfterFirstArrange(TrailStage, () =>
+        PrestoAvalonia.AfterArrange(TrailStage, () =>
         {
             #region snippet GesturesTrail
             var center = TrailStage.Bounds.Size / 2;

@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
+using Avalonia.Threading;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Diagnostics;
 
@@ -354,6 +355,23 @@ public sealed class LayoutTransitionTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AKeyedSharedElementInAnotherWindowLeavesTheEntryToItsOwn()
+    {
+        var (list, panel) = ShowScrolledList();
+        var source = new Border { Background = Brushes.Blue, Width = 40, Height = 20 };
+        list.Children.Insert(1, source);
+        Tick();
+        Assert.True(PrestoAvalonia.PrepareSharedElement("windowed", source));
+        var elsewhere = new Border { Width = 40, Height = 20 };
+        new Window { Content = elsewhere }.Show();
+        var target = new Border { Width = 40, Height = 20 };
+        panel.Children.Add(target);
+
+        Assert.Null(PrestoAvalonia.AnimateSharedElement("windowed", elsewhere, Held));
+        Assert.NotNull(PrestoAvalonia.AnimateSharedElement("windowed", target, Held));
+    }
+
+    [AvaloniaFact]
     public void AKeyedSharedElementWithNothingPreparedReturnsNullAndLeavesTheTargetAlone()
     {
         var (_, panel) = ShowScrolledList();
@@ -481,6 +499,94 @@ public sealed class LayoutTransitionTests : CompositorTestBase
 
         Frames.Advance(400);
         Assert.Same(flight, await then);
+        Assert.Equal(1, flight.Progress);
+    }
+
+    [AvaloniaFact]
+    public async Task ThenOrCancelCompletesWhenTheMoveLands()
+    {
+        var (spacer, bar) = ShowStack();
+        var transition = bar.AnimateLayout(200, Eases.None);
+        Assert.True(transition.ThenOrCancel().IsCompletedSuccessfully, "a transition with no move in flight left its wait pending");
+
+        spacer.Height += Shift;
+        Tick();
+        var landed = transition.ThenOrCancel();
+        using var abandon = new CancellationTokenSource();
+        var abandoned = transition.ThenOrCancel(abandon.Token);
+        abandon.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => abandoned);
+        Assert.False(landed.IsCompleted, "the wait ended before the move landed");
+        Frames.Advance(400);
+        Assert.Same(transition, await landed);
+        Assert.Equal(1, transition.Progress);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("retarget")]
+    [InlineData("cancel")]
+    [InlineData("revert")]
+    [InlineData("replace")]
+    public async Task ThenOrCancelIsCanceledByARetargetCancelOrRevert(string ending)
+    {
+        var (spacer, bar) = ShowStack();
+        var transition = bar.AnimateLayout(Held, Eases.None);
+        spacer.Height += Shift;
+        Tick();
+        var wait = transition.ThenOrCancel();
+
+        switch (ending)
+        {
+            case "retarget":
+                spacer.Height += Shift;
+                Tick();
+                break;
+            case "cancel":
+                _ = transition.Cancel();
+                break;
+            case "revert":
+                _ = transition.Revert();
+                break;
+            default:
+                _ = bar.AnimateLayout(Held, Eases.None);
+                break;
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => wait);
+        Assert.Equal(ending == "retarget", !transition.ThenOrCancel().IsCompleted);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("move")]
+    [InlineData("still")]
+    [InlineData("revert")]
+    public async Task ThenOrCancelOnAFreshFlightWaitsForItsMoveOrIsCanceledByARevertFirst(string pass)
+    {
+        var (spacer, bar) = ShowStack();
+        var flight = PrestoAvalonia.AnimateSharedElement(bar, bar, 200, Eases.None);
+        var wait = flight.ThenOrCancel();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(wait.IsCompleted, "the wait ended before the flight's first layout pass");
+
+        if (pass == "revert")
+        {
+            _ = flight.Revert();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => wait);
+            return;
+        }
+        if (pass == "still")
+        {
+            spacer.Width += Shift;
+            Tick();
+            Assert.Same(flight, await wait);
+            return;
+        }
+        spacer.Height += Shift;
+        Tick();
+        Assert.False(wait.IsCompleted, "the wait ended before the move landed");
+        Frames.Advance(400);
+        Assert.Same(flight, await wait);
         Assert.Equal(1, flight.Progress);
     }
 

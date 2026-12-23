@@ -23,6 +23,7 @@ tests:
   - TransformMathTests
   - BridgeAllocationTests
   - ScopePruningTests
+  - SwipeTests
 upstream: []
 depends:
   - CORE-ANIMATABLE
@@ -72,6 +73,8 @@ Direct manipulation of one control: one pointer pans it, two pan, pinch-zoom and
   - Tests: `TransformableTests.OnceZoomedInAOneFingerDragPansRatherThanSwipingAnEnclosingCarousel`
 - **BRIDGE-TRANSFORMABLE-012** — When a pointer touches the target during a release or settle, the transformable shall stop it where it is, grab (even at `MinScale` with `PanAtRest` off) and not invoke `OnSettle` for the interrupted release.
   - Tests: `TransformableTests.ATouchDuringAReleaseStopsItAndGrabsFromWhereItIs`
+- **BRIDGE-TRANSFORMABLE-068** — When it captures a pointer on a grab (BRIDGE-TRANSFORMABLE-009) or as a further pointer while manipulating, the transformable shall report it to the gesture arena as grabbed (BRIDGE-GESTURES-014) until it releases it, so a `Swipe` row around a zoomed-in target leaves its pan alone.
+  - Tests: `SwipeTests.ASwipeLeavesAPressAZoomedInTransformableInsideTheRowTook`
 
 ### Manipulation
 

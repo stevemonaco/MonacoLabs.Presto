@@ -60,6 +60,8 @@ An `Animatable` holds one paused `Animation` per declared property and retargets
   - Tests: `AnimatablesTests.StaggersAnimatableDurationsPerTarget`
 - **CORE-ANIMATABLE-007** — The property animations shall compose by `Composition.Replace` unless the property sets its own `Composition`.
   - Tests: `AnimatablesTests.PropertyAnimationsReplaceUnlessThePropertySetsAComposition`
+- **CORE-ANIMATABLE-063** — When a property is given `Composition.Offset`, the animatable shall throw `ArgumentException` before building anything (see "An animatable property cannot be an `Offset`").
+  - Tests: `AnimatablesTests.AnOffsetPropertyThrows`
 - **CORE-ANIMATABLE-008** — `PlaybackRate` and `FrameRate` shall be passed to every property animation.
   - Tests: `AnimatablesTests.PlaybackRateAndFrameRateReachEveryPropertyAnimation`
 - **CORE-ANIMATABLE-009** — When the animatable is created inside a scope, it shall register with the current scope, so reverting the scope reverts it.
@@ -245,8 +247,9 @@ An `Animatable` holds one paused `Animation` per declared property and retargets
 - **Out-and-back bounces fold into one ease.** When a fling's inertia becomes a degenerate bounce, `Fling` folds its two parts, out to the spring's first peak and back to the bound, into one ease. Reason: an animatable has one tween per target.
 - **A degenerate bounce goes out and back.** See CORE-INERTIA.
 - **`ValueOf` caches one value per property.** Repeated calls return the same `MotionValue` and add no subscriptions. Reason: no new API and no lifetime trap. Rejected: weak subscriptions (`ValueOf("X").Bind(...)` with no stored reference stops after a GC) and a disposable handle (API and burden on every caller).
+- **An animatable property cannot be an `Offset`.** Reason: an animatable property is retargeted to where it should be, and an amount (CORE-COMPOSITION, "A delta is a composition mode, `Offset`") says nothing about where that is.
 - **Property keys are canonicalized, not keyed on accessors.** See CORE-TARGETS.
-- **Discrete values reject relative values and `Additive`.** See CORE-TARGETS.
+- **Discrete values reject relative values, `Additive` and `Offset`.** See CORE-TARGETS.
 - **The builder is the documented, typed spelling; the indexer stays beside it.** See CORE-BUILDER.
 - **Stretch keeps a root timer's offset.** See CORE-TIMER.
 - **Colors interpolate with premultiplied alpha.** See CORE-COLORS.

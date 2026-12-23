@@ -248,6 +248,110 @@ public sealed class CompositorAnimationTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public async Task ThenOrCancelCompletesWhenTheMirrorCompletes()
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["X"] = 40, Duration = 200, Ease = "linear" });
+        var tickThread = Environment.CurrentManagedThreadId;
+        var ticking = false;
+        var resumedInTick = (bool?)null;
+        var task = animation.ThenOrCancel();
+        var continuation = task.ContinueWith(_ => resumedInTick = ticking && Environment.CurrentManagedThreadId == tickThread, TaskContinuationOptions.ExecuteSynchronously);
+        Assert.Same(task, animation.ThenOrCancel());
+        Play(40);
+
+        _ = animation.Pause();
+        Frames.Advance(400);
+        Assert.False(task.IsCompleted);
+        _ = animation.Resume();
+        ticking = true;
+        Frames.Advance(400);
+        Tick();
+        ticking = false;
+
+        Assert.Same(animation, await task);
+        await continuation;
+        Assert.False(resumedInTick);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("cancel")]
+    [InlineData("revert")]
+    [InlineData("takeover")]
+    [InlineData("remove")]
+    public async Task ThenOrCancelIsCanceledByCancelRevertAndATakeover(string how)
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["X"] = 40, Duration = 2000, Ease = "linear" });
+        var task = animation.ThenOrCancel();
+        Play(40);
+
+        switch (how)
+        {
+            case "cancel": _ = animation.Cancel(); break;
+            case "revert": _ = animation.Revert(); break;
+            case "takeover": _ = bar.AnimateOnCompositor(new() { ["X"] = 10, Duration = 2000 }); break;
+            case "remove": Presto.Remove(bar); break;
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        Assert.False(animation.Then().IsCompleted);
+    }
+
+    [AvaloniaFact]
+    public async Task ThenOrCancelOnACompletedOrCanceledAnimationReturnsAtOnce()
+    {
+        var bar = ShowBar();
+        var unstarted = bar.AnimateOnCompositor(new() { ["Y"] = 40, Duration = 200, Autoplay = false });
+        var completed = bar.AnimateOnCompositor(new() { ["X"] = 40, Duration = 200 });
+        Play(400);
+        var canceled = bar.AnimateOnCompositor(new() { ["Opacity"] = 0, Duration = 200 });
+        Play(40);
+        _ = canceled.Cancel();
+
+        Assert.Same(unstarted, await unstarted.ThenOrCancel());
+        Assert.True(completed.ThenOrCancel().IsCompletedSuccessfully);
+        Assert.Same(completed, await completed.ThenOrCancel());
+        Assert.True(canceled.ThenOrCancel().IsCanceled);
+    }
+
+    [AvaloniaFact]
+    public async Task TheTokenCancelsTheWaitButNotTheAnimation()
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["X"] = 40, Duration = 200, Ease = "linear" });
+        using var source = new CancellationTokenSource();
+        var task = animation.ThenOrCancel(source.Token);
+        var untokened = animation.ThenOrCancel();
+        Play(40);
+
+        source.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        Assert.False(animation.Paused);
+        Play(400);
+        Assert.Same(animation, await untokened);
+    }
+
+    [AvaloniaFact]
+    public async Task ARestartedAnimationKeepsItsCanceledTaskAndGivesANewOne()
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["X"] = 40, Duration = 200, Ease = "linear", Autoplay = false });
+        _ = animation.Seek(100);
+        var first = animation.ThenOrCancel();
+        _ = animation.Cancel();
+
+        _ = animation.Restart();
+        var second = animation.ThenOrCancel();
+        Play(400);
+
+        Assert.True(first.IsCanceled);
+        Assert.NotSame(first, second);
+        Assert.Same(animation, await second);
+    }
+
+    [AvaloniaFact]
     public void EveryCompletionHandsTheDrawnOpacityBackToTheControl()
     {
         var bar = ShowBar();

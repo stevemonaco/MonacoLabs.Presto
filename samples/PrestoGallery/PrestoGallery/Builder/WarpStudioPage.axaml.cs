@@ -58,7 +58,7 @@ public partial class WarpStudioPage : ShowcasePage
     protected override void OnAttached()
     {
         Scope.Add(_ => () => _run?.Revert());
-        AfterFirstArrange(Lines, () =>
+        PrestoAvalonia.AfterArrange(Lines, () =>
         {
             Splits = [.. Lines.Children.OfType<TextBlock>().Select(line =>
                 PrestoAvalonia.SplitText(line, new SplitTextParams { Words = null, Chars = new SplitPieceParams(), Outlines = true }))];

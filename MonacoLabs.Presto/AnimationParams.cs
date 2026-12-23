@@ -61,6 +61,9 @@ public record AnimationParams : TimerParams
     /// <summary>Set on params built from a <see cref="AnimationBuilder.WhenReduced"/> alternative, which <see cref="PrestoDefaults.ReduceAll"/> leaves alone.</summary>
     internal bool IsReducedMotion { get; init; }
 
+    /// <summary>Resolves every tween's ends at creation even while <see cref="ImmediateRender"/> is false, as the compositor's mirror needs.</summary>
+    internal bool ResolvesAtCreation { get; init; }
+
     /// <summary>What a host replays the animation for when it changes, opaque to the core.</summary>
     internal object? ReplayOn { get; init; }
 

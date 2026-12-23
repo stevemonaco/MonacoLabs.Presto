@@ -31,11 +31,25 @@ public sealed class GalleryPageTests
         var reverted = false;
         // A showcase page already owns a scope for its lifetime; a reference page gets one wrapped around it.
         var scope = page is ShowcasePage showcase ? showcase.Scope : PrestoAvalonia.CreateScope(page);
-        scope.Add(_ => () => reverted = true);
 
         var window = new Window { Content = page, Width = 1280, Height = 900 };
         window.Show();
         for (var i = 0; i < 60; i++) TestFrames.Tick();
+        // A page that follows a flip replays into the other mode and back, and still has to settle and revert as one that never flipped.
+        if (page is ShowcasePage { FollowsReducedMotion: true })
+        {
+            try
+            {
+                Presto.Defaults.ReducedMotion = !reduced;
+                for (var i = 0; i < 30; i++) TestFrames.Tick();
+            }
+            finally
+            {
+                Presto.Defaults.ReducedMotion = reduced;
+            }
+            for (var i = 0; i < 60; i++) TestFrames.Tick();
+        }
+        scope.Add(_ => () => reverted = true);
 
         string[] endless = reduced && galleryPage.Twin == null && !PlaysInFullWhenReduced.Contains(title)
             ? [.. page.GetSelfAndLogicalDescendants()

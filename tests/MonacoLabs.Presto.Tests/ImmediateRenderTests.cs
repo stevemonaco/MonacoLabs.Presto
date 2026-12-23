@@ -379,6 +379,116 @@ public sealed class ImmediateRenderTests : EngineTestBase
         Assert.Equal(0, target.Writes);
     }
 
+    private static AnimationParams Shown(double delay = 0) => Fade(delay) with { ImmediateRender = null };
+
+    [Fact]
+    public void AnAutoplayingTimelineDrawsEveryChildsStartBeforeItsFirstFrame()
+    {
+        var first = new Recorder();
+        var later = new Recorder();
+        Presto.CreateTimeline().Add(first, Shown(), 0).Add(later, Shown(), 500);
+        Assert.Equal(0, later.Writes);
+
+        Frames.Advance(16);
+
+        Assert.Equal(100, later.X);
+        Assert.InRange(first.X, 1, 99);
+    }
+
+    [Fact]
+    public void TheFirstSeekOfAFreshTimelineDrawsEveryChildsStartFirst()
+    {
+        var first = new Recorder();
+        var later = new Recorder();
+        var timeline = Presto.CreateTimeline(new() { Autoplay = false }).Add(first, Shown(), 0).Add(later, Shown(delay: 100), 300);
+
+        timeline.Seek(50);
+
+        Assert.Equal(50, first.X);
+        Assert.Equal(100, later.X);
+        Assert.Equal(50, timeline.CurrentTime);
+    }
+
+    [Fact]
+    public void AChildAddedAfterThePlayheadMovedWaitsForIt()
+    {
+        var first = new Recorder();
+        var later = new Recorder();
+        var timeline = Presto.CreateTimeline().Add(first, Shown(), 0);
+        Frames.Advance(16);
+
+        timeline.Add(later, Shown(), 300);
+        Frames.Advance(16);
+        Assert.Equal(0, later.Writes);
+
+        RunUntil(() => later.Writes > 0);
+        Assert.True(timeline.CurrentTime >= 300);
+    }
+
+    [Fact]
+    public void AChildThatIsNotImmediateIsLeftOutOfTheStartPass()
+    {
+        var deferred = new Recorder();
+        var immediate = new Recorder();
+        var timeline = Presto.CreateTimeline(new() { Autoplay = false }).Add(deferred, Fade(delay: 0), 300).Add(immediate, Shown(), 300);
+
+        timeline.Seek(50);
+
+        Assert.Equal(0, deferred.Writes);
+        Assert.Equal(100, immediate.X);
+    }
+
+    [Fact]
+    public void TheStartPassFiresNothingAndACallStillFiresOnce()
+    {
+        var target = new Recorder();
+        var calls = 0;
+        var completions = 0;
+        var timeline = Presto.CreateTimeline(new() { Autoplay = false, OnComplete = _ => completions++ })
+            .Add(target, Shown() with { OnBegin = _ => completions++, OnComplete = _ => completions++ }, 300)
+            .Call(_ => calls++, 200);
+
+        timeline.Seek(50);
+        Assert.Equal(0, calls);
+        Assert.Equal(0, completions);
+        Assert.False(timeline.Completed);
+
+        timeline.Seek(250);
+        Assert.Equal(1, calls);
+        Assert.Equal(0, completions);
+    }
+
+    [Fact]
+    public void TheStartPassSeeksATimerMovedBeforeItWasSyncedWithItsCallbacks()
+    {
+        var calls = 0;
+        var synced = Presto.CreateTimeline(new() { Autoplay = false }).Add(new TimerParams { Duration = 100 }, 0).Call(_ => calls++, 30);
+        synced.Seek(60);
+        var timeline = Presto.CreateTimeline(new() { Autoplay = false }).Sync(synced, 100);
+        calls = 0;
+
+        timeline.Seek(50);
+
+        Assert.Equal(0, synced.CurrentTime);
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public void TheStartPassLeavesAnOutsideAnimationAloneUntilItsTakeover()
+    {
+        var target = new Recorder();
+        var outside = Presto.Animate(target, new() { ["X"] = TweenValue.FromTo(0, 50), ["Y"] = 1, Duration = 1000, Ease = "linear" });
+        Frames.Advance(16);
+
+        var timeline = Presto.CreateTimeline().Add(target, Shown(), 200);
+        Frames.Advance(16);
+        Assert.False(outside.Canceled);
+        Assert.Equal(outside.CurrentTime / 20, target.X, 6);
+
+        RunUntil(() => timeline.CurrentTime >= 250);
+        Assert.Equal(300 - timeline.CurrentTime, target.X, 3);
+    }
+
     [Fact]
     public void TimelineChildrenWaitForTheirPositionAndDelay()
     {
@@ -710,16 +820,211 @@ public sealed class ImmediateRenderTests : EngineTestBase
         Assert.True(earlier.Canceled);
     }
 
+    private static AnimationParams Waiting(TweenValue x) => new() { ["X"] = x, Duration = 100, Delay = 100, Ease = "linear", Autoplay = false, ImmediateRender = false };
+
     [Fact]
-    public void AnImplicitFromIsReadAtCreationSoAChangeDuringTheDelayJumpsBack()
+    public void AnImplicitFromIsReadWhenThePropertyIsReached()
     {
         var target = new Recorder { X = 0 };
-        var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 100, Delay = 100, Ease = "linear", Autoplay = false, ImmediateRender = false });
+        var animation = Presto.Animate(target, Waiting(100));
         target.X = 60;
 
         animation.Seek(0);
 
-        Assert.Equal(0, target.X);
+        Assert.Equal(60, target.X);
+    }
+
+    [Fact]
+    public void AQueuedMoveTakesOverFromWhereTheEarlierOneStands()
+    {
+        var target = new Recorder();
+        var earlier = Presto.Animate(target, new() { ["X"] = TweenValue.FromTo(0, 100), Duration = 400, Ease = "linear" });
+        Frames.Advance(28);
+        Presto.Animate(target, new() { ["X"] = 0, Duration = 100, Delay = 200, Ease = "linear", ImmediateRender = false });
+
+        var stood = target.X;
+        while (!earlier.Canceled)
+        {
+            stood = target.X;
+            Frames.Advance(16);
+        }
+
+        // The earlier move rendered first this frame, so it stands one frame on from the last value read.
+        Assert.Equal(stood, target.X, tolerance: 5);
+    }
+
+    [Fact]
+    public void ARelativeToAppliesToTheValueReadAtTheStart()
+    {
+        var target = new Recorder { X = 0 };
+        var animation = Presto.Animate(target, Waiting("+=50"));
+        target.X = 60;
+
+        animation.Seek(100);
+
+        Assert.Equal(110, target.X);
+    }
+
+    [Fact]
+    public void AFunctionIsEvaluatedAtCreationAndTheRelativeValueItReturnsAppliesAtTheStart()
+    {
+        var target = new Recorder { X = 0 };
+        var calls = 0;
+        var animation = Presto.Animate(target, Waiting((FunctionValue)((_, _, _) => ++calls == 1 ? (TweenValue)"+=50" : 0)));
+        target.X = 60;
+
+        animation.Seek(100);
+
+        Assert.Equal(1, calls);
+        Assert.Equal(110, target.X);
+    }
+
+    [Fact]
+    public void ARelativeFromAppliesToTheSiblingLiveAtTheStart()
+    {
+        var target = new Recorder { X = 0 };
+        var animation = Presto.Animate(target, Waiting(new TweenParams { From = "+=10", To = 0 }));
+        Presto.Animate(target, new() { ["X"] = 100, Duration = 50 });
+
+        animation.Seek(0);
+
+        Assert.Equal(110, target.X);
+    }
+
+    [Fact]
+    public void LaterKeyframesChainOffTheStartValue()
+    {
+        var target = new Recorder { X = 0 };
+        var animation = Presto.Animate(target, Waiting(new TweenParams[] { new() { To = "+=10" }, new() { To = "+=10" } }));
+        target.X = 60;
+
+        animation.Seek(50);
+        Assert.Equal(70, target.X);
+        animation.Seek(100);
+        Assert.Equal(80, target.X);
+    }
+
+    [Fact]
+    public void AUnitlessFromTakesTheUnitReadAtTheStart()
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, new() { ["TranslateX"] = TweenValue.FromTo(0, 100), Duration = 100, Delay = 100, Ease = "linear", Autoplay = false, ImmediateRender = false });
+        target.TranslateX = "5em";
+
+        animation.Seek(50);
+
+        Assert.Equal("50em", target.TranslateX);
+    }
+
+    [Fact]
+    public void RestartReplaysTheValuesReadAtTheFirstStart()
+    {
+        var target = new Recorder { X = 0 };
+        var animation = Presto.Animate(target, Waiting(100));
+        target.X = 60;
+        animation.Seek(100);
+        Assert.Equal(100, target.X);
+
+        animation.Restart();
+        animation.Seek(50);
+
+        Assert.Equal(80, target.X);
+    }
+
+    [Fact]
+    public void RevertRestoresTheValueReadAtTheStart()
+    {
+        var target = new Recorder { X = 0 };
+        var animation = Presto.Animate(target, Waiting(100));
+        target.X = 60;
+        animation.Seek(50);
+
+        animation.Revert();
+
+        Assert.Equal(60, target.X);
+    }
+
+    [Fact]
+    public void AnInertiaReadsItsStartAtCreation()
+    {
+        var target = new Recorder { X = 0 };
+        var inertia = new Inertia(2) { Max = 300 };
+        var animation = Presto.Animate(target, Waiting(inertia));
+        target.X = 60;
+
+        animation.Seek(animation.Duration);
+
+        Assert.Equal(0, animation._headTween!.GetFrom().Number);
+        Assert.Equal(InertiaSolver.Resolve(0, inertia.Velocity, inertia).To, target.X, 6);
+    }
+
+    [Fact]
+    public void ATimelineChildResolvesWhenItIsAdded()
+    {
+        var target = new Recorder { X = 0 };
+        var timeline = Presto.CreateTimeline(new() { Autoplay = false, ImmediateRender = false }).Add(target, Waiting(100) with { Delay = 0 }, 100).Init();
+        target.X = 60;
+
+        timeline.Seek(150);
+
+        Assert.Equal(50, target.X);
+    }
+
+    [Fact]
+    public void RetargetingBeforeTheStartKeepsTheResolvedValues()
+    {
+        var animation = Presto.Animate(new Recorder { X = 0 }, Waiting(100) with { Autoplay = null });
+        Frames.Advance(50);
+        var target = new Recorder { X = 60 };
+
+        animation.Retarget(target);
+        animation.Seek(50);
+
+        Assert.Equal(50, target.X);
+    }
+
+    [Fact]
+    public void AnAdditiveTweenThatCreatesItsGroupAtTheStartTakesTheValueThen()
+    {
+        var target = new Recorder { X = 0 };
+        Presto.Animate(target, Waiting(100) with { Autoplay = null, Composition = Composition.Additive });
+        Frames.Advance(50);
+        target.X = 60;
+
+        Frames.Advance(60);
+        Frames.Advance(16);
+        Assert.InRange(target.X, 61, 80);
+        RunUntil(() => Presto.Engine._head == null);
+        Assert.Equal(100, target.X);
+    }
+
+    [Fact]
+    public void AWaitingOffsetTakesItsBaseWhenItStarts()
+    {
+        var target = new Recorder { X = 0 };
+        Presto.Animate(target, Waiting(10) with { Autoplay = null, Composition = Composition.Offset });
+        Frames.Advance(50);
+        Assert.Equal(1, target.Writes);
+        target.X = 60;
+
+        Frames.Advance(60);
+        Assert.Equal(60, Composer.GetTweenSiblings(target, "X", Presto.Engine.Additive)._head!._fromNumber);
+        RunUntil(() => Presto.Engine._head == null);
+        Assert.Equal(70, target.X);
+    }
+
+    [Fact]
+    public void GetFromReportsTheCreationValueUntilTheStart()
+    {
+        var target = new Recorder { X = 0 };
+        var animation = Presto.Animate(target, Waiting(100));
+        target.X = 60;
+        var tween = animation._headTween!;
+        Assert.Equal(0, tween.GetFrom().Number);
+
+        animation.Seek(0);
+
+        Assert.Equal(60, tween.GetFrom().Number);
     }
 
     [Fact]

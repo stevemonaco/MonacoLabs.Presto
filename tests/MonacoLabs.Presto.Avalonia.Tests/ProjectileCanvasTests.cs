@@ -302,6 +302,7 @@ public sealed class ProjectileCanvasTests : CompositorTestBase
         Throws<ArgumentException>(Shot with { Trail = Puff with { Attached = true } });
         Throws<ArgumentException>(Shot with { Trail = Puff with { Along = new(MotionPath.Through([(0, 0), (1, 1)]), 100) } });
         Throws<ArgumentException>(Shot with { Impact = Puff with { Rate = 10 } });
+        Throws<ArgumentException>(Shot with { Impact = Puff with { Rate = 10, Along = new(MotionPath.Through([(0, 0), (1, 1)]), 100) { Loop = true } } });
         Throws<ArgumentOutOfRangeException>(Shot with { Impact = Puff with { Lifetime = (0, 0) } });
         Tick();
 

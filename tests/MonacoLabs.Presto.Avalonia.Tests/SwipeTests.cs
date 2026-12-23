@@ -172,11 +172,17 @@ public sealed class SwipeTests : CompositorTestBase
         Assert.Empty(leading.Runs);
     }
 
-    [AvaloniaFact]
-    public void ASideWhoseCommandCannotExecuteSpringsBackInsteadOfCommitting()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASideWhoseCommandCannotExecuteSpringsBackInsteadOfCommitting(bool dismiss)
     {
         var trailing = new Recorder();
-        var (window, rows) = Stage(row => Swipe.SetTrailingCommand(row, trailing));
+        var (window, rows) = Stage(row =>
+        {
+            Swipe.SetTrailingCommand(row, trailing);
+            Swipe.SetDismiss(row, dismiss);
+        });
         var touch = new Touch(window);
         var from = Center(rows[0], window);
 
@@ -191,6 +197,30 @@ public sealed class SwipeTests : CompositorTestBase
 
         Assert.Empty(trailing.Runs);
         Assert.Equal(-Open, X(rows[0]), 3);
+        Assert.True(rows[0].IsVisible);
+
+        from = Center(rows[1], window);
+        touch.Press(1, from);
+        Frames.Advance(20);
+        touch.Move(1, from + new Vector(-12, 0));
+        touch.Move(1, from + new Vector(-130, 0));
+        Assert.Equal(-Open - 70 * .35, X(rows[1]), 3);
+        touch.Up(1, from + new Vector(-130, 0));
+        Frames.Advance(3000, 20);
+
+        Assert.Empty(trailing.Runs);
+        Assert.True(rows[1].IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void ADismissWithNoCommandStillSlidesTheRowOutAndHidesIt()
+    {
+        var (window, rows) = Stage(row => Swipe.SetDismiss(row, true));
+
+        new Touch(window).Drag(Frames, Center(rows[0], window), new Vector(-130, 0));
+        Frames.Advance(3000, 20);
+
+        Assert.False(rows[0].IsVisible);
     }
 
     [AvaloniaFact]
@@ -385,6 +415,62 @@ public sealed class SwipeTests : CompositorTestBase
         Assert.Equal(-Open, X(row), 3);
         Assert.Empty(log);
         Assert.Equal(0, draggable.X);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PointerType.Mouse)]
+    [InlineData(PointerType.Touch)]
+    public void ASwipeLeavesAPressADraggableInsideTheRowGrabbed(PointerType type)
+    {
+        var (touch, from, row, draggable, log) = RowWithDraggable(new());
+
+        touch.Drag(Frames, from, new Vector(-40, 0), type: type);
+        Frames.Advance(3000, 20);
+
+        Assert.Equal(-40, draggable.X, 3);
+        Assert.Equal(0, X(row), 3);
+        Assert.Equal(["grab", "drag", "release"], log.Distinct());
+        Assert.Single(log, entry => entry == "release");
+    }
+
+    [AvaloniaFact]
+    public void ASwipeLeavesAPressAZoomedInTransformableInsideTheRowTook()
+    {
+        var (window, rows) = Stage();
+        var photo = new Border { Width = 40, Background = Brushes.Blue };
+        rows[0].Child = photo;
+        Tick();
+        var transformable = photo.CreateTransformable(new() { PanBounds = PanBounds.Free }).ZoomTo(2, animate: false);
+        var from = Center(photo, window);
+
+        new Touch(window).Drag(Frames, from, new Vector(-40, 0));
+        Frames.Advance(3000, 20);
+
+        Assert.True(transformable.X < -30);
+        Assert.Equal(0, X(rows[0]), 3);
+    }
+
+    [AvaloniaFact]
+    public void OnceTheDraggableLetsGoTheNextPressSwipesTheRow()
+    {
+        var (_, from, row, draggable, _) = RowWithDraggable(new());
+
+        // The headless mouse is one pointer for every press, so a grab still on record would refuse the swipe.
+        var window = (Window)TopLevel.GetTopLevel(row)!;
+        window.MouseDown(from, MouseButton.Left);
+        Frames.Advance(20);
+        window.MouseMove(from + new Point(0, 20));
+        Frames.Advance(20);
+        window.MouseUp(from + new Point(0, 20), MouseButton.Left);
+        Frames.Advance(3000, 20);
+        var elsewhere = from - new Point(60, 0);
+        window.MouseDown(elsewhere, MouseButton.Left);
+        window.MouseMove(elsewhere - new Point(40, 0));
+        window.MouseUp(elsewhere - new Point(40, 0), MouseButton.Left);
+        Frames.Advance(3000, 20);
+
+        Assert.True(draggable.Y > 0);
+        Assert.Equal(-Open, X(row), 3);
     }
 
     [AvaloniaTheory]

@@ -1,4 +1,5 @@
 #nullable enable
+MonacoLabs.Presto.Compositor.CompositorAnimation.ThenOrCancel(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MonacoLabs.Presto.Compositor.CompositorAnimation!>!
 MonacoLabs.Presto.Compositor.CompositorScene.FillShader(Avalonia.Media.ImmediateDrawingContext! context, MonacoLabs.Presto.Shaders.ShaderEffect! effect, Avalonia.Rect rect, MonacoLabs.Presto.Compositor.Blend blend = MonacoLabs.Presto.Compositor.Blend.Normal) -> bool
 MonacoLabs.Presto.Controls.Distort.ShaderEffect.get -> MonacoLabs.Presto.Shaders.ShaderEffect?
 MonacoLabs.Presto.Controls.Distort.ShaderEffect.set -> void
@@ -11,6 +12,9 @@ MonacoLabs.Presto.Controls.Shine.Blend.get -> MonacoLabs.Presto.Compositor.Blend
 MonacoLabs.Presto.Controls.Shine.Blend.set -> void
 MonacoLabs.Presto.Controls.Shine.ShaderEffect.get -> MonacoLabs.Presto.Shaders.ShaderEffect?
 MonacoLabs.Presto.Controls.Shine.ShaderEffect.set -> void
+MonacoLabs.Presto.Draggables.Draggable.LockedAxis.get -> Avalonia.Layout.Orientation?
+MonacoLabs.Presto.Draggables.DraggableParams.DirectionLock.get -> bool
+MonacoLabs.Presto.Draggables.DraggableParams.DirectionLock.init -> void
 MonacoLabs.Presto.Shaders.ShaderEffect
 MonacoLabs.Presto.Shaders.ShaderEffect.Changed -> System.Action<MonacoLabs.Presto.Shaders.ShaderEffect!>?
 MonacoLabs.Presto.Shaders.ShaderEffect.Program.get -> MonacoLabs.Presto.Shaders.ShaderProgram!
@@ -52,6 +56,7 @@ MonacoLabs.Presto.Shaders.ShaderUniformType.Float2 = 1 -> MonacoLabs.Presto.Shad
 MonacoLabs.Presto.Shaders.ShaderUniformType.Float3 = 2 -> MonacoLabs.Presto.Shaders.ShaderUniformType
 MonacoLabs.Presto.Shaders.ShaderUniformType.Float4 = 3 -> MonacoLabs.Presto.Shaders.ShaderUniformType
 MonacoLabs.Presto.Shaders.ShaderUniformType.Int = 4 -> MonacoLabs.Presto.Shaders.ShaderUniformType
+MonacoLabs.Presto.ThreadedAnimation.ThenOrCancel(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MonacoLabs.Presto.ThreadedAnimation!>!
 override MonacoLabs.Presto.Shaders.ShaderUniform.Equals(object? obj) -> bool
 override MonacoLabs.Presto.Shaders.ShaderUniform.GetHashCode() -> int
 override MonacoLabs.Presto.Shaders.ShaderUniform.ToString() -> string!
@@ -93,8 +98,33 @@ MonacoLabs.Presto.Shaders.ShaderAnimation.Pause() -> MonacoLabs.Presto.Shaders.S
 MonacoLabs.Presto.Shaders.ShaderAnimation.Resume() -> MonacoLabs.Presto.Shaders.ShaderAnimation!
 MonacoLabs.Presto.Shaders.ShaderAnimation.Seek(double time) -> MonacoLabs.Presto.Shaders.ShaderAnimation!
 MonacoLabs.Presto.Shaders.ShaderAnimation.Then() -> System.Threading.Tasks.Task!
+MonacoLabs.Presto.Shaders.ShaderAnimation.ThenOrCancel(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 static readonly MonacoLabs.Presto.Controls.ShaderCanvas.BackgroundProperty -> Avalonia.StyledProperty<Avalonia.Media.IBrush?>!
 static readonly MonacoLabs.Presto.Controls.ShaderCanvas.BlendProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.Compositor.Blend>!
 static readonly MonacoLabs.Presto.Controls.ShaderCanvas.ReducedTimeProperty -> Avalonia.StyledProperty<double>!
 static readonly MonacoLabs.Presto.Controls.ShaderCanvas.ShaderEffectProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.Shaders.ShaderEffect?>!
 static readonly MonacoLabs.Presto.Controls.ShaderCanvas.TimeWrapProperty -> Avalonia.StyledProperty<double>!
+MonacoLabs.Presto.Compositor.LayoutTransition.ThenOrCancel(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MonacoLabs.Presto.Compositor.LayoutTransition!>!
+MonacoLabs.Presto.ContentSizeTransition.ThenOrCancel(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MonacoLabs.Presto.ContentSizeTransition!>!
+MonacoLabs.Presto.ParticleEffect.ThenOrCancel(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MonacoLabs.Presto.ArcFlightExtension
+MonacoLabs.Presto.ArcFlightExtension.Arc.get -> string?
+MonacoLabs.Presto.ArcFlightExtension.Arc.set -> void
+MonacoLabs.Presto.ArcFlightExtension.ArcFlightExtension() -> void
+MonacoLabs.Presto.ArcFlightExtension.ArcFlightExtension(double duration) -> void
+static MonacoLabs.Presto.Prebuilt.Layouts.ArcFlight(double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, MonacoLabs.Presto.EaseValue? arc = null) -> MonacoLabs.Presto.AnimationBuilder!
+static MonacoLabs.Presto.Recipes.ArcFlight(double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, MonacoLabs.Presto.EaseValue? arc = null) -> MonacoLabs.Presto.AnimationBuilder!
+static MonacoLabs.Presto.Scroll.GetProgressFor(Avalonia.Visual! element) -> Avalonia.Controls.Control?
+static MonacoLabs.Presto.Scroll.SetProgressFor(Avalonia.Visual! element, Avalonia.Controls.Control? value) -> void
+static readonly MonacoLabs.Presto.Scroll.ProgressForProperty -> Avalonia.AttachedProperty<Avalonia.Controls.Control?>!
+static MonacoLabs.Presto.PrestoAvalonia.AfterArrange(Avalonia.Controls.Control! control, System.Action! action) -> MonacoLabs.Presto.IRevertible!
+*REMOVED*static MonacoLabs.Presto.CompositorCanvasExtensions.Emit(this MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, MonacoLabs.Presto.EmitterParams! parameters, Avalonia.Point origin) -> MonacoLabs.Presto.ParticleEffect!
+*REMOVED*static MonacoLabs.Presto.CompositorCanvasExtensions.Emit(this MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, System.Collections.Generic.IReadOnlyList<(MonacoLabs.Presto.EmitterParams! Params, Avalonia.Point Origin)>! emitters) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.CompositorCanvasExtensions.Emit(this MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, MonacoLabs.Presto.EmitterParams! parameters, Avalonia.Point origin, MonacoLabs.Presto.ParticleEffect? inStepWith = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.CompositorCanvasExtensions.Emit(this MonacoLabs.Presto.Compositor.CompositorCanvas! canvas, System.Collections.Generic.IReadOnlyList<(MonacoLabs.Presto.EmitterParams! Params, Avalonia.Point Origin)>! emitters, MonacoLabs.Presto.ParticleEffect? inStepWith = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Controls.Modal.GetIsInitialFocus(Avalonia.Input.InputElement! element) -> bool
+static MonacoLabs.Presto.Controls.Modal.SetIsInitialFocus(Avalonia.Input.InputElement! element, bool value) -> void
+static readonly MonacoLabs.Presto.Controls.Modal.IsInitialFocusProperty -> Avalonia.AttachedProperty<bool>!
+static MonacoLabs.Presto.Animate.GetWatchFrom(Avalonia.Visual! visual) -> object?
+static MonacoLabs.Presto.Animate.SetWatchFrom(Avalonia.Visual! visual, object? value) -> void
+static readonly MonacoLabs.Presto.Animate.WatchFromProperty -> Avalonia.AttachedProperty<object?>!

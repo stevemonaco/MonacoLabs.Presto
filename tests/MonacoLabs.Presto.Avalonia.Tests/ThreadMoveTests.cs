@@ -267,6 +267,21 @@ public sealed class ThreadMoveTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public async Task AMovedAnimationReplacedOnTheUIThreadCancelsItsThenOrCancel()
+    {
+        var bar = ShowBar();
+        var animation = Start(bar, Slide());
+        var task = animation.ThenOrCancel();
+        Play(80);
+        animation.MoveToUIThread();
+
+        _ = Presto.Animate(bar, Slide() with { Composition = Composition.Replace });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        Assert.False(animation.Then().IsCompleted);
+    }
+
+    [AvaloniaFact]
     public void RemovingTheControlsAnimationsEndsAMovedOne()
     {
         var bar = ShowBar();

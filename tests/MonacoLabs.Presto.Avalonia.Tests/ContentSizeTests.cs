@@ -246,6 +246,35 @@ public sealed class ContentSizeTests : CompositorTestBase
         Assert.True(transition.Completed);
     }
 
+    [AvaloniaTheory]
+    [InlineData("cancel")]
+    [InlineData("revert")]
+    [InlineData("replace")]
+    public async Task ThenOrCancelCompletesWhenTheResizeLandsAndIsCanceledByCancel(string ending)
+    {
+        var (host, inner) = ShowHost(Small);
+        var transition = host.AnimateContentSize(Duration, "linear");
+        Assert.True(transition.ThenOrCancel().IsCompletedSuccessfully, "a transition with no resize in flight left its wait pending");
+        inner.Height = Large;
+        Tick();
+
+        var landed = transition.ThenOrCancel();
+        Settle(() => landed.IsCompleted);
+        Assert.Same(transition, await landed);
+
+        inner.Height = Small;
+        Tick();
+        var interrupted = transition.ThenOrCancel();
+        _ = ending switch
+        {
+            "cancel" => transition.Cancel(),
+            "revert" => transition.Revert(),
+            _ => host.AnimateContentSize(Duration, "linear"),
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => interrupted);
+    }
+
     [AvaloniaFact]
     public void AHostNotYetArrangedOnlyRecordsOnItsFirstPass()
     {

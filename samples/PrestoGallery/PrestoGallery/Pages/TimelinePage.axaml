@@ -65,10 +65,12 @@
             <Button Content="Pause" Click="Pause" />
             <Button Content="Restart" Click="Restart" />
             <Button Content="Reverse" Click="Reverse" />
+            <Button Content="To flash" Click="ToFlash" />
             <TextBlock x:Name="ReadoutText" Classes="mono" FontSize="13" VerticalAlignment="Center" />
         </WrapPanel>
 
         <showcase:CodePanel x:Name="Code" />
+        <showcase:CodePanel x:Name="ToFlashCode" />
 
         <WrapPanel ItemSpacing="12" LineSpacing="8">
             <StackPanel Spacing="4" Width="160">

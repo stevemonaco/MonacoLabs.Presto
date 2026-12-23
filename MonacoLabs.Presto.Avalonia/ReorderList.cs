@@ -130,7 +130,7 @@ internal sealed class ReorderList : IGestureMember
         _axis = Reorder.GetAxis(_list);
         _grabAt = Along(e.GetPosition(_list.ItemsPanelRoot));
         var hold = e.Pointer.Type == PointerType.Mouse ? 0 : Reorder.GetTouchHold(_list);
-        GestureArena.Join(e, this, hold > 0 ? GestureGate.HoldOnly(hold) : GestureGate.SameAxis(_axis));
+        if (!GestureArena.Join(e, this, hold > 0 ? GestureGate.HoldOnly(hold) : GestureGate.SameAxis(_axis))) Forget();
     }
 
     private void HandleMoved(object? sender, PointerEventArgs e)

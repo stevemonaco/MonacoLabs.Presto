@@ -66,6 +66,31 @@ public sealed class AllocationTests : EngineTestBase
         }
     }
 
+    [Fact]
+    public void OffsetNumberColorAndComplexTweensTickWithoutAllocating()
+    {
+        Presto.Codecs[typeof(Pair)] = new PairCodec();
+        try
+        {
+            var number = new TestObject();
+            var color = new ColorTarget();
+            var complex = new PairTarget();
+            Presto.Animate(number, new() { ["PlainValue"] = 400, Duration = 400, Loop = true, Alternate = true, Composition = Composition.Additive });
+            Presto.Animate(number, new() { ["PlainValue"] = 30, Duration = 300, Loop = true, Alternate = true, Composition = Composition.Offset });
+            Presto.Animate(color, new() { ["Background"] = "rgba(40,20,10,0)", Duration = 300, Loop = true, Alternate = true, Composition = Composition.Offset });
+            Presto.Animate(complex, new() { ["Size"] = TweenValue.Of(new Pair { X = 30, Y = 50 }), Duration = 300, Loop = true, Alternate = true, Composition = Composition.Offset });
+
+            var bytes = BytesPerTick();
+
+            Assert.NotEqual(0, complex.Size.X);
+            Assert.True(bytes <= 0, $"{bytes:0.##} bytes per tick");
+        }
+        finally
+        {
+            Presto.Codecs.Remove(typeof(Pair));
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -145,7 +170,7 @@ public sealed class AllocationTests : EngineTestBase
         {
             parameters = parameters with
             {
-                Along = new(MotionPath.Through([(0, 0), (300, 100), (500, 0)]), 10000, "inOutQuad", AlignAngle: true),
+                Along = new(MotionPath.Through([(0, 0), (300, 100), (500, 0)]), 1000, "inOutQuad", AlignAngle: true) { Loop = true, Offset = 250 },
                 Attached = attached,
                 InheritVelocity = attached ? 0 : .5,
             };
@@ -155,6 +180,7 @@ public sealed class AllocationTests : EngineTestBase
             {
                 Size = ParticleCurve.Through((0, 2), (.25, 9, "outQuad"), (1, 3)),
                 ColorOverLife = new((0, new(255, 240, 200)), (.4, new(240, 90, 30), "outQuad"), (1, new(60, 60, 60, 0))),
+                SpinOverLife = ParticleCurve.Through((0, 1), (.5, .2, "outQuad"), (1, -1)),
             }
             : parameters with { Size = new(4, 8, "outQuad"), ColorMix = new(0, 1), EndColor = new(0, 0, 0) });
         system.Start();
@@ -311,6 +337,34 @@ public sealed class AllocationTests : EngineTestBase
 
         // measured .72: each loop boundary re-renders its children internally, and an internal render composes Tween._value.
         Assert.True(bytes <= 2, $"{bytes:0.##} bytes per tick");
+    }
+
+    [Fact]
+    public void StoppingAtPausePointsAndTheStartPassAllocateNothing()
+    {
+        var stops = 0;
+        foreach (var playbackEase in new EaseValue?[] { null, Eases.InOutQuad })
+        {
+            Presto.CreateTimeline(new() { Loop = true, PlaybackEase = playbackEase })
+                .Add(new TimerParams { Duration = 400 }, 0)
+                .AddPause(100, t => { stops++; t.Resume(); })
+                .AddPause(300, t => t.Resume());
+        }
+        var targets = new[] { new TestObject(), new TestObject() };
+        Timeline Unplayed() => Presto.CreateTimeline(new() { Autoplay = false })
+            .Add(targets[0], new() { ["PlainValue"] = 100, Duration = 200 })
+            .Add(targets[1], new() { ["PlainValue"] = 50, Duration = 200 }, "-=100");
+        Unplayed().LeaveStart();
+        var unplayed = Unplayed();
+
+        var bytes = BytesPerTick();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        unplayed.LeaveStart();
+        var startPassBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(stops >= 10, $"the timelines stopped {stops} times");
+        Assert.True(bytes <= 0, $"{bytes:0.##} bytes per tick");
+        Assert.Equal(0, startPassBytes);
     }
 
     [Theory]

@@ -215,7 +215,7 @@ public static class TempoMotion
         .Delay(Presto.Stagger(50, new() { Start = 120 }))
         .WhenReduced(reduced => reduced.Opacity(from: 0).Duration(300).Delay(0));
 
-    /// <summary>A replaced chart bar's ghost dropping to its baseline in turn, a clear's rows leaving first. Reduced: a fade, all at once.</summary>
+    /// <summary>A replaced chart bar's ghost dropping to its baseline in day order, a clear's rows leaving first. Reduced: a fade, all at once.</summary>
     public static readonly AnimationBuilder BarCollapse = Presto.Build()
         .ScaleY(0)
         .Duration(320)

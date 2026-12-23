@@ -39,7 +39,7 @@ public static partial class Recipes
     /// </summary>
     /// <remarks>
     /// The block has to be laid out. A character with no outline, such as an emoji, fades in with the fill. With <paramref name="hold"/>
-    /// the pieces stay when it completes, so the timeline can be sought, reversed and joined to another with <see cref="Timeline.Sync"/>,
+    /// the pieces stay when it completes, so the timeline can be sought, reversed and joined to another with <see cref="Timeline.Sync(Timer, TimelinePosition)"/>,
     /// until it is reverted, by itself or its scope, or the block leaves the visual tree.
     /// </remarks>
     public static Timeline WriteIn(TextBlock textBlock, double? duration = null, double? delay = null, EaseValue? ease = null, double? step = null, bool hold = false)

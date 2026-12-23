@@ -55,7 +55,7 @@ public partial class ConnectedNavPage : ShowcasePage
             },
         };
         Host.Child = _gallery;
-        HowCode.Code = $"// PhotoFlight.cs\n{Snippets.ConnectedXamlArc}\n\n{Snippets.ConnectedNavOpen}";
+        HowCode.Code = Snippets.ConnectedNavOpen;
     }
 
     private double Pace => SlowMotion.IsChecked == true ? 4 : 1;
@@ -84,7 +84,7 @@ public partial class ConnectedNavPage : ShowcasePage
 
         Scope.Execute(_ =>
         {
-            PrestoAvalonia.AnimateSharedElement(PhotoKey, detail.Hero, PhotoFlight.Arc.Duration(HeroDuration * pace));
+            PrestoAvalonia.AnimateSharedElement(PhotoKey, detail.Hero, Recipes.ArcFlight(HeroDuration * pace));
             PrestoAvalonia.AnimateSharedElement(CityKey, detail.City, TitleDuration * pace, Eases.OutExpo);
 
             _cascade?.Revert();
@@ -109,7 +109,7 @@ public partial class ConnectedNavPage : ShowcasePage
 
         Scope.Execute(_ =>
         {
-            PrestoAvalonia.AnimateSharedElement(PhotoKey, card.Photo, PhotoFlight.Arc.Duration(HeroDuration * pace));
+            PrestoAvalonia.AnimateSharedElement(PhotoKey, card.Photo, Recipes.ArcFlight(HeroDuration * pace));
             PrestoAvalonia.AnimateSharedElement(CityKey, card.City, TitleDuration * pace, Eases.OutExpo);
 
             _cascade?.Revert();

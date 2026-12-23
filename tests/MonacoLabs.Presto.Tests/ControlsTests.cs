@@ -675,6 +675,44 @@ public sealed class ControlsTests : EngineTestBase
         Assert.Equal(150, tl.Labels["middle"]);
     }
 
+    [Fact]
+    public void StretchATimelineInSmallStepsScalesASetterChildsOffset()
+    {
+        var target = new StyleTarget();
+        var tl = Presto.CreateTimeline(new() { Autoplay = false })
+            .Add(target, new() { ["X"] = 100, Duration = 1000 }, 0)
+            .Set(target, new() { ["Y"] = 50 }, 500);
+        var setter = TestHelpers.GetChildAtIndex(tl, 1)!;
+        var offset = setter.Offset;
+
+        for (var step = 1; step <= 50; step++) tl.Stretch(1000 * (1 + (step * .02)));
+
+        Assert.Equal(Constants.MinValue, setter.Duration);
+        Assert.Equal(offset * 2, setter.Offset, 6);
+        tl.Seek(990);
+        Assert.Equal(0, target.Y);
+        tl.Seek(1010);
+        Assert.Equal(50, target.Y);
+    }
+
+    [Fact]
+    public void StretchATimelineCreatedAfterTheEngineStartedKeepsItsChildrensTweensInStep()
+    {
+        Presto.CreateTimer(new() { Duration = 30000 });
+        Frames.Advance(20000, 16);
+        var target = new StyleTarget();
+        var tl = Presto.CreateTimeline(new() { Autoplay = false })
+            .Add(target, new() { ["Opacity"] = TweenValue.FromTo(0, 1), Duration = 200 }, 0)
+            .Add(target, new() { ["Opacity"] = 0, Duration = 200 }, 1750);
+
+        tl.Stretch(tl.Duration * 2);
+
+        tl.Seek(500);
+        Assert.Equal(1, target.Opacity, 3);
+        tl.Seek(4000);
+        Assert.Equal(0, target.Opacity, 3);
+    }
+
     private static void AssertTweenTimings(Tween tween, double delay, double updateDuration, double startTime)
     {
         Assert.Equal(delay, tween._delay);

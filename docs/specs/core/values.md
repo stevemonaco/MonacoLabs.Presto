@@ -110,7 +110,7 @@ depends:
 
 ### Resolving a tween's two ends
 
-- **CORE-VALUES-028** — When a tween's from value is relative, the animation shall apply it to the previous sibling tween's end number on the same property, or to the target's current value when there is none.
+- **CORE-VALUES-028** — When a tween's from value is relative, the animation shall apply it to the previous sibling tween's end number on the same property, or, when there is none, to the target's current value when the tween resolves its ends (CORE-ANIMATION).
   - Tests: `ValuesTests.RelativeFromValues`, `ValuesTests.RelativeFromToValues`
 - **CORE-VALUES-029** — When a tween's to value is relative, the animation shall apply it to the resolved from number.
   - Tests: `ValuesTests.RelativeValuesWithOperators`, `ValuesTests.RelativeFromToValues`, `ValuesTests.NumberTypeValuesFromRelativeValuesOperators`
