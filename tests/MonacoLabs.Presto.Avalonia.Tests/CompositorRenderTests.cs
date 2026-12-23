@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Shaders;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -105,6 +106,45 @@ public sealed class CompositorRenderTests : CompositorTestBase
         Assert.Equal(["DrawLine", "DrawLine"], calls.Where(call => call != "GetFeature" && !call.StartsWith("get_", StringComparison.Ordinal)));
     }
 
+    [AvaloniaFact]
+    public void FillShaderPaintsTheProgramOverTheCanvas()
+    {
+        var scene = new ShaderScene(ShaderProgram.Shader(ShaderScene.Blue));
+        var canvas = ShowOnWhite(scene);
+
+        Assert.True(scene.Filled);
+        AssertNear(Colors.Blue, Row(canvas, 32)[16]);
+        AssertNear(Colors.White, Row(canvas, 32)[48]);
+    }
+
+    [AvaloniaFact]
+    public void FillShaderDrawsNothingAndReturnsFalseWithoutShadersOrACompiledProgram()
+    {
+        var uncompiled = new ShaderScene(ShaderProgramTests.WithoutTheNativeLibrary(() => ShaderProgram.Shader(ShaderScene.Blue)));
+        var canvas = ShowOnWhite(uncompiled);
+        List<string> calls = [];
+
+        var withoutShaders = new ShaderScene(ShaderProgram.Shader(ShaderScene.Blue)).Fill(DistortTests.NoLease.Create(calls));
+
+        Assert.False(uncompiled.Filled);
+        Assert.Null(Extent(canvas, pixel => pixel != Colors.White));
+        Assert.False(withoutShaders);
+        Assert.DoesNotContain(calls, call => call.StartsWith("Draw", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public void FillShaderThrowsForAProgramOfAnotherKind() =>
+        Assert.Throws<ArgumentException>(() => new ShaderScene(ShaderProgram.ColorFilter(ShaderProgramTests.Invert)).Fill(DistortTests.NoLease.Create([])));
+
+    private static CompositorCanvas ShowOnWhite(CompositorScene scene)
+    {
+        var canvas = new CompositorCanvas { Scene = scene };
+        new Window { Content = canvas, Background = Brushes.White, Width = 64, Height = 64 }.Show();
+        Tick();
+        Tick();
+        return canvas;
+    }
+
     private static bool Contains(byte[] pixels, Color color)
     {
         for (var i = 0; i + 3 < pixels.Length; i += 4)
@@ -149,6 +189,20 @@ public sealed class CompositorRenderTests : CompositorTestBase
             using (PushBlend(context, blend)) context.DrawLine(pen, new Point(0, 16), new Point(64, 16));
             context.DrawLine(pen, new Point(0, 48), new Point(64, 48));
         }
+    }
+
+    /// <summary>Fills the left half of its canvas through a program.</summary>
+    private sealed class ShaderScene(ShaderProgram program) : CompositorScene
+    {
+        public const string Blue = "half4 main(float2 p) { return half4(0, 0, 1, 1); }";
+
+        private readonly ShaderEffect _effect = new(program);
+
+        public bool? Filled { get; private set; }
+
+        public bool Fill(ImmediateDrawingContext context) => FillShader(context, _effect, new Rect(0, 0, 32, 64));
+
+        protected override void OnRender(ImmediateDrawingContext context, Size size) => Filled = Fill(context);
     }
 
     /// <summary>Draws from a field nothing animates, so the only thing that can repaint it is <c>Invalidate</c>.</summary>

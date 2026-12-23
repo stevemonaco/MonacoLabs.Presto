@@ -1,3 +1,8 @@
+using Avalonia;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.Skia;
+using MonacoLabs.Presto.Shaders;
 using SkiaSharp;
 
 namespace MonacoLabs.Presto.Rendering.Skia;
@@ -14,6 +19,7 @@ internal static class SkiaFilterCompiler
         SKImageFilter? filter = null;
         foreach (var element in chain.Elements)
         {
+            if (element is FilterElement.Program program && !Builds(program)) continue;
             // Each stage holds its own native reference to its input (null is the layer itself).
             using var input = filter;
             filter = element switch
@@ -26,6 +32,7 @@ internal static class SkiaFilterCompiler
                 FilterElement.Blur blur => Blur(blur.Radius, input),
                 FilterElement.BandShift shift => BandShift(shift, input, bounds),
                 FilterElement.ChannelOffset offset => ChannelOffset(offset.Shift, input, bounds),
+                FilterElement.Program shader => Program(shader, input, bounds),
                 _ => throw new NotSupportedException($"No Skia filter for {element}."),
             };
         }
@@ -138,6 +145,98 @@ internal static class SkiaFilterCompiler
         using var blue = Channel(input, shift, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0]);
         using var redGreen = SKImageFilter.CreateBlendMode(SKBlendMode.Plus, red, green, bounds);
         return SKImageFilter.CreateBlendMode(SKBlendMode.Plus, redGreen, blue, bounds);
+    }
+
+    /// <summary>
+    /// The shader that fills <paramref name="bounds"/> through a source program, its <c>p</c> from the bounds' top left, with each child's
+    /// <see cref="SourceChild.Source"/> pixels drawn through its chain and sampled in DIPs; null when the program does not build with them.
+    /// </summary>
+    public static SKShader? Compile(FilterElement.Program element, IReadOnlyList<SourceChild> children, SKRect bounds)
+    {
+        if (element.Value.Kind != ShaderProgramKind.Shader || SkiaShaderCompiler.EffectOf(element.Value) is not { } effect) return null;
+        using var uniforms = Uniforms(effect, element, bounds);
+        using var bound = new SKRuntimeEffectChildren(effect);
+        var images = new SKShader[children.Count];
+        for (var i = 0; i < images.Length; i++) bound.Add(children[i].Name, images[i] = Child(children[i], element.TileMode, bounds));
+        var shader = effect.ToShader(uniforms, bound, SKMatrix.CreateTranslation(bounds.Left, bounds.Top));
+        foreach (var image in images) image.Dispose();
+        return shader;
+    }
+
+    // Drawn at the source's own pixel size under a matrix that maps the destination DIPs onto it, so the chain's lengths stay in DIPs.
+    private static SKShader Child(SourceChild child, ShaderTileMode tileMode, SKRect bounds)
+    {
+        var copy = (SKImage)child.Image.CopyWith(CopyPixels);
+        var (source, destination) = (child.Source.ToSKRect(), child.Destination.ToSKRect());
+        var (width, height) = ((int)Math.Ceiling(source.Width), (int)Math.Ceiling(source.Height));
+        using var surface = SKSurface.Create(new SKImageInfo(width, height));
+        var canvas = surface.Canvas;
+        canvas.Scale(width / destination.Width, height / destination.Height);
+        canvas.Translate(-destination.Left, -destination.Top);
+        using var filter = Compile(child.Chain, destination);
+        using var layer = new SKPaint { ImageFilter = filter };
+        canvas.SaveLayer(destination, layer);
+        canvas.DrawImage(copy, source, destination, new SKSamplingOptions(SKFilterMode.Linear));
+        canvas.Restore();
+        using var image = surface.Snapshot();
+        var mode = tileMode == ShaderTileMode.Decal ? SKShaderTileMode.Decal : SKShaderTileMode.Clamp;
+        var place = SKMatrix.CreateTranslation(destination.Left - bounds.Left, destination.Top - bounds.Top)
+            .PreConcat(SKMatrix.CreateScale(destination.Width / width, destination.Height / height));
+        return image.ToShader(mode, mode, new SKSamplingOptions(SKFilterMode.Linear), place);
+    }
+
+    // Through public API, since Avalonia's Bitmap does not give out its Skia image; Avalonia transcodes into the buffer's format.
+    private static IDisposable CopyPixels(Bitmap bitmap)
+    {
+        using var pixels = new SKBitmap(new SKImageInfo(bitmap.PixelSize.Width, bitmap.PixelSize.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        bitmap.CopyPixels(new Framebuffer(pixels));
+        pixels.SetImmutable();
+        return SKImage.FromBitmap(pixels);
+    }
+
+    private sealed class Framebuffer(SKBitmap pixels) : ILockedFramebuffer
+    {
+        public nint Address => pixels.GetPixels();
+
+        public PixelSize Size => new(pixels.Width, pixels.Height);
+
+        public int RowBytes => pixels.RowBytes;
+
+        public Vector Dpi => new(96, 96);
+
+        public PixelFormat Format => PixelFormats.Bgra8888;
+
+        public AlphaFormat AlphaFormat => AlphaFormat.Premul;
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private static bool Builds(FilterElement.Program element) =>
+        element.Value.Kind != ShaderProgramKind.Blender && element.Value.Children.Count == 0 && SkiaShaderCompiler.EffectOf(element.Value) != null;
+
+    private static SKRuntimeEffectUniforms Uniforms(SKRuntimeEffect effect, FilterElement.Program element, SKRect bounds)
+    {
+        var uniforms = SkiaShaderCompiler.Write(new SKRuntimeEffectUniforms(effect), element.Value, element.Uniforms);
+        if (element.Value.Uniforms.Any(static u => u is { Name: "size", Type: ShaderUniformType.Float2 }))
+            uniforms.Add("size", new[] { bounds.Width, bounds.Height });
+        return uniforms;
+    }
+
+    private static SKImageFilter Program(FilterElement.Program element, SKImageFilter? input, SKRect bounds)
+    {
+        var effect = SkiaShaderCompiler.EffectOf(element.Value)!;
+        using var uniforms = Uniforms(effect, element, bounds);
+        if (element.Value.Kind == ShaderProgramKind.ColorFilter)
+        {
+            using var filter = effect.ToColorFilter(uniforms);
+            return SKImageFilter.CreateColorFilter(filter, input);
+        }
+        using var shader = effect.ToShader(uniforms);
+        using var placed = shader.WithLocalMatrix(SKMatrix.CreateTranslation(bounds.Left, bounds.Top));
+        using var mask = SKImageFilter.CreateShader(placed);
+        return SKImageFilter.CreateBlendMode(SKBlendMode.DstIn, input, mask, bounds);
     }
 
     private static SKImageFilter Channel(SKImageFilter? input, float dx, float[] matrix)

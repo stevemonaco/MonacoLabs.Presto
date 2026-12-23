@@ -1,4 +1,5 @@
 using System.Globalization;
+using MonacoLabs.Presto.Shaders;
 
 namespace MonacoLabs.Presto.Controls;
 
@@ -26,10 +27,23 @@ public sealed record ImageTransition
     /// <summary>The displacement in DIPs <see cref="ImageTransitionKind.Ripple"/> reaches mid-way; defaults to 20.</summary>
     public double PeakRipple { get; init; } = 20;
 
+    /// <summary>
+    /// The <see cref="ImageTransitionKind.Shader"/> program and its uniform values: a <see cref="ShaderProgramKind.Shader"/> declaring
+    /// <c>uniform shader from;</c> and <c>uniform shader to;</c>, with a <c>float progress</c> and a <c>float2 size</c> the control sets.
+    /// </summary>
+    public ShaderEffect? Effect { get; init; }
+
     internal AnimationBuilder Timing => Builder ?? Eased(600);
 
+    /// <summary>This transition, checked before it can begin.</summary>
+    /// <exception cref="ArgumentException">A <see cref="ImageTransitionKind.Shader"/> transition has no <see cref="Effect"/> whose program declares <c>from</c> and <c>to</c>.</exception>
+    internal ImageTransition Validated(string paramName) =>
+        Kind == ImageTransitionKind.Shader && Effect?.Program.IsTransition != true
+            ? throw new ArgumentException("A Shader transition needs an Effect whose Shader program declares `uniform shader from;` and `uniform shader to;`.", paramName)
+            : this;
+
     /// <summary>Parses a kind and an optional duration in ms, such as <c>"Wipe 800"</c>, eased with <see cref="Eases.InOutQuad"/>.</summary>
-    /// <exception cref="FormatException"><paramref name="s"/> is not a kind name optionally followed by a number.</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not a kind name optionally followed by a number, or names <see cref="ImageTransitionKind.Shader"/>.</exception>
     public static ImageTransition Parse(string s)
     {
         var parts = s.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -37,6 +51,7 @@ public sealed record ImageTransition
         if (parts.Length is 0 or > 2 || !Enum.TryParse<ImageTransitionKind>(parts[0], true, out var kind)
             || !kind.ToString().Equals(parts[0], StringComparison.OrdinalIgnoreCase))
             throw new FormatException($"\"{s}\" is not an image transition kind optionally followed by a duration in ms.");
+        if (kind == ImageTransitionKind.Shader) throw new FormatException("A Shader transition has no string form: it needs an Effect.");
         return parts.Length == 1 ? new() { Kind = kind } : new() { Kind = kind, Builder = Eased(double.Parse(parts[1], CultureInfo.InvariantCulture)) };
     }
 

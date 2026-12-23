@@ -3,6 +3,7 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using MonacoLabs.Presto.Rendering;
+using MonacoLabs.Presto.Shaders;
 
 namespace MonacoLabs.Presto.Compositor;
 
@@ -103,6 +104,24 @@ public abstract class CompositorScene
         blend != Blend.Normal && RenderBackends.For(context) is var backend && backend.Supports(RenderFeature.Blending)
             ? new PushedBlend(backend, blend)
             : default;
+
+    /// <summary>
+    /// Fills <paramref name="rect"/> through <paramref name="effect"/>'s program at the values it holds now, its <c>p</c> in DIPs from
+    /// the rect's top left, combined by <paramref name="blend"/> with what is under it.
+    /// </summary>
+    /// <remarks>A scene sets and animates the effect from its own code, on the render thread.</remarks>
+    /// <returns>False, having drawn nothing, where the renderer cannot draw shaders or the program is uncompiled or declares a child shader.</returns>
+    /// <exception cref="ArgumentException">The program is not a <see cref="ShaderProgramKind.Shader"/>.</exception>
+    protected bool FillShader(ImmediateDrawingContext context, ShaderEffect effect, Rect rect, Blend blend = Blend.Normal)
+    {
+        var program = effect.Program;
+        if (program.Kind != ShaderProgramKind.Shader) throw new ArgumentException($"A {program.Kind} program cannot fill.", nameof(effect));
+        if (!program.IsCompiled || program.Children.Count > 0) return false;
+        var backend = RenderBackends.For(context);
+        if (!backend.Supports(RenderFeature.Shaders)) return false;
+        backend.FillProgram(program, effect.Snapshot, new RoundedRect(rect), blend);
+        return true;
+    }
 
     internal int CachedBrushCount => _brushes.Count;
 

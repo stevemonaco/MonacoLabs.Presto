@@ -5,15 +5,20 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Rendering.Composition;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Rendering;
+using MonacoLabs.Presto.Shaders;
 
 namespace MonacoLabs.Presto.Controls;
 
 /// <summary>
 /// Draws its child through raster distortions, in this order: a noise <see cref="Turbulence"/>, a <see cref="Goo"/> that fuses
-/// nearby shapes, and a <see cref="Glitch"/>. At identity the child draws live; otherwise a snapshot of it is drawn through the
-/// filters within the control's bounds, retaken whenever the child draws something new.
+/// nearby shapes, a <see cref="Glitch"/>, then a <see cref="ShaderEffect"/>. At identity the child draws live; otherwise a snapshot of
+/// it is drawn through the filters within the control's bounds, retaken whenever the child draws something new.
 /// </summary>
-/// <remarks>Under <see cref="PrestoDefaults.ReducedMotion"/>, read at each draw, every effect draws as identity; a change of the flag redraws at once.</remarks>
+/// <remarks>
+/// Under <see cref="PrestoDefaults.ReducedMotion"/>, read at each draw, the three distortions draw as identity while a
+/// <see cref="ShaderEffect"/> still applies; a change of the flag redraws at once.
+/// </remarks>
 public sealed class Distort : Decorator
 {
     /// <summary>Defines the <see cref="Turbulence"/> property.</summary>
@@ -31,6 +36,9 @@ public sealed class Distort : Decorator
     /// <summary>Defines the <see cref="Glitch"/> property.</summary>
     public static readonly StyledProperty<double> GlitchProperty = AvaloniaProperty.Register<Distort, double>(nameof(Glitch));
 
+    /// <summary>Defines the <see cref="ShaderEffect"/> property.</summary>
+    public static readonly StyledProperty<ShaderEffect?> ShaderEffectProperty = FilteredImage.ShaderEffectProperty.AddOwner<Distort>();
+
     // Each render of a visual replaces its composition draw list, the only trace Avalonia leaves that a descendant redrew.
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_DrawList")]
     [return: UnsafeAccessorType("Avalonia.Rendering.Composition.Drawing.CompositionRenderData, Avalonia.Base")]
@@ -43,7 +51,8 @@ public sealed class Distort : Decorator
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "remove_AfterCommit")]
     private static extern void RemoveAfterCommit(Avalonia.Rendering.Composition.Compositor compositor, Action? handler);
 
-    static Distort() => AffectsRender<Distort>(TurbulenceProperty, TurbulenceScaleProperty, TurbulencePhaseProperty, GooProperty, GlitchProperty);
+    static Distort() => AffectsRender<Distort>(TurbulenceProperty, TurbulenceScaleProperty, TurbulencePhaseProperty, GooProperty, GlitchProperty,
+        ShaderEffectProperty);
 
     /// <summary>How far seeded noise displaces the child's pixels, in DIPs: 0 leaves them in place.</summary>
     public double Turbulence
@@ -83,6 +92,20 @@ public sealed class Distort : Decorator
         set => SetValue(GlitchProperty, value);
     }
 
+    /// <summary>
+    /// A <see cref="ShaderProgramKind.ColorFilter"/> program that maps each pixel, or a <see cref="ShaderProgramKind.Shader"/> program whose
+    /// alpha masks the snapshot, applied after the distortions; its <c>p</c> is in DIPs from the control's top left, and a declared
+    /// <c>float2 size</c> is the control's size. A <c>Shader</c> that declares <c>uniform shader content;</c> draws instead of the snapshot
+    /// and samples it, as the distortions left it, through <c>content.eval(p)</c>, past its edges by
+    /// <see cref="Shaders.ShaderEffect.TileMode"/>. Null, the default, applies none.
+    /// </summary>
+    /// <exception cref="ArgumentException">Set to an effect whose program is a <see cref="ShaderProgramKind.Blender"/>.</exception>
+    public ShaderEffect? ShaderEffect
+    {
+        get => GetValue(ShaderEffectProperty);
+        set => SetValue(ShaderEffectProperty, value);
+    }
+
     private Snapshot? _snapshot;
     private CompositionVisual? _hidden;
     private Vector3D _hiddenScale;
@@ -102,12 +125,13 @@ public sealed class Distort : Decorator
 
     internal int SnapshotReferences => _snapshot?.References ?? 0;
 
-    private bool IsIdentity => (Turbulence == 0 && Goo <= 0 && Glitch == 0) || Engine.Current.Defaults.ReducedMotion;
+    internal SourceImage? SnapshotSource => _snapshot?.Source;
 
     /// <inheritdoc/>
     public override void Render(DrawingContext context)
     {
-        if (Child is not { } child || IsIdentity)
+        var distorts = (Turbulence != 0 || Goo > 0 || Glitch != 0) && !Engine.Current.Defaults.ReducedMotion;
+        if (Child is not { } child || (!distorts && ShaderEffect is null))
         {
             Release();
             return;
@@ -117,7 +141,8 @@ public sealed class Distort : Decorator
         Hide(child);
         var bitmap = _snapshot!.Bitmap;
         var operation = new DistortDrawOperation(bitmap, new Rect(child.Bounds.Position, VisualSnapshot.SizeOf(bitmap, scaling)),
-            new Rect(Bounds.Size), (Turbulence, TurbulenceScale, TurbulencePhase, Goo, Glitch), _snapshot.Retain());
+            new Rect(Bounds.Size), distorts ? (Turbulence, TurbulenceScale, TurbulencePhase, Goo, Glitch) : default,
+            ShaderEffect is { } shader ? FilterElement.Program.Of(shader) : null, _snapshot.Retain(), _snapshot.Source);
         context.Custom(operation);
         // An immediate context, such as a RenderTargetBitmap or VisualSnapshot, renders synchronously and never disposes.
         if (operation.Rendered) operation.Dispose();
@@ -197,6 +222,8 @@ public sealed class Distort : Decorator
     {
         base.OnPropertyChanged(change);
         if (change.Property == ChildProperty) Release();
+        else if (change.Property == ShaderEffectProperty && this.IsAttachedToVisualTree())
+            FilteredImage.Resubscribe(change.OldValue as ShaderEffect, change.NewValue as ShaderEffect, OnShaderChanged);
     }
 
     /// <inheritdoc/>
@@ -204,6 +231,7 @@ public sealed class Distort : Decorator
     {
         base.OnAttachedToVisualTree(e);
         _engine = ReducedMotionFollowers.Add(_redraw ??= InvalidateVisual);
+        FilteredImage.Resubscribe(null, ShaderEffect, OnShaderChanged);
     }
 
     /// <inheritdoc/>
@@ -211,10 +239,13 @@ public sealed class Distort : Decorator
     {
         base.OnDetachedFromVisualTree(e);
         Release();
+        FilteredImage.Resubscribe(ShaderEffect, null, OnShaderChanged);
         if (_engine is null) return;
         ReducedMotionFollowers.Remove(_engine, _redraw!);
         _engine = null;
     }
+
+    private void OnShaderChanged(ShaderEffect effect) => InvalidateVisual();
 
     // Disposed once the control and every draw operation still holding it let go; draw operations are released on the render thread.
     private sealed class Snapshot(WriteableBitmap bitmap, double scaling) : IDisposable
@@ -224,6 +255,7 @@ public sealed class Distort : Decorator
         ~Snapshot() => bitmap.Dispose();
 
         public WriteableBitmap Bitmap => bitmap;
+        public SourceImage Source { get; } = new(bitmap);
         public double Scaling => scaling;
         public int References => Volatile.Read(ref _references);
 
@@ -237,6 +269,7 @@ public sealed class Distort : Decorator
         {
             if (Interlocked.Decrement(ref _references) != 0) return;
             GC.SuppressFinalize(this);
+            Source.Dispose();
             bitmap.Dispose();
         }
     }

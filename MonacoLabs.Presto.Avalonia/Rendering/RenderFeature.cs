@@ -13,4 +13,7 @@ internal enum RenderFeature
 
     /// <summary>Reading the figures of shaped text and of a geometry as <see cref="OutlineSegment"/>s.</summary>
     Outlines,
+
+    /// <summary>Filling a shape through a <see cref="Shaders.ShaderProgramKind.Shader"/> program.</summary>
+    Shaders,
 }

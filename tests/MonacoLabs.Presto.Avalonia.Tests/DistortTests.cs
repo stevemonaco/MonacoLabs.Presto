@@ -11,6 +11,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Rendering.Composition;
 using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Rendering;
+using MonacoLabs.Presto.Shaders;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -195,6 +197,162 @@ public sealed class DistortTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AShaderEffectTakesTheSnapshotAndFiltersIt()
+    {
+        var (distort, _) = ShowDistort(d => d.ShaderEffect = new ShaderEffect(ShaderProgram.ColorFilter(ShaderProgramTests.Invert)));
+
+        Assert.Equal(1, distort.Snapshots);
+        Assert.Equal(Bar, Extent(distort, Colors.Cyan));
+    }
+
+    [AvaloniaFact]
+    public void AShaderMaskHidesTheLeftHalfOfTheControl()
+    {
+        var (distort, _) = ShowDistort(d => d.ShaderEffect = new ShaderEffect(ShaderProgram.Shader(FilteredImageTests.RightHalf)));
+
+        Assert.Equal(new Rect(40, 20, 20, 20), Extent(distort, Colors.Red));
+    }
+
+    [AvaloniaFact]
+    public void AChangedUniformRedrawsTheSnapshotWithoutRetakingIt()
+    {
+        var effect = new ShaderEffect(ShaderProgram.ColorFilter(FilteredImageTests.Inverting));
+        var (distort, _) = ShowDistort(d => d.ShaderEffect = effect);
+        Assert.Equal(Bar, Extent(distort, Colors.Red));
+
+        effect["amount"] = 1;
+        Tick();
+
+        Assert.Equal(Bar, Extent(distort, Colors.Cyan));
+        Assert.Equal(1, distort.Snapshots);
+    }
+
+    [AvaloniaFact]
+    public void ClearingTheShaderEffectDrawsTheChildLiveAgain()
+    {
+        var identity = Capture(ShowDistort().Distort);
+        var (distort, _) = ShowDistort(d => d.ShaderEffect = new ShaderEffect(ShaderProgram.ColorFilter(ShaderProgramTests.Invert)));
+
+        distort.ShaderEffect = null;
+        Tick();
+
+        Assert.Null(distort.SnapshotSize);
+        Assert.Equal(identity, Capture(distort));
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionAShaderEffectStillAppliesWithoutTheDistortions()
+    {
+        Presto.Defaults.ReducedMotion = true;
+
+        var (distort, _) = ShowDistort(d =>
+        {
+            (d.Turbulence, d.Goo, d.Glitch) = (8, 16, 6);
+            d.ShaderEffect = new ShaderEffect(ShaderProgram.ColorFilter(ShaderProgramTests.Invert));
+        });
+
+        Assert.NotNull(distort.SnapshotSize);
+        Assert.Equal(Bar, Extent(distort, Colors.Cyan));
+    }
+
+    private static ShaderEffect Shifted(double dx = 10, ShaderTileMode mode = ShaderTileMode.Clamp) =>
+        new(ShaderProgram.Shader("uniform shader content; uniform float dx; half4 main(float2 p) { return content.eval(p - float2(dx, 0)); }"))
+        {
+            ["dx"] = dx, TileMode = mode,
+        };
+
+    // The bar gets a 10 DIP blue left edge, so its snapshot is blue then red.
+    private static (Distort Distort, Border Bar) ShowEdgedDistort(ShaderEffect effect, Action<Distort>? set = null) => ShowDistort(d =>
+    {
+        ((Border)d.Child!).BorderBrush = Brushes.Blue;
+        ((Border)d.Child!).BorderThickness = new Thickness(10, 0, 0, 0);
+        d.ShaderEffect = effect;
+        set?.Invoke(d);
+    });
+
+    [AvaloniaTheory]
+    [InlineData(ShaderTileMode.Clamp, 0, 0, 40, 60, 40, 0, 40, 60)]
+    [InlineData(ShaderTileMode.Decal, 30, 20, 10, 20, 40, 20, 30, 20)]
+    public void ASourceEffectSamplesTheSnapshotPastItsEdgeByTheTileMode(ShaderTileMode mode, int bx, int by, int bw, int bh, int rx, int ry,
+        int rw, int rh)
+    {
+        var (distort, _) = ShowEdgedDistort(Shifted(mode: mode));
+
+        Assert.Equal(new Rect(bx, by, bw, bh), Extent(distort, Colors.Blue));
+        Assert.Equal(new Rect(rx, ry, rw, rh), Extent(distort, Colors.Red));
+    }
+
+    [AvaloniaFact]
+    public void AnAnimatedSourceUniformCopiesTheSnapshotOnceWithoutRetakingIt()
+    {
+        var effect = Shifted(0, ShaderTileMode.Decal);
+        var (distort, _) = ShowDistort(d => d.ShaderEffect = effect);
+        Assert.Equal(Bar, Extent(distort, Colors.Red));
+
+        Presto.Animate(effect, new() { ["dx"] = 10, Duration = 100, Ease = "linear" });
+        for (var i = 0; i < 8; i++)
+        {
+            Frames.Advance(16);
+            Tick();
+        }
+
+        Assert.Equal(Bar.Translate(new Vector(10, 0)), Extent(distort, Colors.Red));
+        Assert.Equal(1, distort.Snapshots);
+        Assert.Equal(1, distort.SnapshotSource!.Copies);
+    }
+
+    [AvaloniaFact]
+    public void AChildRedrawRetakesTheSnapshotWithOneNewCopyAndReleasesTheOld()
+    {
+        var (distort, bar) = ShowDistort(d => d.ShaderEffect = Shifted(mode: ShaderTileMode.Decal));
+        var first = distort.SnapshotSource!;
+        Assert.Equal(1, first.Copies);
+
+        bar.Background = new SolidColorBrush(Colors.Blue);
+        Tick();
+        Tick();
+
+        var second = distort.SnapshotSource!;
+        Assert.Equal(2, distort.Snapshots);
+        Assert.NotSame(first, second);
+        Assert.Equal(1, second.Copies);
+        Assert.Null(first.Copy);
+        Assert.Equal(Bar.Translate(new Vector(10, 0)), Extent(distort, Colors.Blue));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheCopyIsReleasedWithTheSnapshot(bool detach)
+    {
+        var (distort, _) = ShowDistort(d => d.ShaderEffect = Shifted());
+        var source = distort.SnapshotSource!;
+        Assert.NotNull(source.Copy);
+
+        if (detach) WindowOf(distort).Content = null;
+        else distort.ShaderEffect = null;
+        Tick();
+
+        Assert.Null(distort.SnapshotSource);
+        Assert.Null(source.Copy);
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionASourceEffectSamplesTheUndistortedSnapshot()
+    {
+        static Distort Turbulent() =>
+            ShowEdgedDistort(Shifted(0, ShaderTileMode.Decal), d => (d.Turbulence, d.TurbulenceScale) = (8, 6)).Distort;
+        var distorted = Capture(Turbulent());
+        Presto.Defaults.ReducedMotion = true;
+
+        var distort = Turbulent();
+
+        Assert.NotEqual(distorted, Capture(distort));
+        Assert.Equal(new Rect(20, 20, 10, 20), Extent(distort, Colors.Blue));
+        Assert.Equal(new Rect(30, 20, 30, 20), Extent(distort, Colors.Red));
+    }
+
+    [AvaloniaFact]
     public void TheHiddenChildKeepsItsLayoutAndItsOwnValues()
     {
         var (distort, bar) = ShowDistort();
@@ -248,7 +406,8 @@ public sealed class DistortTests : CompositorTestBase
         using var bitmap = new WriteableBitmap(new PixelSize(10, 10), new Vector(96, 96));
         var owner = new Owner();
 
-        using (var operation = new DistortDrawOperation(bitmap, new Rect(0, 0, 10, 10), new Rect(0, 0, 30, 30), (8, 32, 0, 16, 6), owner))
+        using (var operation = new DistortDrawOperation(bitmap, new Rect(0, 0, 10, 10), new Rect(0, 0, 30, 30), (8, 32, 0, 16, 6), null, owner,
+            new SourceImage(bitmap)))
             operation.Render(context);
 
         Assert.Equal(["GetFeature", "DrawBitmap"], drawn.Where(name => name is "GetFeature" or "DrawBitmap"));

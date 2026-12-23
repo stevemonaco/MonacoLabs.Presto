@@ -123,6 +123,16 @@ internal static class SceneHarness
 
     private static bool Idle() => !Presto.Engine.IsRunning && !CompositorClock.IsAnimating();
 
+    /// <summary>Renders <paramref name="frames"/> frames on the compositor's clock alone, as while the UI thread is blocked and the main engine never ticks.</summary>
+    public static void AdvanceCompositorOnly(int frames)
+    {
+        for (var i = 0; i < frames; i++)
+        {
+            CompositorClock.Advance(16);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+    }
+
     /// <summary>Ticks until <paramref name="card"/> is drawn in the slot layout has given it, which is both its entry and its reflow finishing.</summary>
     public static Task<bool> Settles(Visual page, Window window, Border card) =>
         Pump(() => Extent(page, CardColor(card)) is { } box && Near(box, Slot(card, window)), rounds: 140);
@@ -170,6 +180,21 @@ internal static class SceneHarness
         Marshal.Copy(locked.Address, pixels, 0, pixels.Length);
         for (var i = 0; i < pixels.Length; i += 4) (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
         return (pixels, locked.RowBytes);
+    }
+
+    /// <summary>The RGBA pixels of the last frame inside <paramref name="control"/>'s slot, row after row.</summary>
+    public static byte[] Pixels(Control control, Window window)
+    {
+        var slot = Slot(control, window);
+        Assert.True(slot.Bottom <= window.Height, $"{control.Name} lies below the window");
+        return Crop(Capture(window), slot);
+    }
+
+    /// <summary>The pixels of a <see cref="Capture"/> inside <paramref name="box"/>, row after row.</summary>
+    public static byte[] Crop((byte[] Pixels, int Stride) frame, Rect box)
+    {
+        var (left, width) = ((int)box.X * 4, (int)box.Width * 4);
+        return [.. Enumerable.Range((int)box.Y, (int)box.Height).SelectMany(row => frame.Pixels.AsSpan((row * frame.Stride) + left, width).ToArray())];
     }
 
     /// <summary>The box <paramref name="color"/> fills in the last frame, in the window's coordinates, or null when nothing holds it.</summary>

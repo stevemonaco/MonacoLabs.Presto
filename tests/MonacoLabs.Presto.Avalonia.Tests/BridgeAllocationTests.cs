@@ -14,6 +14,7 @@ using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Gestures;
 using MonacoLabs.Presto.Platform;
+using MonacoLabs.Presto.Shaders;
 using MonacoLabs.Presto.Transforms;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -954,6 +955,41 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     }
 
     /// <remarks>
+    /// Priced as a frame of the canvas minus a frame of a scene that fills the same window with a cached brush, in alternating
+    /// blocks with the median kept as above, so Avalonia's redraw of the window cancels out. Its program declares <c>time</c>
+    /// and <c>size</c> and an animation of another uniform runs, so every frame builds a new shader.
+    /// </remarks>
+    [AvaloniaFact]
+    public void AShaderCanvasFrameWithinBudget()
+    {
+        const int blocks = 11;
+        var canvas = new ShaderCanvas
+        {
+            ShaderEffect = new ShaderEffect(ShaderProgram.Shader("uniform float level; uniform float time; uniform float2 size; half4 main(float2 p) { return half4(level, fract(time), size.x / 1000, 1); }")),
+            Width = 64,
+            Height = 64,
+        };
+        var window = new Window { Width = 64, Height = 64 };
+        window.Show();
+
+        var differences = new double[blocks + 1];
+        for (var i = 0; i < differences.Length; i++)
+        {
+            window.Content = canvas;
+            canvas.Animate(Presto.Build().Property("level", to: 1).Duration(400).Loop().Alternate());
+            var drawing = BytesPerFrame();
+            window.Content = new CompositorCanvas { Scene = new SolidScene(), Width = 64, Height = 64 };
+            differences[i] = drawing - BytesPerFrame();
+        }
+        var measured = differences[1..];
+        Array.Sort(measured);
+        var bytes = measured[blocks / 2];
+
+        // measured 504: 112 are the fill's backend and lease, 392 the snapshot and SkiaSharp's copied SKData and new SKShader.
+        Assert.True(bytes <= 576, $"{bytes:0.##} bytes per frame, median of {string.Join(", ", measured.Select(d => d.ToString("0")))}");
+    }
+
+    /// <remarks>
     /// Drawing is priced as a frame with 500 live particles minus a frame with none, in alternating blocks with the median
     /// kept as above; each block re-adds the same seeded burst, so the brush cache is warm from the second block on.
     /// A paused system with no particles keeps the scene stepping and drawing through the frames with none.
@@ -1115,5 +1151,13 @@ public sealed class BridgeAllocationTests : CompositorTestBase
                 context.DrawEllipse(Brush(Colors.SteelBlue, _animated ? _dots[i].Opacity : 1), null, center, 3, 3);
             }
         }
+    }
+
+    /// <summary>A canvas filled with one cached brush, redrawn every frame by a timer that never ends.</summary>
+    private sealed class SolidScene : CompositorScene
+    {
+        protected override void OnAttached() => Presto.CreateTimer();
+
+        protected override void OnRender(ImmediateDrawingContext context, Size size) => context.DrawRectangle(Brush(Colors.Red, 1), null, new Rect(size));
     }
 }

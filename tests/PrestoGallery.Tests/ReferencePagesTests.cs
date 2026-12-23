@@ -789,6 +789,16 @@ public sealed class ReferencePagesTests
         Assert.Contains("ImageTransitionKind.Wipe", code.Code);
         Assert.Contains("Angle = 45", code.Code);
         Assert.Equal(45, slideshow.SourceTransition.Angle);
+        Assert.Null(slideshow.SourceTransition.Effect);
+
+        page.GetControl<ComboBox>("KindBox").SelectedItem = ImageTransitionKind.Shader;
+        Assert.NotNull(slideshow.SourceTransition.Effect);
+        Assert.Contains("ImageTransitionKind.Shader", code.Code);
+        Assert.Contains("Effect = new ShaderEffect(RadialWipe)", code.Code);
+        Assert.Contains("radial-wipe.sksl", code.Code);
+        Assert.DoesNotContain("XAML", code.Code);
+        Assert.True(page.GetControl<CodePanel>("SlideshowSource").IsVisible);
+        SceneHarness.Click(window, Button(page, "Next"));
         SceneHarness.Close(window);
     }
 
@@ -796,7 +806,7 @@ public sealed class ReferencePagesTests
     public async Task TheDissolveCardPixelatesOutAndDissolvesBackIn()
     {
         var page = new ImageEffectsPage();
-        var window = SceneHarness.Show(page, 1100, 3000);
+        var window = SceneHarness.Show(page, 1100, 3400);
         var card = page.GetControl<FilteredImage>("Card");
         var frame = page.GetControl<Border>("CardFrame");
         var button = page.GetControl<Button>("CardButton");

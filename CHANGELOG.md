@@ -6,6 +6,16 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ## [Unreleased]
 
+### Added
+
+- SkSL shaders: `ShaderProgram` (`Shader`, `ColorFilter` and `Blender` programs, or `Load` from an `avares://` `.sksl` asset), compiled when built and throwing `FormatException` with Skia's errors, and `ShaderEffect`, whose uniforms are set and animated by name. `FilteredImage.ShaderEffect` and `Distort.ShaderEffect` apply one after their built-in filters, as a color filter or an alpha mask.
+- `ShaderCanvas`, a control filled by a `Shader` program on the render thread, so it keeps moving while the UI thread is busy. It supplies `size`, `time` (seconds, wrapped at `TimeWrap`, held at `ReducedTime` under reduced motion) and `pointer` when the program declares them, combines with what is under it by `Blend`, and draws its `Background` where shaders are unsupported. `Animate` plays an animation of its uniforms on the render thread and returns a `ShaderAnimation` (`Pause`, `Resume`, `Seek`, `Cancel`, `Then`), and `Follow` drives a uniform from a `MotionValue`.
+- Source effects: a `Shader` program that declares `uniform shader content;` samples its host's source at any point through `content.eval(p)`, in DIPs, so lenses, swirls and ripples are one program. On `FilteredImage` it is the image after the built-in filters, on `Distort` the distorted snapshot. `ShaderEffect.TileMode` (`ShaderTileMode.Clamp` or `Decal`) decides what sampling past the edge gives, and the source's pixels are copied once per bitmap.
+- `ImageTransitionKind.Shader` and `ImageTransition.Effect`, which swap a `FilteredImage`'s source through your own program over `from`, `to` and `progress`, and play as a `Crossfade` where shaders are unsupported. It has no XAML string form.
+- `CompositorScene.FillShader`, which fills a rectangle of a scene of your own through a `Shader` program and returns false where shaders are unsupported.
+- `Shine.Blend`, which draws the band with `Screen`, `Add` or `Multiply` over the art beneath, and `Shine.ShaderEffect`, which replaces the band with a `Shader` program given `position`, `tilt` and `size`.
+- `UsePresto(o => ...)` and `PrestoOptions`, which warm the built-in filters (`WarmUpFilters`), shader programs (`WarmUpShaders`) and the compositor (`WarmUpCompositor`) in the first window's render pass. On Desktop, the filter warm-up shortened the gallery's first `Distort` frame gap from over 50 ms to about 20 ms.
+
 ## [0.6.0-preview.1] - 2026-12-22
 
 Particle effects inside your own `CompositorCanvas`, with projectiles, moving emitters, color ramps and blending, drags that carry a copy out of a list with `DraggableParams.Carry`, loading skeletons on the render thread, the `Fold` recipe, connected flights between views that stay in the tree, `ImmediateRender`, and a `{presto:ReducedMotion}` binding.

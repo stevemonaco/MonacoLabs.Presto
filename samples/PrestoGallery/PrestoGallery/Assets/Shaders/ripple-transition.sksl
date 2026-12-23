@@ -1,0 +1,22 @@
+// Assets/Shaders/ripple-transition.sksl: the new photo spreads from origin (the tap point in DIPs, the center at 0,0) inside a ring wave that bends both photos as it passes.
+uniform shader from;
+uniform shader to;
+uniform float progress;
+uniform float2 size;
+uniform float2 origin;
+
+half4 main(float2 p) {
+    float2 o = origin;
+    if (o.x == 0.0 && o.y == 0.0) {
+        o = size * 0.5;
+    }
+    float2 d = p - o;
+    float dist = length(d);
+    float band = 48.0;
+    // The ring starts at the origin and ends one band past the farthest corner.
+    float radius = progress * (length(max(o, size - o)) + band);
+    float m = 1.0 - smoothstep(radius - band, radius, dist);
+    float wave = 4.0 * m * (1.0 - m) * sin((dist - radius) / band * 6.2831853);
+    float2 offset = (dist > 0.0 ? d / dist : float2(0.0)) * 10.0 * wave;
+    return mix(from.eval(p + offset), to.eval(p + offset), half(m));
+}

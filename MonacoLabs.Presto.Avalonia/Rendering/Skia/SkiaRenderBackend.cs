@@ -1,8 +1,10 @@
+using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Skia;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Shaders;
 using SkiaSharp;
 
 namespace MonacoLabs.Presto.Rendering.Skia;
@@ -18,6 +20,7 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
     // Per thread, since a backend lives for one render and the paint and shaders outlive it.
     [ThreadStatic] private static SKPaint? s_fillPaint;
     [ThreadStatic] private static Dictionary<(uint Color, double Falloff), SKShader>? s_glows;
+    [ThreadStatic] private static Dictionary<ShaderProgram, (ImmutableArray<float> Uniforms, SKShader Shader, SKRuntimeEffectUniforms Values)>? s_programs;
 
     private ISkiaSharpApiLeaseFeature Skia => skia ?? throw new NotSupportedException();
 
@@ -43,6 +46,39 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
         lease.SkCanvas.SaveLayer(bounds.ToSKRect(), (SKPaint)filter);
     }
 
+    // An empty shader, which draws nothing, stands in for a program that does not build with these children.
+    public IDisposable Compile(FilterElement.Program program, IReadOnlyList<SourceChild> children, Rect bounds) =>
+        SkiaFilterCompiler.Compile(program, children, bounds.ToSKRect()) ?? SKShader.CreateEmpty();
+
+    public void FillSource(Rect bounds, IDisposable source)
+    {
+        using var lease = Skia.Lease();
+        var paint = ShaderPaint(Blend.Normal, lease.CurrentOpacity, (SKShader)source);
+        lease.SkCanvas.DrawRect(bounds.ToSKRect(), paint);
+        paint.Shader = null;
+    }
+
+    // Not submitted: the window's own end of frame submits what the flush recorded, pipelines included.
+    public void WarmUp(IReadOnlyList<FilterChain> chains)
+    {
+        const int size = 16;
+        var bounds = SKRect.Create(size, size);
+        var info = new SKImageInfo(size, size);
+        using var lease = Skia.Lease();
+        using var surface = (lease.GrContext is { } gpu ? SKSurface.Create(gpu, false, info) : null) ?? SKSurface.Create(info);
+        var canvas = surface.Canvas;
+        using var paint = new SKPaint { Color = SKColors.White };
+        foreach (var chain in chains)
+        {
+            using var filter = SkiaFilterCompiler.Compile(chain, bounds);
+            using var layer = new SKPaint { ImageFilter = filter };
+            canvas.SaveLayer(bounds, layer);
+            canvas.DrawRect(bounds, paint);
+            canvas.Restore();
+        }
+        surface.Flush(submit: false);
+    }
+
     public void PushBlend(Blend blend)
     {
         using var paint = new SKPaint { BlendMode = ModeOf(blend) };
@@ -58,8 +94,7 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
 
     public void Fill(ReadOnlySpan<RoundedFill> fills, Blend blend)
     {
-        var paint = s_fillPaint ??= new SKPaint { IsAntialias = true };
-        paint.BlendMode = ModeOf(blend);
+        var paint = FillPaint(blend);
         using var lease = Skia.Lease();
         var canvas = lease.SkCanvas;
         foreach (ref readonly var fill in fills)
@@ -84,6 +119,40 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
         }
     }
 
+    // Drawn at the origin of a translated canvas, so the cached shader needs no local matrix of its own.
+    public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, Blend blend)
+    {
+        if (ProgramShader(program, uniforms) is not { } shader) return;
+        var (x, y) = ((float)shape.Rect.X, (float)shape.Rect.Y);
+        using var lease = Skia.Lease();
+        var canvas = lease.SkCanvas;
+        var paint = ShaderPaint(blend, lease.CurrentOpacity, shader);
+        canvas.Save();
+        canvas.Translate(x, y);
+        if (shape.IsRounded)
+        {
+            using var rounded = shape.ToSKRoundRect();
+            rounded.Offset(-x, -y);
+            canvas.DrawRoundRect(rounded, paint);
+        }
+        else
+        {
+            canvas.DrawRect(SKRect.Create((float)shape.Rect.Width, (float)shape.Rect.Height), paint);
+        }
+        canvas.Restore();
+        paint.Shader = null;
+    }
+
+    public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, Geometry shape, Blend blend)
+    {
+        if (ProgramShader(program, uniforms) is not { } shader || SkiaOutlineReader.PathOf(shape) is not { } path) return;
+        using var placed = shader.WithLocalMatrix(SKMatrix.CreateTranslation((float)shape.Bounds.X, (float)shape.Bounds.Y));
+        using var lease = Skia.Lease();
+        var paint = ShaderPaint(blend, lease.CurrentOpacity, placed);
+        lease.SkCanvas.DrawPath(path, paint);
+        paint.Shader = null;
+    }
+
     public OutlineSegment[] ReadOutline(TextLayout layout, int start, int length) => SkiaOutlineReader.Read(layout, start, length);
 
     public OutlineSegment[]? ReadOutline(Geometry geometry) => SkiaOutlineReader.Read(geometry);
@@ -103,6 +172,47 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
             glows.Clear();
         }
         return glows[key] = SKShader.CreateRadialGradient(default, 1, [opaque, opaque.WithAlpha(0)], [(float)(1 - falloff), 1], SKShaderTileMode.Clamp);
+    }
+
+    /// <summary>
+    /// The shader <paramref name="program"/> builds with <paramref name="uniforms"/>, or null when it is uncompiled or declares children. The last one built
+    /// per program is reused while the uniforms are the same array. A new one is built from a uniform buffer kept per program,
+    /// which SkiaSharp copies into each shader it builds.
+    /// </summary>
+    internal static SKShader? ProgramShader(ShaderProgram program, ImmutableArray<float> uniforms)
+    {
+        if (program.Children.Count > 0 || SkiaShaderCompiler.EffectOf(program) is not { } effect) return null;
+        var built = s_programs ??= [];
+        if (built.TryGetValue(program, out var last) && last.Uniforms == uniforms) return last.Shader;
+        if (last.Shader != null) last.Shader.Dispose();
+        else if (built.Count >= CompositorScene.BrushCacheLimit)
+        {
+            foreach (var entry in built.Values)
+            {
+                entry.Shader.Dispose();
+                entry.Values.Dispose();
+            }
+            built.Clear();
+        }
+        var values = SkiaShaderCompiler.Write(last.Values ?? new SKRuntimeEffectUniforms(effect), program, uniforms);
+        var shader = effect.ToShader(values);
+        built[program] = (uniforms, shader, values);
+        return shader;
+    }
+
+    private static SKPaint FillPaint(Blend blend)
+    {
+        var paint = s_fillPaint ??= new SKPaint { IsAntialias = true };
+        paint.BlendMode = ModeOf(blend);
+        return paint;
+    }
+
+    private static SKPaint ShaderPaint(Blend blend, double opacity, SKShader shader)
+    {
+        var paint = FillPaint(blend);
+        paint.Color = SKColors.Black.WithAlpha((byte)Math.Round(Math.Clamp(opacity, 0, 1) * 255));
+        paint.Shader = shader;
+        return paint;
     }
 
     private static SKBlendMode ModeOf(Blend blend) => blend switch

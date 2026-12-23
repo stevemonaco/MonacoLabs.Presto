@@ -8,6 +8,7 @@ using Avalonia.Platform;
 using Avalonia.Styling;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Shaders;
 using PrestoGallery.Showcase;
 
 namespace PrestoGallery.Pages;
@@ -15,7 +16,8 @@ namespace PrestoGallery.Pages;
 /// <summary>
 /// The color filters of <see cref="FilteredImage"/>: a slider per filter printing the XAML and builder it amounts to,
 /// thumbnails that colorize on hover, a develop entrance, a duotone that follows its theme variant and a looping hue
-/// cycle, a slideshow with a transition picker and a card that dissolves in and pixelates out.
+/// cycle, a warm/cool shader grade, a slideshow with a transition picker (a radial wipe program among the kinds) and a
+/// card that dissolves in and pixelates out.
 /// </summary>
 public partial class ImageEffectsPage : ShowcasePage
 {
@@ -54,6 +56,20 @@ public partial class ImageEffectsPage : ShowcasePage
         CardFrame.Child = Card;
         """;
 
+    /// <summary>The warm/cool grade, which the Desktop head's <c>--warm-up on</c> names in <c>WarmUpShaders</c>.</summary>
+    public static readonly ShaderProgram WarmCool = ShaderProgram.ColorFilter("""
+        uniform float amount;
+        half4 main(half4 c) { return half4(saturate(c.rgb + half3(0.18, 0.04, -0.18) * amount * c.a), c.a); }
+        """);
+
+    private readonly ShaderEffect _grade = new(WarmCool);
+
+    #region snippet ImageEffectsRadialWipe
+    private static readonly ShaderProgram RadialWipe = ShaderProgram.Load(new("avares://PrestoGallery/Assets/Shaders/radial-wipe.sksl"));
+    #endregion
+
+    private readonly ShaderEffect _wipe = new(RadialWipe);
+
     private readonly Bitmap[] _photos = new[] { "mongolia.jpg", "margarita-sunset.jpg", "port-blanc.jpg" }
         .Select(file => new Bitmap(AssetLoader.Open(new Uri($"avares://PrestoGallery/Assets/Photos/{file}")))).ToArray();
     private int _photo;
@@ -87,6 +103,9 @@ public partial class ImageEffectsPage : ShowcasePage
         KindBox.SelectionChanged += (_, _) => TransitionChanged();
         foreach (var slider in new[] { DurationSlider, AngleSlider, PeakSlider }) slider.ValueChanged += (_, _) => TransitionChanged();
         PrintTransition();
+        SlideshowSource.Code = RadialWipe.Source;
+        Graded.ShaderEffect = _grade;
+        _grade.Changed += grade => GradeSlider.Value = grade["amount"];
     }
 
     private static Color TintColor(double hue) => HsvColor.ToRgb(hue, .8, 1);
@@ -126,6 +145,11 @@ public partial class ImageEffectsPage : ShowcasePage
         foreach (var (property, _) in Filters) Photo.ClearValue(property);
     }
 
+    private void GradeChanged(object? sender, RangeBaseValueChangedEventArgs e) => _grade["amount"] = e.NewValue;
+
+    private void SweepClicked(object? sender, RoutedEventArgs e) => Scope.Execute(_ =>
+        Presto.Build().Property("amount", from: -1.0, to: 1.0).Duration(1500).Ease(Eases.InOutSine).Alternate().Loop(1).Animate(_grade));
+
     private void ReplayClicked(object? sender, RoutedEventArgs e) => Scope.Execute(_ => Developed.Animate(Develop));
 
     private void PreviousClicked(object? sender, RoutedEventArgs e) => Show(_photo + _photos.Length - 1);
@@ -140,12 +164,14 @@ public partial class ImageEffectsPage : ShowcasePage
 
     private void TransitionChanged()
     {
+        var kind = (ImageTransitionKind)KindBox.SelectedItem!;
         Slideshow.SourceTransition = new ImageTransition
         {
-            Kind = (ImageTransitionKind)KindBox.SelectedItem!,
+            Kind = kind,
             Builder = Presto.Build().Duration(DurationSlider.Value).Ease(Eases.InOutQuad),
             Angle = AngleSlider.Value,
             PeakPixelate = PeakSlider.Value,
+            Effect = kind == ImageTransitionKind.Shader ? _wipe : null,
         };
         PrintTransition();
     }
@@ -155,15 +181,18 @@ public partial class ImageEffectsPage : ShowcasePage
         var kind = (ImageTransitionKind)KindBox.SelectedItem!;
         AngleSlider.IsVisible = kind == ImageTransitionKind.Wipe;
         PeakSlider.IsVisible = kind == ImageTransitionKind.Pixelate;
+        SlideshowSource.IsVisible = kind == ImageTransitionKind.Shader;
         var tuning = kind switch
         {
             ImageTransitionKind.Wipe when AngleSlider.Value != 0 => $"    Angle = {AngleSlider.Value:0},\n",
             ImageTransitionKind.Pixelate when PeakSlider.Value != 24 => $"    PeakPixelate = {PeakSlider.Value:0},\n",
+            ImageTransitionKind.Shader => "    Effect = new ShaderEffect(RadialWipe),\n",
             _ => "",
         };
+        var program = kind == ImageTransitionKind.Shader ? $"{Snippets.ImageEffectsRadialWipe}\n\n" : "";
         var xaml = tuning == "" ? $"\n\n// or in XAML: SourceTransition=\"{kind} {DurationSlider.Value:0}\"" : "";
         SlideshowCode.Code = $$"""
-            Slideshow.SourceTransition = new ImageTransition
+            {{program}}Slideshow.SourceTransition = new ImageTransition
             {
                 Kind = ImageTransitionKind.{{kind}},
                 Builder = Presto.Build().Duration({{DurationSlider.Value:0}}).Ease(Eases.InOutQuad),

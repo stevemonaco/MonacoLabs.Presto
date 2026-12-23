@@ -1,0 +1,15 @@
+// Assets/Shaders/radial-wipe.sksl: the next photo opens from the center in a soft circle whose rim glows warm as it passes.
+uniform shader from;
+uniform shader to;
+uniform float2 size;
+uniform float progress;
+
+half4 main(float2 p) {
+    float rim = 28.0;
+    // Reaching past the corners by the rim's width leaves only the new photo at 1.
+    float reach = progress * (length(size) * 0.5 + rim);
+    float outside = smoothstep(reach - rim, reach, length(p - size * 0.5));
+    half4 color = mix(to.eval(p), from.eval(p), half(outside));
+    float glow = 4.0 * outside * (1.0 - outside) * sin(3.14159265 * progress);
+    return half4(min(color.rgb + half3(1.0, 0.72, 0.4) * half(0.4 * glow) * color.a, color.a), color.a);
+}

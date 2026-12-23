@@ -85,6 +85,7 @@ public static AppBuilder BuildAvaloniaApp()
 | [Lifecycle animations](GUIDE.md#lifecycle-animations) | Entrances, scroll reveals and exits from XAML |
 | [State motion](GUIDE.md#state-motion) | Hover, press, focus and view-model states, Framer Motion style |
 | [Effects](GUIDE.md#effects) | Blur and backdrop blur, shadows, 3D rotation, clips and masks, image filters and pixel transitions |
+| [Shaders](GUIDE.md#shaders) | Your own SkSL color filters, masks and lenses on images and `Distort`, image transitions written as programs, generated fills that animate on the render thread (`ShaderCanvas`) and shader foils on `Shine`, with uniforms animated by name |
 | [Recipes](GUIDE.md#recipes) | Motion tokens, page transitions, ripples, confetti, sprite sheets and Lottie |
 | [Reduced motion](GUIDE.md#reduced-motion) | Each builder states what it becomes when the user asks for less motion |
 

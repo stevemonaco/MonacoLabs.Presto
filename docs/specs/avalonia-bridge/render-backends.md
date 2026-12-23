@@ -12,6 +12,8 @@ tests:
   - DistortTests
   - GlyphOutlineTests
   - ParticleSceneTests
+  - ShaderProgramTests
+  - PrestoAvaloniaTests
 upstream: []
 depends: []
 ---
@@ -20,7 +22,7 @@ depends: []
 
 ## Purpose
 
-The internal seam between the bridge's features and what draws them, for drawing Avalonia's own API cannot express. A feature describes what it draws as plain data and asks the backend of its drawing context to draw it, or asks the platform's backend for an outline as plain data; everything that names a SkiaSharp or Avalonia.Skia type is inside the Skia backend. BRIDGE-IMAGE and BRIDGE-DISTORT draw their filter layers through it, and BRIDGE-GLYPHS reads text and geometry outlines, for itself and for BRIDGE-SHAPES' morphs. BRIDGE-PARTICLES draws its blended particles through it, and BRIDGE-SCENES a scene's own blended drawing. It has no public types.
+The internal seam between the bridge's features and what draws them, for drawing Avalonia's own API cannot express. A feature describes what it draws as plain data and asks the backend of its drawing context to draw it, or asks the platform's backend for an outline as plain data; everything that names a SkiaSharp or Avalonia.Skia type is inside the Skia backend. BRIDGE-IMAGE and BRIDGE-DISTORT draw their filter layers through it, and BRIDGE-GLYPHS reads text and geometry outlines, for itself and for BRIDGE-SHAPES' morphs. BRIDGE-PARTICLES draws its blended particles through it, and BRIDGE-SCENES a scene's own blended drawing. BRIDGE-SHADERS compiles its programs through the Skia backend's shader compiler; a filter layer draws them as `Program` elements, a source layer fills its bounds through a program that samples image children, and a program fill fills a shape through one, for `CompositorScene.FillShader` (BRIDGE-SCENES). It has no public types.
 
 ## Requirements
 
@@ -30,7 +32,7 @@ The internal seam between the bridge's features and what draws them, for drawing
   - Tests: `RenderBackendTests.AContextWithASkiaLeaseSelectsTheSkiaBackend`
 - **BRIDGE-BACKENDS-002** — When the drawing context offers no Skia API lease, the neutral backend shall draw into it.
   - Tests: `RenderBackendTests.AContextWithoutASkiaLeaseSelectsTheNeutralBackendWhichSupportsNoFeature`
-- **BRIDGE-BACKENDS-003** — The neutral backend shall report every feature unsupported: filter layers, blending and outlines.
+- **BRIDGE-BACKENDS-003** — The neutral backend shall report every feature unsupported: filter layers, blending, outlines and shaders.
   - Tests: `RenderBackendTests.AContextWithoutASkiaLeaseSelectsTheNeutralBackendWhichSupportsNoFeature`
 - **BRIDGE-BACKENDS-016** — When an outline is read, on the UI thread with no drawing context, the backend shall be the Skia one when Avalonia.Skia built the platform's geometries, and otherwise the neutral one, which shall report outlines unsupported.
   - Tests: `RenderBackendTests.AGeometrySkiaDidNotBuildSelectsTheNeutralBackendWhichReadsNoOutline`
@@ -59,6 +61,32 @@ The internal seam between the bridge's features and what draws them, for drawing
   - Tests: `RenderBackendTests.ABandShiftMovesEachBandByItsOwnOffset`
 - **BRIDGE-BACKENDS-014** — The channel offset element shall move red left and blue right of green by its shift and add the three back together.
   - Tests: `RenderBackendTests.AChannelOffsetSplitsRedLeftAndBlueRight`
+
+### Shaders
+
+- **BRIDGE-BACKENDS-025** — Wherever it supports `FilterLayers`, the Skia backend shall build a `Program` element over the layer: a color filter program as a map of each pixel's color, a shader program as a mask whose alpha keeps the layer's pixels, its `p` in DIPs from the layer's top left, each with the uniform values the element carries except a declared `float2 size`, which shall be the layer bounds' size.
+  - Tests: `RenderBackendTests.AColorFilterProgramThatInvertsDrawsAsTheInvertMatrixDoes`, `RenderBackendTests.AMaskProgramKeepsThePixelsWhereItsAlphaIsOneMeasuredFromTheLayersTopLeft`, `RenderBackendTests.AContextWithASkiaLeaseSelectsTheSkiaBackend`, `FilteredImageTests.AShaderMaskHidesTheLeftHalfOfTheDrawnImage`
+- **BRIDGE-BACKENDS-026** — On the neutral backend, which supports no `FilterLayers`, a layer whose chain holds a `Program` shall draw unfiltered (BRIDGE-BACKENDS-004).
+  - Tests: `RenderBackendTests.AContextWithoutASkiaLeaseSelectsTheNeutralBackendWhichSupportsNoFeature`
+- **BRIDGE-BACKENDS-027** — When a `Program` element's program is uncompiled or a blender, the Skia backend shall leave that element out and draw the rest of the chain.
+  - Tests: `RenderBackendTests.AChainDrawsItsOtherElementsWithoutAnUncompiledProgram`, `RenderBackendTests.AChainDrawsItsOtherElementsWithoutABlenderProgram`
+- **BRIDGE-BACKENDS-029** — A program fill shall fill a rectangle, rounded or not, through a shader program with the uniform values it is given, its `p` in DIPs from the rectangle's top left, combined with what is under it by its blend as BRIDGE-BACKENDS-020 combines, and at the context's opacity. A declared `size` is not set for it: the caller supplies it.
+  - Tests: `RenderBackendTests.AProgramFillDrawsWhereItsProgramSaysMeasuredFromTheRectsTopLeft`, `RenderBackendTests.AProgramFillCombinesWithTheBackdropByItsBlend`, `RenderBackendTests.AProgramFillTakesTheContextsOpacity`, `RenderBackendTests.AShapeFillPaintsOnlyInsideTheShapeMeasuredFromItsBoundsTopLeft`
+- **BRIDGE-BACKENDS-030** — A program fill of a geometry shall paint only inside the geometry, its `p` measured from the top left of the geometry's bounds.
+  - Tests: `RenderBackendTests.AShapeFillPaintsOnlyInsideTheShapeMeasuredFromItsBoundsTopLeft`
+- **BRIDGE-BACKENDS-031** — A program fill of an uncompiled program, or of one that declares a child shader, shall draw nothing; its callers take only `Shader` programs. The neutral backend shall not support program fills (BRIDGE-BACKENDS-003).
+  - Tests: `RenderBackendTests.AnUncompiledProgramFillsNothing`, `RenderBackendTests.AProgramThatDeclaresAChildFillsNothing`, `RenderBackendTests.AContextWithoutASkiaLeaseSelectsTheNeutralBackendWhichSupportsNoFeature`
+- **BRIDGE-BACKENDS-033** — Wherever it supports `FilterLayers`, the Skia backend shall fill a source layer's bounds, at the context's opacity, through its `Program` element's shader program, its `p` in DIPs from the bounds' top left and a declared `float2 size` the bounds' size, with each image child bound under its name. Each child shall be built once per filter layer, on its first draw, from its source image's pixel copy: its source pixels drawn through its own chain at their own size, mapped onto its destination in DIPs and sampled past its edges by the element's tile mode. The built children shall be released with the layer.
+  - Tests: `RenderBackendTests.ASourceProgramThatMirrorsContentDrawsAsTheFlippedBitmap`, `RenderBackendTests.SamplingPastTheLeftEdgeFollowsTheTileMode`, `RenderBackendTests.AMatrixBeforeASourceProgramReachesContent`, `RenderBackendTests.AContentOfTwiceTheDpiSamplesAtTheSameDips`, `RenderBackendTests.TwoLayersOverOneSourceImageMakeOneCopyReleasedWithItsLastHolder`
+- **BRIDGE-BACKENDS-034** — Where the backend does not support `FilterLayers`, a source layer shall draw each child's bitmap unfiltered, in order, and copy no pixels (BRIDGE-BACKENDS-004).
+  - Tests: `RenderBackendTests.WithoutFilterLayersASourceLayerDrawsEachChildsBitmapPlainly`
+- **BRIDGE-BACKENDS-032** — The Skia backend shall reuse the shader it last built for a program, on that thread, while the uniform values it is given are the same snapshot instance, and dispose it when it builds the next one; once it holds shaders for 1 024 programs, the next new program shall dispose all of them first.
+  - Tests: `RenderBackendTests.AnUnchangedSnapshotReusesTheBuiltShaderAndANewOneRebuildsIt`
+
+### Warm-up
+
+- **BRIDGE-BACKENDS-028** — The Skia backend's warm-up shall draw a 16-DIP layer through each chain it is given into a scratch surface made on the lease's GPU context (a raster surface without one), flush it without submitting and drop it, drawing nothing into the context. The neutral backend shall not support it.
+  - Tests: `ShaderProgramTests.AWarmedProgramIsDrawnUnseenInTheFirstWindowsRenderPass`, `PrestoAvaloniaTests.TheWarmUpVisualDrawsInOneRenderedFrameAndIsGoneAfter`
 
 ### Blending
 
@@ -91,12 +119,14 @@ The internal seam between the bridge's features and what draws them, for drawing
 ## Invariants
 
 - No member of the seam has a Skia type in its signature.
-- The Skia canvas is leased only to push a layer, to pop one or to fill, never while Avalonia draws into it (BRIDGE-IMAGE Decisions).
-- A draw queries its context for a backend once, again only for the backend that blends bitmaps, and once per `CompositorScene.PushBlend` of a blend other than `Normal`.
+- The Skia canvas is leased only to push a layer, to pop one or to fill (a source layer's fill included), never while Avalonia draws into it (BRIDGE-IMAGE Decisions). A source layer's children are built on raster surfaces of their own, never on the leased canvas.
+- No source file outside `Rendering/Skia/` holds a pixel copy as a Skia type: a source image keeps it as an `IDisposable`.
+- A draw queries its context for a backend once, again only for the backend that blends bitmaps, once per `CompositorScene.PushBlend` of a blend other than `Normal`, and once per `CompositorScene.FillShader` of a compiled program.
 
 ## Edge cases
 
 - An empty chain draws a plain layer; the features draw without one when every effect is at identity.
+- A `Program` element of a plain chain, or of a warm-up chain, whose program declares a child shader is left out as an unbuildable one is (BRIDGE-BACKENDS-027): only a source layer binds children.
 - Asking a backend for a feature it does not support throws `NotSupportedException`; callers ask `Supports` first. The exception is a blend on the neutral backend of a drawing context, which applies to bitmaps although `Blending` is unsupported; a caller that draws only bitmaps pushes it without asking. The Skia backend chosen for reading outlines has no canvas, so it does not support filter layers or blending; neither does the neutral one chosen for that.
 - On the Skia backend, drawings that overlap between one push and pop cover each other as usual and blend with the backdrop as one layer; on the neutral backend each bitmap also blends with the ones before it.
 - A blend combines with whatever has been drawn into the surface it draws on: the controls beneath the canvas too, unless an ancestor is drawn into a layer of its own, as one with an `Effect` or an `OpacityMask` is, which then holds all there is to blend with.
@@ -107,8 +137,10 @@ The internal seam between the bridge's features and what draws them, for drawing
 
 - A chain is immutable data built on the UI thread. A backend is selected, and compiles, pushes and pops, on the thread that renders the context: the render thread, or the UI thread for an offscreen draw.
 - A backend holds its context or that context's lease feature, so it lives no longer than one render. Outlines are read on the UI thread, through a backend without a context that is shared by every read; the Skia one caches a typeface per Avalonia glyph typeface (BRIDGE-GLYPHS).
-- The paint and the falloff shaders of the Skia backend's fills outlive the render: they are held per thread, so without a lock, and the next fills reuse them.
+- The paint, the falloff shaders and the program shaders of the Skia backend's fills outlive the render: they are held per thread, so without a lock, and the next fills reuse them. A program shader holds its program until it is replaced or the cache is cleared.
+- A program's compiled effect, unlike the falloff shaders (BRIDGE-BACKENDS-024), is held once per process in a thread-safe weak table keyed by the program, built when the program is built on any thread and shared by the UI and render threads. A `Program` element carries an immutable snapshot of the uniform values, taken on the UI thread.
 - The compiled chain belongs to the draw operation's filter layer, which disposes it; each native stage is released once the next one holds its own reference to it.
+- A source layer's compiled shader, which holds its built children, belongs to the layer in the same way. The source image's pixel copy is shared by every layer over it: it is made on the thread that renders, by the first layer drawn, and released when the source image's last holder disposes it; a shader built from it holds its own native reference.
 
 ## Reduced motion
 
@@ -116,7 +148,7 @@ The internal seam between the bridge's features and what draws them, for drawing
 
 ## Allocation
 
-- Not budgeted. Each draw operation allocates its chain, and its first draw the native filters; each render allocates one backend, plus one per pushed scene blend, and on Skia a lease per push, pop or fill and a paint per pushed blend. A fill allocates 112 bytes, backend included, whatever the number of rectangles (BRIDGE-PARTICLES-086). Reading an outline allocates its segments, and for text an empty geometry to select the backend by.
+- Not budgeted. Each draw operation allocates its chain, and its first draw the native filters; each render allocates one backend, plus one per pushed scene blend, and on Skia a lease per push, pop or fill and a paint per pushed blend. A fill allocates 112 bytes, backend included, whatever the number of rectangles (BRIDGE-PARTICLES-086). A program fill allocates a lease, and a shader with its native copy of the uniforms only when the snapshot changed (BRIDGE-BACKENDS-032), written through a uniform buffer kept per program and thread; a rounded rectangle also allocates its Skia counterpart, and a geometry the shader placed at its bounds. A source image's first draw allocates its pixel copy, the size of its bitmap; each source layer's first draw allocates, per child, a raster surface of the child's source pixels, its image and its image shader, and then the program's shader; later draws allocate a lease. Reading an outline allocates its segments, and for text an empty geometry to select the backend by.
 
 ## Provenance
 
@@ -146,6 +178,13 @@ The internal seam between the bridge's features and what draws them, for drawing
 - **Bitmaps blend through `BitmapBlendingMode` on Skia too.** Reason: Avalonia's `Bitmap` does not give out its Skia image, the mode applies to each bitmap on its own, and a layer per bitmap is the slow path above. Glyph runs do not give theirs out either and take no bitmap blend, so each blended glyph is a layer clipped to the glyph, which holds for the few dozen glyphs a scene can draw anyway (BRIDGE-PARTICLES).
 - **A backend that blends only bitmaps draws every particle as `Normal`.** Reason: one answer for the app, `ParticleScene.SupportsBlending`, instead of one per shape. Rejected: blending `Bitmap` particles there alone.
 - **The neutral blend reaches Avalonia's drawing context through `[UnsafeAccessor]`.** Reason: `ImmediateDrawingContext` has no `PushRenderOptions` in Avalonia 12.2; its `PlatformImpl` has one, but both are hidden from the reference assembly. The NativeAOT probe runs the accessors. Rejected: no blend on the neutral backend, since the accessors work.
+- **A program fill reuses its shader while the snapshot is the same instance.** Building an `SKShader` copies the uniforms into new native data, and a `ShaderEffect` hands back the same snapshot until a value is set, so reference equality says "unchanged" for free. The shader is cached per program and thread, beside the falloff shaders, and bounded as they are. Reason: a shader canvas fills every frame, mostly with only `time` changed, and an idle one should allocate nothing. Rejected: comparing the values, which costs a pass over them per fill; a cache keyed by the effect, which the seam does not see.
+- **A rectangle fill draws at the origin of a translated canvas; a geometry fill places the shader at its bounds.** Reason: the cached shader then needs no local-matrix copy per frame for the rectangle a canvas fills, while a geometry's path belongs to Avalonia and cannot be moved. One member takes a `RoundedRect`, so a plain rectangle and rounded bounds share it.
+- **A program fill sets no `size` of its own.** Reason: unlike a filter layer, whose bounds the backend alone knows (BRIDGE-BACKENDS-025), the caller of a fill knows its size and supplies it with the other built-in uniforms. Rejected: overwriting a declared `size`, which would hide the caller's value.
+- **A source image is copied whole, and each layer draws its child from the copy at the source's own pixel size.** The copy depends only on the bitmap, so a host's layers share it however their source rects, chains and sizes change, and a child drawn at the source rect's size samples 1:1, is clamped or cut at that rect rather than the bitmap's edge, and keeps its chain's lengths in DIPs under a matrix that maps the destination onto it. Reason: the chain applies once per layer and the program then only samples. Rejected: copying only the drawn region, which a new crop would copy again; filtering in the program's own layer, which has no image filter to run a runtime shader (BRIDGE-SHADERS Decisions).
+- **An unbuildable source program draws nothing.** The backend stands in an empty shader. Reason: unlike a chain, a source layer has no other element to draw, and its host already took the neutral fallback where the feature is missing (BRIDGE-BACKENDS-034).
+- **An unbuildable `Program` element is left out, not thrown.** Reason: a shader is decoration (BRIDGE-SHADERS Decisions), and a chain compiles on the thread that renders, where no caller can catch. Rejected: failing the whole layer, which would hide the built-in elements too.
+- **The warm-up is a seam member that draws off the context.** Reason: a program's pipeline is cached per GPU context, so the draw has to use the window's context during its render pass, but nothing it draws may reach the window (BRIDGE-INIT Decisions). The flush records the draws without submitting them, which the window's own end of frame does. Rejected: a warm-up through `PushFilterLayer` into the context, which shows.
 - **The glitch's bands are computed before the seam.** `Distort` seeds the band heights and offsets, and the chain carries the results. Reason: every backend then draws the same bands without repeating the random sequence. Rejected: passing the seed and strength.
 
 ## Non-goals

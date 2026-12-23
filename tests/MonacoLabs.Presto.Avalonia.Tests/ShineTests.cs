@@ -7,7 +7,9 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Shaders;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -210,6 +212,91 @@ public sealed class ShineTests : BridgeTestBase
         Assert.InRange(foil.Position, .6, 1);
     }
 
+    [AvaloniaTheory]
+    [InlineData(Blend.Normal, 128)]
+    [InlineData(Blend.Screen, 191)]
+    public void AScreenBandBrightensTheArtBeneathMoreThanANormalOne(Blend blend, int expected)
+    {
+        var gray = Color.FromRgb(128, 128, 128);
+        var shine = Band();
+        shine.Stops = [new(gray, 0), new(gray, 1)];
+        shine.Blend = blend;
+        var art = new Border { Width = 200, Height = 100, Background = new SolidColorBrush(gray), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var window = ShowOnBlack(new Panel { Children = { art, shine } });
+
+        Assert.Equal(expected, LitAt(window, 100, 50), 3.0);
+    }
+
+    [AvaloniaFact]
+    public void WithoutBlendingSupportABlendedBandDrawsAsNormal()
+    {
+        List<string> calls = [];
+        var shape = new RoundedRect(new Rect(0, 0, 200, 100));
+
+        new ShineDrawOperation(new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Colors.White), null, shape, Blend.Screen, null, default)
+            .Render(DistortTests.NoLease.Create(calls));
+
+        Assert.Equal(["DrawRectangle"], calls.Where(call => call != "GetFeature" && !call.StartsWith("get_", StringComparison.Ordinal)));
+    }
+
+    [AvaloniaFact]
+    public void AProgramBandReadsTheLeanOfTiltOfAndFadesWithIt()
+    {
+        var (window, _, shine) = Tilted(angle: 0);
+        shine.ShaderEffect = new ShaderEffect(ShaderProgram.Shader("uniform float2 tilt; half4 main(float2 p) { return half4(0, 0.5 + tilt.x / 2, 0, 1); }"));
+        Assert.InRange(LitAt(window, 100, 50), 0, 3);
+
+        shine.RestOpacity = 1;
+        Assert.Equal(128, LitAt(window, 100, 50), 3.0);
+
+        window.MouseMove(new Point(199, 50));
+        Frames.Advance(2000, 16);
+        Assert.InRange(LitAt(window, 100, 50), 245, 255);
+
+        window.MouseMove(new Point(1, 50));
+        Frames.Advance(2000, 16);
+        Assert.InRange(LitAt(window, 100, 50), 0, 10);
+    }
+
+    [AvaloniaFact]
+    public void PositionSizeAndTheEffectsOwnUniformsReachTheProgram()
+    {
+        var shine = Band();
+        shine.Position = .25;
+        var effect = new ShaderEffect(ShaderProgram.Shader(
+            "uniform float level; uniform float position; uniform float2 size; half4 main(float2 p) { return half4(level, position, size.x / 400, 1); }"));
+        effect["level"] = .25;
+        shine.ShaderEffect = effect;
+        var window = ShowOnBlack(shine);
+        AssertNear(Color.FromRgb(64, 64, 128), PixelAt(window, 100, 50));
+
+        effect["level"] = .75;
+        AssertNear(Color.FromRgb(191, 64, 128), PixelAt(window, 100, 50));
+
+        shine.Position = .5;
+        AssertNear(Color.FromRgb(191, 128, 128), PixelAt(window, 100, 50));
+        Assert.Equal(0, effect["position"]);
+    }
+
+    [AvaloniaFact]
+    public void AnUncompiledProgramFallsBackToTheGradientBand()
+    {
+        var shine = Band();
+        shine.ShaderEffect = new ShaderEffect(ShaderProgramTests.WithoutTheNativeLibrary(() => ShaderProgram.Shader("half4 main(float2 p) { return half4(0, 0, 1, 1); }")));
+        var window = ShowOnBlack(shine);
+
+        AssertLit(window, 50, 80, 120);
+    }
+
+    [AvaloniaFact]
+    public void AProgramOfAnotherKindIsRejected()
+    {
+        var shine = Band();
+
+        Assert.Throws<ArgumentException>(() => shine.ShaderEffect = new ShaderEffect(ShaderProgram.ColorFilter(ShaderProgramTests.Invert)));
+        Assert.Null(shine.ShaderEffect);
+    }
+
     private static (Window Window, Border Card, Shine Shine) Tilted(double angle)
     {
         var shine = Band();
@@ -229,12 +316,7 @@ public sealed class ShineTests : BridgeTestBase
         return window;
     }
 
-    private static double LitAt(Window window, int x, int y)
-    {
-        Dispatcher.UIThread.RunJobs();
-        using var frame = window.CaptureRenderedFrame()!;
-        return Lightness(frame, x, y);
-    }
+    private static double LitAt(Window window, int x, int y) => PixelAt(window, x, y).G;
 
     private static void AssertLit(Window window, int y, int left, int right)
     {
@@ -253,4 +335,18 @@ public sealed class ShineTests : BridgeTestBase
         using var locked = frame.Lock();
         return System.Runtime.InteropServices.Marshal.ReadByte(locked.Address, (y * locked.RowBytes) + (x * 4) + 1);
     }
+
+    private static Color PixelAt(Window window, int x, int y)
+    {
+        Dispatcher.UIThread.RunJobs();
+        using var frame = window.CaptureRenderedFrame()!;
+        using var locked = frame.Lock();
+        var at = (y * locked.RowBytes) + (x * 4);
+        byte Channel(int i) => System.Runtime.InteropServices.Marshal.ReadByte(locked.Address, at + i);
+        return Color.FromRgb(Channel(0), Channel(1), Channel(2));
+    }
+
+    private static void AssertNear(Color expected, Color actual) =>
+        Assert.True(Math.Abs(expected.R - actual.R) <= 3 && Math.Abs(expected.G - actual.G) <= 3 && Math.Abs(expected.B - actual.B) <= 3,
+            $"expected {expected}, got {actual}");
 }

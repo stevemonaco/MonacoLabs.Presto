@@ -1,0 +1,15 @@
+// Assets/Shaders/swirl.sksl: the photo twisted about its center, hardest at the middle and fading out at the inscribed circle, by turns times progress.
+uniform shader content;
+uniform float2 size;
+uniform float progress;
+uniform float turns;
+
+half4 main(float2 p) {
+    float2 center = size * 0.5;
+    float2 d = p - center;
+    float falloff = max(0.0, 1.0 - length(d) / (0.5 * min(size.x, size.y)));
+    float angle = progress * turns * 6.2831853 * falloff * falloff;
+    float s = sin(angle);
+    float c = cos(angle);
+    return content.eval(center + float2(d.x * c - d.y * s, d.x * s + d.y * c));
+}

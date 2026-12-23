@@ -1,0 +1,30 @@
+// Assets/Shaders/glitch-transition.sksl: horizontal bands jolt sideways with split color and flip to the new photo one by one, at moments the seed picks.
+uniform shader from;
+uniform shader to;
+uniform float progress;
+uniform float2 size;
+uniform float seed;
+
+float hash(float2 cell) {
+    float3 h = fract(cell.xyx * float3(0.1373, 0.1179, 0.1491));
+    h += dot(h, h.yzx + 19.19);
+    return fract((h.x + h.y) * h.z);
+}
+
+half4 pick(float2 q, float m) {
+    return mix(from.eval(q), to.eval(q), half(m));
+}
+
+half4 main(float2 p) {
+    float strength = sin(3.14159265 * progress);
+    float row = floor(p.y / max(8.0, size.y / 18.0));
+    float beat = floor(progress * 14.0);
+    float jolt = hash(float2(row + seed * 13.0, beat + 1.0));
+    float shift = (jolt - 0.5) * size.x * 0.12 * strength * step(0.55, jolt);
+    // Each band flips somewhere in 0.2..0.8, so the ends show one photo each.
+    float m = step(0.2 + 0.6 * hash(float2(row + 5.0, seed * 7.0 + 3.0)), progress);
+    float2 q = p + float2(shift, 0.0);
+    float2 split = float2(8.0 * strength, 0.0);
+    half4 color = pick(q, m);
+    return half4(pick(q + split, m).r, color.g, pick(q - split, m).b, color.a);
+}

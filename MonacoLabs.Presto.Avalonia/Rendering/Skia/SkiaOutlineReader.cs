@@ -98,7 +98,8 @@ internal static class SkiaOutlineReader
         Vector2[] Points(int count) => Array.ConvertAll(p[..count], point => new Vector2(point.X, point.Y));
     }
 
-    private static SKPath? PathOf(Geometry geometry) => PlatformImpl(geometry) is { } impl ? PathOf(impl) : null;
+    /// <summary>The path Avalonia.Skia keeps for <paramref name="geometry"/>, owned by the geometry, or null when Skia did not build it.</summary>
+    internal static SKPath? PathOf(Geometry geometry) => PlatformImpl(geometry) is { } impl ? PathOf(impl) : null;
 
     private static SKPath? PathOf(IGeometryImpl impl) => IsSkia(impl) ? FillPath(impl) : null;
 

@@ -25,5 +25,19 @@ internal sealed class FilterLayer(FilterChain chain, Rect bounds) : IDisposable
         backend.Pop();
     }
 
+    /// <summary>
+    /// Fills the bounds through the chain's last element, a source program, with <paramref name="children"/> bound by name, each through its
+    /// own chain; or, when <paramref name="backend"/> does not support filter layers, draws each child's bitmap plainly.
+    /// </summary>
+    public void Draw(IRenderBackend backend, ImmediateDrawingContext context, IReadOnlyList<SourceChild> children)
+    {
+        if (!backend.Supports(RenderFeature.FilterLayers))
+        {
+            foreach (var child in children) context.DrawBitmap(child.Image.Bitmap, child.Source, child.Destination);
+            return;
+        }
+        backend.FillSource(bounds, _filter ??= backend.Compile((FilterElement.Program)chain.Elements[^1], children, bounds));
+    }
+
     public void Dispose() => _filter?.Dispose();
 }

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using MonacoLabs.Presto.Rendering;
 
 namespace MonacoLabs.Presto.Controls;
 
@@ -264,12 +265,13 @@ public abstract class PrestoImageBase : Control
     }
 
     private readonly List<Raster> _rasters = [];
+    private readonly List<(SourceImage Image, double Scaling, bool Used)> _sources = [];
     private bool _sweepPending;
-    private Action? _dropUnusedRasters;
+    private Action? _dropUnused;
 
     internal bool IsFiltering => !ImageEffect.IsIdentity;
 
-    private protected ImageEffect ImageEffect => new(FilterMatrix, Ripple, RippleScale, Pixelate, Dissolve, DissolveScale,
+    private protected virtual ImageEffect ImageEffect => new(FilterMatrix, Ripple, RippleScale, Pixelate, Dissolve, DissolveScale,
         DissolveSoftness, Seed);
 
     private ColorMatrix FilterMatrix =>
@@ -306,18 +308,12 @@ public abstract class PrestoImageBase : Control
         in ImageEffect effect, Raster? owner = null)
     {
         if (Bounds.Width <= 0 || Bounds.Height <= 0) return;
-        var (placed, scale) = Place(sourceRect.Size, stretch, direction);
-        var destination = placed.Intersect(new Rect(Bounds.Size));
-        var source = sourceRect.CenterRect(new Rect(destination.Size / scale));
-        // Filtered scaling samples up to half a source pixel past the rect, which would pull in a neighboring sheet cell.
-        if (scale != new Vector(1, 1) && sourceRect != new Rect(image.Size))
-            source = source.Intersect(sourceRect.Deflate(0.5));
-
+        var (destination, source, scale) = Placement(image, sourceRect, stretch, direction);
         var (bitmap, pixels) = InBitmapPixels(image, source, scale);
         if (bitmap is not null)
         {
             if (effect.IsIdentity) context.DrawImage(bitmap, pixels, destination);
-            else Draw(context, new ImageEffectDrawOperation(bitmap, pixels, destination, effect, owner?.Retain()));
+            else Draw(context, new ImageEffectDrawOperation(bitmap, pixels, destination, effect, owner?.Retain(), SourceFor(bitmap, effect)));
             return;
         }
         if (effect.IsIdentity)
@@ -327,7 +323,54 @@ public abstract class PrestoImageBase : Control
         }
         var raster = Rasterize(image, source, destination.Size);
         Draw(context, new ImageEffectDrawOperation(raster.Bitmap, InPixels(raster.Bitmap, new Rect(destination.Size)), destination, effect,
-            raster.Retain()));
+            raster.Retain(), SourceFor(raster.Bitmap, effect)));
+    }
+
+    /// <summary>
+    /// <paramref name="sourceRect"/> of <paramref name="image"/> placed by <paramref name="stretch"/>, rasterized when it is not a bitmap, as
+    /// the child <paramref name="name"/> of a program, drawn through <paramref name="effect"/>; with the raster or <paramref name="owner"/>
+    /// retained for the draw. The bounds must not be empty.
+    /// </summary>
+    private protected (SourceChild Child, IDisposable? Owner) ChildOf(string name, IImage image, Rect sourceRect, Stretch stretch,
+        StretchDirection direction, in ImageEffect effect, Raster? owner = null)
+    {
+        var (destination, source, scale) = Placement(image, sourceRect, stretch, direction);
+        var (bitmap, pixels) = InBitmapPixels(image, source, scale);
+        if (bitmap is null)
+        {
+            owner = Rasterize(image, source, destination.Size);
+            (bitmap, pixels) = (owner.Bitmap, InPixels(owner.Bitmap, new Rect(destination.Size)));
+        }
+        return (new SourceChild(name, Hold(bitmap), pixels, destination, effect.ToFilterChain()), owner?.Retain());
+    }
+
+    private (Rect Destination, Rect Source, Vector Scale) Placement(IImage image, Rect sourceRect, Stretch stretch, StretchDirection direction)
+    {
+        var (placed, scale) = Place(sourceRect.Size, stretch, direction);
+        var destination = placed.Intersect(new Rect(Bounds.Size));
+        var source = sourceRect.CenterRect(new Rect(destination.Size / scale));
+        // Filtered scaling samples up to half a source pixel past the rect, which would pull in a neighboring sheet cell.
+        if (scale != new Vector(1, 1) && sourceRect != new Rect(image.Size))
+            source = source.Intersect(sourceRect.Deflate(0.5));
+        return (destination, source, scale);
+    }
+
+    private SourceImage? SourceFor(Bitmap bitmap, in ImageEffect effect) => effect.Shader?.Value.IsSource == true ? Hold(bitmap) : null;
+
+    private SourceImage Hold(Bitmap bitmap)
+    {
+        ScheduleSweep();
+        var scaling = RenderScaling;
+        for (var i = 0; i < _sources.Count; i++)
+        {
+            var held = _sources[i];
+            if (held.Image.Bitmap != bitmap || held.Scaling != scaling) continue;
+            _sources[i] = held with { Used = true };
+            return held.Image.Retain();
+        }
+        var image = new SourceImage(bitmap);
+        _sources.Add((image, scaling, true));
+        return image.Retain();
     }
 
     private static (Bitmap? Bitmap, Rect Pixels) InBitmapPixels(IImage image, Rect source, Vector scale)
@@ -360,15 +403,23 @@ public abstract class PrestoImageBase : Control
 
     internal int TotalRasterReferences => _rasters.Sum(static r => r.References);
 
-    // Rasters not drawn in a render are dropped once it is over, so every source drawn each frame keeps its own.
+    /// <summary>The source holders the control keeps for source programs.</summary>
+    internal IEnumerable<SourceImage> SourceImages => _sources.Select(static s => s.Image);
+
+    private double RenderScaling => TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+
+    // Rasters and source holders not drawn in a render are dropped once it is over, so every source drawn each frame keeps its own.
+    private void ScheduleSweep()
+    {
+        if (_sweepPending) return;
+        _sweepPending = true;
+        Dispatcher.UIThread.Post(_dropUnused ??= DropUnused);
+    }
+
     private Raster Rasterize(IImage image, Rect source, Size size)
     {
-        if (!_sweepPending)
-        {
-            _sweepPending = true;
-            Dispatcher.UIThread.Post(_dropUnusedRasters ??= DropUnusedRasters);
-        }
-        var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        ScheduleSweep();
+        var scaling = RenderScaling;
         foreach (var cached in _rasters)
         {
             if (cached.Image != image || cached.Source != source || cached.Size != size || cached.Scaling != scaling) continue;
@@ -385,7 +436,7 @@ public abstract class PrestoImageBase : Control
         return raster;
     }
 
-    private void DropUnusedRasters()
+    private void DropUnused()
     {
         _sweepPending = false;
         for (var i = _rasters.Count - 1; i >= 0; i--)
@@ -393,12 +444,23 @@ public abstract class PrestoImageBase : Control
             if (_rasters[i].Used) _rasters[i].Used = false;
             else DropRaster(i);
         }
+        for (var i = _sources.Count - 1; i >= 0; i--)
+        {
+            if (_sources[i].Used) _sources[i] = _sources[i] with { Used = false };
+            else DropSource(i);
+        }
+    }
+
+    private void DropSource(int index)
+    {
+        _sources[index].Image.Dispose();
+        _sources.RemoveAt(index);
     }
 
     /// <summary>Renders what the control draws now into a bitmap the size of the control at its render scaling.</summary>
     private protected Raster Snapshot()
     {
-        var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        var scaling = RenderScaling;
         var size = Bounds.Size;
         var bitmap = new RenderTargetBitmap(PixelSize.FromSize(size, scaling), new Vector(96, 96) * scaling);
         using (var context = bitmap.CreateDrawingContext()) Render(context);
@@ -432,6 +494,7 @@ public abstract class PrestoImageBase : Control
     {
         base.OnDetachedFromVisualTree(e);
         for (var i = _rasters.Count - 1; i >= 0; i--) DropRaster(i);
+        for (var i = _sources.Count - 1; i >= 0; i--) DropSource(i);
     }
 
     // Disposed once the control and every draw operation still holding it let go.

@@ -8,13 +8,16 @@ sources:
   - MonacoLabs.Presto.Avalonia/AvaloniaFrameSource.cs
   - MonacoLabs.Presto.Avalonia/AppBuilderExtensions.cs
   - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
+  - MonacoLabs.Presto.Avalonia/PrestoOptions.cs
   - MonacoLabs.Presto.Avalonia/Platform/ActivationHook.cs
   - MonacoLabs.Presto.Avalonia/Platform/FramePacer.cs
   - MonacoLabs.Presto.Avalonia/Platform/HiddenSignal.cs
   - MonacoLabs.Presto.Avalonia/Platform/InertiaWake.cs
+  - MonacoLabs.Presto.Avalonia/Platform/RenderWarmUp.cs
 types:
   - AppBuilderExtensions
   - AvaloniaFrameSource
+  - PrestoOptions
 tests:
   - AvaloniaFrameSourceTests
   - FramePacerTests
@@ -28,6 +31,7 @@ tests:
   - SelectionIndicatorTests
   - RippleTests
   - WhenDetachedTests
+  - ShaderProgramTests
 upstream:
   - src/engine/engine.js
   - tests/suites/engine.test.js
@@ -37,13 +41,16 @@ depends:
   - BRIDGE-TARGETS
   - BRIDGE-CODECS
   - BRIDGE-HELPERS
+  - BRIDGE-THREAD
+  - BRIDGE-SHADERS
+  - BRIDGE-BACKENDS
 ---
 
 # Bridge initialization, frame source and hidden signal
 
 ## Purpose
 
-Installs the bridge into the core's statics: points `Presto.Engine` at an `AvaloniaFrameSource`, registers the Avalonia target adapter (BRIDGE-TARGETS) and value codecs (BRIDGE-CODECS), sets `Engine.Hidden` while the app cannot be seen, and hooks the detach tracker (BRIDGE-HELPERS). The frame source is the bridge's `requestAnimationFrame`: it pumps the engine (CORE-ENGINE) from `TopLevel.RequestAnimationFrame`, or from a render-priority `DispatcherTimer` while no `TopLevel` can be found. While a touch scroll coasts, the bridge also runs the dispatcher's `Input`-priority jobs itself, working around an Avalonia Android dispatcher stall. Also specifies `PrestoAvalonia.EnsureInitialized`.
+Installs the bridge into the core's statics: points `Presto.Engine` at an `AvaloniaFrameSource`, registers the Avalonia target adapter (BRIDGE-TARGETS) and value codecs (BRIDGE-CODECS), sets `Engine.Hidden` while the app cannot be seen, and hooks the detach tracker (BRIDGE-HELPERS). `UsePresto(configure)` can also name first-use work (`PrestoOptions`) to pay when the first window or view loads: the compositor warm-up (BRIDGE-THREAD), and one unseen frame through the built-in filters and named shader programs. The frame source is the bridge's `requestAnimationFrame`: it pumps the engine (CORE-ENGINE) from `TopLevel.RequestAnimationFrame`, or from a render-priority `DispatcherTimer` while no `TopLevel` can be found. While a touch scroll coasts, the bridge also runs the dispatcher's `Input`-priority jobs itself, working around an Avalonia Android dispatcher stall. Also specifies `PrestoAvalonia.EnsureInitialized`.
 
 ## Requirements
 
@@ -67,6 +74,17 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
   - Tests: `PrestoAvaloniaTests.EnsureInitializedLeavesAnApplicationsOwnEngineOnItsFrameSource`
 - **BRIDGE-INIT-009** — `UsePresto` shall register an `AfterSetup` callback that calls `EnsureInitialized`, and return the same `AppBuilder` for chaining.
   - Tests: manual — the Desktop, Browser and Android sample heads call it; check that a page animates on first show.
+
+### Warm-up
+
+- **BRIDGE-INIT-039** — `UsePresto(configure)` shall register an `AfterSetup` callback that calls `EnsureInitialized`, then `configure` with a new `PrestoOptions`, then arms the warm-ups it named, and return the same `AppBuilder`.
+  - Tests: manual — headless tests cannot run `AfterSetup`; the arming it ends with is tested through `RenderWarmUp.Arm` (BRIDGE-INIT-040 to BRIDGE-INIT-042).
+- **BRIDGE-INIT-040** — When the first `TopLevel` after the arming raises `Loaded` (a window on a classic desktop lifetime, the view's top level on a single-view one), the bridge shall run there, once, each warm-up the options named: `WarmUpCompositor()` as `PrestoAvalonia.WarmUpCompositor` on that `TopLevel`, and `WarmUpFilters()` and `WarmUpShaders(...)` through one warm-up visual (BRIDGE-INIT-042). A `TopLevel` loaded later shall run nothing.
+  - Tests: `PrestoAvaloniaTests.ArmedWarmUpsRunOnceWhenTheFirstTopLevelLoads`
+- **BRIDGE-INIT-041** — When the options name nothing, `UsePresto(configure)` shall do what `UsePresto()` does: it arms nothing, and no `TopLevel` gets a warm-up visual.
+  - Tests: `PrestoAvaloniaTests.OptionsNamingNothingRunNothingAndAddNoVisual`
+- **BRIDGE-INIT-042** — The warm-up visual shall be a 1×1 composition custom visual set as the `TopLevel`'s element child visual. In the first frame that renders it, it shall draw, through the backend's warm-up (BRIDGE-BACKENDS-028) and never into the window: one layer through each named compiled color filter or shader program as a `Program` element, and one through each built-in filter element when filters are named. Uncompiled and blender programs shall be skipped, since no host draws a blender yet. It shall be removed once the batch that added it has rendered. With nothing left to draw no visual shall be added.
+  - Tests: `PrestoAvaloniaTests.TheWarmUpVisualDrawsInOneRenderedFrameAndIsGoneAfter`, `ShaderProgramTests.AWarmedProgramIsDrawnUnseenInTheFirstWindowsRenderPass`
 
 ### Frame source
 
@@ -145,6 +163,8 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
 ## Edge cases
 
 - Android's activity lifetime publishes no view, so the timer pumps until the first visual is animated (BRIDGE-INIT-013).
+- When the first `TopLevel` already has an element child visual of the app's, the filter and shader warm-ups are skipped; the compositor warm-up still runs.
+- On a context without a Skia lease the warm-up visual draws nothing, and is still removed after its frame.
 - A minimized Win32 window keeps delivering animation frames (`LifetimeSpikeTests.AMinimizedHeadlessWindowStillDeliversAnimationFrames` shows the headless equivalent); stopping them is the core's job once `Hidden` is set.
 - The `TimeSpan` passed by `RequestAnimationFrame` is ignored; frame time is the paced or wall-clock time described above. That `TimeSpan` was measured to equal the dispatch time, not the refresh, so it carries the same jitter.
 - A frame source constructed by the app pumps from the same last-animated visual and last top level as the installed one, since both are static.
@@ -153,7 +173,8 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
 
 - UI thread only: the pump, the timer and the hidden-signal handlers run on `Dispatcher.UIThread`, and the source has no locks.
 - The last animated visual and the last top level are held through `WeakReference`s, so the source never keeps a control or window alive.
-- The hidden signal's class handlers are static and live for the process.
+- The hidden signal's class handlers are static and live for the process. The warm-up's `Loaded` class handler is disposed when it runs.
+- The warm-up visual draws on the render thread, from chains built on the UI thread; it is removed on the UI thread.
 
 ## Reduced motion
 
@@ -182,6 +203,10 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
 - **A gap restarts the grid.** When the pump restarts, or a callback arrives more than 4 intervals after the last frame, frame time is the wall clock, and the estimate is kept. Reason: real elapsed time must count, never be squeezed into one interval, and the refresh rate is unlikely to change over an idle pause.
 - **Non-positive, sub-millisecond burst, and non-finite intervals are ignored by the pacer.** `FramePacer` ignores callback intervals that are non-finite or below 0.5 ms, returns the last finite frame time (or 0) without mutating state when a wall-clock read is non-finite, never moves its previous wall-clock sample backwards on a clock step-back, and falls back to `max(now, last)` whenever the interval estimate is not positive and finite. Reason: duplicate same-millisecond callbacks, clock jitter, or bogus timestamps otherwise drag the weighted interval estimate to zero or negative, causing division-by-zero `NaN`s or `ArgumentException` from `Math.Clamp` with `min > max`; a 0.5 ms floor (2000 Hz) sits well below 60–240+ Hz displays while blocking burst duplicates. Rejected: clamping recorded intervals to a minimum positive value (a burst of duplicates would still bias the refresh-rate estimate downwards).
 - **The source skips dead top levels and recovers when an armed top level closes.** `AvaloniaFrameSource` checks `PlatformImpl is not null` and visual-tree attachment before selecting any `TopLevel`, prefers an open non-minimized window on desktop lifetimes (exercised in headless tests via an internal desktop-window seam), and tracks the `TopLevel` holding an outstanding `RequestAnimationFrame` via cached `Closed` and `DetachedFromVisualTree` handlers. When the armed `TopLevel` closes or detaches, the source invalidates the pending request generation (so any late callback still queued on the compositor is ignored instead of double-delivering frames), forgets that `TopLevel` if remembered, and immediately re-arms on another live `TopLevel` or the fallback timer. Reason: closing a window while a frame request is in flight otherwise drops the callback and leaves `_requested` permanently true, wedging the engine; selecting a closed or minimized main window when another open window exists similarly stalls or drops frames. Rejected: polling a watchdog timer alongside `RequestAnimationFrame` (allocates and wakes the UI thread even when healthy, and only recovers after a timeout rather than immediately).
+- **Warm-up is an option of `UsePresto`, run on the first window's real render pass.** Reason: every app already calls `UsePresto`, and a program's GPU pipeline is built only by a draw in the window's own GPU context, so an offscreen render on the CPU raster warms nothing. Folding the compositor and filter warm-ups in gives one place to pay first-use costs behind a splash. Rejected: `ShaderProgram.WarmUp(TopLevel)` alone, which every app would have to time by hand; warming every program automatically, which pays for programs an app may never draw.
+- **The first `TopLevel` is found by a `Loaded` class handler.** Reason: `Loaded` is raised by a window and by a single-view top level alike, once its composition visual exists, and the class handler is the one hook that needs no lifetime; the lifetime gives no view on Android (BRIDGE-INIT-013). Rejected: the lifetime's `MainWindow` or `MainView`, which is not set when `AfterSetup` runs and differs per lifetime.
+- **The warm-up visual is opaque and draws into a scratch surface.** Reason: Avalonia skips a visual at opacity 0.003 or less before calling its handler, so a visual at opacity 0 never draws, and anything drawn into the window shows. The scratch surface is made on the window's GPU context during its render pass, where the filters' intermediate layers are drawn anyway. Rejected: a visual at opacity 0 (never drawn); drawing into the window and clearing it after, which leaves the GPU backend free to drop a draw the clear covers.
+- **The warm-up visual is the `TopLevel`'s element child visual, and stands aside for the app's.** Reason: it is the only place a composition visual joins a control's subtree without Avalonia's renderer rebuilding the child list over it. An app's own child visual on its first window is rare, and replacing it, even for a frame, would lose it. Rejected: wrapping the app's visual in a container for the frame, which costs more code than the case is worth.
 - **Bridge builder extensions self-initialize.** See BRIDGE-HELPERS.
 - **Hidden pauses the engine.** See CORE-ENGINE.
 - **Wall-clock reads take a `TimeProvider`.** See CORE-ENGINE.
@@ -193,5 +218,5 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
 
 ## Open items
 
-- `UsePresto` has no test (BRIDGE-INIT-009).
+- `UsePresto` and `UsePresto(configure)` have no test (BRIDGE-INIT-009, BRIDGE-INIT-039): headless tests cannot run `AfterSetup`. The warm-ups `UsePresto(configure)` arms are tested through `RenderWarmUp.Arm`.
 - The single-view `ApplicationLifetime` branch of BRIDGE-INIT-012 and the open/close re-evaluation of the hidden signal are untested: the headless platform has no application lifetime (multi-window desktop selection in BRIDGE-INIT-012 is tested through an internal seam).

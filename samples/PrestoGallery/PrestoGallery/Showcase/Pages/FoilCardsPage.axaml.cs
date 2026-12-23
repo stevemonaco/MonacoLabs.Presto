@@ -4,7 +4,9 @@ using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using MonacoLabs.Presto;
+using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Shaders;
 using PrestoGallery.Showcase.Cards;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -15,14 +17,21 @@ namespace PrestoGallery.Showcase.Pages;
 /// </summary>
 public partial class FoilCardsPage : ShowcasePage
 {
+    #region snippet FoilCardsDiffraction
+    // One effect serves every foil: each Shine sets its own tilt, position and size on a copy of the effect's values.
+    private static readonly ShaderProgram Diffraction = ShaderProgram.Load(new("avares://PrestoGallery/Assets/Shaders/diffraction-foil.sksl"));
+    private readonly ShaderEffect _diffraction = new(Diffraction);
+    #endregion
+
     private readonly Random _random = new(7);
 
     public FoilCardsPage()
     {
         InitializeComponent();
         ShowFoil(Foils.Rainbow);
-        FoilCode.CSharp = string.Join("\n\n", Snippets.FoilCardsDepth, Snippets.FoilCardsDigits);
+        FoilCode.CSharp = string.Join("\n\n", Snippets.FoilCardsDepth, Snippets.FoilCardsDiffraction, Snippets.FoilCardsShowDiffraction, Snippets.FoilCardsDigits);
         FoilCode.Xaml = Snippets.FoilCardsAce;
+        DiffractionSource.Code = Diffraction.Source;
     }
 
     protected override void OnAttached()
@@ -91,13 +100,34 @@ public partial class FoilCardsPage : ShowcasePage
     private void PickFoil(object? sender, RoutedEventArgs e)
     {
         if (sender is not RadioButton { IsChecked: true } picked || FrostFoil is null) return;
-        ShowFoil(picked == SunlitFoil ? Foils.Sunlit : picked == FrostFoil ? Foils.Frost : Foils.Rainbow);
+        if (picked == DiffractionFoil)
+        {
+            ShowDiffraction();
+            ScreenBlend.IsChecked = true;
+        }
+        else ShowFoil(picked == SunlitFoil ? Foils.Sunlit : picked == FrostFoil ? Foils.Frost : Foils.Rainbow);
     }
 
     private void ShowFoil(GradientStops stops)
     {
-        foreach (var foil in this.GetLogicalDescendants().OfType<Shine>().Where(shine => shine.Classes.Contains("foil"))) foil.Stops = stops;
+        foreach (var foil in ColoredFoils()) (foil.Stops, foil.ShaderEffect) = (stops, null);
     }
+
+    #region snippet FoilCardsShowDiffraction
+    // The stops stay as they were: they are what a foil draws where shaders are unsupported.
+    private void ShowDiffraction()
+    {
+        foreach (var foil in ColoredFoils()) foil.ShaderEffect = _diffraction;
+    }
+    #endregion
+
+    private void PickBlend(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton { IsChecked: true } picked || ScreenBlend is null) return;
+        foreach (var foil in ColoredFoils().Where(foil => foil.OpacityMask is null)) foil.Blend = picked == ScreenBlend ? Blend.Screen : Blend.Normal;
+    }
+
+    private IEnumerable<Shine> ColoredFoils() => this.GetLogicalDescendants().OfType<Shine>().Where(shine => shine.Classes.Contains("foil"));
 
     private void Appraise(object? sender, RoutedEventArgs e) => Recipes.RollDigits(Price.Roll, _random.Next(900, 99_999));
 }

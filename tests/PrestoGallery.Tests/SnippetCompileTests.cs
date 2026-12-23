@@ -162,6 +162,23 @@ public sealed class SnippetCompileTests
         """,
         "");
 
+    [AvaloniaTheory]
+    [InlineData("Noise field")]
+    [InlineData("Burn")]
+    public void ShaderLabCopiesCompilingCSharp(string preset)
+    {
+        var page = new Showcase.Pages.ShaderLabPage();
+        var window = SceneHarness.Show(page, 1280, 900, frames: 5);
+        page.GetControl<ComboBox>("PresetBox").SelectedIndex = ShaderPresets.Lab.ToList().FindIndex(p => p.Name == preset);
+        page.GetLogicalDescendants().OfType<Button>().First(button => Equals(button.Content, "Copy as C#"))
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        var code = page.GetControl<CodePanel>("CopiedCode").Code!;
+        SceneHarness.Close(window);
+
+        var field = code.IndexOf("\n\n", StringComparison.Ordinal);
+        AssertCompiles($"ShaderCanvas Canvas; FilteredImage Photo;\n{code[..field]}", code[(field + 2)..]);
+    }
+
     private static string Printed(Control page, Func<CodePanel, bool> panel)
     {
         var window = SceneHarness.Show(page, 1280, 900, frames: 5);
@@ -196,6 +213,7 @@ public sealed class SnippetCompileTests
             using MonacoLabs.Presto.Controls;
             using MonacoLabs.Presto.Draggables;
             using MonacoLabs.Presto.Lottie;
+            using MonacoLabs.Presto.Shaders;
             using MonacoLabs.Presto.Text;
             using PrestoGallery.Showcase;
 

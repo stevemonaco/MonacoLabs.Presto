@@ -27,6 +27,7 @@ upstream: []
 depends:
   - BRIDGE-INIT
   - BRIDGE-BACKENDS
+  - BRIDGE-SHADERS
   - CORE-ENGINE
   - CORE-SCOPE
   - CORE-CALLBACKS
@@ -37,7 +38,7 @@ depends:
 
 ## Purpose
 
-A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is ticked by Avalonia's render loop and which draws with an `ImmediateDrawingContext`, so the whole Presto model (tweens, keyframes, springs, stagger, timelines, callbacks) keeps running while the UI thread is blocked. The scene's targets are plain objects it draws itself; it never writes an `AvaloniaProperty`. `SceneText` draws ASCII text there without allocating. Particle scenes (BRIDGE-PARTICLES) build on this.
+A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is ticked by Avalonia's render loop and which draws with an `ImmediateDrawingContext`, so the whole Presto model (tweens, keyframes, springs, stagger, timelines, callbacks) keeps running while the UI thread is blocked. The scene's targets are plain objects it draws itself; it never writes an `AvaloniaProperty`. `SceneText` draws ASCII text there without allocating, and `FillShader` fills through a shader program (BRIDGE-SHADERS). Particle scenes (BRIDGE-PARTICLES) build on this.
 
 ## Requirements
 
@@ -105,6 +106,8 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
   - Tests: `BridgeAllocationTests.CompositorSceneFramesWithinBudget`
 - **BRIDGE-SCENES-035** — `PushBlend(context, blend)` shall draw what follows, until the `PushedBlend` it returns is disposed, as one layer combined by `blend` (BRIDGE-PARTICLES) with what is under it, the controls beneath the canvas included; for `Normal`, and where the render backend does not support blending (BRIDGE-BACKENDS), it shall change nothing.
   - Tests: `CompositorRenderTests.ALineInsideAPushedBlendBlendsWithTheControlUnderTheCanvasAndOneAfterItDoesNot`, `CompositorRenderTests.WithoutBlendingAPushedBlendDrawsAsNormal`
+- **BRIDGE-SCENES-036** — `FillShader(context, effect, rect, blend)` shall fill `rect` through the effect's program at the values the effect holds when it is called, its `p` in DIPs from the rect's top left, combined by `blend` with what is under it (BRIDGE-BACKENDS-029), and return true. Where the render backend does not support shaders, or the program is uncompiled, it shall draw nothing and return false; for a program that is not a `Shader` it shall throw `ArgumentException`, whatever the backend.
+  - Tests: `CompositorRenderTests.FillShaderPaintsTheProgramOverTheCanvas`, `CompositorRenderTests.FillShaderDrawsNothingAndReturnsFalseWithoutShadersOrACompiledProgram`, `CompositorRenderTests.FillShaderThrowsForAProgramOfAnotherKind`
 
 ### Reaching the UI thread
 
@@ -160,7 +163,7 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 
 ## Allocation
 
-- A frame is the core tick plus `OnRender`; with brushes from `Brush` and text from `SceneText` it allocates nothing beyond the budget of BRIDGE-SCENES-025. `Post` allocates per message; `Invoke` allocates a wrapper delegate. A `PushBlend` other than `Normal` allocates its backend, paint and leases, but no wrapper: `PushedBlend` is a struct.
+- A frame is the core tick plus `OnRender`; with brushes from `Brush` and text from `SceneText` it allocates nothing beyond the budget of BRIDGE-SCENES-025. `Post` allocates per message; `Invoke` allocates a wrapper delegate. A `PushBlend` other than `Normal` allocates its backend, paint and leases, but no wrapper: `PushedBlend` is a struct. A `FillShader` allocates its backend and a lease, and rebuilds the program's shader only after a value of the effect changed (BRIDGE-BACKENDS-032).
 
 ## Provenance
 
@@ -173,6 +176,7 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 - **The scene tick is wrapped in a try/catch that logs.** Reason: Avalonia does not catch exceptions from the animation-frame callback, so one would take the render thread down; message and render exceptions Avalonia already catches.
 - **Scenes draw with `ImmediateDrawingContext`; path drawing is the app's own business.** Scenes cache immutable brushes and pens, and a scene that needs paths leases Skia itself through the lease feature. Reason: `ImmediateDrawingContext` has no geometry drawing, and the bridge keeps Skia behind its internal render seam (BRIDGE-BACKENDS), so a scene's API names no Skia type.
 - **`PushBlend` blends a layer.** Reason: a layer takes anything Avalonia can draw, and a scene pushes a blend around a few beams or flashes. Particles, which have to add up among themselves by the thousand, take another path (BRIDGE-BACKENDS Decisions).
+- **`FillShader` reports whether it drew instead of drawing a fallback.** Reason: what stands in for a shader is the scene's own choice (a `ShaderCanvas` draws its `Background`), as `ParticleScene` chooses for blending. The kind is checked before the backend, so a wrong program fails on every head alike. Rejected: falling back to a plain fill of some color, which the scene would have to name anyway.
 - **After attach a scene belongs to the render thread.** The UI thread reaches it only through `Post` and `Invoke`, the scene reaches back with `PostToUI`, callbacks must not touch controls, and `Then()` on a scene timer completes on the thread pool; a scene built on the UI thread (in XAML) is handed over untouched at attach. Reason: the render thread has no synchronization context, and handing over at attach is safe because the composition batch queue publishes the object.
 - **The scene engine's defaults are snapshotted on the UI thread at attach.** `Presto.Engine.OwnDefaults with { }` is taken in the canvas and sent with the attach message. Reason: it satisfies "taken when the scene attaches" literally, never reads `Presto.Engine.Defaults` from the render thread, and cannot capture an active `Scope`'s temporary defaults. Rejected: locking around `Presto.Defaults`, which breaks the lock-free design.
 - **Browser's blocked-UI-thread limitation is documented, not worked around.** See BRIDGE-THREAD.

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
@@ -5,7 +6,10 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Rendering;
+using MonacoLabs.Presto.Shaders;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -66,7 +70,7 @@ public sealed class ImageTransitionTests : CompositorTestBase
     {
         var image = Place(new FilteredImage { Source = Solid(Colors.Red, 20, 10), Stretch = stretch, Width = 100, Height = 100 });
         image.HorizontalAlignment = HorizontalAlignment.Center;
-        var animation = image.TransitionTo(Solid(Colors.Blue, 10, 20), kind, Linear);
+        var animation = image.TransitionTo(Solid(Colors.Blue, 10, 20), Of(kind, Linear));
 
         foreach (var time in (double[])[0, 25, 50, 90])
         {
@@ -83,7 +87,7 @@ public sealed class ImageTransitionTests : CompositorTestBase
         var image = Place(new FilteredImage { Source = Solid(Colors.Red, 20, 10), Width = 100, Height = 100 });
         image.HorizontalAlignment = HorizontalAlignment.Center;
         Seek(image.TransitionTo(Solid(Colors.Lime, 20, 10), ImageTransitionKind.Crossfade, Linear), 50);
-        var animation = image.TransitionTo(Solid(Colors.Blue, 10, 20), kind, Linear);
+        var animation = image.TransitionTo(Solid(Colors.Blue, 10, 20), Of(kind, Linear));
 
         foreach (var time in (double[])[0, 25, 50, 90])
         {
@@ -182,7 +186,7 @@ public sealed class ImageTransitionTests : CompositorTestBase
     public void SpringSourceTransitionCompletesWithOvershootWithoutPrematureRelease(ImageTransitionKind kind)
     {
         var image = Place(new FilteredImage { Source = Solid(Colors.Red), Stretch = Stretch.Fill, Width = 60, Height = 60, DissolveScale = 8 });
-        var animation = image.TransitionTo(Solid(Colors.Blue), kind, Presto.Build().Ease(Springs.Bouncy));
+        var animation = image.TransitionTo(Solid(Colors.Blue), Of(kind, Presto.Build().Ease(Springs.Bouncy)));
 
         var sawOvershoot = false;
         for (var i = 0; i < 200 && !animation.Completed; i++)
@@ -230,10 +234,12 @@ public sealed class ImageTransitionTests : CompositorTestBase
         Assert.All(Pixels(image), pixel => AssertNear(Colors.Lime, pixel, 3));
     }
 
-    [AvaloniaFact]
-    public void ColorFiltersApplyToBothImagesMidTransition()
+    [AvaloniaTheory]
+    [InlineData(ImageTransitionKind.Crossfade)]
+    [InlineData(ImageTransitionKind.Shader)]
+    public void ColorFiltersApplyToBothImagesMidTransition(ImageTransitionKind kind)
     {
-        var (image, animation) = RedToBlue(ImageTransitionKind.Crossfade);
+        var (image, animation) = RedToBlue(kind);
         image.Grayscale = 1;
 
         Seek(animation, 50);
@@ -335,7 +341,117 @@ public sealed class ImageTransitionTests : CompositorTestBase
     [InlineData("1 800")]
     [InlineData("Swirl")]
     [InlineData("Crossfade,Dissolve")]
-    public void ParseRejectsNumericAndUndefinedKinds(string s) => Assert.Throws<FormatException>(() => ImageTransition.Parse(s));
+    [InlineData("Shader")]
+    [InlineData("shader 800")]
+    public void ParseRejectsNumericUndefinedAndShaderKinds(string s) => Assert.Throws<FormatException>(() => ImageTransition.Parse(s));
+
+    private const string Wiping = "uniform shader from; uniform shader to; uniform float2 size; uniform float progress;"
+        + " half4 main(float2 p) { return p.x < size.x * progress ? to.eval(p) : from.eval(p); }";
+
+    [AvaloniaFact]
+    public void AMidwayWipeProgramShowsTheNewImageOnTheLeftAndTheOldOnTheRight()
+    {
+        var image = Place(new FilteredImage { Source = Solid(Colors.Red), Stretch = Stretch.Fill, Width = 60, Height = 60 });
+        var wipe = new ImageTransition { Kind = ImageTransitionKind.Shader, Effect = new(ShaderProgram.Shader(Wiping)), Builder = Linear };
+
+        Seek(image.TransitionTo(Solid(Colors.Blue), wipe), 50);
+
+        var row = Row(image, 30);
+        Assert.All(row[..30], pixel => AssertNear(Colors.Blue, pixel, 3));
+        Assert.All(row[30..60], pixel => AssertNear(Colors.Red, pixel, 3));
+    }
+
+    [AvaloniaFact]
+    public void AnInterruptedShaderTransitionStartsFromTheSnapshot()
+    {
+        var (image, animation) = RedToBlue(ImageTransitionKind.Crossfade);
+        Seek(animation, 50);
+
+        var shader = image.TransitionTo(Solid(Colors.Lime), Of(ImageTransitionKind.Shader, Linear));
+        Seek(shader, 0);
+        Assert.IsType<RenderTargetBitmap>(image.Outgoing);
+        Assert.All(Pixels(image), pixel => AssertNear(Color.FromRgb(128, 0, 128), pixel, 3));
+
+        Seek(shader, 50);
+        Assert.All(Pixels(image), pixel => AssertNear(Color.FromRgb(64, 128, 64), pixel, 3));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AShaderTransitionDrawsEachImageThroughTheShaderEffectUnlessItSamplesItsSource(bool source)
+    {
+        var (image, animation) = RedToBlue(ImageTransitionKind.Shader);
+        image.ShaderEffect = new(source
+            ? ShaderProgram.Shader("uniform shader content; half4 main(float2 p) { return content.eval(p) * half4(1, 0, 0, 1); }")
+            : ShaderProgram.ColorFilter("half4 main(half4 c) { return c * half4(1, 0, 0, 1); }"));
+
+        Seek(animation, 50);
+
+        Assert.All(Pixels(image), pixel => AssertNear(Color.FromRgb(128, 0, source ? (byte)128 : (byte)0), pixel, 3));
+    }
+
+    [AvaloniaFact]
+    public void ATransitionUniformRedrawsAndProgressNeverReachesTheAppsEffect()
+    {
+        var effect = new ShaderEffect(ShaderProgram.Shader(
+            "uniform shader from; uniform shader to; uniform float progress; uniform float amount; half4 main(float2 p) { return mix(from.eval(p), to.eval(p), progress * amount); }"));
+        var image = Place(new FilteredImage { Source = Solid(Colors.Red), Stretch = Stretch.Fill, Width = 60, Height = 60 });
+        Seek(image.TransitionTo(Solid(Colors.Blue), new ImageTransition { Kind = ImageTransitionKind.Shader, Effect = effect, Builder = Linear }), 50);
+        Assert.All(Pixels(image), pixel => AssertNear(Colors.Red, pixel, 3));
+
+        effect["amount"] = 1;
+        Tick();
+
+        Assert.All(Pixels(image), pixel => AssertNear(Color.FromRgb(128, 0, 128), pixel, 3));
+        Assert.Equal(0, effect["progress"]);
+    }
+
+    [AvaloniaFact]
+    public void AShaderTransitionWithoutATransitionProgramThrowsAndLeavesTheSourceUnchanged()
+    {
+        var red = Solid(Colors.Red);
+        var image = Place(new FilteredImage { Source = red, Stretch = Stretch.Fill, Width = 60, Height = 60 });
+        var mask = new ShaderEffect(ShaderProgram.Shader("half4 main(float2 p) { return half4(1); }"));
+
+        Assert.Throws<ArgumentException>(() => image.TransitionTo(Solid(Colors.Blue), ImageTransitionKind.Shader));
+        Assert.Throws<ArgumentException>(() => image.TransitionTo(Solid(Colors.Blue), new ImageTransition { Kind = ImageTransitionKind.Shader, Effect = mask }));
+        Assert.Throws<ArgumentException>(() => image.SourceTransition = new() { Kind = ImageTransitionKind.Shader });
+
+        Assert.Same(red, image.Source);
+        Assert.Null(image.SourceTransition);
+        Assert.Null(image.Outgoing);
+    }
+
+    [AvaloniaFact]
+    public void WithoutShaderSupportAShaderTransitionDrawsAsACrossfade()
+    {
+        var (from, to) = (new SourceImage(Solid(Colors.Red)), new SourceImage(Solid(Colors.Blue, 5, 5)));
+        var (impl, recorder) = FilteredImageTests.LeaselessContext.Create();
+        using var operation = new ImageTransitionDrawOperation(new Rect(0, 0, 60, 60), FilterElement.Program.Of(Mixing()),
+            (Child("from", from), null), (Child("to", to), null), 0.25);
+
+        operation.Render(CreateImmediateContext(impl, false));
+
+        Assert.Equal([(new Rect(0, 0, 10, 10), new Rect(0, 0, 60, 60)), (new Rect(0, 0, 5, 5), new Rect(0, 0, 60, 60))], recorder.Bitmaps);
+        Assert.Equal([0.25], recorder.Opacities);
+        Assert.Equal(0, recorder.Layers);
+        Assert.Equal(0, from.Copies + to.Copies);
+
+        static SourceChild Child(string name, SourceImage image) =>
+            new(name, image, new Rect(image.Bitmap.Size), new Rect(0, 0, 60, 60), new FilterChain([]));
+    }
+
+    private static readonly ShaderProgram s_mixing = ShaderProgram.Shader(
+        "uniform shader from; uniform shader to; uniform float progress; half4 main(float2 p) { return mix(from.eval(p), to.eval(p), progress); }");
+
+    private static ShaderEffect Mixing() => new(s_mixing);
+
+    private static ImageTransition Of(ImageTransitionKind kind, AnimationBuilder builder) =>
+        new() { Kind = kind, Builder = builder, Effect = kind == ImageTransitionKind.Shader ? Mixing() : null };
+
+    [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
+    private static extern ImmediateDrawingContext CreateImmediateContext(IDrawingContextImpl impl, bool ownsImpl);
 
     [AvaloniaFact]
     public void WithoutSourceTransitionSourceSnaps()
@@ -494,7 +610,7 @@ public sealed class ImageTransitionTests : CompositorTestBase
     private static (FilteredImage Image, Animation Animation) RedToBlue(ImageTransitionKind kind)
     {
         var image = Place(new FilteredImage { Source = Solid(Colors.Red), Stretch = Stretch.Fill, Width = 60, Height = 60, DissolveScale = 8 });
-        return (image, image.TransitionTo(Solid(Colors.Blue), kind, Linear));
+        return (image, image.TransitionTo(Solid(Colors.Blue), Of(kind, Linear)));
     }
 
     private static void Seek(Animation animation, double time)

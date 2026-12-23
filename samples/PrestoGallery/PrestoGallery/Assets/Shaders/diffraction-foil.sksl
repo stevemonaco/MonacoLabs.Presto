@@ -1,0 +1,30 @@
+// Assets/Shaders/diffraction-foil.sksl: a holographic grating whose rainbow runs with the card's tilt, rings around a center
+// that slides against the lean, and glitter that catches the light at its own angles.
+uniform float2 size;
+uniform float2 tilt;
+uniform float position;
+
+float3 spectrum(float hue) {
+    return clamp(abs(fract(hue + float3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+}
+
+float hash(float2 cell) {
+    float3 h = fract(cell.xyx * float3(0.1373, 0.1179, 0.1491));
+    h += dot(h, h.yzx + 19.19);
+    return fract((h.x + h.y) * h.z);
+}
+
+half4 main(float2 p) {
+    float2 uv = p / size;
+    float2 center = float2(0.5) - tilt * 0.35;
+    float rings = length((uv - center) * float2(size.x / size.y, 1.0)) * 3.2;
+    float grating = dot(uv - 0.5, float2(0.8, 0.6)) * 2.4 + dot(tilt, float2(0.9, 0.5)) * 1.4;
+    float3 color = spectrum(grating + rings);
+
+    float band = dot(uv, float2(0.6, 0.4)) - position;
+    float alpha = 0.3 + 0.45 * exp(-band * band * 9.0);
+
+    float glint = step(0.97, fract(hash(floor(p / 3.0)) * 7.0 + dot(tilt, float2(1.7, 2.3))));
+    alpha = min(1.0, alpha + glint * 0.6);
+    return half4(half3(min(color * alpha + glint * 0.6, float3(alpha))), half(alpha));
+}

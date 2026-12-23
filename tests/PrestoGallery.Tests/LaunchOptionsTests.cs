@@ -15,6 +15,25 @@ public sealed class LaunchOptionsTests
         Assert.Equal(composition, options.CompositionSwapChain);
     }
 
+    [Theory]
+    [InlineData(new[] { "--warm-up", "on" }, true)]
+    [InlineData(new[] { "--warm-up=off" }, false)]
+    [InlineData(new string[0], false)]
+    public void WarmUpIsOffUnlessTurnedOn(string[] args, bool warmUp)
+    {
+        Assert.True(LaunchOptions.TryParse(args, out var options, out _, out var error), error);
+
+        Assert.Equal(warmUp, options.WarmUp);
+    }
+
+    [Fact]
+    public void AnUnknownWarmUpIsAnError()
+    {
+        Assert.False(LaunchOptions.TryParse(["--warm-up", "yes"], out _, out _, out var error));
+
+        Assert.Contains("on or off", error);
+    }
+
     [Fact]
     public void AnUnknownSwapChainIsAnError()
     {

@@ -178,10 +178,20 @@
             <WrapPanel ItemSpacing="32" LineSpacing="18" ItemsAlignment="Center">
                 <StackPanel Spacing="8">
                     <TextBlock Classes="eyebrow showcase" Text="FOIL" />
-                    <StackPanel Orientation="Horizontal" Spacing="14">
+                    <WrapPanel ItemSpacing="14">
                         <RadioButton x:Name="RainbowFoil" GroupName="foil" Content="Rainbow" IsChecked="True" IsCheckedChanged="PickFoil" />
                         <RadioButton x:Name="SunlitFoil" GroupName="foil" Content="Sunlit" IsCheckedChanged="PickFoil" />
                         <RadioButton x:Name="FrostFoil" GroupName="foil" Content="Frost" IsCheckedChanged="PickFoil" />
+                        <RadioButton x:Name="DiffractionFoil" GroupName="foil" Content="Diffraction" IsCheckedChanged="PickFoil" />
+                    </WrapPanel>
+                    <TextBlock Classes="caption" TextWrapping="Wrap" MaxWidth="320" HorizontalAlignment="Left"
+                               Text="Diffraction is an SkSL program that reads each card's tilt. Without shaders it draws the gradient foil picked last." />
+                </StackPanel>
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="eyebrow showcase" Text="BLEND" />
+                    <StackPanel Orientation="Horizontal" Spacing="14">
+                        <RadioButton x:Name="NormalBlend" GroupName="blend" Content="Normal" IsChecked="True" IsCheckedChanged="PickBlend" />
+                        <RadioButton x:Name="ScreenBlend" GroupName="blend" Content="Screen" IsCheckedChanged="PickBlend" />
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Spacing="2" Width="150">
@@ -201,6 +211,7 @@
         </Border>
 
         <showcase:CodeTabs x:Name="FoilCode" Header="How it's built" IsExpanded="False" />
+        <showcase:CodePanel x:Name="DiffractionSource" Header="Assets/Shaders/diffraction-foil.sksl" IsExpanded="False" />
 
     </StackPanel>
 </showcase:ShowcasePage>

@@ -123,6 +123,21 @@
         <showcase:CodeTabs x:Name="HueCode" SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.ImageEffectsHue}" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="A warm/cool grade from an SkSL ColorFilter on ShaderEffect: the slider sets its amount uniform and Sweep animates it by name" />
+        <Border Classes="stage" MinHeight="0">
+            <showcase:SplitPanel Widths="*,240" Spacing="24" Breakpoint="560">
+                <Border Classes="frame" HorizontalAlignment="Left">
+                    <presto:FilteredImage x:Name="Graded" Classes="thumb" Source="/Assets/Photos/port-blanc.jpg" />
+                </Border>
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Classes="caption" Text="{Binding #GradeSlider.Value, StringFormat='amount {0:0.00}'}" />
+                    <Slider x:Name="GradeSlider" Minimum="-1" Maximum="1" ValueChanged="GradeChanged" />
+                    <Button Content="Sweep" Click="SweepClicked" Margin="0,8,0,0" />
+                </StackPanel>
+            </showcase:SplitPanel>
+        </Border>
+
+        <TextBlock Classes="caption" TextWrapping="Wrap"
                    Text="A slideshow whose SourceTransition plays on every Source change; click quickly and each swap starts from the composite on screen" />
         <Border Classes="stage" MinHeight="0">
             <showcase:SplitPanel Widths="*,280" Spacing="24" Breakpoint="600">
@@ -146,6 +161,7 @@
             </showcase:SplitPanel>
         </Border>
         <showcase:CodePanel x:Name="SlideshowCode" />
+        <showcase:CodePanel x:Name="SlideshowSource" Header="Assets/Shaders/radial-wipe.sksl" IsExpanded="False" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
                    Text="A card that dissolves in on Presence.Enter; an exit ghost is a snapshot, so Hide pixelates the live card, awaits Then() and only then removes it" />

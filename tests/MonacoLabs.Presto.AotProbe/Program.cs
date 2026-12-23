@@ -47,6 +47,11 @@ internal static partial class Program
         Case("follow-channels", FollowChannels);
         Case("distort-redraw", DistortRedraw);
         Case("neutral-blend", NeutralBlend);
+        Case("shader-uniforms", ShaderUniforms);
+        Case("shader-canvas", ShaderCanvasAnimate);
+        Case("shader-source", ShaderSource);
+        Case("shader-transition", ShaderTransition);
+        Case("render-warm-up", RenderWarmUpArm);
         Case("glyph-shards", GlyphShardsOf);
         Case("glyph-morph", GlyphMorph);
         Case("reorder-move", ReorderMove);

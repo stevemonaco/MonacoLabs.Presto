@@ -1,7 +1,9 @@
+using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Shaders;
 
 namespace MonacoLabs.Presto.Rendering;
 
@@ -21,10 +23,26 @@ internal interface IRenderBackend
     void PushFilterLayer(Rect bounds, IDisposable filter);
 
     /// <summary>
+    /// Compiles <paramref name="program"/>, a shader program, over <paramref name="bounds"/> with each of <paramref name="children"/> bound
+    /// under its name, drawn through its own chain, into what <see cref="FillSource"/> takes, which the caller keeps and disposes.
+    /// Needs <see cref="RenderFeature.FilterLayers"/>.
+    /// </summary>
+    IDisposable Compile(FilterElement.Program program, IReadOnlyList<SourceChild> children, Rect bounds);
+
+    /// <summary>Fills <paramref name="bounds"/> through a <paramref name="source"/> program compiled with its children, at the context's opacity.</summary>
+    void FillSource(Rect bounds, IDisposable source);
+
+    /// <summary>
     /// Draws what follows, until <see cref="Pop"/>, with <paramref name="blend"/>: anything with <see cref="RenderFeature.Blending"/>,
     /// only bitmaps on the backend from <see cref="RenderBackends.ForBitmaps"/>.
     /// </summary>
     void PushBlend(Blend blend);
+
+    /// <summary>
+    /// Draws a small layer through each of <paramref name="chains"/> into a scratch surface on the context's GPU (raster without one)
+    /// that is then dropped, so their first-use work is paid without drawing into the context; needs <see cref="RenderFeature.FilterLayers"/>.
+    /// </summary>
+    void WarmUp(IReadOnlyList<FilterChain> chains);
 
     /// <summary>Ends the last filter layer or blend pushed.</summary>
     void Pop();
@@ -34,6 +52,17 @@ internal interface IRenderBackend
     /// included; needs <see cref="RenderFeature.Blending"/>.
     /// </summary>
     void Fill(ReadOnlySpan<RoundedFill> fills, Blend blend);
+
+    /// <summary>
+    /// Fills <paramref name="shape"/> through <paramref name="program"/> with <paramref name="uniforms"/>, laid out as
+    /// <see cref="ShaderEffect.Snapshot"/> is, its <c>p</c> in DIPs from the shape's top left, with <paramref name="blend"/> over
+    /// what is under it; an uncompiled program draws nothing. Needs <see cref="RenderFeature.Shaders"/>.
+    /// </summary>
+    void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, Blend blend);
+
+    /// <inheritdoc cref="FillProgram(ShaderProgram, ImmutableArray{float}, RoundedRect, Blend)"/>
+    /// <remarks>The top left is that of <paramref name="shape"/>'s bounds.</remarks>
+    void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, Geometry shape, Blend blend);
 
     /// <summary>
     /// The outline of the glyphs <paramref name="layout"/> shaped for the text from <paramref name="start"/>, in the layout's

@@ -205,7 +205,7 @@ Shorthands a `Visual` resolves (BRIDGE-TARGETS-002) that animate a bridge-owned 
 ## Non-goals
 
 - No effect group: a visual cannot carry a blur and a shadow at once; put the blur on an inner element, or use `BoxShadow` on a `Border` (BRIDGE-CODECS).
-- No shader or pixel transitions: they need a child composition visual and a shader path.
+- ~~No shader or pixel transitions~~: struck; `FilteredImage` swaps images through the built-in pixel transitions and a transition program (BRIDGE-IMAGE), and shader programs, effects that sample their source included, are BRIDGE-SHADERS.
 - No compositor counterpart for any of these shorthands.
 
 ## Open items

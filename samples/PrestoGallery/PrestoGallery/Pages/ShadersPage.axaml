@@ -1,0 +1,129 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="2400"
+                       x:Class="PrestoGallery.Pages.ShadersPage">
+    <showcase:ShowcasePage.Styles>
+        <Style Selector="presto|FilteredImage">
+            <Setter Property="Stretch" Value="UniformToFill" />
+            <Setter Property="Width" Value="240" />
+            <Setter Property="Height" Value="156" />
+        </Style>
+        <Style Selector="Border.frame">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+        <Style Selector="Border.notice">
+            <Setter Property="Background" Value="{x:Static showcase:Palette.SurfaceHigh}" />
+            <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.Amber}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,8" />
+        </Style>
+    </showcase:ShowcasePage.Styles>
+
+    <StackPanel Spacing="12">
+        <Border x:Name="FallbackNotice" Classes="notice" IsVisible="False">
+            <TextBlock TextWrapping="Wrap"
+                       Text="A program on this page did not compile here, so its card draws the fallback named under it." />
+        </Border>
+
+        <TextBlock Classes="caption"
+                   Text="FilteredImage.ShaderEffect after the built-in filters: a ColorFilter program grades each pixel, and a Shader program keeps the pixels by its alpha. Both declare amount, which the slider sets." />
+        <Border Classes="stage" MinHeight="0">
+            <showcase:SplitPanel Widths="*,240" Spacing="24" Breakpoint="560">
+                <Border Classes="frame" HorizontalAlignment="Left">
+                    <presto:FilteredImage x:Name="Graded" Source="/Assets/Photos/port-blanc.jpg" />
+                </Border>
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <ToggleSwitch x:Name="MaskToggle" OffContent="ColorFilter grade" OnContent="Shader mask"
+                                  IsCheckedChanged="MaskChanged" />
+                    <TextBlock Classes="caption" Text="{Binding #AmountSlider.Value, StringFormat='amount {0:0.00}'}" />
+                    <Slider x:Name="AmountSlider" Minimum="0" Maximum="1" ValueChanged="AmountChanged" Value="0.6" />
+                </StackPanel>
+            </showcase:SplitPanel>
+        </Border>
+        <TextBlock Classes="caption" Text="Without shaders: the photo draws unfiltered." />
+        <showcase:CodePanel x:Name="GradeCode" />
+        <showcase:CodePanel x:Name="GradeSource" Header="Assets/Shaders/grade.sksl" IsExpanded="False" />
+        <showcase:CodePanel x:Name="MaskSource" Header="Assets/Shaders/vignette-mask.sksl" IsExpanded="False" />
+
+        <TextBlock Text="A uniform by name" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
+        <TextBlock Classes="caption"
+                   Text="A ShaderEffect is a target whose members are its program's uniforms, so Presto.Animate twists this source effect through its progress uniform by name." />
+        <Border Classes="stage" MinHeight="0">
+            <showcase:SplitPanel Widths="*,Auto" Spacing="0" Breakpoint="560">
+                <Border Classes="frame" HorizontalAlignment="Left">
+                    <presto:FilteredImage x:Name="Twisted" Source="/Assets/Photos/margarita-sunset.jpg" />
+                </Border>
+                <Button Content="Twist" Click="TwistClicked" VerticalAlignment="Center" />
+            </showcase:SplitPanel>
+        </Border>
+        <TextBlock Classes="caption" Text="Without shaders: the photo draws untwisted." />
+        <showcase:CodePanel x:Name="TwistCode" />
+        <showcase:CodePanel x:Name="TwistSource" Header="Assets/Shaders/swirl.sksl" IsExpanded="False" />
+
+        <TextBlock Text="Shader canvas" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
+        <TextBlock Classes="caption"
+                   Text="A ShaderCanvas fills itself with an SkSL asset on the render thread. The canvas supplies size, time and the pointer, and Animate swells the warp uniform on the scene's own engine; freeze the UI thread and the field keeps drifting. Under reduced motion it stands still." />
+        <Border Classes="stage" MinHeight="0">
+            <StackPanel Spacing="12">
+                <Border Classes="frame">
+                    <!-- snippet: NoiseFieldCanvas -->
+                    <presto:ShaderCanvas x:Name="NoiseField" Height="200" Background="{x:Static showcase:Palette.AccentDeep}" />
+                    <!-- /snippet -->
+                </Border>
+                <Button Classes="accent" Content="Freeze UI thread for 2 s" Click="Freeze" />
+            </StackPanel>
+        </Border>
+        <TextBlock Classes="caption" Text="Without shaders: the canvas fills with its Background." />
+        <showcase:CodeTabs x:Name="NoiseCode" />
+        <showcase:CodePanel x:Name="NoiseSource" Header="Assets/Shaders/noise-field.sksl" IsExpanded="False" />
+
+        <TextBlock Text="A source lens" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
+        <TextBlock Classes="caption"
+                   Text="Distort.ShaderEffect with a program that declares uniform shader content samples the control's snapshot. Move the pointer over it and the lens follows through its center uniform." />
+        <Border Classes="stage" MinHeight="0">
+            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
+                <Border Classes="frame">
+                    <!-- snippet: ShadersLensDistort -->
+                    <presto:Distort x:Name="Lensed" PointerMoved="LensMoved">
+                        <Grid Width="320" Height="160" Background="{x:Static showcase:Palette.Surface}">
+                            <Ellipse Width="70" Height="70" Fill="{x:Static showcase:Palette.Coral}" Margin="24,0,0,0"
+                                     HorizontalAlignment="Left" VerticalAlignment="Center" />
+                            <Rectangle Width="60" Height="60" Fill="{x:Static showcase:Palette.Aqua}" Margin="0,0,24,0"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock Text="Look closer" FontSize="30" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                    </presto:Distort>
+                    <!-- /snippet -->
+                </Border>
+            </Viewbox>
+        </Border>
+        <TextBlock Classes="caption" Text="Without shaders: the content draws without the lens." />
+        <showcase:CodeTabs x:Name="LensCode" />
+        <showcase:CodePanel x:Name="LensSource" Header="Assets/Shaders/lens.sksl" IsExpanded="False" />
+
+        <TextBlock Text="A shader transition" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
+        <TextBlock Classes="caption"
+                   Text="ImageTransitionKind.Shader plays its Effect's program between the old and the new photo, which it receives as from and to, with progress running from 0 to 1." />
+        <Border Classes="stage" MinHeight="0">
+            <showcase:SplitPanel Widths="*,Auto" Spacing="0" Breakpoint="560">
+                <Border Classes="frame" HorizontalAlignment="Left">
+                    <presto:FilteredImage x:Name="Swap" Source="/Assets/Photos/mongolia.jpg" />
+                </Border>
+                <WrapPanel ItemSpacing="8" LineSpacing="6" VerticalAlignment="Center">
+                    <Button Content="Previous" Click="PreviousClicked" />
+                    <Button Content="Next" Click="NextClicked" />
+                </WrapPanel>
+            </showcase:SplitPanel>
+        </Border>
+        <TextBlock Classes="caption" Text="Without shaders: the swap plays as a crossfade." />
+        <showcase:CodePanel x:Name="SwapCode" />
+        <showcase:CodePanel x:Name="SwapSource" Header="Assets/Shaders/swirl-transition.sksl" IsExpanded="False" />
+    </StackPanel>
+</showcase:ShowcasePage>

@@ -190,6 +190,9 @@ public static AppBuilder BuildAvaloniaApp()
 engine at the Avalonia frame source and registers the adapter and codecs. Call it yourself if you animate a control
 through the core `Presto.Animate` overload rather than the `Animate` extension.
 
+`UsePresto(o => ...)` does the same, then names first-use work to pay when the first window or view loads: the
+built-in filters, your own shader programs and the compositor (see [Shaders](#shaders)).
+
 Frames come from `TopLevel.RequestAnimationFrame`, re-requested every frame while the engine has children, with a
 render-priority `DispatcherTimer` fallback until a `TopLevel` exists. The engine stops the pump when nothing is running.
 
@@ -1896,6 +1899,32 @@ hero.SourceTransition = new ImageTransition { Kind = ImageTransitionKind.Ripple,
 | `Pixelate` | the old image breaks into blocks that grow to a peak mid-way, then shrink away on the new image | `PeakPixelate` (24) |
 | `Ripple` | a crossfade under a displacement that peaks mid-way | `PeakRipple` (20), the image's `RippleScale` |
 | `Wipe` | the new image is revealed behind a soft edge sweeping across the old one, as `MaskSweep` | `Angle` (0, left to right), `Feather` (0.2) |
+| `Shader` | your own SkSL transition program mixes the two images (see below) | `Effect` (required), its uniforms |
+
+**Shader transitions.** `Shader` plays a [program](#shaders) you write: a `ShaderProgram.Shader` that declares
+`uniform shader from;`, `uniform shader to;` and `uniform float progress;`, set as `ImageTransition.Effect`. `from` is
+the old image as the control drew it (or what was on screen, when it interrupts another transition), `to` is the new
+one at its placement, both through the filters and a `ShaderEffect` that does not sample its source, and `progress`
+runs from 0 to 1 on the timing, clamped. `p` and a declared `float2 size` are the control's bounds in DIPs.
+`progress` is written into the draw's copy of the values, never into your effect, so its other uniforms (an angle, a
+seed, a tint) are yours to set and animate. Without an `Effect`, or with one that does not declare `from` and `to`,
+`TransitionTo` throws `ArgumentException` before `Source` changes, as setting `SourceTransition` does. `Shader` has no
+XAML string form, since it needs a program, and `ImageTransition.Parse("Shader")` throws `FormatException`. Where the
+drawing context has no Skia or the program is uncompiled, it plays as a `Crossfade` on the same timing.
+
+```csharp
+static readonly ShaderProgram RadialWipe = ShaderProgram.Load(new("avares://PrestoGallery/Assets/Shaders/radial-wipe.sksl"));
+
+hero.SourceTransition = new ImageTransition { Kind = ImageTransitionKind.Shader, Effect = new ShaderEffect(RadialWipe) };
+await hero.TransitionTo(next, new ImageTransition
+{
+    Kind = ImageTransitionKind.Shader,
+    Effect = new ShaderEffect(ShaderProgram.Shader("""
+        uniform shader from; uniform shader to; uniform float2 size; uniform float progress;
+        half4 main(float2 p) { return p.x < size.x * progress ? to.eval(p) : from.eval(p); }
+        """)),
+});
+```
 
 `Builder` gives the timing; without one a transition runs 600 ms on `Eases.InOutQuad`. The color filters apply to both
 images, and each keeps its own `Stretch` placement. Changing `Source` while a transition is running starts the next one
@@ -1905,6 +1934,153 @@ outgoing image is released when the transition completes or is reverted, and det
 A `Presence` exit cannot dissolve or pixelate an image: the exit ghost is a plain `Image` snapshot with none of these
 properties. Play the effect on the live element, await it, then remove the element, as the Image effects page does.
 `Presence.Enter` has no such limit, since the entrance plays on the element itself.
+
+#### Shaders
+
+Your own SkSL runs through two types in `MonacoLabs.Presto.Shaders`. A `ShaderProgram` is the compiled program, and a
+`ShaderEffect` is a program plus the values of its uniforms, which you set and animate by name. A program's kind is
+fixed by its factory, and `ShaderProgram.Load(uri)` reads an `avares://` `.sksl` asset and takes the kind from the
+signature of its `main`:
+
+| Factory | `main` | What it does |
+|---|---|---|
+| `ShaderProgram.Shader` | `half4 main(float2 p)` | generates a color at each point; a host uses its alpha as a mask |
+| `ShaderProgram.ColorFilter` | `half4 main(half4 c)` | maps each pixel's color, which arrives premultiplied |
+| `ShaderProgram.Blender` | `half4 main(half4 src, half4 dst)` | combines two colors; no host takes one yet |
+
+```csharp
+using MonacoLabs.Presto.Shaders;
+
+public static readonly ShaderProgram WarmCool = ShaderProgram.ColorFilter("""
+    uniform float amount;
+    half4 main(half4 c) { return half4(saturate(c.rgb + half3(0.18, 0.04, -0.18) * amount * c.a), c.a); }
+    """);
+
+var grade = new ShaderEffect(WarmCool);
+photo.ShaderEffect = grade;                 // a FilteredImage; Distort.ShaderEffect works the same way
+grade["amount"] = 0.5;
+Presto.Build().Property("amount", from: -1.0, to: 1.0).Duration(1500).Alternate().Loop(1).Animate(grade);
+```
+
+The gallery's Shaders page (`--page shaders`) shows each host on a card beside the `.sksl` asset it loads, and its
+Shader lab edits SkSL live, with a control for each uniform and a Copy as C# button.
+
+- **Compiled when built.** The factory compiles the program at once, on any thread and before Avalonia is set up, so a
+  `static readonly` field works. SkSL that Skia rejects throws `FormatException` carrying Skia's errors. Where the
+  native Skia library cannot load, the program is built uncompiled instead: `IsCompiled` is false, it draws nothing,
+  and its effects store whatever you set.
+- **Uniforms.** `Uniforms` lists what the program declares, in order: `float`, `float2` to `float4`, `int`, and a
+  `layout(color)` `half4`/`float4` as `Color`. A new effect starts every uniform at 0. Set a number through the indexer
+  or `Set(name, double)`, a `float2` through `Set(name, Point)` or `Set(name, Vector)`, a color through
+  `Set(name, Color)` and any uniform through `Set(name, params ReadOnlySpan<float>)`. A name the program does not
+  declare, or a value of the wrong size, throws `ArgumentException`.
+- **Animated by name.** An effect is a target like any other: `float` and `int` uniforms animate as numbers (an `int`
+  rounded), a `float2` as a `Point`, and a color as a `Color` (`["tint"] = TweenValue.Of(Colors.Blue)`). Each change
+  raises `Changed` and redraws the host. `float3` and `float4` uniforms are set only.
+- **Hosts.** `FilteredImage.ShaderEffect` and `Distort.ShaderEffect` apply the effect last, after every built-in filter
+  and distortion. A `ColorFilter` maps the pixels; a `Shader` keeps them by its alpha. An effect over a `Blender`
+  throws `ArgumentException` and leaves the property as it was. `p` is in DIPs from the top left of the drawn image (or
+  of the `Distort`), and a `uniform float2 size;` the program declares is filled with that area's size, so
+  `half4 main(float2 p) { return half4(step(size.x / 2, p.x)); }` keeps the right half. Where a drawing context has no
+  Skia, a `FilteredImage` draws unfiltered. Under reduced motion a `Distort` drops its distortions but keeps its shader effect.
+- **Source effects.** A `Shader` program that declares `uniform shader content;` reads its host's pixels at any point
+  through `content.eval(p)`, in the same DIPs `main` receives, so lenses, swirls and ripples are one program. On a
+  `FilteredImage`, `content` is the image after the built-in filters (a grade and a lens compose); on a `Distort`, it
+  is the child's snapshot after turbulence, goo and glitch. The host fills the drawn area with the program instead of
+  drawing the source. `ShaderEffect.TileMode` decides what sampling past the edge gives: `ShaderTileMode.Clamp`, the
+  default, repeats the edge pixels, and `Decal` gives transparency. The source's pixels are copied once per bitmap and
+  render scaling (about 13 ms for a 2 048 px photo on a desktop), so animating a uniform copies nothing.
+
+```csharp
+var lens = new ShaderEffect(ShaderProgram.Shader("""
+    uniform shader content;
+    uniform float2 center;
+    uniform float zoom;
+    half4 main(float2 p) {
+        float d = length(p - center) / 80.0;
+        return content.eval(d < 1.0 ? center + (p - center) * mix(zoom, 1.0, d * d) : p);
+    }
+    """)) { ["zoom"] = 0.5 };
+photo.ShaderEffect = lens;
+photo.PointerMoved += (_, e) => lens.Set("center", e.GetPosition(photo));
+```
+
+**Generated fills.** `ShaderCanvas` (`MonacoLabs.Presto.Controls`) is a control filled by a `Shader` program on the
+render thread, through a compositor scene of its own, so its surface keeps moving while the UI thread is busy. This is
+the gallery's noise field on the Shaders page:
+
+```xml
+<presto:ShaderCanvas x:Name="NoiseField" Height="200" Background="{x:Static showcase:Palette.AccentDeep}" />
+```
+
+```csharp
+private static readonly ShaderProgram NoiseFieldProgram = ShaderProgram.Load(new("avares://PrestoGallery/Assets/Shaders/noise-field.sksl"));
+
+var noise = new ShaderEffect(NoiseFieldProgram);
+noise.Set("deep", Palette.Background.Color);
+noise.Set("mid", Palette.AccentDim.Color);
+noise.Set("glow", Palette.Aqua.Color);
+NoiseField.ShaderEffect = noise;
+
+// On every attach: each one starts a new scene, so time restarts from 0 and the last attach's animations have ended.
+NoiseField.Animate(b => b.Property("warp", from: .4, to: 2.4).Duration(5000).Ease(Eases.InOutSine).Loop().Alternate()
+    .WhenReduced(still => still.Property("warp", 1.4).Duration(0).Loop(false)));
+```
+
+- **Built-in uniforms.** The canvas sets the ones the program declares before each draw: `uniform float2 size;` (its
+  size in DIPs), `uniform float time;` (seconds since it attached, on the compositor clock, starting again from 0 every
+  `TimeWrap` seconds, 3 600 by default) and `uniform float2 pointer;` (the pointer in its DIPs, or (-1, -1) while the
+  pointer is outside it). The pointer is read on the top level, so controls laid over the canvas do not hide it.
+- **Your uniforms.** Set them on the `ShaderEffect` on the UI thread. Whatever you set before a frame reaches the canvas
+  on the next compositor frame, the latest value of each uniform. Reading the effect returns what you set, never a
+  render-thread animated value. A UI-thread animation of the effect also reaches the canvas, but a frame late.
+- **`Animate(builder)`** plays the builder on the render thread with the canvas's uniforms as its targets and returns a
+  `ShaderAnimation`. Its `Pause`, `Resume`, `Seek` and `Cancel` reach the animation on the next compositor frame, and
+  `Then()` (or `await`) completes on the UI thread once it completes, staying pending after `Cancel`. The reduced form
+  is picked when you call it. Called before the canvas is shown, it starts once it is; detaching the canvas or
+  swapping `ShaderEffect` ends it.
+- **`Follow(uniform, value)`** drives a `float` or `int` uniform from a `MotionValue`, and `Follow(uniform, x, y)` a
+  `float2` from two. Each change is set on the effect, as a set from code is. Disposing the result stops it; detaching
+  the canvas suspends it until the canvas is shown again.
+- **`Blend`** (`Normal`, `Add`, `Screen`, `Multiply`) combines the fill with what is under the canvas.
+- **Fallback.** Where the renderer cannot draw shaders, the program is uncompiled or there is no `ShaderEffect`, the
+  canvas fills itself with `Background`.
+- **Reduced motion and hidden apps.** While `ReducedMotion` or `ReduceAll` is set on `Presto.Engine`, `time` stands at
+  `ReducedTime` (0 by default) and resumes from there when both are cleared. Pick a still form for your own animations
+  with `WhenReduced`, as above, and the canvas draws one still frame. While the app is hidden, `time` stops and resumes
+  where it was.
+- **Idle canvases.** A program that declares no `time`, with no animation running, asks for no frames and redraws only
+  when a value changes.
+
+A `CompositorScene` of your own fills with a program through the protected `FillShader(context, effect, rect, blend)`.
+`p` is in DIPs from the rect's top left, and the scene sets and animates the effect from its own code on the render
+thread. It returns false, having drawn nothing, where the renderer cannot draw shaders or the program is uncompiled, so
+the scene can draw its own fallback:
+
+```csharp
+protected override void OnRender(ImmediateDrawingContext context, Size size)
+{
+    if (!FillShader(context, _effect, new Rect(size), Blend.Screen)) context.DrawRectangle(_fallback, null, new Rect(size));
+}
+```
+
+A program that is not a `Shader` throws `ArgumentException` from `ShaderCanvas.ShaderEffect` and from `FillShader`.
+
+**Warm-up.** The first draw of a filter in a process builds GPU work on the render thread, and the first effect over a
+program builds its member table. `UsePresto(configure)` pays both when the first window or view loads, behind whatever
+it shows first:
+
+```csharp
+AppBuilder.Configure<App>()
+    .UsePlatformDetect()
+    .UsePresto(o => o.WarmUpFilters().WarmUpShaders(Grades.WarmCool).WarmUpCompositor());
+```
+
+`WarmUpFilters()` draws one unseen layer through each built-in filter the image controls and `Distort` use,
+`WarmUpShaders(...)` one through each compiled color filter and shader program, and `WarmUpCompositor()` does what
+`PrestoAvalonia.WarmUpCompositor` does. `WarmUpFilters()` removes most of the first `Distort` frame's stall, and
+`WarmUpShaders()` the first `ShaderEffect`'s member-table build (measured in the distort and shaders specs). The
+gallery's Desktop head turns this on with `--warm-up on`.
 
 ### Recipes
 
@@ -2166,6 +2342,16 @@ With no `Stops` it is a soft white glint that shows only while the card leans. A
 `RestOpacity`, how much of it shows on a flat card, to 1. `Data` fills a shape instead of the bounds: opaque gold stops
 over line art read as metal ink. Without a tilt, drive `Position` (0 and 1 are just outside the edges) with a tween or
 `Follow.Bind`. The gallery's Foil cards page stacks all three.
+
+`Blend` (`Normal` by default) draws the band with `Screen`, `Add` or `Multiply` over the content beneath it, so a
+`Screen` foil lightens the art instead of laying color over it. Where the renderer cannot blend, it draws with plain
+alpha, as `Normal` does. `ShaderEffect` replaces the gradient band with a `Shader` program (see
+[Shaders](#shaders)), filled over the same shape with `Blend` and faded by `RestOpacity` as the band is. The shine sets
+the uniforms the program declares among `float position` (`Position`), `float2 tilt` (the lean of `TiltOf`, each axis
+−1 to 1, or (0, 0) without one) and `float2 size`, on a copy of the effect's values, so one effect can serve several
+shines. Where the program cannot draw, the gradient band is drawn instead. With neither property set, a shine draws as
+it always has. The Foil cards page has a Normal/Screen switch for its colored foils, and a Diffraction foil drawn by a
+program that reads the tilt.
 
 ```csharp
 Recipes.Typewriter(headline);                    // each character fades in StaggerStep ms after the last
@@ -2614,7 +2800,7 @@ poster.Bind(Visual.IsVisibleProperty, PrestoAvalonia.ReducedMotionBinding());   
 When either flag of an engine's own defaults changes, the engine raises `ReducedMotionChanged`. The bridge's own triggers
 (`Animate.OnAttached`, a running `OnTapped`/`OnChanged`), `Motion` states and a `LottieView`'s `Playback` replay in their
 new form when it differs and either form loops forever, so an endless loop on screen switches at once; `PullToRefresh`,
-`Distort` and the layers of a `Parallax` scene follow it too. Animations you start yourself, timelines and compositor scenes keep their form; subscribe to
+`Distort`, a `ShaderCanvas`'s `time` and the layers of a `Parallax` scene follow it too. Animations you start yourself, timelines and compositor scenes keep their form; subscribe to
 the event to restart them:
 
 ```csharp

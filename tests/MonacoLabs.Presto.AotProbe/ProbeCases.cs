@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -10,6 +11,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.VisualTree;
@@ -18,7 +20,9 @@ using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.DevTools;
 using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Lottie;
+using MonacoLabs.Presto.Platform;
 using MonacoLabs.Presto.Rendering;
+using MonacoLabs.Presto.Shaders;
 using MonacoLabs.Presto.Text;
 
 namespace MonacoLabs.Presto.AotProbe;
@@ -395,6 +399,108 @@ internal static partial class Program
         Render();
 
         Check(Count(window, Colors.Red) == 0 && Count(window, Colors.Blue) > 0, "the snapshot was not retaken after the child redrew");
+    }
+
+    private static readonly ShaderProgram s_tint = ShaderProgram.ColorFilter("""
+        uniform float amount;
+        layout(color) uniform half4 tint;
+        half4 main(half4 c) { return half4(mix(c.rgb, tint.rgb * c.a, amount), c.a); }
+        """);
+
+    private static void ShaderUniforms()
+    {
+        var effect = new ShaderEffect(s_tint);
+        Presto.Animate(effect, new AnimationParams { ["amount"] = 1, ["tint"] = TweenValue.Of(Colors.Blue), Duration = 100 });
+        Advance(200);
+        var red = new RenderTargetBitmap(new PixelSize(20, 20));
+        using (var context = red.CreateDrawingContext()) context.FillRectangle(Brushes.Red, new Rect(0, 0, 20, 20));
+        var image = new FilteredImage { Source = red, Width = 20, Height = 20, ShaderEffect = effect };
+
+        var pixel = Offscreen(image, 20, 10, 10);
+
+        Check(effect["amount"] == 1 && pixel.R < 16 && pixel.B > 240, $"the tinted pixel drew red {pixel.R}, blue {pixel.B} at amount {effect["amount"]}");
+    }
+
+    private static void ShaderSource()
+    {
+        var lens = new ShaderEffect(ShaderProgram.Shader(
+            "uniform shader content; uniform float2 size; half4 main(float2 p) { float2 c = size / 2; return content.eval(c + (p - c) * 0.5); }"));
+        var image = new FilteredImage { Source = Square(Colors.Red, Colors.Blue), Width = 40, Height = 40, ShaderEffect = lens };
+
+        var pixel = Offscreen(image, 40, 5, 5);
+
+        Check(pixel.B > 240 && pixel.R < 16, $"the lens drew {pixel} in the red frame, not the magnified blue center");
+    }
+
+    private static void ShaderTransition()
+    {
+        var wipe = new ShaderEffect(ShaderProgram.Shader("uniform shader from; uniform shader to; uniform float2 size; uniform float progress;"
+            + " half4 main(float2 p) { return p.x < size.x * progress ? to.eval(p) : from.eval(p); }"));
+        var image = new FilteredImage { Source = Square(Colors.Red), Stretch = Stretch.Fill, Width = 40, Height = 40 };
+        var animation = image.TransitionTo(Square(Colors.Blue),
+            new ImageTransition { Kind = ImageTransitionKind.Shader, Effect = wipe, Builder = Presto.Build().Duration(100).Ease(Eases.None) });
+        animation.Pause();
+        animation.Seek(50);
+
+        var (left, right) = (Offscreen(image, 40, 10, 20), Offscreen(image, 40, 30, 20));
+
+        Check(left.B > 240 && left.R < 16 && right.R > 240 && right.B < 16, $"the half-way wipe drew {left} on the left and {right} on the right");
+    }
+
+    private static RenderTargetBitmap Square(Color color, Color? center = null)
+    {
+        var bitmap = new RenderTargetBitmap(new PixelSize(40, 40));
+        using var context = bitmap.CreateDrawingContext();
+        context.FillRectangle(new SolidColorBrush(color), new Rect(0, 0, 40, 40));
+        if (center is { } inner) context.FillRectangle(new SolidColorBrush(inner), new Rect(10, 10, 20, 20));
+        return bitmap;
+    }
+
+    private static Color Offscreen(Control control, int size, int x, int y)
+    {
+        control.Measure(new Size(size, size));
+        control.Arrange(new Rect(0, 0, size, size));
+        using var target = new RenderTargetBitmap(new PixelSize(size, size));
+        target.Render(control);
+        var pixel = new byte[4];
+        var pinned = GCHandle.Alloc(pixel, GCHandleType.Pinned);
+        target.CopyPixels(new PixelRect(x, y, 1, 1), pinned.AddrOfPinnedObject(), 4, 4);
+        pinned.Free();
+        return target.Format == PixelFormats.Rgba8888 ? Color.FromRgb(pixel[0], pixel[1], pixel[2]) : Color.FromRgb(pixel[2], pixel[1], pixel[0]);
+    }
+
+    private static void ShaderCanvasAnimate()
+    {
+        var canvas = new ShaderCanvas
+        {
+            ShaderEffect = new ShaderEffect(ShaderProgram.Shader("uniform float level; uniform float time; half4 main(float2 p) { return half4(level, 0, 1 - level, 1); }")),
+            Width = 20,
+            Height = 20,
+        };
+        var window = Show(canvas, 20, 20);
+        var handle = canvas.Animate(b => b.Property("level", to: 1).Duration(100).Ease("linear"));
+
+        // The render thread reads its own clock, so the animation takes real time.
+        for (var i = 0; i < 60 && !handle.Then().IsCompleted; i++)
+        {
+            Thread.Sleep(16);
+            Render();
+        }
+        Render();
+        var pixel = At(window, 10, 10);
+
+        Check(canvas.Scene!.Effect!["level"] == 1 && pixel.R > 240 && pixel.B < 16, $"the canvas drew red {pixel.R}, blue {pixel.B} at level {canvas.Scene.Effect["level"]}");
+    }
+
+    private static void RenderWarmUpArm()
+    {
+        RenderWarmUp.LayersDrawn = 0;
+        RenderWarmUp.Arm(new PrestoOptions().WarmUpFilters().WarmUpShaders(s_tint));
+
+        var window = Show(new Border());
+        for (var frames = 0; frames < 4 && ElementComposition.GetElementChildVisual(window) is not null; frames++) Render();
+
+        Check(RenderWarmUp.LayersDrawn == 9 && ElementComposition.GetElementChildVisual(window) is null, $"the warm-up drew {RenderWarmUp.LayersDrawn} layers");
     }
 
     private static void NeutralBlend()

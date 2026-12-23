@@ -10,7 +10,7 @@ namespace PrestoGallery;
 
 /// <summary>Command-line options that open the gallery in a known state, so manual and automated checks start from the same place.</summary>
 public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? Motion = null, int? Width = null, int? Height = null, bool? FramePacing = null,
-    bool CompositionSwapChain = false)
+    bool CompositionSwapChain = false, bool WarmUp = false)
 {
     public static string Usage =>
         """
@@ -22,6 +22,8 @@ public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? M
           --swapchain composition|default
                                        On Windows, render through a composition swap chain (independent flips) or
                                        leave Avalonia's default, for frame-delivery A/B checks.
+          --warm-up on|off             Warm the built-in filters and the Image effects grade program in the first
+                                       window's render pass (off by default), for first-frame A/B checks.
           --list-pages                 Print every page's slug and title, then exit.
         """;
 
@@ -40,7 +42,7 @@ public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? M
                 listPages = true;
                 continue;
             }
-            if (name is not ("--page" or "--motion" or "--size" or "--frame-pacing" or "--swapchain"))
+            if (name is not ("--page" or "--motion" or "--size" or "--frame-pacing" or "--swapchain" or "--warm-up"))
             {
                 error = $"Unknown argument '{args[i]}'.";
                 return false;
@@ -84,6 +86,14 @@ public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? M
                         return false;
                     }
                     options = options with { CompositionSwapChain = value == "composition" };
+                    break;
+                case "--warm-up":
+                    if (value is not ("on" or "off"))
+                    {
+                        error = $"--warm-up must be on or off, not '{value}'.";
+                        return false;
+                    }
+                    options = options with { WarmUp = value == "on" };
                     break;
                 default:
                     if (value.Split('x', 'X') is not [var w, var h]

@@ -10,6 +10,8 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Rendering;
+using MonacoLabs.Presto.Shaders;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -452,6 +454,186 @@ public sealed class FilteredImageTests : CompositorTestBase
         Assert.Equal(0, recorder.Layers);
     }
 
+    // Keeps the right half of the host's bounds, which tests both `size` and where `p` is measured from.
+    internal const string RightHalf = "uniform float2 size; half4 main(float2 p) { return half4(step(size.x / 2, p.x)); }";
+    internal const string Inverting = "uniform float amount; half4 main(half4 c) { return half4(mix(c.rgb, c.a - c.rgb, amount), c.a); }";
+
+    [AvaloniaFact]
+    public void AColorFilterThatInvertsDrawsAsTheInvertPropertyDoes()
+    {
+        var effect = new ShaderEffect(ShaderProgram.ColorFilter(ShaderProgramTests.Invert));
+        var expected = Capture(Place(new FilteredImage { Source = Gradient(), Width = 60, Height = 60, Invert = 1 }));
+
+        Assert.Equal(expected, Capture(Place(new FilteredImage { Source = Gradient(), Width = 60, Height = 60, ShaderEffect = effect })));
+    }
+
+    [AvaloniaFact]
+    public void AShaderMaskHidesTheLeftHalfOfTheDrawnImage()
+    {
+        var image = Place(new FilteredImage
+        {
+            Source = Solid(Colors.Red), Width = 40, Height = 40, Margin = new Thickness(20, 0, 0, 0),
+            ShaderEffect = new ShaderEffect(ShaderProgram.Shader(RightHalf)),
+        });
+
+        Assert.Equal(new Rect(40, 0, 20, 40), Extent(image, Colors.Red));
+    }
+
+    [AvaloniaFact]
+    public void TheShaderEffectAppliesAfterTheColorFilters()
+    {
+        var redOnly = new ShaderEffect(ShaderProgram.ColorFilter("half4 main(half4 c) { return half4(c.r, 0, 0, c.a); }"));
+
+        AssertNear(Color.FromRgb(54, 0, 0), Filtered(Colors.Red, image => (image.Grayscale, image.ShaderEffect) = (1, redOnly)));
+    }
+
+    [AvaloniaFact]
+    public void ABlenderProgramThrowsArgumentException()
+    {
+        var image = new FilteredImage();
+        var blender = new ShaderEffect(ShaderProgram.Blender("half4 main(half4 src, half4 dst) { return src; }"));
+
+        Assert.Throws<ArgumentException>(() => image.ShaderEffect = blender);
+        Assert.Null(image.ShaderEffect);
+    }
+
+    [AvaloniaFact]
+    public void SettingAUniformRedrawsTheImage()
+    {
+        var effect = new ShaderEffect(ShaderProgram.ColorFilter(Inverting));
+        var image = Place(new FilteredImage { Source = Solid(Colors.Red), ShaderEffect = effect });
+        Assert.Equal(Colors.Red, Row(image, 5)[5]);
+
+        effect["amount"] = 1;
+        Tick();
+
+        AssertNear(Colors.Cyan, Row(image, 5)[5]);
+    }
+
+    [AvaloniaFact]
+    public void WithoutASkiaLeaseAShaderEffectDrawsTheBitmapUnfiltered()
+    {
+        var shader = FilterElement.Program.Of(new ShaderEffect(ShaderProgram.ColorFilter(ShaderProgramTests.Invert)));
+        var effect = new ImageEffect(ColorMatrix.Identity, 0, 32, 1, 0, 24, 0.1, 0) { Shader = shader };
+        var (impl, recorder) = LeaselessContext.Create();
+        using var operation = new ImageEffectDrawOperation(Solid(Colors.Red), new Rect(0, 0, 10, 10), new Rect(5, 5, 20, 20), effect);
+
+        operation.Render(CreateImmediateContext(impl, false));
+
+        Assert.False(effect.IsIdentity);
+        Assert.Equal([(new Rect(0, 0, 10, 10), new Rect(5, 5, 20, 20))], recorder.Bitmaps);
+        Assert.Equal(0, recorder.Layers);
+    }
+
+    // Scales content about the center by `zoom`: below 1 magnifies, above 1 samples past the edges.
+    private const string Lens =
+        "uniform shader content; uniform float2 size; uniform float zoom; half4 main(float2 p) { float2 c = size / 2; return content.eval(c + (p - c) * zoom); }";
+
+    private static ShaderEffect LensOf(double zoom) => new(ShaderProgram.Shader(Lens)) { ["zoom"] = zoom };
+
+    [AvaloniaFact]
+    public void ALensAfterGrayscaleDrawsGrayPixelsFromNearerTheCenter()
+    {
+        var image = Place(new FilteredImage { Source = Framed(), Width = 40, Height = 40, Grayscale = 1, ShaderEffect = LensOf(0.5) });
+
+        AssertNear(Color.FromRgb(18, 18, 18), Row(image, 5)[5]);
+        AssertNear(Color.FromRgb(18, 18, 18), Row(image, 20)[20]);
+    }
+
+    [AvaloniaFact]
+    public void AnAnimatedUniformCopiesTheSourceOnce()
+    {
+        var effect = LensOf(1);
+        var image = Place(new FilteredImage { Source = Framed(), Width = 40, Height = 40, ShaderEffect = effect });
+        Assert.Equal(Colors.Red, Row(image, 5)[5]);
+
+        Presto.Animate(effect, new() { ["zoom"] = 0.5, Duration = 100, Ease = "linear" });
+        Play(120);
+
+        AssertNear(Colors.Blue, Row(image, 5)[5]);
+        Assert.Equal(1, Assert.Single(image.SourceImages).Copies);
+    }
+
+    [AvaloniaFact]
+    public void ANewSourceIsCopiedAgainAndTheOldHolderDroppedAndDetachingReleasesThem()
+    {
+        var image = Place(new FilteredImage { Source = Framed(), Width = 40, Height = 40, ShaderEffect = LensOf(0.5) });
+        var first = Assert.Single(image.SourceImages);
+        Assert.Equal(1, first.Copies);
+
+        image.Source = Framed();
+        Tick();
+        Tick();
+
+        var second = Assert.Single(image.SourceImages);
+        Assert.NotSame(first, second);
+        Assert.Equal(1, second.Copies);
+        Assert.Null(first.Copy);
+
+        WindowOf(image).Content = null;
+        Tick();
+
+        Assert.Empty(image.SourceImages);
+        Assert.Null(second.Copy);
+    }
+
+    [AvaloniaFact]
+    public void ADrawingWithALensIsRasterizedOnceWhileFiltering()
+    {
+        var drawing = new DrawingImage(new GeometryDrawing { Brush = Brushes.Red, Geometry = new RectangleGeometry(new Rect(0, 0, 20, 20)) });
+        var effect = LensOf(0.5);
+        var image = Place(new FilteredImage { Source = drawing, Stretch = Stretch.Fill, Width = 40, Height = 40, ShaderEffect = effect });
+
+        effect["zoom"] = 0.6;
+        Tick();
+        effect["zoom"] = 0.7;
+        Tick();
+
+        AssertNear(Colors.Red, Row(image, 20)[20]);
+        Assert.Equal(1, image.Rasterizations);
+        Assert.Equal(1, Assert.Single(image.SourceImages).Copies);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ShaderTileMode.Clamp, "#FF0000")]
+    [InlineData(ShaderTileMode.Decal, "#000000")]
+    public void ALensSamplingPastTheEdgeFollowsTheTileMode(ShaderTileMode mode, string corner)
+    {
+        var effect = LensOf(2);
+        effect.TileMode = mode;
+
+        var image = Place(new FilteredImage { Source = Framed(), Width = 40, Height = 40, ShaderEffect = effect });
+
+        Assert.Equal(Color.Parse(corner), Row(image, 2)[2]);
+        AssertNear(Colors.Blue, Row(image, 20)[20]);
+    }
+
+    [AvaloniaFact]
+    public void ALensOverACroppedBitmapSamplesItsOwnRegionOnly()
+    {
+        var cropped = new CroppedBitmap(Picture(), new PixelRect(10, 0, 10, 5));
+
+        var image = Place(new FilteredImage { Source = cropped, Stretch = Stretch.Fill, Width = 40, Height = 20, ShaderEffect = LensOf(2) });
+
+        Assert.All(Pixels(image), pixel => AssertNear(Colors.Lime, pixel));
+    }
+
+    [AvaloniaFact]
+    public void WithoutASkiaLeaseASourceEffectDrawsTheBitmapUnfiltered()
+    {
+        var bitmap = Solid(Colors.Red);
+        var source = new SourceImage(bitmap);
+        var effect = new ImageEffect(ColorMatrix.Identity, 0, 32, 1, 0, 24, 0.1, 0) { Shader = FilterElement.Program.Of(LensOf(0.5)) };
+        var (impl, recorder) = LeaselessContext.Create();
+        using var operation = new ImageEffectDrawOperation(bitmap, new Rect(0, 0, 10, 10), new Rect(5, 5, 20, 20), effect, image: source.Retain());
+
+        operation.Render(CreateImmediateContext(impl, false));
+
+        Assert.Equal([(new Rect(0, 0, 10, 10), new Rect(5, 5, 20, 20))], recorder.Bitmaps);
+        Assert.Equal(0, recorder.Layers);
+        Assert.Equal(0, source.Copies);
+    }
+
     [AvaloniaTheory]
     [InlineData("RippleScale")]
     [InlineData("DissolveScale")]
@@ -525,6 +707,8 @@ public sealed class FilteredImageTests : CompositorTestBase
 
         public int Layers { get; private set; }
 
+        public List<double> Opacities { get; } = [];
+
         public static (IDrawingContextImpl Impl, LeaselessContext Recorder) Create()
         {
             var impl = Create<IDrawingContextImpl, LeaselessContext>();
@@ -540,6 +724,9 @@ public sealed class FilteredImageTests : CompositorTestBase
                     break;
                 case "PushLayer":
                     Layers++;
+                    break;
+                case "PushOpacity":
+                    Opacities.Add((double)args![0]!);
                     break;
                 case "get_Transform":
                     return Matrix.Identity;
@@ -576,6 +763,18 @@ public sealed class FilteredImageTests : CompositorTestBase
     {
         var bitmap = new RenderTargetBitmap(new PixelSize(10, 10));
         using (var context = bitmap.CreateDrawingContext()) context.FillRectangle(new SolidColorBrush(color), new Rect(0, 0, 10, 10));
+        return bitmap;
+    }
+
+    // A 40x40 red frame around a blue 20x20 center.
+    private static RenderTargetBitmap Framed()
+    {
+        var bitmap = new RenderTargetBitmap(new PixelSize(40, 40));
+        using (var context = bitmap.CreateDrawingContext())
+        {
+            context.FillRectangle(Brushes.Red, new Rect(0, 0, 40, 40));
+            context.FillRectangle(Brushes.Blue, new Rect(10, 10, 20, 20));
+        }
         return bitmap;
     }
 

@@ -6,7 +6,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 
 | Spec | Id | Owns |
 |---|---|---|
-| [Bridge initialization, frame source and hidden signal](initialization.md) | BRIDGE-INIT | `AppBuilderExtensions`, `AvaloniaFrameSource` |
+| [Bridge initialization, frame source and hidden signal](initialization.md) | BRIDGE-INIT | `AppBuilderExtensions`, `AvaloniaFrameSource`, `PrestoOptions` |
 | [Avalonia property resolution and writes](property-resolution.md) | BRIDGE-TARGETS | `AvaloniaObjectTargetAdapter`, `AvaloniaAnimationParams`, `AvaloniaAnimatableParams` |
 | [Transform shorthands](transforms.md) | BRIDGE-TRANSFORMS | — |
 | [Avalonia value codecs](value-codecs.md) | BRIDGE-CODECS | `ColorExtensions` |
@@ -99,6 +99,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | [Sprite sheets and image sequences](sprite-frames.md) | BRIDGE-FRAMES | `SpriteSheet`, `ImageSequence` |
 | [Particle drawing and particle effects](particles.md) | BRIDGE-PARTICLES | `ParticleScene`, `ParticleFormation`, `ParticleShape`, `Blend`, `ParticleEffect`, `CompositorCanvasExtensions`, `ProjectileParams`, `ProjectileHead`, `TimelineExtensions`, `BurstExtension` |
 | [Press ripple](press-ripple.md) | BRIDGE-RIPPLE | `Ripple` |
+| [Shaders (SkSL programs and effects)](shaders.md) | BRIDGE-SHADERS | `ShaderProgram`, `ShaderProgramKind`, `ShaderUniform`, `ShaderUniformType`, `ShaderEffect`, `ShaderAnimation`, `ShaderCanvas` |
 
 ## Controls
 

@@ -1,0 +1,21 @@
+// Assets/Shaders/crt-scanlines.sksl: the photo on a curved tube, with bulging glass, scanlines rolling slowly down, an RGB stripe mask and a vignette.
+uniform shader content;
+uniform float2 size;
+uniform float time;
+uniform float curvature;
+uniform float spacing;
+
+half4 main(float2 p) {
+    float2 uv = p / size * 2.0 - 1.0;
+    uv += uv * (uv.yx * uv.yx) * curvature;
+    if (abs(uv.x) > 1.0 || abs(uv.y) > 1.0) {
+        return half4(0.0, 0.0, 0.0, 1.0);
+    }
+    float2 q = (uv * 0.5 + 0.5) * size;
+    half4 color = content.eval(q);
+    float scan = 0.72 + 0.28 * sin((q.y / max(spacing, 1.0) - time * 2.0) * 6.2831853);
+    float column = mod(floor(p.x), 3.0);
+    float3 mask = 0.72 + 0.28 * step(abs(float3(0.0, 1.0, 2.0) - column), float3(0.5));
+    float vignette = smoothstep(1.25, 0.55, length(uv * float2(0.9, 1.0)));
+    return half4(color.rgb * half3(mask * (scan * vignette)), color.a);
+}

@@ -7,7 +7,7 @@ Start with GUIDE.md: it is the complete user manual in one file. The specs are t
 ## Docs
 
 - [README](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/README.md): what Presto is, install, a short quick start and a feature index.
-- [GUIDE](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md): the complete manual, every feature with its API and examples (loading skeletons are under Recipes), the anime.js → Presto map and the C# differences.
+- [GUIDE](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md): the complete manual, every feature with its API and examples (loading skeletons are under Recipes, SkSL shaders, source effects and shader transitions, `ShaderCanvas` and `UsePresto(o => ...)` warm-up under Effects), the anime.js → Presto map and the C# differences.
 - [Feature specs](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/docs/specs/README.md): each feature's requirements, tests and design decisions, one file per feature.
 - [CHANGELOG](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/CHANGELOG.md): what changed in each release.
 
