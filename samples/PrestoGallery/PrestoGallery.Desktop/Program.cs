@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Logging;
 using MonacoLabs.Presto;
 using PrestoGallery.Pages;
+using PrestoGallery.Showcase.Pages;
 
 namespace PrestoGallery.Desktop;
 
@@ -29,7 +30,7 @@ sealed class Program
         App.Launch = options;
         var builder = BuildAvaloniaApp();
         if (options.CompositionSwapChain) builder = builder.With(new Win32PlatformOptions { UseCompositionSwapChain = true });
-        if (options.WarmUp) builder = builder.UsePresto(o => o.WarmUpFilters().WarmUpShaders(ImageEffectsPage.WarmCool));
+        if (options.WarmUp) builder = builder.UsePresto(o => o.WarmUpFilters().WarmUpShaders(ImageEffectsPage.WarmCool, LanternLakePage.WaterProgram));
         return builder.StartWithClassicDesktopLifetime(args);
     }
 

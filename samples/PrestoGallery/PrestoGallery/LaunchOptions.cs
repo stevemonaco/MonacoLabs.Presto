@@ -22,8 +22,9 @@ public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? M
           --swapchain composition|default
                                        On Windows, render through a composition swap chain (independent flips) or
                                        leave Avalonia's default, for frame-delivery A/B checks.
-          --warm-up on|off             Warm the built-in filters and the Image effects grade program in the first
-                                       window's render pass (off by default), for first-frame A/B checks.
+          --warm-up on|off             Warm the built-in filters, the Image effects grade program and the Lantern lake
+                                       water in the first window's render pass (off by default), for first-frame A/B
+                                       checks.
           --list-pages                 Print every page's slug and title, then exit.
         """;
 

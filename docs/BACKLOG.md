@@ -97,7 +97,6 @@ Found while running the checks above by hand on the Win32 Desktop heads and an A
 - [SAMPLE] A horizontal chapter in the Scroll story, scrubbed by vertical scroll, once a horizontal section exists (BRIDGE-SCROLLOBSERVER above).
 - [SAMPLE] A full-screen section pager on the intent observer (BRIDGE-SCROLL above), each section's arrival a timeline.
 - [SAMPLE] A responsive Dashboard whose chart motion is rebuilt per breakpoint, once responsive scopes exist (CORE-SCOPE above).
-- [SAMPLE] A page of its own for `Composition.Offset` (CORE-COMPOSITION): an element that already moves on its own (a looping drift, a drag, a retarget) takes a hop, shake or nudge on top without knowing where it is, and still lands where its own motion puts it. Kept off the Interruption page, whose three panes compare takeovers only.
 - [SAMPLE] The Gestures page trail and resist stages share the panel's background, so their edges are hard to see; done when the stages read as distinct.
 - [SAMPLE] The Storefront and Inbox pages can draw their own exit ghosts over their own in-page `Modal`, since the shell's `PageLayers` holds both the page and its modal. Done when the content behind the modal in `StorefrontPage.axaml` and `InboxPage.axaml` sits in a `VisualLayerManager` of its own.
 
@@ -142,6 +141,7 @@ Friction found while building the gallery's Inbox page (`--page inbox`).
 
 Friction found while building the gallery's shader pages (Shaders, Shader lab, Aurora) and the shader cards of Foil cards, Photo viewer and Liquid.
 
+- [BRIDGE-SHADERS] A program Skia accepts when it is built can still fail in the GPU backend: Lantern lake's `lake.sksl` named a local `patch`, a reserved word in the GPU shading language, so on Desktop the canvas drew its fallback `Background` with no error anywhere while every headless test (CPU raster) passed. Done when a GPU-side rejection is reported (a log line or an event naming the program and the driver's message), and the warm-up or a debug check surfaces it before the first visible draw.
 - [BRIDGE-SHINE] A `Shine` with `Blend="Screen"` whose foil is shaped by an `OpacityMask` rather than `Data` draws as `Normal`: on Foil cards the Lumen Moth's foil was unchanged by the blend (largest pixel difference 3, against 44–167 on the other cards), as the mask's layer holds nothing beneath to blend with (BRIDGE-BACKENDS edge cases). Done when a masked shine blends with the art under it, or BRIDGE-SHINE records the limit and Foil cards shapes that foil by `Data`.
 - [BRIDGE-SHADERS] `ShaderProgram` exposes no list of its child shaders (`Children`, `IsSource` and `IsTransition` are internal), so the Shader lab cannot tell a source program from a generator or a transition and draws each on the host its preset names. Done when the children, or the program's role, are public.
 - [BRIDGE-SHADERS] A compile error is a `FormatException` whose message is Skia's text, so the Shader lab finds the line it names with a regex over `error: <line>: <message>`. Done when the exception carries each error's line and message, or the spec pins the text's form.

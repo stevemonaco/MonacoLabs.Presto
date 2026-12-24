@@ -304,7 +304,9 @@ badge.Animate(b => b.Y(-14).Composition(Composition.Offset));                   
 
 An `Offset` starts from the amount 0, and its amount stays in the property when it completes or is canceled, so a retarget
 of the move during the hop still lands hopped; `Revert` takes it away. Discrete and `Animatable` properties cannot be
-`Offset`, and `PreferCompositor` plays it on the UI thread, as it does any `Composition`.
+`Offset`, and `PreferCompositor` plays it on the UI thread, as it does any `Composition`. The gallery's Lantern lake page
+(`--page lantern-lake`) shows `Offset` layered on elements that already move: the lanterns' own motion is `Additive`, and
+a tap, a gust or a drag lays an `Offset` over it.
 
 ### Keyframes
 

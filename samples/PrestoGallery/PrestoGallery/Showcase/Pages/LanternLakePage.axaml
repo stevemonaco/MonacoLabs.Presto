@@ -1,0 +1,108 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="860"
+                       x:Class="PrestoGallery.Showcase.Pages.LanternLakePage">
+    <showcase:ShowcasePage.Styles>
+        <Style Selector="TextBlock.legend">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+        </Style>
+
+        <Style Selector="Border.tag">
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="Padding" Value="9,3" />
+            <Setter Property="Background" Value="{x:Static showcase:Palette.SurfaceHigh}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+
+        <Style Selector="Border.tag > TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
+        </Style>
+
+        <Style Selector="Border.tag.own">
+            <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.Amber}" />
+        </Style>
+
+        <Style Selector="Border.tag.touch">
+            <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.Coral}" />
+        </Style>
+
+        <Style Selector="TabStripItem">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="Padding" Value="12,0" />
+        </Style>
+    </showcase:ShowcasePage.Styles>
+
+    <StackPanel Spacing="12">
+        <TextBlock Classes="title" TextWrapping="Wrap" Text="Layer motion on things that already move." />
+
+        <StackPanel Spacing="6">
+            <WrapPanel ItemSpacing="6" LineSpacing="6">
+                <TextBlock Classes="legend" Foreground="{x:Static showcase:Palette.Amber}" Text="Own motion · Additive" />
+                <Border Classes="tag own"><TextBlock Text="bob" /></Border>
+                <Border Classes="tag own"><TextBlock Text="drift" /></Border>
+                <Border Classes="tag own"><TextBlock Text="sway" /></Border>
+                <Border Classes="tag own"><TextBlock Text="flicker" /></Border>
+                <Border Classes="tag own"><TextBlock Text="formation" /></Border>
+            </WrapPanel>
+            <WrapPanel ItemSpacing="6" LineSpacing="6">
+                <TextBlock Classes="legend" Foreground="{x:Static showcase:Palette.Coral}" Text="Your touch · Offset" />
+                <Border Classes="tag touch"><TextBlock Text="ripple" /></Border>
+                <Border Classes="tag touch"><TextBlock Text="gust" /></Border>
+                <Border Classes="tag touch"><TextBlock Text="stir" /></Border>
+            </WrapPanel>
+        </StackPanel>
+
+        <Border Classes="stage" Padding="0" MinHeight="0">
+            <Viewbox StretchDirection="DownOnly">
+                <Panel x:Name="Lake" Width="960" Height="520" ClipToBounds="True" Background="Transparent"
+                       PointerPressed="LakePressed" PointerMoved="LakeMoved" PointerReleased="LakeReleased">
+                    <presto:ShaderCanvas x:Name="Water" IsHitTestVisible="False" ReducedTime="12" />
+                    <Canvas x:Name="Pools" IsHitTestVisible="False" />
+                    <presto:ShaderCanvas x:Name="Bands" IsHitTestVisible="False" Blend="Multiply" />
+                    <Canvas x:Name="Lanterns" />
+                    <Canvas x:Name="Hairlines" IsHitTestVisible="False" IsVisible="{Binding #OwnMotion.IsChecked}" />
+                    <Canvas x:Name="Ghosts" IsHitTestVisible="False" IsVisible="{Binding #OwnMotion.IsChecked}" />
+                </Panel>
+            </Viewbox>
+        </Border>
+
+        <Border Classes="rail showcase">
+            <WrapPanel x:Name="ControlRow" ItemSpacing="10" LineSpacing="8">
+                <TabStrip x:Name="Picker" SelectedIndex="0" SelectionChanged="PickerChanged"
+                          Background="{x:Static showcase:Palette.Surface}">
+                    <TabStrip.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </TabStrip.ItemsPanel>
+                    <TabStripItem Content="Scatter" />
+                    <TabStripItem Content="River" />
+                    <TabStripItem Content="Ring" />
+                    <TabStripItem Content="Heart" />
+                </TabStrip>
+                <Button Content="Gust" MinHeight="40" VerticalContentAlignment="Center" Click="GustClicked" />
+                <ToggleSwitch x:Name="OwnMotion" OnContent="Show own motion" OffContent="Show own motion" VerticalAlignment="Center" />
+                <Button Content="Reset" MinHeight="40" VerticalContentAlignment="Center" Click="ResetClicked" />
+            </WrapPanel>
+        </Border>
+
+        <StackPanel x:Name="Captions" Spacing="4">
+            <TextBlock Classes="caption" Text="Pick a formation: every lantern glides to its new home, bobbing, drifting and swaying all the way." />
+            <TextBlock Classes="caption" Text="Tap the water: a ripple travels out, lifting, pushing and brightening the lanterns it reaches, which settle back onto their own bob." />
+            <TextBlock Classes="caption" Text="Gust: wind sweeps in from the left, ruffling the water and leaning every lantern over. Tap it again mid-gust and the two stack." />
+            <TextBlock Classes="caption" Text="Drag across the water to stir: the lanterns you push stay where they land, still bobbing, until the next formation." />
+            <TextBlock Classes="caption" Text="Show own motion: each dashed ghost is where a lantern's own motion alone puts it, and a hairline joins the two while your touch holds them apart." />
+        </StackPanel>
+
+        <showcase:CodePanel x:Name="HowCode" Header="How it's built" IsExpanded="False" />
+    </StackPanel>
+</showcase:ShowcasePage>
