@@ -13,6 +13,7 @@ types:
 tests:
   - CodecTests
   - BrushCompositionTests
+  - ShadowCompositionTests
   - TargetAdapterTests
   - TargetOwnerTests
   - BridgeAllocationTests
@@ -116,6 +117,14 @@ The codecs (CORE-TARGETS `IValueCodec`, `IReconcilingValueCodec`, `IAdditiveValu
 - **BRIDGE-CODECS-029** (inherited) — When a `BoxShadows` end is missing (an unset value the core reads as the number 0), it shall count as an empty list and be padded as BRIDGE-CODECS-021 says, so a control without a shadow tweens one in from nothing.
   - Tests: `CodecTests.ABorderWithoutAShadowTweensOneIn`
 
+### Additive and offset shadows
+
+- **BRIDGE-CODECS-046** — When an `Additive` or `Offset` `BoxShadows` tween composes into its property's group, the codec shall put its values in the group's base list (CORE-TARGETS-062), adding shadow by shadow: an amount's shadows add to the base's at the same index, and base shadows past the amount's end are left as they are.
+  - Tests: `ShadowCompositionTests.AnOffsetShadowAddsShadowByShadowAndLeavesTheRestOfALongerListAlone`
+- **BRIDGE-CODECS-047** — An amount with more shadows than the base shall grow the base with transparent black zero shadows, inset as the amount's are, so each grown shadow draws the amount itself, and a control without a shadow takes one from an `Offset`; an amount shall never change the inset of a shadow the base already has.
+  - Tests: `ShadowCompositionTests.AnOffsetShadowOnABorderWithoutOneDrawsTheAmountAndKeepsItWhenItCompletes`, `ShadowCompositionTests.AnOffsetShadowNeverChangesAShadowsInsetButGivesAGrownShadowItsOwn`
+- **BRIDGE-CODECS-048** — An `Additive` value with more shadows than the base shall grow the base as BRIDGE-CODECS-021 pads a list, so a new shadow grows in its own color under the group's live amounts, which add nothing to it; one with fewer shadows shall be padded with the base's extra shadows at alpha 0, so they fade out in their own color.
+  - Tests: `ShadowCompositionTests.AnAdditiveListLongerThanTheBaseGrowsItsNewShadowInItsOwnColorUnderTheLiveAmount`, `ShadowCompositionTests.AnAdditiveListShorterThanTheBaseFadesTheExtraShadowsOutInTheirOwnColor`
 ### Structs and points
 
 - **BRIDGE-CODECS-023** — `Thickness` (left, top, right, bottom), `CornerRadius` (top-left, top-right, bottom-right, bottom-left), `Point`, `Size`, `Rect` and `Vector` shall interpolate every component independently.
@@ -155,7 +164,7 @@ The codecs (CORE-TARGETS `IValueCodec`, `IReconcilingValueCodec`, `IAdditiveValu
 ## Invariants
 
 - A codec never modifies the value a tween started from; brushes are copied into a per-tween brush.
-- Discrete fields (gradient kind, spread, units, brush transforms, shadow inset) are always read from the end value, except in an additive group, where the brush's come from the base (BRIDGE-CODECS-038).
+- Discrete fields (gradient kind, spread, units, brush transforms, shadow inset) are always read from the end value, except in an additive group, where the brush's come from the base (BRIDGE-CODECS-038) and an amount leaves each shadow's inset as the base has it (BRIDGE-CODECS-047).
 - Both ends of a `FontVariationSettings` tween carry the same axes, in tag order, plus a progress channel from 0 to 1.
 
 ## Edge cases
@@ -196,6 +205,7 @@ The codecs (CORE-TARGETS `IValueCodec`, `IReconcilingValueCodec`, `IAdditiveValu
 - **No gradient strings.** Strings are not parsed as gradients, so a gradient end value is a brush instance. Reason: Avalonia's `Brush.Parse` reads colors only.
 - **Brush transforms are discrete, from the end value.** `Transform`, `TransformOrigin` and `RelativeTransform` (Avalonia 12.2) travel in the end's `DecomposedValue.Discrete` and are set on the written brush, compared by reference so a frame raises no change. Reason: it is the rule for every other field the codec cannot reconcile, and dropping a transform changes the look on the first frame (a gradient rotated through `RelativeTransform` snapped unrotated). `TransformOrigin` goes with them because a transform without its origin draws elsewhere. Rejected: keeping BRIDGE-CODECS-018 as it was (transforms dropped, for a reason never recorded).
 - **Shadows are padded with transparent counterparts.** The shorter `BoxShadows` list gains zero shadows (as CSS pads) in the other end's color at alpha 0; inset is discrete and taken from the end value; strings are claimed through `BoxShadows.Parse`. Reason: a shadow added or dropped fades instead of flashing black.
+- **Additive and offset shadows compose shadow by shadow.** The shadow codec is an `IAdditiveValueCodec`: an amount adds at each index, a longer amount grows the base with transparent black zero shadows, and an amount's inset is zeroed except where it grows the list. An `Additive` value is padded and grows the base as BRIDGE-CODECS-021 pads a tween's ends. Reason: the core cut a longer amount to the base's length, so an `Offset` shadow on a control without one drew nothing, and summed inset flags turned an outer shadow inset. A grown shadow is transparent black so that every sum there is exactly the group's amounts, whatever color a later amount or keyframe brings. Rejected: spreading a one-shadow amount over every shadow, as a color amount spreads over a gradient's stops (a list's shadows are separate layers, not one brush, and when a later value grows a one-shadow list the live amounts would jump onto the new shadows); growing the base in the amount's color at alpha 0 as BRIDGE-CODECS-021 does (a later amount of another color would add to it), which costs a colored amount a darker mid-fade on a grown shadow, as straight channels do.
 - **No `Matrix` codec until a property needs one.** Reason: the transform shorthands go through the bridge's own transform composition.
 - **Bridge bool properties other than `IsVisible` keep `Midpoint`.** `IsHitTestVisible`, `IsEnabled` and the rest flip at the midpoint; a tween wanting hit-testing off for its whole run sets `Discrete = FalseThroughout`. Reason: not recorded.
 - **The `GridLength` codec is pixel-only.** See BRIDGE-ACCORDION.

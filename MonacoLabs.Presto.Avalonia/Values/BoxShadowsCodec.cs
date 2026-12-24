@@ -8,8 +8,11 @@ namespace MonacoLabs.Presto.Values;
 /// strings such as <c>"0 4 16 0 #40000000"</c> through <see cref="BoxShadows.Parse"/>. The shorter list is padded as CSS
 /// pads it, with zero shadows, but in the other end's color at alpha 0 so a shadow fades in or out instead of flashing black.
 /// </summary>
-/// <remarks>Whether a shadow is inset cannot be interpolated, so it comes from the end value.</remarks>
-internal sealed class BoxShadowsCodec : IReconcilingValueCodec
+/// <remarks>
+/// Whether a shadow is inset cannot be interpolated, so it comes from the end value. Additive and offset values compose shadow by
+/// shadow onto their group's base list, which grows when a value has more shadows; an amount never changes a shadow's inset.
+/// </remarks>
+internal sealed class BoxShadowsCodec : IAdditiveValueCodec
 {
     private const int Size = 9;
     private const int Alpha = 8;
@@ -43,6 +46,35 @@ internal sealed class BoxShadowsCodec : IReconcilingValueCodec
         var length = Math.Max(fromNumbers.Length, toNumbers.Length);
         ValueParser.Decompose(Pad(fromNumbers, toNumbers, length), from);
         ValueParser.Decompose(Pad(toNumbers, fromNumbers, length), to);
+    }
+
+    public void Reshape(DecomposedValue baseValue, DecomposedValue value, bool amount)
+    {
+        var baseNumbers = Numbers(baseValue);
+        var numbers = Numbers(value);
+        if (numbers.Length > baseNumbers.Length)
+        {
+            baseNumbers = amount ? Grow(baseNumbers, numbers) : Pad(baseNumbers, numbers, numbers.Length);
+            ValueParser.Decompose(baseNumbers, baseValue);
+        }
+        if (!amount)
+        {
+            ValueParser.Decompose(Pad(numbers, baseNumbers, baseNumbers.Length), value);
+            return;
+        }
+        var shaped = new double[baseNumbers.Length];
+        numbers.CopyTo(shaped, 0);
+        for (var at = 0; at < shaped.Length; at += Size) shaped[at] = 0;
+        ValueParser.Decompose(shaped, value);
+    }
+
+    /// <summary>The base grown with transparent black zero shadows, inset as the amount's are, so each sum there is the amount itself.</summary>
+    private static double[] Grow(double[] baseNumbers, double[] amount)
+    {
+        var grown = new double[amount.Length];
+        baseNumbers.CopyTo(grown, 0);
+        for (var at = baseNumbers.Length; at < grown.Length; at += Size) grown[at] = amount[at];
+        return grown;
     }
 
     public object Encode(double number, Tween tween)
