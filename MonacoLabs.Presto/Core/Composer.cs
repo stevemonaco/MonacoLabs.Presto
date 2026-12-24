@@ -1,3 +1,4 @@
+using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto.Core;
@@ -267,6 +268,7 @@ internal static class Composer
         var additiveSiblings = GetTweenSiblings(tween.Target, tween.Property, additive);
         var additiveAnimation = additive.GetOrCreate();
         var lookupTween = additiveSiblings._head;
+        var previous = tween._composition == Composition.Offset && additiveSiblings._tail is { _composition: Composition.Offset } tail && tail.Parent == tween.Parent ? tail : null;
 
         if (lookupTween == null)
         {
@@ -281,11 +283,16 @@ internal static class Composer
             lookupTween._awaitsStart = false;
             TweenList.AddChild(additiveSiblings, lookupTween, TweenLink.Additive);
             TweenList.AddChild(additiveAnimation, lookupTween);
-            if (tween._composition == Composition.Offset) TakeBase(lookupTween);
+            if (tween._composition == Composition.Offset)
+            {
+                TakeBase(lookupTween);
+                Reshape(tween, lookupTween, previous);
+            }
         }
-        else if (tween._leftIn == lookupTween)
+        else
         {
-            AddAmount(lookupTween, tween._leftNumber, tween._leftNumbers, -1);
+            Reshape(tween, lookupTween, previous);
+            if (tween._leftIn == lookupTween) AddAmount(lookupTween, tween._leftNumber, tween._leftNumbers, -1);
         }
         tween._leftIn = null;
 
@@ -297,7 +304,7 @@ internal static class Composer
         if (tween._composition == Composition.Offset)
         {
             // The keyframe before it stays in the sum at its end, so a later one adds only its change over that amount.
-            if (additiveSiblings._tail is { _composition: Composition.Offset } previous && previous.Parent == tween.Parent)
+            if (previous != null)
             {
                 tween._fromNumber -= previous._ownToNumber;
                 tween._toNumber -= previous._ownToNumber;
@@ -343,9 +350,117 @@ internal static class Composer
     {
         var value = new DecomposedValue();
         ValueParser.Decompose(lookupTween.Accessor.GetValue(lookupTween.Target), value, lookupTween.Accessor.Codec);
+        SetBase(lookupTween, value);
+    }
+
+    private static void SetBase(Tween lookupTween, DecomposedValue value)
+    {
+        lookupTween._valueType = value.Kind;
         lookupTween._fromNumber = value.Number;
         lookupTween._fromNumbers = Helpers.CloneNumbers(value.Numbers);
+        lookupTween._strings = value.Strings ?? [];
+        lookupTween._unit = value.Unit;
+        lookupTween._fromObject = lookupTween._toObject = value.Discrete;
         lookupTween._toNumbers = new double[lookupTween._fromNumbers.Length];
+        lookupTween._numbers = new double[lookupTween._fromNumbers.Length];
+    }
+
+    // Through the codec while the ends are as built (no own ends yet) or shaped for another base, then padded or truncated to the base's channels.
+    private static void Reshape(Tween tween, Tween lookupTween, Tween? previous)
+    {
+        if (tween.Accessor.Codec is IAdditiveValueCodec codec &&
+            (tween._ownFromNumbers == null || tween._valueType != lookupTween._valueType || tween._toNumbers.Length != lookupTween._fromNumbers.Length))
+        {
+            Reshape(codec, tween, lookupTween, previous);
+        }
+        var length = lookupTween._fromNumbers.Length;
+        if (tween._fromNumbers.Length == length && tween._toNumbers.Length == length) return;
+        tween._fromNumbers = Fit(tween._fromNumbers, length);
+        tween._toNumbers = Fit(tween._toNumbers, length);
+        tween._strings = lookupTween._strings;
+    }
+
+    private static void Reshape(IAdditiveValueCodec codec, Tween tween, Tween lookupTween, Tween? previous)
+    {
+        var amounts = tween._composition == Composition.Offset;
+        var groupBase = ValueOf(lookupTween, lookupTween._fromNumber, lookupTween._fromNumbers, lookupTween._toObject);
+        var baseNumbers = groupBase.Numbers;
+        var to = ValueOf(tween, tween._toNumber, tween._toNumbers, tween._toObject);
+        codec.Reshape(groupBase, to, amounts);
+
+        DecomposedValue from;
+        // Built against the to value, a fresh offset's implicit from is rebuilt here: the amount 0, or the previous keyframe's own amount.
+        if (amounts && tween._ownFromNumbers == null && !tween._hasFromValue)
+        {
+            from = previous == null ? new DecomposedValue() : ValueOf(lookupTween, previous._ownToNumber, previous._ownToNumbers!, null);
+            if (previous == null || groupBase.Numbers != baseNumbers) codec.Reshape(groupBase, from, true);
+        }
+        else
+        {
+            from = ValueOf(tween, tween._fromNumber, tween._fromNumbers, tween._fromObject);
+            codec.Reshape(groupBase, from, amounts);
+        }
+
+        if (tween._leftIn == lookupTween)
+        {
+            var left = ValueOf(tween, tween._leftNumber, tween._leftNumbers, null);
+            codec.Reshape(groupBase, left, true);
+            tween._leftNumbers = left.Numbers ?? [];
+        }
+        if (groupBase.Numbers != baseNumbers) Follow(codec, lookupTween, groupBase);
+
+        tween._fromNumber = from.Number;
+        tween._toNumber = to.Number;
+        tween._fromNumbers = from.Numbers ?? [];
+        tween._toNumbers = to.Numbers ?? [];
+        tween._fromObject = from.Discrete;
+        tween._toObject = to.Discrete;
+        tween._valueType = groupBase.Kind;
+        tween._strings = groupBase.Strings ?? [];
+        tween._unit = groupBase.Unit;
+    }
+
+    // The live siblings' channels are still in the lookup's shape, which changes last.
+    private static void Follow(IAdditiveValueCodec codec, Tween lookupTween, DecomposedValue groupBase)
+    {
+        for (var sibling = lookupTween._nextAdd; sibling != null; sibling = sibling._nextAdd)
+        {
+            var amounts = sibling._composition == Composition.Offset;
+            sibling._fromNumbers = Follow(codec, lookupTween, groupBase, sibling._fromNumbers, true);
+            sibling._toNumbers = Follow(codec, lookupTween, groupBase, sibling._toNumbers, true);
+            sibling._numbers = Follow(codec, lookupTween, groupBase, sibling._numbers, true);
+            sibling._ownFromNumbers = Follow(codec, lookupTween, groupBase, sibling._ownFromNumbers!, amounts);
+            sibling._ownToNumbers = Follow(codec, lookupTween, groupBase, sibling._ownToNumbers!, amounts);
+            sibling._valueType = groupBase.Kind;
+            sibling._strings = groupBase.Strings ?? [];
+            sibling._unit = groupBase.Unit;
+        }
+        SetBase(lookupTween, groupBase);
+    }
+
+    private static double[] Follow(IAdditiveValueCodec codec, Tween lookupTween, DecomposedValue groupBase, double[] numbers, bool amount)
+    {
+        var value = ValueOf(lookupTween, 0, numbers, null);
+        codec.Reshape(groupBase, value, amount);
+        return Fit(value.Numbers ?? [], groupBase.Numbers!.Length);
+    }
+
+    private static DecomposedValue ValueOf(Tween shapeOf, double number, double[] numbers, object? discrete) => new()
+    {
+        Kind = shapeOf._valueType,
+        Number = number,
+        Unit = shapeOf._unit,
+        Numbers = Helpers.CloneNumbers(numbers),
+        Strings = shapeOf._strings,
+        Discrete = discrete,
+    };
+
+    private static double[] Fit(double[] numbers, int length)
+    {
+        if (numbers.Length == length) return numbers;
+        var fitted = new double[length];
+        Array.Copy(numbers, fitted, Math.Min(numbers.Length, length));
+        return fitted;
     }
 
     private static void LeaveAmount(Tween tween, Tween lookupTween)

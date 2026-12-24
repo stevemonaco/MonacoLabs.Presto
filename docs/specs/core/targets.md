@@ -19,6 +19,7 @@ types:
   - IPropertyAccessor
   - IValueCodec
   - IReconcilingValueCodec
+  - IAdditiveValueCodec
   - ObjectTargetAdapter
   - TargetParser
   - DiscreteCodec
@@ -33,6 +34,7 @@ tests:
   - PropertyNamingTests
   - StructCodecTests
   - PropertyKeyTests
+  - CompositionTests
 upstream:
   - src/core/targets.js
   - tests/suites/targets.test.js
@@ -135,7 +137,9 @@ The core animates any object through small adapter interfaces: an `ITargetAdapte
 - **CORE-TARGETS-032** — When a property's codec is an `IReconcilingValueCodec`, the parser shall offer it every string end value that does not start with `+=`, `-=` or `*=` before parsing the string itself.
   - Tests: `CodecTests.BoxShadowStringsParseAndInterpolate`
 - **CORE-TARGETS-033** — The animation shall call `Reconcile(from, to)` once both ends are decomposed and relative values resolved, before kinds, units and channel counts are reconciled by the core (CORE-VALUES); either end may still be the number 0 of a missing value.
-  - Tests: `CodecTests.GradientsWithDifferentStopCountsInterpolateOnTheUnionOfTheirOffsets`, `CodecTests.AnAddedShadowGrowsInItsOwnColorFromNothing`
+  - Tests: `CodecTests.GradientsWithDifferentStopCountsInterpolateOnTheUnionOfTheirOffsets`, `CodecTests.AnAddedShadowGrowsInItsOwnColorFromNothing`, `CompositionTests.AReshapedOffsetKeyframeEndingAtZeroReturnsExactlyToTheBase`
+- **CORE-TARGETS-062** — When a property's codec is an `IAdditiveValueCodec`, composition shall call `Reshape(base, value, amount)` to put an `Additive` or `Offset` tween's ends, and the group's other channels once the codec gives the base new channels, in the base's shape (CORE-COMPOSITION-056 to -058).
+  - Tests: `CompositionTests.AReshapedOffsetAddsItsAmountToEverySlotAndKeepsTheBasesMode`, `CompositionTests.AnAmountWithMoreSlotsGrowsTheBaseAndTheLiveSiblingsFollow`
 
 ### Struct codecs
 
@@ -238,7 +242,7 @@ The core animates any object through small adapter interfaces: an `ITargetAdapte
 - Upstream's non-browser `parseTargets` flattens without skipping `null` or removing duplicates; here both are always done, which is what upstream's browser path does.
 - Upstream picks a tween type (CSS, attribute, transform, object) per property; here adapters, accessors and codecs take that role, and typed members are written in their own type.
 - Originals of 0, `""` and `null` are captured and restored by `Revert`, where upstream skips nil and empty ones (see "Revert restores falsy originals").
-- Discrete values and reconciling codecs have no upstream counterpart: typed `bool` and enum members could not otherwise be animated, and padding differently shaped values with zeros interpolates them wrongly. Upstream treats a non-numeric string as a complex value, which Presto keeps for strings.
+- Discrete values and reconciling and additive codecs have no upstream counterpart: typed `bool` and enum members could not otherwise be animated, and padding differently shaped values with zeros interpolates them wrongly. Upstream treats a non-numeric string as a complex value, which Presto keeps for strings.
 
 ## Decisions
 
@@ -250,6 +254,7 @@ The core animates any object through small adapter interfaces: an `ITargetAdapte
 - **The discrete switch rule is a hybrid.** `TweenParams.Discrete` overrides the rule the codec was built with; the core default is CSS's `Midpoint`, and an adapter may build a property's codec with another (a visibility flag with `TrueThroughout`). The rule is read from eased progress, and the throughout rules act as `Midpoint` unless exactly one end is that `bool`. Reason: a fade-out should stay visible until it ends and a fade-in show from its first frame, CSS's midpoint is the general default, and reading eased progress makes seeks, reversals and keyframe segments switch at the same point.
 - **Discrete values reject relative values, `Additive` and `Offset`.** Both throw, and an `Animatable` over a discrete member snaps to each new value. Reason: not recorded beyond there being no meaningful arithmetic on discrete values.
 - **Codecs can reconcile ends of different shapes.** An `IReconcilingValueCodec` claims non-relative string end values before the core parses them and makes both ends the same kind and channel count before the core pads them; discrete fields ride as channels. Reason: the core can only pad the shorter channel list with zeros, which is wrong for colors and offsets when shapes differ (two- against three-stop gradients, one shadow against two), and it misparses strings like `"0 4 16 0 #40000000"` as a complex value whose numbers include hex digits.
+- **Reshaping additive values is an opt-in interface, `IAdditiveValueCodec`.** It extends `IReconcilingValueCodec` with `Reshape`, which composition calls to put an `Additive` or `Offset` tween's values in its group's base shape (CORE-TARGETS-062, CORE-COMPOSITION "Additive values take the base's shape when they compose"). Reason: the core must know whether a codec reshapes before it rebuilds an offset's implicit from or hands it built ends, and an opt-in type leaves every existing reconciling codec composing as it did; values whose shape cannot differ between ends have nothing to reshape, hence the base interface. Rejected: a default method on `IReconcilingValueCodec` (a no-op default cannot tell the core it did nothing, so it would need a handled result on every call, or existing codecs' offsets would change); `Reshape` on `IValueCodec`.
 - **`StructCodec<T>` is a public core codec.** It moved from the bridge, which registers `Thickness`, `CornerRadius`, `Point`, `Size`, `Rect` and `Vector` through it. Reason: tweening a struct of doubles needs no UI framework, and any adapter or app can register one in `Presto.Codecs`; `compose` receives the tween's reused channel array, which the constructor documents.
 - **Changing a codec invalidates cached accessors.** A cached accessor for a codec-typed member keeps the codec it captured, and resolution compares it with `Presto.Codecs` (or `DiscreteCodec` when none is registered) and rebuilds the entry when they differ; tweens already built keep their accessors. The check runs when tweens are built, not per frame, and keeps `Presto.Codecs` a plain dictionary. Reason: registration order otherwise silently decided which codec applied, since a member resolved before its codec was registered stayed discrete for the life of the process. Rejected: documenting that codecs must be registered before the first resolution.
 - **Internal targets declare typed member tables; reflection is for user types only.** Each library type the library animates by name (`Timer`, the animatable's callbacks target, and the bridge's own targets) implements the internal `IMemberTarget`, whose static table maps names to accessors built from typed get and set delegates (or to a dedicated `IPropertyAccessor` where the write differs, as the bridge's compositor `Rotate` converts units); those typed accessors share the reflected path's write rules, codec choice and stale-codec rebuild. The adapter checks for it after dictionaries and before reflection; adapters in `Presto.Adapters` still resolve first. Reason: it removes the reflection dependency instead of rooting it for trimming and NativeAOT, is checked at compile time, costs a frame what a compiled expression does (a delegate call, no boxing for numbers), and keeps the core lock-free and `Presto.Adapters` empty. The interface exposes the table rather than a lookup method so the unknown-member error can list the names it holds. Rejected: `[DynamicDependency]` on each type (a new target regresses silently and still runs interpreted expression trees under AOT); a registered adapter per type (a check on every resolution, and default registrations against CORE-TARGETS-049); a source generator (an analyzer package to ship for a handful of types); dictionary targets (a boxed number per frame).
@@ -269,5 +274,5 @@ The core animates any object through small adapter interfaces: an `ITargetAdapte
 
 ## Open items
 
-- `IReconcilingValueCodec` has no core test; it is pinned only through the bridge's codecs (`CodecTests`).
+- `IReconcilingValueCodec.TryParse` has no core test; it is pinned only through the bridge's codecs (`CodecTests`).
 - CORE-TARGETS-061 is pinned at run time only; that trimmed and NativeAOT apps keep a registered type's members is covered by the AOT probe's `registered-target` case (`tests/MonacoLabs.Presto.AotProbe`).

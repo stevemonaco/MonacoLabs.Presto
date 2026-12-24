@@ -11,3 +11,5 @@ MonacoLabs.Presto.Timeline.AddPause(MonacoLabs.Presto.TimelinePosition position 
 MonacoLabs.Presto.Timeline.Sync(MonacoLabs.Presto.Timer! synced, double from, double to, MonacoLabs.Presto.TimelinePosition position = default(MonacoLabs.Presto.TimelinePosition), double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Timeline!
 MonacoLabs.Presto.Timeline.TweenFromTo(MonacoLabs.Presto.TimelinePosition from, MonacoLabs.Presto.TimelinePosition to, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!
 MonacoLabs.Presto.Timeline.TweenTo(MonacoLabs.Presto.TimelinePosition time, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!
+MonacoLabs.Presto.Targets.IAdditiveValueCodec
+MonacoLabs.Presto.Targets.IAdditiveValueCodec.Reshape(MonacoLabs.Presto.Values.DecomposedValue! baseValue, MonacoLabs.Presto.Values.DecomposedValue! value, bool amount) -> void

@@ -277,7 +277,8 @@ animation.
 
 Gradients with different stop counts are resampled onto the union of their offsets, a solid brush takes the gradient's
 shape, and a gradient eased to a color ends on a `SolidColorBrush`. Two kinds of gradient interpolate their stops, while
-the geometry snaps to the end value's.
+the geometry snaps to the end value's. An `Additive` or `Offset` brush keeps the shape of the brush beneath: a color
+`Offset` on a gradient adds to every stop's color, so a brightening that ends at 0 returns to the exact gradient.
 
 Color tweens blend RGB pseudo-linearly with premultiplied alpha. For a perceptual path, `PrestoColor.Mix(from, to, t, space, hue)` mixes the
 CSS Color 4 way in `Srgb`, `LinearSrgb`, `Oklab` or `Oklch` (with CSS hue arcs and gamut mapping), and `k.Color(...)`

@@ -411,6 +411,22 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         Assert.True(bytes <= 96, $"{bytes:0.##} bytes per tick");
     }
 
+    [AvaloniaFact]
+    public void AColorOffsetOntoAGradientBrushTicksWithinAGradientTweensBudget()
+    {
+        static Border Gradient() => new() { Background = new LinearGradientBrush { GradientStops = { new GradientStop(Colors.Orange, 0), new GradientStop(Colors.Coral, 1) } } };
+        var to = new LinearGradientBrush { GradientStops = { new GradientStop(Colors.Blue, 0), new GradientStop(Colors.Red, 1) } };
+        var recolor = Gradient().Animate(new() { ["Background"] = TweenValue.Of(to), Duration = 400, Loop = true, Alternate = true });
+        var recolored = BytesPerTick();
+        recolor.Cancel();
+
+        Gradient().Animate(new() { ["Background"] = "#404040", Duration = 400, Loop = true, Alternate = true, Composition = Composition.Offset });
+        var offset = BytesPerTick();
+
+        // measured 210 against 231: both are the stop color changes Avalonia raises on the reused brush, and the additive pass adds nothing.
+        Assert.True(offset <= recolored, $"{offset:0.##} bytes per tick for the offset, {recolored:0.##} for the gradient tween");
+    }
+
     [AvaloniaTheory]
     [InlineData(new[] { "X", "Y", "Scale", "Rotate", "RotateY", "Opacity" }, 180)]
     [InlineData(new[] { "SkewX", "SkewY" }, 180)]

@@ -91,6 +91,26 @@ public sealed class AllocationTests : EngineTestBase
         }
     }
 
+    [Fact]
+    public void AnOffsetReshapedByItsCodecTicksWithoutAllocating()
+    {
+        Presto.Codecs[typeof(Strip)] = new StripCodec();
+        try
+        {
+            var target = new StripTarget { Lights = new Strip(3, 10, 20, 30) };
+            Presto.Animate(target, new() { ["Lights"] = TweenValue.Of(new Strip(9, 5)), Duration = 300, Loop = true, Alternate = true, Composition = Composition.Offset });
+
+            var bytes = BytesPerTick();
+
+            Assert.Equal(3, target.Lights.Slots.Length);
+            Assert.True(bytes <= 0, $"{bytes:0.##} bytes per tick");
+        }
+        finally
+        {
+            Presto.Codecs.Remove(typeof(Strip));
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
