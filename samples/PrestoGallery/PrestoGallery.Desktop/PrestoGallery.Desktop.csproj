@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\PrestoGallery\Assets\presto-icon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

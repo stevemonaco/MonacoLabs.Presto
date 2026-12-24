@@ -87,6 +87,43 @@ public sealed class LottiePageTests
         SceneHarness.Close(window);
     }
 
+    [AvaloniaTheory]
+    [InlineData("spinner.json", 60, 0)]
+    [InlineData("toggle.json", 60, 3)]
+    [InlineData("orrery.json", 180, 0)]
+    [InlineData("rocket.json", 120, 0)]
+    [InlineData("blossom.json", 180, 0)]
+    [InlineData("trophy.lottie", 120, 2)]
+    public void EveryBundledLottieAssetLoadsAndDrawsPixels(string file, double outPoint, int markers)
+    {
+        var composition = LottieComposition.Load(new Uri($"avares://PrestoGallery/Assets/Lottie/{file}"));
+        Assert.Equal(outPoint, composition.OutPoint);
+        Assert.Equal(markers, composition.Segments.Count);
+
+        var view = new LottieView { Composition = composition, Frame = outPoint / 2, Width = 160, Height = 160 };
+        var host = new Border { Background = PrestoGallery.Showcase.Palette.Background, Child = view };
+        var window = SceneHarness.Show(host, 180, 180, frames: 2);
+        var drawn = SceneHarness.CountPixels(host, new Avalonia.Rect(0, 0, 180, 180), PrestoGallery.Showcase.Palette.Background.Color);
+        SceneHarness.Close(window);
+
+        Assert.True(drawn > 1000, $"{file} drew only {drawn} non-background pixels");
+    }
+
+    [AvaloniaFact]
+    public void SwitchingThePlayerPresetLoadsTheChosenComposition()
+    {
+        var window = Show();
+        var picker = _page.GetControl<ComboBox>("PlayerPicker");
+        var player = _page.GetControl<LottieView>("Player");
+        Assert.Equal(180, player.Composition!.OutPoint);
+
+        picker.SelectedItem = "trophy.lottie";
+        TestFrames.Tick(10);
+        Assert.Equal(120, player.Composition.OutPoint);
+        Assert.Equal(["trophy"], player.Composition.AnimationIds);
+        SceneHarness.Close(window);
+    }
+
     // Render-thread playback reports only frames it has drawn.
     private Window Show()
     {

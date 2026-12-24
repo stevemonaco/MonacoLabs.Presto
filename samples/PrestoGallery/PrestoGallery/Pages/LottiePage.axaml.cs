@@ -121,4 +121,11 @@ public partial class LottiePage : ShowcasePage
     {
         if (_run is not null) Run();
     }
+
+    private void PlayerPicked(object? sender, SelectionChangedEventArgs e)
+    {
+        if (Player is null || PlayerPicker.SelectedItem is not string file) return;
+        Player.Composition = LottieComposition.Load(new Uri($"avares://PrestoGallery/Assets/Lottie/{file}"));
+        if (_run is not null) Run();
+    }
 }

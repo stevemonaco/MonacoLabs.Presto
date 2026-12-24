@@ -2,93 +2,241 @@
                        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
                        xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
-                       mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="760"
+                       mc:Ignorable="d" d:DesignWidth="1160" d:DesignHeight="760"
                        x:Class="PrestoGallery.Showcase.Pages.TitleSequencePage">
     <showcase:ShowcasePage.Resources>
-        <StreamGeometry x:Key="MarkGeometry">M 44,14 L 114,62 L 44,110 L 64,62 Z</StreamGeometry>
+        <!-- Exact Presto P monogram geometry from presto-mark.svg (128x128) -->
+        <StreamGeometry x:Key="PrestoMarkP">M 53.5,28 H 78 C 95.5,28 103.5,38.5 100.5,54 C 97.5,69.5 85.5,79 67.5,79 H 54 L 49.5,99 H 34 L 41.5,64.5 H 66.5 C 75,64.5 80.5,60 82,53 C 83.5,46 79.5,42 71.5,42 H 50.5 Z</StreamGeometry>
+        <LinearGradientBrush x:Key="BadgeFill" StartPoint="10%,100%" EndPoint="90%,0%">
+            <GradientStop Color="#1E3F8A" Offset="0" />
+            <GradientStop Color="#2F66D0" Offset="0.55" />
+            <GradientStop Color="#4C8DFF" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="BadgeRim" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#A8D0FF" Offset="0" />
+            <GradientStop Color="#3A6FE0" Offset="0.55" />
+            <GradientStop Color="#16306B" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="StreakFill" StartPoint="0%,50%" EndPoint="100%,50%">
+            <GradientStop Color="#82B4FF" Offset="0" />
+            <GradientStop Color="#2DD4BF" Offset="1" />
+        </LinearGradientBrush>
     </showcase:ShowcasePage.Resources>
 
-    <StackPanel Spacing="12">
-        <Border Classes="stage" Padding="0">
-            <Viewbox StretchDirection="DownOnly">
-                <Grid Width="980" Height="420">
+    <showcase:ShowcasePage.Styles>
+        <Style Selector="Border.feature-card">
+            <Setter Property="Width" Value="236" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="16,14" />
+            <Setter Property="Background" Value="#96101724" />
+            <Setter Property="BorderBrush" Value="#5C82B4FF" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+    </showcase:ShowcasePage.Styles>
+
+    <StackPanel Spacing="10">
+        <Border Classes="stage" Padding="0" Background="{x:Static showcase:Palette.Background}">
+            <Viewbox Stretch="Uniform">
+                <Grid x:Name="Stage" Width="1160" Height="580" ClipToBounds="True"
+                      presto:Parallax.Scene="{presto:ParallaxScene Pointer=20}">
                     <Panel x:Name="Camera">
-                        <Canvas x:Name="DotField" Width="980" Height="420"
-                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <!-- Far parallax plane: obsidian prism stage art awakened through FilteredImage color grading -->
+                        <presto:FilteredImage x:Name="BackdropArt"
+                                              Source="avares://PrestoGallery/Assets/Photos/title-stage.jpg"
+                                              Stretch="UniformToFill"
+                                              presto:Parallax.Depth="-0.65" presto:Parallax.Cover="True" />
 
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
-                            <Canvas Width="132" Height="126" HorizontalAlignment="Center">
-                                <Path x:Name="Trail" Stretch="None" Stroke="{x:Static showcase:Palette.AccentBright}"
-                                      StrokeThickness="3" StrokeLineCap="Round"
-                                      Data="M -470,30 C -280,250 -60,250 44,110" />
-                                <Path x:Name="Monogram" Stretch="None" Fill="Transparent" RenderTransformOrigin="44,110"
-                                      Stroke="{x:Static showcase:Palette.Accent}" StrokeThickness="6"
-                                      StrokeLineCap="Round" StrokeJoin="Round"
-                                      Data="M 44,110 L 44,18 L 76,18 A 26,26 0 0 1 76,70 L 44,70" />
-                                <Ellipse x:Name="Comet" Width="16" Height="8" Canvas.Left="-8" Canvas.Top="-4" Opacity="0"
-                                         Fill="{x:Static showcase:Palette.AccentPale}" />
-                            </Canvas>
+                        <!-- Optical light shader layer: twinkling sky, radial ignition flare, anamorphic horizon beam -->
+                        <presto:ShaderCanvas x:Name="Backdrop" Width="1160" Height="580"
+                                             Blend="Screen" Background="Transparent" IsHitTestVisible="False" />
 
-                            <Panel HorizontalAlignment="Center">
-                                <TextBlock x:Name="Headline" Text="PRESTO"
-                                           FontSize="68" FontWeight="Bold" LetterSpacing="12"
-                                           Foreground="{x:Static showcase:Palette.AccentPale}" />
-                                <TextBlock x:Name="HeadlineShine" Text="PRESTO" IsHitTestVisible="False"
-                                           FontSize="68" FontWeight="Bold" LetterSpacing="12" Foreground="White" />
-                            </Panel>
+                        <!-- Mid-depth concentric rounded-square optical frames & squircle shockwave matching the badge -->
+                        <Canvas x:Name="FrameCanvas" Width="1160" Height="580" IsHitTestVisible="False"
+                                presto:Parallax.Depth="-0.18">
+                            <Path x:Name="OuterFrame" Canvas.Left="482" Canvas.Top="64" Stretch="None"
+                                  Stroke="{x:Static showcase:Palette.AccentBright}" StrokeThickness="1.4"
+                                  StrokeDashArray="6,7" Opacity="0.45"
+                                  Data="M 44,0 H 152 A 44,44 0 0 1 196,44 V 152 A 44,44 0 0 1 152,196 H 44 A 44,44 0 0 1 0,152 V 44 A 44,44 0 0 1 44,0 Z" />
+                            <Path x:Name="InnerFrame" Canvas.Left="502" Canvas.Top="84" Stretch="None"
+                                  Stroke="{x:Static showcase:Palette.Aqua}" StrokeThickness="1.3"
+                                  Opacity="0.48"
+                                  Data="M 36,0 H 120 A 36,36 0 0 1 156,36 V 120 A 36,36 0 0 1 120,156 H 36 A 36,36 0 0 1 0,120 V 36 A 36,36 0 0 1 36,0 Z" />
+                            <Border x:Name="Shockwave" Width="96" Height="96" Canvas.Left="532" Canvas.Top="114"
+                                    CornerRadius="26" BorderBrush="{x:Static showcase:Palette.AccentPale}"
+                                    BorderThickness="2.5" Opacity="0" />
+                        </Canvas>
 
-                            <TextBlock x:Name="Subtitle" Classes="mono" Margin="0" Opacity="0"
-                                       HorizontalAlignment="Center" FontSize="14" Text="animation for avalonia" />
+                        <!-- Render-thread particle canvas for comet sparks, impact burst & stardust -->
+                        <presto:CompositorCanvas x:Name="Particles" Width="1160" Height="580" IsHitTestVisible="False" />
 
-                            <StackPanel x:Name="Cards" Orientation="Horizontal" Spacing="12"
-                                        HorizontalAlignment="Center" Margin="0,22,0,0">
-                                <Border Classes="card showcase">
-                                    <StackPanel Spacing="4">
-                                        <TextBlock Text="Timelines" FontWeight="SemiBold" />
-                                        <TextBlock Classes="caption" TextWrapping="Wrap" Text="Labels, positions, nested children" />
-                                    </StackPanel>
+                        <!-- Opening theatrical prologue written in via Recipes.WriteIn and filled solid -->
+                        <TextBlock x:Name="Prologue" Text="MonacoLabs presents"
+                                   FontFamily="{StaticResource SerifDisplayFont}" FontSize="54"
+                                   FontStyle="Italic" LetterSpacing="1.5"
+                                   Foreground="#F2F7FF"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Margin="0,-24,0,0" IsHitTestVisible="False" />
+
+                        <!-- Hero Title Card Stack -->
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" Margin="0,12,0,0">
+                            <StackPanel Spacing="8" HorizontalAlignment="Center" presto:Parallax.Depth="0.12">
+                                <Canvas x:Name="EmblemCanvas" Width="128" Height="128" HorizontalAlignment="Center" ClipToBounds="False">
+                                    <Path x:Name="Trail" Stretch="None" Stroke="{x:Static showcase:Palette.AccentBright}"
+                                          StrokeThickness="3.2" StrokeLineCap="Round"
+                                          Data="M -510,74 C -300,248 -84,202 64,26" />
+
+                                    <!-- 3D hero badge rig: squircle badge + traced frame + keyframe-to-P morph + aqua streaks + shine -->
+                                    <Panel x:Name="BadgeRig" Width="128" Height="128">
+                                        <!-- Glossy sapphire squircle badge surface with subtle rim lighting -->
+                                        <Border x:Name="BadgeSurface" Width="124" Height="124" CornerRadius="29" Opacity="0"
+                                                Background="{StaticResource BadgeFill}"
+                                                BorderBrush="{StaticResource BadgeRim}" BorderThickness="1.6" />
+                                        <!-- Luminous OKLCH hue sweep tint + self-drawing squircle outline -->
+                                        <Path x:Name="BadgeOutline" Stretch="None" Fill="Transparent"
+                                              Stroke="{x:Static showcase:Palette.AccentBright}" StrokeThickness="2.4"
+                                              StrokeLineCap="Round" StrokeJoin="Round"
+                                              Data="M 31,2 H 97 A 29,29 0 0 1 126,31 V 97 A 29,29 0 0 1 97,126 H 31 A 29,29 0 0 1 2,97 V 31 A 29,29 0 0 1 31,2 Z" />
+                                        <!-- Twin tapered aqua speed streaks from presto-mark.svg -->
+                                        <Path x:Name="TopStreak" Stretch="None" Fill="{StaticResource StreakFill}" Opacity="0"
+                                              Data="M 18,46 L 66,46 L 64,54 L 18,48.5 Z" />
+                                        <Path x:Name="BottomStreak" Stretch="None" Fill="{StaticResource StreakFill}" Opacity="0"
+                                              Data="M 15,61 L 42,61 L 40,67.5 L 15,63 Z" />
+                                        <!-- Starts as an animation keyframe diamond on impact, morphs via MorphTo into the Presto P monogram -->
+                                        <Path x:Name="Monogram" Stretch="None" Fill="Transparent" RenderTransformOrigin="64,26"
+                                              Stroke="{x:Static showcase:Palette.AccentPale}" StrokeThickness="3.4"
+                                              StrokeLineCap="Round" StrokeJoin="Round"
+                                              Data="M 64,26 L 102,64 L 64,102 L 26,64 Z" />
+                                        <!-- Glossy glass specular sheen clipped cleanly to the squircle -->
+                                        <presto:Shine x:Name="MarkShine" Width="124" Height="124" CornerRadius="29"
+                                                      Blend="Screen" Angle="24" Band="0.52" Position="0" Opacity="0" />
+                                    </Panel>
+
+                                    <Ellipse x:Name="Comet" Width="20" Height="10" Canvas.Left="-10" Canvas.Top="-5" Opacity="0"
+                                             Fill="{x:Static showcase:Palette.AccentPale}" />
+                                </Canvas>
+
+                                <Panel x:Name="HeadlineHost" Width="680" HorizontalAlignment="Center">
+                                    <TextBlock x:Name="Headline" Text="PRESTO" Width="680" TextAlignment="Center"
+                                               FontFamily="{StaticResource VariableDisplayFont}"
+                                               FontVariations="wght=800, wdth=104"
+                                               FontSize="92" LetterSpacing="16"
+                                               Foreground="{x:Static showcase:Palette.AccentPale}" />
+                                    <presto:Shine x:Name="TitleShine" Blend="Screen" Angle="18" Band="0.34"
+                                                  Position="0" Opacity="0" IsHitTestVisible="False" />
+                                </Panel>
+
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="16" Margin="0,-2,0,0">
+                                    <Path x:Name="LeftRule" VerticalAlignment="Center" Stretch="None"
+                                          Stroke="{x:Static showcase:Palette.AccentBright}" StrokeThickness="1.6"
+                                          Data="M 132,1 L 0,1" />
+                                    <TextBlock x:Name="Subtitle" Classes="mono" Margin="0" Opacity="0"
+                                               HorizontalAlignment="Center" FontSize="15" LetterSpacing="3.2"
+                                               Foreground="{x:Static showcase:Palette.Ink}"
+                                               Text="MOTION ENGINE FOR AVALONIA" />
+                                    <Path x:Name="RightRule" VerticalAlignment="Center" Stretch="None"
+                                          Stroke="{x:Static showcase:Palette.AccentBright}" StrokeThickness="1.6"
+                                          Data="M 0,1 L 132,1" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Foreground parallax plane: frosted glass cards blurring the prism horizon behind them -->
+                            <StackPanel x:Name="Cards" Orientation="Horizontal" Spacing="16"
+                                        HorizontalAlignment="Center" Margin="0,26,0,0"
+                                        presto:Parallax.Depth="0.32">
+                                <Border Classes="feature-card">
+                                    <Panel>
+                                        <StackPanel Spacing="6">
+                                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                                <Path x:Name="IconShaders" Width="18" Height="18" Stretch="Uniform"
+                                                      Stroke="{x:Static showcase:Palette.Aqua}" StrokeThickness="1.6"
+                                                      StrokeLineCap="Round" StrokeJoin="Round"
+                                                      Data="M 8,1 L 15,8 L 8,15 L 1,8 Z M 8,4 L 12,8 L 8,12 L 4,8 Z" />
+                                                <TextBlock Text="Shaders &amp; Blur" FontSize="15" FontWeight="SemiBold"
+                                                           Foreground="{x:Static showcase:Palette.Ink}" />
+                                            </StackPanel>
+                                            <TextBlock Classes="caption" FontSize="13" TextWrapping="Wrap"
+                                                       Text="SkSL canvases, source lenses and backdrop frost" />
+                                        </StackPanel>
+                                        <presto:Shine x:Name="CardShine0" CornerRadius="12" Blend="Screen" Angle="22" Band="0.45" Position="0" Opacity="0" />
+                                    </Panel>
                                 </Border>
-                                <Border Classes="card showcase">
-                                    <StackPanel Spacing="4">
-                                        <TextBlock Text="Shapes" FontWeight="SemiBold" />
-                                        <TextBlock Classes="caption" TextWrapping="Wrap" Text="Strokes that draw, geometries that morph" />
-                                    </StackPanel>
+                                <Border Classes="feature-card">
+                                    <Panel>
+                                        <StackPanel Spacing="6">
+                                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                                <Path x:Name="IconParticles" Width="18" Height="18" Stretch="Uniform"
+                                                      Stroke="{x:Static showcase:Palette.Amber}" StrokeThickness="1.6"
+                                                      StrokeLineCap="Round" StrokeJoin="Round"
+                                                      Data="M 8,1 V 15 M 1,8 H 15 M 3,3 L 13,13 M 13,3 L 3,13" />
+                                                <TextBlock Text="Particles" FontSize="15" FontWeight="SemiBold"
+                                                           Foreground="{x:Static showcase:Palette.Ink}" />
+                                            </StackPanel>
+                                            <TextBlock Classes="caption" FontSize="13" TextWrapping="Wrap"
+                                                       Text="Render-thread emitters, paths and additive glow" />
+                                        </StackPanel>
+                                        <presto:Shine x:Name="CardShine1" CornerRadius="12" Blend="Screen" Angle="22" Band="0.45" Position="0" Opacity="0" />
+                                    </Panel>
                                 </Border>
-                                <Border Classes="card showcase">
-                                    <StackPanel Spacing="4">
-                                        <TextBlock Text="Text" FontWeight="SemiBold" />
-                                        <TextBlock Classes="caption" TextWrapping="Wrap" Text="Split into characters, staggered into place" />
-                                    </StackPanel>
+                                <Border Classes="feature-card">
+                                    <Panel>
+                                        <StackPanel Spacing="6">
+                                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                                <Path x:Name="IconType" Width="18" Height="18" Stretch="Uniform"
+                                                      Stroke="{x:Static showcase:Palette.Violet}" StrokeThickness="1.6"
+                                                      StrokeLineCap="Round" StrokeJoin="Round"
+                                                      Data="M 2,14 L 8,2 L 14,14 M 4.5,10 H 11.5" />
+                                                <TextBlock Text="Typography" FontSize="15" FontWeight="SemiBold"
+                                                           Foreground="{x:Static showcase:Palette.Ink}" />
+                                            </StackPanel>
+                                            <TextBlock Classes="caption" FontSize="13" TextWrapping="Wrap"
+                                                       Text="Variable outlines, write-in and glyph morphs" />
+                                        </StackPanel>
+                                        <presto:Shine x:Name="CardShine2" CornerRadius="12" Blend="Screen" Angle="22" Band="0.45" Position="0" Opacity="0" />
+                                    </Panel>
+                                </Border>
+                                <Border Classes="feature-card">
+                                    <Panel>
+                                        <StackPanel Spacing="6">
+                                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                                <Path x:Name="IconTimelines" Width="18" Height="18" Stretch="Uniform"
+                                                      Stroke="{x:Static showcase:Palette.AccentBright}" StrokeThickness="1.6"
+                                                      StrokeLineCap="Round" StrokeJoin="Round"
+                                                      Data="M 2,4 H 10 M 5,8 H 14 M 2,12 H 12" />
+                                                <TextBlock Text="Timelines" FontSize="15" FontWeight="SemiBold"
+                                                           Foreground="{x:Static showcase:Palette.Ink}" />
+                                            </StackPanel>
+                                            <TextBlock Classes="caption" FontSize="13" TextWrapping="Wrap"
+                                                       Text="Labels, sync, scrubbing and reduced motion" />
+                                        </StackPanel>
+                                        <presto:Shine x:Name="CardShine3" CornerRadius="12" Blend="Screen" Angle="22" Band="0.45" Position="0" Opacity="0" />
+                                    </Panel>
                                 </Border>
                             </StackPanel>
                         </StackPanel>
                     </Panel>
 
-                    <Border x:Name="TopBar" Height="30" VerticalAlignment="Top" RenderTransformOrigin="50%,0%"
+                    <Border x:Name="TopBar" Height="32" VerticalAlignment="Top" RenderTransformOrigin="50%,0%"
                             Background="{x:Static showcase:Palette.Background}" />
-                    <Border x:Name="BottomBar" Height="30" VerticalAlignment="Bottom" RenderTransformOrigin="50%,100%"
+                    <Border x:Name="BottomBar" Height="32" VerticalAlignment="Bottom" RenderTransformOrigin="50%,100%"
                             Background="{x:Static showcase:Palette.Background}" />
                 </Grid>
             </Viewbox>
         </Border>
 
-        <Border Classes="rail showcase">
-            <WrapPanel ItemSpacing="6" LineSpacing="8">
-                <TextBlock Classes="eyebrow showcase" Text="SEEK" VerticalAlignment="Center" Margin="2,0,6,0" />
-                <Button Content="open" Tag="open" Click="SeekLabel" />
-                <Button Content="draw" Tag="draw" Click="SeekLabel" />
-                <Button Content="mark" Tag="mark" Click="SeekLabel" />
-                <Button Content="title" Tag="title" Click="SeekLabel" />
-                <Button Content="subtitle" Tag="subtitle" Click="SeekLabel" />
-                <Button Content="shine" Tag="shine" Click="SeekLabel" />
-                <Button Content="cards" Tag="cards" Click="SeekLabel" />
-                <Button Content="out" Tag="out" Click="SeekLabel" />
-                <TextBlock x:Name="BeatText" Classes="mono" Margin="10,0,0,0" Text="out · 0 crossings" />
-            </WrapPanel>
+        <!-- Compact single-row playback strip -->
+        <Border Classes="rail showcase" Padding="12,8">
+            <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="8">
+                <Button x:Name="PlayPauseButton" Content="Pause" MinWidth="68" Click="PlayPauseClicked" />
+                <Button x:Name="ReplayButton" Grid.Column="1" Content="Replay" Click="ReplayClicked" />
+                <ToggleButton x:Name="LoopToggle" Grid.Column="2" Content="Loop" IsCheckedChanged="LoopChanged" />
+                <Slider x:Name="Scrubber" Grid.Column="3" Minimum="0" Maximum="1" VerticalAlignment="Center"
+                        Margin="6,0" ValueChanged="Scrub" />
+                <TextBlock x:Name="TimeText" Grid.Column="4" Classes="mono" Margin="0" VerticalAlignment="Center"
+                           Text="0.0 s / 0.0 s" />
+            </Grid>
         </Border>
-
-        <showcase:TransportBar x:Name="Bar" />
 
         <showcase:CodePanel Header="How it's built" IsExpanded="False" Code="{x:Static showcase:Snippets.TitleSequenceTimeline}" />
     </StackPanel>

@@ -1,0 +1,78 @@
+// Assets/Shaders/title-backdrop.sksl: optical light layer composited with Blend="Screen" over the title stage's
+// prism horizon art: subtle drifting upper-sky aurora, twinkling micro-stars, a radial ignition flare behind the emblem,
+// an anamorphic horizon beam behind PRESTO, and a sweeping caustic wave during the shine beat.
+uniform float2 size;
+uniform float time;
+uniform float flare;
+uniform float horizon;
+uniform float sweep;
+uniform float aura;
+layout(color) uniform half4 deep;
+layout(color) uniform half4 accent;
+layout(color) uniform half4 aqua;
+layout(color) uniform half4 violet;
+layout(color) uniform half4 amber;
+
+float hash(float2 p) {
+    float3 h = fract(p.xyx * float3(0.1031, 0.11369, 0.13787));
+    h += dot(h, h.yzx + 33.33);
+    return fract((h.x + h.y) * h.z);
+}
+
+float blob(float2 uv, float2 center, float aspect, float sharpness) {
+    float2 d = (uv - center) * float2(aspect, 1.0);
+    return exp(-dot(d, d) * sharpness);
+}
+
+half4 main(float2 p) {
+    float2 uv = p / size;
+    float aspect = size.x / size.y;
+    float t = time * 0.22;
+
+    // Pure optical light starting from black so Blend="Screen" adds luminosity cleanly over the prism stage
+    float3 col = float3(0.0);
+    float2 p1 = float2(0.30 + 0.08 * sin(t * 0.9), 0.26 + 0.06 * cos(t * 0.7));
+    float2 p2 = float2(0.70 + 0.07 * cos(t * 0.8), 0.28 + 0.07 * sin(t * 1.1));
+
+    float ambient = 0.20 + 0.80 * aura;
+    col += float3(deep.rgb) * 0.35 * ambient * (blob(uv, p1, aspect, 2.8) + blob(uv, p2, aspect, 2.8));
+    col += float3(violet.rgb) * 0.11 * ambient * blob(uv, p2, aspect, 4.2);
+    col += float3(aqua.rgb) * 0.10 * ambient * blob(uv, p1, aspect, 4.5);
+
+    // Subtle procedural starfield in the upper nocturnal sky (held still under reduced motion)
+    float skyMask = smoothstep(0.72, 0.15, uv.y);
+    float2 cell = floor(p / 24.0);
+    float2 local = fract(p / 24.0) - 0.5;
+    float seed = hash(cell);
+    if (seed > 0.89) {
+        float2 jitter = (float2(hash(cell + 17.1), hash(cell + 41.7)) - 0.5) * 0.55;
+        float dist = length(local - jitter);
+        float twinkle = 0.50 + 0.50 * sin(time * (1.8 + seed * 3.0) + seed * 40.0);
+        float star = smoothstep(0.11, 0.0, dist) * twinkle * skyMask * (0.25 + 0.65 * aura);
+        col += mix(float3(accent.rgb), float3(1.0), 0.75) * star;
+    }
+
+    // Radial ignition bloom behind the emblem center (0.50, 0.25)
+    float2 emblem = float2(0.50, 0.25);
+    float core = blob(uv, emblem, aspect, 24.0);
+    float halo = blob(uv, emblem, aspect, 4.8);
+    col += (float3(1.0, 0.96, 0.90) * core * 0.90 + mix(float3(aqua.rgb), float3(accent.rgb), 0.5) * halo * 0.60) * flare;
+
+    // Anamorphic horizontal light beam across the PRESTO title line (y = 0.48)
+    float dy = (uv.y - 0.48) * 19.0;
+    float dx = (uv.x - 0.50) * 1.60;
+    float beam = exp(-dy * dy) * exp(-dx * dx * 2.3);
+    float wideBeam = exp(-(uv.y - 0.48) * (uv.y - 0.48) * 28.0) * exp(-dx * dx * 1.2);
+    col += (mix(float3(accent.rgb), float3(1.0), 0.58) * beam * 0.65 + float3(aqua.rgb) * wideBeam * 0.24) * horizon;
+
+    // Sweeping light wave during the shine beat (sweep in 0..1)
+    if (sweep > 0.001 && sweep < 0.999) {
+        float front = mix(0.16, 0.84, sweep);
+        float envelope = sin(sweep * 3.14159265);
+        float slant = (uv.x - front) - (uv.y - 0.48) * 0.22;
+        float wave = exp(-slant * slant * 95.0) * exp(-(uv.y - 0.48) * (uv.y - 0.48) * 20.0);
+        col += mix(float3(aqua.rgb), float3(amber.rgb), sweep) * wave * envelope * 0.55;
+    }
+
+    return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
+}
