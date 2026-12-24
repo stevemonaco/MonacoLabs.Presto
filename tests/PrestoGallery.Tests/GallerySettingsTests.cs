@@ -1,0 +1,241 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
+using MonacoLabs.Presto;
+using MonacoLabs.Presto.Controls;
+using PrestoGallery.ViewModels;
+using PrestoGallery.Views;
+using static PrestoGallery.Tests.NavScene;
+
+namespace PrestoGallery.Tests;
+
+/// <summary>The gallery's settings: the gear, the card in <see cref="MainView"/>'s modal, and the hotkeys that reach them from any page.</summary>
+public sealed class GallerySettingsTests
+{
+    [AvaloniaFact]
+    public void TheSidebarGearOpensTheCardAndItsCloseButtonClosesIt() => Wide((window, _) =>
+    {
+        var modal = SettingsModal(window);
+        Assert.False(modal.IsOpen);
+        Assert.False(Card(window).IsEffectivelyVisible);
+
+        SceneHarness.Click(window, Named<Button>(window, "SettingsGear"));
+        Assert.NotNull(Clipper(Card(window)));
+        TestFrames.Tick(40);
+
+        Assert.True(modal.IsOpen);
+        Assert.True(Card(window).IsEffectivelyVisible);
+
+        SceneHarness.Click(window, Card(window).GetControl<Button>("CloseButton"));
+        Assert.False(modal.IsOpen);
+    });
+
+    [AvaloniaFact]
+    public void TheFreezeButtonClosesTheCardBeforeItFreezes() => Wide((window, _) =>
+    {
+        SceneHarness.Click(window, Named<Button>(window, "SettingsGear"));
+        TestFrames.Tick(40);
+
+        SceneHarness.Click(window, Card(window).GetControl<Button>("FreezeButton"));
+
+        Assert.False(SettingsModal(window).IsOpen);
+        Assert.Equal("UI thread frozen for 2 s", Named<TextBlock>(window, "HudText").Text);
+    });
+
+    [AvaloniaFact]
+    public void TheMotionPickerSetsReducedMotionAndItSurvivesNavigation() => Wide((window, gallery) =>
+    {
+        var picker = Card(window).GetControl<ListBox>("MotionPicker");
+        Assert.Equal(1, picker.SelectedIndex);
+
+        picker.SelectedIndex = 2;
+        Assert.Equal(MotionPreference.Reduced, gallery.Motion);
+        Assert.True(Presto.Defaults.ReducedMotion);
+        Assert.True(gallery.HasCustomSettings);
+
+        gallery.SelectedPage = Page("Storefront");
+        gallery.SelectedPage = Page("Motion tokens");
+        Assert.True(Presto.Defaults.ReducedMotion);
+
+        picker.SelectedIndex = 1;
+        Assert.False(Presto.Defaults.ReducedMotion);
+        Assert.False(gallery.HasCustomSettings);
+    });
+
+    [AvaloniaFact]
+    public void TheOsPreferenceIsShownWhicheverChoiceIsPicked() => Wide((window, gallery) =>
+    {
+        Assert.StartsWith("OS preference: ", gallery.SystemMotion);
+        Assert.Contains(Card(window).GetVisualDescendants().OfType<TextBlock>(), block => block.Text == gallery.SystemMotion);
+
+        gallery.Motion = MotionPreference.System;
+        gallery.Motion = MotionPreference.Full;
+
+        Assert.False(Presto.Defaults.ReducedMotion);
+        Assert.StartsWith("OS preference: ", gallery.SystemMotion);
+    });
+
+    [AvaloniaFact]
+    public void TheSpeedPickerSetsTheEngineSpeed() => Wide((window, gallery) =>
+    {
+        var picker = Card(window).GetControl<ListBox>("SpeedPicker");
+        Assert.Equal(1d, picker.SelectedItem);
+
+        picker.SelectedItem = 0.25;
+
+        Assert.Equal(0.25, gallery.Speed);
+        Assert.Equal(0.25, Presto.Engine.Speed);
+        Assert.True(gallery.HasCustomSettings);
+    });
+
+    [AvaloniaFact]
+    public void TheBracketHotkeysStepTheSpeedBetweenItsEndsAndSayWhatTheyDid() => Wide((window, gallery) =>
+    {
+        var hud = Named<Border>(window, "Hud");
+        Assert.Equal(0, hud.Opacity);
+
+        Press(window, Key.OemOpenBrackets, PhysicalKey.BracketLeft);
+
+        Assert.Equal(0.5, Presto.Engine.Speed);
+        Assert.Equal("Speed 0.5×", Named<TextBlock>(window, "HudText").Text);
+        Assert.Equal(1, hud.Opacity);
+        Assert.Equal(0.5, Card(window).GetControl<ListBox>("SpeedPicker").SelectedItem);
+
+        for (var i = 0; i < 5; i++) Press(window, Key.OemCloseBrackets, PhysicalKey.BracketRight);
+        Assert.Equal(MainViewModel.Speeds[^1], gallery.Speed);
+
+        for (var i = 0; i < 9; i++) Press(window, Key.OemOpenBrackets, PhysicalKey.BracketLeft);
+        Assert.Equal(MainViewModel.Speeds[0], gallery.Speed);
+    });
+
+    [AvaloniaFact]
+    public void TheReadoutFadesAwayOnTheWallClockHoweverSlowTheEngineRuns() => Wide((window, _) =>
+    {
+        var hud = Named<Border>(window, "Hud");
+        for (var i = 0; i < 3; i++) Press(window, Key.OemOpenBrackets, PhysicalKey.BracketLeft);
+        Assert.Equal(0.1, Presto.Engine.Speed);
+        Assert.Equal(1, hud.Opacity);
+
+        TestFrames.Tick(120);
+
+        Assert.Equal(0, hud.Opacity);
+    });
+
+    [AvaloniaFact]
+    public void CtrlMSwitchesBetweenReducedAndFullMotion() => Wide((window, gallery) =>
+    {
+        Press(window, Key.M, PhysicalKey.M);
+        Assert.Equal(MotionPreference.Reduced, gallery.Motion);
+        Assert.True(Presto.Defaults.ReducedMotion);
+        Assert.Equal("Reduced motion", Named<TextBlock>(window, "HudText").Text);
+
+        Press(window, Key.M, PhysicalKey.M);
+        Assert.Equal(MotionPreference.Full, gallery.Motion);
+        Assert.False(Presto.Defaults.ReducedMotion);
+        Assert.Equal("Full motion", Named<TextBlock>(window, "HudText").Text);
+    });
+
+    [AvaloniaFact]
+    public void CtrlCommaOpensAndClosesTheCard() => Wide((window, _) =>
+    {
+        Press(window, Key.OemComma, PhysicalKey.Comma);
+        Assert.True(SettingsModal(window).IsOpen);
+
+        Press(window, Key.OemComma, PhysicalKey.Comma);
+        Assert.False(SettingsModal(window).IsOpen);
+    });
+
+    [AvaloniaFact]
+    public void EscapeClosesTheCardBeforeItClearsTheSearch() => Wide((window, gallery) =>
+    {
+        gallery.SearchText = "drag";
+        window.KeyPress(Key.F, RawInputModifiers.Control, PhysicalKey.F, null);
+        Press(window, Key.OemComma, PhysicalKey.Comma);
+        TestFrames.Tick(40);
+
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        TestFrames.Tick();
+
+        Assert.False(SettingsModal(window).IsOpen);
+        Assert.Equal("drag", gallery.SearchText);
+    });
+
+    [AvaloniaFact]
+    public void ASlowedGalleryShowsTheCardAtOnce() => Wide((window, gallery) =>
+    {
+        gallery.Speed = 0.1;
+
+        SceneHarness.Click(window, Named<Button>(window, "SettingsGear"));
+
+        Assert.True(Card(window).IsEffectivelyVisible);
+        Assert.Null(Clipper(Card(window)));
+    });
+
+    [AvaloniaFact]
+    public void TheHeaderCarriesTheGearOnlyWhileTheSidebarIsHidden() => Wide((window, _) =>
+    {
+        var header = Named<Button>(window, "HeaderGear");
+        Assert.False(header.IsVisible);
+        Assert.True(Named<Button>(window, "SettingsGear").IsEffectivelyVisible);
+
+        window.KeyPress(Key.B, RawInputModifiers.Control, PhysicalKey.B, null);
+        TestFrames.Tick(30);
+        Assert.True(header.IsEffectivelyVisible);
+
+        SceneHarness.Click(window, header);
+        Assert.True(SettingsModal(window).IsOpen);
+        SettingsModal(window).Close();
+
+        window.KeyPress(Key.B, RawInputModifiers.Control, PhysicalKey.B, null);
+        TestFrames.Tick(30);
+        Assert.False(header.IsVisible);
+    });
+
+    [AvaloniaFact]
+    public void TheCompactPageHeaderCarriesTheGearAndTheCardHidesItsKeyHints() => With((window, gallery, _) =>
+    {
+        gallery.OpenFromNav(Page("Eases"));
+        TestFrames.Tick(40);
+        var header = Named<Button>(window, "HeaderGear");
+        Assert.True(header.IsEffectivelyVisible);
+
+        SceneHarness.Click(window, header);
+        TestFrames.Tick(40);
+
+        var card = Card(window);
+        Assert.True(SettingsModal(window).IsOpen);
+        Assert.InRange(card.Bounds.Width, 320, 400);
+        Assert.DoesNotContain(card.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("key") && border.IsEffectivelyVisible);
+    }, width: 400, height: 850);
+
+    private static void Wide(Action<Window, MainViewModel> test) => With((window, gallery, _) =>
+    {
+        try
+        {
+            test(window, gallery);
+        }
+        finally
+        {
+            gallery.Speed = 1;
+        }
+    });
+
+    private static void Press(Window window, Key key, PhysicalKey physical)
+    {
+        window.KeyPress(key, RawInputModifiers.Control, physical, null);
+        TestFrames.Tick();
+    }
+
+    private static Modal SettingsModal(Window window) => window.GetVisualDescendants().OfType<Modal>().Single(modal => modal.Name == "SettingsModal");
+
+    // The modal's circular reveal clips the panel the card sits in.
+    private static Control? Clipper(Control card) => card.GetVisualAncestors().OfType<Control>().FirstOrDefault(ancestor => ancestor.Clip is not null);
+
+    private static SettingsCard Card(Window window) => window.GetVisualDescendants().OfType<SettingsCard>().Single();
+
+    private static T Named<T>(Window window, string name) where T : Control =>
+        window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+}

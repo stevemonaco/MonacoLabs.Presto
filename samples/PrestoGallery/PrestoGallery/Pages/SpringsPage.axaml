@@ -11,7 +11,7 @@
     <StackPanel Spacing="12">
         <TextBlock Text="Spring lab" FontSize="18" FontWeight="SemiBold" />
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="One Spring drives the weight, the plot and the code. Set it physically (stiffness, damping, mass, velocity) or the way a designer would (bounce and a perceived duration): each pair is derived from the other, so moving one side moves the other. Mass and velocity only exist physically, and setting bounce or duration puts them back to 1 and 0." />
+                   Text="One Spring drives the weight, the plot and the code. Set it physically (stiffness, damping, mass, velocity) or by bounce and a perceived duration: each pair is derived from the other." />
 
         <WrapPanel ItemSpacing="16" LineSpacing="8">
             <Border Classes="stage compact">
@@ -73,7 +73,7 @@
 
         <TextBlock Text="Three regimes" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Three springs with the same stiffness and mass race to the line, their damping picked for a ratio of 0.3, 1 and 2. Below 1 the spring overshoots and rings; at 1 it arrives as fast as it can without overshooting; above 1 it creeps in." />
+                   Text="Three springs with the same stiffness and mass, damped to a ratio of 0.3, 1 and 2: below 1 a spring overshoots and rings, at 1 it arrives as fast as it can without overshooting, above 1 it creeps in." />
         <showcase:SplitPanel Widths="Auto,*" Spacing="16" Breakpoint="680">
             <Border Classes="stage compact">
                 <Viewbox StretchDirection="DownOnly">
@@ -102,7 +102,7 @@
 
         <TextBlock Text="Continuous velocity" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Click the stage, then click again before the pucks arrive. The blue puck starts a new 600 ms tween on every click, so its velocity jumps to the new tween's; the aqua one follows a MotionValue through a spring, which keeps its position and velocity when the target moves. The trace plots each one's horizontal velocity over the last three seconds." />
+                   Text="Click the stage, then again before the pucks arrive. The blue puck starts a new tween on every click, so its velocity jumps; the aqua one follows a MotionValue through a spring and keeps its velocity. The trace plots both." />
         <WrapPanel ItemSpacing="4" LineSpacing="8">
             <TextBlock Classes="caption" VerticalAlignment="Center" Text="More retargeting:" />
             <HyperlinkButton x:DataType="vm:MainViewModel" Padding="0" FontSize="12" VerticalAlignment="Center"
@@ -137,7 +137,7 @@
 
         <TextBlock Text="Throw it" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Drag the puck and let go mid-swing. While held, a stiff spring chases the pointer; on release the pointer's velocity becomes the starting velocity of a looser spring back to the rest point. The arrow shows that velocity, and the guide lines through the rest point show how far the throw carries it past." />
+                   Text="Drag the puck and let go mid-swing: the pointer's velocity becomes the starting velocity of the spring back to the rest point. The arrow shows that velocity." />
         <Border Classes="stage compact" HorizontalAlignment="Left">
             <Viewbox StretchDirection="DownOnly">
                 <Canvas x:Name="ThrowStage" Width="640" Height="260" ClipToBounds="True">
@@ -158,7 +158,7 @@
 
         <TextBlock Text="Ease or follower" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="The same spring, two ways. On the left it is the Ease of a staggered animation to a fixed line; on the right each dot follows a MotionValue through it, and the slider moves that target while the dots are still on their way. A fixed target means an ease; a target that can move means a follower." />
+                   Text="The same spring, two ways: as the Ease of a staggered animation to a fixed line, and as a follower of a MotionValue that the slider moves mid-flight. A fixed target means an ease; a target that can move means a follower." />
         <WrapPanel ItemSpacing="16" LineSpacing="16">
             <StackPanel Spacing="8">
                 <Border Classes="stage compact">
@@ -184,7 +184,7 @@
 
         <TextBlock Text="Presets in real UI" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="The four Springs presets on the controls they suit, each labelled with the one it uses. A toggle wants Stiff, so the thumb lands without wobble; a tab indicator Snappy; a badge Bouncy, so the pop reads. The sheet is pure XAML: {presto:Follow} takes a preset name or &quot;bounce,duration&quot;, here Gentle for the scrim and 0.2,400 for the panel." />
+                   Text="The four Springs presets on the controls they suit: Stiff for a toggle, Snappy for a tab indicator, Bouncy for a badge. The sheet is pure XAML: {presto:Follow} takes a preset name or &quot;bounce,duration&quot;." />
         <WrapPanel ItemSpacing="16" LineSpacing="16">
             <StackPanel Spacing="6">
                 <Border Classes="stage compact">
@@ -253,7 +253,7 @@
 
         <TextBlock Text="Chained springs" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Move the pointer over the stage. The first dot follows the pointer through a spring and every later dot follows the one ahead of it, so each link adds its own lag and the tail swings. The picker swaps the spring on every link at once, mid-motion: a soft rope, a bouncy jelly or a stiff rod. Without the pointer the tail comes to rest." />
+                   Text="Move the pointer over the stage. The first dot follows the pointer through a spring and each later dot follows the one ahead, so every link adds its own lag. The picker swaps the spring on every link, mid-motion." />
         <ComboBox x:Name="ChainPicker" Width="160" SelectedIndex="0" SelectionChanged="ChainPickerChanged">
             <ComboBoxItem Content="Rope" />
             <ComboBoxItem Content="Jelly" />

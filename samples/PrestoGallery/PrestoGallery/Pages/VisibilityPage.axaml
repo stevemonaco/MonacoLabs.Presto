@@ -79,7 +79,7 @@
         <showcase:CodePanel x:Name="CardCode" Language="Xaml" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Each card's IsVisible is bound to its switch, and nothing else knows it animates. Turning a switch off is a Hide: under the default Presence.HideMode, Hold, the card stays visible at Animation priority while its Exit plays on the live element, keeping its slot, and only then shows the bound false, so the caption below eases up afterwards. With HideMode=&quot;Ghost&quot; the layout closes at once and the exit plays on a snapshot instead. Turning it on is a Show and plays Enter; turn a held card back on mid-exit and the exit plays back from where it stands. The log is written by each builder's OnBegin, so it records what Presence decided." />
+                   Text="Each card's IsVisible is bound to its switch, and nothing else knows it animates. Under the default Presence.HideMode, Hold, the card keeps its slot while its Exit plays on the live element, so the caption below moves up afterwards; with Ghost the layout closes at once and the exit plays on a snapshot. Switch a held card back on mid-exit and it plays back from where it stands." />
 
         <Border Classes="stage">
             <Grid>
@@ -103,6 +103,6 @@
         <showcase:CodePanel x:Name="SettingsCode" Language="Xaml" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Fluent's Expander collapses by hiding its template's ExpanderContent border, so its rows never detach and Presence.Enter alone would never fire for them again. Presence.EnterOnShow on that border, set through a /template/ style, replays the entrances of the rows it reveals each time it is shown, as one batch in visual-tree order, so the Fade's Stagger cascades them. The gallery's own sidebar does the same on each section's ItemsPresenter." />
+                   Text="Fluent's Expander collapses by hiding its content border, so its rows never detach and Presence.Enter would not fire again. Presence.EnterOnShow on that border, set through a /template/ style, replays the rows' entrances each time it is shown. The gallery's sidebar does the same." />
     </StackPanel>
 </showcase:ShowcasePage>

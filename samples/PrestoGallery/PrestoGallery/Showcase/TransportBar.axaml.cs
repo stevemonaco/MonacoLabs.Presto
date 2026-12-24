@@ -8,7 +8,7 @@ using Timer = MonacoLabs.Presto.Timer;
 
 namespace PrestoGallery.Showcase;
 
-/// <summary>Playback controls for any <see cref="Timer"/>, a timeline included: transport buttons, a scrubber, a speed slider and a duration slider.</summary>
+/// <summary>Playback controls for any <see cref="Timer"/>, a timeline included: transport buttons, a scrubber and a duration slider.</summary>
 /// <remarks>
 /// The bar follows the timer through its <see cref="Timer.OnUpdate"/>, chained after any handler already there, and
 /// Loop sets its <see cref="Timer.Loop"/>; both are put back when the bar is given another timer. The scrubber and the
@@ -47,7 +47,6 @@ public partial class TransportBar : UserControl
             _baseLoop = value?.Loop ?? 0;
             _baseOnUpdate = value?.OnUpdate;
             StretchSlider.Value = 1;
-            SpeedSlider.Value = value?.Speed ?? 1;
             if (value is null) return;
             value.OnUpdate = timer =>
             {
@@ -99,11 +98,6 @@ public partial class TransportBar : UserControl
     {
         // IterationProgress reads the rendered position, which a reversed timer mirrors, but seeks the unmirrored one.
         if (!_syncing && _timer is { } timer) timer.IterationProgress = timer.Reversed ? 1 - e.NewValue : e.NewValue;
-    }
-
-    private void SpeedChanged(object? sender, RangeBaseValueChangedEventArgs e)
-    {
-        if (_timer is { } timer) timer.Speed = e.NewValue;
     }
 
     private void StretchChanged(object? sender, RangeBaseValueChangedEventArgs e)

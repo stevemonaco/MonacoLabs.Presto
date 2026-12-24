@@ -22,12 +22,11 @@
         </Grid>
         <showcase:CodePanel x:Name="TimelineCode" />
 
-        <TextBlock Classes="caption" Text="Spun on the compositor: it keeps turning while the UI thread is frozen" />
+        <TextBlock Classes="caption" Text="Spun on the compositor: freeze the UI thread from Settings and it keeps turning" />
         <Border Classes="stage">
             <PathIcon x:Name="Gear" Data="{StaticResource GearIcon}" Width="56" Height="56"
                       Foreground="{x:Static showcase:Palette.AccentBright}" HorizontalAlignment="Center" />
         </Border>
-        <Button Classes="accent" Content="Freeze UI thread for 2 s" Click="Freeze" HorizontalAlignment="Left" />
         <showcase:CodePanel x:Name="SpinCode" />
     </StackPanel>
 </showcase:ShowcasePage>

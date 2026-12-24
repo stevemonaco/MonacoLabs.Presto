@@ -1,0 +1,19 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+
+namespace PrestoGallery.Views;
+
+/// <summary>The gallery-wide settings, shown in <see cref="MainView"/>'s modal: the motion preference, the engine speed and a UI-thread freeze.</summary>
+public partial class SettingsCard : UserControl
+{
+    public SettingsCard() => InitializeComponent();
+
+    /// <summary>Raised by the freeze button; the shell closes the card first, so the frozen page can be seen.</summary>
+    public event EventHandler? FreezeRequested;
+
+    public event EventHandler? CloseRequested;
+
+    private void RequestFreeze(object? sender, RoutedEventArgs e) => FreezeRequested?.Invoke(this, EventArgs.Empty);
+
+    private void RequestClose(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
+}

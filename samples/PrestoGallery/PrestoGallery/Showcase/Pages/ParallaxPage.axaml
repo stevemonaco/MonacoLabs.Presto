@@ -14,25 +14,25 @@
                 <scenes:NightCrossing x:Name="Crossing" />
                 <TextBlock Classes="eyebrow showcase" Text="NIGHT CROSSING · POINTER, SCROLL AND DRIFT" />
                 <TextBlock Classes="caption"
-                           Text="Nine layers from the sky at -1 to the grasses at 0.8, and fireflies at 0.5 and 1. The title has no Depth and stands on the picture plane between the second and third ridge, so what is behind it goes with the pointer and what is in front cuts into it. Scrolling spreads the land apart, and left alone the camera drifts. The slider mixes every color from dusk to night in Oklch." />
+                           Text="Nine layers from the sky at -1 to the grasses at 0.8. The title has no Depth, so it stands on the picture plane: what is behind it goes with the pointer and what is in front cuts into it. The slider mixes every color from dusk to night in Oklch." />
             </StackPanel>
             <StackPanel Spacing="10">
                 <scenes:ShadowBox x:Name="Box" />
                 <TextBlock Classes="eyebrow showcase" Text="SHADOW BOX · POINTER AND TILT" />
                 <TextBlock Classes="caption"
-                           Text="Five sheets of cut paper behind a frame, from the moon at -0.85 to the ferns at -0.17. The side of the frame under the pointer tilts forward and the sheets shift inside it, while the light stays above your left shoulder: ParallaxValue slides every shadow the other way, further the higher its sheet, and a longer shadow has a softer edge." />
+                           Text="Five sheets of cut paper behind a frame that tilts under the pointer. The light stays still, so ParallaxValue slides every shadow the other way, further and softer the higher its sheet." />
             </StackPanel>
             <StackPanel x:Name="DiveBlock" Spacing="10">
                 <scenes:TheDive x:Name="Dive" />
                 <TextBlock Classes="eyebrow showcase" Text="THE DIVE · PINNED SCROLL" />
                 <TextBlock Classes="caption"
-                           Text="Keep scrolling: the picture stays and the diver goes down 40 meters. A ScrollObserver pins it for 1200px and its ProgressValue, turned into 1 to -1, is the scene's ShiftY, so the far kelp at 0.3 climbs past slowly, the rope and the anchor at 0.5, and the kelp out of focus at 1 fastest. The same observer seeks a timeline that darkens the water, thins the light and turns on the lamp, so scrolling back up replays the dive in reverse." />
+                           Text="Keep scrolling: the picture stays and the diver goes down 40 meters. A ScrollObserver pins it for 1200px and its ProgressValue is the scene's ShiftY, so each layer climbs past at its own depth, while the same observer seeks a timeline that darkens the water." />
             </StackPanel>
             <StackPanel Spacing="10">
                 <scenes:ThroughTheLetters x:Name="Letters" />
                 <TextBlock Classes="eyebrow showcase" Text="THROUGH THE LETTERS · MARQUEE AND POINTER" />
                 <TextBlock Classes="caption"
-                           Text="A train window in the shape of a word. The land is five Marquee strips, from the far range to the poles beside the track, and one number decides how each moves: a strip z behind the sheet is seen at s = 900 / (900 + z) of its size, so its Speed is s times the train's and its Depth s - 1. The pointer moves the viewer, and the walls of the thick sheet are drawn in perspective from there, so they open and close in step with the land behind them. The button in the corner rolls the train to a stop, and out of view it stops by itself." />
+                           Text="A train window in the shape of a word. The land is five Marquee strips, and one number decides how each moves: a strip z behind the sheet is seen at s = 900 / (900 + z) of its size, so its Speed is s times the train's and its Depth s - 1. The button in the corner rolls the train to a stop." />
             </StackPanel>
 
             <showcase:CodeTabs x:Name="HowCode" Header="How it's built" IsExpanded="False" SelectedLanguage="Xaml" />

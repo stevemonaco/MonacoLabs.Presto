@@ -13,7 +13,7 @@ public sealed class GalleryPageTests
 {
     private static readonly IReadOnlyList<GalleryPage> Pages = [.. new MainViewModel().Sections.SelectMany(section => section.Pages)];
 
-    // Keep in step with the motion tooltip in GalleryNav.axaml.
+    // Pages whose hand-written loops play on under reduced motion on purpose.
     private static readonly string[] PlaysInFullWhenReduced = ["Loaders", "Particle field", "Stress bench", "DevTools", "Compositor", "Properties and keyframes"];
 
     /// <summary>Every page of every section in both motion modes: pages added to <see cref="MainViewModel.Sections"/> are covered without a change here.</summary>
@@ -77,34 +77,6 @@ public sealed class GalleryPageTests
     }
 
     [AvaloniaFact]
-    public void TheMotionPickerSetsReducedMotionAndItSurvivesNavigation()
-    {
-        var gallery = new MainViewModel();
-        var window = SceneHarness.Show(new MainView { DataContext = gallery }, 1400, 1000);
-        var picker = window.GetLogicalDescendants().OfType<ComboBox>().Single(box => box.Name == "MotionPicker");
-        try
-        {
-            Assert.Equal(1, picker.SelectedIndex);
-            picker.SelectedIndex = 2;
-            Assert.Equal(MotionPreference.Reduced, gallery.Motion);
-            Assert.True(Presto.Defaults.ReducedMotion);
-
-            gallery.SelectedPage = Pages.First(page => page.Title == "Storefront");
-            gallery.SelectedPage = Pages.First(page => page.Title == "Motion tokens");
-            Assert.True(Presto.Defaults.ReducedMotion);
-
-            picker.SelectedIndex = 1;
-            Assert.False(Presto.Defaults.ReducedMotion);
-        }
-        finally
-        {
-            PrestoAvalonia.MotionPreference = null;
-            Presto.Defaults.ReducedMotion = false;
-            SceneHarness.Close(window);
-        }
-    }
-
-    [AvaloniaFact]
     public void OnlyTheReferencePagesNameABuilderTwin()
     {
         string[] withTwin = ["Timer", "Playback settings", "Callbacks", "Controls", "Animation basics", "Value types", "Keyframes", "Timeline", "Stagger", "Eases", "Animatable", "Draggable", "Scroll", "Shapes", "Text"];
@@ -140,30 +112,6 @@ public sealed class GalleryPageTests
         }
         finally
         {
-            SceneHarness.Close(window);
-        }
-    }
-
-    [AvaloniaFact]
-    public void TheOsPreferenceIsShownWhicheverChoiceIsPicked()
-    {
-        var gallery = new MainViewModel();
-        var window = SceneHarness.Show(new MainView { DataContext = gallery }, 1400, 1000);
-        try
-        {
-            Assert.StartsWith("OS preference: ", gallery.SystemMotion);
-            Assert.Contains(window.GetLogicalDescendants().OfType<TextBlock>(), block => block.Text == gallery.SystemMotion);
-
-            gallery.Motion = MotionPreference.System;
-            gallery.Motion = MotionPreference.Full;
-
-            Assert.False(Presto.Defaults.ReducedMotion);
-            Assert.StartsWith("OS preference: ", gallery.SystemMotion);
-        }
-        finally
-        {
-            PrestoAvalonia.MotionPreference = null;
-            Presto.Defaults.ReducedMotion = false;
             SceneHarness.Close(window);
         }
     }

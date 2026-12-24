@@ -553,15 +553,22 @@ public sealed class LanternLakePageTests
     private static void AssertBandEndedBy(Func<LanternLakePage, IDisposable?> idle)
     {
         var (page, window) = Show();
-        page.Gust();
-        var band = page.LastGust!.Value.Band.ThenOrCancel();
-        TestFrames.Tick(5);
+        // Left open by a failure, the page would follow the reduced-motion flips of later tests.
+        try
+        {
+            page.Gust();
+            var band = page.LastGust!.Value.Band.ThenOrCancel();
+            TestFrames.Tick(5);
 
-        using var undo = idle(page);
-        TestFrames.Tick(10); // the cancellation comes back from the render thread
+            using var undo = idle(page);
+            TestFrames.Tick(10); // the cancellation comes back from the render thread
 
-        Assert.True(band.IsCanceled, "the gust's band kept running on the water");
-        SceneHarness.Close(window);
+            Assert.True(band.IsCanceled, "the gust's band kept running on the water");
+        }
+        finally
+        {
+            SceneHarness.Close(window);
+        }
     }
 
     private static (double Offset, Color Color)[] BodyStops(LanternLakePage page, int i)

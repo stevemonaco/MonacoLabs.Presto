@@ -47,7 +47,7 @@
         </Border>
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Playback loops a spinner from XAML alone, on the render thread by default: freeze the UI thread and the left one keeps turning while the right one stops (not in the browser, which renders on the UI thread)" />
+                   Text="Playback loops a spinner from XAML alone, on the render thread by default: freeze the UI thread from Settings and the left one keeps turning while the right one stops (not in the browser, which renders on the UI thread)" />
         <Border Classes="stage" MinHeight="0">
             <StackPanel Spacing="12">
                 <WrapPanel ItemSpacing="24" LineSpacing="6">
@@ -64,7 +64,6 @@
                     </StackPanel>
                     <!-- /snippet -->
                 </WrapPanel>
-                <Button Classes="accent" Content="Freeze UI thread for 2 s" Click="Freeze" />
             </StackPanel>
         </Border>
         <showcase:CodeTabs SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.LottieSpinner}" />

@@ -127,7 +127,6 @@
         </Border>
 
         <WrapPanel ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Left">
-            <Button Classes="accent" Content="Freeze UI thread for 2 s" Click="Freeze" />
             <Button Content="Pause" Click="PauseMotions" />
             <Button Content="Resume" Click="ResumeMotions" />
             <Button Content="Reverse" Click="ReverseMotions" />
@@ -138,7 +137,7 @@
 
         <TextBlock Text="Brushes" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="A recolor, a conic angle sweep and a radial center drift on Background, each built once and run on both threads. The transport leaves them alone; freeze the UI thread and only the render-thread swatches keep moving." />
+                   Text="A recolor, a conic angle sweep and a radial center drift on Background, each built once and run on both threads. Freeze the UI thread from Settings and only the render-thread swatches keep moving." />
         <Border Classes="stage">
             <WrapPanel ItemSpacing="32" LineSpacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel Spacing="8">
@@ -180,7 +179,7 @@
 
         <TextBlock Text="From XAML" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="PrestoAvalonia.Thread is inherited, so one setter moves the triggers, arrivals and exits of everything under it. Both buttons change the two lists alike and then block the UI thread: the render-thread rows leave or arrive through the freeze, the others skip to the end after it." />
+                   Text="PrestoAvalonia.Thread is inherited, so one setter moves the triggers, arrivals and exits of everything under it. Each button changes both lists and then blocks the UI thread: render-thread rows play through the freeze, the others skip to the end after it." />
         <Border Classes="stage">
             <StackPanel Spacing="20">
                 <WrapPanel ItemSpacing="20" LineSpacing="12" HorizontalAlignment="Center">

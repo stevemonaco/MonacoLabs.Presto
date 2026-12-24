@@ -110,7 +110,6 @@
                 <ComboBox x:Name="Network" Width="130" ItemsSource="{x:Static local:FakeApi.Presets}" SelectedItem="{Binding Network}"
                           DisplayMemberBinding="{Binding Name, DataType=local:FakeApi+Preset}" />
                 <Button x:Name="Reload" Content="Reload" Command="{Binding ReloadCommand}" />
-                <Button Content="Freeze 2 s" Click="Freeze" />
                 <ToggleSwitch OnContent="Heavy parse" OffContent="Heavy parse" IsChecked="{Binding Api.ParsesHeavily}" />
             </WrapPanel>
         </Border>

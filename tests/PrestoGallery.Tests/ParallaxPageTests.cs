@@ -286,7 +286,7 @@ public sealed class ParallaxPageTests
         var page = new ParallaxPage();
         var window = SceneHarness.Show(page, 1100, 1300, frames: 3);
         var scroller = page.GetControl<ScrollViewer>("Scroller");
-        var start = SceneHarness.Center(page.GetControl<Control>("DiveBlock"), window).Y - 40 - (window.Height / 2);
+        var start = SceneHarness.Center(page.GetControl<Control>("DiveBlock"), window).Y - 34 - (window.Height / 2);
         return (window, page, progress =>
         {
             scroller.Offset = new Vector(0, start + (1200 * progress));

@@ -106,7 +106,7 @@
         <showcase:CodePanel x:Name="SurfacesCode" Language="Xaml" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Hold a press and the ink grows from your finger until it covers the element; let go and it fades while it keeps growing, so a quick tap still reads. Ripple.Enabled works on any Control: the cards are plain Borders, made focusable so Enter or Space ripples them from the center. The ink is clipped to each element's rounded corners unless Bounded is false, as on the heart, whose circle grows from the center past its edges. StateLayer adds Material's tint in the ink's hue, 8 % on hover and 10 % on keyboard focus or press. The ink is drawn on the render thread by a composition visual of the element's own, over its content." />
+                   Text="Hold a press and the ink grows from your finger until it covers the element, then fades as you let go. Ripple.Enabled works on any Control: the cards are plain Borders, focusable so Enter or Space ripples them from the center. With Bounded off, the heart's circle grows past its edges, and StateLayer adds a tint on hover, focus and press." />
 
         <Border Classes="stage" Padding="6">
             <ListBox x:Name="Rows" Height="320" Background="Transparent" />
@@ -115,6 +115,6 @@
         <showcase:CodePanel x:Name="ListCode" Language="Xaml" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Every row is bounded and state-layered, and the style clears Fluent's own hover and pressed fills so the two do not stack. Dragging out of a row, losing the pointer or scrolling the list cancels a held ripple. On touch a press inside a scroller waits 100 ms before it shows, so a fling never ripples, and a tap released sooner still gets a short one. Under reduced motion there is no ink at all: a press only tints, at once." />
+                   Text="Every row is bounded and state-layered, and the style clears Fluent's own hover and pressed fills. Scrolling the list cancels a held ripple, and on touch a press inside a scroller waits 100 ms before it shows, so a fling never ripples." />
     </StackPanel>
 </showcase:ShowcasePage>

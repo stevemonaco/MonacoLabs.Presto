@@ -154,7 +154,7 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 
 - The scene is constructed on the UI thread (in code or XAML) and handed over untouched at attach, together with a copy of the main engine's own defaults taken on the UI thread; the compositor's batch queue publishes both, and the render thread never reads `Presto.Defaults`.
 - The render loop drives frames only while the engine has children; idle scenes cost nothing.
-- Survives a blocked UI thread wherever the render loop has its own thread; Browser and headless render on the UI thread, a documented limitation (see BRIDGE-THREAD). Freeze-proofing is checked by hand on the sample's Compositor page with its freeze button.
+- Survives a blocked UI thread wherever the render loop has its own thread; Browser and headless render on the UI thread, a documented limitation (see BRIDGE-THREAD). Freeze-proofing is checked by hand on the sample's Compositor page with the gallery's freeze (Settings, or Ctrl+Shift+U).
 - `SceneText` is built on the UI thread (the scene's constructor) and drawn only from the render thread; it may be disposed from either.
 
 ## Reduced motion

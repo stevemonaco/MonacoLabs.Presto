@@ -18,7 +18,6 @@
                 <Slider x:Name="CountSlider" Width="200" Minimum="500" Maximum="20000"
                         TickFrequency="500" IsSnapToTickEnabled="True"
                         VerticalAlignment="Center" ValueChanged="CountChanged" />
-                <Button Content="Freeze UI thread for 2 s" Click="Freeze" />
                 <showcase:FpsMeter x:Name="Meter" VerticalAlignment="Center" />
             </WrapPanel>
         </Border>

@@ -44,6 +44,4 @@ public partial class AuroraPage : ShowcasePage
         Scope.Add(_ => () => glow.Dispose());
         #endregion
     }
-
-    private void Freeze(object? sender, RoutedEventArgs e) => UiThread.FreezeAfterCommit(this, TimeSpan.FromSeconds(2));
 }

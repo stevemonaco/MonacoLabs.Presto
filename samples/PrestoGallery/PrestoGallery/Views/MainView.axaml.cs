@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
@@ -96,11 +97,12 @@ public partial class MainView : UserControl
         Move(PageLayers, compact ? PageLevel : PageSlot);
         Navigation.Classes.Set("compact", compact);
         PageColumn.Classes.Set("compact", compact);
+        Settings.Classes.Set("touch", compact);
         Shell.IsVisible = !compact;
         Levels.IsVisible = compact;
         Home.IsVisible = _gallery.AtHome;
         PageLevel.IsVisible = !_gallery.AtHome;
-        ExpandPane.IsVisible = !compact && Pane.IsCollapsed(SidebarColumn);
+        ShowPaneControls();
         UpdatePageTransition();
         FitPage();
     }
@@ -167,6 +169,12 @@ public partial class MainView : UserControl
             return;
         }
         var command = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
+        // AltGr reads as Ctrl+Alt, and on many layouts it is how a bracket is typed.
+        if (command && !e.KeyModifiers.HasFlag(KeyModifiers.Alt) && HandleSettingsKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
         var compact = _compact == true;
         if (command && e.Key == Key.F && (!compact || _gallery is { AtHome: true }))
         {
@@ -198,9 +206,76 @@ public partial class MainView : UserControl
     private void TogglePane(object? sender, RoutedEventArgs e)
     {
         Pane.Toggle(SidebarColumn, Navigation);
+        Splitter.IsVisible = !Pane.IsCollapsed(SidebarColumn);
+        ShowPaneControls();
+    }
+
+    // The settings gear lives in the sidebar, so the header carries one whenever the sidebar is out of sight.
+    private void ShowPaneControls()
+    {
         var collapsed = Pane.IsCollapsed(SidebarColumn);
-        ExpandPane.IsVisible = collapsed;
-        Splitter.IsVisible = !collapsed;
+        ExpandPane.IsVisible = _compact != true && collapsed;
+        HeaderGear.IsVisible = _compact == true || collapsed;
+    }
+
+    // By position as well as by character, so the brackets stay next to each other on layouts that print something else there.
+    private bool HandleSettingsKey(KeyEventArgs e)
+    {
+        if (_gallery is not { } gallery) return false;
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if (!shift && (e.Key == Key.OemComma || e.PhysicalKey == PhysicalKey.Comma)) ToggleSettings(HeaderGear.IsVisible ? HeaderGear : Navigation.Gear);
+        else if (!shift && (e.Key == Key.OemOpenBrackets || e.PhysicalKey == PhysicalKey.BracketLeft)) StepSpeed(gallery, -1);
+        else if (!shift && (e.Key == Key.OemCloseBrackets || e.PhysicalKey == PhysicalKey.BracketRight)) StepSpeed(gallery, 1);
+        else if (!shift && e.Key == Key.M)
+        {
+            gallery.ToggleReducedMotion();
+            Flash(gallery.Motion == MotionPreference.Reduced ? "Reduced motion" : "Full motion");
+        }
+        else if (shift && e.Key == Key.U) Freeze();
+        else return false;
+        return true;
+    }
+
+    private void StepSpeed(MainViewModel gallery, int by)
+    {
+        gallery.StepSpeed(by);
+        Flash(string.Create(CultureInfo.InvariantCulture, $"Speed {gallery.Speed:0.##}×"));
+    }
+
+    private void OpenSettings(object? sender, RoutedEventArgs e) => ToggleSettings(e.Source as Visual);
+
+    private void CloseSettings(object? sender, EventArgs e) => SettingsModal.Close();
+
+    // Slowed down, the modal's circular reveal would keep the card out of reach, so it opens without an origin and shows at once.
+    private void ToggleSettings(Visual? from)
+    {
+        if (SettingsModal.IsOpen) SettingsModal.Close();
+        else SettingsModal.Open(_gallery is { Speed: < 1 } ? null : from);
+    }
+
+    private void FreezeFromSettings(object? sender, EventArgs e) => Freeze();
+
+    private void Freeze()
+    {
+        SettingsModal.Close();
+        Flash("UI thread frozen for 2 s");
+        FreezeOnceSettingsLeft();
+    }
+
+    // A dispatcher stopped sooner would hold the card's exit half played over the page it is meant to show.
+    private void FreezeOnceSettingsLeft()
+    {
+        if (SettingsModal.IsOpen) return;
+        if (Settings.IsEffectivelyVisible) _top?.RequestAnimationFrame(_ => FreezeOnceSettingsLeft());
+        else UiThread.FreezeAfterCommit(this, TimeSpan.FromSeconds(2));
+    }
+
+    private void Flash(string text)
+    {
+        HudText.Text = text;
+        Hud.Opacity = 1;
+        // Timed against the wall clock, whatever speed a hotkey has just set.
+        Hud.Animate(b => b.Opacity(0).Delay(1200).Duration(300).PlaybackRate(1 / Presto.Engine.Speed));
     }
 
     private ColumnDefinition SidebarColumn => Shell.ColumnDefinitions[0];

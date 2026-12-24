@@ -49,7 +49,7 @@ public partial class GlyphLabPage : ShowcasePage
     private void Replay(object? sender, RoutedEventArgs e) => WriteIn();
 
     #region snippet GlyphLabWriteIn
-    private void WriteIn() => Recipes.WriteIn(Handwriting, WriteTime / WriteSpeed.Value, step: LetterByLetter.IsChecked == true ? null : 0);
+    private void WriteIn() => Recipes.WriteIn(Handwriting, WriteTime, step: LetterByLetter.IsChecked == true ? null : 0);
     #endregion
 
     #region snippet GlyphLabCycle

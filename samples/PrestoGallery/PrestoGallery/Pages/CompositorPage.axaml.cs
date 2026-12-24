@@ -152,8 +152,6 @@ public partial class CompositorPage : ShowcasePage
         }
     }
 
-    private void Freeze(object? sender, RoutedEventArgs e) => UiThread.Freeze(TimeSpan.FromSeconds(2));
-
     /// <summary>Adds the same four rows to both lists.</summary>
     public void DealRows()
     {

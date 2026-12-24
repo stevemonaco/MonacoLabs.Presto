@@ -68,7 +68,7 @@
 
         <TextBlock Text="Shader canvas" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
         <TextBlock Classes="caption"
-                   Text="A ShaderCanvas fills itself with an SkSL asset on the render thread. The canvas supplies size, time and the pointer, and Animate swells the warp uniform on the scene's own engine; freeze the UI thread and the field keeps drifting. Under reduced motion it stands still." />
+                   Text="A ShaderCanvas fills itself with an SkSL asset on the render thread. The canvas supplies size, time and the pointer, and Animate swells the warp uniform on the scene's own engine, so the field keeps drifting while the UI thread is frozen." />
         <Border Classes="stage" MinHeight="0">
             <StackPanel Spacing="12">
                 <Border Classes="frame">
@@ -76,7 +76,6 @@
                     <presto:ShaderCanvas x:Name="NoiseField" Height="200" Background="{x:Static showcase:Palette.AccentDeep}" />
                     <!-- /snippet -->
                 </Border>
-                <Button Classes="accent" Content="Freeze UI thread for 2 s" Click="Freeze" />
             </StackPanel>
         </Border>
         <TextBlock Classes="caption" Text="Without shaders: the canvas fills with its Background." />

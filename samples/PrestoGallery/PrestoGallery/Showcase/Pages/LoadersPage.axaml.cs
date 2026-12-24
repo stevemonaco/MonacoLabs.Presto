@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using MonacoLabs.Presto;
@@ -114,7 +113,7 @@ public partial class LoadersPage : ShowcasePage
         _loaders.Add(Morph.Animate(Blob));
         _loaders.Add(DrawRing.Animate(PrestoAvalonia.CreateDrawable(Ring)));
         _loaders.Add(Counter());
-        Retune();
+        ApplyPause();
     }
 
     private void Play(object targets, AnimationBuilder loader)
@@ -123,33 +122,22 @@ public partial class LoadersPage : ShowcasePage
         else _loaders.Add(loader.Animate(targets));
     }
 
-    private void SpeedChanged(object? sender, RangeBaseValueChangedEventArgs e)
-    {
-        SpeedLabel.Text = $"{e.NewValue:0.00}×";
-        Retune();
-    }
+    private void PauseAllChanged(object? sender, RoutedEventArgs e) => ApplyPause();
 
-    private void PauseAllChanged(object? sender, RoutedEventArgs e) => Retune();
-
-    private void Retune()
+    private void ApplyPause()
     {
         var paused = PauseAll.IsChecked == true;
         foreach (var loader in _loaders)
         {
-            loader.Speed = Speed.Value;
             if (paused) loader.Pause();
             else loader.Resume();
         }
         foreach (var loader in _onCompositor)
         {
-            // Setting the speed recompiles every composition animation, even to the same value.
-            if (loader.Speed != Speed.Value) loader.Speed = Speed.Value;
             if (paused) loader.Pause();
             else loader.Resume();
         }
     }
 
     private void RenderThreadChanged(object? sender, RoutedEventArgs e) => Scope.Refresh();
-
-    private void Freeze(object? sender, RoutedEventArgs e) => UiThread.Freeze(TimeSpan.FromSeconds(2));
 }

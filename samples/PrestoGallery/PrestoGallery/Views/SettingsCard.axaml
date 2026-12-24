@@ -1,0 +1,167 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PrestoGallery.ViewModels"
+             xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+             xmlns:showcase="using:PrestoGallery.Showcase"
+             xmlns:local="using:PrestoGallery.Views"
+             x:Class="PrestoGallery.Views.SettingsCard"
+             x:DataType="vm:MainViewModel"
+             MinWidth="320" MaxWidth="380">
+    <UserControl.Styles>
+        <!-- Translucent over the modal's blurred backdrop, with a lit top edge: the card reads as a pane of glass. -->
+        <Style Selector="Border#Glass">
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="Padding" Value="22,18,22,22" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BoxShadow" Value="0 24 64 0 #99000000" />
+            <Setter Property="Background">
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                    <GradientStop Offset="0" Color="#D9212A38" />
+                    <GradientStop Offset="1" Color="#D9141A24" />
+                </LinearGradientBrush>
+            </Setter>
+            <Setter Property="BorderBrush">
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                    <GradientStop Offset="0" Color="#52FFFFFF" />
+                    <GradientStop Offset="0.4" Color="#1FFFFFFF" />
+                    <GradientStop Offset="1" Color="#14FFFFFF" />
+                </LinearGradientBrush>
+            </Setter>
+        </Style>
+
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style Selector="Border.key">
+            <Setter Property="Background" Value="#33000000" />
+            <Setter Property="BorderBrush" Value="#29FFFFFF" />
+            <Setter Property="BorderThickness" Value="1,1,1,2" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.key > TextBlock">
+            <Setter Property="FontFamily" Value="Consolas,Menlo,monospace" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.InkDim}" />
+        </Style>
+        <!-- A touch layout has no keyboard to hint at. -->
+        <Style Selector="local|SettingsCard.touch Border.key">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+
+        <Style Selector="ListBox.segments">
+            <Setter Property="Background" Value="#33000000" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="3" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="presto:Selection.Motion" Value="{x:Static local:GalleryNav.Glide}" />
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <UniformGrid Rows="1" />
+                </ItemsPanelTemplate>
+            </Setter>
+            <Setter Property="presto:Selection.Indicator">
+                <Template>
+                    <Border CornerRadius="7" BorderThickness="1"
+                            Background="{x:Static showcase:Palette.AccentDim}"
+                            BorderBrush="{x:Static showcase:Palette.Accent}" />
+                </Template>
+            </Setter>
+        </Style>
+        <!-- A bare presenter, so Fluent's hover and selected fills leave the gliding pill as the only selection mark. -->
+        <Style Selector="ListBox.segments ListBoxItem">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Background="Transparent" Padding="0,7" HorizontalContentAlignment="Center"
+                                      Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.segments ListBoxItem TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.InkDim}" />
+        </Style>
+        <Style Selector="ListBox.segments ListBoxItem:pointerover TextBlock">
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
+        </Style>
+        <Style Selector="ListBox.segments ListBoxItem:selected TextBlock">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border x:Name="Glass">
+        <StackPanel Spacing="20">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <TextBlock Text="Settings" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Border Grid.Column="1" Classes="key">
+                    <TextBlock Text="Ctrl+," />
+                </Border>
+                <Button x:Name="CloseButton" Grid.Column="2" Classes="bare" Width="30" Height="30" Margin="0,0,-8,0" Cursor="Hand"
+                        ToolTip.Tip="Close (Esc)" AutomationProperties.Name="Close settings" Click="RequestClose">
+                    <Path Width="11" Height="11" Stretch="Uniform" Stroke="{x:Static showcase:Palette.InkDim}" StrokeThickness="1.6"
+                          StrokeLineCap="Round" Data="M0,0 L10,10 M10,0 L0,10" />
+                </Button>
+            </Grid>
+
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="label" Text="Motion" />
+                    <Border Grid.Column="1" Classes="key">
+                        <TextBlock Text="Ctrl+M" />
+                    </Border>
+                </Grid>
+                <ListBox x:Name="MotionPicker" Classes="segments" SelectedIndex="{Binding Motion}">
+                    <ListBoxItem>
+                        <TextBlock Text="System" />
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <TextBlock Text="Full" />
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <TextBlock Text="Reduced" />
+                    </ListBoxItem>
+                </ListBox>
+                <TextBlock Classes="caption" Text="{Binding SystemMotion}" />
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                    <TextBlock Classes="label" Text="Speed" />
+                    <Border Grid.Column="1" Classes="key">
+                        <TextBlock Text="Ctrl+[" />
+                    </Border>
+                    <Border Grid.Column="2" Classes="key">
+                        <TextBlock Text="Ctrl+]" />
+                    </Border>
+                </Grid>
+                <ListBox x:Name="SpeedPicker" Classes="segments" ItemsSource="{x:Static vm:MainViewModel.Speeds}" SelectedItem="{Binding Speed}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="x:Double">
+                            <TextBlock Text="{Binding StringFormat='{}{0:0.##}×'}" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="label" Text="UI thread" />
+                    <Border Grid.Column="1" Classes="key">
+                        <TextBlock Text="Ctrl+Shift+U" />
+                    </Border>
+                </Grid>
+                <Button x:Name="FreezeButton" Content="Freeze for 2 s" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        Padding="0,8" CornerRadius="10" Click="RequestFreeze" />
+                <TextBlock Classes="caption" Text="Render-thread animations keep playing." />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

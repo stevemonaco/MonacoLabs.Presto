@@ -9,7 +9,7 @@ using PrestoGallery.ViewModels;
 
 namespace PrestoGallery.Views;
 
-/// <summary>The gallery's nav tree, search box and settings, hosted by <see cref="MainView"/>.</summary>
+/// <summary>The gallery's nav tree, search box and settings gear, hosted by <see cref="MainView"/>.</summary>
 public partial class GalleryNav : UserControl
 {
     private const double RiseCascade = 300;
@@ -47,7 +47,13 @@ public partial class GalleryNav : UserControl
     /// <summary>Raised by the hide-sidebar button.</summary>
     public event EventHandler<RoutedEventArgs>? CollapseRequested;
 
+    /// <summary>Raised by the settings gear, which is the event's source.</summary>
+    public event EventHandler<RoutedEventArgs>? SettingsRequested;
+
     public bool IsSearchFocused => SearchBox.IsFocused;
+
+    /// <summary>The settings gear, which the settings card opens from.</summary>
+    public Button Gear => SettingsGear;
 
     public void FocusSearch()
     {
@@ -56,6 +62,8 @@ public partial class GalleryNav : UserControl
     }
 
     private void RequestCollapse(object? sender, RoutedEventArgs e) => CollapseRequested?.Invoke(this, e);
+
+    private void RequestSettings(object? sender, RoutedEventArgs e) => SettingsRequested?.Invoke(this, e);
 
     private void ToggleDevTools(object? sender, RoutedEventArgs e) => PrestoDevTools.Toggle(TopLevel.GetTopLevel(this)!);
 

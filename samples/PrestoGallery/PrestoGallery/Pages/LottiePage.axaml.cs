@@ -78,8 +78,6 @@ public partial class LottiePage : ShowcasePage
             """;
     }
 
-    private void Freeze(object? sender, RoutedEventArgs e) => UiThread.Freeze(TimeSpan.FromSeconds(2));
-
     #region snippet LottiePick
     private void FilePicked(object? sender, SelectionChangedEventArgs e)
     {

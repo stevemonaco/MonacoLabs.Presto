@@ -30,8 +30,8 @@ public partial class TheDive : UserControl
         {
             Target = block,
             // About where the picture has its center, the caption being below it.
-            Enter = "center center-=40",
-            Leave = $"center center+={PinDistance - 40}",
+            Enter = "center center-=34",
+            Leave = $"center center+={PinDistance - 34}",
             Pin = true,
             Sync = true,
             OnUpdate = observer => Bubbles.IsVisible = observer.Progress > .8,

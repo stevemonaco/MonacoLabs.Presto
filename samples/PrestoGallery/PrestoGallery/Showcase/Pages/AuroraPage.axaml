@@ -31,7 +31,6 @@
                                presto:Animate.OnAttached="{presto:LineRise}" />
                     <TextBlock Text="A mesh gradient drawn by an SkSL program in a ShaderCanvas, its colors from the gallery palette, with a glow that trails the pointer."
                                Foreground="{x:Static showcase:Palette.InkDim}" TextAlignment="Center" TextWrapping="Wrap" />
-                    <Button Classes="accent" Content="Block the UI thread for 2 s" HorizontalAlignment="Center" Click="Freeze" />
                 </StackPanel>
             </Panel>
             <!-- /snippet -->

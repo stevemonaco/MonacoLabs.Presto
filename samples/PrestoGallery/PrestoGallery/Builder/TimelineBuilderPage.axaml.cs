@@ -58,6 +58,4 @@ public partial class TimelineBuilderPage : ShowcasePage
     }
 
     private void Play(object? sender, RoutedEventArgs e) => Timeline?.Play();
-
-    private void Freeze(object? sender, RoutedEventArgs e) => UiThread.Freeze(TimeSpan.FromSeconds(2));
 }

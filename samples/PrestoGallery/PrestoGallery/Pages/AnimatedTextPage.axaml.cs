@@ -103,6 +103,4 @@ public partial class AnimatedTextPage : ShowcasePage
     {
         if (_onGlyphs && IsPlaying) Play(_motion, onGlyphs: true);
     }
-
-    private void Freeze(object? sender, RoutedEventArgs e) => UiThread.Freeze(TimeSpan.FromSeconds(2));
 }

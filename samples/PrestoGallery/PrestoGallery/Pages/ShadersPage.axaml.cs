@@ -148,8 +148,6 @@ public partial class ShadersPage : ShowcasePage
         #endregion
     });
 
-    private void Freeze(object? sender, RoutedEventArgs e) => UiThread.Freeze(TimeSpan.FromSeconds(2));
-
     #region snippet ShadersLensFollow
     private void LensMoved(object? sender, PointerEventArgs e) => _lens.Set("center", e.GetPosition(Lensed));
     #endregion

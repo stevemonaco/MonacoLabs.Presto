@@ -58,8 +58,6 @@ public partial class ConnectedNavPage : ShowcasePage
         HowCode.Code = Snippets.ConnectedNavOpen;
     }
 
-    private double Pace => SlowMotion.IsChecked == true ? 4 : 1;
-
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
@@ -74,7 +72,6 @@ public partial class ConnectedNavPage : ShowcasePage
         _open = index;
         var card = _cards[index];
         var detail = _detail = BuildDetail(index);
-        var pace = Pace;
 
         #region snippet ConnectedNavOpen
         // The gallery only records where its pieces are, keyed, and the detail view claims them: neither needs the other's controls.
@@ -84,12 +81,12 @@ public partial class ConnectedNavPage : ShowcasePage
 
         Scope.Execute(_ =>
         {
-            PrestoAvalonia.AnimateSharedElement(PhotoKey, detail.Hero, Recipes.ArcFlight(HeroDuration * pace));
-            PrestoAvalonia.AnimateSharedElement(CityKey, detail.City, TitleDuration * pace, Eases.OutExpo);
+            PrestoAvalonia.AnimateSharedElement(PhotoKey, detail.Hero, Recipes.ArcFlight(HeroDuration));
+            PrestoAvalonia.AnimateSharedElement(CityKey, detail.City, TitleDuration, Eases.OutExpo);
 
             _cascade?.Revert();
             _cascade = PrestoAvalonia.AnimateOnCompositor(detail.Coordinated,
-                Recipes.FadeUp(distance: 28, duration: 480 * pace, ease: Eases.OutQuart).Delay(Presto.Stagger(45 * pace, new StaggerParams { Start = 200 * pace })));
+                Recipes.FadeUp(distance: 28, duration: 480, ease: Eases.OutQuart).Delay(Presto.Stagger(45, new StaggerParams { Start = 200 })));
         });
         #endregion
         Jam();
@@ -101,7 +98,6 @@ public partial class ConnectedNavPage : ShowcasePage
         if (_open is not { } index || _detail is not { } detail) return;
         _open = null;
         var card = _cards[index];
-        var pace = Pace;
 
         PrestoAvalonia.PrepareSharedElement(PhotoKey, detail.Hero);
         PrestoAvalonia.PrepareSharedElement(CityKey, detail.City);
@@ -109,15 +105,15 @@ public partial class ConnectedNavPage : ShowcasePage
 
         Scope.Execute(_ =>
         {
-            PrestoAvalonia.AnimateSharedElement(PhotoKey, card.Photo, Recipes.ArcFlight(HeroDuration * pace));
-            PrestoAvalonia.AnimateSharedElement(CityKey, card.City, TitleDuration * pace, Eases.OutExpo);
+            PrestoAvalonia.AnimateSharedElement(PhotoKey, card.Photo, Recipes.ArcFlight(HeroDuration));
+            PrestoAvalonia.AnimateSharedElement(CityKey, card.City, TitleDuration, Eases.OutExpo);
 
             _cascade?.Revert();
-            var arrive = Recipes.ScaleIn(scale: .9, duration: 420 * pace, delay: 120 * pace, ease: Eases.OutQuart);
+            var arrive = Recipes.ScaleIn(scale: .9, duration: 420, delay: 120, ease: Eases.OutQuart);
             // Apart from the cards: it stands beside their origin, so a stagger over it too would take that gap for a step.
             PrestoAvalonia.AnimateOnCompositor(card.Country, arrive);
             _cascade = PrestoAvalonia.AnimateOnCompositor(_cards.Where(other => other != card).Select(other => other.Root),
-                arrive.Delay(PrestoAvalonia.Stagger(70 * pace, new() { Start = 120 * pace, From = StaggerFrom.Target(card.Root) })));
+                arrive.Delay(PrestoAvalonia.Stagger(70, new() { Start = 120, From = StaggerFrom.Target(card.Root) })));
         });
         Jam();
     }

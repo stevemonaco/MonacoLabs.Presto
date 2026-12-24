@@ -43,6 +43,4 @@ public partial class ParticleFieldPage : ShowcasePage
 
     private void CountChanged(object? sender, RangeBaseValueChangedEventArgs e) =>
         Field.Post(new ParticleFieldScene.SetCount((int)e.NewValue));
-
-    private void Freeze(object? sender, RoutedEventArgs e) => UiThread.Freeze(TimeSpan.FromSeconds(2));
 }

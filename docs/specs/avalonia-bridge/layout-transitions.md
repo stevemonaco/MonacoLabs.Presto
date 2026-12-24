@@ -205,7 +205,7 @@ Eases a control into the place layout gives it instead of letting it jump: where
 
 ## Threading and lifetime
 
-- Created and measured on the UI thread on `LayoutUpdated`; the move plays on the render thread and survives a blocked UI thread except on Browser and headless (BRIDGE-THREAD: Browser's blocked-UI-thread limitation is documented, not worked around). Freeze-proofing is checked by hand on the Layout page with the freeze button.
+- Created and measured on the UI thread on `LayoutUpdated`; the move plays on the render thread and survives a blocked UI thread except on Browser and headless (BRIDGE-THREAD: Browser's blocked-UI-thread limitation is documented, not worked around). Freeze-proofing is checked by hand on the Layout page with the gallery's freeze (Settings, or Ctrl+Shift+U).
 - The transition subscribes to the control's `LayoutUpdated` and is kept in a weak per-control table; `Revert` unsubscribes. Prepared entries hold a rectangle, a timestamp, a weak reference to the `TopLevel` they were prepared in and, from a `Connected` element, its motion (BRIDGE-CONNECTED-027) and a token that identifies its entries (BRIDGE-CONNECTED-040), never a control.
 - Headless green is not acceptance for layout motion: new motion is watched on the Desktop head.
 

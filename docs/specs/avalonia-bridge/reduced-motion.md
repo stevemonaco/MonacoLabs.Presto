@@ -62,7 +62,7 @@ The core owns the flags: `PrestoDefaults.ReducedMotion` picks each builder's `Wh
 ### Following the OS setting
 
 - **BRIDGE-REDUCED-001** — The bridge shall never set `ReducedMotion` or `ReduceAll` on its own; following the OS setting is opt-in through `FollowSystemReducedMotion` or `MotionPreference`.
-  - Tests: `GalleryPageTests.TheOsPreferenceIsShownWhicheverChoiceIsPicked`
+  - Tests: `GallerySettingsTests.TheOsPreferenceIsShownWhicheverChoiceIsPicked`
 - **BRIDGE-REDUCED-002** — `FollowSystemReducedMotion` shall read the setting at once and write it to the own `Defaults.ReducedMotion` (never a scope's copy) of the engine that was `Engine.Current` when it was called.
   - Tests: `SystemReducedMotionTests.FollowingSetsTheFlagFromTheProbe`
 - **BRIDGE-REDUCED-003** — When a reading differs from the flag, following shall write it and call `changed` with the new value; when it equals the flag, it shall do neither.
@@ -72,7 +72,7 @@ The core owns the flags: `PrestoDefaults.ReducedMotion` picks each builder's `Wh
 - **BRIDGE-REDUCED-005** — Disposing the handle shall stop following and leave the flag at its last value.
   - Tests: `SystemReducedMotionTests.DisposingStopsFollowingAndLeavesTheFlag`
 - **BRIDGE-REDUCED-006** — `WatchSystemReducedMotion` shall call `changed` with the reading at once and again whenever it differs from the last one reported, `null` included, without writing the flag, until disposed.
-  - Tests: `SystemReducedMotionTests.WatchingReportsTheSettingAndEachChangeWithoutTouchingTheFlag`, `GalleryPageTests.TheOsPreferenceIsShownWhicheverChoiceIsPicked`
+  - Tests: `SystemReducedMotionTests.WatchingReportsTheSettingAndEachChangeWithoutTouchingTheFlag`, `GallerySettingsTests.TheOsPreferenceIsShownWhicheverChoiceIsPicked`
 - **BRIDGE-REDUCED-007** — `RefreshSystemReducedMotion` shall read the setting again for every follower and watcher still active.
   - Tests: `SystemReducedMotionTests.ARefreshPicksUpAFlippedProbeAndReportsIt`
 - **BRIDGE-REDUCED-008** — The bridge shall refresh whenever the app is activated (`IActivatableLifetime.Activated`), including when the lifetime is found only after the first follower or watcher (BRIDGE-INIT-027).

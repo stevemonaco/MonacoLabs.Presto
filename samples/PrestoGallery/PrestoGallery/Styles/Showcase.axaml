@@ -502,6 +502,21 @@
         <Setter Property="Foreground" Value="{x:Static showcase:Palette.Accent}" />
     </Style>
 
+    <Style Selector="Button.gear">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="8" />
+    </Style>
+
+    <Style Selector="Button.gear PathIcon">
+        <Setter Property="Width" Value="14" />
+        <Setter Property="Height" Value="14" />
+        <Setter Property="Foreground" Value="{x:Static showcase:Palette.InkDim}" />
+    </Style>
+
+    <Style Selector="Button.gear.changed PathIcon">
+        <Setter Property="Foreground" Value="{x:Static showcase:Palette.Amber}" />
+    </Style>
+
     <Style Selector="Button.tag">
         <Setter Property="Padding" Value="8,2" />
         <Setter Property="MinHeight" Value="0" />

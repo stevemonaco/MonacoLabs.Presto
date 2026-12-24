@@ -22,7 +22,7 @@
         <showcase:CodePanel Code="{x:Static showcase:Snippets.AnimatableParticles}" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Move the pointer over the grid. One animatable drives all 121 dots: their X and Y durations come from a center-out stagger of 50 ms per grid step, so the middle dot is written straight through, the edges take 250 ms and the corners about 350 ms, each settling on outElastic(.3, 1.4). Rotate is registered with Duration = 0 and so is never animated — the bridge's Rotate shorthand is in degrees, so the angle to the cursor goes through Utils.RadToDeg." />
+                   Text="Move the pointer over the grid. One animatable drives all 121 dots: X and Y take their durations from a center-out stagger, so the middle follows at once and the corners trail, while Rotate is registered with Duration = 0 and written straight through." />
 
         <Border x:Name="FollowerStage" Classes="stage" MinHeight="0" Height="150" PointerMoved="MoveFollower">
             <Border x:Name="Follower" Classes="dot" Width="28" Height="28" CornerRadius="14"
@@ -32,7 +32,7 @@
         <showcase:CodePanel Code="{x:Static showcase:Snippets.AnimatableFollower}" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="The same API with one duration for both axes: every pointer move re-aims a 500 ms Out(3) tween from wherever the dot currently is. Set takes its own duration and ease when a single move should differ, and Revert drops the animation-priority values, snapping the dot home. A reverted animatable ignores later Set calls, so the page then creates a fresh one and the dot follows the pointer again." />
+                   Text="One duration for both axes: every pointer move re-aims a 500 ms tween from wherever the dot is. Revert snaps the dot home and retires the animatable, so the page then creates a fresh one." />
 
         <WrapPanel ItemSpacing="8" LineSpacing="8">
             <Button Content="Set(&quot;X&quot;, -140, 1200, &quot;inOutQuad&quot;)" Click="SetExplicit" />
@@ -55,7 +55,7 @@
         <showcase:CodePanel x:Name="TossCode" Code="{x:Static showcase:Snippets.AnimatableToss}" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="A Projectile to-value flies from a launch velocity under constant acceleration, resolved in closed form when the tween starts, the way Inertia is. Launch splits the throw into X and Y with gravity on Y only, and a duration of twice the time to the top brings the ball back down to the floor it left. Each Toss starts again from the corner." />
+                   Text="A Projectile to-value flies from a launch velocity under constant acceleration, resolved in closed form when the tween starts. Launch splits the throw into X and Y, with gravity on Y only." />
 
         <Border x:Name="MomentumStage" Classes="stage" MinHeight="0" Height="150" PointerMoved="MoveMomentum">
             <Grid RowDefinitions="*,*">
@@ -69,7 +69,7 @@
         <showcase:CodePanel Code="{x:Static showcase:Snippets.AnimatableSprings}" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Flick the pointer left and right across the stage. Both dots follow it on the same spring, but only the top one keeps its momentum: PreserveVelocity starts each retargeted spring with the velocity the dot already has, so it swings through the turn the way a thrown weight would. The faded dot starts every new spring from rest and stops dead each time the pointer changes direction. PreserveVelocity is opt-in." />
+                   Text="Flick the pointer left and right. Both dots follow it on the same spring, but only the top one sets PreserveVelocity: it swings through each turn, while the faded dot starts every spring from rest and stops dead." />
         <WrapPanel ItemSpacing="4" LineSpacing="8">
             <TextBlock Classes="caption" VerticalAlignment="Center" Text="A spring chase that is thrown on release, and springs compared with tweens:" />
             <HyperlinkButton x:DataType="vm:MainViewModel" Padding="0" FontSize="12" VerticalAlignment="Center"

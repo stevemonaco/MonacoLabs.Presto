@@ -115,7 +115,7 @@
         </Border>
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Each extension sets the TextReveal.Pieces it needs (and Mask for LineMask), so the block is split into those pieces, held hidden until they start, re-split on resize and rejoined when the reveal ends. Replay detaches the cards and attaches them again." />
+                   Text="Each extension sets the TextReveal.Pieces it needs (and Mask for LineMask): the block is split, held hidden until its reveal starts, re-split on resize and rejoined at the end." />
 
         <Button Content="Replay" Click="OnReplay" HorizontalAlignment="Left" />
     </StackPanel>

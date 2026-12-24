@@ -24,6 +24,4 @@ public partial class LoadInPage : ShowcasePage
             return overview.Cancel;
         });
     }
-
-    private void Freeze(object? sender, RoutedEventArgs e) => UiThread.Freeze(TimeSpan.FromSeconds(2));
 }

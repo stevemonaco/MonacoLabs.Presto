@@ -146,20 +146,28 @@ public sealed class ReferencePagesTests
     {
         var page = new LayoutPage();
         var window = SceneHarness.Show(page, 900, 1200);
-        page.GetControl<ToggleSwitch>("Slow").IsChecked = true;
         var card = page.GetControl<Border>("AvatarCard");
         var cardColor = ((ISolidColorBrush)card.Background!).Color;
         var avatarColor = ((ISolidColorBrush)page.GetControl<Avalonia.Controls.Shapes.Ellipse>("Avatar").Fill!).Color;
         TestFrames.Tick();
         var avatar = SceneHarness.Extent(page, avatarColor)!.Value;
 
-        SceneHarness.Click(window, Button(page, "Grow panel"));
+        // Slowed as the settings card slows the gallery, so the growth lasts long enough to be caught mid-flight.
+        Presto.Engine.Speed = 0.1;
+        try
+        {
+            SceneHarness.Click(window, Button(page, "Grow panel"));
 
-        Assert.True(await SceneHarness.Pump(() => SceneHarness.Extent(page, cardColor) is { Width: > 170 and < 220 }), "the card never drew mid-flight");
-        var midFlight = SceneHarness.Extent(page, avatarColor)!.Value;
-        Assert.InRange(midFlight.Width, avatar.Width - 1, avatar.Width + 1);
-        Assert.InRange(midFlight.Height, avatar.Height - 1, avatar.Height + 1);
-        SceneHarness.Close(window);
+            Assert.True(await SceneHarness.Pump(() => SceneHarness.Extent(page, cardColor) is { Width: > 170 and < 220 }), "the card never drew mid-flight");
+            var midFlight = SceneHarness.Extent(page, avatarColor)!.Value;
+            Assert.InRange(midFlight.Width, avatar.Width - 1, avatar.Width + 1);
+            Assert.InRange(midFlight.Height, avatar.Height - 1, avatar.Height + 1);
+        }
+        finally
+        {
+            Presto.Engine.Speed = 1;
+            SceneHarness.Close(window);
+        }
     }
 
     [AvaloniaFact]

@@ -44,7 +44,7 @@ public partial class LayoutPage : ShowcasePage
         AlignmentBox.SelectedItem = WrapPanelItemsAlignment.Justify;
     }
 
-    private double Duration => Slow.IsChecked == true ? 4000 : 400;
+    private const double Duration = 400;
 
     private AnimationBuilder Move => Recipes.Reflow(Duration, ease: Eases.OutQuint);
 
@@ -83,8 +83,6 @@ public partial class LayoutPage : ShowcasePage
         from.Child = null;
         to.Child = square;
     }
-
-    private void Freeze(object? sender, RoutedEventArgs e) => UiThread.Freeze(TimeSpan.FromSeconds(2));
 
     private void Rearm(object? sender, RoutedEventArgs e) => Arm();
 

@@ -124,7 +124,7 @@
         <showcase:CodePanel x:Name="RailCode" Header="Rail" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="The blue card is bounded by the stage and thrown on release by a soft spring, so flicking it at an edge lets it push past the bound and settle back on it — the readout and the log above follow that one. The Inertia release instead coasts it to rest on a 40 unit grid and bounces it off the stage edge. The yellow card snaps to a 40 unit grid, reporting every step it crosses through OnSnap. The rail only moves along x and is grabbed by its handle rather than by itself. All three take the grab and grabbing cursors and are created in a scope, so leaving the page reverts them." />
+                   Text="The blue card is bounded by the stage and released on a soft spring, or with Inertia coasts to a 40 unit grid and bounces off the edge; the readout and the log follow it. The yellow card snaps to the grid and reports each step through OnSnap, and the rail moves along x only, grabbed by its handle." />
 
         <Border Classes="stage" Padding="0" MinHeight="0" Height="240">
             <ScrollViewer x:Name="TouchList">
@@ -169,7 +169,7 @@
         </Border>
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="A mouse drags at once; touch decides by direction or by holding. Across drags a slider and down scrolls the list, while the amber card, which moves both ways, lifts once a finger has rested on it for 350 ms. The lime card at the end of the list also moves both ways, but each drag commits to the axis it first moves along, so a finger across it drags and one down it scrolls." />
+                   Text="A mouse drags at once; touch decides by direction or by holding. Across drags a slider and down scrolls the list; the amber card lifts after a 350 ms rest, and the lime card commits each drag to the axis it first moves along." />
 
         <showcase:CodePanel x:Name="TouchRailCode" Header="Slider in a list" />
         <showcase:CodePanel x:Name="HoldCode" Header="TouchHold card" />
@@ -189,7 +189,7 @@
         </Border>
 
         <TextBlock Classes="caption"
-                   Text="Click or tap items to select several, then drag one of them to the other list: a badge is carried and the rows stay put. An item that is not selected moves alone, and a miss springs home. A mouse carries as soon as it moves; a finger has to rest for 350 ms first, so a swipe still scrolls the list." />
+                   Text="Click or tap items to select several, then drag one to the other list: a badge is carried and the rows stay put. A miss springs home, and a finger has to rest for 350 ms first, so a swipe still scrolls." />
 
         <showcase:CodePanel x:Name="CarryCode" Header="List to list" />
 
