@@ -23,6 +23,47 @@
             </DrawingBrush.Drawing>
         </DrawingBrush>
 
+        <ControlTheme x:Key="{x:Type showcase:NotesPanel}" TargetType="showcase:NotesPanel">
+            <Setter Property="Background" Value="{x:Static showcase:Palette.SurfaceHigh}" />
+            <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="Header" Value="How it works" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <StackPanel>
+                            <ToggleButton Name="PART_Toggle" Cursor="Hand" HorizontalAlignment="Stretch"
+                                          IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate>
+                                        <ContentPresenter Background="Transparent" Content="{TemplateBinding Content}" />
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Path Name="PART_Chevron" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center"
+                                          Data="M0,1 L10,10 20,1 19,0 10,8 1,0 Z" Fill="{x:Static showcase:Palette.InkDim}" />
+                                    <ContentPresenter Content="{TemplateBinding Header}" FontSize="12" FontWeight="SemiBold"
+                                                      Foreground="{x:Static showcase:Palette.InkDim}" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ContentPresenter Name="PART_ContentPresenter" Margin="0,10,0,0"
+                                              Content="{TemplateBinding Content}" IsVisible="{TemplateBinding IsExpanded}" />
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+
+            <Style Selector="^[IsExpanded=False] /template/ Path#PART_Chevron">
+                <Setter Property="RenderTransform" Value="rotate(-90deg)" />
+            </Style>
+        </ControlTheme>
+
         <ControlTheme x:Key="{x:Type showcase:CodePanel}" TargetType="showcase:CodePanel">
             <Setter Property="Background" Value="{x:Static showcase:Palette.SurfaceHigh}" />
             <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.Border}" />

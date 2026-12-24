@@ -6,8 +6,9 @@
                        mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="600"
                        x:Class="PrestoGallery.Pages.KeyframesPage">
     <StackPanel Spacing="12">
+        <Button Content="Replay" Click="Replay" HorizontalAlignment="Left" />
+
         <StackPanel Spacing="4">
-            <showcase:CodePanel x:Name="PerPropertyCode" />
             <Border Classes="demo">
                 <Button x:Name="PerPropertyButton" Classes="specimen">
                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -16,17 +17,17 @@
                     </StackPanel>
                 </Button>
             </Border>
+            <showcase:CodePanel x:Name="PerPropertyCode" />
         </StackPanel>
 
         <StackPanel Spacing="4">
-            <showcase:CodePanel x:Name="ArrayCode" />
             <Border Classes="demo">
                 <ToggleSwitch x:Name="ArrayToggle" IsChecked="True" HorizontalAlignment="Left" VerticalAlignment="Center" />
             </Border>
+            <showcase:CodePanel x:Name="ArrayCode" />
         </StackPanel>
 
         <StackPanel Spacing="4">
-            <showcase:CodePanel x:Name="PercentCode" />
             <Border Classes="demo">
                 <Button x:Name="PercentButton" Classes="specimen">
                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -35,19 +36,19 @@
                     </StackPanel>
                 </Button>
             </Border>
+            <showcase:CodePanel x:Name="PercentCode" />
         </StackPanel>
 
         <StackPanel Spacing="4">
             <TextBlock Classes="caption" Text="Four evenly spaced frames, played linearly and with PlaybackEase = Eases.InOutQuad" />
-            <showcase:CodePanel x:Name="MarchCode" />
             <Border Classes="demo" Height="120">
                 <StackPanel Spacing="8" VerticalAlignment="Center">
                     <Button x:Name="LinearButton" Classes="specimen" Content="linear" Padding="10,3" />
                     <Button x:Name="EasedButton" Classes="specimen" Content="InOutQuad" Padding="10,3" Background="#f5c542" Foreground="#0b0e14" />
                 </StackPanel>
             </Border>
+            <showcase:CodePanel x:Name="MarchCode" />
         </StackPanel>
 
-        <Button Content="Replay" Click="Replay" HorizontalAlignment="Left" />
     </StackPanel>
 </showcase:ShowcasePage>

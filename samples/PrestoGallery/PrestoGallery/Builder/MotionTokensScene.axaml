@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+             mc:Ignorable="d" d:DesignWidth="320" d:DesignHeight="420"
+             x:Class="PrestoGallery.Builder.MotionTokensScene">
+    <UserControl.Styles>
+        <Style Selector="Border.row">
+            <Setter Property="Background" Value="{x:Static showcase:Palette.SurfaceHigh}" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,9" />
+        </Style>
+        <Style Selector="Border.row > TextBlock">
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="10">
+        <StackPanel Spacing="2">
+            <TextBlock x:Name="Heading" FontSize="15" FontWeight="SemiBold" Foreground="{x:Static showcase:Palette.Ink}" />
+            <TextBlock x:Name="Values" Classes="caption mono" TextWrapping="Wrap" />
+        </StackPanel>
+        <Border Background="{x:Static showcase:Palette.Background}" BorderBrush="{x:Static showcase:Palette.Border}"
+                BorderThickness="1" CornerRadius="12" Padding="20,12" ClipToBounds="True">
+            <StackPanel Spacing="10">
+                <StackPanel x:Name="Rows" Spacing="6">
+                    <Border Classes="row"><TextBlock Text="Quarterly report is ready" /></Border>
+                    <Border Classes="row"><TextBlock Text="Ada commented on your draft" /></Border>
+                    <Border Classes="row"><TextBlock Text="Build 482 passed" /></Border>
+                    <Border Classes="row"><TextBlock Text="Invoice #1043 was paid" /></Border>
+                </StackPanel>
+                <Panel>
+                    <Border x:Name="Panel" Classes="specimen" HorizontalAlignment="Stretch" Margin="0,0,0,20">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Quarterly report" FontWeight="SemiBold" Foreground="{x:Static showcase:Palette.Ink}" />
+                            <TextBlock Text="Revenue is up 12% on last quarter, and Ada left two comments."
+                                       FontSize="12" TextWrapping="Wrap" Foreground="{x:Static showcase:Palette.InkDim}" />
+                        </StackPanel>
+                    </Border>
+                    <Button x:Name="Fab" Classes="specimen" Width="44" Height="44" CornerRadius="22" Padding="0"
+                            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,0"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                        <PathIcon Data="{StaticResource StarIcon}" />
+                    </Button>
+                </Panel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

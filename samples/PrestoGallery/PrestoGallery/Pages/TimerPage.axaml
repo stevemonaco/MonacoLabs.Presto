@@ -7,18 +7,34 @@
                        x:Class="PrestoGallery.Pages.TimerPage">
     <StackPanel Spacing="16">
         <Border Classes="stage">
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="4">
-                <TextBlock Classes="caption" Text="current time (ms)" HorizontalAlignment="Center" />
-                <TextBlock x:Name="CurrentTimeText" Classes="readout" Text="0" HorizontalAlignment="Center" />
-                <TextBlock Classes="caption" Text="loops" HorizontalAlignment="Center" Margin="0,16,0,0" />
-                <TextBlock x:Name="LoopsText" Classes="readout" Text="0" HorizontalAlignment="Center" />
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
+                <Panel Width="190" Height="190">
+                    <Ellipse Stroke="{x:Static showcase:Palette.SurfaceHigh}" StrokeThickness="10" />
+                    <Arc x:Name="Sweep" Stroke="{x:Static showcase:Palette.Accent}" StrokeThickness="10" StrokeLineCap="Round"
+                         StartAngle="-90" SweepAngle="0" />
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock x:Name="CurrentTimeText" Classes="readout" Text="0" HorizontalAlignment="Center" />
+                        <TextBlock Classes="caption" Text="ms elapsed" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Panel>
+                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+                    <StackPanel x:Name="Pips" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" />
+                    <TextBlock x:Name="LoopsText" Classes="readout small" Text="0" VerticalAlignment="Center" />
+                    <TextBlock Classes="caption" Text="loops" VerticalAlignment="Center" />
+                </StackPanel>
             </StackPanel>
         </Border>
 
-        <StackPanel Orientation="Horizontal" Spacing="8">
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
             <Button Content="Play" Click="Play" />
             <Button Content="Pause" Click="Pause" />
             <Button Content="Restart" Click="Restart" />
-        </StackPanel>
+            <TextBlock Classes="caption" VerticalAlignment="Center" MinWidth="80" Margin="16,0,0,0"
+                       Text="{Binding #FrameRateSlider.Value, StringFormat='FrameRate {0:0}'}" />
+            <Slider x:Name="FrameRateSlider" Width="200" Minimum="2" Maximum="60" Value="30" TickFrequency="1" IsSnapToTickEnabled="True"
+                    ValueChanged="FrameRateChanged" />
+        </WrapPanel>
+
+        <showcase:CodePanel x:Name="TimerCode" />
     </StackPanel>
 </showcase:ShowcasePage>

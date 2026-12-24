@@ -28,12 +28,20 @@
 
     <StackPanel Spacing="12">
         <Border Classes="stage" MinHeight="0">
-            <UniformGrid Columns="2" ColumnSpacing="16">
-                <!-- snippet: ReorderLists -->
-                <ListBox x:Name="DefaultLift" Classes="reorder" presto:Reorder.Enabled="True" presto:Reorder.Lift="{presto:Reorder}" presto:Animate.ItemLayout="{presto:Reflow}" />
-                <ListBox x:Name="StrongLift" Classes="reorder" presto:Reorder.Enabled="True" presto:Reorder.Lift="{presto:Reorder Intensity=2}" presto:Animate.ItemLayout="{presto:Reflow}" />
-                <!-- /snippet -->
-            </UniformGrid>
+            <StackPanel Spacing="8">
+                <UniformGrid Columns="2" ColumnSpacing="16">
+                    <TextBlock Classes="caption" Text="Drag a row: the default lift" />
+                    <TextBlock Classes="caption" Text="Drag a row: a lift at Intensity=2" />
+                </UniformGrid>
+                <UniformGrid Columns="2" ColumnSpacing="16">
+                    <!-- snippet: ReorderLists -->
+                    <ListBox x:Name="DefaultLift" Classes="reorder" presto:Reorder.Enabled="True"
+                             presto:Reorder.Lift="{presto:Reorder}" presto:Animate.ItemLayout="{presto:Reflow}" />
+                    <ListBox x:Name="StrongLift" Classes="reorder" presto:Reorder.Enabled="True"
+                             presto:Reorder.Lift="{presto:Reorder Intensity=2}" presto:Animate.ItemLayout="{presto:Reflow}" />
+                    <!-- /snippet -->
+                </UniformGrid>
+            </StackPanel>
         </Border>
         <showcase:CodePanel Language="Xaml" Code="{x:Static showcase:Snippets.ReorderLists}" />
     </StackPanel>

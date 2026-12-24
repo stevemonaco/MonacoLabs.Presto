@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using PrestoGallery.Showcase;
 using Timer = MonacoLabs.Presto.Timer;
@@ -79,6 +80,23 @@ public sealed class ShowcaseKitTests
             window.Content = null;
             window.Close();
         }
+    }
+
+    [AvaloniaFact]
+    public void ANotesPanelShowsItsContentOnlyOnceItsHeaderIsToggled()
+    {
+        var text = new TextBlock { Text = "why" };
+        var notes = new NotesPanel { Content = text };
+        var window = SceneHarness.Show(notes, 400, 300);
+
+        Assert.False(text.IsAttachedToVisualTree() && text.IsEffectivelyVisible);
+
+        notes.GetVisualDescendants().OfType<ToggleButton>().Single().IsChecked = true;
+        TestFrames.Tick();
+
+        Assert.True(notes.IsExpanded);
+        Assert.True(text.IsAttachedToVisualTree() && text.IsEffectivelyVisible);
+        SceneHarness.Close(window);
     }
 
     [AvaloniaFact]

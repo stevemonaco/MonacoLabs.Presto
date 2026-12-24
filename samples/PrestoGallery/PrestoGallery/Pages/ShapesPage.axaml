@@ -11,9 +11,6 @@
     </showcase:ShowcasePage.Resources>
 
     <StackPanel Spacing="12">
-        <showcase:CodePanel x:Name="DrawCode" />
-        <showcase:CodePanel x:Name="DrawBuilderCode" Header="Builder form" />
-
         <Border Classes="stage compact" HorizontalAlignment="Left">
             <Viewbox StretchDirection="DownOnly">
                 <Canvas Width="420" Height="150">
@@ -24,7 +21,8 @@
             </Viewbox>
         </Border>
 
-        <showcase:CodePanel Code="{x:Static showcase:Snippets.ShapesRider}" />
+        <showcase:CodePanel x:Name="DrawCode" />
+        <showcase:CodePanel x:Name="DrawBuilderCode" Header="Builder form" />
 
         <Border Classes="stage compact" HorizontalAlignment="Left">
             <Viewbox StretchDirection="DownOnly">
@@ -38,10 +36,10 @@
             </Viewbox>
         </Border>
 
+        <showcase:CodePanel Code="{x:Static showcase:Snippets.ShapesRider}" />
+
         <TextBlock Classes="caption" TextWrapping="Wrap"
                    Text="The motion path values are points of the path's own geometry, so the rider sits at the canvas origin and is moved from there." />
-
-        <showcase:CodePanel Code="{x:Static showcase:Snippets.ShapesSpline}" />
 
         <Border Classes="stage compact" HorizontalAlignment="Left">
             <Viewbox StretchDirection="DownOnly">
@@ -53,6 +51,8 @@
                 </Canvas>
             </Viewbox>
         </Border>
+
+        <showcase:CodePanel Code="{x:Static showcase:Snippets.ShapesSpline}" />
 
         <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Classes="caption" VerticalAlignment="Center" Text="Curviness" />

@@ -231,7 +231,7 @@ public partial class MainView : UserControl
             gallery.ToggleReducedMotion();
             Flash(gallery.Motion == MotionPreference.Reduced ? "Reduced motion" : "Full motion");
         }
-        else if (shift && e.Key == Key.U) Freeze();
+        else if (!shift && e.Key == Key.U) Freeze();
         else return false;
         return true;
     }

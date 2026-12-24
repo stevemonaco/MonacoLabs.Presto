@@ -46,6 +46,18 @@ public sealed class GallerySettingsTests
     });
 
     [AvaloniaFact]
+    public void CtrlUFreezesAndShiftDoesNot() => Wide((window, _) =>
+    {
+        window.KeyPress(Key.U, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.U, null);
+
+        Assert.NotEqual("UI thread frozen for 2 s", Named<TextBlock>(window, "HudText").Text);
+
+        window.KeyPress(Key.U, RawInputModifiers.Control, PhysicalKey.U, null);
+
+        Assert.Equal("UI thread frozen for 2 s", Named<TextBlock>(window, "HudText").Text);
+    });
+
+    [AvaloniaFact]
     public void TheMotionPickerSetsReducedMotionAndItSurvivesNavigation() => Wide((window, gallery) =>
     {
         var picker = Card(window).GetControl<ListBox>("MotionPicker");

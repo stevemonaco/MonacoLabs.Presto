@@ -5,79 +5,23 @@
                        xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
                        mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="1100"
                        x:Class="PrestoGallery.Builder.MotionTokensPage">
-    <showcase:ShowcasePage.Styles>
-        <Style Selector="Border.row">
-            <Setter Property="Background" Value="{x:Static showcase:Palette.SurfaceHigh}" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="14,10" />
-        </Style>
-        <Style Selector="Border.row > TextBlock">
-            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
-        </Style>
-    </showcase:ShowcasePage.Styles>
-
     <StackPanel Spacing="16">
-        <WrapPanel ItemSpacing="16" LineSpacing="8">
-            <ComboBox x:Name="TokensBox" SelectedIndex="0" Width="150">
-                <ComboBoxItem Content="Standard" />
-                <ComboBoxItem Content="Expressive" />
-                <ComboBoxItem Content="Reduced" />
-            </ComboBox>
-            <ComboBox x:Name="SpaceBox" SelectedIndex="2" Width="150">
-                <ComboBoxItem Content="Srgb" />
-                <ComboBoxItem Content="LinearSrgb" />
-                <ComboBoxItem Content="Oklab" />
-                <ComboBoxItem Content="Oklch" />
-            </ComboBox>
-            <ComboBox x:Name="HueBox" SelectedIndex="0" Width="150">
-                <ComboBoxItem Content="Shorter" />
-                <ComboBoxItem Content="Longer" />
-                <ComboBoxItem Content="Increasing" />
-                <ComboBoxItem Content="Decreasing" />
-            </ComboBox>
+        <WrapPanel ItemSpacing="12" LineSpacing="8">
             <Button Content="Replay" Click="Replay" />
+            <TextBlock Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Text="The same three recipe calls in every column: only Recipes.Tokens differs" />
         </WrapPanel>
 
-        <Border Classes="stage">
-            <showcase:SplitPanel Widths="*,220" Spacing="20" Breakpoint="560">
-                <StackPanel x:Name="Rows" Spacing="8">
-                    <Border Classes="row"><TextBlock Text="Quarterly report is ready" /></Border>
-                    <Border Classes="row"><TextBlock Text="Ada commented on your draft" /></Border>
-                    <Border Classes="row"><TextBlock Text="Build 482 passed" /></Border>
-                    <Border Classes="row"><TextBlock Text="Three new sign-ups today" /></Border>
-                    <Border Classes="row"><TextBlock Text="Invoice #1043 was paid" /></Border>
-                </StackPanel>
-                <Button x:Name="Fab" Classes="specimen" Width="48" Height="48" CornerRadius="24" Padding="0"
-                        HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,-12"
-                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-                    <PathIcon Data="{StaticResource StarIcon}" />
-                </Button>
-                <Border x:Name="Panel" Classes="specimen" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="Details" FontSize="16" FontWeight="SemiBold" Foreground="{x:Static showcase:Palette.Ink}" />
-                        <TextBlock Text="Every motion here is a library recipe reading Recipes.Tokens: pick a preset and the three recipes replay with its durations, eases and distances. Reduced motion in Settings plays each one's reduced form."
-                                   TextWrapping="Wrap" Foreground="{x:Static showcase:Palette.InkDim}" />
-                    </StackPanel>
-                </Border>
-            </showcase:SplitPanel>
+        <Border Classes="stage" MinHeight="0">
+            <showcase:SplitPanel x:Name="Scenes" Widths="*,*,*" Spacing="20" Breakpoint="720" />
         </Border>
-
-        <TextBlock Classes="caption" Text="Color states: hover, press or mute the card; its shades derive from one accent and blend in the tokens' color space" />
-        <Border Classes="stage short">
-            <WrapPanel ItemSpacing="24" LineSpacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Border x:Name="StateCard" Width="260" Height="96" CornerRadius="16" Cursor="Hand">
-                    <TextBlock Text="Hover or press me" Foreground="White" FontSize="16" FontWeight="SemiBold"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <CheckBox x:Name="MutedBox" Content="Muted" />
-            </WrapPanel>
-        </Border>
-        <showcase:CodePanel x:Name="StateCode" />
-
-        <TextBlock Classes="caption" Text="The app-wide settings every recipe reads when it is called" />
-        <showcase:CodePanel x:Name="TokensCode" />
-
-        <TextBlock Classes="caption" Text="What ran" />
         <showcase:CodePanel x:Name="PlayCode" />
+
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="One Recipes.Recolor call on every row: only the tokens' ColorSpace and Hue differ" />
+        <Border Classes="stage" MinHeight="0">
+            <StackPanel x:Name="Blends" Spacing="12" />
+        </Border>
+        <showcase:CodePanel x:Name="RecolorCode" />
     </StackPanel>
 </showcase:ShowcasePage>

@@ -11,7 +11,7 @@ namespace PrestoGallery.Tests;
 /// <summary>Each Showcase page prints its key calls in one collapsed foot panel instead of a closing caption.</summary>
 public sealed class ShowcaseCodeTests
 {
-    private static readonly string[] CodeIsTheDemo = ["Connected XAML", "Swipe deck", "Loaders"];
+    private static readonly string[] CodeIsTheDemo = ["Connected in XAML", "Swipe deck", "Loaders"];
 
     [AvaloniaFact]
     public void EveryShowcasePageHasOneCollapsedHowItsBuiltPanelAndNoCaption()

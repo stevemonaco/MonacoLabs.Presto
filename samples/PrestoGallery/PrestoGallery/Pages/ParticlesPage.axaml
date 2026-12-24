@@ -14,12 +14,14 @@
                 <Panel>
                     <presto:CompositorCanvas x:Name="Particles" />
                     <TextBlock x:Name="LiveCount" Classes="caption" Text="0 live" Margin="12,8" IsHitTestVisible="False" />
+                    <TextBlock Classes="caption" Text="Click to emit there, drag to aim" Margin="12,8" IsHitTestVisible="False"
+                               HorizontalAlignment="Center" VerticalAlignment="Bottom" />
                 </Panel>
             </Border>
 
             <StackPanel Grid.Column="1" Spacing="2">
                 <TextBlock Classes="caption" Text="{Binding #RateSlider.Value, StringFormat='Rate {0:0} /s'}" />
-                <Slider x:Name="RateSlider" Minimum="0" Maximum="400" TickFrequency="10" IsSnapToTickEnabled="True" Value="0" ValueChanged="SettingsChanged" />
+                <Slider x:Name="RateSlider" Minimum="0" Maximum="400" TickFrequency="10" IsSnapToTickEnabled="True" Value="40" ValueChanged="SettingsChanged" />
                 <TextBlock Classes="caption" Text="{Binding #BurstSlider.Value, StringFormat='Burst {0:0}'}" />
                 <Slider x:Name="BurstSlider" Minimum="0" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" Value="60" ValueChanged="SettingsChanged" />
                 <TextBlock Classes="caption" Text="{Binding #LifetimeSlider.Value, StringFormat='Lifetime up to {0:0} ms'}" />

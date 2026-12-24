@@ -128,18 +128,38 @@ public partial class PageTransitionsPage : UserControl
 
     private static ContentPage StackPage(int depth) => new() { Header = $"Level {depth + 1}", Content = Card(depth % PageCount) };
 
-    private static Border Card(int index) => new()
+    private static Border Card(int index)
     {
-        Background = Palette.Categorical[index],
-        CornerRadius = new(10),
-        Child = new TextBlock
+        var place = Datasets.Places[index];
+        return new()
         {
-            Text = $"Page {index + 1}",
-            FontSize = 32,
-            FontWeight = FontWeight.Bold,
-            Foreground = Palette.Background,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        },
-    };
+            Background = Palette.SurfaceHigh,
+            BorderBrush = Palette.Border,
+            BorderThickness = new(1),
+            CornerRadius = new(10),
+            ClipToBounds = true,
+            Child = new Grid
+            {
+                ColumnDefinitions = new("2*,3*"),
+                Children =
+                {
+                    new Image { Source = Scenery.Picture(place.Hue, index), Stretch = Stretch.UniformToFill },
+                    new StackPanel
+                    {
+                        [Grid.ColumnProperty] = 1,
+                        Margin = new(20, 12),
+                        Spacing = 4,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Children =
+                        {
+                            new TextBlock { Text = $"PAGE {index + 1} OF {PageCount}", FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Palette.Accent },
+                            new TextBlock { Text = place.City, FontSize = 26, FontWeight = FontWeight.Bold, Foreground = Palette.Ink, TextTrimming = TextTrimming.CharacterEllipsis },
+                            new TextBlock { Text = place.Country, Foreground = Palette.InkDim },
+                            new TextBlock { Text = place.Blurb, FontSize = 12, Foreground = Palette.InkDim, TextWrapping = TextWrapping.Wrap, MaxLines = 2, Margin = new(0, 6, 0, 0) },
+                        },
+                    },
+                },
+            },
+        };
+    }
 }

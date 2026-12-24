@@ -8,7 +8,7 @@ using PrestoGallery.Showcase;
 
 namespace PrestoGallery.Pages;
 
-/// <summary>The Value-driven page's model: a level that a bar, gauge, swatch and card follow, and a list of rows whose progress keeps changing.</summary>
+/// <summary>The Follow bindings page's model: a thermostat's target temperature that a needle, glow, bar and badge follow, and a list of rows whose progress keeps changing.</summary>
 public sealed partial class ValueDrivenViewModel : ObservableObject
 {
     private static readonly (AnimationBuilder Builder, string Code)[] TimingChoices =
@@ -20,31 +20,39 @@ public sealed partial class ValueDrivenViewModel : ObservableObject
         Snippet.Of(Presto.Build().Duration(600).Ease(Eases.OutQuint)),
     ];
 
+    private const double TrackWidth = 220;
+
     private int _built;
 
     public ValueDrivenViewModel() => Rows = NewRows();
 
+    #region snippet ValueDrivenModel
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(BarWidth), nameof(Angle), nameof(Fill), nameof(CardMargin))]
-    public partial double Level { get; set; } = 40;
+    [NotifyPropertyChangedFor(nameof(DialAngle), nameof(Glow), nameof(Power), nameof(PowerWidth), nameof(BadgeMargin))]
+    public partial double Target { get; set; } = 21;
 
-    public double BarWidth => Level * 3;
+    public double DialAngle => Share * 270 - 135;
 
-    public double Angle => Level * 1.8 - 90;
+    public IBrush Glow => new ImmutableSolidColorBrush(HsvColor.ToRgb(205 - Share * 190, .55, .9));
 
-    public IBrush Fill => new ImmutableSolidColorBrush(HsvColor.ToRgb(220 - Level * 2.2, .65, .95));
+    public double Power => Share * 100;
 
-    public Thickness CardMargin => new(Level * 2.4, 0, 0, 0);
+    public double PowerWidth => Share * TrackWidth;
+
+    public Thickness BadgeMargin => new(Share * TrackWidth, 0, 0, 0);
+
+    private double Share => (Target - 10) / 20;
+    #endregion
 
     public IReadOnlyList<string> Timings { get; } = ["Gentle", "Snappy", "Bouncy", "Stiff", "600 ms outQuint"];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Timing), nameof(TimingCode))]
+    [NotifyPropertyChangedFor(nameof(Timing), nameof(ModelCode))]
     public partial int TimingIndex { get; set; }
 
     public AnimationBuilder Timing => TimingChoices[TimingIndex].Builder;
 
-    public string TimingCode => $"Timing = {TimingChoices[TimingIndex].Code};";
+    public string ModelCode => $"{Snippets.ValueDrivenModel}\n\npublic AnimationBuilder Timing => {TimingChoices[TimingIndex].Code};";
 
     [ObservableProperty]
     public partial IReadOnlyList<ValueDrivenRow> Rows { get; set; }
@@ -59,13 +67,13 @@ public sealed partial class ValueDrivenViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Lower() => Level = Math.Max(0, Level - 10);
+    private void Lower() => Target = Math.Max(10, Target - 1);
 
     [RelayCommand]
-    private void Raise() => Level = Math.Min(100, Level + 10);
+    private void Raise() => Target = Math.Min(30, Target + 1);
 
     [RelayCommand]
-    private void Randomize() => Level = Random.Shared.Next(0, 101);
+    private void Randomize() => Target = Random.Shared.Next(20, 61) / 2.0;
 
     [RelayCommand]
     private void Shuffle() => Rows = [.. Rows.OrderBy(_ => Random.Shared.Next())];

@@ -133,13 +133,17 @@
         <showcase:CodePanel x:Name="RowCode" />
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Every arrival and departure of a row is classified once and plays only its own builder. Initial: the row appears with its view. Enter: it arrives on its own into a loaded view. Exit: it leaves on its own, on a ghost. Rows removed together leave as one batch, staggered from the picked end, and the Host picker decides whether the &quot;No rows&quot; line waits for them. A whole view navigated away plays nothing. The log is written by each builder's OnBegin, so it shows what Presence decided." />
-
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="The third view, Archive, is a virtualized ListBox of 300 rows. Scrolling it stays quiet: a row realized or recycled is neither an arrival nor a departure. Inside a list, Presence enters a row only when its item was just added and exits one only when its item was just removed." />
-
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="The rule: walk up from the arriving element, past its new wrappers, to the first host. A loaded host means it entered on its own; a host in its first layout means it came with its view; in an item container, the list's item changes decide. To ease the other rows into the gap, put Animate.ItemLayout on the list: layout goes on the container and Presence on the content." />
+                   Text="Each row plays the one builder Presence picks for it, and the log shows which: Initial with its view, Enter and Exit on its own" />
+        <showcase:NotesPanel Header="How Presence decides">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="caption" TextWrapping="Wrap"
+                           Text="Every arrival and departure of a row is classified once and plays only its own builder. Initial: the row appears with its view. Enter: it arrives on its own into a loaded view. Exit: it leaves on its own, on a ghost. Rows removed together leave as one batch, staggered from the picked end, and the Host picker decides whether the &quot;No rows&quot; line waits for them. A whole view navigated away plays nothing. The log is written by each builder's OnBegin, so it shows what Presence decided." />
+                <TextBlock Classes="caption" TextWrapping="Wrap"
+                           Text="The third view, Archive, is a virtualized ListBox of 300 rows. Scrolling it stays quiet: a row realized or recycled is neither an arrival nor a departure. Inside a list, Presence enters a row only when its item was just added and exits one only when its item was just removed." />
+                <TextBlock Classes="caption" TextWrapping="Wrap"
+                           Text="The rule: walk up from the arriving element, past its new wrappers, to the first host. A loaded host means it entered on its own; a host in its first layout means it came with its view; in an item container, the list's item changes decide. To ease the other rows into the gap, put Animate.ItemLayout on the list: layout goes on the container and Presence on the content." />
+            </StackPanel>
+        </showcase:NotesPanel>
 
         <Border Classes="stage" MinHeight="180">
             <StackPanel Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center">

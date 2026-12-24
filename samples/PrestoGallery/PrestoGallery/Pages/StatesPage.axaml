@@ -97,7 +97,7 @@
             <Button Content="Freeze UI thread for 2 s" Click="Freeze" VerticalAlignment="Center" />
         </WrapPanel>
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Render thread sets PrestoAvalonia.Thread on the stage below. Freeze starts the chip's pulse and toggles the menu, then blocks the UI thread: on the render thread both play on through it. The search box stays on the UI thread, as the compositor has no counterpart for Width, and a hover that raises a shadow takes the Drafts card's entrance there with it." />
+                   Text="Render thread sets PrestoAvalonia.Thread on the stage below. Freeze starts the chip's pulse and toggles the menu, then blocks the UI thread: on the render thread both play on through it." />
         <Grid ColumnDefinitions="*,260" ColumnSpacing="12">
             <Border x:Name="Stage" Classes="stage">
                 <StackPanel Spacing="26">
@@ -273,14 +273,21 @@
             </Border>
         </Grid>
 
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Hover, press and Tab through the controls. Motion.Hover, Press and Focus stand for :pointerover, a :pressed Presto synthesizes for every element, and :focus-visible, which only the keyboard sets. The search box uses When=&quot;:focus&quot; instead, so it widens for a click too." />
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="The checklist shares one MotionStates list through a style, with :checked as just another condition. A card's arrow nudges when the card is hovered: a style setter on Motion.State brings the parent's selector down to the child as the token &quot;hot&quot;. The chip's Motion.State is bound to the page's Status, so each value is a state." />
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="The upload card is driven by a view model: its Phase enum is bound to Motion.State, and IsStarred to Classes.starred. Tokens AND together, so Uploaded.starred holds only for a starred, finished upload." />
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="The menu button sets Motion.State=&quot;Open&quot; on the panel only, and its items follow it: StaggerChildren starts each one 40 ms after the last, DelayChildren holds them all back by 60, and Order picks whether the panel unfolds before, with or after them." />
+        <TextBlock Classes="caption" Text="Hover, press and Tab through the controls" />
+        <showcase:NotesPanel Header="What each control shows">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="caption" TextWrapping="Wrap"
+                           Text="Hover, press and Tab through the controls. Motion.Hover, Press and Focus stand for :pointerover, a :pressed Presto synthesizes for every element, and :focus-visible, which only the keyboard sets. The search box uses When=&quot;:focus&quot; instead, so it widens for a click too." />
+                <TextBlock Classes="caption" TextWrapping="Wrap"
+                           Text="The checklist shares one MotionStates list through a style, with :checked as just another condition. A card's arrow nudges when the card is hovered: a style setter on Motion.State brings the parent's selector down to the child as the token &quot;hot&quot;. The chip's Motion.State is bound to the page's Status, so each value is a state." />
+                <TextBlock Classes="caption" TextWrapping="Wrap"
+                           Text="The upload card is driven by a view model: its Phase enum is bound to Motion.State, and IsStarred to Classes.starred. Tokens AND together, so Uploaded.starred holds only for a starred, finished upload." />
+                <TextBlock Classes="caption" TextWrapping="Wrap"
+                           Text="The menu button sets Motion.State=&quot;Open&quot; on the panel only, and its items follow it: StaggerChildren starts each one 40 ms after the last, DelayChildren holds them all back by 60, and Order picks whether the panel unfolds before, with or after them." />
+                <TextBlock Classes="caption" TextWrapping="Wrap"
+                           Text="The search box stays on the UI thread, as the compositor has no counterpart for Width, and a hover that raises a shadow takes the Drafts card's entrance there with it." />
+            </StackPanel>
+        </showcase:NotesPanel>
 
         <Border Classes="stage">
             <WrapPanel ItemSpacing="24" LineSpacing="6">

@@ -243,6 +243,8 @@ public partial class ParticlesPage : ShowcasePage
         _aqua = Sparklers.Emit(Aqua, default(Point));
         FlyAmber();
         #endregion
+
+        PrestoAvalonia.AfterArrange(Particles, () => Emit(Params()));
     }
 
     #region snippet ParticlesLaps

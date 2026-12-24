@@ -119,7 +119,7 @@ public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? M
     private static GalleryPage? FindPage(string key) =>
         MainViewModel.Catalog.SelectMany(section => section.Pages).FirstOrDefault(page => Slug(page.Title) == Slug(key));
 
-    /// <summary>Lower-case letters and digits, with every other run of characters as one hyphen: "Connected XAML" is "connected-xaml".</summary>
+    /// <summary>Lower-case letters and digits, with every other run of characters as one hyphen: "Connected in XAML" is "connected-in-xaml".</summary>
     public static string Slug(string text)
     {
         var slug = new StringBuilder(text.Length);

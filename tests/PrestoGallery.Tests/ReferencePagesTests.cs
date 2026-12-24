@@ -1336,25 +1336,33 @@ public sealed class ReferencePagesTests
         [.. SceneHarness.ParticleSystems(canvas).Where(system => system.Params.Burst > 0)];
 
     [AvaloniaFact]
-    public void TheValueDrivenBarEasesToANewLevelAndSnapsUnderReducedMotion()
+    public void TheFollowBindingsSceneEasesToANewTargetAndSnapsUnderReducedMotion()
     {
         var page = new ValueDrivenPage();
         var window = SceneHarness.Show(page, 1100, 1600);
         var bar = page.GetControl<Border>("Bar");
+        var badge = page.GetControl<Border>("Badge");
+        var needle = page.GetControl<Panel>("Needle");
         var model = (ValueDrivenViewModel)page.DataContext!;
-        Assert.Equal(120, bar.Width);
+        Assert.Equal(121, bar.Width, 6);
+        Assert.Equal(13.5, SceneHarness.At(needle, "Rotate"), 6);
 
-        model.Level = 90;
+        model.Target = 28;
         TestFrames.Tick(4);
-        Assert.InRange(bar.Width, 121, 269);
-        TestFrames.Tick(120);
-        Assert.Equal(270, bar.Width, 6);
+        Assert.InRange(bar.Width, 122, 197);
+        Assert.InRange(badge.Margin.Left, 122, 197);
+        Assert.InRange(SceneHarness.At(needle, "Rotate"), 14, 107);
+        TestFrames.Tick(180);
+        Assert.Equal(198, bar.Width, 3);
+        Assert.Equal(198, badge.Margin.Left, 3);
+        Assert.Equal(108, SceneHarness.At(needle, "Rotate"), 3);
 
         Presto.Defaults.ReducedMotion = true;
         try
         {
-            model.Level = 10;
-            Assert.Equal(30, bar.Width);
+            model.Target = 12;
+            Assert.Equal(22, bar.Width, 6);
+            Assert.Equal(22, badge.Margin.Left, 6);
         }
         finally
         {
@@ -1364,14 +1372,19 @@ public sealed class ReferencePagesTests
     }
 
     [AvaloniaFact]
-    public void TheValueDrivenStagesPrintTheirMarkup()
+    public void TheFollowBindingsStagesPrintTheirMarkupAndModel()
     {
         var page = new ValueDrivenPage();
-        Assert.Equal(Snippets.ValueDrivenBar, page.GetControl<CodePanel>("BarCode").Code);
-        Assert.Equal(Snippets.ValueDrivenGauge, page.GetControl<CodeTabs>("GaugeCode").Xaml);
-        Assert.Equal(Snippets.ValueDrivenSwatch, page.GetControl<CodePanel>("SwatchCode").Code);
-        Assert.Equal(Snippets.ValueDrivenCard, page.GetControl<CodePanel>("CardCode").Code);
+        var scene = page.GetControl<CodeTabs>("SceneCode");
+        Assert.All(
+            [Snippets.ValueDrivenGlow, Snippets.ValueDrivenNeedle, Snippets.ValueDrivenBadge, Snippets.ValueDrivenBar],
+            snippet => Assert.Contains(snippet, scene.Xaml));
+        Assert.Contains(Snippets.ValueDrivenModel, scene.CSharp);
+        Assert.Contains("Timing => Presto.Build().Ease(Springs.Gentle);", scene.CSharp);
         Assert.Equal(Snippets.ValueDrivenRow, page.GetControl<CodePanel>("RowCode").Code);
+
+        ((ValueDrivenViewModel)page.DataContext!).TimingIndex = 2;
+        Assert.Contains("Timing => Presto.Build().Ease(Springs.Bouncy);", scene.CSharp);
     }
 
     private static List<string> Log(ItemsControl moments) =>

@@ -1,86 +1,111 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Values;
 using PrestoGallery.Showcase;
 
 namespace PrestoGallery.Builder;
 
-/// <summary>Three library recipes read <see cref="Recipes.Tokens"/>, so picking a <see cref="MotionTokens"/> preset restyles every motion on the stage at once.</summary>
+/// <summary>
+/// Library recipes read <see cref="Recipes.Tokens"/>: the same three calls play under each <see cref="MotionTokens"/> preset side by side, and
+/// one recolor blends through each <see cref="ColorSpace"/> the tokens can name, a row each.
+/// </summary>
 public partial class MotionTokensPage : ShowcasePage
 {
-    #region snippet MotionTokensShades
-    private static readonly PrestoColor Accent = PrestoColor.Parse("#2563eb");
-    private static readonly PrestoColor Hover = Accent.ShiftOklch(dl: 0.06);
-    private static readonly PrestoColor Pressed = Accent.ShiftOklch(dl: -0.08);
-    private static readonly PrestoColor Muted = Accent.WithOklch(c: 0.04);
-    #endregion
+    private const double Hold = 700;
+
+    private static readonly Color[] Swatches = [Color.Parse("#2563eb"), Color.Parse("#f59e0b"), Color.Parse("#7c3aed"), Color.Parse("#16a34a")];
+
+    private int _swatch;
+    private Animation[] _sweeps = [];
 
     public MotionTokensPage()
     {
         InitializeComponent();
-        TokensBox.SelectionChanged += (_, _) => SettingsChanged();
-        SpaceBox.SelectionChanged += (_, _) => SettingsChanged();
-        HueBox.SelectionChanged += (_, _) => SettingsChanged();
-        StateCard.PointerEntered += (_, _) => Shade(Hover, nameof(Hover));
-        StateCard.PointerExited += (_, _) => Shade(Accent, nameof(Accent));
-        StateCard.PointerPressed += (_, _) => Shade(Pressed, nameof(Pressed));
-        StateCard.PointerReleased += (_, _) =>
-        {
-            if (StateCard.IsPointerOver) Shade(Hover, nameof(Hover));
-            else Shade(Accent, nameof(Accent));
-        };
-        MutedBox.IsCheckedChanged += (_, _) => Shade(Accent, nameof(Accent));
+        FollowsReducedMotion = true;
+        Scenes.Children.AddRange(
+        [
+            new MotionTokensScene(nameof(MotionTokens.Standard), MotionTokens.Standard),
+            new MotionTokensScene(nameof(MotionTokens.Expressive), MotionTokens.Expressive),
+            new MotionTokensScene(nameof(MotionTokens.Reduced), MotionTokens.Reduced),
+        ]);
+        Blends.Children.AddRange(
+        [
+            new MotionTokensBlend("Srgb", ColorSpace.Srgb),
+            new MotionTokensBlend("LinearSrgb", ColorSpace.LinearSrgb),
+            new MotionTokensBlend("Oklab (default)", ColorSpace.Oklab),
+            new MotionTokensBlend("Oklch", ColorSpace.Oklch),
+            new MotionTokensBlend("Oklch, Longer", ColorSpace.Oklch, HueInterpolation.Longer),
+        ]);
+        PlayCode.Code = Snippets.MotionTokensPlay;
+        RecolorCode.Code = Snippets.MotionTokensRecolor;
     }
 
-    public IReadOnlyList<Animation> Played { get; private set; } = [];
+    /// <summary>Each column's animations, in the order its recipes are called: rows, panel, button.</summary>
+    public IReadOnlyList<IReadOnlyList<Animation>> Played { get; private set; } = [];
 
-    public Animation? ColorState { get; private set; }
+    /// <summary>Each row's recolor, in row order.</summary>
+    public IReadOnlyList<Animation> Blended { get; private set; } = [];
 
     protected override void OnAttached()
     {
         RecipeSettings.Preserve(Scope);
-        StateCard.Background = new SolidColorBrush(Accent.ToAvalonia());
-        Play();
-        StateCode.Code = Snippets.MotionTokensShades;
+        _swatch = 0;
+        PlayAll();
+        Blend();
+        if (Presto.Defaults.ReducedMotion) return;
+        Presto.CreateTimer(new() { Duration = Sweep + Hold, Loop = true, OnLoop = _ => Scope.Execute(_ => Blend()) });
     }
 
-    private void Play()
+    #region snippet MotionTokensPlay
+    private static Animation[] Play(MotionTokensScene scene)
     {
-        foreach (var played in Played) played.Revert();
-        ApplyTokens();
-        var (rows, rowsCode) = Snippet.Of(Recipes.FadeUp(stagger: true).Animate(Rows.Children));
-        var (panel, panelCode) = Snippet.Of(Panel.Animate(Recipes.SlideIn(Edge.Right)));
-        var (fab, fabCode) = Snippet.Of(Fab.Animate(Recipes.PopIn(delay: Recipes.Tokens.Long)));
-        Played = [rows, panel, fab];
-        PlayCode.Code = $"{rowsCode};\n{panelCode};\n{fabCode};";
+        Recipes.Tokens = scene.Tokens;
+        return
+        [
+            Recipes.FadeUp(stagger: true).Animate(scene.Rows.Children),
+            scene.Panel.Animate(Recipes.SlideIn(Edge.Right)),
+            scene.Fab.Animate(Recipes.PopIn(delay: Recipes.Tokens.Long)),
+        ];
     }
+    #endregion
 
-    private void ApplyTokens()
+    #region snippet MotionTokensRecolor
+    private const double Sweep = 2000;
+
+    private static Animation Recolor(MotionTokensBlend row, Color to)
     {
-        var preset = RecipeSettings.Apply(TokensBox);
-        var (space, hue) = ((ColorSpace)SpaceBox.SelectedIndex, (HueInterpolation)HueBox.SelectedIndex);
-        Recipes.Tokens = Recipes.Tokens with { ColorSpace = space, Hue = hue };
-        TokensCode.Code = $"{preset}\nRecipes.Tokens = Recipes.Tokens with {{ ColorSpace = ColorSpace.{space}, Hue = HueInterpolation.{hue} }};";
+        Recipes.Tokens = MotionTokens.Standard with { ColorSpace = row.Space, Hue = row.Hue };
+        return row.Swatch.Animate(Recipes.Recolor(to, duration: Sweep, ease: Eases.None));
     }
+    #endregion
 
-    private void Shade(PrestoColor state, string name)
+    private void PlayAll()
     {
-        if (MutedBox.IsChecked == true) (state, name) = (Muted, nameof(Muted));
-        var from = ((ISolidColorBrush)StateCard.Background!).Color.ToPresto();
-        string code;
-        (ColorState, code) = Snippet.Of(StateCard.Animate(Presto.Build()
-            .Background(k => k.Color(from, state, Recipes.Tokens.ColorSpace, Recipes.Tokens.Hue,
-                duration: Recipes.Tokens.Medium, ease: Recipes.Tokens.Ease))));
-        StateCode.Code = $"{Snippets.MotionTokensShades}\n\nvar state = {name};\n{code};";
+        foreach (var animation in Played.SelectMany(scene => scene)) animation.Revert();
+        Played = [.. Scenes.Children.OfType<MotionTokensScene>().Select(Play)];
+        Recipes.Tokens = MotionTokens.Standard;
     }
 
-    private void SettingsChanged()
+    private void Blend()
     {
-        if (this.IsAttachedToVisualTree()) Play();
+        foreach (var animation in Blended.Concat(_sweeps)) animation.Revert();
+        var from = Swatches[_swatch];
+        var to = Swatches[_swatch = (_swatch + 1) % Swatches.Length];
+        var rows = Blends.Children.OfType<MotionTokensBlend>().ToArray();
+        foreach (var row in rows) row.Show(from, to);
+        Blended = [.. rows.Select(row => Recolor(row, to))];
+        var reduced = Presto.Defaults.ReducedMotion;
+        foreach (var row in rows) row.Ahead.IsVisible = !reduced;
+        _sweeps = reduced ? [] : [.. rows.Select(row => row.Ahead.Animate(Presto.Build().ScaleX(from: 1, to: 0).Duration(Sweep).Ease(Eases.None)))];
+        Recipes.Tokens = MotionTokens.Standard;
     }
 
-    private void Replay(object? sender, RoutedEventArgs e) => Play();
+    // The colors cycle on their own; reduced, nothing cycles, so Replay steps them.
+    private void Replay(object? sender, RoutedEventArgs e)
+    {
+        PlayAll();
+        if (Presto.Defaults.ReducedMotion) Blend();
+    }
 }

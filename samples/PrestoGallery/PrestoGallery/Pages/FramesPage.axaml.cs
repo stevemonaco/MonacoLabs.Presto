@@ -23,7 +23,7 @@ public partial class FramesPage : ShowcasePage
     public FramesPage()
     {
         InitializeComponent();
-        Sequence.Frames = ImageSequence.FromAssets("avares://PrestoGallery/Assets/Sprites/female_{0:000}.png", 8);
+        Sequence.Frames = ImageSequence.FromAssets("avares://PrestoGallery/Assets/Sprites/pose_{0:000}.png", 8);
         Scrub.AddHandler(PointerPressedEvent, ScrubPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         Scrub.AddHandler(PointerReleasedEvent, ScrubReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
     }

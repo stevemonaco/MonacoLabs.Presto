@@ -20,34 +20,34 @@ namespace PrestoGallery.Tests;
 public sealed class BuilderRecipePagesTests
 {
     [AvaloniaFact]
-    public void MotionTokensReplaysTheRecipesWithTheSelectedPresetAndFlagAndRestoresThePresetOnDetach()
+    public void MotionTokensPlaysEachColumnUnderItsOwnPresetAndRestoresTheTokensOnDetach()
     {
         var tokens = Recipes.Tokens;
         var page = new MotionTokensPage();
         var window = SceneHarness.Show(page, 1280, 900);
-        TestFrames.Tick(50);
+        TestFrames.Tick(100);
 
         Assert.Equal(MotionTokens.Standard, Recipes.Tokens);
-        Assert.All(page.Played, animation => Assert.True(animation.CurrentTime > 0));
-        Assert.Contains("Recipes.FadeUp(stagger: true).Animate(Rows.Children);", page.GetControl<CodePanel>("PlayCode").Code);
+        Assert.All(page.Played, scene => Assert.All(scene, animation => Assert.True(animation.CurrentTime > 0)));
+        Assert.Equal(
+            [MotionTokens.Standard.Medium, MotionTokens.Expressive.Medium, MotionTokens.Reduced.Medium],
+            page.Played.Select(scene => scene[1].Duration));
+        Assert.Contains("Recipes.FadeUp(stagger: true).Animate(scene.Rows.Children)", page.GetControl<CodePanel>("PlayCode").Code);
 
-        var standard = page.Played;
-        page.GetControl<ComboBox>("TokensBox").SelectedIndex = 1;
-        TestFrames.Tick();
-
-        Assert.NotSame(standard, page.Played);
-        Assert.Equal(MotionTokens.Expressive, Recipes.Tokens);
-        Assert.Equal(MotionTokens.Expressive.Medium, page.Played[1].Duration);
-
+        var full = page.Played;
         using var reduced = ReducedMotion.On();
-
-        page.GetLogicalDescendants().OfType<Button>().First(button => button.Content is "Replay").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         TestFrames.Tick();
 
-        Assert.Equal(MotionTokens.Expressive.Short, page.Played[1].Duration);
-        var settings = page.GetControl<CodePanel>("TokensCode").Code;
-        Assert.Contains("Recipes.Tokens = MotionTokens.Expressive;", settings);
-        Assert.Contains("Presto.Defaults.ReducedMotion = true;", settings);
+        Assert.NotSame(full, page.Played);
+        Assert.Equal(
+            [MotionTokens.Standard.Short, MotionTokens.Expressive.Short, MotionTokens.Reduced.Short],
+            page.Played.Select(scene => scene[1].Duration));
+
+        var flipped = page.Played;
+        page.GetLogicalDescendants().OfType<Button>().First(button => button.Content is "Replay").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        Assert.NotSame(flipped, page.Played);
+        Assert.Equal(MotionTokens.Standard, Recipes.Tokens);
 
         SceneHarness.Close(window);
 
@@ -56,45 +56,51 @@ public sealed class BuilderRecipePagesTests
     }
 
     [AvaloniaFact]
-    public void MotionTokensColorSwitchSendsTheHoverBlendAroundTheHueWheel()
+    public void MotionTokensRecolorsEachRowThroughItsOwnColorSpaceAndCyclesToTheNextColor()
     {
         var tokens = Recipes.Tokens;
         var page = new MotionTokensPage();
         var window = SceneHarness.Show(page, 1280, 900);
-        var card = page.GetControl<Border>("StateCard");
-        var accent = ((ISolidColorBrush)card.Background!).Color.ToPresto().ToOklch().H;
+        var rows = page.GetLogicalDescendants().OfType<MotionTokensBlend>().ToArray();
+        var (from, to) = (PrestoColor.Parse("#2563eb"), PrestoColor.Parse("#f59e0b"));
 
-        double HueDistance(double h) => Math.Abs(((h - accent) % 360 + 540) % 360 - 180);
+        Color Swatch(int row) => ((ISolidColorBrush)rows[row].Swatch.Background!).Color;
 
-        double EarlyHoverHue(int space, int hue)
+        var first = page.Blended;
+        foreach (var blend in first) blend.Seek(blend.Duration / 2);
+
+        Assert.Equal(5, rows.Length);
+        Assert.Equal(MotionTokens.Standard, Recipes.Tokens);
+        for (var i = 0; i < rows.Length; i++)
         {
-            page.GetControl<ComboBox>("SpaceBox").SelectedIndex = space;
-            page.GetControl<ComboBox>("HueBox").SelectedIndex = hue;
-            window.MouseMove(new Point(1, 1));
-            TestFrames.Tick(60);
-            window.MouseMove(SceneHarness.Center(card, window));
-            TestFrames.Tick((int)(Recipes.Tokens.Medium / 4 / 16));
-            Assert.InRange(page.ColorState!.CurrentTime, 1, Recipes.Tokens.Medium - 1);
-            return ((ISolidColorBrush)card.Background!).Color.ToPresto().ToOklch().H;
+            var middle = PrestoColor.Mix(from, to, 0.5, rows[i].Space, rows[i].Hue).ToAvalonia();
+            Assert.InRange(Math.Abs(Swatch(i).R - middle.R) + Math.Abs(Swatch(i).G - middle.G) + Math.Abs(Swatch(i).B - middle.B), 0, 6);
         }
+        Assert.InRange(Swatch(0).ToPresto().ToOklch().C, 0, 0.06);
+        Assert.InRange(Swatch(3).ToPresto().ToOklch().C, 0.12, 1);
+        Assert.InRange(Math.Abs(Swatch(3).ToPresto().ToOklch().H - Swatch(4).ToPresto().ToOklch().H), 120, 240);
+        Assert.Contains("Recipes.Recolor(to, duration: Sweep, ease: Eases.None)", page.GetControl<CodePanel>("RecolorCode").Code);
 
-        var srgb = EarlyHoverHue(0, 0);
-        Assert.Equal(ColorSpace.Srgb, Recipes.Tokens.ColorSpace);
-        var oklch = EarlyHoverHue(3, 1);
+        TestFrames.Tick(190);
 
-        Assert.Equal(Recipes.Tokens, MotionTokens.Standard with { ColorSpace = ColorSpace.Oklch, Hue = HueInterpolation.Longer });
-        Assert.InRange(HueDistance(srgb), 0, 10);
-        Assert.InRange(HueDistance(oklch), 90, 180);
-        Assert.Contains("Recipes.Tokens = Recipes.Tokens with { ColorSpace = ColorSpace.Oklch, Hue = HueInterpolation.Longer };", page.GetControl<CodePanel>("TokensCode").Code);
-        var state = page.GetControl<CodePanel>("StateCode").Code;
-        Assert.Contains("Accent.ShiftOklch(dl: 0.06)", state);
-        Assert.Contains("var state = Hover;", state);
-        Assert.Contains("k.Color(from, state, Recipes.Tokens.ColorSpace, Recipes.Tokens.Hue", state);
+        Assert.NotSame(first, page.Blended);
+        Assert.Equal(MotionTokens.Standard, Recipes.Tokens);
+        Assert.InRange(page.Blended[0].CurrentTime, 1, page.Blended[0].Duration - 1);
+
+        using var reduced = ReducedMotion.On();
+        TestFrames.Tick();
+        var still = page.Blended;
+        TestFrames.Tick(400);
+
+        Assert.Same(still, page.Blended);
+        Assert.All(rows, row => Assert.False(row.Ahead.IsVisible));
+        Assert.Equal(Color.Parse("#f59e0b"), Swatch(2));
 
         SceneHarness.Close(window);
 
         Assert.Same(tokens, Recipes.Tokens);
     }
+
     [AvaloniaFact]
     public void RecipeGalleryPlaysTilesInTheirReducedFormsAndRestoresThePresetOnDetach()
     {

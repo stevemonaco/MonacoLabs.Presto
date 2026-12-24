@@ -64,8 +64,6 @@
             </ComboBox>
         </WrapPanel>
 
-        <showcase:CodePanel x:Name="SpringCode" />
-
         <Border Classes="stage" Padding="0" Height="300">
             <Canvas x:Name="Stage">
                 <Border x:Name="SpringCard" Classes="card" Canvas.Left="20" Canvas.Top="20" Background="#4c8dff">
@@ -119,6 +117,8 @@
         <Border Background="#18808080" CornerRadius="6" Padding="10" Height="120">
             <TextBlock x:Name="LogText" Classes="mono" VerticalAlignment="Top" />
         </Border>
+
+        <showcase:CodePanel x:Name="SpringCode" />
 
         <showcase:CodePanel x:Name="SnapCode" Header="Snap card" />
         <showcase:CodePanel x:Name="RailCode" Header="Rail" />

@@ -21,8 +21,6 @@
     </showcase:ShowcasePage.Styles>
 
     <StackPanel Spacing="12">
-        <showcase:CodePanel Code="{x:Static showcase:Snippets.TextSplit}" />
-
         <Border Classes="stage" MinHeight="0">
             <TextBlock x:Name="Headline" TextWrapping="Wrap" FontSize="30"
                        Text="Presto splits this headline into lines and characters, then staggers every one of them into place." />
@@ -33,7 +31,7 @@
 
         <Button Content="Refresh" Click="OnRefresh" HorizontalAlignment="Left" />
 
-        <showcase:CodePanel x:Name="ScrambleCode" Code="{x:Static showcase:Snippets.TextScramble}" />
+        <showcase:CodePanel Code="{x:Static showcase:Snippets.TextSplit}" />
 
         <Border Classes="stage" MinHeight="0">
             <TextBlock x:Name="Transmission" FontSize="26" FontFamily="Consolas, Menlo, Courier New" TextWrapping="Wrap"
@@ -47,6 +45,8 @@
             <Button Content="Scramble" Click="OnScramble" />
             <Button Content="Change text" Click="OnChangeText" />
         </StackPanel>
+
+        <showcase:CodePanel x:Name="ScrambleCode" Code="{x:Static showcase:Snippets.TextScramble}" />
 
         <TextBlock Classes="caption" Text="Text reveals" Margin="0,12,0,0" />
 

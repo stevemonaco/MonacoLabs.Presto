@@ -155,7 +155,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Classes="label" Text="UI thread" />
                     <Border Grid.Column="1" Classes="key">
-                        <TextBlock Text="Ctrl+Shift+U" />
+                        <TextBlock Text="Ctrl+U" />
                     </Border>
                 </Grid>
                 <Button x:Name="FreezeButton" Content="Freeze for 2 s" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"

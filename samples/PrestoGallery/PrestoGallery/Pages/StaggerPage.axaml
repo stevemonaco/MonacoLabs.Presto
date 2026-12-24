@@ -16,69 +16,69 @@
     <StackPanel Spacing="14">
         <StackPanel Spacing="4">
             <TextBlock Classes="caption" Text="Value stagger" />
-            <showcase:CodePanel x:Name="ValueCode" />
             <Border Classes="demo lane">
                 <StackPanel x:Name="ValueStrip" Orientation="Horizontal" Spacing="6" />
             </Border>
+            <showcase:CodePanel x:Name="ValueCode" />
         </StackPanel>
 
         <StackPanel Spacing="4">
             <TextBlock Classes="caption" Text="Time stagger" />
-            <showcase:CodePanel x:Name="TimeCode" />
             <Border Classes="demo lane">
                 <StackPanel x:Name="TimeStrip" Orientation="Horizontal" Spacing="6" />
             </Border>
+            <showcase:CodePanel x:Name="TimeCode" />
         </StackPanel>
 
         <StackPanel Spacing="4">
             <TextBlock Classes="caption" Text="The range is spread over the targets" />
-            <showcase:CodePanel x:Name="RangeCode" />
             <Border Classes="demo lane">
                 <StackPanel x:Name="RangeStrip" Orientation="Horizontal" Spacing="6" />
             </Border>
+            <showcase:CodePanel x:Name="RangeCode" />
         </StackPanel>
 
         <StackPanel Spacing="4">
-            <showcase:CodePanel x:Name="EaseCode" />
             <Border Classes="demo lane">
                 <StackPanel x:Name="EaseStrip" Orientation="Horizontal" Spacing="6" />
             </Border>
+            <showcase:CodePanel x:Name="EaseCode" />
         </StackPanel>
 
         <StackPanel Spacing="4">
-            <showcase:CodePanel x:Name="StartCode" />
             <Border Classes="demo lane">
                 <StackPanel x:Name="StartStrip" Orientation="Horizontal" Spacing="6" />
             </Border>
+            <showcase:CodePanel x:Name="StartCode" />
         </StackPanel>
 
         <StackPanel Spacing="4">
-            <showcase:CodePanel x:Name="TotalCode" />
             <Border Classes="demo lane">
                 <StackPanel x:Name="TotalStrip" Orientation="Horizontal" Spacing="6" />
             </Border>
+            <showcase:CodePanel x:Name="TotalCode" />
         </StackPanel>
 
         <StackPanel Spacing="4">
-            <showcase:CodePanel x:Name="JitterCode" />
             <Border Classes="demo lane">
                 <StackPanel x:Name="JitterStrip" Orientation="Horizontal" Spacing="6" />
             </Border>
+            <showcase:CodePanel x:Name="JitterCode" />
         </StackPanel>
 
         <StackPanel Spacing="4">
-            <showcase:CodePanel x:Name="ModifierCode" />
             <Border Classes="demo lane">
                 <StackPanel x:Name="ModifierStrip" Orientation="Horizontal" Spacing="6" />
             </Border>
+            <showcase:CodePanel x:Name="ModifierCode" />
         </StackPanel>
 
         <StackPanel Spacing="4">
             <TextBlock Classes="caption" Text="One timeline child per target" />
-            <showcase:CodePanel x:Name="TimelineCode" />
             <Border Classes="demo lane">
                 <StackPanel x:Name="TimelineStrip" Orientation="Horizontal" Spacing="6" />
             </Border>
+            <showcase:CodePanel x:Name="TimelineCode" />
         </StackPanel>
 
         <TextBlock Classes="caption" TextWrapping="Wrap"
@@ -109,15 +109,15 @@
             <CheckBox x:Name="ReversedCheck" Content="Reversed" VerticalAlignment="Bottom" IsCheckedChanged="GridOptionChanged" />
         </WrapPanel>
 
-        <Grid ColumnDefinitions="*,252" ColumnSpacing="16">
-            <showcase:CodePanel x:Name="ExplicitCode" VerticalAlignment="Top" />
-            <UniformGrid Grid.Column="1" x:Name="ExplicitTiles" Columns="7" Rows="4" Width="252" Height="144" VerticalAlignment="Top" />
+        <Grid ColumnDefinitions="252,*" ColumnSpacing="16">
+            <UniformGrid x:Name="ExplicitTiles" Columns="7" Rows="4" Width="252" Height="144" VerticalAlignment="Top" />
+            <showcase:CodePanel Grid.Column="1" x:Name="ExplicitCode" VerticalAlignment="Top" />
         </Grid>
 
-        <Grid ColumnDefinitions="*,252" ColumnSpacing="16">
-            <showcase:CodePanel x:Name="AutoCode" VerticalAlignment="Top" />
-            <UniformGrid Grid.Column="1" x:Name="AutoTiles" Columns="7" Rows="4" Width="252" Height="144" VerticalAlignment="Top"
+        <Grid ColumnDefinitions="252,*" ColumnSpacing="16">
+            <UniformGrid x:Name="AutoTiles" Columns="7" Rows="4" Width="252" Height="144" VerticalAlignment="Top"
                          Background="Transparent" Tapped="AutoTilesTapped" />
+            <showcase:CodePanel Grid.Column="1" x:Name="AutoCode" VerticalAlignment="Top" />
         </Grid>
     </StackPanel>
 </showcase:ShowcasePage>
