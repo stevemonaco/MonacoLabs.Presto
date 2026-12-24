@@ -14,10 +14,10 @@ namespace PrestoGallery.ViewModels;
 
 public partial class MainViewModel : ObservableObject
 {
-    /// <summary>Every page, by section; static so launch options can resolve a page before the app starts.</summary>
-    public static IReadOnlyList<GallerySection> Catalog { get; } =
+    // Each page once, under the kind of page it is; Catalog places them in the nav.
+    private static readonly GalleryPage[] Defined =
     [
-        Section("Reference",
+        .. Kind("Reference",
             new("Timer", "Presto.CreateTimer: a one second timer looping at 30 fps, reporting its current time and loop count.",
                 () => new TimerPage()) { Twin = "Storyboard" },
             new("Playback settings", "Duration, delay, loops, loop delay, alternate, reversed and autoplay rebuild the animation; frame rate and playback rate retune the running one. The target is a real Button, so click it while it moves: drop the frame rate to 5 fps and it still counts every click.",
@@ -42,7 +42,7 @@ public partial class MainViewModel : ObservableObject
                 () => new SpringsPage()),
             new("Animatable", "Presto.CreateAnimatable: a grid of dots following the pointer, each property registered with its own duration — X and Y from a center-out stagger, Rotate written through with none — beside a single dot easing after it, both created in a scope that reverts them when you navigate away, and a ball tossed on a Projectile arc.",
                 () => new AnimatablePage()) { Twin = "Reusable builders" },
-            new("Effects", "The effect shorthands on real controls: text and a picture blurred out and back, a drop shadow steered by five sliders, BoxShadow beside a DropShadowEffect on identical cards, a Flip card turning in perspective, a card tilting after the pointer and springing back, ClipInset, ClipCircle and MaskSweep reveals over one picture, and a row leaving with a blur-out Presence.Exit. Each writes one bridge-owned effect, clip or mask and removes it at rest, and every stage prints the code it ran.",
+            new("Effect shorthands", "The effect shorthands on real controls: text and a picture blurred out and back, a drop shadow steered by five sliders, BoxShadow beside a DropShadowEffect on identical cards, a Flip card turning in perspective, a card tilting after the pointer and springing back, ClipInset, ClipCircle and MaskSweep reveals over one picture, and a row leaving with a blur-out Presence.Exit. Each writes one bridge-owned effect, clip or mask and removes it at rest, and every stage prints the code it ran.",
                 () => new EffectsPage()),
             new("Compositor", "Both panels play the same rings and comet: the left is a CompositorScene ticked and drawn on the render thread, the right is real Ellipses animated on the UI thread, and the row below is a real Button, card, gear and ToggleSwitch whose animations were compiled onto the compositor. Press Freeze and watch the UI panel, its fps and the ProgressBar stop dead while everything else keeps moving and the scene counts how long the UI thread has been frozen. Pause, Resume, Reverse and the speed slider drive the compositor controls. At the bottom, PrestoAvalonia.Thread moves XAML triggers and arrivals over; Deal and freeze shows a list arriving through a blocked UI thread.",
                 () => new CompositorPage()),
@@ -82,7 +82,7 @@ public partial class MainViewModel : ObservableObject
                 () => new RipplePage()),
             new("Lottie", "Lottie files played by LottieView through Skottie, which play by themselves from a Playback or have their Frame tweened like any other property. Two spinners loop from XAML alone with {presto:LottiePlayback}, one on the render thread, the default, and one with Thread=UIThread: freeze the UI thread and only the first keeps turning. The next view keeps one Playback and plays whichever file you pick or open, and a one-shot counts its PlaybackCompleted events and replays through RestartPlayback. The toggle icon's markers become a button each, Play(\"on\") and Play(\"off\"), while its twin plays the hover segment through Motion.Hover. The large spinner plays at the speed and in the direction picked, its scrub slider is bound two-way to Progress and pauses it while dragged, and its HueRotate and Grayscale sliders are filters it inherits. A timeline plays the on segment and slides a label in on the same clock.",
                 () => new LottiePage())),
-        Section("Showcase",
+        .. Kind("Demo",
             new GalleryPage("Title sequence", "One 9-second timeline builds a whole title card in eight labeled beats. Letterbox bars close while the camera slowly pushes in, a comet flies in on a motion path and draws its trail behind it, the monogram draws itself with a spring pop and morphs into the mark through an OKLCH hue sweep while the dot grid ripples out from the center, added on top of its drift. PRESTO then swings up in 3D out of a blur and a wave passes through it, the subtitle scrambles and flickers on, a shine sweeps the title and the cards flip in on a spring. Press Loop to watch it repeat, try the SEEK buttons to jump to a beat by its label, and scrub, reverse or drag the speed and duration sliders to retime the whole sequence without a jump. Under reduced motion it opens on its final frame and plays only when you press play.",
                 () => new TitleSequencePage()),
             new GalleryPage("Morph lab", "The whole Shapes surface at once: a path looping through six geometries as a chain of MorphTo children with the ease and the sampling precision live, so low precision is visibly polygonal; a signature that writes itself and erases through keyframed \"Draw\" values; and a marker riding a track's contour with its rotation taken from the tangent, followed by five more strung out behind it at increasing motion path offsets, each supplied per index by a function value. Under reduced motion each plays once and the signature stays drawn.",
@@ -173,7 +173,7 @@ public partial class MainViewModel : ObservableObject
                 () => new StressBenchPage()),
             new GalleryPage("DevTools", "Four kinds of motion left running for the Presto inspector: a looping, alternating timeline with a label, a staggered equalizer, an Animatable spring retargeted every 1.4 s and an animation created with Autoplay off. Press Ctrl+Shift+F12 in a debug build, or Toggle inspector, to open the overlay over the window: freeze, step one frame or slow everything to 0.25×, select the timeline to scrub it and read its Gantt and tweens, hover a row to outline what it moves, use pick mode on a shape to find its animations, and watch the spring in the springs panel. Closing the overlay puts the engine back to normal speed.",
                 () => new DevToolsPage())),
-        Section("Builder",
+        .. Kind("Builder",
             new GalleryPage("Builder basics", "The Animation basics like-button spelled with the fluent builder: Presto.Build() chains the transform shorthands, opacity, a Palette brush and the playback settings, and the code beneath the stage is the exact call that ran, captured at compile time. It's a real Button, so click it while it moves and watch the counter go up; Replay restarts it. Under reduced motion it only changes color, once.",
                 () => new BuilderBasicsPage()),
             new GalleryPage("Properties and keyframes", "Three builder stages, each with the code that ran beneath it: one property with its own from, to and ease beside another with its own duration and delay; a ball bouncing through per-property keyframes above a square following animation-level keyframes at 0, 30 and 100 percent; and a card whose Palette background, CornerRadius and BorderThickness are typed values, the last set through any AvaloniaProperty. Replay restarts a stage.",
@@ -209,6 +209,56 @@ public partial class MainViewModel : ObservableObject
             new GalleryPage("Storyboard", "A looping scene of hops, landing flashes, an equalizer, a turning sun and a swooping comet, all one timeline built paused with Autoplay(false): Play, Restart or drag the slider to seek it, and read CurrentTime, IterationProgress, OnLoop calls and OnUpdate calls per second back live. Change PlaybackEase, FrameRate or PlaybackRate and it rebuilds at the same moment; drop to 6 fps and the updates per second follow. The comet's spring trail is not in the timeline: pause or scrub and it keeps settling onto the comet.",
                 () => new StoryboardPage())),
     ];
+
+    private static readonly Dictionary<string, string[]> Features = new()
+    {
+        [Tags.Shader] = ["Aurora", "Foil cards", "Image effects", "Lantern lake", "Liquid", "Photo viewer", "Shader lab", "Shaders"],
+        [Tags.Particles] = ["Arena", "Kinetic poster", "Micro-interactions", "Particle field", "Particle type", "Particles", "Photo viewer",
+            "Stickers", "Storefront", "Submit flow", "XAML"],
+        [Tags.RenderThread] = ["Activity feed", "Animated text", "Arena", "Aurora", "Card gallery", "Compositor", "Connected",
+            "Connected navigation", "Inbox", "Lantern lake", "Layout", "Load-in", "Loaders", "Lottie", "Page transitions", "Particle field",
+            "Particle type", "Particles", "Photo viewer", "Recipe gallery", "Ripple", "Shader lab", "Shaders", "States", "Storefront",
+            "Stress bench", "Timeline and compositor"],
+        [Tags.Touch] = ["Adaptive sheet", "Arena", "Board", "Carousel", "Draggable", "Gestures", "Inbox", "Lantern lake", "Particles",
+            "Photo viewer", "Reorder", "Swipe deck", "Type lab"],
+        [Tags.Xaml] = ["Activity feed", "Adaptive sheet", "Bloom navigation", "Chat log", "Connected XAML", "Form states", "Frames",
+            "Image effects", "Inbox", "Lifecycle", "Load-in", "Lottie", "Micro-interactions", "Popups", "Recipe gallery", "Reorder", "Ripple",
+            "Scroll story", "States", "Storefront", "Toast stack", "Visibility", "XAML"],
+        // Pages of one kind that are just as much another.
+        [Tags.Demo] = ["Counters", "Ripple grid", "Storyboard", "Submit flow", "Toast stack", "Warp studio"],
+        [Tags.Builder] = ["Loaders"],
+    };
+
+    /// <summary>Every page: the pinned one, then each section's groups, all in alphabetical order; static so launch options can resolve a page before the app starts.</summary>
+    public static IReadOnlyList<GallerySection> Catalog { get; } = Place(
+        Pinned("Title sequence"),
+        Section("Core",
+            Group("Basics", "Animation basics", "Keyframes", "Stagger", "Value types"),
+            Group("Builders", "Builder basics", "Playground", "Properties and keyframes", "Reusable builders", "Timeline and compositor"),
+            Group("Easing & interpolation", "Color spaces", "Eases", "Springs"),
+            Group("Playback & threads", "Callbacks", "Compositor", "Controls", "Interruption lab", "Playback settings", "Timeline", "Timer"),
+            Group("Reactive values", "Animatable", "Derived values", "Value-driven"),
+            Group("XAML & recipes", "Motion tokens", "Recipe gallery", "XAML")),
+        Section("UI",
+            Group("Data", "Chart morph", "Counters", "Dashboard"),
+            Group("Feedback", "Form states", "Loaders", "Micro-interactions", "Ripple", "States", "Submit flow"),
+            Group("Gestures", "Board", "Draggable", "Gestures", "Photo viewer", "Reorder", "Swipe deck"),
+            Group("Layout", "Card gallery", "Layout", "Storefront"),
+            Group("Lists", "Activity feed", "Chat log", "Inbox"),
+            Group("Media & text", "Effect shorthands", "Lottie", "Marquee", "Text"),
+            Group("Navigation", "Bloom navigation", "Carousel", "Connected", "Connected navigation", "Connected XAML", "Liquid", "Page transitions"),
+            Group("Overlays", "Adaptive sheet", "Popups", "Toast stack"),
+            Group("Presence", "Lifecycle", "Load-in", "Visibility"),
+            Group("Scrolling", "Scroll", "Scroll story")),
+        Section("Effects",
+            Group("Image & shaders", "Aurora", "Foil cards", "Image effects", "Lantern lake", "Shader lab", "Shaders"),
+            Group("Particles & sprites", "Frames", "Particle field", "Particle type", "Particles"),
+            Group("Scenes", "Arena", "Parallax", "Ripple grid", "Stickers"),
+            Group("Sequences", "Kinetic poem", "Kinetic poster", "Storyboard"),
+            Group("Shapes & morphs", "Glyph lab", "Morph clock", "Morph lab", "Shapes", "Warp studio"),
+            Group("Type", "Animated text", "Liquid type", "Type lab", "Typography")),
+        Section("Tools",
+            Group("", "DevTools", "Stress bench")));
 
     public IReadOnlyList<GallerySection> Sections => Catalog;
 
@@ -369,11 +419,48 @@ public partial class MainViewModel : ObservableObject
         if (VisibleSections.Count > 0) OpenFromNav(VisibleSections[0].Pages[0]);
     }
 
+    /// <summary>Filters the nav by <paramref name="tag"/>; a header chip's click, which in the compact layout goes Home to show the matches.</summary>
+    [RelayCommand]
+    private void SearchTag(string tag)
+    {
+        SearchText = tag;
+        if (IsCompact) AtHome = true;
+    }
+
     [RelayCommand]
     private void Open(string title) => SelectedPage = Sections.SelectMany(section => section.Pages).First(page => page.Title == title);
 
     private int Order(GalleryPage? page) => Sections.SelectMany(section => section.Pages).TakeWhile(entry => entry != page).Count();
 
-    private static GallerySection Section(string name, params GalleryPage[] pages) =>
-        new(name, [.. pages.Select(page => page with { Section = name })]);
+    private static GalleryPage[] Kind(string kind, params GalleryPage[] pages) => [.. pages.Select(page => page with { Tags = [kind] })];
+
+    private static (string Name, string[] Titles) Group(string name, params string[] titles) => (name, titles);
+
+    private static (string Name, (string Name, string[] Titles)[] Groups) Section(string name, params (string Name, string[] Titles)[] groups) =>
+        (name, groups);
+
+    private static (string Name, (string Name, string[] Titles)[] Groups) Pinned(string title) => ("", [("", [title])]);
+
+    // Throws at startup when a page is placed twice or not at all, so the nav can never lose one.
+    private static GallerySection[] Place(params (string Name, (string Name, string[] Titles)[] Groups)[] sections)
+    {
+        var byTitle = Defined.ToDictionary(page => page.Title);
+        var placed = new HashSet<string>();
+        var result = sections.Select(section => new GallerySection(section.Name,
+        [
+            .. section.Groups.OrderBy(group => group.Name, StringComparer.OrdinalIgnoreCase).Select(group => new GalleryGroup(group.Name,
+            [
+                .. group.Titles.OrderBy(title => title, StringComparer.OrdinalIgnoreCase).Select(title =>
+                {
+                    if (!placed.Add(title)) throw new InvalidOperationException($"'{title}' is placed twice.");
+                    return byTitle[title] with { Section = section.Name, Group = group.Name, Tags = TagsOf(byTitle[title]) };
+                }),
+            ])),
+        ])).ToArray();
+        if (byTitle.Keys.FirstOrDefault(title => !placed.Contains(title)) is { } missing) throw new InvalidOperationException($"'{missing}' is not placed.");
+        return result;
+    }
+
+    private static string[] TagsOf(GalleryPage page) =>
+        [page.Tags[0], .. Tags.Order.Where(tag => tag != page.Tags[0] && Features.TryGetValue(tag, out var titles) && titles.Contains(page.Title))];
 }

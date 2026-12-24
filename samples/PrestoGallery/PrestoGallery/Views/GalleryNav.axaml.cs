@@ -31,10 +31,17 @@ public partial class GalleryNav : UserControl
 
     public static readonly AnimationBuilder HoverNudge = Presto.Build().X(3).Duration(120).Ease(Eases.OutQuad).WhenReduced(_ => { });
 
+    static GalleryNav() => DataContextProperty.Changed.AddClassHandler<TreeViewItem>(static (item, _) =>
+    {
+        item.Classes.Set("group", item.DataContext is GalleryGroup);
+        item.Classes.Set("pinned", item.DataContext is NavSection { IsPinned: true });
+    });
+
     public GalleryNav()
     {
         InitializeComponent();
         Nav.AddHandler(PointerPressedEvent, NavPressed, RoutingStrategies.Tunnel);
+        Nav.AddHandler(KeyDownEvent, NavArrowed, RoutingStrategies.Tunnel);
     }
 
     /// <summary>Raised by the hide-sidebar button.</summary>
@@ -81,11 +88,24 @@ public partial class GalleryNav : UserControl
         e.Handled = true;
     }
 
+    // A subheading is disabled, which stops the tree's own arrow keys at it, so Up and Down walk the shown headers and pages here.
+    private void NavArrowed(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Up or Key.Down) || e.KeyModifiers != KeyModifiers.None || DataContext is not MainViewModel gallery
+            || (e.Source as Visual)?.FindAncestorOfType<TreeViewItem>(includeSelf: true) is not { DataContext: { } current }) return;
+        var rows = gallery.VisibleSections.SelectMany(section =>
+            (section.IsExpanded ? section.Pages.Cast<object>() : []).Prepend(section).Where(row => row is GalleryPage || row is NavSection { IsPinned: false })).ToList();
+        var index = rows.IndexOf(current) + (e.Key == Key.Down ? 1 : -1);
+        e.Handled = true;
+        if (index < 0 || index >= rows.Count) return;
+        if (rows[index] is GalleryPage page) Nav.SelectedItem = page;
+        Nav.TreeContainerFromItem(rows[index])?.Focus(NavigationMethod.Directional);
+    }
     // The whole nav cascades in over RiseCascade ms however many rows it shows.
     private static TweenValue RowOrder(object target, int index, int total)
     {
         if (target is not Control { DataContext: { } item } header || header.FindAncestorOfType<TreeView>()?.DataContext is not MainViewModel gallery) return 0;
-        var rows = gallery.VisibleSections.SelectMany(section => section.Pages.Prepend<object>(section)).ToList();
+        var rows = gallery.VisibleSections.SelectMany(section => section.Rows.Prepend(section)).ToList();
         return RiseCascade * rows.IndexOf(item) / rows.Count;
     }
 

@@ -69,8 +69,23 @@
                                           Data="M9,0 L0,10 9,20 10,19 2,10 10,1 Z" />
                                 </Button>
                                 <StackPanel Grid.Column="2" Spacing="4">
-                                    <TextBlock Text="{Binding SelectedPage.Section}" Classes="eyebrow showcase" />
+                                    <TextBlock Text="{Binding SelectedPage.Eyebrow}" Classes="eyebrow showcase"
+                                               IsVisible="{Binding SelectedPage.Eyebrow, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
                                     <TextBlock Text="{Binding SelectedPage.Title}" FontSize="22" FontWeight="SemiBold" />
+                                    <ItemsControl x:Name="TagChips" ItemsSource="{Binding SelectedPage.Tags}" Margin="0,2,0,2">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel ItemSpacing="6" LineSpacing="6" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <Button Classes="tag" Content="{Binding}" ToolTip.Tip="Search samples with this tag"
+                                                        Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).SearchTagCommand}"
+                                                        CommandParameter="{Binding}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                     <StackPanel x:Name="Details" Spacing="4" Classes.open="{Binding #About.IsChecked}">
                                         <TextBlock Text="{Binding SelectedPage.Description}" Classes="caption" TextWrapping="Wrap" />
                                         <StackPanel x:Name="TwinLine" Spacing="4"

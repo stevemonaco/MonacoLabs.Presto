@@ -110,10 +110,10 @@ public sealed class GalleryPageTests
         string[] withTwin = ["Timer", "Playback settings", "Callbacks", "Controls", "Animation basics", "Value types", "Keyframes", "Timeline", "Stagger", "Eases", "Animatable", "Draggable", "Scroll", "Shapes", "Text"];
         var sections = new MainViewModel().Sections;
         var twinned = sections.SelectMany(section => section.Pages).Where(page => page.Twin is not null).ToList();
-        var builders = sections.Single(section => section.Name == "Builder").Pages.Select(page => page.Title).ToList();
+        var builders = sections.SelectMany(section => section.Pages).Where(page => page.Tags.Contains(Tags.Builder)).Select(page => page.Title).ToList();
 
-        Assert.Equal(withTwin, twinned.Select(page => page.Title));
-        Assert.All(twinned, page => Assert.Equal("Reference", page.Section));
+        Assert.Equal(withTwin.Order(), twinned.Select(page => page.Title).Order());
+        Assert.All(twinned, page => Assert.Equal(Tags.Reference, page.Tags[0]));
         Assert.All(twinned, page => Assert.Contains(page.Twin, builders));
     }
 

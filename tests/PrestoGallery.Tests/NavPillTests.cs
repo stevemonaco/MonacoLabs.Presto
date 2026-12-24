@@ -60,7 +60,9 @@ public sealed class NavPillTests
     [AvaloniaFact]
     public void CollapsingTheSelectedPagesSectionHidesThePill() => WithPill((gallery, nav, pill) =>
     {
-        var section = gallery.VisibleSections.First(section => section.Pages.Contains(gallery.SelectedPage!));
+        nav.SelectedItem = Folding(gallery)[0].Pages[0];
+        TestFrames.Tick(60);
+        var section = Folding(gallery)[0];
         section.IsExpanded = false;
         TestFrames.Tick(30);
         Assert.False(pill.IsEffectivelyVisible);
@@ -79,7 +81,7 @@ public sealed class NavPillTests
 
         foreach (var expanded in new[] { false, true })
         {
-            gallery.VisibleSections[0].IsExpanded = expanded;
+            Folding(gallery)[0].IsExpanded = expanded;
             for (var i = 0; i < 30; i++)
             {
                 TestFrames.Tick();

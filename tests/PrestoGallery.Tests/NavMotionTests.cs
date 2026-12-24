@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
@@ -19,10 +20,10 @@ public sealed class NavMotionTests
     public void CollapsingASectionShrinksItsBodyToZeroAndTheNextHeaderEndsBelowIt() => With((window, gallery, nav) =>
     {
         TestFrames.Tick(60);
-        var (section, next) = (Container(nav, gallery.VisibleSections[0]), Container(nav, gallery.VisibleSections[1]));
+        var (section, next) = (Container(nav, Folding(gallery)[0]), Container(nav, Folding(gallery)[1]));
         var heights = new List<double> { Body(section) };
 
-        gallery.VisibleSections[0].IsExpanded = false;
+        Folding(gallery)[0].IsExpanded = false;
         for (var i = 0; i < 40; i++)
         {
             TestFrames.Tick();
@@ -41,11 +42,11 @@ public sealed class NavMotionTests
     public void CollapsingFadesThePagesInPlaceAndThenHidesThem() => With((_, gallery, nav) =>
     {
         TestFrames.Tick(60);
-        var section = Container(nav, gallery.VisibleSections[0]);
+        var section = Container(nav, Folding(gallery)[0]);
         var presenter = Part<ItemsPresenter>(section, "PART_ItemsPresenter");
         var full = Body(section);
 
-        gallery.VisibleSections[0].IsExpanded = false;
+        Folding(gallery)[0].IsExpanded = false;
         TestFrames.Tick(3);
         Assert.True(presenter.IsVisible);
         Assert.InRange(presenter.Opacity, .01, .99);
@@ -60,13 +61,13 @@ public sealed class NavMotionTests
     public void ExpandingRestoresTheBodyAndStaggersItsPagesBackIn() => With((_, gallery, nav) =>
     {
         TestFrames.Tick(60);
-        var section = Container(nav, gallery.VisibleSections[0]);
+        var section = Container(nav, Folding(gallery)[0]);
         var full = Body(section);
-        var pages = section.GetLogicalChildren().OfType<TreeViewItem>().ToList();
-        gallery.VisibleSections[0].IsExpanded = false;
+        var pages = PageRows(section);
+        Folding(gallery)[0].IsExpanded = false;
         TestFrames.Tick(40);
 
-        gallery.VisibleSections[0].IsExpanded = true;
+        Folding(gallery)[0].IsExpanded = true;
         TestFrames.Tick(4);
         Assert.InRange(Body(section), 1, full - 1);
         Assert.InRange(pages[0].Opacity, .01, .99);
@@ -81,11 +82,11 @@ public sealed class NavMotionTests
     public void ExpandingASectionReplaysNothingInTheOthers() => With((_, gallery, nav) =>
     {
         TestFrames.Tick(60);
-        gallery.VisibleSections[0].IsExpanded = false;
+        Folding(gallery)[0].IsExpanded = false;
         TestFrames.Tick(40);
-        var others = gallery.VisibleSections.Skip(1).SelectMany(section => Container(nav, section).GetLogicalChildren().OfType<TreeViewItem>()).ToList();
+        var others = gallery.VisibleSections.Where(other => other != Folding(gallery)[0]).SelectMany(section => Container(nav, section).GetLogicalChildren().OfType<TreeViewItem>()).ToList();
 
-        gallery.VisibleSections[0].IsExpanded = true;
+        Folding(gallery)[0].IsExpanded = true;
         for (var i = 0; i < 20; i++)
         {
             TestFrames.Tick();
@@ -96,15 +97,16 @@ public sealed class NavMotionTests
     [AvaloniaFact]
     public void TheChevronLandsOnItsRotation() => With((_, gallery, nav) =>
     {
-        var chevron = Part<Avalonia.Controls.Shapes.Path>(Container(nav, gallery.VisibleSections[0]), "Chevron");
-        Assert.Equal(90, Rotation(chevron), 0.5);
-        gallery.VisibleSections[0].IsExpanded = false;
+        var sections = gallery.VisibleSections.Where(section => !section.IsPinned).ToList();
+        Assert.All(sections, section => Assert.Equal(90, Rotation(Part<Avalonia.Controls.Shapes.Path>(Container(nav, section), "Chevron")), 0.5));
+        var chevron = Part<Avalonia.Controls.Shapes.Path>(Container(nav, sections[0]), "Chevron");
+        sections[0].IsExpanded = false;
         TestFrames.Tick(4);
         Assert.InRange(Rotation(chevron), 1, 89);
         TestFrames.Tick(60);
         Assert.Equal(0, Rotation(chevron), 0.5);
 
-        gallery.VisibleSections[0].IsExpanded = true;
+        sections[0].IsExpanded = true;
         TestFrames.Tick(60);
         Assert.Equal(90, Rotation(chevron), 0.5);
     });
@@ -113,9 +115,9 @@ public sealed class NavMotionTests
     public void ClickingASectionHeaderCollapsesItAndKeepsTheOpenPage() => With((window, gallery, nav) =>
     {
         TestFrames.Tick(60);
-        var header = Part<Border>(Container(nav, gallery.VisibleSections[0]), "PART_LayoutRoot");
+        var header = Part<Border>(Container(nav, Folding(gallery)[0]), "PART_LayoutRoot");
         SceneHarness.Click(window, header);
-        Assert.False(gallery.VisibleSections[0].IsExpanded);
+        Assert.False(Folding(gallery)[0].IsExpanded);
         Assert.Equal(gallery.Sections[0].Pages[0], gallery.SelectedPage);
     });
 
@@ -128,8 +130,8 @@ public sealed class NavMotionTests
         scroller.Offset = default;
         TestFrames.Tick();
 
-        SceneHarness.Click(window, Part<Border>(Container(nav, gallery.VisibleSections[0]), "PART_LayoutRoot"));
-        Assert.False(gallery.VisibleSections[0].IsExpanded);
+        SceneHarness.Click(window, Part<Border>(Container(nav, Folding(gallery)[0]), "PART_LayoutRoot"));
+        Assert.False(Folding(gallery)[0].IsExpanded);
         Assert.Equal(0, scroller.Offset.Y);
         Assert.Equal(gallery.Sections[^1].Pages[^1], gallery.SelectedPage);
     });
@@ -152,7 +154,7 @@ public sealed class NavMotionTests
     public void HoveringAPageFadesItsFillInAndNudgesItsTitle() => With((window, gallery, nav) =>
     {
         TestFrames.Tick(60);
-        var page = Container(nav, gallery.VisibleSections[0].Pages[2]);
+        var page = Container(nav, Folding(gallery)[0].Pages[2]);
         var fill = Part<Border>(page, "HoverFill");
         var title = page.GetLogicalDescendants().OfType<TextBlock>().First();
         window.MouseMove(SceneHarness.Center(Part<Border>(page, "PART_LayoutRoot"), window));
@@ -168,24 +170,40 @@ public sealed class NavMotionTests
     public void UnderReducedMotionCollapseAndExpandLandWithinAFrame() => With((_, gallery, nav) =>
     {
         TestFrames.Tick(60);
-        var section = Container(nav, gallery.VisibleSections[0]);
+        var section = Container(nav, Folding(gallery)[0]);
         var chevron = Part<Avalonia.Controls.Shapes.Path>(section, "Chevron");
-        var pages = section.GetLogicalChildren().OfType<TreeViewItem>().ToList();
+        var pages = PageRows(section);
         var full = Body(section);
 
-        gallery.VisibleSections[0].IsExpanded = false;
+        Folding(gallery)[0].IsExpanded = false;
         TestFrames.Tick(2);
         Assert.Equal(0, Body(section), 0.5);
         Assert.Equal(0, Rotation(chevron), 0.5);
         Assert.False(Part<ItemsPresenter>(section, "PART_ItemsPresenter").IsVisible);
 
-        gallery.VisibleSections[0].IsExpanded = true;
+        Folding(gallery)[0].IsExpanded = true;
         TestFrames.Tick(2);
         Assert.Equal(full, Body(section), 0.5);
         Assert.Equal(90, Rotation(chevron), 0.5);
         Assert.All(pages, page => Assert.Equal(1, page.Opacity));
     }, reduced: true);
 
+    [AvaloniaFact]
+    public void TheArrowKeysStepOverSubheadings() => With((window, gallery, nav) =>
+    {
+        var (basics, builders) = (MainViewModel.Catalog[1].Groups[0], MainViewModel.Catalog[1].Groups[1]);
+        SceneHarness.Click(window, Container(nav, basics.Pages[^1]));
+        TestFrames.Tick(60);
+
+        window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+        TestFrames.Tick();
+        Assert.Same(builders.Pages[0], nav.SelectedItem);
+
+        window.KeyPress(Key.Up, RawInputModifiers.None, PhysicalKey.ArrowUp, null);
+        TestFrames.Tick();
+        Assert.Same(basics.Pages[^1], nav.SelectedItem);
+        Assert.False(Container(nav, builders).IsEnabled);
+    });
     // The section below its header, which the accordion folds.
     private static double Body(TreeViewItem section)
     {

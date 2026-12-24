@@ -39,6 +39,8 @@ public partial class TitleSequencePage : ShowcasePage
 
     private void BuildDotField()
     {
+        // A page moved between the compact and wide shells attaches again.
+        DotField.Children.Clear();
         var random = Utils.CreateSeededRandom(19);
         var (cellWidth, cellHeight) = (DotField.Width / Columns, DotField.Height / Rows);
         for (var i = 0; i < DotCount; i++)

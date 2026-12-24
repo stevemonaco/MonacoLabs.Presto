@@ -21,7 +21,8 @@ public sealed class NavSearchTests
         gallery.SearchText = "drag";
 
         var expected = gallery.Sections.SelectMany(section => section.Pages).Where(page =>
-            page.Title.Contains("drag", StringComparison.OrdinalIgnoreCase) || page.Description.Contains("drag", StringComparison.OrdinalIgnoreCase));
+            page.Title.Contains("drag", StringComparison.OrdinalIgnoreCase) || page.Description.Contains("drag", StringComparison.OrdinalIgnoreCase)
+            || page.Tags.Any(tag => tag.StartsWith("drag", StringComparison.OrdinalIgnoreCase)));
         Assert.Equal(expected, gallery.VisibleSections.SelectMany(section => section.Pages));
         Assert.All(gallery.VisibleSections, section => Assert.NotEmpty(section.Pages));
         Assert.Equal(
@@ -30,7 +31,7 @@ public sealed class NavSearchTests
     }
 
     [AvaloniaTheory]
-    [InlineData("maskSWEEP", "Effects")]
+    [InlineData("maskSWEEP", "Effect shorthands")]
     [InlineData("Scroll.Speed", "Scroll story")]
     public void ATermOnlyInADescriptionFindsItsPage(string term, string title)
     {
@@ -44,10 +45,47 @@ public sealed class NavSearchTests
     public void ASectionNameMatchKeepsAllItsPages()
     {
         var gallery = new MainViewModel();
-        gallery.SearchText = "builder";
+        gallery.SearchText = "effects";
 
-        var builder = Assert.Single(gallery.VisibleSections, section => section.Name == "Builder");
-        Assert.Equal(gallery.Sections.Single(section => section.Name == "Builder").Pages, builder.Pages);
+        var effects = Assert.Single(gallery.VisibleSections, section => section.Name == "Effects");
+        Assert.Equal(gallery.Sections.Single(section => section.Name == "Effects").Pages, effects.Pages);
+    }
+
+    [AvaloniaFact]
+    public void AGroupNameMatchKeepsAllItsPagesUnderItsSubheading()
+    {
+        var gallery = new MainViewModel();
+        gallery.SearchText = "overlays";
+
+        var group = gallery.Sections.Single(section => section.Name == "UI").Groups.Single(group => group.Name == "Overlays");
+        var ui = gallery.VisibleSections.Single(section => section.Name == "UI");
+        Assert.Equal([group, .. group.Pages], ui.Rows.Take(group.Pages.Count + 1));
+    }
+
+    [AvaloniaFact]
+    public void ATagFindsEveryPageCarryingItUnderItsOwnSubheading()
+    {
+        var gallery = new MainViewModel();
+        gallery.SearchText = "touch";
+
+        var tagged = gallery.Sections.SelectMany(section => section.Pages).Where(page => page.Tags.Contains(Tags.Touch)).ToList();
+        Assert.True(tagged.Count > 5);
+        Assert.All(tagged, page => Assert.Contains(gallery.VisibleSections, section => section.Pages.Contains(page)));
+        Assert.All(gallery.VisibleSections, section => Assert.All(section.Rows.OfType<GalleryGroup>(),
+            group => Assert.Contains(group.Pages, section.Pages.Contains)));
+    }
+
+    [AvaloniaFact]
+    public void PagesSitInAlphabeticalOrderUnderAlphabeticalSubheadings()
+    {
+        foreach (var section in MainViewModel.Catalog)
+        {
+            Assert.Equal(section.Groups.Select(group => group.Name).Order(StringComparer.OrdinalIgnoreCase), section.Groups.Select(group => group.Name));
+            Assert.All(section.Groups, group =>
+                Assert.Equal(group.Pages.Select(page => page.Title).Order(StringComparer.OrdinalIgnoreCase), group.Pages.Select(page => page.Title)));
+        }
+        Assert.Equal(["", "Core", "UI", "Effects", "Tools"], MainViewModel.Catalog.Select(section => section.Name));
+        Assert.Equal("Title sequence", Assert.Single(MainViewModel.Catalog[0].Pages).Title);
     }
 
     [AvaloniaFact]
@@ -71,7 +109,7 @@ public sealed class NavSearchTests
     public void ACollapsedSectionExpandsWhileSearchedAndCollapsesAgainOnClear()
     {
         var gallery = new MainViewModel();
-        var builder = gallery.VisibleSections.Single(section => section.Name == "Builder");
+        var builder = gallery.VisibleSections.Single(section => section.Name == "Effects");
         builder.IsExpanded = false;
 
         gallery.SearchText = "Recipes";
@@ -99,7 +137,7 @@ public sealed class NavSearchTests
         Assert.Same(timer, gallery.SelectedPage);
         Assert.Same(timer, nav.SelectedItem);
 
-        var reference = gallery.VisibleSections[0];
+        var reference = Folding(gallery)[0];
         reference.IsExpanded = false;
         TestFrames.Tick();
         Assert.False(Container(nav, reference).IsExpanded);
@@ -141,7 +179,7 @@ public sealed class NavSearchTests
     {
         var page = gallery.CurrentPage;
         window.KeyPress(Key.F, RawInputModifiers.Control, PhysicalKey.F, null);
-        window.KeyTextInput("morph");
+        window.KeyTextInput("chart");
         TestFrames.Tick();
 
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
@@ -150,7 +188,7 @@ public sealed class NavSearchTests
         Assert.Same(gallery.VisibleSections[0].Pages[0], gallery.SelectedPage);
         Assert.NotSame(page, gallery.CurrentPage);
         Assert.Same(gallery.SelectedPage, nav.SelectedItem);
-        Assert.Contains("morph", gallery.SelectedPage!.Title + gallery.SelectedPage.Description, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("chart", gallery.SelectedPage!.Title + gallery.SelectedPage.Description, StringComparison.OrdinalIgnoreCase);
     });
 
     [AvaloniaFact]
@@ -201,7 +239,7 @@ public sealed class NavSearchTests
     {
         Assert.Equal(gallery.VisibleSections, Realized(nav));
         for (var i = 0; i < gallery.VisibleSections.Count; i++)
-            Assert.Equal(gallery.VisibleSections[i].Pages, Realized((TreeViewItem)nav.ContainerFromIndex(i)!));
+            Assert.Equal(gallery.VisibleSections[i].Rows, Realized((TreeViewItem)nav.ContainerFromIndex(i)!));
     }
 
     private static IEnumerable<object?> Realized(ItemsControl items) =>

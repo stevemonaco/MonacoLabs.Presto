@@ -33,6 +33,15 @@
                     <Setter Property="presto:Presence.Exit" Value="{presto:Fade Direction=Left, Duration=180, Out=True}" />
                     <Setter Property="presto:Animate.ItemLayout" Value="{presto:Reflow}" />
                 </Style>
+                <!-- A subheading only labels the pages under it, so it never takes the pointer, focus or the selection. -->
+                <Style Selector="TreeViewItem.group">
+                    <Setter Property="IsEnabled" Value="False" />
+                    <Setter Property="MinHeight" Value="22" />
+                    <Setter Property="Margin" Value="0,8,0,0" />
+                </Style>
+                <Style Selector="TreeViewItem.pinned /template/ Border#PART_LayoutRoot">
+                    <Setter Property="IsVisible" Value="False" />
+                </Style>
                 <Style Selector="TreeViewItem:not(:empty)">
                     <Setter Property="presto:Accordion.Enabled" Value="True" />
                 </Style>
@@ -65,9 +74,12 @@
                 </Style>
             </TreeView.Styles>
             <TreeView.DataTemplates>
-                <TreeDataTemplate x:DataType="vm:NavSection" ItemsSource="{Binding Pages}">
+                <TreeDataTemplate x:DataType="vm:NavSection" ItemsSource="{Binding Rows}">
                     <TextBlock Classes="section" Text="{Binding Name}" />
                 </TreeDataTemplate>
+                <DataTemplate x:DataType="vm:GalleryGroup">
+                    <TextBlock Classes="group" Text="{Binding Name}" />
+                </DataTemplate>
                 <DataTemplate x:DataType="vm:GalleryPage">
                     <TextBlock Text="{Binding Title}" />
                 </DataTemplate>
@@ -112,7 +124,7 @@
                                     <TextBlock TextWrapping="Wrap" Text="• Frame players hold their first frame" />
                                     <TextBlock TextWrapping="Wrap" Text="• Bindings, gesture releases and layout moves land at once" />
                                     <TextBlock TextWrapping="Wrap" Text="• Builder pages' loops, spins and shakes play calm WhenReduced forms" />
-                                    <TextBlock TextWrapping="Wrap" Text="• Showcase pages stop their autoplay, parallax and endless loops" />
+                                    <TextBlock TextWrapping="Wrap" Text="• Demo pages stop their autoplay, parallax and endless loops" />
                                 </StackPanel>
                                 <TextBlock TextWrapping="Wrap" FontStyle="Italic"
                                            Text="Reference pages that link a Builder twin play in full on purpose: each shows one API's raw behavior, and its twin shows the reduced-motion-aware form. Other hand-written loops, such as Loaders, Particle field, Stress bench, DevTools, Compositor and Properties and keyframes, also play as normal. Animate.OnAttached loops and Motion states switch form at once; other animations pick up a change when the page is reopened or replayed." />
