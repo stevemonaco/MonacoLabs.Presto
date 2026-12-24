@@ -88,8 +88,12 @@ public partial class TitleSequencePage : ShowcasePage
         _backdrop.Set("aqua", Palette.Aqua.Color);
         _backdrop.Set("violet", Palette.Violet.Color);
         _backdrop.Set("amber", Palette.Amber.Color);
-        Backdrop.ShaderEffect = _backdrop;
-        TitleShine.ShaderEffect = new ShaderEffect(FoilProgram);
+        // In the browser a software raster runs a program one pixel at a time, over a second for each frame of this stage.
+        if (!App.Launch.SoftwareRendering)
+        {
+            Backdrop.ShaderEffect = _backdrop;
+            TitleShine.ShaderEffect = new ShaderEffect(FoilProgram);
+        }
 
         Scrubber.AddHandler(PointerPressedEvent, (_, _) => _scrubbing = true, RoutingStrategies.Tunnel);
         Scrubber.AddHandler(PointerReleasedEvent, (_, _) => _scrubbing = false, RoutingStrategies.Tunnel);

@@ -9,8 +9,9 @@ using PrestoGallery.ViewModels;
 namespace PrestoGallery;
 
 /// <summary>Command-line options that open the gallery in a known state, so manual and automated checks start from the same place.</summary>
+/// <param name="SoftwareRendering">Set by the Browser head when the page has no WebGL, never parsed: the Title sequence then plays without its shaders.</param>
 public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? Motion = null, int? Width = null, int? Height = null, bool? FramePacing = null,
-    bool CompositionSwapChain = false, bool WarmUp = false)
+    bool CompositionSwapChain = false, bool WarmUp = false, bool SoftwareRendering = false)
 {
     public static string Usage =>
         """

@@ -145,6 +145,34 @@ public sealed class TitleSequencePageTests
     }
 
     [AvaloniaFact]
+    public void UnderTheSoftwareRendererTheSequencePlaysThroughWithoutItsShaders()
+    {
+        var shaded = new TitleSequencePage();
+        Assert.NotNull(shaded.GetControl<ShaderCanvas>("Backdrop").ShaderEffect);
+        Assert.NotNull(shaded.GetControl<Shine>("TitleShine").ShaderEffect);
+
+        App.Launch = new LaunchOptions(SoftwareRendering: true);
+        try
+        {
+            var page = new TitleSequencePage();
+            var window = SceneHarness.Show(page, 1200, 900);
+            Assert.Null(page.GetControl<ShaderCanvas>("Backdrop").ShaderEffect);
+            Assert.Null(page.GetControl<Shine>("TitleShine").ShaderEffect);
+
+            var timeline = Timeline(page);
+            for (var frame = 0; frame < 700 && !timeline.Completed; frame++) TestFrames.Tick();
+
+            Assert.True(timeline.Completed, "the sequence never finished");
+            Assert.All(page.GetControl<StackPanel>("Cards").Children, card => Assert.Equal(1, card.Opacity, 3));
+            SceneHarness.Close(window);
+        }
+        finally
+        {
+            App.Launch = new LaunchOptions();
+        }
+    }
+
+    [AvaloniaFact]
     public void ReversedFromItsEndTheCardsAreHiddenBeforeTheirLabel()
     {
         var page = new TitleSequencePage();
