@@ -101,7 +101,7 @@ internal static class SkiaOutlineReader
     /// <summary>The path Avalonia.Skia keeps for <paramref name="geometry"/>, owned by the geometry, or null when Skia did not build it.</summary>
     internal static SKPath? PathOf(Geometry geometry) => PlatformImpl(geometry) is { } impl ? PathOf(impl) : null;
 
-    private static SKPath? PathOf(IGeometryImpl impl) => IsSkia(impl) ? FillPath(impl) : null;
+    internal static SKPath? PathOf(IGeometryImpl impl) => IsSkia(impl) ? FillPath(impl) : null;
 
     // A Geometry hides its figures; Avalonia.Skia keeps them on its internal implementation as an SKPath.
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_PlatformImpl")]

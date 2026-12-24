@@ -14,7 +14,7 @@ namespace MonacoLabs.Presto.Controls;
 /// Draws a <see cref="Shine"/> from a snapshot taken on the UI thread: its program where shaders are supported, otherwise its
 /// gradient band, either one combined by its blend where blending is supported and with plain alpha where not.
 /// </summary>
-internal sealed class ShineDrawOperation(IImmutableBrush band, Geometry? data, RoundedRect shape, Blend blend,
+internal sealed class ShineDrawOperation(IImmutableBrush band, IGeometryImpl? data, RoundedRect shape, Blend blend,
     ShaderProgram? program, ImmutableArray<float> uniforms) : ICustomDrawOperation
 {
     public Rect Bounds => shape.Rect;
@@ -39,7 +39,7 @@ internal sealed class ShineDrawOperation(IImmutableBrush band, Geometry? data, R
         if (blends) backend.PushBlend(blend);
         var impl = PlatformImpl(context);
         if (data is null) DrawRectangle(impl, band, null, shape, default);
-        else if (GeometryImpl(data) is { } geometry) DrawGeometry(impl, band, null, geometry);
+        else DrawGeometry(impl, band, null, data);
         if (blends) backend.Pop();
     }
 
@@ -55,7 +55,4 @@ internal sealed class ShineDrawOperation(IImmutableBrush band, Geometry? data, R
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "DrawGeometry")]
     private static extern void DrawGeometry(IDrawingContextImpl impl, IBrush? brush, IPen? pen, IGeometryImpl geometry);
-
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_PlatformImpl")]
-    private static extern IGeometryImpl? GeometryImpl(Geometry geometry);
 }

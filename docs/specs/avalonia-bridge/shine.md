@@ -65,11 +65,13 @@ depends:
   - Tests: `ShineTests.AnUncompiledProgramFallsBackToTheGradientBand`
 - **BRIDGE-SHINE-012** — Setting `ShaderEffect` to an effect whose program is not a `Shader` shall throw `ArgumentException` and leave the property unchanged.
   - Tests: `ShineTests.AProgramOfAnotherKindIsRejected`
+- **BRIDGE-SHINE-013** — A blended or program shine shall draw `Data` from the platform geometry it builds on the UI thread each time it records its drawing, so a `Data` that nothing has drawn or measured before draws on the render thread.
+  - Tests: `ShineTests.AShapeNothingDrewBeforeIsDrawnOffTheUIThread`
 
 ## Invariants
 
 - A shine owns one brush, changed in place; its `Stops` are the caller's and are never modified.
-- With `Blend` `Normal` and no `ShaderEffect`, the shine draws with Avalonia's own `DrawGeometry`/`DrawRectangle` and the brush changed in place; otherwise each change re-records a custom draw operation holding a snapshot of the brush and the uniforms.
+- With `Blend` `Normal` and no `ShaderEffect`, the shine draws with Avalonia's own `DrawGeometry`/`DrawRectangle` and the brush changed in place; otherwise each change re-records a custom draw operation holding a snapshot of the brush, the uniforms and the platform geometry of `Data`, never the `Geometry` itself.
 
 ## Edge cases
 
@@ -110,6 +112,7 @@ depends:
 - **`Blend` goes through the backend's blend layer.** Reason: BRIDGE-BACKENDS-020 already blends anything drawn between a push and a pop, and a foil reads as foil only with `Screen` or `Add` over the art. The band inside the layer is drawn by the platform's own drawing context, reached with `[UnsafeAccessor]`, since `ImmediateDrawingContext` draws no geometry.
 - **A program shine supplies `position`, `tilt` and `size` on a copy of the effect's values.** Reason: one effect can serve several shines, each at its own lean, and the app's values stay what it set. Rejected: writing them into the effect, which would raise `Changed` for every shine and fight an app that animates the same names.
 - **Only a `Shader` program is accepted.** Reason: the band is generated, not filtered; there is nothing beneath it within the shine for a color filter to map.
+- **The draw operation holds the platform geometry of `Data`, as Avalonia's own `DrawGeometry` records it.** Reason: a `Geometry` builds its platform geometry on first use and reads its properties to do so, which throws off the UI thread; an operation holding the `Geometry` drew only when something else had built it first, and otherwise failed every frame, which stops the whole window from presenting while the shine is visible.
 
 ## Non-goals
 

@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Platform;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Shaders;
 
@@ -168,11 +170,26 @@ public sealed class Shine : Control
     {
         var shape = new RoundedRect(new Rect(Bounds.Size), CornerRadius);
         if (DrawsCustom)
-            context.Custom(new ShineDrawOperation(_brush.ToImmutable(), Data, shape, Blend, ShaderEffect?.Program,
-                ShaderEffect is { } effect ? UniformsOf(effect) : default));
+        {
+            if (Snapshot(shape) is { } operation) context.Custom(operation);
+        }
         else if (Data is { } data) context.DrawGeometry(_brush, null, data);
         else context.DrawRectangle(_brush, null, shape);
     }
+
+    /// <summary>What the render thread draws, or null for a <see cref="Data"/> with no figures.</summary>
+    internal ShineDrawOperation? Snapshot(RoundedRect shape)
+    {
+        var data = Data;
+        // A Geometry builds its platform geometry on first use and only on the UI thread, so it is built here.
+        var outline = data is null ? null : PlatformImpl(data);
+        if (data is not null && outline is null) return null;
+        return new ShineDrawOperation(_brush.ToImmutable(), outline, shape, Blend, ShaderEffect?.Program,
+            ShaderEffect is { } effect ? UniformsOf(effect) : default);
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_PlatformImpl")]
+    private static extern IGeometryImpl? PlatformImpl(Geometry geometry);
 
     /// <inheritdoc/>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

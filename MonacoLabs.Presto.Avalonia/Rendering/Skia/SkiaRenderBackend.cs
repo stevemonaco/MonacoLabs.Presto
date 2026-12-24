@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using Avalonia.Platform;
 using Avalonia.Skia;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Shaders;
@@ -157,15 +159,19 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
         paint.Shader = null;
     }
 
-    public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, Geometry shape, Blend blend)
+    public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, IGeometryImpl shape, Blend blend)
     {
         if (ProgramShader(program, uniforms) is not { } shader || SkiaOutlineReader.PathOf(shape) is not { } path) return;
-        using var placed = shader.WithLocalMatrix(SKMatrix.CreateTranslation((float)shape.Bounds.X, (float)shape.Bounds.Y));
+        var bounds = Bounds(shape);
+        using var placed = shader.WithLocalMatrix(SKMatrix.CreateTranslation((float)bounds.X, (float)bounds.Y));
         using var lease = Skia.Lease();
         var paint = ShaderPaint(blend, lease.CurrentOpacity, placed);
         lease.SkCanvas.DrawPath(path, paint);
         paint.Shader = null;
     }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_Bounds")]
+    private static extern Rect Bounds(IGeometryImpl geometry);
 
     public OutlineSegment[] ReadOutline(TextLayout layout, int start, int length) => SkiaOutlineReader.Read(layout, start, length);
 

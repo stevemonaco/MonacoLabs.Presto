@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
@@ -105,7 +106,7 @@ public sealed partial class RenderBackendTests : CompositorTestBase
 
         public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, Blend blend) => throw new NotSupportedException();
 
-        public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, Geometry shape, Blend blend) => throw new NotSupportedException();
+        public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, IGeometryImpl shape, Blend blend) => throw new NotSupportedException();
 
         public void WarmUp(IReadOnlyList<FilterChain> chains) => throw new NotSupportedException();
 
@@ -427,7 +428,7 @@ public sealed partial class RenderBackendTests : CompositorTestBase
     public void AShapeFillPaintsOnlyInsideTheShapeMeasuredFromItsBoundsTopLeft()
     {
         var edge = EdgeAt(10);
-        var circle = new EllipseGeometry(Plain);
+        var circle = PlatformImpl(new EllipseGeometry(Plain))!;
 
         var ellipse = Show(context => RenderBackends.For(context).FillProgram(edge.Program, edge.Snapshot, circle, Blend.Normal));
         var rounded = Show(context => FillProgram(context, EdgeAt(40), new RoundedRect(Plain, 8)));
@@ -435,6 +436,9 @@ public sealed partial class RenderBackendTests : CompositorTestBase
         Assert.Equal((Colors.White, Colors.Black, Colors.Black), (Row(ellipse, 20)[15], Row(ellipse, 20)[25], Row(ellipse, 11)[11]));
         Assert.Equal((Colors.White, Colors.Black), (Row(rounded, 20)[20], Row(rounded, 10)[10]));
     }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_PlatformImpl")]
+    private static extern IGeometryImpl? PlatformImpl(Geometry geometry);
 
     [AvaloniaFact]
     public void AnUncompiledProgramFillsNothing()

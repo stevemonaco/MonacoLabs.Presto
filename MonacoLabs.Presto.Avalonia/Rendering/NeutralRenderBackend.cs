@@ -46,7 +46,7 @@ internal sealed class NeutralRenderBackend(ImmediateDrawingContext? context) : I
 
     public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, Blend blend) => throw new NotSupportedException();
 
-    public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, Geometry shape, Blend blend) => throw new NotSupportedException();
+    public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, IGeometryImpl shape, Blend blend) => throw new NotSupportedException();
 
     public OutlineSegment[] ReadOutline(TextLayout layout, int start, int length) => throw new NotSupportedException();
 

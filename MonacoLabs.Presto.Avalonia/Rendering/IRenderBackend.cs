@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using Avalonia.Platform;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Shaders;
 
@@ -61,8 +62,8 @@ internal interface IRenderBackend
     void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, Blend blend);
 
     /// <inheritdoc cref="FillProgram(ShaderProgram, ImmutableArray{float}, RoundedRect, Blend)"/>
-    /// <remarks>The top left is that of <paramref name="shape"/>'s bounds.</remarks>
-    void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, Geometry shape, Blend blend);
+    /// <remarks>The top left is that of <paramref name="shape"/>'s bounds. It takes the platform's geometry because a <see cref="Geometry"/> belongs to the UI thread.</remarks>
+    void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, IGeometryImpl shape, Blend blend);
 
     /// <summary>
     /// The outline of the glyphs <paramref name="layout"/> shaped for the text from <paramref name="start"/>, in the layout's

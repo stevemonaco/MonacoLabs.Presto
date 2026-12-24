@@ -240,6 +240,25 @@ public sealed class ShineTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void AShapeNothingDrewBeforeIsDrawnOffTheUIThread()
+    {
+        var shine = Band();
+        shine.Blend = Blend.Screen;
+        shine.Data = new GeometryGroup { Children = { new EllipseGeometry(new Rect(50, 25, 100, 50)) } };
+        List<string> calls = [];
+        var context = DistortTests.NoLease.Create(calls);
+        Exception? failed = null;
+
+        var operation = shine.Snapshot(new RoundedRect(new Rect(0, 0, 200, 100)))!;
+        var renderThread = new Thread(() => failed = Record.Exception(() => operation.Render(context)));
+        renderThread.Start();
+        renderThread.Join();
+
+        Assert.Null(failed);
+        Assert.Contains("DrawGeometry", calls);
+    }
+
+    [AvaloniaFact]
     public void AProgramBandReadsTheLeanOfTiltOfAndFadesWithIt()
     {
         var (window, _, shine) = Tilted(angle: 0);
