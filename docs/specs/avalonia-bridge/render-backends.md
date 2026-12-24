@@ -14,6 +14,7 @@ tests:
   - ParticleSceneTests
   - ShaderProgramTests
   - PrestoAvaloniaTests
+  - ShaderSupportTests
 upstream: []
 depends: []
 ---
@@ -28,14 +29,16 @@ The internal seam between the bridge's features and what draws them, for drawing
 
 ### Selection
 
-- **BRIDGE-BACKENDS-001** — When the drawing context offers a Skia API lease, the Skia backend shall draw into it and report every feature supported.
+- **BRIDGE-BACKENDS-001** — When the drawing context offers a Skia API lease, the Skia backend shall draw into it and report every feature supported, except `Gpu`, which it shall report only while the lease has a GPU context.
   - Tests: `RenderBackendTests.AContextWithASkiaLeaseSelectsTheSkiaBackend`
 - **BRIDGE-BACKENDS-002** — When the drawing context offers no Skia API lease, the neutral backend shall draw into it.
   - Tests: `RenderBackendTests.AContextWithoutASkiaLeaseSelectsTheNeutralBackendWhichSupportsNoFeature`
-- **BRIDGE-BACKENDS-003** — The neutral backend shall report every feature unsupported: filter layers, blending, outlines and shaders.
+- **BRIDGE-BACKENDS-003** — The neutral backend shall report every feature unsupported: filter layers, blending, outlines, shaders and the GPU.
   - Tests: `RenderBackendTests.AContextWithoutASkiaLeaseSelectsTheNeutralBackendWhichSupportsNoFeature`
 - **BRIDGE-BACKENDS-016** — When an outline is read, on the UI thread with no drawing context, the backend shall be the Skia one when Avalonia.Skia built the platform's geometries, and otherwise the neutral one, which shall report outlines unsupported.
   - Tests: `RenderBackendTests.AGeometrySkiaDidNotBuildSelectsTheNeutralBackendWhichReadsNoOutline`
+- **BRIDGE-BACKENDS-035** — Asked with no drawing context whether the platform draws shader programs, the backends shall answer yes when Avalonia.Skia built the platform's geometries (as BRIDGE-BACKENDS-016 judges them) and Skia's native library loads, and no before Avalonia's platform is set up.
+  - Tests: `ShaderSupportTests.ShadersAreAvailableOnTheSkiaPlatformButNotWithoutTheNativeLibrary`
 - **BRIDGE-BACKENDS-004** — When the backend reports a feature unsupported, the caller shall take that feature's own fallback; for a filter layer, the bitmap unfiltered.
   - Tests: `FilteredImageTests.WithoutASkiaLeaseAFilteredDrawDrawsTheBitmapUnfilteredAndDoesNotThrow`, `DistortTests.WithoutASkiaLeaseTheSnapshotDrawsUnfiltered`
 

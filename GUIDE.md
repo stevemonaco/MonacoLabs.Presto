@@ -2128,7 +2128,10 @@ Shader lab edits SkSL live, with a control for each uniform and a Copy as C# but
   `static readonly` field works. SkSL that Skia rejects throws `FormatException` carrying Skia's errors. Where the
   native Skia library cannot load, the program is built uncompiled instead: `IsCompiled` is false, it draws nothing,
   and its effects store whatever you set.
-- **Uniforms.** `Uniforms` lists what the program declares, in order: `float`, `float2` to `float4`, `int`, and a
+- **Checking support.** `ShaderSupport.IsAvailable` says, before anything is built, whether this process draws
+  programs at all. `await ShaderSupport.ProbeAsync(topLevel)` reads the window's next frame and answers `Gpu`,
+  `Software` (a CPU raster: every program draws, but each pixel costs CPU time) or `None`, so an app can keep a
+  full-window effect off a software renderer. Each host still falls back on its own where it cannot draw.- **Uniforms.** `Uniforms` lists what the program declares, in order: `float`, `float2` to `float4`, `int`, and a
   `layout(color)` `half4`/`float4` as `Color`. A new effect starts every uniform at 0. Set a number through the indexer
   or `Set(name, double)`, a `float2` through `Set(name, Point)` or `Set(name, Vector)`, a color through
   `Set(name, Color)` and any uniform through `Set(name, params ReadOnlySpan<float>)`. A name the program does not

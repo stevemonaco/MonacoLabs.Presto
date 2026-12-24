@@ -45,10 +45,17 @@ public sealed partial class RenderBackendTests : CompositorTestBase
     public void AContextWithASkiaLeaseSelectsTheSkiaBackend()
     {
         IRenderBackend? backend = null;
-        Show(context => backend = RenderBackends.For(context));
+        bool? gpu = null;
+        Show(context =>
+        {
+            backend = RenderBackends.For(context);
+            gpu = backend.Supports(RenderFeature.Gpu);
+        });
 
         Assert.IsType<SkiaRenderBackend>(backend);
-        Assert.All(Enum.GetValues<RenderFeature>(), feature => Assert.True(backend.Supports(feature)));
+        Assert.All(Enum.GetValues<RenderFeature>().Where(feature => feature != RenderFeature.Gpu), feature => Assert.True(backend.Supports(feature)));
+        // Headless Skia draws into a CPU raster.
+        Assert.False(gpu);
     }
 
     [AvaloniaFact]

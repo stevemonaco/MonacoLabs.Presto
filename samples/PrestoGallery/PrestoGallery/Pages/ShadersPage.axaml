@@ -125,5 +125,13 @@
         <TextBlock Classes="caption" Text="Without shaders: the swap plays as a crossfade." />
         <showcase:CodePanel x:Name="SwapCode" />
         <showcase:CodePanel x:Name="SwapSource" Header="Assets/Shaders/swirl-transition.sksl" IsExpanded="False" />
+
+        <TextBlock Text="Where shaders draw" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
+        <TextBlock Classes="caption"
+                   Text="ShaderSupport.IsAvailable answers for the process before anything is built. ShaderSupport.ProbeAsync reads a window's next frame and tells a GPU from a software raster, which draws every program but pays for each pixel on the CPU." />
+        <Border Classes="stage" MinHeight="0">
+            <TextBlock x:Name="RendererText" Text="Probing this window…" FontSize="16" TextWrapping="Wrap" />
+        </Border>
+        <showcase:CodePanel x:Name="SupportCode" />
     </StackPanel>
 </showcase:ShowcasePage>

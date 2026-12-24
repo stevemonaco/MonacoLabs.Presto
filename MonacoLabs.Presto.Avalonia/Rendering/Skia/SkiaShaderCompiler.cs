@@ -13,6 +13,22 @@ internal static class SkiaShaderCompiler
     /// <summary>Makes <see cref="Compile"/> act as if the native library could not load.</summary>
     internal static bool SimulateMissingLibrary { get; set; }
 
+    private static readonly Lazy<bool> s_libraryLoads = new(static () =>
+    {
+        try
+        {
+            using var effect = SKRuntimeEffect.CreateShader("half4 main(float2 p) { return half4(0); }", out _);
+            return effect is not null;
+        }
+        catch (Exception e) when (e is DllNotFoundException or TypeInitializationException or EntryPointNotFoundException)
+        {
+            return false;
+        }
+    });
+
+    /// <summary>Whether the native library loads, so programs compile.</summary>
+    public static bool LibraryLoads => !SimulateMissingLibrary && s_libraryLoads.Value;
+
     /// <summary>Compiles <paramref name="program"/> into the cache, or returns false when the native library cannot load.</summary>
     /// <exception cref="FormatException">Skia rejects the program, or compiles other uniforms or children than its text declares.</exception>
     public static bool Compile(ShaderProgram program)

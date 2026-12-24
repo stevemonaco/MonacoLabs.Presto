@@ -16,4 +16,7 @@ internal enum RenderFeature
 
     /// <summary>Filling a shape through a <see cref="Shaders.ShaderProgramKind.Shader"/> program.</summary>
     Shaders,
+
+    /// <summary>Drawing on a GPU, rather than into a CPU raster.</summary>
+    Gpu,
 }

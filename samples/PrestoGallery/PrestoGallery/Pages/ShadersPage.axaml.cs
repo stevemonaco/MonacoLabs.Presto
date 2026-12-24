@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -88,6 +89,7 @@ public partial class ShadersPage : ShowcasePage
         SwapSource.Code = transition.Source;
 
         FallbackNotice.IsVisible = !Array.TrueForAll([Grade, VignetteMask, Swirl, NoiseFieldProgram, Lens, transition], program => program.IsCompiled);
+        SupportCode.Code = Snippets.ShadersSupport;
     }
 
     protected override void OnAttached()
@@ -95,6 +97,25 @@ public partial class ShadersPage : ShowcasePage
         #region snippet NoiseFieldWarp
         NoiseField.Animate(b => b.Property("warp", from: .4, to: 2.4).Duration(5000).Ease(Eases.InOutSine).Loop().Alternate()
             .WhenReduced(still => still.Property("warp", 1.4).Duration(0).Loop(false)));
+        #endregion
+        ShowRenderer();
+    }
+
+    private async void ShowRenderer()
+    {
+        #region snippet ShadersSupport
+        if (!ShaderSupport.IsAvailable)
+        {
+            RendererText.Text = "Shaders cannot draw in this process, so every card above draws its fallback.";
+            return;
+        }
+        var renderer = await ShaderSupport.ProbeAsync(TopLevel.GetTopLevel(this)!);
+        RendererText.Text = renderer switch
+        {
+            ShaderRenderer.Gpu => "This window draws shaders on the GPU.",
+            ShaderRenderer.Software => "This window draws shaders in software: full-window effects cost CPU time per pixel.",
+            _ => "This window cannot draw shaders, so every card above draws its fallback.",
+        };
         #endregion
     }
 

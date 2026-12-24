@@ -31,7 +31,21 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
     /// <summary>The backend without a context, or null when Skia did not build <paramref name="geometry"/>.</summary>
     public static SkiaRenderBackend? TryCreate(Geometry geometry) => SkiaOutlineReader.CanRead(geometry) ? s_withoutContext : null;
 
-    public bool Supports(RenderFeature feature) => feature == RenderFeature.Outlines || skia != null;
+    /// <summary>Whether the platform renders through Skia and its native library loads, so every context it draws into draws programs.</summary>
+    public static bool PlatformDrawsShaders() => SkiaShaderCompiler.LibraryLoads && SkiaOutlineReader.CanRead(new StreamGeometry());
+
+    public bool Supports(RenderFeature feature) => feature switch
+    {
+        RenderFeature.Outlines => true,
+        RenderFeature.Gpu => skia != null && LeasesGpu(skia),
+        _ => skia != null,
+    };
+
+    private static bool LeasesGpu(ISkiaSharpApiLeaseFeature skia)
+    {
+        using var lease = skia.Lease();
+        return lease.GrContext != null;
+    }
 
     // The paint holds its own native reference to the filter.
     public IDisposable Compile(FilterChain chain, Rect bounds)

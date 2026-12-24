@@ -18,6 +18,8 @@ types:
   - ShaderTileMode
   - ShaderAnimation
   - ShaderCanvas
+  - ShaderSupport
+  - ShaderRenderer
 tests:
   - ShaderProgramTests
   - ShaderEffectTests
@@ -26,6 +28,7 @@ tests:
   - ShaderCanvasTests
   - BridgeAllocationTests
   - ImageTransitionTests
+  - ShaderSupportTests
 upstream:
   - src/adapters/three/uniform.js
 depends:
@@ -72,6 +75,16 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 - **BRIDGE-SHADERS-007** — Where the native Skia library cannot load, a program shall be built uncompiled: `IsCompiled` false, its uniforms still listed, nothing drawn, and an effect over it shall store every value set without validating it.
   - Tests: `ShaderProgramTests.WithoutTheNativeLibraryAProgramIsUncompiledAndStoresEveryValue`, `RenderBackendTests.AChainDrawsItsOtherElementsWithoutAnUncompiledProgram`
 
+### Support
+
+- **BRIDGE-SHADERS-046** — `ShaderSupport.IsAvailable` shall be true where the platform draws shader programs (BRIDGE-BACKENDS-035), and false where the native library cannot load or before Avalonia's platform is set up; it may be read on any thread.
+  - Tests: `ShaderSupportTests.ShadersAreAvailableOnTheSkiaPlatformButNotWithoutTheNativeLibrary`
+- **BRIDGE-SHADERS-047** — `ShaderSupport.ProbeAsync(topLevel)` shall complete in the render pass of the top level's next rendered frame, with `Gpu` when its drawing context draws programs on a GPU, `Software` when it draws them into a CPU raster, and `None` when it cannot draw them or the native library cannot load; the probe shall draw nothing into the frame and its visual shall be gone once the task completes.
+  - Tests: `ShaderSupportTests.AWindowDrawnIntoACpuRasterProbesAsSoftwareAndTheProbeVisualIsGoneAfter`, `ShaderSupportTests.WithoutTheNativeLibraryAWindowProbesAsNone`
+- **BRIDGE-SHADERS-048** — The probe shall draw through the top level's child visual while it has none, and otherwise through a host in its adorner layer, leaving the child visual in place; with neither, `ProbeAsync` shall throw `InvalidOperationException`, as it shall off the UI thread or for a top level with no compositor yet.
+  - Tests: `ShaderSupportTests.ProbesOfOneWindowShareATaskAndATakenChildVisualProbesThroughTheAdornerLayer`
+- **BRIDGE-SHADERS-049** — Probes of one top level shall share one probe until it completes, and canceling one probe's token shall end only that probe's wait.
+  - Tests: `ShaderSupportTests.ProbesOfOneWindowShareATaskAndATakenChildVisualProbesThroughTheAdornerLayer`, `ShaderSupportTests.CancelingAProbeEndsOnlyItsOwnWait`
 ### Warm-up
 
 - **BRIDGE-SHADERS-016** — A compiled program named in `PrestoOptions.WarmUpShaders` shall be drawn once, unseen, in the render pass of the first `TopLevel` loaded after `UsePresto(configure)`, leaving the window's pixels unchanged, and the warm-up visual shall be gone after that frame (BRIDGE-INIT-042).
@@ -202,6 +215,7 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 
 ## Edge cases
 
+- Headless tests draw only into a CPU raster, so a probe's `Gpu` (BRIDGE-SHADERS-047) is checked by hand on the Desktop head, where the gallery's Shaders page shows the renderer its window probed.
 - A program without uniforms has an empty `Uniforms`, and its effect has no members.
 - A factory builds the kind it is named for, whatever `main` reads. Skia rejects a mismatched `main` with a `FormatException`; an uncompiled program is not checked.
 - Several uniforms in one declaration (`uniform float2 a, b;`) are listed in their order.
@@ -243,7 +257,7 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 - **Public types carry no Skia types.** `ShaderProgram` holds the text, kind and declared uniforms; the Skia backend holds the compiled effect. Reason: this keeps BRIDGE-BACKENDS-015 and the decision that the seam can be opened to other backends later without a break. Rejected: exposing `SKRuntimeEffect`, or an `SKShader` property, on a control.
 - **Compile when the program is built, through the Skia compiler directly.** Reason: an error surfaces on the line that wrote the program, not on some later frame on the render thread where no caller can catch it (BRIDGE-SCENES-016 would only log it). Compiling needs only the native library, not a drawing context or a set-up platform, so a program can be a `static readonly` field. Rejected: compiling lazily at first draw; compiling through the platform backend chosen as for outlines (BRIDGE-BACKENDS-016), which does not exist before `AfterSetup`.
 - **Uncompiled, rather than throwing, where the native library cannot load.** Reason: a shader is decoration, and an app must still run, as the neutral backend's other fallbacks let it.
-- **Support is per drawing context, with no per-host query.** `IsCompiled` says whether the program can draw anywhere, and each host takes its own fallback per context. Reason: selection is per drawing context (BRIDGE-BACKENDS Decisions), so a per-host answer could change between a window and an offscreen render, and every head the repo ships draws through Skia. Rejected: a `SupportsShaders` per host, as `ParticleScene.SupportsBlending` is, which exists because blending is unsupported on a real head's bitmap path; nothing like that holds for shaders.
+- **Support is a process answer and a per-window probe, not a per-host query.** `ShaderSupport.IsAvailable` answers synchronously from the platform, as outlines are judged (BRIDGE-BACKENDS-016): Avalonia.Skia built its geometries and the native library loads, so `IsCompiled` holds and every context the platform makes draws programs. Whether a window draws them on a GPU or a CPU raster needs its drawing context, so `ProbeAsync` draws an empty visual into the window's next frame and reads the backend there, through the child visual slot the warm-up uses (BRIDGE-INIT Decisions) or, when that is taken, an adorner host. Reason: an app picks a static look before it builds a shader, and a software renderer draws every program but at a cost per pixel an app may not want for a full-window effect, so both answers matter before the first draw; each host still takes its own fallback per context (BRIDGE-SHADERS-024), since selection stays per drawing context (BRIDGE-BACKENDS Decisions). Earlier no query was offered, because every head the repo ships draws through Skia; it was added when an app asked how to tell. Rejected: a `SupportsShaders` per host, as `ParticleScene.SupportsBlending` is (it answers only after a host draws, too late to choose what to build); asking `Compositor.TryGetRenderInterfaceFeature` for a GPU feature (Avalonia.Skia lists only interop features there, which not every GPU backend offers); reading `AvaloniaLocator`'s render interface (private API, BRIDGE-BACKENDS Decisions); a probe that also checks programs on the GPU, which BACKLOG tracks as reporting GPU-side rejections.
 - **Compile errors throw `FormatException`.** Reason: a program is text that failed to parse, as a bad ease string or `ImageTransition.Parse` input is. Rejected: a public `ShaderCompileException`, which would add a type for one message.
 - **Uniforms are read from the text and validated against the compiled program.** The text gives the types, which Skia's effect does not expose, and the compiled effect's names must match them. Reason: a misspelled uniform otherwise animates nothing, silently, and an uncompiled program still lists its uniforms. Values are stored whatever the backend, so the same code runs where the program is uncompiled.
 - **A value fits a uniform by its number of components.** A number fits `float` and `int`, a point or vector `float2`, a color `Color` and `float4`, and the general `Set(string, params ReadOnlySpan<float>)` any uniform of that size. Reason: the general setter is the only way to set a `float3` or a plain `float4`, which have no Avalonia type, and the component count is what the uniform buffer checks. Rejected: a typed setter per SkSL type.

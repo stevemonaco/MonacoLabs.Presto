@@ -16,6 +16,19 @@ internal static class RenderBackends
     /// </summary>
     public static IRenderBackend ForBitmaps(ImmediateDrawingContext context) => new NeutralRenderBackend(context);
 
+    /// <summary>Whether the platform's backend draws shader programs into the contexts it makes; false before the platform is set up.</summary>
+    public static bool PlatformDrawsShaders()
+    {
+        try
+        {
+            return SkiaRenderBackend.PlatformDrawsShaders();
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>The backend of the platform that built <paramref name="geometry"/>, for reading outlines without a drawing context.</summary>
     public static IRenderBackend For(Geometry geometry) =>
         (IRenderBackend?)SkiaRenderBackend.TryCreate(geometry) ?? NeutralRenderBackend.WithoutContext;

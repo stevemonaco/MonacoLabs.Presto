@@ -128,3 +128,10 @@ static readonly MonacoLabs.Presto.Controls.Modal.IsInitialFocusProperty -> Avalo
 static MonacoLabs.Presto.Animate.GetWatchFrom(Avalonia.Visual! visual) -> object?
 static MonacoLabs.Presto.Animate.SetWatchFrom(Avalonia.Visual! visual, object? value) -> void
 static readonly MonacoLabs.Presto.Animate.WatchFromProperty -> Avalonia.AttachedProperty<object?>!
+MonacoLabs.Presto.Shaders.ShaderRenderer
+MonacoLabs.Presto.Shaders.ShaderRenderer.Gpu = 2 -> MonacoLabs.Presto.Shaders.ShaderRenderer
+MonacoLabs.Presto.Shaders.ShaderRenderer.None = 0 -> MonacoLabs.Presto.Shaders.ShaderRenderer
+MonacoLabs.Presto.Shaders.ShaderRenderer.Software = 1 -> MonacoLabs.Presto.Shaders.ShaderRenderer
+MonacoLabs.Presto.Shaders.ShaderSupport
+static MonacoLabs.Presto.Shaders.ShaderSupport.IsAvailable.get -> bool
+static MonacoLabs.Presto.Shaders.ShaderSupport.ProbeAsync(Avalonia.Controls.TopLevel! topLevel, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MonacoLabs.Presto.Shaders.ShaderRenderer>!
