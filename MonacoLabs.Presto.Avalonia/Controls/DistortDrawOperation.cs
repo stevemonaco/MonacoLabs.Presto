@@ -56,8 +56,10 @@ internal sealed class DistortDrawOperation : ICustomDrawOperation
     public void Render(ImmediateDrawingContext context)
     {
         Rendered = true;
-        if (_content is not null) _layer.Draw(RenderBackends.For(context), context, _content);
-        else _layer.Draw(RenderBackends.For(context), context, _bitmap, new Rect(_bitmap.Size), _destination);
+        if (_content is not null)
+            _layer.Draw(RenderBackends.For(context), context, _content);
+        else
+            _layer.Draw(RenderBackends.For(context), context, _bitmap, new Rect(_bitmap.Size), _destination);
     }
 
     internal static FilterChain CreateChain((double Turbulence, double Scale, double Phase, double Goo, double Glitch) effect,
@@ -78,7 +80,8 @@ internal sealed class DistortDrawOperation : ICustomDrawOperation
             elements.Add(GlitchShift(effect.Glitch));
             elements.Add(new FilterElement.ChannelOffset((float)effect.Glitch));
         }
-        if (shader is not null) elements.Add(shader);
+        if (shader is not null)
+            elements.Add(shader);
         return new FilterChain(elements);
     }
 
@@ -87,7 +90,8 @@ internal sealed class DistortDrawOperation : ICustomDrawOperation
     {
         var random = new Random(strength.GetHashCode());
         Span<float> cuts = stackalloc float[GlitchBands + 1];
-        for (var i = 1; i < GlitchBands; i++) cuts[i] = random.NextSingle();
+        for (var i = 1; i < GlitchBands; i++)
+            cuts[i] = random.NextSingle();
         cuts[GlitchBands] = 1;
         cuts.Sort();
 
@@ -99,7 +103,8 @@ internal sealed class DistortDrawOperation : ICustomDrawOperation
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
         _layer.Dispose();
         _owner.Dispose();
     }

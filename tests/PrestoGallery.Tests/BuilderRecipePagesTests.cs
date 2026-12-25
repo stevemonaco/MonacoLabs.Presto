@@ -67,7 +67,8 @@ public sealed class BuilderRecipePagesTests
         Color Swatch(int row) => ((ISolidColorBrush)rows[row].Swatch.Background!).Color;
 
         var first = page.Blended;
-        foreach (var blend in first) blend.Seek(blend.Duration / 2);
+        foreach (var blend in first)
+            blend.Seek(blend.Duration / 2);
 
         Assert.Equal(5, rows.Length);
         Assert.Equal(MotionTokens.Standard, Recipes.Tokens);
@@ -115,7 +116,7 @@ public sealed class BuilderRecipePagesTests
         var specimen = (Control)page.Played!.Targets[0];
         Assert.True(Get(specimen, "Y") > 0);
         Assert.Contains("target.Animate(\n    Recipes.FadeUp(duration: duration))", page.GetLogicalDescendants().OfType<CodePanel>().Select(panel => panel.Code));
-        Assert.Equal($"{Snippets.RecipeGalleryShowcase}\n\n{Snippets.RecipeGalleryRow}",page.GetControl<CodePanel>("XamlCode").Code);
+        Assert.Equal($"{Snippets.RecipeGalleryShowcase}\n\n{Snippets.RecipeGalleryRow}", page.GetControl<CodePanel>("XamlCode").Code);
 
         page.GetControl<ComboBox>("TokensBox").SelectedIndex = 1;
         using var reduced = ReducedMotion.On();
@@ -229,7 +230,8 @@ public sealed class BuilderRecipePagesTests
             """, page.GetControl<CodePanel>("CodeText").Code, ignoreLineEndingDifferences: true);
 
         var squares = new StackPanel();
-        for (var i = 0; i < 6; i++) squares.Children.Add(new Border { Width = 40, Height = 40 });
+        for (var i = 0; i < 6; i++)
+            squares.Children.Add(new Border { Width = 40, Height = 40 });
         var replayWindow = SceneHarness.Show(squares, 400, 100);
         var replay = Presto.Build()
             .X(120)
@@ -251,8 +253,10 @@ public sealed class BuilderRecipePagesTests
             played.Seek(time);
             replay.Seek(time);
             for (var i = 0; i < 6; i++)
+            {
                 foreach (var property in new[] { "X", "Y", "Rotate", "Scale" })
                     Assert.Equal(Presto.Get(shown[i], property, withUnit: false), Presto.Get(squares.Children[i], property, withUnit: false));
+            }
         }
         Assert.NotEqual(0d, Presto.Get(shown[5], "X", withUnit: false));
         SceneHarness.Close(replayWindow);
@@ -400,7 +404,8 @@ public sealed class BuilderRecipePagesTests
 
         var digits = page.OdometerValue.ToString("0000000", CultureInfo.InvariantCulture);
         var strips = page.Roll!.Targets;
-        for (var i = 0; i < digits.Length; i++) Assert.Equal(-(digits[i] - '0') * 48, Convert.ToDouble(Presto.Get(strips[i], "Y"), CultureInfo.InvariantCulture), 1);
+        for (var i = 0; i < digits.Length; i++)
+            Assert.Equal(-(digits[i] - '0') * 48, Convert.ToDouble(Presto.Get(strips[i], "Y"), CultureInfo.InvariantCulture), 1);
         SceneHarness.Close(window);
     }
 
@@ -449,7 +454,8 @@ public sealed class BuilderRecipePagesTests
 
         var snapped = page.Roll!.Targets.All(strip => Convert.ToDouble(Presto.Get(strip, "Y"), CultureInfo.InvariantCulture) % 48 == 0);
         Assert.Equal(mechanical, snapped);
-        if (mechanical) Assert.Contains("odometer.Modifier(SnapToDigit);", page.GetControl<CodePanel>("OdometerCode").Code);
+        if (mechanical)
+            Assert.Contains("odometer.Modifier(SnapToDigit);", page.GetControl<CodePanel>("OdometerCode").Code);
         SceneHarness.Close(window);
     }
 
@@ -485,7 +491,8 @@ public sealed class BuilderRecipePagesTests
         Assert.Equal(1, first.Opacity, 3);
         Assert.Equal(0, first.RenderTransform!.Value.M31, 1);
 
-        for (var i = 0; i < 5; i++) SceneHarness.Click(window, page.GetControl<Button>("NotifyButton"));
+        for (var i = 0; i < 5; i++)
+            SceneHarness.Click(window, page.GetControl<Button>("NotifyButton"));
         TestFrames.Tick(40);
 
         Assert.Equal(4, list.Items.Count);

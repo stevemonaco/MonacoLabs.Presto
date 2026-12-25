@@ -54,7 +54,8 @@ internal sealed class PointerTracker
     private void Remove(Entry entry)
     {
         _entries.Remove(entry);
-        if (_entries.Count > 0) return;
+        if (_entries.Count > 0)
+            return;
         _surface.RemoveHandler(InputElement.PointerMovedEvent, HandleMoved);
         _surface.RemoveHandler(InputElement.PointerPressedEvent, HandleMoved);
         _surface.RemoveHandler(InputElement.PointerReleasedEvent, HandleReleased);
@@ -66,7 +67,8 @@ internal sealed class PointerTracker
 
     private void HandleMoved(object? sender, PointerEventArgs e)
     {
-        if (e.Pointer.Type == PointerType.Touch && !e.Properties.IsLeftButtonPressed) return;
+        if (e.Pointer.Type == PointerType.Touch && !e.Properties.IsLeftButtonPressed)
+            return;
         _pointer = e.Pointer;
         _position = e.GetPosition(_surface);
         UpdateAll();
@@ -74,31 +76,36 @@ internal sealed class PointerTracker
 
     private void HandleReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.Pointer.Type == PointerType.Touch) HandleGone(e.Pointer);
+        if (e.Pointer.Type == PointerType.Touch)
+            HandleGone(e.Pointer);
     }
 
     private void HandleExited(object? sender, PointerEventArgs e) => HandleGone(e.Pointer);
 
     private void HandleGone(IPointer pointer)
     {
-        if (pointer != _pointer) return;
+        if (pointer != _pointer)
+            return;
         _pointer = null;
         UpdateAll();
     }
 
     private void HandleLayoutUpdated(object? sender, EventArgs e)
     {
-        if (_pointer != null) UpdateAll();
+        if (_pointer != null)
+            UpdateAll();
     }
 
     private void UpdateAll()
     {
-        for (var i = 0; i < _entries.Count; i++) _entries[i].Update();
+        for (var i = 0; i < _entries.Count; i++)
+            _entries[i].Update();
     }
 
     private void HandleSurfaceDetached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        for (var i = _entries.Count - 1; i >= 0; i--) _entries[i].Stop();
+        for (var i = _entries.Count - 1; i >= 0; i--)
+            _entries[i].Stop();
     }
 
     private sealed class Entry
@@ -121,15 +128,18 @@ internal sealed class PointerTracker
             _fromCenter = fromCenter;
             _camera = camera;
             Value = new MotionValue(Engine.Current, [], 0);
-            if (over != null || control.IsAttachedToVisualTree()) Start();
-            else control.AttachedToVisualTree += HandleAttached;
+            if (over != null || control.IsAttachedToVisualTree())
+                Start();
+            else
+                control.AttachedToVisualTree += HandleAttached;
         }
 
         public MotionValue Value { get; }
 
         public void Stop()
         {
-            if (_stopped) return;
+            if (_stopped)
+                return;
             _stopped = true;
             _control.AttachedToVisualTree -= HandleAttached;
             _tracker?.Remove(this);
@@ -151,8 +161,10 @@ internal sealed class PointerTracker
                 var (offset, size) = axis == Orientation.Horizontal
                     ? (position.X - bounds.Center.X, bounds.Width)
                     : (position.Y - bounds.Center.Y, bounds.Height);
-                if (!_camera) Value.Assign(offset);
-                else Value.Assign(size > 0 && tracker._pointer.Type != PointerType.Touch && bounds.Contains(position) ? -offset / (size / 2) : 0);
+                if (!_camera)
+                    Value.Assign(offset);
+                else
+                    Value.Assign(size > 0 && tracker._pointer.Type != PointerType.Touch && bounds.Contains(position) ? -offset / (size / 2) : 0);
                 return;
             }
             var nearest = _fromCenter

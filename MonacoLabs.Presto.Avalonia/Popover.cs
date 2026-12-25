@@ -62,25 +62,32 @@ public static class Popover
         FlyoutBase.IsOpenProperty.Changed.AddClassHandler<PopupFlyoutBase>((flyout, _) =>
         {
             OpenPopups.Record(flyout, flyout.IsOpen);
-            if (!flyout.IsOpen) End(flyout);
-            else if (flyout.Popup.Child is { } presenter) Start(flyout, presenter, flyout.Popup);
+            if (!flyout.IsOpen)
+                End(flyout);
+            else if (flyout.Popup.Child is { } presenter)
+                Start(flyout, presenter, flyout.Popup);
         });
         MenuBase.IsOpenProperty.Changed.AddClassHandler<ContextMenu>((menu, _) =>
         {
             OpenPopups.Record(menu, menu.IsOpen);
-            if (!menu.IsOpen) End(menu);
-            else if (menu.Parent is Popup popup) Start(menu, menu, popup);
+            if (!menu.IsOpen)
+                End(menu);
+            else if (menu.Parent is Popup popup)
+                Start(menu, menu, popup);
         });
         Popup.IsOpenProperty.Changed.AddClassHandler<Popup>((popup, _) =>
         {
             AvaloniaObject owner = popup.Child as ToolTip ?? (AvaloniaObject)popup;
             var presentsOwner = popup.Child is ContextMenu or FlyoutPresenter or MenuFlyoutPresenter;
             OpenPopups.Record(popup, popup.IsOpen && !presentsOwner);
-            if (!popup.IsOpen) End(owner);
+            if (!popup.IsOpen)
+                End(owner);
             // A flyout's or context menu's presenter can carry the builders too, but only that owner plays them.
             else if (popup.Child is { } child && child.IsAttachedToVisualTree() &&
                      (!presentsOwner || popup.GetValue(OpenProperty) is not null || popup.GetValue(CloseProperty) is not null))
+            {
                 Start(owner, child, popup);
+            }
         });
     }
 
@@ -98,9 +105,14 @@ public static class Popover
 
     private static void Start(AvaloniaObject owner, Control presenter, Popup popup)
     {
-        if (Design.IsDesignMode || owner.GetValue(RunProperty) is not null) return;
+        if (Design.IsDesignMode || owner.GetValue(RunProperty) is not null)
+            return;
         if (Builder(OpenProperty, owner, presenter) is null && Builder(CloseProperty, owner, presenter) is null &&
-            Presence.SurfaceHost(presenter, Presence.ExitOnHideProperty) is null && Presence.SurfaceHost(presenter, Presence.EnterOnShowProperty) is null) return;
+            Presence.SurfaceHost(presenter, Presence.ExitOnHideProperty) is null && Presence.SurfaceHost(presenter, Presence.EnterOnShowProperty) is null)
+        {
+            return;
+        }
+
         var run = new PopoverRun(owner, presenter, popup);
         owner.SetValue(RunProperty, run);
         run.Open();
@@ -114,18 +126,29 @@ public static class Popover
     {
         switch (owner)
         {
-            case PopupFlyoutBase flyout: flyout.Hide(); break;
-            case ContextMenu menu: menu.Close(); break;
+            case PopupFlyoutBase flyout:
+                flyout.Hide();
+                break;
+            case ContextMenu menu:
+                menu.Close();
+                break;
             // Closing only the submenu would leave its menu bar open.
-            case Popup { TemplatedParent: MenuItem { Parent: Menu bar } }: bar.Close(); break;
-            case Popup popup when popup.GetValue(RunProperty) is { } run: run.Close(); break;
-            case Popup popup: popup.Close(); break;
+            case Popup { TemplatedParent: MenuItem { Parent: Menu bar } }:
+                bar.Close();
+                break;
+            case Popup popup when popup.GetValue(RunProperty) is { } run:
+                run.Close();
+                break;
+            case Popup popup:
+                popup.Close();
+                break;
         }
     }
 
     private static void End(AvaloniaObject owner)
     {
-        if (owner.GetValue(RunProperty) is not { } run) return;
+        if (owner.GetValue(RunProperty) is not { } run)
+            return;
         owner.ClearValue(RunProperty);
         run.End();
     }

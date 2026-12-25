@@ -22,15 +22,19 @@ public sealed class DrawRecipeTests : BridgeTestBase
 
         path.Animate(Recipes.DrawIn());
         Frames.Advance(16);
-        if (reduced) Assert.Equal([0, 1], Drawn(path));
-        else Assert.InRange(Drawn(path)[1], 0, .5);
+        if (reduced)
+            Assert.Equal([0, 1], Drawn(path));
+        else
+            Assert.InRange(Drawn(path)[1], 0, .5);
         Frames.Advance(Recipes.Tokens.Medium, 16);
         Assert.Equal([0, 1], Drawn(path));
 
         path.Animate(Recipes.DrawOut());
         Frames.Advance(16);
-        if (reduced) Assert.Equal([1, 1], Drawn(path));
-        else Assert.InRange(Drawn(path)[0], 0, .5);
+        if (reduced)
+            Assert.Equal([1, 1], Drawn(path));
+        else
+            Assert.InRange(Drawn(path)[0], 0, .5);
         Frames.Advance(Recipes.Tokens.Medium, 16);
         Assert.Equal([1, 1], Drawn(path));
     }

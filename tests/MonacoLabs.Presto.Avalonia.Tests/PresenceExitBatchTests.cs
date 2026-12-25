@@ -34,7 +34,8 @@ public sealed class PresenceExitBatchTests : BridgeTestBase
                 return row;
             }),
         };
-        if (panel is not null) list.ItemsPanel = panel;
+        if (panel is not null)
+            list.ItemsPanel = panel;
         return list;
     }
 
@@ -55,11 +56,13 @@ public sealed class PresenceExitBatchTests : BridgeTestBase
         var items = new ObservableCollection<string>(Five);
         var window = Show(List(items, FadeOut(Presto.Stagger(50))), thread);
 
-        for (var i = items.Count - 1; i >= 0; i--) items.RemoveAt(i);
+        for (var i = items.Count - 1; i >= 0; i--)
+            items.RemoveAt(i);
         Dispatcher.UIThread.RunJobs();
 
         var delays = Delays(window, thread);
-        for (var i = 0; i < Five.Length; i++) Assert.Equal(50 * i, delays[Five[i]]);
+        for (var i = 0; i < Five.Length; i++)
+            Assert.Equal(50 * i, delays[Five[i]]);
     }
 
     [AvaloniaTheory]
@@ -91,7 +94,8 @@ public sealed class PresenceExitBatchTests : BridgeTestBase
         Dispatcher.UIThread.RunJobs();
 
         var delays = Delays(window, thread);
-        for (var i = 0; i < 9; i++) Assert.Equal(50 * Math.Sqrt(((i % 3) * (i % 3)) + ((i / 3) * (i / 3))), delays[$"{i}"], tolerance: 0.5);
+        for (var i = 0; i < 9; i++)
+            Assert.Equal(50 * Math.Sqrt(((i % 3) * (i % 3)) + ((i / 3) * (i / 3))), delays[$"{i}"], tolerance: 0.5);
     }
 
     /// <summary>A canvas of 20-wide cells named by their <c>(x, top, height)</c>, in that order, which leave together.</summary>
@@ -162,7 +166,8 @@ public sealed class PresenceExitBatchTests : BridgeTestBase
     {
         Border[] cells = [.. Enumerable.Range(0, 6).Select(i => new Border { Width = 20, Height = 20, Background = Brushes.Red, DataContext = $"{i}", Child = new Border() })];
         var exit = FadeOut(stagger(cells));
-        foreach (var cell in cells) Presence.SetExit(cell, exit);
+        foreach (var cell in cells)
+            Presence.SetExit(cell, exit);
         var panel = new WrapPanel { Width = 60 };
         panel.Children.AddRange(cells);
         return (Show(panel, thread), cells);
@@ -235,9 +240,11 @@ public sealed class PresenceExitBatchTests : BridgeTestBase
         list.ItemTemplate = List(items, FadeOut(0)).ItemTemplate;
         var window = Show(list, thread);
         var exit = FadeOut(PrestoAvalonia.Stagger(50, new() { From = StaggerFrom.Target(list.ContainerFromItem("b")!) }));
-        foreach (var row in list.GetVisualDescendants().OfType<Border>().Where(border => Presence.GetExit(border) is not null)) Presence.SetExit(row, exit);
+        foreach (var row in list.GetVisualDescendants().OfType<Border>().Where(border => Presence.GetExit(border) is not null))
+            Presence.SetExit(row, exit);
 
-        for (var i = items.Count - 1; i >= 0; i--) items.RemoveAt(i);
+        for (var i = items.Count - 1; i >= 0; i--)
+            items.RemoveAt(i);
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal([50, 0, 50, 100, 150], InOrder(Delays(window, thread)));

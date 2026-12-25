@@ -424,7 +424,8 @@ public sealed class GestureArenaTests : BridgeTestBase
         var grabs = true;
         nest.Inner.PointerPressed += (_, e) =>
         {
-            if (grabs) GestureArena.Grabbed(e.Pointer, nest.Inner);
+            if (grabs)
+                GestureArena.Grabbed(e.Pointer, nest.Inner);
         };
         nest.Outer.AddHandler(InputElement.PointerPressedEvent, (_, e) => joins.Add(GestureArena.Join(e, member, gate)), handledEventsToo: true);
         var touch = new Touch(nest.Window);
@@ -481,7 +482,8 @@ public sealed class GestureArenaTests : BridgeTestBase
                 Swipe.SetLeading(row, new Button { Width = 60 });
                 Swipe.SetTrailing(row, new Button { Width = 60 });
                 Swipe.SetReveal(row, false);
-                if (item is not null) rows[item] = row;
+                if (item is not null)
+                    rows[item] = row;
                 return row;
             }, supportsRecycling: false),
             Styles =
@@ -497,7 +499,8 @@ public sealed class GestureArenaTests : BridgeTestBase
         var moves = new List<(int, int)>();
         items.CollectionChanged += (_, e) =>
         {
-            if (e.Action == NotifyCollectionChangedAction.Move) moves.Add((e.OldStartingIndex, e.NewStartingIndex));
+            if (e.Action == NotifyCollectionChangedAction.Move)
+                moves.Add((e.OldStartingIndex, e.NewStartingIndex));
         };
         var scroller = new ScrollViewer { Height = 100, VerticalAlignment = VerticalAlignment.Top, Content = list };
         return new(Show(scroller), scroller, list, rows, moves);

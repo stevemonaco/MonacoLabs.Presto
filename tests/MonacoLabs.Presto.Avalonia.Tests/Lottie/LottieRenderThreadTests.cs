@@ -86,8 +86,10 @@ public sealed class LottieRenderThreadTests : CompositorTestBase
         var view = Playing();
         Moved(view);
 
-        if (property == "Frame") view.Frame = 5;
-        else view.Progress = 0.5;
+        if (property == "Frame")
+            view.Frame = 5;
+        else
+            view.Progress = 0.5;
 
         Assert.Equal(40, Holds(view));
         Assert.Equal((5d, 0.5), (view.Frame, view.Progress));
@@ -168,10 +170,14 @@ public sealed class LottieRenderThreadTests : CompositorTestBase
         var view = Playing(Once);
         RenderFor(400);
 
-        if (cut == "Stop") view.Playback = null;
-        else if (cut == "Replace") view.Playback = new();
-        else if (cut == "Detach") WindowOf(view).Content = null;
-        else view.Frame = 5;
+        if (cut == "Stop")
+            view.Playback = null;
+        else if (cut == "Replace")
+            view.Playback = new();
+        else if (cut == "Detach")
+            WindowOf(view).Content = null;
+        else
+            view.Frame = 5;
         TickFor(100);
 
         Assert.Equal(0, _completed);

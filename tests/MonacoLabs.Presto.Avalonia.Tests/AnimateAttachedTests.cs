@@ -420,7 +420,8 @@ public sealed class AnimateAttachedTests : BridgeTestBase
         {
             var row = new Border { Height = 20, [Animate.WatchFromProperty] = 0, [Animate.OnChangedProperty] = SlideX(100) };
             row.Bind(Animate.WatchProperty, new Binding(nameof(CountModel.Count)));
-            if (model is not null) rows[model] = row;
+            if (model is not null)
+                rows[model] = row;
             return row;
         });
         return list;
@@ -453,7 +454,8 @@ public sealed class AnimateAttachedTests : BridgeTestBase
         PrestoAvalonia.Initialized = false;
         for (var i = Presto.Adapters.Count - 1; i >= 0; i--)
         {
-            if (Presto.Adapters[i] is Targets.AvaloniaObjectTargetAdapter) Presto.Adapters.RemoveAt(i);
+            if (Presto.Adapters[i] is Targets.AvaloniaObjectTargetAdapter)
+                Presto.Adapters.RemoveAt(i);
         }
 
         Animate.SetOnAttached(border, SlideX(100));
@@ -878,7 +880,8 @@ public sealed class AnimateAttachedTests : BridgeTestBase
         var panel = ShowPanel();
         var border = AddBorder(panel);
         var engine = new Engine(new ManualFrameSource());
-        using (engine.MakeCurrent()) Animate.SetOnAttached(border, BounceOrFade());
+        using (engine.MakeCurrent())
+            Animate.SetOnAttached(border, BounceOrFade());
         Assert.Single(Followers(engine));
 
         panel.Children.Remove(border);
@@ -1146,7 +1149,8 @@ public sealed class AnimateAttachedTests : BridgeTestBase
 
         public void Raise(object? value)
         {
-            foreach (var observer in _observers.ToArray()) observer.OnNext(value);
+            foreach (var observer in _observers.ToArray())
+                observer.OnNext(value);
         }
 
         public IDisposable Subscribe(IObserver<object?> observer)

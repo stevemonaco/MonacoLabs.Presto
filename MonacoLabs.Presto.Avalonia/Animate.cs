@@ -6,8 +6,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
-using MonacoLabs.Presto.Text;
 using MonacoLabs.Presto.Diagnostics;
+using MonacoLabs.Presto.Text;
 
 namespace MonacoLabs.Presto;
 
@@ -285,12 +285,14 @@ public static class Animate
     /// <summary>Moves the trigger animations of <paramref name="control"/> on the compositor that combine with an animation of <paramref name="starting"/>, about to play on the UI thread, there too.</summary>
     internal static void JoinUIThread(Control control, IEnumerable<string> starting)
     {
-        foreach (var holder in s_triggers) control.GetValue(holder)?.JoinUIThread(control, starting);
+        foreach (var holder in s_triggers)
+            control.GetValue(holder)?.JoinUIThread(control, starting);
     }
 
     private static void HandleOnAttachedChanged(Visual visual, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         var attachment = visual.GetValue(AttachmentProperty);
         if (e.NewValue is null)
         {
@@ -298,13 +300,15 @@ public static class Animate
             visual.ClearValue(AttachmentProperty);
             return;
         }
-        if (attachment is null) visual.SetValue(AttachmentProperty, attachment = new Trigger(visual, OnAttachedProperty));
+        if (attachment is null)
+            visual.SetValue(AttachmentProperty, attachment = new Trigger(visual, OnAttachedProperty));
         attachment.Play();
     }
 
     private static void HandleLayoutChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         var arm = control.GetValue(LayoutArmProperty);
         if (GetLayout(control) is null)
         {
@@ -314,7 +318,8 @@ public static class Animate
         }
         if (arm is null)
         {
-            if (ItemArmOf(control) is not null) throw TwoArms();
+            if (ItemArmOf(control) is not null)
+                throw TwoArms();
             control.SetValue(LayoutArmProperty, arm = new LayoutArm(control));
         }
         arm.Arm(attaching: false);
@@ -325,7 +330,8 @@ public static class Animate
 
     private static void HandleContentSizeChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         var arm = control.GetValue(ContentSizeArmProperty);
         if (GetContentSize(control) is null)
         {
@@ -333,13 +339,15 @@ public static class Animate
             control.ClearValue(ContentSizeArmProperty);
             return;
         }
-        if (arm is null) control.SetValue(ContentSizeArmProperty, arm = new ContentSizeArm(control));
+        if (arm is null)
+            control.SetValue(ContentSizeArmProperty, arm = new ContentSizeArm(control));
         arm.Arm(attaching: false);
     }
 
     private static void HandleItemLayoutChanged(ItemsControl list, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         var arms = list.GetValue(ItemArmsProperty);
         if (GetItemLayout(list) is not { } builder)
         {
@@ -349,21 +357,24 @@ public static class Animate
         }
         // Read before any container is realized, so an invalid builder throws where it is set.
         LayoutMotion.From(builder);
-        if (arms is null) list.SetValue(ItemArmsProperty, arms = new ItemArms(list));
+        if (arms is null)
+            list.SetValue(ItemArmsProperty, arms = new ItemArms(list));
         arms.Arm();
     }
 
     /// <summary>Plays <paramref name="refusal"/> on an overlay's content as a one-shot trigger does; null reverts the one playing.</summary>
     internal static void Refuse(Visual? content, AnimationBuilder? refusal)
     {
-        if (content is null) return;
+        if (content is null)
+            return;
         content.SetValue(RefusalProperty, refusal);
         content.GetValue(RefusalTriggerProperty)?.Play();
     }
 
     private static void HandleTriggerChanged(Visual visual, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         if (e.Property == OnTappedProperty && e.NewValue is not null && visual is not InputElement)
             throw new InvalidOperationException($"Animate.OnTapped listens for Tapped, which a {visual.GetType().Name} does not raise; set it on an InputElement.");
         var holder = e.Property == OnTappedProperty ? TappedTriggerProperty
@@ -394,7 +405,8 @@ public static class Animate
 
     private static void HandleDoOnChangedChanged(Visual visual, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         visual.GetValue(ChangedActionProperty)?.Release();
         if (e.NewValue is null)
         {
@@ -403,15 +415,18 @@ public static class Animate
         }
         var action = new ChangedAction(visual);
         visual.SetValue(ChangedActionProperty, action);
-        if (visual.IsAttachedToVisualTree()) action.CatchUp();
+        if (visual.IsAttachedToVisualTree())
+            action.CatchUp();
     }
 
     private static void HandleCueChanged(Visual visual, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         visual.GetValue(CueListenerProperty)?.Release();
         visual.ClearValue(CueListenerProperty);
-        if (e.NewValue is null) return;
+        if (e.NewValue is null)
+            return;
         if (e.NewValue is not (ICueSource or IObservable<object?>))
             throw new ArgumentException($"Animate.Cue takes a Cue, a Cue<T> or an IObservable<object?>, not a {e.NewValue.GetType().Name}.", "value");
         visual.SetValue(CueListenerProperty, new CueListener(visual, e.NewValue));
@@ -429,7 +444,8 @@ public static class Animate
             _source = source;
             visual.AttachedToVisualTree += HandleAttached;
             visual.DetachedFromVisualTree += HandleDetached;
-            if (visual.IsAttachedToVisualTree()) Subscribe();
+            if (visual.IsAttachedToVisualTree())
+                Subscribe();
         }
 
         public void Release()
@@ -487,13 +503,15 @@ public static class Animate
             var rebind = context ? _dropped : _hadContext;
             _dropped = !context && _hadContext;
             _hadContext |= context;
-            if (_visual.IsAttachedToVisualTree()) Invoke(value, !_invoked || rebind);
+            if (_visual.IsAttachedToVisualTree())
+                Invoke(value, !_invoked || rebind);
         }
 
         public void CatchUp()
         {
             var value = GetWatch(_visual);
-            if (!_invoked || !Equals(value, _last)) Invoke(value, !_invoked);
+            if (!_invoked || !Equals(value, _last))
+                Invoke(value, !_invoked);
         }
 
         private void Invoke(object? value, bool first)
@@ -522,7 +540,8 @@ public static class Animate
 
         public void Arm()
         {
-            foreach (var container in _list.GetRealizedContainers()) Arm(container, attaching: false);
+            foreach (var container in _list.GetRealizedContainers())
+                Arm(container, attaching: false);
         }
 
         public void Release()
@@ -531,7 +550,8 @@ public static class Animate
             _list.ContainerClearing -= HandleClearing;
             _list.Items.CollectionChanged -= HandleItemsChanged;
             _list.LayoutUpdated -= HandleLayoutUpdated;
-            foreach (var container in _list.GetRealizedContainers()) Disarm(container);
+            foreach (var container in _list.GetRealizedContainers())
+                Disarm(container);
         }
 
         private void Arm(Control container, bool attaching)
@@ -539,7 +559,8 @@ public static class Animate
             var arm = container.GetValue(ItemArmProperty);
             if (arm is null)
             {
-                if (container.GetValue(LayoutArmProperty) is not null) throw TwoArms();
+                if (container.GetValue(LayoutArmProperty) is not null)
+                    throw TwoArms();
                 container.SetValue(ItemArmProperty, arm = new LayoutArm(container, _list));
             }
             arm.Arm(attaching);
@@ -556,18 +577,21 @@ public static class Animate
         {
             ItemTransfers.Arrive(_list, e.Container, _list.Items[e.Index]);
             Arm(e.Container, attaching: true);
-            if (ItemChanges.For(_list).Pending) _realized.Add(e.Container);
+            if (ItemChanges.For(_list).Pending)
+                _realized.Add(e.Container);
         }
 
         /// <summary>Eases the rows a change to the items realized, but did not add or move, in with their neighbors.</summary>
         private void HandleLayoutUpdated(object? sender, EventArgs e)
         {
-            if (_realized.Count == 0) return;
+            if (_realized.Count == 0)
+                return;
             if (ItemChanges.For(_list) is { Pending: true, Reset: false } changes)
             {
                 foreach (var container in _realized)
                 {
-                    if (_list.ItemFromContainer(container) is not { } item || changes.Added.Contains(item) || changes.Moved.Contains(item)) continue;
+                    if (_list.ItemFromContainer(container) is not { } item || changes.Added.Contains(item) || changes.Moved.Contains(item))
+                        continue;
                     if (LayoutTransition.Live(container) is { List: not null } arriving && Neighbor(_list.IndexFromContainer(container)) is { } neighbor)
                         arriving.Join(neighbor);
                 }
@@ -623,21 +647,29 @@ public static class Animate
                 visual.AttachedToVisualTree += HandleAttached;
                 AddVisibilityHandler(visual, HandleVisibilityChanged);
             }
-            else if (builder == OnTappedProperty && visual is InputElement element) element.Tapped += HandleTapped;
-            else if (builder == OnChangedProperty && !visual.IsAttachedToVisualTree()) visual.AttachedToVisualTree += HandleFirstAttach;
+            else if (builder == OnTappedProperty && visual is InputElement element)
+            {
+                element.Tapped += HandleTapped;
+            }
+            else if (builder == OnChangedProperty && !visual.IsAttachedToVisualTree())
+            {
+                visual.AttachedToVisualTree += HandleFirstAttach;
+            }
         }
 
         public bool Seen { get; set; }
 
         public void WatchChanged()
         {
-            if (Seen || (_entering && DiffersFromWatchFrom())) Play();
+            if (Seen || (_entering && DiffersFromWatchFrom()))
+                Play();
             Seen = true;
         }
 
         private bool DiffersFromWatchFrom()
         {
-            if (!_visual.IsSet(WatchFromProperty)) return false;
+            if (!_visual.IsSet(WatchFromProperty))
+                return false;
             var (from, value) = (GetWatchFrom(_visual), GetWatch(_visual));
             return !(Equals(from, value) || (from is string text && value is not (null or string) &&
                 string.Equals(Convert.ToString(value, CultureInfo.InvariantCulture), text, StringComparison.OrdinalIgnoreCase)));
@@ -646,12 +678,15 @@ public static class Animate
         private void HandleFirstAttach(object? sender, VisualTreeAttachmentEventArgs e)
         {
             _visual.AttachedToVisualTree -= HandleFirstAttach;
-            if (!_visual.IsSet(WatchFromProperty) || _visual is not Control control) return;
+            if (!_visual.IsSet(WatchFromProperty) || _visual is not Control control)
+                return;
             Presence.WatchOwnerList(control);
-            if (Presence.ClassifyArrival(control) != PresenceMoment.Enter) return;
+            if (Presence.ClassifyArrival(control) != PresenceMoment.Enter)
+                return;
             if (Seen)
             {
-                if (DiffersFromWatchFrom()) Play();
+                if (DiffersFromWatchFrom())
+                    Play();
                 return;
             }
             _entering = true;
@@ -663,7 +698,8 @@ public static class Animate
         public void Play()
         {
             Stop();
-            if (!_visual.IsAttachedToVisualTree() || _visual.GetValue(_builder) is not { } builder) return;
+            if (!_visual.IsAttachedToVisualTree() || _visual.GetValue(_builder) is not { } builder)
+                return;
             PrestoAvalonia.EnsureInitialized();
             var parameters = builder.Resolve();
             _form = ReducedMotionFollowers.Form.Of(parameters);
@@ -676,7 +712,8 @@ public static class Animate
                     {
                         completed?.Invoke(timer);
                         // Null while still being created, which Play sees to.
-                        if (_animation != null) Stop();
+                        if (_animation != null)
+                            Stop();
                     },
                 };
             }
@@ -688,12 +725,14 @@ public static class Animate
             if (_builder != OnAttachedProperty)
             {
                 // ReduceAll completes a one-shot inside its creation.
-                if (_animation is Animation { Completed: true } or CompositorAnimation { Completed: true }) Stop();
+                if (_animation is Animation { Completed: true } or CompositorAnimation { Completed: true })
+                    Stop();
                 return;
             }
             FollowVisibility();
             _replayOn = parameters.ReplayOn as AvaloniaProperty;
-            if (_replayOn != null) _visual.PropertyChanged += HandlePropertyChanged;
+            if (_replayOn != null)
+                _visual.PropertyChanged += HandlePropertyChanged;
         }
 
         private IRevertible Start(AnimationBuilder builder, AnimationParams parameters)
@@ -703,7 +742,8 @@ public static class Animate
             var control = _visual as Control;
             if (ThreadChoice.IsCompositor(_visual, builder, parameters, "Animate") && (control is null || !ThreadChoice.JoinsUIThread(control, thread, moves)))
                 return PrestoAvalonia.RunOnCompositor(_visual, parameters);
-            if (control is null || thread == AnimationThread.UIThread) return Presto.Animate(_visual, parameters);
+            if (control is null || thread == AnimationThread.UIThread)
+                return Presto.Animate(_visual, parameters);
             ThreadChoice.JoinUIThread(control, moves);
             var loan = _loan = new StateLoan(control, moves);
             var animation = Presto.Animate(control, parameters);
@@ -713,7 +753,8 @@ public static class Animate
 
         public void JoinUIThread(Control control, IEnumerable<string> starting)
         {
-            if (_animation is not CompositorAnimation { Running: true, OnUIThread: false } animation || !ThreadChoice.Combine(control, _moves!, starting)) return;
+            if (_animation is not CompositorAnimation { Running: true, OnUIThread: false } animation || !ThreadChoice.Combine(control, _moves!, starting))
+                return;
             animation.MoveToUIThread();
             _loan = new StateLoan(control, _moves, animation);
             ThreadChoice.JoinUIThread(control, _moves!);
@@ -725,7 +766,8 @@ public static class Animate
             _visual.AttachedToVisualTree -= HandleFirstAttach;
             RemoveVisibilityHandler(_visual, HandleVisibilityChanged);
             _visual.DetachedFromVisualTree -= HandleDetached;
-            if (_visual is InputElement element) element.Tapped -= HandleTapped;
+            if (_visual is InputElement element)
+                element.Tapped -= HandleTapped;
             Stop();
         }
 
@@ -737,14 +779,16 @@ public static class Animate
             _loan = null;
             _pausedHidden = false;
             _visual.PropertyChanged -= HandlePropertyChanged;
-            if (_engine == null) return;
+            if (_engine == null)
+                return;
             ReducedMotionFollowers.Remove(_engine, _follow);
             _engine = null;
         }
 
         private void Follow()
         {
-            if (_engine != null && _visual.GetValue(_builder) is { } builder && _form.Replays(ReducedMotionFollowers.Form.Of(builder.Resolve()))) Play();
+            if (_engine != null && _visual.GetValue(_builder) is { } builder && _form.Replays(ReducedMotionFollowers.Form.Of(builder.Resolve())))
+                Play();
         }
 
         // Resumes only a pause made here, so a pause from elsewhere survives a show.
@@ -752,11 +796,15 @@ public static class Animate
         {
             if (_visual.IsEffectivelyVisible)
             {
-                if (!_pausedHidden) return;
+                if (!_pausedHidden)
+                    return;
                 _pausedHidden = false;
-                if (_animation is PieceTargets pieces) pieces.Paused = false;
-                else if (_animation is CompositorAnimation compositor) compositor.Resume();
-                else (_animation as Timer)?.Resume();
+                if (_animation is PieceTargets pieces)
+                    pieces.Paused = false;
+                else if (_animation is CompositorAnimation compositor)
+                    compositor.Resume();
+                else
+                    (_animation as Timer)?.Resume();
             }
             else if (_animation is PieceTargets { Paused: false, Animation: not (Timer { Paused: true } or CompositorAnimation { Paused: true }) } pieces)
             {
@@ -782,7 +830,8 @@ public static class Animate
 
         private void HandlePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property == _replayOn) Play();
+            if (e.Property == _replayOn)
+                Play();
         }
 
         private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e) => Stop();

@@ -72,7 +72,8 @@ public static class ChartGeometry
         using (var context = geometry.Open())
         {
             context.BeginFigure(points[0], false);
-            for (var i = 1; i < points.Count; i++) context.LineTo(points[i]);
+            for (var i = 1; i < points.Count; i++)
+                context.LineTo(points[i]);
             context.EndFigure(false);
         }
         return geometry;

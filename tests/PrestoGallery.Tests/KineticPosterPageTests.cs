@@ -145,7 +145,8 @@ public sealed class KineticPosterPageTests
             SceneHarness.Click(window, page.GetLogicalDescendants().OfType<Button>().Single(button => button.Tag as string == label));
             Assert.Equal(timeline.Labels[label], timeline.CurrentTime, 3);
             Assert.StartsWith(label, caption.Text, StringComparison.OrdinalIgnoreCase);
-            if (timeline.CurrentTime == 0) continue;
+            if (timeline.CurrentTime == 0)
+                continue;
             timeline.Seek(timeline.CurrentTime - 1);
             TestFrames.Tick();
             Assert.False(caption.Text!.StartsWith(label, StringComparison.OrdinalIgnoreCase));
@@ -225,7 +226,8 @@ public sealed class KineticPosterPageTests
         void PlayTo(double time)
         {
             timeline.Play();
-            while (timeline.CurrentTime < time) TestFrames.Tick();
+            while (timeline.CurrentTime < time)
+                TestFrames.Tick();
             timeline.Pause();
         }
     }
@@ -284,7 +286,8 @@ public sealed class KineticPosterPageTests
         var shell = AdornerLayer.GetAdornerLayer(page)!;
         Assert.NotSame(shell, poster);
         Assert.Equal(reduce, poster.Children.Count == 0);
-        if (act == "dust" && !reduce) Assert.NotEmpty(SceneHarness.ParticleOverlays(page));
+        if (act == "dust" && !reduce)
+            Assert.NotEmpty(SceneHarness.ParticleOverlays(page));
 
         window.Content = null;
         // The particle overlay stays for a second after its last particle.
@@ -327,7 +330,8 @@ public sealed class KineticPosterPageTests
         var count = 0;
         for (var i = 0; i < from.Length; i++)
         {
-            if (Math.Abs(from[i] - to[i]) > 96 && box?.Contains(new Point(i / 4 % Width, i / 4 / Width)) != false) count++;
+            if (Math.Abs(from[i] - to[i]) > 96 && box?.Contains(new Point(i / 4 % Width, i / 4 / Width)) != false)
+                count++;
         }
         return count;
     }

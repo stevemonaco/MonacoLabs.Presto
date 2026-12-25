@@ -119,9 +119,12 @@ public static class Reorder
 
     private static void HandleEnabledChanged(ItemsControl list, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         list.GetValue(ListProperty)?.Release();
-        if (e.NewValue is true) list.SetValue(ListProperty, new ReorderList(list));
-        else list.ClearValue(ListProperty);
+        if (e.NewValue is true)
+            list.SetValue(ListProperty, new ReorderList(list));
+        else
+            list.ClearValue(ListProperty);
     }
 }

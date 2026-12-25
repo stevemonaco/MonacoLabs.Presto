@@ -929,23 +929,24 @@ static class L
     }
 
     public static JsonObject Comp(string name, int w, int h, int fr, int ip, int op, JsonArray layers, JsonArray? markers = null)
-{
-    var obj = new JsonObject
     {
-        ["v"] = "5.7.0",
-        ["nm"] = name,
-        ["fr"] = fr,
-        ["ip"] = ip,
-        ["op"] = op,
-        ["w"] = w,
-        ["h"] = h,
-        ["ddd"] = 0,
-        ["assets"] = new JsonArray(),
-    };
-    if (markers is not null) obj["markers"] = markers;
-    obj["layers"] = layers;
-    return obj;
-}
+        var obj = new JsonObject
+        {
+            ["v"] = "5.7.0",
+            ["nm"] = name,
+            ["fr"] = fr,
+            ["ip"] = ip,
+            ["op"] = op,
+            ["w"] = w,
+            ["h"] = h,
+            ["ddd"] = 0,
+            ["assets"] = new JsonArray(),
+        };
+        if (markers is not null)
+            obj["markers"] = markers;
+        obj["layers"] = layers;
+        return obj;
+    }
 
     public static JsonObject Marker(double tm, string cm, double dr) => new() { ["tm"] = tm, ["cm"] = cm, ["dr"] = dr };
 
@@ -957,7 +958,8 @@ static class L
             ["ao"] = 0, ["ip"] = ip, ["op"] = op, ["st"] = 0, ["bm"] = 0,
             ["ks"] = ks,
         };
-        if (parent is int p) layer["parent"] = p;
+        if (parent is int p)
+            layer["parent"] = p;
         return layer;
     }
 
@@ -967,7 +969,8 @@ static class L
     public static JsonObject ShapeLayer(int ind, string name, int ip, int op, JsonObject ks, int? parent = null, JsonArray? masks = null, params JsonObject[] shapes)
     {
         var arr = new JsonArray();
-        foreach (var s in shapes) arr.Add(s);
+        foreach (var s in shapes)
+            arr.Add(s);
         var layer = new JsonObject
         {
             ["ddd"] = 0, ["ind"] = ind, ["ty"] = 4, ["nm"] = name, ["sr"] = 1,
@@ -975,7 +978,8 @@ static class L
             ["ks"] = ks,
             ["shapes"] = arr,
         };
-        if (parent is int p) layer["parent"] = p;
+        if (parent is int p)
+            layer["parent"] = p;
         if (masks is not null)
         {
             layer["hasMask"] = true;
@@ -1008,7 +1012,8 @@ static class L
     public static JsonObject GroupT(string name, JsonObject transform, params JsonObject[] items)
     {
         var arr = new JsonArray();
-        foreach (var it in items) arr.Add(it);
+        foreach (var it in items)
+            arr.Add(it);
         arr.Add(transform);
         return new JsonObject { ["ty"] = "gr", ["nm"] = name, ["it"] = arr };
     }
@@ -1026,7 +1031,8 @@ static class L
             var kf = new JsonObject { ["t"] = R(t), ["s"] = new JsonArray(R(v)) };
             if (idx < keys.Length - 1 && ease is var (ox, oy, ix, iy))
             {
-                if (double.IsNaN(ox)) kf["h"] = 1;
+                if (double.IsNaN(ox))
+                    kf["h"] = 1;
                 else
                 {
                     kf["o"] = new JsonObject { ["x"] = new JsonArray(R(ox)), ["y"] = new JsonArray(R(oy)) };
@@ -1045,19 +1051,25 @@ static class L
         {
             var (t, v, ease) = keys[idx];
             var sArr = new JsonArray();
-            foreach (var n in v) sArr.Add(R(n));
+            foreach (var n in v)
+                sArr.Add(R(n));
             var kf = new JsonObject { ["t"] = R(t), ["s"] = sArr };
             if (idx < keys.Length - 1 && ease is var (ox, oy, ix, iy))
             {
-                if (double.IsNaN(ox)) kf["h"] = 1;
+                if (double.IsNaN(ox))
+                    kf["h"] = 1;
                 else
                 {
-                    var oxA = new JsonArray(); var oyA = new JsonArray();
-                    var ixA = new JsonArray(); var iyA = new JsonArray();
+                    var oxA = new JsonArray();
+                    var oyA = new JsonArray();
+                    var ixA = new JsonArray();
+                    var iyA = new JsonArray();
                     for (var k = 0; k < v.Length; k++)
                     {
-                        oxA.Add(R(ox)); oyA.Add(R(oy));
-                        ixA.Add(R(ix)); iyA.Add(R(iy));
+                        oxA.Add(R(ox));
+                        oyA.Add(R(oy));
+                        ixA.Add(R(ix));
+                        iyA.Add(R(iy));
                     }
                     kf["o"] = new JsonObject { ["x"] = oxA, ["y"] = oyA };
                     kf["i"] = new JsonObject { ["x"] = ixA, ["y"] = iyA };
@@ -1102,11 +1114,13 @@ static class L
         foreach (var phase in new[] { 0.0, 0.22, 0.99 })
         {
             var t = (phase * period - offset + period) % period;
-            if (t > 0.5 && t < period - 0.5) pts.Add((t, Eval(t)));
+            if (t > 0.5 && t < period - 0.5)
+                pts.Add((t, Eval(t)));
         }
         pts.Sort((a, b) => a.T.CompareTo(b.T));
         var keys = new (double, double, (double, double, double, double)?)[pts.Count];
-        for (var i = 0; i < pts.Count; i++) keys[i] = (pts[i].T, pts[i].V, i < pts.Count - 1 ? EaseLinear : null);
+        for (var i = 0; i < pts.Count; i++)
+            keys[i] = (pts[i].T, pts[i].V, i < pts.Count - 1 ? EaseLinear : null);
         return Keyframes1(keys);
 
         double Eval(double t)
@@ -1175,7 +1189,8 @@ static class L
         static JsonArray Pairs((double X, double Y)[] list)
         {
             var a = new JsonArray();
-            foreach (var (x, y) in list) a.Add(new JsonArray(R(x), R(y)));
+            foreach (var (x, y) in list)
+                a.Add(new JsonArray(R(x), R(y)));
             return a;
         }
         return new JsonObject { ["c"] = closed, ["v"] = Pairs(v), ["i"] = Pairs(i), ["o"] = Pairs(o) };
@@ -1259,11 +1274,15 @@ static class L
         foreach (var (stop, hex) in stops)
         {
             var c = Hex(hex);
-            flat.Add(R(stop)); flat.Add(c[0]); flat.Add(c[1]); flat.Add(c[2]);
+            flat.Add(R(stop));
+            flat.Add(c[0]);
+            flat.Add(c[1]);
+            flat.Add(c[2]);
         }
         if (alphas is not null)
         {
-            foreach (var (stop, alpha) in alphas) { flat.Add(R(stop)); flat.Add(R(alpha)); }
+            foreach (var (stop, alpha) in alphas)
+            { flat.Add(R(stop)); flat.Add(R(alpha)); }
         }
         return new JsonObject
         {
@@ -1290,7 +1309,10 @@ static class L
         foreach (var (stop, hex) in stops)
         {
             var c = Hex(hex);
-            flat.Add(R(stop)); flat.Add(c[0]); flat.Add(c[1]); flat.Add(c[2]);
+            flat.Add(R(stop));
+            flat.Add(c[0]);
+            flat.Add(c[1]);
+            flat.Add(c[2]);
         }
         return new JsonObject
         {

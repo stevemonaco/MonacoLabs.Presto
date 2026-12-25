@@ -101,15 +101,21 @@ public sealed class Sticker : Viewbox
         var timeline = Presto.CreateTimeline();
         _play.Register(timeline);
 
-        if (Presto.Defaults.ReducedMotion) timeline.Add(this, Recipes.Fade());
+        if (Presto.Defaults.ReducedMotion)
+        {
+            timeline.Add(this, Recipes.Fade());
+        }
         else
         {
-            if (_kind.Strength == StickerStrength.Heavy) Slam(timeline, surface);
-            else SpringIn(timeline);
+            if (_kind.Strength == StickerStrength.Heavy)
+                Slam(timeline, surface);
+            else
+                SpringIn(timeline);
             timeline
                 .Add(new[] { Ring, IconStroke }, Recipes.DrawIn(duration: 600), s_contact)
                 .Add(Icon, Recipes.Fade(duration: 250), "<");
-            if (_kind.Strength == StickerStrength.Grand) AddRays(timeline, _play);
+            if (_kind.Strength == StickerStrength.Grand)
+                AddRays(timeline, _play);
         }
 
         return timeline;
@@ -132,7 +138,8 @@ public sealed class Sticker : Viewbox
         var spring = Eases.Spring(bounce: .45, duration: 520);
         // It touches down the first time it reaches its size, long before it settles.
         var contact = 0;
-        while (spring.PureEase(contact / spring.SettlingDuration) < 1) contact++;
+        while (spring.PureEase(contact / spring.SettlingDuration) < 1)
+            contact++;
         timeline
             .Label(s_contact, contact)
             .Add(this, b => b.Scale(from: .2).Rotate(from: -75).Ease(spring), 0)
@@ -162,13 +169,15 @@ public sealed class Sticker : Viewbox
     public void Finish()
     {
         _play?.Revert();
-        if (_morph is { Completed: false }) _morph.Complete();
+        if (_morph is { Completed: false })
+            _morph.Complete();
     }
 
     /// <summary>Turns a grand sticker's icon into the other grand one's and leaves it so until the next play. Reduced, or on another sticker, it does nothing.</summary>
     public void Morph()
     {
-        if (_kind.Strength != StickerStrength.Grand || Presto.Defaults.ReducedMotion) return;
+        if (_kind.Strength != StickerStrength.Grand || Presto.Defaults.ReducedMotion)
+            return;
         var other = StickerKind.All.Single(kind => kind.Strength == StickerStrength.Grand && kind != _kind);
         // The outline covers only its own stroke, not the other icon's.
         IconStroke.IsVisible = false;

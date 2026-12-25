@@ -8,8 +8,8 @@ using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Platform;
 using MonacoLabs.Presto;
-using static MonacoLabs.Presto.PrestoKeys;
 using SkiaSharp;
+using static MonacoLabs.Presto.PrestoKeys;
 
 namespace PrestoGallery.Showcase.Pages;
 
@@ -59,13 +59,16 @@ public partial class GlyphLabPage : ShowcasePage
         _letter = (_letter + 1) % Letters.Length;
         var to = Letters[_letter].ToString();
         Recipes.MorphGlyphs(Glyph, to);
-        if (ContoursToggle.IsChecked == true) DrawContours(from, to);
+        if (ContoursToggle.IsChecked == true)
+            DrawContours(from, to);
 
         // MorphGlyphs pairs each contour with its own; one figure through MorphTo drags the counters along its outline.
         var counter = Counters[_letter % Counters.Length].ToString();
         Recipes.MorphGlyphs(Paired, counter);
-        if (Presto.Defaults.ReducedMotion) OneFigure.Data = OneFigureOf(counter);
-        else OneFigure.Animate(new() { [Data] = PrestoAvalonia.MorphTo(OneFigureOf(counter)), Duration = Recipes.Tokens.Long, Ease = Recipes.Tokens.EmphasizedEase });
+        if (Presto.Defaults.ReducedMotion)
+            OneFigure.Data = OneFigureOf(counter);
+        else
+            OneFigure.Animate(new() { [Data] = PrestoAvalonia.MorphTo(OneFigureOf(counter)), Duration = Recipes.Tokens.Long, Ease = Recipes.Tokens.EmphasizedEase });
     }
 
     private Geometry OneFigureOf(string text) =>
@@ -87,7 +90,8 @@ public partial class GlyphLabPage : ShowcasePage
             {
                 for (var j = 0; j < ring.Length; j++)
                 {
-                    if (Point.Distance(figure[i], ring[j]) < Point.Distance(figure[at], ring[from])) (at, from) = (i, j);
+                    if (Point.Distance(figure[i], ring[j]) < Point.Distance(figure[at], ring[from]))
+                        (at, from) = (i, j);
                 }
             }
             figure.InsertRange(at + 1, [.. ring[from..], .. ring[..from], ring[from], figure[at]]);
@@ -104,8 +108,10 @@ public partial class GlyphLabPage : ShowcasePage
 
     private void ToggleContours(object? sender, RoutedEventArgs e)
     {
-        if (ContoursToggle.IsChecked == true) DrawContours(Letters[_letter].ToString(), Letters[_letter].ToString());
-        else ContourLayer.Children.Clear();
+        if (ContoursToggle.IsChecked == true)
+            DrawContours(Letters[_letter].ToString(), Letters[_letter].ToString());
+        else
+            ContourLayer.Children.Clear();
     }
 
     #region snippet GlyphLabContours
@@ -131,7 +137,8 @@ public partial class GlyphLabPage : ShowcasePage
         foreach (var hole in (bool[])[false, true])
         {
             var (leaving, arriving) = (before.Count(c => c.IsHole == hole), after.Count(c => c.IsHole == hole));
-            if (leaving != arriving) Mark(Centroid(leaving > arriving ? after : before) + origin);
+            if (leaving != arriving)
+                Mark(Centroid(leaving > arriving ? after : before) + origin);
         }
     }
 
@@ -151,7 +158,8 @@ public partial class GlyphLabPage : ShowcasePage
         do
         {
             var count = Math.Max(12, (int)(measure.Length / 3));
-            if (measure.Length > 0) rings.Add([.. Enumerable.Range(0, count).Select(i => measure.GetPosition(measure.Length * i / count)).Select(p => new Point(p.X, p.Y))]);
+            if (measure.Length > 0)
+                rings.Add([.. Enumerable.Range(0, count).Select(i => measure.GetPosition(measure.Length * i / count)).Select(p => new Point(p.X, p.Y))]);
         }
         while (measure.NextContour());
         var winding = Math.Sign(rings.Select(Area).MaxBy(Math.Abs));
@@ -178,11 +186,13 @@ public partial class GlyphLabPage : ShowcasePage
     // MorphText's vector shards take no count, so the word shatters through Shatter and the next one pops in after it.
     private void Shatter(object? sender, TappedEventArgs e)
     {
-        if (_shatter is { Completed: false }) return;
+        if (_shatter is { Completed: false })
+            return;
         _shatter = Recipes.Shatter(ShatterWord, (int)ShardCount.Value, seed: _word);
         _shatter.Then(shatter =>
         {
-            if (shatter.Reversed) return;
+            if (shatter.Reversed)
+                return;
             _word = (_word + 1) % Words.Length;
             ShatterWord.Text = Words[_word];
             // Shatter leaves the block held at Opacity 0, and PopIn fades in to the opacity it finds.
@@ -193,7 +203,8 @@ public partial class GlyphLabPage : ShowcasePage
 
     private void Reverse(object? sender, RoutedEventArgs e)
     {
-        if (_shatter is { Completed: false }) _shatter.Reverse();
+        if (_shatter is { Completed: false })
+            _shatter.Reverse();
     }
     #endregion
 

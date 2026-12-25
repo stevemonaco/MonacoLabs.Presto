@@ -42,7 +42,8 @@ public abstract class Clock
         {
             var fps = value <= 0 ? Constants.MaxFps : value;
             var defaults = OwnerEngine.Defaults;
-            if (fps > defaults.FrameRate) defaults.FrameRate = fps;
+            if (fps > defaults.FrameRate)
+                defaults.FrameRate = fps;
             _fps = fps;
             _frameDuration = Constants.K / fps;
         }
@@ -62,7 +63,8 @@ public abstract class Clock
         var scaled = frameDuration * .25;
         // Tolerance keeps frames that arrive slightly early due to frame-source jitter, capped so it never dominates at high fps.
         var tolerance = scaled < 4 ? scaled : 4;
-        if (elapsed + tolerance < frameDuration) return TickMode.None;
+        if (elapsed + tolerance < frameDuration)
+            return TickMode.None;
         _lastTickTime = elapsed >= frameDuration ? time - (elapsed % frameDuration) : time;
         return TickMode.Auto;
     }

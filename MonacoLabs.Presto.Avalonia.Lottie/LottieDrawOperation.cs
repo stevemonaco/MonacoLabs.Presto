@@ -46,7 +46,8 @@ internal sealed class LottieDrawOperation : ICustomDrawOperation
 
     public void Render(ImmediateDrawingContext context)
     {
-        if (_disposed != 0) return;
+        if (_disposed != 0)
+            return;
         Rendered = true;
         Draw(context, _player, _frame, _placed, Bounds, _layerPaint);
     }
@@ -62,19 +63,22 @@ internal sealed class LottieDrawOperation : ICustomDrawOperation
 
     internal static void Draw(ImmediateDrawingContext context, LottiePlayerHandle player, double frame, Rect placed, Rect bounds, SKPaint? layerPaint)
     {
-        if (context.TryGetFeature<ISkiaSharpApiLeaseFeature>() is not { } skia) return;
+        if (context.TryGetFeature<ISkiaSharpApiLeaseFeature>() is not { } skia)
+            return;
         using var lease = skia.Lease();
         var canvas = lease.SkCanvas;
         var count = canvas.Save();
         canvas.ClipRect(bounds.ToSKRect());
-        if (layerPaint is not null) canvas.SaveLayer(bounds.ToSKRect(), layerPaint);
+        if (layerPaint is not null)
+            canvas.SaveLayer(bounds.ToSKRect(), layerPaint);
         player.Render(canvas, frame, placed.ToSKRect());
         canvas.RestoreToCount(count);
     }
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
         DisposeLayerPaint(_layerPaint);
         _player.Dispose();
     }

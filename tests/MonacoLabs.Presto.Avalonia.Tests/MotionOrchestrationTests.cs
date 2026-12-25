@@ -14,7 +14,8 @@ public sealed class MotionOrchestrationTests : CompositorTestBase
     {
         var box = Box();
         var motion = Presto.Build().Duration(100).Ease(Eases.None).Opacity(0).OnBegin(_ => _begins[box] = Frames.Now - _start);
-        if (delay != null) motion.Delay(delay);
+        if (delay != null)
+            motion.Delay(delay);
         Motion.SetStates(box, [new MotionState { When = "Open", Motion = motion }]);
         return box;
     }
@@ -31,7 +32,8 @@ public sealed class MotionOrchestrationTests : CompositorTestBase
     private static void Show(Panel parent, AnimationThread source, AnimationThread followers)
     {
         PrestoAvalonia.SetThread(parent, source);
-        foreach (var child in parent.Children) PrestoAvalonia.SetThread(child, followers);
+        foreach (var child in parent.Children)
+            PrestoAvalonia.SetThread(child, followers);
         Show(parent);
     }
 

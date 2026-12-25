@@ -48,9 +48,11 @@ public sealed class AceArt : CardArt
         context.DrawGeometry(Pigment.Solid("#22BFD8FF"), null, Engraving);
         context.DrawEllipse(null, new Pen(Pigment.Solid("#30BFD8FF"), .6), Center, 82, 82);
         // A soft shadow lifts the spade off the engraving.
-        for (var i = 5; i > 0; i--) context.DrawGeometry(null, new Pen(Pigment.Solid("#1A000000"), i * 4), Body);
+        for (var i = 5; i > 0; i--)
+            context.DrawGeometry(null, new Pen(Pigment.Solid("#1A000000"), i * 4), Body);
         context.DrawGeometry(Pigment.Vertical(0, 1, ("#164E63", 0), ("#0B2438", .5), ("#050D18", 1)), null, Body);
-        using (context.PushGeometryClip(Body)) Glow(context, new Point(130, 186), 70, ("#903BC7C4", 0), ("#201C6E86", .6), ("#00000000", 1));
+        using (context.PushGeometryClip(Body))
+            Glow(context, new Point(130, 186), 70, ("#903BC7C4", 0), ("#201C6E86", .6), ("#00000000", 1));
     }
 
     // Quarter rings around a top right corner, crossed by spokes.

@@ -116,10 +116,12 @@ public sealed class GallerySettingsTests
         Assert.Equal(1, hud.Opacity);
         Assert.Equal(0.5, Card(window).GetControl<ListBox>("SpeedPicker").SelectedItem);
 
-        for (var i = 0; i < 5; i++) Press(window, Key.OemCloseBrackets, PhysicalKey.BracketRight);
+        for (var i = 0; i < 5; i++)
+            Press(window, Key.OemCloseBrackets, PhysicalKey.BracketRight);
         Assert.Equal(MainViewModel.Speeds[^1], gallery.Speed);
 
-        for (var i = 0; i < 9; i++) Press(window, Key.OemOpenBrackets, PhysicalKey.BracketLeft);
+        for (var i = 0; i < 9; i++)
+            Press(window, Key.OemOpenBrackets, PhysicalKey.BracketLeft);
         Assert.Equal(MainViewModel.Speeds[0], gallery.Speed);
     });
 
@@ -127,7 +129,8 @@ public sealed class GallerySettingsTests
     public void TheReadoutFadesAwayOnTheWallClockHoweverSlowTheEngineRuns() => Wide((window, _) =>
     {
         var hud = Named<Border>(window, "Hud");
-        for (var i = 0; i < 3; i++) Press(window, Key.OemOpenBrackets, PhysicalKey.BracketLeft);
+        for (var i = 0; i < 3; i++)
+            Press(window, Key.OemOpenBrackets, PhysicalKey.BracketLeft);
         Assert.Equal(0.1, Presto.Engine.Speed);
         Assert.Equal(1, hud.Opacity);
 

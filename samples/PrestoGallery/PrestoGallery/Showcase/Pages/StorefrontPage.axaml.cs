@@ -63,7 +63,8 @@ public partial class StorefrontPage : ShowcasePage
         var product = (Product)card.DataContext!;
         var thumb = new Border { Classes = { "thumb" }, Child = new Scenery { Hue = product.Hue, Index = product.Index } };
         CartShelf.Children.Insert(0, thumb);
-        if (CartShelf.Children.Count > ShelfSize) CartShelf.Children.RemoveAt(ShelfSize);
+        if (CartShelf.Children.Count > ShelfSize)
+            CartShelf.Children.RemoveAt(ShelfSize);
         Scope.Execute(_ => PrestoAvalonia.AnimateSharedElement(card.GetVisualDescendants().OfType<FilteredImage>().First(), thumb, 700, Eases.InOutCubic));
         Recipes.Burst(Badge, count: 12, color: Palette.Accent.Color, reduced: Recipes.Fade());
         ViewModel.CartCount++;
@@ -71,12 +72,14 @@ public partial class StorefrontPage : ShowcasePage
 
     private void CardTapped(object? sender, TappedEventArgs e)
     {
-        if ((e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is null) OpenQuickView((Border)sender!);
+        if ((e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is null)
+            OpenQuickView((Border)sender!);
     }
 
     private void CardKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key is not (Key.Enter or Key.Space)) return;
+        if (e.Key is not (Key.Enter or Key.Space))
+            return;
         e.Handled = true;
         OpenQuickView((Border)sender!);
     }

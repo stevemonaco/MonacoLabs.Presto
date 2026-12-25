@@ -30,7 +30,8 @@ internal static class RenderWarmUp
 
     public static void Arm(PrestoOptions options)
     {
-        if (options.NamesNothing) return;
+        if (options.NamesNothing)
+            return;
         s_pending = options;
         s_handler ??= Control.LoadedEvent.AddClassHandler<TopLevel>(static (top, _) => Run(top));
     }
@@ -41,13 +42,15 @@ internal static class RenderWarmUp
         s_pending = null;
         s_handler!.Dispose();
         s_handler = null;
-        if (options.Compositor) CompositorWarmUp.Run(top);
+        if (options.Compositor)
+            CompositorWarmUp.Run(top);
 
         var chains = options.Shaders.Where(static program => program is { IsCompiled: true, Kind: not ShaderProgramKind.Blender })
             .Select(static program => new FilterChain([FilterElement.Program.Of(new ShaderEffect(program))]))
             .Concat(options.Filters ? s_builtIns.Select(static element => new FilterChain([element])) : [])
             .ToArray();
-        if (chains.Length == 0 || ElementComposition.GetElementChildVisual(top) is not null) return;
+        if (chains.Length == 0 || ElementComposition.GetElementChildVisual(top) is not null)
+            return;
 
         var visual = ElementComposition.GetElementVisual(top)!.Compositor.CreateCustomVisual(new Drawer(chains));
         visual.Size = new(1, 1);
@@ -58,7 +61,8 @@ internal static class RenderWarmUp
     private static async void RemoveAfterRender(TopLevel top, CompositionCustomVisual visual)
     {
         await visual.Compositor.RequestCompositionBatchCommitAsync().Rendered;
-        if (ElementComposition.GetElementChildVisual(top) == visual) ElementComposition.SetElementChildVisual(top, null);
+        if (ElementComposition.GetElementChildVisual(top) == visual)
+            ElementComposition.SetElementChildVisual(top, null);
     }
 
     // Avalonia skips a visual at opacity 0 before calling its handler, so this one stays opaque and draws nothing into the window.
@@ -68,10 +72,12 @@ internal static class RenderWarmUp
 
         public override void OnRender(ImmediateDrawingContext context)
         {
-            if (_drawn) return;
+            if (_drawn)
+                return;
             _drawn = true;
             var backend = RenderBackends.For(context);
-            if (!backend.Supports(RenderFeature.FilterLayers)) return;
+            if (!backend.Supports(RenderFeature.FilterLayers))
+                return;
             backend.WarmUp(chains);
             LayersDrawn = chains.Length;
         }

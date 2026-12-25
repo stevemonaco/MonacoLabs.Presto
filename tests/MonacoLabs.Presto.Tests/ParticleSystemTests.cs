@@ -82,7 +82,8 @@ public sealed class ParticleSystemTests
             var system = new ParticleSystem(parameters, 100, 200);
             system.Start();
             double[] steps = [16, 7, 33, 16, 16, 4];
-            foreach (var dt in steps) system.Step(dt);
+            foreach (var dt in steps)
+                system.Step(dt);
             return system.Particles.ToArray();
         }
     }
@@ -93,7 +94,8 @@ public sealed class ParticleSystemTests
         var system = new ParticleSystem(Straight, 10, 20);
         system.Start();
 
-        for (var i = 0; i < 25; i++) system.Step(20);
+        for (var i = 0; i < 25; i++)
+            system.Step(20);
 
         var p = system.Particles[0];
         var angle = Utils.DegToRad(30);
@@ -133,7 +135,8 @@ public sealed class ParticleSystemTests
         {
             var system = new ParticleSystem(Straight with { Drag = drag });
             system.Start();
-            for (var i = 0; i < steps; i++) system.Step(1000.0 / steps);
+            for (var i = 0; i < steps; i++)
+                system.Step(1000.0 / steps);
             var p = system.Particles[0];
             return Math.Sqrt(p.VelocityX * p.VelocityX + p.VelocityY * p.VelocityY);
         }
@@ -230,7 +233,8 @@ public sealed class ParticleSystemTests
         system.Start();
         Assert.Equal(1, system.Live);
 
-        for (var i = 0; i < 50; i++) system.Step(25);
+        for (var i = 0; i < 50; i++)
+            system.Step(25);
 
         Assert.Equal(101, system.Live);
     }
@@ -393,7 +397,8 @@ public sealed class ParticleSystemTests
         settling.Start();
 
         constant.Step(1000);
-        for (var t = 0.0; t < 1000; t += dt) settling.Step(dt);
+        for (var t = 0.0; t < 1000; t += dt)
+            settling.Step(dt);
 
         Assert.Equal(100, settling.Live);
         for (var i = 0; i < settling.Live; i++)
@@ -623,7 +628,8 @@ public sealed class ParticleSystemTests
         system.Start();
         Assert.Equal((0, 0), (system.X, system.Y));
 
-        for (var t = 0.0; t < 1000; t += dt) system.Step(dt);
+        for (var t = 0.0; t < 1000; t += dt)
+            system.Step(dt);
 
         Assert.Equal(100, system.Live);
         foreach (var p in system.Particles)
@@ -646,7 +652,8 @@ public sealed class ParticleSystemTests
         var system = new ParticleSystem(Trail with { Duration = duration, Along = new(Corner, 500) });
         system.Start();
 
-        for (var i = 0; i < 10; i++) system.Step(100);
+        for (var i = 0; i < 10; i++)
+            system.Step(100);
 
         Assert.Equal(spawned, system.Live);
         system.Clear();
@@ -661,15 +668,19 @@ public sealed class ParticleSystemTests
     {
         var system = new ParticleSystem(Straight with
         {
-            Rate = 100, Spread = spread, Along = new(Corner, 1000, AlignAngle: align),
+            Rate = 100,
+            Spread = spread,
+            Along = new(Corner, 1000, AlignAngle: align),
         });
         system.Start();
-        for (var i = 0; i < 10; i++) system.Step(100);
+        for (var i = 0; i < 10; i++)
+            system.Step(100);
 
         foreach (var p in system.Particles)
         {
             // The path turns the corner at 500 ms, where either heading is right.
-            if (Math.Abs(p.Age - 500) < 1) continue;
+            if (Math.Abs(p.Age - 500) < 1)
+                continue;
             var heading = p.Age < 500 ? turn : 0;
             Assert.InRange(Utils.RadToDeg(Math.Atan2(p.VelocityY, p.VelocityX)), heading + 30 - spread - 1e-6, heading + 30 + spread + 1e-6);
             Assert.Equal(0, p.Rotation);
@@ -684,7 +695,8 @@ public sealed class ParticleSystemTests
         var free = new ParticleSystem(Straight with { Gravity = .001 });
         var emitted = new ParticleSystem(Trail with { Attached = true });
         ParticleSystem[] all = [still, drifting, free, emitted];
-        foreach (var system in all) system.Start();
+        foreach (var system in all)
+            system.Start();
         var offsets = still.Particles.ToArray();
 
         foreach (var (x, y) in new[] { (50.0, 10.0), (50.0, 10.0), (-30.0, 200.0) })
@@ -712,7 +724,10 @@ public sealed class ParticleSystemTests
     {
         var system = new ParticleSystem(Straight with
         {
-            Rate = 100, Spin = (spin, spin), Attached = true, Along = new(Corner, 1000, AlignAngle: align),
+            Rate = 100,
+            Spin = (spin, spin),
+            Attached = true,
+            Along = new(Corner, 1000, AlignAngle: align),
         });
         system.Start();
         system.Step(400);
@@ -722,7 +737,8 @@ public sealed class ParticleSystemTests
 
         for (var i = 0; i < before.Length; i++)
             Assert.Equal(before[i].Rotation + 400 * spin + (align ? 90 : 0), system.Particles[i].Rotation, 1e-9);
-        if (spin == 0) Assert.All(system.Particles.ToArray(), p => Assert.Equal(90, p.Rotation, 1e-9));
+        if (spin == 0)
+            Assert.All(system.Particles.ToArray(), p => Assert.Equal(90, p.Rotation, 1e-9));
     }
 
     [Theory]
@@ -738,7 +754,9 @@ public sealed class ParticleSystemTests
     {
         var system = new ParticleSystem(Straight with
         {
-            Burst = 0, Rate = 100, InheritVelocity = share,
+            Burst = 0,
+            Rate = 100,
+            InheritVelocity = share,
             // Curviness 2 spaces a two-point path evenly, so its arc length has no sampling error.
             Along = along ? new(MotionPath.Through([(0, 0), (300, 400)], curviness: 2), 2500) : null,
         });
@@ -746,7 +764,8 @@ public sealed class ParticleSystemTests
 
         for (var t = 0.0; t < 500; t += dt)
         {
-            if (!along) (system.X, system.Y) = (system.X + .12 * dt, system.Y + .16 * dt);
+            if (!along)
+                (system.X, system.Y) = (system.X + .12 * dt, system.Y + .16 * dt);
             system.Step(dt);
         }
 
@@ -906,7 +925,8 @@ public sealed class ParticleSystemTests
         system.Start();
         still.Start();
         Assert.Equal(250, system.PathTime);
-        for (var i = 0; i < 3; i++) system.Step(1000);
+        for (var i = 0; i < 3; i++)
+            system.Step(1000);
         still.Step(100);
 
         Assert.Equal(3250, system.PathTime);

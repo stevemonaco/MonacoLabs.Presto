@@ -41,7 +41,8 @@ internal static partial class SkslDeclarations
         foreach (Match match in Uniform().Matches(Code(sksl)))
         {
             var type = match.Groups[2].Value;
-            if (type is "shader" or "colorFilter" or "blender") continue;
+            if (type is "shader" or "colorFilter" or "blender")
+                continue;
             foreach (var name in match.Groups[3].Value.Split(',', StringSplitOptions.TrimEntries))
                 uniforms.Add(new(name, TypeOf(type, match.Groups[1].Success, name)));
         }
@@ -54,7 +55,8 @@ internal static partial class SkslDeclarations
         List<string> children = [];
         foreach (Match match in Uniform().Matches(Code(sksl)))
         {
-            if (match.Groups[2].Value == "shader") children.AddRange(match.Groups[3].Value.Split(',', StringSplitOptions.TrimEntries));
+            if (match.Groups[2].Value == "shader")
+                children.AddRange(match.Groups[3].Value.Split(',', StringSplitOptions.TrimEntries));
         }
         return [.. children];
     }

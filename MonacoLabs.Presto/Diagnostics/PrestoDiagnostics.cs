@@ -21,7 +21,8 @@ public static class PrestoDiagnostics
     /// <summary>Tags the root timers created on this thread with <paramref name="origin"/> until the returned handle is disposed; a no-op while not <see cref="Active"/>.</summary>
     public static OriginScope Origin(string origin)
     {
-        if (!Active) return default;
+        if (!Active)
+            return default;
         var previous = s_origin;
         s_origin = origin;
         return new OriginScope(previous);
@@ -42,7 +43,8 @@ public static class PrestoDiagnostics
             }
             Volatile.Write(ref s_anyEnabled, s_enabled.Count > 0);
         }
-        if (becameActive) EaseParser.NameCached();
+        if (becameActive)
+            EaseParser.NameCached();
     }
 
     private static bool HasLiveEnabled()
@@ -50,7 +52,8 @@ public static class PrestoDiagnostics
         lock (s_lock)
         {
             s_enabled.RemoveAll(static r => !r.TryGetTarget(out _));
-            if (s_enabled.Count > 0) return true;
+            if (s_enabled.Count > 0)
+                return true;
             Volatile.Write(ref s_anyEnabled, false);
             return false;
         }

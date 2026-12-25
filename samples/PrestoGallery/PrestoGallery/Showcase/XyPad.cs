@@ -53,7 +53,8 @@ public sealed class XyPad : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (e.Pointer.Captured == this) Pick(e.GetPosition(this));
+        if (e.Pointer.Captured == this)
+            Pick(e.GetPosition(this));
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)

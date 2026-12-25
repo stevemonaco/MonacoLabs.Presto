@@ -15,6 +15,7 @@ public readonly struct OriginScope : IDisposable
     /// <summary>Restores the origin that was current when this scope was taken.</summary>
     public void Dispose()
     {
-        if (_taken) PrestoDiagnostics.RestoreOrigin(_previous);
+        if (_taken)
+            PrestoDiagnostics.RestoreOrigin(_previous);
     }
 }

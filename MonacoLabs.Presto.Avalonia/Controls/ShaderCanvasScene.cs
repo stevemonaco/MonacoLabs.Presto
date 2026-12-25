@@ -33,10 +33,12 @@ internal sealed class ShaderCanvasScene(ShaderEffect? source, ImmutableArray<flo
     /// <summary>Replaces the copy with one of <paramref name="effect"/>'s program at <paramref name="snapshot"/>, ending what animated the old one.</summary>
     internal void Use(ShaderEffect? effect, ImmutableArray<float> snapshot)
     {
-        if (Effect is { } old) Presto.Remove(old);
+        if (Effect is { } old)
+            Presto.Remove(old);
         _source = effect;
         Effect = effect is null ? null : new ShaderEffect(effect.Program);
-        if (Effect is { Program.IsCompiled: true } copy) copy.Apply(snapshot);
+        if (Effect is { Program.IsCompiled: true } copy)
+            copy.Apply(snapshot);
         _size = Declares(effect, "size", ShaderUniformType.Float2);
         _pointer = Declares(effect, "pointer", ShaderUniformType.Float2);
         if (Declares(effect, "time", ShaderUniformType.Float))
@@ -56,7 +58,8 @@ internal sealed class ShaderCanvasScene(ShaderEffect? source, ImmutableArray<flo
     internal void Apply(ImmutableArray<float> snapshot, Point pointer)
     {
         _pointerAt = pointer;
-        if (!snapshot.IsDefault && Effect is { Program.IsCompiled: true } copy) copy.Apply(snapshot);
+        if (!snapshot.IsDefault && Effect is { Program.IsCompiled: true } copy)
+            copy.Apply(snapshot);
         Invalidate();
     }
 
@@ -81,7 +84,8 @@ internal sealed class ShaderCanvasScene(ShaderEffect? source, ImmutableArray<flo
     /// <summary>Plays <paramref name="parameters"/> on the copy, unless the canvas has swapped <paramref name="effect"/> out since it asked.</summary>
     internal void Play(ShaderEffect effect, ShaderAnimation handle, AnimationParams parameters)
     {
-        if (effect != _source || Effect is not { } copy) return;
+        if (effect != _source || Effect is not { } copy)
+            return;
         var animation = handle.Animation = Presto.Animate(copy, parameters);
         animation.Then(_ => PostToUI(handle.Resolve));
         animation.ThenOrCancel().ContinueWith(_ => PostToUI(handle.Interrupt), TaskContinuationOptions.OnlyOnCanceled);
@@ -90,7 +94,8 @@ internal sealed class ShaderCanvasScene(ShaderEffect? source, ImmutableArray<flo
     /// <summary>Applies <paramref name="control"/> to <paramref name="handle"/>'s animation and redraws, since a seek on a paused one ticks no frame.</summary>
     internal void Control(ShaderAnimation handle, Action<Animation> control)
     {
-        if (handle.Animation is not { } animation) return;
+        if (handle.Animation is not { } animation)
+            return;
         control(animation);
         Invalidate();
     }
@@ -100,18 +105,25 @@ internal sealed class ShaderCanvasScene(ShaderEffect? source, ImmutableArray<flo
         var bounds = new Rect(size);
         if (Effect is { } effect)
         {
-            if (_size) effect.Update("size", (float)size.Width, (float)size.Height);
-            if (_clock is { } clock) effect.Update("time", (float)(Reduced ? _settings.ReducedTime : clock.CurrentTime / 1000 % _settings.TimeWrap));
-            if (_pointer) effect.Update("pointer", (float)_pointerAt.X, (float)_pointerAt.Y);
-            if (FillShader(context, effect, bounds, _settings.Blend)) return;
+            if (_size)
+                effect.Update("size", (float)size.Width, (float)size.Height);
+            if (_clock is { } clock)
+                effect.Update("time", (float)(Reduced ? _settings.ReducedTime : clock.CurrentTime / 1000 % _settings.TimeWrap));
+            if (_pointer)
+                effect.Update("pointer", (float)_pointerAt.X, (float)_pointerAt.Y);
+            if (FillShader(context, effect, bounds, _settings.Blend))
+                return;
         }
-        if (_settings.Background is { } background) context.DrawRectangle(background, null, bounds);
+        if (_settings.Background is { } background)
+            context.DrawRectangle(background, null, bounds);
     }
 
     private void Hold()
     {
-        if (Reduced) _clock?.Pause();
-        else _clock?.Resume();
+        if (Reduced)
+            _clock?.Pause();
+        else
+            _clock?.Resume();
     }
 
     /// <summary>The canvas's properties the scene draws with, in seconds where they are times.</summary>

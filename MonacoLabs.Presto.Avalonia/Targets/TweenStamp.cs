@@ -10,9 +10,12 @@ internal static class TweenStamp
         hash.Add(tween._fromNumber);
         hash.Add(tween._number);
         hash.Add(tween._toNumber);
-        foreach (var number in tween._fromNumbers) hash.Add(number);
-        foreach (var number in tween._numbers) hash.Add(number);
-        foreach (var number in tween._toNumbers) hash.Add(number);
+        foreach (var number in tween._fromNumbers)
+            hash.Add(number);
+        foreach (var number in tween._numbers)
+            hash.Add(number);
+        foreach (var number in tween._toNumbers)
+            hash.Add(number);
         return hash.ToHashCode();
     }
 }

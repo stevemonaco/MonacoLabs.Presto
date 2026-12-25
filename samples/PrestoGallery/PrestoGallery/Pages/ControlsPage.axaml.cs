@@ -66,14 +66,16 @@ public partial class ControlsPage : ShowcasePage
 
     private void Run(Action<Animation> control)
     {
-        if (_animation == null) return;
+        if (_animation == null)
+            return;
         control(_animation);
         UpdateReadouts();
     }
 
     private void UpdateReadouts()
     {
-        if (_animation is not { } animation) return;
+        if (_animation is not { } animation)
+            return;
         ReadoutText.Text = string.Create(CultureInfo.InvariantCulture,
             $"""
              CurrentTime       {animation.CurrentTime,8:0} / {animation.Duration:0} ms

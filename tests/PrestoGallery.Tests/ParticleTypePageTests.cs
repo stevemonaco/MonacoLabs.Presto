@@ -78,7 +78,8 @@ public sealed class ParticleTypePageTests
         for (var frame = 0; frame < 40; frame++)
         {
             TestFrames.Tick();
-            if (Extent(field) is { } box && !Fit(field).Inflate(4).Contains(box)) strays++;
+            if (Extent(field) is { } box && !Fit(field).Inflate(4).Contains(box))
+                strays++;
         }
         Assert.Equal(0, strays);
         Assert.True(Fits(field), "the next word never faded in");
@@ -109,7 +110,8 @@ public sealed class ParticleTypePageTests
 
     private static bool Fits(CompositorCanvas field)
     {
-        if (Extent(field) is not { } box) return false;
+        if (Extent(field) is not { } box)
+            return false;
         var fit = Fit(field);
         var centered = Math.Abs(box.Center.X - fit.Center.X) < 6 && Math.Abs(box.Center.Y - fit.Center.Y) < 6;
         var filled = Math.Abs(box.Width - fit.Width) < 8 || Math.Abs(box.Height - fit.Height) < 8;

@@ -118,7 +118,8 @@ public partial class ArenaPage : ShowcasePage
     private void BoardTapped(object? sender, TappedEventArgs e)
     {
         var at = e.GetPosition(Targets);
-        if (Targets.Children.FirstOrDefault(target => target.Bounds.Inflate(8).Contains(at)) is { } hit) Fire(hit);
+        if (Targets.Children.FirstOrDefault(target => target.Bounds.Inflate(8).Contains(at)) is { } hit)
+            Fire(hit);
     }
 
     // A tap on the card would otherwise fire at a target beneath it.
@@ -143,11 +144,16 @@ public partial class ArenaPage : ShowcasePage
 
         var shot = Presto.CreateTimeline()
             .Add(turret.Barrel, b => b.Rotate(facing + turn).Duration(240).Ease(Eases.OutCubic));
-        if (Flamer.IsSelected) FireFlamer(shot, muzzle, distance, heading);
-        else if (Laser.IsSelected) FireLaser(shot, muzzle, target.Bounds.Center);
-        else if (Missiles.IsSelected) FireMissiles(shot, muzzle, target.Bounds.Center, distance);
-        else if (Tracer.IsSelected) FireTracer(shot, muzzle, target.Bounds.Center, distance);
-        else FireShell(shot, turret, muzzle, distance, heading);
+        if (Flamer.IsSelected)
+            FireFlamer(shot, muzzle, distance, heading);
+        else if (Laser.IsSelected)
+            FireLaser(shot, muzzle, target.Bounds.Center);
+        else if (Missiles.IsSelected)
+            FireMissiles(shot, muzzle, target.Bounds.Center, distance);
+        else if (Tracer.IsSelected)
+            FireTracer(shot, muzzle, target.Bounds.Center, distance);
+        else
+            FireShell(shot, turret, muzzle, distance, heading);
         shot.Label("impact")
             .AddEffect(() => Recipes.Burst(Effects, target.Bounds, color: Palette.Amber.Color, distance: 40), "impact")
             .AddEffect(() => Explode(target), "impact")
@@ -235,7 +241,8 @@ public partial class ArenaPage : ShowcasePage
     private async void RiseAfter(ParticleEffect smoke, Control target)
     {
         await smoke;
-        if (!this.IsAttachedToVisualTree()) return;
+        if (!this.IsAttachedToVisualTree())
+            return;
         Scope.Execute(_ => { target.Animate(b => b.Scale(1).Opacity(1).Duration(400).Ease(Eases.OutBack())); });
     }
     #endregion

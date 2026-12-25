@@ -9,7 +9,8 @@ public sealed class EasePackTests
     private static double[] Sample(Ease ease, int count = 2000)
     {
         var values = new double[count + 1];
-        for (var i = 0; i <= count; i++) values[i] = ease((double)i / count);
+        for (var i = 0; i <= count; i++)
+            values[i] = ease((double)i / count);
         return values;
     }
 
@@ -19,7 +20,8 @@ public sealed class EasePackTests
         for (var i = 1; i < values.Length - 1; i++)
         {
             var v = Math.Abs(values[i]);
-            if (v > Math.Abs(values[i - 1]) && v >= Math.Abs(values[i + 1])) peaks.Add(v);
+            if (v > Math.Abs(values[i - 1]) && v >= Math.Abs(values[i + 1]))
+                peaks.Add(v);
         }
         return peaks;
     }
@@ -37,7 +39,8 @@ public sealed class EasePackTests
         var crossings = 0;
         for (var i = 2; i < values.Length - 1; i++)
         {
-            if (Math.Sign(values[i]) != Math.Sign(values[i - 1])) crossings++;
+            if (Math.Sign(values[i]) != Math.Sign(values[i - 1]))
+                crossings++;
         }
 
         Assert.Equal(0, ease(0));
@@ -51,7 +54,8 @@ public sealed class EasePackTests
         var peaks = Peaks(Sample(Eases.Wiggle(5)));
 
         Assert.Equal(10, peaks.Count);
-        for (var i = 1; i < peaks.Count; i++) Assert.True(peaks[i] < peaks[i - 1]);
+        for (var i = 1; i < peaks.Count; i++)
+            Assert.True(peaks[i] < peaks[i - 1]);
     }
 
     [Fact]
@@ -59,7 +63,8 @@ public sealed class EasePackTests
     {
         var ease = Eases.Wiggle(4, WiggleType.Uniform);
 
-        for (var k = 0; k < 8; k++) Assert.Equal(1, Math.Abs(ease((k + .5) / 8)), 9);
+        for (var k = 0; k < 8; k++)
+            Assert.Equal(1, Math.Abs(ease((k + .5) / 8)), 9);
     }
 
     [Fact]
@@ -153,12 +158,14 @@ public sealed class EasePackTests
             Eases.SlowMo(), Eases.SlowMo(yoyoMode: true), Eases.ExpoScale(1, 4),
         ];
         var sum = 0d;
-        foreach (var ease in eases) sum += Sample(ease, 10).Sum();
+        foreach (var ease in eases)
+            sum += Sample(ease, 10).Sum();
 
         var before = GC.GetAllocatedBytesForCurrentThread();
         foreach (var ease in eases)
         {
-            for (var i = 0; i <= 1000; i++) sum += ease(i / 1000d);
+            for (var i = 0; i <= 1000; i++)
+                sum += ease(i / 1000d);
         }
         var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
 

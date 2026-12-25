@@ -42,8 +42,10 @@ public sealed partial class StorefrontViewModel : ObservableObject
     /// <summary>Picks or unpicks a category chip; with none picked every product shows.</summary>
     public void Pick(string category, bool picked)
     {
-        if (picked) _picked.Add(category);
-        else _picked.Remove(category);
+        if (picked)
+            _picked.Add(category);
+        else
+            _picked.Remove(category);
         Shown.Refresh();
     }
 }

@@ -4,8 +4,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Headless.XUnit;
 using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -230,7 +230,8 @@ public sealed class ReferencePagesTests
         Assert.Single(SceneHarness.Ghosts(wizard));
         Assert.Equal(0, incoming.Opacity);
 
-        for (var frame = 0; frame < 120 && SceneHarness.Ghosts(wizard).Any(); frame++) TestFrames.Tick();
+        for (var frame = 0; frame < 120 && SceneHarness.Ghosts(wizard).Any(); frame++)
+            TestFrames.Tick();
         Assert.Empty(SceneHarness.Ghosts(wizard));
         TestFrames.Tick(60);
 
@@ -281,13 +282,15 @@ public sealed class ReferencePagesTests
         var opacityWhileLeaving = 0.0;
         for (var frame = 0; frame < 120 && SceneHarness.Ghosts(page).Any(); frame++)
         {
-            if (mode == PresenceMode.Wait) Assert.Equal(0, empty.Opacity);
+            if (mode == PresenceMode.Wait)
+                Assert.Equal(0, empty.Opacity);
             opacityWhileLeaving = Math.Max(opacityWhileLeaving, empty.Opacity);
             TestFrames.Tick();
         }
 
         Assert.Empty(SceneHarness.Ghosts(page));
-        if (mode == PresenceMode.Sync) Assert.True(opacityWhileLeaving > 0, "the empty line waited for the ghosts under Sync");
+        if (mode == PresenceMode.Sync)
+            Assert.True(opacityWhileLeaving > 0, "the empty line waited for the ghosts under Sync");
         TestFrames.Tick(60);
         Assert.Equal(1, empty.Opacity, 6);
         SceneHarness.Close(window);
@@ -315,7 +318,8 @@ public sealed class ReferencePagesTests
         string[] rows = ["Reply to Grace", "Review the pull request", "Book the venue", "Pay the invoice"];
         Assert.Equal(delays, rows.Select(row => ghosts[row]));
 
-        for (var frame = 0; frame < 120 && SceneHarness.Ghosts(page).Any(); frame++) TestFrames.Tick();
+        for (var frame = 0; frame < 120 && SceneHarness.Ghosts(page).Any(); frame++)
+            TestFrames.Tick();
         var logged = LoggedExits(page);
         Assert.Equal(rows.Order(), logged.Order());
         Assert.Equal(logged.OrderBy(row => ghosts[row]), logged);
@@ -338,7 +342,8 @@ public sealed class ReferencePagesTests
         Dispatcher.UIThread.RunJobs();
         Assert.Equal([0.0, 40, 80], new[] { 1, 3, 5 }.Select(row => SceneHarness.GhostDelays<string>(page)[$"Archived task #{row}"]));
 
-        for (var frame = 0; frame < 120 && SceneHarness.Ghosts(page).Any(); frame++) TestFrames.Tick();
+        for (var frame = 0; frame < 120 && SceneHarness.Ghosts(page).Any(); frame++)
+            TestFrames.Tick();
         Assert.Equal(["Archived task #1", "Archived task #3", "Archived task #5"], LoggedExits(page));
         SceneHarness.Close(window);
     }
@@ -616,13 +621,16 @@ public sealed class ReferencePagesTests
         for (var frame = 1; frame <= 60; frame++)
         {
             TestFrames.Tick();
-            if (panelOpen == 0 && panel.Opacity == 1) panelOpen = frame;
-            for (var i = 0; i < items.Count; i++) begins[i] ??= items[i].Opacity > 0 ? frame : null;
+            if (panelOpen == 0 && panel.Opacity == 1)
+                panelOpen = frame;
+            for (var i = 0; i < items.Count; i++)
+                begins[i] ??= items[i].Opacity > 0 ? frame : null;
         }
 
         Assert.Equal(5, items.Count);
         Assert.All(begins, begin => Assert.True(begin > panelOpen, "an item began before the panel unfolded"));
-        for (var i = 1; i < items.Count; i++) Assert.True(begins[i] > begins[i - 1], $"item {i} began at frame {begins[i]}, item {i - 1} at {begins[i - 1]}");
+        for (var i = 1; i < items.Count; i++)
+            Assert.True(begins[i] > begins[i - 1], $"item {i} began at frame {begins[i]}, item {i - 1} at {begins[i - 1]}");
         Assert.All(items, item => Assert.Equal(1, item.Opacity, 6));
         Assert.All(items, item => Assert.Equal(0, (double)PrestoAvalonia.Get(item, "Y")!, 6));
 
@@ -718,7 +726,8 @@ public sealed class ReferencePagesTests
     {
         var page = new EffectsPage();
         var window = SceneHarness.Show(page, 1100, 3000);
-        foreach (var content in new[] { "Blur out", "Frost", "Raise", "Flip", "Inset", "Circle", "Sweep" }) SceneHarness.Click(window, Button(page, content));
+        foreach (var content in new[] { "Blur out", "Frost", "Raise", "Flip", "Inset", "Circle", "Sweep" })
+            SceneHarness.Click(window, Button(page, content));
         page.GetControl<Slider>("ShadowXSlider").Value = -20;
         var remove = Button(page, "✕");
         // The stages above push the rows down, and a row takes clicks only once it is drawn in its new slot.
@@ -1866,7 +1875,8 @@ public sealed class ReferencePagesTests
     {
         var window = SceneHarness.Show(page, 900, 900);
         var target = page.GetControl<Control>(targetName);
-        if (play) SceneHarness.Click(window, Button(page, "Play"));
+        if (play)
+            SceneHarness.Click(window, Button(page, "Play"));
         TestFrames.Tick(60);
         Assert.False(target.RenderTransform!.Value.IsIdentity, $"{targetName} never moved");
 

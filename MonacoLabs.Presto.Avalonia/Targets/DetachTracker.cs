@@ -29,15 +29,19 @@ internal sealed class DetachTracker(Timer root, WhenDetached mode)
     {
         if (timer.Parent is Timeline parent)
         {
-            if (timer is Animation child && s_roots.TryGetValue(parent, out var owner)) owner.Add(child);
+            if (timer is Animation child && s_roots.TryGetValue(parent, out var owner))
+                owner.Add(child);
             return;
         }
-        if (timer is not (Timeline or Animation { Completed: false })) return;
+        if (timer is not (Timeline or Animation { Completed: false }))
+            return;
         var mode = timer._hostLifetime as WhenDetached? ?? PrestoAvalonia.WhenDetached;
-        if (mode == WhenDetached.Continue) return;
+        if (mode == WhenDetached.Continue)
+            return;
         var tracker = new DetachTracker(timer, mode);
         s_roots.Add(timer, tracker);
-        if (timer is Animation animation) tracker.Add(animation);
+        if (timer is Animation animation)
+            tracker.Add(animation);
     }
 
     /// <summary>Whether <paramref name="root"/> is paused because its last visual target left the tree.</summary>
@@ -45,16 +49,20 @@ internal sealed class DetachTracker(Timer root, WhenDetached mode)
 
     private void Add(Animation animation)
     {
-        if (_continues) return;
+        if (_continues)
+            return;
         var targets = animation.Targets;
         for (var i = 0; i < targets.Count; i++)
         {
-            if (TargetOwner.Find(targets[i]) != null) continue;
+            if (TargetOwner.Find(targets[i]) != null)
+                continue;
             _continues = true;
-            if (_paused) Resume();
+            if (_paused)
+                Resume();
             return;
         }
-        for (var i = 0; i < targets.Count; i++) Watch(TargetOwner.Find(targets[i])!);
+        for (var i = 0; i < targets.Count; i++)
+            Watch(TargetOwner.Find(targets[i])!);
     }
 
     private void Watch(Visual visual)
@@ -68,11 +76,13 @@ internal sealed class DetachTracker(Timer root, WhenDetached mode)
         }
         else
         {
-            if (trackers.Contains(this)) return;
+            if (trackers.Contains(this))
+                return;
             trackers.RemoveAll(static t => t.Ended);
         }
         trackers.Add(this);
-        if (visual.IsAttachedToVisualTree()) Changed(1);
+        if (visual.IsAttachedToVisualTree())
+            Changed(1);
     }
 
     private bool Ended => _continues || root.Canceled;
@@ -86,10 +96,12 @@ internal sealed class DetachTracker(Timer root, WhenDetached mode)
         var trackers = visual.GetValue(TrackersProperty)!;
         for (var i = 0; i < trackers.Count; i++)
         {
-            if (!trackers[i].Ended) trackers[i].Changed(change);
+            if (!trackers[i].Ended)
+                trackers[i].Changed(change);
         }
         trackers.RemoveAll(static t => t.Ended);
-        if (trackers.Count > 0) return;
+        if (trackers.Count > 0)
+            return;
         visual.AttachedToVisualTree -= OnAttached;
         visual.DetachedFromVisualTree -= OnDetached;
         visual.ClearValue(TrackersProperty);
@@ -100,11 +112,15 @@ internal sealed class DetachTracker(Timer root, WhenDetached mode)
         _attached += change;
         if (change > 0)
         {
-            if (_attached == 1 && _paused) Resume();
+            if (_attached == 1 && _paused)
+                Resume();
         }
         else if (_attached == 0)
         {
-            if (mode == WhenDetached.Revert) root.Revert();
+            if (mode == WhenDetached.Revert)
+            {
+                root.Revert();
+            }
             else if (!root.Paused)
             {
                 _paused = true;

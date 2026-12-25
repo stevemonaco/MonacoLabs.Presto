@@ -31,7 +31,8 @@ public sealed class LayoutTransitionTests : CompositorTestBase
     public void AControlWithNoLiveTransitionJumpsInOneFrame(bool reverted)
     {
         var (spacer, bar) = ShowStack();
-        if (reverted) bar.AnimateLayout(800, Eases.None).Revert();
+        if (reverted)
+            bar.AnimateLayout(800, Eases.None).Revert();
         var start = Top(bar);
 
         spacer.Height += Shift;
@@ -59,7 +60,8 @@ public sealed class LayoutTransitionTests : CompositorTestBase
             Tick(Frame);
             Assert.Equal(laidOut + Shift, bar.Bounds.Top);
             Assert.InRange(Top(bar), start, start + Shift - 2);
-            if (elapsed > Duration / 2) halfway ??= Top(bar);
+            if (elapsed > Duration / 2)
+                halfway ??= Top(bar);
         }
 
         Assert.NotNull(halfway);
@@ -870,9 +872,11 @@ public sealed class LayoutTransitionTests : CompositorTestBase
         Presto.Engine.Diagnostics.TimerCreated += created.Add;
         try
         {
-            using (origin is null ? default : PrestoDiagnostics.Origin(origin)) _ = bar.AnimateLayout(Held, Eases.None);
+            using (origin is null ? default : PrestoDiagnostics.Origin(origin))
+                _ = bar.AnimateLayout(Held, Eases.None);
             spacer.Height += Shift;
-            using (PrestoDiagnostics.Origin("Other")) WindowOf(bar).UpdateLayout();
+            using (PrestoDiagnostics.Origin("Other"))
+                WindowOf(bar).UpdateLayout();
 
             Assert.Equal(origin, Assert.Single(created).Origin);
         }

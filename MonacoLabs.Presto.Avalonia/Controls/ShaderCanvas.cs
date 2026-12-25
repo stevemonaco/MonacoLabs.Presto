@@ -140,7 +140,8 @@ public sealed class ShaderCanvas : Control
     {
         base.OnAttachedToVisualTree(e);
         var effect = ShaderEffect;
-        foreach (var follower in _followers) follower.Start();
+        foreach (var follower in _followers)
+            follower.Start();
         FilteredImage.Resubscribe(null, effect, OnEffectChanged);
         Presto.Engine.ReducedMotionChanged += OnReducedMotionChanged;
         // Set before the inner canvas attaches, so the scene is built from it and the animations queued before the show follow.
@@ -152,7 +153,8 @@ public sealed class ShaderCanvas : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        foreach (var follower in _followers) follower.Stop();
+        foreach (var follower in _followers)
+            follower.Stop();
         FilteredImage.Resubscribe(ShaderEffect, null, OnEffectChanged);
         Presto.Engine.ReducedMotionChanged -= OnReducedMotionChanged;
         Generation++;
@@ -166,7 +168,8 @@ public sealed class ShaderCanvas : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (Scene is null) return;
+        if (Scene is null)
+            return;
         if (change.Property == ShaderEffectProperty)
         {
             var effect = change.GetNewValue<ShaderEffect?>();
@@ -196,7 +199,8 @@ public sealed class ShaderCanvas : Control
 
     private void Schedule()
     {
-        if (_flushing) return;
+        if (_flushing)
+            return;
         _flushing = true;
         Dispatcher.UIThread.Post(_flush, DispatcherPriority.Normal);
     }
@@ -204,7 +208,8 @@ public sealed class ShaderCanvas : Control
     private void Flush()
     {
         _flushing = false;
-        if (Scene is null) return;
+        if (Scene is null)
+            return;
         var snapshot = _changed && ShaderEffect is { } effect ? effect.Snapshot : default;
         var pointer = _pointer;
         _changed = false;
@@ -215,7 +220,8 @@ public sealed class ShaderCanvas : Control
     private void TrackPointer()
     {
         var top = Scene is not null && ShaderCanvasScene.Declares(ShaderEffect, "pointer", ShaderUniformType.Float2) ? TopLevel.GetTopLevel(this) : null;
-        if (top == _tracked) return;
+        if (top == _tracked)
+            return;
         _tracked?.RemoveHandler(PointerMovedEvent, OnPointerMoved);
         _tracked?.RemoveHandler(PointerExitedEvent, OnPointerExited);
         _tracked = top;
@@ -233,7 +239,8 @@ public sealed class ShaderCanvas : Control
 
     private void MovePointer(Point pointer)
     {
-        if (pointer == _pointer) return;
+        if (pointer == _pointer)
+            return;
         _pointer = pointer;
         Schedule();
     }
@@ -244,7 +251,8 @@ public sealed class ShaderCanvas : Control
         effect.Validate(uniform, y is null ? 1 : 2);
         var follower = new Follower(this, effect, uniform, x, y);
         _followers.Add(follower);
-        if (Scene is not null) follower.Start();
+        if (Scene is not null)
+            follower.Start();
         return follower;
     }
 
@@ -265,24 +273,29 @@ public sealed class ShaderCanvas : Control
         {
             Write(x);
             x.Changed += Write;
-            if (y is not null) y.Changed += Write;
+            if (y is not null)
+                y.Changed += Write;
         }
 
         public void Stop()
         {
             x.Changed -= Write;
-            if (y is not null) y.Changed -= Write;
+            if (y is not null)
+                y.Changed -= Write;
         }
 
         public void Dispose()
         {
-            if (canvas._followers.Remove(this)) Stop();
+            if (canvas._followers.Remove(this))
+                Stop();
         }
 
         private void Write(MotionValue _)
         {
-            if (y is null) effect.Set(uniform, x.Value);
-            else effect.Set(uniform, new Point(x.Value, y.Value));
+            if (y is null)
+                effect.Set(uniform, x.Value);
+            else
+                effect.Set(uniform, new Point(x.Value, y.Value));
         }
     }
 }

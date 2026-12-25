@@ -27,7 +27,8 @@ public sealed class ShaderAssetsTests
         {
             try
             {
-                if (!ShaderProgram.Load(asset).IsCompiled) failures.Add($"{asset}: not compiled");
+                if (!ShaderProgram.Load(asset).IsCompiled)
+                    failures.Add($"{asset}: not compiled");
             }
             catch (FormatException e)
             {
@@ -114,7 +115,8 @@ public sealed class ShaderAssetsTests
             for (var x = 0; x < 60; x++)
             {
                 var i = (y * stride) + (x * 4);
-                if (Math.Abs(pixels[i] - expected.R) <= 24 && Math.Abs(pixels[i + 1] - expected.G) <= 24 && Math.Abs(pixels[i + 2] - expected.B) <= 24) matching++;
+                if (Math.Abs(pixels[i] - expected.R) <= 24 && Math.Abs(pixels[i + 1] - expected.G) <= 24 && Math.Abs(pixels[i + 2] - expected.B) <= 24)
+                    matching++;
             }
         }
         Assert.True(matching >= 3240, $"{matching} of 3600 pixels near {expected}");
@@ -123,7 +125,8 @@ public sealed class ShaderAssetsTests
     private static RenderTargetBitmap Solid(Color color)
     {
         var bitmap = new RenderTargetBitmap(new PixelSize(10, 10));
-        using (var context = bitmap.CreateDrawingContext()) context.FillRectangle(new SolidColorBrush(color), new Rect(0, 0, 10, 10));
+        using (var context = bitmap.CreateDrawingContext())
+            context.FillRectangle(new SolidColorBrush(color), new Rect(0, 0, 10, 10));
         return bitmap;
     }
 }

@@ -40,7 +40,8 @@ public sealed class ImmediateRenderTests : EngineTestBase
         for (var i = 0; i < 10; i++)
         {
             Frames.Advance(16);
-            if (deferred.Writes > 0) Assert.Equal(immediate.X, deferred.X);
+            if (deferred.Writes > 0)
+                Assert.Equal(immediate.X, deferred.X);
         }
         Assert.Equal(0, deferred.X);
         Assert.True(deferred.Writes > 1);
@@ -660,7 +661,8 @@ public sealed class ImmediateRenderTests : EngineTestBase
             written.Seek(50);
             written.Cancel();
             Presto.Animate(target, Fade(delay: 1000));
-            for (var i = 0; i < 40; i++) Presto.CreateTimer(new() { Duration = 1, Autoplay = false });
+            for (var i = 0; i < 40; i++)
+                Presto.CreateTimer(new() { Duration = 1, Autoplay = false });
         });
 
         scope.Revert();
@@ -675,7 +677,8 @@ public sealed class ImmediateRenderTests : EngineTestBase
         var scope = new Scope();
         scope.Execute(_ =>
         {
-            for (var i = 0; i < 70; i++) Presto.Animate(target, Fade(delay: 1000)).Cancel();
+            for (var i = 0; i < 70; i++)
+                Presto.Animate(target, Fade(delay: 1000)).Cancel();
         });
         target.X = 42;
 
@@ -691,8 +694,10 @@ public sealed class ImmediateRenderTests : EngineTestBase
     {
         var target = new Recorder();
         var parameters = Fade() with { Composition = Composition.Additive };
-        if (inATimeline) Presto.CreateTimeline().Add(target, parameters, 0);
-        else Presto.Animate(target, parameters);
+        if (inATimeline)
+            Presto.CreateTimeline().Add(target, parameters, 0);
+        else
+            Presto.Animate(target, parameters);
 
         Frames.Advance(50);
         Assert.Equal(0, target.Writes);

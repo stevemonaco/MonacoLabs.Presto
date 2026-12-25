@@ -148,7 +148,8 @@ public sealed class ShatterTests : BridgeTestBase
 
         Assert.Equal(reduced, Host(block) is null);
         Assert.Equal(1, block.Opacity);
-        if (!reduced) Assert.Equal(0, Host(block)!.Opacity);
+        if (!reduced)
+            Assert.Equal(0, Host(block)!.Opacity);
     }
 
     [AvaloniaTheory]

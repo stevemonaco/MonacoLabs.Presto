@@ -26,8 +26,10 @@ public sealed class TypeLabPageTests
         double[] weights = [.. Enumerable.Range(1, 9).Select(step => Width(family, (FontWeight)(step * 100), FontStretch.Normal))];
         double[] widths = [.. Enumerable.Range((int)FontStretch.ExtraCondensed, 6).Select(stretch => Width(family, FontWeight.Bold, (FontStretch)stretch))];
 
-        for (var i = 1; i < weights.Length; i++) Assert.True(weights[i] > weights[i - 1], $"weight {(i + 1) * 100} is not wider than {i * 100}: {string.Join(", ", weights)}");
-        for (var i = 1; i < widths.Length; i++) Assert.True(widths[i] > widths[i - 1], $"stretch {i + 2} is not wider than {i + 1}: {string.Join(", ", widths)}");
+        for (var i = 1; i < weights.Length; i++)
+            Assert.True(weights[i] > weights[i - 1], $"weight {(i + 1) * 100} is not wider than {i * 100}: {string.Join(", ", weights)}");
+        for (var i = 1; i < widths.Length; i++)
+            Assert.True(widths[i] > widths[i - 1], $"stretch {i + 2} is not wider than {i + 1}: {string.Join(", ", widths)}");
     }
 
     [AvaloniaFact]
@@ -68,7 +70,8 @@ public sealed class TypeLabPageTests
         for (var frame = 0; frame < 150; frame++)
         {
             TestFrames.Tick();
-            foreach (var letter in letters) Assert.InRange(Value(letter, property), min - .001, max + .001);
+            foreach (var letter in letters)
+                Assert.InRange(Value(letter, property), min - .001, max + .001);
             seen.Add(Math.Round(Value(letters[0], property), 3));
             offset |= Math.Abs(Value(letters[0], property) - Value(letters[1], property)) > .01;
         }
@@ -276,7 +279,7 @@ public sealed class TypeLabPageTests
 
     private static double Value(Control letter, string property) => Convert.ToDouble(Presto.Get(letter, property, false));
 
-    private static Control[] Pieces(TextBlock block) =>[.. block.GetVisualDescendants().OfType<TextPiece>().Where(piece => !string.IsNullOrWhiteSpace(piece.Text))];
+    private static Control[] Pieces(TextBlock block) => [.. block.GetVisualDescendants().OfType<TextPiece>().Where(piece => !string.IsNullOrWhiteSpace(piece.Text))];
 
     private static Point[] Centers(TextBlock ribbon, Visual curve) => [.. Pieces(ribbon).Select(letter => CenterIn(letter, curve))];
 

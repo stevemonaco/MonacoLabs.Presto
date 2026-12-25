@@ -49,7 +49,8 @@ internal sealed class LottiePlayerHandle : IDisposable
 
     public void Dispose()
     {
-        if (Interlocked.Decrement(ref _references) != 0) return;
+        if (Interlocked.Decrement(ref _references) != 0)
+            return;
         _animation?.Dispose();
         Interlocked.Decrement(ref s_live);
     }

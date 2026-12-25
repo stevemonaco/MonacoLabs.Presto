@@ -27,7 +27,10 @@ internal sealed record ScrollStage(Window Window, ScrollViewer Scroller, Border 
         var horizontal = orientation == Orientation.Horizontal;
         foreach (var (control, size) in new[] { (leadBorder, Lead), (target, TargetSize), (trailBorder, trail) })
         {
-            if (horizontal) control.Width = size; else control.Height = size;
+            if (horizontal)
+                control.Width = size;
+            else
+                control.Height = size;
         }
         var panel = new StackPanel { Orientation = orientation, Children = { leadBorder, target, trailBorder } };
         var scroller = new ScrollViewer

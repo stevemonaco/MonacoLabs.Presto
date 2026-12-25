@@ -46,7 +46,8 @@ public sealed class FrameGraphScene : CompositorScene
     /// <inheritdoc/>
     protected override void OnMessage(object message)
     {
-        if (message is not FrameTime(var ms)) return;
+        if (message is not FrameTime(var ms))
+            return;
         _lastSample = Stopwatch.GetTimestamp();
         _samples[_next] = ms;
         _next = (_next + 1) % Capacity;
@@ -55,7 +56,8 @@ public sealed class FrameGraphScene : CompositorScene
         Array.Copy(_samples, _sorted, _count);
         Array.Sort(_sorted, 0, _count);
         var sum = 0d;
-        for (var i = 0; i < _count; i++) sum += _sorted[i];
+        for (var i = 0; i < _count; i++)
+            sum += _sorted[i];
         Mean = sum / _count;
         P95 = _sorted[(int)Math.Ceiling(_count * .95) - 1];
     }
@@ -85,7 +87,8 @@ public sealed class FrameGraphScene : CompositorScene
         Gridline(SlowMs, "30 fps");
 
         var pending = Stopwatch.GetElapsedTime(_lastSample).TotalMilliseconds;
-        if (pending > SlowMs) context.FillRectangle(Brush(Palette.Coral.Color), new Rect(plot.Right - bar, Top(pending), bar, plot.Bottom - Top(pending)), 0);
+        if (pending > SlowMs)
+            context.FillRectangle(Brush(Palette.Coral.Color), new Rect(plot.Right - bar, Top(pending), bar, plot.Bottom - Top(pending)), 0);
 
         _text.Draw(context, _fps, new Point(Inset, Inset / 2), Brush(Palette.InkDim.Color));
         _text.Draw(context, _stats, new Point(size.Width - Inset - _text.Measure(_stats), Inset / 2), Brush(Palette.Ink.Color));
@@ -93,7 +96,8 @@ public sealed class FrameGraphScene : CompositorScene
 
     private void Measure(Timer timer)
     {
-        if (!FpsMeter.TrySample(timer, ref _frames, ref _windowStart, out var fps)) return;
+        if (!FpsMeter.TrySample(timer, ref _frames, ref _windowStart, out var fps))
+            return;
         _fps = FpsMeter.Format("render", fps);
         _stats = string.Create(CultureInfo.InvariantCulture, $"ui frame  mean {Mean:0.0} ms  p95 {P95:0.0} ms");
     }

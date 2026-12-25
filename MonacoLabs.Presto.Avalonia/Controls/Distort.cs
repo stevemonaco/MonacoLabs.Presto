@@ -137,7 +137,8 @@ public sealed class Distort : Decorator
             return;
         }
         var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-        if (_snapshot?.Scaling != scaling) Take(child, scaling);
+        if (_snapshot?.Scaling != scaling)
+            Take(child, scaling);
         Hide(child);
         var bitmap = _snapshot!.Bitmap;
         var operation = new DistortDrawOperation(bitmap, new Rect(child.Bounds.Position, VisualSnapshot.SizeOf(bitmap, scaling)),
@@ -145,7 +146,8 @@ public sealed class Distort : Decorator
             ShaderEffect is { } shader ? FilterElement.Program.Of(shader) : null, _snapshot.Retain(), _snapshot.Source);
         context.Custom(operation);
         // An immediate context, such as a RenderTargetBitmap or VisualSnapshot, renders synchronously and never disposes.
-        if (operation.Rendered) operation.Dispose();
+        if (operation.Rendered)
+            operation.Dispose();
     }
 
     private void Take(Control child, double scaling)
@@ -159,7 +161,8 @@ public sealed class Distort : Decorator
 
     private void Watch()
     {
-        if (_watched is not null || ElementComposition.GetElementVisual(this)?.Compositor is not { } compositor) return;
+        if (_watched is not null || ElementComposition.GetElementVisual(this)?.Compositor is not { } compositor)
+            return;
         _watched = compositor;
         AddAfterCommit(compositor, _check ??= Check);
     }
@@ -167,7 +170,8 @@ public sealed class Distort : Decorator
     // The child stays in layout and keeps its own properties; only its composition visual is scaled to nothing, which Avalonia never resets.
     private void Hide(Control child)
     {
-        if (_hidden is not null || ElementComposition.GetElementVisual(child) is not { } visual) return;
+        if (_hidden is not null || ElementComposition.GetElementVisual(child) is not { } visual)
+            return;
         _hidden = visual;
         _hiddenScale = visual.Scale;
         visual.Scale = default;
@@ -178,7 +182,8 @@ public sealed class Distort : Decorator
         Checks++;
         // The first check after a snapshot only records the draw lists, since the child may have drawn in the same pass.
         var first = _drawLists.Count == 0;
-        if (_snapshot is null || Child is not { } child || !Redrew(child) || first) return;
+        if (_snapshot is null || Child is not { } child || !Redrew(child) || first)
+            return;
         _snapshot.Dispose();
         _snapshot = null;
         InvalidateVisual();
@@ -193,8 +198,10 @@ public sealed class Distort : Decorator
         {
             var drawList = ElementComposition.GetElementVisual(visual) is { } element ? DrawList(element) : null;
             changed |= i == _drawLists.Count || !ReferenceEquals(_drawLists[i], drawList);
-            if (i == _drawLists.Count) _drawLists.Add(drawList);
-            else _drawLists[i] = drawList;
+            if (i == _drawLists.Count)
+                _drawLists.Add(drawList);
+            else
+                _drawLists[i] = drawList;
             i++;
         }
         if (i < _drawLists.Count)
@@ -210,9 +217,11 @@ public sealed class Distort : Decorator
         _snapshot?.Dispose();
         _snapshot = null;
         _drawLists.Clear();
-        if (_watched is not null) RemoveAfterCommit(_watched, _check);
+        if (_watched is not null)
+            RemoveAfterCommit(_watched, _check);
         _watched = null;
-        if (_hidden is null) return;
+        if (_hidden is null)
+            return;
         _hidden.Scale = _hiddenScale;
         _hidden = null;
     }
@@ -221,7 +230,8 @@ public sealed class Distort : Decorator
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ChildProperty) Release();
+        if (change.Property == ChildProperty)
+            Release();
         else if (change.Property == ShaderEffectProperty && this.IsAttachedToVisualTree())
             FilteredImage.Resubscribe(change.OldValue as ShaderEffect, change.NewValue as ShaderEffect, OnShaderChanged);
     }
@@ -240,7 +250,8 @@ public sealed class Distort : Decorator
         base.OnDetachedFromVisualTree(e);
         Release();
         FilteredImage.Resubscribe(ShaderEffect, null, OnShaderChanged);
-        if (_engine is null) return;
+        if (_engine is null)
+            return;
         ReducedMotionFollowers.Remove(_engine, _redraw!);
         _engine = null;
     }
@@ -267,7 +278,8 @@ public sealed class Distort : Decorator
 
         public void Dispose()
         {
-            if (Interlocked.Decrement(ref _references) != 0) return;
+            if (Interlocked.Decrement(ref _references) != 0)
+                return;
             GC.SuppressFinalize(this);
             Source.Dispose();
             bitmap.Dispose();

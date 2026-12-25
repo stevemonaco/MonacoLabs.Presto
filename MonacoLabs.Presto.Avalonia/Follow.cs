@@ -95,7 +95,8 @@ public static class Follow
 
     static Follow()
     {
-        foreach (var property in s_properties) property.Changed.AddClassHandler<Visual>(HandleValueChanged);
+        foreach (var property in s_properties)
+            property.Changed.AddClassHandler<Visual>(HandleValueChanged);
         TimingProperty.Changed.AddClassHandler<Visual>(Retime);
         WhenReducedProperty.Changed.AddClassHandler<Visual>(Retime);
         AnimateInitialProperty.Changed.AddClassHandler<Visual>(Retime);
@@ -214,11 +215,14 @@ public static class Follow
             followed?.Release(index);
             return;
         }
-        if (e.Property == XProperty || e.Property == YProperty) Parallax.ThrowIfLayer(visual, $"Follow.{e.Property.Name}");
-        else if (e.Property == ScaleXProperty) Scroll.ThrowIfProgress(visual);
+        if (e.Property == XProperty || e.Property == YProperty)
+            Parallax.ThrowIfLayer(visual, $"Follow.{e.Property.Name}");
+        else if (e.Property == ScaleXProperty)
+            Scroll.ThrowIfProgress(visual);
         PrestoAvalonia.EnsureInitialized();
         var value = e.NewValue is string text ? ToNumber(index, text) : e.NewValue;
-        if (followed is null) visual.SetValue(FollowedProperty, followed = new Followed(visual));
+        if (followed is null)
+            visual.SetValue(FollowedProperty, followed = new Followed(visual));
         followed.Target(index, value);
     }
 
@@ -228,8 +232,10 @@ public static class Follow
         ValueParser.Decompose(text, parsed);
         if (parsed.Kind is ValueKind.Number or ValueKind.Unit)
         {
-            if (s_properties[index] == RotateProperty) return TransformShorthands.ToDegrees(parsed.Number, parsed.Unit);
-            if (parsed.Unit is null or "px") return parsed.Number;
+            if (s_properties[index] == RotateProperty)
+                return TransformShorthands.ToDegrees(parsed.Number, parsed.Unit);
+            if (parsed.Unit is null or "px")
+                return parsed.Number;
         }
         var units = s_properties[index] == RotateProperty ? "an angle unit" : "px";
         throw new FormatException($"Follow.{s_properties[index].Name} takes a number or a number in {units}, not \"{text}\".");
@@ -267,7 +273,8 @@ public static class Follow
                 _followers[index] = null;
                 _sources[index] = source;
                 var changed = _sourceChanged[index] ??= moved => Write(index, moved.Value);
-                if (_detached) return;
+                if (_detached)
+                    return;
                 source.Changed += changed;
                 Write(index, source.Value);
                 return;
@@ -283,12 +290,14 @@ public static class Follow
 
         public void Release(int index)
         {
-            if (_followers[index] is null && _sources[index] is null) return;
+            if (_followers[index] is null && _sources[index] is null)
+                return;
             Unlisten(index);
             _followers[index]?.Dispose();
             _followers[index] = null;
             Unfollow(index);
-            if (Array.Exists(_followers, f => f != null) || Array.Exists(_sources, s => s != null)) return;
+            if (Array.Exists(_followers, f => f != null) || Array.Exists(_sources, s => s != null))
+                return;
 
             _visual.DataContextChanged -= OnDataContextChanged;
             _visual.AttachedToVisualTree -= OnAttached;
@@ -299,7 +308,8 @@ public static class Follow
         public void Retime()
         {
             var parameters = Parameters();
-            foreach (var follower in _followers) follower?.Retime(parameters);
+            foreach (var follower in _followers)
+                follower?.Retime(parameters);
         }
 
         private FollowParams Parameters() => new()
@@ -316,27 +326,36 @@ public static class Follow
 
         private void Show(int index, object? value)
         {
-            if (value is double number) Write(index, number);
-            else Unfollow(index);
+            if (value is double number)
+                Write(index, number);
+            else
+                Unfollow(index);
         }
 
         private void Write(int index, double value)
         {
-            if (index == Blur) EffectComposer.Follow(_visual, value);
-            else if (index == Draw) DrawAccessor.Apply((Shape)_visual, 0, Math.Clamp(value, 0, 1));
-            else RenderTransformComposer.Follow(_visual, s_transforms[index], value);
+            if (index == Blur)
+                EffectComposer.Follow(_visual, value);
+            else if (index == Draw)
+                DrawAccessor.Apply((Shape)_visual, 0, Math.Clamp(value, 0, 1));
+            else
+                RenderTransformComposer.Follow(_visual, s_transforms[index], value);
         }
 
         private void Unfollow(int index)
         {
-            if (index == Blur) EffectComposer.Unfollow(_visual);
-            else if (index == Draw) DrawAccessor.Restore((Shape)_visual);
-            else RenderTransformComposer.Unfollow(_visual, s_transforms[index]);
+            if (index == Blur)
+                EffectComposer.Unfollow(_visual);
+            else if (index == Draw)
+                DrawAccessor.Restore((Shape)_visual);
+            else
+                RenderTransformComposer.Unfollow(_visual, s_transforms[index]);
         }
 
         private void Unlisten(int index)
         {
-            if (_sources[index] is not { } source) return;
+            if (_sources[index] is not { } source)
+                return;
             _sources[index] = null;
             source.Changed -= _sourceChanged[index];
         }
@@ -351,20 +370,24 @@ public static class Follow
         private void OnDetached(object? sender, VisualTreeAttachmentEventArgs e)
         {
             _detached = true;
-            foreach (var follower in _followers) follower?.Stop();
+            foreach (var follower in _followers)
+                follower?.Stop();
             for (var i = 0; i < _sources.Length; i++)
             {
-                if (_sources[i] is { } source) source.Changed -= _sourceChanged[i];
+                if (_sources[i] is { } source)
+                    source.Changed -= _sourceChanged[i];
             }
         }
 
         private void OnAttached(object? sender, VisualTreeAttachmentEventArgs e)
         {
-            if (!_detached) return;
+            if (!_detached)
+                return;
             _detached = false;
             for (var i = 0; i < _sources.Length; i++)
             {
-                if (_sources[i] is not { } source) continue;
+                if (_sources[i] is not { } source)
+                    continue;
                 source.Changed += _sourceChanged[i];
                 Write(i, source.Value);
             }

@@ -140,7 +140,8 @@ public sealed class ScrollRevealTests : BridgeTestBase
     public void ALaterFramesCrossingsStaggerFromIndexZero()
     {
         var rows = Enumerable.Range(0, 6).Select(_ => new Border { Height = 60, Background = Brushes.Red }).ToArray();
-        foreach (var row in rows) Presence.SetReveal(row, FadeIn.Clone().Delay(Presto.Stagger(50)));
+        foreach (var row in rows)
+            Presence.SetReveal(row, FadeIn.Clone().Delay(Presto.Stagger(50)));
         var scroller = new ScrollViewer { Content = new StackPanel { Children = { rows[0], rows[1], rows[2], rows[3], rows[4], rows[5] } }, Height = 200 };
         Show(scroller);
         Frames.Advance(400, 20);

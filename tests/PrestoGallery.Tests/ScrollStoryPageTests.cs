@@ -56,13 +56,15 @@ public sealed class ScrollStoryPageTests
         var (window, page, scroller) = Show();
         var bottom = scroller.Extent.Height - scroller.Viewport.Height;
 
-        for (var offset = SweepStep; offset < bottom; offset += SweepStep) ScrollTo(scroller, offset);
+        for (var offset = SweepStep; offset < bottom; offset += SweepStep)
+            ScrollTo(scroller, offset);
         ScrollTo(scroller, bottom);
         var down = page.Crossings.ToArray();
 
         // One step back before the sweep, so the 30 fps direction sampling has the backward flag set.
         ScrollTo(scroller, bottom - 20);
-        for (var offset = bottom - SweepStep; offset > 0; offset -= SweepStep) ScrollTo(scroller, offset);
+        for (var offset = bottom - SweepStep; offset > 0; offset -= SweepStep)
+            ScrollTo(scroller, offset);
         ScrollTo(scroller, 0);
         var up = page.Crossings.Skip(down.Length).ToArray();
 
@@ -256,7 +258,8 @@ public sealed class ScrollStoryPageTests
         Assert.Equal(.5, Convert.ToDouble(PrestoAvalonia.Get(page.GetControl<Border>("RailFill"), "ScaleX")), 2);
         Assert.StartsWith("50%", page.GetControl<TextBlock>("RailText").Text);
         var half = scroller.Offset.Y;
-        for (var step = 1; step <= 4; step++) ScrollTo(scroller, half - (step * 40));
+        for (var step = 1; step <= 4; step++)
+            ScrollTo(scroller, half - (step * 40));
         Assert.EndsWith("backward", page.GetControl<TextBlock>("RailText").Text);
         TestFrames.Tick(60);
         var rotate = Convert.ToString(PrestoAvalonia.Get(page.GetControl<Control>("Vane"), "Rotate"), CultureInfo.InvariantCulture)!;

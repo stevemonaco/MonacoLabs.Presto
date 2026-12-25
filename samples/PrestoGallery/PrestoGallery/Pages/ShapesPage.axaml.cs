@@ -68,7 +68,8 @@ public partial class ShapesPage : ShowcasePage
 
     private void OnCurvinessChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_spline != null) Scope.Execute(_ => StartSpline());
+        if (_spline != null)
+            Scope.Execute(_ => StartSpline());
     }
 
     private void OnMorph(object? sender, RoutedEventArgs e) => Scope.Execute(_ => Morph());

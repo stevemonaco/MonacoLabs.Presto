@@ -34,7 +34,8 @@ public partial class GalleryFlipPage : ShowcasePage
 
     protected override void OnAttached()
     {
-        foreach (var record in Datasets.Cards) _cards[record] = BuildCard(record);
+        foreach (var record in Datasets.Cards)
+            _cards[record] = BuildCard(record);
         Reorder(Wanted());
         // AutoGrid staggers from where the first layout pass put the cards, and starting inside that pass renders the
         // from-values before the first frame shows them.
@@ -51,13 +52,15 @@ public partial class GalleryFlipPage : ShowcasePage
 
     private void Rebuild(object? sender, RoutedEventArgs e)
     {
-        if (_cards.Count > 0) Apply();
+        if (_cards.Count > 0)
+            Apply();
     }
 
     private void Rearm(object? sender, RoutedEventArgs e)
     {
         // Arming a control replaces the transition already on it, so the cards change mode without being rebuilt.
-        if (_cards.Count > 0) Scope.Execute(_ => { foreach (var card in _cards.Values) Arm(card); });
+        if (_cards.Count > 0)
+            Scope.Execute(_ => { foreach (var card in _cards.Values) Arm(card); });
     }
 
     private void Churn(object? sender, RoutedEventArgs e)
@@ -68,7 +71,8 @@ public partial class GalleryFlipPage : ShowcasePage
             Duration = ReflowDuration / 3,
             OnComplete = _ =>
             {
-                if (_shown.Count < 3) return;
+                if (_shown.Count < 3)
+                    return;
                 var card = _shown[_shown.Count / 2];
                 _leaving.Remove(card);
                 _shown.Remove(card);
@@ -102,7 +106,8 @@ public partial class GalleryFlipPage : ShowcasePage
 
     private void Collapse()
     {
-        if (_open is not { } card) return;
+        if (_open is not { } card)
+            return;
         _open = null;
         Host.Child = null;
         card.Classes.Remove("expanded");
@@ -114,25 +119,30 @@ public partial class GalleryFlipPage : ShowcasePage
     private void Apply()
     {
         Collapse();
-        foreach (var card in _cards.Values) card.Classes.Set("row", AsRows.IsChecked == true);
+        foreach (var card in _cards.Values)
+            card.Classes.Set("row", AsRows.IsChecked == true);
 
         var wanted = Wanted();
         List<Control> going = [];
         List<Control> coming = [];
         foreach (var card in _shown)
         {
-            if (!wanted.Contains(CardView.Record(card)) && _leaving.Add(card)) going.Add(card);
+            if (!wanted.Contains(CardView.Record(card)) && _leaving.Add(card))
+                going.Add(card);
         }
         foreach (var record in wanted)
         {
             var card = _cards[record];
             // A card the filter brings back while its exit is still playing enters again rather than fading out.
-            if (_leaving.Remove(card) || !_shown.Contains(card)) coming.Add(card);
+            if (_leaving.Remove(card) || !_shown.Contains(card))
+                coming.Add(card);
         }
 
-        if (going.Count > 0) Leave(going);
+        if (going.Count > 0)
+            Leave(going);
         Reorder(wanted);
-        if (coming.Count > 0) Enter(coming, Presto.Stagger(16));
+        if (coming.Count > 0)
+            Enter(coming, Presto.Stagger(16));
     }
 
     private IReadOnlyList<Datasets.Card> Wanted()
@@ -153,8 +163,10 @@ public partial class GalleryFlipPage : ShowcasePage
         {
             var card = _cards[wanted[i]];
             var at = _shown.IndexOf(card);
-            if (at < 0) _shown.Insert(i, card);
-            else if (at != i) _shown.Move(at, i);
+            if (at < 0)
+                _shown.Insert(i, card);
+            else if (at != i)
+                _shown.Move(at, i);
         }
     }
 
@@ -188,7 +200,8 @@ public partial class GalleryFlipPage : ShowcasePage
             {
                 foreach (var card in going)
                 {
-                    if (_leaving.Remove(card)) _shown.Remove(card);
+                    if (_leaving.Remove(card))
+                        _shown.Remove(card);
                 }
             },
         }));

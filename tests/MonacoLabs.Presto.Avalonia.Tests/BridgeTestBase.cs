@@ -50,7 +50,8 @@ public abstract class BridgeTestBase : MonacoLabs.Presto.Tests.EngineTestBase
     {
         var manager = new VisualLayerManager { EnableOverlayLayer = true, Child = content };
         // A Viewbox measures with infinite space, which Avalonia's OverlayLayer returns as its own size, and that throws.
-        if (zoomed) (manager.Width, manager.Height) = (100, 80);
+        if (zoomed)
+            (manager.Width, manager.Height) = (100, 80);
         var moved = new Border { Child = zoomed ? new Viewbox { Child = manager, Width = 150 } : manager, RenderTransform = new TranslateTransform(40, 30) };
         return (Show(moved), moved, manager);
     }
@@ -99,7 +100,8 @@ public abstract class BridgeTestBase : MonacoLabs.Presto.Tests.EngineTestBase
     protected void AssertSeekable(Timeline player, double start, Func<string> state)
     {
         double[] times = [start, .25, .6, .9, 1];
-        for (var i = 1; i < times.Length; i++) times[i] = start + ((player.Duration - start) * times[i]);
+        for (var i = 1; i < times.Length; i++)
+            times[i] = start + ((player.Duration - start) * times[i]);
         string At(double time)
         {
             player.Seek(time);
@@ -111,7 +113,8 @@ public abstract class BridgeTestBase : MonacoLabs.Presto.Tests.EngineTestBase
         RunUntil(() => player.Completed);
 
         Assert.Equal(first[4], state());
-        foreach (var i in (int[])[2, 0, 3, 4, 1, 0, 4]) Assert.Equal(first[i], At(times[i]));
+        foreach (var i in (int[])[2, 0, 3, 4, 1, 0, 4])
+            Assert.Equal(first[i], At(times[i]));
         player.Reverse();
         RunUntil(() => player.Completed);
         Assert.Equal(first[0], state());
@@ -132,7 +135,8 @@ public abstract class BridgeTestBase : MonacoLabs.Presto.Tests.EngineTestBase
             for (var x = 0; x < width; x++)
             {
                 var at = (y * locked.RowBytes) + (x * 4);
-                if (pixels[at] + pixels[at + 1] + pixels[at + 2] > 300) continue;
+                if (pixels[at] + pixels[at + 1] + pixels[at + 2] > 300)
+                    continue;
                 (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
             }
         }

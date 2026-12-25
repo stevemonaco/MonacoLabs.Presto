@@ -137,7 +137,10 @@ public sealed class InboxPageTests
         TestFrames.Tick();
         Assert.Null(Reader(page));
         Assert.Equal(4_000, Messages(page).Scroll!.Offset.Y);
-        if (reduced) AssertInPlace(page, avatar, subject);
+        if (reduced)
+        {
+            AssertInPlace(page, avatar, subject);
+        }
         else
         {
             Assert.True(Drawn(page, AvatarTint).Y < SceneHarness.Slot(avatar, window).Y - 20);
@@ -167,7 +170,10 @@ public sealed class InboxPageTests
             (body.Background, body.Foreground) = (new ImmutableSolidColorBrush(BodyTint), new ImmutableSolidColorBrush(BodyTint));
             TestFrames.Tick();
 
-            if (reduced) AssertInPlace(page, avatar, subject);
+            if (reduced)
+            {
+                AssertInPlace(page, avatar, subject);
+            }
             else
             {
                 var divider = SceneHarness.Slot(Messages(page), window).Right;
@@ -175,7 +181,8 @@ public sealed class InboxPageTests
                 Assert.True(Drawn(page, SubjectTint).X < divider);
             }
             Assert.Null(SceneHarness.Extent(page, BodyTint));
-            if (message == inbox.Messages[2]) continue;
+            if (message == inbox.Messages[2])
+                continue;
 
             TestFrames.Tick(60);
             AssertAtRest(page, avatar, subject);
@@ -192,7 +199,8 @@ public sealed class InboxPageTests
         var (window, page, inbox) = Show(compact ? Compact : Wide);
         SceneHarness.Click(window, Row(page, inbox.Messages[1]));
         TestFrames.Tick(60);
-        if (compact) inbox.CloseCommand.Execute(null);
+        if (compact)
+            inbox.CloseCommand.Execute(null);
         // Off the list, whose rows would otherwise tint as they pass under the pointer.
         window.MouseMove(default);
         TestFrames.Tick(60);
@@ -443,10 +451,14 @@ public sealed class InboxPageTests
         Assert.Equal(grab + new Vector(400, 0), SceneHarness.Center(carried, window));
         Assert.Equal(0, SceneHarness.At(row));
 
-        if (escape) window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        if (escape)
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         window.MouseUp(grab + new Vector(400, 0), MouseButton.Left);
         TestFrames.Tick(6);
-        if (escape) Assert.InRange(SceneHarness.At(carried), 1, 399);
+        if (escape)
+        {
+            Assert.InRange(SceneHarness.At(carried), 1, 399);
+        }
         else
         {
             Assert.Equal(grab + new Vector(400, 0), SceneHarness.Center(carried, window));
@@ -529,7 +541,8 @@ public sealed class InboxPageTests
         TestFrames.Tick(60);
 
         Pick(window, page, before[0]);
-        foreach (var i in new[] { 1, 2, 4, 5, 6, 3 }) SceneHarness.Click(window, Row(page, before[i]));
+        foreach (var i in new[] { 1, 2, 4, 5, 6, 3 })
+            SceneHarness.Click(window, Row(page, before[i]));
         Assert.Null(inbox.Opened);
         SceneHarness.Click(window, page.GetControl<Button>("ArchivePicked"));
 
@@ -569,7 +582,8 @@ public sealed class InboxPageTests
     {
         var (window, page, inbox) = Show(Compact);
         var message = inbox.Messages[0];
-        if (move) Pick(window, page, message);
+        if (move)
+            Pick(window, page, message);
         var menu = page.GetControl<Button>("FolderMenu");
         var flyout = (PopupFlyoutBase)menu.Flyout!;
         SceneHarness.Click(window, menu);
@@ -644,7 +658,8 @@ public sealed class InboxPageTests
     private static (Window Window, InboxPage Page, InboxViewModel Inbox) Show(double width, bool onUIThread = false)
     {
         var page = new InboxPage();
-        if (onUIThread) PrestoAvalonia.SetThread(page, AnimationThread.UIThread);
+        if (onUIThread)
+            PrestoAvalonia.SetThread(page, AnimationThread.UIThread);
         var window = SceneHarness.Show(page, width, 800, frames: 2);
         return (window, page, (InboxViewModel)page.DataContext!);
     }

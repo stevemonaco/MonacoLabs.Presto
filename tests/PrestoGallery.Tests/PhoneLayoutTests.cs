@@ -5,8 +5,8 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using PrestoGallery.ViewModels;
 using static PrestoGallery.Tests.NavScene;
@@ -27,7 +27,8 @@ public sealed class PhoneLayoutTests
     {
         gallery.OpenFromNav(Pages.First(page => page.Title == title));
         Assert.True(SceneHarness.Pump(() => !gallery.IsCompact || !Named<Border>(window, "Home").IsVisible).Result);
-        for (var i = 0; i < 20; i++) TestFrames.Tick();
+        for (var i = 0; i < 20; i++)
+            TestFrames.Tick();
     }
 
     [AvaloniaTheory]
@@ -60,13 +61,22 @@ public sealed class PhoneLayoutTests
         if (!visual.IsVisible || visual is Viewbox || visual.GetType().Name is "Marquee" or "Pager"
             || visual is StyledElement { Classes: var classes } && classes.Contains("bleed")
             || visual is ScrollContentPresenter { TemplatedParent: ScrollViewer { HorizontalScrollBarVisibility: not ScrollBarVisibility.Disabled } })
+        {
             return null;
+        }
+
         if (visual is TextBlock { TextWrapping: TextWrapping.NoWrap, TextTrimming: var trimming } text && trimming == TextTrimming.None
             && text.TextLayout.WidthIncludingTrailingWhitespace > text.Bounds.Width - text.Padding.Left - text.Padding.Right + 1)
+        {
             return $"\"{text.Text}\" is cut off at {text.Bounds.Width:0} DIP, in {Ancestry(text)}";
+        }
+
         if (visual is Grid grid && grid.ColumnDefinitions.Any(column => column.Width.IsAbsolute && column.Width.Value >= 150)
             && grid.ColumnDefinitions.FirstOrDefault(column => column.Width.IsStar && column.ActualWidth < 60) is { } squeezed)
+        {
             return $"a star column of {Describe(grid)} is squeezed to {squeezed.ActualWidth:0} DIP, in {Ancestry(grid)}";
+        }
+
         return visual.GetVisualChildren().Select(Cramped).FirstOrDefault(found => found != null);
     }
 
@@ -77,8 +87,10 @@ public sealed class PhoneLayoutTests
     {
         if (!visual.IsVisible || visual.GetType().Name is "Marquee" or "Pager" || visual is StyledElement { Classes: var classes } && classes.Contains("bleed"))
             return null;
-        if (Over(visual, scroller) >= 1) return visual;
-        if (visual is Viewbox) return null;
+        if (Over(visual, scroller) >= 1)
+            return visual;
+        if (visual is Viewbox)
+            return null;
         if (visual is ScrollContentPresenter { TemplatedParent: ScrollViewer { HorizontalScrollBarVisibility: not ScrollBarVisibility.Disabled } })
             return null;
         return visual.GetVisualChildren().Select(child => Overflowing(child, scroller)).FirstOrDefault(found => found != null);
@@ -86,10 +98,12 @@ public sealed class PhoneLayoutTests
 
     private static double Over(Visual? visual, ScrollViewer scroller)
     {
-        if (visual == null) return 0;
+        if (visual == null)
+            return 0;
         // A negative margin is a deliberate bleed past the parent.
         var right = visual.Bounds.Width + Math.Min(0, (visual as Layoutable)?.Margin.Right ?? 0);
-        for (var at = visual; at != null && at != scroller; at = at.GetVisualParent()) right += at.Bounds.X;
+        for (var at = visual; at != null && at != scroller; at = at.GetVisualParent())
+            right += at.Bounds.X;
         return right - scroller.Bounds.Width;
     }
 

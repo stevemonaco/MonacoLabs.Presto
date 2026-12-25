@@ -24,7 +24,8 @@ public partial class BloomNavPage : ShowcasePage
     {
         InitializeComponent();
         _labels = [.. Names.Select((name, i) => new TextBlock { Text = name, Foreground = i == 0 ? Palette.Ink : Palette.InkDim })];
-        foreach (var label in _labels) Tabs.Items.Add(new TabStripItem { Content = label });
+        foreach (var label in _labels)
+            Tabs.Items.Add(new TabStripItem { Content = label });
         Tabs.SelectedIndex = 0;
         Tabs.SelectionChanged += (_, _) => Select(Tabs.SelectedIndex);
         Header.Background = Tint(Hues[0].Color);

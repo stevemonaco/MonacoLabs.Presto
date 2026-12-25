@@ -168,7 +168,8 @@ public sealed class BrushCompositionTests : BridgeTestBase
             StartPoint = new RelativePoint(start, RelativeUnit.Relative),
             EndPoint = new RelativePoint(end, RelativeUnit.Relative),
         };
-        foreach (var (offset, color) in stops) brush.GradientStops.Add(new GradientStop(color, offset));
+        foreach (var (offset, color) in stops)
+            brush.GradientStops.Add(new GradientStop(color, offset));
         return brush;
     }
 }

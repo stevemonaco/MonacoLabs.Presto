@@ -58,6 +58,7 @@ public sealed partial class FormViewModel : ObservableObject
 
     partial void OnEmailChanged(string value)
     {
-        if (State is FormState.Error or FormState.Success) State = FormState.Idle;
+        if (State is FormState.Error or FormState.Success)
+            State = FormState.Idle;
     }
 }

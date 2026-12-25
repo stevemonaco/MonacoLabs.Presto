@@ -20,7 +20,10 @@ public static partial class Eases
         {
             currentT = a + (b - a) / 2;
             currentX = CalcBezier(currentT, x1, x2) - x;
-            if (currentX > 0) b = currentT; else a = currentT;
+            if (currentX > 0)
+                b = currentT;
+            else
+                a = currentT;
         } while (Math.Abs(currentX) > .0000001 && ++i < 100);
         return currentT;
     }

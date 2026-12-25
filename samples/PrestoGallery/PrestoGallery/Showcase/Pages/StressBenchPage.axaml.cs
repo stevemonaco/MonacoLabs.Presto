@@ -80,7 +80,8 @@ public partial class StressBenchPage : ShowcasePage
                     ? new CompositorAnimationParams { ["Opacity"] = .15 }
                     : new CompositorAnimationParams { [Scale] = .35, [Rotate] = 90 })));
                 // Color has no composition track, so it stays on the UI thread.
-                if (set == TransformAndColor) _workload.Add(Presto.Animate(targets, Timed(new AnimationParams { ["Background"] = Aqua })));
+                if (set == TransformAndColor)
+                    _workload.Add(Presto.Animate(targets, Timed(new AnimationParams { ["Background"] = Aqua })));
                 break;
             default:
                 var scene = new BenchScene(count, Motion(set, "Tint", 1));
@@ -145,12 +146,14 @@ public partial class StressBenchPage : ShowcasePage
                 engine.Pause();
                 return;
             }
-            if (!FpsMeter.TrySample(timer, ref frames, ref windowStart, out var fps)) return;
+            if (!FpsMeter.TrySample(timer, ref frames, ref windowStart, out var fps))
+                return;
             var cell = cells[0];
             var text = string.Create(CultureInfo.InvariantCulture, $"worker {fps:0} fps · cell 0 opacity {cell.Opacity:0.00} scale {cell.Scale:0.00}");
             Dispatcher.UIThread.Post(() =>
             {
-                if (!stop.IsCancellationRequested) WorkerReadout.Text = text;
+                if (!stop.IsCancellationRequested)
+                    WorkerReadout.Text = text;
             });
         }
 
@@ -162,7 +165,8 @@ public partial class StressBenchPage : ShowcasePage
     {
         var now = (Gen0: GC.CollectionCount(0), Heap: GC.GetTotalMemory(false));
         _gc.Enqueue(now);
-        if (_gc.Count > GcWindowSeconds + 1) _gc.Dequeue();
+        if (_gc.Count > GcWindowSeconds + 1)
+            _gc.Dequeue();
         var (gen0, heap) = _gc.Peek();
         GcReadout.Text = string.Create(
             CultureInfo.InvariantCulture,

@@ -35,7 +35,8 @@ public abstract class ShowcasePage : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (FollowsReducedMotion) Presto.Engine.ReducedMotionChanged += HandleReducedMotionChanged;
+        if (FollowsReducedMotion)
+            Presto.Engine.ReducedMotionChanged += HandleReducedMotionChanged;
         Scope.Execute(_ => OnAttached());
     }
 

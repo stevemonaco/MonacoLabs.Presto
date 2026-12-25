@@ -38,7 +38,8 @@ public sealed class Animation : Timer
 
         var animDefaults = parent?.ChildDefaults ?? OwnerEngine.Defaults;
         var reduceAll = !fastSet && !parameters.IsReducedMotion && OwnerEngine.Defaults.ReduceAll;
-        if (reduceAll) IterationCount = 1;
+        if (reduceAll)
+            IterationCount = 1;
         _deferred = !fastSet && !(parameters.ImmediateRender ?? (parent as Timeline)?.ImmediateRender ?? animDefaults.ImmediateRender);
         var resolvesLater = _deferred && parent == null && !parameters.ResolvesAtCreation;
 
@@ -95,7 +96,8 @@ public sealed class Animation : Timer
                 if (fastSet && ValueFunction(propertyValue, target, ti, groupTargets, null) is { } setFunction)
                 {
                     frameValue = setFunction();
-                    if (frameValue.Raw is TweenValue[] { Length: > 0 } items) frameValue = items[^1];
+                    if (frameValue.Raw is TweenValue[] { Length: > 0 } items)
+                        frameValue = items[^1];
                 }
                 var frames = NormalizeKeyframes(frameValue, fastSet);
 
@@ -116,8 +118,10 @@ public sealed class Animation : Timer
                     Func<TweenValue>? fromFunc = null;
 
                     var tweenComposition = key?.Composition ?? tComposition;
-                    if (codec is DiscreteCodec && tweenComposition is Composition.Additive or Composition.Offset) throw new ArgumentException($"'{declaredName}' is discrete, so it cannot be {tweenComposition}.", nameof(parameters));
-                    if (siblings == null && tweenComposition != Composition.Overlap) siblings = Composer.GetTweenSiblings(target, propertyName, OwnerEngine);
+                    if (codec is DiscreteCodec && tweenComposition is Composition.Additive or Composition.Offset)
+                        throw new ArgumentException($"'{declaredName}' is discrete, so it cannot be {tweenComposition}.", nameof(parameters));
+                    if (siblings == null && tweenComposition != Composition.Overlap)
+                        siblings = Composer.GetTweenSiblings(target, propertyName, OwnerEngine);
                     // A timeline child chains off the tail sibling of the same timeline; anything else off its own previous keyframe.
                     var tailTween = siblings?._tail;
                     var chainedTween = parent != null && tailTween != null && tailTween.Parent.Parent == parent ? tailTween : prevTween;
@@ -139,7 +143,8 @@ public sealed class Animation : Timer
                     if (physics != null)
                     {
                         // Its duration is only known once the previous keyframe resolves (INERTIA-PLAN §7).
-                        if (propertyValue.IsArray) throw new ArgumentException($"An {physics.GetType().Name} cannot be a keyframe or part of a from/to pair ('{declaredName}').", nameof(parameters));
+                        if (propertyValue.IsArray)
+                            throw new ArgumentException($"An {physics.GetType().Name} cannot be a keyframe or part of a from/to pair ('{declaredName}').", nameof(parameters));
                         tweenToValue = null;
                         toFunc = null;
                         propertyResolvesLater = false;
@@ -149,10 +154,13 @@ public sealed class Animation : Timer
                     var tweenEase = (key?.Ease ?? tEasing).Resolve(target, ti, total, out var keySpring);
 
                     TweenValue tweenDurationValue;
-                    if (key?.Duration is { } keyDuration) tweenDurationValue = keyDuration;
+                    if (key?.Duration is { } keyDuration)
+                        tweenDurationValue = keyDuration;
                     // Keyframes split the animation duration between them.
-                    else if (frames.Length > 1) tweenDurationValue = JsNumber.ToNumber(GetFunctionValue(tDuration, target, ti, groupTargets, chainedTween)?.Raw, 0) / frames.Length;
-                    else tweenDurationValue = tDuration;
+                    else if (frames.Length > 1)
+                        tweenDurationValue = JsNumber.ToNumber(GetFunctionValue(tDuration, target, ti, groupTargets, chainedTween)?.Raw, 0) / frames.Length;
+                    else
+                        tweenDurationValue = tDuration;
 
                     var tweenDuration = reduceAll && physics is not Projectile ? Constants.MinValue
                         : keySpring != null ? keySpring.SettlingDuration
@@ -172,7 +180,8 @@ public sealed class Animation : Timer
                     // Matches the rounding of prevSibling._absoluteEndTime so keyframes touching at a boundary compare cleanly.
                     var absoluteUpdateStartTime = Helpers.Round(absoluteOffsetTime + tweenUpdateStartLocal, 12);
 
-                    if (hasFromValue || isFromToArray) shouldTriggerRender = true;
+                    if (hasFromValue || isFromToArray)
+                        shouldTriggerRender = true;
 
                     var prevSibling = prevTween;
 
@@ -191,14 +200,16 @@ public sealed class Animation : Timer
 
                     if (physics != null)
                     {
-                        if (ScratchFrom.Kind is ValueKind.Color or ValueKind.Complex) throw new ArgumentException($"An {physics.GetType().Name} needs a single number property, not '{declaredName}'.", nameof(parameters));
+                        if (ScratchFrom.Kind is ValueKind.Color or ValueKind.Complex)
+                            throw new ArgumentException($"An {physics.GetType().Name} needs a single number property, not '{declaredName}'.", nameof(parameters));
                         var plan = physics is Inertia inertia
                             ? InertiaSolver.Resolve(ScratchFrom.Number, inertia.Velocity, inertia)
                             : ProjectileSolver.Resolve(ScratchFrom.Number, (Projectile)physics, tweenDuration);
                         ScratchTo.Number = plan.To;
                         tweenEase = plan.Ease;
                         tweenDuration = reduceAll ? Constants.MinValue : plan.Duration;
-                        if (plan.Then is { } then) frames = [frame, new TweenParams { To = then.To, Duration = then.Duration, Ease = then.Ease }];
+                        if (plan.Then is { } then)
+                            frames = [frame, new TweenParams { To = then.To, Duration = then.Duration, Ease = then.Ease }];
                     }
 
                     // Rounding minimizes the floating point errors of working in seconds.
@@ -244,7 +255,10 @@ public sealed class Animation : Timer
                     inlineValue = null;
                     hasInlineValue = false;
 
-                    if (tween.IsComposed) Composer.ComposeTween(tween, siblings!);
+                    if (tween.IsComposed)
+                    {
+                        Composer.ComposeTween(tween, siblings!);
+                    }
                     else if (tweenComposition == Composition.Overlap && prevTween?._composition == Composition.Overlap)
                     {
                         // Linked outside the registry, so the keyframes of one property take turns while other animations are left alone.
@@ -254,14 +268,17 @@ public sealed class Animation : Timer
 
                     tween._value = ChainValue(tween);
 
-                    if (double.IsNaN(firstTweenChangeStartTime)) firstTweenChangeStartTime = tween._startTime;
+                    if (double.IsNaN(firstTweenChangeStartTime))
+                        firstTweenChangeStartTime = tween._startTime;
 
                     prevTween = tween;
                     TweenList.AddChild(this, tween);
                 }
 
-                if (double.IsNaN(iterationDelay) || firstTweenChangeStartTime < iterationDelay) iterationDelay = firstTweenChangeStartTime;
-                if (double.IsNaN(iterationDuration) || lastTweenChangeEndTime > iterationDuration) iterationDuration = lastTweenChangeEndTime;
+                if (double.IsNaN(iterationDelay) || firstTweenChangeStartTime < iterationDelay)
+                    iterationDelay = firstTweenChangeStartTime;
+                if (double.IsNaN(iterationDuration) || lastTweenChangeEndTime > iterationDuration)
+                    iterationDuration = lastTweenChangeEndTime;
             }
         }
 
@@ -270,12 +287,14 @@ public sealed class Animation : Timer
             for (var tween = _headTween; tween != null; tween = tween._next)
             {
                 // A tween starting at the very beginning of the animation has its delay trimmed with the start time.
-                if (tween._startTime - tween._delay == 0) tween._delay -= iterationDelay;
+                if (tween._startTime - tween._delay == 0)
+                    tween._delay -= iterationDelay;
                 tween._startTime -= iterationDelay;
             }
             iterationDuration -= iterationDelay;
             // Float noise can leave a delayed zero-duration iteration under MinValue, so its tweens would never reach their end.
-            if (iterationDuration < Constants.MinValue) iterationDuration = Constants.MinValue;
+            if (iterationDuration < Constants.MinValue)
+                iterationDuration = Constants.MinValue;
         }
         else
         {
@@ -298,7 +317,8 @@ public sealed class Animation : Timer
         _ease = playbackEase;
         _delay = iterationDelay;
 
-        if (!_autoplay && shouldTriggerRender && !_deferred) _onRender?.Invoke(this);
+        if (!_autoplay && shouldTriggerRender && !_deferred)
+            _onRender?.Invoke(this);
     }
 
     /// <summary>The targets this animation tweens, flattened out of the targets parameter with duplicates dropped.</summary>
@@ -356,20 +376,24 @@ public sealed class Animation : Timer
             tween.Target = target;
             tween.Accessor = Presto.ResolveAccessor(target, tween.Property);
             tween._resolvesAtStart = false;
-            if (tween.IsComposed) Composer.ComposeTween(tween, Composer.GetTweenSiblings(target, tween.Property, OwnerEngine));
+            if (tween.IsComposed)
+                Composer.ComposeTween(tween, Composer.GetTweenSiblings(target, tween.Property, OwnerEngine));
         }
         Renderer.Tick(this, _currentTime + _delay, true, false, TickMode.Force);
         // A completed animation only holds its values, so it is composed for the render alone.
-        if (_canceled) TweenList.ForEachChildren(this, Composer.RemoveTweenSiblings);
+        if (_canceled)
+            TweenList.ForEachChildren(this, Composer.RemoveTweenSiblings);
     }
 
     /// <summary>Whether a tween still writes <paramref name="property"/>, given its canonical name, which no other animation has taken over.</summary>
     internal bool Drives(string property)
     {
-        if (_canceled) return false;
+        if (_canceled)
+            return false;
         for (var tween = _headTween; tween != null; tween = tween._next)
         {
-            if (tween.Property == property && !tween._isOverlapped) return true;
+            if (tween.Property == property && !tween._isOverlapped)
+                return true;
         }
         return false;
     }
@@ -377,7 +401,8 @@ public sealed class Animation : Timer
     /// <summary>Drops the tweens whose property another animation has taken over, so <see cref="Revert"/> leaves it alone.</summary>
     internal void DropOverlapped() => TweenList.ForEachChildren(this, tween =>
     {
-        if (!tween._isOverlapped) return;
+        if (!tween._isOverlapped)
+            return;
         Composer.RemoveTweenSiblings(tween);
         TweenList.RemoveChild(this, tween);
     });
@@ -389,14 +414,18 @@ public sealed class Animation : Timer
         {
             var toFunc = tween._toFunc;
             var fromFunc = tween._fromFunc;
-            if (toFunc == null && fromFunc == null) continue;
+            if (toFunc == null && fromFunc == null)
+                continue;
 
             var codec = tween.Accessor.Codec;
             ValueParser.Decompose(fromFunc != null ? fromFunc().Raw : tween.Accessor.GetValue(tween.Target), ScratchFrom, codec);
-            if (toFunc != null) ValueParser.Decompose(toFunc().Raw, ScratchTo, codec);
-            else ValueParser.DecomposeTween(tween, ScratchTo);
+            if (toFunc != null)
+                ValueParser.Decompose(toFunc().Raw, ScratchTo, codec);
+            else
+                ValueParser.DecomposeTween(tween, ScratchTo);
             // A unitless end keeps the tween's unit, and the from value is in it before a relative end applies (anime issue #1025).
-            if (ScratchFrom.Kind is ValueKind.Number or ValueKind.Unit && (ScratchTo.Unit ?? tween._unit) is { } unit && ScratchFrom.Unit != unit) UnitConverter.Convert(ScratchFrom, unit);
+            if (ScratchFrom.Kind is ValueKind.Number or ValueKind.Unit && (ScratchTo.Unit ?? tween._unit) is { } unit && ScratchFrom.Unit != unit)
+                UnitConverter.Convert(ScratchFrom, unit);
             Reconcile(ScratchFrom, ScratchTo, codec);
 
             tween._fromNumbers = Helpers.CloneNumbers(ScratchFrom.Numbers);
@@ -408,10 +437,12 @@ public sealed class Animation : Timer
             tween._strings = ScratchTo.Strings is { } strings ? (string[])strings.Clone() : [];
             tween._valueType = ScratchTo.Kind;
             tween._unit = ScratchTo.Unit;
-            if (tween._numbers.Length != tween._toNumbers.Length) tween._numbers = Helpers.CloneNumbers(ScratchFrom.Numbers);
+            if (tween._numbers.Length != tween._toNumbers.Length)
+                tween._numbers = Helpers.CloneNumbers(ScratchFrom.Numbers);
         }
         // Forces setter animations to render the refreshed values once.
-        if (Duration == Constants.MinValue) Restart();
+        if (Duration == Constants.MinValue)
+            Restart();
         return this;
     }
 
@@ -424,7 +455,8 @@ public sealed class Animation : Timer
         base.Revert();
         for (var tween = _headTween; tween != null; tween = tween._next)
         {
-            if (tween is { _hasInlineValue: true, _untouched: false }) tween.Accessor.Revert(tween.Target, tween._inlineValue);
+            if (tween is { _hasInlineValue: true, _untouched: false })
+                tween.Accessor.Revert(tween.Target, tween._inlineValue);
         }
         return this;
     }
@@ -453,12 +485,16 @@ public sealed class Animation : Timer
         {
             return fastSet ? [new TweenParams { To = TweenValue.FromTo(propertyValue, propertyValue) }] : [propertyValue];
         }
-        if (Array.Exists(items, static item => item.Raw is Inertia or Projectile)) throw new ArgumentException("An Inertia or Projectile cannot be a keyframe or part of a from/to pair.");
-        if (items.Length < 2 || items[0].IsParams) return items;
-        if (items.Length == 2) return [new TweenParams { To = propertyValue }];
+        if (Array.Exists(items, static item => item.Raw is Inertia or Projectile))
+            throw new ArgumentException("An Inertia or Projectile cannot be a keyframe or part of a from/to pair.");
+        if (items.Length < 2 || items[0].IsParams)
+            return items;
+        if (items.Length == 2)
+            return [new TweenParams { To = propertyValue }];
         var frames = new TweenValue[items.Length - 1];
         frames[0] = TweenValue.FromTo(items[0], items[1]);
-        for (var i = 2; i < items.Length; i++) frames[i - 1] = items[i];
+        for (var i = 2; i < items.Length; i++)
+            frames[i - 1] = items[i];
         return frames;
     }
 
@@ -473,7 +509,8 @@ public sealed class Animation : Timer
 
     private static TweenValue? GetFunctionValue(TweenValue? value, object target, int index, IReadOnlyList<object> targets, Tween? chained, ref Func<TweenValue>? store)
     {
-        if (ValueFunction(value, target, index, targets, chained) is not { } function) return value;
+        if (ValueFunction(value, target, index, targets, chained) is not { } function)
+            return value;
         store = function;
         return function();
     }
@@ -537,7 +574,8 @@ public sealed class Animation : Timer
         {
             prevSibling = prevTween;
             inheritsFromSibling = false;
-            if (prevTween == null) ReadOriginalValue(target, accessor, ref inlineValue, ref hasInlineValue);
+            if (prevTween == null)
+                ReadOriginalValue(target, accessor, ref inlineValue, ref hasInlineValue);
         }
         if (from != null && to != null)
         {
@@ -567,13 +605,19 @@ public sealed class Animation : Timer
         }
         else
         {
-            if (to != null) ValueParser.Decompose(to.Value.Raw, ScratchTo, codec);
-            else if (prevTween != null) DecomposeChained(prevTween, ScratchTo);
-            else ValueParser.Decompose(offset ? null : inheritsFromSibling ? prevSibling!._value : ReadOriginalValue(target, accessor, ref inlineValue, ref hasInlineValue), ScratchTo, codec);
+            if (to != null)
+                ValueParser.Decompose(to.Value.Raw, ScratchTo, codec);
+            else if (prevTween != null)
+                DecomposeChained(prevTween, ScratchTo);
+            else
+                ValueParser.Decompose(offset ? null : inheritsFromSibling ? prevSibling!._value : ReadOriginalValue(target, accessor, ref inlineValue, ref hasInlineValue), ScratchTo, codec);
 
-            if (from != null) ValueParser.Decompose(from.Value.Raw, ScratchFrom, codec);
-            else if (prevTween != null) DecomposeChained(prevTween, ScratchFrom);
-            else ValueParser.Decompose(offset ? null : inheritsFromSibling ? prevSibling!._value : ReadOriginalValue(target, accessor, ref inlineValue, ref hasInlineValue), ScratchFrom, codec);
+            if (from != null)
+                ValueParser.Decompose(from.Value.Raw, ScratchFrom, codec);
+            else if (prevTween != null)
+                DecomposeChained(prevTween, ScratchFrom);
+            else
+                ValueParser.Decompose(offset ? null : inheritsFromSibling ? prevSibling!._value : ReadOriginalValue(target, accessor, ref inlineValue, ref hasInlineValue), ScratchFrom, codec);
         }
 
         if (ScratchFrom.Operator != '\0')
@@ -602,7 +646,8 @@ public sealed class Animation : Timer
     {
         ValueParser.DecomposeTween(prevTween, into);
         // A composed offset keyframe holds only its change over the one before, so chain its own amount.
-        if (prevTween is not { _composition: Composition.Offset, _ownToNumbers: { } ownToNumbers }) return;
+        if (prevTween is not { _composition: Composition.Offset, _ownToNumbers: { } ownToNumbers })
+            return;
         into.Number = prevTween._ownToNumber;
         into.Numbers = Helpers.CloneNumbers(ownToNumbers);
     }
@@ -616,12 +661,15 @@ public sealed class Animation : Timer
 
     private static object? ChainValue(Tween tween)
     {
-        if (tween._discrete != null) return tween._toObject;
-        if (tween._textModifier != null) return tween._textModifier(tween._toNumber);
+        if (tween._discrete != null)
+            return tween._toObject;
+        if (tween._textModifier != null)
+            return tween._textModifier(tween._toNumber);
         switch (tween._valueType)
         {
             case ValueKind.Complex:
-                for (var i = 0; i < tween._numbers.Length; i++) tween._numbers[i] = tween._modifier(tween._toNumbers[i]);
+                for (var i = 0; i < tween._numbers.Length; i++)
+                    tween._numbers[i] = tween._modifier(tween._toNumbers[i]);
                 return tween.ComposeComplexString();
             case ValueKind.Unit:
                 return JsNumber.Format(tween._modifier(tween._toNumber)) + tween._unit;
@@ -634,20 +682,28 @@ public sealed class Animation : Timer
 
     private static T[] Refill<T>(T[] into, T[]? from)
     {
-        if (from is null or { Length: 0 }) return [];
-        if (into.Length != from.Length) return (T[])from.Clone();
+        if (from is null or { Length: 0 })
+            return [];
+        if (into.Length != from.Length)
+            return (T[])from.Clone();
         Array.Copy(from, into, from.Length);
         return into;
     }
 
     private static void Reconcile(DecomposedValue from, DecomposedValue to, IValueCodec? codec)
     {
-        if (to.Operator != '\0') to.Number = ValueParser.GetRelativeValue(from.Number, to.Number, to.Operator);
-        if (codec is DiscreteCodec) (from.Number, to.Number) = (0, 1);
-        if (codec is IReconcilingValueCodec reconciling) reconciling.Reconcile(from, to);
-        if (from.Kind != to.Kind) Homogenize(from, to);
-        if (from.Unit != to.Unit) UnitConverter.Convert(to.Unit != null ? from : to, to.Unit ?? from.Unit!);
-        if (to.Numbers != null && from.Numbers != null && to.Numbers.Length != from.Numbers.Length) PadShorterValue(from, to);
+        if (to.Operator != '\0')
+            to.Number = ValueParser.GetRelativeValue(from.Number, to.Number, to.Operator);
+        if (codec is DiscreteCodec)
+            (from.Number, to.Number) = (0, 1);
+        if (codec is IReconcilingValueCodec reconciling)
+            reconciling.Reconcile(from, to);
+        if (from.Kind != to.Kind)
+            Homogenize(from, to);
+        if (from.Unit != to.Unit)
+            UnitConverter.Convert(to.Unit != null ? from : to, to.Unit ?? from.Unit!);
+        if (to.Numbers != null && from.Numbers != null && to.Numbers.Length != from.Numbers.Length)
+            PadShorterValue(from, to);
     }
 
     private static void Homogenize(DecomposedValue from, DecomposedValue to)

@@ -13,8 +13,10 @@ internal sealed class GridLengthCodec : IValueCodec
     /// <exception cref="ArgumentException"><paramref name="value"/> is a star or auto length.</exception>
     public bool TryDecode(object value, DecomposedValue into)
     {
-        if (value is not GridLength length) return false;
-        if (!length.IsAbsolute) throw new ArgumentException($"Only a pixel GridLength tweens, so '{length}' cannot; give it a pixel length first.");
+        if (value is not GridLength length)
+            return false;
+        if (!length.IsAbsolute)
+            throw new ArgumentException($"Only a pixel GridLength tweens, so '{length}' cannot; give it a pixel length first.");
         into.Number = length.Value;
         return true;
     }

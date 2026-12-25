@@ -38,11 +38,13 @@ internal sealed class LayoutArm
     public void Arm(bool attaching)
     {
         Disarm();
-        if (_suspended || Builder is not { } builder) return;
+        if (_suspended || Builder is not { } builder)
+            return;
         _reduced = Engine.Current.Defaults.ReducedMotion;
         // Read even while detached, so an invalid builder throws where it is set.
         var motion = LayoutMotion.From(builder);
-        if (!_control.IsAttachedToVisualTree()) return;
+        if (!_control.IsAttachedToVisualTree())
+            return;
         if (LayoutTransition.Live(_control) is { Once: true, InFlight: true } flight)
         {
             Follow(flight);
@@ -91,14 +93,16 @@ internal sealed class LayoutArm
     private void HandleReplaced(LayoutTransition next)
     {
         _transition = null;
-        if (next.Once) Follow(next);
+        if (next.Once)
+            Follow(next);
     }
 
     private async void Follow(LayoutTransition flight)
     {
         var generation = _generation;
         await flight.Then();
-        if (_generation == generation) Arm(attaching: false);
+        if (_generation == generation)
+            Arm(attaching: false);
     }
 
     private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e) => Arm(attaching: true);
@@ -107,6 +111,7 @@ internal sealed class LayoutArm
 
     private void HandleLayoutUpdated(object? sender, EventArgs e)
     {
-        if (_transition is not null && _reduced != Engine.Current.Defaults.ReducedMotion) Arm(attaching: false);
+        if (_transition is not null && _reduced != Engine.Current.Defaults.ReducedMotion)
+            Arm(attaching: false);
     }
 }

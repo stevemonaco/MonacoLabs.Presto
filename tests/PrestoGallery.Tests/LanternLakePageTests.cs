@@ -91,7 +91,8 @@ public sealed class LanternLakePageTests
         for (var f = 0; f < 40; f++)
         {
             TestFrames.Tick();
-            foreach (var (i, _) in reached) started[i] ??= OffGhost(page, i) > 0.5 ? f : null;
+            foreach (var (i, _) in reached)
+                started[i] ??= OffGhost(page, i) > 0.5 ? f : null;
         }
 
         Assert.True(reached.Length > 4, $"only {reached.Length} lanterns lie within reach");
@@ -114,7 +115,8 @@ public sealed class LanternLakePageTests
         for (var f = 0; f < 100; f++)
         {
             TestFrames.Tick();
-            foreach (var i in beyond) worst = Math.Max(worst, OffGhost(page, i));
+            foreach (var i in beyond)
+                worst = Math.Max(worst, OffGhost(page, i));
         }
 
         Assert.NotEmpty(beyond);
@@ -262,8 +264,10 @@ public sealed class LanternLakePageTests
         for (var i = 0; i < page.Count; i++)
         {
             var apart = OffGhost(page, i);
-            if (apart > 1.2) Assert.True(lines[i].IsEffectivelyVisible, $"lantern {i}, {apart:0.0} DIP off its ghost, has no hairline");
-            if (apart < 0.8) Assert.False(lines[i].IsEffectivelyVisible, $"lantern {i}, on its ghost, has a hairline");
+            if (apart > 1.2)
+                Assert.True(lines[i].IsEffectivelyVisible, $"lantern {i}, {apart:0.0} DIP off its ghost, has no hairline");
+            if (apart < 0.8)
+                Assert.False(lines[i].IsEffectivelyVisible, $"lantern {i}, on its ghost, has a hairline");
         }
         SceneHarness.Close(window);
     }
@@ -285,7 +289,8 @@ public sealed class LanternLakePageTests
         for (var f = 0; f < 60; f++)
         {
             TestFrames.Tick();
-            for (var i = 0; i < page.Count; i++) worst = Math.Max(worst, OffGhost(page, i));
+            for (var i = 0; i < page.Count; i++)
+                worst = Math.Max(worst, OffGhost(page, i));
         }
 
         Assert.Equal(LanternFormation.Scatter, page.Formation);

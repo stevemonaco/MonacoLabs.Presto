@@ -143,8 +143,10 @@ public sealed class RecipeTests : CompositorTestBase
         }
 
         var bar = ShowBar();
-        if (UIThreadOnly.Contains(name)) Assert.Throws<NotSupportedException>(() => bar.AnimateOnCompositor(build()));
-        else bar.AnimateOnCompositor(build()).Cancel();
+        if (UIThreadOnly.Contains(name))
+            Assert.Throws<NotSupportedException>(() => bar.AnimateOnCompositor(build()));
+        else
+            bar.AnimateOnCompositor(build()).Cancel();
     }
 
     [AvaloniaTheory]
@@ -445,7 +447,8 @@ public sealed class RecipeTests : CompositorTestBase
     private static List<Tween> Tweens(Animation animation)
     {
         var tweens = new List<Tween>();
-        for (var tween = animation._headTween; tween is not null; tween = tween._next) tweens.Add(tween);
+        for (var tween = animation._headTween; tween is not null; tween = tween._next)
+            tweens.Add(tween);
         return tweens;
     }
 
@@ -517,11 +520,13 @@ public sealed class RecipeTests : CompositorTestBase
 
         window.MouseMove(new Point(25, 25));
         Frames.Advance(400, 10);
-        for (var i = 0; i < properties.Length; i++) Assert.NotEqual(rest[i], PrestoAvalonia.Get(box, properties[i]));
+        for (var i = 0; i < properties.Length; i++)
+            Assert.NotEqual(rest[i], PrestoAvalonia.Get(box, properties[i]));
 
         window.MouseMove(new Point(150, 150));
         Frames.Advance(400, 10);
-        for (var i = 0; i < properties.Length; i++) Assert.Equal(rest[i], PrestoAvalonia.Get(box, properties[i]));
+        for (var i = 0; i < properties.Length; i++)
+            Assert.Equal(rest[i], PrestoAvalonia.Get(box, properties[i]));
         Assert.Empty(Presto.GetAnimations(box));
     }
 
@@ -587,9 +592,12 @@ public sealed class RecipeTests : CompositorTestBase
 
         Assert.Null(reduced.Keyframes);
         Assert.DoesNotContain(reduced.Properties.Keys, p => p is "X" or "Y" || p.StartsWith("Scale") || p.StartsWith("Rotate") || p.StartsWith("Skew"));
-        if (Loading.ContainsKey(name)) Assert.Equal(["Opacity"], reduced.Properties.Keys);
-        else Assert.False(reduced.Loop is { Value: not 0 });
-        if (Loops.ContainsKey(name)) Assert.Empty(reduced.Properties);
+        if (Loading.ContainsKey(name))
+            Assert.Equal(["Opacity"], reduced.Properties.Keys);
+        else
+            Assert.False(reduced.Loop is { Value: not 0 });
+        if (Loops.ContainsKey(name))
+            Assert.Empty(reduced.Properties);
     }
 
     [AvaloniaFact]
@@ -1375,7 +1383,8 @@ public sealed class RecipeTests : CompositorTestBase
     private static FilteredImage Photo()
     {
         var bitmap = new RenderTargetBitmap(new PixelSize(10, 10));
-        using (var context = bitmap.CreateDrawingContext()) context.FillRectangle(Brushes.Red, new Rect(0, 0, 10, 10));
+        using (var context = bitmap.CreateDrawingContext())
+            context.FillRectangle(Brushes.Red, new Rect(0, 0, 10, 10));
         return new FilteredImage
         {
             Source = bitmap, Width = 50, Height = 50, Stretch = Stretch.Fill,

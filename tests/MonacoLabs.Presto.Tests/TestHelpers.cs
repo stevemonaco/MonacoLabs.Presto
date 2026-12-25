@@ -11,7 +11,8 @@ internal static class TestHelpers
         while (next != null)
         {
             var currentNext = next._next;
-            if (i == index) break;
+            if (i == index)
+                break;
             next = currentNext;
             i++;
         }
@@ -39,7 +40,8 @@ internal static class TestHelpers
         while (next != null)
         {
             var currentNext = next._next;
-            if (i == index) break;
+            if (i == index)
+                break;
             next = currentNext;
             i++;
         }

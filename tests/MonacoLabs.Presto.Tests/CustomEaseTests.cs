@@ -87,10 +87,12 @@ public sealed class CustomEaseTests
     {
         var ease = Eases.FromPath("M0,0 C0.2,0 0.4,1 1,1");
         var sum = 0d;
-        for (var i = 0; i <= 100; i++) sum += ease(i / 100d);
+        for (var i = 0; i <= 100; i++)
+            sum += ease(i / 100d);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i <= 10000; i++) sum += ease(i / 10000d);
+        for (var i = 0; i <= 10000; i++)
+            sum += ease(i / 10000d);
         var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.True(sum > 0);

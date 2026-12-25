@@ -47,7 +47,8 @@ public sealed class PresenceExitOnHideTests : CompositorTestBase
     {
         Presence.SetExitOnHide(host, true);
         Presence.SetExit(host, own);
-        if (order is { } set) Presence.SetHideOrder(host, set);
+        if (order is { } set)
+            Presence.SetHideOrder(host, set);
         PrestoAvalonia.SetThread(host, thread);
         ShowWhite(host);
     }
@@ -82,7 +83,8 @@ public sealed class PresenceExitOnHideTests : CompositorTestBase
         Run(5);
 
         Assert.Equal(thread == AnimationThread.PreferCompositor, FadeOf(rows[0]) is not null);
-        if (thread == AnimationThread.UIThread) Assert.Equal("Presence", Assert.Single(Presto.GetAnimations(rows[0])).Origin);
+        if (thread == AnimationThread.UIThread)
+            Assert.Equal("Presence", Assert.Single(Presto.GetAnimations(rows[0])).Origin);
         Assert.InRange(OpacityOf(rows[0]), .3, .7);
         Assert.InRange(XOf(rows[0]), 12, 28);
         Assert.Equal([1d, 1d], Opacities(rows[1], rows[2]));
@@ -112,13 +114,15 @@ public sealed class PresenceExitOnHideTests : CompositorTestBase
     {
         var (host, rows) = ShowRows(Staggered(), thread: AnimationThread.PreferCompositor);
         Motion.SetStates(rows[1], [new MotionState { When = ".on", Motion = Presto.Build().Scale(1.2).ShadowBlur(0).Duration(50) }]);
-        if (!midBatch) rows[1].Classes.Add("on");
+        if (!midBatch)
+            rows[1].Classes.Add("on");
         Run(5);
 
         host.IsVisible = false;
         Tick();
         Run(12);
-        if (midBatch) rows[1].Classes.Add("on");
+        if (midBatch)
+            rows[1].Classes.Add("on");
         Run(3);
 
         Assert.Null(FadeOf(rows[1]));
@@ -143,10 +147,14 @@ public sealed class PresenceExitOnHideTests : CompositorTestBase
         Run(5);
 
         var (own, content) = (OpacityOf(host), OpacityOf(rows[0]));
-        if (order == MotionOrder.AfterChildren) Assert.Equal(1, own);
-        else Assert.InRange(own, .3, .7);
-        if (order == MotionOrder.BeforeChildren) Assert.Equal(1, content);
-        else Assert.InRange(content, .3, .7);
+        if (order == MotionOrder.AfterChildren)
+            Assert.Equal(1, own);
+        else
+            Assert.InRange(own, .3, .7);
+        if (order == MotionOrder.BeforeChildren)
+            Assert.Equal(1, content);
+        else
+            Assert.InRange(content, .3, .7);
 
         Run(10);
         Assert.Equal(order != MotionOrder.Together, host.IsVisible);
@@ -189,8 +197,14 @@ public sealed class PresenceExitOnHideTests : CompositorTestBase
     public void AHostWithNothingToPlayHidesAtOnce(string why)
     {
         var (host, rows) = ShowRows(why == "no exits" ? null : Fade());
-        if (why == "content at opacity 0") foreach (var row in rows) row.Opacity = 0;
-        if (why == "host not drawn") ((Visual)host.Parent!).Opacity = 0;
+        if (why == "content at opacity 0")
+        {
+            foreach (var row in rows)
+                row.Opacity = 0;
+        }
+
+        if (why == "host not drawn")
+            ((Visual)host.Parent!).Opacity = 0;
 
         host.IsVisible = false;
 
@@ -207,7 +221,8 @@ public sealed class PresenceExitOnHideTests : CompositorTestBase
         var (host, rows) = ShowRows(Fade(), Fade(), thread, order);
         var entered = 0;
         Presence.SetEnterOnShow(host, true);
-        foreach (var row in rows) Presence.SetEnter(row, Presto.Build().Opacity(from: 0).OnBegin(_ => entered++));
+        foreach (var row in rows)
+            Presence.SetEnter(row, Presto.Build().Opacity(from: 0).OnBegin(_ => entered++));
         host.IsVisible = false;
         Tick();
         Run(moment is "content" or "together" ? 5 : 15);
@@ -381,12 +396,14 @@ public sealed class PresenceExitOnHideTests : CompositorTestBase
         Border[] rows = [Row(Staggered()), Row(Staggered()), Row(Staggered())];
         var inner = new StackPanel { Children = { rows[1] } };
         Presence.SetExitOnHide(inner, true);
-        if (ownExit) Presence.SetExit(inner, Staggered());
+        if (ownExit)
+            Presence.SetExit(inner, Staggered());
         var outer = new StackPanel { Children = { rows[0], inner, rows[2] } };
         ShowHost(outer);
         void Set(bool visible)
         {
-            foreach (var host in innerFirst ? [inner, outer] : (Control[])[outer, inner]) host.IsVisible = visible;
+            foreach (var host in innerFirst ? [inner, outer] : (Control[])[outer, inner])
+                host.IsVisible = visible;
         }
 
         Set(false);
@@ -396,7 +413,8 @@ public sealed class PresenceExitOnHideTests : CompositorTestBase
         Assert.True(inner.IsVisible);
         Assert.Equal(0, rows[0].Opacity);
         Assert.InRange((ownExit ? (Control)inner : rows[1]).Opacity, .3, .7);
-        if (ownExit) Assert.Equal(1, rows[1].Opacity);
+        if (ownExit)
+            Assert.Equal(1, rows[1].Opacity);
 
         Set(true);
         Run(3);
@@ -451,7 +469,8 @@ public sealed class PresenceExitOnHideTests : CompositorTestBase
     {
         var enter = Presto.Build().Opacity(from: 0, to: 1).X(from: 100, to: 0).Duration(160).Ease("linear").Delay(Presto.Stagger(160));
         Border[] rows = [Row(Fade(320)), Row(Fade(320))];
-        foreach (var row in rows) Presence.SetEnter(row, enter);
+        foreach (var row in rows)
+            Presence.SetEnter(row, enter);
         var host = new StackPanel { IsVisible = false, Children = { rows[0], rows[1] } };
         Presence.SetEnterOnShow(host, true);
         ShowHost(host, thread: thread);
@@ -564,7 +583,8 @@ public sealed class PresenceExitOnHideTests : CompositorTestBase
         var row = Row(Fade());
         var host = new Border { Child = row };
         Presence.SetExitOnHide(host, true);
-        if (how != "clear") Presence.SetExit(host, Fade());
+        if (how != "clear")
+            Presence.SetExit(host, Fade());
         var page = new Border { Child = host };
         PrestoAvalonia.SetThread(page, thread);
         ShowWhite(page);
@@ -579,13 +599,27 @@ public sealed class PresenceExitOnHideTests : CompositorTestBase
 
         switch (how)
         {
-            case "detach": page.Child = null; break;
-            case "detach above": panel.Children.Remove(page); break;
-            case "clear": Presence.SetExitOnHide(host, false); break;
-            case "row cleared": Presence.SetExit(row, null); break;
-            case "cancel" when FadeOf(row) is { } exit: exit.Cancel(); break;
-            case "cancel": Assert.Single(Presto.GetAnimations(row)).Cancel(); break;
-            default: scope.Revert(); break;
+            case "detach":
+                page.Child = null;
+                break;
+            case "detach above":
+                panel.Children.Remove(page);
+                break;
+            case "clear":
+                Presence.SetExitOnHide(host, false);
+                break;
+            case "row cleared":
+                Presence.SetExit(row, null);
+                break;
+            case "cancel" when FadeOf(row) is { } exit:
+                exit.Cancel();
+                break;
+            case "cancel":
+                Assert.Single(Presto.GetAnimations(row)).Cancel();
+                break;
+            default:
+                scope.Revert();
+                break;
         }
         if (how is "row cleared" or "cancel")
         {
@@ -609,7 +643,8 @@ public sealed class PresenceExitOnHideTests : CompositorTestBase
     public void AStrictThreadThatThrowsRevertsTheBatchAndHidesTheHost(bool own)
     {
         var (host, rows) = ShowRows(Fade(), own ? Fade().Blur(to: 1) : null, AnimationThread.Compositor);
-        if (!own) Presence.SetExit(rows[2], Fade().Blur(to: 1));
+        if (!own)
+            Presence.SetExit(rows[2], Fade().Blur(to: 1));
 
         host.IsVisible = false;
         Assert.ThrowsAny<NotSupportedException>(() =>

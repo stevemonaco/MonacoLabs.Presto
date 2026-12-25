@@ -226,7 +226,8 @@ public sealed class TextWarpTests : BridgeTestBase
         for (var i = 0; i < 10; i++)
         {
             Frames.Advance(16);
-            if (!forward.TryGetValue(animation.IterationTime, out var points)) continue;
+            if (!forward.TryGetValue(animation.IterationTime, out var points))
+                continue;
             Assert.Equal(points, Points(Piece(block, 1).Data!));
             matched++;
         }
@@ -245,12 +246,14 @@ public sealed class TextWarpTests : BridgeTestBase
         Assert.Equal(outlines, Outlines(block));
 
         Presto.Animate(block, new AnimationParams { ["WarpOrigin"] = TweenValue.Of(new Point(150, 20)), Duration = 200, Ease = "linear" });
-        for (var i = 0; i < 10; i++) Frames.Advance(16);
+        for (var i = 0; i < 10; i++)
+            Frames.Advance(16);
         Assert.NotSame(outlines[1], Piece(block, 1).Data);
         var during = Piece(block, 1).Data!.Bounds;
         Assert.NotEqual(outlines[1]!.Bounds, during);
 
-        for (var i = 0; i < 300; i++) Frames.Advance(16);
+        for (var i = 0; i < 300; i++)
+            Frames.Advance(16);
 
         Assert.Equal(outlines, Outlines(block));
     }
@@ -325,7 +328,8 @@ public sealed class TextWarpTests : BridgeTestBase
                 $"piece {i} bounds were not finite: {bounds}");
         }
 
-        for (var i = 0; i < 300; i++) Frames.Advance(16);
+        for (var i = 0; i < 300; i++)
+            Frames.Advance(16);
 
         Assert.Equal(outlines, Outlines(block));
     }

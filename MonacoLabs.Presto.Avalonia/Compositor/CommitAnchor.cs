@@ -20,7 +20,8 @@ internal static class CommitAnchor
         compositor.RequestCompositionUpdate(() =>
         {
             // One moved to the UI thread meanwhile has no track to be in step with.
-            if (mirror.Paused || mirror.Completed || mirror._headTween?.Target is Visual) return;
+            if (mirror.Paused || mirror.Completed || mirror._headTween?.Target is Visual)
+                return;
             // An engine tick between the start and its commit moved the mirror on from where the tracks begin.
             if (mirror.CurrentTime != compiledAt)
             {

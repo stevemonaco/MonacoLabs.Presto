@@ -47,11 +47,20 @@ internal class FakeActivatableLifetime : DispatchProxy, IDisposable
         var handler = args is [EventHandler<ActivatedEventArgs> h] ? h : null;
         switch (targetMethod!.Name)
         {
-            case "add_Activated": _activated += handler; break;
-            case "remove_Activated": _activated -= handler; break;
-            case "add_Deactivated": _deactivated += handler; break;
-            case "remove_Deactivated": _deactivated -= handler; break;
-            default: return false;
+            case "add_Activated":
+                _activated += handler;
+                break;
+            case "remove_Activated":
+                _activated -= handler;
+                break;
+            case "add_Deactivated":
+                _deactivated += handler;
+                break;
+            case "remove_Deactivated":
+                _deactivated -= handler;
+                break;
+            default:
+                return false;
         }
         return null;
     }

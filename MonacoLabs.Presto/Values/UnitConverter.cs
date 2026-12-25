@@ -9,10 +9,12 @@ public static class UnitConverter
     /// <summary>Rewrites <paramref name="value"/> in <paramref name="unit"/>, scaling its number only when both units are angles.</summary>
     public static void Convert(DecomposedValue value, string unit)
     {
-        if (value.Kind == ValueKind.Unit && value.Unit == unit) return;
+        if (value.Kind == ValueKind.Unit && value.Unit == unit)
+            return;
         var from = AngleFactor(value.Unit);
         var to = AngleFactor(unit);
-        if (from > 0 && to > 0) value.Number = value.Number * from / to;
+        if (from > 0 && to > 0)
+            value.Number = value.Number * from / to;
         value.Kind = ValueKind.Unit;
         value.Unit = unit;
     }

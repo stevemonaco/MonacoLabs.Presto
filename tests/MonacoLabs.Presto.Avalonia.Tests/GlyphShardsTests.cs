@@ -44,7 +44,10 @@ public sealed class GlyphShardsTests : BridgeTestBase
                     Assert.False(open);
                     (open, figures) = (true, figures + 1);
                 }
-                else if (verb == OutlineVerb.Close) open = false;
+                else if (verb == OutlineVerb.Close)
+                {
+                    open = false;
+                }
             }
             Assert.False(open);
             Assert.True(figures > 0);

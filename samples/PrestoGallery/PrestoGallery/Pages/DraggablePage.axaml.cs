@@ -105,7 +105,8 @@ public partial class DraggablePage : ShowcasePage
 
     private void ReleaseChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_spring is null) return;
+        if (_spring is null)
+            return;
         Scope.Execute(_ =>
         {
             _spring.Revert();
@@ -141,7 +142,8 @@ public partial class DraggablePage : ShowcasePage
     private Action<Draggable> Record(string callback) => _ =>
     {
         _log.Insert(0, callback);
-        if (_log.Count > LogLines) _log.RemoveAt(LogLines);
+        if (_log.Count > LogLines)
+            _log.RemoveAt(LogLines);
         LogText.Text = string.Join(Environment.NewLine, _log);
     };
 

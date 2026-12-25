@@ -193,7 +193,8 @@ public sealed class ParticleRecipeTests : CompositorTestBase
     {
         var anchor = ShowAnchor();
         var effect = Play(recipe, anchor);
-        if (drawn) TickFor(50);
+        if (drawn)
+            TickFor(50);
 
         effect.Complete();
         Assert.True(effect.Then().IsCompleted);
@@ -607,12 +608,24 @@ public sealed class ParticleRecipeTests : CompositorTestBase
 
         switch (end)
         {
-            case "stop": effect.Stop(); break;
-            case "cancel": effect.Cancel(); break;
-            case "complete": effect.Complete(); break;
-            case "anchor": page.IsVisible = false; break;
-            case "canvas": root.Children.Remove(canvas!); break;
-            default: Presto.Defaults.ReducedMotion = true; break;
+            case "stop":
+                effect.Stop();
+                break;
+            case "cancel":
+                effect.Cancel();
+                break;
+            case "complete":
+                effect.Complete();
+                break;
+            case "anchor":
+                page.IsVisible = false;
+                break;
+            case "canvas":
+                root.Children.Remove(canvas!);
+                break;
+            default:
+                Presto.Defaults.ReducedMotion = true;
+                break;
         }
         Assert.True(Pump(() => effect.Then().IsCompleted, 300), "the sparkles never ended");
 
@@ -638,8 +651,10 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         TickFor(100);
         Assert.True(LiveOf(effect) > 0);
 
-        if (detached) page.Children.Remove(anchor);
-        else page.IsVisible = false;
+        if (detached)
+            page.Children.Remove(anchor);
+        else
+            page.IsVisible = false;
         Assert.False(effect.Then().IsCompleted);
         Tick();
 
@@ -659,11 +674,15 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         var effect = Recipes.Sparkles(anchor, rate: 200, into: canvas);
         TickFor(100);
 
-        if (detached) root.Children.Remove(page);
-        else page.IsVisible = false;
+        if (detached)
+            root.Children.Remove(page);
+        else
+            page.IsVisible = false;
         Tick();
-        if (detached) root.Children.Insert(0, page);
-        else page.IsVisible = true;
+        if (detached)
+            root.Children.Insert(0, page);
+        else
+            page.IsVisible = true;
         TickFor(100);
 
         Assert.True(effect.Then().IsCompleted);
@@ -717,7 +736,8 @@ public sealed class ParticleRecipeTests : CompositorTestBase
 
         Assert.Equal(staysHidden, effect.Then().IsCompleted);
         Assert.Equal(staysHidden, LiveOf(effect) == 0);
-        if (staysHidden) AssertNothingDrawn(root);
+        if (staysHidden)
+            AssertNothingDrawn(root);
     }
 
     [AvaloniaTheory]
@@ -731,11 +751,14 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         Tick();
         var effect = Recipes.Sparkles(anchor, rate: 200);
 
-        if (scrolled) viewer.Offset = new Vector(0, 500);
-        else viewer.Opacity = 0;
+        if (scrolled)
+            viewer.Offset = new Vector(0, 500);
+        else
+            viewer.Opacity = 0;
         TickFor(100);
 
-        if (scrolled) Assert.True(SlotOf(anchor).Bottom < 0);
+        if (scrolled)
+            Assert.True(SlotOf(anchor).Bottom < 0);
         Assert.False(effect.Then().IsCompleted);
         Assert.True(LiveOf(effect) > 0);
     }
@@ -831,8 +854,10 @@ public sealed class ParticleRecipeTests : CompositorTestBase
     {
         var effect = end == "finish" ? Recipes.Burst(anchor, into: into) : Recipes.Sparkles(anchor, into: into);
         TickFor(100);
-        if (end == "stop") effect.Stop();
-        else if (end == "cancel") effect.Cancel();
+        if (end == "stop")
+            effect.Stop();
+        else if (end == "cancel")
+            effect.Cancel();
         Assert.True(Pump(() => effect.Then().IsCompleted, 300), "the effect never ended");
         TickFor(50);
         return new WeakReference(effect);
@@ -865,7 +890,8 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         var page = new Panel { Children = { anchor } };
         var root = new Panel { Children = { page } };
         var canvas = into ? new CompositorCanvas() : null;
-        if (canvas is not null) root.Children.Add(canvas);
+        if (canvas is not null)
+            root.Children.Add(canvas);
         new Window { Content = root, Background = Brushes.Black, Width = 200, Height = 200 }.Show();
         Tick();
         return (root, page, anchor, canvas);

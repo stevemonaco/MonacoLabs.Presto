@@ -254,7 +254,8 @@ public sealed class UtilsTests : EngineTestBase
     {
         string[] items = ["a", "b", "c"];
         var picked = new HashSet<string>();
-        for (var i = 0; i < 1000; i++) picked.Add(Utils.RandomPick(items));
+        for (var i = 0; i < 1000; i++)
+            picked.Add(Utils.RandomPick(items));
 
         Assert.Equal(items, picked.Order());
         Assert.Equal("only", Utils.RandomPick(["only"]));

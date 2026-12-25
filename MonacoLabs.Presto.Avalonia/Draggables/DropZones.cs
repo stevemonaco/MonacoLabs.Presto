@@ -22,7 +22,8 @@ internal static class DropZones
 
     internal static void Register(Control zone)
     {
-        if (TopLevel.GetTopLevel(zone) is not { } topLevel) return;
+        if (TopLevel.GetTopLevel(zone) is not { } topLevel)
+            return;
         var zones = s_zones.GetOrCreateValue(topLevel);
         zones.Add(zone);
         zone.SetValue(RegistrationProperty, zones);
@@ -30,7 +31,8 @@ internal static class DropZones
 
     internal static void Unregister(Control zone)
     {
-        if (zone.GetValue(RegistrationProperty) is not { } zones) return;
+        if (zone.GetValue(RegistrationProperty) is not { } zones)
+            return;
         zones.Remove(zone);
         zone.ClearValue(RegistrationProperty);
         Left?.Invoke(zone);
@@ -38,6 +40,7 @@ internal static class DropZones
 
     internal static void Leave(Control zone)
     {
-        if (zone.GetValue(RegistrationProperty) is not null) Left?.Invoke(zone);
+        if (zone.GetValue(RegistrationProperty) is not null)
+            Left?.Invoke(zone);
     }
 }

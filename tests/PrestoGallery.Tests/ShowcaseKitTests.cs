@@ -113,7 +113,8 @@ public sealed class ShowcaseKitTests
         var timer = Presto.CreateTimer(new() { Duration = 1000, OnUpdate = onUpdate });
         bar.Timer = timer;
         var scrubber = bar.GetControl<Slider>("Scrubber");
-        for (var i = 0; i < 20; i++) TestFrames.Tick();
+        for (var i = 0; i < 20; i++)
+            TestFrames.Tick();
 
         Assert.True(timer.Progress > 0.2);
         Assert.Equal(timer.Progress, scrubber.Value, 3);
@@ -179,7 +180,8 @@ public sealed class ShowcaseKitTests
         Assert.Equal("ui 0 fps", readouts[0].Text);
         Assert.False(readouts[1].IsVisible);
 
-        for (var i = 0; i < 40; i++) TestFrames.Tick();
+        for (var i = 0; i < 40; i++)
+            TestFrames.Tick();
         Assert.NotEqual("ui 0 fps", readouts[0].Text);
 
         meter.SceneFps = 118;

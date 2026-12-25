@@ -18,8 +18,10 @@ internal static class ContourMorph
     /// </summary>
     public static (string From, string To, int Points)? Of(Geometry from, Geometry to, double precision)
     {
-        if (GlyphContours.From(from)?.Contours is not { } a || GlyphContours.From(to)?.Contours is not { } b) return null;
-        if (a.Length < 2 && b.Length < 2) return null;
+        if (GlyphContours.From(from)?.Contours is not { } a || GlyphContours.From(to)?.Contours is not { } b)
+            return null;
+        if (a.Length < 2 && b.Length < 2)
+            return null;
         var (fromData, toData) = (new StringBuilder(), new StringBuilder());
         var total = 0;
         foreach (var (source, destination) in Pairs(a, b, precision))
@@ -68,7 +70,8 @@ internal static class ContourMorph
 
     private static Contour OuterOf(Contour hole)
     {
-        while (hole.IsHole) hole = hole.Parent!;
+        while (hole.IsHole)
+            hole = hole.Parent!;
         return hole;
     }
 
@@ -92,14 +95,16 @@ internal static class ContourMorph
         var candidates = new List<(double Distance, Contour A, Contour B)>();
         foreach (var x in a)
         {
-            foreach (var y in b) candidates.Add((Distance(x, boundsA, y, boundsB), x, y));
+            foreach (var y in b)
+                candidates.Add((Distance(x, boundsA, y, boundsB), x, y));
         }
         candidates.Sort((x, y) => x.Distance.CompareTo(y.Distance));
         var pairs = new List<(Contour?, Contour?)>();
         var paired = new HashSet<Contour>();
         foreach (var (_, x, y) in candidates)
         {
-            if (paired.Contains(x) || paired.Contains(y)) continue;
+            if (paired.Contains(x) || paired.Contains(y))
+                continue;
             pairs.Add((x, y));
             paired.Add(x);
             paired.Add(y);
@@ -111,7 +116,8 @@ internal static class ContourMorph
 
     private static Point[] Sample(Contour? contour, Point anchor, int count)
     {
-        if (contour != null) return contour.Sample(count);
+        if (contour != null)
+            return contour.Sample(count);
         var samples = new Point[count];
         Array.Fill(samples, anchor);
         return samples;
@@ -124,11 +130,14 @@ internal static class ContourMorph
         for (var shift = 0; shift < n; shift++)
         {
             var travel = 0d;
-            for (var i = 0; i < n && travel < best; i++) travel += ((Vector)(from[i] - to[(shift + i) % n])).SquaredLength;
-            if (travel < best) (best, bestShift) = (travel, shift);
+            for (var i = 0; i < n && travel < best; i++)
+                travel += ((Vector)(from[i] - to[(shift + i) % n])).SquaredLength;
+            if (travel < best)
+                (best, bestShift) = (travel, shift);
         }
         var aligned = new Point[n];
-        for (var i = 0; i < n; i++) aligned[i] = to[(bestShift + i) % n];
+        for (var i = 0; i < n; i++)
+            aligned[i] = to[(bestShift + i) % n];
         return aligned;
     }
 
@@ -141,7 +150,8 @@ internal static class ContourMorph
             var (a, b) = (points[i], points[(i + 1) % points.Length]);
             area += a.X * b.Y - b.X * a.Y;
         }
-        if (area != 0 && area > 0 == hole) Array.Reverse(points);
+        if (area != 0 && area > 0 == hole)
+            Array.Reverse(points);
         return points;
     }
 
@@ -162,12 +172,14 @@ internal static class ContourMorph
             for (var column = 0; column < Grid; column++)
             {
                 var point = new Point(bounds.X + (column + .5) * bounds.Width / Grid, bounds.Y + (row + .5) * bounds.Height / Grid);
-                if (!outer.Contains(point) || holes.Any(h => h.Contains(point))) continue;
+                if (!outer.Contains(point) || holes.Any(h => h.Contains(point)))
+                    continue;
                 var clearance = holes.Append(outer).Min(c => c.Points.Min(p => ((Vector)(p - point)).SquaredLength));
                 candidates.Add((point, clearance));
             }
         }
-        if (candidates.Count == 0) return outer.Centroid;
+        if (candidates.Count == 0)
+            return outer.Centroid;
         var deepest = candidates.Max(c => c.Clearance);
         // Squared clearances: a quarter of the deepest is half its distance.
         return candidates.Where(c => c.Clearance >= deepest / 4).MinBy(c => ((Vector)(c.Point - near)).SquaredLength).Point;
@@ -175,7 +187,8 @@ internal static class ContourMorph
 
     private static void Append(StringBuilder data, Point[] points)
     {
-        for (var i = 0; i < points.Length; i++) GeometryCodec.AppendPoint(data, i == 0 ? 'M' : 'L', points[i]);
+        for (var i = 0; i < points.Length; i++)
+            GeometryCodec.AppendPoint(data, i == 0 ? 'M' : 'L', points[i]);
         data.Append('Z');
     }
 }

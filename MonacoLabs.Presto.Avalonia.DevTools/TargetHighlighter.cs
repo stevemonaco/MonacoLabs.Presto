@@ -35,11 +35,15 @@ internal sealed class TargetHighlighter : Control
         {
             Collect(hovered, top);
             _hoveredCount = _outlines.Count;
-            if (selected != hovered) Collect(selected, top);
+            if (selected != hovered)
+                Collect(selected, top);
         }
-        if (_outlines.Count > 0) Show(top!);
-        else Hide();
-        if (_hoveredCount == previousHovered && CollectionsMarshal.AsSpan(_outlines).SequenceEqual(CollectionsMarshal.AsSpan(_previous))) return false;
+        if (_outlines.Count > 0)
+            Show(top!);
+        else
+            Hide();
+        if (_hoveredCount == previousHovered && CollectionsMarshal.AsSpan(_outlines).SequenceEqual(CollectionsMarshal.AsSpan(_previous)))
+            return false;
         InvalidateVisual();
         return true;
     }
@@ -48,29 +52,37 @@ internal sealed class TargetHighlighter : Control
 
     public override void Render(DrawingContext context)
     {
-        if (TopLevel.GetTopLevel(this)?.TransformToVisual(this) is not { } toThis) return;
+        if (TopLevel.GetTopLevel(this)?.TransformToVisual(this) is not { } toThis)
+            return;
         using var _ = context.PushTransform(toThis);
-        for (var i = 0; i < _outlines.Count; i++) context.DrawRectangle(null, i < _hoveredCount ? s_hovered : s_selected, _outlines[i]);
+        for (var i = 0; i < _outlines.Count; i++)
+            context.DrawRectangle(null, i < _hoveredCount ? s_hovered : s_selected, _outlines[i]);
     }
 
     private void Show(TopLevel top)
     {
-        if (Parent != null || AdornerLayer.GetAdornerLayer(top) is not { } layer) return;
+        if (Parent != null || AdornerLayer.GetAdornerLayer(top) is not { } layer)
+            return;
         layer.Children.Add(this);
     }
 
     private void Collect(TickableRow? row, TopLevel top)
     {
-        if (row?.Tween is { } tween) Add(tween.Target, top);
+        if (row?.Tween is { } tween)
+        {
+            Add(tween.Target, top);
+        }
         else if (row?.Timer is { } timer)
         {
-            foreach (var each in TickableRow.AllTweens(timer)) Add(each.Target, top);
+            foreach (var each in TickableRow.AllTweens(timer))
+                Add(each.Target, top);
         }
     }
 
     private void Add(object target, TopLevel top)
     {
-        if (TargetOwner.Find(target) is not { } visual || _visuals.Contains(visual) || visual.TransformToVisual(top) is not { } matrix) return;
+        if (TargetOwner.Find(target) is not { } visual || _visuals.Contains(visual) || visual.TransformToVisual(top) is not { } matrix)
+            return;
         _visuals.Add(visual);
         _outlines.Add(new Rect(visual.Bounds.Size).TransformToAABB(matrix));
     }

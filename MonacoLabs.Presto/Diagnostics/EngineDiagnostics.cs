@@ -25,12 +25,14 @@ public sealed class EngineDiagnostics
         set
         {
             _engine.AssertThreadAffinity();
-            if (_enabled == value) return;
+            if (_enabled == value)
+                return;
             _enabled = value;
             PrestoDiagnostics.EngineToggled(this, value);
             if (value)
             {
-                for (var root = _engine._head; root != null; root = root._next) Register(root).Announced = true;
+                for (var root = _engine._head; root != null; root = root._next)
+                    Register(root).Announced = true;
                 return;
             }
             _roots.Clear();
@@ -74,14 +76,17 @@ public sealed class EngineDiagnostics
 
     internal void Announce(Timer root)
     {
-        if (_enabled) TimerCreated?.Invoke(root);
+        if (_enabled)
+            TimerCreated?.Invoke(root);
     }
 
     internal void Ended(Timer root)
     {
-        if (!_enabled) return;
+        if (!_enabled)
+            return;
         // A revived root, such as an Animatable's property animation on every Set, ends again.
-        if (!_recentlyEnded.Remove(root) && _recentlyEnded.Count == RecentlyEndedCapacity) _recentlyEnded.RemoveAt(0);
+        if (!_recentlyEnded.Remove(root) && _recentlyEnded.Count == RecentlyEndedCapacity)
+            _recentlyEnded.RemoveAt(0);
         _recentlyEnded.Add(root);
     }
 
@@ -101,8 +106,10 @@ public sealed class EngineDiagnostics
     private static int CountTweens(Timer timer)
     {
         var count = 0;
-        for (var tween = timer._headTween; tween != null; tween = tween._next) count++;
-        for (var child = timer._head; child != null; child = child._next) count += CountTweens(child);
+        for (var tween = timer._headTween; tween != null; tween = tween._next)
+            count++;
+        for (var child = timer._head; child != null; child = child._next)
+            count += CountTweens(child);
         return count;
     }
 
@@ -122,11 +129,13 @@ public sealed class EngineDiagnostics
         var kept = 0;
         for (var i = 0; i < references.Count; i++)
         {
-            if (!references[i].TryGetTarget(out var target)) continue;
+            if (!references[i].TryGetTarget(out var target))
+                continue;
             live.Add(target);
             references[kept++] = references[i];
         }
-        if (kept < references.Count) references.RemoveRange(kept, references.Count - kept);
+        if (kept < references.Count)
+            references.RemoveRange(kept, references.Count - kept);
         compactThreshold = Math.Max(InitialCompactThreshold, kept * 2);
         return live;
     }

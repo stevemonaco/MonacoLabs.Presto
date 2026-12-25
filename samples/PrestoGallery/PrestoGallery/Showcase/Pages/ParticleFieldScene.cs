@@ -89,7 +89,8 @@ public sealed class ParticleFieldScene : CompositorScene
     private void Step(Timer timer)
     {
         // The canvas has no size yet when the attach message reaches the scene, and gains a new one on every resize.
-        if (Size != _field) Rebuild();
+        if (Size != _field)
+            Rebuild();
         Part(Engine.DeltaTime);
         Measure(timer);
     }
@@ -141,9 +142,11 @@ public sealed class ParticleFieldScene : CompositorScene
         var hit = new List<Particle>();
         foreach (var particle in _particles)
         {
-            if (Offset(particle, at).Length < BurstRadius) hit.Add(particle);
+            if (Offset(particle, at).Length < BurstRadius)
+                hit.Add(particle);
         }
-        if (hit.Count == 0) return;
+        if (hit.Count == 0)
+            return;
         #region snippet ParticleFieldBurst
         Presto.Animate(hit, new AnimationParams
         {
@@ -175,7 +178,8 @@ public sealed class ParticleFieldScene : CompositorScene
 
     private void Measure(Timer timer)
     {
-        if (!FpsMeter.TrySample(timer, ref _frames, ref _windowStart, out var fps)) return;
+        if (!FpsMeter.TrySample(timer, ref _frames, ref _windowStart, out var fps))
+            return;
         _fps = FpsMeter.Format("scene", fps);
         PostToUI(() => FpsChanged?.Invoke(fps));
     }
@@ -189,7 +193,8 @@ public sealed class ParticleFieldScene : CompositorScene
     private static (double X, double Y) Displace(Particle particle, Point at, double radius, double push)
     {
         var (x, y, length) = Offset(particle, at);
-        if (!(length > .001 && length < radius)) return default;
+        if (!(length > .001 && length < radius))
+            return default;
         var strength = (1 - (length / radius)) * push / length;
         return (x * strength, y * strength);
     }

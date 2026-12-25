@@ -49,7 +49,8 @@ public static class SubmitButton
     static SubmitButton() => StateProperty.Changed.AddClassHandler<Button>((button, e) =>
     {
         var parts = button.GetValue(PartsProperty);
-        if (parts is null) button.SetValue(PartsProperty, parts = new Parts(button));
+        if (parts is null)
+            button.SetValue(PartsProperty, parts = new Parts(button));
         parts.Show((SubmitState)e.NewValue!);
     });
 
@@ -94,7 +95,8 @@ public static class SubmitButton
 
         void Show(SubmitState state)
         {
-            if (button.GetValue(RunProperty) == run) button.SetCurrentValue(StateProperty, state);
+            if (button.GetValue(RunProperty) == run)
+                button.SetCurrentValue(StateProperty, state);
         }
     }
 
@@ -120,7 +122,8 @@ public static class SubmitButton
             _mark.Bind(Shape.StrokeProperty, button.GetObservable(TemplatedControl.ForegroundProperty));
             button.PropertyChanged += (_, e) =>
             {
-                if (e.Property == Visual.BoundsProperty && _layer.GetVisualParent() == button) Place();
+                if (e.Property == Visual.BoundsProperty && _layer.GetVisualParent() == button)
+                    Place();
             };
         }
 
@@ -130,7 +133,8 @@ public static class SubmitButton
         {
             var reduced = Engine.Current.Defaults.ReducedMotion;
             var tokens = Recipes.Tokens;
-            if (state != SubmitState.Idle && !_collapsed) Collapse(reduced ? 0 : tokens.Medium);
+            if (state != SubmitState.Idle && !_collapsed)
+                Collapse(reduced ? 0 : tokens.Medium);
             if (state == SubmitState.Busy)
             {
                 DrawAccessor.Apply(_mark, 0, 0);
@@ -148,7 +152,8 @@ public static class SubmitButton
             _mark.Data = state == SubmitState.Succeeded ? Prebuilt.Draws.Check : Prebuilt.Draws.Cross;
             DrawAccessor.Apply(_mark, 0, 0);
             _mark.Animate(Recipes.DrawIn());
-            if ((state == SubmitState.Succeeded ? GetSuccessBrush(_button) : GetFailureBrush(_button)) is not { } brush) return;
+            if ((state == SubmitState.Succeeded ? GetSuccessBrush(_button) : GetFailureBrush(_button)) is not { } brush)
+                return;
             _tinted = true;
             _button.Animate(new() { ["Background"] = TweenValue.Of(brush), Duration = reduced ? 0 : tokens.Medium });
         }
@@ -191,13 +196,15 @@ public static class SubmitButton
 
         private void Expand(bool reduced)
         {
-            if (!_collapsed) return;
+            if (!_collapsed)
+                return;
             _collapsed = false;
             _mark.Animate(Recipes.DrawOut(duration: Recipes.Tokens.Short));
             Content?.Animate(new() { ["Opacity"] = 1, Duration = reduced ? 0 : Recipes.Tokens.Medium, OnComplete = fade => fade.Revert() });
             var expand = reduced ? Presto.Build().Duration(0) : Presto.Build().Ease(Springs.Gentle);
             expand.Width(_width).CornerRadius(_corner).OnComplete(animation => animation.Revert());
-            if (_tinted && _background is not null) expand.Background(_background);
+            if (_tinted && _background is not null)
+                expand.Background(_background);
             _tinted = false;
             _button.Animate(expand);
         }

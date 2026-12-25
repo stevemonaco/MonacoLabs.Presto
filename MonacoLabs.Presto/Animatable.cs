@@ -32,12 +32,14 @@ public sealed class Animatable : IRevertible, IReleasable
     {
         foreach (var (property, settings) in parameters.Properties)
         {
-            if (settings.Composition == Composition.Offset) throw new ArgumentException($"'{property}' cannot be an Offset: an animatable property is retargeted to where it should be.", nameof(parameters));
+            if (settings.Composition == Composition.Offset)
+                throw new ArgumentException($"'{property}' cannot be an Offset: an animatable property is retargeted to where it should be.", nameof(parameters));
         }
         var engine = Engine.Current;
         _defaults = engine.Defaults;
         engine.CurrentScope?.Register(this);
-        if (engine.Diagnostics.Enabled) engine.Diagnostics.Register(this);
+        if (engine.Diagnostics.Enabled)
+            engine.Diagnostics.Register(this);
 
         using (PrestoDiagnostics.Origin(PrestoDiagnostics.CurrentOrigin ?? "Animatable"))
         {
@@ -80,7 +82,8 @@ public sealed class Animatable : IRevertible, IReleasable
                     // ReduceAll is honored per retarget in Replay, so the declared durations survive the flag clearing.
                     IsReducedMotion = true,
                 });
-                if (_targets.Count == 0) _targets.AddRange(animation.Targets);
+                if (_targets.Count == 0)
+                    _targets.AddRange(animation.Targets);
                 _animations[Key(property)] = animation;
                 if (settings.PreserveVelocity ?? parameters.PreserveVelocity ?? false)
                 {
@@ -111,10 +114,12 @@ public sealed class Animatable : IRevertible, IReleasable
     public MotionValue ValueOf(PropertyKey property)
     {
         var key = Key(property.Unwrap());
-        if (_values.TryGetValue(key, out var cached)) return cached;
+        if (_values.TryGetValue(key, out var cached))
+            return cached;
         _animations.TryGetValue(key, out var animation);
         var value = new MotionValue(animation?.OwnerEngine ?? Engine.Current, [], Get(key));
-        if (animation != null) animation._onRender += _ => value.Assign(Get(key));
+        if (animation != null)
+            animation._onRender += _ => value.Assign(Get(key));
         _values[key] = value;
         return value;
     }
@@ -124,7 +129,8 @@ public sealed class Animatable : IRevertible, IReleasable
     public Animatable Set(PropertyKey property, double to, double? duration = null, EaseValue? ease = null)
     {
         var key = Key(property.Unwrap());
-        if (!_animations.TryGetValue(key, out var animation)) return this;
+        if (!_animations.TryGetValue(key, out var animation))
+            return this;
         _flung.Remove(key, out var flung);
         if (_momentum.TryGetValue(key, out var declared) && (ease is { } given ? given.Raw as Spring : declared) is { } spring)
         {
@@ -134,11 +140,14 @@ public sealed class Animatable : IRevertible, IReleasable
         for (var tween = animation._headTween; tween != null; tween = tween._next)
         {
             // Both ends at the new value, so a discrete property snaps to it.
-            if (tween.Accessor.Codec is DiscreteCodec discrete) tween._fromObject = tween._toObject = discrete.Coerce(to);
+            if (tween.Accessor.Codec is DiscreteCodec discrete)
+                tween._fromObject = tween._toObject = discrete.Coerce(to);
             tween._fromNumber = tween._modifier(tween._number);
             tween._toNumber = to;
-            if (ease is { } easeValue) tween._ease = easeValue.Resolve(tween.Target, 0, 1, out _);
-            else if (flung.Eases is { } eases) tween._ease = eases[index++];
+            if (ease is { } easeValue)
+                tween._ease = easeValue.Resolve(tween.Target, 0, 1, out _);
+            else if (flung.Eases is { } eases)
+                tween._ease = eases[index++];
             tween._channelEases = null;
             tween._currentTime = 0;
         }
@@ -158,10 +167,12 @@ public sealed class Animatable : IRevertible, IReleasable
     private Animatable Coast(string property, double? velocity, Inertia? settings)
     {
         var key = Key(property);
-        if (!_animations.TryGetValue(key, out var animation)) return this;
+        if (!_animations.TryGetValue(key, out var animation))
+            return this;
         for (var tween = animation._headTween; tween != null; tween = tween._next)
         {
-            if (tween._valueType is ValueKind.Color or ValueKind.Complex) throw new NotSupportedException($"'{key}' is a color or complex property; Fling coasts single numbers only.");
+            if (tween._valueType is ValueKind.Color or ValueKind.Complex)
+                throw new NotSupportedException($"'{key}' is a color or complex property; Fling coasts single numbers only.");
         }
         settings ??= DefaultInertia;
         var eases = _flung.ContainsKey(key) ? null : new List<Ease>();
@@ -187,7 +198,8 @@ public sealed class Animatable : IRevertible, IReleasable
             tween._toNumber = plan.To;
             tween._currentTime = 0;
         }
-        if (eases != null) _flung.Add(key, (eases, animation.Duration));
+        if (eases != null)
+            _flung.Add(key, (eases, animation.Duration));
         return Replay(animation, span);
     }
 
@@ -196,7 +208,8 @@ public sealed class Animatable : IRevertible, IReleasable
     public Animatable Set(PropertyKey property, IReadOnlyList<double> to, double? duration = null, EaseValue? ease = null)
     {
         var key = Key(property.Unwrap());
-        if (!_animations.TryGetValue(key, out var animation)) return this;
+        if (!_animations.TryGetValue(key, out var animation))
+            return this;
         _flung.Remove(key, out var flung);
         if (_momentum.TryGetValue(key, out var declared) && (ease is { } given ? given.Raw as Spring : declared) is { } spring)
         {
@@ -210,8 +223,10 @@ public sealed class Animatable : IRevertible, IReleasable
                 tween._fromNumbers[i] = tween._modifier(tween._numbers[i]);
                 tween._toNumbers[i] = to[i];
             }
-            if (ease is { } easeValue) tween._ease = easeValue.Resolve(tween.Target, 0, 1, out _);
-            else if (flung.Eases is { } eases) tween._ease = eases[index++];
+            if (ease is { } easeValue)
+                tween._ease = easeValue.Resolve(tween.Target, 0, 1, out _);
+            else if (flung.Eases is { } eases)
+                tween._ease = eases[index++];
             tween._channelEases = null;
             tween._currentTime = 0;
         }
@@ -224,7 +239,8 @@ public sealed class Animatable : IRevertible, IReleasable
         foreach (var animation in _animations.Values)
         {
             // A scope reverts the property animations first, and a second revert would write the property again.
-            if (!((IReleasable)animation).IsReleased) animation.Revert();
+            if (!((IReleasable)animation).IsReleased)
+                animation.Revert();
         }
         _animations.Clear();
         _values.Clear();
@@ -240,10 +256,13 @@ public sealed class Animatable : IRevertible, IReleasable
 
     private Animatable Replay(Animation animation, double? duration)
     {
-        if (duration is { } newDuration) animation.Stretch(newDuration);
+        if (duration is { } newDuration)
+            animation.Stretch(newDuration);
         animation.Reset(true);
-        if (_defaults.ReduceAll) animation.Seek(animation.Duration);
-        else animation.Resume();
+        if (_defaults.ReduceAll)
+            animation.Seek(animation.Duration);
+        else
+            animation.Resume();
         return this;
     }
 
@@ -358,16 +377,19 @@ public sealed class Animatable : IRevertible, IReleasable
 
     private void HandleBegin(Timer _)
     {
-        if (_callbacks.Completed) _callbacks.Reset();
+        if (_callbacks.Completed)
+            _callbacks.Reset();
         _callbacks.Play();
     }
 
     private void HandlePause(Timer _)
     {
-        if (_callbacks.Completed) return;
+        if (_callbacks.Completed)
+            return;
         foreach (var propertyAnimation in _animations.Values)
         {
-            if (!propertyAnimation.Paused) return;
+            if (!propertyAnimation.Paused)
+                return;
         }
         _callbacks.Complete();
     }

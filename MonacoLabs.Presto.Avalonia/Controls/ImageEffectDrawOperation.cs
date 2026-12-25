@@ -28,7 +28,8 @@ internal sealed class ImageEffectDrawOperation : ICustomDrawOperation
         Bounds = destination;
         _effect = effect;
         _owner = owner;
-        if (image is not null) _content = [new SourceChild("content", image, source, destination, (effect with { Shader = null }).ToFilterChain())];
+        if (image is not null)
+            _content = [new SourceChild("content", image, source, destination, (effect with { Shader = null }).ToFilterChain())];
         _layer = new FilterLayer(effect.ToFilterChain(), destination);
     }
 
@@ -45,13 +46,16 @@ internal sealed class ImageEffectDrawOperation : ICustomDrawOperation
     public void Render(ImmediateDrawingContext context)
     {
         Rendered = true;
-        if (_content is not null) _layer.Draw(RenderBackends.For(context), context, _content);
-        else _layer.Draw(RenderBackends.For(context), context, _bitmap, _source, Bounds);
+        if (_content is not null)
+            _layer.Draw(RenderBackends.For(context), context, _content);
+        else
+            _layer.Draw(RenderBackends.For(context), context, _bitmap, _source, Bounds);
     }
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
         _layer.Dispose();
         _owner?.Dispose();
         _content?[0].Image.Dispose();

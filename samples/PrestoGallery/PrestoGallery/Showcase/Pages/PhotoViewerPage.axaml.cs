@@ -95,25 +95,30 @@ public partial class PhotoViewerPage : ShowcasePage
 
     private void PhotoChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (Photos.SelectedIndex >= 0) Show(_photos[Photos.SelectedIndex], _picked);
+        if (Photos.SelectedIndex >= 0)
+            Show(_photos[Photos.SelectedIndex], _picked);
     }
 
     // The carousel has already snapped to the photo, so the swap draws over it and hides once it ends.
     private Animation? Show(Image photo, ImageTransition? transition)
     {
-        if (photo == _shown) return null;
+        if (photo == _shown)
+            return null;
         var previous = _shown;
         _shown = photo;
         Backdrop.Source = photo.Source;
-        if (previous is null || _viewers.Count == 0) return null;
+        if (previous is null || _viewers.Count == 0)
+            return null;
         _viewers[_photos.IndexOf(previous)].Reset(animate: false);
-        if (transition is null) return null;
+        if (transition is null)
+            return null;
 
         var placed = Placed(photo.Source!);
         #region snippet PhotoViewerSwap
         if (transition.Effect!.Program.Uniforms.Contains(Origin))
             transition.Effect.Set("origin", (_tap ?? new Rect(Stage.Bounds.Size).Center) - placed.Position);
-        if (Swap.Source is null) Swap.Source = previous.Source;
+        if (Swap.Source is null)
+            Swap.Source = previous.Source;
         var swap = Swap.TransitionTo(photo.Source,
             Presto.Defaults.ReducedMotion ? transition with { Kind = ImageTransitionKind.Crossfade } : transition);
         swap.Then(_ => Swap.Source = null);
@@ -127,7 +132,8 @@ public partial class PhotoViewerPage : ShowcasePage
         _picked = index >= 0 ? _transitions[index] : null;
         Photos.PageTransition = _picked is null ? _slide : null;
         TransitionSource.IsVisible = _picked is not null;
-        if (_picked is null) return;
+        if (_picked is null)
+            return;
         TransitionSource.Header = new Uri(ShaderPresets.Transitions[index].Asset).AbsolutePath.TrimStart('/');
         TransitionSource.Code = _picked.Effect!.Program.Source;
     }
@@ -135,7 +141,8 @@ public partial class PhotoViewerPage : ShowcasePage
     // A tap on the photo itself is left to its double-tap zoom.
     private void StageTapped(object? sender, TappedEventArgs e)
     {
-        if (_deleting || e.Source == _shown) return;
+        if (_deleting || e.Source == _shown)
+            return;
         _tap = e.GetPosition(Stage);
         Photos.SelectedIndex = (Photos.SelectedIndex + 1) % _photos.Count;
         _tap = null;
@@ -145,14 +152,16 @@ public partial class PhotoViewerPage : ShowcasePage
 
     private void PageKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Delete) return;
+        if (e.Key != Key.Delete)
+            return;
         e.Handled = true;
         Delete();
     }
 
     private async void Delete()
     {
-        if (_deleting || _shown is not { } doomed || _photos.Count < 2) return;
+        if (_deleting || _shown is not { } doomed || _photos.Count < 2)
+            return;
         _deleting = true;
         DeleteButton.IsEnabled = Filmstrip.IsEnabled = false;
         var index = _photos.IndexOf(doomed);
@@ -166,7 +175,8 @@ public partial class PhotoViewerPage : ShowcasePage
         Photos.SelectedIndex = _photos.IndexOf(next);
         try
         {
-            if (burn is not null) await burn.ThenOrCancel();
+            if (burn is not null)
+                await burn.ThenOrCancel();
         }
         catch (OperationCanceledException)
         {

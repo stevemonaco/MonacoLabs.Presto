@@ -12,7 +12,8 @@ internal static class ThemeTransitions
     /// </summary>
     public static IDisposable? Lift(Avalonia.Animation.Animatable target, IEnumerable<ITransition>? source, AvaloniaProperty property)
     {
-        if (source is null || !source.Any(transition => Targets(transition, property))) return null;
+        if (source is null || !source.Any(transition => Targets(transition, property)))
+            return null;
         var kept = new Transitions();
         kept.AddRange(source.Where(transition => !Targets(transition, property)));
         return target.SetValue(Avalonia.Animation.Animatable.TransitionsProperty, kept, BindingPriority.Animation);

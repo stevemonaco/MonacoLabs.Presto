@@ -58,7 +58,8 @@ public sealed class AnimatablesTests : EngineTestBase
             animatable.Set("TranslateX", 100, 1480, Eases.None);
             Frames.Advance(736, 16);
             var value = animatable.Get("TranslateX");
-            if (value is < 60 or > 80) stuck.Add($"{i}:{value:0.#}");
+            if (value is < 60 or > 80)
+                stuck.Add($"{i}:{value:0.#}");
             animatable.Revert();
         }
 

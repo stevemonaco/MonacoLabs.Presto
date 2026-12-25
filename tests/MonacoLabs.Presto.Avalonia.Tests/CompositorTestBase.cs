@@ -89,7 +89,7 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
 
     protected static AnimationBuilder HeldMove => Presto.Build().Duration(Held).Ease(Eases.None);
 
-    protected static AnimationBuilder SlideIn =>Presto.Build().X(from: 100).Duration(100).Ease("linear");
+    protected static AnimationBuilder SlideIn => Presto.Build().X(from: 100).Duration(100).Ease("linear");
 
     /// <summary>Swaps <paramref name="host"/>'s content and lays its window out, which is when the host starts its page transition.</summary>
     protected static void Swap(TransitioningContentControl host, Control next)
@@ -154,7 +154,8 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     /// <summary>Ticks through <paramref name="ms"/> of virtual time.</summary>
     protected static void TickFor(double ms)
     {
-        for (var elapsed = 0d; elapsed < ms; elapsed += Frame) Tick(Frame);
+        for (var elapsed = 0d; elapsed < ms; elapsed += Frame)
+            Tick(Frame);
     }
 
     /// <summary>Advances the engine and the compositor together, a <see cref="Frame"/> at a time.</summary>
@@ -224,7 +225,8 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     protected static void Commit(Visual card)
     {
         Tick();
-        foreach (var animation in Presto.GetAnimations(card)) animation.ResetTime();
+        foreach (var animation in Presto.GetAnimations(card))
+            animation.ResetTime();
     }
 
     /// <summary>Runs the compositor alone for 240 ms, as while the UI thread is blocked, then lets the engine catch up.</summary>
@@ -240,7 +242,8 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     /// <summary>Ticks a <see cref="Frame"/> at a time until <paramref name="until"/> holds or <paramref name="rounds"/> run out.</summary>
     protected static bool Pump(Func<bool> until, int rounds = 120)
     {
-        for (var i = 0; i < rounds && !until(); i++) Tick(Frame);
+        for (var i = 0; i < rounds && !until(); i++)
+            Tick(Frame);
         return until();
     }
 
@@ -262,7 +265,8 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     protected static double Difference(byte[] first, byte[] second)
     {
         var total = 0L;
-        for (var i = 0; i < first.Length; i++) total += Math.Abs(first[i] - second[i]);
+        for (var i = 0; i < first.Length; i++)
+            total += Math.Abs(first[i] - second[i]);
         return total / (double)first.Length;
     }
 
@@ -285,7 +289,8 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
             for (var x = 0; x * 4 + 3 < stride; x++)
             {
                 var i = (y * stride) + (x * 4);
-                if (!matches(Color.FromArgb(pixels[i + 3], pixels[i], pixels[i + 1], pixels[i + 2]))) continue;
+                if (!matches(Color.FromArgb(pixels[i + 3], pixels[i], pixels[i + 1], pixels[i + 2])))
+                    continue;
                 left = Math.Min(left, x);
                 top = Math.Min(top, y);
                 right = Math.Max(right, x + 1);
@@ -329,10 +334,12 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     {
         var exit = Presto.Build().Opacity(to: 0).Duration(160).Ease("linear").Delay(Presto.Stagger(160, new() { From = StaggerFrom.Last }));
         Border[] rows = [Lime(), Lime()];
-        foreach (var row in rows) Presence.SetExit(row, exit);
+        foreach (var row in rows)
+            Presence.SetExit(row, exit);
         var root = new StackPanel { Children = { rows[0], rows[1] } };
         Presence.SetExitOnHide(root, exitOnHide);
-        if (order is { } set) Presence.SetHideOrder(root, set);
+        if (order is { } set)
+            Presence.SetHideOrder(root, set);
         return (root, rows);
     }
 
@@ -480,7 +487,8 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
         var list = virtualized
             ? VirtualizedList(items, decorate: decorate)
             : new ItemsControl { ItemsSource = items, ItemTemplate = template ?? Rows(decorate: decorate), VerticalAlignment = VerticalAlignment.Top };
-        if (itemLayout) Animate.SetItemLayout(list, HeldMove);
+        if (itemLayout)
+            Animate.SetItemLayout(list, HeldMove);
         return (ShowInWindow(list), items);
     }
 
@@ -501,7 +509,8 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
             for (var x = (int)clipped.X; x < (int)Math.Ceiling(clipped.Right); x++)
             {
                 var i = (y * stride) + (x * 4);
-                if (pixels[i] != background.R || pixels[i + 1] != background.G || pixels[i + 2] != background.B) count++;
+                if (pixels[i] != background.R || pixels[i + 1] != background.G || pixels[i + 2] != background.B)
+                    count++;
             }
         }
         return count;
@@ -564,12 +573,14 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
             Attachments++;
             AmbientEngine = Engine.Current;
             Presto.Animate(Target, new() { ["Opacity"] = 0, Duration = duration, Delay = Delay, Ease = "linear" });
-            if (throwOnAttached) throw new InvalidOperationException(Boom);
+            if (throwOnAttached)
+                throw new InvalidOperationException(Boom);
         }
 
         protected override void OnMessage(object message)
         {
-            if (message is Boom) throw new InvalidOperationException(Boom);
+            if (message is Boom)
+                throw new InvalidOperationException(Boom);
             Messages.Add(message);
         }
 

@@ -592,8 +592,10 @@ public sealed class SwipeTests : CompositorTestBase
     {
         var row = new Border { Height = 40, Background = Brushes.Red };
         ShowWindow(Stack([row]));
-        if (owner == "draggable") PrestoAvalonia.CreateDraggable(row);
-        else PrestoAvalonia.CreateTransformable(row);
+        if (owner == "draggable")
+            PrestoAvalonia.CreateDraggable(row);
+        else
+            PrestoAvalonia.CreateTransformable(row);
 
         Assert.Throws<InvalidOperationException>(() => Swipe.SetTrailing(row, new Button { Width = Open }));
     }
@@ -639,9 +641,12 @@ public sealed class SwipeTests : CompositorTestBase
         var command = new Recorder();
         var (window, rows) = Stage(row =>
         {
-            if (setup == "command") Swipe.SetCommand(row, command);
-            if (setup == "trailing only") Swipe.SetLeading(row, null);
-            if (setup != "dismiss without actions") return;
+            if (setup == "command")
+                Swipe.SetCommand(row, command);
+            if (setup == "trailing only")
+                Swipe.SetLeading(row, null);
+            if (setup != "dismiss without actions")
+                return;
             Swipe.SetDismiss(row, true);
             Swipe.SetLeading(row, null);
             Swipe.SetTrailing(row, null);
@@ -717,8 +722,14 @@ public sealed class SwipeTests : CompositorTestBase
     {
         var (_, rows) = Stage(row =>
         {
-            if (how == "context menu") row.ContextMenu = new ContextMenu();
-            else if (how == "context flyout") row.ContextFlyout = new MenuFlyout();
+            if (how == "context menu")
+            {
+                row.ContextMenu = new ContextMenu();
+            }
+            else if (how == "context flyout")
+            {
+                row.ContextFlyout = new MenuFlyout();
+            }
             else
             {
                 Swipe.SetDismiss(row, true);
@@ -731,7 +742,8 @@ public sealed class SwipeTests : CompositorTestBase
         rows[0].RaiseEvent(request);
         Frames.Advance(3000, 20);
 
-        if (how == "no actions") Assert.False(request.Handled);
+        if (how == "no actions")
+            Assert.False(request.Handled);
         Assert.Empty(rows[0].GetVisualChildren());
         Assert.Equal(0, X(rows[0]), 3);
     }
@@ -787,8 +799,10 @@ public sealed class SwipeTests : CompositorTestBase
         var pointer = touch.Press(1, new Point(100, 60));
         touch.Move(1, new Point(88, 60));
         touch.Move(1, new Point(60, 60));
-        if (state != "dragged") touch.Up(1, new Point(60, 60));
-        if (state == "open") Frames.Advance(3000, 20);
+        if (state != "dragged")
+            touch.Up(1, new Point(60, 60));
+        if (state == "open")
+            Frames.Advance(3000, 20);
         Assert.NotEqual(0, X(row));
         stage.List.ContainerFromIndex(recycled ? 4 : 1)!.Focus();
 
@@ -828,7 +842,8 @@ public sealed class SwipeTests : CompositorTestBase
         });
         new Touch(stage.Window).Drag(Frames, Center(stage.List.ContainerFromIndex(1)!, stage.Window), new Vector(-130, 0));
         Run(2);
-        if (recycled) stage.List.ContainerFromIndex(4)!.Focus();
+        if (recycled)
+            stage.List.ContainerFromIndex(4)!.Focus();
 
         stage.Scroller.Offset = new Vector(0, 80);
         stage.Window.UpdateLayout();
@@ -887,8 +902,10 @@ public sealed class SwipeTests : CompositorTestBase
         var command = new Recorder(item =>
         {
             stage.List.ContainerFromIndex(4)!.Focus();
-            if (how == "remove") stage.Items.Remove((int)item!);
-            else stage.Scroller.Offset = new Vector(0, 80);
+            if (how == "remove")
+                stage.Items.Remove((int)item!);
+            else
+                stage.Scroller.Offset = new Vector(0, 80);
             stage.Window.UpdateLayout();
         });
         stage = SwipeList(command);
@@ -921,7 +938,8 @@ public sealed class SwipeTests : CompositorTestBase
         var below = stage.List.ContainerFromIndex(2)!;
 
         new Touch(stage.Window).Drag(Frames, Center(stage.List.ContainerFromIndex(1)!, stage.Window), new Vector(-130, 0));
-        for (var i = 0; i < 60 && remove.Runs.Count == 0; i++) Run(1);
+        for (var i = 0; i < 60 && remove.Runs.Count == 0; i++)
+            Run(1);
         Run(2);
 
         var ghost = Assert.Single(GhostImages(stage.Window));
@@ -1107,7 +1125,8 @@ public sealed class SwipeTests : CompositorTestBase
     private static (Window Window, Border[] Rows) Stage(Action<Border>? decorate = null)
     {
         var rows = Enumerable.Range(0, 3).Select(_ => SwipeRow()).ToArray();
-        foreach (var row in rows) decorate?.Invoke(row);
+        foreach (var row in rows)
+            decorate?.Invoke(row);
         return (ShowWindow(Stack(rows)), rows);
     }
 

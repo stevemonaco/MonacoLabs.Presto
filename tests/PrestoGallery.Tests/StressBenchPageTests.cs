@@ -104,11 +104,13 @@ public sealed class StressBenchPageTests
         SceneHarness.Show(canvas);
 
         // 1..100 ms: mean 50.5, and the 95th of 100 sorted samples is 95.
-        foreach (var ms in Enumerable.Range(1, 100).Reverse()) canvas.Post(new FrameGraphScene.FrameTime(ms));
+        foreach (var ms in Enumerable.Range(1, 100).Reverse())
+            canvas.Post(new FrameGraphScene.FrameTime(ms));
         Assert.Equal((50.5, 95d), await Stats(canvas));
 
         // Past capacity the oldest samples drop out: 240 frames of 10 ms leave nothing else.
-        for (var i = 0; i < FrameGraphScene.Capacity; i++) canvas.Post(new FrameGraphScene.FrameTime(10));
+        for (var i = 0; i < FrameGraphScene.Capacity; i++)
+            canvas.Post(new FrameGraphScene.FrameTime(10));
         Assert.Equal((10d, 10d), await Stats(canvas));
     }
 

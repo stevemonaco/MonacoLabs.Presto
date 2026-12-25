@@ -194,7 +194,8 @@ public sealed class CompositorAnimationTests : CompositorTestBase
     public void AScalePivotsOnTheRenderTransformOrigin(string? origin, string property, double x, double y, double width, double height)
     {
         var bar = ShowBar();
-        if (origin != null) bar.RenderTransformOrigin = RelativePoint.Parse(origin);
+        if (origin != null)
+            bar.RenderTransformOrigin = RelativePoint.Parse(origin);
 
         _ = bar.AnimateOnCompositor(new() { [property] = 0.5, Duration = 300, Ease = "linear" });
 
@@ -254,17 +255,32 @@ public sealed class CompositorAnimationTests : CompositorTestBase
     {
         var bar = ShowBar();
         var animation = bar.AnimateOnCompositor(new() { ["X"] = TweenValue.FromTo(20, 0), Delay = 320, Duration = 60000, Ease = "linear", ImmediateRender = false });
-        if (kind != "pause before the commit") Play(80);
+        if (kind != "pause before the commit")
+            Play(80);
 
         switch (kind)
         {
-            case "speed": animation.Speed = .5; break;
-            case "seek inside the delay": animation.Seek(-200); break;
-            case "seek past it": animation.Pause().Seek(10); break;
-            case "seek past it and back": animation.Pause().Seek(10).Seek(-100); break;
-            case "restart": animation.Restart(); break;
-            case "reverse": animation.Reverse(); break;
-            default: animation.Pause(); break;
+            case "speed":
+                animation.Speed = .5;
+                break;
+            case "seek inside the delay":
+                animation.Seek(-200);
+                break;
+            case "seek past it":
+                animation.Pause().Seek(10);
+                break;
+            case "seek past it and back":
+                animation.Pause().Seek(10).Seek(-100);
+                break;
+            case "restart":
+                animation.Restart();
+                break;
+            case "reverse":
+                animation.Reverse();
+                break;
+            default:
+                animation.Pause();
+                break;
         }
         Play(48);
         Assert.Equal(left, Box(bar).Left, 1d);
@@ -272,7 +288,8 @@ public sealed class CompositorAnimationTests : CompositorTestBase
         animation.Resume();
         Play(48);
         Assert.Equal(left, Box(bar).Left, 1d);
-        if (kind == "reverse") Assert.True(animation.Completed);
+        if (kind == "reverse")
+            Assert.True(animation.Completed);
         Play(640);
         Assert.Equal(kind == "reverse" ? 30 : 50, Box(bar).Left, 1d);
     }
@@ -303,14 +320,16 @@ public sealed class CompositorAnimationTests : CompositorTestBase
         var bar = ShowBar();
         var first = bar.AnimateOnCompositor(new() { ["X"] = 20, ["Opacity"] = TweenValue.FromTo(.5, .5), Duration = 160, Ease = "linear" });
         Play(earlier == "running" ? 80 : 240);
-        if (earlier == "reverted") first.Revert();
+        if (earlier == "reverted")
+            first.Revert();
         var before = Capture(bar);
 
         bar.AnimateOnCompositor(new() { ["X"] = TweenValue.FromTo(-20, 0), ["Opacity"] = TweenValue.FromTo(1, 1), Delay = 160, Duration = 160, Ease = "linear", ImmediateRender = false });
         Play(80);
 
         Assert.Equal(left, Extent(bar, pixel => pixel != Colors.White)!.Value.Left, 1d);
-        if (earlier == "completed") Assert.Equal(0, Difference(before, Capture(bar)));
+        if (earlier == "completed")
+            Assert.Equal(0, Difference(before, Capture(bar)));
         Play(100);
         Assert.Equal(11, Box(bar).Left, 2d);
     }
@@ -412,10 +431,18 @@ public sealed class CompositorAnimationTests : CompositorTestBase
 
         switch (how)
         {
-            case "cancel": _ = animation.Cancel(); break;
-            case "revert": _ = animation.Revert(); break;
-            case "takeover": _ = bar.AnimateOnCompositor(new() { ["X"] = 10, Duration = 2000 }); break;
-            case "remove": Presto.Remove(bar); break;
+            case "cancel":
+                _ = animation.Cancel();
+                break;
+            case "revert":
+                _ = animation.Revert();
+                break;
+            case "takeover":
+                _ = bar.AnimateOnCompositor(new() { ["X"] = 10, Duration = 2000 });
+                break;
+            case "remove":
+                Presto.Remove(bar);
+                break;
         }
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
@@ -617,7 +644,8 @@ public sealed class CompositorAnimationTests : CompositorTestBase
 
         Assert.Equal(autoplay, Pump(() => Extent(bar, Colors.Red)!.Value.Left > 30, rounds: 8));
 
-        if (!autoplay) _ = animation.Resume();
+        if (!autoplay)
+            _ = animation.Resume();
         Frames.Advance(100);
         Assert.InRange(animation.Progress, .1, .5);
     }
@@ -725,8 +753,10 @@ public sealed class CompositorAnimationTests : CompositorTestBase
 
         Frames.Advance(400);
 
-        if (gradient) Assert.IsType<LinearGradientBrush>(bar.Background);
-        else Assert.Equal(Colors.Blue, Assert.IsType<SolidColorBrush>(bar.Background).Color);
+        if (gradient)
+            Assert.IsType<LinearGradientBrush>(bar.Background);
+        else
+            Assert.Equal(Colors.Blue, Assert.IsType<SolidColorBrush>(bar.Background).Color);
         Assert.True(Pump(() => Center(bar) == Colors.Blue), "the end brush was not drawn");
     }
 

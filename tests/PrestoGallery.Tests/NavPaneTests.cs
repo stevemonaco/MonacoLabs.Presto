@@ -70,7 +70,8 @@ public sealed class NavPaneTests
         for (var i = 0; i < 30 && column.ActualWidth > 0; i++)
         {
             TestFrames.Tick();
-            if (column.ActualWidth is <= 0 or >= 180) continue;
+            if (column.ActualWidth is <= 0 or >= 180)
+                continue;
             clipped = true;
             Assert.True(sidebar.Bounds.Width >= 180, $"The sidebar reflowed to {sidebar.Bounds.Width} in a {column.ActualWidth} column.");
             Assert.Equal(0, sidebar.Bounds.X);

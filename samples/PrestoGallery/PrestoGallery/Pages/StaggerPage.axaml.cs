@@ -23,7 +23,8 @@ public partial class StaggerPage : ShowcasePage
 
         foreach (var strip in new[] { ValueStrip, TimeStrip, RangeStrip, EaseStrip, StartStrip, TotalStrip, JitterStrip, ModifierStrip, TimelineStrip })
         {
-            for (var i = 0; i < StripDots; i++) strip.Children.Add(new Border { Classes = { "dot" } });
+            for (var i = 0; i < StripDots; i++)
+                strip.Children.Add(new Border { Classes = { "dot" } });
         }
         for (var i = 0; i < GridTiles; i++)
         {
@@ -141,12 +142,14 @@ public partial class StaggerPage : ShowcasePage
 
     private void GridOptionChanged(object? sender, RoutedEventArgs e)
     {
-        if (IsLoaded) Scope.Execute(_ => RebuildGrids());
+        if (IsLoaded)
+            Scope.Execute(_ => RebuildGrids());
     }
 
     private void FromChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (!IsLoaded || FromBox.SelectedIndex < 0) return;
+        if (!IsLoaded || FromBox.SelectedIndex < 0)
+            return;
         _named = FromBox.SelectedIndex;
         _clicked = null;
         GridOptionChanged(sender, e);

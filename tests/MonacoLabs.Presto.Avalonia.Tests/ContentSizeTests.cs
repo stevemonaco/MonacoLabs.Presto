@@ -85,7 +85,8 @@ public sealed class ContentSizeTests : CompositorTestBase
             Assert.Equal(glyphs, text.TextLayout.Width);
             var right = host.Bounds.Right;
             Assert.Equal(0, CountPixels(host, new Rect(right, 0, 200 - right, 200), Colors.White));
-            if (frame == 3) Assert.InRange(right, 70, 150);
+            if (frame == 3)
+                Assert.InRange(right, 70, 150);
         }
         Assert.Equal(160, host.Bounds.Width);
     }
@@ -157,8 +158,10 @@ public sealed class ContentSizeTests : CompositorTestBase
         Tick();
         Assert.NotSame(clip, content.Clip);
 
-        if (revert) transition.Revert();
-        else transition.Cancel();
+        if (revert)
+            transition.Revert();
+        else
+            transition.Cancel();
         Tick();
 
         Assert.Equal(new Thickness(2), content.Margin);
@@ -204,8 +207,10 @@ public sealed class ContentSizeTests : CompositorTestBase
     public void AReducedResizeIsInstant(bool reduceAll)
     {
         var (host, inner) = ShowHost(Small);
-        if (reduceAll) Presto.Defaults.ReduceAll = true;
-        else Presto.Defaults.ReducedMotion = true;
+        if (reduceAll)
+            Presto.Defaults.ReduceAll = true;
+        else
+            Presto.Defaults.ReducedMotion = true;
         Animate.SetContentSize(host, Presto.Build().Duration(Held).WhenReduced(reduced => reduced.Duration(0)));
 
         inner.Height = Large;

@@ -60,19 +60,22 @@ internal sealed class DevToolsOverlay : Panel
         _dock.Bind(Border.BorderBrushProperty, _dock.GetResourceObservable("PrestoDevToolsBorder"));
         _grip.PointerPressed += (_, e) =>
         {
-            if (!e.GetCurrentPoint(_grip).Properties.IsLeftButtonPressed) return;
+            if (!e.GetCurrentPoint(_grip).Properties.IsLeftButtonPressed)
+                return;
             e.Pointer.Capture(_grip);
             e.Handled = true;
         };
         _grip.PointerMoved += (_, e) =>
         {
-            if (!e.GetCurrentPoint(_grip).Properties.IsLeftButtonPressed) return;
+            if (!e.GetCurrentPoint(_grip).Properties.IsLeftButtonPressed)
+                return;
             _dockHeight = Math.Clamp(Bounds.Height - e.GetPosition(this).Y, MinDockHeight, Math.Max(MinDockHeight, Bounds.Height));
             _dock.Height = _dockHeight;
         };
         _grip.PointerReleased += (_, e) =>
         {
-            if (ReferenceEquals(e.Pointer.Captured, _grip)) e.Pointer.Capture(null);
+            if (ReferenceEquals(e.Pointer.Captured, _grip))
+                e.Pointer.Capture(null);
         };
         Inspector.Width = InspectorWidth;
         List.ClipToBounds = true;
@@ -130,7 +133,8 @@ internal sealed class DevToolsOverlay : Panel
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        if (_layer != null) _layer.SizeChanged -= LayerSizeChanged;
+        if (_layer != null)
+            _layer.SizeChanged -= LayerSizeChanged;
         Highlighter.Hide();
         _layer = null;
         _top = null;
@@ -140,7 +144,8 @@ internal sealed class DevToolsOverlay : Panel
     private void Collapse(bool collapsed)
     {
         Body.IsVisible = _grip.IsVisible = !collapsed;
-        if (collapsed) Highlighter.Hide();
+        if (collapsed)
+            Highlighter.Hide();
         _dock.Height = collapsed ? double.NaN : _dockHeight;
     }
 
@@ -148,7 +153,8 @@ internal sealed class DevToolsOverlay : Panel
 
     private void OnFrame(TimeSpan _)
     {
-        if (_top is null) return;
+        if (_top is null)
+            return;
         Transport.Refresh();
         if (Body.IsVisible)
         {

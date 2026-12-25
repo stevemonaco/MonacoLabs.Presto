@@ -92,14 +92,16 @@ public partial class TimelinePage : ShowcasePage
 
     private void Run(Action<Timeline> control)
     {
-        if (_timeline == null) return;
+        if (_timeline == null)
+            return;
         control(_timeline);
         UpdateReadouts();
     }
 
     private void UpdateReadouts()
     {
-        if (_timeline is not { } timeline) return;
+        if (_timeline is not { } timeline)
+            return;
         ReadoutText.Text = string.Create(CultureInfo.InvariantCulture,
             $"{timeline.CurrentTime,6:0} / {timeline.Duration:0} ms · flash = {timeline.Labels["flash"]:0} ms");
         _scrub.Show(timeline);

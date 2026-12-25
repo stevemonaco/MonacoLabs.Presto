@@ -89,7 +89,8 @@ public partial class LoadersPage : ShowcasePage
     public LoadersPage()
     {
         InitializeComponent();
-        for (var i = 0; i < 25; i++) Squares.Children.Add(new Border());
+        for (var i = 0; i < 25; i++)
+            Squares.Children.Add(new Border());
     }
 
     /// <summary>The loaders running on the UI thread: all nine, or the three with no composition property while <c>RenderThread</c> is on.</summary>
@@ -118,8 +119,10 @@ public partial class LoadersPage : ShowcasePage
 
     private void Play(object targets, AnimationBuilder loader)
     {
-        if (RenderThread.IsChecked == true) _onCompositor.Add(PrestoAvalonia.AnimateOnCompositor(targets, loader));
-        else _loaders.Add(loader.Animate(targets));
+        if (RenderThread.IsChecked == true)
+            _onCompositor.Add(PrestoAvalonia.AnimateOnCompositor(targets, loader));
+        else
+            _loaders.Add(loader.Animate(targets));
     }
 
     private void PauseAllChanged(object? sender, RoutedEventArgs e) => ApplyPause();
@@ -129,13 +132,17 @@ public partial class LoadersPage : ShowcasePage
         var paused = PauseAll.IsChecked == true;
         foreach (var loader in _loaders)
         {
-            if (paused) loader.Pause();
-            else loader.Resume();
+            if (paused)
+                loader.Pause();
+            else
+                loader.Resume();
         }
         foreach (var loader in _onCompositor)
         {
-            if (paused) loader.Pause();
-            else loader.Resume();
+            if (paused)
+                loader.Pause();
+            else
+                loader.Resume();
         }
     }
 

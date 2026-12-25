@@ -18,7 +18,8 @@ public partial class AnimatablePage : ShowcasePage
     public AnimatablePage()
     {
         InitializeComponent();
-        for (var i = 0; i < Particles.Rows * Particles.Columns; i++) Particles.Children.Add(new Border { Classes = { "dot" } });
+        for (var i = 0; i < Particles.Rows * Particles.Columns; i++)
+            Particles.Children.Add(new Border { Classes = { "dot" } });
     }
 
     protected override void OnAttached()
@@ -83,7 +84,8 @@ public partial class AnimatablePage : ShowcasePage
 
     private void FlingFollower(object? sender, RoutedEventArgs e)
     {
-        if (_follower is null) return;
+        if (_follower is null)
+            return;
         #region snippet AnimatableFling
         var edgeX = Math.Max(0, FollowerStage.Bounds.Width / 2 - Follower.Width / 2);
         var edgeY = Math.Max(0, FollowerStage.Bounds.Height / 2 - Follower.Height / 2);

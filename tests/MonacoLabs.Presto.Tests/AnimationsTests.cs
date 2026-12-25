@@ -57,7 +57,8 @@ public sealed class AnimationsTests : EngineTestBase
             Autoplay = false,
         });
 
-        foreach (var target in targets) Assert.Equal("0px", target.TranslateX);
+        foreach (var target in targets)
+            Assert.Equal("0px", target.TranslateX);
 
         var completed = false;
         Presto.CreateTimer(new()
@@ -69,7 +70,8 @@ public sealed class AnimationsTests : EngineTestBase
         RunUntil(() => completed);
         animation.Pause();
 
-        foreach (var target in targets) Assert.Equal("270px", target.TranslateX);
+        foreach (var target in targets)
+            Assert.Equal("270px", target.TranslateX);
     }
 
     [Fact]
@@ -87,11 +89,13 @@ public sealed class AnimationsTests : EngineTestBase
         });
 
         animation.Seek(0);
-        foreach (var target in targets) Assert.Equal("270px", target.TranslateX);
+        foreach (var target in targets)
+            Assert.Equal("270px", target.TranslateX);
 
         RunUntil(() => completed);
 
-        foreach (var target in targets) Assert.Equal("0px", target.TranslateX);
+        foreach (var target in targets)
+            Assert.Equal("0px", target.TranslateX);
     }
 
     [Fact]

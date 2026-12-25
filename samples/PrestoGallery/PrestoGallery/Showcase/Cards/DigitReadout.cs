@@ -45,7 +45,8 @@ public sealed class DigitReadout : Control
             var slot = new Rect(x, 0, Slot(column), Bounds.Height);
             using (context.PushClip(slot))
             {
-                if (!column.IsAtRest) Draw(context, column.Leaving, slot, column.LeavingOffset, 1 - column.Progress);
+                if (!column.IsAtRest)
+                    Draw(context, column.Leaving, slot, column.LeavingOffset, 1 - column.Progress);
                 Draw(context, column.Entering, slot, column.IsAtRest ? 0 : column.EnteringOffset, column.Progress);
             }
             x = slot.Right;
@@ -54,7 +55,8 @@ public sealed class DigitReadout : Control
 
     private void Draw(DrawingContext context, char? digit, Rect slot, double offset, double opacity)
     {
-        if (digit is not { } shown) return;
+        if (digit is not { } shown)
+            return;
         var glyph = Glyph(shown);
         using var faded = context.PushOpacity(opacity);
         context.DrawText(glyph, new Point(slot.Center.X - (glyph.Width / 2), offset * slot.Height));
@@ -72,7 +74,8 @@ public sealed class DigitReadout : Control
 
     private FormattedText Glyph(char digit)
     {
-        if (_glyphs.TryGetValue(digit, out var glyph)) return glyph;
+        if (_glyphs.TryGetValue(digit, out var glyph))
+            return glyph;
         glyph = new FormattedText(digit.ToString(), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(Ornament.Serif, weight: FontWeight.Black), 40, Metal);
         // The face's own figures hang below the line; these stand on it.
         glyph.SetFontFeatures(FontFeatureCollection.Parse("lnum"));

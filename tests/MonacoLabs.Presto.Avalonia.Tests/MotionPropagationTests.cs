@@ -195,8 +195,10 @@ public sealed class MotionPropagationTests : CompositorTestBase
             parent.Bind(Motion.StateProperty, (BindingBase)extension.ProvideValue(new ProvidedTarget(parent, Motion.StateProperty)));
         }
 
-        if (tokens) model.IsRunning = true;
-        else Motion.SetState(parent, "Break IsRunning");
+        if (tokens)
+            model.IsRunning = true;
+        else
+            Motion.SetState(parent, "Break IsRunning");
         Play(100);
 
         return (Math.Round(OpacityOf(first), 1), Math.Round(OpacityOf(second), 1));

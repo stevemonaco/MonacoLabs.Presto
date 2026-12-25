@@ -52,7 +52,8 @@ public partial class CallbacksPage : ShowcasePage
             FrameRate = 30,
             OnUpdate = _ =>
             {
-                foreach (var indicator in _indicators) indicator.Decay();
+                foreach (var indicator in _indicators)
+                    indicator.Decay();
             },
         });
 
@@ -71,7 +72,8 @@ public partial class CallbacksPage : ShowcasePage
 
     private async void AwaitCompletion(object? sender, RoutedEventArgs e)
     {
-        if (_animation is not { } animation) return;
+        if (_animation is not { } animation)
+            return;
         ResetIndicators();
         AwaitText.Text = "awaiting…";
         await animation.Restart().Then(_ => AwaitText.Text = "Then(callback) fired");
@@ -85,7 +87,8 @@ public partial class CallbacksPage : ShowcasePage
     private void ResetIndicators()
     {
         AwaitText.Text = "not awaited yet";
-        foreach (var indicator in _indicators) indicator.Reset();
+        foreach (var indicator in _indicators)
+            indicator.Reset();
     }
 
     private sealed class Indicator(Border dot, TextBlock count)

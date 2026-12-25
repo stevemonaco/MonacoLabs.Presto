@@ -54,7 +54,8 @@ public sealed class FakeApi(Func<TimeSpan, CancellationToken, Task> delay)
             _failsNext = false;
             throw new HttpRequestException("The order service is down.", null, HttpStatusCode.ServiceUnavailable);
         }
-        if (ParsesHeavily) Thread.Sleep(ParseTime);
+        if (ParsesHeavily)
+            Thread.Sleep(ParseTime);
         return (T)Responses[path];
     }
 

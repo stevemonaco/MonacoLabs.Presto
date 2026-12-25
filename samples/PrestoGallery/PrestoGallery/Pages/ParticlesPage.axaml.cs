@@ -162,7 +162,8 @@ public partial class ParticlesPage : ShowcasePage
         SparklerCode.Code = $"{Snippets.ParticlesHex}\n\n{Snippets.ParticlesSparkler}\n\n{Snippets.ParticlesFly}\n\n{Snippets.ParticlesLaps}\n\n{Snippets.ParticlesTakeover}";
         InheritSlider.ValueChanged += (_, _) =>
         {
-            if (_held is null) Scope.Execute(_ => FlyAmber());
+            if (_held is null)
+                Scope.Execute(_ => FlyAmber());
         };
         BlendBox.ItemsSource = Enum.GetValues<Blend>();
         BlendBox.SelectedItem = Blend.Add;
@@ -265,7 +266,8 @@ public partial class ParticlesPage : ShowcasePage
     #region snippet ParticlesTakeover
     private void SparklerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (Presto.Defaults.ReducedMotion || _held is not null || !e.GetCurrentPoint(SparklerStage).Properties.IsLeftButtonPressed) return;
+        if (Presto.Defaults.ReducedMotion || _held is not null || !e.GetCurrentPoint(SparklerStage).Properties.IsLeftButtonPressed)
+            return;
         e.PreventGestureRecognition(); // the page must not scroll under the drag
         e.Pointer.Capture(SparklerStage);
         _held = e.Pointer;
@@ -275,12 +277,14 @@ public partial class ParticlesPage : ShowcasePage
 
     private void SparklerMoved(object? sender, PointerEventArgs e)
     {
-        if (e.Pointer == _held) _amber?.MoveTo(e.GetPosition(Sparklers));
+        if (e.Pointer == _held)
+            _amber?.MoveTo(e.GetPosition(Sparklers));
     }
 
     private void SparklerReleased(object? sender, PointerCaptureLostEventArgs e)
     {
-        if (e.Pointer != _held) return;
+        if (e.Pointer != _held)
+            return;
         _held = null;
         Scope.Execute(_ => FlyAmber());
     }
@@ -298,7 +302,8 @@ public partial class ParticlesPage : ShowcasePage
     {
         OtherPage.IsVisible = BadgePage.IsVisible;
         BadgePage.IsVisible = !BadgePage.IsVisible;
-        if (BadgePage.IsVisible) Scope.Execute(_ => PrestoAvalonia.AfterArrange(OverSheet, Sparkle));
+        if (BadgePage.IsVisible)
+            Scope.Execute(_ => PrestoAvalonia.AfterArrange(OverSheet, Sparkle));
     }
 
     // The window's overlay does not scroll with the page.
@@ -324,7 +329,8 @@ public partial class ParticlesPage : ShowcasePage
     {
         var system = new ParticleSystem(parameters, origin.X, origin.Y);
         system.Start();
-        for (var t = 0; t < time; t += 16) system.Step(16);
+        for (var t = 0; t < time; t += 16)
+            system.Step(16);
         foreach (var particle in system.Particles)
         {
             var color = particle.Color.ToAvalonia();
@@ -344,7 +350,8 @@ public partial class ParticlesPage : ShowcasePage
         var point = e.GetPosition(BoardParticles);
         Recipes.Burst(BoardParticles, new Rect(point, new Size()));
         #endregion
-        if (!Presto.Defaults.ReducedMotion) return;
+        if (!Presto.Defaults.ReducedMotion)
+            return;
         TapMark.Margin = new Thickness(point.X - (TapMark.Width / 2), point.Y - (TapMark.Height / 2), 0, 0);
         Scope.Execute(_ => TapMark.Animate(new() { ["Opacity"] = TweenValue.FromTo(.8, 0), Duration = 400 }));
     }
@@ -399,10 +406,12 @@ public partial class ParticlesPage : ShowcasePage
 
     private void SettingsChanged(object? sender, RoutedEventArgs e)
     {
-        if (_shapes is null) return;
+        if (_shapes is null)
+            return;
         var p = Params();
         Code.Code = Format(p);
-        if (_streaming) Emit(p with { Burst = 0 });
+        if (_streaming)
+            Emit(p with { Burst = 0 });
     }
 
     private void Emit(EmitterParams parameters)
@@ -410,7 +419,8 @@ public partial class ParticlesPage : ShowcasePage
         var origin = _origin ?? new Point(Particles.Bounds.Width / 2, Particles.Bounds.Height * .75);
         Particles.Invoke<ParticleScene>(scene =>
         {
-            foreach (var system in _systems) system.Stop();
+            foreach (var system in _systems)
+                system.Stop();
             _systems.RemoveAll(system => system.IsFinished);
             _systems.Add(scene.Add(parameters, origin));
         });
@@ -423,7 +433,8 @@ public partial class ParticlesPage : ShowcasePage
     {
         Particles.Invoke<ParticleScene>(_ =>
         {
-            foreach (var system in _systems) system.Stop();
+            foreach (var system in _systems)
+                system.Stop();
         });
         _streaming = false;
     }
@@ -450,9 +461,11 @@ public partial class ParticlesPage : ShowcasePage
 
     private void StageMoved(object? sender, PointerEventArgs e)
     {
-        if (!_aiming) return;
+        if (!_aiming)
+            return;
         var delta = e.GetPosition(Particles) - _origin!.Value;
-        if (Math.Abs(delta.X) + Math.Abs(delta.Y) < 8) return;
+        if (Math.Abs(delta.X) + Math.Abs(delta.Y) < 8)
+            return;
         _angle = Math.Round(Utils.RadToDeg(Math.Atan2(delta.Y, delta.X)));
         Code.Code = Format(Params());
     }

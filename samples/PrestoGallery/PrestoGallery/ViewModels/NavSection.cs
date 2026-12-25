@@ -39,8 +39,10 @@ public sealed partial class NavSection : ObservableObject
 
     partial void OnIsExpandedChanged(bool value)
     {
-        if (IsPinned && !value) IsExpanded = true;
-        else if (!_searching) _ownExpanded = value;
+        if (IsPinned && !value)
+            IsExpanded = true;
+        else if (!_searching)
+            _ownExpanded = value;
     }
 
     // A section or group name match shows all its pages; a tag matches by its whole name or the start of it.
@@ -71,10 +73,12 @@ public sealed partial class NavSection : ObservableObject
             var shown = index < visible.Count && EqualityComparer<T>.Default.Equals(visible[index], item);
             if (!show(item))
             {
-                if (shown) visible.RemoveAt(index);
+                if (shown)
+                    visible.RemoveAt(index);
                 continue;
             }
-            if (!shown) visible.Insert(index, item);
+            if (!shown)
+                visible.Insert(index, item);
             index++;
         }
     }

@@ -34,20 +34,23 @@ public sealed class GalleryPageTests
 
         var window = new Window { Content = page, Width = 1280, Height = 900 };
         window.Show();
-        for (var i = 0; i < 60; i++) TestFrames.Tick();
+        for (var i = 0; i < 60; i++)
+            TestFrames.Tick();
         // A page that follows a flip replays into the other mode and back, and still has to settle and revert as one that never flipped.
         if (page is ShowcasePage { FollowsReducedMotion: true })
         {
             try
             {
                 Presto.Defaults.ReducedMotion = !reduced;
-                for (var i = 0; i < 30; i++) TestFrames.Tick();
+                for (var i = 0; i < 30; i++)
+                    TestFrames.Tick();
             }
             finally
             {
                 Presto.Defaults.ReducedMotion = reduced;
             }
-            for (var i = 0; i < 60; i++) TestFrames.Tick();
+            for (var i = 0; i < 60; i++)
+                TestFrames.Tick();
         }
         scope.Add(_ => () => reverted = true);
 
@@ -71,7 +74,8 @@ public sealed class GalleryPageTests
     {
         for (; timer != null; timer = timer.Parent)
         {
-            if (timer.Loop.IsInfinite) return true;
+            if (timer.Loop.IsInfinite)
+                return true;
         }
         return false;
     }

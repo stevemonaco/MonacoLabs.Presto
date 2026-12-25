@@ -42,13 +42,17 @@ internal readonly record struct CompositorProperty(CompositorTrackKind Kind, str
     /// <summary>Resolves <paramref name="property"/> on <paramref name="target"/> as <see cref="Parse"/> does, or null when it has no composition counterpart.</summary>
     public static CompositorProperty? Resolve(string property, Visual target)
     {
-        if (Find(property) is { } found) return found;
+        if (Find(property) is { } found)
+            return found;
         // An opacity mask and the glyphs' foreground are converted to an immutable brush, which a composition brush is not.
         if (AvaloniaObjectTargetAdapter.ResolveProperty(target.GetType(), property) is { } brush
             && brush.PropertyType == typeof(IBrush)
             && brush != Visual.OpacityMaskProperty
             && !(target is AnimatedText && brush == AnimatedText.ForegroundProperty))
+        {
             return new(CompositorTrackKind.Brush, AvaloniaObjectTargetAdapter.Encode(brush), brush);
+        }
+
         return null;
     }
 
@@ -61,12 +65,15 @@ internal readonly record struct CompositorProperty(CompositorTrackKind Kind, str
         var dot = property.IndexOf('.');
         var name = property.AsSpan(dot + 1);
         // DrawingGroup registers a brush property named OpacityMask too.
-        if (name.SequenceEqual(Visual.OpacityMaskProperty.Name)) return false;
+        if (name.SequenceEqual(Visual.OpacityMaskProperty.Name))
+            return false;
         foreach (var registered in RegisteredProperties(AvaloniaPropertyRegistry.Instance))
         {
             if (registered.PropertyType == typeof(IBrush) && name.SequenceEqual(registered.Name)
                 && (dot < 0 || property.AsSpan(0, dot).SequenceEqual(registered.OwnerType.Name)))
+            {
                 return true;
+            }
         }
         return false;
     }

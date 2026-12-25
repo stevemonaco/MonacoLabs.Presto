@@ -29,7 +29,8 @@ public partial class NightCrossing : UserControl
         Hills.Fill = Down(("#56336E", "#182A4E", 0), ("#854670", "#28466E", .55));
         Moor.Fill = Down(("#3F2A5E", "#11203F", 0), ("#6A3F70", "#1F3A5E", .7));
         var fog = Pigment.Radial((Mix("#90D88A94", "#707FA3C8"), 0), (Mix("#50D88A94", "#3C7FA3C8"), .5), (Mix("#00D88A94", "#007FA3C8"), 1));
-        foreach (var bank in Fog.Children.Cast<Ellipse>()) bank.Fill = fog;
+        foreach (var bank in Fog.Children.Cast<Ellipse>())
+            bank.Fill = fog;
         Knoll.Fill = Down(("#211A42", "#0A152B", 0), ("#1D173B", "#0A1428", 1));
         Grass.Fill = Pigment.Solid(Mix("#0B0819", "#02050C"));
     }

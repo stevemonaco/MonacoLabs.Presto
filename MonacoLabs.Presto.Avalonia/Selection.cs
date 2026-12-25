@@ -93,14 +93,18 @@ public static class Selection
 
     private static void HandleIndicatorChanged(ItemsControl list, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         list.GetValue(TrackerProperty)?.Release();
         if (GetIndicator(list)?.Build() is { } indicator)
         {
             PrestoAvalonia.EnsureInitialized();
             list.SetValue(TrackerProperty, new Tracker(list, indicator));
         }
-        else list.ClearValue(TrackerProperty);
+        else
+        {
+            list.ClearValue(TrackerProperty);
+        }
     }
 
     // The panel's children are the generator's, by index, so the indicator joins the presenter behind the panel instead.
@@ -136,12 +140,14 @@ public static class Selection
             _list.LayoutUpdated -= HandleLayoutUpdated;
             _list.DetachedFromVisualTree -= HandleDetached;
             _glide?.Cancel();
-            if (_layer.GetVisualParent() is ItemsPresenter presenter) Unhost(presenter);
+            if (_layer.GetVisualParent() is ItemsPresenter presenter)
+                Unhost(presenter);
         }
 
         private void HandleSelectionChanged(object? sender, SelectionChangedEventArgs e)
         {
-            if (!ReferenceEquals(e.Source, _list)) return;
+            if (!ReferenceEquals(e.Source, _list))
+                return;
             _row = null;
             Place(glide: true);
         }
@@ -156,8 +162,10 @@ public static class Selection
 
         private void Place(bool glide)
         {
-            if (_list.Presenter is not { } presenter) return;
-            if (_layer.GetVisualParent() != presenter) Host(presenter);
+            if (_list.Presenter is not { } presenter)
+                return;
+            if (_layer.GetVisualParent() != presenter)
+                Host(presenter);
             if (Target(presenter) is not { } target)
             {
                 _glide?.Cancel();
@@ -165,11 +173,15 @@ public static class Selection
                 _layer.IsVisible = false;
                 return;
             }
-            if (target == _placed && _layer.IsVisible) return;
+            if (target == _placed && _layer.IsVisible)
+                return;
             _placed = target;
             glide &= _layer.IsVisible && !Engine.Current.Defaults.ReducedMotion;
             _layer.IsVisible = true;
-            if (glide) Glide(target, Horizontal(presenter));
+            if (glide)
+            {
+                Glide(target, Horizontal(presenter));
+            }
             else
             {
                 _glide?.Cancel();
@@ -219,9 +231,14 @@ public static class Selection
                 _ => null,
             };
             if (row is not { IsEffectivelyVisible: true } || Clipped(row, presenter)
-                || row.GetVisualParent()?.TranslatePoint(row.Bounds.Position, presenter) is not { } at) return null;
+                || row.GetVisualParent()?.TranslatePoint(row.Bounds.Position, presenter) is not { } at)
+            {
+                return null;
+            }
+
             var slot = new Rect(at, row.Bounds.Size);
-            if (GetIndicatorMode(_list) == SelectionIndicatorMode.Fill) return slot;
+            if (GetIndicatorMode(_list) == SelectionIndicatorMode.Fill)
+                return slot;
             Indicator.Measure(Size.Infinity);
             var thickness = Indicator.DesiredSize;
             return Horizontal(presenter)
@@ -235,7 +252,10 @@ public static class Selection
             for (var host = row.GetVisualParent(); host is not null && host != presenter; host = host.GetVisualParent())
             {
                 if (host.ClipToBounds && row.TranslatePoint(corner, host) is { } inside
-                    && (inside.X > host.Bounds.Width + .5 || inside.Y > host.Bounds.Height + .5)) return true;
+                    && (inside.X > host.Bounds.Width + .5 || inside.Y > host.Bounds.Height + .5))
+                {
+                    return true;
+                }
             }
             return false;
         }
@@ -250,7 +270,8 @@ public static class Selection
 
         private void Host(ItemsPresenter presenter)
         {
-            if (_layer.GetVisualParent() is ItemsPresenter old) Unhost(old);
+            if (_layer.GetVisualParent() is ItemsPresenter old)
+                Unhost(old);
             VisualChildren(presenter).Insert(0, _layer);
             LogicalChildren(presenter).Add(_layer);
         }

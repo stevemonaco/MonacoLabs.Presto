@@ -26,7 +26,8 @@ public sealed class MothArt : CardArt
         Aurora(context, "M-10,150 C60,112 110,176 170,126 S260,120 280,92", "#408FA8FF", 22);
         Glow(context, new Point(212, 84), 52, ("#B0F4FBFF", .3), ("#4096D8FF", .5), ("#0096D8FF", 1));
         Glow(context, new Point(212, 84), 16, ("#FFFFFFFF", 0), ("#FFDDEBFF", 1));
-        foreach (var (x, y, r) in new[] { (207d, 80d, 3d), (217d, 88d, 4.2), (213d, 75d, 1.8), (205d, 91d, 2.2) }) context.DrawEllipse(Pigment.Solid("#389AB6E8"), null, new Point(x, y), r, r);
+        foreach (var (x, y, r) in new[] { (207d, 80d, 3d), (217d, 88d, 4.2), (213d, 75d, 1.8), (205d, 91d, 2.2) })
+            context.DrawEllipse(Pigment.Solid("#389AB6E8"), null, new Point(x, y), r, r);
 
         context.DrawGeometry(Pigment.Solid("#2E6C7E"), null, Geometry.Parse("M-5,236 C40,196 84,214 128,206 S220,186 265,214 L265,300 L-5,300 Z"));
         Firs(context, 5, 224, 15, "#1F5263");
@@ -43,7 +44,8 @@ public sealed class MothArt : CardArt
     {
         var (line, tint) = (Geometry.Parse(path), Color.Parse(color));
         var brush = new SolidColorBrush(Color.FromArgb((byte)(tint.A / 3), tint.R, tint.G, tint.B));
-        for (var i = 4; i > 0; i--) context.DrawGeometry(null, new Pen(brush, width * i / 4, lineCap: PenLineCap.Round), line);
+        for (var i = 4; i > 0; i--)
+            context.DrawGeometry(null, new Pen(brush, width * i / 4, lineCap: PenLineCap.Round), line);
     }
 
     private static void Firs(DrawingContext context, int seed, double ground, double height, string color)
@@ -68,7 +70,8 @@ public sealed class MothArt : CardArt
         {
             var (x, lean, tall) = (random.NextDouble() * 260, (random.NextDouble() - .5) * 14, 12 + (random.NextDouble() * 20));
             context.DrawGeometry(null, pen, Path($"M{x},272 Q{x},{272 - (tall / 2)} {x + lean},{272 - tall}"));
-            if (i % 5 == 0) Glow(context, new Point(x + lean, 272 - tall), 5, ("#FFF6FFC9", .1), ("#70C8FF9E", .35), ("#0080FFB0", 1));
+            if (i % 5 == 0)
+                Glow(context, new Point(x + lean, 272 - tall), 5, ("#FFF6FFC9", .1), ("#70C8FF9E", .35), ("#0080FFB0", 1));
         }
     }
 }

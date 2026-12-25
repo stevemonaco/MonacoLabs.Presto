@@ -39,7 +39,8 @@ public sealed class InterruptionPageTests
         Assert.Equal(5, page.Alive(Composition.Overlap));
 
         TestFrames.Tick(RetargetFrames);
-        foreach (var mode in Modes) Assert.Equal(0, page.Alive(mode));
+        foreach (var mode in Modes)
+            Assert.Equal(0, page.Alive(mode));
 
         SceneHarness.Close(window);
     }
@@ -113,7 +114,8 @@ public sealed class InterruptionPageTests
             Assert.Equal(target.Y, Center(ring).Y, 6);
         }
         TestFrames.Tick(RetargetFrames);
-        foreach (var mode in Modes) Assert.Empty(Shown(page, mode, "ring"));
+        foreach (var mode in Modes)
+            Assert.Empty(Shown(page, mode, "ring"));
 
         page.Burst();
         TestFrames.Tick(BurstFrames);
@@ -214,7 +216,8 @@ public sealed class InterruptionPageTests
         SceneHarness.Click(window, page.GetControl<Button>("ResetPucks"));
         TestFrames.Tick();
         AssertTrailsGathered(page);
-        foreach (var mode in Modes) Assert.Equal(trailLength, All(page, mode, "trail").Count());
+        foreach (var mode in Modes)
+            Assert.Equal(trailLength, All(page, mode, "trail").Count());
 
         SceneHarness.Close(window);
     }

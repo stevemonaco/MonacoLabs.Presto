@@ -157,7 +157,8 @@ public partial class CompositorPage : ShowcasePage
     {
         foreach (var rows in new[] { RenderRows, UiRows })
         {
-            foreach (var row in new[] { "Queen of cups", "Two of wands", "The lantern", "Nine of coins" }) rows.Items.Add(row);
+            foreach (var row in new[] { "Queen of cups", "Two of wands", "The lantern", "Nine of coins" })
+                rows.Items.Add(row);
         }
     }
 
@@ -182,21 +183,25 @@ public partial class CompositorPage : ShowcasePage
 
     private void PauseMotions(object? sender, RoutedEventArgs e)
     {
-        foreach (var motion in _motions) motion.Pause();
+        foreach (var motion in _motions)
+            motion.Pause();
     }
 
     private void ResumeMotions(object? sender, RoutedEventArgs e)
     {
-        foreach (var motion in _motions) motion.Resume();
+        foreach (var motion in _motions)
+            motion.Resume();
     }
 
     private void ReverseMotions(object? sender, RoutedEventArgs e)
     {
-        foreach (var motion in _motions) motion.Reverse();
+        foreach (var motion in _motions)
+            motion.Reverse();
     }
 
     private void SpeedChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        foreach (var motion in _motions) motion.Speed = e.NewValue;
+        foreach (var motion in _motions)
+            motion.Speed = e.NewValue;
     }
 }

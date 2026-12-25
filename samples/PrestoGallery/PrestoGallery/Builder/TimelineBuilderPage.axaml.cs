@@ -52,7 +52,8 @@ public partial class TimelineBuilderPage : ShowcasePage
 
     private void Scrub(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_syncingScrub || Timeline is not { } timeline) return;
+        if (_syncingScrub || Timeline is not { } timeline)
+            return;
         timeline.Pause();
         timeline.IterationProgress = e.NewValue;
     }

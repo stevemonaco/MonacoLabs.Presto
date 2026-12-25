@@ -58,7 +58,8 @@ public sealed class ParallaxPageTests
         Assert.True(letters.Length > 10_000);
         title.Foreground = Brushes.Transparent;
         // They fly in front of the letters, so they are not their background.
-        foreach (var lights in (string[])["FarFireflies", "NearFireflies"]) crossing.GetControl<Control>(lights).IsVisible = false;
+        foreach (var lights in (string[])["FarFireflies", "NearFireflies"])
+            crossing.GetControl<Control>(lights).IsVisible = false;
 
         foreach (var (x, y) in from x in (double[])[-.3, .3] from y in (double[])[-1, 0, 1] select (x, y))
         {
@@ -137,12 +138,14 @@ public sealed class ParallaxPageTests
         foreach (var progress in (double[])[0, .25, .5, .75, 1, .75, .5, .25, 0])
         {
             sink(progress);
-            if (down.Count == 0) place = SceneHarness.Center(dive, window);
+            if (down.Count == 0)
+                place = SceneHarness.Center(dive, window);
             Assert.Equal(window.Height / 2, place.Y, 5d);
             Assert.Equal(place, SceneHarness.Center(dive, window));
             Assert.All(layers, layer => Assert.Equal(Parallax.GetDepth(layer) * 600 * (1 - (2 * progress)), At(layer, "Y"), 2));
             double[] crossing = [.. shoals.Select(shoal => At(shoal))];
-            if (!down.TryAdd(progress, crossing)) Assert.Equal(down[progress], crossing);
+            if (!down.TryAdd(progress, crossing))
+                Assert.Equal(down[progress], crossing);
         }
         Assert.All(shoals.Index(), shoal => Assert.True(Math.Abs(down[0][shoal.Index] - down[1][shoal.Index]) > 300));
 
@@ -269,7 +272,8 @@ public sealed class ParallaxPageTests
     private static (Window Window, NightCrossing Crossing) ShowCrossing(ParallaxScene? scene = null)
     {
         var crossing = new NightCrossing();
-        if (scene != null) Parallax.SetScene(crossing.GetControl<Panel>("Scene"), scene);
+        if (scene != null)
+            Parallax.SetScene(crossing.GetControl<Panel>("Scene"), scene);
         var window = SceneHarness.Show(new ScrollViewer { Content = new Border { Padding = new Thickness(0, 60, 0, 200), Child = crossing } }, 1040, 640);
         TestFrames.Tick(150);
         return (window, crossing);
@@ -292,7 +296,8 @@ public sealed class ParallaxPageTests
             scroller.Offset = new Vector(0, start + (1200 * progress));
             Dispatcher.UIThread.RunJobs();
             TestFrames.Tick(3);
-        });
+        }
+        );
     }
 
     private static Control[] DiveLayers(TheDive dive) => [.. dive.GetControl<Panel>("Scene").Children.Where(layer => Parallax.GetDepth(layer) != 0)];

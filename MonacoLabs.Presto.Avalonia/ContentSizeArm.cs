@@ -27,11 +27,13 @@ internal sealed class ContentSizeArm
     public void Arm(bool attaching)
     {
         Disarm();
-        if (Animate.GetContentSize(_control) is not { } builder) return;
+        if (Animate.GetContentSize(_control) is not { } builder)
+            return;
         _reduced = Engine.Current.Defaults.ReducedMotion;
         // Read even while detached, so an invalid builder throws where it is set.
         var motion = ContentSizeTransition.Motion(builder);
-        if (!_control.IsAttachedToVisualTree()) return;
+        if (!_control.IsAttachedToVisualTree())
+            return;
         PrestoAvalonia.EnsureInitialized();
         _transition = new ContentSizeTransition(_control, motion, record: !attaching, scoped: false);
     }
@@ -56,6 +58,7 @@ internal sealed class ContentSizeArm
 
     private void HandleLayoutUpdated(object? sender, EventArgs e)
     {
-        if (_transition is not null && _reduced != Engine.Current.Defaults.ReducedMotion) Arm(attaching: false);
+        if (_transition is not null && _reduced != Engine.Current.Defaults.ReducedMotion)
+            Arm(attaching: false);
     }
 }

@@ -31,7 +31,8 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        if (Launch.FramePacing is { } paced && Presto.Engine.FrameSource is AvaloniaFrameSource source) source.Paced = paced;
+        if (Launch.FramePacing is { } paced && Presto.Engine.FrameSource is AvaloniaFrameSource source)
+            source.Paced = paced;
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var window = new MainWindow { DataContext = CreateViewModel() };
@@ -60,7 +61,8 @@ public partial class App : Application
     private static MainViewModel CreateViewModel()
     {
         var viewModel = new MainViewModel(Launch.Page);
-        if (Launch.Motion is { } motion) viewModel.Motion = motion;
+        if (Launch.Motion is { } motion)
+            viewModel.Motion = motion;
         return viewModel;
     }
 }

@@ -90,7 +90,8 @@ public sealed class AnimationBuilderBridgeTests : CompositorTestBase
             .BackdropBlur(9).Scrim(.4).ToParams();
 
         Assert.Equal(expected.Properties.Keys, actual.Properties.Keys);
-        foreach (var key in expected.Properties.Keys) Assert.Equal(expected[key].Raw, actual[key].Raw);
+        foreach (var key in expected.Properties.Keys)
+            Assert.Equal(expected[key].Raw, actual[key].Raw);
     }
 
     [AvaloniaFact]
@@ -124,7 +125,8 @@ public sealed class AnimationBuilderBridgeTests : CompositorTestBase
             .ToParams();
 
         Assert.Equal(expected.Properties.Keys, actual.Properties.Keys);
-        foreach (var key in expected.Properties.Keys) Assert.Equal(expected[key].Raw, actual[key].Raw);
+        foreach (var key in expected.Properties.Keys)
+            Assert.Equal(expected[key].Raw, actual[key].Raw);
     }
 
     [AvaloniaFact]
@@ -233,7 +235,8 @@ public sealed class AnimationBuilderBridgeTests : CompositorTestBase
         PrestoAvalonia.Initialized = false;
         for (var i = Presto.Adapters.Count - 1; i >= 0; i--)
         {
-            if (Presto.Adapters[i] is AvaloniaObjectTargetAdapter) Presto.Adapters.RemoveAt(i);
+            if (Presto.Adapters[i] is AvaloniaObjectTargetAdapter)
+                Presto.Adapters.RemoveAt(i);
         }
         var border = new Border { Opacity = 1 };
 

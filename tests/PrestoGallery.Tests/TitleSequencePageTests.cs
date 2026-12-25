@@ -60,7 +60,8 @@ public sealed class TitleSequencePageTests
         Assert.Equal("PRESTO".Length, pieces.Count);
 
         var timeline = Timeline(page);
-        for (var frame = 0; frame < 700 && !timeline.Completed; frame++) TestFrames.Tick();
+        for (var frame = 0; frame < 700 && !timeline.Completed; frame++)
+            TestFrames.Tick();
         Assert.True(timeline.Completed, "the sequence never finished");
         Assert.All(pieces, piece =>
         {
@@ -160,7 +161,8 @@ public sealed class TitleSequencePageTests
             Assert.Null(page.GetControl<Shine>("TitleShine").ShaderEffect);
 
             var timeline = Timeline(page);
-            for (var frame = 0; frame < 700 && !timeline.Completed; frame++) TestFrames.Tick();
+            for (var frame = 0; frame < 700 && !timeline.Completed; frame++)
+                TestFrames.Tick();
 
             Assert.True(timeline.Completed, "the sequence never finished");
             Assert.All(page.GetControl<StackPanel>("Cards").Children, card => Assert.Equal(1, card.Opacity, 3));
@@ -178,12 +180,14 @@ public sealed class TitleSequencePageTests
         var page = new TitleSequencePage();
         var window = SceneHarness.Show(page, 1200, 900);
         var cards = page.GetControl<StackPanel>("Cards").Children;
-        for (var frame = 0; frame < 700 && !Timeline(page).Completed; frame++) TestFrames.Tick();
+        for (var frame = 0; frame < 700 && !Timeline(page).Completed; frame++)
+            TestFrames.Tick();
         var timeline = Timeline(page);
         Assert.True(timeline.Completed);
 
         timeline.Reverse();
-        while (timeline.IterationCurrentTime >= timeline.Labels["cards"]) TestFrames.Tick();
+        while (timeline.IterationCurrentTime >= timeline.Labels["cards"])
+            TestFrames.Tick();
 
         Assert.All(cards, card => Assert.Equal(0, card.Opacity));
         SceneHarness.Close(window);
@@ -213,11 +217,13 @@ public sealed class TitleSequencePageTests
         var window = SceneHarness.Show(page, 1200, 900);
         var timeline = Timeline(page);
         var outer = page.GetControl<Path>("OuterFrame");
-        while (timeline.CurrentTime < timeline.Labels["morph"] + 460) TestFrames.Tick();
+        while (timeline.CurrentTime < timeline.Labels["morph"] + 460)
+            TestFrames.Tick();
         var peak = Read(outer, "Scale");
         Assert.True(peak > 1.15, $"expected pulse above 1.15, got {peak}");
 
-        while (!timeline.Completed) TestFrames.Tick();
+        while (!timeline.Completed)
+            TestFrames.Tick();
         Assert.Equal(1, Read(outer, "Scale"), 3);
         SceneHarness.Close(window);
     }
@@ -250,10 +256,15 @@ public sealed class TitleSequencePageTests
         var backward = Enumerable.Reverse(times).Select(Sample).Reverse().ToList();
 
         for (var t = 0; t < times.Count; t++)
+        {
             for (var v = 0; v < forward[t].Count; v++)
+            {
                 Assert.True(
                     Math.Abs(forward[t][v] - backward[t][v]) < 1e-6,
                     $"value {v} at {times[t]:0} ms was {forward[t][v]} forward and {backward[t][v]} backward");
+            }
+        }
+
         SceneHarness.Close(window);
 
         List<double> Sample(double time)
@@ -264,9 +275,12 @@ public sealed class TitleSequencePageTests
                 Read(headline, "Warp"), art.Brightness, art.Saturate, shine.Position, shine.Opacity,
                 badge.Opacity, Read(badge, "Scale"), topStreak.Opacity, Read(topStreak, "X"), bottomStreak.Opacity, Read(bottomStreak, "X"),
             };
-            foreach (var piece in pieces) values.AddRange([piece.Opacity, Read(piece, "RotateX"), Read(piece, "Blur")]);
-            foreach (var card in cards) values.AddRange([card.Opacity, Read(card, "RotateY"), Read(card, "Y"), Read(card, "BackdropBlur")]);
-            foreach (var frame in frames) values.Add(Read(frame, "Scale"));
+            foreach (var piece in pieces)
+                values.AddRange([piece.Opacity, Read(piece, "RotateX"), Read(piece, "Blur")]);
+            foreach (var card in cards)
+                values.AddRange([card.Opacity, Read(card, "RotateY"), Read(card, "Y"), Read(card, "BackdropBlur")]);
+            foreach (var frame in frames)
+                values.Add(Read(frame, "Scale"));
             return values;
         }
     }

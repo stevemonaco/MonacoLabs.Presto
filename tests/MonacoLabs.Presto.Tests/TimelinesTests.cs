@@ -352,7 +352,8 @@ public sealed class TimelinesTests : EngineTestBase
                 ["TranslateX"] = 100,
                 OnUpdate = self =>
                 {
-                    if (removed || self.CurrentTime < 50) return;
+                    if (removed || self.CurrentTime < 50)
+                        return;
                     removed = true;
                     Presto.Remove(b);
                 },

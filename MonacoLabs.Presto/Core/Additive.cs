@@ -18,7 +18,8 @@ internal sealed class Additive(Engine engine)
 
     public Timer GetOrCreate()
     {
-        if (Animation != null) return Animation;
+        if (Animation != null)
+            return Animation;
         using (PrestoDiagnostics.Origin("Additive"))
         {
             return Animation = new Timer(new TimerParams { Duration = Constants.MinValue, Delay = 0, Loop = 0, Autoplay = false }, null, 0, engine) { _offset = 0 };
@@ -31,15 +32,18 @@ internal sealed class Additive(Engine engine)
         for (var tween = root._headTween; tween != null; tween = tween._next)
         {
             var target = tween.Target;
-            if (tween._composition is not (Composition.Additive or Composition.Offset) || !Lookups.TryGetValue(target, out var properties) || !AllPaused(properties)) continue;
+            if (tween._composition is not (Composition.Additive or Composition.Offset) || !Lookups.TryGetValue(target, out var properties) || !AllPaused(properties))
+                continue;
             Lookups.Remove(target);
             Parked.AddOrUpdate(target, properties);
             foreach (var siblings in properties.Values)
             {
-                if (siblings._head is { } lookupTween) TweenList.RemoveChild(Animation!, lookupTween);
+                if (siblings._head is { } lookupTween)
+                    TweenList.RemoveChild(Animation!, lookupTween);
             }
         }
-        for (var child = root._head; child != null; child = child._next) Park(child);
+        for (var child = root._head; child != null; child = child._next)
+            Park(child);
     }
 
     /// <summary>Restores the parked entries of the targets <paramref name="root"/> animates additively.</summary>
@@ -49,21 +53,25 @@ internal sealed class Additive(Engine engine)
         var unparked = false;
         for (var tween = root._headTween; tween != null; tween = tween._next)
         {
-            if (tween._composition is Composition.Additive or Composition.Offset) unparked |= UnparkTarget(tween.Target);
+            if (tween._composition is Composition.Additive or Composition.Offset)
+                unparked |= UnparkTarget(tween.Target);
         }
-        for (var child = root._head; child != null; child = child._next) unparked |= Unpark(child);
+        for (var child = root._head; child != null; child = child._next)
+            unparked |= Unpark(child);
         return unparked;
     }
 
     public bool UnparkTarget(object target)
     {
-        if (!Parked.TryGetValue(target, out var properties)) return false;
+        if (!Parked.TryGetValue(target, out var properties))
+            return false;
         Parked.Remove(target);
         Lookups[target] = properties;
         var animation = GetOrCreate();
         foreach (var siblings in properties.Values)
         {
-            if (siblings._head is { } lookupTween) TweenList.AddChild(animation, lookupTween);
+            if (siblings._head is { } lookupTween)
+                TweenList.AddChild(animation, lookupTween);
         }
         return true;
     }
@@ -75,8 +83,10 @@ internal sealed class Additive(Engine engine)
             for (var tween = siblings._tail; tween != null && tween != siblings._head; tween = tween._prevAdd)
             {
                 var root = tween.Parent;
-                while (root.Parent != null) root = root.Parent;
-                if (!root.Paused) return false;
+                while (root.Parent != null)
+                    root = root.Parent;
+                if (!root.Paused)
+                    return false;
             }
         }
         return true;
@@ -85,18 +95,21 @@ internal sealed class Additive(Engine engine)
     public void Update()
     {
         var animation = Animation;
-        if (animation == null || Lookups.Count == 0) return;
+        if (animation == null || Lookups.Count == 0)
+            return;
 
         foreach (var properties in Lookups.Values)
         {
             foreach (var siblings in properties.Values)
             {
                 var lookupTween = siblings._head;
-                if (lookupTween == null) continue;
+                if (lookupTween == null)
+                    continue;
 
                 var valueType = lookupTween._valueType;
                 var additiveNumbers = valueType is ValueKind.Complex or ValueKind.Color ? lookupTween._toNumbers : null;
-                if (additiveNumbers != null) Array.Copy(lookupTween._fromNumbers, additiveNumbers, additiveNumbers.Length);
+                if (additiveNumbers != null)
+                    Array.Copy(lookupTween._fromNumbers, additiveNumbers, additiveNumbers.Length);
                 var additiveNumber = lookupTween._fromNumber;
 
                 var waiting = true;
@@ -106,7 +119,8 @@ internal sealed class Additive(Engine engine)
                     waiting &= tween._awaitsStart;
                     if (additiveNumbers != null)
                     {
-                        for (var i = 0; i < tween._numbers.Length; i++) additiveNumbers[i] += tween._numbers[i];
+                        for (var i = 0; i < tween._numbers.Length; i++)
+                            additiveNumbers[i] += tween._numbers[i];
                     }
                     else
                     {

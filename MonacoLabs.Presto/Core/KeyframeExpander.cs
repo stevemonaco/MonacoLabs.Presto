@@ -15,7 +15,8 @@ internal static class KeyframeExpander
         var properties = keyframes.DurationBased is { } frames
             ? ExpandDurations(frames)
             : ExpandPercentages(keyframes.PercentageBased!, parameters.Duration?.AsDouble ?? defaultDuration);
-        foreach (var (name, value) in parameters.Properties) properties.TryAdd(name, value);
+        foreach (var (name, value) in parameters.Properties)
+            properties.TryAdd(name, value);
         return properties;
     }
 
@@ -26,7 +27,8 @@ internal static class KeyframeExpander
         {
             foreach (var name in frame.Properties.Keys)
             {
-                if (properties.ContainsKey(name)) continue;
+                if (properties.ContainsKey(name))
+                    continue;
                 var entries = new TweenValue[frames.Length];
                 for (var i = 0; i < frames.Length; i++)
                 {
@@ -55,9 +57,11 @@ internal static class KeyframeExpander
             var duration = offset * totalDuration;
             foreach (var (name, to) in frame.Properties)
             {
-                if (!entries.TryGetValue(name, out var list)) entries[name] = list = [];
+                if (!entries.TryGetValue(name, out var list))
+                    entries[name] = list = [];
                 var elapsed = 0.0;
-                foreach (var entry in list) elapsed += entry.Duration;
+                foreach (var entry in list)
+                    elapsed += entry.Duration;
                 list.Add((to, list.Count == 1 ? list[0].To : (TweenValue?)null, duration - elapsed, frame.Ease));
             }
         }

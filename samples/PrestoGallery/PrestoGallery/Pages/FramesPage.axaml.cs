@@ -51,7 +51,8 @@ public partial class FramesPage : ShowcasePage
 
     private void PlaybackChanged(object? sender, RoutedEventArgs e)
     {
-        if (_run is not null) Run();
+        if (_run is not null)
+            Run();
     }
 
     private void ScrubPressed(object? sender, PointerPressedEventArgs e)

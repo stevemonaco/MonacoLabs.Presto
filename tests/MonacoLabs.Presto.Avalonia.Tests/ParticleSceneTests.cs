@@ -70,7 +70,8 @@ public sealed class ParticleSceneTests : CompositorTestBase
         var scene = new ParticleScene { MaxLive = 50 };
         var canvas = ShowParticles(scene);
 
-        for (var i = 0; i < 3; i++) canvas.Invoke<ParticleScene>(s => s.Add(Still with { Burst = 40, Rate = 2000 }, Origin));
+        for (var i = 0; i < 3; i++)
+            canvas.Invoke<ParticleScene>(s => s.Add(Still with { Burst = 40, Rate = 2000 }, Origin));
         Tick();
 
         Assert.Equal(50, scene.Live);
@@ -177,8 +178,12 @@ public sealed class ParticleSceneTests : CompositorTestBase
 
         canvas.Invoke<ParticleScene>(s => s.Add(Still with
         {
-            Burst = 1, Size = new(16, 16), Shape = ParticleShape.Rect, Colors = [gray],
-            ColorMix = mix ? new(0, 0) : null, EndColor = end ? gray : null,
+            Burst = 1,
+            Size = new(16, 16),
+            Shape = ParticleShape.Rect,
+            Colors = [gray],
+            ColorMix = mix ? new(0, 0) : null,
+            EndColor = end ? gray : null,
         }, Origin));
 
         Assert.True(Pump(() => Row(canvas, 32)[32] != Colors.Black), "the particle never drew");
@@ -208,7 +213,8 @@ public sealed class ParticleSceneTests : CompositorTestBase
         var colors = new HashSet<PrestoColor>();
         Assert.True(Pump(() =>
         {
-            if (system is { Live: > 0 }) colors.Add(system.Particles[0].Color);
+            if (system is { Live: > 0 })
+                colors.Add(system.Particles[0].Color);
             return system is { IsFinished: true };
         }, 600), "the particle never finished");
 
@@ -259,7 +265,8 @@ public sealed class ParticleSceneTests : CompositorTestBase
         wrapped.Dispose();
         wrapped.Dispose();
 
-        using (var context = callerBitmap.CreateDrawingContext()) context.FillRectangle(Brushes.White, new Rect(0, 0, 8, 8));
+        using (var context = callerBitmap.CreateDrawingContext())
+            context.FillRectangle(Brushes.White, new Rect(0, 0, 8, 8));
         ParticleShape.Rect.Dispose();
     }
 
@@ -294,7 +301,8 @@ public sealed class ParticleSceneTests : CompositorTestBase
         {
             try
             {
-                using (context.PushPreTransform(Matrix.CreateTranslation(size.Width / 2, size.Height / 2))) shape.DrawImage(context, 20, 1);
+                using (context.PushPreTransform(Matrix.CreateTranslation(size.Width / 2, size.Height / 2)))
+                    shape.DrawImage(context, 20, 1);
             }
             catch (Exception e)
             {
@@ -367,11 +375,13 @@ public sealed class ParticleSceneTests : CompositorTestBase
     {
         var canvas = ShowParticles(new ParticleScene());
         EmitterParams[] systems = [Square(1, new(100, 0, 0), Blend.Normal), Square(1, new(0, 100, 0), Blend.Add)];
-        if (addFirst) Array.Reverse(systems);
+        if (addFirst)
+            Array.Reverse(systems);
 
         canvas.Invoke<ParticleScene>(s =>
         {
-            foreach (var system in systems) s.Add(system, Origin);
+            foreach (var system in systems)
+                s.Add(system, Origin);
         });
 
         Assert.True(Pump(() => Row(canvas, 32)[32] != Colors.Black), "the particles never drew");
@@ -497,7 +507,8 @@ public sealed class ParticleSceneTests : CompositorTestBase
         var first = SkiaRenderBackend.Glow(Colors.Red, 1);
         Assert.Same(first, SkiaRenderBackend.Glow(Colors.Red, 1));
 
-        for (var i = 0; i < CompositorScene.BrushCacheLimit; i++) SkiaRenderBackend.Glow(Color.FromUInt32((uint)i), 1);
+        for (var i = 0; i < CompositorScene.BrushCacheLimit; i++)
+            SkiaRenderBackend.Glow(Color.FromUInt32((uint)i), 1);
 
         Assert.Equal(0, first.Handle);
         Assert.InRange(SkiaRenderBackend.CachedGlowCount, 1, CompositorScene.BrushCacheLimit);
@@ -526,7 +537,8 @@ public sealed class ParticleSceneTests : CompositorTestBase
             var row = Row(visual, y);
             for (var x = 0; x < (int)visual.Bounds.Width; x++)
             {
-                if (row[x] == Colors.Black) continue;
+                if (row[x] == Colors.Black)
+                    continue;
                 (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x + 1), Math.Max(bottom, y + 1));
             }
         }
@@ -544,7 +556,8 @@ public sealed class ParticleSceneTests : CompositorTestBase
     private static RenderTargetBitmap WhiteSquare()
     {
         var bitmap = new RenderTargetBitmap(new PixelSize(8, 8));
-        using (var context = bitmap.CreateDrawingContext()) context.FillRectangle(Brushes.White, new Rect(0, 0, 8, 8));
+        using (var context = bitmap.CreateDrawingContext())
+            context.FillRectangle(Brushes.White, new Rect(0, 0, 8, 8));
         return bitmap;
     }
 }

@@ -31,7 +31,8 @@ internal sealed class StateDriver(Control control, MotionTracker.Entry? entry, A
     /// <summary>Ends the animation and uncovers the value beneath <paramref name="property"/>.</summary>
     public void Stop(string property)
     {
-        if (animation is { Canceled: false }) animation.Cancel();
+        if (animation is { Canceled: false })
+            animation.Cancel();
         Release(property);
     }
 
@@ -40,11 +41,14 @@ internal sealed class StateDriver(Control control, MotionTracker.Entry? entry, A
     {
         if (visible)
         {
-            if (!_pausedHidden) return;
+            if (!_pausedHidden)
+                return;
             _pausedHidden = false;
-            if (compositor != null) compositor.Resume();
+            if (compositor != null)
+                compositor.Resume();
             // Resume would revive one that was canceled meanwhile.
-            else if (!animation!.Canceled) animation.Resume();
+            else if (!animation!.Canceled)
+                animation.Resume();
         }
         else if (End >= Constants.MaxValue && !(compositor?.Paused ?? animation!.Paused))
         {
@@ -60,9 +64,16 @@ internal sealed class StateDriver(Control control, MotionTracker.Entry? entry, A
         if (compositor != null)
         {
             // Without Running, one that has not started would read as completed.
-            if (compositor.Running) compositor.WhenEnded(() => { if (compositor.Completed) completed(); });
+            if (compositor.Running)
+                compositor.WhenEnded(() => { if (compositor.Completed) completed(); });
         }
-        else if (animation!.Completed) completed();
-        else animation.OnComplete = _ => completed();
+        else if (animation!.Completed)
+        {
+            completed();
+        }
+        else
+        {
+            animation.OnComplete = _ => completed();
+        }
     }
 }

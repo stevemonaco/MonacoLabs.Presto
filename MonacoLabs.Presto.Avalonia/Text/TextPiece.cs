@@ -158,7 +158,8 @@ public sealed class TextPiece : Control
     /// <inheritdoc/>
     public override void Render(DrawingContext context)
     {
-        if (Background is { } background) context.FillRectangle(background, new Rect(Bounds.Size));
+        if (Background is { } background)
+            context.FillRectangle(background, new Rect(Bounds.Size));
 
         var layout = TextLayout;
         layout.Draw(context, new Point(0, TextPieceLayouts.TopOf(layout, Bounds.Height, VerticalAlignment)));

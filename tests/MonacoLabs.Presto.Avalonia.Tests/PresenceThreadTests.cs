@@ -56,14 +56,22 @@ public sealed class PresenceThreadTests : CompositorTestBase
         var bar = Bar();
         switch (property)
         {
-            case "Initial": Presence.SetInitial(bar, Arrival()); break;
-            case "Enter": Presence.SetEnter(bar, Arrival()); break;
-            default: Presence.SetArrive(bar, Arrival()); break;
+            case "Initial":
+                Presence.SetInitial(bar, Arrival());
+                break;
+            case "Enter":
+                Presence.SetEnter(bar, Arrival());
+                break;
+            default:
+                Presence.SetArrive(bar, Arrival());
+                break;
         }
         var panel = new StackPanel { [PrestoAvalonia.ThreadProperty] = AnimationThread.PreferCompositor, Children = { new Border { Height = 10 } } };
-        if (property != "Enter") panel.Children.Add(bar);
+        if (property != "Enter")
+            panel.Children.Add(bar);
         ShowWhite(panel);
-        if (property == "Enter") panel.Children.Add(bar);
+        if (property == "Enter")
+            panel.Children.Add(bar);
         Tick();
 
         Assert.NotNull(OnCompositor(bar));
@@ -140,12 +148,15 @@ public sealed class PresenceThreadTests : CompositorTestBase
             for (var i = 0; i < rows; i++)
             {
                 var row = new Border { Height = 4, Background = Brushes.Red };
-                if (arrives) Presence.SetEnter(row, builder);
-                else Presence.SetExit(row, builder);
+                if (arrives)
+                    Presence.SetEnter(row, builder);
+                else
+                    Presence.SetExit(row, builder);
                 panel.Children.Add(row);
             }
             Dispatcher.UIThread.RunJobs();
-            if (arrives) return eased;
+            if (arrives)
+                return eased;
 
             Assert.Equal(0, eased);
             if (batch == "hide")
@@ -169,7 +180,8 @@ public sealed class PresenceThreadTests : CompositorTestBase
         ShowWhite(panel);
         var arrival = Presto.Build().X(from: 100, to: 20).Y(from: 0, to: 0).Duration(160).Delay(Presto.Stagger(160)).Ease("linear");
         Border[] rows = [Bar(), Bar(), Bar()];
-        foreach (var row in rows) Presence.SetEnter(row, arrival);
+        foreach (var row in rows)
+            Presence.SetEnter(row, arrival);
         panel.Children.AddRange(rows);
         Tick();
         int[] Lefts() => Array.ConvertAll(rows, row => Left(row, 20 + (20 * Array.IndexOf(rows, row))));
@@ -366,12 +378,16 @@ public sealed class PresenceThreadTests : CompositorTestBase
         Presence.SetExit(bar, Presto.Build().Opacity(to: 0).Duration(200));
         var items = new ObservableCollection<string> { "a" };
         Control host = from == "item" ? new ItemsControl { ItemsSource = items, ItemTemplate = new FuncDataTemplate<string>((_, _) => bar) } : new StackPanel { Children = { bar } };
-        if (from == "style") host.Styles.Add(new Style(x => x.OfType<Border>()) { Setters = { new Setter(PrestoAvalonia.ThreadProperty, AnimationThread.PreferCompositor) } });
-        else PrestoAvalonia.SetThread(host, AnimationThread.PreferCompositor);
+        if (from == "style")
+            host.Styles.Add(new Style(x => x.OfType<Border>()) { Setters = { new Setter(PrestoAvalonia.ThreadProperty, AnimationThread.PreferCompositor) } });
+        else
+            PrestoAvalonia.SetThread(host, AnimationThread.PreferCompositor);
         ShowWhite(host);
 
-        if (from == "item") items.Clear();
-        else ((Panel)host).Children.Clear();
+        if (from == "item")
+            items.Clear();
+        else
+            ((Panel)host).Children.Clear();
         Tick();
 
         ExitOf(Assert.Single(GhostImages(host)), AnimationThread.PreferCompositor);
@@ -386,8 +402,10 @@ public sealed class PresenceThreadTests : CompositorTestBase
         var (panel, bar) = Arrive(decorate: bar => Presence.SetExit(bar, BlurExit));
         Run(15);
 
-        if (hide) bar.IsVisible = false;
-        else panel.Children.Remove(bar);
+        if (hide)
+            bar.IsVisible = false;
+        else
+            panel.Children.Remove(bar);
         Tick();
 
         Assert.Single(Presto.GetAnimations(hide ? bar : Assert.Single(GhostImages(panel))));
@@ -459,8 +477,10 @@ public sealed class PresenceThreadTests : CompositorTestBase
         var mirror = OnCompositor(bar)!.ScratchOf(bar)!;
         var (x, opacity) = (mirror.X, mirror.Opacity);
 
-        if (hide) bar.IsVisible = false;
-        else panel.Children.Remove(bar);
+        if (hide)
+            bar.IsVisible = false;
+        else
+            panel.Children.Remove(bar);
         Tick();
 
         Assert.Single(Ghosts(panel));

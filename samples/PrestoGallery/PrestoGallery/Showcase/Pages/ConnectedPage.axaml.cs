@@ -4,8 +4,8 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using MonacoLabs.Presto;
-using static MonacoLabs.Presto.PrestoKeys;
 using MonacoLabs.Presto.Compositor;
+using static MonacoLabs.Presto.PrestoKeys;
 
 namespace PrestoGallery.Showcase.Pages;
 
@@ -27,7 +27,8 @@ public partial class ConnectedPage : ShowcasePage
     {
         InitializeComponent();
         _tiles = [.. Datasets.Albums.Select(BuildTile)];
-        foreach (var tile in _tiles) Albums.Children.Add(tile.Card);
+        foreach (var tile in _tiles)
+            Albums.Children.Add(tile.Card);
         PrestoAvalonia.Set(Play, new AvaloniaAnimationParams { [Scale] = 0 });
         HowCode.Code = $"{Snippets.ConnectedLayout}\n\n{Snippets.ConnectedScatter}";
     }
@@ -68,7 +69,8 @@ public partial class ConnectedPage : ShowcasePage
 
     private void Open(int index)
     {
-        if (_open != null) return;
+        if (_open != null)
+            return;
         _open = index;
         var tile = _tiles[index];
         var album = Datasets.Albums[index];
@@ -115,7 +117,8 @@ public partial class ConnectedPage : ShowcasePage
 
     private void Close()
     {
-        if (_open is not { } index) return;
+        if (_open is not { } index)
+            return;
         _open = null;
         var tile = _tiles[index];
         Drop(tile.ArtSlot, tile.Art, Hero);
@@ -129,7 +132,8 @@ public partial class ConnectedPage : ShowcasePage
             // Reopening before the cards are home plays the scatter forward again, which resolves this too.
             scatter.Then(_ =>
             {
-                if (_open == null && scatter == _scatter) Retire();
+                if (_open == null && scatter == _scatter)
+                    Retire();
             });
             Stage.Animate(new() { ["Background"] = TweenValue.Of(Palette.Surface), Duration = ArtDuration, Ease = Eases.OutQuint });
             Cancel();
@@ -155,7 +159,8 @@ public partial class ConnectedPage : ShowcasePage
     // Replace composition only overrides tweens already under way, so a staggered row still in its delay would play after the reversal.
     private void Cancel()
     {
-        foreach (var animation in _content) animation.Cancel();
+        foreach (var animation in _content)
+            animation.Cancel();
     }
 
     private void Retire()

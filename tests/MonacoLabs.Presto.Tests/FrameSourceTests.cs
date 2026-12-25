@@ -105,7 +105,8 @@ public sealed class FrameSourceTests
             });
 
             var elapsed = Stopwatch.StartNew();
-            while (Volatile.Read(ref frames) < 3 && elapsed.ElapsedMilliseconds < 250) Thread.Sleep(1);
+            while (Volatile.Read(ref frames) < 3 && elapsed.ElapsedMilliseconds < 250)
+                Thread.Sleep(1);
             source.Stop();
 
             var framesAtStop = Volatile.Read(ref frames);
@@ -156,7 +157,8 @@ public sealed class FrameSourceTests
         var frames = 0;
         source.Start(() =>
         {
-            if (++frames == 1) throw new InvalidOperationException("frame boom");
+            if (++frames == 1)
+                throw new InvalidOperationException("frame boom");
         });
 
         try
@@ -197,13 +199,15 @@ public sealed class FrameSourceTests
             int oldFrames = 0, newFrames = 0;
             source.Start(() =>
             {
-                if (Interlocked.Increment(ref oldFrames) != 1) return;
+                if (Interlocked.Increment(ref oldFrames) != 1)
+                    return;
                 source.Stop();
                 source.Start(() => Interlocked.Increment(ref newFrames));
             });
 
             var elapsed = Stopwatch.StartNew();
-            while (Volatile.Read(ref newFrames) < 3 && elapsed.ElapsedMilliseconds < 250) Thread.Sleep(1);
+            while (Volatile.Read(ref newFrames) < 3 && elapsed.ElapsedMilliseconds < 250)
+                Thread.Sleep(1);
             Thread.Sleep(20);
             source.Stop();
 

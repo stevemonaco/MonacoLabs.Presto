@@ -108,7 +108,9 @@ public class SpriteSheet : PrestoImageBase
         base.OnPropertyChanged(change);
         if (change.Property == FrameProperty || change.Property == WrapProperty || change.Property == FrameCountProperty
             || change.Property == ColumnsProperty || change.Property == RowsProperty)
+        {
             CurrentFrame = FramePlayer.Resolve(Frame, EffectiveFrameCount, Wrap);
+        }
     }
 
     /// <inheritdoc/>

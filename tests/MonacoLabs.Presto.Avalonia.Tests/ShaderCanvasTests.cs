@@ -203,9 +203,15 @@ public sealed class ShaderCanvasTests : CompositorTestBase
 
         switch (how)
         {
-            case "cancel": _ = handle.Cancel(); break;
-            case "detach": WindowOf(canvas).Content = null; break;
-            case "swap": canvas.ShaderEffect = new ShaderEffect(ShaderProgram.Shader(Still)); break;
+            case "cancel":
+                _ = handle.Cancel();
+                break;
+            case "detach":
+                WindowOf(canvas).Content = null;
+                break;
+            case "swap":
+                canvas.ShaderEffect = new ShaderEffect(ShaderProgram.Shader(Still));
+                break;
             case "replace":
                 _ = canvas.Animate(Presto.Build().Property("level", to: 0).Duration(1000));
                 Pump(() => task.IsCompleted);
@@ -479,8 +485,10 @@ public sealed class ShaderCanvasTests : CompositorTestBase
 
     private static void Reduce(bool reduceAll, bool on)
     {
-        if (reduceAll) Presto.Engine.Defaults.ReduceAll = on;
-        else Presto.Engine.Defaults.ReducedMotion = on;
+        if (reduceAll)
+            Presto.Engine.Defaults.ReduceAll = on;
+        else
+            Presto.Engine.Defaults.ReducedMotion = on;
     }
 
     private static ShaderEffect Copy(ShaderCanvas canvas) => canvas.Scene!.Effect!;

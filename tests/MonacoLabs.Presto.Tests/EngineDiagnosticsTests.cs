@@ -54,7 +54,8 @@ public sealed class EngineDiagnosticsTests : EngineTestBase
     {
         Diagnostics.Enabled = true;
         var timers = new List<Timer>();
-        for (var i = 0; i < 40; i++) timers.Add(Presto.CreateTimer(new() { Autoplay = false }).Cancel());
+        for (var i = 0; i < 40; i++)
+            timers.Add(Presto.CreateTimer(new() { Autoplay = false }).Cancel());
 
         Assert.Equal(timers[8..], Diagnostics.RecentlyEnded);
     }

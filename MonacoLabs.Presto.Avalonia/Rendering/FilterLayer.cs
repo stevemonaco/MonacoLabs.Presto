@@ -33,7 +33,8 @@ internal sealed class FilterLayer(FilterChain chain, Rect bounds) : IDisposable
     {
         if (!backend.Supports(RenderFeature.FilterLayers))
         {
-            foreach (var child in children) context.DrawBitmap(child.Image.Bitmap, child.Source, child.Destination);
+            foreach (var child in children)
+                context.DrawBitmap(child.Image.Bitmap, child.Source, child.Destination);
             return;
         }
         backend.FillSource(bounds, _filter ??= backend.Compile((FilterElement.Program)chain.Elements[^1], children, bounds));

@@ -60,15 +60,19 @@ public sealed class ToastHostTests : CompositorTestBase
         var root = Root(host, "a");
         var button = root.GetVisualDescendants().OfType<Button>().Single();
 
-        if (how == "hover") window.MouseMove(Center(root, window));
-        else button.Focus();
+        if (how == "hover")
+            window.MouseMove(Center(root, window));
+        else
+            button.Focus();
         var held = ScaleX(Bar(host, "a"));
         Run(60);
         Assert.Equal(held, ScaleX(Bar(host, "a")), 6);
         Assert.Single(host.Items);
 
-        if (how == "hover") window.MouseMove(new Point(1, 199));
-        else ((StackPanel)window.Content!).Children[1].Focus();
+        if (how == "hover")
+            window.MouseMove(new Point(1, 199));
+        else
+            ((StackPanel)window.Content!).Children[1].Focus();
         Run(40);
         Assert.Empty(host.Items);
     }
@@ -130,14 +134,18 @@ public sealed class ToastHostTests : CompositorTestBase
     public void ChangingItemsOrSettingItemsSourceThrows(string how)
     {
         var (_, host) = Stage();
-        if (how == "remove") host.Show("a");
+        if (how == "remove")
+            host.Show("a");
         Run(2);
 
         Assert.Throws<InvalidOperationException>(() =>
         {
-            if (how == "add") host.Items.Add("b");
-            else if (how == "remove") host.Items.RemoveAt(0);
-            else host.ItemsSource = new[] { "b" };
+            if (how == "add")
+                host.Items.Add("b");
+            else if (how == "remove")
+                host.Items.RemoveAt(0);
+            else
+                host.ItemsSource = new[] { "b" };
         });
     }
 
@@ -299,9 +307,11 @@ public sealed class ToastHostTests : CompositorTestBase
     public void MaxCountDefaultsToThreeAndAtMostZeroKeepsOne(int? maxCount, string[] kept)
     {
         var (_, host) = Stage();
-        if (maxCount is { } max) host.MaxCount = max;
+        if (maxCount is { } max)
+            host.MaxCount = max;
 
-        foreach (var item in new[] { "a", "b", "c", "d" }) host.Show(item);
+        foreach (var item in new[] { "a", "b", "c", "d" })
+            host.Show(item);
         Run(2);
 
         Assert.Equal(kept, host.Items.Cast<string>());
@@ -336,7 +346,8 @@ public sealed class ToastHostTests : CompositorTestBase
     private static FuncDataTemplate<string> Template(bool countdown = true) => new((_, _) =>
     {
         var bar = new Border { Height = 4, Background = Brushes.Blue };
-        if (countdown) ToastHost.SetCountdown(bar, "ScaleX");
+        if (countdown)
+            ToastHost.SetCountdown(bar, "ScaleX");
         var root = new Border
         {
             Background = Brushes.Red,

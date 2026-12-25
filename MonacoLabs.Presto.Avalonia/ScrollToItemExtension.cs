@@ -21,9 +21,11 @@ public sealed class ScrollToItemExtension : MarkupExtension
         protected internal override void Invoke(Visual target, object? value, bool first)
         {
             var list = Require<ItemsControl>(target, "{presto:ScrollToItem}");
-            if (first || list.ItemsPanelRoot is null) return;
+            if (first || list.ItemsPanelRoot is null)
+                return;
             var index = list.Items.IndexOf(value);
-            if (index >= 0) PrestoAvalonia.ScrollToIndex(list, index, alignment);
+            if (index >= 0)
+                PrestoAvalonia.ScrollToIndex(list, index, alignment);
         }
     }
 }

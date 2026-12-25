@@ -110,7 +110,8 @@ public sealed class ActivityFeedPageTests
     {
         var (window, page) = Loaded();
         var feed = Feed(page);
-        if (!itemLayout) Animate.SetItemLayout(feed, null);
+        if (!itemLayout)
+            Animate.SetItemLayout(feed, null);
         SelectTopRow(window, feed);
         for (var i = 0; i < 2; i++)
         {
@@ -299,14 +300,16 @@ public sealed class ActivityFeedPageTests
                 TestFrames.Tick();
                 foreach (var item in inserted)
                 {
-                    if (revealed.ContainsKey(item) || feed.ContainerFromItem(item) is null || Row(page, item) is not { Opacity: < 1 } row) continue;
+                    if (revealed.ContainsKey(item) || feed.ContainerFromItem(item) is null || Row(page, item) is not { Opacity: < 1 } row)
+                        continue;
                     var top = Top(row, feed);
                     revealed[item] = top + row.Bounds.Height > 0 && top < feed.Scroll.Viewport.Height ? "in view" : $"out of view at {top:0}";
                 }
             }
             log.Add($"{before:0}->{feed.Scroll.Offset.Y:0} +{page.ViewModel.RevealPlayed - played} [{string.Join(",", inserted.Select(item => revealed.GetValueOrDefault(item, "-")))}]");
         }
-        if (drag) window.MouseUp(grab, MouseButton.Left);
+        if (drag)
+            window.MouseUp(grab, MouseButton.Left);
 
         Assert.True(inserted.All(item => revealed.GetValueOrDefault(item) == "in view"), string.Join(Environment.NewLine, log));
         SceneHarness.Close(window);
@@ -336,14 +339,19 @@ public sealed class ActivityFeedPageTests
         }
 
         // On the tall feed a quarter-pixel thumb step can jump from above 120 straight to the top.
-        while (feed.Scroll!.Offset.Y > 120) Step(() =>
+        while (feed.Scroll!.Offset.Y > 120)
+        {
+            Step(() =>
         {
             Scroll(window, feed, ref grab, dragging, dragging ? .1 : 1);
             TestFrames.Tick(20);
         });
+        }
+
         if (unqueued)
         {
-            if (drag) grab = PressThumb(window, feed);
+            if (drag)
+                grab = PressThumb(window, feed);
             page.ViewModel.AddLive(above: true);
             Step(window.UpdateLayout);
             Step(() => Unqueued(window, drag ? "MouseMove" : "MouseWheel", drag ? [grab -= new Vector(0, 100), RawInputModifiers.LeftMouseButton] : [SceneHarness.Center(feed, window), new Vector(0, 10), RawInputModifiers.None]));
@@ -352,19 +360,25 @@ public sealed class ActivityFeedPageTests
         else
         {
             var unseen = page.ViewModel.Unseen;
-            if (insert == "near the top") Step(() => TickUntil(() => page.ViewModel.Unseen != unseen));
-            while (feed.Scroll.Offset.Y > 0 && log.Count < 100) Step(() =>
+            if (insert == "near the top")
+                Step(() => TickUntil(() => page.ViewModel.Unseen != unseen));
+            while (feed.Scroll.Offset.Y > 0 && log.Count < 100)
+            {
+                Step(() =>
             {
                 Scroll(window, feed, ref grab, drag, drag ? 100 : 10);
                 TestFrames.Tick();
             });
+            }
         }
         var settling = page.ViewModel.Items[1];
         TestFrames.Tick(30);
-        if (drag) window.MouseUp(grab, MouseButton.Left);
+        if (drag)
+            window.MouseUp(grab, MouseButton.Left);
         TestFrames.Tick(30);
         // A live event landing while the feed settles slides in from above the top; let its Enter finish.
-        if (page.ViewModel.Items[1] != settling) TestFrames.Tick(EnterFrames);
+        if (page.ViewModel.Items[1] != settling)
+            TestFrames.Tick(EnterFrames);
 
         var trace = string.Join(" ", log);
         Assert.True(feed.Scroll.Offset == default, $"ended at {feed.Scroll.Offset.Y}: {trace}");
@@ -401,8 +415,10 @@ public sealed class ActivityFeedPageTests
 
     private static void Scroll(Window window, ListBox feed, ref Point grab, bool drag, double by)
     {
-        if (drag) window.MouseMove(grab -= new Vector(0, by));
-        else window.MouseWheel(SceneHarness.Center(feed, window), new Vector(0, by));
+        if (drag)
+            window.MouseMove(grab -= new Vector(0, by));
+        else
+            window.MouseWheel(SceneHarness.Center(feed, window), new Vector(0, by));
     }
 
     // Headless input extensions drain Background jobs first; a desktop lets input outrank them.
@@ -412,8 +428,10 @@ public sealed class ActivityFeedPageTests
     private static List<object> ScrollDownAndInsert(Window window, ActivityFeedPage page, double offset, int events)
     {
         var feed = Feed(page);
-        if (offset < 1000) window.MouseWheel(SceneHarness.Center(feed, window), new Vector(0, -offset / 50));
-        else feed.Scroll!.Offset = new Vector(0, offset);
+        if (offset < 1000)
+            window.MouseWheel(SceneHarness.Center(feed, window), new Vector(0, -offset / 50));
+        else
+            feed.Scroll!.Offset = new Vector(0, offset);
         TestFrames.Tick(30);
         var inserted = new List<object>();
         for (var i = 1; i <= events; i++)
@@ -463,7 +481,8 @@ public sealed class ActivityFeedPageTests
 
     private static void TickUntil(Func<bool> done, int frames = 400)
     {
-        for (var i = 0; i < frames && !done(); i++) TestFrames.Tick();
+        for (var i = 0; i < frames && !done(); i++)
+            TestFrames.Tick();
         Assert.True(done());
     }
 

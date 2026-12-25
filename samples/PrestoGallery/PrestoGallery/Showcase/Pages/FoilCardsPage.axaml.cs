@@ -99,32 +99,40 @@ public partial class FoilCardsPage : ShowcasePage
 
     private void PickFoil(object? sender, RoutedEventArgs e)
     {
-        if (sender is not RadioButton { IsChecked: true } picked || FrostFoil is null) return;
+        if (sender is not RadioButton { IsChecked: true } picked || FrostFoil is null)
+            return;
         if (picked == DiffractionFoil)
         {
             ShowDiffraction();
             ScreenBlend.IsChecked = true;
         }
-        else ShowFoil(picked == SunlitFoil ? Foils.Sunlit : picked == FrostFoil ? Foils.Frost : Foils.Rainbow);
+        else
+        {
+            ShowFoil(picked == SunlitFoil ? Foils.Sunlit : picked == FrostFoil ? Foils.Frost : Foils.Rainbow);
+        }
     }
 
     private void ShowFoil(GradientStops stops)
     {
-        foreach (var foil in ColoredFoils()) (foil.Stops, foil.ShaderEffect) = (stops, null);
+        foreach (var foil in ColoredFoils())
+            (foil.Stops, foil.ShaderEffect) = (stops, null);
     }
 
     #region snippet FoilCardsShowDiffraction
     // The stops stay as they were: they are what a foil draws where shaders are unsupported.
     private void ShowDiffraction()
     {
-        foreach (var foil in ColoredFoils()) foil.ShaderEffect = _diffraction;
+        foreach (var foil in ColoredFoils())
+            foil.ShaderEffect = _diffraction;
     }
     #endregion
 
     private void PickBlend(object? sender, RoutedEventArgs e)
     {
-        if (sender is not RadioButton { IsChecked: true } picked || ScreenBlend is null) return;
-        foreach (var foil in ColoredFoils().Where(foil => foil.OpacityMask is null)) foil.Blend = picked == ScreenBlend ? Blend.Screen : Blend.Normal;
+        if (sender is not RadioButton { IsChecked: true } picked || ScreenBlend is null)
+            return;
+        foreach (var foil in ColoredFoils().Where(foil => foil.OpacityMask is null))
+            foil.Blend = picked == ScreenBlend ? Blend.Screen : Blend.Normal;
     }
 
     private IEnumerable<Shine> ColoredFoils() => this.GetLogicalDescendants().OfType<Shine>().Where(shine => shine.Classes.Contains("foil"));

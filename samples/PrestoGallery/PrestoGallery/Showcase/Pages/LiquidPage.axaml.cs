@@ -84,7 +84,8 @@ public partial class LiquidPage : ShowcasePage
 
         for (var i = 0; i < _labels.Length; i++)
         {
-            if (i != _selected) PrestoAvalonia.Set(_labels[i], new AvaloniaAnimationParams { [Y] = LabelDrop, ["Opacity"] = 0 });
+            if (i != _selected)
+                PrestoAvalonia.Set(_labels[i], new AvaloniaAnimationParams { [Y] = LabelDrop, ["Opacity"] = 0 });
         }
         PrestoAvalonia.AfterArrange(Tabs, () =>
         {
@@ -104,7 +105,8 @@ public partial class LiquidPage : ShowcasePage
 
     private void Select(int tab)
     {
-        if (tab == _selected) return;
+        if (tab == _selected)
+            return;
         var old = _selected;
         _selected = tab;
         var slot = Slot(tab);
@@ -191,7 +193,8 @@ public partial class LiquidPage : ShowcasePage
             foreach (var child in _children)
             {
                 Circle(context, child);
-                if (Metaball.Neck(new(_parent.X, _parent.Y), _parent.R, new(child.X, child.Y), child.R, Reach) is not { } neck) continue;
+                if (Metaball.Neck(new(_parent.X, _parent.Y), _parent.R, new(child.X, child.Y), child.R, Reach) is not { } neck)
+                    continue;
                 context.BeginFigure(neck[0], true);
                 context.CubicBezierTo(neck[1], neck[2], neck[3]);
                 context.LineTo(neck[4]);

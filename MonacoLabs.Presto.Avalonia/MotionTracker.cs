@@ -1,17 +1,17 @@
 using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Media;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Core;
+using MonacoLabs.Presto.Diagnostics;
 using MonacoLabs.Presto.Effects;
 using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Text;
 using MonacoLabs.Presto.Transforms;
-using MonacoLabs.Presto.Core;
-using MonacoLabs.Presto.Diagnostics;
 using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto;
@@ -83,20 +83,25 @@ internal sealed class MotionTracker
     /// <returns>Whether they stand still.</returns>
     public bool Lend(bool stand)
     {
-        if (!_compositor || !IsLent(_entries)) return false;
+        if (!_compositor || !IsLent(_entries))
+            return false;
         SwitchThread();
-        if (stand) _switched = false;
-        else if (_switched) Evaluate();
+        if (stand)
+            _switched = false;
+        else if (_switched)
+            Evaluate();
         return stand;
     }
 
     /// <summary>Returns the states to their own thread unless another <see cref="StateLoan"/> keeps them; <paramref name="replay"/> plays them on either way.</summary>
     public void TakeBack(bool replay = false)
     {
-        if (_compositor || !_control.IsAttachedToVisualTree()) return;
+        if (_compositor || !_control.IsAttachedToVisualTree())
+            return;
         _switched = replay;
         ChooseThread(_entries);
-        if (_switched) Evaluate();
+        if (_switched)
+            Evaluate();
     }
 
     public void Release()
@@ -122,7 +127,8 @@ internal sealed class MotionTracker
 
     private void RebuildEntries()
     {
-        foreach (var entry in _entries) entry.Active = false;
+        foreach (var entry in _entries)
+            entry.Active = false;
         _entries.Clear();
         AddSugar(":pointerover", Motion.GetHover(_control));
         AddSugar(":focus-visible", Motion.GetFocus(_control));
@@ -155,8 +161,10 @@ internal sealed class MotionTracker
             compositor = false;
         }
         // A property of a removed state, such as a Width, may still have to return to rest on the UI thread.
-        if (compositor && !_compositor) compositor = DriversFit();
-        if (compositor != _compositor) SwitchThread();
+        if (compositor && !_compositor)
+            compositor = DriversFit();
+        if (compositor != _compositor)
+            SwitchThread();
     }
 
     private bool DriversFit() => _drivers.Keys.All(property => CompositorProperty.Resolve(property, _control) != null && Decodes(Rest(property)));
@@ -177,17 +185,21 @@ internal sealed class MotionTracker
     private void SwitchThread()
     {
         _compositor = !_compositor;
-        if (_drivers.Count == 0) return;
+        if (_drivers.Count == 0)
+            return;
         var stood = CompositorScratch.Seed(_control, _drivers.Keys);
         // A return to rest has no winner, and has to start again.
-        foreach (var (property, driver) in _drivers) _winners.TryAdd(property, driver.Entry!);
+        foreach (var (property, driver) in _drivers)
+            _winners.TryAdd(property, driver.Entry!);
         // On its way to rest, or the app's own, so it is left where the element has it.
-        foreach (var channel in Untaken(_drivers.Keys)) Presto.Set(stood, new AnimationParams { [channel] = TweenValue.Of(Presto.Get(_control, channel)) });
+        foreach (var channel in Untaken(_drivers.Keys))
+            Presto.Set(stood, new AnimationParams { [channel] = TweenValue.Of(Presto.Get(_control, channel)) });
         string[] properties = [.. _drivers.Keys];
         if (stood.HandOver(_control, StopDrivers, onCompositor: _compositor) is { } stand)
         {
             var holding = new StateDriver(_control, null, stand as Animation, stand as CompositorAnimation);
-            foreach (var property in properties) _drivers[property] = holding;
+            foreach (var property in properties)
+                _drivers[property] = holding;
         }
         _switched = true;
     }
@@ -197,8 +209,10 @@ internal sealed class MotionTracker
         var channels = new Dictionary<CompositorTrackKind, HashSet<string>>();
         foreach (var entry in entries)
         {
-            if (entry.State.Motion is { } motion && Unfit(motion, channels) is { } reason) return (motion, reason);
-            if (entry.State.Leave is { } leave && Unfit(leave, null) is { } timing) return (leave, timing);
+            if (entry.State.Motion is { } motion && Unfit(motion, channels) is { } reason)
+                return (motion, reason);
+            if (entry.State.Leave is { } leave && Unfit(leave, null) is { } timing)
+                return (leave, timing);
         }
         return null;
     }
@@ -216,15 +230,18 @@ internal sealed class MotionTracker
         form = form.Resolve(Engine.Current);
         form = form with { Properties = new(Expand(form)), Keyframes = null, Composition = null, HostLifetime = null };
         var reason = PrestoAvalonia.FallbackReason(_control, form);
-        if (reason != null || channels == null) return reason;
+        if (reason != null || channels == null)
+            return reason;
         foreach (var (name, value) in form.Properties)
         {
             // A composition brush draws one kind for the whole run, which keyframes reached from any other state's brush may not.
-            if (CompositorProperty.Find(name) == null && (IsKeyframed(value) || !Decodes(Rest(Presto.Canonicalize(_control, name))))) return name;
+            if (CompositorProperty.Find(name) == null && (IsKeyframed(value) || !Decodes(Rest(Presto.Canonicalize(_control, name)))))
+                return name;
         }
         foreach (var moved in form.Properties.Keys.Select(CompositorProperty.Find).OfType<CompositorProperty>().GroupBy(property => property.Kind, property => property.Channel))
         {
-            if (channels.TryAdd(moved.Key, [.. moved]) || channels[moved.Key].SetEquals(moved)) continue;
+            if (channels.TryAdd(moved.Key, [.. moved]) || channels[moved.Key].SetEquals(moved))
+                continue;
             return $"states that move different parts of {moved.Key} ({string.Join(", ", channels[moved.Key].Union(moved))})";
         }
         return null;
@@ -237,26 +254,39 @@ internal sealed class MotionTracker
 
     private void AddList(ref MotionStates? field, MotionStates? list)
     {
-        if (list != null) foreach (var state in list) _entries.Add(Create(state));
-        if (list == field) return;
-        if (_subscribedToStates && field != null) field.CollectionChanged -= HandleStatesChanged;
-        if (_subscribedToStates && list != null) list.CollectionChanged += HandleStatesChanged;
+        if (list != null)
+        {
+            foreach (var state in list)
+                _entries.Add(Create(state));
+        }
+
+        if (list == field)
+            return;
+        if (_subscribedToStates && field != null)
+            field.CollectionChanged -= HandleStatesChanged;
+        if (_subscribedToStates && list != null)
+            list.CollectionChanged += HandleStatesChanged;
         field = list;
     }
 
     private void SubscribeStates(bool subscribe)
     {
-        if (subscribe == _subscribedToStates) return;
+        if (subscribe == _subscribedToStates)
+            return;
         _subscribedToStates = subscribe;
         if (subscribe)
         {
-            if (_states != null) _states.CollectionChanged += HandleStatesChanged;
-            if (_localStates != null) _localStates.CollectionChanged += HandleStatesChanged;
+            if (_states != null)
+                _states.CollectionChanged += HandleStatesChanged;
+            if (_localStates != null)
+                _localStates.CollectionChanged += HandleStatesChanged;
         }
         else
         {
-            if (_states != null) _states.CollectionChanged -= HandleStatesChanged;
-            if (_localStates != null) _localStates.CollectionChanged -= HandleStatesChanged;
+            if (_states != null)
+                _states.CollectionChanged -= HandleStatesChanged;
+            if (_localStates != null)
+                _localStates.CollectionChanged -= HandleStatesChanged;
         }
     }
 
@@ -284,7 +314,8 @@ internal sealed class MotionTracker
 
     public void Remove(Entry entry)
     {
-        if (!_added.Remove(entry)) return;
+        if (!_added.Remove(entry))
+            return;
         _entries.Remove(entry);
         entry.Active = false;
         ListenAsNeeded();
@@ -309,15 +340,19 @@ internal sealed class MotionTracker
 
     private void FollowVisibility(bool follow)
     {
-        if (follow == _followsVisibility) return;
+        if (follow == _followsVisibility)
+            return;
         _followsVisibility = follow;
-        if (follow) MonacoLabs.Presto.Animate.AddVisibilityHandler(_control, HandleVisibilityChanged);
-        else MonacoLabs.Presto.Animate.RemoveVisibilityHandler(_control, HandleVisibilityChanged);
+        if (follow)
+            MonacoLabs.Presto.Animate.AddVisibilityHandler(_control, HandleVisibilityChanged);
+        else
+            MonacoLabs.Presto.Animate.RemoveVisibilityHandler(_control, HandleVisibilityChanged);
     }
 
     private void ListenForHover(bool listen)
     {
-        if (listen == _hoverable) return;
+        if (listen == _hoverable)
+            return;
         _hoverable = listen;
         if (listen)
         {
@@ -335,7 +370,8 @@ internal sealed class MotionTracker
 
     private void Listen(bool listen)
     {
-        if (listen == _listening) return;
+        if (listen == _listening)
+            return;
         _listening = listen;
         _pressed = false;
         const RoutingStrategies routes = RoutingStrategies.Tunnel | RoutingStrategies.Bubble;
@@ -356,7 +392,8 @@ internal sealed class MotionTracker
 
     private void AddSugar(string when, AnimationBuilder? motion)
     {
-        if (motion != null) _entries.Add(Create(new MotionState { When = when, Motion = motion }));
+        if (motion != null)
+            _entries.Add(Create(new MotionState { When = when, Motion = motion }));
     }
 
     private Entry Create(MotionState state)
@@ -376,7 +413,8 @@ internal sealed class MotionTracker
     private (Dictionary<string, KeyValuePair<string, TweenValue>> Properties, ReducedMotionFollowers.Form Form) Read(MotionState state)
     {
         var properties = new Dictionary<string, KeyValuePair<string, TweenValue>>();
-        if (state.Motion == null) return (properties, default);
+        if (state.Motion == null)
+            return (properties, default);
         var parameters = state.Motion.Resolve();
         foreach (var pair in Expand(parameters))
         {
@@ -391,16 +429,19 @@ internal sealed class MotionTracker
     private void ReadTokens()
     {
         _tokens.Clear();
-        if (Motion.GetState(Source ?? _control)?.ToString() is { } text) _tokens.UnionWith(text.Split(Separators, StringSplitOptions.RemoveEmptyEntries));
+        if (Motion.GetState(Source ?? _control)?.ToString() is { } text)
+            _tokens.UnionWith(text.Split(Separators, StringSplitOptions.RemoveEmptyEntries));
     }
 
     public void ResolveSource()
     {
         Source = null;
-        if (!_control.IsAttachedToVisualTree() || _control.IsSet(Motion.StateProperty)) return;
+        if (!_control.IsAttachedToVisualTree() || _control.IsSet(Motion.StateProperty))
+            return;
         foreach (var ancestor in _control.GetVisualAncestors())
         {
-            if (ancestor is not Control control || !control.IsSet(Motion.StateProperty)) continue;
+            if (ancestor is not Control control || !control.IsSet(Motion.StateProperty))
+                continue;
             Source = control;
             return;
         }
@@ -413,19 +454,23 @@ internal sealed class MotionTracker
         foreach (var entry in _entries)
         {
             // Re-read here so toggling reduced motion takes effect at the next transition; a replay re-reads only what it replays.
-            if (entry.Reduced != reduced && (reread == null || reread.Contains(entry))) ((entry.Properties, entry.Form), entry.Reduced) = (Read(entry.State), reduced);
+            if (entry.Reduced != reduced && (reread == null || reread.Contains(entry)))
+                ((entry.Properties, entry.Form), entry.Reduced) = (Read(entry.State), reduced);
             entry.WasActive = entry.Active;
             entry.Active = entry.Condition.Matches(_control.Classes, _tokens, _pressed, _hovered);
-            if (!entry.Active) continue;
+            if (!entry.Active)
+                continue;
             _holdsLoop |= entry.Loops;
-            foreach (var property in entry.Properties.Keys) winners[property] = entry;
+            foreach (var property in entry.Properties.Keys)
+                winners[property] = entry;
         }
         Follow(_holdsLoop || _drivers.Count > 0);
     }
 
     private void Evaluate()
     {
-        if (Plan()) Play(0);
+        if (Plan())
+            Play(0);
     }
 
     /// <summary>
@@ -434,18 +479,23 @@ internal sealed class MotionTracker
     /// </summary>
     private bool Plan(List<Entry>? reread = null)
     {
-        if (!_control.IsAttachedToVisualTree()) return false;
+        if (!_control.IsAttachedToVisualTree())
+            return false;
         Resolve(_resolved, reread);
         foreach (var (property, winner) in _resolved)
         {
             var previous = _winners.GetValueOrDefault(property);
-            if (previous == winner && !_switched) continue;
-            if (previous is { Active: false } && winner.WasActive && !Resumes(winner, property)) Group(ref _leaving, previous, property);
-            else Group(ref _entering, winner, property);
+            if (previous == winner && !_switched)
+                continue;
+            if (previous is { Active: false } && winner.WasActive && !Resumes(winner, property))
+                Group(ref _leaving, previous, property);
+            else
+                Group(ref _entering, winner, property);
         }
         foreach (var (property, previous) in _winners)
         {
-            if (!_resolved.ContainsKey(property)) Group(ref _leaving, previous, property);
+            if (!_resolved.ContainsKey(property))
+                Group(ref _leaving, previous, property);
         }
         (_winners, _resolved) = (_resolved, _winners);
         _resolved.Clear();
@@ -458,8 +508,18 @@ internal sealed class MotionTracker
     {
         var end = 0d;
         // Leaving first: a state taking Y over on the compositor also brings a returning X to rest.
-        if (_leaving != null) foreach (var (entry, properties) in _leaving) end = Math.Max(end, Leave(entry, properties, delay)?.End ?? 0);
-        if (_entering != null) foreach (var (entry, properties) in _entering) end = Math.Max(end, Enter(entry, properties, delay).End);
+        if (_leaving != null)
+        {
+            foreach (var (entry, properties) in _leaving)
+                end = Math.Max(end, Leave(entry, properties, delay)?.End ?? 0);
+        }
+
+        if (_entering != null)
+        {
+            foreach (var (entry, properties) in _entering)
+                end = Math.Max(end, Enter(entry, properties, delay).End);
+        }
+
         _entering = _leaving = null;
         return end;
     }
@@ -467,7 +527,8 @@ internal sealed class MotionTracker
     private static void Group(ref Dictionary<Entry, List<string>>? groups, Entry entry, string property)
     {
         groups ??= [];
-        if (!groups.TryGetValue(entry, out var properties)) groups[entry] = properties = [];
+        if (!groups.TryGetValue(entry, out var properties))
+            groups[entry] = properties = [];
         properties.Add(property);
     }
 
@@ -478,14 +539,17 @@ internal sealed class MotionTracker
         {
             var (name, value) = entry.Properties[property];
             // A drawn brush that cannot be tweened from, with no caller here to catch the throw, gives way to the state's at once.
-            if (!Decodes(TweenValue.Of(Drawn(property)))) value = TweenValue.FromTo(Target(entry, property), Target(entry, property));
+            if (!Decodes(TweenValue.Of(Drawn(property))))
+                value = TweenValue.FromTo(Target(entry, property), Target(entry, property));
             chosen[name] = value;
         }
         var parameters = entry.State.Motion!.Resolve();
         entry.Form = ReducedMotionFollowers.Form.Of(parameters);
         return Animate(parameters with
         {
-            Properties = chosen, Keyframes = null, Delay = Delayed(parameters.Delay, delay),
+            Properties = chosen,
+            Keyframes = null,
+            Delay = Delayed(parameters.Delay, delay),
         }, properties, entry);
     }
 
@@ -507,23 +571,27 @@ internal sealed class MotionTracker
                 // The base can have become a brush that cannot be tweened to, with no caller here to catch the throw.
                 if (!Decodes(to))
                 {
-                    if (_drivers.GetValueOrDefault(property) is { } holding) Settle(holding, [property]);
+                    if (_drivers.GetValueOrDefault(property) is { } holding)
+                        Settle(holding, [property]);
                     continue;
                 }
                 // A geometry tweened plainly is one resampled polyline, losing all but its first figure until the return settles.
-                if (to.Raw is Geometry geometry) to = PrestoAvalonia.MorphTo(geometry);
+                if (to.Raw is Geometry geometry)
+                    to = PrestoAvalonia.MorphTo(geometry);
                 (resting ??= []).Add(property);
             }
             values[property] = Timing(timing, property) is { } tween
                 ? new TweenParams { To = to, Duration = tween.Duration, Delay = tween.Delay is { } own ? Delayed(own, delay) : null, Ease = tween.Ease }
                 : to;
         }
-        if (values.Count == 0) return null;
+        if (values.Count == 0)
+            return null;
         var driver = Animate(new AnimationParams
         {
             Duration = timing.Duration, Delay = Delayed(timing.Delay, delay), Ease = timing.Ease, Properties = values,
         }, properties, entry);
-        if (resting != null) driver.WhenCompleted(() => Settle(driver, resting));
+        if (resting != null)
+            driver.WhenCompleted(() => Settle(driver, resting));
         return driver;
     }
 
@@ -546,8 +614,10 @@ internal sealed class MotionTracker
             MakeWay(properties);
             driver = new(_control, entry, Presto.Animate(_control, parameters), null);
         }
-        foreach (var property in properties) _drivers[property] = driver;
-        if (_followsVisibility) driver.FollowVisibility(_control.IsEffectivelyVisible);
+        foreach (var property in properties)
+            _drivers[property] = driver;
+        if (_followsVisibility)
+            driver.FollowVisibility(_control.IsEffectivelyVisible);
         Follow(true);
         return driver;
     }
@@ -560,7 +630,8 @@ internal sealed class MotionTracker
         {
             foreach (var animation in Presto.GetAnimations(_control, property))
             {
-                if (!animation.Began) Presto.Remove(_control, animation, property);
+                if (!animation.Began)
+                    Presto.Remove(_control, animation, property);
             }
         }
     }
@@ -568,8 +639,10 @@ internal sealed class MotionTracker
     // Only a compositor animation has a mirror to start from, so one stands where the layout move has the element.
     private void StandInLayoutMove(ICollection<string> properties)
     {
-        if (!properties.Contains("X") && !properties.Contains("Y")) return;
-        if (CompositorRegistry.Holder(_control, CompositorTrackKind.Translation) is not LayoutTransition { Completed: false } move) return;
+        if (!properties.Contains("X") && !properties.Contains("Y"))
+            return;
+        if (CompositorRegistry.Holder(_control, CompositorTrackKind.Translation) is not LayoutTransition { Completed: false } move)
+            return;
         var (x, y) = move.Offset;
         PrestoAvalonia.RunOnCompositor(_control, new AnimationParams { ["X"] = TweenValue.FromTo(x, x), ["Y"] = TweenValue.FromTo(y, y), Duration = 0, HostLifetime = ThreadChoice.Own });
     }
@@ -582,7 +655,8 @@ internal sealed class MotionTracker
         {
             _drivers.Remove(channel);
             var rest = Rest(channel);
-            if (Equals(Presto.Get(drawn, channel), rest.Raw)) continue;
+            if (Equals(Presto.Get(drawn, channel), rest.Raw))
+                continue;
             // A loop would carry the channel back and forth with it.
             parameters.Properties[channel] = parameters.Loop is { Value: not 0 } ? TweenValue.FromTo(rest, rest) : rest;
         }
@@ -591,7 +665,8 @@ internal sealed class MotionTracker
     // Registered only while driven or holding a loop, so the engine never roots an idle tracker.
     private void Follow(bool follow)
     {
-        if (follow == (_engine != null)) return;
+        if (follow == (_engine != null))
+            return;
         if (follow)
         {
             _engine = ReducedMotionFollowers.Add(_follow);
@@ -609,11 +684,13 @@ internal sealed class MotionTracker
             if (entry is { Active: true, State.Motion: { } motion } && entry.Form.Replays(ReducedMotionFollowers.Form.Of(motion.Resolve())))
                 (replays ??= []).Add(entry);
         }
-        if (replays == null) return;
+        if (replays == null)
+            return;
         Plan(replays);
         foreach (var (property, winner) in _winners)
         {
-            if (replays.Contains(winner) && _entering?.GetValueOrDefault(winner)?.Contains(property) != true) Group(ref _entering, winner, property);
+            if (replays.Contains(winner) && _entering?.GetValueOrDefault(winner)?.Contains(property) != true)
+                Group(ref _entering, winner, property);
         }
         Play(0);
     }
@@ -623,11 +700,13 @@ internal sealed class MotionTracker
     {
         foreach (var property in properties)
         {
-            if (_drivers.GetValueOrDefault(property) != driver) continue;
+            if (_drivers.GetValueOrDefault(property) != driver)
+                continue;
             _drivers.Remove(property);
             driver.Release(property);
         }
-        if (_drivers.Count == 0 && !_holdsLoop) Follow(false);
+        if (_drivers.Count == 0 && !_holdsLoop)
+            Follow(false);
         StateLoan.ReturnLoops(_control);
     }
 
@@ -640,7 +719,8 @@ internal sealed class MotionTracker
 
     private void StopDrivers()
     {
-        foreach (var (property, driver) in _drivers) driver.Stop(property);
+        foreach (var (property, driver) in _drivers)
+            driver.Stop(property);
         _drivers.Clear();
     }
 
@@ -658,7 +738,8 @@ internal sealed class MotionTracker
         {
             for (var i = frames.Length - 1; i >= 0; i--)
             {
-                if (frames[i].Raw is not TweenParams { To: null }) return Final(frames[i]);
+                if (frames[i].Raw is not TweenParams { To: null })
+                    return Final(frames[i]);
             }
         }
         return value.Raw is TweenParams { To: { } to } ? Final(to) : value;
@@ -667,12 +748,18 @@ internal sealed class MotionTracker
     /// <summary>A transform, effect, reveal or warp shorthand's identity, or a property's value beneath the animations, read now so a local value or style set meanwhile is honored.</summary>
     internal static TweenValue Rest(Control control, string property)
     {
-        if (TransformShorthands.Parse(property) is { } shorthand) return RenderTransformComposer.Identity(shorthand);
-        if (EffectShorthands.Parse(property) is { } effect) return TweenValue.Of(EffectComposer.Identity(effect));
-        if (EffectShorthands.ParseClip(property) is { } clip) return TweenValue.Of(ClipComposer.Identity(clip));
-        if (EffectShorthands.ParseMask(property) is { } mask) return TweenValue.Of(MaskComposer.Identity(mask));
-        if (property is EffectShorthands.BackdropBlur or EffectShorthands.Scrim) return TweenValue.Of(0d);
-        if (control is TextBlock && WarpComposer.Parse(property) is { } warp) return TweenValue.Of(WarpComposer.Identity(control, warp));
+        if (TransformShorthands.Parse(property) is { } shorthand)
+            return RenderTransformComposer.Identity(shorthand);
+        if (EffectShorthands.Parse(property) is { } effect)
+            return TweenValue.Of(EffectComposer.Identity(effect));
+        if (EffectShorthands.ParseClip(property) is { } clip)
+            return TweenValue.Of(ClipComposer.Identity(clip));
+        if (EffectShorthands.ParseMask(property) is { } mask)
+            return TweenValue.Of(MaskComposer.Identity(mask));
+        if (property is EffectShorthands.BackdropBlur or EffectShorthands.Scrim)
+            return TweenValue.Of(0d);
+        if (control is TextBlock && WarpComposer.Parse(property) is { } warp)
+            return TweenValue.Of(WarpComposer.Identity(control, warp));
         var avaloniaProperty = AvaloniaObjectTargetAdapter.ResolveProperty(control.GetType(), property)
             ?? throw new NotSupportedException($"{property} has no rest value for a motion state to return to.");
         var value = control.GetBaseValue(avaloniaProperty);
@@ -690,7 +777,8 @@ internal sealed class MotionTracker
     {
         foreach (var (name, value) in timing.Properties)
         {
-            if (value.Raw is TweenParams tween && Presto.Canonicalize(_control, name) == property) return tween;
+            if (value.Raw is TweenParams tween && Presto.Canonicalize(_control, name) == property)
+                return tween;
         }
         return null;
     }
@@ -707,19 +795,22 @@ internal sealed class MotionTracker
 
     private void HandleVisibilityChanged(object? sender, EventArgs e)
     {
-        foreach (var driver in _drivers.Values) driver.FollowVisibility(_control.IsEffectivelyVisible);
+        foreach (var driver in _drivers.Values)
+            driver.FollowVisibility(_control.IsEffectivelyVisible);
     }
 
     private void HandleStatesChanged(object? sender, NotifyCollectionChangedEventArgs e) => Rebuild();
 
     private void HandlePointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.GetCurrentPoint(_control).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed) Press(true);
+        if (e.GetCurrentPoint(_control).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed)
+            Press(true);
     }
 
     private void HandlePointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton == MouseButton.Left) Press(false);
+        if (e.InitialPressMouseButton == MouseButton.Left)
+            Press(false);
     }
 
     private void HandlePointerCaptureLost(object? sender, PointerCaptureLostEventArgs e) => Press(false);
@@ -727,7 +818,8 @@ internal sealed class MotionTracker
     private void Press(bool pressed)
     {
         // Tunnel and bubble both deliver each press.
-        if (pressed == _pressed) return;
+        if (pressed == _pressed)
+            return;
         _pressed = pressed;
         Evaluate();
     }
@@ -744,13 +836,16 @@ internal sealed class MotionTracker
     /// </remarks>
     private void HandlePointerExited(object? sender, PointerEventArgs e)
     {
-        if (InSlot(e)) Watch(TopLevel.GetTopLevel(_control));
-        else Hover(false);
+        if (InSlot(e))
+            Watch(TopLevel.GetTopLevel(_control));
+        else
+            Hover(false);
     }
 
     private void HandleWatchedMoved(object? sender, PointerEventArgs e)
     {
-        if (_control.IsPointerOver || InSlot(e)) return;
+        if (_control.IsPointerOver || InSlot(e))
+            return;
         Watch(null);
         Hover(false);
     }
@@ -766,21 +861,24 @@ internal sealed class MotionTracker
 
     private void Watch(TopLevel? topLevel)
     {
-        if (topLevel == _watched) return;
+        if (topLevel == _watched)
+            return;
         if (_watched != null)
         {
             _watched.RemoveHandler(InputElement.PointerMovedEvent, HandleWatchedMoved);
             _watched.PointerExited -= HandleWatchedExited;
         }
         _watched = topLevel;
-        if (topLevel == null) return;
+        if (topLevel == null)
+            return;
         topLevel.AddHandler(InputElement.PointerMovedEvent, HandleWatchedMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
         topLevel.PointerExited += HandleWatchedExited;
     }
 
     private void Hover(bool hovered)
     {
-        if (hovered == _hovered) return;
+        if (hovered == _hovered)
+            return;
         _hovered = hovered;
         Evaluate();
     }
@@ -797,7 +895,8 @@ internal sealed class MotionTracker
         ResolveSource();
         ReadTokens();
         Resolve(_winners);
-        if (_winners.Count == 0) return;
+        if (_winners.Count == 0)
+            return;
         var values = new OrderedDictionary<string, TweenValue>();
         Dictionary<Entry, List<string>>? looping = null;
         foreach (var (property, entry) in _winners)
@@ -807,7 +906,8 @@ internal sealed class MotionTracker
             values[property] = _compositor ? TweenValue.FromTo(target, target) : target;
             var parameters = entry.State.Motion!.Resolve();
             entry.Form = ReducedMotionFollowers.Form.Of(parameters);
-            if (parameters.Loop is { Value: not 0 }) Group(ref looping, entry, property);
+            if (parameters.Loop is { Value: not 0 })
+                Group(ref looping, entry, property);
         }
         if (_compositor)
         {
@@ -817,10 +917,15 @@ internal sealed class MotionTracker
         {
             MakeWay(_winners.Keys);
             var set = new StateDriver(_control, null, Presto.Set(_control, new AnimationParams { Properties = values, HostLifetime = ThreadChoice.Own }), null);
-            foreach (var property in _winners.Keys) _drivers[property] = set;
+            foreach (var property in _winners.Keys)
+                _drivers[property] = set;
             Follow(true);
         }
-        if (looping != null) foreach (var (entry, properties) in looping) Enter(entry, properties, 0);
+        if (looping != null)
+        {
+            foreach (var (entry, properties) in looping)
+                Enter(entry, properties, 0);
+        }
     }
 
     private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e)

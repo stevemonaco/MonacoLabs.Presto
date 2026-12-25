@@ -19,7 +19,8 @@ internal sealed class TweenTable : StackPanel
         var root = RootInspector.RootOf(tween.Parent);
         foreach (var other in root.Engine.Diagnostics.Roots)
         {
-            if (other != root && !other.Completed && !other.Canceled && Takes(other, tween)) return other;
+            if (other != root && !other.Completed && !other.Canceled && Takes(other, tween))
+                return other;
         }
         return null;
     }
@@ -32,10 +33,12 @@ internal sealed class TweenTable : StackPanel
             _timer = timer;
             _shape = shape;
             Children.Clear();
-            foreach (var tween in TickableRow.AllTweens(timer)) Children.Add(new Row(tween));
+            foreach (var tween in TickableRow.AllTweens(timer))
+                Children.Add(new Row(tween));
         }
         var (top, bottom) = Parent is ScrollViewer scroll ? (scroll.Offset.Y, scroll.Offset.Y + scroll.Viewport.Height) : (0, double.PositiveInfinity);
-        foreach (var control in Children) ((Row)control).Update(selected, control.Bounds.Bottom >= top && control.Bounds.Top <= bottom);
+        foreach (var control in Children)
+            ((Row)control).Update(selected, control.Bounds.Bottom >= top && control.Bounds.Top <= bottom);
     }
 
     private static bool Takes(Timer timer, Tween tween) =>
@@ -61,7 +64,8 @@ internal sealed class TweenTable : StackPanel
             var property = DevToolsOverlay.Cell();
             property.Text = tween.Property;
             Children.AddRange([property, Values, EaseName, Thumbnail, span, composition, Marker]);
-            for (var i = 0; i < Children.Count; i++) SetColumn(Children[i], i);
+            for (var i = 0; i < Children.Count; i++)
+                SetColumn(Children[i], i);
         }
 
         internal Tween Tween { get; }
@@ -77,11 +81,14 @@ internal sealed class TweenTable : StackPanel
         internal void Update(Tween? selected, bool inView)
         {
             Background = Tween == selected ? s_selected : null;
-            if (inView && TickableRow.ValuesMoved(Tween, ref _valuesStamp)) Values.Text = TickableRow.Values(Tween);
+            if (inView && TickableRow.ValuesMoved(Tween, ref _valuesStamp))
+                Values.Text = TickableRow.Values(Tween);
             Thumbnail.Progress = TickableRow.ProgressOf(Tween);
-            if (Marker.IsVisible == Tween.IsOverridden) return;
+            if (Marker.IsVisible == Tween.IsOverridden)
+                return;
             Marker.IsVisible = Tween.IsOverridden;
-            if (Marker.IsVisible) Marker.Text = $"overridden by #{NewerOwner(Tween)?.Id ?? "?"}";
+            if (Marker.IsVisible)
+                Marker.Text = $"overridden by #{NewerOwner(Tween)?.Id ?? "?"}";
         }
     }
 }

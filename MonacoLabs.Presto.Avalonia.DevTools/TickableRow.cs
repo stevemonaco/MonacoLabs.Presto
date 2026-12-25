@@ -85,7 +85,8 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
         get => _state;
         private set
         {
-            if (Set(ref _state, value)) OnPropertyChanged(nameof(StateText));
+            if (Set(ref _state, value))
+                OnPropertyChanged(nameof(StateText));
         }
     }
 
@@ -122,7 +123,8 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
         if (Tween is { } tween)
         {
             Progress = ProgressOf(tween);
-            if (ValuesMoved(tween, ref _valuesStamp)) Detail = Values(tween);
+            if (ValuesMoved(tween, ref _valuesStamp))
+                Detail = Values(tween);
             return;
         }
         var timer = Timer!;
@@ -159,7 +161,8 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
     internal static bool ValuesMoved(Tween tween, ref int? shown)
     {
         var stamp = TweenStamp.Of(tween);
-        if (stamp == shown) return false;
+        if (stamp == shown)
+            return false;
         shown = stamp;
         return true;
     }
@@ -179,7 +182,8 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
         foreach (var tween in AllTweens(timer))
         {
             targets.Add(tween.Target);
-            if (!properties.Contains(tween.Property)) properties.Add(tween.Property);
+            if (!properties.Contains(tween.Property))
+                properties.Add(tween.Property);
         }
         Target = targets.Count switch
         {
@@ -193,18 +197,22 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
     /// <summary>The tweens of <paramref name="timer"/>, then those of each of its descendants.</summary>
     internal static IEnumerable<Tween> AllTweens(Timer timer)
     {
-        foreach (var tween in timer.Tweens) yield return tween;
+        foreach (var tween in timer.Tweens)
+            yield return tween;
         foreach (var child in timer.Children)
         {
-            foreach (var tween in AllTweens(child)) yield return tween;
+            foreach (var tween in AllTweens(child))
+                yield return tween;
         }
     }
 
     internal static int Shape(Timer timer)
     {
         var count = 0;
-        foreach (var _ in timer.Tweens) count++;
-        foreach (var child in timer.Children) count += 1 + Shape(child);
+        foreach (var _ in timer.Tweens)
+            count++;
+        foreach (var child in timer.Children)
+            count += 1 + Shape(child);
         return count;
     }
 
@@ -217,7 +225,8 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
 
     private bool Set<T>(ref T field, T value, [CallerMemberName] string name = "")
     {
-        if (EqualityComparer<T>.Default.Equals(field, value)) return false;
+        if (EqualityComparer<T>.Default.Equals(field, value))
+            return false;
         field = value;
         OnPropertyChanged(name);
         return true;

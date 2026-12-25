@@ -145,7 +145,8 @@ public sealed class ContentSizePresenceTests : CompositorTestBase
             Animate.SetLayoutMode(host, LayoutAnimateMode.PositionAndSize);
         }
         ShowWhite(new StackPanel { Children = { above, host } });
-        if (!attached) host.AnimateLayout(HeldMove, LayoutAnimateMode.PositionAndSize);
+        if (!attached)
+            host.AnimateLayout(HeldMove, LayoutAnimateMode.PositionAndSize);
 
         inner.Height = Large;
         above.Height = 30;

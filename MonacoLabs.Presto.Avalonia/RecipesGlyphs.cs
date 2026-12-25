@@ -10,9 +10,9 @@ using Avalonia.Media.Imaging;
 using Avalonia.Rendering.Composition;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Core;
+using MonacoLabs.Presto.Diagnostics;
 using MonacoLabs.Presto.Shapes;
 using MonacoLabs.Presto.Text;
-using MonacoLabs.Presto.Diagnostics;
 using MonacoLabs.Presto.Values;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -66,7 +66,8 @@ public static partial class Recipes
             // A letter's trace starts after its stagger delay, and until then it must not show its whole stroke.
             DrawAccessor.Apply(piece, 0, 0);
         }
-        foreach (var piece in others) piece.Opacity = 0;
+        foreach (var piece in others)
+            piece.Opacity = 0;
 
         var write = Presto.CreateTimeline();
         if (outlines.Count > 0)
@@ -78,7 +79,8 @@ public static partial class Recipes
                 .Add(outlines, b => b.Property("Fill", TweenValue.Of(foreground)).Property("StrokeThickness", 0).Duration(tokens.Medium).Ease(tokens.Ease));
         }
         TimelinePosition withFill = outlines.Count > 0 ? "<<" : delay ?? 0;
-        if (others.Count > 0) write.Add(others, b => b.Opacity(1).Duration(tokens.Medium).Ease(tokens.Ease), withFill);
+        if (others.Count > 0)
+            write.Add(others, b => b.Opacity(1).Duration(tokens.Medium).Ease(tokens.Ease), withFill);
         return TrackMorph(textBlock, write, () =>
         {
             split.Revert();
@@ -108,7 +110,8 @@ public static partial class Recipes
         if (Engine.Current.Defaults.ReducedMotion && reduced == ReducedMorph.Instant)
         {
             // 1 ms in, not at 0: Sync cannot tell the two ends of a timeline with no length apart.
-            if (hold) return SwapText(textBlock, Presto.CreateTimeline(), text, 1, hold);
+            if (hold)
+                return SwapText(textBlock, Presto.CreateTimeline(), text, 1, hold);
             textBlock.SetCurrentValue(TextBlock.TextProperty, text);
             return Done();
         }
@@ -116,7 +119,8 @@ public static partial class Recipes
         if (Engine.Current.Defaults.ReducedMotion || layer is null)
         {
             var fade = Crossfade(textBlock, text, tokens, hold);
-            if (layer is null) fade.Complete();
+            if (layer is null)
+                fade.Complete();
             return fade;
         }
 
@@ -133,7 +137,8 @@ public static partial class Recipes
         bool Stays(int j) => Paired(j + skip) && before[j + skip].Grapheme == after[j].Grapheme
             && Math.Abs(before[j + skip].InWindow.X - after[j].InWindow.X) <= 0.1 && Math.Abs(before[j + skip].InWindow.Y - after[j].InWindow.Y) <= 0.1;
         var moving = Enumerable.Range(0, after.Length).Where(j => !Stays(j)).ToHashSet();
-        if (moving.Count == 0 && before.Length == after.Length) return Done();
+        if (moving.Count == 0 && before.Length == after.Length)
+            return Done();
 
         var width = textBlock.SetValue(Layoutable.WidthProperty, textBlock.Bounds.Width, BindingPriority.Animation);
         // The adorner layer clips the pieces by the block's clip too, and a wide glyph's outline reaches past a narrow one's slot.
@@ -148,8 +153,10 @@ public static partial class Recipes
         void HandleChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
             // The adorner layer follows the block's transforms but not its opacity.
-            if (e.Property == Visual.OpacityProperty) host.Opacity = textBlock.Opacity;
-            if (e.Property != TextBlock.TextProperty) return;
+            if (e.Property == Visual.OpacityProperty)
+                host.Opacity = textBlock.Opacity;
+            if (e.Property != TextBlock.TextProperty)
+                return;
             end = (string?)e.NewValue ?? "";
             CompleteTextMorph(textBlock);
         }
@@ -184,14 +191,23 @@ public static partial class Recipes
         {
             var (i, to) = (j + skip, after[j]);
             var piece = Piece(to, to.Slot.Position);
-            if (!Paired(i)) growing.Add(piece);
+            if (!Paired(i))
+            {
+                growing.Add(piece);
+            }
             else if (before[i].Outline is not { } from || to.Outline is null)
             {
                 fadingIn.Add(piece);
                 fadingOut.Add(Piece(before[i], OldAt(i)));
             }
-            else if (before[i].Grapheme == to.Grapheme) sliding.Add((piece, OldAt(i) - to.Slot.Position));
-            else morphing.Add(((Path)piece, from, OldAt(i) - to.Slot.Position));
+            else if (before[i].Grapheme == to.Grapheme)
+            {
+                sliding.Add((piece, OldAt(i) - to.Slot.Position));
+            }
+            else
+            {
+                morphing.Add(((Path)piece, from, OldAt(i) - to.Slot.Position));
+            }
         }
         var collapsing = Enumerable.Range(0, before.Length).Where(i => i - skip < 0 || i - skip >= after.Length).Select(i => Piece(before[i], OldAt(i))).ToList();
 
@@ -203,10 +219,14 @@ public static partial class Recipes
                 .Y(from: (FunctionValue)((_, k, _) => sliding[k].Offset.Y), to: 0)
                 .Duration(tokens.Long).Ease(tokens.Ease), 0);
         }
-        if (growing.Count > 0) morph.Add(growing, b => b.Scale(from: 0).Duration(tokens.Long).Ease(tokens.EmphasizedEase), 0);
-        if (collapsing.Count > 0) morph.Add(collapsing, b => b.Scale(0).Duration(tokens.Long).Ease(tokens.EmphasizedEase), 0);
-        if (fadingIn.Count > 0) morph.Add(fadingIn, b => b.Opacity(from: 0).Duration(tokens.Long).Ease(tokens.Ease), 0);
-        if (fadingOut.Count > 0) morph.Add(fadingOut, b => b.Opacity(0).Duration(tokens.Long).Ease(tokens.Ease), 0);
+        if (growing.Count > 0)
+            morph.Add(growing, b => b.Scale(from: 0).Duration(tokens.Long).Ease(tokens.EmphasizedEase), 0);
+        if (collapsing.Count > 0)
+            morph.Add(collapsing, b => b.Scale(0).Duration(tokens.Long).Ease(tokens.EmphasizedEase), 0);
+        if (fadingIn.Count > 0)
+            morph.Add(fadingIn, b => b.Opacity(from: 0).Duration(tokens.Long).Ease(tokens.Ease), 0);
+        if (fadingOut.Count > 0)
+            morph.Add(fadingOut, b => b.Opacity(0).Duration(tokens.Long).Ease(tokens.Ease), 0);
         return TrackMorph(textBlock, morph, () =>
         {
             textBlock.PropertyChanged -= HandleChanged;
@@ -248,14 +268,16 @@ public static partial class Recipes
         var pieces = new List<Control>(ghosts.Values);
         for (var i = 0; i < outlines.Length; i++)
         {
-            if (outlines[i] is { } outline) pieces.AddRange(Shards(host, outline, split.SlotOf(split.Chars[i]).Position, textBlock.Foreground, count ?? ShardsPerGlyph, (seed ?? 0) + i));
+            if (outlines[i] is { } outline)
+                pieces.AddRange(Shards(host, outline, split.SlotOf(split.Chars[i]).Position, textBlock.Foreground, count ?? ShardsPerGlyph, (seed ?? 0) + i));
         }
         split.Revert();
 
         // A 1 ms tween, not Set: a reversed timeline that ends at 0 leaves a Set at 0 applied.
         var shatter = HideTimeline(textBlock, 1, tokens.Ease, hold).Add(pieces, Scatter(distance, spin, seed, duration), 0);
         // At its start a held shatter is only a block somewhere in a sequence, with nothing over it yet.
-        if (hold) shatter.Add(host, b => b.Opacity(from: 0).Duration(1), 0);
+        if (hold)
+            shatter.Add(host, b => b.Opacity(from: 0).Duration(1), 0);
         return TrackMorph(textBlock, shatter, () =>
         {
             Dismiss(host, ghosts);
@@ -273,7 +295,8 @@ public static partial class Recipes
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="duration"/> is not positive.</exception>
     public static ParticleEffect Disintegrate(TextBlock textBlock, double? duration = null)
     {
-        if (duration <= 0) throw new ArgumentOutOfRangeException(nameof(duration), duration, "Disintegrate has to last some time.");
+        if (duration <= 0)
+            throw new ArgumentOutOfRangeException(nameof(duration), duration, "Disintegrate has to last some time.");
         var tokens = Tokens;
         return TextParticles(textBlock, 0, (points, color, size) => (scene, finished) =>
         {
@@ -294,7 +317,8 @@ public static partial class Recipes
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="duration"/> is 300 ms or less.</exception>
     public static ParticleEffect Assemble(TextBlock textBlock, double? duration = null)
     {
-        if (duration <= ParticleFormation.FadeTime) throw new ArgumentOutOfRangeException(nameof(duration), duration, "Assemble has to last longer than its 300 ms closing fade.");
+        if (duration <= ParticleFormation.FadeTime)
+            throw new ArgumentOutOfRangeException(nameof(duration), duration, "Assemble has to last longer than its 300 ms closing fade.");
         var tokens = Tokens;
         // AddEffect sets it only while it creates the effect, and the closing fade starts later.
         var composition = Engine.Current.Defaults.Composition;
@@ -306,21 +330,24 @@ public static partial class Recipes
             return (scene, finished) =>
             {
                 var formation = scene.AddFormation(points, starts, color, size, Show, finished);
-                if (duration is { } length) formation.SettleBy(length - ParticleFormation.FadeTime);
+                if (duration is { } length)
+                    formation.SettleBy(length - ParticleFormation.FadeTime);
                 return formation;
             };
         });
 
         void Show()
         {
-            if (effect.Then().IsCompleted) return;
+            if (effect.Then().IsCompleted)
+                return;
             effect.Fade = Presto.Build().Opacity(1).Duration(ParticleFormation.FadeTime).Ease(tokens.Ease).Composition(composition).Animate(textBlock);
         }
     }
 
     private static ParticleEffect TextParticles(TextBlock block, double end, Func<List<Point>, Color, double, Func<ParticleScene, Action, ParticleFormation>> add)
     {
-        if (ParticleTexts.TryGetValue(block, out var running)) running.Cancel();
+        if (ParticleTexts.TryGetValue(block, out var running))
+            running.Cancel();
         // Reverting a write uncovers the block's own opacity, so one another animation had left has to be written again.
         double? animated = block.IsAnimating(Visual.OpacityProperty) ? block.Opacity : null;
         var tokens = Tokens;
@@ -345,13 +372,15 @@ public static partial class Recipes
         ParticleTexts.AddOrUpdate(block, effect);
         effect.Then().ContinueWith(_ =>
         {
-            if (ParticleTexts.TryGetValue(block, out var held) && held == effect) ParticleTexts.Remove(block);
+            if (ParticleTexts.TryGetValue(block, out var held) && held == effect)
+                ParticleTexts.Remove(block);
         }, TaskContinuationOptions.ExecuteSynchronously);
         return effect;
 
         void RestoreAnimated()
         {
-            if (animated is { } opacity) Presto.Set(block, new() { ["Opacity"] = opacity });
+            if (animated is { } opacity)
+                Presto.Set(block, new() { ["Opacity"] = opacity });
         }
     }
 
@@ -396,9 +425,11 @@ public static partial class Recipes
         var points = new List<Point>();
         for (var i = 0; i < split.Chars.Count; i++)
         {
-            if (OutlineOf(block, TextSplitter.GraphemeOf(split.Chars[i])) is not { } outline) continue;
+            if (OutlineOf(block, TextSplitter.GraphemeOf(split.Chars[i])) is not { } outline)
+                continue;
             var slot = split.SlotOf(split.Chars[i]).Position;
-            foreach (var point in GlyphPoints.Sample(outline, size / scale, GlyphSampling.Fill, i)) points.Add((slot + point).Transform(toTop));
+            foreach (var point in GlyphPoints.Sample(outline, size / scale, GlyphSampling.Fill, i))
+                points.Add((slot + point).Transform(toTop));
         }
         split.Revert();
         return (points, (block.Foreground as ISolidColorBrush)?.Color ?? Colors.Black, size);
@@ -450,7 +481,8 @@ public static partial class Recipes
         {
             hide.OnBegin = timer =>
             {
-                if (!timer.Backwards) (hide._head as Animation)?.Refresh();
+                if (!timer.Backwards)
+                    (hide._head as Animation)?.Refresh();
             };
         }
         return hide;
@@ -461,14 +493,16 @@ public static partial class Recipes
     // A morph on a block already out of the tree would pause before its first frame and never reach the cleanup that unsplits it.
     private static Timeline CompleteIfDetached(TextBlock textBlock, Timeline morph)
     {
-        if (IsDetached(textBlock)) morph.Complete();
+        if (IsDetached(textBlock))
+            morph.Complete();
         return morph;
     }
 
     /// <summary>Completes the text effect running on <paramref name="textBlock"/>, or reverts a held one.</summary>
     internal static void CompleteTextMorph(TextBlock textBlock)
     {
-        if (Morphs.TryGetValue(textBlock, out var end)) end();
+        if (Morphs.TryGetValue(textBlock, out var end))
+            end();
     }
 
     private static void CompleteMorph(object? sender, VisualTreeAttachmentEventArgs e) => CompleteTextMorph((TextBlock)sender!);
@@ -485,7 +519,8 @@ public static partial class Recipes
     // Held, the swap goes both ways, and the text ends as it was, or as anything else set it.
     private static Timeline SwapText(TextBlock textBlock, Timeline morph, string text, double position, bool hold)
     {
-        if (!hold) return TrackMorph(textBlock, morph.Call(_ => textBlock.SetCurrentValue(TextBlock.TextProperty, text), position));
+        if (!hold)
+            return TrackMorph(textBlock, morph.Call(_ => textBlock.SetCurrentValue(TextBlock.TextProperty, text), position));
 
         var old = textBlock.Text;
         var swapping = false;
@@ -504,7 +539,8 @@ public static partial class Recipes
 
         void HandleChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (swapping || e.Property != TextBlock.TextProperty) return;
+            if (swapping || e.Property != TextBlock.TextProperty)
+                return;
             old = (string?)e.NewValue;
             CompleteTextMorph(textBlock);
         }
@@ -514,7 +550,8 @@ public static partial class Recipes
     {
         var host = new Canvas { IsHitTestVisible = false };
         var ghosts = new Dictionary<int, Image>();
-        if (TopLevel.GetTopLevel(block) is not { } top || layer is null || block.TranslatePoint(default, layer) is not { } at) return (host, ghosts);
+        if (TopLevel.GetTopLevel(block) is not { } top || layer is null || block.TranslatePoint(default, layer) is not { } at)
+            return (host, ghosts);
         foreach (var i in indices)
         {
             var ghost = ghosts[i] = Presence.Snapshot(split.Chars[i], top.RenderScaling);
@@ -542,7 +579,8 @@ public static partial class Recipes
 
     private static bool DropGhost(Canvas host, Dictionary<int, Image> ghosts, int index)
     {
-        if (!ghosts.Remove(index, out var ghost)) return false;
+        if (!ghosts.Remove(index, out var ghost))
+            return false;
         host.Children.Remove(ghost);
         ((Bitmap)ghost.Source!).Dispose();
         return true;
@@ -551,7 +589,8 @@ public static partial class Recipes
     private static void Dismiss(Canvas host, Dictionary<int, Image> ghosts)
     {
         (host.Parent as Panel)?.Children.Remove(host);
-        foreach (var ghost in ghosts.Values) ((Bitmap)ghost.Source!).Dispose();
+        foreach (var ghost in ghosts.Values)
+            ((Bitmap)ghost.Source!).Dispose();
     }
 
     // Each shard turns about its own center.
@@ -589,7 +628,8 @@ public static partial class Recipes
 
     private static void MorphOutlines(Timeline morph, List<(Path Piece, Geometry From, Vector Offset)> pairs, MotionTokens tokens)
     {
-        if (pairs.Count == 0) return;
+        if (pairs.Count == 0)
+            return;
         var shapes = new ChainedFunctionValue[pairs.Count];
         for (var i = 0; i < pairs.Count; i++)
         {

@@ -250,7 +250,8 @@ public sealed class MorphTextTests : BridgeTestBase
         var ghosts = Ghosts(block);
         Assert.Equal(2, ghosts.Length);
         Assert.All(ghosts, ghost => Assert.Contains(manager, ghost.GetVisualAncestors()));
-        for (var i = 0; i < ghosts.Length; i++) AssertAt(slots[i], ghosts[i].TranslatePoint(default, window)!.Value, 1);
+        for (var i = 0; i < ghosts.Length; i++)
+            AssertAt(slots[i], ghosts[i].TranslatePoint(default, window)!.Value, 1);
         Assert.Empty(OverlayLayer.GetOverlayLayer(window)!.Children);
         morph.Resume();
         RunUntil(() => morph.Completed);

@@ -155,7 +155,8 @@ internal sealed class CubeGeometry
         _facing[face] = ((b.X - a.X) * (c.Y - a.Y)) - ((b.Y - a.Y) * (c.X - a.X)) > 0;
 
         var normal = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, turned));
-        if (!_facing[face]) normal = -normal;
+        if (!_facing[face])
+            normal = -normal;
         _light[face] = (_facing[face] ? 1 : .6) * (Ambient + ((1 - Ambient) * Math.Max(0, Vector3.Dot(normal, Light))));
         _gleam[face] = _facing[face] ? Math.Pow(Math.Max(0, Vector3.Dot(normal, Half)), 10) : 0;
     }
@@ -166,7 +167,8 @@ internal sealed class CubeGeometry
         {
             var face = _order[i];
             var at = i;
-            for (; at > 0 && _depths[_order[at - 1]] > _depths[face]; at--) _order[at] = _order[at - 1];
+            for (; at > 0 && _depths[_order[at - 1]] > _depths[face]; at--)
+                _order[at] = _order[at - 1];
             _order[at] = face;
         }
     }

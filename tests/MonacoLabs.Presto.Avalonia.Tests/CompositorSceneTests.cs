@@ -294,7 +294,8 @@ public sealed class CompositorSceneTests : CompositorTestBase
             Ease = "linear",
             OnUpdate = _ =>
             {
-                if (_thrown) return;
+                if (_thrown)
+                    return;
                 _thrown = true;
                 throw new InvalidOperationException(ProbeScene.Boom);
             },

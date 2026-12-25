@@ -200,7 +200,8 @@ public sealed class FlipTests : CompositorTestBase
             Front = new Border { Background = Brushes.Green },
             Back = back,
         };
-        if (show) Show(flip);
+        if (show)
+            Show(flip);
         return flip;
     }
 

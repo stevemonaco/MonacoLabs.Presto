@@ -330,7 +330,8 @@ public partial class TitleSequencePage : ShowcasePage
 
         timeline.OnUpdate = SyncBar;
         timeline.OnComplete = SyncBar;
-        if (LoopToggle.IsChecked == true) timeline.Loop = LoopCount.Infinite;
+        if (LoopToggle.IsChecked == true)
+            timeline.Loop = LoopCount.Infinite;
         _timeline = timeline;
         return timeline;
     }
@@ -404,7 +405,8 @@ public partial class TitleSequencePage : ShowcasePage
         var group = new GeometryGroup { FillRule = FillRule.NonZero };
         foreach (var piece in chars)
         {
-            if (piece is not Path { Data: { } data } || piece.TranslatePoint(default, host) is not { } at) continue;
+            if (piece is not Path { Data: { } data } || piece.TranslatePoint(default, host) is not { } at)
+                continue;
             var clone = data.Clone();
             clone.Transform = new TranslateTransform(at.X, at.Y);
             group.Children.Add(clone);
@@ -426,33 +428,42 @@ public partial class TitleSequencePage : ShowcasePage
 
     private void PlayPauseClicked(object? sender, RoutedEventArgs e)
     {
-        if (_timeline is not { } timeline) return;
-        if (timeline.Completed) timeline.Restart();
-        else if (timeline.Paused) timeline.Play();
-        else timeline.Pause();
+        if (_timeline is not { } timeline)
+            return;
+        if (timeline.Completed)
+            timeline.Restart();
+        else if (timeline.Paused)
+            timeline.Play();
+        else
+            timeline.Pause();
         SyncBar(timeline);
     }
 
     private void ReplayClicked(object? sender, RoutedEventArgs e)
     {
-        if (_timeline is not { } timeline) return;
+        if (_timeline is not { } timeline)
+            return;
         timeline.Restart();
         SyncBar(timeline);
     }
 
     private void LoopChanged(object? sender, RoutedEventArgs e)
     {
-        if (_timeline is not { } timeline) return;
+        if (_timeline is not { } timeline)
+            return;
         var time = timeline.CurrentTime;
         timeline.Loop = LoopToggle.IsChecked == true ? LoopCount.Infinite : 0;
-        if (time > timeline.Duration) timeline.CurrentTime = timeline.Duration - timeline.IterationDuration + (time % timeline.IterationDuration);
-        if (timeline.Completed && LoopToggle.IsChecked == true) timeline.Restart();
+        if (time > timeline.Duration)
+            timeline.CurrentTime = timeline.Duration - timeline.IterationDuration + (time % timeline.IterationDuration);
+        if (timeline.Completed && LoopToggle.IsChecked == true)
+            timeline.Restart();
         SyncBar(timeline);
     }
 
     private void Scrub(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_syncing || _timeline is not { } timeline) return;
+        if (_syncing || _timeline is not { } timeline)
+            return;
         timeline.IterationProgress = timeline.Reversed ? 1 - e.NewValue : e.NewValue;
         SyncBar(timeline);
     }

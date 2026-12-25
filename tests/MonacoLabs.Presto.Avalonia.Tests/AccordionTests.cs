@@ -35,7 +35,8 @@ public sealed class AccordionTests : CompositorTestBase
 
         Assert.True(heights[^1] >= closed + 60, $"the expander ended {heights[^1]} high from {closed}");
         Assert.Contains(heights, height => height > closed + 1 && height < heights[^1] - 1);
-        for (var i = 1; i < heights.Count; i++) Assert.True(heights[i] >= heights[i - 1] - .01, $"Frame {i} shrank from {heights[i - 1]} to {heights[i]}.");
+        for (var i = 1; i < heights.Count; i++)
+            Assert.True(heights[i] >= heights[i - 1] - .01, $"Frame {i} shrank from {heights[i - 1]} to {heights[i]}.");
     }
 
     [AvaloniaFact]

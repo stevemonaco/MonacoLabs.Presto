@@ -50,8 +50,12 @@ public sealed record ImageTransition
         // Enum.TryParse also takes numbers and comma lists; only a kind's own name is accepted.
         if (parts.Length is 0 or > 2 || !Enum.TryParse<ImageTransitionKind>(parts[0], true, out var kind)
             || !kind.ToString().Equals(parts[0], StringComparison.OrdinalIgnoreCase))
+        {
             throw new FormatException($"\"{s}\" is not an image transition kind optionally followed by a duration in ms.");
-        if (kind == ImageTransitionKind.Shader) throw new FormatException("A Shader transition has no string form: it needs an Effect.");
+        }
+
+        if (kind == ImageTransitionKind.Shader)
+            throw new FormatException("A Shader transition has no string form: it needs an Effect.");
         return parts.Length == 1 ? new() { Kind = kind } : new() { Kind = kind, Builder = Eased(double.Parse(parts[1], CultureInfo.InvariantCulture)) };
     }
 

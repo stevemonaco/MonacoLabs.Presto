@@ -10,10 +10,10 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Logging;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Diagnostics;
 using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Gestures;
 using MonacoLabs.Presto.Transforms;
-using MonacoLabs.Presto.Diagnostics;
 
 namespace MonacoLabs.Presto;
 
@@ -78,13 +78,17 @@ internal sealed class ReorderList : IGestureMember
     [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The DynamicDependency keeps Move on every ObservableCollection<T>.")]
     private static Action<object, int, int>? MoverOf(object? items)
     {
-        if (items is null) return null;
-        if (items is IMovableItems) return static (list, from, to) => ((IMovableItems)list).Move(from, to);
+        if (items is null)
+            return null;
+        if (items is IMovableItems)
+            return static (list, from, to) => ((IMovableItems)list).Move(from, to);
         var type = items.GetType();
-        if (s_movers.TryGetValue(type, out var move)) return move;
+        if (s_movers.TryGetValue(type, out var move))
+            return move;
         for (var t = type; t is not null && move is null; t = t.BaseType)
         {
-            if (!t.IsGenericType || t.GetGenericTypeDefinition() != typeof(ObservableCollection<>)) continue;
+            if (!t.IsGenericType || t.GetGenericTypeDefinition() != typeof(ObservableCollection<>))
+                continue;
             var method = t.GetMethod(nameof(ObservableCollection<object>.Move), [typeof(int), typeof(int)])!;
             move = (list, from, to) => method.Invoke(list, BindingFlags.DoNotWrapExceptions, null, [from, to], null);
         }
@@ -95,7 +99,8 @@ internal sealed class ReorderList : IGestureMember
     {
         foreach (var visual in container.GetVisualDescendants())
         {
-            if (visual is Control control && Reorder.GetHandle(control)) return true;
+            if (visual is Control control && Reorder.GetHandle(control))
+                return true;
         }
         return false;
     }
@@ -111,9 +116,11 @@ internal sealed class ReorderList : IGestureMember
         var onHandle = false;
         for (var visual = source; visual is not null && visual != _list; visual = visual.GetVisualParent())
         {
-            if (visual is not Control control) continue;
+            if (visual is not Control control)
+                continue;
             onHandle |= Reorder.GetHandle(control);
-            if (control.GetVisualParent() != _list.ItemsPanelRoot || _list.IndexFromContainer(control) < 0) continue;
+            if (control.GetVisualParent() != _list.ItemsPanelRoot || _list.IndexFromContainer(control) < 0)
+                continue;
             return anywhere || onHandle || !HasHandle(control) ? control : null;
         }
         return null;
@@ -121,8 +128,10 @@ internal sealed class ReorderList : IGestureMember
 
     private void HandlePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_pointer is not null || !e.GetCurrentPoint(_list).Properties.IsLeftButtonPressed) return;
-        if (ContainerUnder(e.Source as Visual) is not { } container) return;
+        if (_pointer is not null || !e.GetCurrentPoint(_list).Properties.IsLeftButtonPressed)
+            return;
+        if (ContainerUnder(e.Source as Visual) is not { } container)
+            return;
         _pointer = e.Pointer;
         _root = TopLevel.GetTopLevel(_list);
         _pointerAt = e.GetPosition(_root);
@@ -130,14 +139,17 @@ internal sealed class ReorderList : IGestureMember
         _axis = Reorder.GetAxis(_list);
         _grabAt = Along(e.GetPosition(_list.ItemsPanelRoot));
         var hold = e.Pointer.Type == PointerType.Mouse ? 0 : Reorder.GetTouchHold(_list);
-        if (!GestureArena.Join(e, this, hold > 0 ? GestureGate.HoldOnly(hold) : GestureGate.SameAxis(_axis))) Forget();
+        if (!GestureArena.Join(e, this, hold > 0 ? GestureGate.HoldOnly(hold) : GestureGate.SameAxis(_axis)))
+            Forget();
     }
 
     private void HandleMoved(object? sender, PointerEventArgs e)
     {
-        if (e.Pointer != _pointer) return;
+        if (e.Pointer != _pointer)
+            return;
         _pointerAt = e.GetPosition(_root);
-        if (!_dragging) return;
+        if (!_dragging)
+            return;
         e.Handled = true;
         e.PreventGestureRecognition();
         Drag();
@@ -147,38 +159,46 @@ internal sealed class ReorderList : IGestureMember
     {
         if (_dragging)
         {
-            if (e.Key != Key.Escape) return;
+            if (e.Key != Key.Escape)
+                return;
             e.Handled = true;
             Cancel();
             return;
         }
-        if (e.KeyModifiers != KeyModifiers.Alt) return;
+        if (e.KeyModifiers != KeyModifiers.Alt)
+            return;
         var step = (Reorder.GetAxis(_list), e.Key) switch
         {
             (Orientation.Vertical, Key.Down) or (Orientation.Horizontal, Key.Right) => 1,
             (Orientation.Vertical, Key.Up) or (Orientation.Horizontal, Key.Left) => -1,
             _ => 0,
         };
-        if (step == 0 || ContainerUnder(e.Source as Visual, anywhere: true) is not { } container) return;
-        if (_list.ItemFromContainer(container) is not { } item) return;
+        if (step == 0 || ContainerUnder(e.Source as Visual, anywhere: true) is not { } container)
+            return;
+        if (_list.ItemFromContainer(container) is not { } item)
+            return;
         e.Handled = true;
         var from = _list.IndexFromContainer(container);
-        if (from + step >= 0 && from + step < _list.ItemCount && Move(item, from, from + step)) _list.ContainerFromItem(item)?.Focus();
+        if (from + step >= 0 && from + step < _list.ItemCount && Move(item, from, from + step))
+            _list.ContainerFromItem(item)?.Focus();
     }
 
     private void HandleReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.Pointer != _pointer) return;
+        if (e.Pointer != _pointer)
+            return;
         e.Handled = _dragging;
         var inPlace = _held && _container is { } container && _list.IndexFromContainer(container) == _start && Math.Abs(_offset) <= GestureGate.TouchSlop;
         var item = _item;
         Drop(settle: true);
-        if (inPlace && Reorder.GetHoldCommand(_list) is { } command && command.CanExecute(item)) command.Execute(item);
+        if (inPlace && Reorder.GetHoldCommand(_list) is { } command && command.CanExecute(item))
+            command.Execute(item);
     }
 
     private void HandleCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
-        if (_dragging && e.Pointer == _pointer) Drop(settle: true);
+        if (_dragging && e.Pointer == _pointer)
+            Drop(settle: true);
     }
 
     private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e) => Drop(settle: false);
@@ -188,9 +208,11 @@ internal sealed class ReorderList : IGestureMember
     // Won by moving, the move that claimed drags next in HandleMoved; won by a hold, nothing moves, so it drags here.
     public void Won(Point at, bool held)
     {
-        if (_pointer is null || !Grab()) return;
+        if (_pointer is null || !Grab())
+            return;
         _held = held;
-        if (held) Drag();
+        if (held)
+            Drag();
     }
 
     public void Lost() => Forget();
@@ -204,7 +226,8 @@ internal sealed class ReorderList : IGestureMember
     private bool Grab()
     {
         Finish();
-        if (_list.ItemFromContainer(_pressed!) is not { } item) return false;
+        if (_list.ItemFromContainer(_pressed!) is not { } item)
+            return false;
         _dragging = true;
         _refused = -1;
         _item = item;
@@ -256,7 +279,8 @@ internal sealed class ReorderList : IGestureMember
     private void Cancel()
     {
         var index = _list.IndexFromContainer(_container!);
-        while (index != _start && Step(index, index + Math.Sign(_start - index))) index = _list.IndexFromContainer(_container!);
+        while (index != _start && Step(index, index + Math.Sign(_start - index)))
+            index = _list.IndexFromContainer(_container!);
         Drop(settle: true);
     }
 
@@ -288,23 +312,27 @@ internal sealed class ReorderList : IGestureMember
             var index = _list.IndexFromContainer(container);
             var center = _slotAtGrab + _offset + (Size(container) / 2);
             var to = Crosses(index + 1, center) ? index + 1 : index > 0 && Crosses(index - 1, center) ? index - 1 : -1;
-            if (to == _refused) return;
+            if (to == _refused)
+                return;
             _refused = to;
-            if (to < 0 || !Step(index, to)) return;
+            if (to < 0 || !Step(index, to))
+                return;
             _refused = -1;
         }
     }
 
     private bool Crosses(int index, double center)
     {
-        if (_list.ContainerFromIndex(index) is not { } neighbor) return false;
+        if (_list.ContainerFromIndex(index) is not { } neighbor)
+            return false;
         var mid = Slot(neighbor) + (Size(neighbor) / 2);
         return index > _list.IndexFromContainer(_container!) ? center > mid : center < mid;
     }
 
     private bool Step(int from, int to)
     {
-        if (!Move(_item!, from, to)) return false;
+        if (!Move(_item!, from, to))
+            return false;
         Follow();
         // A move takes focus from the container, and focus is what keeps it realized in a virtualized drag.
         _container?.Focus();
@@ -315,12 +343,14 @@ internal sealed class ReorderList : IGestureMember
     {
         var args = new ReorderMovingEventArgs(item, from, to);
         _list.RaiseEvent(args);
-        if (args.Cancel) return false;
+        if (args.Cancel)
+            return false;
         var selecting = _list as SelectingItemsControl;
         var selected = selecting is not null && Equals(selecting.SelectedItem, item);
         if (Reorder.GetCommand(_list) is { } command)
         {
-            if (!command.CanExecute(args)) return false;
+            if (!command.CanExecute(args))
+                return false;
             command.Execute(args);
         }
         else if (MoverOf(_list.ItemsSource) is { } move)
@@ -355,7 +385,8 @@ internal sealed class ReorderList : IGestureMember
     // Re-selecting the moved item auto-scrolls to it within this layout pass since Avalonia 12.2, sliding the slots under the pointer.
     private void HoldScroll(object? sender, RequestBringIntoViewEventArgs e)
     {
-        if (e.TargetObject is Control container && Equals(_list.ItemFromContainer(container), _item)) e.Handled = true;
+        if (e.TargetObject is Control container && Equals(_list.ItemFromContainer(container), _item))
+            e.Handled = true;
     }
 
     private void Raise(Control container)
@@ -377,7 +408,8 @@ internal sealed class ReorderList : IGestureMember
         _lift = null;
         _raised?.Dispose();
         _raised = null;
-        if (_container is not { } container) return;
+        if (_container is not { } container)
+            return;
         RenderTransformComposer.Revert(container, Shorthand);
         Animate.ItemArmOf(container)?.Resume();
         _container = null;
@@ -390,7 +422,8 @@ internal sealed class ReorderList : IGestureMember
         {
             // Cleared first: dropping the capture raises PointerCaptureLost, which lands back here.
             _pointer = null;
-            if (ReferenceEquals(pointer.Captured, _list)) pointer.Capture(null);
+            if (ReferenceEquals(pointer.Captured, _list))
+                pointer.Capture(null);
         }
         _pressed = null;
         var dragged = _dragging;
@@ -407,7 +440,8 @@ internal sealed class ReorderList : IGestureMember
             Finish();
             return;
         }
-        if (!dragged || _container is not { } container) return;
+        if (!dragged || _container is not { } container)
+            return;
         _lift?.Reverse();
         using var origin = PrestoDiagnostics.Origin("Reorder");
         _settle = Presto.Animate(container, new AnimationParams { [Shorthand.ToString()] = 0, Ease = Eases.Spring(), OnComplete = _ => Finish() });

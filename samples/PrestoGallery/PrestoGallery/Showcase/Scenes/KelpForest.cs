@@ -83,7 +83,8 @@ public static class KelpForest
         using (var context = stem.Open())
         {
             context.BeginFigure(On(top), false);
-            for (var y = top; y < bottom; y += 10) context.LineTo(On(y));
+            for (var y = top; y < bottom; y += 10)
+                context.LineTo(On(y));
             context.EndFigure(false);
         }
         yield return Line(stem, blade * .07);

@@ -59,7 +59,8 @@ internal sealed class TickableList : DockPanel
         });
         Rows.SelectionChanged += (_, _) =>
         {
-            if (!_syncing) _selected = Rows.SelectedItem as TickableRow;
+            if (!_syncing)
+                _selected = Rows.SelectedItem as TickableRow;
         };
         Rows.PointerMoved += (_, e) => HoveredRow = (e.Source as StyledElement)?.DataContext as TickableRow;
         Rows.PointerExited += (_, _) => HoveredRow = null;
@@ -98,16 +99,19 @@ internal sealed class TickableList : DockPanel
         _visible.Clear();
         foreach (var root in diagnostics.Roots)
         {
-            if (!HasEnded(root)) AddRoot(root, ended: false);
+            if (!HasEnded(root))
+                AddRoot(root, ended: false);
         }
         var ended = diagnostics.RecentlyEnded;
         for (var i = ended.Count - 1; i >= 0; i--)
         {
-            if (HasEnded(ended[i])) AddRoot(ended[i], ended: true);
+            if (HasEnded(ended[i]))
+                AddRoot(ended[i], ended: true);
         }
         foreach (var (key, row) in _rows)
         {
-            if (row.Generation != _generation) _rows.Remove(key);
+            if (row.Generation != _generation)
+                _rows.Remove(key);
         }
         Sync();
     }
@@ -118,12 +122,17 @@ internal sealed class TickableList : DockPanel
     {
         var row = Row(root, 0);
         row.Update(null, ended);
-        if (HideInternal.IsChecked == true && root.Origin != null) return;
-        if (StateFilter.SelectedIndex > 0 && row.State != (TickableState)(StateFilter.SelectedIndex - 1)) return;
-        if (Search.Text is { Length: > 0 } search && !row.Matches(search)) return;
-        if (Pick.Picked != null && !Pick.Matches(root)) return;
+        if (HideInternal.IsChecked == true && root.Origin != null)
+            return;
+        if (StateFilter.SelectedIndex > 0 && row.State != (TickableState)(StateFilter.SelectedIndex - 1))
+            return;
+        if (Search.Text is { Length: > 0 } search && !row.Matches(search))
+            return;
+        if (Pick.Picked != null && !Pick.Matches(root))
+            return;
         _visible.Add(row);
-        if (row.IsExpanded) AddChildren(row, root, 1, ended);
+        if (row.IsExpanded)
+            AddChildren(row, root, 1, ended);
     }
 
     private void AddChildren(TickableRow parent, Timer timer, int depth, bool ended)
@@ -133,7 +142,8 @@ internal sealed class TickableList : DockPanel
             var row = Row(child, depth);
             row.Update(parent.State, ended);
             _visible.Add(row);
-            if (row.IsExpanded) AddChildren(row, child, depth + 1, ended);
+            if (row.IsExpanded)
+                AddChildren(row, child, depth + 1, ended);
         }
         foreach (var tween in timer.Tweens)
         {
@@ -157,13 +167,18 @@ internal sealed class TickableList : DockPanel
         for (var i = 0; i < _visible.Count; i++)
         {
             var row = _visible[i];
-            if (i < _items.Count && _items[i] == row) continue;
+            if (i < _items.Count && _items[i] == row)
+                continue;
             var at = _items.IndexOf(row);
-            if (at >= 0) _items.Move(at, i);
-            else _items.Insert(i, row);
+            if (at >= 0)
+                _items.Move(at, i);
+            else
+                _items.Insert(i, row);
         }
-        while (_items.Count > _visible.Count) _items.RemoveAt(_items.Count - 1);
-        if (_selected != null && Rows.SelectedItem != _selected && _items.Contains(_selected)) Rows.SelectedItem = _selected;
+        while (_items.Count > _visible.Count)
+            _items.RemoveAt(_items.Count - 1);
+        if (_selected != null && Rows.SelectedItem != _selected && _items.Contains(_selected))
+            Rows.SelectedItem = _selected;
         _syncing = false;
     }
 
@@ -198,7 +213,8 @@ internal sealed class TickableList : DockPanel
             [!OpacityProperty] = CompiledBinding.Create((TickableRow r) => r.IsEnded, converter: s_dimmed),
             Children = { head, Text(r => r.Target, 1), Text(r => r.Detail, 0.8), Text(r => r.StateText, 0.8), progress, Text(r => r.Iteration, 0.7) },
         };
-        for (var i = 0; i < grid.Children.Count; i++) Grid.SetColumn(grid.Children[i], i);
+        for (var i = 0; i < grid.Children.Count; i++)
+            Grid.SetColumn(grid.Children[i], i);
         progress.Margin = new Thickness(0, 0, 8, 0);
         return grid;
     }

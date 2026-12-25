@@ -1,9 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
-using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -92,7 +92,8 @@ public sealed class ModalTests : CompositorTestBase
     public void AMarkedElementThatCannotTakeFocusLeavesFocusOnThePanel()
     {
         var (disabled, hidden, unfocusable) = (new TextBox { IsEnabled = false }, new TextBox(), new Border { Width = 40, Height = 20 });
-        foreach (var element in new Control[] { disabled, hidden, unfocusable }) Modal.SetIsInitialFocus(element, true);
+        foreach (var element in new Control[] { disabled, hidden, unfocusable })
+            Modal.SetIsInitialFocus(element, true);
         var (window, modal, _) = Stage(new StackPanel { Children = { disabled, new Border { IsVisible = false, Child = hidden }, unfocusable, new TextBox() } });
 
         modal.Open();
@@ -421,8 +422,10 @@ public sealed class ModalTests : CompositorTestBase
         Assert.Same(modal.Backdrop, window.InputHitTest(new Point(100, 10)));
         Assert.Equal(order != MotionOrder.AfterChildren, Panel(modal).Clip is not null);
         Assert.Equal(1, rows[0].Opacity);
-        if (order == MotionOrder.BeforeChildren) Assert.Equal(1, rows[1].Opacity);
-        else Assert.InRange(rows[1].Opacity, .2, .8);
+        if (order == MotionOrder.BeforeChildren)
+            Assert.Equal(1, rows[1].Opacity);
+        else
+            Assert.InRange(rows[1].Opacity, .2, .8);
 
         if (order == MotionOrder.AfterChildren)
         {
@@ -444,7 +447,8 @@ public sealed class ModalTests : CompositorTestBase
     {
         var (root, rows) = LeavingRows();
         var entered = 0;
-        foreach (var row in rows) Presence.SetEnter(row, Presto.Build().X(from: 0).Duration(16).OnBegin(_ => entered++));
+        foreach (var row in rows)
+            Presence.SetEnter(row, Presto.Build().X(from: 0).Duration(16).OnBegin(_ => entered++));
         var (_, modal, opener) = Opened(root);
         Run(3);
         Assert.Equal(2, entered);
@@ -596,8 +600,10 @@ public sealed class ModalTests : CompositorTestBase
         var raised = 0;
         modal.Dismissing += (_, _) => raised++;
 
-        if (throughClose) modal.Close();
-        else modal.IsOpen = false;
+        if (throughClose)
+            modal.Close();
+        else
+            modal.IsOpen = false;
 
         Assert.False(modal.IsOpen);
         Assert.Equal(0, raised);
@@ -683,9 +689,12 @@ public sealed class ModalTests : CompositorTestBase
         Run(4);
         Assert.InRange(X(content), 10, 60);
 
-        if (how == "close") modal.Close();
-        else if (how == "detach") ((Panel)window.Content!).Children.Remove(modal);
-        else modal.Content = new Border();
+        if (how == "close")
+            modal.Close();
+        else if (how == "detach")
+            ((Panel)window.Content!).Children.Remove(modal);
+        else
+            modal.Content = new Border();
 
         Assert.Empty(PlayingOn(content));
         Assert.Equal(0, X(content));
@@ -770,8 +779,10 @@ public sealed class ModalTests : CompositorTestBase
         Assert.True(modal.IsOpen);
         Assert.Equal(!reduced, flyout.IsOpen);
         Assert.Same(Panel(modal), window.FocusManager!.GetFocusedElement());
-        if (reduced) Assert.Null(Panel(modal).Clip);
-        else Assert.Equal(center, Assert.IsType<EllipseGeometry>(Panel(modal).Clip).Rect.Center);
+        if (reduced)
+            Assert.Null(Panel(modal).Clip);
+        else
+            Assert.Equal(center, Assert.IsType<EllipseGeometry>(Panel(modal).Clip).Rect.Center);
 
         Run(30);
         Assert.False(flyout.IsOpen);
@@ -816,7 +827,8 @@ public sealed class ModalTests : CompositorTestBase
     {
         var (window, modal, opener) = Stage();
         var popups = new[] { "popup", "combo", "menu" }.Select(kind => AddPopup(window, opener, kind, null)).ToList();
-        foreach (var popup in popups) popup.Open();
+        foreach (var popup in popups)
+            popup.Open();
         Assert.All(popups, popup => Assert.True(popup.IsOpen()));
         var bar = window.GetVisualDescendants().OfType<Menu>().Single();
         Assert.True(bar.IsOpen);
@@ -890,14 +902,16 @@ public sealed class ModalTests : CompositorTestBase
         window.GetVisualDescendants().OfType<ComboBox>().Single().IsEditable = true;
         var flyout = new Flyout { Content = Lime() };
         flyout.Closed += (_, _) => opener.Focus();
-        if (close) Popover.SetClose(flyout, FadeOut);
+        if (close)
+            Popover.SetClose(flyout, FadeOut);
         flyout.ShowAt(opener);
         open();
         Tick();
 
         modal.Open();
         Assert.True(Panel(modal).IsKeyboardFocusWithin);
-        if (!marked) field.Focus();
+        if (!marked)
+            field.Focus();
         Run(30);
 
         Assert.False(isOpen());
@@ -995,7 +1009,8 @@ public sealed class ModalTests : CompositorTestBase
     /// <summary>Adds a closed light-dismiss popup of <paramref name="kind"/>, returning how to open it and whether it is open.</summary>
     private static (Action Open, Func<bool> IsOpen) AddPopup(Window window, Button opener, string kind, AnimationBuilder? close)
     {
-        if (close is not null) window.Styles.Add(new Style(x => x.Is<TemplatedControl>().Template().OfType<Popup>()) { Setters = { new Setter(Popover.CloseProperty, close) } });
+        if (close is not null)
+            window.Styles.Add(new Style(x => x.Is<TemplatedControl>().Template().OfType<Popup>()) { Setters = { new Setter(Popover.CloseProperty, close) } });
         var children = ((Panel)window.Content!).Children;
         switch (kind)
         {

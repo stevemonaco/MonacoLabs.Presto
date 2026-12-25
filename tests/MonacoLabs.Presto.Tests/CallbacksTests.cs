@@ -1446,12 +1446,23 @@ public sealed class CallbacksTests : EngineTestBase
 
         switch (how)
         {
-            case "complete": break;
-            case "muted": animation.Complete(muteCallbacks: true); break;
-            case "cancel": animation.Cancel(); break;
-            case "revert": animation.Revert(); break;
-            case "takeover": Presto.Animate(target, new() { ["X"] = 0, Duration = 100 }); break;
-            default: Presto.Remove(target); break;
+            case "complete":
+                break;
+            case "muted":
+                animation.Complete(muteCallbacks: true);
+                break;
+            case "cancel":
+                animation.Cancel();
+                break;
+            case "revert":
+                animation.Revert();
+                break;
+            case "takeover":
+                Presto.Animate(target, new() { ["X"] = 0, Duration = 100 });
+                break;
+            default:
+                Presto.Remove(target);
+                break;
         }
         Frames.Advance(100);
         Frames.Advance(100);

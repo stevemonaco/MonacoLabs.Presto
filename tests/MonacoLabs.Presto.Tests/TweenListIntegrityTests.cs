@@ -13,10 +13,13 @@ public sealed class TweenListIntegrityTests : EngineTestBase
         var additive = Presto.Engine.Additive;
         if (additive.Lookups.TryGetValue(target, out var properties))
         {
-            foreach (var siblings in properties.Values) TweenList.CheckIntact(siblings);
+            foreach (var siblings in properties.Values)
+                TweenList.CheckIntact(siblings);
         }
-        if (additive.Animation is { } additiveAnimation) TweenList.CheckIntact(additiveAnimation);
-        foreach (var animation in animations) TweenList.CheckIntact(animation);
+        if (additive.Animation is { } additiveAnimation)
+            TweenList.CheckIntact(additiveAnimation);
+        foreach (var animation in animations)
+            TweenList.CheckIntact(animation);
     }
 
     [Fact]
@@ -91,7 +94,8 @@ public sealed class TweenListIntegrityTests : EngineTestBase
     public void AnimatingAdditivelyAndCancelingTwentyThousandTargetsStaysFast()
     {
         var targets = new StyleTarget[20_000];
-        for (var i = 0; i < targets.Length; i++) targets[i] = new StyleTarget();
+        for (var i = 0; i < targets.Length; i++)
+            targets[i] = new StyleTarget();
         var clock = System.Diagnostics.Stopwatch.StartNew();
 
         Presto.Animate(targets, new() { ["X"] = 100, Duration = 100, Composition = Composition.Additive }).Cancel();

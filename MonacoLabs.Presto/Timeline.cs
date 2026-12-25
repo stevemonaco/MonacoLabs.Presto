@@ -1,4 +1,4 @@
-﻿using System.Runtime.CompilerServices;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Targets;
@@ -124,7 +124,8 @@ public sealed class Timeline : Timer
         var time = ResolvePosition(position);
         var points = _pausePoints ??= [];
         var index = points.Count;
-        while (index > 0 && points[index - 1].Time > time) index--;
+        while (index > 0 && points[index - 1].Time > time)
+            index--;
         points.Insert(index, (time, onPause));
         _frameWork |= FrameWork.PausePoints;
         FitChildren();
@@ -231,8 +232,10 @@ public sealed class Timeline : Timer
     internal override void StretchBy(double timeScale, double newDuration)
     {
         Helpers.ForEachChildren(this, child => child.StretchBy(timeScale, child.Duration * timeScale));
-        foreach (var name in Labels.Keys) Labels[name] *= timeScale;
-        foreach (ref var point in CollectionsMarshal.AsSpan(_pausePoints)) point.Time *= timeScale;
+        foreach (var name in Labels.Keys)
+            Labels[name] *= timeScale;
+        foreach (ref var point in CollectionsMarshal.AsSpan(_pausePoints))
+            point.Time *= timeScale;
         base.StretchBy(timeScale, newDuration);
     }
 
@@ -273,24 +276,28 @@ public sealed class Timeline : Timer
     {
         var startPass = (_frameWork & FrameWork.StartPass) != 0;
         _frameWork &= ~(FrameWork.AtStart | FrameWork.StartPass);
-        if (!startPass) return;
+        if (!startPass)
+            return;
         // Init's rewind, in the order its tick visits the children, made on the children alone so the timeline's playhead, state and hooks are untouched.
         var start = _reverse ? IterationDuration : 0;
         _holding = true;
-        for (var child = _reverse ? _head : _tail; child != null; child = _reverse ? child._next : child._prev) RenderStart(child, start);
+        for (var child = _reverse ? _head : _tail; child != null; child = _reverse ? child._next : child._prev)
+            RenderStart(child, start);
         _holding = false;
     }
 
     // A tween taking its property over from an outside animation awaits, which the holding timeline skips, so that value is left alone.
     private void RenderStart(Timer child, double time)
     {
-        if (child._deferred) return;
+        if (child._deferred)
+            return;
         for (var tween = child._headTween; tween != null; tween = tween._next)
         {
             tween._awaitsStart = tween._prevRep is { _isOverridden: false } prev && prev.Parent.Parent != this;
         }
         Renderer.Render(child, Helpers.Round((time - child._offset) * child._speed, 12), true, false, TickMode.Force);
-        for (var tween = child._headTween; tween != null; tween = tween._next) tween._awaitsStart = false;
+        for (var tween = child._headTween; tween != null; tween = tween._next)
+            tween._awaitsStart = false;
         ResetTimerProperties(child);
     }
 
@@ -301,7 +308,8 @@ public sealed class Timeline : Timer
         var points = _pausePoints;
         var from = _currentTime;
         to = Math.Min(to, Duration);
-        if (points == null || to <= from) return -1;
+        if (points == null || to <= from)
+            return -1;
         // A delay or Alternate's mirrored seek can leave the playhead a rounding error short of the point it rests on.
         var resting = (Math.Abs(to) + _delay) * 1e-12;
         var iterationDuration = IterationDuration;
@@ -314,7 +322,8 @@ public sealed class Timeline : Timer
             for (var i = 0; i < points.Count; i++)
             {
                 var point = points[i].Time;
-                if (point <= 0 || point >= iterationDuration) continue;
+                if (point <= 0 || point >= iterationDuration)
+                    continue;
                 var time = _ease == null
                     ? start + (reversed ? iterationDuration - point : point)
                     : Bisect(Math.Max(from, start), Math.Min(to, start + iterationDuration), start, reversed, point);
@@ -324,7 +333,8 @@ public sealed class Timeline : Timer
                     stop = time;
                 }
             }
-            if (found >= 0) return found;
+            if (found >= 0)
+                return found;
         }
         return -1;
     }
@@ -332,18 +342,23 @@ public sealed class Timeline : Timer
     // The first time in (from, to] at which the eased iteration time reaches point, or NaN when it does not cross it there.
     private double Bisect(double from, double to, double start, bool reversed, double point)
     {
-        if (to <= from) return double.NaN;
+        if (to <= from)
+            return double.NaN;
         var before = EasedIterationTime(from - start, reversed) - point;
         var after = EasedIterationTime(to - start, reversed) - point;
         var rising = before < 0;
-        if (before == 0 || (rising ? after < 0 : after > 0)) return double.NaN;
+        if (before == 0 || (rising ? after < 0 : after > 0))
+            return double.NaN;
         while (true)
         {
             var middle = from + (to - from) / 2;
-            if (middle <= from || middle >= to) return to;
+            if (middle <= from || middle >= to)
+                return to;
             var value = EasedIterationTime(middle - start, reversed);
-            if (rising ? value >= point : value <= point) to = middle;
-            else from = middle;
+            if (rising ? value >= point : value <= point)
+                to = middle;
+            else
+                from = middle;
         }
     }
 
@@ -366,20 +381,26 @@ public sealed class Timeline : Timer
     {
         var time = ResolvePosition(position);
         // A setter or 0 duration child starts one minValue early so its end value lands on the requested position.
-        if (childDuration <= Constants.MinValue) time -= Constants.MinValue;
-        if (Composition) Renderer.Tick(this, time, true, true, TickMode.Auto);
+        if (childDuration <= Constants.MinValue)
+            time -= Constants.MinValue;
+        if (Composition)
+            Renderer.Tick(this, time, true, true, TickMode.Auto);
         return time;
     }
 
     private void AddChild(Timer child)
     {
         // An animation's duration is only known once built (defaults, a function, ReduceAll), so it gets the setter shift here.
-        if (child is Animation { Duration: <= Constants.MinValue } animation) animation.ShiftOffset(-Constants.MinValue);
-        if (Composition) child.Init(true);
+        if (child is Animation { Duration: <= Constants.MinValue } animation)
+            animation.ShiftOffset(-Constants.MinValue);
+        if (Composition)
+            child.Init(true);
         Helpers.AddChild(this, child);
         FitChildren();
-        if (Composition) Init(true);
-        if ((_frameWork & FrameWork.AtStart) != 0) _frameWork |= FrameWork.StartPass;
+        if (Composition)
+            Init(true);
+        if ((_frameWork & FrameWork.AtStart) != 0)
+            _frameWork |= FrameWork.StartPass;
         OwnerEngine.TimerCreated?.Invoke(child);
     }
 
@@ -388,11 +409,13 @@ public sealed class Timeline : Timer
 
     internal void FitChildren()
     {
-        if (PausePointsEnd > IterationDuration) IterationDuration = PausePointsEnd;
+        if (PausePointsEnd > IterationDuration)
+            IterationDuration = PausePointsEnd;
         for (var sibling = _head; sibling != null; sibling = sibling._next)
         {
             var siblingEnd = sibling._offset + sibling._delay + sibling.Duration;
-            if (siblingEnd > IterationDuration) IterationDuration = siblingEnd;
+            if (siblingEnd > IterationDuration)
+                IterationDuration = siblingEnd;
         }
         UpdateDuration();
     }

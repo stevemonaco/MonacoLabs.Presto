@@ -25,48 +25,60 @@ public sealed class ThreadedAnimation
     /// <inheritdoc cref="Timer.Play"/>
     public ThreadedAnimation Play()
     {
-        if (Compositor != null) Compositor.Play();
-        else UIThread!.Play();
+        if (Compositor != null)
+            Compositor.Play();
+        else
+            UIThread!.Play();
         return this;
     }
 
     /// <inheritdoc cref="Timer.Pause"/>
     public ThreadedAnimation Pause()
     {
-        if (Compositor != null) Compositor.Pause();
-        else UIThread!.Pause();
+        if (Compositor != null)
+            Compositor.Pause();
+        else
+            UIThread!.Pause();
         return this;
     }
 
     /// <inheritdoc cref="Timer.Resume"/>
     public ThreadedAnimation Resume()
     {
-        if (Compositor != null) Compositor.Resume();
-        else UIThread!.Resume();
+        if (Compositor != null)
+            Compositor.Resume();
+        else
+            UIThread!.Resume();
         return this;
     }
 
     /// <inheritdoc cref="Timer.Cancel"/>
     public ThreadedAnimation Cancel()
     {
-        if (Compositor != null) Compositor.Cancel();
-        else UIThread!.Cancel();
+        if (Compositor != null)
+            Compositor.Cancel();
+        else
+            UIThread!.Cancel();
         return this;
     }
 
     /// <inheritdoc cref="Animation.Revert"/>
     public ThreadedAnimation Revert()
     {
-        if (Compositor != null) Compositor.Revert();
-        else UIThread!.Revert();
+        if (Compositor != null)
+            Compositor.Revert();
+        else
+            UIThread!.Revert();
         return this;
     }
 
     /// <summary>Completes when the live animation does.</summary>
     public async Task<ThreadedAnimation> Then()
     {
-        if (Compositor != null) await Compositor.Then();
-        else await UIThread!.Then();
+        if (Compositor != null)
+            await Compositor.Then();
+        else
+            await UIThread!.Then();
         return this;
     }
 
@@ -74,8 +86,10 @@ public sealed class ThreadedAnimation
     /// <param name="cancellationToken">Cancels the wait only; the animation keeps playing.</param>
     public async Task<ThreadedAnimation> ThenOrCancel(CancellationToken cancellationToken = default)
     {
-        if (Compositor != null) await Compositor.ThenOrCancel(cancellationToken);
-        else await UIThread!.ThenOrCancel(cancellationToken);
+        if (Compositor != null)
+            await Compositor.ThenOrCancel(cancellationToken);
+        else
+            await UIThread!.ThenOrCancel(cancellationToken);
         return this;
     }
 
@@ -95,7 +109,8 @@ public sealed class ThreadedAnimation
             var (elapsed, back) = previous?.Reached() ?? default;
             previous?.Revert();
             tracked = constructor(text);
-            if (previous != null) tracked.GoOn(elapsed, back);
+            if (previous != null)
+                tracked.GoOn(elapsed, back);
             return tracked;
         };
     }
@@ -103,16 +118,20 @@ public sealed class ThreadedAnimation
     /// <inheritdoc cref="Timer.WhenEnded"/>
     internal void WhenEnded(Action ended)
     {
-        if (Compositor != null) Compositor.WhenEnded(ended);
-        else UIThread!.WhenEnded(ended);
+        if (Compositor != null)
+            Compositor.WhenEnded(ended);
+        else
+            UIThread!.WhenEnded(ended);
     }
 
     private (double Elapsed, bool Back) Reached()
     {
-        if ((UIThread ?? Compositor!.Clock) is not { } clock) return default;
+        if ((UIThread ?? Compositor!.Clock) is not { } clock)
+            return default;
         var back = clock._reversed != clock._reverse;
         // A finished clock has stopped counting, and on the render thread may follow the first piece, so only the end it reached counts.
-        if (clock.Completed) return (back ? 0 : double.PositiveInfinity, back);
+        if (clock.Completed)
+            return (back ? 0 : double.PositiveInfinity, back);
         var at = !back ? clock.CurrentTime : double.IsPositiveInfinity(clock.IterationCount) ? clock.IterationTime : clock.Duration - clock.CurrentTime;
         return (at + clock._delay, back);
     }
@@ -125,11 +144,13 @@ public sealed class ThreadedAnimation
         if (Compositor != null)
         {
             Compositor.Move(model => model.Seek(model.CurrentTime + elapsed));
-            if (back) Compositor.Reverse();
+            if (back)
+                Compositor.Reverse();
             return;
         }
         UIThread!.Seek(UIThread.CurrentTime + elapsed);
-        if (back) UIThread.Reverse();
+        if (back)
+            UIThread.Reverse();
         // Starting a timer puts it a frame ahead, which every new width of a resize would add to.
         UIThread.ResetTime();
     }

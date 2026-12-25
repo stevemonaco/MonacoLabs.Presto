@@ -23,7 +23,8 @@ public static class CompositorCanvasExtensions
     /// <exception cref="ArgumentException"><paramref name="inStepWith"/> is an effect of another canvas.</exception>
     public static ParticleEffect Emit(this CompositorCanvas canvas, IReadOnlyList<(EmitterParams Params, Point Origin)> emitters, ParticleEffect? inStepWith = null)
     {
-        if (inStepWith?.Canvas is { } other && other != canvas) throw new ArgumentException("An effect can only be emitted in step with one of the same canvas.", nameof(inStepWith));
+        if (inStepWith?.Canvas is { } other && other != canvas)
+            throw new ArgumentException("An effect can only be emitted in step with one of the same canvas.", nameof(inStepWith));
         EnsureParticleScene(canvas);
         return emitters.Count == 0 ? new ParticleEffect() : new ParticleEffect(canvas, emitters, inStepWith: inStepWith);
     }
@@ -54,6 +55,7 @@ public static class CompositorCanvasExtensions
     private static void EnsureParticleScene(CompositorCanvas canvas)
     {
         canvas.Scene ??= new ParticleScene();
-        if (canvas.Scene is not ParticleScene) throw new InvalidOperationException("Particles can only be emitted into a CompositorCanvas whose Scene is a ParticleScene.");
+        if (canvas.Scene is not ParticleScene)
+            throw new InvalidOperationException("Particles can only be emitted into a CompositorCanvas whose Scene is a ParticleScene.");
     }
 }

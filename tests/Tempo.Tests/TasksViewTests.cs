@@ -3,11 +3,11 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Controls.Shapes;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
@@ -405,7 +405,10 @@ public sealed class TasksViewTests : TempoTestBase
 
         var ghosts = Ghosts(window).ToDictionary(g => g.DataContext!);
         var exits = order.Select(task => Assert.Single(MonacoLabs.Presto.Presto.GetAnimations(ghosts[task]))).ToList();
-        if (reduced) Assert.All(exits, exit => Assert.Equal(0, exit.Delay));
+        if (reduced)
+        {
+            Assert.All(exits, exit => Assert.Equal(0, exit.Delay));
+        }
         else
         {
             while (exits[0].CurrentTime < 150)

@@ -69,14 +69,16 @@ public sealed partial class ActivityFeedViewModel : ObservableObject
 
     public void BeginLoad()
     {
-        for (var i = 0; i < SkeletonRows; i++) Items.Add(new SkeletonRow());
+        for (var i = 0; i < SkeletonRows; i++)
+            Items.Add(new SkeletonRow());
         Loading = true;
     }
 
     public void EndLoad()
     {
         Loading = false;
-        while (Items[^1] is SkeletonRow) Items.RemoveAt(Items.Count - 1);
+        while (Items[^1] is SkeletonRow)
+            Items.RemoveAt(Items.Count - 1);
         Append(PageSize);
     }
 
@@ -88,18 +90,21 @@ public sealed partial class ActivityFeedViewModel : ObservableObject
     {
         Insert(Next(DateTime.Now, unread: true));
         UnreadCount++;
-        if (above) Unseen = (Unseen ?? 0) + 1;
+        if (above)
+            Unseen = (Unseen ?? 0) + 1;
     }
 
     public void Dismiss(ActivityEvent item)
     {
         Items.Remove(item);
-        if (item.Unread) UnreadCount--;
+        if (item.Unread)
+            UnreadCount--;
     }
 
     private void Insert(ActivityEvent item)
     {
-        if (Items[0] is not DayHeader { Day: var day } || day != item.Time.Date) Items.Insert(0, new DayHeader(item.Time.Date));
+        if (Items[0] is not DayHeader { Day: var day } || day != item.Time.Date)
+            Items.Insert(0, new DayHeader(item.Time.Date));
         Items.Insert(1, item);
     }
 
@@ -109,7 +114,8 @@ public sealed partial class ActivityFeedViewModel : ObservableObject
         {
             var day = _oldest.Date;
             _oldest -= TimeSpan.FromMinutes(_random(5, 90));
-            if (Items.Count == 0 || _oldest.Date != day) Items.Add(new DayHeader(_oldest.Date));
+            if (Items.Count == 0 || _oldest.Date != day)
+                Items.Add(new DayHeader(_oldest.Date));
             Items.Add(Next(_oldest, unread: Items.Count < UnreadWindow && _random(0, 2) == 0));
         }
     }

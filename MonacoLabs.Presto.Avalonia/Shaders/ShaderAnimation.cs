@@ -56,8 +56,10 @@ public sealed class ShaderAnimation
     /// <param name="cancellationToken">Cancels the wait only; the animation keeps playing.</param>
     public Task ThenOrCancel(CancellationToken cancellationToken = default)
     {
-        if (_done.Task.IsCompleted) return Task.CompletedTask;
-        if (_ended || _owner.Generation != _generation) return Task.FromCanceled(new CancellationToken(canceled: true));
+        if (_done.Task.IsCompleted)
+            return Task.CompletedTask;
+        if (_ended || _owner.Generation != _generation)
+            return Task.FromCanceled(new CancellationToken(canceled: true));
         if (_orCancel is null)
         {
             _orCancel = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -84,7 +86,8 @@ public sealed class ShaderAnimation
     private TaskCompletionSource? Release()
     {
         var orCancel = _orCancel;
-        if (orCancel is null) return null;
+        if (orCancel is null)
+            return null;
         _orCancel = null;
         _owner.AnimationsEnded -= Interrupt;
         return orCancel;
@@ -92,7 +95,8 @@ public sealed class ShaderAnimation
 
     private ShaderAnimation Control(Action<Animation> control)
     {
-        if (!_ended && _owner.Generation == _generation) _owner.Canvas.Invoke<ShaderCanvasScene>(scene => scene.Control(this, control));
+        if (!_ended && _owner.Generation == _generation)
+            _owner.Canvas.Invoke<ShaderCanvasScene>(scene => scene.Control(this, control));
         return this;
     }
 }

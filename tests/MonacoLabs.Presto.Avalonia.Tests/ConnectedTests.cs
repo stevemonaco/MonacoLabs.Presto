@@ -433,7 +433,8 @@ public sealed class ConnectedTests : CompositorTestBase
         var view = View(Keyed(key, Brushes.Blue), 0, 50);
         root.Children.Add(view);
         Tick();
-        if (!live) root.Children.Remove(view);
+        if (!live)
+            root.Children.Remove(view);
 
         var arriving = Keyed(key, Brushes.Red, ConnectedRecipes.Held, ConnectedRole.Source);
         var anchored = Anchored(key);
@@ -494,7 +495,8 @@ public sealed class ConnectedTests : CompositorTestBase
             Tick();
             var drawn = Extent(root, Colors.Blue)!.Value;
 
-            if (!live) root.Children.Remove(view);
+            if (!live)
+                root.Children.Remove(view);
             var arriving = Keyed(key, Brushes.Red, held == "Motion" ? ConnectedRecipes.Held : null);
             root.Children.Add(View(arriving, 80, 130));
             Pump(() => false, 80);
@@ -895,8 +897,10 @@ public sealed class ConnectedTests : CompositorTestBase
         Tick();
         Assert.Null(Extent(host, Colors.Lime));
 
-        if (how == "detach") host.Content = null;
-        else Connected.SetAnchorAround(container, how == "change" ? $"{key}-other" : null);
+        if (how == "detach")
+            host.Content = null;
+        else
+            Connected.SetAnchorAround(container, how == "change" ? $"{key}-other" : null);
 
         Assert.Empty(Holders(part));
         if (how == "detach")
@@ -1032,7 +1036,8 @@ public sealed class ConnectedTests : CompositorTestBase
 
         void Flip(Control from, Control to)
         {
-            if (showFirst) to.IsVisible = true;
+            if (showFirst)
+                to.IsVisible = true;
             from.IsVisible = false;
             Assert.Equal(!showFirst, LayoutTransition.IsPrepared(key));
             to.IsVisible = true;
@@ -1181,9 +1186,12 @@ public sealed class ConnectedTests : CompositorTestBase
         var key = $"{nameof(ARowWhoseItemOrWholeListLeavesPreparesItsKey)}-{keyed}-{leaves}";
         var (list, items) = KeyedRows(key, keyed);
 
-        if (leaves == "item") items.Remove("red");
-        else if (leaves == "hide") list.IsVisible = false;
-        else ((ContentControl)list.Parent!).Content = null;
+        if (leaves == "item")
+            items.Remove("red");
+        else if (leaves == "hide")
+            list.IsVisible = false;
+        else
+            ((ContentControl)list.Parent!).Content = null;
 
         Assert.Equal(new Point(0, 40), LayoutTransition.TakePrepared(key)?.Position);
     }
@@ -1196,7 +1204,8 @@ public sealed class ConnectedTests : CompositorTestBase
         var element = Keyed(key, Brushes.Red, ConnectedRecipes.Held);
         var item = Item(element);
         var list = new ListBox { Height = 100, VerticalAlignment = VerticalAlignment.Top, Items = { item } };
-        for (var i = 0; i < 40; i++) list.Items.Add(Item(new Border { Height = 20 }));
+        for (var i = 0; i < 40; i++)
+            list.Items.Add(Item(new Border { Height = 20 }));
         var root = ShowRoot();
         root.Children.Add(list);
         Tick();
@@ -1232,7 +1241,8 @@ public sealed class ConnectedTests : CompositorTestBase
         list.ItemsSource = items;
         list.ItemTemplate = Rows(decorate: row =>
         {
-            if (keyed == "content") KeyRed(row, key);
+            if (keyed == "content")
+                KeyRed(row, key);
         });
         if (keyed != "content")
         {
@@ -1248,7 +1258,8 @@ public sealed class ConnectedTests : CompositorTestBase
 
     private static void KeyRed(Border row, string key)
     {
-        if (row.Background != Brushes.Red) return;
+        if (row.Background != Brushes.Red)
+            return;
         Connected.SetMotion(row, ConnectedRecipes.Held);
         Connected.SetKey(row, key);
     }
@@ -1281,7 +1292,8 @@ public sealed class ConnectedTests : CompositorTestBase
         protected override bool NeedsContainerOverride(object? item, int index, out object? recycleKey)
         {
             var needs = base.NeedsContainerOverride(item, index, out recycleKey);
-            if (!_recycles) recycleKey = null;
+            if (!_recycles)
+                recycleKey = null;
             return needs;
         }
 

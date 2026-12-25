@@ -19,7 +19,8 @@ internal static class SkiaFilterCompiler
         SKImageFilter? filter = null;
         foreach (var element in chain.Elements)
         {
-            if (element is FilterElement.Program program && !Builds(program)) continue;
+            if (element is FilterElement.Program program && !Builds(program))
+                continue;
             // Each stage holds its own native reference to its input (null is the layer itself).
             using var input = filter;
             filter = element switch
@@ -134,7 +135,8 @@ internal static class SkiaFilterCompiler
             bands[i] = SKImageFilter.CreateOffset(offset, 0, input, band);
         }
         var sliced = SKImageFilter.CreateMerge(bands);
-        foreach (var band in bands) band.Dispose();
+        foreach (var band in bands)
+            band.Dispose();
         return sliced;
     }
 
@@ -153,13 +155,16 @@ internal static class SkiaFilterCompiler
     /// </summary>
     public static SKShader? Compile(FilterElement.Program element, IReadOnlyList<SourceChild> children, SKRect bounds)
     {
-        if (element.Value.Kind != ShaderProgramKind.Shader || SkiaShaderCompiler.EffectOf(element.Value) is not { } effect) return null;
+        if (element.Value.Kind != ShaderProgramKind.Shader || SkiaShaderCompiler.EffectOf(element.Value) is not { } effect)
+            return null;
         using var uniforms = Uniforms(effect, element, bounds);
         using var bound = new SKRuntimeEffectChildren(effect);
         var images = new SKShader[children.Count];
-        for (var i = 0; i < images.Length; i++) bound.Add(children[i].Name, images[i] = Child(children[i], element.TileMode, bounds));
+        for (var i = 0; i < images.Length; i++)
+            bound.Add(children[i].Name, images[i] = Child(children[i], element.TileMode, bounds));
         var shader = effect.ToShader(uniforms, bound, SKMatrix.CreateTranslation(bounds.Left, bounds.Top));
-        foreach (var image in images) image.Dispose();
+        foreach (var image in images)
+            image.Dispose();
         return shader;
     }
 

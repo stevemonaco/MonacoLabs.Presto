@@ -9,8 +9,8 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using Avalonia.Media.Imaging;
+using Avalonia.Media.Immutable;
 using Avalonia.Platform;
 using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.SceneGraph;
@@ -258,7 +258,8 @@ internal static partial class Program
     private static void PagerTravel()
     {
         var pager = new Pager();
-        foreach (var color in new[] { Colors.Red, Colors.Green, Colors.Blue }) pager.Slides.Add(new Border { Background = new SolidColorBrush(color) });
+        foreach (var color in new[] { Colors.Red, Colors.Green, Colors.Blue })
+            pager.Slides.Add(new Border { Background = new SolidColorBrush(color) });
         Show(new Panel { Children = { pager } });
 
         pager.GoTo(2);
@@ -334,7 +335,8 @@ internal static partial class Program
     {
         var indicator = new Border { Background = Brushes.Red };
         var list = new ListBox { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-        for (var i = 0; i < 5; i++) list.Items.Add(new Border { Width = 100, Height = 40 });
+        for (var i = 0; i < 5; i++)
+            list.Items.Add(new Border { Width = 100, Height = 40 });
         Selection.SetIndicator(list, new FuncTemplate<Control?>(() => indicator));
         list.SelectedIndex = 0;
         Show(list, 200, 400);
@@ -413,7 +415,8 @@ internal static partial class Program
         Presto.Animate(effect, new AnimationParams { ["amount"] = 1, ["tint"] = TweenValue.Of(Colors.Blue), Duration = 100 });
         Advance(200);
         var red = new RenderTargetBitmap(new PixelSize(20, 20));
-        using (var context = red.CreateDrawingContext()) context.FillRectangle(Brushes.Red, new Rect(0, 0, 20, 20));
+        using (var context = red.CreateDrawingContext())
+            context.FillRectangle(Brushes.Red, new Rect(0, 0, 20, 20));
         var image = new FilteredImage { Source = red, Width = 20, Height = 20, ShaderEffect = effect };
 
         var pixel = Offscreen(image, 20, 10, 10);
@@ -452,7 +455,8 @@ internal static partial class Program
         var bitmap = new RenderTargetBitmap(new PixelSize(40, 40));
         using var context = bitmap.CreateDrawingContext();
         context.FillRectangle(new SolidColorBrush(color), new Rect(0, 0, 40, 40));
-        if (center is { } inner) context.FillRectangle(new SolidColorBrush(inner), new Rect(10, 10, 20, 20));
+        if (center is { } inner)
+            context.FillRectangle(new SolidColorBrush(inner), new Rect(10, 10, 20, 20));
         return bitmap;
     }
 
@@ -498,7 +502,8 @@ internal static partial class Program
         RenderWarmUp.Arm(new PrestoOptions().WarmUpFilters().WarmUpShaders(s_tint));
 
         var window = Show(new Border());
-        for (var frames = 0; frames < 4 && ElementComposition.GetElementChildVisual(window) is not null; frames++) Render();
+        for (var frames = 0; frames < 4 && ElementComposition.GetElementChildVisual(window) is not null; frames++)
+            Render();
 
         Check(RenderWarmUp.LayersDrawn == 9 && ElementComposition.GetElementChildVisual(window) is null, $"the warm-up drew {RenderWarmUp.LayersDrawn} layers");
     }
@@ -771,7 +776,8 @@ internal static partial class Program
         var shape = new Avalonia.Controls.Shapes.Rectangle { Fill = Brushes.Red, Width = 40, Height = 20 };
         Canvas.SetLeft(shape, 60);
         var span = new Canvas { Width = 100, Height = 20, Children = { border, shape } };
-        foreach (var bone in span.Children) Skeleton.SetIsBone(bone, true);
+        foreach (var bone in span.Children)
+            Skeleton.SetIsBone(bone, true);
         Skeleton.SetHighlight(span, Colors.Blue);
         Skeleton.SetIsActive(span, true);
         var window = Show(new Canvas { Children = { span } }, 100, 100);
@@ -800,7 +806,8 @@ internal static partial class Program
         var window = Show(view);
         Render();
 
-        for (var i = 0; i < 3; i++) rows.Add(new(IsOrigin: i == 2));
+        for (var i = 0; i < 3; i++)
+            rows.Add(new(IsOrigin: i == 2));
         Render();
         Advance(100);
         var unfolding = Row(0).Bounds.Height * (double)PrestoAvalonia.Get(Row(0), "ScaleY")!;

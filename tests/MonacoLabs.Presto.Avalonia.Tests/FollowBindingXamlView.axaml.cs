@@ -64,14 +64,17 @@ public sealed class ProbeExtension(BindingBase binding) : MarkupExtension
     {
         var provided = (IProvideValueTarget)serviceProvider.GetService(typeof(IProvideValueTarget))!;
         Provided.Add((provided.TargetObject, provided.TargetProperty));
-        if (provided is not { TargetObject: AvaloniaObject target, TargetProperty: AvaloniaProperty property }) return binding;
+        if (provided is not { TargetObject: AvaloniaObject target, TargetProperty: AvaloniaProperty property })
+            return binding;
 
         var companion = CompanionProperties.For(property);
         var follower = new ProbeFollower(NameOf(target));
-        if (target is StyledElement element) element.DataContextChanged += (_, _) => Log.Add($"{NameOf(target)}:DataContextChanged");
+        if (target is StyledElement element)
+            element.DataContextChanged += (_, _) => Log.Add($"{NameOf(target)}:DataContextChanged");
         target.PropertyChanged += (_, e) =>
         {
-            if (e.Property != companion) return;
+            if (e.Property != companion)
+                return;
             Log.Add($"{NameOf(target)}:Companion={e.NewValue}");
             // The companion is untyped, so a FallbackValue arrives as the string XAML wrote and a recycled row's as null.
             follower.Push(TypeUtilities.TryConvert(property.PropertyType, e.NewValue, CultureInfo.InvariantCulture, out var value) ? value : AvaloniaProperty.UnsetValue);

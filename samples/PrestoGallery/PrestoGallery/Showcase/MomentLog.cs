@@ -25,7 +25,8 @@ public sealed class MomentLog : ItemsControl
     public void Record(string moment, IBrush tint, string detail)
     {
         _moments.Insert(0, (moment, tint, detail));
-        while (_moments.Count > MaxMoments) _moments.RemoveAt(_moments.Count - 1);
+        while (_moments.Count > MaxMoments)
+            _moments.RemoveAt(_moments.Count - 1);
     }
 
     private static Control Line((string Moment, IBrush Tint, string Detail) entry) => new StackPanel

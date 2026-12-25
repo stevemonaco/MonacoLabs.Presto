@@ -13,7 +13,8 @@ internal sealed class MotionValueSource : IRevertible, IReleasable
         Engine.Current.CurrentScope?.Register(this);
         _stop = stop;
         _visual = owner as Visual;
-        if (_visual != null) _visual.DetachedFromVisualTree += HandleDetached;
+        if (_visual != null)
+            _visual.DetachedFromVisualTree += HandleDetached;
     }
 
     internal static MotionValue Listen(AvaloniaObject owner, MotionValue value, Action stop)
@@ -24,9 +25,11 @@ internal sealed class MotionValueSource : IRevertible, IReleasable
 
     public void Revert()
     {
-        if (_stop is not { } stop) return;
+        if (_stop is not { } stop)
+            return;
         _stop = null;
-        if (_visual != null) _visual.DetachedFromVisualTree -= HandleDetached;
+        if (_visual != null)
+            _visual.DetachedFromVisualTree -= HandleDetached;
         stop();
     }
 

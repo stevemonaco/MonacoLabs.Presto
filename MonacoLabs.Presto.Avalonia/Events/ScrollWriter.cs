@@ -35,15 +35,18 @@ internal sealed class ScrollWriter
     {
         value = Math.Clamp(value, 0, Max(_scroller, horizontal));
         var offset = _scroller.Offset;
-        if (horizontal) _x = new Axis(owner, value, offset.X);
-        else _y = new Axis(owner, value, offset.Y);
+        if (horizontal)
+            _x = new Axis(owner, value, offset.X);
+        else
+            _y = new Axis(owner, value, offset.Y);
         _scroller.SetCurrentValue(ScrollViewer.OffsetProperty, horizontal ? offset.WithX(value) : offset.WithY(value));
     }
 
     /// <summary>Writes back the axis offset that <paramref name="owner"/>'s last write replaced, if no one has written since.</summary>
     public void Undo(object owner, bool horizontal)
     {
-        if (Owns(owner, horizontal)) Write(owner, horizontal, (horizontal ? _x : _y).Replaced);
+        if (Owns(owner, horizontal))
+            Write(owner, horizontal, (horizontal ? _x : _y).Replaced);
     }
 
     public bool Owns(object owner, bool horizontal) => (horizontal ? _x : _y).Owner == owner;
@@ -52,8 +55,10 @@ internal sealed class ScrollWriter
     /// <remarks>A hold left by a canceled tween is released here, since <c>Cancel()</c> never reaches the accessor.</remarks>
     public bool Tweening(bool horizontal)
     {
-        if ((horizontal ? _x : _y).Owner is not ScrollOffsetAccessor owner) return false;
-        if (Presto.GetAnimations(_scroller, horizontal ? "ScrollX" : "ScrollY").Count > 0) return true;
+        if ((horizontal ? _x : _y).Owner is not ScrollOffsetAccessor owner)
+            return false;
+        if (Presto.GetAnimations(_scroller, horizontal ? "ScrollX" : "ScrollY").Count > 0)
+            return true;
         owner.Detach(_scroller);
         return false;
     }
@@ -72,8 +77,10 @@ internal sealed class ScrollWriter
 
     public void Release(object owner)
     {
-        if (_x.Owner == owner) _x = default;
-        if (_y.Owner == owner) _y = default;
+        if (_x.Owner == owner)
+            _x = default;
+        if (_y.Owner == owner)
+            _y = default;
     }
 
     public static double Along(Vector vector, bool horizontal) => horizontal ? vector.X : vector.Y;

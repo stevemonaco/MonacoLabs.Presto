@@ -114,11 +114,13 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     public void CancelingACompositorAnimationWithoutAPendingThenOrCancelAllocatesNothing()
     {
         var animations = new CompositorAnimation[100];
-        for (var i = 0; i < animations.Length; i++) animations[i] = PrestoAvalonia.AnimateOnCompositor(Array.Empty<Visual>(), new() { ["X"] = 40, Duration = 200 });
+        for (var i = 0; i < animations.Length; i++)
+            animations[i] = PrestoAvalonia.AnimateOnCompositor(Array.Empty<Visual>(), new() { ["X"] = 40, Duration = 200 });
         animations[0].Cancel();
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 1; i < animations.Length; i++) animations[i].Cancel();
+        for (var i = 1; i < animations.Length; i++)
+            animations[i].Cancel();
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
@@ -129,12 +131,14 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         var border = new Border();
         Show(border);
         var engine = new Engine(new ManualFrameSource());
-        using (engine.MakeCurrent()) Animate.SetOnAttached(border, Presto.Build().X(100).Loop().WhenReduced(reduced => reduced.Opacity(0)));
+        using (engine.MakeCurrent())
+            Animate.SetOnAttached(border, Presto.Build().X(100).Loop().WhenReduced(reduced => reduced.Opacity(0)));
         Animate.SetOnAttached(border, null);
         var defaults = engine.Defaults;
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++) defaults.ReducedMotion = !defaults.ReducedMotion;
+        for (var i = 0; i < 100; i++)
+            defaults.ReducedMotion = !defaults.ReducedMotion;
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
@@ -452,7 +456,8 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         AnimatedText text = new() { Text = new string('a', count), TextWrapping = TextWrapping.Wrap };
         ShowWhite(text);
         var parameters = new AnimationParams { Duration = 400, Loop = true, Alternate = true };
-        foreach (var member in members) parameters.Properties[member] = member == "Foreground" ? "#ff0000" : .5;
+        foreach (var member in members)
+            parameters.Properties[member] = member == "Foreground" ? "#ff0000" : .5;
         Presto.Animate(text.Glyphs, parameters);
         Run(frames);
 
@@ -568,10 +573,12 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     {
         var bar = ShowBar();
         CompositorAnimationParams Deal() => new() { ["Y"] = 100, ["Rotate"] = 20, ["Opacity"] = .9, Duration = 400, Ease = Eases.OutBack() };
-        for (var i = 0; i < 20; i++) CompositorCompiler.Compile(0, [bar], Deal());
+        for (var i = 0; i < 20; i++)
+            CompositorCompiler.Compile(0, [bar], Deal());
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++) CompositorCompiler.Compile(0, [bar], Deal());
+        for (var i = 0; i < 100; i++)
+            CompositorCompiler.Compile(0, [bar], Deal());
         var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / 100;
 
         // measured about 23,600, down from 31,300 when the exact Y and Rotate tracks were read at every sample too.
@@ -586,12 +593,15 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         void Batch()
         {
             var tracks = new TrackCache();
-            for (var i = 0; i < rows.Length; i++) CompositorCompiler.Compile(i, rows, PrestoAvalonia.ForCompositor(builder.ToParams()), tracks, builder);
+            for (var i = 0; i < rows.Length; i++)
+                CompositorCompiler.Compile(i, rows, PrestoAvalonia.ForCompositor(builder.ToParams()), tracks, builder);
         }
-        for (var i = 0; i < 5; i++) Batch();
+        for (var i = 0; i < 5; i++)
+            Batch();
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 10; i++) Batch();
+        for (var i = 0; i < 10; i++)
+            Batch();
         var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / 10;
 
         // measured about 239,000, where compiling each member alone took 882,000.
@@ -612,10 +622,12 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         {
             ["Background"] = TweenValue.FromTo(TweenValue.Of(Band(-100)), TweenValue.Of(Band(300))), Duration = 1500, Loop = true, Ease = "linear",
         };
-        for (var i = 0; i < 20; i++) CompositorCompiler.Compile(bones, sweep);
+        for (var i = 0; i < 20; i++)
+            CompositorCompiler.Compile(bones, sweep);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 10; i++) CompositorCompiler.Compile(bones, sweep);
+        for (var i = 0; i < 10; i++)
+            CompositorCompiler.Compile(bones, sweep);
         var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / 10;
 
         // measured about 551,000, down from 2,334,000 when the stop colors that never change were sampled too.
@@ -768,7 +780,8 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;
         var boxes = new StackPanel { Orientation = Orientation.Horizontal };
-        for (var i = 0; i < 6; i++) boxes.Children.Add(new Border { Width = 20, Height = 20, Background = Brushes.Red });
+        for (var i = 0; i < 6; i++)
+            boxes.Children.Add(new Border { Width = 20, Height = 20, Background = Brushes.Red });
         var stage = new Border { Height = 100, Background = Brushes.Blue, Child = boxes };
         var bystander = new Border();
         var window = Show(new StackPanel { Children = { stage, bystander } });
@@ -782,7 +795,8 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         // Bystander is outside the stage, so raising the same args on it prices Avalonia's routing without the tracker.
         // The median of alternating blocks keeps a one-off allocation in a full run from failing a zero budget.
         var differences = new double[5];
-        for (var i = 0; i < differences.Length; i++) differences[i] = BytesPerMove(boxes, moves) - BytesPerMove(bystander, moves);
+        for (var i = 0; i < differences.Length; i++)
+            differences[i] = BytesPerMove(boxes, moves) - BytesPerMove(bystander, moves);
         Array.Sort(differences);
         var bytes = differences[differences.Length / 2];
 
@@ -821,7 +835,8 @@ public sealed class BridgeAllocationTests : CompositorTestBase
             for (var i = 0; i < 20; i++)
             {
                 var layer = new Border();
-                if (scene != null) Parallax.SetDepth(layer, i + 1);
+                if (scene != null)
+                    Parallax.SetDepth(layer, i + 1);
                 layers.Children.Add(layer);
             }
             var host = new Border { Background = Brushes.Red, Child = layers };
@@ -837,8 +852,10 @@ public sealed class BridgeAllocationTests : CompositorTestBase
             var before = 0L;
             for (var i = 0; i < 110; i++)
             {
-                if (i == 10) before = GC.GetAllocatedBytesForCurrentThread();
-                foreach (var visual in visuals) RenderTransformComposer.Follow(visual, TransformShorthand.X, i);
+                if (i == 10)
+                    before = GC.GetAllocatedBytesForCurrentThread();
+                foreach (var visual in visuals)
+                    RenderTransformComposer.Follow(visual, TransformShorthand.X, i);
             }
             return (GC.GetAllocatedBytesForCurrentThread() - before) / 100d;
         }
@@ -902,7 +919,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         var scaled = BytesPerDragFrame(window, target, new());
 
         // measured equal, as with the conversion to the parent's units skipped.
-        Assert.True(scaled - plain <= 0,$"{scaled:0.##} bytes per frame under a scaled ancestor, {plain:0.##} without one");
+        Assert.True(scaled - plain <= 0, $"{scaled:0.##} bytes per frame under a scaled ancestor, {plain:0.##} without one");
     }
 
     [AvaloniaTheory]
@@ -939,7 +956,8 @@ public sealed class BridgeAllocationTests : CompositorTestBase
             var before = 0L;
             for (var i = 0; i < 10 + measured; i++)
             {
-                if (i == 10) before = GC.GetAllocatedBytesForCurrentThread();
+                if (i == 10)
+                    before = GC.GetAllocatedBytesForCurrentThread();
                 on.RaiseEvent(down);
                 on.RaiseEvent(up);
             }
@@ -952,10 +970,12 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     {
         var pacer = new FramePacer();
         var now = 0.0;
-        for (var i = 0; i < 100; i++) pacer.Frame(now += 5.56);
+        for (var i = 0; i < 100; i++)
+            pacer.Frame(now += 5.56);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1000; i++) pacer.Frame(now += i % 3 == 0 ? 4.3 : 6.2);
+        for (var i = 0; i < 1000; i++)
+            pacer.Frame(now += i % 3 == 0 ? 4.3 : 6.2);
         var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.True(bytes == 0, $"{bytes} bytes over 1000 frames");
@@ -967,7 +987,8 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         var before = 0L;
         for (var i = 0; i < 20 + measured; i++)
         {
-            if (i == 20) before = GC.GetAllocatedBytesForCurrentThread();
+            if (i == 20)
+                before = GC.GetAllocatedBytesForCurrentThread();
             scroller.Offset = new Vector(0, 500 - Math.Abs((i % 46) - 23)); // sweeps the 24 units before the end of 500, inside the fade
         }
         return (GC.GetAllocatedBytesForCurrentThread() - before) / (double)measured;
@@ -999,7 +1020,8 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         var before = 0L;
         for (var i = 0; i < 10 + measured; i++)
         {
-            if (i == 10) before = GC.GetAllocatedBytesForCurrentThread();
+            if (i == 10)
+                before = GC.GetAllocatedBytesForCurrentThread();
             var move = moves[i % moves.Length];
             move.Handled = false;
             on.RaiseEvent(move);
@@ -1175,10 +1197,12 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         var differences = new double[blocks + 1];
         for (var i = 0; i < differences.Length; i++)
         {
-            foreach (var host in grid.Children) host.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, Source = host });
+            foreach (var host in grid.Children)
+                host.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, Source = host });
             Tick(Frame);
             var growing = BytesPerFrame(2, 20);
-            foreach (var host in grid.Children) host.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.Enter, Source = host });
+            foreach (var host in grid.Children)
+                host.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.Enter, Source = host });
             TickFor(500);
             differences[i] = growing - BytesPerFrame(2, 20);
         }
@@ -1193,9 +1217,11 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     /// <summary>Bytes the render loop allocates per compositor frame, after the frames that deliver what was posted.</summary>
     private static double BytesPerFrame(int warmUp = 10, int measured = 100)
     {
-        for (var i = 0; i < warmUp; i++) Tick(Frame);
+        for (var i = 0; i < warmUp; i++)
+            Tick(Frame);
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < measured; i++) Tick(Frame);
+        for (var i = 0; i < measured; i++)
+            Tick(Frame);
         return (GC.GetAllocatedBytesForCurrentThread() - before) / (double)measured;
     }
 

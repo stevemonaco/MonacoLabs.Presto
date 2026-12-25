@@ -54,7 +54,8 @@ public partial class MotionTokensPage : ShowcasePage
         _swatch = 0;
         PlayAll();
         Blend();
-        if (Presto.Defaults.ReducedMotion) return;
+        if (Presto.Defaults.ReducedMotion)
+            return;
         Presto.CreateTimer(new() { Duration = Sweep + Hold, Loop = true, OnLoop = _ => Scope.Execute(_ => Blend()) });
     }
 
@@ -83,21 +84,25 @@ public partial class MotionTokensPage : ShowcasePage
 
     private void PlayAll()
     {
-        foreach (var animation in Played.SelectMany(scene => scene)) animation.Revert();
+        foreach (var animation in Played.SelectMany(scene => scene))
+            animation.Revert();
         Played = [.. Scenes.Children.OfType<MotionTokensScene>().Select(Play)];
         Recipes.Tokens = MotionTokens.Standard;
     }
 
     private void Blend()
     {
-        foreach (var animation in Blended.Concat(_sweeps)) animation.Revert();
+        foreach (var animation in Blended.Concat(_sweeps))
+            animation.Revert();
         var from = Swatches[_swatch];
         var to = Swatches[_swatch = (_swatch + 1) % Swatches.Length];
         var rows = Blends.Children.OfType<MotionTokensBlend>().ToArray();
-        foreach (var row in rows) row.Show(from, to);
+        foreach (var row in rows)
+            row.Show(from, to);
         Blended = [.. rows.Select(row => Recolor(row, to))];
         var reduced = Presto.Defaults.ReducedMotion;
-        foreach (var row in rows) row.Ahead.IsVisible = !reduced;
+        foreach (var row in rows)
+            row.Ahead.IsVisible = !reduced;
         _sweeps = reduced ? [] : [.. rows.Select(row => row.Ahead.Animate(Presto.Build().ScaleX(from: 1, to: 0).Duration(Sweep).Ease(Eases.None)))];
         Recipes.Tokens = MotionTokens.Standard;
     }
@@ -106,6 +111,7 @@ public partial class MotionTokensPage : ShowcasePage
     private void Replay(object? sender, RoutedEventArgs e)
     {
         PlayAll();
-        if (Presto.Defaults.ReducedMotion) Blend();
+        if (Presto.Defaults.ReducedMotion)
+            Blend();
     }
 }

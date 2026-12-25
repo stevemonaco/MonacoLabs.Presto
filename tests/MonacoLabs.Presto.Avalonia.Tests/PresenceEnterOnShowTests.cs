@@ -107,7 +107,8 @@ public sealed class PresenceEnterOnShowTests : CompositorTestBase
         Frames.Advance(400, 10);
         entered = 0;
         Presence.SetExit(host, Presto.Build().Opacity(to: 0).Duration(100).OnBegin(_ => exited++));
-        foreach (var row in rows) Presence.SetExit(row, Presto.Build().Opacity(to: 0).Duration(100).OnBegin(_ => childExited++));
+        foreach (var row in rows)
+            Presence.SetExit(row, Presto.Build().Opacity(to: 0).Duration(100).OnBegin(_ => childExited++));
 
         host.IsVisible = false;
         RunUntil(() => !host.IsVisible);

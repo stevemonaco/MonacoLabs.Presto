@@ -10,8 +10,8 @@ using Avalonia.Logging;
 using Avalonia.Media;
 using Avalonia.Threading;
 using MonacoLabs.Presto.Compositor;
-using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Core;
+using MonacoLabs.Presto.Draggables;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -435,8 +435,10 @@ public sealed class DraggableTests : BridgeTestBase
         Assert.Equal((1d, Math.PI), atRelease);
         Assert.Equal(10d, draggable.Y);
         Assert.Equal(0, snaps);
-        if (inertia) Assert.True(draggable.X < -80, $"the inertia release stopped at {draggable.X}");
-        else Assert.Equal(-230d, draggable.X);
+        if (inertia)
+            Assert.True(draggable.X < -80, $"the inertia release stopped at {draggable.X}");
+        else
+            Assert.Equal(-230d, draggable.X);
     }
 
     [AvaloniaFact]
@@ -506,8 +508,10 @@ public sealed class DraggableTests : BridgeTestBase
         Assert.Equal(["grab ", "release Horizontal", "settle Horizontal", "grab "], log);
         Assert.Equal(Orientation.Vertical, draggable.LockedAxis);
 
-        if (how == "Reset") draggable.Reset();
-        else draggable.Disable();
+        if (how == "Reset")
+            draggable.Reset();
+        else
+            draggable.Disable();
 
         Assert.Null(draggable.LockedAxis);
     }
@@ -918,7 +922,8 @@ public sealed class DraggableTests : BridgeTestBase
         {
             OnSettle = self =>
             {
-                if (settledX != null) return;
+                if (settledX != null)
+                    return;
                 self.Reset();
                 settledX = self.X;
                 settledY = self.Y;
@@ -983,7 +988,8 @@ public sealed class DraggableTests : BridgeTestBase
             Duration = 1000,
             OnUpdate = _ =>
             {
-                if (!fromItsCallback || reset) return;
+                if (!fromItsCallback || reset)
+                    return;
                 reset = true;
                 draggable.Reset();
             },
@@ -991,7 +997,8 @@ public sealed class DraggableTests : BridgeTestBase
         });
         window.MouseUp(new Point(225, 25), MouseButton.Left);
         Frames.Advance(100, 20);
-        if (!fromItsCallback) draggable.Reset();
+        if (!fromItsCallback)
+            draggable.Reset();
         Frames.Advance(3000, 20);
 
         Assert.Equal(0d, draggable.X);
@@ -1034,10 +1041,12 @@ public sealed class DraggableTests : BridgeTestBase
         Presto.Remove(draggable);
 
         timers.Add(Presto.Engine.Additive.Animation!);
-        foreach (var timer in timers) TweenList.CheckIntact(timer);
+        foreach (var timer in timers)
+            TweenList.CheckIntact(timer);
         foreach (var properties in Presto.Engine.Additive.Lookups.Values)
         {
-            foreach (var siblings in properties.Values) TweenList.CheckIntact(siblings);
+            foreach (var siblings in properties.Values)
+                TweenList.CheckIntact(siblings);
         }
     }
 
@@ -1369,8 +1378,10 @@ public sealed class DraggableTests : BridgeTestBase
         Dispatcher.UIThread.RunJobs();
         double Travel() => moveTarget ? -draggable.Y : scroller.Offset.Y;
 
-        if (moveTarget) draggable.AnimateInView();
-        else draggable.ScrollInView();
+        if (moveTarget)
+            draggable.AnimateInView();
+        else
+            draggable.ScrollInView();
         Frames.Advance(100, 20);
         Assert.InRange(Travel(), 30, 100);
         Frames.Advance(200, 20);
@@ -1816,8 +1827,10 @@ public sealed class DraggableTests : BridgeTestBase
         var scroller = new ScrollViewer { Content = new Canvas { Width = 200, Height = 1000, Children = { card } } };
         var touch = new Touch(Show(scroller));
         var inner = PrestoAvalonia.CreateDraggable(knob, new() { Y = new() { Enabled = false } });
-        if (around == "Draggable") PrestoAvalonia.CreateDraggable(card);
-        else PrestoAvalonia.CreateTransformable(card, new() { PanAtRest = true });
+        if (around == "Draggable")
+            PrestoAvalonia.CreateDraggable(card);
+        else
+            PrestoAvalonia.CreateTransformable(card, new() { PanAtRest = true });
 
         touch.Drag(Frames, new Point(15, 15), new Vector(dx * 40, dy * 40));
 
@@ -1852,16 +1865,21 @@ public sealed class DraggableTests : BridgeTestBase
         var canvas = (Canvas)stage.Scroller.Content!;
 
         stage.Touch.Press(1, OnTarget);
-        if (how == "Disable") stage.Draggable.Disable();
-        else if (how == "Reset") stage.Draggable.Reset();
-        else if (how == "Revert") stage.Draggable.Revert();
-        else canvas.Children.Remove(stage.Target);
+        if (how == "Disable")
+            stage.Draggable.Disable();
+        else if (how == "Reset")
+            stage.Draggable.Reset();
+        else if (how == "Revert")
+            stage.Draggable.Revert();
+        else
+            canvas.Children.Remove(stage.Target);
         Frames.Advance(500);
         stage.Touch.Move(1, OnTarget + new Point(30, 0));
         stage.Touch.Up(1, OnTarget + new Point(30, 0));
         Assert.Empty(stage.Log);
 
-        if (how == "Detach") canvas.Children.Add(stage.Target);
+        if (how == "Detach")
+            canvas.Children.Add(stage.Target);
         stage.Draggable.Enable();
         stage.Touch.Press(1, OnTarget);
         stage.Touch.Move(1, OnTarget + new Point(12, 0));
@@ -2003,7 +2021,8 @@ public sealed class DraggableTests : BridgeTestBase
         var stage = Contested(new() { Y = new(), TouchHold = 350 });
 
         stage.Touch.Press(1, OnTarget);
-        for (var i = 3; i <= 24; i += 3) stage.Touch.Move(1, OnTarget - new Point(0, i));
+        for (var i = 3; i <= 24; i += 3)
+            stage.Touch.Move(1, OnTarget - new Point(0, i));
         Frames.Advance(500);
 
         Assert.True(stage.Scroller.Offset.Y > 0);
@@ -2089,7 +2108,8 @@ public sealed class DraggableTests : BridgeTestBase
             return;
         }
         stage.Touch.Press(1, OnTarget);
-        for (var i = 3; i <= 24; i += 3) stage.Touch.Move(1, OnTarget - new Point(i, 0));
+        for (var i = 3; i <= 24; i += 3)
+            stage.Touch.Move(1, OnTarget - new Point(i, 0));
         Frames.Advance(500);
 
         Assert.Empty(stage.Log);

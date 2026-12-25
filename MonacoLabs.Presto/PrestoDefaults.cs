@@ -81,7 +81,8 @@ public sealed record PrestoDefaults
         get => _reducedMotion;
         set
         {
-            if (_reducedMotion == value) return;
+            if (_reducedMotion == value)
+                return;
             _reducedMotion = value;
             Engine.RaiseReducedMotionChanged(this);
         }
@@ -96,7 +97,8 @@ public sealed record PrestoDefaults
         get => _reduceAll;
         set
         {
-            if (_reduceAll == value) return;
+            if (_reduceAll == value)
+                return;
             _reduceAll = value;
             Engine.RaiseReducedMotionChanged(this);
         }

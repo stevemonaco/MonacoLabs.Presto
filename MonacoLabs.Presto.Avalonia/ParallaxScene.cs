@@ -30,7 +30,8 @@ public sealed record ParallaxScene
         get;
         init
         {
-            if (value != null) FollowTiming.ParseSpring(value);
+            if (value != null)
+                FollowTiming.ParseSpring(value);
             field = value;
         }
     }

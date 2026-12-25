@@ -432,7 +432,8 @@ public sealed class ObjectTargetAdapterTests : EngineTestBase
     {
         public bool TryDecode(object value, DecomposedValue into)
         {
-            if (value is not Meters meters) return false;
+            if (value is not Meters meters)
+                return false;
             into.Number = meters.Value;
             return true;
         }

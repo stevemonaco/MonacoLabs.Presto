@@ -252,7 +252,8 @@ public sealed class TimelinePlayheadTests : EngineTestBase
         for (var i = 0; i < 4 && !timeline.Completed; i++)
         {
             RunUntil(() => timeline.Paused);
-            if (timeline.Completed) break;
+            if (timeline.Completed)
+                break;
             Assert.Equal(300, timeline.IterationTime);
             Assert.Equal(300, target.X);
             stops.Add(timeline.CurrentTime);

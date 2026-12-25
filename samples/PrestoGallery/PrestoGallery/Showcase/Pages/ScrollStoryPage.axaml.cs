@@ -122,16 +122,17 @@ public partial class ScrollStoryPage : ShowcasePage
     private Timeline Scrub()
     {
         var timeline = Presto.CreateTimeline(new TimelineParams
-            {
-                Autoplay = false,
-                Defaults = new DefaultsParams { Duration = ScrubDuration, Ease = Eases.None },
-            })
+        {
+            Autoplay = false,
+            Defaults = new DefaultsParams { Duration = ScrubDuration, Ease = Eases.None },
+        })
             .Add(PinStrip, new() { [X] = TweenValue.FromTo(0, -StripPan) }, 0)
             .Add(PinNumber, new()
             {
                 [Text] = new TweenParams { From = 0, To = 100, TextModifier = value => Utils.RoundPad(value, 0) },
             }, 0);
-        for (var i = 0; i < Steps.Length; i++) timeline.Label($"step{i + 1}", i * ScrubDuration / (Steps.Length - 1));
+        for (var i = 0; i < Steps.Length; i++)
+            timeline.Label($"step{i + 1}", i * ScrubDuration / (Steps.Length - 1));
         return timeline;
     }
 

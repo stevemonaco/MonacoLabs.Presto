@@ -13,6 +13,7 @@ public partial class PageTransitionsDetail : ContentPage
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        foreach (var swipe in Strip.ItemsPanelRoot!.GestureRecognizers.OfType<SwipeGestureRecognizer>()) swipe.IsMouseEnabled = true;
+        foreach (var swipe in Strip.ItemsPanelRoot!.GestureRecognizers.OfType<SwipeGestureRecognizer>())
+            swipe.IsMouseEnabled = true;
     }
 }

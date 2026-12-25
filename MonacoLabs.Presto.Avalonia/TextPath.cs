@@ -73,8 +73,10 @@ public static class TextPath
     private static void HandlePathChanged(TextBlock block, AvaloniaPropertyChangedEventArgs e)
     {
         block.GetValue(PlacerProperty)?.Release();
-        if (e.NewValue is Shape shape) block.SetValue(PlacerProperty, new Placer(block, shape));
-        else block.ClearValue(PlacerProperty);
+        if (e.NewValue is Shape shape)
+            block.SetValue(PlacerProperty, new Placer(block, shape));
+        else
+            block.ClearValue(PlacerProperty);
     }
 
     private static void Request(TextBlock block, AvaloniaPropertyChangedEventArgs e) => block.GetValue(PlacerProperty)?.Request();
@@ -99,7 +101,8 @@ public static class TextPath
             _place = _ => Place();
             block.AttachedToVisualTree += HandleAttached;
             block.DetachedFromVisualTree += HandleDetached;
-            if (block.IsAttachedToVisualTree()) Subscribe(true);
+            if (block.IsAttachedToVisualTree())
+                Subscribe(true);
             _split = PrestoAvalonia.SplitText(block, new() { Words = null, Chars = new(), IncludeSpaces = true });
             _split.AddEffect(_ => { Place(); return (Action?)null; });
         }
@@ -116,7 +119,8 @@ public static class TextPath
 
         private void Subscribe(bool subscribe)
         {
-            if (subscribe == _subscribed) return;
+            if (subscribe == _subscribed)
+                return;
             _subscribed = subscribe;
             if (subscribe)
             {
@@ -145,16 +149,20 @@ public static class TextPath
         private void Place()
         {
             var chars = _split.Chars;
-            if (chars.Count == 0 || _shape.RenderedGeometry is not { } geometry || _shape.TransformToVisual(_block) is not { } matrix) return;
+            if (chars.Count == 0 || _shape.RenderedGeometry is not { } geometry || _shape.TransformToVisual(_block) is not { } matrix)
+                return;
             var length = geometry.ContourLength;
-            if (!(length > 0)) return;
+            if (!(length > 0))
+                return;
             geometry.TryGetPointAtDistance(0, out var first);
             geometry.TryGetPointAtDistance(length, out var last);
             var closed = Point.Distance(first, last) < ClosedTolerance;
 
-            if (_slots.Length != chars.Count) _slots = new Rect[chars.Count];
+            if (_slots.Length != chars.Count)
+                _slots = new Rect[chars.Count];
             var total = 0.0;
-            for (var i = 0; i < chars.Count; i++) total += (_slots[i] = _split.UncheckedSlotOf(chars[i])).Width;
+            for (var i = 0; i < chars.Count; i++)
+                total += (_slots[i] = _split.UncheckedSlotOf(chars[i])).Width;
             var advance = GetOffset(_block) * length - GetAlign(_block) switch
             {
                 TextPathAlign.End => total,
@@ -169,20 +177,25 @@ public static class TextPath
                 var slot = _slots[i];
                 var at = advance + slot.Width / 2;
                 advance += slot.Width;
-                if (closed) at = (at % length + length) % length;
+                if (closed)
+                {
+                    at = (at % length + length) % length;
+                }
                 else if (at < 0 || at > length)
                 {
                     piece.Opacity = 0;
                     continue;
                 }
                 piece.ClearValue(Visual.OpacityProperty);
-                if (!geometry.TryGetPointAndTangentAtDistance(at, out var point, out var tangent)) continue;
+                if (!geometry.TryGetPointAndTangentAtDistance(at, out var point, out var tangent))
+                    continue;
 
                 point = point.Transform(matrix);
                 var tx = tangent.X * matrix.M11 + tangent.Y * matrix.M21;
                 var ty = tangent.X * matrix.M12 + tangent.Y * matrix.M22;
                 var norm = Math.Sqrt(tx * tx + ty * ty);
-                if (norm == 0) continue;
+                if (norm == 0)
+                    continue;
                 (tx, ty) = (tx / norm, ty / norm);
 
                 // The slot's center lands on the point once rotated about the render-transform origin and translated.

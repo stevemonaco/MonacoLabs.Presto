@@ -102,7 +102,8 @@ internal sealed class SwipeTracker : IGestureMember
 
     private Animatable Animator()
     {
-        if (_animate is not null) return _animate;
+        if (_animate is not null)
+            return _animate;
         _animate = _row.CreateAnimatable(new AvaloniaAnimatableParams
         {
             ["X"] = 0,
@@ -114,16 +115,20 @@ internal sealed class SwipeTracker : IGestureMember
 
     private void HandlePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_pointer is not null || Within(e.Source, _leading) || Within(e.Source, _trailing)) return;
-        if (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(_row).Properties.IsLeftButtonPressed) return;
+        if (_pointer is not null || Within(e.Source, _leading) || Within(e.Source, _trailing))
+            return;
+        if (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(_row).Properties.IsLeftButtonPressed)
+            return;
         _pointer = e.Pointer;
         _pressedAt = e.GetPosition(null);
-        if (!GestureArena.Join(e, this, s_gate)) _pointer = null;
+        if (!GestureArena.Join(e, this, s_gate))
+            _pointer = null;
     }
 
     private void HandleMoved(object? sender, PointerEventArgs e)
     {
-        if (!_dragging || e.Pointer != _pointer) return;
+        if (!_dragging || e.Pointer != _pointer)
+            return;
         e.Handled = true;
         // Gesture recognizers see handled events too, and an ancestor's scroll would steal the capture.
         e.PreventGestureRecognition();
@@ -136,21 +141,25 @@ internal sealed class SwipeTracker : IGestureMember
 
     private void HandleReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (!_dragging || e.Pointer != _pointer) return;
+        if (!_dragging || e.Pointer != _pointer)
+            return;
         e.Handled = true;
         Lift();
     }
 
     private void HandleCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
-        if (_dragging && e.Pointer == _pointer) Lift();
+        if (_dragging && e.Pointer == _pointer)
+            Lift();
     }
 
     private void HandleContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (e.Handled || _row.ContextMenu is not null || _row.ContextFlyout is not null || (Swipe.GetLeading(_row) is null && Swipe.GetTrailing(_row) is null)) return;
+        if (e.Handled || _row.ContextMenu is not null || _row.ContextFlyout is not null || (Swipe.GetLeading(_row) is null && Swipe.GetTrailing(_row) is null))
+            return;
         // A long press raises a context request during the hold or just after it; on touch the actions are swiped to, and the hold may be a reorder's.
-        if (_pointer is { Type: not PointerType.Mouse } || Environment.TickCount64 - _fingerLiftedAt < LongPressGrace) return;
+        if (_pointer is { Type: not PointerType.Mouse } || Environment.TickCount64 - _fingerLiftedAt < LongPressGrace)
+            return;
         e.Handled = true;
         Host();
         var x = X;
@@ -166,16 +175,19 @@ internal sealed class SwipeTracker : IGestureMember
 
     private void HandleRootPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!Within(e.Source, _row)) Close();
+        if (!Within(e.Source, _row))
+            Close();
     }
 
     private void HandleRootKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape) return;
+        if (e.Key != Key.Escape)
+            return;
         e.Handled = true;
         var refocus = _row.IsKeyboardFocusWithin;
         Close();
-        if (refocus) _row.Focus();
+        if (refocus)
+            _row.Focus();
     }
 
     private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e) => Reset();
@@ -192,7 +204,8 @@ internal sealed class SwipeTracker : IGestureMember
     // A virtualizing panel keeps the container with focus, so a row can leave the viewport without being recycled.
     private void HandleViewportChanged(object? sender, EffectiveViewportChangedEventArgs e)
     {
-        if (e.EffectiveViewport.Intersects(new Rect(_row.Bounds.Size))) return;
+        if (e.EffectiveViewport.Intersects(new Rect(_row.Bounds.Size)))
+            return;
         CancelDrag();
         Reset();
     }
@@ -200,18 +213,21 @@ internal sealed class SwipeTracker : IGestureMember
     // Shown again after a dismiss hid it, by anything but Presence's own hold.
     private void HandlePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == Visual.IsVisibleProperty && e.NewValue is true && e.Priority != BindingPriority.Animation) Reset();
+        if (e.Property == Visual.IsVisibleProperty && e.NewValue is true && e.Priority != BindingPriority.Animation)
+            Reset();
     }
 
     private void HandleSizeChanged(object? sender, SizeChangedEventArgs e) => Place();
 
     public void Won(Point at, bool held)
     {
-        if (_released) return;
+        if (_released)
+            return;
         _dragging = true;
         var animate = Animator();
         _dismissing = null;
-        foreach (var animation in animate.Animations.Values) animation.Pause();
+        foreach (var animation in animate.Animations.Values)
+            animation.Pause();
         Host();
         _opening = 0;
         var (min, max) = Range(commit: true);
@@ -223,32 +239,39 @@ internal sealed class SwipeTracker : IGestureMember
 
     public void Lost()
     {
-        if (!_released) Forget();
+        if (!_released)
+            Forget();
     }
 
     public void EndedWithoutClaim()
     {
-        if (_released) return;
+        if (_released)
+            return;
         var pointer = Forget();
         // A tap that closes the element clicks nothing in it.
-        if (_opening != 0) pointer.Capture(null);
-        if (X != 0) Close();
+        if (_opening != 0)
+            pointer.Capture(null);
+        if (X != 0)
+            Close();
     }
 
     // Forgotten first: dropping the capture raises PointerCaptureLost, which lands back here.
     private void CancelDrag()
     {
-        if (!_dragging) return;
+        if (!_dragging)
+            return;
         var pointer = Forget();
         _dragging = false;
-        if (ReferenceEquals(pointer.Captured, _row)) pointer.Capture(null);
+        if (ReferenceEquals(pointer.Captured, _row))
+            pointer.Capture(null);
     }
 
     private IPointer Forget()
     {
         var pointer = _pointer!;
         _pointer = null;
-        if (pointer.Type != PointerType.Mouse) _fingerLiftedAt = Environment.TickCount64;
+        if (pointer.Type != PointerType.Mouse)
+            _fingerLiftedAt = Environment.TickCount64;
         return pointer;
     }
 
@@ -286,13 +309,16 @@ internal sealed class SwipeTracker : IGestureMember
         _opening = Math.Sign(rest);
         Open(rest != 0);
         Place();
-        if (Engine.Current.Defaults.ReducedMotion) animate.Set("X", rest, 0);
-        else animate.Fling("X", velocity, s_inertia with { ModifyTarget = snap, Min = lo, Max = hi });
+        if (Engine.Current.Defaults.ReducedMotion)
+            animate.Set("X", rest, 0);
+        else
+            animate.Fling("X", velocity, s_inertia with { ModifyTarget = snap, Min = lo, Max = hi });
     }
 
     private void Close()
     {
-        if (_animate is not null) MoveTo(0, _ => 0, Math.Min(X, 0), Math.Max(X, 0));
+        if (_animate is not null)
+            MoveTo(0, _ => 0, Math.Min(X, 0), Math.Max(X, 0));
     }
 
     private void Commit(int side)
@@ -309,30 +335,35 @@ internal sealed class SwipeTracker : IGestureMember
         var tokens = Recipes.Tokens;
         Animator().Set("X", side * _row.Bounds.Width, reduced ? 0 : tokens.Short, tokens.Ease);
         _dismissing = Command(side);
-        if (reduced) Dismissed();
+        if (reduced)
+            Dismissed();
     }
 
     private void Dismissed()
     {
-        if (_dismissing is not { } command) return;
+        if (_dismissing is not { } command)
+            return;
         _dismissing = null;
         var item = _row.DataContext;
         Run(command);
         // The command may have recycled the row for another item.
-        if (_row.IsAttachedToVisualTree() && _row.IsVisible && Equals(_row.DataContext, item)) _row.IsVisible = false;
+        if (_row.IsAttachedToVisualTree() && _row.IsVisible && Equals(_row.DataContext, item))
+            _row.IsVisible = false;
     }
 
     // Posted, as a virtualizing panel recycles the row inside its own measure, where the command must not change the list.
     private void RunDismissed()
     {
-        if (_dismissing is not { } command) return;
+        if (_dismissing is not { } command)
+            return;
         _dismissing = null;
         Dispatcher.UIThread.Post(() => Run(command));
     }
 
     private static void Run((ICommand? Command, object? Parameter) commit)
     {
-        if (commit is ({ } command, var parameter) && command.CanExecute(parameter)) command.Execute(parameter);
+        if (commit is ({ } command, var parameter) && command.CanExecute(parameter))
+            command.Execute(parameter);
     }
 
     private (ICommand? Command, object? Parameter) Command(int side) =>
@@ -342,7 +373,8 @@ internal sealed class SwipeTracker : IGestureMember
 
     private void Reset()
     {
-        if (_animate is null) return;
+        if (_animate is null)
+            return;
         RunDismissed();
         _opening = 0;
         Open(false);
@@ -355,17 +387,21 @@ internal sealed class SwipeTracker : IGestureMember
         if (open)
         {
             _scope = _row.FindAncestorOfType<ItemsControl>() ?? _row.GetVisualParent();
-            if (_scope is null) return;
-            if (s_open.TryGetValue(_scope, out var other) && other != this) other.Close();
+            if (_scope is null)
+                return;
+            if (s_open.TryGetValue(_scope, out var other) && other != this)
+                other.Close();
             s_open.AddOrUpdate(_scope, this);
-            if (_root is not null || TopLevel.GetTopLevel(_row) is not { } root) return;
+            if (_root is not null || TopLevel.GetTopLevel(_row) is not { } root)
+                return;
             _root = root;
             _row.EffectiveViewportChanged += HandleViewportChanged;
             root.AddHandler(InputElement.PointerPressedEvent, HandleRootPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
             root.AddHandler(InputElement.KeyDownEvent, HandleRootKeyDown, RoutingStrategies.Tunnel);
             return;
         }
-        if (_scope is { } scope && s_open.TryGetValue(scope, out var current) && current == this) s_open.Remove(scope);
+        if (_scope is { } scope && s_open.TryGetValue(scope, out var current) && current == this)
+            s_open.Remove(scope);
         _scope = null;
         _row.EffectiveViewportChanged -= HandleViewportChanged;
         _root?.RemoveHandler(InputElement.PointerPressedEvent, HandleRootPressed);
@@ -389,20 +425,24 @@ internal sealed class SwipeTracker : IGestureMember
                 IDataTemplate template => template.Build(_row.DataContext),
                 _ => null,
             };
-            if (view is null) return null;
+            if (view is null)
+                return null;
             layer = new Layer(view, trailing);
         }
         // Appended, so a panel's children keep their indices; the strip lies outside the row, so draw order does not matter.
-        if (layer.GetVisualParent() != _row) Selection.VisualChildren(_row).Add(layer);
+        if (layer.GetVisualParent() != _row)
+            Selection.VisualChildren(_row).Add(layer);
         var logical = Selection.LogicalChildren(_row);
-        if (!logical.Contains(layer)) logical.Add(layer);
+        if (!logical.Contains(layer))
+            logical.Add(layer);
         layer.View.Measure(Size.Infinity);
         return layer;
     }
 
     private void Unhost(ref Layer? layer)
     {
-        if (layer is null) return;
+        if (layer is null)
+            return;
         Selection.VisualChildren(_row).Remove(layer);
         Selection.LogicalChildren(_row).Remove(layer);
         layer = null;

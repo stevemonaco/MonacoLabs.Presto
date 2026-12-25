@@ -80,7 +80,8 @@ public sealed class SheetTests : CompositorTestBase
             Frames.Advance(10);
             var position = sheet.Position.Value;
             peak = Math.Max(peak, position);
-            if (peak > full) swing = Math.Max(swing, full - position);
+            if (peak > full)
+                swing = Math.Max(swing, full - position);
         }
 
         Assert.True(peak > full + 1, $"the sheet peaked at {peak}");
@@ -404,8 +405,10 @@ public sealed class SheetTests : CompositorTestBase
         }
         Assert.Same(sheet, pointer.Captured);
 
-        if (detents) sheet.Detents = SheetDetents.Parse("0,0.5");
-        else sheet.Edge = Edge.Right;
+        if (detents)
+            sheet.Detents = SheetDetents.Parse("0,0.5");
+        else
+            sheet.Edge = Edge.Right;
         window.UpdateLayout();
 
         Assert.Null(pointer.Captured);
@@ -414,8 +417,10 @@ public sealed class SheetTests : CompositorTestBase
         touch.Up(1, new Point(100, 100));
         Assert.Equal((1, 100d), (sheet.DetentIndex, Math.Round(sheet.Position.Value, 1)));
 
-        if (detents) touch.Drag(Frames, new Point(100, 150), new Vector(0, 80));
-        else touch.Drag(Frames, new Point(150, 100), new Vector(-70, 0));
+        if (detents)
+            touch.Drag(Frames, new Point(100, 150), new Vector(0, 80));
+        else
+            touch.Drag(Frames, new Point(150, 100), new Vector(-70, 0));
         Frames.Advance(3000, 20);
         var landed = detents ? 0 : 2;
         Assert.Equal(landed, sheet.DetentIndex);
@@ -535,8 +540,10 @@ public sealed class SheetTests : CompositorTestBase
         Run(6);
 
         Assert.Equal(order == MotionOrder.AfterChildren, sheet.Position.Value == 100);
-        if (order == MotionOrder.BeforeChildren) Assert.Equal(1, rows[1].Opacity);
-        else Assert.InRange(rows[1].Opacity, .2, .8);
+        if (order == MotionOrder.BeforeChildren)
+            Assert.Equal(1, rows[1].Opacity);
+        else
+            Assert.InRange(rows[1].Opacity, .2, .8);
         Assert.Equal(1, rows[0].Opacity);
 
         if (order == MotionOrder.AfterChildren)
@@ -609,7 +616,8 @@ public sealed class SheetTests : CompositorTestBase
     {
         var (root, rows) = LeavingRows();
         var entered = 0;
-        foreach (var row in rows) Presence.SetEnter(row, Presto.Build().X(from: 0).Duration(16).OnBegin(_ => entered++));
+        foreach (var row in rows)
+            Presence.SetEnter(row, Presto.Build().X(from: 0).Duration(16).OnBegin(_ => entered++));
         var (_, sheet) = Opened(root);
         sheet.IsOpen = false;
         Run(frames);
@@ -620,7 +628,8 @@ public sealed class SheetTests : CompositorTestBase
         Run(5);
 
         Assert.InRange(rows[1].Opacity, left + .1, left + .7);
-        if (at < 100 || detent == 2) Assert.True(sheet.Position.Value > at);
+        if (at < 100 || detent == 2)
+            Assert.True(sheet.Position.Value > at);
         Frames.Advance(4000, 20);
         Assert.Equal(100 * detent, sheet.Position.Value, 1);
         Assert.True(Panel(sheet).IsVisible);
@@ -720,7 +729,8 @@ public sealed class SheetTests : CompositorTestBase
     {
         var (root, rows) = LeavingRows(exitOnHide: peek);
         var (_, sheet) = Stage(root);
-        if (peek) sheet.Detents = SheetDetents.Parse("0.2,0.5");
+        if (peek)
+            sheet.Detents = SheetDetents.Parse("0.2,0.5");
         Tick();
         sheet.IsOpen = true;
         Frames.Advance(3000, 20);
@@ -766,10 +776,18 @@ public sealed class SheetTests : CompositorTestBase
 
         switch (how)
         {
-            case "edge": sheet.Edge = Edge.Top; break;
-            case "detents": sheet.Detents = SheetDetents.Parse("0,0.4"); break;
-            case "resize": window.Height = 160; break;
-            case "scope": scope.Revert(); break;
+            case "edge":
+                sheet.Edge = Edge.Top;
+                break;
+            case "detents":
+                sheet.Detents = SheetDetents.Parse("0,0.4");
+                break;
+            case "resize":
+                window.Height = 160;
+                break;
+            case "scope":
+                scope.Revert();
+                break;
             default:
                 host.Children.Remove(sheet);
                 Assert.Empty(Ghosts(window));
@@ -895,7 +913,8 @@ public sealed class SheetTests : CompositorTestBase
         new Touch(window).Drag(Frames, new Point(100, 200 - sheet.Position.Value), new Vector(0, 60), steps: 2, hold: false);
 
         Assert.Equal((1, true), (sheet.DetentIndex, sheet.IsOpen));
-        if (reduced) Assert.Equal(100, sheet.Position.Value, 1);
+        if (reduced)
+            Assert.Equal(100, sheet.Position.Value, 1);
         var at = sheet.Position.Value;
         for (var i = 0; i < 150; i++)
         {
@@ -917,7 +936,8 @@ public sealed class SheetTests : CompositorTestBase
         Presto.Defaults.ReducedMotion = reduced;
 
         new Touch(window).Drag(Frames, new Point(100, 110), new Vector(0, 80));
-        if (!reduced) Assert.InRange(sheet.Position.Value, 1, 39);
+        if (!reduced)
+            Assert.InRange(sheet.Position.Value, 1, 39);
         Frames.Advance(3000, 20);
 
         Assert.Equal((1, true), (sheet.DetentIndex, sheet.IsOpen));
@@ -951,8 +971,10 @@ public sealed class SheetTests : CompositorTestBase
         sheet.CanDismiss = canDismiss;
         var asked = CountAsks(sheet);
         sheet.IsOpen = false;
-        if (from == "swipe") Frames.Advance(3000, 20);
-        else Run(6);
+        if (from == "swipe")
+            Frames.Advance(3000, 20);
+        else
+            Run(6);
         var at = sheet.Position.Value;
 
         new Touch(window).Drag(Frames, new Point(100, 195), new Vector(0, from == "swipe" ? -30 : 30));
@@ -972,8 +994,10 @@ public sealed class SheetTests : CompositorTestBase
         sheet.CanDismiss = false;
         var asked = CountAsks(sheet);
 
-        if (throughIsOpen) sheet.IsOpen = false;
-        else sheet.DetentIndex = 0;
+        if (throughIsOpen)
+            sheet.IsOpen = false;
+        else
+            sheet.DetentIndex = 0;
         Frames.Advance(3000, 20);
 
         Assert.Equal((false, 0), (sheet.IsOpen, asked()));
@@ -1045,9 +1069,12 @@ public sealed class SheetTests : CompositorTestBase
         Run(4);
         Assert.InRange(X(content), 10, 60);
 
-        if (how == "isOpen") sheet.IsOpen = false;
-        else if (how == "detent") sheet.DetentIndex = 0;
-        else ((Panel)window.Content!).Children.Remove(sheet);
+        if (how == "isOpen")
+            sheet.IsOpen = false;
+        else if (how == "detent")
+            sheet.DetentIndex = 0;
+        else
+            ((Panel)window.Content!).Children.Remove(sheet);
 
         Assert.Empty(PlayingOn(content));
         Assert.Equal(0, X(content));
@@ -1216,7 +1243,8 @@ public sealed class SheetTests : CompositorTestBase
     /// <summary>Asks the open sheet in <paramref name="window"/> to dismiss, returning whether the input reached the window handled.</summary>
     private bool Ask(Window window, DismissReason reason)
     {
-        if (reason != DismissReason.Drag) return Ask(window, reason, new Point(100, 40));
+        if (reason != DismissReason.Drag)
+            return Ask(window, reason, new Point(100, 40));
         var handled = false;
         window.AddHandler(InputElement.PointerReleasedEvent, (_, e) => handled = e.Handled, handledEventsToo: true);
         new Touch(window).Drag(Frames, new Point(100, 110), new Vector(0, 70));

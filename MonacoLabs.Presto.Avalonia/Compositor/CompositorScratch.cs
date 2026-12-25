@@ -1,9 +1,9 @@
 using Avalonia;
 using Avalonia.Media;
-using MonacoLabs.Presto.Effects;
-using MonacoLabs.Presto.Transforms;
 using MonacoLabs.Presto.Core;
+using MonacoLabs.Presto.Effects;
 using MonacoLabs.Presto.Targets;
+using MonacoLabs.Presto.Transforms;
 using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto.Compositor;
@@ -62,7 +62,8 @@ internal sealed class CompositorScratch : IMemberTarget
     {
         var channel = AvaloniaObjectTargetAdapter.Encode(property);
         _members ??= new(s_members);
-        if (_members.TryGetValue(channel, out var existing)) return (BrushSlot)existing;
+        if (_members.TryGetValue(channel, out var existing))
+            return (BrushSlot)existing;
         var slot = new BrushSlot(property, StartOf(visual, property));
         _members[channel] = slot;
         return slot;
@@ -87,10 +88,14 @@ internal sealed class CompositorScratch : IMemberTarget
             Opacity = visual.Opacity,
             Scrim = DrawnScrim(visual),
         };
-        if (Held(visual, CompositorTrackKind.Translation) is { } translation) (scratch.X, scratch.Y) = (translation.X, translation.Y);
-        if (Held(visual, CompositorTrackKind.Scale) is { } scale) (scratch.Scale, scratch.ScaleX, scratch.ScaleY) = (scale.Scale, scale.ScaleX, scale.ScaleY);
-        if (Held(visual, CompositorTrackKind.RotationAngle) is { } rotation) scratch.Rotate = rotation.Rotate;
-        if (Held(visual, CompositorTrackKind.Opacity) is { } opacity) scratch.Opacity = opacity.Opacity;
+        if (Held(visual, CompositorTrackKind.Translation) is { } translation)
+            (scratch.X, scratch.Y) = (translation.X, translation.Y);
+        if (Held(visual, CompositorTrackKind.Scale) is { } scale)
+            (scratch.Scale, scratch.ScaleX, scratch.ScaleY) = (scale.Scale, scale.ScaleX, scale.ScaleY);
+        if (Held(visual, CompositorTrackKind.RotationAngle) is { } rotation)
+            scratch.Rotate = rotation.Rotate;
+        if (Held(visual, CompositorTrackKind.Opacity) is { } opacity)
+            scratch.Opacity = opacity.Opacity;
         return scratch;
     }
 
@@ -100,7 +105,8 @@ internal sealed class CompositorScratch : IMemberTarget
         var scratch = Seed(visual);
         foreach (var name in properties)
         {
-            if (CompositorProperty.Resolve(name, visual) is { Brush: { } brush }) scratch.AddBrush(visual, brush);
+            if (CompositorProperty.Resolve(name, visual) is { Brush: { } brush })
+                scratch.AddBrush(visual, brush);
         }
         return scratch;
     }
@@ -122,7 +128,8 @@ internal sealed class CompositorScratch : IMemberTarget
         foreach (var (property, drawn, brush) in brushes)
         {
             // Another animation may hold the brush, and goes on with it.
-            if (brush != null && StartOf(visual, property) != drawn) stand.Properties[AvaloniaObjectTargetAdapter.Encode(property)] = At(TweenValue.Of(brush));
+            if (brush != null && StartOf(visual, property) != drawn)
+                stand.Properties[AvaloniaObjectTargetAdapter.Encode(property)] = At(TweenValue.Of(brush));
         }
 
         var own = Seed(visual).Key;
@@ -134,12 +141,14 @@ internal sealed class CompositorScratch : IMemberTarget
         Stand(nameof(ScaleY), stood.ScaleY, own.ScaleY);
         Stand(nameof(Opacity), stood.Opacity, own.Opacity);
         Stand(nameof(Scrim), stood.Scrim, own.Scrim);
-        if (stand.Properties.Count == 0) return null;
+        if (stand.Properties.Count == 0)
+            return null;
         return onCompositor ? PrestoAvalonia.RunOnCompositor(visual, stand with { Duration = 0 }) : Presto.Set(visual, stand);
 
         void Stand(string property, double at, double from)
         {
-            if (at != from) stand.Properties[property] = At(at);
+            if (at != from)
+                stand.Properties[property] = At(at);
         }
 
         // A track lasts at least 1 ms, so it needs the value at both ends.
@@ -197,7 +206,8 @@ internal sealed class CompositorScratch : IMemberTarget
             _number = number;
             _stale = true;
             // A keyframe rewind resets an ended tween's time without rendering, and the codec reads it to end on a solid brush.
-            if (tween._currentTime >= tween._changeDuration) _ = Value;
+            if (tween._currentTime >= tween._changeDuration)
+                _ = Value;
         }
 
         public void Revert(object target, object? originalValue)

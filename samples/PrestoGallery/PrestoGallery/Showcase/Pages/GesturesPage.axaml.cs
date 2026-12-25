@@ -34,14 +34,19 @@ public partial class GesturesPage : ShowcasePage
     {
         InitializeComponent();
         HowCode.Code = $"{Snippets.GesturesPull}\n\n{Snippets.GesturesRefresh}\n\n{Snippets.GesturesCurtainSheet}\n\n{Snippets.GesturesCurtain}\n\n{Snippets.GesturesInboxSwipe}\n\n{Snippets.GesturesSettle}\n\n{Snippets.GesturesTrail}\n\n{Snippets.GesturesResist}";
-        foreach (var album in Datasets.Albums.Take(_fresh)) Feed.Children.Add(FeedRow(album));
+        foreach (var album in Datasets.Albums.Take(_fresh))
+            Feed.Children.Add(FeedRow(album));
         Inbox.ItemsSource = _inbox;
         Inbox.ItemTemplate = new FuncDataTemplate<Datasets.Card>((card, _) => InboxRow(card));
         Animate.SetItemLayout(Inbox, Presto.Build().Duration(360).Ease(Eases.OutQuart));
-        foreach (var album in Datasets.Albums.Skip(8).Take(4)) Home.Children.Add(FeedRow(album));
-        foreach (var album in Datasets.Albums.Skip(4).Take(3)) Notifications.Children.Add(FeedRow(album));
-        foreach (var album in Datasets.Albums.TakeLast(5)) Queue.Children.Add(FeedRow(album));
-        foreach (var album in Datasets.Albums.Take(4)) CardRows.Children.Add(FeedRow(album));
+        foreach (var album in Datasets.Albums.Skip(8).Take(4))
+            Home.Children.Add(FeedRow(album));
+        foreach (var album in Datasets.Albums.Skip(4).Take(3))
+            Notifications.Children.Add(FeedRow(album));
+        foreach (var album in Datasets.Albums.TakeLast(5))
+            Queue.Children.Add(FeedRow(album));
+        foreach (var album in Datasets.Albums.Take(4))
+            CardRows.Children.Add(FeedRow(album));
         Handle.Tapped += (_, _) => Curtain.DetentIndex = (Curtain.DetentIndex + 1) % Curtain.Detents.Count;
         Curtain.Position.VelocityOf().Changed += v => CurtainVelocity.Text = Utils.RoundPad(v.Value, 2);
         QueueSheet.Position.VelocityOf().Changed += v => SheetVelocity.Text = Utils.RoundPad(v.Value, 2);
@@ -122,7 +127,8 @@ public partial class GesturesPage : ShowcasePage
             .Select(i => FeedRow(Datasets.Albums[(_fresh + i) % Datasets.Albums.Count]))
             .ToArray();
         _fresh += rows.Length;
-        foreach (var row in rows) Presence.SetEnter(row, s_fresh);
+        foreach (var row in rows)
+            Presence.SetEnter(row, s_fresh);
         Feed.Children.InsertRange(0, rows);
     }
     #endregion
@@ -171,7 +177,8 @@ public partial class GesturesPage : ShowcasePage
 
     private void UndoClicked(object? sender, RoutedEventArgs e)
     {
-        if (!_dismissed.TryPop(out var dismissed)) return;
+        if (!_dismissed.TryPop(out var dismissed))
+            return;
         UndoButton.IsEnabled = _dismissed.Count > 0;
         _inbox.Insert(Math.Min(dismissed.Index, _inbox.Count), dismissed.Card);
     }

@@ -33,11 +33,14 @@ public partial class LayoutPage : ShowcasePage
     public LayoutPage()
     {
         InitializeComponent();
-        for (var i = 0; i < 8; i++) AddCard();
+        for (var i = 0; i < 8; i++)
+            AddCard();
         SlotA.Child = NewSquare();
         SwapHost.Child = BuildView();
-        for (var i = 0; i < 7; i++) AddTag(Tags.Children.Count);
-        for (var i = 0; i < 10; i++) Tiles.Children.Add(NewTile(i));
+        for (var i = 0; i < 7; i++)
+            AddTag(Tags.Children.Count);
+        for (var i = 0; i < 10; i++)
+            Tiles.Children.Add(NewTile(i));
         JustifyBox.ItemsSource = Enum.GetValues<FlexJustifyContent>();
         JustifyBox.SelectedItem = FlexJustifyContent.SpaceBetween;
         AlignmentBox.ItemsSource = Enum.GetValues<WrapPanelItemsAlignment>();
@@ -53,14 +56,16 @@ public partial class LayoutPage : ShowcasePage
     private void Shuffle(object? sender, RoutedEventArgs e)
     {
         // Moving rather than re-adding keeps the XAML card attached; Animate.Layout records afresh on every attach.
-        foreach (var card in Utils.Shuffle(Cards.Children.ToArray())) Cards.Children.Move(Cards.Children.IndexOf(card), Cards.Children.Count - 1);
+        foreach (var card in Utils.Shuffle(Cards.Children.ToArray()))
+            Cards.Children.Move(Cards.Children.IndexOf(card), Cards.Children.Count - 1);
     }
 
     private void Add(object? sender, RoutedEventArgs e) => AddCard();
 
     private void RemoveCard(object? sender, RoutedEventArgs e)
     {
-        if (Cards.Children.Count > 0) Cards.Children.RemoveAt(Cards.Children.Count - 1);
+        if (Cards.Children.Count > 0)
+            Cards.Children.RemoveAt(Cards.Children.Count - 1);
     }
 
     private void Grow(object? sender, RoutedEventArgs e)
@@ -76,7 +81,8 @@ public partial class LayoutPage : ShowcasePage
     private void MoveShared(object? sender, RoutedEventArgs e)
     {
         var (from, to) = _moved ? (SlotB, SlotA) : (SlotA, SlotB);
-        if (from.Child is not Border square) return;
+        if (from.Child is not Border square)
+            return;
 
         _moved = !_moved;
         Scope.Execute(_ => PrestoAvalonia.AnimateSharedElement(square, square, Move));
@@ -90,7 +96,8 @@ public partial class LayoutPage : ShowcasePage
     {
         foreach (var card in Cards.Children)
         {
-            if (card != XamlCard) Scope.Execute(_ => card.AnimateLayout(Duration, Eases.OutQuint));
+            if (card != XamlCard)
+                Scope.Execute(_ => card.AnimateLayout(Duration, Eases.OutQuint));
         }
         var avatarMode = Uncorrected.IsChecked == true ? LayoutAnimateMode.PositionAndSize : LayoutAnimateMode.PositionAndSizeCorrected;
         Scope.Execute(_ =>
@@ -100,8 +107,10 @@ public partial class LayoutPage : ShowcasePage
             SwapHost.AnimateContentSize(Duration, Eases.OutQuint);
         });
         Animate.SetContentSize(Faq, Move);
-        foreach (var child in Tags.Children) ArmReflow(child);
-        foreach (var child in Tiles.Children) ArmReflow(child);
+        foreach (var child in Tags.Children)
+            ArmReflow(child);
+        foreach (var child in Tiles.Children)
+            ArmReflow(child);
     }
 
     // Corrected, so a tag that grows or a tile that stretches keeps its label unstretched.
@@ -110,25 +119,29 @@ public partial class LayoutPage : ShowcasePage
 
     private void JustifySelected(object? sender, SelectionChangedEventArgs e)
     {
-        if (JustifyBox.SelectedItem is FlexJustifyContent justify) Tags.JustifyContent = justify;
+        if (JustifyBox.SelectedItem is FlexJustifyContent justify)
+            Tags.JustifyContent = justify;
     }
 
     private void AlignmentSelected(object? sender, SelectionChangedEventArgs e)
     {
-        if (AlignmentBox.SelectedItem is WrapPanelItemsAlignment alignment) Tiles.ItemsAlignment = alignment;
+        if (AlignmentBox.SelectedItem is WrapPanelItemsAlignment alignment)
+            Tiles.ItemsAlignment = alignment;
     }
 
     private void AddTagClicked(object? sender, RoutedEventArgs e) => AddTag(Random.Shared.Next(Tags.Children.Count + 1));
 
     private void RemoveTag(object? sender, RoutedEventArgs e)
     {
-        if (Tags.Children.Count > 0) Tags.Children.RemoveAt(Random.Shared.Next(Tags.Children.Count));
+        if (Tags.Children.Count > 0)
+            Tags.Children.RemoveAt(Random.Shared.Next(Tags.Children.Count));
         ApplyGrow();
     }
 
     private void ShuffleTiles(object? sender, RoutedEventArgs e)
     {
-        foreach (var tile in Utils.Shuffle(Tiles.Children.ToArray())) Tiles.Children.Move(Tiles.Children.IndexOf(tile), Tiles.Children.Count - 1);
+        foreach (var tile in Utils.Shuffle(Tiles.Children.ToArray()))
+            Tiles.Children.Move(Tiles.Children.IndexOf(tile), Tiles.Children.Count - 1);
     }
 
     private void ResizePanels(object? sender, RoutedEventArgs e)
@@ -144,7 +157,8 @@ public partial class LayoutPage : ShowcasePage
 
     private void ApplyGrow()
     {
-        for (var i = 0; i < Tags.Children.Count; i++) Flex.SetGrow(Tags.Children[i], i == 0 && GrowTag.IsChecked == true ? 1 : 0);
+        for (var i = 0; i < Tags.Children.Count; i++)
+            Flex.SetGrow(Tags.Children[i], i == 0 && GrowTag.IsChecked == true ? 1 : 0);
     }
 
     private void AddTag(int index)

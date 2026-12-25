@@ -32,7 +32,8 @@ public partial class ConnectedNavPage : ShowcasePage
         InitializeComponent();
         _cards = [.. Datasets.Places.Select(BuildCard)];
         var grid = new UniformGrid { Columns = 4 };
-        foreach (var card in _cards) grid.Children.Add(card.Root);
+        foreach (var card in _cards)
+            grid.Children.Add(card.Root);
         // The header scrolls with the cards so the list's viewport covers the whole stage: a photo flying home is clipped to it.
         _gallery = new ScrollViewer
         {
@@ -61,14 +62,16 @@ public partial class ConnectedNavPage : ShowcasePage
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Key != Key.Escape || _open == null) return;
+        if (e.Key != Key.Escape || _open == null)
+            return;
         Close();
         e.Handled = true;
     }
 
     private void Open(int index)
     {
-        if (_open != null) return;
+        if (_open != null)
+            return;
         _open = index;
         var card = _cards[index];
         var detail = _detail = BuildDetail(index);
@@ -95,7 +98,8 @@ public partial class ConnectedNavPage : ShowcasePage
 
     private void Close()
     {
-        if (_open is not { } index || _detail is not { } detail) return;
+        if (_open is not { } index || _detail is not { } detail)
+            return;
         _open = null;
         var card = _cards[index];
 
@@ -121,7 +125,8 @@ public partial class ConnectedNavPage : ShowcasePage
     // Posted below Render priority, so the flight is committed to the compositor before the dispatcher stops answering.
     private void Jam()
     {
-        if (JamUi.IsChecked == true) UiThread.Freeze(TimeSpan.FromMilliseconds(1500));
+        if (JamUi.IsChecked == true)
+            UiThread.Freeze(TimeSpan.FromMilliseconds(1500));
     }
 
     private Card BuildCard(Datasets.Place place, int index)
@@ -153,7 +158,8 @@ public partial class ConnectedNavPage : ShowcasePage
         ];
 
         var text = new StackPanel { Children = { city } };
-        foreach (var control in coordinated) text.Children.Add(control);
+        foreach (var control in coordinated)
+            text.Children.Add(control);
         var root = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("330,*"),

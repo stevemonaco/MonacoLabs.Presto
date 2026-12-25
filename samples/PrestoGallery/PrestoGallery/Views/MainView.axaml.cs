@@ -30,12 +30,14 @@ public partial class MainView : UserControl
         InitializeComponent();
         PageScroller.PropertyChanged += (_, e) =>
         {
-            if (e.Property == ScrollViewer.ViewportProperty) FitPage();
+            if (e.Property == ScrollViewer.ViewportProperty)
+                FitPage();
         };
         Header.SizeChanged += (_, _) => FitPage();
         PageHost.PropertyChanged += (_, e) =>
         {
-            if (e.Property != ContentControl.ContentProperty) return;
+            if (e.Property != ContentControl.ContentProperty)
+                return;
             PageScroller.Offset = default;
             About.IsChecked = false;
             FitPage();
@@ -64,9 +66,11 @@ public partial class MainView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (_gallery != null) _gallery.PropertyChanged -= GalleryChanged;
+        if (_gallery != null)
+            _gallery.PropertyChanged -= GalleryChanged;
         _gallery = DataContext as MainViewModel;
-        if (_gallery != null) _gallery.PropertyChanged += GalleryChanged;
+        if (_gallery != null)
+            _gallery.PropertyChanged += GalleryChanged;
         _compact = null;
         InvalidateMeasure();
     }
@@ -80,16 +84,21 @@ public partial class MainView : UserControl
 
     private void ApplyLayout(Size available)
     {
-        if (_gallery == null || double.IsInfinity(available.Width)) return;
+        if (_gallery == null || double.IsInfinity(available.Width))
+            return;
         var compact = available.Width < CompactBreakpoint || available.Height < ShortBreakpoint;
-        if (compact == _compact) return;
+        if (compact == _compact)
+            return;
         // A collapsed pane clips the nav through a negative margin, which Home must not keep.
         if (compact)
         {
             _wideMargin = Navigation.Margin;
             Navigation.Margin = default;
         }
-        else if (_compact == true) Navigation.Margin = _wideMargin;
+        else if (_compact == true)
+        {
+            Navigation.Margin = _wideMargin;
+        }
         // Reported before _compact changes, so a first AtHome plays no push.
         _gallery.IsCompact = compact;
         _compact = compact;
@@ -112,7 +121,8 @@ public partial class MainView : UserControl
     {
         var margin = PageColumn.Margin;
         var below = PageScroller.Viewport.Height - margin.Top - margin.Bottom;
-        if (below <= 0) return;
+        if (below <= 0)
+            return;
         var rest = Math.Max(0, below - Header.Bounds.Height - Header.Margin.Bottom);
         var fills = PageHost.Content is ShowcasePage { FillsViewport: true };
         PageHost.Height = !fills ? double.NaN : _compact == true ? below : rest;
@@ -122,12 +132,14 @@ public partial class MainView : UserControl
     // Only the keyboard scrolls to the focus: reactivating the window restores it to the last clicked control, wherever that is.
     private void PageGotFocus(object? sender, FocusChangedEventArgs e)
     {
-        if (e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional && e.Source is Control source) source.BringIntoView();
+        if (e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional && e.Source is Control source)
+            source.BringIntoView();
     }
 
     private static void Move(Control child, Decorator to)
     {
-        if (child.Parent == to) return;
+        if (child.Parent == to)
+            return;
         ((Decorator)child.Parent!).Child = null;
         to.Child = child;
     }
@@ -139,7 +151,8 @@ public partial class MainView : UserControl
     private void GalleryChanged(object? sender, PropertyChangedEventArgs e)
     {
         // Going wide from Home opens a page while _compact is still true; the switch itself plays no push.
-        if (e.PropertyName != nameof(MainViewModel.AtHome) || _compact != true || !_gallery!.IsCompact) return;
+        if (e.PropertyName != nameof(MainViewModel.AtHome) || _compact != true || !_gallery!.IsCompact)
+            return;
         UpdatePageTransition();
         _pushing?.Cancel();
         _pushing = new CancellationTokenSource();
@@ -150,14 +163,16 @@ public partial class MainView : UserControl
     // Left unhandled at Home, so the platform can close or background the app.
     private void HandleBackRequest(object? sender, RoutedEventArgs e)
     {
-        if (_compact == true) e.Handled = GoBack();
+        if (_compact == true)
+            e.Handled = GoBack();
     }
 
     // Inside the page, Alt+Left goes back only when the page left it unhandled, so the Board's reorder keeps it.
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (!e.Handled && IsBackKey(e)) e.Handled = GoBack();
+        if (!e.Handled && IsBackKey(e))
+            e.Handled = GoBack();
     }
 
     private void HandleKeyDown(object? sender, KeyEventArgs e)
@@ -178,27 +193,46 @@ public partial class MainView : UserControl
         var compact = _compact == true;
         if (command && e.Key == Key.F && (!compact || _gallery is { AtHome: true }))
         {
-            if (!compact && Pane.IsCollapsed(SidebarColumn)) TogglePane(null, e);
+            if (!compact && Pane.IsCollapsed(SidebarColumn))
+                TogglePane(null, e);
             Navigation.FocusSearch();
         }
-        else if (command && e.Key == Key.B && !compact) TogglePane(null, e);
-        else if (!Navigation.IsSearchFocused || _gallery is not { } viewModel) return;
-        else if (e.Key == Key.Escape) viewModel.SearchText = "";
-        else if (e.Key == Key.Enter) viewModel.OpenFirstMatch();
-        else return;
+        else if (command && e.Key == Key.B && !compact)
+        {
+            TogglePane(null, e);
+        }
+        else if (!Navigation.IsSearchFocused || _gallery is not { } viewModel)
+        {
+            return;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            viewModel.SearchText = "";
+        }
+        else if (e.Key == Key.Enter)
+        {
+            viewModel.OpenFirstMatch();
+        }
+        else
+        {
+            return;
+        }
+
         e.Handled = true;
     }
 
     private void HandleBackButton(object? sender, PointerPressedEventArgs e)
     {
-        if (e.GetCurrentPoint(null).Properties.PointerUpdateKind == PointerUpdateKind.XButton1Pressed) e.Handled = GoBack();
+        if (e.GetCurrentPoint(null).Properties.PointerUpdateKind == PointerUpdateKind.XButton1Pressed)
+            e.Handled = GoBack();
     }
 
     private static bool IsBackKey(KeyEventArgs e) => e.Key == Key.Left && e.KeyModifiers == KeyModifiers.Alt;
 
     private bool GoBack()
     {
-        if (_gallery is not { CanGoBack: true } viewModel) return false;
+        if (_gallery is not { CanGoBack: true } viewModel)
+            return false;
         viewModel.GoBack();
         return true;
     }
@@ -221,18 +255,35 @@ public partial class MainView : UserControl
     // By position as well as by character, so the brackets stay next to each other on layouts that print something else there.
     private bool HandleSettingsKey(KeyEventArgs e)
     {
-        if (_gallery is not { } gallery) return false;
+        if (_gallery is not { } gallery)
+            return false;
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        if (!shift && (e.Key == Key.OemComma || e.PhysicalKey == PhysicalKey.Comma)) ToggleSettings(HeaderGear.IsVisible ? HeaderGear : Navigation.Gear);
-        else if (!shift && (e.Key == Key.OemOpenBrackets || e.PhysicalKey == PhysicalKey.BracketLeft)) StepSpeed(gallery, -1);
-        else if (!shift && (e.Key == Key.OemCloseBrackets || e.PhysicalKey == PhysicalKey.BracketRight)) StepSpeed(gallery, 1);
+        if (!shift && (e.Key == Key.OemComma || e.PhysicalKey == PhysicalKey.Comma))
+        {
+            ToggleSettings(HeaderGear.IsVisible ? HeaderGear : Navigation.Gear);
+        }
+        else if (!shift && (e.Key == Key.OemOpenBrackets || e.PhysicalKey == PhysicalKey.BracketLeft))
+        {
+            StepSpeed(gallery, -1);
+        }
+        else if (!shift && (e.Key == Key.OemCloseBrackets || e.PhysicalKey == PhysicalKey.BracketRight))
+        {
+            StepSpeed(gallery, 1);
+        }
         else if (!shift && e.Key == Key.M)
         {
             gallery.ToggleReducedMotion();
             Flash(gallery.Motion == MotionPreference.Reduced ? "Reduced motion" : "Full motion");
         }
-        else if (!shift && e.Key == Key.U) Freeze();
-        else return false;
+        else if (!shift && e.Key == Key.U)
+        {
+            Freeze();
+        }
+        else
+        {
+            return false;
+        }
+
         return true;
     }
 
@@ -249,8 +300,10 @@ public partial class MainView : UserControl
     // Slowed down, the modal's circular reveal would keep the card out of reach, so it opens without an origin and shows at once.
     private void ToggleSettings(Visual? from)
     {
-        if (SettingsModal.IsOpen) SettingsModal.Close();
-        else SettingsModal.Open(_gallery is { Speed: < 1 } ? null : from);
+        if (SettingsModal.IsOpen)
+            SettingsModal.Close();
+        else
+            SettingsModal.Open(_gallery is { Speed: < 1 } ? null : from);
     }
 
     private void FreezeFromSettings(object? sender, EventArgs e) => Freeze();
@@ -265,9 +318,12 @@ public partial class MainView : UserControl
     // A dispatcher stopped sooner would hold the card's exit half played over the page it is meant to show.
     private void FreezeOnceSettingsLeft()
     {
-        if (SettingsModal.IsOpen) return;
-        if (Settings.IsEffectivelyVisible) _top?.RequestAnimationFrame(_ => FreezeOnceSettingsLeft());
-        else UiThread.FreezeAfterCommit(this, TimeSpan.FromSeconds(2));
+        if (SettingsModal.IsOpen)
+            return;
+        if (Settings.IsEffectivelyVisible)
+            _top?.RequestAnimationFrame(_ => FreezeOnceSettingsLeft());
+        else
+            UiThread.FreezeAfterCommit(this, TimeSpan.FromSeconds(2));
     }
 
     private void Flash(string text)

@@ -15,7 +15,7 @@ namespace MonacoLabs.Presto.Tests;
 /// <summary>The determinate <see cref="ProgressRing"/> and its hold-to-confirm (GAPS-2-PLAN §10.2 65b).</summary>
 public sealed class ProgressRingTests : BridgeTestBase
 {
-    private static ProgressRing Ring() =>new() { Width = 100, Height = 100, Thickness = 4 };
+    private static ProgressRing Ring() => new() { Width = 100, Height = 100, Thickness = 4 };
 
     private static double[] Drawn(ProgressRing ring) =>
         ring.GetVisualChildren().Cast<Path>().Skip(ring.Segments).Select(fill => ((double[])PrestoAvalonia.Get(fill, "Draw")!)[1]).ToArray();
@@ -79,8 +79,10 @@ public sealed class ProgressRingTests : BridgeTestBase
         Assert.InRange(ring.Value, .4, .6);
         window.MouseUp(center, MouseButton.Left);
         Frames.Advance(16);
-        if (reduced) Assert.Equal(0, ring.Value);
-        else Assert.InRange(ring.Value, .01, .6);
+        if (reduced)
+            Assert.Equal(0, ring.Value);
+        else
+            Assert.InRange(ring.Value, .01, .6);
         Frames.Advance(Recipes.Tokens.Short + 400, 16);
 
         Assert.Equal(0, ring.Value);
@@ -343,7 +345,8 @@ public sealed class ProgressRingTests : BridgeTestBase
         var dropped = new List<WeakReference>();
         void Record()
         {
-            foreach (var child in ring.GetVisualChildren()) dropped.Add(new WeakReference(child));
+            foreach (var child in ring.GetVisualChildren())
+                dropped.Add(new WeakReference(child));
         }
 
         Record();

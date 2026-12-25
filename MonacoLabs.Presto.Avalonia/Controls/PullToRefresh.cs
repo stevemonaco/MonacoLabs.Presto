@@ -139,15 +139,18 @@ public sealed class PullToRefresh : Control, IGestureMember
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ContentProperty) _host.Child = Content;
-        else if (change.Property == ThresholdProperty) PlaceIndicator();
+        if (change.Property == ContentProperty)
+            _host.Child = Content;
+        else if (change.Property == ThresholdProperty)
+            PlaceIndicator();
     }
 
     /// <inheritdoc/>
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (_refreshing) FollowReducedMotionFlag();
+        if (_refreshing)
+            FollowReducedMotionFlag();
     }
 
     /// <inheritdoc/>
@@ -167,7 +170,8 @@ public sealed class PullToRefresh : Control, IGestureMember
 
     private Animatable Animator()
     {
-        if (_animate is not null) return _animate;
+        if (_animate is not null)
+            return _animate;
         _animate = _track.CreateAnimatable(new AvaloniaAnimatableParams { ["Y"] = 0 });
         // The animatable's OnUpdate can run before the property renders in a frame, so the render itself is followed.
         var animate = _animate;
@@ -177,17 +181,21 @@ public sealed class PullToRefresh : Control, IGestureMember
 
     private void HandlePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_pointer is not null || _refreshing) return;
-        if (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (_pointer is not null || _refreshing)
+            return;
+        if (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
         _pointer = e.Pointer;
         _pressedAt = e.GetPosition(null);
         _scroller = (e.Source as Visual)?.GetSelfAndVisualAncestors().TakeWhile(visual => visual != this).OfType<ScrollViewer>().FirstOrDefault();
-        if (!GestureArena.Join(e, this, _gate)) _pointer = null;
+        if (!GestureArena.Join(e, this, _gate))
+            _pointer = null;
     }
 
     private void HandleMoved(object? sender, PointerEventArgs e)
     {
-        if (!_dragging || e.Pointer != _pointer) return;
+        if (!_dragging || e.Pointer != _pointer)
+            return;
         e.Handled = true;
         // Gesture recognizers see handled events too, and an inner scroll would steal the capture.
         e.PreventGestureRecognition();
@@ -197,14 +205,16 @@ public sealed class PullToRefresh : Control, IGestureMember
 
     private void HandleReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (!_dragging || e.Pointer != _pointer) return;
+        if (!_dragging || e.Pointer != _pointer)
+            return;
         e.Handled = true;
         Lift();
     }
 
     private void HandleCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
-        if (_dragging && e.Pointer == _pointer) Lift();
+        if (_dragging && e.Pointer == _pointer)
+            Lift();
     }
 
     void IGestureMember.Won(Point at, bool held)
@@ -223,9 +233,12 @@ public sealed class PullToRefresh : Control, IGestureMember
         var pointer = _pointer!;
         _pointer = null;
         _dragging = false;
-        if (ReferenceEquals(pointer.Captured, this)) pointer.Capture(null);
-        if (_pulled >= Threshold) RunRefresh();
-        else Settle(0);
+        if (ReferenceEquals(pointer.Captured, this))
+            pointer.Capture(null);
+        if (_pulled >= Threshold)
+            RunRefresh();
+        else
+            Settle(0);
     }
 
     private async void RunRefresh()
@@ -238,7 +251,8 @@ public sealed class PullToRefresh : Control, IGestureMember
         FollowReducedMotionFlag();
         try
         {
-            if (Refresh is { } work) await work();
+            if (Refresh is { } work)
+                await work();
         }
         catch (Exception e)
         {
@@ -271,15 +285,18 @@ public sealed class PullToRefresh : Control, IGestureMember
 
     private void UnfollowReducedMotionFlag()
     {
-        if (_followed is null) return;
+        if (_followed is null)
+            return;
         ReducedMotionFollowers.Remove(_followed, _followReducedMotion);
         _followed = null;
     }
 
     private void FollowReducedMotion()
     {
-        if (Engine.Current.Defaults.ReducedMotion) StopSpin();
-        else _spin ??= Spin();
+        if (Engine.Current.Defaults.ReducedMotion)
+            StopSpin();
+        else
+            _spin ??= Spin();
     }
 
     private void Settle(double to)

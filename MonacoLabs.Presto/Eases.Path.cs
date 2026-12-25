@@ -16,16 +16,19 @@ public static partial class Eases
     public static Ease FromPath(string pathData)
     {
         var (xs, ys) = EasePathParser.Flatten(pathData);
-        if (xs.Count < 2 || xs[^1] <= xs[0]) throw new ArgumentException("Ease path must span a positive x range.", nameof(pathData));
+        if (xs.Count < 2 || xs[^1] <= xs[0])
+            throw new ArgumentException("Ease path must span a positive x range.", nameof(pathData));
         double x0 = xs[0], y0 = ys[0], width = xs[^1] - x0, height = ys[^1] - y0;
-        if (height == 0) height = 1;
+        if (height == 0)
+            height = 1;
 
         var table = new double[PathSamples + 1];
         var segment = 1;
         for (var i = 1; i < PathSamples; i++)
         {
             var x = x0 + width * i / PathSamples;
-            while (xs[segment] < x) segment++;
+            while (xs[segment] < x)
+                segment++;
             var y = ys[segment - 1] + (ys[segment] - ys[segment - 1]) * (x - xs[segment - 1]) / (xs[segment] - xs[segment - 1]);
             table[i] = (y - y0) / height;
         }
@@ -33,8 +36,10 @@ public static partial class Eases
 
         Ease ease = t =>
         {
-            if (t <= 0) return 0;
-            if (t >= 1) return table[PathSamples];
+            if (t <= 0)
+                return 0;
+            if (t >= 1)
+                return table[PathSamples];
             var position = t * PathSamples;
             var index = (int)position;
             return table[index] + (table[index + 1] - table[index]) * (position - index);

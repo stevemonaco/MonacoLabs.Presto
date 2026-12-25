@@ -19,7 +19,8 @@ public partial class TimerPage : ShowcasePage
     public TimerPage()
     {
         InitializeComponent();
-        for (var i = 0; i < PipCount; i++) Pips.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = Palette.SurfaceHigh });
+        for (var i = 0; i < PipCount; i++)
+            Pips.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = Palette.SurfaceHigh });
         TimerCode.Code = Snippets.TimerCreate;
     }
 
@@ -45,7 +46,8 @@ public partial class TimerPage : ShowcasePage
     {
         LoopsText.Text = loops.ToString(CultureInfo.InvariantCulture);
         var lit = loops == 0 ? 0 : ((loops - 1) % PipCount) + 1;
-        for (var i = 0; i < PipCount; i++) ((Ellipse)Pips.Children[i]).Fill = i < lit ? Palette.Aqua : Palette.SurfaceHigh;
+        for (var i = 0; i < PipCount; i++)
+            ((Ellipse)Pips.Children[i]).Fill = i < lit ? Palette.Aqua : Palette.SurfaceHigh;
     }
 
     private void Play(object? sender, RoutedEventArgs e) => _timer?.Play();
@@ -60,6 +62,7 @@ public partial class TimerPage : ShowcasePage
 
     private void FrameRateChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_timer is not null) _timer.Fps = e.NewValue;
+        if (_timer is not null)
+            _timer.Fps = e.NewValue;
     }
 }

@@ -123,7 +123,8 @@ public sealed class ScrollContainer
     {
         var container = Get(scroller);
         container._observers.Add(observer);
-        if (container._observers.Count == 1) container.WakeForFirstObserver();
+        if (container._observers.Count == 1)
+            container.WakeForFirstObserver();
         return container;
     }
 
@@ -186,7 +187,8 @@ public sealed class ScrollContainer
     internal void RemoveValue(MotionValue value)
     {
         var index = _values.FindIndex(entry => entry.Value == value);
-        if (index >= 0) _values.RemoveAt(index);
+        if (index >= 0)
+            _values.RemoveAt(index);
         RevertIfUnused();
     }
 
@@ -194,7 +196,8 @@ public sealed class ScrollContainer
 
     private void RevertIfUnused()
     {
-        if (_observers.Count > 0 || _values.Count > 0 || _speedLayers.Count > 0 || _scenes.Count > 0 || _cues.Count > 0) return;
+        if (_observers.Count > 0 || _values.Count > 0 || _speedLayers.Count > 0 || _scenes.Count > 0 || _cues.Count > 0)
+            return;
         Scroller.PropertyChanged -= HandlePropertyChanged;
         Scroller.RemoveHandler(InputElement.PointerPressedEvent, HandlePointerPressed);
         Scroller.RemoveHandler(InputElement.PointerReleasedEvent, HandlePointerReleased);
@@ -210,7 +213,8 @@ public sealed class ScrollContainer
 
     internal void RefreshObservers() => ForEach(_observers, static observer =>
     {
-        if (!observer.Ready) return;
+        if (!observer.Ready)
+            return;
         observer.Refresh();
         observer.RaiseResize();
     });
@@ -218,7 +222,8 @@ public sealed class ScrollContainer
     internal void HandleScroll()
     {
         UpdateScrollCoords();
-        if (_observers.Count > 0) WakeTicker.Restart();
+        if (_observers.Count > 0)
+            WakeTicker.Restart();
     }
 
     // Nothing sampled the offset while no observer watched, so the first sample must not read the whole gap as one movement.
@@ -236,8 +241,10 @@ public sealed class ScrollContainer
         {
             var item = items[i];
             action(item);
-            if (reverse) i--;
-            else if (i < items.Count && ReferenceEquals(items[i], item)) i++;
+            if (reverse)
+                i--;
+            else if (i < items.Count && ReferenceEquals(items[i], item))
+                i++;
         }
     }
 
@@ -266,8 +273,10 @@ public sealed class ScrollContainer
 
     private void HandlePointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!_pressedPointers.Add(e.Pointer)) return;
-        if (_pressedPointers.Count == 1) WatchPointerRoot();
+        if (!_pressedPointers.Add(e.Pointer))
+            return;
+        if (_pressedPointers.Count == 1)
+            WatchPointerRoot();
     }
 
     private void HandlePointerReleased(object? sender, PointerReleasedEventArgs e) => ReleasePointer(e.Pointer);
@@ -276,21 +285,24 @@ public sealed class ScrollContainer
 
     private void ReleasePointer(IPointer pointer)
     {
-        if (!_pressedPointers.Remove(pointer) || _pressedPointers.Count > 0) return;
+        if (!_pressedPointers.Remove(pointer) || _pressedPointers.Count > 0)
+            return;
         UnwatchPointerRoot();
         WaitToSnap();
     }
 
     private void WatchPointerRoot()
     {
-        if (_pointerRoot != null || TopLevel.GetTopLevel(Scroller) is not { } root) return;
+        if (_pointerRoot != null || TopLevel.GetTopLevel(Scroller) is not { } root)
+            return;
         _pointerRoot = root;
         root.AddHandler(InputElement.PointerReleasedEvent, HandlePointerReleased, PointerRoutes, handledEventsToo: true);
     }
 
     private void UnwatchPointerRoot()
     {
-        if (_pointerRoot is not { } root) return;
+        if (_pointerRoot is not { } root)
+            return;
         _pointerRoot = null;
         root.RemoveHandler(InputElement.PointerReleasedEvent, HandlePointerReleased);
     }
@@ -311,16 +323,19 @@ public sealed class ScrollContainer
         {
             var (value, horizontal, measure) = _values[i];
             value.Assign(Read(horizontal, measure));
-            if (i < _values.Count && ReferenceEquals(_values[i].Value, value)) i++;
+            if (i < _values.Count && ReferenceEquals(_values[i].Value, value))
+                i++;
         }
     }
 
     internal double Read(bool horizontal, ScrollMeasure measure)
     {
         var scroll = horizontal ? ScrollX : ScrollY;
-        if (measure == ScrollMeasure.Offset) return scroll;
+        if (measure == ScrollMeasure.Offset)
+            return scroll;
         var range = horizontal ? Scroller.Extent.Width - Scroller.Viewport.Width : Scroller.Extent.Height - Scroller.Viewport.Height;
-        if (measure == ScrollMeasure.Remaining) return Math.Max(0, Utils.Round(range - scroll, 0));
+        if (measure == ScrollMeasure.Remaining)
+            return Math.Max(0, Utils.Round(range - scroll, 0));
         return range > 0 ? Utils.Clamp(scroll / range, 0, 1) : 0;
     }
 
@@ -335,8 +350,10 @@ public sealed class ScrollContainer
         var dy = py - ny;
         _prevScrollX = nx;
         _prevScrollY = ny;
-        if (dx != 0) BackwardX = px > nx;
-        if (dy != 0) BackwardY = py > ny;
+        if (dx != 0)
+            BackwardX = px > nx;
+        if (dy != 0)
+            BackwardY = py > ny;
         Velocity = Utils.Round(deltaTime > 0 ? Math.Sqrt(dx * dx + dy * dy) / deltaTime : 0, 5);
     }
 }

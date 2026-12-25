@@ -16,7 +16,8 @@ public abstract class EngineTestBase
         // The engine is reused across tests, so an additive tween left by an earlier one would keep rendering into this one.
         engine.Additive.Lookups.Clear();
         engine.Additive.Parked.Clear();
-        if (engine.Additive.Animation is { } additive) additive._headTween = additive._tailTween = null;
+        if (engine.Additive.Animation is { } additive)
+            additive._headTween = additive._tailTween = null;
         engine.Diagnostics.Enabled = false;
         engine.TimeDilation = 1;
         engine.PauseOnHidden = true;
@@ -39,7 +40,8 @@ public abstract class EngineTestBase
     protected void RunUntil(Func<bool> condition, double step = 16, double max = 10000)
     {
         var limit = Frames.Now + max;
-        while (!condition() && Frames.Now < limit) Frames.Advance(step);
+        while (!condition() && Frames.Now < limit)
+            Frames.Advance(step);
     }
 
     /// <summary>
@@ -50,11 +52,13 @@ public abstract class EngineTestBase
     {
         const int blockFrames = 40;
         Span<double> blocks = stackalloc double[5];
-        for (var i = 0; i < 10; i++) Frames.Advance(16);
+        for (var i = 0; i < 10; i++)
+            Frames.Advance(16);
         for (var b = 0; b < blocks.Length; b++)
         {
             var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < blockFrames; i++) Frames.Advance(16);
+            for (var i = 0; i < blockFrames; i++)
+                Frames.Advance(16);
             blocks[b] = (GC.GetAllocatedBytesForCurrentThread() - before) / (double)blockFrames;
         }
         blocks.Sort();

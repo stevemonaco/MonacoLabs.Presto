@@ -31,12 +31,18 @@ internal readonly struct ImageEffect(in ColorMatrix matrix, double ripple, doubl
     public FilterChain ToFilterChain()
     {
         var elements = new List<FilterElement>();
-        if (!Matrix.IsIdentity) elements.Add(new FilterElement.Matrix(Matrix));
-        if (Ripple != 0) elements.Add(new FilterElement.Displace((float)Ripple, RippleScale, Seed, 0));
-        if (Pixelate > 1) elements.Add(new FilterElement.Pixelate((float)Pixelate));
-        if (Dissolve > 0) elements.Add(new FilterElement.Dissolve(Dissolve, DissolveScale, DissolveSoftness, Seed));
-        if (Wipe < 1) elements.Add(new FilterElement.Wipe(Wipe, WipeAngle, WipeFeather));
-        if (Shader is not null) elements.Add(Shader);
+        if (!Matrix.IsIdentity)
+            elements.Add(new FilterElement.Matrix(Matrix));
+        if (Ripple != 0)
+            elements.Add(new FilterElement.Displace((float)Ripple, RippleScale, Seed, 0));
+        if (Pixelate > 1)
+            elements.Add(new FilterElement.Pixelate((float)Pixelate));
+        if (Dissolve > 0)
+            elements.Add(new FilterElement.Dissolve(Dissolve, DissolveScale, DissolveSoftness, Seed));
+        if (Wipe < 1)
+            elements.Add(new FilterElement.Wipe(Wipe, WipeAngle, WipeFeather));
+        if (Shader is not null)
+            elements.Add(Shader);
         return new FilterChain(elements);
     }
 

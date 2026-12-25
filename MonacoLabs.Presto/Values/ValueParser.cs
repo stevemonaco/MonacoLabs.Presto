@@ -38,7 +38,8 @@ public static partial class ValueParser
             case null:
                 return;
             case string s:
-                if (codec is IReconcilingValueCodec reconciling && IndexOfRelativeOperator(s) != 0 && reconciling.TryParse(s, into)) return;
+                if (codec is IReconcilingValueCodec reconciling && IndexOfRelativeOperator(s) != 0 && reconciling.TryParse(s, into))
+                    return;
                 DecomposeString(s, into);
                 return;
             case double or float or int or long or short or byte or decimal or bool:
@@ -53,10 +54,12 @@ public static partial class ValueParser
                 into.Kind = ValueKind.Complex;
                 into.Numbers = Helpers.CloneNumbers(numbers);
                 into.Strings = new string[numbers.Length + 1];
-                for (var i = 0; i <= numbers.Length; i++) into.Strings[i] = i == 0 || i == numbers.Length ? "" : " ";
+                for (var i = 0; i <= numbers.Length; i++)
+                    into.Strings[i] = i == 0 || i == numbers.Length ? "" : " ";
                 return;
             default:
-                if (codec != null && codec.TryDecode(raw, into)) return;
+                if (codec != null && codec.TryDecode(raw, into))
+                    return;
                 throw new NotSupportedException($"Cannot decompose a value of type {raw.GetType()}.");
         }
     }
@@ -105,7 +108,8 @@ public static partial class ValueParser
         {
             var matches = DigitWithExponent().Matches(str);
             var numbers = new double[matches.Count];
-            for (var i = 0; i < numbers.Length; i++) numbers[i] = JsNumber.ToNumber(matches[i].ValueSpan);
+            for (var i = 0; i < numbers.Length; i++)
+                numbers[i] = JsNumber.ToNumber(matches[i].ValueSpan);
             into.Kind = ValueKind.Complex;
             into.Numbers = numbers;
             into.Strings = DigitWithExponent().Split(str);
@@ -132,7 +136,8 @@ public static partial class ValueParser
     {
         for (var i = 0; i < text.Length - 1; i++)
         {
-            if (text[i + 1] == '=' && text[i] is '*' or '+' or '-') return i;
+            if (text[i + 1] == '=' && text[i] is '*' or '+' or '-')
+                return i;
         }
         return -1;
     }

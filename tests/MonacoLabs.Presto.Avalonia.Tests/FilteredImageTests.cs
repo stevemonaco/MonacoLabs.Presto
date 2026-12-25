@@ -22,8 +22,11 @@ public sealed class FilteredImageTests : CompositorTestBase
     {
         var data = new TheoryData<Stretch, StretchDirection>();
         foreach (var stretch in Enum.GetValues<Stretch>())
+        {
             foreach (var direction in Enum.GetValues<StretchDirection>())
                 data.Add(stretch, direction);
+        }
+
         return data;
     }
 
@@ -208,7 +211,8 @@ public sealed class FilteredImageTests : CompositorTestBase
         for (var y = 0; y < 20; y++)
         {
             var row = Row(image, y);
-            for (var x = 0; x < 40; x++) AssertNear(Colors.Magenta, row[x]);
+            for (var x = 0; x < 40; x++)
+                AssertNear(Colors.Magenta, row[x]);
         }
     }
 
@@ -298,8 +302,11 @@ public sealed class FilteredImageTests : CompositorTestBase
         var pixels = Pixels(image);
 
         for (var y = 0; y < 60; y++)
+        {
             for (var x = 0; x < 60; x++)
                 Assert.Equal(pixels[y / 8 * 8 * 60 + x / 8 * 8], pixels[y * 60 + x]);
+        }
+
         Assert.NotEqual(pixels[0], pixels[8]);
         Assert.NotEqual(pixels[0], pixels[8 * 60]);
         Assert.DoesNotContain(Colors.Black, pixels);
@@ -388,7 +395,8 @@ public sealed class FilteredImageTests : CompositorTestBase
     public void AZeroWidthOrHeightDrawsNothing(double width, double height, bool filtered)
     {
         var image = new FilteredImage { Source = Solid(Colors.Red), Stretch = Stretch.None, Width = width, Height = height, Margin = new Thickness(20) };
-        if (filtered) image.Invert = 1;
+        if (filtered)
+            image.Invert = 1;
         var placed = Place(image);
 
         Assert.Equal(0, CountPixels(placed, new Rect(0, 0, 100, 100), Colors.Black));
@@ -682,17 +690,23 @@ public sealed class FilteredImageTests : CompositorTestBase
     private static FilteredImage Noisy(string property, double? value)
     {
         var image = new FilteredImage { Source = Gradient(), Stretch = Stretch.Fill, Width = 60, Height = 60 };
-        if (property == "RippleScale") image.Ripple = 8;
-        else image.Dissolve = 0.5;
+        if (property == "RippleScale")
+            image.Ripple = 8;
+        else
+            image.Dissolve = 0.5;
         if (value is { } set)
         {
-            if (property == "Seed") image.Seed = (int)set;
-            else image.SetValue(property switch
+            if (property == "Seed")
+                image.Seed = (int)set;
+            else
             {
-                "RippleScale" => PrestoImageBase.RippleScaleProperty,
-                "DissolveScale" => PrestoImageBase.DissolveScaleProperty,
-                _ => PrestoImageBase.DissolveSoftnessProperty,
-            }, set);
+                image.SetValue(property switch
+                {
+                    "RippleScale" => PrestoImageBase.RippleScaleProperty,
+                    "DissolveScale" => PrestoImageBase.DissolveScaleProperty,
+                    _ => PrestoImageBase.DissolveSoftnessProperty,
+                }, set);
+            }
         }
         return Place(image);
     }
@@ -748,7 +762,8 @@ public sealed class FilteredImageTests : CompositorTestBase
     private static List<Color> Pixels(Control control)
     {
         var pixels = new List<Color>();
-        for (var y = 0; y < control.Bounds.Height; y++) pixels.AddRange(Row(control, y)[..(int)control.Bounds.Width]);
+        for (var y = 0; y < control.Bounds.Height; y++)
+            pixels.AddRange(Row(control, y)[..(int)control.Bounds.Width]);
         return pixels;
     }
 
@@ -762,7 +777,8 @@ public sealed class FilteredImageTests : CompositorTestBase
     private static RenderTargetBitmap Solid(Color color)
     {
         var bitmap = new RenderTargetBitmap(new PixelSize(10, 10));
-        using (var context = bitmap.CreateDrawingContext()) context.FillRectangle(new SolidColorBrush(color), new Rect(0, 0, 10, 10));
+        using (var context = bitmap.CreateDrawingContext())
+            context.FillRectangle(new SolidColorBrush(color), new Rect(0, 0, 10, 10));
         return bitmap;
     }
 
@@ -823,7 +839,8 @@ public sealed class FilteredImageTests : CompositorTestBase
 
         public override void Render(DrawingContext context)
         {
-            if (Source is not { } source) return;
+            if (Source is not { } source)
+                return;
             var half = Bounds.Width / 2;
             for (var i = 0; i < 2; i++)
             {

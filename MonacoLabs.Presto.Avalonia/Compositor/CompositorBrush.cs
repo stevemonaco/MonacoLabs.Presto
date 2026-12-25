@@ -26,7 +26,8 @@ internal sealed class CompositorBrush
         Tween? end = null;
         for (var tween = mirror._headTween; tween != null; tween = tween._next)
         {
-            if (tween.Accessor == _slot) end = tween;
+            if (tween.Accessor == _slot)
+                end = tween;
         }
         _end = end!;
         _hold = new AnimatedValue<IBrush?>(visual, property);
@@ -38,14 +39,16 @@ internal sealed class CompositorBrush
     public void Play(AvaloniaCompositor compositor, CompiledTrack track, bool playing)
     {
         // A brush drawn under another compositor throws, so a target that moved there gets a brush of its own.
-        if (_brush?.Compositor != compositor) Create(compositor);
+        if (_brush?.Compositor != compositor)
+            Create(compositor);
         var address = track.Address;
         var target = Target(address);
         target.StopAnimation(address.Member!);
         if (playing)
         {
             target.StartAnimation(address.Member!, CompositorTracks.Build(target, track));
-            if (!_started.Contains(address)) _started.Add(address);
+            if (!_started.Contains(address))
+                _started.Add(address);
         }
         else
         {
@@ -57,7 +60,8 @@ internal sealed class CompositorBrush
     /// <summary>Stops every animation started on the brush and its stops, leaving it where it stands.</summary>
     public void Stop()
     {
-        foreach (var address in _started) Target(address).StopAnimation(address.Member!);
+        foreach (var address in _started)
+            Target(address).StopAnimation(address.Member!);
         _started.Clear();
     }
 
@@ -79,7 +83,8 @@ internal sealed class CompositorBrush
     {
         Stop();
         _stops = new CompositionGradientStop[BrushCodec.StopCount(_end)];
-        for (var i = 0; i < _stops.Length; i++) _stops[i] = compositor.CreateGradientStop();
+        for (var i = 0; i < _stops.Length; i++)
+            _stops[i] = compositor.CreateGradientStop();
         _brush = BrushCodec.DrawnKind(_end) switch
         {
             BrushCodec.Solid => compositor.CreateSolidColorBrush(),
@@ -87,7 +92,8 @@ internal sealed class CompositorBrush
             BrushCodec.Radial => compositor.CreateRadialGradientBrush(),
             _ => compositor.CreateConicGradientBrush(),
         };
-        if (_brush is CompositionGradientBrush gradient) gradient.GradientStops = [.. _stops];
+        if (_brush is CompositionGradientBrush gradient)
+            gradient.GradientStops = [.. _stops];
         BrushCodec.ApplyDiscrete(_end, _brush);
     }
 

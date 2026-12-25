@@ -76,7 +76,8 @@ public partial class KineticPosterPage : ShowcasePage
 
     private void SeekAct(object? sender, RoutedEventArgs e)
     {
-        if (Bar.Timer is not Timeline timeline || sender is not Button { Tag: string act }) return;
+        if (Bar.Timer is not Timeline timeline || sender is not Button { Tag: string act })
+            return;
         timeline.Seek(timeline.Labels[act]);
         Bar.Refresh();
     }
@@ -93,7 +94,8 @@ public partial class KineticPosterPage : ShowcasePage
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Key != Key.Escape || Controls.IsVisible) return;
+        if (e.Key != Key.Escape || Controls.IsVisible)
+            return;
         Controls.IsVisible = true;
         e.Handled = true;
     }

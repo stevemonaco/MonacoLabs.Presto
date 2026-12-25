@@ -38,9 +38,12 @@ internal static class TextScrambler
         var blankStart = false;
         if (parameters.Override)
         {
-            if (parameters.OverrideChars == null) overrideChars = characters;
-            else if (parameters.OverrideChars.Length == 0) blankStart = true;
-            else overrideChars = Expand(parameters.OverrideChars);
+            if (parameters.OverrideChars == null)
+                overrideChars = characters;
+            else if (parameters.OverrideChars.Length == 0)
+                blankStart = true;
+            else
+                overrideChars = Expand(parameters.OverrideChars);
         }
 
         return (target, index, total, previous) =>
@@ -51,7 +54,8 @@ internal static class TextScrambler
             var currentText = Presto.Get(target, "Text") as string ?? "";
             var state = s_texts.GetOrCreateValue(target);
             // The scrambler's own last write means a scramble is running or just settled, so the cached text is still the real one.
-            if (previous == null && currentText != state.LastWrite) state.Original = currentText;
+            if (previous == null && currentText != state.LastWrite)
+                state.Original = currentText;
             var startingText = previous?._value as string ?? currentText;
             var settledText = parameters.Text ?? (previous != null ? startingText : state.Original!);
             var startLength = startingText.Length;
@@ -69,7 +73,8 @@ internal static class TextScrambler
             var charOrder = new int[animLength];
             if (parameters.FromIndex == null && from == ScrambleFrom.Random)
             {
-                for (var i = 0; i < animLength; i++) charOrder[i] = i;
+                for (var i = 0; i < animLength; i++)
+                    charOrder[i] = i;
                 for (var i = animLength - 1; i > 0; i--)
                 {
                     var j = (int)rng(0, i);
@@ -86,19 +91,22 @@ internal static class TextScrambler
                     _ => 0,
                 };
                 var indices = new int[animLength];
-                for (var i = 0; i < animLength; i++) indices[i] = i;
+                for (var i = 0; i < animLength; i++)
+                    indices[i] = i;
                 // The index breaks ties, since Array.Sort is not stable.
                 Array.Sort(indices, (a, b) =>
                 {
                     var distance = Math.Abs(a - reference).CompareTo(Math.Abs(b - reference));
                     return distance != 0 ? distance : a.CompareTo(b);
                 });
-                for (var i = 0; i < animLength; i++) charOrder[indices[i]] = i;
+                for (var i = 0; i < animLength; i++)
+                    charOrder[indices[i]] = i;
             }
             if (parameters.Reversed)
             {
                 var last = animLength - 1;
-                for (var i = 0; i < animLength; i++) charOrder[i] = last - charOrder[i];
+                for (var i = 0; i < animLength; i++)
+                    charOrder[i] = last - charOrder[i];
             }
 
             // The fraction of the animation one character spends scrambling, and the gap between two entering that zone.
@@ -122,24 +130,29 @@ internal static class TextScrambler
             if (endLength < animLength && (parameters.FromIndex != null || from == ScrambleFrom.Center))
             {
                 var maxExtraEnd = 0d;
-                for (var c = endLength; c < animLength; c++) maxExtraEnd = Math.Max(maxExtraEnd, charEnds[c]);
+                for (var c = endLength; c < animLength; c++)
+                    maxExtraEnd = Math.Max(maxExtraEnd, charEnds[c]);
                 var revealOrder = new int[endLength];
-                for (var c = 0; c < endLength; c++) revealOrder[c] = c;
+                for (var c = 0; c < endLength; c++)
+                    revealOrder[c] = c;
                 Array.Sort(revealOrder, (a, b) => charOrder[a].CompareTo(charOrder[b]));
                 var targetSpacing = (1 - maxExtraEnd) / endLength;
                 for (var i = 0; i < endLength; i++)
                 {
                     var revealTime = maxExtraEnd + (i * targetSpacing);
-                    if (revealTime > charEnds[revealOrder[i]]) charEnds[revealOrder[i]] = revealTime;
+                    if (revealTime > charEnds[revealOrder[i]])
+                        charEnds[revealOrder[i]] = revealTime;
                 }
             }
 
             var charCache = new char[animLength];
-            for (var c = 0; c < animLength; c++) charCache[c] = characters[(int)rng(0, characters.Length - 1)];
+            for (var c = 0; c < animLength; c++)
+                charCache[c] = characters[(int)rng(0, characters.Length - 1)];
             var overrideCache = overrideChars == null ? null : ReferenceEquals(overrideChars, characters) ? charCache : new char[animLength];
             if (overrideCache != null && overrideCache != charCache)
             {
-                for (var c = 0; c < animLength; c++) overrideCache[c] = overrideChars![(int)rng(0, overrideChars.Length - 1)];
+                for (var c = 0; c < animLength; c++)
+                    overrideCache[c] = overrideChars![(int)rng(0, overrideChars.Length - 1)];
             }
 
             var startText = startingText;
@@ -152,7 +165,8 @@ internal static class TextScrambler
                 else if (overrideCache != null)
                 {
                     var initial = new StringBuilder(startLength);
-                    for (var c = 0; c < startLength; c++) initial.Append(startingText[c] == ' ' ? ' ' : overrideCache[c]);
+                    for (var c = 0; c < startLength; c++)
+                        initial.Append(startingText[c] == ' ' ? ' ' : overrideCache[c]);
                     startText = initial.ToString();
                 }
             }
@@ -164,16 +178,20 @@ internal static class TextScrambler
 
             string Scramble(double v)
             {
-                if (v == lastValue) return scrambled;
+                if (v == lastValue)
+                    return scrambled;
                 lastValue = v;
-                if (v <= 0) return scrambled = delay > 0 ? startingText : startText;
-                if (v >= 1) return scrambled = settledText;
+                if (v <= 0)
+                    return scrambled = delay > 0 ? startingText : startText;
+                if (v >= 1)
+                    return scrambled = settledText;
 
                 text.Clear();
                 // The scramble characters are only drawn again on a settle rate step boundary.
                 var step = (int)(v / stepRatio);
                 var refresh = step != lastStep;
-                if (refresh) lastStep = step;
+                if (refresh)
+                    lastStep = step;
                 var linear = revealDelayRatio > 0 ? (v - revealDelayRatio) / (1 - revealDelayRatio) : v;
                 var t = linear > 0 ? ease(linear) : 0;
 
@@ -182,12 +200,14 @@ internal static class TextScrambler
                     var charStart = charStarts[c];
                     if (t >= charEnds[c])
                     {
-                        if (c < endLength) text.Append(settledText[c]);
+                        if (c < endLength)
+                            text.Append(settledText[c]);
                         continue;
                     }
                     if (t <= 0 || t < charStart)
                     {
-                        if (blankStart || c >= startLength) continue;
+                        if (blankStart || c >= startLength)
+                            continue;
                         if (overrideChars == null)
                         {
                             text.Append(startingText[c]);
@@ -198,7 +218,8 @@ internal static class TextScrambler
                         }
                         else
                         {
-                            if (refresh) overrideCache![c] = overrideChars[(int)rng(0, overrideChars.Length - 1)];
+                            if (refresh)
+                                overrideCache![c] = overrideChars[(int)rng(0, overrideChars.Length - 1)];
                             text.Append(overrideCache![c]);
                         }
                         continue;
@@ -213,7 +234,8 @@ internal static class TextScrambler
                     }
                     else
                     {
-                        if (refresh) charCache[c] = characters[(int)rng(0, characters.Length - 1)];
+                        if (refresh)
+                            charCache[c] = characters[(int)rng(0, characters.Length - 1)];
                         text.Append(charCache[c]);
                     }
                 }
@@ -246,7 +268,8 @@ internal static class TextScrambler
         {
             if (i + 2 < set.Length && set[i + 1] == '-' && set[i] < set[i + 2])
             {
-                for (int c = set[i], last = set[i + 2]; c <= last; c++) expanded.Append((char)c);
+                for (int c = set[i], last = set[i + 2]; c <= last; c++)
+                    expanded.Append((char)c);
                 i += 2;
             }
             else

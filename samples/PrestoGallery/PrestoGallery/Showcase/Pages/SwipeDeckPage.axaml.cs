@@ -111,12 +111,14 @@ public partial class SwipeDeckPage : ShowcasePage
             OnGrab = _ => _held = true,
             OnUpdate = drag =>
             {
-                if (_held) Lift(drag.X);
+                if (_held)
+                    Lift(drag.X);
             },
             OnRelease = drag =>
             {
                 var fling = drag.Velocity > FlingVelocity;
-                if (!fling && Math.Abs(drag.X) <= DismissAt) return;
+                if (!fling && Math.Abs(drag.X) <= DismissAt)
+                    return;
                 var angle = fling ? drag.Angle : Math.Atan2(drag.Y, drag.X);
                 Dismiss(Math.Cos(angle), Math.Sin(angle));
             },
@@ -150,7 +152,8 @@ public partial class SwipeDeckPage : ShowcasePage
         {
             graph.RotateY.Changed -= lean;
             Follow.SetRotate(card, null);
-            foreach (var binding in bindings) binding.Dispose();
+            foreach (var binding in bindings)
+                binding.Dispose();
         };
     }
     #endregion
@@ -233,7 +236,8 @@ public partial class SwipeDeckPage : ShowcasePage
 
     private void UndoClicked(object? sender, RoutedEventArgs e)
     {
-        if (!_exits.TryPop(out var exit)) return;
+        if (!_exits.TryPop(out var exit))
+            return;
         var drag = _drag!;
         UndoButton.IsEnabled = _exits.Count > 0;
         var top = _stack[0];

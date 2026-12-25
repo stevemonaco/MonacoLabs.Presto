@@ -290,20 +290,26 @@ public class Sheet : Control, IGestureMember, IHideExit
         if (change.Property == DetentIndexProperty)
         {
             IsOpen = DetentIndex > 0;
-            if (_held is not null || (IsOpen && Anchored)) Present();
-            else if (!_settling) Settle();
+            if (_held is not null || (IsOpen && Anchored))
+                Present();
+            else if (!_settling)
+                Settle();
         }
         else if (change.Property == IsOpenProperty)
         {
-            if (!IsOpen) Animate.Refuse(Content, null);
-            if (IsOpen != DetentIndex > 0) DetentIndex = IsOpen ? 1 : 0;
+            if (!IsOpen)
+                Animate.Refuse(Content, null);
+            if (IsOpen != DetentIndex > 0)
+                DetentIndex = IsOpen ? 1 : 0;
             // A single detent coerces the index back to 0 without a change, so nothing else closes the sheet.
-            if (IsOpen && DetentIndex == 0) IsOpen = false;
+            if (IsOpen && DetentIndex == 0)
+                IsOpen = false;
             _scrim.IsHitTestVisible = IsOpen && _held is null;
         }
         else if (change.Property == DetentsProperty)
         {
-            if (_dragging) Drop();
+            if (_dragging)
+                Drop();
             ReleaseBatch();
             // Cleared so the coerced index does not glide and the next arrange lands on it at once.
             _stops = [];
@@ -311,17 +317,21 @@ public class Sheet : Control, IGestureMember, IHideExit
         }
         else if (change.Property == ContentProperty)
         {
-            if (_held is not null) _held.Content = Content;
-            else _layers.Child = Content;
+            if (_held is not null)
+                _held.Content = Content;
+            else
+                _layers.Child = Content;
         }
         else if (change.Property == PresentationProperty || change.Property == AnchorProperty)
         {
             Show(_panel.IsVisible);
-            if (IsOpen) Present();
+            if (IsOpen)
+                Present();
         }
         else if (change.Property == EdgeProperty)
         {
-            if (_dragging) Drop();
+            if (_dragging)
+                Drop();
             SetEdgeClasses();
             _animate?.Revert();
             _animate = null;
@@ -335,16 +345,20 @@ public class Sheet : Control, IGestureMember, IHideExit
     {
         base.OnAttachedToVisualTree(e);
         // Posted: the anchor may attach after the sheet, and a flyout cannot open at a target outside the tree.
-        if (IsOpen && _held is null && Presentation == SheetPresentation.Anchored) Dispatcher.UIThread.Post(PresentAgain);
+        if (IsOpen && _held is null && Presentation == SheetPresentation.Anchored)
+            Dispatcher.UIThread.Post(PresentAgain);
     }
 
     /// <inheritdoc/>
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        if (_dragging) Drop();
-        if (_batch is not null) Place();
-        if (_held is not null) ReleaseFlyout().Hide();
+        if (_dragging)
+            Drop();
+        if (_batch is not null)
+            Place();
+        if (_held is not null)
+            ReleaseFlyout().Hide();
     }
 
     /// <inheritdoc/>
@@ -388,7 +402,8 @@ public class Sheet : Control, IGestureMember, IHideExit
         if (!stops.AsSpan().SequenceEqual(_stops))
         {
             _stops = stops;
-            if (!_dragging && _held is null) Place();
+            if (!_dragging && _held is null)
+                Place();
         }
         return finalSize;
     }
@@ -396,20 +411,23 @@ public class Sheet : Control, IGestureMember, IHideExit
     private void AskToDismiss(DismissReason reason)
     {
         // A press held while the sheet closes still taps the scrim.
-        if (IsOpen && Allows(reason)) IsOpen = false;
+        if (IsOpen && Allows(reason))
+            IsOpen = false;
     }
 
     // Also true once a handler has closed the sheet, whether or not it cancels.
     private bool Allows(DismissReason reason)
     {
-        if (Dismissal.Allows(this, CanDismiss, Dismissing, reason) || !IsOpen) return true;
+        if (Dismissal.Allows(this, CanDismiss, Dismissing, reason) || !IsOpen)
+            return true;
         Animate.Refuse(Content, Refusal);
         return false;
     }
 
     private Animatable Animator()
     {
-        if (_animate is not null) return _animate;
+        if (_animate is not null)
+            return _animate;
         var (axis, direction) = (Axis, Direction);
         _animate = _panel.CreateAnimatable(new AvaloniaAnimatableParams
         {
@@ -417,9 +435,12 @@ public class Sheet : Control, IGestureMember, IHideExit
             OnComplete = animate =>
             {
                 // A pause completes the animatable too, such as that of an opening glide the content leaves before.
-                if (_dragging || _stops.Length == 0 || !animate.Animations.Values.Single().Completed) return;
-                if (_batch is not null) _glideEnded?.Invoke();
-                else if (_stops[Index(DetentIndex)] == 0) Show(false);
+                if (_dragging || _stops.Length == 0 || !animate.Animations.Values.Single().Completed)
+                    return;
+                if (_batch is not null)
+                    _glideEnded?.Invoke();
+                else if (_stops[Index(DetentIndex)] == 0)
+                    Show(false);
             },
         });
         // The animatable's OnUpdate can run before the property renders in a frame, so the render itself is followed.
@@ -431,8 +452,10 @@ public class Sheet : Control, IGestureMember, IHideExit
     private void HandlePressed(object? sender, PointerPressedEventArgs e)
     {
         // The panel's layers hold Avalonia's light-dismiss layer too, whose presses land anywhere.
-        if (_pointer is not null || !(e.Source is Visual v && (v == Content || Content?.IsVisualAncestorOf(v) == true) || e.Source == _edge)) return;
-        if (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (_pointer is not null || !(e.Source is Visual v && (v == Content || Content?.IsVisualAncestorOf(v) == true) || e.Source == _edge))
+            return;
+        if (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
         _pointer = e.Pointer;
         _pressedAt = e.GetPosition(null);
         _scroller = (e.Source as Visual)?.GetSelfAndVisualAncestors().TakeWhile(visual => visual != _panel).OfType<ScrollViewer>().FirstOrDefault();
@@ -441,12 +464,14 @@ public class Sheet : Control, IGestureMember, IHideExit
         {
             Accepts = travel => TakesFromScroller(horizontal ? travel.X : travel.Y),
         });
-        if (!joined) _pointer = null;
+        if (!joined)
+            _pointer = null;
     }
 
     private void HandleMoved(object? sender, PointerEventArgs e)
     {
-        if (!_dragging || e.Pointer != _pointer) return;
+        if (!_dragging || e.Pointer != _pointer)
+            return;
         var moved = e.GetPosition(null) - _pressedAt;
         var along = Horizontal ? moved.X : moved.Y;
         e.Handled = true;
@@ -459,21 +484,25 @@ public class Sheet : Control, IGestureMember, IHideExit
 
     private void HandleReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (!_dragging || e.Pointer != _pointer) return;
+        if (!_dragging || e.Pointer != _pointer)
+            return;
         e.Handled = true;
         Lift();
     }
 
     private void HandleCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
-        if (_dragging && e.Pointer == _pointer) Lift();
+        if (_dragging && e.Pointer == _pointer)
+            Lift();
     }
 
     // A scroller that can still scroll the way the pointer moves keeps the drag, unless it opens the sheet further.
     private bool TakesFromScroller(double along)
     {
-        if (_stops.Length == 0) return false;
-        if (_scroller is not { } scroller) return true;
+        if (_stops.Length == 0)
+            return false;
+        if (_scroller is not { } scroller)
+            return true;
         var (offset, end) = Horizontal
             ? (scroller.Offset.X, scroller.Extent.Width - scroller.Viewport.Width)
             : (scroller.Offset.Y, scroller.Extent.Height - scroller.Viewport.Height);
@@ -505,7 +534,8 @@ public class Sheet : Control, IGestureMember, IHideExit
         var extent = Extent;
         var rest = Math.Clamp(extent < _stops[0] || extent > _stops[^1] ? extent : extent + _velocity.Velocity * TimeConstant, _stops[0], _stops[^1]);
         var nearest = Nearest(rest, 0);
-        if (nearest == 0 && IsOpen && !Allows(DismissReason.Drag)) nearest = Nearest(rest, 1);
+        if (nearest == 0 && IsOpen && !Allows(DismissReason.Drag))
+            nearest = Nearest(rest, 1);
         _settling = true;
         DetentIndex = nearest;
         _settling = false;
@@ -517,7 +547,8 @@ public class Sheet : Control, IGestureMember, IHideExit
         var nearest = lowest;
         for (var i = lowest + 1; i < _stops.Length; i++)
         {
-            if (Math.Abs(_stops[i] - extent) < Math.Abs(_stops[nearest] - extent)) nearest = i;
+            if (Math.Abs(_stops[i] - extent) < Math.Abs(_stops[nearest] - extent))
+                nearest = i;
         }
         return nearest;
     }
@@ -528,7 +559,8 @@ public class Sheet : Control, IGestureMember, IHideExit
         var pointer = _pointer;
         _pointer = null;
         _dragging = false;
-        if (pointer is not null && ReferenceEquals(pointer.Captured, this)) pointer.Capture(null);
+        if (pointer is not null && ReferenceEquals(pointer.Captured, this))
+            pointer.Capture(null);
     }
 
     private static int CoerceDetentIndex(AvaloniaObject sheet, int index) =>
@@ -539,7 +571,8 @@ public class Sheet : Control, IGestureMember, IHideExit
     // Brings the sheet to its detent, with the content's exits when that hides it; a drag's release gives its velocity.
     private void Settle(double? release = null)
     {
-        if (_stops.Length == 0 || _dragging) return;
+        if (_stops.Length == 0 || _dragging)
+            return;
         if (Engine.Current.Defaults.ReducedMotion)
         {
             Place();
@@ -575,7 +608,8 @@ public class Sheet : Control, IGestureMember, IHideExit
 
     private void PauseGlide()
     {
-        foreach (var animation in Animator().Animations.Values) animation.Pause();
+        foreach (var animation in Animator().Animations.Values)
+            animation.Pause();
     }
 
     // Coasts to the detent; a fling past the end it heads for is left alone, so it crosses the bound and bounces.
@@ -614,8 +648,10 @@ public class Sheet : Control, IGestureMember, IHideExit
 
     private void EndBatch()
     {
-        if (_batch is { Back: true }) ReleaseBatch();
-        else Place();
+        if (_batch is { Back: true })
+            ReleaseBatch();
+        else
+            Place();
     }
 
     private void ReleaseBatch()
@@ -647,13 +683,15 @@ public class Sheet : Control, IGestureMember, IHideExit
             }
             return;
         }
-        if (!anchored) return;
+        if (!anchored)
+            return;
         if (DetentIndex > 1)
         {
             DetentIndex = 1;
             return;
         }
-        if (_dragging) Drop();
+        if (_dragging)
+            Drop();
         _animate?.Set(Axis, 0, 0);
         Show(false);
         ReleaseBatch();
@@ -693,7 +731,8 @@ public class Sheet : Control, IGestureMember, IHideExit
     {
         var (popup, asks) = (_held!.Popup, _popupCloses && !_closing);
         _popupCloses = false;
-        if (e.Cancel) return;
+        if (e.Cancel)
+            return;
         // A leaving anchor or a destroyed popup is no dismissal; a leaving anchor still reads as attached, so its parents tell.
         asks = asks && popup.Child!.IsAttachedToVisualTree() && _heldAt.FindAncestorOfType<TopLevel>(includeSelf: true) is not null;
         // Escape clears the popup's IsOpen to close it; light dismiss does not.
@@ -715,9 +754,11 @@ public class Sheet : Control, IGestureMember, IHideExit
     {
         var hiding = _hiding;
         ReleaseFlyout();
-        if (!hiding) IsOpen = false;
+        if (!hiding)
+            IsOpen = false;
         _scrim.IsHitTestVisible = IsOpen && !Anchored;
-        if (!IsOpen) return;
+        if (!IsOpen)
+            return;
         if (Anchored)
         {
             // Avalonia clears Flyout.Target after raising Closed, so reopening waits until Hide finishes.
@@ -732,8 +773,12 @@ public class Sheet : Control, IGestureMember, IHideExit
     // Presents a sheet that stayed open while its flyout was closed under it, at the anchor again or at the edge without one.
     private void PresentAgain()
     {
-        if (!this.IsAttachedToVisualTree() || !IsOpen) return;
-        if (Anchored) Present();
+        if (!this.IsAttachedToVisualTree() || !IsOpen)
+            return;
+        if (Anchored)
+        {
+            Present();
+        }
         else
         {
             _scrim.IsHitTestVisible = true;

@@ -30,7 +30,8 @@ internal sealed class SkeletonSpan
         _control = control;
         control.AttachedToVisualTree += HandleAttached;
         control.DetachedFromVisualTree += HandleDetached;
-        if (control.IsAttachedToVisualTree()) HandleAttached(null, null);
+        if (control.IsAttachedToVisualTree())
+            HandleAttached(null, null);
     }
 
     public void Release()
@@ -52,7 +53,8 @@ internal sealed class SkeletonSpan
     {
         bone.ClearValue(Skeleton.OwnerProperty);
         // Without its last bone the animation has no clock to read the position from.
-        if (_bones.Count == 1) _phase = _animation!.CurrentTime;
+        if (_bones.Count == 1)
+            _phase = _animation!.CurrentTime;
         _bones.RemoveAll(held => held.Bone == bone);
         _animation!.Drop(bone);
     }
@@ -63,20 +65,25 @@ internal sealed class SkeletonSpan
         using var current = _engine!.MakeCurrent();
         using var origin = PrestoDiagnostics.Origin("Skeleton");
         var reduced = _engine.Defaults.ReducedMotion;
-        if (_bones.Count > 0) _phase = _animation!.CurrentTime;
-        if (reduced != _reduced) _phase = 0;
+        if (_bones.Count > 0)
+            _phase = _animation!.CurrentTime;
+        if (reduced != _reduced)
+            _phase = 0;
         Clear();
         _reduced = reduced;
         _size = _control.Bounds.Size;
         foreach (var bone in Skeleton.BonesBelow(_control))
         {
-            if (SheenGradient.BaseOf(bone) == null) Warn(bone);
-            if (SheenGradient.FillOf(bone) == null) continue;
+            if (SheenGradient.BaseOf(bone) == null)
+                Warn(bone);
+            if (SheenGradient.FillOf(bone) == null)
+                continue;
             bone.GetValue(Skeleton.OwnerProperty)?.Drop(bone);
             bone.SetValue(Skeleton.OwnerProperty, this);
             _bones.Add((bone, _control.TransformToVisual(bone)));
         }
-        if (_bones.Count == 0) return;
+        if (_bones.Count == 0)
+            return;
         var sheen = Loading.SheenAcross(_control, Skeleton.GetHighlight(_control)).Autoplay(false);
         _animation = PrestoAvalonia.AnimateOnCompositor(_bones.Select(held => held.Bone), sheen).Seek(_phase).Play();
     }
@@ -85,13 +92,15 @@ internal sealed class SkeletonSpan
     {
         _animation?.Revert();
         _animation = null;
-        foreach (var (bone, _) in _bones) bone.ClearValue(Skeleton.OwnerProperty);
+        foreach (var (bone, _) in _bones)
+            bone.ClearValue(Skeleton.OwnerProperty);
         _bones.Clear();
     }
 
     private static void Warn(Control bone)
     {
-        if (bone.GetValue(WarnedProperty)) return;
+        if (bone.GetValue(WarnedProperty))
+            return;
         bone.SetValue(WarnedProperty, true);
         Logger.TryGet(LogEventLevel.Warning, LogArea.Animations)?.Log(
             bone,
@@ -101,7 +110,8 @@ internal sealed class SkeletonSpan
 
     private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs? e)
     {
-        if (_engine != null) return;
+        if (_engine != null)
+            return;
         _engine = ReducedMotionFollowers.Add(Schedule);
         _control.LayoutUpdated += HandleLayoutUpdated;
         Schedule();
@@ -109,7 +119,8 @@ internal sealed class SkeletonSpan
 
     private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs? e)
     {
-        if (_engine == null) return;
+        if (_engine == null)
+            return;
         ReducedMotionFollowers.Remove(_engine, Schedule);
         _engine = null;
         _control.LayoutUpdated -= HandleLayoutUpdated;
@@ -121,16 +132,19 @@ internal sealed class SkeletonSpan
     {
         // Not the bones' Bounds, which stay the same when only an element between moves.
         _stale |= _size != _control.Bounds.Size || _bones.Exists(held => _control.TransformToVisual(held.Bone) != held.Place);
-        if (!_stale || _built) return;
+        if (!_stale || _built)
+            return;
         _built = true;
         ElementComposition.GetElementVisual(_control)!.Compositor.RequestCompositionUpdate(HandleCommit);
         // A scope running code that lays out would take the animation, and revert it with its own.
-        if (_engine!.CurrentScope == null) Rebuild();
+        if (_engine!.CurrentScope == null)
+            Rebuild();
     }
 
     private void HandleCommit()
     {
         _built = false;
-        if (_stale && _engine != null) Schedule();
+        if (_stale && _engine != null)
+            Schedule();
     }
 }

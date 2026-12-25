@@ -21,7 +21,8 @@ internal sealed class SharedTrack(CompiledTrack track, IReadOnlyList<IImmutableB
 
     public void Start(CompositionVisual visual, TimeSpan delay)
     {
-        if (_animation?.Compositor != visual.Compositor) _animation = CompositorTracks.Build(visual, _track.Straightened());
+        if (_animation?.Compositor != visual.Compositor)
+            _animation = CompositorTracks.Build(visual, _track.Straightened());
         // Starting copies the animation, so the next piece can set a delay of its own.
         _animation.DelayTime = delay;
         visual.StartAnimation(_property, _animation);
@@ -33,12 +34,15 @@ internal sealed class SharedTrack(CompiledTrack track, IReadOnlyList<IImmutableB
     public (double[] From, double[] To, double Progress) At(TimeSpan elapsed)
     {
         var values = _track.Values;
-        if (elapsed <= TimeSpan.Zero) return (values[0], values[0], 0);
-        if (EndsBy(elapsed)) return (values[^1], values[^1], 0);
+        if (elapsed <= TimeSpan.Zero)
+            return (values[0], values[0], 0);
+        if (EndsBy(elapsed))
+            return (values[^1], values[^1], 0);
 
         var cycles = elapsed / _cycle;
         var position = cycles % 1;
-        if (_track.Direction == PlaybackDirection.Alternate && (long)cycles % 2 != 0) position = 1 - position;
+        if (_track.Direction == PlaybackDirection.Alternate && (long)cycles % 2 != 0)
+            position = 1 - position;
 
         var (next, progress) = _track.Find(position);
         return (values[next - 1], values[next], progress);

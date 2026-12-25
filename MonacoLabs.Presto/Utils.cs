@@ -30,11 +30,13 @@ public static class Utils
     /// <summary>Snaps <paramref name="v"/> to the closest of <paramref name="points"/> by absolute distance; the earliest point wins a tie.</summary>
     public static double Snap(double v, double[] points)
     {
-        if (points.Length == 0) return v;
+        if (points.Length == 0)
+            return v;
         var closest = points[0];
         for (var i = 1; i < points.Length; i++)
         {
-            if (Math.Abs(points[i] - v) < Math.Abs(closest - v)) closest = points[i];
+            if (Math.Abs(points[i] - v) < Math.Abs(closest - v))
+                closest = points[i];
         }
         return closest;
     }

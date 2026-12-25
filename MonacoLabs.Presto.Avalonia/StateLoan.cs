@@ -73,19 +73,22 @@ internal sealed class StateLoan
     /// <remarks>Posted, since it is asked for while the animations that end are still being taken off the element.</remarks>
     public static void ReturnLoops(Control control)
     {
-        if (!On(control).Any(loan => loan.IsMovedLoop)) return;
+        if (!On(control).Any(loan => loan.IsMovedLoop))
+            return;
         Dispatcher.UIThread.Post(() =>
         {
             var states = Motion.TrackerOf(control);
             List<StateLoan> loops = [.. On(control).Where(loan => loan.IsMovedLoop)];
             // One that has to stay keeps those it combines with.
-            while (loops.Find(loop => states?.Keeps(loop._moves!, loops) == true || On(control).Except(loops).Any(loan => loan.Combines(loop._moves!))) is { } staying) loops.Remove(staying);
+            while (loops.Find(loop => states?.Keeps(loop._moves!, loops) == true || On(control).Except(loops).Any(loan => loan.Combines(loop._moves!))) is { } staying)
+                loops.Remove(staying);
             foreach (var loop in loops)
             {
                 loop._loans.Remove(loop);
                 loop._moved!.MoveToCompositor();
             }
-            if (loops.Count > 0) states?.TakeBack();
+            if (loops.Count > 0)
+                states?.TakeBack();
         });
     }
 
@@ -95,7 +98,8 @@ internal sealed class StateLoan
 
     private bool IsAtRest(string property)
     {
-        if (TransformShorthands.Parse(property) is { } shorthand) return RenderTransformComposer.Get(_control, shorthand) == RenderTransformComposer.Identity(shorthand);
+        if (TransformShorthands.Parse(property) is { } shorthand)
+            return RenderTransformComposer.Get(_control, shorthand) == RenderTransformComposer.Identity(shorthand);
         var (at, rest) = (Presto.Get(_control, property), MotionTracker.Rest(_control, property).Raw);
         return Equals(at, rest) || (at is IBrush brush && rest is IBrush own && brush.ToImmutable().Equals(own.ToImmutable()));
     }

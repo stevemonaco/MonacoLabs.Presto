@@ -138,7 +138,8 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
     // Drawn at the origin of a translated canvas, so the cached shader needs no local matrix of its own.
     public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, Blend blend)
     {
-        if (ProgramShader(program, uniforms) is not { } shader) return;
+        if (ProgramShader(program, uniforms) is not { } shader)
+            return;
         var (x, y) = ((float)shape.Rect.X, (float)shape.Rect.Y);
         using var lease = Skia.Lease();
         var canvas = lease.SkCanvas;
@@ -161,7 +162,8 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
 
     public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, IGeometryImpl shape, Blend blend)
     {
-        if (ProgramShader(program, uniforms) is not { } shader || SkiaOutlineReader.PathOf(shape) is not { } path) return;
+        if (ProgramShader(program, uniforms) is not { } shader || SkiaOutlineReader.PathOf(shape) is not { } path)
+            return;
         var bounds = Bounds(shape);
         using var placed = shader.WithLocalMatrix(SKMatrix.CreateTranslation((float)bounds.X, (float)bounds.Y));
         using var lease = Skia.Lease();
@@ -185,10 +187,12 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
         var opaque = color.ToSKColor().WithAlpha(255);
         var key = ((uint)opaque, falloff);
         var glows = s_glows ??= [];
-        if (glows.TryGetValue(key, out var shader)) return shader;
+        if (glows.TryGetValue(key, out var shader))
+            return shader;
         if (glows.Count >= CompositorScene.BrushCacheLimit)
         {
-            foreach (var glow in glows.Values) glow.Dispose();
+            foreach (var glow in glows.Values)
+                glow.Dispose();
             glows.Clear();
         }
         return glows[key] = SKShader.CreateRadialGradient(default, 1, [opaque, opaque.WithAlpha(0)], [(float)(1 - falloff), 1], SKShaderTileMode.Clamp);
@@ -201,10 +205,15 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
     /// </summary>
     internal static SKShader? ProgramShader(ShaderProgram program, ImmutableArray<float> uniforms)
     {
-        if (program.Children.Count > 0 || SkiaShaderCompiler.EffectOf(program) is not { } effect) return null;
+        if (program.Children.Count > 0 || SkiaShaderCompiler.EffectOf(program) is not { } effect)
+            return null;
         var built = s_programs ??= [];
-        if (built.TryGetValue(program, out var last) && last.Uniforms == uniforms) return last.Shader;
-        if (last.Shader != null) last.Shader.Dispose();
+        if (built.TryGetValue(program, out var last) && last.Uniforms == uniforms)
+            return last.Shader;
+        if (last.Shader != null)
+        {
+            last.Shader.Dispose();
+        }
         else if (built.Count >= CompositorScene.BrushCacheLimit)
         {
             foreach (var entry in built.Values)

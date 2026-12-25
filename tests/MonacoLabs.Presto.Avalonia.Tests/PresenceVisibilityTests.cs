@@ -58,7 +58,8 @@ public sealed class PresenceVisibilityTests : CompositorTestBase
         Border? red = null;
         var (list, _) = ReorderList(virtualized: false, itemLayout: true, decorate: row =>
         {
-            if (row.Background != Brushes.Red) return;
+            if (row.Background != Brushes.Red)
+                return;
             red = row;
             Presence.SetExit(row, FadeOut);
         });
@@ -263,16 +264,27 @@ public sealed class PresenceVisibilityTests : CompositorTestBase
         Presto.Defaults.ReduceAll = how == "instant";
         var (box, _) = ShowBox(thread: thread);
         box.IsVisible = false;
-        if (how == "instant") Assert.Null(Presto.Engine._head);
+        if (how == "instant")
+            Assert.Null(Presto.Engine._head);
         Run(6);
 
         switch (how)
         {
-            case "shown again": box.IsVisible = true; break;
-            case "detach": ((Panel)box.Parent!).Children.Remove(box); break;
-            case "clear": Presence.SetExit(box, null); break;
-            case "cancel" when FadeOf(box) is { } exit: exit.Cancel(); break;
-            case "cancel": Assert.Single(Presto.GetAnimations(box)).Cancel(); break;
+            case "shown again":
+                box.IsVisible = true;
+                break;
+            case "detach":
+                ((Panel)box.Parent!).Children.Remove(box);
+                break;
+            case "clear":
+                Presence.SetExit(box, null);
+                break;
+            case "cancel" when FadeOf(box) is { } exit:
+                exit.Cancel();
+                break;
+            case "cancel":
+                Assert.Single(Presto.GetAnimations(box)).Cancel();
+                break;
         }
         Run(25);
 
@@ -397,8 +409,10 @@ public sealed class PresenceVisibilityTests : CompositorTestBase
     {
         var exited = 0;
         var (box, _) = ShowBox(mode, FadeOut.OnBegin(_ => exited++));
-        if (hiddenByParent) ((Visual)box.GetVisualParent()!).IsVisible = false;
-        else box.Opacity = 0;
+        if (hiddenByParent)
+            ((Visual)box.GetVisualParent()!).IsVisible = false;
+        else
+            box.Opacity = 0;
         Tick();
 
         box.IsVisible = false;

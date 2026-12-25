@@ -38,7 +38,8 @@ internal static class CompositorCompiler
         var compiled = new (Animation Mirror, CompiledTrack[] Tracks)[targets.Count];
         for (var i = 0; i < targets.Count; i++)
         {
-            if (targets[i] is Visual) compiled[i] = Compile(i, targets, parameters, cache);
+            if (targets[i] is Visual)
+                compiled[i] = Compile(i, targets, parameters, cache);
         }
         return compiled;
     }
@@ -75,7 +76,8 @@ internal static class CompositorCompiler
                 // The core would reject an undecodable brush naming its type; the compositor names the property instead. A from-to never reads the drawn start.
                 if (!Decodes(to.Raw, slot.Codec) || (!Decodes(slot.Value, slot.Codec) && to.Raw is not (TweenParams { From: not null, To: not null } or TweenValue[] and [{ IsParams: false }, ..])))
                     throw CompositorProperty.Unsupported(name);
-                if (!brushes.Contains(slot)) brushes.Add(slot);
+                if (!brushes.Contains(slot))
+                    brushes.Add(slot);
             }
             else if (!channels.Contains(new(property.Kind)))
             {
@@ -86,8 +88,10 @@ internal static class CompositorCompiler
         var seed = scratch.Key;
         var mirror = Presto.Animate(scratch, mirrorParams);
         var wait = Hold(mirror);
-        foreach (var slot in brushes) AddBrushChannels(channels, mirror, slot);
-        if (cache == null || brushes.Count > 0 || !IsUniform(parameters)) return Sampled(Build(mirror, Reading(scratch), channels));
+        foreach (var slot in brushes)
+            AddBrushChannels(channels, mirror, slot);
+        if (cache == null || brushes.Count > 0 || !IsUniform(parameters))
+            return Sampled(Build(mirror, Reading(scratch), channels));
         var key = new TrackKey(
             builder,
             seed,
@@ -140,18 +144,22 @@ internal static class CompositorCompiler
     /// </summary>
     public static Action? Hold(Timer mirror)
     {
-        if (!mirror._deferred) return null;
+        if (!mirror._deferred)
+            return null;
         var waiting = new List<Tween>();
         for (var tween = mirror._headTween; tween != null; tween = tween._next)
         {
-            if (tween._awaitsStart) waiting.Add(tween);
+            if (tween._awaitsStart)
+                waiting.Add(tween);
         }
-        if (waiting is not [{ Target: CompositorScratch scratch }, ..]) return null;
+        if (waiting is not [{ Target: CompositorScratch scratch }, ..])
+            return null;
         var stood = scratch.Key;
         return () =>
         {
             scratch.Key = stood;
-            foreach (var tween in waiting) Composer.Await(tween);
+            foreach (var tween in waiting)
+                Composer.Await(tween);
         };
     }
 
@@ -164,7 +172,8 @@ internal static class CompositorCompiler
         foreach (var (name, value) in parameters.Properties)
         {
             var to = Resolve(value, targets[index], index, targets);
-            if (CompositorProperty.KindOf(name) == CompositorTrackKind.Foreground && !Decodes(to.Raw, Presto.Codecs[typeof(IBrush)])) throw CompositorProperty.Unsupported(name);
+            if (CompositorProperty.KindOf(name) == CompositorTrackKind.Foreground && !Decodes(to.Raw, Presto.Codecs[typeof(IBrush)]))
+                throw CompositorProperty.Unsupported(name);
             mirrorParams.Properties[name] = to;
         }
         var mirror = Presto.Animate(scratch, mirrorParams);
@@ -208,10 +217,12 @@ internal static class CompositorCompiler
     private static bool IsUniform(CompositorAnimationParams parameters)
     {
         var defaults = Engine.Current.Defaults;
-        if (IsPerTarget(parameters.Duration ?? defaults.Duration) || IsPerTarget(parameters.Ease ?? defaults.Ease)) return false;
+        if (IsPerTarget(parameters.Duration ?? defaults.Duration) || IsPerTarget(parameters.Ease ?? defaults.Ease))
+            return false;
         foreach (var (_, value) in parameters.Properties)
         {
-            if (IsPerTarget(value)) return false;
+            if (IsPerTarget(value))
+                return false;
         }
         return true;
     }
@@ -226,7 +237,8 @@ internal static class CompositorCompiler
             case TweenValue[] frames:
                 foreach (var frame in frames)
                 {
-                    if (Contains(frame, matches)) return true;
+                    if (Contains(frame, matches))
+                        return true;
                 }
                 return false;
             case TweenParams key:
@@ -248,10 +260,12 @@ internal static class CompositorCompiler
 
     private static bool SameValues(OrderedDictionary<string, TweenValue> a, OrderedDictionary<string, TweenValue> b)
     {
-        if (a.Count != b.Count) return false;
+        if (a.Count != b.Count)
+            return false;
         for (var i = 0; i < a.Count; i++)
         {
-            if (a.GetAt(i).Key != b.GetAt(i).Key || !Equals(a.GetAt(i).Value.Raw, b.GetAt(i).Value.Raw)) return false;
+            if (a.GetAt(i).Key != b.GetAt(i).Key || !Equals(a.GetAt(i).Value.Raw, b.GetAt(i).Value.Raw))
+                return false;
         }
         return true;
     }
@@ -264,7 +278,8 @@ internal static class CompositorCompiler
             case TweenValue[] frames:
                 foreach (var frame in frames)
                 {
-                    if (!Decodes(frame.Raw, codec)) return false;
+                    if (!Decodes(frame.Raw, codec))
+                        return false;
                 }
                 return true;
             case TweenParams key:
@@ -286,10 +301,12 @@ internal static class CompositorCompiler
         var stops = 0;
         for (var tween = mirror._headTween; tween != null; tween = tween._next)
         {
-            if (tween.Accessor != slot) continue;
+            if (tween.Accessor != slot)
+                continue;
             var drawn = BrushCodec.DrawnKind(tween);
             var count = BrushCodec.StopCount(tween);
-            if (drawn == null || (kind != null && (drawn != kind || count != stops))) throw CompositorProperty.Unsupported(slot.Property.Name);
+            if (drawn == null || (kind != null && (drawn != kind || count != stops)))
+                throw CompositorProperty.Unsupported(slot.Property.Name);
             (kind, stops) = (drawn, count);
         }
 
@@ -301,7 +318,8 @@ internal static class CompositorCompiler
             BrushCodec.Conic => ["Opacity", "Angle", "Center"],
             _ => [],
         };
-        foreach (var member in members) channels.Add(new(CompositorTrackKind.Brush, slot.Property, member));
+        foreach (var member in members)
+            channels.Add(new(CompositorTrackKind.Brush, slot.Property, member));
         for (var stop = 0; stop < stops; stop++)
         {
             channels.Add(new(CompositorTrackKind.Brush, slot.Property, "Color", stop));
@@ -323,10 +341,12 @@ internal static class CompositorCompiler
     /// </remarks>
     public static CompiledTrack[] CompileFrom(Animation mirror, CompiledTrack[] tracks)
     {
-        if (mirror._headTween is not { } head) return [];
+        if (mirror._headTween is not { } head)
+            return [];
 
         var kinds = new TrackAddress[tracks.Length];
-        for (var k = 0; k < tracks.Length; k++) kinds[k] = tracks[k].Address;
+        for (var k = 0; k < tracks.Length; k++)
+            kinds[k] = tracks[k].Address;
 
         var forever = double.IsPositiveInfinity(mirror.IterationCount);
         // Reversing one in its delay puts the playhead past the end, which reaches no waiting tween where the end itself would.
@@ -358,7 +378,8 @@ internal static class CompositorCompiler
         var keys = new float[segments + 1];
         var easings = new Easing[segments + 1];
         var values = new double[kinds.Count][][];
-        for (var k = 0; k < kinds.Count; k++) values[k] = new double[IsConstantColor(mirror, kinds[k]) ? 1 : segments + 1][];
+        for (var k = 0; k < kinds.Count; k++)
+            values[k] = new double[IsConstantColor(mirror, kinds[k]) ? 1 : segments + 1][];
         for (var s = 0; s <= segments; s++)
         {
             keys[s] = (float)s / segments;
@@ -366,7 +387,8 @@ internal static class CompositorCompiler
             mirror.Seek(start + (span * s / segments), muteCallbacks: true);
             for (var k = 0; k < kinds.Count; k++)
             {
-                if (s < values[k].Length) values[k][s] = read(kinds[k]);
+                if (s < values[k].Length)
+                    values[k][s] = read(kinds[k]);
             }
         }
 
@@ -459,7 +481,8 @@ internal static class CompositorCompiler
             for (var k = 0; k < kinds.Count; k++)
             {
                 // An exact track keeps only its ends, and a constant one its start.
-                if (s == 0 || (!constant[k] && (exact[k] == null || s == segments))) samples[s][k] = read(kinds[k]);
+                if (s == 0 || (!constant[k] && (exact[k] == null || s == segments)))
+                    samples[s][k] = read(kinds[k]);
             }
         }
 
@@ -497,13 +520,16 @@ internal static class CompositorCompiler
             }
             else
             {
-                for (var s = 0; s <= segments; s++) Add(iteration * s / segments, samples[s][k], s_linear);
+                for (var s = 0; s <= segments; s++)
+                    Add(iteration * s / segments, samples[s][k], s_linear);
             }
 
-            if (loopDelay > 0) Add(iteration + loopDelay, values[^1], s_linear);
+            if (loopDelay > 0)
+                Add(iteration + loopDelay, values[^1], s_linear);
             if (expanded)
             {
-                for (var s = segments - 1; s >= 0; s--) Add(cycle - loopDelay - (iteration * s / segments), samples[s][k], s_linear);
+                for (var s = segments - 1; s >= 0; s--)
+                    Add(cycle - loopDelay - (iteration * s / segments), samples[s][k], s_linear);
                 Add(cycle, samples[0][k], s_linear);
             }
 
@@ -531,15 +557,18 @@ internal static class CompositorCompiler
     private static Tween? ExactTween(Animation mirror, TrackAddress address)
     {
         // The composition color interpolator lerps straight-alpha sRGB bytes, which Presto's color interpolation does not.
-        if (address.Member == "Color" || address.Kind is CompositorTrackKind.Orientation or CompositorTrackKind.Foreground) return null;
+        if (address.Member == "Color" || address.Kind is CompositorTrackKind.Orientation or CompositorTrackKind.Foreground)
+            return null;
         Tween? only = null;
         for (var tween = mirror._headTween; tween != null; tween = tween._next)
         {
             var feeds = address.Brush is { } brush
                 ? (tween.Accessor as CompositorScratch.BrushSlot)?.Property == brush
                 : CompositorProperty.KindOf(tween.Property) == address.Kind;
-            if (!feeds) continue;
-            if (only != null) return null;
+            if (!feeds)
+                continue;
+            if (only != null)
+                return null;
             only = tween;
         }
         return only != null
@@ -557,16 +586,21 @@ internal static class CompositorCompiler
     // Judged by the ends of every tween, since a color may leave and come back between two samples; a modifier may change even a constant.
     private static bool IsConstantColor(Animation mirror, TrackAddress address)
     {
-        if (address.Member != "Color") return false;
+        if (address.Member != "Color")
+            return false;
         ReadOnlySpan<double> color = default;
         for (var tween = mirror._headTween; tween != null; tween = tween._next)
         {
-            if ((tween.Accessor as CompositorScratch.BrushSlot)?.Property != address.Brush) continue;
-            if (color.IsEmpty) color = ColorChannels(tween._fromNumbers, address);
+            if ((tween.Accessor as CompositorScratch.BrushSlot)?.Property != address.Brush)
+                continue;
+            if (color.IsEmpty)
+                color = ColorChannels(tween._fromNumbers, address);
             if (!ReferenceEquals(tween._modifier, s_noModifier)
                 || !color.SequenceEqual(ColorChannels(tween._fromNumbers, address))
                 || !color.SequenceEqual(ColorChannels(tween._toNumbers, address)))
+            {
                 return false;
+            }
         }
         return true;
     }
@@ -579,7 +613,8 @@ internal static class CompositorCompiler
     {
         for (var s = 0; s <= SamplesPerIteration; s++)
         {
-            if (ease((double)s / SamplesPerIteration) is < 0 or > 1) return false;
+            if (ease((double)s / SamplesPerIteration) is < 0 or > 1)
+                return false;
         }
         return true;
     }
@@ -626,7 +661,8 @@ internal static class CompositorCompiler
 
     private static TweenValue? Resolve(TweenValue? value, object target, int index, IReadOnlyList<object> targets)
     {
-        if (value is not { } present) return null;
+        if (value is not { } present)
+            return null;
         return Resolve(present, target, index, targets);
     }
 
@@ -641,7 +677,8 @@ internal static class CompositorCompiler
             case TweenParams key:
                 Spring? keySpring = null;
                 EaseValue? keyEase = null;
-                if (key.Ease is { } declared) keyEase = (EaseValue)Pure(declared, target, index, targets.Count, out keySpring);
+                if (key.Ease is { } declared)
+                    keyEase = (EaseValue)Pure(declared, target, index, targets.Count, out keySpring);
                 return new TweenParams
                 {
                     From = Resolve(key.From, target, index, targets),

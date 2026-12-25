@@ -238,7 +238,8 @@ public sealed class MotionThreadTests : CompositorTestBase
     public void AStateTakingPartOfACompositionPropertyBringsTheRestOfItToRest(bool loops)
     {
         var motion = Linear().Y(-16);
-        if (loops) motion.Loop().Alternate();
+        if (loops)
+            motion.Loop().Alternate();
         var bar = Bar(AnimationThread.PreferCompositor, State(".on", motion));
         _ = bar.AnimateOnCompositor(new() { ["X"] = TweenValue.FromTo(32, 0), Duration = 320, Ease = Eases.None });
         Tick();
@@ -282,7 +283,8 @@ public sealed class MotionThreadTests : CompositorTestBase
     public void ABrushReturnsToABaseThatIsMissingOrSet(bool missing)
     {
         var bar = Bar(AnimationThread.PreferCompositor, State(".on", Linear().Background(Brushes.Blue)));
-        if (missing) bar.Background = null;
+        if (missing)
+            bar.Background = null;
         bar.Classes.Add("on");
         Run(15);
         Assert.Equal(Colors.Blue, Center(bar));
@@ -323,9 +325,11 @@ public sealed class MotionThreadTests : CompositorTestBase
         var image = new ImageBrush(new RenderTargetBitmap(new PixelSize(4, 4)));
         var bar = ShowBar();
         PrestoAvalonia.SetThread(bar, thread);
-        if (beforeStates) bar.Background = image;
+        if (beforeStates)
+            bar.Background = image;
         Motion.SetStates(bar, [State(".on", Linear().Background(Brushes.Blue).X(20))]);
-        if (!beforeStates) bar.Background = image;
+        if (!beforeStates)
+            bar.Background = image;
 
         bar.Classes.Add("on");
         Tick();

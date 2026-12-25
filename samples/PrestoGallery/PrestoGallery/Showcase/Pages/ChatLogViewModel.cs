@@ -27,7 +27,8 @@ public sealed partial class ChatLogViewModel : ObservableObject
 
     public ChatLogViewModel()
     {
-        for (var i = 0; i < SeedSize; i++) Messages.Add(Next(mine: i % 3 == 2));
+        for (var i = 0; i < SeedSize; i++)
+            Messages.Add(Next(mine: i % 3 == 2));
     }
 
     public ObservableCollection<ChatMessage> Messages { get; } = [];

@@ -78,7 +78,8 @@ internal static class ColorConversions
     public static void ResolvePowerlessHues(double c1, ref double h1, double c2, ref double h2)
     {
         h1 = c1 >= AchromaticChroma ? h1 : c2 >= AchromaticChroma ? h2 : 0;
-        if (c2 < AchromaticChroma) h2 = h1;
+        if (c2 < AchromaticChroma)
+            h2 = h1;
     }
 
     /// <summary>Shifts <paramref name="h2"/> by ±360 once so a lerp from <paramref name="h1"/> takes the arc CSS Color 4 picks.</summary>
@@ -132,8 +133,10 @@ internal static class ColorConversions
                 var inGamut = IsInGamut(r, g, b);
                 Clip(ref r, ref g, ref b);
                 SrgbToOklab(r, g, b, out var kl, out var ka, out var kb);
-                if (inGamut || DeltaEok(l, ca, cb, kl, ka, kb) <= JustNoticeable) start = mid;
-                else end = mid;
+                if (inGamut || DeltaEok(l, ca, cb, kl, ka, kb) <= JustNoticeable)
+                    start = mid;
+                else
+                    end = mid;
             }
         }
         // The search ends on its last candidate, which CSS returns clipped; an in-gamut one is unchanged by the clip.

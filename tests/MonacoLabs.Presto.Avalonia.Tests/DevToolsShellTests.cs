@@ -431,7 +431,8 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
         {
             for (var x = (int)origin.X; x < (int)(origin.X + control.Bounds.Width); x++)
             {
-                if (Marshal.ReadInt32(locked.Address, (y * locked.RowBytes) + (x * 4)) != background) ink++;
+                if (Marshal.ReadInt32(locked.Address, (y * locked.RowBytes) + (x * 4)) != background)
+                    ink++;
             }
         }
         return ink;

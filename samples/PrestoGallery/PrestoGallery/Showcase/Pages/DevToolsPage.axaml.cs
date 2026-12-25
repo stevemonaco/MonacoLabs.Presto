@@ -1,8 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using MonacoLabs.Presto;
-using static MonacoLabs.Presto.PrestoKeys;
 using MonacoLabs.Presto.DevTools;
+using static MonacoLabs.Presto.PrestoKeys;
 
 namespace PrestoGallery.Showcase.Pages;
 

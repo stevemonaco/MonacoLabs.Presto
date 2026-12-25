@@ -42,7 +42,8 @@ internal sealed class ScrimComposer
         opacity = Math.Clamp(opacity, 0, 1);
         if (!s_composers.TryGetValue(visual, out var composer))
         {
-            if (opacity == 0) return;
+            if (opacity == 0)
+                return;
             s_composers.Add(visual, composer = new ScrimComposer(visual));
         }
         composer._opacity = opacity;
@@ -55,50 +56,64 @@ internal sealed class ScrimComposer
     public static void Play(Visual visual, CompiledTrack track, bool playing)
     {
         var composer = s_composers.GetValue(visual, static visual => new ScrimComposer(visual));
-        if (composer.Overlay() is not { } overlay) return;
+        if (composer.Overlay() is not { } overlay)
+            return;
         composer._played = true;
         overlay.StopAnimation(nameof(CompositionVisual.Opacity));
-        if (playing) overlay.StartAnimation(nameof(CompositionVisual.Opacity), CompositorTracks.Build(overlay, track));
-        else CompositorTracks.Write(overlay, CompositorTrackKind.Opacity, track.Values[0]);
+        if (playing)
+            overlay.StartAnimation(nameof(CompositionVisual.Opacity), CompositorTracks.Build(overlay, track));
+        else
+            CompositorTracks.Write(overlay, CompositorTrackKind.Opacity, track.Values[0]);
     }
 
     /// <summary>Stops the animation on the overlay, leaving it where it stands.</summary>
     public static void Stop(Visual visual)
     {
-        if (s_composers.TryGetValue(visual, out var composer)) composer._overlay?.StopAnimation(nameof(CompositionVisual.Opacity));
+        if (s_composers.TryGetValue(visual, out var composer))
+            composer._overlay?.StopAnimation(nameof(CompositionVisual.Opacity));
     }
 
     /// <summary>Takes the overlay away, for a compositor animation that rests at 0.</summary>
     public static void Hide(Visual visual)
     {
-        if (s_composers.TryGetValue(visual, out var composer)) composer.Hide();
+        if (s_composers.TryGetValue(visual, out var composer))
+            composer.Hide();
     }
 
     /// <summary>Stands the overlay where the UI thread has it, gone at 0, once the compositor animation that played on it has let go.</summary>
     public static void Restore(Visual visual)
     {
-        if (s_composers.TryGetValue(visual, out var composer)) composer.Show();
+        if (s_composers.TryGetValue(visual, out var composer))
+            composer.Show();
     }
 
     private void Show()
     {
         if (_opacity > 0)
         {
-            if (Overlay() is not { } overlay) return;
+            if (Overlay() is not { } overlay)
+                return;
             // The client value is where the UI thread left it, so a write over a compositor animation has to get past the equality guard.
-            if (_played) CompositorTracks.Write(overlay, CompositorTrackKind.Opacity, [_opacity]);
-            else overlay.Opacity = (float)_opacity;
+            if (_played)
+                CompositorTracks.Write(overlay, CompositorTrackKind.Opacity, [_opacity]);
+            else
+                overlay.Opacity = (float)_opacity;
             _played = false;
         }
         // A compositor animation keeps the overlay it plays on when the UI thread's own run is reverted under it.
-        else if (CompositorRegistry.Holder(_visual, CompositorTrackKind.Scrim) == null) Hide();
+        else if (CompositorRegistry.Holder(_visual, CompositorTrackKind.Scrim) == null)
+        {
+            Hide();
+        }
     }
 
     private void Hide()
     {
-        if (_overlay != null && ElementComposition.GetElementChildVisual(_visual) == _overlay) ElementComposition.SetElementChildVisual(_visual, null);
+        if (_overlay != null && ElementComposition.GetElementChildVisual(_visual) == _overlay)
+            ElementComposition.SetElementChildVisual(_visual, null);
         _overlay = null;
-        if (_opacity > 0) return;
+        if (_opacity > 0)
+            return;
         _visual.AttachedToVisualTree -= HandleAttached;
         _visual.PropertyChanged -= HandlePropertyChanged;
         s_composers.Remove(_visual);
@@ -108,11 +123,14 @@ internal sealed class ScrimComposer
     private CompositionSolidColorVisual? Overlay()
     {
         var child = ElementComposition.GetElementChildVisual(_visual);
-        if (child != null && child != _overlay) return Taken();
+        if (child != null && child != _overlay)
+            return Taken();
         var element = ElementComposition.GetElementVisual(_visual);
         // Avalonia puts the child back when the visual attaches again, unless it attaches under another compositor.
-        if (child != null && (element == null || element.Compositor == child.Compositor)) return _overlay;
-        if (element == null) return null;
+        if (child != null && (element == null || element.Compositor == child.Compositor))
+            return _overlay;
+        if (element == null)
+            return null;
         _overlay = element.Compositor.CreateSolidColorVisual();
         _overlay.Color = Colors.Black;
         _overlay.Size = new Vector(_visual.Bounds.Width, _visual.Bounds.Height);
@@ -126,7 +144,8 @@ internal sealed class ScrimComposer
     {
         _overlay = null;
         _opacity = 0;
-        if (_visual.GetValue(WarnedProperty)) return null;
+        if (_visual.GetValue(WarnedProperty))
+            return null;
         _visual.SetValue(WarnedProperty, true);
         Logger.TryGet(LogEventLevel.Warning, LogArea.Animations)?.Log(
             _visual,
@@ -139,6 +158,7 @@ internal sealed class ScrimComposer
 
     private void HandlePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == Visual.BoundsProperty && _overlay != null) _overlay.Size = new Vector(_visual.Bounds.Width, _visual.Bounds.Height);
+        if (e.Property == Visual.BoundsProperty && _overlay != null)
+            _overlay.Size = new Vector(_visual.Bounds.Width, _visual.Bounds.Height);
     }
 }

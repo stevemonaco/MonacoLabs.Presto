@@ -41,7 +41,8 @@ public sealed class PageTransitionTests : CompositorTestBase
         var events = new List<string>();
         outgoing.PropertyChanged += (_, e) =>
         {
-            if (e.Property == Visual.IsVisibleProperty || e.Property == Visual.OpacityProperty) events.Add(e.Property.Name);
+            if (e.Property == Visual.IsVisibleProperty || e.Property == Visual.OpacityProperty)
+                events.Add(e.Property.Name);
         };
 
         Frames.Advance(120);
@@ -141,7 +142,8 @@ public sealed class PageTransitionTests : CompositorTestBase
             Tick(Frame);
             Dispatcher.UIThread.RunJobs();
             var opacity = 1 - (Row(to, 100)[100].R / 255d);
-            if (arrived) Assert.True(opacity > .9, $"the incoming page blinked back to {opacity} opacity");
+            if (arrived)
+                Assert.True(opacity > .9, $"the incoming page blinked back to {opacity} opacity");
             arrived |= opacity > .9;
         }
         Assert.True(arrived, "the incoming page never arrived");

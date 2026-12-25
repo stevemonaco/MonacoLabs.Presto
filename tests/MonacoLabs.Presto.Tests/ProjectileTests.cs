@@ -132,7 +132,8 @@ public sealed class ProjectileTests : EngineTestBase
         var actual = times.Select(t => { inSeconds.Seek(t / 1000); return seconds.X; }).ToArray();
 
         Assert.Equal(inMillis.Duration / 1000, inSeconds.Duration, 1e-9);
-        for (var i = 0; i < times.Length; i++) Assert.Equal(expected[i], actual[i], 1e-6);
+        for (var i = 0; i < times.Length; i++)
+            Assert.Equal(expected[i], actual[i], 1e-6);
     }
 
     [Fact]

@@ -36,7 +36,8 @@ public sealed class Scenery : Viewbox
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == HueProperty || change.Property == IndexProperty) ((Image)Child!).Source = Picture(Hue, Index);
+        if (change.Property == HueProperty || change.Property == IndexProperty)
+            ((Image)Child!).Source = Picture(Hue, Index);
     }
 
     /// <summary>The landscape for <paramref name="hue"/> and <paramref name="index"/> as a 200×130 image.</summary>

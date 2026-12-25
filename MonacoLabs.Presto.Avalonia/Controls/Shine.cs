@@ -171,10 +171,17 @@ public sealed class Shine : Control
         var shape = new RoundedRect(new Rect(Bounds.Size), CornerRadius);
         if (DrawsCustom)
         {
-            if (Snapshot(shape) is { } operation) context.Custom(operation);
+            if (Snapshot(shape) is { } operation)
+                context.Custom(operation);
         }
-        else if (Data is { } data) context.DrawGeometry(_brush, null, data);
-        else context.DrawRectangle(_brush, null, shape);
+        else if (Data is { } data)
+        {
+            context.DrawGeometry(_brush, null, data);
+        }
+        else
+        {
+            context.DrawRectangle(_brush, null, shape);
+        }
     }
 
     /// <summary>What the render thread draws, or null for a <see cref="Data"/> with no figures.</summary>
@@ -183,7 +190,8 @@ public sealed class Shine : Control
         var data = Data;
         // A Geometry builds its platform geometry on first use and only on the UI thread, so it is built here.
         var outline = data is null ? null : PlatformImpl(data);
-        if (data is not null && outline is null) return null;
+        if (data is not null && outline is null)
+            return null;
         return new ShineDrawOperation(_brush.ToImmutable(), outline, shape, Blend, ShaderEffect?.Program,
             ShaderEffect is { } effect ? UniformsOf(effect) : default);
     }
@@ -195,11 +203,16 @@ public sealed class Shine : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == PositionProperty || change.Property == BandProperty || change.Property == BoundsProperty) Place();
-        else if (change.Property == AngleProperty || change.Property == RestOpacityProperty) Lean();
-        else if (change.Property == StopsProperty) _brush.GradientStops = Stops ?? Glint();
-        else if (change.Property == SpreadMethodProperty) _brush.SpreadMethod = SpreadMethod;
-        else if (change.Property == TiltOfProperty && VisualRoot != null) Listen(TiltOf);
+        if (change.Property == PositionProperty || change.Property == BandProperty || change.Property == BoundsProperty)
+            Place();
+        else if (change.Property == AngleProperty || change.Property == RestOpacityProperty)
+            Lean();
+        else if (change.Property == StopsProperty)
+            _brush.GradientStops = Stops ?? Glint();
+        else if (change.Property == SpreadMethodProperty)
+            _brush.SpreadMethod = SpreadMethod;
+        else if (change.Property == TiltOfProperty && VisualRoot != null)
+            Listen(TiltOf);
         else if (change.Property == ShaderEffectProperty && VisualRoot != null)
             FilteredImage.Resubscribe(change.OldValue as ShaderEffect, change.NewValue as ShaderEffect, OnShaderChanged);
     }
@@ -225,7 +238,8 @@ public sealed class Shine : Control
     // The custom drawing holds a snapshot of the brush, where the default drawing sees the brush change in place.
     private void Redraw()
     {
-        if (DrawsCustom) InvalidateVisual();
+        if (DrawsCustom)
+            InvalidateVisual();
     }
 
     private ImmutableArray<float> UniformsOf(ShaderEffect effect)
@@ -247,9 +261,11 @@ public sealed class Shine : Control
 
     private void Listen(Control? control)
     {
-        if (_followed != null) Tilt.Unlisten(_followed, Lean);
+        if (_followed != null)
+            Tilt.Unlisten(_followed, Lean);
         _followed = control;
-        if (control != null) Tilt.Listen(control, Lean);
+        if (control != null)
+            Tilt.Listen(control, Lean);
         Lean();
     }
 

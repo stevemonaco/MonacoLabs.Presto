@@ -49,8 +49,10 @@ public sealed class AriesArt : CardArt
         Glow(context, Center, 165, ("#E0FF9A3D", 0), ("#A0D9431F", .34), ("#407E1220", .66), ("#002A0610", 1));
         context.DrawEllipse(Pigment.Solid("#30200408"), null, Center, 89, 89);
 
-        foreach (var flame in Flames(5, 280, 62)) context.DrawGeometry(Pigment.Vertical(0, 1, ("#00FF7A2A", 0), ("#A0D8401C", .45), ("#FF6A1414", 1)), null, flame.Body);
-        foreach (var flame in Flames(17, 292, 34)) context.DrawGeometry(Pigment.Vertical(0, 1, ("#40FFD070", 0), ("#D0F0702A", .4), ("#FF8A1C18", 1)), null, flame.Body);
+        foreach (var flame in Flames(5, 280, 62))
+            context.DrawGeometry(Pigment.Vertical(0, 1, ("#00FF7A2A", 0), ("#A0D8401C", .45), ("#FF6A1414", 1)), null, flame.Body);
+        foreach (var flame in Flames(17, 292, 34))
+            context.DrawGeometry(Pigment.Vertical(0, 1, ("#40FFD070", 0), ("#D0F0702A", .4), ("#FF8A1C18", 1)), null, flame.Body);
         context.FillRectangle(Pigment.Vertical(0, 1, ("#00180508", 0), ("#E0180508", .3), ("#F8120306", 1)), new Rect(0, 280, 260, 84));
 
         var random = new Random(61);
@@ -67,7 +69,8 @@ public sealed class AriesArt : CardArt
         for (var x = 2d; x < 262; x += 15 + (random.NextDouble() * 9))
         {
             var (tall, sway) = (height * (.6 + (random.NextDouble() * .7)), (random.NextDouble() - .5) * 12);
-            if (x < from || x > to) continue;
+            if (x < from || x > to)
+                continue;
             var (low, mid) = (foot - (tall * .3), foot - (tall * .48));
             yield return (
                 Path($"M{x - 11},{foot + 24} C{x - 15},{low} {x - 3 + sway},{mid} {x + sway},{foot - tall} C{x + 4 + sway},{mid} {x + 16},{low} {x + 11},{foot + 24} Z"),

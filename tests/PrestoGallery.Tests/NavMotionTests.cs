@@ -32,7 +32,8 @@ public sealed class NavMotionTests
 
         Assert.True(heights[0] > 100);
         Assert.Contains(heights, height => height > 0 && height < heights[0]);
-        for (var i = 1; i < heights.Count; i++) Assert.True(heights[i] <= heights[i - 1] + .01, $"Frame {i} grew from {heights[i - 1]} to {heights[i]}.");
+        for (var i = 1; i < heights.Count; i++)
+            Assert.True(heights[i] <= heights[i - 1] + .01, $"Frame {i} grew from {heights[i - 1]} to {heights[i]}.");
         Assert.Equal(0, heights[^1], 0.5);
         var header = Part<Border>(section, "PART_LayoutRoot");
         Assert.Equal(SceneHarness.Slot(header, window).Bottom, SceneHarness.Slot(Part<Border>(next, "PART_LayoutRoot"), window).Top, 2.5);

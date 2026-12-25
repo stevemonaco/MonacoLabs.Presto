@@ -11,7 +11,8 @@ public sealed class ParticleCurveTests
         foreach (var ease in eases)
         {
             var curve = new ParticleCurve(3.3, -7.1, ease);
-            for (var i = 0; i <= 1000; i++) Assert.Equal(3.3 + (-7.1 - 3.3) * ease(i / 1000d), curve.At(i / 1000d));
+            for (var i = 0; i <= 1000; i++)
+                Assert.Equal(3.3 + (-7.1 - 3.3) * ease(i / 1000d), curve.At(i / 1000d));
         }
     }
 

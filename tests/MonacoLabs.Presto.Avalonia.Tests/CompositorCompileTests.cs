@@ -54,7 +54,8 @@ public sealed class CompositorCompileTests : BridgeTestBase
 
         Assert.Equal(2, track.Keys.Length);
         var easing = Assert.IsType<PrestoEasing>(track.Easings[1]);
-        for (var i = 0; i < 200; i++) easing.Ease(i / 199d);
+        for (var i = 0; i < 200; i++)
+            easing.Ease(i / 199d);
         Assert.False(spring.Completed);
     }
 
@@ -366,18 +367,42 @@ public sealed class CompositorCompileTests : BridgeTestBase
         var first = Member(0);
         switch (changed)
         {
-            case "delay": builder.Delay(100); break;
-            case "seed": PrestoAvalonia.Set(targets[1], new() { ["X"] = 20 }); break;
-            case "builder": builder = builder.Clone(); break;
-            case "value": builder.X(200); break;
-            case "function value": builder.X((_, _, _) => 100); break;
-            case "duration": builder.Duration(200); break;
-            case "ease": builder.Ease("inBack"); break;
-            case "immediate render": builder.ImmediateRender(false); break;
-            case "rate": builder.PlaybackRate(2); break;
-            case "engine speed": Presto.Engine.Speed = 2; break;
-            case "default modifier": Presto.Defaults.Modifier = Math.Round; break;
-            case "reduced form": Presto.Defaults.ReducedMotion = true; break;
+            case "delay":
+                builder.Delay(100);
+                break;
+            case "seed":
+                PrestoAvalonia.Set(targets[1], new() { ["X"] = 20 });
+                break;
+            case "builder":
+                builder = builder.Clone();
+                break;
+            case "value":
+                builder.X(200);
+                break;
+            case "function value":
+                builder.X((_, _, _) => 100);
+                break;
+            case "duration":
+                builder.Duration(200);
+                break;
+            case "ease":
+                builder.Ease("inBack");
+                break;
+            case "immediate render":
+                builder.ImmediateRender(false);
+                break;
+            case "rate":
+                builder.PlaybackRate(2);
+                break;
+            case "engine speed":
+                Presto.Engine.Speed = 2;
+                break;
+            case "default modifier":
+                Presto.Defaults.Modifier = Math.Round;
+                break;
+            case "reduced form":
+                Presto.Defaults.ReducedMotion = true;
+                break;
         }
         var second = Member(1);
 
@@ -652,8 +677,10 @@ public sealed class CompositorCompileTests : BridgeTestBase
 
         var thrown = Record.Exception(() => Compile(new Border(), parameters));
 
-        if (compiles) Assert.Null(thrown);
-        else Assert.Equal("ImmediateRender has no counterpart on the compositor.", Assert.IsType<NotSupportedException>(thrown).Message);
+        if (compiles)
+            Assert.Null(thrown);
+        else
+            Assert.Equal("ImmediateRender has no counterpart on the compositor.", Assert.IsType<NotSupportedException>(thrown).Message);
     }
 
     private static CompiledTrack[] Compile(Visual visual, CompositorAnimationParams parameters) =>

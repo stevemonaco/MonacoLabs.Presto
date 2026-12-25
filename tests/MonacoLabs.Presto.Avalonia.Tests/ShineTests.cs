@@ -343,7 +343,8 @@ public sealed class ShineTests : BridgeTestBase
         using var frame = window.CaptureRenderedFrame()!;
         for (var x = 2; x < 200; x += 4)
         {
-            if (Math.Abs(x - left) < 3 || Math.Abs(x - right) < 3) continue;
+            if (Math.Abs(x - left) < 3 || Math.Abs(x - right) < 3)
+                continue;
             var lit = x > left && x < right;
             Assert.True(lit == Lightness(frame, x, y) > 127, $"at {x} the shine is {(lit ? "missing" : "drawn")}");
         }

@@ -139,10 +139,13 @@ public sealed class GlyphThreadTests : CompositorTestBase
             PrestoAvalonia.Animate(text.Glyphs, parameters, AnimationThread.PreferCompositor);
             Tick();
             Run(5);
-            if (freeze) TickFor(240);
-            else Run(15);
+            if (freeze)
+                TickFor(240);
+            else
+                Run(15);
             drawn.Add(Capture(text));
-            if (freeze) Frames.Advance(240);
+            if (freeze)
+                Frames.Advance(240);
             Run(5);
             drawn.Add(Capture(text));
         }
@@ -169,7 +172,8 @@ public sealed class GlyphThreadTests : CompositorTestBase
     [InlineData("per property")]
     public void EveryTimingDrawsAsOnTheUIThread(string timing)
     {
-        foreach (var mix in (string[])["Y:40 X:-20 RotateY:50 Opacity:.5", "SkewX:30 SkewY:-10"]) AssertDrawsAsTheUIThread("F", "glyph", With(Mix(mix, 128)));
+        foreach (var mix in (string[])["Y:40 X:-20 RotateY:50 Opacity:.5", "SkewX:30 SkewY:-10"])
+            AssertDrawsAsTheUIThread("F", "glyph", With(Mix(mix, 128)));
 
         AnimationParams With(AnimationParams parameters) => timing switch
         {
@@ -192,7 +196,8 @@ public sealed class GlyphThreadTests : CompositorTestBase
         static AnimationParams EachAs(AnimationParams parameters, Func<double, TweenValue> value)
         {
             var each = new AnimationParams { Duration = 160, Ease = "linear" };
-            foreach (var (member, to) in parameters.Properties) each.Properties[member] = member == "Opacity" ? to : value(Convert.ToDouble(to.Raw));
+            foreach (var (member, to) in parameters.Properties)
+                each.Properties[member] = member == "Opacity" ? to : value(Convert.ToDouble(to.Raw));
             return each;
         }
     }
@@ -296,12 +301,14 @@ public sealed class GlyphThreadTests : CompositorTestBase
             var text = ShowGlyphs("F");
             drawn.Add(PlayFrames(text, text.Glyphs, Mix("X:40 Y:30 SkewX:40 Opacity:.4 Foreground:#ff0000", 480), thread, 36, (_, frame) =>
             {
-                if (frame != 8) return;
+                if (frame != 8)
+                    return;
                 Presto.Animate(text.Glyphs, Mix(hover)).ResetTime();
                 Assert.DoesNotContain(GlyphPiece.Slots, slot => text.Glyphs[0].HolderOf(slot) is { OnUIThread: false });
             }));
         }
-        for (var frame = 0; frame < 36; frame++) Assert.InRange(Math.Min(Difference(drawn[0][frame], drawn[1][frame]), Difference(drawn[0][Math.Min(frame + 1, 35)], drawn[1][frame])), 0, .2);
+        for (var frame = 0; frame < 36; frame++)
+            Assert.InRange(Math.Min(Difference(drawn[0][frame], drawn[1][frame]), Difference(drawn[0][Math.Min(frame + 1, 35)], drawn[1][frame])), 0, .2);
     }
 
     [AvaloniaFact]

@@ -179,7 +179,8 @@ public sealed class StickerMotionTests
     {
         Assert.Equal(1, SceneHarness.At(sticker, "Scale"));
         Assert.Equal(0, SceneHarness.At(sticker, "Rotate"));
-        if (!faded) Assert.Equal(1, sticker.Opacity);
+        if (!faded)
+            Assert.Equal(1, sticker.Opacity);
         Assert.Equal(0, SceneHarness.At(surface));
         Assert.All(new[] { sticker.Ring, sticker.IconStroke }, line => Assert.True(
             line.StrokeDashArray is null || line.StrokeDashArray is [var dash, 0] && Math.Abs((dash * line.StrokeThickness) - line.Data!.ContourLength) < .01));

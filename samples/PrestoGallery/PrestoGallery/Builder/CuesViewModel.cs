@@ -18,8 +18,10 @@ public sealed partial class CuesViewModel : ObservableObject
     [RelayCommand]
     private void Submit()
     {
-        if (Email.Contains('@')) Saved.Raise($"Saved {Email}");
-        else ValidationFailed.Raise();
+        if (Email.Contains('@'))
+            Saved.Raise($"Saved {Email}");
+        else
+            ValidationFailed.Raise();
     }
 
     [RelayCommand]

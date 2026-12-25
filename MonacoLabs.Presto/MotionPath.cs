@@ -43,7 +43,8 @@ public sealed class MotionPath
     public static MotionPath Through(IReadOnlyList<(double X, double Y)> points, double curviness = 1, bool closed = false)
     {
         var count = points.Count;
-        if (count < 2) throw new ArgumentException("A motion path needs at least two points.", nameof(points));
+        if (count < 2)
+            throw new ArgumentException("A motion path needs at least two points.", nameof(points));
         var segments = closed ? count : count - 1;
         var bezier = new (double X, double Y)[segments * 3 + 1];
         bezier[0] = points[0];
@@ -70,7 +71,8 @@ public sealed class MotionPath
     {
         distance = Math.Clamp(distance, 0, Length);
         var index = Array.BinarySearch(_lengths, distance);
-        if (index < 0) index = ~index - 1;
+        if (index < 0)
+            index = ~index - 1;
         index = Math.Clamp(index, 0, _lengths.Length - 2);
         var span = _lengths[index + 1] - _lengths[index];
         var fraction = span > 0 ? (distance - _lengths[index]) / span : 0;
@@ -104,7 +106,8 @@ public sealed class MotionPath
     internal static Func<double, double> OffsetDistance(double length, double offset)
     {
         var shift = offset * length;
-        if (offset == 0) return progress => Math.Clamp(progress, 0, length);
+        if (offset == 0)
+            return progress => Math.Clamp(progress, 0, length);
         return progress => (((progress + shift) % length) + length) % length;
     }
 

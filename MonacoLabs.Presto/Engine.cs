@@ -67,12 +67,14 @@ public sealed class Engine : Clock
         set
         {
             var wasRunning = IsRunning;
-            if (wasRunning) _frameSource.Stop();
+            if (wasRunning)
+                _frameSource.Stop();
             var now = Now;
             _frameSource = value;
             _timeOffset = now - value.Now * _rate;
             _threadId = 0;
-            if (wasRunning) value.Start(OnFrame);
+            if (wasRunning)
+                value.Start(OnFrame);
         }
     }
 
@@ -88,7 +90,8 @@ public sealed class Engine : Clock
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
             _dilation = value;
-            if (!Frozen) Rebase(value);
+            if (!Frozen)
+                Rebase(value);
         }
     }
 
@@ -105,9 +108,11 @@ public sealed class Engine : Clock
         set
         {
             AssertThreadAffinity();
-            if (_pauseOnHidden == value) return;
+            if (_pauseOnHidden == value)
+                return;
             _pauseOnHidden = value;
-            if (_hidden) ApplyHidden(value);
+            if (_hidden)
+                ApplyHidden(value);
         }
     }
 
@@ -123,9 +128,11 @@ public sealed class Engine : Clock
         set
         {
             AssertThreadAffinity();
-            if (_hidden == value) return;
+            if (_hidden == value)
+                return;
             _hidden = value;
-            if (_pauseOnHidden) ApplyHidden(value);
+            if (_pauseOnHidden)
+                ApplyHidden(value);
         }
     }
 
@@ -154,7 +161,8 @@ public sealed class Engine : Clock
 
     internal static void RaiseReducedMotionChanged(PrestoDefaults defaults)
     {
-        if (s_owners.TryGetValue(defaults, out var engine)) engine.ReducedMotionChanged?.Invoke(engine);
+        if (s_owners.TryGetValue(defaults, out var engine))
+            engine.ReducedMotionChanged?.Invoke(engine);
     }
 
     internal Scope? CurrentScope { get; set; }
@@ -172,7 +180,8 @@ public sealed class Engine : Clock
     {
         PinThread();
         var time = _currentTime = Now;
-        if (RequestTick(time) == TickMode.None) return;
+        if (RequestTick(time) == TickMode.None)
+            return;
         var started = Diagnostics.Enabled ? Stopwatch.GetTimestamp() : 0;
         ComputeDeltaTime(time);
         var engineSpeed = _speed;
@@ -186,8 +195,10 @@ public sealed class Engine : Clock
                 var tickTime = (time - activeTickable._startTime) * activeTickable._speed * engineSpeed;
                 var tickMode = activeTickable._fps < engineFps ? activeTickable.RequestTick(time) : TickMode.Auto;
                 // Only a timeline has frame work.
-                if (activeTickable._frameWork != 0) ((Timeline)activeTickable).PlayFrame(tickTime, tickMode);
-                else Renderer.Tick(activeTickable, tickTime, false, false, tickMode);
+                if (activeTickable._frameWork != 0)
+                    ((Timeline)activeTickable).PlayFrame(tickTime, tickMode);
+                else
+                    Renderer.Tick(activeTickable, tickTime, false, false, tickMode);
             }
             else
             {
@@ -205,7 +216,8 @@ public sealed class Engine : Clock
         Additive.Update();
         var stepped = StepValues(time);
         var flushed = FlushSinks();
-        if (started != 0) Diagnostics.Record(time, started, stepped, flushed);
+        if (started != 0)
+            Diagnostics.Record(time, started, stepped, flushed);
     }
 
     internal void QueueSink(MotionValue sink)
@@ -227,8 +239,10 @@ public sealed class Engine : Clock
         for (var i = 0; i < _activeValues.Count; i++)
         {
             var value = _activeValues[i];
-            if (value.Step(time)) _activeValues[kept++] = value;
-            else value._active = false;
+            if (value.Step(time))
+                _activeValues[kept++] = value;
+            else
+                value._active = false;
         }
         var stepped = _activeValues.Count;
         _activeValues.RemoveRange(kept, stepped - kept);
@@ -238,12 +252,14 @@ public sealed class Engine : Clock
     // Sinks queued by a Changed handler land in the swapped-in list, so they flush next frame instead of looping.
     private int FlushSinks()
     {
-        if (_sinks.Count == 0) return 0;
+        if (_sinks.Count == 0)
+            return 0;
         (_sinks, _flushingSinks) = (_flushingSinks, _sinks);
         for (var i = 0; i < _flushingSinks.Count; i++)
         {
             var sink = _flushingSinks[i];
-            if (!sink._queued) continue;
+            if (!sink._queued)
+                continue;
             sink._queued = false;
             sink.Flush();
         }
@@ -268,7 +284,8 @@ public sealed class Engine : Clock
 
     private void OnFrame()
     {
-        if (Frozen) return;
+        if (Frozen)
+            return;
         if (_head != null || _sinks.Count > 0 || _activeValues.Count > 0)
         {
             Update();
@@ -285,7 +302,8 @@ public sealed class Engine : Clock
     public Engine Pause()
     {
         AssertThreadAffinity();
-        if (!IsRunning) return this;
+        if (!IsRunning)
+            return this;
         Paused = true;
         IsRunning = false;
         _frameSource.Stop();
@@ -309,9 +327,11 @@ public sealed class Engine : Clock
     public Engine Freeze()
     {
         AssertThreadAffinity();
-        if (Frozen) return this;
+        if (Frozen)
+            return this;
         Rebase(0);
-        if (!IsRunning) return this;
+        if (!IsRunning)
+            return this;
         IsRunning = false;
         _frameSource.Stop();
         return this;
@@ -321,7 +341,8 @@ public sealed class Engine : Clock
     public Engine Thaw()
     {
         AssertThreadAffinity();
-        if (!Frozen) return this;
+        if (!Frozen)
+            return this;
         Rebase(_dilation);
         return double.IsNaN(_pausedAt) ? Wake() : this;
     }
@@ -352,9 +373,11 @@ public sealed class Engine : Clock
             child = next;
         }
         _hasChildren = false;
-        foreach (var sink in _sinks) sink._queued = false;
+        foreach (var sink in _sinks)
+            sink._queued = false;
         _sinks.Clear();
-        foreach (var value in _activeValues) value._active = false;
+        foreach (var value in _activeValues)
+            value._active = false;
         _activeValues.Clear();
     }
 
@@ -362,13 +385,15 @@ public sealed class Engine : Clock
     public Engine Resume()
     {
         AssertThreadAffinity();
-        if (!Paused) return this;
+        if (!Paused)
+            return this;
         Paused = false;
         Helpers.ForEachChildren(this, static child => child.ResetTime());
         if (!double.IsNaN(_pausedAt))
         {
             var paused = Now - _pausedAt;
-            foreach (var value in _activeValues) value.Rebase(paused);
+            foreach (var value in _activeValues)
+                value.Rebase(paused);
             _pausedAt = double.NaN;
         }
         return Wake();
@@ -382,7 +407,8 @@ public sealed class Engine : Clock
         {
             AssertThreadAffinity();
             var speed = (value < Constants.MinValue ? Constants.MinValue : value) * Globals.TimeScale;
-            if (_speed == speed) return;
+            if (_speed == speed)
+                return;
             _speed = speed;
             Helpers.ForEachChildren(this, static child => child.Speed = child._speed);
         }
@@ -398,16 +424,19 @@ public sealed class Engine : Clock
         get => Globals.TimeScale == 1 ? TimeUnit.Milliseconds : TimeUnit.Seconds;
         set
         {
-            if (this != Presto.Engine) throw new InvalidOperationException("TimeUnit is process-wide and can only be set on Presto.Engine.");
+            if (this != Presto.Engine)
+                throw new InvalidOperationException("TimeUnit is process-wide and can only be set on Presto.Engine.");
             AssertThreadAffinity();
             const double secondsScale = 0.001;
             var isSecond = value == TimeUnit.Seconds;
             var newScale = isSecond ? secondsScale : 1;
-            if (Globals.TimeScale == newScale) return;
+            if (Globals.TimeScale == newScale)
+                return;
             Globals.TimeScale = newScale;
             Globals.TickThreshold = 200 * newScale;
             var scaleFactor = isSecond ? secondsScale : Constants.K;
-            if (Defaults.Duration.AsDouble is { } defaultDuration) Defaults.Duration = defaultDuration * scaleFactor;
+            if (Defaults.Duration.AsDouble is { } defaultDuration)
+                Defaults.Duration = defaultDuration * scaleFactor;
             _speed *= scaleFactor;
         }
     }
@@ -426,7 +455,8 @@ public sealed class Engine : Clock
     [Conditional("DEBUG")]
     private void PinThread()
     {
-        if (_threadId == 0) _threadId = Environment.CurrentManagedThreadId;
+        if (_threadId == 0)
+            _threadId = Environment.CurrentManagedThreadId;
         AssertThreadAffinity();
     }
 

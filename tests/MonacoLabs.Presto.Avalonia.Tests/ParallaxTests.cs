@@ -349,9 +349,12 @@ public sealed class ParallaxTests : BridgeTestBase
     {
         void SetOther(Control control)
         {
-            if (other == "Follow.X") Follow.SetX(control, 5);
-            else if (other == "Follow.Y") Follow.SetY(control, 5);
-            else Magnetic.SetEnabled(control, true);
+            if (other == "Follow.X")
+                Follow.SetX(control, 5);
+            else if (other == "Follow.Y")
+                Follow.SetY(control, 5);
+            else
+                Magnetic.SetEnabled(control, true);
         }
 
         var (first, second) = (Layer(1), new Border());
@@ -468,9 +471,12 @@ public sealed class ParallaxTests : BridgeTestBase
         (Border Layer, Border Twin) Pair(double depth)
         {
             var (layer, twin) = (Layer(depth), Layer(depth));
-            if (trigger == "Enter") Presence.SetEnter(layer, depthIn);
-            else if (trigger == "Initial") Presence.SetInitial(layer, depthIn);
-            else Animate.SetOnAttached(layer, depthIn);
+            if (trigger == "Enter")
+                Presence.SetEnter(layer, depthIn);
+            else if (trigger == "Initial")
+                Presence.SetInitial(layer, depthIn);
+            else
+                Animate.SetOnAttached(layer, depthIn);
             Parallax.SetCover(layer, true);
             Parallax.SetCover(twin, true);
             return (layer, twin);
@@ -478,7 +484,8 @@ public sealed class ParallaxTests : BridgeTestBase
 
         var pairs = new[] { Pair(1), Pair(-.5), Pair(-2) };
         var host = Host(new ParallaxScene { Pointer = 20, Scroll = 30, Drift = 5, Shift = 10 });
-        if (trigger == "Initial") Add();
+        if (trigger == "Initial")
+            Add();
         var scroller = new ScrollViewer { Content = new StackPanel { Children = { host, new Border { Height = 600 } } } };
         var window = Show(scroller);
         if (trigger != "Initial")
@@ -489,7 +496,8 @@ public sealed class ParallaxTests : BridgeTestBase
 
         void Add()
         {
-            foreach (var (layer, twin) in pairs) host.Children.AddRange([twin, layer]);
+            foreach (var (layer, twin) in pairs)
+                host.Children.AddRange([twin, layer]);
         }
 
         // Where the entrance still holds a layer, as a share of its depth, beside one the camera alone moves.
@@ -545,7 +553,8 @@ public sealed class ParallaxTests : BridgeTestBase
     {
         var (flat, lone, cleared, removed) = (new Border(), Layer(2), Layer(1), Layer(1));
         var panel = new Panel { Children = { flat, lone, cleared, removed } };
-        foreach (var child in panel.Children) Presence.SetInitial(child, Recipes.DepthIn(duration: 200, ease: "linear"));
+        foreach (var child in panel.Children)
+            Presence.SetInitial(child, Recipes.DepthIn(duration: 200, ease: "linear"));
         Show(panel);
         Frames.Advance(96, 16);
 
@@ -570,10 +579,12 @@ public sealed class ParallaxTests : BridgeTestBase
     {
         var layer = new Border { Background = Brushes.Red };
         var exit = Recipes.DepthOut(duration: 200, ease: "linear");
-        if (exitFirst) Presence.SetExit(layer, exit);
+        if (exitFirst)
+            Presence.SetExit(layer, exit);
         Parallax.SetDepth(layer, -2);
         Parallax.SetCover(layer, true);
-        if (!exitFirst) Presence.SetExit(layer, exit);
+        if (!exitFirst)
+            Presence.SetExit(layer, exit);
         var scene = new ParallaxScene { Shift = 10 };
         var panel = Host(windowIsHost ? null : scene, layer);
         var window = Show(panel);
@@ -646,7 +657,8 @@ public sealed class ParallaxTests : BridgeTestBase
         Border[] layers = [Layer(1), Layer(1), Layer(1), Layer(1)];
         int?[] seeds = [7, 7, null, null];
         var stage = new Panel();
-        for (var i = 0; i < layers.Length; i++) stage.Children.Add(Host(new ParallaxScene { Drift = 10, Seed = seeds[i] }, layers[i]));
+        for (var i = 0; i < layers.Length; i++)
+            stage.Children.Add(Host(new ParallaxScene { Drift = 10, Seed = seeds[i] }, layers[i]));
         Show(stage);
 
         Frames.Advance(5000, 16);

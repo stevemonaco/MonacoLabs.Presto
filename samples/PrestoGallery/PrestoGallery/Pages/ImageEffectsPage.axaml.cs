@@ -101,7 +101,8 @@ public partial class ImageEffectsPage : ShowcasePage
         KindBox.ItemsSource = Enum.GetValues<ImageTransitionKind>();
         KindBox.SelectedItem = ImageTransitionKind.Dissolve;
         KindBox.SelectionChanged += (_, _) => TransitionChanged();
-        foreach (var slider in new[] { DurationSlider, AngleSlider, PeakSlider }) slider.ValueChanged += (_, _) => TransitionChanged();
+        foreach (var slider in new[] { DurationSlider, AngleSlider, PeakSlider })
+            slider.ValueChanged += (_, _) => TransitionChanged();
         PrintTransition();
         SlideshowSource.Code = RadialWipe.Source;
         Graded.ShaderEffect = _grade;
@@ -112,7 +113,8 @@ public partial class ImageEffectsPage : ShowcasePage
 
     private void PhotoChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == PrestoImageBase.TintColorProperty || Array.Exists(Filters, filter => filter.Property == e.Property)) PrintFilters();
+        if (e.Property == PrestoImageBase.TintColorProperty || Array.Exists(Filters, filter => filter.Property == e.Property))
+            PrintFilters();
     }
 
     private void PrintFilters()
@@ -121,9 +123,11 @@ public partial class ImageEffectsPage : ShowcasePage
         foreach (var (property, identity) in Filters)
         {
             var value = Photo.GetValue(property);
-            if (Math.Abs(value - identity) > 1e-3) changed.Add((property.Name, value.ToString("0.##", CultureInfo.InvariantCulture)));
+            if (Math.Abs(value - identity) > 1e-3)
+                changed.Add((property.Name, value.ToString("0.##", CultureInfo.InvariantCulture)));
         }
-        if (Photo.Tint > 1e-3) changed.Add(("TintColor", Photo.TintColor.ToString()));
+        if (Photo.Tint > 1e-3)
+            changed.Add(("TintColor", Photo.TintColor.ToString()));
         if (Photo.Duotone > 1e-3)
         {
             changed.Add(("DuotoneShadow", Photo.DuotoneShadow.ToString()));
@@ -142,7 +146,8 @@ public partial class ImageEffectsPage : ShowcasePage
 
     private void ResetClicked(object? sender, RoutedEventArgs e)
     {
-        foreach (var (property, _) in Filters) Photo.ClearValue(property);
+        foreach (var (property, _) in Filters)
+            Photo.ClearValue(property);
     }
 
     private void GradeChanged(object? sender, RangeBaseValueChangedEventArgs e) => _grade["amount"] = e.NewValue;

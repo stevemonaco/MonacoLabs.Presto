@@ -54,7 +54,8 @@ public sealed class ToastHost : ItemsControl
     static ToastHost() => Button.ClickEvent.AddClassHandler<Button>((button, _) =>
     {
         // Button reads its Command after Click; removing the container first would unbind it.
-        if (GetDismissOnClick(button) && GetToast(button) is { } toast) Dispatcher.UIThread.Post(toast.Dismiss);
+        if (GetDismissOnClick(button) && GetToast(button) is { } toast)
+            Dispatcher.UIThread.Post(toast.Dismiss);
     });
 
     /// <summary>Creates an empty host.</summary>
@@ -94,7 +95,8 @@ public sealed class ToastHost : ItemsControl
     /// <summary>Adds a toast showing <paramref name="content"/> that dismisses itself <paramref name="duration"/> ms after it loads.</summary>
     public Toast Show(object content, double duration = 4000)
     {
-        while (_toasts.Count >= Math.Max(MaxCount, 1)) _toasts[0].Dismiss();
+        while (_toasts.Count >= Math.Max(MaxCount, 1))
+            _toasts[0].Dismiss();
         var toast = new Toast(this, duration);
         _toasts.Add(toast);
         _changing = true;
@@ -106,7 +108,8 @@ public sealed class ToastHost : ItemsControl
     internal void Remove(Toast toast)
     {
         var index = _toasts.IndexOf(toast);
-        if (index < 0) return;
+        if (index < 0)
+            return;
         _toasts.RemoveAt(index);
         _changing = true;
         Items.RemoveAt(index);

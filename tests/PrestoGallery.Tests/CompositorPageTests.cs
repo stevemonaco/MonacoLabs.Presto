@@ -120,7 +120,7 @@ public sealed class CompositorPageTests
         var canvas = new CompositorCanvas { Scene = new OrbitScene(), Width = OrbitScene.Extent, Height = OrbitScene.Extent };
         SceneHarness.Show(canvas);
 
-        canvas.Post(new OrbitScene.Heartbeat(Stopwatch.GetTimestamp() -Stopwatch.Frequency * 7 / 5));
+        canvas.Post(new OrbitScene.Heartbeat(Stopwatch.GetTimestamp() - Stopwatch.Frequency * 7 / 5));
         Assert.True(await SceneHarness.Pump(() => FrozenFor(canvas) >= 1400), "a heartbeat 1.4 s old did not read as frozen");
 
         canvas.Post(new OrbitScene.Heartbeat(Stopwatch.GetTimestamp()));

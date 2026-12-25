@@ -186,7 +186,8 @@ public sealed class ReorderContainerTests : CompositorTestBase
     private static ListBox ShowLong(bool focusable = true)
     {
         var list = VirtualizedList(new ObservableCollection<string>(Enumerable.Range(0, 50).Select(i => i == 1 ? "red" : $"row{i}")));
-        if (!focusable) list.Styles.Add(new Style(x => x.OfType<ListBoxItem>()) { Setters = { new Setter(InputElement.FocusableProperty, false) } });
+        if (!focusable)
+            list.Styles.Add(new Style(x => x.OfType<ListBoxItem>()) { Setters = { new Setter(InputElement.FocusableProperty, false) } });
         return ShowInWindow(list);
     }
 

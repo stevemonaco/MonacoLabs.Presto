@@ -78,8 +78,10 @@ public sealed class PullToRefreshTests : BridgeTestBase
 
         new Touch(window).Drag(Frames, Start, new Vector(0, 150));
         Frames.Advance(2000, 20);
-        if (canceled) work.SetCanceled();
-        else work.SetException(new InvalidOperationException("offline"));
+        if (canceled)
+            work.SetCanceled();
+        else
+            work.SetException(new InvalidOperationException("offline"));
         Dispatcher.UIThread.RunJobs();
         Frames.Advance(2000, 20);
 

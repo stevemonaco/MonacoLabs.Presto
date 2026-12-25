@@ -144,7 +144,8 @@ public sealed class CodePanelTests
                 Assert.InRange(offset.M31, Math.Min(last, target), Math.Max(last, target));
                 last = offset.M31;
             }
-            if (frames >= 20) Assert.Equal(target, last);
+            if (frames >= 20)
+                Assert.Equal(target, last);
         }
         SceneHarness.Close(window);
     }

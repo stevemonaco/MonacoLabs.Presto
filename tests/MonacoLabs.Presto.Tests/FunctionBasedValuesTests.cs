@@ -40,7 +40,8 @@ public sealed class FunctionBasedValuesTests : EngineTestBase
         animation.Seek(animation.Duration);
 
         string[] expectedEndValues = ["0px", "1px", "2px", "3px"];
-        for (var i = 0; i < 4; i++) Assert.Equal(expectedEndValues[i], targets[i].TranslateX);
+        for (var i = 0; i < 4; i++)
+            Assert.Equal(expectedEndValues[i], targets[i].TranslateX);
     }
 
     [Fact]
@@ -82,7 +83,8 @@ public sealed class FunctionBasedValuesTests : EngineTestBase
             Autoplay = false,
         });
 
-        for (var i = 0; i < 4; i++) Assert.Equal(i, TestHelpers.GetTweenAtIndex(animation, i)!._delay);
+        for (var i = 0; i < 4; i++)
+            Assert.Equal(i, TestHelpers.GetTweenAtIndex(animation, i)!._delay);
     }
 
     [Fact]

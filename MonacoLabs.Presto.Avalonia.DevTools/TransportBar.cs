@@ -30,8 +30,10 @@ internal sealed class TransportBar : Panel
         Margin = new Thickness(6, 4);
         Freeze.Click += (_, _) =>
         {
-            if (Presto.Engine.Frozen) Presto.Engine.Thaw();
-            else Presto.Engine.Freeze();
+            if (Presto.Engine.Frozen)
+                Presto.Engine.Thaw();
+            else
+                Presto.Engine.Freeze();
             Refresh();
         };
         Step.Click += (_, _) =>
@@ -73,7 +75,8 @@ internal sealed class TransportBar : Panel
         get => _narrow;
         set
         {
-            if (value == _narrow) return;
+            if (value == _narrow)
+                return;
             _narrow = value;
             _sparklineBox.IsVisible = !value;
             ShowCounters(in Presto.Engine.Diagnostics.LastFrame);
@@ -87,14 +90,16 @@ internal sealed class TransportBar : Panel
         var engine = Presto.Engine;
         Freeze.IsChecked = engine.Frozen;
         _hidden.IsVisible = engine.Hidden && engine.PauseOnHidden;
-        for (var i = 0; i < Presets.Length; i++) Presets[i].IsChecked = engine.TimeDilation == s_dilations[i];
+        for (var i = 0; i < Presets.Length; i++)
+            Presets[i].IsChecked = engine.TimeDilation == s_dilations[i];
         if (engine.Speed != _shownSpeed)
         {
             _shownSpeed = engine.Speed;
             _speed.Text = $"speed {_shownSpeed:0.##}×";
         }
         ref readonly var frame = ref engine.Diagnostics.LastFrame;
-        if (frame.EngineTime == _shownFrame) return;
+        if (frame.EngineTime == _shownFrame)
+            return;
         _shownFrame = frame.EngineTime;
         var milliseconds = frame.UpdateDuration.TotalMilliseconds;
         _sparkline.Push(milliseconds);
@@ -107,7 +112,8 @@ internal sealed class TransportBar : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        foreach (var child in Children) child.Measure(Size.Infinity);
+        foreach (var child in Children)
+            child.Measure(Size.Infinity);
         return Flow(availableSize.Width, arrange: false);
     }
 
@@ -121,14 +127,20 @@ internal sealed class TransportBar : Panel
     private Size Flow(double width, bool arrange)
     {
         var lineHeight = 0.0;
-        foreach (var child in Children) if (child.IsVisible) lineHeight = Math.Max(lineHeight, child.DesiredSize.Height);
+        foreach (var child in Children)
+        {
+            if (child.IsVisible)
+                lineHeight = Math.Max(lineHeight, child.DesiredSize.Height);
+        }
+
         double x = 0, y = 0, widest = 0;
         var statistics = Children.IndexOf(_sparklineBox);
         var statisticsBroken = false;
         for (var i = 0; i < Children.Count; i++)
         {
             var child = Children[i];
-            if (!child.IsVisible) continue;
+            if (!child.IsVisible)
+                continue;
             var size = child.DesiredSize;
             var statisticsStart = _narrow && i >= statistics && !statisticsBroken;
             if (x > 0 && (x + size.Width > width || statisticsStart))
@@ -136,7 +148,8 @@ internal sealed class TransportBar : Panel
                 (x, y) = (0, y + lineHeight + Spacing);
             }
             statisticsBroken |= statisticsStart;
-            if (arrange) child.Arrange(new Rect(x, y, size.Width, lineHeight));
+            if (arrange)
+                child.Arrange(new Rect(x, y, size.Width, lineHeight));
             widest = Math.Max(widest, x + size.Width);
             x += size.Width + Spacing;
         }

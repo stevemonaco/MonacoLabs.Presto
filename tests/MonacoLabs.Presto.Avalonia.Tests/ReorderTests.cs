@@ -160,8 +160,10 @@ public sealed class ReorderTests : CompositorTestBase
         });
 
         window.MouseDown(OnRed, MouseButton.Left);
-        foreach (var dy in new[] { 25, 30, 35 }) window.MouseMove(OnRed + new Point(0, dy));
-        for (var i = 0; i < 5; i++) Frames.Advance(16);
+        foreach (var dy in new[] { 25, 30, 35 })
+            window.MouseMove(OnRed + new Point(0, dy));
+        for (var i = 0; i < 5; i++)
+            Frames.Advance(16);
         Assert.Equal(1, raised);
 
         window.MouseMove(OnRed + new Point(0, 5));
@@ -179,7 +181,8 @@ public sealed class ReorderTests : CompositorTestBase
         Reorder.SetCommand(list, new Command(e =>
         {
             steps.Add((e.Item, e.OldIndex, e.NewIndex));
-            if (steps.Count == 1) items.Move(e.OldIndex, e.NewIndex);
+            if (steps.Count == 1)
+                items.Move(e.OldIndex, e.NewIndex);
         }));
 
         window.MouseDown(OnRed, MouseButton.Left);
@@ -468,7 +471,8 @@ public sealed class ReorderTests : CompositorTestBase
         Tick();
         var top = Top(list);
 
-        for (var i = 0; i < 20; i++) Frames.Advance(16);
+        for (var i = 0; i < 20; i++)
+            Frames.Advance(16);
         Tick();
 
         Assert.True(list.Scroll!.Offset.Y > 200);
@@ -807,7 +811,8 @@ public sealed class ReorderTests : CompositorTestBase
         var moves = new List<(int, int)>();
         items.CollectionChanged += (_, e) =>
         {
-            if (e.Action == NotifyCollectionChangedAction.Move) moves.Add((e.OldStartingIndex, e.NewStartingIndex));
+            if (e.Action == NotifyCollectionChangedAction.Move)
+                moves.Add((e.OldStartingIndex, e.NewStartingIndex));
         };
         Reorder.SetEnabled(list, true);
         return (list, items, moves);

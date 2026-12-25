@@ -74,7 +74,8 @@ public sealed class FilteredImage : PrestoImageBase
     public Animation TransitionTo(IImage? source, ImageTransition transition)
     {
         transition.Validated(nameof(transition));
-        if (_transition is null && source == Source) return this.Animate(transition.Timing);
+        if (_transition is null && source == Source)
+            return this.Animate(transition.Timing);
 
         var previous = Source;
         _swapping = true;
@@ -104,7 +105,8 @@ public sealed class FilteredImage : PrestoImageBase
         var outgoing = snapshot?.Bitmap ?? previous;
         _animation?.Cancel();
         (_incoming, _outgoing, _snapshot, _transition) = (Source, outgoing, snapshot, transition);
-        if (this.IsAttachedToVisualTree()) Resubscribe(null, TransitionEffect, OnShaderChanged);
+        if (this.IsAttachedToVisualTree())
+            Resubscribe(null, TransitionEffect, OnShaderChanged);
         var animation = this.Animate(transition.Timing.With(b => b.Property(TransitionProgressProperty, from: 0.0, to: 1.0)));
         _animation = animation;
         animation.WhenEnded(Release);
@@ -144,8 +146,10 @@ public sealed class FilteredImage : PrestoImageBase
                 break;
             case ImageTransitionKind.Pixelate:
                 var blocks = Math.Max(1, 1 + (transition.PeakPixelate - 1) * (1 - Math.Abs(2 * p - 1)));
-                if (p < 0.5) DrawOutgoing(context, outgoing with { Pixelate = blocks });
-                else DrawIncoming(context, incoming with { Pixelate = blocks });
+                if (p < 0.5)
+                    DrawOutgoing(context, outgoing with { Pixelate = blocks });
+                else
+                    DrawIncoming(context, incoming with { Pixelate = blocks });
                 break;
             case ImageTransitionKind.Shader:
                 DrawShader(context, transition.Effect!, outgoing, incoming, clamped);
@@ -157,7 +161,8 @@ public sealed class FilteredImage : PrestoImageBase
                     (outgoing, incoming) = (outgoing with { Ripple = ripple }, incoming with { Ripple = ripple });
                 }
                 DrawOutgoing(context, outgoing);
-                using (context.PushOpacity(clamped)) DrawIncoming(context, incoming);
+                using (context.PushOpacity(clamped))
+                    DrawIncoming(context, incoming);
                 break;
         }
     }
@@ -168,32 +173,37 @@ public sealed class FilteredImage : PrestoImageBase
 
     private void DrawOutgoing(DrawingContext context, in ImageEffect effect)
     {
-        if (_outgoing is null) return;
+        if (_outgoing is null)
+            return;
         var (stretch, direction) = OutgoingStretch;
         DrawImage(context, _outgoing, SourceRect(_outgoing), stretch, direction, effect, _snapshot);
     }
 
     private void DrawIncoming(DrawingContext context, in ImageEffect effect)
     {
-        if (_incoming is { } source) DrawImage(context, source, SourceRect(source), Stretch, StretchDirection, effect);
+        if (_incoming is { } source)
+            DrawImage(context, source, SourceRect(source), Stretch, StretchDirection, effect);
     }
 
     // A source effect would need a child of its own inside each child, so the compiler leaves it out there.
     private void DrawShader(DrawingContext context, ShaderEffect effect, in ImageEffect outgoing, in ImageEffect incoming, double progress)
     {
-        if (Bounds.Width <= 0 || Bounds.Height <= 0) return;
+        if (Bounds.Width <= 0 || Bounds.Height <= 0)
+            return;
         (SourceChild, IDisposable?)? from = null, to = null;
         if (_outgoing is not null)
         {
             var (stretch, direction) = OutgoingStretch;
             from = ChildOf("from", _outgoing, SourceRect(_outgoing), stretch, direction, outgoing, _snapshot);
         }
-        if (_incoming is { } source) to = ChildOf("to", source, SourceRect(source), Stretch, StretchDirection, incoming);
+        if (_incoming is { } source)
+            to = ChildOf("to", source, SourceRect(source), Stretch, StretchDirection, incoming);
         var program = FilterElement.Program.Of(effect) with { Uniforms = effect.SnapshotWith(("progress", ShaderUniformType.Float, (float)progress, 0)) };
         var operation = new ImageTransitionDrawOperation(new Rect(Bounds.Size), program, from, to, progress);
         context.Custom(operation);
         // An offscreen context renders custom operations synchronously and never disposes them.
-        if (operation.Rendered) operation.Dispose();
+        if (operation.Rendered)
+            operation.Dispose();
     }
 
     /// <inheritdoc/>
@@ -202,11 +212,15 @@ public sealed class FilteredImage : PrestoImageBase
         base.OnPropertyChanged(change);
         if (change.Property == SourceProperty && !_swapping)
         {
-            if (SourceTransition is { } transition && change.OldValue is IImage previous && this.IsAttachedToVisualTree()) Begin(previous, transition);
-            else _incoming = Source;
+            if (SourceTransition is { } transition && change.OldValue is IImage previous && this.IsAttachedToVisualTree())
+                Begin(previous, transition);
+            else
+                _incoming = Source;
         }
         else if (change.Property == ShaderEffectProperty && this.IsAttachedToVisualTree())
+        {
             Resubscribe(change.OldValue as ShaderEffect, change.NewValue as ShaderEffect, OnShaderChanged);
+        }
     }
 
     /// <inheritdoc/>
@@ -235,8 +249,10 @@ public sealed class FilteredImage : PrestoImageBase
     /// <summary>Moves <paramref name="handler"/> from <paramref name="old"/>'s <see cref="ShaderEffect.Changed"/> to <paramref name="new"/>'s, for each host of a shader effect.</summary>
     internal static void Resubscribe(ShaderEffect? old, ShaderEffect? @new, Action<ShaderEffect> handler)
     {
-        if (old is not null) old.Changed -= handler;
-        if (@new is not null) @new.Changed += handler;
+        if (old is not null)
+            old.Changed -= handler;
+        if (@new is not null)
+            @new.Changed += handler;
     }
 
     private ShaderEffect? TransitionEffect => _transition is { Kind: ImageTransitionKind.Shader, Effect: { } effect } ? effect : null;
@@ -247,6 +263,7 @@ public sealed class FilteredImage : PrestoImageBase
         Resubscribe(TransitionEffect, null, OnShaderChanged);
         _snapshot?.Dispose();
         (_outgoing, _snapshot, _transition, _animation) = (null, null, null, null);
-        if (hadTransition) InvalidateVisual();
+        if (hadTransition)
+            InvalidateVisual();
     }
 }

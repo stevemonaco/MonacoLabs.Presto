@@ -59,11 +59,13 @@ public sealed class Transformable : IRevertible, IReleasable
             ["Rotate"] = 0,
             OnUpdate = _ =>
             {
-                if (_settling) _parameters.OnUpdate?.Invoke(this);
+                if (_settling)
+                    _parameters.OnUpdate?.Invoke(this);
             },
             OnComplete = _ =>
             {
-                if (_settling) Settled();
+                if (_settling)
+                    Settled();
             },
         });
         Enable();
@@ -96,14 +98,16 @@ public sealed class Transformable : IRevertible, IReleasable
     /// </summary>
     public Transformable ZoomTo(double scale, Point? focal = null, bool animate = true)
     {
-        if (_target.GetVisualParent() is not { } parent) return this;
+        if (_target.GetVisualParent() is not { } parent)
+            return this;
         return Transform(parent, Math.Clamp(scale, _parameters.MinScale, _parameters.MaxScale), Animate.Get("Rotate"), focal, animate);
     }
 
     /// <summary>Pans to the translation (<paramref name="x"/>, <paramref name="y"/>), clamped into the pan bounds, through <see cref="TransformableParams.Settle"/> when animated.</summary>
     public Transformable PanTo(double x, double y, bool animate = true)
     {
-        if (_target.GetVisualParent() is not { } parent) return this;
+        if (_target.GetVisualParent() is not { } parent)
+            return this;
         var scale = Animate.Get("Scale");
         var rotation = Animate.Get("Rotate");
         return MoveTo(TransformMath.Clamp(new Vector(x, y), PanRange(parent, scale, rotation)), scale, rotation, animate);
@@ -115,7 +119,8 @@ public sealed class Transformable : IRevertible, IReleasable
     /// </summary>
     public Transformable RotateTo(double degrees, Point? focal = null, bool animate = true)
     {
-        if (_target.GetVisualParent() is not { } parent) return this;
+        if (_target.GetVisualParent() is not { } parent)
+            return this;
         return Transform(parent, Animate.Get("Scale"), degrees, focal, animate);
     }
 
@@ -126,7 +131,8 @@ public sealed class Transformable : IRevertible, IReleasable
     public Transformable Stop()
     {
         _settling = false;
-        foreach (var animation in Animate.Animations.Values) animation.Pause();
+        foreach (var animation in Animate.Animations.Values)
+            animation.Pause();
         return this;
     }
 
@@ -134,11 +140,13 @@ public sealed class Transformable : IRevertible, IReleasable
     /// <remarks>A release still in flight is re-aimed into the new bounds from its current value and velocity instead.</remarks>
     public Transformable Refresh()
     {
-        if (_target.GetVisualParent() is not { } parent) return this;
+        if (_target.GetVisualParent() is not { } parent)
+            return this;
         if (_settling)
         {
             var range = PanRange(parent, _restScale, _restRotation);
-            if (TransformMath.Clamp(_rest, range) != _rest) _rest = FlingPan(null, null, range);
+            if (TransformMath.Clamp(_rest, range) != _rest)
+                _rest = FlingPan(null, null, range);
             return this;
         }
         var scale = Math.Clamp(Animate.Get("Scale"), _parameters.MinScale, _parameters.MaxScale);
@@ -151,8 +159,10 @@ public sealed class Transformable : IRevertible, IReleasable
     /// <summary>Starts listening for pointers, double-taps, the wheel and trackpad gestures on the trigger.</summary>
     public Transformable Enable()
     {
-        if (_enabled) return this;
-        if (_reverted) GestureOwners.Claim(_target, this);
+        if (_enabled)
+            return this;
+        if (_reverted)
+            GestureOwners.Claim(_target, this);
         _enabled = true;
         _reverted = false;
         Scope.Revived(this);
@@ -244,7 +254,8 @@ public sealed class Transformable : IRevertible, IReleasable
     // Lets go of every pointer without a release.
     private void Drop()
     {
-        while (_count > 0) Lift(_pointers[0]!, release: false);
+        while (_count > 0)
+            Lift(_pointers[0]!, release: false);
     }
 
     private void Grab(Visual parent)
@@ -252,7 +263,8 @@ public sealed class Transformable : IRevertible, IReleasable
         UnwatchPending();
         Stop();
         IsManipulating = true;
-        for (var i = 0; i < _count; i++) Take(_pointers[i]!);
+        for (var i = 0; i < _count; i++)
+            Take(_pointers[i]!);
         // Inverting the rubber band picks up where the friction left off, as Draggable does.
         var inverse = _parameters.ScaleFriction == 0 ? 1 : 1 / _parameters.ScaleFriction;
         var scale = Animate.Get("Scale");
@@ -305,12 +317,17 @@ public sealed class Transformable : IRevertible, IReleasable
     private void HandlePressed(object? sender, PointerPressedEventArgs e)
     {
         var pointer = e.Pointer;
-        if (_count == 2 || IndexOf(pointer) >= 0 || _target.GetVisualParent() is not { } parent) return;
-        if (pointer.Type == PointerType.Mouse && (_count != 0 || !e.GetCurrentPoint(null).Properties.IsLeftButtonPressed)) return;
-        if (_count == 1 && _pointers[0]!.Type == PointerType.Mouse) return;
-        if (GestureArena.HasDraggable(pointer)) return;
+        if (_count == 2 || IndexOf(pointer) >= 0 || _target.GetVisualParent() is not { } parent)
+            return;
+        if (pointer.Type == PointerType.Mouse && (_count != 0 || !e.GetCurrentPoint(null).Properties.IsLeftButtonPressed))
+            return;
+        if (_count == 1 && _pointers[0]!.Type == PointerType.Mouse)
+            return;
+        if (GestureArena.HasDraggable(pointer))
+            return;
         var canGrab = _count == 1 || (_parameters.Pan && (_settling || _parameters.PanAtRest || Scale > _parameters.MinScale));
-        if (!canGrab && pointer.Type == PointerType.Mouse) return;
+        if (!canGrab && pointer.Type == PointerType.Mouse)
+            return;
         _pointers[_count] = pointer;
         _positions[_count] = e.GetPosition(parent);
         _count++;
@@ -334,14 +351,16 @@ public sealed class Transformable : IRevertible, IReleasable
 
     private void WatchPending()
     {
-        if (TopLevel.GetTopLevel(_trigger) is not { } root) return;
+        if (TopLevel.GetTopLevel(_trigger) is not { } root)
+            return;
         _pendingRoot = root;
         root.AddHandler(InputElement.PointerReleasedEvent, HandleReleased, handledEventsToo: true);
     }
 
     private void UnwatchPending()
     {
-        if (_pendingRoot is not { } root) return;
+        if (_pendingRoot is not { } root)
+            return;
         _pendingRoot = null;
         root.RemoveHandler(InputElement.PointerReleasedEvent, HandleReleased);
     }
@@ -349,17 +368,20 @@ public sealed class Transformable : IRevertible, IReleasable
     private void HandleMoved(object? sender, PointerEventArgs e)
     {
         var index = IndexOf(e.Pointer);
-        if (index < 0 || _target.GetVisualParent() is not { } parent) return;
+        if (index < 0 || _target.GetVisualParent() is not { } parent)
+            return;
         var position = e.GetPosition(parent);
         var previous = _positions[index];
         _positions[index] = position;
-        if (!IsManipulating) return;
+        if (!IsManipulating)
+            return;
         e.Handled = true;
         // Gesture recognizers see handled events too, and an ancestor's swipe would steal the capture.
         e.PreventGestureRecognition();
         if (_count == 1)
         {
-            if (_parameters.Pan) Manipulate(parent, position - previous, position, 1, 0);
+            if (_parameters.Pan)
+                Manipulate(parent, position - previous, position, 1, 0);
             return;
         }
         var other = _positions[1 - index];
@@ -378,17 +400,21 @@ public sealed class Transformable : IRevertible, IReleasable
 
     private void HandleDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (!_parameters.Zoom || _parameters.DoubleTapScale is not { } scale || _target.GetVisualParent() is not { } parent) return;
+        if (!_parameters.Zoom || _parameters.DoubleTapScale is not { } scale || _target.GetVisualParent() is not { } parent)
+            return;
         e.Handled = true;
-        if (Scale <= 1.01) ZoomTo(scale, e.GetPosition(parent));
-        else Reset();
+        if (Scale <= 1.01)
+            ZoomTo(scale, e.GetPosition(parent));
+        else
+            Reset();
     }
 
     private void HandleWheel(object? sender, PointerWheelEventArgs e)
     {
         var zoom = _parameters.WheelZoom == WheelZoom.Always
             || (_parameters.WheelZoom == WheelZoom.WithControl && e.KeyModifiers.HasFlag(KeyModifiers.Control));
-        if (!zoom || !_parameters.Zoom || e.Delta.Y == 0 || _target.GetVisualParent() is not { } parent) return;
+        if (!zoom || !_parameters.Zoom || e.Delta.Y == 0 || _target.GetVisualParent() is not { } parent)
+            return;
         e.Handled = true;
         // Avalonia reports a notch (120 raw units) as a delta of 1.
         ZoomTo(Animate.Get("Scale") * Math.Pow(_parameters.WheelZoomStep, e.Delta.Y), e.GetPosition(parent), false);
@@ -396,14 +422,16 @@ public sealed class Transformable : IRevertible, IReleasable
 
     private void HandleMagnify(object? sender, PointerDeltaEventArgs e)
     {
-        if (!_parameters.Zoom || _target.GetVisualParent() is not { } parent) return;
+        if (!_parameters.Zoom || _target.GetVisualParent() is not { } parent)
+            return;
         e.Handled = true;
         ZoomTo(Animate.Get("Scale") * (1 + e.Delta.X), e.GetPosition(parent), false);
     }
 
     private void HandleTouchPadRotate(object? sender, PointerDeltaEventArgs e)
     {
-        if (!_parameters.Rotate || _target.GetVisualParent() is not { } parent) return;
+        if (!_parameters.Rotate || _target.GetVisualParent() is not { } parent)
+            return;
         e.Handled = true;
         // AppKit reports rotation counter-clockwise; RotateTransform turns clockwise.
         RotateTo(Animate.Get("Rotate") - e.Delta.X, e.GetPosition(parent), false);
@@ -412,15 +440,19 @@ public sealed class Transformable : IRevertible, IReleasable
     private void Lift(IPointer pointer, bool release = true)
     {
         var index = IndexOf(pointer);
-        if (index < 0) return;
+        if (index < 0)
+            return;
         // Removed first: dropping the capture raises PointerCaptureLost, which lands back here.
         _count--;
         _pointers[index] = _pointers[_count];
         _positions[index] = _positions[_count];
         _pointers[_count] = null;
-        if (_count == 0) UnwatchPending();
-        if (!IsManipulating) return;
-        if (ReferenceEquals(pointer.Captured, _trigger)) pointer.Capture(null);
+        if (_count == 0)
+            UnwatchPending();
+        if (!IsManipulating)
+            return;
+        if (ReferenceEquals(pointer.Captured, _trigger))
+            pointer.Capture(null);
         GestureArena.LetGo(pointer);
         if (_count > 0)
         {
@@ -428,7 +460,8 @@ public sealed class Transformable : IRevertible, IReleasable
             return;
         }
         IsManipulating = false;
-        if (release && _target.GetVisualParent() is { } parent) Release(parent);
+        if (release && _target.GetVisualParent() is { } parent)
+            Release(parent);
     }
 
     // Rotation lands first because the pan bounds depend on the angle it lands at. Scale never coasts.
@@ -444,8 +477,10 @@ public sealed class Transformable : IRevertible, IReleasable
         if (_parameters.Rotate)
         {
             var snap = template.ModifyTarget ?? (_parameters.RotationSnap > 0 ? (Func<double, double>)Utils.Snap(_parameters.RotationSnap) : null);
-            if (reduced) Animate.Set("Rotate", _restRotation = snap?.Invoke(rotation) ?? rotation, 0);
-            else _restRotation = Fling("Rotate", _velocityRotation.Velocity, template with { ModifyTarget = snap, Min = null, Max = null });
+            if (reduced)
+                Animate.Set("Rotate", _restRotation = snap?.Invoke(rotation) ?? rotation, 0);
+            else
+                _restRotation = Fling("Rotate", _velocityRotation.Velocity, template with { ModifyTarget = snap, Min = null, Max = null });
         }
         var range = PanRange(parent, _restScale, _restRotation);
         if (_restScale != scale)
@@ -467,14 +502,16 @@ public sealed class Transformable : IRevertible, IReleasable
 
         _settling = true;
         _parameters.OnRelease?.Invoke(this);
-        if (_settling) SettleWhenIdle();
+        if (_settling)
+            SettleWhenIdle();
     }
 
     private void SettleWhenIdle()
     {
         foreach (var animation in Animate.Animations.Values)
         {
-            if (!animation.Paused) return;
+            if (!animation.Paused)
+                return;
         }
         Settled();
     }
@@ -504,8 +541,10 @@ public sealed class Transformable : IRevertible, IReleasable
     // Returns where the property comes to rest.
     private double Fling(string property, double? velocity, Inertia settings)
     {
-        if (velocity is { } v) Animate.Fling(property, v, settings);
-        else Animate.Fling(property, settings);
+        if (velocity is { } v)
+            Animate.Fling(property, v, settings);
+        else
+            Animate.Fling(property, settings);
         var tween = Animate.Animations[Presto.Canonicalize(_target, property)]._headTween!;
         // The ease's end rather than the to-number: a release on a bound moving outward peaks there and comes back.
         return tween._fromNumber + (tween._toNumber - tween._fromNumber) * tween._ease(1);

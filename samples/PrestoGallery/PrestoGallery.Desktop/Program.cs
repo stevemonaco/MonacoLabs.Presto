@@ -24,13 +24,16 @@ sealed class Program
         }
         if (listPages)
         {
-            foreach (var line in LaunchOptions.PageList()) Console.WriteLine(line);
+            foreach (var line in LaunchOptions.PageList())
+                Console.WriteLine(line);
             return 0;
         }
         App.Launch = options;
         var builder = BuildAvaloniaApp();
-        if (options.CompositionSwapChain) builder = builder.With(new Win32PlatformOptions { UseCompositionSwapChain = true });
-        if (options.WarmUp) builder = builder.UsePresto(o => o.WarmUpFilters().WarmUpShaders(ImageEffectsPage.WarmCool, LanternLakePage.WaterProgram, TitleSequencePage.BackdropProgram));
+        if (options.CompositionSwapChain)
+            builder = builder.With(new Win32PlatformOptions { UseCompositionSwapChain = true });
+        if (options.WarmUp)
+            builder = builder.UsePresto(o => o.WarmUpFilters().WarmUpShaders(ImageEffectsPage.WarmCool, LanternLakePage.WaterProgram, TitleSequencePage.BackdropProgram));
         return builder.StartWithClassicDesktopLifetime(args);
     }
 

@@ -36,8 +36,10 @@ public sealed class ParticleScene : CompositorScene
         get
         {
             var live = 0;
-            foreach (var (system, _) in _systems) live += system.Live;
-            foreach (var (formation, _) in _formations) live += formation.Count;
+            foreach (var (system, _) in _systems)
+                live += system.Live;
+            foreach (var (formation, _) in _formations)
+                live += formation.Count;
             return live;
         }
     }
@@ -139,7 +141,8 @@ public sealed class ParticleScene : CompositorScene
 
     private void Wake()
     {
-        if (_timer is not { Paused: true } timer) return;
+        if (_timer is not { Paused: true } timer)
+            return;
         _woke = true;
         timer.Resume();
     }
@@ -153,32 +156,40 @@ public sealed class ParticleScene : CompositorScene
         for (var i = 0; i < _systems.Count; i++)
         {
             var (system, finished) = _systems[i];
-            if (system.Paused) continue;
+            if (system.Paused)
+                continue;
             var before = system.Live;
             system.SpawnBudget = MaxLive - live;
             system.Step(dt);
             live += system.Live - before;
-            if (!system.IsFinished) continue;
+            if (!system.IsFinished)
+                continue;
             _systems.RemoveAt(i--);
-            if (finished is not null) PostToUI(finished);
+            if (finished is not null)
+                PostToUI(finished);
         }
         for (var i = 0; i < _formations.Count; i++)
         {
             var (formation, finished) = _formations[i];
-            if (formation.Step(dt) is { } settled) PostToUI(settled);
-            if (formation.Count > 0) continue;
+            if (formation.Step(dt) is { } settled)
+                PostToUI(settled);
+            if (formation.Count > 0)
+                continue;
             _formations.RemoveAt(i--);
-            if (finished is not null) PostToUI(finished);
+            if (finished is not null)
+                PostToUI(finished);
         }
         for (var i = 0; i < _flights.Count; i++)
         {
             var (flight, finished) = _flights[i];
-            if (flight.Paused || !flight.Step(this, dt)) continue;
+            if (flight.Paused || !flight.Step(this, dt))
+                continue;
             _flights.RemoveAt(i--);
             PostToUI(finished);
         }
         Invalidate();
-        if (IsEmpty) timer.Pause();
+        if (IsEmpty)
+            timer.Pause();
     }
 
     private void DrawBlended(ImmediateDrawingContext context, IRenderBackend backend, ParticleSystem system, ParticleShape shape)
@@ -186,7 +197,8 @@ public sealed class ParticleScene : CompositorScene
         switch (shape.Kind)
         {
             case Kind.Bitmap:
-                using (new PushedBlend(RenderBackends.ForBitmaps(context), shape.Blend)) DrawParticles(context, system, shape);
+                using (new PushedBlend(RenderBackends.ForBitmaps(context), shape.Blend))
+                    DrawParticles(context, system, shape);
                 break;
             case Kind.Glyph:
                 DrawParticles(context, system, shape, backend);
@@ -221,7 +233,8 @@ public sealed class ParticleScene : CompositorScene
                 }
                 // The clip bounds the layer, which would otherwise be as large as the scene.
                 using (context.PushClip(new Rect(default(Size)).Inflate(ParticleShape.GlyphFontSize)))
-                using (new PushedBlend(layers, shape.Blend)) Draw(context, shape, particle, brush);
+                using (new PushedBlend(layers, shape.Blend))
+                    Draw(context, shape, particle, brush);
             }
         }
     }
@@ -229,7 +242,8 @@ public sealed class ParticleScene : CompositorScene
     private static Matrix Placement(Kind kind, in ParticleState particle, bool flutter)
     {
         var translation = Matrix.CreateTranslation(particle.X, particle.Y);
-        if (kind == Kind.Streak) return Matrix.CreateRotation(Math.Atan2(particle.VelocityY, particle.VelocityX)) * translation;
+        if (kind == Kind.Streak)
+            return Matrix.CreateRotation(Math.Atan2(particle.VelocityY, particle.VelocityX)) * translation;
         var scale = kind == Kind.Glyph ? particle.Size / ParticleShape.GlyphFontSize : 1;
         var scaleX = flutter ? scale * Math.Cos(particle.FlutterPhase) : scale;
         return Matrix.CreateScale(scaleX, scale) * Matrix.CreateRotation(Utils.DegToRad(particle.Rotation)) * translation;

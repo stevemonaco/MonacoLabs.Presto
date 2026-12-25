@@ -10,7 +10,8 @@ public sealed class FramePacerTests
         var now = 0.0;
         for (var i = 0; i < count; i++)
         {
-            if (i > 0) now += intervals[(i - 1) % intervals.Length];
+            if (i > 0)
+                now += intervals[(i - 1) % intervals.Length];
             frames[i] = (now, pacer.Frame(now));
         }
         return frames;
@@ -57,9 +58,11 @@ public sealed class FramePacerTests
         var now = Pace(pacer, 40, 5.56)[^1].Now;
 
         var frames = new double[80];
-        for (var i = 0; i < frames.Length; i++) frames[i] = pacer.Frame(now += 16.67);
+        for (var i = 0; i < frames.Length; i++)
+            frames[i] = pacer.Frame(now += 16.67);
 
-        for (var i = 32; i < frames.Length - 1; i++) Assert.InRange(frames[i + 1] - frames[i], 16.67 - 0.05, 16.67 + 0.05);
+        for (var i = 32; i < frames.Length - 1; i++)
+            Assert.InRange(frames[i + 1] - frames[i], 16.67 - 0.05, 16.67 + 0.05);
     }
 
     [Fact]
@@ -75,7 +78,8 @@ public sealed class FramePacerTests
             Assert.InRange(frames[i] - now, 0, 16.67);
         }
 
-        for (var i = 40; i < frames.Length - 1; i++) Assert.InRange(frames[i + 1] - frames[i], 5.56 - 0.05, 5.56 + 0.05);
+        for (var i = 40; i < frames.Length - 1; i++)
+            Assert.InRange(frames[i + 1] - frames[i], 5.56 - 0.05, 5.56 + 0.05);
     }
 
     [Fact]
@@ -88,7 +92,8 @@ public sealed class FramePacerTests
 
         for (var i = 0; i < 5000; i++)
         {
-            if (random.NextDouble() < 0.01) pacer.Restart();
+            if (random.NextDouble() < 0.01)
+                pacer.Restart();
             now += random.NextDouble() switch
             {
                 < 0.02 => random.NextDouble() * 200,
@@ -123,20 +128,24 @@ public sealed class FramePacerTests
             10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 11.0,
             double.NaN, double.PositiveInfinity, double.NegativeInfinity,
         ];
-        foreach (var input in unsettledInputs) Step(input);
+        foreach (var input in unsettledInputs)
+            Step(input);
         Assert.False(pacer.IsSettled);
         Assert.True(double.IsNaN(pacer.Interval));
 
         var now = 20.0;
-        for (var i = 0; i < 40; i++) Step(now += 16.67);
+        for (var i = 0; i < 40; i++)
+            Step(now += 16.67);
         Assert.True(pacer.IsSettled);
         var settledInterval = pacer.Interval;
         Assert.InRange(settledInterval, 16.67 - 0.01, 16.67 + 0.01);
 
-        for (var i = 0; i < 40; i++) Step(now);
+        for (var i = 0; i < 40; i++)
+            Step(now);
         Step(now - 10);
         Step(now - 500);
-        for (var i = 0; i < 40; i++) Step(now + 0.1 * (i + 1));
+        for (var i = 0; i < 40; i++)
+            Step(now + 0.1 * (i + 1));
         Step(double.NaN);
         Step(double.PositiveInfinity);
         Step(double.NegativeInfinity);
@@ -144,7 +153,8 @@ public sealed class FramePacerTests
         Assert.Equal(settledInterval, pacer.Interval);
 
         now += 100;
-        for (var i = 0; i < 10; i++) Step(now += 16.67);
+        for (var i = 0; i < 10; i++)
+            Step(now += 16.67);
 
         void Step(double input)
         {

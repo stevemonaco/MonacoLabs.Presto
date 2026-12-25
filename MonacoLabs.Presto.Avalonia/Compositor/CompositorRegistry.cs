@@ -25,7 +25,8 @@ internal static class CompositorRegistry
     {
         var held = s_held.GetValue(visual, static _ => []);
         // A layout transition retakes the property it already holds on every layout pass, which must not release itself.
-        if (held.TryGetValue((kind, brush), out var holder) && !ReferenceEquals(holder, owner)) holder.Release(visual, kind, brush);
+        if (held.TryGetValue((kind, brush), out var holder) && !ReferenceEquals(holder, owner))
+            holder.Release(visual, kind, brush);
         held[(kind, brush)] = owner;
     }
 
@@ -36,7 +37,8 @@ internal static class CompositorRegistry
     /// <summary>Drops <paramref name="owner"/>'s claim on <paramref name="kind"/> (the composition brush of <paramref name="brush"/>), if it still holds it.</summary>
     public static void Drop(Visual visual, CompositorTrackKind kind, ICompositorTrackOwner owner, AvaloniaProperty? brush = null)
     {
-        if (s_held.TryGetValue(visual, out var held) && held.TryGetValue((kind, brush), out var holder) && holder == owner) held.Remove((kind, brush));
+        if (s_held.TryGetValue(visual, out var held) && held.TryGetValue((kind, brush), out var holder) && holder == owner)
+            held.Remove((kind, brush));
     }
 
     /// <summary>
@@ -45,11 +47,13 @@ internal static class CompositorRegistry
     /// </summary>
     public static void Release(Visual visual, CompositorTrackKind? kind, AvaloniaProperty? brush = null)
     {
-        if (!s_held.TryGetValue(visual, out var held)) return;
+        if (!s_held.TryGetValue(visual, out var held))
+            return;
         // Releasing drops the claim, so the entries are copied first.
         foreach (var ((heldKind, heldBrush), owner) in held.ToArray())
         {
-            if (kind == null || (heldKind == kind && heldBrush == brush)) owner.Release(visual, heldKind, heldBrush);
+            if (kind == null || (heldKind == kind && heldBrush == brush))
+                owner.Release(visual, heldKind, heldBrush);
         }
     }
 
@@ -57,17 +61,20 @@ internal static class CompositorRegistry
     [Conditional("DEBUG")]
     public static void WarnIfShorthandsDrive(Visual visual, CompositorTrackKind kind, bool own)
     {
-        if (IsTransform(kind) && RenderTransformComposer.Animates(visual, exceptOwn: own)) Warn(visual, kind.ToString());
+        if (IsTransform(kind) && RenderTransformComposer.Animates(visual, exceptOwn: own))
+            Warn(visual, kind.ToString());
     }
 
     /// <summary>Warns when <paramref name="shorthand"/> starts on a visual a compositor animation already drives, unless both sides are the element's <paramref name="own"/> motion.</summary>
     [Conditional("DEBUG")]
     public static void WarnIfCompositorDrives(Visual visual, TransformShorthand shorthand, bool own)
     {
-        if (!s_held.TryGetValue(visual, out var held)) return;
+        if (!s_held.TryGetValue(visual, out var held))
+            return;
         foreach (var (key, holder) in held)
         {
-            if (!IsTransform(key.Kind) || (own && holder is LayoutTransition or CompositorAnimation { IsOwn: true })) continue;
+            if (!IsTransform(key.Kind) || (own && holder is LayoutTransition or CompositorAnimation { IsOwn: true }))
+                continue;
             Warn(visual, shorthand.ToString());
             return;
         }

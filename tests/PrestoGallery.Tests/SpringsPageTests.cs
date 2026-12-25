@@ -70,7 +70,8 @@ public sealed class SpringsPageTests
             {
                 var x = (double)Presto.Get(dots[i], "X")!;
                 furthest[i] = Math.Max(furthest[i], x);
-                if (arrived[i] == null && x > RaceDistance - 1) arrived[i] = frame;
+                if (arrived[i] == null && x > RaceDistance - 1)
+                    arrived[i] = frame;
             }
             TestFrames.Tick();
         }
@@ -104,7 +105,8 @@ public sealed class SpringsPageTests
             after[frame] = page.HorizontalVelocity;
         }
         var springJump = Math.Abs(after[0].Spring - before.Spring);
-        for (var frame = 1; frame < after.Length; frame++) springJump = Math.Max(springJump, Math.Abs(after[frame].Spring - after[frame - 1].Spring));
+        for (var frame = 1; frame < after.Length; frame++)
+            springJump = Math.Max(springJump, Math.Abs(after[frame].Spring - after[frame - 1].Spring));
 
         Assert.True(before.Tween > .3 && before.Spring > .3, $"mid-flight the tween moved at {before.Tween:0.###} and the spring at {before.Spring:0.###} px/ms");
         Assert.True(after[0].Tween < -1 || after[1].Tween < -1, $"the tween went from {before.Tween:0.###} to {after[0].Tween:0.###}, {after[1].Tween:0.###} px/ms");
@@ -169,10 +171,12 @@ public sealed class SpringsPageTests
         TestFrames.Tick(8);
         var previous = dots.Select(Y).ToArray();
         var steps = new double[dots.Count][];
-        for (var i = 0; i < dots.Count; i++) steps[i] = new double[6];
+        for (var i = 0; i < dots.Count; i++)
+            steps[i] = new double[6];
         for (var frame = 0; frame < 6; frame++)
         {
-            if (frame == 3) slider.Value = 20;
+            if (frame == 3)
+                slider.Value = 20;
             TestFrames.Tick();
             for (var i = 0; i < dots.Count; i++)
             {
@@ -277,7 +281,8 @@ public sealed class SpringsPageTests
         TestFrames.Tick(400);
 
         Assert.Equal(120, Y(page.GetControl<Border>("Weight")), 1);
-        foreach (var dot in new[] { "UnderDot", "CriticalDot", "OverDot" }) Assert.Equal(RaceDistance, X(page.GetControl<Border>(dot)), 1);
+        foreach (var dot in new[] { "UnderDot", "CriticalDot", "OverDot" })
+            Assert.Equal(RaceDistance, X(page.GetControl<Border>(dot)), 1);
         Assert.Equal(280, X(page.GetControl<Border>("TweenPuck")), 1);
         Assert.Equal(280, ((MotionValue)Follow.GetX(page.GetControl<Border>("SpringPuck"))!).Value, 1);
         Assert.Equal(0, X(puck), 1);
@@ -288,7 +293,7 @@ public sealed class SpringsPageTests
         Assert.Equal(128, X(page.GetControl<Border>("TabIndicator")), 1);
         Assert.Equal(1, (double)Presto.Get(page.GetControl<Border>("Badge"), "Scale")!, 2);
         Assert.Equal("2", Text(page, "BadgeCount"));
-        Assert.Equal(50,Canvas.GetTop(page.GetControl<Border>("Sheet")), 1);
+        Assert.Equal(50, Canvas.GetTop(page.GetControl<Border>("Sheet")), 1);
         Assert.Equal(.5, page.GetControl<Border>("Scrim").Opacity, 2);
         Assert.All(chain.Children, link =>
         {
@@ -317,7 +322,8 @@ public sealed class SpringsPageTests
             {
                 var line = page.GetControl<Panel>("SpringsLine");
                 Assert.False(line.IsVisible);
-                while (!line.IsVisible) page.GetControl<ComboBox>("EaseBox").SelectedIndex++;
+                while (!line.IsVisible)
+                    page.GetControl<ComboBox>("EaseBox").SelectedIndex++;
             }
             var link = Reach(page.GetLogicalDescendants().OfType<HyperlinkButton>().Single(button => Equals(button.Content, "Springs")));
 

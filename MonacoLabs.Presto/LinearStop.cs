@@ -15,7 +15,8 @@ public readonly record struct LinearStop(double Value, double? Position = null)
     public static implicit operator LinearStop(string s)
     {
         var parts = s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length is not (1 or 2)) throw new FormatException($"Invalid linear stop \"{s}\".");
+        if (parts.Length is not (1 or 2))
+            throw new FormatException($"Invalid linear stop \"{s}\".");
         var value = double.Parse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture);
         return parts.Length == 1
             ? new(value)

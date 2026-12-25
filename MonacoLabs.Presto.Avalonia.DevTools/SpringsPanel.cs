@@ -51,7 +51,8 @@ internal sealed class SpringsPanel : StackPanel
         }
         foreach (var (key, entry) in _entries)
         {
-            if (entry.Generation == _generation) continue;
+            if (entry.Generation == _generation)
+                continue;
             _entries.Remove(key);
             Children.Remove(entry.Row);
         }
@@ -60,7 +61,8 @@ internal sealed class SpringsPanel : StackPanel
 
     private Entry? Find(object key)
     {
-        if (_entries.TryGetValue(key, out var entry)) entry.Generation = _generation;
+        if (_entries.TryGetValue(key, out var entry))
+            entry.Generation = _generation;
         return entry;
     }
 
@@ -73,7 +75,8 @@ internal sealed class SpringsPanel : StackPanel
 
     private static Tween? FirstTween(Animation animation)
     {
-        foreach (var tween in animation.Tweens) return tween;
+        foreach (var tween in animation.Tweens)
+            return tween;
         return null;
     }
 
@@ -93,7 +96,8 @@ internal sealed class SpringsPanel : StackPanel
                 ColumnDefinitions = new ColumnDefinitions("200,90,90,120"),
                 Children = { name, Value, Target, Speed },
             };
-            for (var i = 0; i < Row.Children.Count; i++) Grid.SetColumn(Row.Children[i], i);
+            for (var i = 0; i < Row.Children.Count; i++)
+                Grid.SetColumn(Row.Children[i], i);
         }
 
         internal Grid Row { get; }
@@ -114,9 +118,12 @@ internal sealed class SpringsPanel : StackPanel
 
         internal void Sample(double number, double now)
         {
-            if (!double.IsFinite(number)) return;
-            if (double.IsNaN(_last)) (_last, _time) = (number, now);
-            if (now <= _time) return;
+            if (!double.IsFinite(number))
+                return;
+            if (double.IsNaN(_last))
+                (_last, _time) = (number, now);
+            if (now <= _time)
+                return;
             Speed.Push(Math.Abs(number - _last) / (now - _time));
             (_last, _time) = (number, now);
         }

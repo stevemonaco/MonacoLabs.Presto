@@ -21,7 +21,8 @@ internal static class Dismissal
     {
         InputElement.KeyDownEvent.AddClassHandler<TopLevel>((root, e) =>
         {
-            if (e.Key == Key.Escape) Request(root, e, DismissReason.Escape);
+            if (e.Key == Key.Escape)
+                Request(root, e, DismissReason.Escape);
         });
         TopLevel.BackRequestedEvent.AddClassHandler<TopLevel>((root, e) => Request(root, e, DismissReason.Back));
     }
@@ -47,7 +48,8 @@ internal static class Dismissal
         owner.DetachedFromVisualTree += (_, _) => overlay.Untrack();
         owner.PropertyChanged += (_, e) =>
         {
-            if (e.Property == isOpen) overlay.Track();
+            if (e.Property == isOpen)
+                overlay.Track();
         };
         overlay.Track();
     }
@@ -55,7 +57,8 @@ internal static class Dismissal
     /// <summary>Whether <paramref name="owner"/> lets the user dismiss it, raising <paramref name="dismissing"/> unless <paramref name="canDismiss"/> already refuses.</summary>
     internal static bool Allows(Control owner, bool canDismiss, EventHandler<DismissingEventArgs>? dismissing, DismissReason reason)
     {
-        if (!canDismiss) return false;
+        if (!canDismiss)
+            return false;
         var args = new DismissingEventArgs(reason);
         dismissing?.Invoke(owner, args);
         return !args.Cancel;
@@ -63,7 +66,8 @@ internal static class Dismissal
 
     private static void Request(TopLevel root, RoutedEventArgs e, DismissReason reason)
     {
-        if (!s_open.TryGetValue(root, out var open) || open.Count == 0 || !open[^1].Dismissible) return;
+        if (!s_open.TryGetValue(root, out var open) || open.Count == 0 || !open[^1].Dismissible)
+            return;
         e.Handled = true;
         open[^1].Request(reason);
     }
@@ -76,7 +80,8 @@ internal static class Dismissal
 
         public void Untrack()
         {
-            if (_root != null && s_open.TryGetValue(_root, out var previous)) previous.Remove(this);
+            if (_root != null && s_open.TryGetValue(_root, out var previous))
+                previous.Remove(this);
             _root = null;
         }
 
@@ -85,7 +90,8 @@ internal static class Dismissal
         {
             Untrack();
             _root = TopLevel.GetTopLevel(owner);
-            if (_root != null && owner.GetValue(isOpen)) s_open.GetOrCreateValue(_root).Add(this);
+            if (_root != null && owner.GetValue(isOpen))
+                s_open.GetOrCreateValue(_root).Add(this);
         }
 
         public void Request(DismissReason reason) => request(reason);

@@ -30,17 +30,23 @@ internal sealed class ShineDrawOperation(IImmutableBrush band, IGeometryImpl? da
         {
             using (context.PushOpacity(band.Opacity, shape.Rect))
             {
-                if (data is null) backend.FillProgram(program, uniforms, shape, blend);
-                else backend.FillProgram(program, uniforms, data, blend);
+                if (data is null)
+                    backend.FillProgram(program, uniforms, shape, blend);
+                else
+                    backend.FillProgram(program, uniforms, data, blend);
             }
             return;
         }
         var blends = blend != Blend.Normal && backend.Supports(RenderFeature.Blending);
-        if (blends) backend.PushBlend(blend);
+        if (blends)
+            backend.PushBlend(blend);
         var impl = PlatformImpl(context);
-        if (data is null) DrawRectangle(impl, band, null, shape, default);
-        else DrawGeometry(impl, band, null, data);
-        if (blends) backend.Pop();
+        if (data is null)
+            DrawRectangle(impl, band, null, shape, default);
+        else
+            DrawGeometry(impl, band, null, data);
+        if (blends)
+            backend.Pop();
     }
 
     public void Dispose()

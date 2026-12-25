@@ -116,7 +116,8 @@ public partial class RecipeGalleryPage : ShowcasePage
         foreach (var (name, replay, tiles) in Catalog)
         {
             var wrap = new WrapPanel { ItemSpacing = TileSpacing, LineSpacing = TileSpacing };
-            foreach (var tile in tiles) wrap.Children.Add(BuildTile(tile, replay));
+            foreach (var tile in tiles)
+                wrap.Children.Add(BuildTile(tile, replay));
             FamilyPanel.Children.Add(new TextBlock { Classes = { "caption" }, Text = name, Margin = new(0, 8, 0, 0) });
             FamilyPanel.Children.Add(wrap);
         }
@@ -178,7 +179,8 @@ public partial class RecipeGalleryPage : ShowcasePage
             var line = lines[i];
             var space = line.IndexOf(' ');
             var open = line.IndexOf('(');
-            if ((space < 0 ? line.Length : space) > FoldWidth && open > 0) lines[i] = $"{line[..(open + 1)]}\n    {line[(open + 1)..]}";
+            if ((space < 0 ? line.Length : space) > FoldWidth && open > 0)
+                lines[i] = $"{line[..(open + 1)]}\n    {line[(open + 1)..]}";
         }
         return string.Join('\n', lines);
     }
@@ -186,22 +188,28 @@ public partial class RecipeGalleryPage : ShowcasePage
     internal static string Body(string lambda)
     {
         var body = lambda[(lambda.IndexOf("=>", StringComparison.Ordinal) + 2)..].Trim();
-        if (!body.StartsWith('{')) return body;
+        if (!body.StartsWith('{'))
+            return body;
         var statements = new List<string>();
         var (depth, start) = (0, 1);
         for (var i = 1; i < body.Length - 1; i++)
         {
             switch (body[i])
             {
-                case '(' or '[' or '{': depth++; break;
-                case ')' or ']' or '}': depth--; break;
+                case '(' or '[' or '{':
+                    depth++;
+                    break;
+                case ')' or ']' or '}':
+                    depth--;
+                    break;
                 case ';' when depth == 0:
                     statements.Add(body[start..(i + 1)].Trim());
                     start = i + 1;
                     break;
             }
         }
-        if (body[start..^1].Trim() is { Length: > 0 } rest) statements.Add(rest);
+        if (body[start..^1].Trim() is { Length: > 0 } rest)
+            statements.Add(rest);
         return string.Join('\n', statements);
     }
 
@@ -231,7 +239,8 @@ public partial class RecipeGalleryPage : ShowcasePage
                     history.Add(played = Played = Scope.Execute(_ => play(specimen, Duration, Intensity)));
                     return;
                 }
-                if (played is { Completed: false } && replay != Replay.Toggle) played.Complete();
+                if (played is { Completed: false } && replay != Replay.Toggle)
+                    played.Complete();
                 played?.Revert();
                 if (replay == Replay.Toggle && played is not null)
                 {
@@ -240,8 +249,10 @@ public partial class RecipeGalleryPage : ShowcasePage
                     return;
                 }
                 played = Played = Scope.Execute(_ => play(specimen, Duration, Intensity));
-                if (replay == Replay.Restore) played.OnComplete = exit => exit.Revert();
-                if (replay == Replay.Toggle) button.Content = "Stop";
+                if (replay == Replay.Restore)
+                    played.OnComplete = exit => exit.Revert();
+                if (replay == Replay.Toggle)
+                    button.Content = "Stop";
             };
             if (replay == Replay.Reset)
             {
@@ -249,7 +260,8 @@ public partial class RecipeGalleryPage : ShowcasePage
                 // Newest first, so each revert lands on the color the one before it started from.
                 reset.Click += (_, _) =>
                 {
-                    for (var i = history.Count - 1; i >= 0; i--) history[i].Revert();
+                    for (var i = history.Count - 1; i >= 0; i--)
+                        history[i].Revert();
                     history.Clear();
                     played = null;
                 };
@@ -276,19 +288,22 @@ public partial class RecipeGalleryPage : ShowcasePage
         var tileWidth = Math.Floor((width - TileSpacing * (columns - 1)) / columns) - 1;
         foreach (var wrap in FamilyPanel.Children.OfType<WrapPanel>())
         {
-            foreach (var tile in wrap.Children) tile.Width = tileWidth;
+            foreach (var tile in wrap.Children)
+                tile.Width = tileWidth;
         }
     }
 
     private void SettingsChanged()
     {
-        if (this.IsAttachedToVisualTree()) ApplySettings();
+        if (this.IsAttachedToVisualTree())
+            ApplySettings();
     }
 
     private void ApplySettings()
     {
         var settings = RecipeSettings.Apply(TokensBox);
-        foreach (var (tile, specimen) in _applied) tile.Apply!(specimen, Duration, Intensity);
+        foreach (var (tile, specimen) in _applied)
+            tile.Apply!(specimen, Duration, Intensity);
         var duration = Duration?.ToString(CultureInfo.InvariantCulture) ?? "null";
         SettingsCode.Code = $"""
             {settings}

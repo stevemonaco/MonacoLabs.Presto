@@ -46,7 +46,8 @@ public sealed class FpsMeter : UserControl
         frames++;
         fps = 0;
         var elapsed = timer.CurrentTime - windowStart;
-        if (elapsed < WindowMs) return false;
+        if (elapsed < WindowMs)
+            return false;
         fps = frames * 1000 / elapsed;
         frames = 0;
         windowStart = timer.CurrentTime;
@@ -58,6 +59,7 @@ public sealed class FpsMeter : UserControl
 
     private void Measure(Timer timer)
     {
-        if (TrySample(timer, ref _frames, ref _windowStart, out var fps)) _uiText.Text = Format("ui", fps);
+        if (TrySample(timer, ref _frames, ref _windowStart, out var fps))
+            _uiText.Text = Format("ui", fps);
     }
 }

@@ -140,14 +140,21 @@ public static class Swipe
 
     private static void HandleActionsChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         var tracker = control.GetValue(TrackerProperty);
         if (GetLeading(control) is null && GetTrailing(control) is null && !GetDismiss(control))
         {
             tracker?.Release();
             control.ClearValue(TrackerProperty);
         }
-        else if (tracker is null) control.SetValue(TrackerProperty, new SwipeTracker(control));
-        else tracker.Rebuild();
+        else if (tracker is null)
+        {
+            control.SetValue(TrackerProperty, new SwipeTracker(control));
+        }
+        else
+        {
+            tracker.Rebuild();
+        }
     }
 }

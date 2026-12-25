@@ -398,7 +398,8 @@ public sealed class CodecTests : BridgeTestBase
             StartPoint = new RelativePoint(start, RelativeUnit.Relative),
             EndPoint = new RelativePoint(end, RelativeUnit.Relative),
         };
-        foreach (var (offset, color) in stops) brush.GradientStops.Add(new GradientStop(color, offset));
+        foreach (var (offset, color) in stops)
+            brush.GradientStops.Add(new GradientStop(color, offset));
         return brush;
     }
 
@@ -466,7 +467,8 @@ public sealed class CodecTests : BridgeTestBase
         var ease = Eases.OutQuad;
         var easing = new PrestoEasing(ease);
 
-        foreach (var t in new[] { 0, .25, .5, .75, 1d }) Assert.Equal(ease(t), easing.Ease(t));
+        foreach (var t in new[] { 0, .25, .5, .75, 1d })
+            Assert.Equal(ease(t), easing.Ease(t));
     }
 
     [AvaloniaFact]

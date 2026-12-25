@@ -293,7 +293,8 @@ public abstract class PrestoImageBase : Control
     /// <inheritdoc/>
     public override void Render(DrawingContext context)
     {
-        if (CurrentImage is { } image) DrawImage(context, image, SourceRect(image));
+        if (CurrentImage is { } image)
+            DrawImage(context, image, SourceRect(image));
     }
 
     /// <summary>
@@ -307,13 +308,16 @@ public abstract class PrestoImageBase : Control
     private protected void DrawImage(DrawingContext context, IImage image, Rect sourceRect, Stretch stretch, StretchDirection direction,
         in ImageEffect effect, Raster? owner = null)
     {
-        if (Bounds.Width <= 0 || Bounds.Height <= 0) return;
+        if (Bounds.Width <= 0 || Bounds.Height <= 0)
+            return;
         var (destination, source, scale) = Placement(image, sourceRect, stretch, direction);
         var (bitmap, pixels) = InBitmapPixels(image, source, scale);
         if (bitmap is not null)
         {
-            if (effect.IsIdentity) context.DrawImage(bitmap, pixels, destination);
-            else Draw(context, new ImageEffectDrawOperation(bitmap, pixels, destination, effect, owner?.Retain(), SourceFor(bitmap, effect)));
+            if (effect.IsIdentity)
+                context.DrawImage(bitmap, pixels, destination);
+            else
+                Draw(context, new ImageEffectDrawOperation(bitmap, pixels, destination, effect, owner?.Retain(), SourceFor(bitmap, effect)));
             return;
         }
         if (effect.IsIdentity)
@@ -364,7 +368,8 @@ public abstract class PrestoImageBase : Control
         for (var i = 0; i < _sources.Count; i++)
         {
             var held = _sources[i];
-            if (held.Image.Bitmap != bitmap || held.Scaling != scaling) continue;
+            if (held.Image.Bitmap != bitmap || held.Scaling != scaling)
+                continue;
             _sources[i] = held with { Used = true };
             return held.Image.Retain();
         }
@@ -411,7 +416,8 @@ public abstract class PrestoImageBase : Control
     // Rasters and source holders not drawn in a render are dropped once it is over, so every source drawn each frame keeps its own.
     private void ScheduleSweep()
     {
-        if (_sweepPending) return;
+        if (_sweepPending)
+            return;
         _sweepPending = true;
         Dispatcher.UIThread.Post(_dropUnused ??= DropUnused);
     }
@@ -422,14 +428,17 @@ public abstract class PrestoImageBase : Control
         var scaling = RenderScaling;
         foreach (var cached in _rasters)
         {
-            if (cached.Image != image || cached.Source != source || cached.Size != size || cached.Scaling != scaling) continue;
+            if (cached.Image != image || cached.Source != source || cached.Size != size || cached.Scaling != scaling)
+                continue;
             cached.Used = true;
             return cached;
         }
 
         var bitmap = new RenderTargetBitmap(PixelSize.FromSize(size, scaling), new Vector(96, 96) * scaling);
-        using (var context = bitmap.CreateDrawingContext()) context.DrawImage(image, source, new Rect(size));
-        if (image is DrawingImage drawing) drawing.Invalidated += OnRasterSourceInvalidated;
+        using (var context = bitmap.CreateDrawingContext())
+            context.DrawImage(image, source, new Rect(size));
+        if (image is DrawingImage drawing)
+            drawing.Invalidated += OnRasterSourceInvalidated;
         Rasterizations++;
         var raster = new Raster(bitmap, image, source, size, scaling) { Used = true };
         _rasters.Add(raster);
@@ -441,13 +450,17 @@ public abstract class PrestoImageBase : Control
         _sweepPending = false;
         for (var i = _rasters.Count - 1; i >= 0; i--)
         {
-            if (_rasters[i].Used) _rasters[i].Used = false;
-            else DropRaster(i);
+            if (_rasters[i].Used)
+                _rasters[i].Used = false;
+            else
+                DropRaster(i);
         }
         for (var i = _sources.Count - 1; i >= 0; i--)
         {
-            if (_sources[i].Used) _sources[i] = _sources[i] with { Used = false };
-            else DropSource(i);
+            if (_sources[i].Used)
+                _sources[i] = _sources[i] with { Used = false };
+            else
+                DropSource(i);
         }
     }
 
@@ -463,7 +476,8 @@ public abstract class PrestoImageBase : Control
         var scaling = RenderScaling;
         var size = Bounds.Size;
         var bitmap = new RenderTargetBitmap(PixelSize.FromSize(size, scaling), new Vector(96, 96) * scaling);
-        using (var context = bitmap.CreateDrawingContext()) Render(context);
+        using (var context = bitmap.CreateDrawingContext())
+            Render(context);
         return new Raster(bitmap, bitmap, new Rect(size), size, scaling);
     }
 
@@ -471,20 +485,26 @@ public abstract class PrestoImageBase : Control
     private static void Draw(DrawingContext context, ImageEffectDrawOperation operation)
     {
         context.Custom(operation);
-        if (operation.Rendered) operation.Dispose();
+        if (operation.Rendered)
+            operation.Dispose();
     }
 
     private void OnRasterSourceInvalidated(object? sender, EventArgs e)
     {
         for (var i = _rasters.Count - 1; i >= 0; i--)
-            if (_rasters[i].Image == sender) DropRaster(i);
+        {
+            if (_rasters[i].Image == sender)
+                DropRaster(i);
+        }
+
         InvalidateVisual();
     }
 
     private void DropRaster(int index)
     {
         var raster = _rasters[index];
-        if (raster.Image is DrawingImage drawing) drawing.Invalidated -= OnRasterSourceInvalidated;
+        if (raster.Image is DrawingImage drawing)
+            drawing.Invalidated -= OnRasterSourceInvalidated;
         raster.Dispose();
         _rasters.RemoveAt(index);
     }
@@ -493,8 +513,10 @@ public abstract class PrestoImageBase : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        for (var i = _rasters.Count - 1; i >= 0; i--) DropRaster(i);
-        for (var i = _sources.Count - 1; i >= 0; i--) DropSource(i);
+        for (var i = _rasters.Count - 1; i >= 0; i--)
+            DropRaster(i);
+        for (var i = _sources.Count - 1; i >= 0; i--)
+            DropSource(i);
     }
 
     // Disposed once the control and every draw operation still holding it let go.
@@ -521,7 +543,8 @@ public abstract class PrestoImageBase : Control
         // Draw operations are released on the render thread.
         public void Dispose()
         {
-            if (Interlocked.Decrement(ref _references) != 0) return;
+            if (Interlocked.Decrement(ref _references) != 0)
+                return;
             GC.SuppressFinalize(this);
             bitmap.Dispose();
         }

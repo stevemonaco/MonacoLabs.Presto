@@ -130,7 +130,8 @@ public sealed class LottieView : PrestoImageBase
     public void RestartPlayback()
     {
         StopPlayback();
-        if (Design.IsDesignMode || !this.IsAttachedToVisualTree() || Playback is not { } playback || Composition is not { } composition) return;
+        if (Design.IsDesignMode || !this.IsAttachedToVisualTree() || Playback is not { } playback || Composition is not { } composition)
+            return;
         if (playback.Segment is { } marker && !composition.TryGetSegment(marker, out _))
         {
             Logger.TryGet(LogEventLevel.Warning, LogArea.Control)?.Log(
@@ -150,8 +151,10 @@ public sealed class LottieView : PrestoImageBase
         }
         _playback = Presto.Animate(this, parameters with { Autoplay = false, HostLifetime = WhenDetached.Continue, OnComplete = CompletePlayback });
         // Last, since a zero-length playback completes inside it and PlaybackCompleted may start another.
-        if (IsEffectivelyVisible) _playback.Resume();
-        else _pausedHidden = true;
+        if (IsEffectivelyVisible)
+            _playback.Resume();
+        else
+            _pausedHidden = true;
     }
 
     internal LottieSegment Segment(string? marker, bool reverse)
@@ -175,19 +178,24 @@ public sealed class LottieView : PrestoImageBase
     /// <inheritdoc/>
     public override void Render(DrawingContext context)
     {
-        if (Composition is not { } composition) return;
-        if (_visual is { } visual) SendScene(visual, composition);
+        if (Composition is not { } composition)
+            return;
+        if (_visual is { } visual)
+            SendScene(visual, composition);
         var (placed, bounds) = Placement(composition);
-        if (bounds.Width <= 0 || bounds.Height <= 0) return;
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+            return;
         _player ??= new LottiePlayerHandle(composition);
         var operation = new LottieDrawOperation(_player.Retain(), Handler?.DrawnFrame ?? Frame, placed, bounds, ImageEffect);
         context.Custom(operation);
         // An immediate context, such as a Presence ghost's RenderTargetBitmap, renders synchronously and never disposes.
         // While the visual plays, a recorded one is disposed as well: it only gives the view its hit-test area.
-        if (!operation.Rendered && _visual is null) return;
+        if (!operation.Rendered && _visual is null)
+            return;
         operation.Dispose();
         // A Presence exit ghost is drawn after the detach that released the player, while the view still counts as attached.
-        if (ElementComposition.GetElementVisual(this) is null) ReleasePlayer();
+        if (ElementComposition.GetElementVisual(this) is null)
+            ReleasePlayer();
     }
 
     /// <inheritdoc/>
@@ -203,7 +211,10 @@ public sealed class LottieView : PrestoImageBase
             Sync(ProgressProperty, 0);
             RestartPlayback();
         }
-        else if (change.Property == PlaybackProperty) RestartPlayback();
+        else if (change.Property == PlaybackProperty)
+        {
+            RestartPlayback();
+        }
         else if (change.Property == FrameProperty)
         {
             // The view's own writes come once the visual is gone, so this is a caller's seek, whose frame stands.
@@ -212,9 +223,13 @@ public sealed class LottieView : PrestoImageBase
                 DetachVisual();
                 StopPlayback();
             }
-            if (FrameCount > 0) Sync(ProgressProperty, (Frame - InPoint) / FrameCount);
+            if (FrameCount > 0)
+                Sync(ProgressProperty, (Frame - InPoint) / FrameCount);
         }
-        else if (change.Property == ProgressProperty) Sync(FrameProperty, InPoint + Progress * FrameCount);
+        else if (change.Property == ProgressProperty)
+        {
+            Sync(FrameProperty, InPoint + Progress * FrameCount);
+        }
         else if (change.Property == BoundsProperty && _visual is { } visual)
         {
             visual.Size = new Vector(Bounds.Width, Bounds.Height);
@@ -261,7 +276,8 @@ public sealed class LottieView : PrestoImageBase
 
     private double? DetachVisual()
     {
-        if (_visual is not { } visual) return null;
+        if (_visual is not { } visual)
+            return null;
         var reached = Handler!.DrawnFrame;
         visual.SendHandlerMessage(LottieVisualHandler.DetachMessage);
         ElementComposition.SetElementChildVisual(this, null);
@@ -294,7 +310,8 @@ public sealed class LottieView : PrestoImageBase
 
     private void StopPlayback()
     {
-        if (_playbackEngine is not { } engine) return;
+        if (_playbackEngine is not { } engine)
+            return;
         var playback = _playback;
         _playback = null;
         _playbackEngine = null;
@@ -306,7 +323,8 @@ public sealed class LottieView : PrestoImageBase
             playback.Cancel();
             HoldFrame();
         }
-        if (DetachVisual() is { } reached) SetCurrentValue(FrameProperty, reached);
+        if (DetachVisual() is { } reached)
+            SetCurrentValue(FrameProperty, reached);
     }
 
     private void CompletePlayback(Timer playback)
@@ -319,7 +337,8 @@ public sealed class LottieView : PrestoImageBase
     private void CompleteOnRenderThread(LottieVisualHandler handler, double reached)
     {
         // The playback was stopped, replaced or detached while this was on its way.
-        if (handler != Handler) return;
+        if (handler != Handler)
+            return;
         DetachVisual();
         SetCurrentValue(FrameProperty, reached);
         PlaybackCompleted?.Invoke(this, EventArgs.Empty);
@@ -336,13 +355,15 @@ public sealed class LottieView : PrestoImageBase
     private void FollowReducedMotion()
     {
         var replaced = _playback is { Canceled: true, Completed: false };
-        if (!replaced && _playbackForm.Replays(ReducedMotionFollowers.Form.Of(Frames(Playback!).Resolve()))) RestartPlayback();
+        if (!replaced && _playbackForm.Replays(ReducedMotionFollowers.Form.Of(Frames(Playback!).Resolve())))
+            RestartPlayback();
     }
 
     private void HandleVisibilityChanged(object? sender, EventArgs e)
     {
         SendHidden();
-        if (_playback is not { Canceled: false } playback) return;
+        if (_playback is not { Canceled: false } playback)
+            return;
         if (!IsEffectivelyVisible && !playback.Paused)
         {
             playback.Pause();
@@ -360,7 +381,8 @@ public sealed class LottieView : PrestoImageBase
 
     private void Sync(StyledProperty<double> property, double value)
     {
-        if (_syncing) return;
+        if (_syncing)
+            return;
         _syncing = true;
         try
         {

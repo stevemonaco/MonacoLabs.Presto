@@ -86,7 +86,8 @@ internal static partial class Program
 
     private static void Check(bool ok, string message)
     {
-        if (!ok) throw new InvalidOperationException(message);
+        if (!ok)
+            throw new InvalidOperationException(message);
     }
 
     private static void Render()
@@ -118,7 +119,8 @@ internal static partial class Program
         var count = 0;
         for (var i = 0; i + 3 < pixels.Length; i += 4)
         {
-            if (pixels[i] == color.R && pixels[i + 1] == color.G && pixels[i + 2] == color.B) count++;
+            if (pixels[i] == color.R && pixels[i + 1] == color.G && pixels[i + 2] == color.B)
+                count++;
         }
         return count;
     }

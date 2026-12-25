@@ -280,7 +280,8 @@ public sealed class ColorKeyframesTests : EngineTestBase
     {
         public bool TryDecode(object value, DecomposedValue into)
         {
-            if (value is not Paint paint) return false;
+            if (value is not Paint paint)
+                return false;
             if (paint.Solid is { } solid)
             {
                 into.Kind = ValueKind.Color;

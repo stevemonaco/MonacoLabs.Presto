@@ -31,8 +31,10 @@ internal sealed class PumpingSynchronizationContext : SynchronizationContext, ID
         while (!condition())
         {
             var remaining = timeout - Stopwatch.GetElapsedTime(started);
-            if (remaining <= TimeSpan.Zero) return;
-            if (_queue.TryTake(out var item, remaining)) item.Callback(item.State);
+            if (remaining <= TimeSpan.Zero)
+                return;
+            if (_queue.TryTake(out var item, remaining))
+                item.Callback(item.State);
         }
     }
 

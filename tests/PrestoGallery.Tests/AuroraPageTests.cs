@@ -26,7 +26,10 @@ public sealed class AuroraPageTests
             SceneHarness.AssertPlain(title, "Light that keeps moving");
             Assert.NotEmpty(Presto.GetAnimations(title, "Opacity"));
         }
-        else Assert.False(title.Inlines is null or [], "the title was not split for its reveal");
+        else
+        {
+            Assert.False(title.Inlines is null or [], "the title was not split for its reveal");
+        }
 
         TestFrames.Tick(90);
         var sky = page.GetControl<ShaderCanvas>("Sky");

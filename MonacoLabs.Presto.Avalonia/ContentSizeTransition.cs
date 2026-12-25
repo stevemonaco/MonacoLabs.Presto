@@ -7,9 +7,9 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
-using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Diagnostics;
+using MonacoLabs.Presto.Targets;
 
 namespace MonacoLabs.Presto;
 
@@ -50,13 +50,15 @@ public sealed class ContentSizeTransition : IRevertible, IReleasable
         _motion = motion;
         _push = _ => Push();
         _release = _ => Release();
-        if (record) Record(SoleChild());
+        if (record)
+            Record(SoleChild());
 
         s_live.TryGetValue(host, out var replaced);
         replaced?.Revert();
         s_live.AddOrUpdate(host, this);
         host.LayoutUpdated += OnLayoutUpdated;
-        if (scoped) Engine.Current.CurrentScope?.Register(this);
+        if (scoped)
+            Engine.Current.CurrentScope?.Register(this);
     }
 
     /// <inheritdoc cref="Timer.Progress"/>
@@ -80,7 +82,8 @@ public sealed class ContentSizeTransition : IRevertible, IReleasable
     {
         Cancel();
         _host.LayoutUpdated -= OnLayoutUpdated;
-        if (s_live.TryGetValue(_host, out var live) && live == this) s_live.Remove(_host);
+        if (s_live.TryGetValue(_host, out var live) && live == this)
+            s_live.Remove(_host);
         _reverted = true;
         return this;
     }
@@ -92,8 +95,10 @@ public sealed class ContentSizeTransition : IRevertible, IReleasable
     /// <inheritdoc cref="Animation.Then"/>
     public async Task<ContentSizeTransition> Then(Action<ContentSizeTransition>? callback = null)
     {
-        if (_mirror is { } mirror) await mirror.Then(callback == null ? null : _ => callback(this));
-        else callback?.Invoke(this);
+        if (_mirror is { } mirror)
+            await mirror.Then(callback == null ? null : _ => callback(this));
+        else
+            callback?.Invoke(this);
         return this;
     }
 
@@ -101,7 +106,8 @@ public sealed class ContentSizeTransition : IRevertible, IReleasable
     /// <param name="cancellationToken">Cancels the wait only; the resize keeps playing.</param>
     public async Task<ContentSizeTransition> ThenOrCancel(CancellationToken cancellationToken = default)
     {
-        if (_mirror is { } mirror) await mirror.ThenOrCancel(cancellationToken);
+        if (_mirror is { } mirror)
+            await mirror.ThenOrCancel(cancellationToken);
         return this;
     }
 
@@ -117,10 +123,12 @@ public sealed class ContentSizeTransition : IRevertible, IReleasable
     /// <summary>Whether a host in <paramref name="control"/>'s top level is resizing that is neither <paramref name="control"/>, inside it, nor its ancestor.</summary>
     internal static bool ResizingBeside(Control control)
     {
-        if (TopLevel.GetTopLevel(control) is not { } top) return false;
+        if (TopLevel.GetTopLevel(control) is not { } top)
+            return false;
         foreach (var host in s_resizing)
         {
-            if (host != control && !control.IsVisualAncestorOf(host) && !host.IsVisualAncestorOf(control) && TopLevel.GetTopLevel(host) == top) return true;
+            if (host != control && !control.IsVisualAncestorOf(host) && !host.IsVisualAncestorOf(control) && TopLevel.GetTopLevel(host) == top)
+                return true;
         }
         return false;
     }
@@ -139,22 +147,27 @@ public sealed class ContentSizeTransition : IRevertible, IReleasable
         _child = child;
         var inset = held ? new Thickness(0, 0, _inset.Right, _inset.Bottom) : default;
         _natural = child is null || !_host.IsArrangeValid ? null : _host.Bounds.Size.Deflate(inset);
-        if (child is not null) _childNatural = child.DesiredSize.Deflate(inset);
+        if (child is not null)
+            _childNatural = child.DesiredSize.Deflate(inset);
     }
 
     private void OnLayoutUpdated(object? sender, EventArgs e)
     {
         // A transition reverted by an earlier handler of this pass still runs from the event's snapshot.
-        if (!s_live.TryGetValue(_host, out var live) || live != this) return;
+        if (!s_live.TryGetValue(_host, out var live) || live != this)
+            return;
         var child = SoleChild();
         // A swapped child takes over the resize from the size drawn now.
         var swapped = child != _child;
-        if (swapped) Release();
-        if (child is null) Cancel();
+        if (swapped)
+            Release();
+        if (child is null)
+            Cancel();
         var last = _natural;
         var lastChild = _childNatural;
         Record(child, held: !swapped);
-        if (child is null || last is not { } was || _natural is not { } now) return;
+        if (child is null || last is not { } was || _natural is not { } now)
+            return;
 
         // An axis eases only when the host grew by as much as its content did, which a stretched axis does not.
         var width = now.Width - was.Width;
@@ -167,9 +180,12 @@ public sealed class ContentSizeTransition : IRevertible, IReleasable
         var easeHeight = followsHeight && !fillsHeight;
         var right = followsWidth && fillsWidth ? 0 : easeWidth ? _inset.Right - width : _inset.Right;
         var bottom = followsHeight && fillsHeight ? 0 : easeHeight ? _inset.Bottom - height : _inset.Bottom;
-        if (easeWidth || easeHeight || swapped && !Completed) Play(child, right, bottom);
-        else if (right == 0 && bottom == 0 && (_inset.Right != 0 || _inset.Bottom != 0)) Cancel();
-        else if (right != _inset.Right || bottom != _inset.Bottom) Play(child, right, bottom);
+        if (easeWidth || easeHeight || swapped && !Completed)
+            Play(child, right, bottom);
+        else if (right == 0 && bottom == 0 && (_inset.Right != 0 || _inset.Bottom != 0))
+            Cancel();
+        else if (right != _inset.Right || bottom != _inset.Bottom)
+            Play(child, right, bottom);
     }
 
     // The clamp sets the desired size to the constraint exactly; a child that merely comes close may still grow with its margin.
@@ -215,7 +231,8 @@ public sealed class ContentSizeTransition : IRevertible, IReleasable
 
     private void Push()
     {
-        if (_held is null || _child is null) return;
+        if (_held is null || _child is null)
+            return;
         _held.Push(new Thickness(_margin.Left, _margin.Top, _margin.Right + _inset.Right, _margin.Bottom + _inset.Bottom));
         _clip!.Push(InnerBox(_child));
     }
@@ -257,19 +274,23 @@ public sealed class ContentSizeTransition : IRevertible, IReleasable
     private static void Corner(StreamGeometryContext context, Point corner, double radius, Vector into, Vector outOf)
     {
         context.LineTo(corner + into * radius);
-        if (radius > 0) context.ArcTo(corner + outOf * radius, new Size(radius, radius), 0, false, SweepDirection.Clockwise);
+        if (radius > 0)
+            context.ArcTo(corner + outOf * radius, new Size(radius, radius), 0, false, SweepDirection.Clockwise);
     }
 
     private void Release()
     {
-        if (_held is null) return;
+        if (_held is null)
+            return;
         _held.Dispose();
         _held = null;
         _clip!.Dispose();
         _clip = null;
         // Kept through the pass the last frame lays out, so the moves it makes beside the host land with it.
-        if (TopLevel.GetTopLevel(_host) is { } top) ItemChanges.AfterLayout(top, () => s_resizing.Remove(_host));
-        else s_resizing.Remove(_host);
+        if (TopLevel.GetTopLevel(_host) is { } top)
+            ItemChanges.AfterLayout(top, () => s_resizing.Remove(_host));
+        else
+            s_resizing.Remove(_host);
     }
 
     private sealed class Inset : IMemberTarget

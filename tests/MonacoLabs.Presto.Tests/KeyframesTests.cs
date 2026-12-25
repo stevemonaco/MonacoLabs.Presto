@@ -74,7 +74,8 @@ public sealed class KeyframesTests : EngineTestBase
             Autoplay = false,
         });
 
-        for (var i = 0; i < 4; i++) Assert.Equal(500, TestHelpers.GetTweenAtIndex(animation, i)!._changeDuration);
+        for (var i = 0; i < 4; i++)
+            Assert.Equal(500, TestHelpers.GetTweenAtIndex(animation, i)!._changeDuration);
     }
 
     [Fact]
@@ -236,7 +237,8 @@ public sealed class KeyframesTests : EngineTestBase
         });
 
         string[] expected = ["px", "rem", "%", "%", "%", "%", "px"];
-        for (var i = 0; i < expected.Length; i++) Assert.Equal(expected[i], TestHelpers.GetTweenAtIndex(animation, i)!._unit);
+        for (var i = 0; i < expected.Length; i++)
+            Assert.Equal(expected[i], TestHelpers.GetTweenAtIndex(animation, i)!._unit);
 
         Assert.Equal("-20px", target.TranslateX);
     }

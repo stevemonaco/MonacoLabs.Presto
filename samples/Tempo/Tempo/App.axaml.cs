@@ -33,13 +33,16 @@ public partial class App : Application
     public override async void OnFrameworkInitializationCompleted()
     {
         base.OnFrameworkInitializationCompleted();
-        var load = _load = MainViewModel.LoadAsync(new TempoStore(Storage ?? new FileTempoStorage()),TimeProvider.System, new DispatcherTickSource());
+        var load = _load = MainViewModel.LoadAsync(new TempoStore(Storage ?? new FileTempoStorage()), TimeProvider.System, new DispatcherTickSource());
         if (this.TryGetFeature<IActivatableLifetime>() is { } activatable)
+        {
             activatable.Deactivated += async (_, e) =>
             {
                 if (e.Kind == ActivationKind.Background)
                     await FlushAsync();
             };
+        }
+
         switch (ApplicationLifetime)
         {
             case IClassicDesktopStyleApplicationLifetime desktop:

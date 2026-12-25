@@ -21,7 +21,8 @@ internal sealed class MotionValueBinding(AvaloniaObject target, MotionValue sour
             visual.DetachedFromVisualTree += OnDetached;
             _detached = !visual.IsAttachedToVisualTree();
         }
-        if (!_detached) source.Changed += OnChanged;
+        if (!_detached)
+            source.Changed += OnChanged;
         observer.OnNext(source.Value);
         return this;
     }
@@ -47,7 +48,8 @@ internal sealed class MotionValueBinding(AvaloniaObject target, MotionValue sour
 
     private void OnAttached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        if (!_detached) return;
+        if (!_detached)
+            return;
         _detached = false;
         source.Changed += OnChanged;
         _observer?.OnNext(source.Value);

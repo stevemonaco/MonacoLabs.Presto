@@ -209,7 +209,8 @@ public sealed class AnimatedText : Control, ICustomHitTest
     {
         get
         {
-            if (_recolored) (_recolored, field) = (false, Foreground is CompositionBrush ? field : Immutable(Foreground));
+            if (_recolored)
+                (_recolored, field) = (false, Foreground is CompositionBrush ? field : Immutable(Foreground));
             return field;
         }
     }
@@ -221,7 +222,8 @@ public sealed class AnimatedText : Control, ICustomHitTest
         set
         {
             field = value;
-            if (_root is not null) Mask();
+            if (_root is not null)
+                Mask();
         }
     }
 
@@ -290,11 +292,13 @@ public sealed class AnimatedText : Control, ICustomHitTest
         var pushed = context.PushTransform(Matrix.Identity);
         var composed = Depth(ref pushed) == 1;
         pushed.Dispose();
-        if (composed) return;
+        if (composed)
+            return;
 
         foreach (var line in Lines)
         {
-            using (MasksLines ? context.PushClip(line.Slot) : default(DrawingContext.PushedState?)) line.Draw(context);
+            using (MasksLines ? context.PushClip(line.Slot) : default(DrawingContext.PushedState?))
+                line.Draw(context);
         }
     }
 
@@ -303,7 +307,8 @@ public sealed class AnimatedText : Control, ICustomHitTest
     {
         if (_redrawn.Count == 0)
         {
-            if (_changes?.TryReuse() != true) _changes = new GlyphChanges();
+            if (_changes?.TryReuse() != true)
+                _changes = new GlyphChanges();
             // Filled once the frame's writes are done, by a callback of the commit that carries the message: one sent from there would wait for the next.
             _root!.SendHandlerMessage((Action)_changes.Apply);
             _root.Compositor.RequestCompositionUpdate(Fill);
@@ -366,7 +371,8 @@ public sealed class AnimatedText : Control, ICustomHitTest
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property != ForegroundProperty) return;
+        if (change.Property != ForegroundProperty)
+            return;
         Follow(_root is null ? null : Foreground);
     }
 
@@ -376,7 +382,8 @@ public sealed class AnimatedText : Control, ICustomHitTest
     private void HandleLayoutUpdated(object? sender, EventArgs e)
     {
         // Another handler of the same layout pass has removed the control.
-        if (_root is null) return;
+        if (_root is null)
+            return;
         LayoutUpdated -= HandleLayoutUpdated;
         _deferred = false;
         if (_nextPlacement == _placement)
@@ -385,14 +392,21 @@ public sealed class AnimatedText : Control, ICustomHitTest
             _next = null;
         }
         // A window resized by dragging lays out once per mouse move, which can outpace the frames.
-        else if (_replacedThisFrame) _deferred = true;
-        else Replace(_root);
+        else if (_replacedThisFrame)
+        {
+            _deferred = true;
+        }
+        else
+        {
+            Replace(_root);
+        }
     }
 
     private void HandleFrameStarted(TimeSpan _)
     {
         _replacedThisFrame = false;
-        if (_deferred && _root is { } root && _next is not null) Replace(root);
+        if (_deferred && _root is { } root && _next is not null)
+            Replace(root);
     }
 
     private void Replace(CompositionCustomVisual root)
@@ -410,7 +424,8 @@ public sealed class AnimatedText : Control, ICustomHitTest
         var replaced = Glyphs;
         root.SendHandlerMessage(() =>
         {
-            foreach (var glyph in replaced) glyph.Drawing!.Dispose();
+            foreach (var glyph in replaced)
+                glyph.Drawing!.Dispose();
         });
         root.Children.RemoveAll();
         HidePieces();
@@ -437,23 +452,30 @@ public sealed class AnimatedText : Control, ICustomHitTest
         _unfollow?.Invoke();
         _unfollow = null;
         Recolor();
-        if (brush is not Brush followed) return;
+        if (brush is not Brush followed)
+            return;
 
         var stops = (followed as GradientBrush)?.GradientStops;
         AvaloniaObject[] parts = [followed, .. stops ?? []];
-        foreach (var part in parts) part.PropertyChanged += HandleBrushChanged;
-        if (stops is not null) stops.CollectionChanged += HandleStopsChanged;
+        foreach (var part in parts)
+            part.PropertyChanged += HandleBrushChanged;
+        if (stops is not null)
+            stops.CollectionChanged += HandleStopsChanged;
         _unfollow = () =>
         {
-            foreach (var part in parts) part.PropertyChanged -= HandleBrushChanged;
-            if (stops is not null) stops.CollectionChanged -= HandleStopsChanged;
+            foreach (var part in parts)
+                part.PropertyChanged -= HandleBrushChanged;
+            if (stops is not null)
+                stops.CollectionChanged -= HandleStopsChanged;
         };
     }
 
     private void HandleBrushChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == GradientBrush.GradientStopsProperty) Follow(Foreground);
-        else Recolor();
+        if (e.Property == GradientBrush.GradientStopsProperty)
+            Follow(Foreground);
+        else
+            Recolor();
     }
 
     private void HandleStopsChanged(object? sender, NotifyCollectionChangedEventArgs e) => Follow(Foreground);
@@ -461,16 +483,20 @@ public sealed class AnimatedText : Control, ICustomHitTest
     private void Recolor()
     {
         // Until something has read the brush again, the glyphs that draw it are already queued.
-        if (_recolored) return;
+        if (_recolored)
+            return;
         _recolored = true;
-        foreach (var line in Lines) line.Redraw();
+        foreach (var line in Lines)
+            line.Redraw();
     }
 
     private void HidePieces()
     {
         var playing = new HashSet<GlyphTracks>();
-        foreach (var line in Lines) line.Hide(playing);
-        foreach (var tracks in playing) tracks.Hidden();
+        foreach (var line in Lines)
+            line.Hide(playing);
+        foreach (var tracks in playing)
+            tracks.Hidden();
     }
 
     private void Mask()
@@ -487,7 +513,8 @@ public sealed class AnimatedText : Control, ICustomHitTest
 
     private void Fill()
     {
-        foreach (var glyph in _redrawn) glyph.AddTo(_changes!);
+        foreach (var glyph in _redrawn)
+            glyph.AddTo(_changes!);
         _redrawn.Clear();
     }
 

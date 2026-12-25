@@ -37,7 +37,8 @@ internal static class TransformShorthands
     /// <summary>Converts an angle carrying a unit of its own (<c>"1turn"</c>, <c>".5rad"</c>) into the degrees a transform holds.</summary>
     public static double ToDegrees(double number, string? unit)
     {
-        if (unit is null or "deg") return number;
+        if (unit is null or "deg")
+            return number;
         var angle = s_angle ??= new DecomposedValue();
         angle.Kind = ValueKind.Unit;
         angle.Number = number;

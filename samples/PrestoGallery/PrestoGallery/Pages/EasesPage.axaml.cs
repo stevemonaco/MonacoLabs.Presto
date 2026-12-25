@@ -64,7 +64,8 @@ public partial class EasesPage : ShowcasePage
 
     private void Rebuild()
     {
-        if (VisualRoot == null) return;
+        if (VisualRoot == null)
+            return;
 
         var entry = (EaseEntry)EaseBox.SelectedItem!;
         var typed = EaseNameBox.Text;
@@ -129,7 +130,8 @@ public partial class EasesPage : ShowcasePage
         double PlotY(double value) => PlotPadding + ((highest - value) / (highest - lowest) * span);
 
         var points = new List<Point>(Samples);
-        for (var i = 0; i < Samples; i++) points.Add(new Point((double)i / (Samples - 1) * width, PlotY(samples[i])));
+        for (var i = 0; i < Samples; i++)
+            points.Add(new Point((double)i / (Samples - 1) * width, PlotY(samples[i])));
         Curve.Points = points;
 
         ZeroLine.StartPoint = new Point(0, PlotY(0));

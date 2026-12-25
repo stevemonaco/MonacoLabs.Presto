@@ -685,7 +685,8 @@ public sealed class ControlsTests : EngineTestBase
         var setter = TestHelpers.GetChildAtIndex(tl, 1)!;
         var offset = setter.Offset;
 
-        for (var step = 1; step <= 50; step++) tl.Stretch(1000 * (1 + (step * .02)));
+        for (var step = 1; step <= 50; step++)
+            tl.Stretch(1000 * (1 + (step * .02)));
 
         Assert.Equal(Constants.MinValue, setter.Duration);
         Assert.Equal(offset * 2, setter.Offset, 6);

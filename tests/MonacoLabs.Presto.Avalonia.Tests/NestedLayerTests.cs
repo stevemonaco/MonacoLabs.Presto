@@ -117,8 +117,10 @@ public sealed class NestedLayerTests : CompositorTestBase
         leaving.Margin = new Thickness(10, 20, 0, 0);
         var card = new Panel { Width = 45, ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left, Children = { leaving } };
         var (window, manager) = Stage(card);
-        if (layer == "translated") manager.RenderTransform = new TranslateTransform(30, 40);
-        if (layer == "slid in") manager.RenderTransform = new TranslateTransform(180, 0);
+        if (layer == "translated")
+            manager.RenderTransform = new TranslateTransform(30, 40);
+        if (layer == "slid in")
+            manager.RenderTransform = new TranslateTransform(180, 0);
         if (layer == "scaled")
         {
             var root = (Panel)window.Content!;
@@ -131,7 +133,8 @@ public sealed class NestedLayerTests : CompositorTestBase
         card.Children.Remove(leaving);
         Tick();
         Assert.Equal(drawn, Extent(window, Colors.Red));
-        if (layer is "translated" or "scaled") return;
+        if (layer is "translated" or "scaled")
+            return;
 
         manager.RenderTransform = new TranslateTransform(layer == "moved" ? 50 : 0, 0);
         Tick();
@@ -176,15 +179,18 @@ public sealed class NestedLayerTests : CompositorTestBase
         var (window, manager) = Stage(host);
         var incoming = Lime();
         host.Content = incoming;
-        if (!beforeItStarts) Tick();
+        if (!beforeItStarts)
+            Tick();
         var layer = OverlayLayer.GetOverlayLayer(host)!;
         var ghosts = GhostImages(host);
         var bitmaps = ghosts.ConvertAll(ghost => (WriteableBitmap)ghost.Source!);
         Assert.Equal(pieces, ghosts.Count > 1);
         Assert.Equal(0, incoming.Opacity);
 
-        if (detach) ((Panel)window.Content!).Children.Remove(manager);
-        else manager.IsVisible = false;
+        if (detach)
+            ((Panel)window.Content!).Children.Remove(manager);
+        else
+            manager.IsVisible = false;
 
         Assert.Empty(layer.Children);
         Assert.All(ghosts, ghost => Assert.Null(ghost.Source));

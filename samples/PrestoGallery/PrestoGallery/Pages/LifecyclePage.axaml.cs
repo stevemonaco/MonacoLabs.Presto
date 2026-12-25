@@ -120,14 +120,18 @@ public partial class LifecyclePage : UserControl
     {
         (_exit, _exitCode) = Exit(ExitOrders[ExitOrderPicker.SelectedIndex]);
         foreach (var view in _views)
+        {
             foreach (var row in view.List.GetVisualDescendants().OfType<Border>().Where(row => row.Classes.Contains("row")))
                 Presence.SetExit(row, _exit);
+        }
+
         PrintRowCode();
     }
 
     private void HostModeChanged(object? sender, SelectionChangedEventArgs e)
     {
-        foreach (var view in _views) Presence.SetMode(view.ListAndEmptyLine, (PresenceMode)HostModePicker.SelectedIndex);
+        foreach (var view in _views)
+            Presence.SetMode(view.ListAndEmptyLine, (PresenceMode)HostModePicker.SelectedIndex);
         PrintRowCode();
     }
 
@@ -252,12 +256,14 @@ public partial class LifecyclePage : UserControl
 
     private void RemoveRow(object? sender, RoutedEventArgs e)
     {
-        if (ShownRange() is { } shown) Current.Rows.RemoveAt(Random.Shared.Next(shown.First, shown.Last + 1));
+        if (ShownRange() is { } shown)
+            Current.Rows.RemoveAt(Random.Shared.Next(shown.First, shown.Last + 1));
     }
 
     private void RemoveThree(object? sender, RoutedEventArgs e)
     {
-        if (ShownRange() is not { } shown) return;
+        if (ShownRange() is not { } shown)
+            return;
         // Last first, so the earlier indices still name the same rows.
         foreach (var index in new[] { 4, 2, 0 }.Select(step => shown.First + step).Where(index => index <= shown.Last))
             Current.Rows.RemoveAt(index);

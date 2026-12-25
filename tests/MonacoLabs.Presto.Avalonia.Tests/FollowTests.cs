@@ -329,7 +329,8 @@ public sealed class FollowTests : BridgeTestBase
             PrestoAvalonia.Initialized = false;
             for (var i = Presto.Adapters.Count - 1; i >= 0; i--)
             {
-                if (Presto.Adapters[i] is AvaloniaObjectTargetAdapter) Presto.Adapters.RemoveAt(i);
+                if (Presto.Adapters[i] is AvaloniaObjectTargetAdapter)
+                    Presto.Adapters.RemoveAt(i);
             }
             Presto.Codecs.Remove(typeof(CornerRadius));
         }

@@ -149,7 +149,8 @@ public sealed class CompositorRenderTests : CompositorTestBase
     {
         for (var i = 0; i + 3 < pixels.Length; i += 4)
         {
-            if (pixels[i] == color.R && pixels[i + 1] == color.G && pixels[i + 2] == color.B) return true;
+            if (pixels[i] == color.R && pixels[i + 1] == color.G && pixels[i + 2] == color.B)
+                return true;
         }
         return false;
     }
@@ -166,7 +167,8 @@ public sealed class CompositorRenderTests : CompositorTestBase
 
         protected override void OnAttached()
         {
-            if (animate) Presto.Animate(_mover, new() { ["X"] = 40, Duration = 2000, Ease = "linear" });
+            if (animate)
+                Presto.Animate(_mover, new() { ["X"] = 40, Duration = 2000, Ease = "linear" });
         }
 
         protected override void OnRender(ImmediateDrawingContext context, Size size) =>
@@ -186,7 +188,8 @@ public sealed class CompositorRenderTests : CompositorTestBase
         protected override void OnRender(ImmediateDrawingContext context, Size size)
         {
             var pen = new ImmutablePen(Brush(Color), 10);
-            using (PushBlend(context, blend)) context.DrawLine(pen, new Point(0, 16), new Point(64, 16));
+            using (PushBlend(context, blend))
+                context.DrawLine(pen, new Point(0, 16), new Point(64, 16));
             context.DrawLine(pen, new Point(0, 48), new Point(64, 48));
         }
     }
@@ -212,9 +215,11 @@ public sealed class CompositorRenderTests : CompositorTestBase
 
         protected override void OnMessage(object message)
         {
-            if (message is not MoveTo move) return;
+            if (message is not MoveTo move)
+                return;
             _x = move.X;
-            if (move.Redraw) Invalidate();
+            if (move.Redraw)
+                Invalidate();
         }
 
         protected override void OnRender(ImmediateDrawingContext context, Size size) =>

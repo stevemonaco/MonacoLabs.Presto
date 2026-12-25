@@ -69,7 +69,8 @@ public static class Attention
 
     private static Action<TweenKeyframesBuilder> Frames(double rest, double intensity, params double[] offsets) => k =>
     {
-        foreach (var offset in offsets) k.To(rest + (offset * intensity));
+        foreach (var offset in offsets)
+            k.To(rest + (offset * intensity));
         k.To(rest);
     };
 }

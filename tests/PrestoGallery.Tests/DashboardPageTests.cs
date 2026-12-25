@@ -47,7 +47,8 @@ public sealed class DashboardPageTests
         var bottom = plot.Height - (Datasets.Sparklines[2].Min() / 100 * plot.Height);
         double[] landing = [metric.Readings[2], Datasets.Bars[2][0] * scale, top];
         string[] names = ["the counter", "the bar", "the sparkline"];
-        for (var i = 0; i < names.Length; i++) AssertCarriesOn(names[i], start[i], before[i], after[i], landing[i]);
+        for (var i = 0; i < names.Length; i++)
+            AssertCarriesOn(names[i], start[i], before[i], after[i], landing[i]);
 
         TestFrames.Tick(90);
         Assert.Equal(Utils.RoundPad(metric.Readings[2], metric.Decimals), counter.Text);

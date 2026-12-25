@@ -17,25 +17,30 @@ public static class TargetParser
 
     private static void Flatten(object? target, List<object> parsed, ref HashSet<object>? seen)
     {
-        if (target is null) return;
+        if (target is null)
+            return;
         // Strings and dictionary targets are IEnumerable over structs, so IEnumerable<object> flattens lists without unpacking them.
         if (target is IEnumerable<object> items)
         {
-            foreach (var item in items) Flatten(item, parsed, ref seen);
+            foreach (var item in items)
+                Flatten(item, parsed, ref seen);
             return;
         }
         if (seen != null)
         {
-            if (!seen.Add(target)) return;
+            if (!seen.Add(target))
+                return;
         }
         else
         {
             for (var i = 0; i < parsed.Count; i++)
             {
-                if (ReferenceEquals(parsed[i], target)) return;
+                if (ReferenceEquals(parsed[i], target))
+                    return;
             }
         }
         parsed.Add(target);
-        if (seen == null && parsed.Count == HashThreshold) seen = new HashSet<object>(parsed, ReferenceEqualityComparer.Instance);
+        if (seen == null && parsed.Count == HashThreshold)
+            seen = new HashSet<object>(parsed, ReferenceEqualityComparer.Instance);
     }
 }

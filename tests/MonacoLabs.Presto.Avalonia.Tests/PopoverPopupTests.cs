@@ -55,8 +55,10 @@ public sealed class PopoverPopupTests : CompositorTestBase
         model.IsOpen = true;
         Tick();
 
-        if (lightDismiss) Press(stage.Window, new Point(190, 10));
-        else model.IsOpen = false;
+        if (lightDismiss)
+            Press(stage.Window, new Point(190, 10));
+        else
+            model.IsOpen = false;
         RunUntil(() => !popup.IsOpen && Overlay(stage.Window).Children.Count == 0);
         Tick();
 
@@ -414,7 +416,8 @@ public sealed class PopoverPopupTests : CompositorTestBase
             get => _isOpen;
             set
             {
-                if (_isOpen == value) return;
+                if (_isOpen == value)
+                    return;
                 _isOpen = value;
                 PropertyChanged?.Invoke(this, new(nameof(IsOpen)));
             }
@@ -442,8 +445,10 @@ public sealed class PopoverPopupTests : CompositorTestBase
         if (comboBox)
         {
             var setters = new Style(x => x.OfType<ComboBox>().Template().OfType<Popup>().Name("PART_Popup"));
-            if (open is not null) setters.Setters.Add(new Setter(Popover.OpenProperty, open));
-            if (close is not null) setters.Setters.Add(new Setter(Popover.CloseProperty, close));
+            if (open is not null)
+                setters.Setters.Add(new Setter(Popover.OpenProperty, open));
+            if (close is not null)
+                setters.Setters.Add(new Setter(Popover.CloseProperty, close));
             window.Styles.Add(setters);
             window.Styles.Add(new Style(x => x.OfType<ComboBoxItem>()) { Setters = { new Setter(TemplatedControl.BackgroundProperty, Brushes.Lime) } });
             var combo = new ComboBox { ItemsSource = new[] { "a", "b" }, Width = 100, VerticalAlignment = VerticalAlignment.Bottom };

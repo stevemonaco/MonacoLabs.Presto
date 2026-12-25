@@ -63,9 +63,11 @@ public sealed class ParticleFormationTests : CompositorTestBase
         slow.Retarget(down);
         fast.Retarget(down);
 
-        for (var t = 0; t < 10; t++) slow.Step(16);
+        for (var t = 0; t < 10; t++)
+            slow.Step(16);
         // Half the step at half the duration integrates the same curve in half the time.
-        for (var t = 0; t < 10; t++) fast.Step(8);
+        for (var t = 0; t < 10; t++)
+            fast.Step(8);
 
         Assert.Equal(slow.Dots[0].Y, fast.Dots[0].Y, 6);
         Assert.Throws<ArgumentOutOfRangeException>(() => fast.Duration = 0);
@@ -77,7 +79,8 @@ public sealed class ParticleFormationTests : CompositorTestBase
         var formation = new ParticleScene().AddFormation(Line, Colors.White);
 
         formation.Retarget(Line.Select(p => p + new Vector(0, 100)).ToArray(), FormationTransition.Sweep);
-        for (var t = 0; t < 4; t++) formation.Step(16);
+        for (var t = 0; t < 4; t++)
+            formation.Step(16);
 
         var dots = formation.Dots.ToArray().OrderBy(d => d.TargetX).ToArray();
         Assert.True(dots[0].Y > 32, "the leftmost particle has not set off");
@@ -91,7 +94,8 @@ public sealed class ParticleFormationTests : CompositorTestBase
         var formation = new ParticleScene().AddFormation(square, Colors.White);
 
         formation.Retarget(square, FormationTransition.Burst);
-        for (var t = 0; t < 6; t++) formation.Step(16);
+        for (var t = 0; t < 6; t++)
+            formation.Step(16);
 
         Assert.All(formation.Dots.ToArray(), d => Assert.True(Point.Distance(new Point(d.X, d.Y), new Point(50, 50)) > Point.Distance(new Point(0, 0), new Point(50, 50))));
     }
@@ -130,16 +134,19 @@ public sealed class ParticleFormationTests : CompositorTestBase
             for (var i = 0; i < from.Length; i++)
             {
                 var distance = ((Vector)(from[i] - point)).SquaredLength;
-                if (!taken[i] && distance < best) (nearest, best) = (i, distance);
+                if (!taken[i] && distance < best)
+                    (nearest, best) = (i, distance);
             }
-            if (nearest < 0) continue;
+            if (nearest < 0)
+                continue;
             taken[nearest] = true;
             expected[nearest] = point;
         }
         var dots = formation.Dots.ToArray();
         for (var i = 0; i < from.Length; i++)
         {
-            if (expected[i] is { } target) Assert.Equal(target, new Point(dots[i].TargetX, dots[i].TargetY));
+            if (expected[i] is { } target)
+                Assert.Equal(target, new Point(dots[i].TargetX, dots[i].TargetY));
         }
     }
 
@@ -260,13 +267,15 @@ public sealed class ParticleFormationTests : CompositorTestBase
         formation.SettleBy(200);
         Assert.Equal(200, formation.Duration);
 
-        for (var t = 0; t < 12; t++) Assert.Null(formation.Step(16));
+        for (var t = 0; t < 12; t++)
+            Assert.Null(formation.Step(16));
         Assert.Contains(formation.Dots.ToArray(), d => Math.Abs(d.Y - d.TargetY) > 0.5 || Math.Abs(d.VelocityY) > 0.02);
         Assert.NotNull(formation.Step(16));
 
         Assert.True(AtTargets(formation));
         Assert.All(formation.Dots.ToArray(), d => Assert.Equal((0d, 0d, 1d), (d.VelocityX, d.VelocityY, d.Opacity)));
-        for (var t = 0; t < 18; t++) formation.Step(16);
+        for (var t = 0; t < 18; t++)
+            formation.Step(16);
         Assert.Equal(4, formation.Count);
         formation.Step(16);
         Assert.Equal(0, formation.Count);
@@ -429,8 +438,10 @@ public sealed class ParticleFormationTests : CompositorTestBase
         Tick();
         Assert.True(effect.Formation!.Count > 20);
 
-        if (revert) effect.Revert();
-        else effect.Cancel();
+        if (revert)
+            effect.Revert();
+        else
+            effect.Cancel();
         Tick();
 
         Assert.True(effect.Then().IsCompleted);
@@ -446,7 +457,8 @@ public sealed class ParticleFormationTests : CompositorTestBase
     {
         var block = ShowText();
         var effect = disintegrate ? Recipes.Disintegrate(block) : Recipes.Assemble(block);
-        if (drawn) TickFor(Recipes.Tokens.Short);
+        if (drawn)
+            TickFor(Recipes.Tokens.Short);
 
         effect.Complete();
         Assert.True(effect.Then().IsCompleted);
@@ -555,7 +567,8 @@ public sealed class ParticleFormationTests : CompositorTestBase
     private static double Length(ParticleEffect effect)
     {
         var elapsed = 0d;
-        for (; !effect.Then().IsCompleted && elapsed < 10000; elapsed += Frame) Tick(Frame);
+        for (; !effect.Then().IsCompleted && elapsed < 10000; elapsed += Frame)
+            Tick(Frame);
         return elapsed;
     }
 
@@ -563,7 +576,8 @@ public sealed class ParticleFormationTests : CompositorTestBase
     {
         foreach (var dot in formation.Dots)
         {
-            if (Math.Abs(dot.X - dot.TargetX) + Math.Abs(dot.Y - dot.TargetY) > 0.1) return false;
+            if (Math.Abs(dot.X - dot.TargetX) + Math.Abs(dot.Y - dot.TargetY) > 0.1)
+                return false;
         }
         return true;
     }

@@ -3,8 +3,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using MonacoLabs.Presto;
-using static MonacoLabs.Presto.PrestoKeys;
 using MonacoLabs.Presto.Draggables;
+using static MonacoLabs.Presto.PrestoKeys;
 
 namespace PrestoGallery.Showcase.Pages;
 
@@ -106,14 +106,16 @@ public partial class BoardPage : ShowcasePage
     private void Layout(int lane, int? gapAt = null)
     {
         var cards = _lanes[lane];
-        for (var i = 0; i < cards.Count; i++) Canvas.SetTop(cards[i], (i >= gapAt ? i + 1 : i) * RowPitch);
+        for (var i = 0; i < cards.Count; i++)
+            Canvas.SetTop(cards[i], (i >= gapAt ? i + 1 : i) * RowPitch);
         _canvases[lane].Height = (cards.Count + (gapAt is null ? 0 : 1)) * RowPitch;
         _headers[lane].Text = $"{Datasets.Lanes[lane].ToUpperInvariant()} · {cards.Count}";
     }
 
     private void Lift(Border card)
     {
-        if (_lifted.ContainsKey(card)) return;
+        if (_lifted.ContainsKey(card))
+            return;
         var lane = Array.FindIndex(_lanes, cards => cards.Contains(card));
         _lifted[card] = lane;
         _lanes[lane].Remove(card);
@@ -124,13 +126,17 @@ public partial class BoardPage : ShowcasePage
     private void Aim(Border card, Draggable drag)
     {
         var target = Array.IndexOf<Control?>(_zones, drag.Zone);
-        if (target < 0 || !_lifted.ContainsKey(card)) return;
+        if (target < 0 || !_lifted.ContainsKey(card))
+            return;
         var slot = target == BinZone ? 0 : Slot(card, target);
         var aimed = _aims.TryGetValue(card, out var aim);
-        if (aimed && aim == (target, slot)) return;
+        if (aimed && aim == (target, slot))
+            return;
         _aims[card] = (target, slot);
-        if (aimed && aim.Lane != target && aim.Lane != BinZone) Layout(aim.Lane);
-        if (target != BinZone) Layout(target, slot);
+        if (aimed && aim.Lane != target && aim.Lane != BinZone)
+            Layout(aim.Lane);
+        if (target != BinZone)
+            Layout(target, slot);
         DropText.Text = target == BinZone ? "bin" : $"{Datasets.Lanes[target]} · slot {slot + 1}";
     }
 
@@ -159,7 +165,8 @@ public partial class BoardPage : ShowcasePage
     private void Return(Border card)
     {
         var source = PutDown(card);
-        if (_aims.Remove(card, out var aim) && aim.Lane != source && aim.Lane != BinZone) Layout(aim.Lane);
+        if (_aims.Remove(card, out var aim) && aim.Lane != source && aim.Lane != BinZone)
+            Layout(aim.Lane);
         var cards = _lanes[source];
         cards.Insert(Math.Min((int)Math.Round(Canvas.GetTop(card) / RowPitch), cards.Count), card);
         Layout(source);

@@ -125,8 +125,10 @@ public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? M
         var slug = new StringBuilder(text.Length);
         foreach (var c in text.Trim())
         {
-            if (char.IsLetterOrDigit(c)) slug.Append(char.ToLowerInvariant(c));
-            else if (slug.Length > 0 && slug[^1] != '-') slug.Append('-');
+            if (char.IsLetterOrDigit(c))
+                slug.Append(char.ToLowerInvariant(c));
+            else if (slug.Length > 0 && slug[^1] != '-')
+                slug.Append('-');
         }
         return slug.ToString().TrimEnd('-');
     }

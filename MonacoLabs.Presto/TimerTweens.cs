@@ -17,7 +17,8 @@ public readonly struct TimerTweens(Timer timer)
         /// <summary>Advances to the next tween, returning false past the last one.</summary>
         public bool MoveNext()
         {
-            if (_next == null) return false;
+            if (_next == null)
+                return false;
             Current = _next;
             _next = _next._next;
             return true;

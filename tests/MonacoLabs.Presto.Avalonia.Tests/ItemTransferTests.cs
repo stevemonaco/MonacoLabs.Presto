@@ -189,9 +189,11 @@ public sealed class ItemTransferTests : CompositorTestBase
         Presto.Defaults.ReducedMotion = reduced;
         var (open, done, openItems, doneItems) = Lists(openGroup, doneGroup, null, Lifecycle, openLayout, doneLayout, twoWindows);
 
-        if (addFirst) doneItems.Add("red");
+        if (addFirst)
+            doneItems.Add("red");
         openItems.Remove("red");
-        if (!addFirst) doneItems.Add("red");
+        if (!addFirst)
+            doneItems.Add("red");
         Tick();
         Assert.False(LayoutTransition.Live(done.ContainerFromItem("red")!) is { Once: true });
         Assert.Single(Ghosts(open));

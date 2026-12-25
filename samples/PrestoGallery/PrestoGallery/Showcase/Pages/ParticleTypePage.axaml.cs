@@ -72,7 +72,8 @@ public partial class ParticleTypePage : ShowcasePage
         var (transition, duration) = ((FormationTransition)TransitionPicker.SelectedIndex, DurationSlider.Value);
         Field.Invoke<ParticleScene>(_ =>
         {
-            if (_formation is not { } formation) return;
+            if (_formation is not { } formation)
+                return;
             formation.Duration = duration;
             formation.Retarget(points, transition);
         });
@@ -97,7 +98,8 @@ public partial class ParticleTypePage : ShowcasePage
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (Inside(e.GetPosition(Field))) NextWord();
+        if (Inside(e.GetPosition(Field)))
+            NextWord();
     }
     #endregion
 
@@ -117,18 +119,22 @@ public partial class ParticleTypePage : ShowcasePage
 
     private void FieldResized(object? sender, SizeChangedEventArgs e)
     {
-        if (Field.Scene is null) Rebuild();
-        else Show();
+        if (Field.Scene is null)
+            Rebuild();
+        else
+            Show();
     }
 
     private void SamplingChanged(object? sender, RoutedEventArgs e)
     {
-        if (Field?.Scene is not null) Show();
+        if (Field?.Scene is not null)
+            Show();
     }
 
     private void ColorChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (Field?.Scene is not null) Rebuild();
+        if (Field?.Scene is not null)
+            Rebuild();
     }
 
     // UiThread.Freeze runs below Render priority, so the retarget reaches the render thread before the dispatcher stops.

@@ -70,7 +70,8 @@ public partial class KineticPoemPage : ShowcasePage
 
     private void SeekLabel(object? sender, RoutedEventArgs e)
     {
-        if (Bar.Timer is not Timeline timeline || sender is not Button { Tag: string tag }) return;
+        if (Bar.Timer is not Timeline timeline || sender is not Button { Tag: string tag })
+            return;
         var label = tag switch
         {
             "feel" => _feel,

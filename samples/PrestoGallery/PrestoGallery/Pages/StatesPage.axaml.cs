@@ -86,11 +86,13 @@ public partial class StatesPage : UserControl
         Log.ItemsSource = _entries;
         foreach (var control in Stage.GetLogicalDescendants().OfType<Control>())
         {
-            if (control.Name is not { } name) continue;
+            if (control.Name is not { } name)
+                continue;
             control.Classes.CollectionChanged += (_, e) => RecordClasses(name, e);
             control.PropertyChanged += (_, e) =>
             {
-                if (e.Property == Motion.StateProperty) Record($"{name}  State = {e.NewValue ?? "none"}");
+                if (e.Property == Motion.StateProperty)
+                    Record($"{name}  State = {e.NewValue ?? "none"}");
             };
         }
         Code.CSharp = $"{Snippets.StatesBuilders}\n\n{Snippets.StatesThread}";
@@ -125,14 +127,30 @@ public partial class StatesPage : UserControl
 
     private void RecordClasses(string name, NotifyCollectionChangedEventArgs e)
     {
-        if (e.OldItems != null) foreach (string item in e.OldItems) if (Watched.Contains(item)) Record($"{name}  − {item}");
-        if (e.NewItems != null) foreach (string item in e.NewItems) if (Watched.Contains(item)) Record($"{name}  + {item}");
+        if (e.OldItems != null)
+        {
+            foreach (string item in e.OldItems)
+            {
+                if (Watched.Contains(item))
+                    Record($"{name}  − {item}");
+            }
+        }
+
+        if (e.NewItems != null)
+        {
+            foreach (string item in e.NewItems)
+            {
+                if (Watched.Contains(item))
+                    Record($"{name}  + {item}");
+            }
+        }
     }
 
     private void Record(string entry)
     {
         _entries.Insert(0, entry);
-        while (_entries.Count > MaxEntries) _entries.RemoveAt(_entries.Count - 1);
+        while (_entries.Count > MaxEntries)
+            _entries.RemoveAt(_entries.Count - 1);
     }
 
     private void ToggleMenu(object? sender, RoutedEventArgs e) => Motion.SetState(MenuPanel, MenuToggle.IsChecked == true ? "Open" : null);

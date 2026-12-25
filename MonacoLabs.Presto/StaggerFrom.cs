@@ -73,17 +73,24 @@ public readonly struct StaggerFrom
     public static StaggerFrom Parse(string text)
     {
         var trimmed = text.Trim();
-        if (trimmed.Equals(nameof(First), StringComparison.OrdinalIgnoreCase)) return First;
-        if (trimmed.Equals(nameof(Center), StringComparison.OrdinalIgnoreCase)) return Center;
-        if (trimmed.Equals(nameof(Last), StringComparison.OrdinalIgnoreCase)) return Last;
-        if (trimmed.Equals(nameof(Random), StringComparison.OrdinalIgnoreCase)) return Random;
-        if (int.TryParse(trimmed, CultureInfo.InvariantCulture, out var index)) return index;
+        if (trimmed.Equals(nameof(First), StringComparison.OrdinalIgnoreCase))
+            return First;
+        if (trimmed.Equals(nameof(Center), StringComparison.OrdinalIgnoreCase))
+            return Center;
+        if (trimmed.Equals(nameof(Last), StringComparison.OrdinalIgnoreCase))
+            return Last;
+        if (trimmed.Equals(nameof(Random), StringComparison.OrdinalIgnoreCase))
+            return Random;
+        if (int.TryParse(trimmed, CultureInfo.InvariantCulture, out var index))
+            return index;
 
         var parts = trimmed.Split(',');
         if (parts.Length == 2
             && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x)
             && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y))
+        {
             return At(x, y);
+        }
 
         throw new FormatException($"\"{text}\" is not a stagger origin. Use First, Center, Last, Random, a target index or a normalized \"x,y\" position.");
     }

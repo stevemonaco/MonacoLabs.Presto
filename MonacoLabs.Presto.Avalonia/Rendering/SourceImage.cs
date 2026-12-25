@@ -24,7 +24,8 @@ internal sealed class SourceImage(Bitmap bitmap) : IDisposable
     /// <summary>The backend's copy of the pixels, made by <paramref name="copy"/> on the first call; of two first calls at once, one copy is kept.</summary>
     public IDisposable CopyWith(Func<Bitmap, IDisposable> copy)
     {
-        if (Volatile.Read(ref _copy) is { } kept) return kept;
+        if (Volatile.Read(ref _copy) is { } kept)
+            return kept;
         var made = copy(bitmap);
         if (Interlocked.CompareExchange(ref _copy, made, null) is { } winner)
         {
@@ -44,6 +45,7 @@ internal sealed class SourceImage(Bitmap bitmap) : IDisposable
 
     public void Dispose()
     {
-        if (Interlocked.Decrement(ref _references) == 0) Interlocked.Exchange(ref _copy, null)?.Dispose();
+        if (Interlocked.Decrement(ref _references) == 0)
+            Interlocked.Exchange(ref _copy, null)?.Dispose();
     }
 }

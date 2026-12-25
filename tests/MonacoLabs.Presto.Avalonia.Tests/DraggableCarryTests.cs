@@ -243,8 +243,10 @@ public sealed class DraggableCarryTests : BridgeTestBase
         var source = Box();
         source.Margin = new Thickness(13, 7, 0, 0);
         Control content = new Panel { Children = { source } };
-        if (how == "scaled parent") content = new Panel { Children = { content }, RenderTransform = new ScaleTransform(.7, .7), RenderTransformOrigin = RelativePoint.TopLeft };
-        else PrestoAvalonia.Set(source, new() { ["X"] = 20, ["Scale"] = 1.5 });
+        if (how == "scaled parent")
+            content = new Panel { Children = { content }, RenderTransform = new ScaleTransform(.7, .7), RenderTransformOrigin = RelativePoint.TopLeft };
+        else
+            PrestoAvalonia.Set(source, new() { ["X"] = 20, ["Scale"] = 1.5 });
         var window = Show(content);
         PrestoAvalonia.CreateDraggable(source, new() { Carry = new() });
         var before = Drawn(source, window);
@@ -439,7 +441,10 @@ public sealed class DraggableCarryTests : BridgeTestBase
             stage.Items.RemoveAt(1);
             Settle(stage);
         }
-        else ScrollTo(stage, 2000);
+        else
+        {
+            ScrollTo(stage, 2000);
+        }
 
         Assert.False(source.IsAttachedToVisualTree());
         Assert.Equal((1, source), (stage.Draggable.Item, stage.Draggable.Source));
@@ -729,7 +734,8 @@ public sealed class DraggableCarryTests : BridgeTestBase
                     HorizontalAlignment = HorizontalAlignment.Left,
                 },
             };
-            if (swipe) Swipe.SetTrailing(row, new Button { Width = 60 });
+            if (swipe)
+                Swipe.SetTrailing(row, new Button { Width = 60 });
             return row;
         }));
         var log = new List<string>();
@@ -785,14 +791,17 @@ public sealed class DraggableCarryTests : BridgeTestBase
     private Control Carry(Stage stage)
     {
         stage.Window.MouseDown(OnAvatar, MouseButton.Left);
-        for (var i = 1; i <= 4; i++) MoveTo(stage, OnAvatar + new Point(i * 20, 0));
+        for (var i = 1; i <= 4; i++)
+            MoveTo(stage, OnAvatar + new Point(i * 20, 0));
         return stage.Draggable.Source!;
     }
 
     private static void LetGo(Stage stage, bool escape)
     {
-        if (escape) stage.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-        else stage.Window.MouseUp(OnAvatar + new Point(80, 0), MouseButton.Left);
+        if (escape)
+            stage.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        else
+            stage.Window.MouseUp(OnAvatar + new Point(80, 0), MouseButton.Left);
     }
 
     private void ScrollTo(Stage stage, double offset)

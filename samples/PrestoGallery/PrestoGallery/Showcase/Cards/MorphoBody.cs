@@ -20,7 +20,9 @@ public sealed class MorphoBody : Control
         context.DrawEllipse(Velvet, null, new Point(0, -6), 4.4, 9);
         context.DrawEllipse(Velvet, null, new Point(0, -16), 3.2, 3.2);
         var band = new Pen(Pigment.Solid("#709CC4F0"), .6);
-        for (var i = 0; i < 5; i++) context.DrawLine(band, new Point(-2.4, 6 + (i * 5)), new Point(2.4, 6 + (i * 5)));
-        foreach (var side in new[] { -1, 1 }) context.DrawEllipse(Brushes.White, null, new Point(1.9 * side, -17), .8, .8);
+        for (var i = 0; i < 5; i++)
+            context.DrawLine(band, new Point(-2.4, 6 + (i * 5)), new Point(2.4, 6 + (i * 5)));
+        foreach (var side in new[] { -1, 1 })
+            context.DrawEllipse(Brushes.White, null, new Point(1.9 * side, -17), .8, .8);
     }
 }

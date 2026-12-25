@@ -235,7 +235,8 @@ public sealed class AnimationThreadTests : CompositorTestBase
     {
         var expected = ShowBar();
         var actual = ShowBar();
-        if (kind == "image") expected.Background = actual.Background = new ImageBrush();
+        if (kind == "image")
+            expected.Background = actual.Background = new ImageBrush();
         var property = kind == "mask" ? Visual.OpacityMaskProperty : Border.BackgroundProperty;
         var recolor = Recipes.Recolor(Colors.Blue, PrestoKeys.Of(property), duration: 100, ease: "linear");
 
@@ -258,7 +259,8 @@ public sealed class AnimationThreadTests : CompositorTestBase
     [InlineData("playback ease")]
     public void AnEaseThatEndsAnywhereDrawsAsOnTheUIThread(string kind)
     {
-        if (kind == "playback ease") Presto.Defaults.PlaybackEase = Eases.InQuad;
+        if (kind == "playback ease")
+            Presto.Defaults.PlaybackEase = Eases.InQuad;
         var parameters = new AnimationParams { ["X"] = 40, Duration = 320, Ease = Eases.Wiggle(2) };
         AssertPlaysAsTheUIThread(kind switch
         {
@@ -304,7 +306,8 @@ public sealed class AnimationThreadTests : CompositorTestBase
     public void AWaitingAnimationDrawsAsOnTheUIThread(string kind)
     {
         var parameters = new AnimationParams { ["X"] = TweenValue.FromTo(40, 20), ["Opacity"] = TweenValue.FromTo(.2, 1), Duration = 160, Delay = 160, Ease = "linear", ImmediateRender = false };
-        if (kind == "engine default") Presto.Defaults.ImmediateRender = false;
+        if (kind == "engine default")
+            Presto.Defaults.ImmediateRender = false;
         AssertPlaysAsTheUIThread(kind switch
         {
             "exact" => parameters,
@@ -333,7 +336,8 @@ public sealed class AnimationThreadTests : CompositorTestBase
                 PrestoAvalonia.Animate(card, parameters, thread);
                 Commit(card);
             }
-            if (frame == 4) card.Opacity = .2;
+            if (frame == 4)
+                card.Opacity = .2;
         });
 
         var uiThread = Play(AnimationThread.UIThread);
@@ -347,7 +351,8 @@ public sealed class AnimationThreadTests : CompositorTestBase
 
     private void AssertPlaysAsTheUIThread(AnimationParams parameters) => AssertDrawsAsTheUIThread(52, (card, frame) =>
     {
-        if (frame != 0) return;
+        if (frame != 0)
+            return;
         PrestoAvalonia.Animate(card, parameters, PrestoAvalonia.GetThread(card));
         Commit(card);
     });

@@ -73,7 +73,8 @@ public sealed class ScopeTests : EngineTestBase
 
         scope.Execute(_ =>
         {
-            for (var i = 0; i < 31; i++) Presto.Animate(targets[i], new() { ["X"] = 100, Duration = 10 });
+            for (var i = 0; i < 31; i++)
+                Presto.Animate(targets[i], new() { ["X"] = 100, Duration = 10 });
         });
         Frames.Advance(100, 16);
         // The 32nd registration triggers a prune, which must spare the completed (and engine-canceled) animations.
@@ -177,7 +178,8 @@ public sealed class ScopeTests : EngineTestBase
 
         scope.Execute(_ =>
         {
-            for (var i = 0; i < 31; i++) Presto.CreateTimer(new() { Duration = 1000 });
+            for (var i = 0; i < 31; i++)
+                Presto.CreateTimer(new() { Duration = 1000 });
         });
         Assert.Equal(31, scope.RevertibleCount);
 
@@ -202,12 +204,15 @@ public sealed class ScopeTests : EngineTestBase
 
         parent.Execute(_ =>
         {
-            for (var i = 0; i < 31; i++) Presto.CreateTimer(new() { Duration = 1000 });
+            for (var i = 0; i < 31; i++)
+                Presto.CreateTimer(new() { Duration = 1000 });
         });
         Assert.Equal(31, parent.RevertibleCount);
 
-        if (keepTime) nested.KeepTime(_ => Presto.Animate(target, new() { ["X"] = 100, Duration = 100 }));
-        else nested.Add(_ => Presto.Animate(target, new() { ["X"] = 100, Duration = 100 }));
+        if (keepTime)
+            nested.KeepTime(_ => Presto.Animate(target, new() { ["X"] = 100, Duration = 100 }));
+        else
+            nested.Add(_ => Presto.Animate(target, new() { ["X"] = 100, Duration = 100 }));
         Frames.Advance(200, 16);
         Assert.Equal(100, target.X);
         Assert.Equal(32, parent.RevertibleCount);
@@ -226,7 +231,8 @@ public sealed class ScopeTests : EngineTestBase
 
         scope.Execute(_ =>
         {
-            for (var i = 0; i < 31; i++) Presto.CreateTimer(new() { Duration = 100 }).Revert();
+            for (var i = 0; i < 31; i++)
+                Presto.CreateTimer(new() { Duration = 100 }).Revert();
         });
         // The outside revertible and the last timer, whose registration ran the prune before its revert.
         Assert.Equal(2, scope.RevertibleCount);
@@ -239,15 +245,18 @@ public sealed class ScopeTests : EngineTestBase
     public void RegisteringAtPowerOfTwoBoundaryDoesNotPruneOnEveryCall()
     {
         var scope = Presto.CreateScope();
-        for (var i = 0; i < 30; i++) scope.Register(new CountingRevertible());
+        for (var i = 0; i < 30; i++)
+            scope.Register(new CountingRevertible());
 
         // 30 live entries and one released: each registration reaches 32 and, were 32 still the trigger, would prune one entry.
         scope.Execute(_ =>
         {
-            for (var i = 0; i < 2; i++) Presto.CreateTimer(new() { Duration = 100 }).Revert();
+            for (var i = 0; i < 2; i++)
+                Presto.CreateTimer(new() { Duration = 100 }).Revert();
             Assert.Equal(31, scope.RevertibleCount);
 
-            for (var i = 0; i < 30; i++) Presto.CreateTimer(new() { Duration = 100 }).Revert();
+            for (var i = 0; i < 30; i++)
+                Presto.CreateTimer(new() { Duration = 100 }).Revert();
             Assert.Equal(61, scope.RevertibleCount);
 
             Presto.CreateTimer(new() { Duration = 100 }).Revert();
@@ -266,21 +275,27 @@ public sealed class ScopeTests : EngineTestBase
         // 30 live entries and two released: the second reaches 32 and prunes the first, leaving 31 and a threshold of 62.
         void Fill()
         {
-            for (var i = 0; i < 30; i++) scope.Register(new CountingRevertible());
-            for (var i = 0; i < 2; i++) Presto.CreateTimer(new() { Duration = 100 }).Revert();
+            for (var i = 0; i < 30; i++)
+                scope.Register(new CountingRevertible());
+            for (var i = 0; i < 2; i++)
+                Presto.CreateTimer(new() { Duration = 100 }).Revert();
         }
 
         void FillList()
         {
-            if (once) scope.AddOnce(_ => Fill());
-            else scope.Execute(_ => Fill());
+            if (once)
+                scope.AddOnce(_ => Fill());
+            else
+                scope.Execute(_ => Fill());
         }
 
         FillList();
         Assert.Equal(31, scope.RevertibleCount);
 
-        if (refresh) scope.Refresh();
-        else scope.Revert();
+        if (refresh)
+            scope.Refresh();
+        else
+            scope.Revert();
         Assert.Equal(0, scope.RevertibleCount);
 
         FillList();
@@ -750,7 +765,8 @@ public sealed class ScopeTests : EngineTestBase
         // Already-disposed MotionValues are pruned by Scope via IReleasable when the list reaches its prune threshold.
         scope.Execute(_ =>
         {
-            for (var i = 0; i < 31; i++) source.Spring(new Spring(stiffness: 120, damping: 12)).Dispose();
+            for (var i = 0; i < 31; i++)
+                source.Spring(new Spring(stiffness: 120, damping: 12)).Dispose();
             source.Spring(new Spring(stiffness: 120, damping: 12));
         });
         Assert.Equal(1, scope.RevertibleCount);

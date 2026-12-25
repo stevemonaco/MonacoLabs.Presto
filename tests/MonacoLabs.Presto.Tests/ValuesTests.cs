@@ -243,7 +243,8 @@ public sealed class ValuesTests : EngineTestBase
         });
 
         Assert.Equal(8, TestHelpers.GetTweenCount(animation));
-        for (var i = 0; i < 8; i++) Assert.Equal(ValueKind.Number, TestHelpers.GetTweenAtIndex(animation, i)!._valueType);
+        for (var i = 0; i < 8; i++)
+            Assert.Equal(ValueKind.Number, TestHelpers.GetTweenAtIndex(animation, i)!._valueType);
     }
 
     [Fact]
@@ -416,7 +417,8 @@ public sealed class ValuesTests : EngineTestBase
             ["FuncString"] = "1337",
         };
         var expected = new Dictionary<string, double>();
-        foreach (var (property, value) in target) expected[property] = (value is string text ? JsNumber.ToNumber(text) : (double)value!) + 42;
+        foreach (var (property, value) in target)
+            expected[property] = (value is string text ? JsNumber.ToNumber(text) : (double)value!) + 42;
 
         var animation = Presto.Animate(target, new()
         {
@@ -434,7 +436,8 @@ public sealed class ValuesTests : EngineTestBase
         RunUntil(() => animation.Completed);
 
         Assert.True(animation.Completed);
-        foreach (var (property, value) in expected) Assert.Equal(value, target[property]);
+        foreach (var (property, value) in expected)
+            Assert.Equal(value, target[property]);
     }
 
     [Fact]
@@ -485,7 +488,8 @@ public sealed class ValuesTests : EngineTestBase
         RunUntil(() => animation.Completed);
 
         Assert.True(animation.Completed);
-        foreach (var (property, value) in to) Assert.Equal(value, target[property]);
+        foreach (var (property, value) in to)
+            Assert.Equal(value, target[property]);
     }
 
     [Fact]

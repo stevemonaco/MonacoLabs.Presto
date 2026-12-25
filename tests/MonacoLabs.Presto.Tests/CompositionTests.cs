@@ -34,7 +34,8 @@ public sealed class CompositionTests : EngineTestBase
             _absoluteEndTime = start + duration,
         };
         TweenList.AddChild(parent, tween);
-        if (composition != Composition.Overlap) Composer.ComposeTween(tween, Composer.GetTweenSiblings(target, property, Presto.Engine));
+        if (composition != Composition.Overlap)
+            Composer.ComposeTween(tween, Composer.GetTweenSiblings(target, property, Presto.Engine));
         return tween;
     }
 
@@ -114,7 +115,8 @@ public sealed class CompositionTests : EngineTestBase
         var overlapped = 0;
         TweenList.ForEachChildren(animation, tween =>
         {
-            if (tween._isOverlapped) overlapped++;
+            if (tween._isOverlapped)
+                overlapped++;
         });
         Assert.Equal(1, overlapped);
         Assert.False(animation._canceled);
@@ -485,7 +487,8 @@ public sealed class CompositionTests : EngineTestBase
     {
         for (var tween = Presto.Engine.Additive.Animation!._headTween; tween != null; tween = tween._next)
         {
-            if (tween == lookupTween) return true;
+            if (tween == lookupTween)
+                return true;
         }
         return false;
     }
@@ -563,14 +566,20 @@ public sealed class CompositionTests : EngineTestBase
         Assert.True(additive.Parked.TryGetValue(target, out var properties));
         var siblings = properties["X"];
 
-        if (revert) first.Revert(); else first.Cancel();
+        if (revert)
+            first.Revert();
+        else
+            first.Cancel();
 
         Assert.True(additive.Parked.TryGetValue(target, out _));
         Assert.Same(second._headTween, siblings._tail);
         Assert.Same(siblings._head, second._headTween!._prevAdd);
         TweenList.CheckIntact(siblings);
 
-        if (revert) second.Revert(); else second.Cancel();
+        if (revert)
+            second.Revert();
+        else
+            second.Cancel();
 
         Assert.False(additive.Parked.TryGetValue(target, out _));
         Assert.False(additive.Lookups.ContainsKey(target));
@@ -762,7 +771,8 @@ public sealed class CompositionTests : EngineTestBase
 
         Assert.All(tween._fromNumbers, number => Assert.Equal(0, number));
         offset.Seek(50);
-        for (var i = 0; i < expected.Length; i++) Assert.Equal(lookupTween._fromNumbers[i] + tween._numbers[i], lookupTween._toNumbers[i]);
+        for (var i = 0; i < expected.Length; i++)
+            Assert.Equal(lookupTween._fromNumbers[i] + tween._numbers[i], lookupTween._toNumbers[i]);
         offset.Seek(100);
         Assert.Equal(expected, lookupTween._toNumbers);
     }

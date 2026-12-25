@@ -16,7 +16,8 @@ internal static class ScrollMotion
     /// </summary>
     public static AnimationParams Apply(AnimationParams p, double viewports)
     {
-        if (Engine.Current.Defaults.ReducedMotion && !p.IsReducedMotion) return p with { Duration = 0, Delay = 0 };
+        if (Engine.Current.Defaults.ReducedMotion && !p.IsReducedMotion)
+            return p with { Duration = 0, Delay = 0 };
         var tokens = Recipes.Tokens;
         return p with
         {

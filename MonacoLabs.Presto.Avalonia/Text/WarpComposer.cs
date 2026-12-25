@@ -2,8 +2,8 @@ using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Diagnostics;
+using MonacoLabs.Presto.Targets;
 using Path = Avalonia.Controls.Shapes.Path;
 
 namespace MonacoLabs.Presto.Text;
@@ -72,7 +72,8 @@ internal sealed class WarpComposer
 
     public static object Get(TextBlock block, WarpShorthand shorthand)
     {
-        if (!s_composers.TryGetValue(block, out var composer)) return Identity(block, shorthand);
+        if (!s_composers.TryGetValue(block, out var composer))
+            return Identity(block, shorthand);
         return shorthand switch
         {
             WarpShorthand.Warp => composer._warp,
@@ -84,7 +85,8 @@ internal sealed class WarpComposer
 
     public static void Set(TextBlock block, WarpShorthand shorthand, double value)
     {
-        if (Take(block, shorthand) is not { } composer) return;
+        if (Take(block, shorthand) is not { } composer)
+            return;
         switch (shorthand)
         {
             case WarpShorthand.Warp:
@@ -102,7 +104,8 @@ internal sealed class WarpComposer
 
     public static void SetOrigin(TextBlock block, Point origin)
     {
-        if (Take(block, WarpShorthand.WarpOrigin) is not { } composer) return;
+        if (Take(block, WarpShorthand.WarpOrigin) is not { } composer)
+            return;
         composer.Excite(origin - composer.Origin);
         composer._origin = origin;
         composer.Request();
@@ -111,7 +114,8 @@ internal sealed class WarpComposer
     /// <summary>Releases one shorthand back to its identity; the last of them gives the pieces back their outlines.</summary>
     public static void Revert(TextBlock block, WarpShorthand shorthand)
     {
-        if (!s_composers.TryGetValue(block, out var composer)) return;
+        if (!s_composers.TryGetValue(block, out var composer))
+            return;
         composer._animated &= ~(1 << (int)shorthand);
         composer.Reset(shorthand);
         if (composer._animated != 0)
@@ -126,7 +130,8 @@ internal sealed class WarpComposer
 
     public static void KindChanged(TextBlock block)
     {
-        if (!s_composers.TryGetValue(block, out var composer)) return;
+        if (!s_composers.TryGetValue(block, out var composer))
+            return;
         composer.Settle();
         composer.Request();
     }
@@ -138,46 +143,51 @@ internal sealed class WarpComposer
         switch (kind)
         {
             case TextWarpKind.Wave:
-                if (!double.IsFinite(radius) || radius <= 0) return point;
+                if (!double.IsFinite(radius) || radius <= 0)
+                    return point;
                 return new Point(x, y + amount * fontSize / 2 * Math.Sin(2 * Math.PI * x / radius - phase));
             case TextWarpKind.Bend:
-            {
-                var sweep = amount * Math.PI;
-                if (sweep == 0 || size.Width <= 0) return point;
-                var bend = size.Width / sweep;
-                var (cx, cy) = (size.Width / 2, size.Height / 2);
-                var reach = bend - (y - cy);
-                var (sin, cos) = Math.SinCos((x - cx) / bend);
-                return new Point(cx + reach * sin, cy + bend - reach * cos);
-            }
+                {
+                    var sweep = amount * Math.PI;
+                    if (sweep == 0 || size.Width <= 0)
+                        return point;
+                    var bend = size.Width / sweep;
+                    var (cx, cy) = (size.Width / 2, size.Height / 2);
+                    var reach = bend - (y - cy);
+                    var (sin, cos) = Math.SinCos((x - cx) / bend);
+                    return new Point(cx + reach * sin, cy + bend - reach * cos);
+                }
             case TextWarpKind.Bulge:
-            {
-                if (!double.IsFinite(radius) || radius <= 0) return point;
-                var distance = Point.Distance(point, origin);
-                if (distance >= radius) return point;
-                var falloff = 1 - distance / radius;
-                return origin + (point - origin) * (1 + amount * falloff * falloff);
-            }
+                {
+                    if (!double.IsFinite(radius) || radius <= 0)
+                        return point;
+                    var distance = Point.Distance(point, origin);
+                    if (distance >= radius)
+                        return point;
+                    var falloff = 1 - distance / radius;
+                    return origin + (point - origin) * (1 + amount * falloff * falloff);
+                }
             case TextWarpKind.Twist:
-            {
-                if (!double.IsFinite(radius) || radius <= 0) return point;
-                var (sin, cos) = Math.SinCos(amount * Point.Distance(point, origin) / radius);
-                var (dx, dy) = (x - origin.X, y - origin.Y);
-                return new Point(origin.X + dx * cos - dy * sin, origin.Y + dx * sin + dy * cos);
-            }
+                {
+                    if (!double.IsFinite(radius) || radius <= 0)
+                        return point;
+                    var (sin, cos) = Math.SinCos(amount * Point.Distance(point, origin) / radius);
+                    var (dx, dy) = (x - origin.X, y - origin.Y);
+                    return new Point(origin.X + dx * cos - dy * sin, origin.Y + dx * sin + dy * cos);
+                }
             case TextWarpKind.Melt:
-            {
-                var column = x / (fontSize / 2);
-                var left = (int)Math.Floor(column);
-                var t = column - left;
-                var drip = 0.25 + 0.75 * Utils.Lerp(Seeded(left), Seeded(left + 1), t * t * (3 - 2 * t));
-                return new Point(x, y + amount * fontSize * drip * Depth(y, size));
-            }
+                {
+                    var column = x / (fontSize / 2);
+                    var left = (int)Math.Floor(column);
+                    var t = column - left;
+                    var drip = 0.25 + 0.75 * Utils.Lerp(Seeded(left), Seeded(left + 1), t * t * (3 - 2 * t));
+                    return new Point(x, y + amount * fontSize * drip * Depth(y, size));
+                }
             case TextWarpKind.Perspective:
-            {
-                var cx = size.Width / 2;
-                return new Point(cx + (x - cx) * (1 - amount * (1 - Depth(y, size))), y);
-            }
+                {
+                    var cx = size.Width / 2;
+                    return new Point(cx + (x - cx) * (1 - amount * (1 - Depth(y, size))), y);
+                }
             default:
                 return point;
         }
@@ -199,7 +209,8 @@ internal sealed class WarpComposer
     {
         var composer = s_composers.GetValue(block, static b => new WarpComposer(b));
         composer._animated |= 1 << (int)shorthand;
-        if (!Engine.Current.Defaults.ReducedMotion) return composer;
+        if (!Engine.Current.Defaults.ReducedMotion)
+            return composer;
         composer.Reset(shorthand);
         composer.Request();
         return null;
@@ -248,7 +259,8 @@ internal sealed class WarpComposer
         var index = 0;
         for (var i = 0; i < _pieces.Count; i++)
         {
-            if (TextSplitter.ContoursOf(_pieces[i]) is not { } contours) continue;
+            if (TextSplitter.ContoursOf(_pieces[i]) is not { } contours)
+                continue;
             var slot = split.UncheckedSlotOf(_pieces[i]).Position;
             var geometry = new StreamGeometry();
             using (var context = geometry.Open())
@@ -262,8 +274,10 @@ internal sealed class WarpComposer
                         var warped = kind == TextWarpKind.Jelly
                             ? points[p] + new Vector(_offsets[2 * index], _offsets[2 * index + 1])
                             : Warp(kind, points[p] + slot, _warp, _phase, origin, _radius, size, fontSize) - slot;
-                        if (p == 0) context.BeginFigure(warped, true);
-                        else context.LineTo(warped);
+                        if (p == 0)
+                            context.BeginFigure(warped, true);
+                        else
+                            context.LineTo(warped);
                     }
                     context.EndFigure(true);
                 }
@@ -281,14 +295,17 @@ internal sealed class WarpComposer
             var block = _block;
             split.AddEffect(_ =>
             {
-                if (s_composers.TryGetValue(block, out var composer)) composer.Request();
+                if (s_composers.TryGetValue(block, out var composer))
+                    composer.Request();
                 return (Action?)null;
             });
         }
         var chars = split.Chars;
         var same = chars.Count == _pieces.Count;
-        for (var i = 0; same && i < chars.Count; i++) same = chars[i] == _pieces[i];
-        if (same) return chars.Count > 0;
+        for (var i = 0; same && i < chars.Count; i++)
+            same = chars[i] == _pieces[i];
+        if (same)
+            return chars.Count > 0;
 
         Forget();
         _pieces.AddRange(chars);
@@ -296,8 +313,10 @@ internal sealed class WarpComposer
         foreach (var piece in chars)
         {
             _written.Add(null);
-            if (TextSplitter.ContoursOf(piece) is not { } contours) continue;
-            foreach (var contour in contours.Contours) count += contour.Points.Length;
+            if (TextSplitter.ContoursOf(piece) is not { } contours)
+                continue;
+            foreach (var contour in contours.Contours)
+                count += contour.Points.Length;
         }
         _offsets = new double[2 * count];
         _velocities = new double[2 * count];
@@ -306,12 +325,14 @@ internal sealed class WarpComposer
 
     private void Excite(Vector moved)
     {
-        if (!IsJelly || _warp == 0 || !double.IsFinite(_radius) || _radius <= 0 || moved == default || TextSplitter.Of(_block) is not { } split || !Sync(split)) return;
+        if (!IsJelly || _warp == 0 || !double.IsFinite(_radius) || _radius <= 0 || moved == default || TextSplitter.Of(_block) is not { } split || !Sync(split))
+            return;
         var origin = Origin + moved;
         var index = 0;
         foreach (var piece in _pieces)
         {
-            if (TextSplitter.ContoursOf(piece) is not { } contours) continue;
+            if (TextSplitter.ContoursOf(piece) is not { } contours)
+                continue;
             var slot = split.UncheckedSlotOf(piece).Position;
             foreach (var contour in contours.Contours)
             {
@@ -324,7 +345,8 @@ internal sealed class WarpComposer
                 }
             }
         }
-        if (_moving) return;
+        if (_moving)
+            return;
         _moving = true;
         _stepped = Engine.Current.Now;
         if (_jelly == null)
@@ -343,7 +365,8 @@ internal sealed class WarpComposer
         var now = Engine.Current.Now;
         var raw = now - _stepped;
         var elapsed = double.IsFinite(raw) ? Math.Clamp(raw, 0, MaxElapsed) : 0;
-        if (double.IsFinite(now)) _stepped = now;
+        if (double.IsFinite(now))
+            _stepped = now;
         var moving = false;
         for (var i = 0; i < _offsets.Length; i++)
         {
@@ -355,7 +378,8 @@ internal sealed class WarpComposer
             }
             moving |= Math.Abs(_offsets[i]) >= Rest || Math.Abs(_velocities[i]) * 1000 >= Rest;
         }
-        if (!moving) Settle();
+        if (!moving)
+            Settle();
         Request();
     }
 

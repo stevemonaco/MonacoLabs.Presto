@@ -136,49 +136,62 @@ public static class Connected
 
     private static void Validate(Control control)
     {
-        if (Design.IsDesignMode) return;
-        if (GetKey(control) is not null && GetMotionOut(control) is { } motionOut) LayoutMotion.From(motionOut);
-        if (GetMotion(control) is not { } motion) return;
-        if (GetKey(control) is not null) LayoutMotion.From(motion);
+        if (Design.IsDesignMode)
+            return;
+        if (GetKey(control) is not null && GetMotionOut(control) is { } motionOut)
+            LayoutMotion.From(motionOut);
+        if (GetMotion(control) is not { } motion)
+            return;
+        if (GetKey(control) is not null)
+            LayoutMotion.From(motion);
         if ((GetAnchor(control) ?? GetAnchorAround(control)) is not null && !PrestoAvalonia.CanAnimateOnCompositor(motion, out var unsupported))
             throw new NotSupportedException($"{unsupported} has no counterpart on the compositor, so an anchored entrance cannot carry it.");
     }
 
     private static void HandleKeyChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         Validate(control);
         var tracker = control.GetValue(TrackerProperty);
-        if (tracker is { IsPresent: true }) Unregister((string)e.OldValue!, control);
+        if (tracker is { IsPresent: true })
+            Unregister((string)e.OldValue!, control);
         if (e.NewValue is not string key)
         {
             tracker?.Release();
             control.ClearValue(TrackerProperty);
             return;
         }
-        if (tracker is null) control.SetValue(TrackerProperty, tracker = new Tracker(control));
-        if (tracker.IsPresent) Register(key, control);
+        if (tracker is null)
+            control.SetValue(TrackerProperty, tracker = new Tracker(control));
+        if (tracker.IsPresent)
+            Register(key, control);
     }
 
     private static void HandleAnchorChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         Validate(control);
         var entrance = control.GetValue(EntranceProperty);
-        if (entrance is { IsPresent: true }) Unregister((string)e.OldValue!, control, anchor: true);
+        if (entrance is { IsPresent: true })
+            Unregister((string)e.OldValue!, control, anchor: true);
         if (e.NewValue is not string key)
         {
             entrance?.Release();
             control.ClearValue(EntranceProperty);
             return;
         }
-        if (entrance is null) control.SetValue(EntranceProperty, entrance = new Entrance(control));
-        if (entrance.IsPresent) Register(key, control, anchor: true);
+        if (entrance is null)
+            control.SetValue(EntranceProperty, entrance = new Entrance(control));
+        if (entrance.IsPresent)
+            Register(key, control, anchor: true);
     }
 
     private static void HandleAnchorAroundChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         Validate(control);
         control.GetValue(SurroundProperty)?.Release();
         control.SetValue(SurroundProperty, e.NewValue is null ? null : new Surround(control));
@@ -186,27 +199,33 @@ public static class Connected
 
     private static Registration Register(string key, Control control, bool anchor = false)
     {
-        if (!s_keys.TryGetValue(key, out var registration)) s_keys[key] = registration = new();
+        if (!s_keys.TryGetValue(key, out var registration))
+            s_keys[key] = registration = new();
         (anchor ? registration.Anchors : registration.Elements).Add(new(control));
         return registration;
     }
 
     private static void Unregister(string key, Control control, bool anchor = false)
     {
-        if (!s_keys.TryGetValue(key, out var registration)) return;
+        if (!s_keys.TryGetValue(key, out var registration))
+            return;
         (anchor ? registration.Anchors : registration.Elements).RemoveAll(element => !element.TryGetTarget(out var other) || other == control);
-        if (registration.Elements.Count == 0 && registration.Anchors.Count == 0) s_keys.Remove(key);
+        if (registration.Elements.Count == 0 && registration.Anchors.Count == 0)
+            s_keys.Remove(key);
     }
 
     private static Control? Other(string key, Control control, TopLevel? root, bool givesPlace = false)
     {
-        if (!s_keys.TryGetValue(key, out var registration)) return null;
+        if (!s_keys.TryGetValue(key, out var registration))
+            return null;
         foreach (var element in registration.Elements)
         {
             // An element in a container its list keeps hidden is still registered, but is not drawn.
             if (element.TryGetTarget(out var other) && other != control && other.IsEffectivelyVisible && TopLevel.GetTopLevel(other) == root &&
                 !(givesPlace && GetRole(other) == ConnectedRole.Destination))
+            {
                 return other;
+            }
         }
         return null;
     }
@@ -227,11 +246,13 @@ public static class Connected
         var flight = source is null
             ? PrestoAvalonia.AnimateSharedElement(key, control, motion)
             : PrestoAvalonia.AnimateSharedElement(source, control, motion);
-        if (flight is null) return;
+        if (flight is null)
+            return;
         registration.Flight = new(flight);
         foreach (var anchor in registration.Anchors)
         {
-            if (anchor.TryGetTarget(out var anchored)) anchored.GetValue(EntranceProperty)?.Play();
+            if (anchor.TryGetTarget(out var anchored))
+                anchored.GetValue(EntranceProperty)?.Play();
         }
     }
 
@@ -269,10 +290,12 @@ public static class Connected
 
         protected static bool IsShown(Control control)
         {
-            if (!control.IsAttachedToVisualTree()) return false;
+            if (!control.IsAttachedToVisualTree())
+                return false;
             for (Visual? visual = control; visual is not null; visual = visual.GetVisualParent())
             {
-                if (!visual.IsVisible && visual.GetVisualParent() is not Panel { IsItemsHost: true }) return false;
+                if (!visual.IsVisible && visual.GetVisualParent() is not Panel { IsItemsHost: true })
+                    return false;
             }
             return true;
         }
@@ -286,7 +309,8 @@ public static class Connected
 
         private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e)
         {
-            if (!IsPresent) return;
+            if (!IsPresent)
+                return;
             IsPresent = false;
             Leave(e.AttachmentPoint);
         }
@@ -294,15 +318,19 @@ public static class Connected
         private void HandleVisibilityChanged(object? sender, EventArgs e)
         {
             // A subtree that has been cut off reports its visibility before its detach, which says where it was cut from.
-            if (TopLevel.GetTopLevel(Control) is not null) Follow();
+            if (TopLevel.GetTopLevel(Control) is not null)
+                Follow();
         }
 
         private void Follow()
         {
-            if (IsShown(Control) == IsPresent) return;
+            if (IsShown(Control) == IsPresent)
+                return;
             IsPresent = !IsPresent;
-            if (IsPresent) Arrive();
-            else Leave(null);
+            if (IsPresent)
+                Arrive();
+            else
+                Leave(null);
         }
     }
 
@@ -342,7 +370,8 @@ public static class Connected
 
         private bool IsRecycled(Visual? cutFrom)
         {
-            if (Presence.OwnerOfItem(cutFrom) is not { } list || !IsShown(list)) return false;
+            if (Presence.OwnerOfItem(cutFrom) is not { } list || !IsShown(list))
+                return false;
             var container = Presence.ContainerLeftWith(Control, cutFrom)!;
             // A presenter used as the container loses its data context as it is cleared, before it is cut off.
             return list.Items.Contains(container == Control ? _item : container.DataContext);
@@ -350,7 +379,8 @@ public static class Connected
 
         private void HandleLayoutUpdated(object? sender, EventArgs e)
         {
-            if (!IsPresent) return;
+            if (!IsPresent)
+                return;
             _slot = Control.IsEffectivelyVisible ? LayoutTransition.MeasureOnScreen(Control) : null;
             _item = Control.DataContext;
         }
@@ -381,7 +411,8 @@ public static class Connected
 
         protected override void Arrive()
         {
-            if (Register(GetAnchor(Control)!, Control, anchor: true).Flight?.TryGetTarget(out var flight) == true && (flight.InFlight || flight.LandedReduced)) Play();
+            if (Register(GetAnchor(Control)!, Control, anchor: true).Flight?.TryGetTarget(out var flight) == true && (flight.InFlight || flight.LandedReduced))
+                Play();
         }
 
         protected override void Leave(Visual? cutFrom)
@@ -418,13 +449,15 @@ public static class Connected
             Control.LayoutUpdated -= HandleLayoutUpdated;
             LayoutTransition? flight = null;
             s_keys.GetValueOrDefault(GetAnchorAround(Control)!)?.Flight?.TryGetTarget(out flight);
-            if (flight?.Settle() != true) return;
+            if (flight?.Settle() != true)
+                return;
             List<Visual> parts = [];
             Split(Control, parts);
             foreach (var part in parts)
             {
                 part.DetachedFromVisualTree += HandlePartDetached;
-                if (part is not Control control) continue;
+                if (part is not Control control)
+                    continue;
                 // A from-only motion ends where the part stands, which an entrance of its own has just moved to its start.
                 Presence.RevertArrival(control);
                 control.GetValue(EntranceProperty)?.Stop();
@@ -445,7 +478,8 @@ public static class Connected
             var holdsFlight = false;
             foreach (var child in parent.GetVisualChildren())
             {
-                if (!child.IsVisible) continue;
+                if (!child.IsVisible)
+                    continue;
                 var start = parts.Count;
                 if ((child is Control control && LayoutTransition.Live(control) is { Once: true } flight && flight.Settle()) || Split(child, parts))
                 {

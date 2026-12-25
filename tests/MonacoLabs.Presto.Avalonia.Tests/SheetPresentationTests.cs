@@ -32,7 +32,8 @@ public sealed class SheetPresentationTests : CompositorTestBase
         var presenter = stage.Content.FindAncestorOfType<FlyoutPresenter>();
         Assert.NotNull(presenter);
         Assert.NotNull(Extent(stage.Window, Colors.Lime));
-        if (ownFlyout) Assert.Same(stage.Anchor, stage.Flyout!.Target);
+        if (ownFlyout)
+            Assert.Same(stage.Anchor, stage.Flyout!.Target);
         Assert.False(Panel(stage.Sheet).IsVisible);
         Assert.False(Strip(stage.Sheet).IsVisible);
         Assert.False(Scrim(stage.Sheet).IsHitTestVisible);
@@ -51,8 +52,10 @@ public sealed class SheetPresentationTests : CompositorTestBase
         stage.Sheet.IsOpen = true;
         Tick();
 
-        if (path == "isOpen") stage.Sheet.IsOpen = false;
-        else Dismiss(stage.Window, stage.Content.FindAncestorOfType<FlyoutPresenter>()!, path, stage.Flyout!.Hide);
+        if (path == "isOpen")
+            stage.Sheet.IsOpen = false;
+        else
+            Dismiss(stage.Window, stage.Content.FindAncestorOfType<FlyoutPresenter>()!, path, stage.Flyout!.Hide);
         Tick();
 
         Assert.False(stage.Flyout!.IsOpen);
@@ -74,8 +77,10 @@ public sealed class SheetPresentationTests : CompositorTestBase
         Tick();
         var presenter = stage.Content.FindAncestorOfType<FlyoutPresenter>()!;
 
-        if (path == "isOpen") stage.Sheet.IsOpen = false;
-        else Dismiss(stage.Window, presenter, path, flyout.Hide);
+        if (path == "isOpen")
+            stage.Sheet.IsOpen = false;
+        else
+            Dismiss(stage.Window, presenter, path, flyout.Hide);
         Tick();
         Frames.Advance(100, 16);
 
@@ -143,8 +148,10 @@ public sealed class SheetPresentationTests : CompositorTestBase
     public void WithoutAVisibleAnchorItOpensAtItsEdge(string anchor)
     {
         var stage = Stage(new Flyout());
-        if (anchor == "null") stage.Sheet.Anchor = null;
-        else stage.Anchor.IsVisible = false;
+        if (anchor == "null")
+            stage.Sheet.Anchor = null;
+        else
+            stage.Anchor.IsVisible = false;
 
         stage.Sheet.IsOpen = true;
         Tick();
@@ -166,7 +173,8 @@ public sealed class SheetPresentationTests : CompositorTestBase
     {
         Presto.Defaults.ReducedMotion = reduced;
         var flyout = new Flyout();
-        if (popover) Popover.SetClose(flyout, Recipes.FadeOut(duration: 200, ease: "linear"));
+        if (popover)
+            Popover.SetClose(flyout, Recipes.FadeOut(duration: 200, ease: "linear"));
         var stage = Stage(flyout);
         stage.Sheet.Presentation = SheetPresentation.Edge;
         stage.Sheet.DetentIndex = 2;
@@ -390,14 +398,17 @@ public sealed class SheetPresentationTests : CompositorTestBase
     {
         var (root, rows) = LeavingRows();
         var flyout = new Flyout();
-        if (withClose) Popover.SetClose(flyout, Recipes.FadeOut(duration: 160, ease: "linear"));
+        if (withClose)
+            Popover.SetClose(flyout, Recipes.FadeOut(duration: 160, ease: "linear"));
         var stage = Stage(flyout, root);
         stage.Sheet.IsOpen = true;
         Tick();
         var presenter = root.FindAncestorOfType<FlyoutPresenter>()!;
 
-        if (path == "isOpen") stage.Sheet.IsOpen = false;
-        else Dismiss(stage.Window, presenter, path, flyout.Hide);
+        if (path == "isOpen")
+            stage.Sheet.IsOpen = false;
+        else
+            Dismiss(stage.Window, presenter, path, flyout.Hide);
         Run(16);
 
         Assert.True(flyout.IsOpen);
@@ -426,8 +437,10 @@ public sealed class SheetPresentationTests : CompositorTestBase
         stage.Sheet.IsOpen = true;
         Tick();
 
-        if (flip) stage.Sheet.Presentation = SheetPresentation.Edge;
-        else stage.Sheet.IsOpen = false;
+        if (flip)
+            stage.Sheet.Presentation = SheetPresentation.Edge;
+        else
+            stage.Sheet.IsOpen = false;
         Run(6);
         Assert.InRange(rows[1].Opacity, .2, .8);
         stage.Sheet.IsOpen = true;
@@ -507,7 +520,8 @@ public sealed class SheetPresentationTests : CompositorTestBase
         Dismiss(stage.Window, presenter, path, stage.Flyout!.Hide);
         Run(3);
         Assert.Equal(withClose, stage.Flyout.IsOpen);
-        if (withClose) Dismiss(stage.Window, presenter, path, stage.Flyout.Hide);
+        if (withClose)
+            Dismiss(stage.Window, presenter, path, stage.Flyout.Hide);
         RunUntil(() => !stage.Flyout.IsOpen);
 
         Assert.False(stage.Sheet.IsOpen);
@@ -578,8 +592,10 @@ public sealed class SheetPresentationTests : CompositorTestBase
             e.Cancel = true;
         };
 
-        if (path == "isOpen") stage.Sheet.IsOpen = false;
-        else stage.Flyout.Hide();
+        if (path == "isOpen")
+            stage.Sheet.IsOpen = false;
+        else
+            stage.Flyout.Hide();
         Assert.Equal(0, X(stage.Content));
         RunUntil(() => !stage.Flyout.IsOpen);
 
@@ -611,8 +627,10 @@ public sealed class SheetPresentationTests : CompositorTestBase
             ((Panel)host.GetVisualParent()!).Children.Remove(host);
             Press(stage.Window, new Point(150, 150));
         }
-        if (leaving is "window" or "popup") stage.Window.Close();
-        else ((Panel)stage.Window.Content!).Children.Remove(leaving == "anchor" ? stage.Anchor : stage.Sheet);
+        if (leaving is "window" or "popup")
+            stage.Window.Close();
+        else
+            ((Panel)stage.Window.Content!).Children.Remove(leaving == "anchor" ? stage.Anchor : stage.Sheet);
         Run(2);
 
         Assert.False(stage.Flyout!.IsOpen);
@@ -682,7 +700,8 @@ public sealed class SheetPresentationTests : CompositorTestBase
     private static (Staged Stage, FlyoutPresenter Presenter) OpenStage(bool withClose)
     {
         var flyout = new Flyout();
-        if (withClose) Popover.SetClose(flyout, Recipes.FadeOut(duration: 160, ease: "linear"));
+        if (withClose)
+            Popover.SetClose(flyout, Recipes.FadeOut(duration: 160, ease: "linear"));
         var stage = Stage(flyout);
         stage.Sheet.IsOpen = true;
         Tick();

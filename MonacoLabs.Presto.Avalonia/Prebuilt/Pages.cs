@@ -146,7 +146,8 @@ public static class Pages
 
     private static void TrackPresses()
     {
-        if (s_tracking) return;
+        if (s_tracking)
+            return;
         s_tracking = true;
         InputElement.PointerPressedEvent.AddClassHandler<TopLevel>(
             (top, e) => s_presses.AddOrUpdate(top, new StrongBox<Point>(e.GetPosition(top))), RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -161,8 +162,10 @@ public static class Pages
     private static void Bloomed(Visual host, MotionTokens tokens)
     {
         // The press is spent here rather than in BloomOrigin, which the bloom reads twice, as its center's start and end.
-        if (TopLevel.GetTopLevel(host) is { } top) s_presses.Remove(top);
-        if (Engine.Current.Defaults.ReducedMotion || host.GetVisualDescendants().OfType<Panel>().FirstOrDefault() is not { } tiles) return;
+        if (TopLevel.GetTopLevel(host) is { } top)
+            s_presses.Remove(top);
+        if (Engine.Current.Defaults.ReducedMotion || host.GetVisualDescendants().OfType<Panel>().FirstOrDefault() is not { } tiles)
+            return;
         Presto.Build()
             .Y(from: tokens.Distance)
             .Opacity(from: 0)
@@ -186,13 +189,15 @@ public static class Pages
             if (sign > 0)
             {
                 enter.Property(property, from: Across(edge, 1));
-                if (shift != 0) exit.Property(property, Across(edge, shift));
+                if (shift != 0)
+                    exit.Property(property, Across(edge, shift));
                 exit.Scrim(scrim);
             }
             else
             {
                 exit.Property(property, Across(edge, 1));
-                if (shift != 0) enter.Property(property, from: Across(edge, shift));
+                if (shift != 0)
+                    enter.Property(property, from: Across(edge, shift));
                 enter.Scrim(0, from: scrim);
             }
             return (enter, exit);

@@ -50,13 +50,16 @@ public partial class PageTransitionsPage : ShowcasePage
         Tabs.SelectionChanged += (_, _) => Print(Tabs);
         Stack.PropertyChanged += (_, e) =>
         {
-            if (e.Property == NavigationPage.IsNavigatingProperty && Stack.IsNavigating) Print(Stack);
+            if (e.Property == NavigationPage.IsNavigatingProperty && Stack.IsNavigating)
+                Print(Stack);
         };
         Stack.AddHandler(SelectingItemsControl.SelectionChangedEvent, (_, e) =>
         {
-            if (e.Source is Carousel strip && e.RemovedItems.Count > 0) Print(strip);
+            if (e.Source is Carousel strip && e.RemovedItems.Count > 0)
+                Print(strip);
         });
-        foreach (var picker in (ComboBox[])[TabsPicker, PushPicker, ModalPicker]) picker.SelectionChanged += RecipePicked;
+        foreach (var picker in (ComboBox[])[TabsPicker, PushPicker, ModalPicker])
+            picker.SelectionChanged += RecipePicked;
         Print(_printed = Tabs);
 
         Own.PageTransition = Custom.Value;
@@ -69,14 +72,16 @@ public partial class PageTransitionsPage : ShowcasePage
         _forward = false;
         _step = Task.CompletedTask;
         PrestoAvalonia.AfterArrange(Tiles, PlayTiles);
-        if (Presto.Defaults.ReducedMotion) return;
+        if (Presto.Defaults.ReducedMotion)
+            return;
         Presto.CreateTimer(new() { Duration = Period, Loop = true, OnLoop = _ => Scope.Execute(_ => PlayTiles()) });
     }
 
     // A recipe started the other way mid-flight does not come to rest (BACKLOG, BRIDGE-PAGES), so a step inside another is dropped.
     private void PlayTiles()
     {
-        if (!_step.IsCompleted) return;
+        if (!_step.IsCompleted)
+            return;
         _forward = !_forward;
         _step = Task.WhenAll(Tiles.Children.OfType<PageTransitionsTile>().Select(tile => tile.Play(_forward)));
     }
@@ -87,9 +92,12 @@ public partial class PageTransitionsPage : ShowcasePage
     private void RecipePicked(object? sender, SelectionChangedEventArgs e)
     {
         var picked = (IPageTransition)((ComboBoxItem)((ComboBox)sender!).SelectedItem!).Tag!;
-        if (sender == TabsPicker) Tabs.PageTransition = picked;
-        else if (sender == PushPicker) Stack.PageTransition = picked;
-        else Stack.ModalTransition = picked;
+        if (sender == TabsPicker)
+            Tabs.PageTransition = picked;
+        else if (sender == PushPicker)
+            Stack.PageTransition = picked;
+        else
+            Stack.ModalTransition = picked;
         Print(_printed);
     }
 

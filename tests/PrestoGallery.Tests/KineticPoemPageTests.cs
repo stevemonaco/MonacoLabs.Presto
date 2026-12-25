@@ -32,8 +32,10 @@ public sealed class KineticPoemPageTests
             for (var other = 0; other < Phrases.Length; other++)
             {
                 var pieces = Pieces(page, Phrases[other]);
-                if (other == p) Assert.Contains(pieces, piece => Shown(piece) > .5);
-                else Assert.All(pieces, piece => Assert.Equal(0, Shown(piece), 3));
+                if (other == p)
+                    Assert.Contains(pieces, piece => Shown(piece) > .5);
+                else
+                    Assert.All(pieces, piece => Assert.Equal(0, Shown(piece), 3));
             }
         }
         SceneHarness.Close(window);
@@ -61,7 +63,8 @@ public sealed class KineticPoemPageTests
 
         timeline.Seek(timeline.Duration);
         timeline.Reverse();
-        for (var frame = 0; frame < 1000 && timeline.IterationCurrentTime > 0; frame++) TestFrames.Tick();
+        for (var frame = 0; frame < 1000 && timeline.IterationCurrentTime > 0; frame++)
+            TestFrames.Tick();
 
         Assert.Equal(0, timeline.IterationCurrentTime, 3);
         Assert.Equal(string.Join("\n", start), string.Join("\n", pieces.Select(StartValues)));
@@ -88,7 +91,8 @@ public sealed class KineticPoemPageTests
             {
                 var s = Snapshot(control);
                 Assert.Equal((0d, 0d, 1d, 0d), (s.X, s.Y, s.Scale, s.Rotate));
-                if (Shown(control) > .5) shown.Add(control);
+                if (Shown(control) > .5)
+                    shown.Add(control);
             }
         }
 
@@ -128,8 +132,10 @@ public sealed class KineticPoemPageTests
                 for (var other = 0; other < Phrases.Length; other++)
                 {
                     var pieces = Pieces(page, Phrases[other]);
-                    if (other == p) Assert.Contains(pieces, piece => Shown(piece) > .5);
-                    else Assert.All(pieces, piece => Assert.True(Shown(piece) < .001, $"{Phrases[other]} shows at {Phrases[p]}'s beat at {factor:0.00}x"));
+                    if (other == p)
+                        Assert.Contains(pieces, piece => Shown(piece) > .5);
+                    else
+                        Assert.All(pieces, piece => Assert.True(Shown(piece) < .001, $"{Phrases[other]} shows at {Phrases[p]}'s beat at {factor:0.00}x"));
                 }
             }
         }

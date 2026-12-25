@@ -71,7 +71,8 @@ public sealed class DevToolsListTests : BridgeTestBase, IDisposable
     public void BridgeOriginsAreHiddenUntilTheFilterIsOff()
     {
         Animation tagged;
-        using (PrestoDiagnostics.Origin("Draggable")) tagged = Animate(new() { ["Opacity"] = 0, Duration = 1000 });
+        using (PrestoDiagnostics.Origin("Draggable"))
+            tagged = Animate(new() { ["Opacity"] = 0, Duration = 1000 });
         _list.Refresh();
         Assert.DoesNotContain(_list.Items, r => r.Timer == tagged);
 

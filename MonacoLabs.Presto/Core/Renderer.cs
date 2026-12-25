@@ -37,11 +37,13 @@ internal static class Renderer
             var period = iterationDuration + (isCurrentTimeEqualOrAboveDuration ? 0 : _loopDelay);
             var currentIteration = Math.Truncate(tickableCurrentTime / period);
             tickable._currentIteration = (int)Helpers.Clamp(currentIteration, 0, iterationCount);
-            if (isCurrentTimeEqualOrAboveDuration) tickable._currentIteration--;
+            if (isCurrentTimeEqualOrAboveDuration)
+                tickable._currentIteration--;
             isOdd = tickable._currentIteration % 2 != 0;
             // Derived from the same truncation that gave currentIteration; `% period` can disagree with it under float drift at iteration boundaries.
             iterationElapsedTime = tickableCurrentTime - currentIteration * period;
-            if (double.IsNaN(iterationElapsedTime)) iterationElapsedTime = 0;
+            if (double.IsNaN(iterationElapsedTime))
+                iterationElapsedTime = 0;
         }
 
         var isReversed = _reversed ^ (_alternate && isOdd);
@@ -49,7 +51,8 @@ internal static class Renderer
         if (tickable._ease is { } playbackEase)
         {
             iterationTime = iterationDuration * playbackEase(iterationTime / iterationDuration);
-            if (double.IsNaN(iterationTime)) iterationTime = 0;
+            if (double.IsNaN(iterationTime))
+                iterationTime = 0;
         }
         var isRunningBackwards = (parent != null ? parent.Backwards : tickableAbsoluteTime < tickablePrevAbsoluteTime) ? !isReversed : isReversed;
 
@@ -94,7 +97,8 @@ internal static class Renderer
             if (isCurrentTimeAboveZero)
             {
                 tickable.ComputeDeltaTime(tickablePrevTime);
-                if (!muteCallbacks) tickable.OnBeforeUpdate?.Invoke(tickable);
+                if (!muteCallbacks)
+                    tickable.OnBeforeUpdate?.Invoke(tickable);
             }
 
             if (!_hasChildren)
@@ -158,7 +162,8 @@ internal static class Renderer
                         )))
                     {
                         tween._currentTime = Helpers.Clamp(iterationTime - tween._startTime, 0, tweenChangeDuration);
-                        if (Write(tween, internalRender) && isCurrentTimeAboveZero) hasRendered = true;
+                        if (Write(tween, internalRender) && isCurrentTimeAboveZero)
+                            hasRendered = true;
                     }
                     else if (tweenCurrentTime != 0 && tweenPrevRep != null && !tweenPrevRepIsCrossParent && iterationTime < tween._startTime)
                     {
@@ -172,14 +177,16 @@ internal static class Renderer
                         if (!tweenPrevRep!._isOverridden && absoluteTime >= tweenPrevRepEndTime)
                         {
                             tweenPrevRep._currentTime = tweenPrevRep._changeDuration;
-                            if (Write(tweenPrevRep, internalRender) && isCurrentTimeAboveZero) hasRendered = true;
+                            if (Write(tweenPrevRep, internalRender) && isCurrentTimeAboveZero)
+                                hasRendered = true;
                         }
                     }
 
                     tween = tween._next;
                 }
 
-                if (!muteCallbacks && hasRendered) tickable._onRender?.Invoke(tickable);
+                if (!muteCallbacks && hasRendered)
+                    tickable._onRender?.Invoke(tickable);
             }
 
             if (!muteCallbacks && isCurrentTimeAboveZero)
@@ -233,10 +240,13 @@ internal static class Renderer
     private static bool HasReached(Timer tickable, Tween tween, double iterationTime, bool isReversed)
     {
         var parent = tickable.Parent;
-        if (tickable._holding || parent?._holding == true) return false;
-        if (parent != null && parent._currentIteration != FirstIteration(parent, IsFlipped(parent))) return true;
+        if (tickable._holding || parent?._holding == true)
+            return false;
+        if (parent != null && parent._currentIteration != FirstIteration(parent, IsFlipped(parent)))
+            return true;
         var mirrored = IsFlipped(tickable) ^ (parent?._reverse == true);
-        if (mirrored ? tickable._currentTime > tickable.Duration : tickable._currentTime < 0) return false;
+        if (mirrored ? tickable._currentTime > tickable.Duration : tickable._currentTime < 0)
+            return false;
         return tickable._currentIteration != FirstIteration(tickable, mirrored) ||
             (isReversed ^ mirrored ? iterationTime <= tween._startTime + tween._updateDuration : iterationTime >= tween._startTime);
     }
@@ -292,7 +302,8 @@ internal static class Renderer
             return true;
         }
         // Composing tweens without a real render is the only path that pays for the composed value.
-        if (internalRender) tween._value = tween.ComposeValue(number);
+        if (internalRender)
+            tween._value = tween.ComposeValue(number);
         return false;
     }
 
@@ -316,7 +327,8 @@ internal static class Renderer
             {
                 var tlIterationDuration = tickable.IterationDuration;
                 // Last first and before any child renders the new iteration, as a seek back would reach them.
-                if (!tlIsRunningBackwards) Helpers.ForEachChildren(tickable, static child => child._onPlayhead?.Invoke(double.NegativeInfinity, false), true);
+                if (!tlIsRunningBackwards)
+                    Helpers.ForEachChildren(tickable, static child => child._onPlayhead?.Invoke(double.NegativeInfinity, false), true);
                 var child = tickable._head;
                 tickable._nextChildIsPrev = false;
                 while (child != null)
@@ -343,7 +355,8 @@ internal static class Renderer
                     }
                     child = tickable._nextChild;
                 }
-                if (!muteCallbacks) tickable.OnLoop?.Invoke(tickable);
+                if (!muteCallbacks)
+                    tickable.OnLoop?.Invoke(tickable);
             }
 
             var activeChild = tlIsRunningBackwards ? tickable._tail : tickable._head;
@@ -353,7 +366,8 @@ internal static class Renderer
                 tickable._nextChild = tlIsRunningBackwards ? activeChild._prev : activeChild._next;
                 // Rounding is needed when using seconds.
                 var childTime = Helpers.Round((tlChildrenTime - activeChild._offset) * activeChild._speed, 12);
-                if (!internalRender) activeChild._onPlayhead?.Invoke(childTime, played);
+                if (!internalRender)
+                    activeChild._onPlayhead?.Invoke(childTime, played);
                 // Past-end siblings are skipped on backward iteration so their end values do not overwrite the active sibling's write.
                 if (!(tlIsRunningBackwards && childTime > activeChild._delay + activeChild.Duration))
                 {
@@ -361,13 +375,15 @@ internal static class Renderer
                     // Only Init and Reset force a timeline, and neither writes a deferred child.
                     var childInternalRender = internalRender || (activeChild._deferred && tickMode == TickMode.Force);
                     tlChildrenHasRendered |= Render(activeChild, childTime, muteCallbacks, childInternalRender, childTickMode);
-                    if (!activeChild.Completed && tlChildrenHaveCompleted) tlChildrenHaveCompleted = false;
+                    if (!activeChild.Completed && tlChildrenHaveCompleted)
+                        tlChildrenHaveCompleted = false;
                 }
                 activeChild = tickable._nextChild;
             }
 
             // Renders on a timeline are triggered by its children, so this follows the child loop.
-            if (!muteCallbacks && tlChildrenHasRendered) tickable._onRender?.Invoke(tickable);
+            if (!muteCallbacks && tlChildrenHasRendered)
+                tickable._onRender?.Invoke(tickable);
 
             if ((tlChildrenHaveCompleted || tlIsRunningBackwards) && tickable._currentTime >= tickable.Duration)
             {
@@ -391,11 +407,15 @@ internal static class Renderer
     /// </summary>
     internal static double ColorLerp(double from, double to, double fromAlpha, double toAlpha, bool premultiplied, double progress)
     {
-        if (!premultiplied) return SquaredLerp(from, to, progress);
-        if (progress == 0) return from;
-        if (progress == 1) return to;
+        if (!premultiplied)
+            return SquaredLerp(from, to, progress);
+        if (progress == 0)
+            return from;
+        if (progress == 1)
+            return to;
         var alpha = Helpers.Lerp(fromAlpha, toAlpha, progress);
-        if (alpha <= 0) return SquaredLerp(from, to, progress);
+        if (alpha <= 0)
+            return SquaredLerp(from, to, progress);
         return Math.Sqrt(Math.Max(0, Helpers.Lerp(fromAlpha * from * from, toAlpha * to * to, progress) / alpha));
     }
 

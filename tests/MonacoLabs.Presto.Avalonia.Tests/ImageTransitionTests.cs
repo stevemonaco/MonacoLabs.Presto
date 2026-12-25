@@ -59,8 +59,11 @@ public sealed class ImageTransitionTests : CompositorTestBase
     {
         var data = new TheoryData<ImageTransitionKind, Stretch>();
         foreach (var kind in Enum.GetValues<ImageTransitionKind>())
-        foreach (var stretch in (Stretch[])[Stretch.None, Stretch.Fill, Stretch.Uniform, Stretch.UniformToFill])
-            data.Add(kind, stretch);
+        {
+            foreach (var stretch in (Stretch[])[Stretch.None, Stretch.Fill, Stretch.Uniform, Stretch.UniformToFill])
+                data.Add(kind, stretch);
+        }
+
         return data;
     }
 
@@ -75,7 +78,8 @@ public sealed class ImageTransitionTests : CompositorTestBase
         foreach (var time in (double[])[0, 25, 50, 90])
         {
             Seek(animation, time);
-            if (stretch == Stretch.Uniform) Assert.Equal(new Rect(25, 0, 50, 100), image.Bounds);
+            if (stretch == Stretch.Uniform)
+                Assert.Equal(new Rect(25, 0, 50, 100), image.Bounds);
             Assert.Equal(0, ShownOutside(image));
         }
     }
@@ -161,7 +165,8 @@ public sealed class ImageTransitionTests : CompositorTestBase
         Seek(animation, 10);
         Assert.Equal(2, image.Rasterizations);
 
-        foreach (var time in (double[])[30, 50, 70, 90]) Seek(animation, time);
+        foreach (var time in (double[])[30, 50, 70, 90])
+            Seek(animation, time);
 
         Assert.Equal(2, image.Rasterizations);
     }
@@ -222,7 +227,11 @@ public sealed class ImageTransitionTests : CompositorTestBase
             image.SourceTransition = dissolve;
             image.Source = Solid(Colors.Lime);
         }
-        else image.TransitionTo(Solid(Colors.Lime), dissolve);
+        else
+        {
+            image.TransitionTo(Solid(Colors.Lime), dissolve);
+        }
+
         Assert.IsType<RenderTargetBitmap>(image.Outgoing);
         Tick();
         Assert.True(Difference(before, Capture(image)) < 1);
@@ -593,7 +602,8 @@ public sealed class ImageTransitionTests : CompositorTestBase
 
         Assert.Equal(midway, Midway((image, red) => image.TransitionTo(red, documented with { Builder = Linear })));
         Assert.NotEqual(midway, Midway((image, red) => image.TransitionTo(red, other with { Builder = Linear })));
-        if (tuning == "Kind") Assert.Equal(midway, Midway((image, red) => image.TransitionTo(red, builder: Linear)));
+        if (tuning == "Kind")
+            Assert.Equal(midway, Midway((image, red) => image.TransitionTo(red, builder: Linear)));
     }
 
     private static byte[] Midway(Func<FilteredImage, IImage, Animation> transition)
@@ -623,7 +633,8 @@ public sealed class ImageTransitionTests : CompositorTestBase
     private static List<Color> Pixels(Control control)
     {
         var pixels = new List<Color>();
-        for (var y = 0; y < control.Bounds.Height; y++) pixels.AddRange(Row(control, y)[..(int)control.Bounds.Width]);
+        for (var y = 0; y < control.Bounds.Height; y++)
+            pixels.AddRange(Row(control, y)[..(int)control.Bounds.Width]);
         return pixels;
     }
 
@@ -635,7 +646,10 @@ public sealed class ImageTransitionTests : CompositorTestBase
         {
             var row = Row(control, y);
             for (var x = 0; x < 100; x++)
-                if (!slot.Contains(new Point(x + 0.5, y + 0.5)) && row[x] != Colors.Black) count++;
+            {
+                if (!slot.Contains(new Point(x + 0.5, y + 0.5)) && row[x] != Colors.Black)
+                    count++;
+            }
         }
         return count;
     }
@@ -643,7 +657,8 @@ public sealed class ImageTransitionTests : CompositorTestBase
     private static RenderTargetBitmap Solid(Color color, int width = 10, int height = 10)
     {
         var bitmap = new RenderTargetBitmap(new PixelSize(width, height));
-        using (var context = bitmap.CreateDrawingContext()) context.FillRectangle(new SolidColorBrush(color), new Rect(0, 0, width, height));
+        using (var context = bitmap.CreateDrawingContext())
+            context.FillRectangle(new SolidColorBrush(color), new Rect(0, 0, width, height));
         return bitmap;
     }
 

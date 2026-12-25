@@ -21,11 +21,13 @@ public static class PrestoDevTools
     /// <summary>Toggles the overlay on <paramref name="top"/> whenever <paramref name="gesture"/> is pressed; the default is Ctrl+Shift+F12, since F12 belongs to Avalonia DevTools.</summary>
     public static void Attach(TopLevel top, KeyGesture? gesture = null)
     {
-        if (s_attached.TryGetValue(top, out _)) return;
+        if (s_attached.TryGetValue(top, out _))
+            return;
         gesture ??= new KeyGesture(Key.F12, KeyModifiers.Control | KeyModifiers.Shift);
         EventHandler<KeyEventArgs> handler = (_, e) =>
         {
-            if (!gesture.Matches(e)) return;
+            if (!gesture.Matches(e))
+                return;
             Toggle(top);
             e.Handled = true;
         };
@@ -37,7 +39,8 @@ public static class PrestoDevTools
     public static void Detach(TopLevel top)
     {
         Close(top);
-        if (!s_attached.TryGetValue(top, out var handler)) return;
+        if (!s_attached.TryGetValue(top, out var handler))
+            return;
         top.RemoveHandler(InputElement.KeyDownEvent, handler);
         s_attached.Remove(top);
     }
@@ -51,11 +54,13 @@ public static class PrestoDevTools
     /// <summary>Shows the overlay in <paramref name="top"/>'s <see cref="OverlayLayer"/>.</summary>
     public static void Open(TopLevel top)
     {
-        if (IsOpen(top) || OverlayLayer.GetOverlayLayer(top) is not { } layer) return;
+        if (IsOpen(top) || OverlayLayer.GetOverlayLayer(top) is not { } layer)
+            return;
         var overlay = new DevToolsOverlay(() => Close(top), () => Close(top, detaching: true));
         layer.Children.Add(overlay);
         s_open.Add(top, overlay);
-        if (s_openCount++ > 0) return;
+        if (s_openCount++ > 0)
+            return;
         Presto.Engine.Diagnostics.Enabled = true;
         s_captureTraces = PrestoDiagnostics.CaptureCreationTrace;
     }
@@ -65,13 +70,17 @@ public static class PrestoDevTools
 
     private static void Close(TopLevel top, bool detaching)
     {
-        if (!s_open.TryGetValue(top, out var overlay)) return;
+        if (!s_open.TryGetValue(top, out var overlay))
+            return;
         s_open.Remove(top);
         // Removing a visual from inside its own detach runs the detach a second time, so that removal waits for the dispatcher.
-        if (detaching) Dispatcher.UIThread.Post(() => Remove(overlay));
-        else Remove(overlay);
+        if (detaching)
+            Dispatcher.UIThread.Post(() => Remove(overlay));
+        else
+            Remove(overlay);
         overlay.Inspector.RestoreSpeeds();
-        if (--s_openCount > 0) return;
+        if (--s_openCount > 0)
+            return;
         var engine = Presto.Engine;
         engine.Diagnostics.Enabled = false;
         engine.Thaw();
@@ -84,7 +93,9 @@ public static class PrestoDevTools
     /// <summary>Opens the overlay on <paramref name="top"/> when it is closed, and closes it otherwise.</summary>
     public static void Toggle(TopLevel top)
     {
-        if (IsOpen(top)) Close(top);
-        else Open(top);
+        if (IsOpen(top))
+            Close(top);
+        else
+            Open(top);
     }
 }

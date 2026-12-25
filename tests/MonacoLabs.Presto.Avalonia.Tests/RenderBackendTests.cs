@@ -6,8 +6,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using Avalonia.Media.Imaging;
+using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Platform;
 using Avalonia.Rendering.SceneGraph;
@@ -78,7 +78,8 @@ public sealed partial class RenderBackendTests : CompositorTestBase
         using var bitmap = Square();
         using (var layer = new FilterLayer(new FilterChain([]), Bounds))
         {
-            for (var i = 0; i < 2; i++) layer.Draw(backend, context, bitmap, Bounds, Bounds);
+            for (var i = 0; i < 2; i++)
+                layer.Draw(backend, context, bitmap, Bounds, Bounds);
         }
 
         Assert.Equal(["Compile", "Push", "DrawBitmap", "Pop", "Push", "DrawBitmap", "Pop", "Dispose"], calls);
@@ -166,7 +167,8 @@ public sealed partial class RenderBackendTests : CompositorTestBase
     {
         Assert.Equal(8, bands.Count);
         Assert.Equal((0f, 1f), (bands[0].Top, bands[^1].Bottom));
-        for (var i = 1; i < bands.Count; i++) Assert.Equal(bands[i - 1].Bottom, bands[i].Top);
+        for (var i = 1; i < bands.Count; i++)
+            Assert.Equal(bands[i - 1].Bottom, bands[i].Top);
         Assert.All(bands, band => Assert.InRange(band.Offset, -strength, strength));
     }
 
@@ -376,11 +378,12 @@ public sealed partial class RenderBackendTests : CompositorTestBase
         var side = (int)(40 * dpi / 96);
         var bitmap = new RenderTargetBitmap(new PixelSize(side, side), new Vector(dpi, dpi));
         using var context = bitmap.CreateDrawingContext();
-        foreach (var (rect, brush) in fills) context.FillRectangle(brush, rect);
+        foreach (var (rect, brush) in fills)
+            context.FillRectangle(brush, rect);
         return bitmap;
     }
 
-    private const string LeftOfEdge ="uniform float edge; half4 main(float2 p) { return half4(1 - step(edge, p.x)); }";
+    private const string LeftOfEdge = "uniform float edge; half4 main(float2 p) { return half4(1 - step(edge, p.x)); }";
 
     private static ShaderEffect EdgeAt(double edge) => new(ShaderProgram.Shader(LeftOfEdge)) { ["edge"] = edge };
 
@@ -402,7 +405,8 @@ public sealed partial class RenderBackendTests : CompositorTestBase
     {
         var drawn = Show(context =>
         {
-            using (context.PushOpacity(0.5, Bounds)) FillProgram(context, EdgeAt(40), new RoundedRect(Plain));
+            using (context.PushOpacity(0.5, Bounds))
+                FillProgram(context, EdgeAt(40), new RoundedRect(Plain));
         });
 
         AssertClose(Color.FromRgb(128, 128, 128), Row(drawn, 20)[20]);
@@ -500,7 +504,8 @@ public sealed partial class RenderBackendTests : CompositorTestBase
     public void TheNeutralBackendsBlendCombinesABitmapWithTheBackdropUntilItsPop(Blend blend, Color expected)
     {
         var bitmap = new RenderTargetBitmap(new PixelSize(20, 40));
-        using (var target = bitmap.CreateDrawingContext()) target.FillRectangle(new ImmutableSolidColorBrush(Drawn), new Rect(0, 0, 20, 40));
+        using (var target = bitmap.CreateDrawingContext())
+            target.FillRectangle(new ImmutableSolidColorBrush(Drawn), new Rect(0, 0, 20, 40));
         var row = DrawBlended(context => new NeutralRenderBackend(context), blend, (context, rect) => context.DrawBitmap(bitmap, rect));
 
         AssertClose(expected, row[10]);
@@ -597,7 +602,8 @@ public sealed partial class RenderBackendTests : CompositorTestBase
         Assert.Equal(expected.Select(s => s.Verb), actual.Select(s => s.Verb));
         foreach (var (e, a) in expected.Zip(actual))
         {
-            foreach (var (p, q) in e.Points.Zip(a.Points)) Assert.Equal(0, Vector2.Distance(p, q), 0.002);
+            foreach (var (p, q) in e.Points.Zip(a.Points))
+                Assert.Equal(0, Vector2.Distance(p, q), 0.002);
         }
 
         static OutlineSegment[] Read(Geometry geometry) => RenderBackends.For(geometry).ReadOutline(geometry)!;

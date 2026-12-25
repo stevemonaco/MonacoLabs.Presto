@@ -253,7 +253,8 @@ public static class Datasets
         for (var i = 0; i < rounds.Length; i++)
         {
             rounds[i] = new double[length];
-            for (var j = 0; j < length; j++) rounds[i][j] = random(min, max);
+            for (var j = 0; j < length; j++)
+                rounds[i][j] = random(min, max);
         }
         return rounds;
     }
@@ -279,8 +280,10 @@ public static class Datasets
     {
         var random = Utils.CreateSeededRandom(1189);
         var lanes = new List<Card>[Lanes.Count];
-        for (var i = 0; i < lanes.Length; i++) lanes[i] = [];
-        foreach (var card in Cards) lanes[(int)random(0, lanes.Length - 1)].Add(card);
+        for (var i = 0; i < lanes.Length; i++)
+            lanes[i] = [];
+        foreach (var card in Cards)
+            lanes[(int)random(0, lanes.Length - 1)].Add(card);
         return [.. lanes.Select(lane => lane.ToArray())];
     }
 }

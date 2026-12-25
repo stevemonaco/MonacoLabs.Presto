@@ -39,9 +39,12 @@ internal sealed class ParticleOverlay
     /// <summary>The overlay of <paramref name="anchor"/>'s window, created on first use; null when the anchor is not in one.</summary>
     internal static ParticleOverlay? For(Visual anchor)
     {
-        if (TopLevel.GetTopLevel(anchor) is not { } top) return null;
-        if (s_overlays.TryGetValue(top, out var overlay)) return overlay;
-        if (OverlayLayer.GetOverlayLayer(top) is not { } layer) return null;
+        if (TopLevel.GetTopLevel(anchor) is not { } top)
+            return null;
+        if (s_overlays.TryGetValue(top, out var overlay))
+            return overlay;
+        if (OverlayLayer.GetOverlayLayer(top) is not { } layer)
+            return null;
         overlay = new ParticleOverlay(top, layer);
         s_overlays.Add(top, overlay);
         return overlay;
@@ -65,7 +68,8 @@ internal sealed class ParticleOverlay
 
     private void SystemFinished()
     {
-        if (--_running > 0) return;
+        if (--_running > 0)
+            return;
         _idle = Presto.CreateTimer(new TimerParams { Duration = IdleTime, OnComplete = _ => Remove() });
     }
 

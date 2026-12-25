@@ -352,7 +352,8 @@ public sealed class MorphIconTests : BridgeTestBase
     {
         var view = new TiltShineXamlView();
         var path = view.FindControl<Path>(name)!;
-        if (watch != null) Animate.SetWatch(path, watch);
+        if (watch != null)
+            Animate.SetWatch(path, watch);
         Show(view);
         return path;
     }
@@ -394,7 +395,8 @@ public sealed class MorphIconTests : BridgeTestBase
         const int size = 112;
         using var bitmap = new RenderTargetBitmap(new PixelSize(size, size));
         using (var context = bitmap.CreateDrawingContext())
-        using (context.PushTransform(Matrix.CreateScale(4, 4) * Matrix.CreateTranslation(4, 4))) context.DrawGeometry(fill, pen, geometry);
+        using (context.PushTransform(Matrix.CreateScale(4, 4) * Matrix.CreateTranslation(4, 4)))
+            context.DrawGeometry(fill, pen, geometry);
         var pixels = new byte[size * size * 4];
         var handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
         bitmap.CopyPixels(new PixelRect(0, 0, size, size), handle.AddrOfPinnedObject(), pixels.Length, size * 4);

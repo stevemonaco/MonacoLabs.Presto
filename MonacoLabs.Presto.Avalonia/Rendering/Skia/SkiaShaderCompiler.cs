@@ -37,7 +37,8 @@ internal static class SkiaShaderCompiler
         string errors;
         try
         {
-            if (SimulateMissingLibrary) throw new DllNotFoundException();
+            if (SimulateMissingLibrary)
+                throw new DllNotFoundException();
             effect = program.Kind switch
             {
                 ShaderProgramKind.Shader => SKRuntimeEffect.CreateShader(program.Source, out errors),
@@ -49,7 +50,8 @@ internal static class SkiaShaderCompiler
         {
             return false;
         }
-        if (effect is null) throw new FormatException($"The SkSL program does not compile: {errors}");
+        if (effect is null)
+            throw new FormatException($"The SkSL program does not compile: {errors}");
         var declared = program.Uniforms.Select(uniform => uniform.Name);
         if (!effect.Uniforms.SequenceEqual(declared))
         {
@@ -76,9 +78,12 @@ internal static class SkiaShaderCompiler
         {
             var uniform = program.Uniforms[i];
             var value = values.AsSpan(at, uniform.Components);
-            if (uniform.Type == ShaderUniformType.Float) uniforms.Add(uniform.Name, value[0]);
-            else if (uniform.Type == ShaderUniformType.Int) uniforms.Add(uniform.Name, (int)MathF.Round(value[0]));
-            else uniforms.Add(uniform.Name, value);
+            if (uniform.Type == ShaderUniformType.Float)
+                uniforms.Add(uniform.Name, value[0]);
+            else if (uniform.Type == ShaderUniformType.Int)
+                uniforms.Add(uniform.Name, (int)MathF.Round(value[0]));
+            else
+                uniforms.Add(uniform.Name, value);
             at += uniform.Components;
         }
         return uniforms;

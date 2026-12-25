@@ -102,15 +102,21 @@ public sealed class MotionPresenceTests : CompositorTestBase
         {
             if (frame == 0)
             {
-                if (set == "before the arrival") Motion.SetHover(bar, Linear().Scale(1.5));
+                if (set == "before the arrival")
+                    Motion.SetHover(bar, Linear().Scale(1.5));
                 Presence.SetEnter(bar, Grow());
                 Enter(bar);
-                if (set == "after the arrival") Motion.SetHover(bar, Linear().Scale(1.5));
+                if (set == "after the arrival")
+                    Motion.SetHover(bar, Linear().Scale(1.5));
             }
-            if (frame == 5 && set == "list during the arrival") Motion.SetStates(bar, [new MotionState { When = ":pointerover", Motion = Linear().Scale(1.5) }]);
-            if (frame == 5 && set == "code during the arrival") bar.WhileHover(Linear().Scale(1.5));
-            if (frame == 10) Hover(bar);
-            if (frame is 10 or 11 or 25) card.Add(FrameOf(bar));
+            if (frame == 5 && set == "list during the arrival")
+                Motion.SetStates(bar, [new MotionState { When = ":pointerover", Motion = Linear().Scale(1.5) }]);
+            if (frame == 5 && set == "code during the arrival")
+                bar.WhileHover(Linear().Scale(1.5));
+            if (frame == 10)
+                Hover(bar);
+            if (frame is 10 or 11 or 25)
+                card.Add(FrameOf(bar));
         });
 
         Assert.Equal([26, 32, 60], card.TakeLast(3).Select(frame => frame.Box.Width), (a, b) => Math.Abs(a - b) <= 2);
@@ -131,8 +137,10 @@ public sealed class MotionPresenceTests : CompositorTestBase
                 Presence.SetEnter(bar, Grow());
                 Enter(bar);
             }
-            if (frame is 8 or 15) Hover(bar, over: frame == 8);
-            if (frame == 25) Assert.Empty(Holders(bar));
+            if (frame is 8 or 15)
+                Hover(bar, over: frame == 8);
+            if (frame == 25)
+                Assert.Empty(Holders(bar));
         });
         Assert.Equal(AtRest, Box(card));
 
@@ -169,12 +177,14 @@ public sealed class MotionPresenceTests : CompositorTestBase
         bar.Classes.Add("on");
         Run(5);
         Assert.Empty(Holders(bar));
-        if (property == "X") Assert.Equal(new Point(140, 100), Box(bar).Center);
+        if (property == "X")
+            Assert.Equal(new Point(140, 100), Box(bar).Center);
 
         Presence.SetArrive(bar, null);
         Run(12);
         Assert.Single(Holders(bar));
-        if (property == "X") Assert.Equal(new Rect(70, 70, 60, 60), Box(bar));
+        if (property == "X")
+            Assert.Equal(new Rect(70, 70, 60, 60), Box(bar));
         bar.Classes.Remove("on");
         Run(15);
         AssertNothingLeft(bar);
@@ -282,8 +292,10 @@ public sealed class MotionPresenceTests : CompositorTestBase
                 Enter(bar);
                 Commit(bar);
             }
-            if (frame == 5) Hover(bar);
-            if (frame == 10) frozen.Add((FrameOf(bar), Freeze(bar)));
+            if (frame == 5)
+                Hover(bar);
+            if (frame == 10)
+                frozen.Add((FrameOf(bar), Freeze(bar)));
         });
 
         Assert.All(frozen, freeze => Assert.Equal(freeze.Before, freeze.After));
@@ -302,7 +314,8 @@ public sealed class MotionPresenceTests : CompositorTestBase
         var slide = Linear(320).X(from: 40, to: 0).Blur(0);
         Control content = new Canvas { Width = 200, Height = 200, Children = { bar } };
         var leaving = new Border { Width = 5, Height = 5 };
-        if (how == "Reveal") content = new ScrollViewer { Width = 200, Height = 200, Content = new StackPanel { Children = { new Border { Height = 300 }, content } } };
+        if (how == "Reveal")
+            content = new ScrollViewer { Width = 200, Height = 200, Content = new StackPanel { Children = { new Border { Height = 300 }, content } } };
         if (how == "Wait")
         {
             Presence.SetMode(content, PresenceMode.Wait);
@@ -311,11 +324,15 @@ public sealed class MotionPresenceTests : CompositorTestBase
         }
         PrestoAvalonia.SetThread(content, AnimationThread.PreferCompositor);
         SetOn(bar, Linear().Scale(1.5));
-        if (how == "restart") Presence.SetArrive(bar, Linear(320).Blur(0));
+        if (how == "restart")
+            Presence.SetArrive(bar, Linear(320).Blur(0));
         ShowWhite(content);
-        if (how == "Reveal") Presence.SetReveal(bar, slide);
-        else if (how != "restart") Presence.SetEnter(bar, slide);
-        if (how == "EnterOnShow") Presence.SetEnterOnShow(content, true);
+        if (how == "Reveal")
+            Presence.SetReveal(bar, slide);
+        else if (how != "restart")
+            Presence.SetEnter(bar, slide);
+        if (how == "EnterOnShow")
+            Presence.SetEnterOnShow(content, true);
         if (how == "Reveal")
         {
             Enter(bar);
@@ -329,7 +346,8 @@ public sealed class MotionPresenceTests : CompositorTestBase
         {
             case "show" or "Wait":
                 bar.IsVisible = false;
-                if (how == "Wait") ((Canvas)content).Children.Remove(leaving);
+                if (how == "Wait")
+                    ((Canvas)content).Children.Remove(leaving);
                 bar.IsVisible = true;
                 break;
             case "EnterOnShow":
@@ -392,7 +410,8 @@ public sealed class MotionPresenceTests : CompositorTestBase
                 Hover(bar);
                 Assert.Empty(Holders(bar));
             }
-            if (frame == hovered + 15) Hover(bar, over: false);
+            if (frame == hovered + 15)
+                Hover(bar, over: false);
         });
 
         Assert.Equal(["begin", "complete", "begin", "complete"], began);
@@ -413,8 +432,10 @@ public sealed class MotionPresenceTests : CompositorTestBase
                 Enter(bar);
                 Assert.Empty(Holders(bar));
             }
-            if (frame is > 0 and <= 25) Assert.Equal(60, Box(bar).Width, 1d);
-            if (frame == 25) bar.Classes.Remove("on");
+            if (frame is > 0 and <= 25)
+                Assert.Equal(60, Box(bar).Width, 1d);
+            if (frame == 25)
+                bar.Classes.Remove("on");
         });
 
     [AvaloniaTheory]
@@ -444,12 +465,16 @@ public sealed class MotionPresenceTests : CompositorTestBase
                 Enter(bar);
                 Commit(bar);
             }
-            if (frame == 10) bar.Classes.Add("on");
-            if (frame == 11) Assert.Empty(Holders(bar));
-            if (frame == 30) bar.Classes.Remove("on");
+            if (frame == 10)
+                bar.Classes.Add("on");
+            if (frame == 11)
+                Assert.Empty(Holders(bar));
+            if (frame == 30)
+                bar.Classes.Remove("on");
         });
 
-        if (property != "X") return;
+        if (property != "X")
+            return;
         // What the moved arrival holds keeps states that fit the compositor with it.
         SetOn(card, Linear().Scale(1.5));
         card.Classes.Add("on");
@@ -478,12 +503,18 @@ public sealed class MotionPresenceTests : CompositorTestBase
                 Enter(bar);
                 Commit(bar);
             }
-            if (frame == hovered) Hover(bar);
-            if (frame == hidden) bar.IsVisible = false;
-            if (frame == hidden + 1) Assert.Empty(Holders(bar));
-            if (frame == hidden + 8) bar.IsVisible = true;
-            if (frame == hidden + 12) bar.IsVisible = false;
-            if (frame == hidden + 50) Assert.False(bar.IsVisible);
+            if (frame == hovered)
+                Hover(bar);
+            if (frame == hidden)
+                bar.IsVisible = false;
+            if (frame == hidden + 1)
+                Assert.Empty(Holders(bar));
+            if (frame == hidden + 8)
+                bar.IsVisible = true;
+            if (frame == hidden + 12)
+                bar.IsVisible = false;
+            if (frame == hidden + 50)
+                Assert.False(bar.IsVisible);
         });
         Assert.DoesNotContain(log.Entries, entry => entry.Values.Contains("Presence") || entry.Message.Contains("multiply"));
     }
@@ -500,7 +531,8 @@ public sealed class MotionPresenceTests : CompositorTestBase
             {
                 SetOn(bar, Raise.Duration(400));
                 Presence.SetExit(bar, Linear(800).X(40));
-                if (afterArrival) Presence.SetEnter(bar, Linear(800).Scale(from: .5, to: 1).X(from: -8, to: 0));
+                if (afterArrival)
+                    Presence.SetEnter(bar, Linear(800).Scale(from: .5, to: 1).X(from: -8, to: 0));
                 Enter(bar);
                 Commit(bar);
             }
@@ -508,9 +540,11 @@ public sealed class MotionPresenceTests : CompositorTestBase
             {
                 bar.IsVisible = false;
                 // Both start on the UI thread after the arrival, which moved.
-                if (!afterArrival) Commit(bar);
+                if (!afterArrival)
+                    Commit(bar);
             }
-            if (frame == (afterArrival ? 8 : 10)) bar.Classes.Add("on");
+            if (frame == (afterArrival ? 8 : 10))
+                bar.Classes.Add("on");
             if (frame == 15)
             {
                 Assert.Empty(Holders(bar));
@@ -546,13 +580,16 @@ public sealed class MotionPresenceTests : CompositorTestBase
                 bar.Classes.Add("on");
                 Assert.Empty(Holders(bar));
             }
-            if (frame == 12 && shown) bar.IsVisible = true;
-            if (frame == 25 && shown) bar.Classes.Remove("on");
+            if (frame == 12 && shown)
+                bar.IsVisible = true;
+            if (frame == 25 && shown)
+                bar.Classes.Remove("on");
         });
 
         Assert.Equal(shown, card.IsVisible);
         Run(1);
-        if (shown) AssertNothingLeft(card);
+        if (shown)
+            AssertNothingLeft(card);
     }
 
     [AvaloniaFact]
@@ -678,13 +715,16 @@ public sealed class MotionPresenceTests : CompositorTestBase
         var bar = Bar();
         SetOn(bar, Raise);
         Add(thread, bar);
-        if (own == "arrival") Presence.SetEnter(bar, Linear(320).Scale(from: .5, to: 1).ShadowBlur(0));
+        if (own == "arrival")
+            Presence.SetEnter(bar, Linear(320).Scale(from: .5, to: 1).ShadowBlur(0));
         _ = bar.AnimateLayout(320, Eases.None);
 
-        if (!moveFirst) Play();
+        if (!moveFirst)
+            Play();
         Canvas.SetLeft(bar, 100);
         Run(3);
-        if (moveFirst) Play();
+        if (moveFirst)
+            Play();
         Run(5);
 
         Assert.IsType<LayoutTransition>(CompositorRegistry.Holder(bar, CompositorTrackKind.Translation));
@@ -693,8 +733,14 @@ public sealed class MotionPresenceTests : CompositorTestBase
 
         void Play()
         {
-            if (own == "state") bar.Classes.Add("on");
-            else if (own == "trigger") Animate.SetOnAttached(bar, Linear(320).Scale(1.5).ShadowBlur(0));
+            if (own == "state")
+            {
+                bar.Classes.Add("on");
+            }
+            else if (own == "trigger")
+            {
+                Animate.SetOnAttached(bar, Linear(320).Scale(1.5).ShadowBlur(0));
+            }
             else
             {
                 bar.IsVisible = false;
@@ -720,7 +766,8 @@ public sealed class MotionPresenceTests : CompositorTestBase
         var last = Box(bar);
         for (var frame = 0; frame < hovered + 25; frame++)
         {
-            if (frame == hovered) Hover(bar, over: false);
+            if (frame == hovered)
+                Hover(bar, over: false);
             Run(1);
             var box = Box(bar);
             Assert.InRange(Math.Abs(box.X - last.X) + Math.Abs(box.Y - last.Y), 0, 12);
@@ -756,13 +803,19 @@ public sealed class MotionPresenceTests : CompositorTestBase
         {
             var data = new TheoryData<AnimationThread, string, string>();
             foreach (var thread in (AnimationThread[])[AnimationThread.UIThread, AnimationThread.PreferCompositor])
-            foreach (var exit in (string[])["held", "held blur", "ghost hide", "removed", "AnimateExit"])
-            foreach (var order in (string[])["motion first", "presence first", "styled", "no arrival", "mid hover"])
             {
-                // Those two differ only in what the detach does.
-                if (exit != "removed" && (order is "presence first" or "styled")) continue;
-                data.Add(thread, exit, order);
+                foreach (var exit in (string[])["held", "held blur", "ghost hide", "removed", "AnimateExit"])
+                {
+                    foreach (var order in (string[])["motion first", "presence first", "styled", "no arrival", "mid hover"])
+                    {
+                        // Those two differ only in what the detach does.
+                        if (exit != "removed" && (order is "presence first" or "styled"))
+                            continue;
+                        data.Add(thread, exit, order);
+                    }
+                }
             }
+
             return data;
         }
     }
@@ -774,14 +827,20 @@ public sealed class MotionPresenceTests : CompositorTestBase
         using var log = new LogSink(LogArea.Animations, LogEventLevel.Warning);
         var bar = Bar();
         var hover = Linear().Scale(1.5).Background(Brushes.Blue).X(20);
-        if (order is "motion first" or "mid hover") Motion.SetHover(bar, hover);
-        if (order != "no arrival") Presence.SetArrive(bar, Linear(48).Scale(from: .5, to: 1).Background("#00ff00").Y(10));
-        if (how == "ghost hide") Presence.SetHideMode(bar, PresenceHideMode.Ghost);
+        if (order is "motion first" or "mid hover")
+            Motion.SetHover(bar, hover);
+        if (order != "no arrival")
+            Presence.SetArrive(bar, Linear(48).Scale(from: .5, to: 1).Background("#00ff00").Y(10));
+        if (how == "ghost hide")
+            Presence.SetHideMode(bar, PresenceHideMode.Ghost);
         var leave = how == "held blur" ? Linear(1600).Y(100).Blur(0) : Linear(1600).Y(100);
-        if (how != "AnimateExit") Presence.SetExit(bar, leave);
-        if (order is "presence first" or "no arrival") Motion.SetHover(bar, hover);
+        if (how != "AnimateExit")
+            Presence.SetExit(bar, leave);
+        if (order is "presence first" or "no arrival")
+            Motion.SetHover(bar, hover);
         var canvas = new Canvas { Width = 200, Height = 200 };
-        if (order == "styled") canvas.Styles.Add(new Style(x => x.OfType<Border>()) { Setters = { new Setter(Motion.HoverProperty, hover) } });
+        if (order == "styled")
+            canvas.Styles.Add(new Style(x => x.OfType<Border>()) { Setters = { new Setter(Motion.HoverProperty, hover) } });
         PrestoAvalonia.SetThread(canvas, thread);
         ShowWhite(canvas);
         canvas.Children.Add(bar);
@@ -791,16 +850,21 @@ public sealed class MotionPresenceTests : CompositorTestBase
         Run(order == "mid hover" ? 5 : 15);
         var before = Capture(canvas);
 
-        if (how == "AnimateExit") Assert.NotNull(PrestoAvalonia.AnimateExit(bar, leave));
-        if (how is "removed" or "AnimateExit") canvas.Children.Remove(bar);
-        else bar.IsVisible = false;
+        if (how == "AnimateExit")
+            Assert.NotNull(PrestoAvalonia.AnimateExit(bar, leave));
+        if (how is "removed" or "AnimateExit")
+            canvas.Children.Remove(bar);
+        else
+            bar.IsVisible = false;
         Tick();
 
         Assert.InRange(Difference(before, Capture(canvas)), 0, .6);
         Run(3);
         Assert.InRange(Difference(before, Capture(canvas)), 0, 12);
-        if (how != "held blur") Assert.Empty(log.Entries);
-        else Assert.DoesNotContain(log.Entries, entry => entry.Message.Contains("multiply"));
+        if (how != "held blur")
+            Assert.Empty(log.Entries);
+        else
+            Assert.DoesNotContain(log.Entries, entry => entry.Message.Contains("multiply"));
     }
 
     [AvaloniaTheory]
@@ -817,15 +881,18 @@ public sealed class MotionPresenceTests : CompositorTestBase
         var bar = Bar();
         bar.Classes.Add("on");
         MotionStates states = [new MotionState { When = ".on", Motion = Linear().Scale(1.5) }];
-        if (motionFirst) Motion.SetStates(bar, states);
+        if (motionFirst)
+            Motion.SetStates(bar, states);
         Presence.SetArrive(bar, Linear().Scale(from: .5, to: 1).X(from: -48, to: 0).Delay(delay));
-        if (!motionFirst) Motion.SetStates(bar, states);
+        if (!motionFirst)
+            Motion.SetStates(bar, states);
         Add(thread, bar);
 
         for (var frame = 0; frame < 25; frame++)
         {
             Assert.Equal(60, Box(bar).Width, 1d);
-            if (frame == 3) Assert.InRange(Box(bar).X, 20, 60);
+            if (frame == 3)
+                Assert.InRange(Box(bar).X, 20, 60);
             Run(1);
         }
         Assert.Equal(new Rect(70, 70, 60, 60), Box(bar));
@@ -1035,8 +1102,10 @@ public sealed class MotionPresenceTests : CompositorTestBase
         Assert.IsType<LayoutTransition>(CompositorRegistry.Holder(bar, CompositorTrackKind.Translation));
 
         // Mid-move, so the state starts where the move has the element.
-        if (returning) bar.Classes.Add("on");
-        else bar.Classes.Remove("on");
+        if (returning)
+            bar.Classes.Add("on");
+        else
+            bar.Classes.Remove("on");
         Tick();
         Assert.Equal(105, Box(bar).X, 2d);
         Run(20);

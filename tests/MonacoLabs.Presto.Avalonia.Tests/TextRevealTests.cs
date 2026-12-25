@@ -266,7 +266,8 @@ public sealed class TextRevealTests : BridgeTestBase
             Frames.Advance(5, 5);
             for (var i = 0; i < words.Length; i++)
             {
-                if (double.IsNaN(started[i]) && words[i].Opacity > 0) started[i] = time;
+                if (double.IsNaN(started[i]) && words[i].Opacity > 0)
+                    started[i] = time;
             }
         }
 

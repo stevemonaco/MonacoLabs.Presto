@@ -36,7 +36,8 @@ public sealed class ChatLogPageTests
         var scroll = WheelUp(window, page);
         var offset = scroll.Offset;
 
-        for (var i = 0; i < 3; i++) page.ViewModel.Receive();
+        for (var i = 0; i < 3; i++)
+            page.ViewModel.Receive();
         TestFrames.Tick(EaseFrames);
 
         Assert.Equal(offset, scroll.Offset);
@@ -89,7 +90,8 @@ public sealed class ChatLogPageTests
     private static void NextMessage(ChatLogPage page)
     {
         var count = page.ViewModel.Messages.Count;
-        for (var i = 0; i < 400 && page.ViewModel.Messages.Count == count; i++) TestFrames.Tick();
+        for (var i = 0; i < 400 && page.ViewModel.Messages.Count == count; i++)
+            TestFrames.Tick();
         Assert.Equal(count + 1, page.ViewModel.Messages.Count);
     }
 

@@ -80,8 +80,10 @@ public sealed class PagerIndicator : Control, ICustomHitTest
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == PagerProperty && TopLevel.GetTopLevel(this) is not null) Connect(Pager);
-        else if (change.Property == ModeProperty || change.Property == FillProperty || change.Property == TrackProperty) Build();
+        if (change.Property == PagerProperty && TopLevel.GetTopLevel(this) is not null)
+            Connect(Pager);
+        else if (change.Property == ModeProperty || change.Property == FillProperty || change.Property == TrackProperty)
+            Build();
     }
 
     /// <inheritdoc/>
@@ -140,7 +142,8 @@ public sealed class PagerIndicator : Control, ICustomHitTest
 
     private void Connect(Pager? pager)
     {
-        if (pager == _connected) return;
+        if (pager == _connected)
+            return;
         if (_connected is { } old)
         {
             old.PropertyChanged -= HandlePagerChanged;
@@ -185,7 +188,8 @@ public sealed class PagerIndicator : Control, ICustomHitTest
 
     private double Progress()
     {
-        if (Count == 0) return 0;
+        if (Count == 0)
+            return 0;
         var page = _connected!.Position.Value;
         page = _connected.Loop ? ((page % Count) + Count) % Count : Math.Clamp(page, 0, Count - 1);
         return Math.Min(1, (page + 1) / Count);
@@ -193,7 +197,8 @@ public sealed class PagerIndicator : Control, ICustomHitTest
 
     private void HandlePagerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property != Pager.SelectedIndexProperty || Mode != PagerIndicatorMode.Dots) return;
+        if (e.Property != Pager.SelectedIndexProperty || Mode != PagerIndicatorMode.Dots)
+            return;
         var index = _connected!.SelectedIndex;
         var reduced = Engine.Current.Defaults.ReducedMotion;
         Presto.Animate(VisualChildren.ToArray(), new AvaloniaAnimationParams
@@ -208,7 +213,8 @@ public sealed class PagerIndicator : Control, ICustomHitTest
 
     private void HandleTapped(object? sender, TappedEventArgs e)
     {
-        if (_connected is null || Count == 0) return;
+        if (_connected is null || Count == 0)
+            return;
         var x = e.GetPosition(this).X;
         _connected.GoTo(Mode == PagerIndicatorMode.Progress ? Math.Min(Count - 1, (int)(x / Bounds.Width * Count)) : DotAt(x));
         e.Handled = true;
@@ -220,7 +226,8 @@ public sealed class PagerIndicator : Control, ICustomHitTest
         var i = 0;
         foreach (var dot in VisualChildren)
         {
-            if (x < dot.Bounds.Right + (Dot / 2)) return i;
+            if (x < dot.Bounds.Right + (Dot / 2))
+                return i;
             i++;
         }
         return i - 1;
@@ -230,6 +237,7 @@ public sealed class PagerIndicator : Control, ICustomHitTest
 
     private void HandleMoved(MotionValue position)
     {
-        if (Mode == PagerIndicatorMode.Progress) InvalidateArrange();
+        if (Mode == PagerIndicatorMode.Progress)
+            InvalidateArrange();
     }
 }

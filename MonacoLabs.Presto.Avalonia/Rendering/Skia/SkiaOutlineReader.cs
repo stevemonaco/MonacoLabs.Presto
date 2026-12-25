@@ -35,7 +35,8 @@ internal static class SkiaOutlineReader
                 {
                     // Clusters count from the run's shaping, not the layout's text, and RTL runs list them in reverse.
                     var firstCluster = int.MaxValue;
-                    foreach (var glyph in glyphs.GlyphInfos) firstCluster = Math.Min(firstCluster, glyph.GlyphCluster);
+                    foreach (var glyph in glyphs.GlyphInfos)
+                        firstCluster = Math.Min(firstCluster, glyph.GlyphCluster);
                     var from = start - index + firstCluster;
                     var simulations = SkiaSimulations(glyphs.GlyphTypeface);
                     // As Avalonia.Skia simulates bold and oblique.
@@ -61,13 +62,15 @@ internal static class SkiaOutlineReader
                             }
                             else if (font.GetGlyphPath(glyph.GlyphIndex) is { } outline)
                             {
-                                using (outline) path.AddPath(outline, originX, originY);
+                                using (outline)
+                                    path.AddPath(outline, originX, originY);
                             }
                         }
                         advance += glyph.GlyphAdvance;
                     }
                 }
-                if (run is DrawableTextRun drawable) x += drawable.Size.Width;
+                if (run is DrawableTextRun drawable)
+                    x += drawable.Size.Width;
                 index += run.Length;
             }
             top += line.Height;
@@ -136,7 +139,8 @@ internal static class SkiaOutlineReader
             var simulated = SkiaTypefaceOf(platform);
             return simulated.GetTableTags().Any(s_colorTables.Contains) ? null : simulated;
         }
-        if (!platform.TryGetStream(out var stream)) return null;
+        if (!platform.TryGetStream(out var stream))
+            return null;
         using var data = SKData.Create(stream);
         stream.Dispose();
         // A collection's stream holds every face; take the one named like the typeface.
@@ -149,9 +153,13 @@ internal static class SkiaOutlineReader
                 first = face;
                 break;
             }
-            if (first == null) first = face; else face.Dispose();
+            if (first == null)
+                first = face;
+            else
+                face.Dispose();
         }
-        if (first == null || !first.GetTableTags().Any(s_colorTables.Contains)) return first;
+        if (first == null || !first.GetTableTags().Any(s_colorTables.Contains))
+            return first;
         first.Dispose();
         return null;
     }

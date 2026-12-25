@@ -33,7 +33,8 @@ public sealed class ThreadMoveTests : CompositorTestBase
                 animation = PrestoAvalonia.GetThread(card) == AnimationThread.UIThread
                     ? new(new Animation(card, parameters, null, 0, index: 2, allTargets: all).Init() as Animation, null)
                     : new(null, PrestoAvalonia.RunOnCompositor(card, parameters, 2, all, Presto.Build(), null));
-                if (moveAt > 0) Commit(card);
+                if (moveAt > 0)
+                    Commit(card);
             }
             if (frame == moveAt && animation!.Compositor is { } compositor)
             {
@@ -90,12 +91,14 @@ public sealed class ThreadMoveTests : CompositorTestBase
                 var mirror = MirrorOf(card);
                 from = [mirror.X, mirror.Y, mirror.Rotate];
             }
-            if (frame == 10) Assert.Single(Holders(card)).MoveToUIThread();
+            if (frame == 10)
+                Assert.Single(Holders(card)).MoveToUIThread();
         });
 
         AssertDrawnAlike(PlayCard(AnimationThread.UIThread, 30, (card, frame) =>
         {
-            if (frame > 0) return;
+            if (frame > 0)
+                return;
             Presto.Animate(card, Recipes.Gather(duration: 320, ease: "linear").X(from: from![0]).Y(from: from[1]).Rotate(from: from[2]).Resolve());
             Commit(card);
         }), moved);
@@ -154,16 +157,20 @@ public sealed class ThreadMoveTests : CompositorTestBase
     public void PauseResumeAndReverseWorkAsBeforeAroundTheMove(int moveAt) =>
         AssertMovesUnseen(Slide(), moveAt, act: (animation, frame) =>
         {
-            if (frame == 10) animation.Pause();
-            if (frame == 14) animation.Play();
-            if (frame == 18) Reverse(animation);
+            if (frame == 10)
+                animation.Pause();
+            if (frame == 14)
+                animation.Play();
+            if (frame == 18)
+                Reverse(animation);
         });
 
     [AvaloniaFact]
     public void AnAnimationMovedAfterItCompletedStillReverses() =>
         AssertMovesUnseen(Slide(), moveAt: 24, frames: 60, (animation, frame) =>
         {
-            if (frame == 28) Reverse(animation);
+            if (frame == 28)
+                Reverse(animation);
         });
 
     private static void Reverse(ThreadedAnimation animation)
@@ -212,8 +219,13 @@ public sealed class ThreadMoveTests : CompositorTestBase
             Assert.Equal((20, 1, .4, Colors.Blue), (X(bar), MirrorOf(bar).Scale, bar.Opacity, ((ISolidColorBrush)bar.Background!).Color));
             Assert.Null(Composer.GetTweenSiblings(bar, "X", Presto.Engine)._head);
         }
-        else Assert.Same(bar, Assert.Single(Presto.GetAnimations(bar)).Targets[0]);
-        if (when == "canceled") animation.Cancel();
+        else
+        {
+            Assert.Same(bar, Assert.Single(Presto.GetAnimations(bar)).Targets[0]);
+        }
+
+        if (when == "canceled")
+            animation.Cancel();
         animation.Revert();
         Tick();
 
@@ -334,9 +346,12 @@ public sealed class ThreadMoveTests : CompositorTestBase
         var loop = new AnimationParams { ["Y"] = 40, ["Background"] = TweenValue.Of(Brushes.Blue), Duration = 160, Loop = true, Alternate = true, Ease = "linear" };
         AssertMovesUnseen(loop, moveAt: 7, frames: 50, (animation, frame) =>
         {
-            if (frame != 22) return;
-            if (paused) animation.Pause();
-            if (animation.Compositor is not { } compositor) return;
+            if (frame != 22)
+                return;
+            if (paused)
+                animation.Pause();
+            if (animation.Compositor is not { } compositor)
+                return;
             compositor.MoveToCompositor();
             Assert.Equal(paused, compositor.Paused);
         });

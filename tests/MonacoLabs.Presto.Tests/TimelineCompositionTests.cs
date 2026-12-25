@@ -332,7 +332,8 @@ public sealed class TimelineCompositionTests : EngineTestBase
             .Add(target, new() { ["Opacity"] = new TweenParams { From = 0 }, Duration = 900 }, 1000)
             .Set(target, new() { ["Opacity"] = 0 }, 0);
 
-        foreach (var time in before) tl.Seek(time);
+        foreach (var time in before)
+            tl.Seek(time);
         tl.Seek(tl.Duration);
 
         Assert.Equal(1, target.Opacity);

@@ -33,14 +33,16 @@ internal static class HiddenSignal
 
     internal static void OnActivation(ActivationKind kind, bool activated)
     {
-        if (kind == ActivationKind.Background) Set(s_minimized, backgrounded: !activated);
+        if (kind == ActivationKind.Background)
+            Set(s_minimized, backgrounded: !activated);
     }
 
     internal static void Update()
     {
         var windows = Windows();
         var minimized = windows is { Count: > 0 };
-        for (var i = 0; minimized && i < windows!.Count; i++) minimized = windows[i].WindowState == WindowState.Minimized;
+        for (var i = 0; minimized && i < windows!.Count; i++)
+            minimized = windows[i].WindowState == WindowState.Minimized;
         Set(minimized, s_backgrounded);
     }
 
@@ -49,7 +51,8 @@ internal static class HiddenSignal
         var was = Hidden;
         s_minimized = minimized;
         s_backgrounded = backgrounded;
-        if (Hidden == was) return;
+        if (Hidden == was)
+            return;
         Presto.Engine.Hidden = Hidden;
         Changed?.Invoke();
     }

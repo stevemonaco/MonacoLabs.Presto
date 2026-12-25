@@ -75,7 +75,8 @@ public partial class SubmitFlowPage : ShowcasePage
 
     private void SubmitClicked(object? sender, RoutedEventArgs e)
     {
-        if (Flow is { IsCompleted: false }) return;
+        if (Flow is { IsCompleted: false })
+            return;
         Flow = Send(FailBox.IsChecked == true);
     }
 
@@ -94,7 +95,8 @@ public partial class SubmitFlowPage : ShowcasePage
         var mark = fail ? Cross : Tick;
         Submit.Animate(fail ? Fail : Succeed);
         Field.Animate(fail ? Shake : Pop);
-        if (!fail) _ = Celebrate(Submit);
+        if (!fail)
+            _ = Celebrate(Submit);
         await mark.Animate(DrawIn);
         await Presto.Delay(700);
 

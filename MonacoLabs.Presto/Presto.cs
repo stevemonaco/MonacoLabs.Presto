@@ -47,8 +47,10 @@ public static class Presto
     /// </remarks>
     public static Task Delay(double duration, CancellationToken cancellationToken = default)
     {
-        if (cancellationToken.IsCancellationRequested) return Task.FromCanceled(cancellationToken);
-        if (duration <= 0) return Task.CompletedTask;
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled(cancellationToken);
+        if (duration <= 0)
+            return Task.CompletedTask;
         var timer = CreateTimer(new() { Duration = duration });
         var wait = timer.ThenOrCancel();
         if (cancellationToken.CanBeCanceled)
@@ -57,8 +59,10 @@ public static class Presto
             {
                 var (timer, context, thread) = ((Timer, SynchronizationContext?, int))state!;
                 // Posted, never sent: the engine's thread may be blocked waiting on the canceling one.
-                if (context is null || thread == Environment.CurrentManagedThreadId) timer.Cancel();
-                else context.Post(static posted => ((Timer)posted!).Cancel(), timer);
+                if (context is null || thread == Environment.CurrentManagedThreadId)
+                    timer.Cancel();
+                else
+                    context.Post(static posted => ((Timer)posted!).Cancel(), timer);
             }, (timer, SynchronizationContext.Current, Environment.CurrentManagedThreadId));
             wait.ContinueWith(static (_, registration) => ((CancellationTokenRegistration)registration!).Unregister(), registration, TaskScheduler.Default);
         }
@@ -151,7 +155,8 @@ public static class Presto
     /// <summary>Reads <paramref name="property"/>, dropping the unit it is stored with unless <paramref name="withUnit"/> is true.</summary>
     public static object? Get(object? targets, PropertyKey property, bool withUnit)
     {
-        if (withUnit) return Get(targets, property);
+        if (withUnit)
+            return Get(targets, property);
         return Decompose(targets, property.Unwrap()) is { Kind: ValueKind.Number or ValueKind.Unit } value ? value.Number : null;
     }
 
@@ -160,7 +165,8 @@ public static class Presto
     public static string? Get(object? targets, PropertyKey property, string unit)
     {
         ArgumentNullException.ThrowIfNull(unit);
-        if (Decompose(targets, property.Unwrap()) is not { Kind: ValueKind.Number or ValueKind.Unit } value) return null;
+        if (Decompose(targets, property.Unwrap()) is not { Kind: ValueKind.Number or ValueKind.Unit } value)
+            return null;
         UnitConverter.Convert(value, unit);
         return JsNumber.Format(Helpers.Round(value.Number, Globals.Precision)) + value.Unit;
     }
@@ -178,7 +184,8 @@ public static class Presto
         // Naming a renderable removes that one timer's tweens, which is no reason to stop what an adapter drives elsewhere.
         if (renderable == null)
         {
-            for (var i = 0; i < Adapters.Count; i++) Adapters[i].Removed(parsed, name);
+            for (var i = 0; i < Adapters.Count; i++)
+                Adapters[i].Removed(parsed, name);
         }
         return parsed;
     }
@@ -202,9 +209,12 @@ public static class Presto
     {
         for (var child = parent._head; child != null; child = child._next)
         {
-            if (child.Completed || child.Canceled) continue;
-            if (child._head != null) CollectAnimations(child, target, property, animations);
-            else if (child is Animation animation && Tweens(animation, target, property)) animations.Add(animation);
+            if (child.Completed || child.Canceled)
+                continue;
+            if (child._head != null)
+                CollectAnimations(child, target, property, animations);
+            else if (child is Animation animation && Tweens(animation, target, property))
+                animations.Add(animation);
         }
     }
 
@@ -212,7 +222,8 @@ public static class Presto
     {
         for (var tween = animation._headTween; tween != null; tween = tween._next)
         {
-            if (ReferenceEquals(tween.Target, target) && (property == null || tween.Property == property)) return true;
+            if (ReferenceEquals(tween.Target, target) && (property == null || tween.Property == property))
+                return true;
         }
         return false;
     }
@@ -220,7 +231,8 @@ public static class Presto
     internal static DecomposedValue? Decompose(object? targets, string property)
     {
         var parsed = TargetParser.Parse(targets);
-        if (parsed.Count == 0) return null;
+        if (parsed.Count == 0)
+            return null;
         var accessor = ResolveAccessor(parsed[0], Canonicalize(parsed[0], property));
         var value = s_getValue ??= new();
         ValueParser.Decompose(accessor.GetValue(parsed[0]), value, accessor.Codec);
@@ -231,7 +243,8 @@ public static class Presto
     {
         for (var i = 0; i < Adapters.Count; i++)
         {
-            if (Adapters[i].Resolve(target, property) is { } accessor) return accessor;
+            if (Adapters[i].Resolve(target, property) is { } accessor)
+                return accessor;
         }
         return s_objectAdapter.Resolve(target, property);
     }
@@ -244,7 +257,8 @@ public static class Presto
     {
         for (var i = 0; i < Adapters.Count; i++)
         {
-            if (Adapters[i].Canonicalize(target, property) is { } canonical) return canonical;
+            if (Adapters[i].Canonicalize(target, property) is { } canonical)
+                return canonical;
         }
         return property;
     }

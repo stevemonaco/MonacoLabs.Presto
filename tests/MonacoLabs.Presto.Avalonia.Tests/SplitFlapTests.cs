@@ -51,7 +51,8 @@ public sealed class SplitFlapTests : BridgeTestBase
         board.Text = "BBB";
         RunUntil(() =>
         {
-            for (var i = 0; i < 3; i++) started[i] ??= Flipping(cells[i]) ? Frames.Now : null;
+            for (var i = 0; i < 3; i++)
+                started[i] ??= Flipping(cells[i]) ? Frames.Now : null;
             return Presto.Engine._head is null;
         }, 10);
 
@@ -210,7 +211,8 @@ public sealed class SplitFlapTests : BridgeTestBase
     private static SplitFlap Board(string text, string? charset = null, int cells = 0)
     {
         var board = new SplitFlap { Text = text, Cells = cells, FontSize = 20, Foreground = Brushes.White, CellBackground = Brushes.Black };
-        if (charset != null) board.Charset = charset;
+        if (charset != null)
+            board.Charset = charset;
         Show(board);
         return board;
     }
@@ -233,7 +235,8 @@ public sealed class SplitFlapTests : BridgeTestBase
         List<string> steps = [];
         RunUntil(() =>
         {
-            if (steps.Count == 0 || steps[^1] != Half(cell, 1)) steps.Add(Half(cell, 1));
+            if (steps.Count == 0 || steps[^1] != Half(cell, 1))
+                steps.Add(Half(cell, 1));
             return Presto.Engine._head is null;
         }, 10);
         return steps;

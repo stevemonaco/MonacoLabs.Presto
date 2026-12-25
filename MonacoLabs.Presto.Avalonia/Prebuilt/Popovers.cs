@@ -53,10 +53,15 @@ public static class Popovers
     /// </summary>
     internal static Edge? AnchoredEdge(object target, bool placed)
     {
-        if (target is not Control { Parent: Popup popup } presenter) return Edge.Top;
+        if (target is not Control { Parent: Popup popup } presenter)
+            return Edge.Top;
         var preferred = Preferred(popup.Placement);
         if ((popup.PlacementTarget ?? popup.Parent as Control) is not { } anchor || TopLevel.GetTopLevel(anchor) is not { } top ||
-            anchor.TranslatePoint(default, top) is not { } anchorAt) return preferred;
+            anchor.TranslatePoint(default, top) is not { } anchorAt)
+        {
+            return preferred;
+        }
+
         TopLevel.GetTopLevel(presenter)?.UpdateLayout();
         var at = new Rect(anchorAt, anchor.Bounds.Size);
         if (placed && presenter.GetVisualParent() is { } parent)
@@ -65,11 +70,13 @@ public static class Popovers
             var shown = new Rect(top.PointToClient(parent.PointToScreen(presenter.Bounds.Position)), presenter.Bounds.Size);
             Edge? across = shown.Top >= at.Bottom - 1 ? Edge.Top : shown.Bottom <= at.Top + 1 ? Edge.Bottom : null;
             Edge? along = shown.Left >= at.Right - 1 ? Edge.Left : shown.Right <= at.Left + 1 ? Edge.Right : null;
-            if ((preferred is Edge.Left or Edge.Right ? along ?? across : across ?? along) is { } edge) return edge;
+            if ((preferred is Edge.Left or Edge.Right ? along ?? across : across ?? along) is { } edge)
+                return edge;
         }
         // A flyout opens before its popup hosts the presenter, and an overlay host is placed by a posted job, so only the measure is known.
         var size = presenter.DesiredSize;
-        if (preferred is not { } side || popup.Placement is PlacementMode.Pointer || size == default) return preferred;
+        if (preferred is not { } side || popup.Placement is PlacementMode.Pointer || size == default)
+            return preferred;
         // An overlay popup fits its window and a native one its screen; one not hosted yet is taken to be hosted as last time.
         var overlay = TopLevel.GetTopLevel(presenter) is { } host ? host == top : popup.IsUsingOverlayLayer;
         var area = !overlay && top.Screens?.ScreenFromVisual(anchor) is { } screen
@@ -114,6 +121,7 @@ public static class Popovers
                 var y = ReferenceEquals(pending.Target, target) ? pending.Y : Resolve(target).Y;
                 pending = default;
                 return y;
-            });
+            }
+        );
     }
 }

@@ -28,16 +28,21 @@ internal sealed class FramePacer
     /// <summary>Returns the paced time of a frame whose callback ran at <paramref name="now"/> on the wall clock.</summary>
     public double Frame(double now)
     {
-        if (!double.IsFinite(now)) return double.IsFinite(_last) ? _last : 0;
+        if (!double.IsFinite(now))
+            return double.IsFinite(_last) ? _last : 0;
         var restart = _restart;
         _restart = false;
-        if (!restart) Record(now - _previousNow);
-        if (restart || now > _previousNow) _previousNow = now;
+        if (!restart)
+            Record(now - _previousNow);
+        if (restart || now > _previousNow)
+            _previousNow = now;
 
         var interval = Interval;
-        if (!IsSettled || restart || !double.IsFinite(interval)) return _last = Math.Max(now, _last);
+        if (!IsSettled || restart || !double.IsFinite(interval))
+            return _last = Math.Max(now, _last);
         var elapsed = now - _last;
-        if (elapsed > GapIntervals * interval) return _last = now;
+        if (elapsed > GapIntervals * interval)
+            return _last = now;
         var n = Math.Max(1, Math.Round(elapsed / interval));
         // The upper bound stops the grid running ahead while the estimate still trails a faster refresh rate.
         return _last = Math.Max(Math.Clamp(_last + n * interval, now, now + interval), _last);
@@ -48,17 +53,20 @@ internal sealed class FramePacer
 
     private void Record(double interval)
     {
-        if (!double.IsFinite(interval) || interval < MinInterval) return;
+        if (!double.IsFinite(interval) || interval < MinInterval)
+            return;
         if (IsSettled && interval > OutlierFactor * Interval)
         {
             // A cadence that stays this slow is a new refresh rate, not a run of hitches.
-            if (++_rejected < SettledAfter) return;
+            if (++_rejected < SettledAfter)
+                return;
             _count = 0;
         }
         _rejected = 0;
         _intervals[_next] = interval;
         _next = (_next + 1) % Window;
-        if (_count < Window) _count++;
+        if (_count < Window)
+            _count++;
 
         // The least-squares slope of the callback times: the m-th oldest of c intervals weighs m(c + 1 - m), which damps
         // the bias of a window holding a partial jitter cycle far better than a plain mean.

@@ -19,7 +19,8 @@ public sealed class ColorsTests : EngineTestBase
             {
                 foreach (var from in fromInputs[fromType])
                 {
-                    foreach (var to in toInputs[toType]) pairs.Add(from, to, fromOutputs[fromType], toOutputs[toType]);
+                    foreach (var to in toInputs[toType])
+                        pairs.Add(from, to, fromOutputs[fromType], toOutputs[toType]);
                 }
             }
         }

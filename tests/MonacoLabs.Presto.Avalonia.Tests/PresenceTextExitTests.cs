@@ -105,7 +105,8 @@ public sealed class PresenceTextExitTests : BridgeTestBase
             Frames.Advance(5, 5);
             for (var i = 0; i < ghosts.Length; i++)
             {
-                if (double.IsNaN(started[i]) && ghosts[i].Opacity < 1) started[i] = time;
+                if (double.IsNaN(started[i]) && ghosts[i].Opacity < 1)
+                    started[i] = time;
             }
         }
         return (ghosts, started);
@@ -117,7 +118,8 @@ public sealed class PresenceTextExitTests : BridgeTestBase
         var (ghosts, started) = Starts(Presto.Stagger(50));
 
         Assert.Equal(TextRevealTests.Sentence.Split(' ').Length, ghosts.Length);
-        for (var i = 1; i < started.Length; i++) Assert.True(started[i] > started[i - 1]);
+        for (var i = 1; i < started.Length; i++)
+            Assert.True(started[i] > started[i - 1]);
     }
 
     [AvaloniaFact]

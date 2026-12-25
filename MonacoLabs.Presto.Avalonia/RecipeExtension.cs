@@ -59,7 +59,8 @@ public abstract class RecipeExtension : MarkupExtension
             throw new InvalidOperationException($"{nameof(StaggerFrom)} and {nameof(FromOrigin)} both say where {nameof(Stagger)} starts, so only one can be set.");
         Configure(target);
         var builder = Build(exit, Ease is { } name ? (EaseValue?)EaseParser.Parse(name) : null);
-        if (Stagger is not { } step) return builder;
+        if (Stagger is not { } step)
+            return builder;
         var from = FromOrigin == true ? MonacoLabs.Presto.StaggerFrom.Marked(Presence.IsBatchOrigin) : StaggerFrom ?? default;
         var stagger = new StaggerParams { Start = Delay, From = from, Grid = Grid };
         return builder.Delay(AutoGrid == true ? PrestoAvalonia.Stagger(step, stagger) : Presto.Stagger(step, stagger));

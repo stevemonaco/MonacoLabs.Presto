@@ -18,7 +18,8 @@ internal sealed class ClipInsetCodec : IReconcilingValueCodec
 
     public bool TryDecode(object value, DecomposedValue into)
     {
-        if (value is not Thickness thickness) return false;
+        if (value is not Thickness thickness)
+            return false;
         Fill(into, [thickness.Left, thickness.Top, thickness.Right, thickness.Bottom], new bool[4]);
         return true;
     }
@@ -26,7 +27,8 @@ internal sealed class ClipInsetCodec : IReconcilingValueCodec
     public bool TryParse(string text, DecomposedValue into)
     {
         var tokens = text.Split(s_separators, StringSplitOptions.RemoveEmptyEntries);
-        if (tokens.Length is not (1 or 2 or 4)) return false;
+        if (tokens.Length is not (1 or 2 or 4))
+            return false;
         var numbers = new double[4];
         var percent = new bool[4];
         for (var side = 0; side < 4; side++)
@@ -48,8 +50,10 @@ internal sealed class ClipInsetCodec : IReconcilingValueCodec
 
     public void Reconcile(DecomposedValue from, DecomposedValue to)
     {
-        if (from.Kind != ValueKind.Complex) Fill(from, [from.Number, from.Number, from.Number, from.Number], new bool[4]);
-        if (to.Kind != ValueKind.Complex) Fill(to, [to.Number, to.Number, to.Number, to.Number], new bool[4]);
+        if (from.Kind != ValueKind.Complex)
+            Fill(from, [from.Number, from.Number, from.Number, from.Number], new bool[4]);
+        if (to.Kind != ValueKind.Complex)
+            Fill(to, [to.Number, to.Number, to.Number, to.Number], new bool[4]);
     }
 
     public object Encode(double number, Tween tween) => tween.ComposeString(number);

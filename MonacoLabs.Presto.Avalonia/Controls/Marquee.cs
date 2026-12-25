@@ -170,7 +170,8 @@ public sealed class Marquee : ContentControl
             {
                 for (var i = 1; i < _strip.Children.Count; i++)
                 {
-                    if (_strip.Children[i] is ContentPresenter presenter) presenter.Content = Content;
+                    if (_strip.Children[i] is ContentPresenter presenter)
+                        presenter.Content = Content;
                 }
             }
         }
@@ -178,7 +179,8 @@ public sealed class Marquee : ContentControl
         {
             foreach (var child in _strip.Children)
             {
-                if (child is ContentPresenter presenter) presenter.ContentTemplate = ContentTemplate;
+                if (child is ContentPresenter presenter)
+                    presenter.ContentTemplate = ContentTemplate;
             }
         }
     }
@@ -189,7 +191,8 @@ public sealed class Marquee : ContentControl
         base.OnAttachedToVisualTree(e);
         _attached = true;
         Animate.AddVisibilityHandler(this, HandleVisibilityChanged);
-        if (this.FindAncestorOfType<ScrollViewer>() is not null) LayoutUpdated += HandleLayoutUpdated;
+        if (this.FindAncestorOfType<ScrollViewer>() is not null)
+            LayoutUpdated += HandleLayoutUpdated;
         Run();
     }
 
@@ -204,7 +207,8 @@ public sealed class Marquee : ContentControl
         _timer?.Pause();
         if (_speed is not null)
         {
-            foreach (var animation in _speed.Animations.Values) animation.Pause();
+            foreach (var animation in _speed.Animations.Values)
+                animation.Pause();
         }
     }
 
@@ -240,7 +244,8 @@ public sealed class Marquee : ContentControl
     private void HandleLayoutUpdated(object? sender, EventArgs e)
     {
         var inView = ScrollGeometry.IsInView(this);
-        if (inView == _inView) return;
+        if (inView == _inView)
+            return;
         _inView = inView;
         Run();
     }
@@ -248,7 +253,8 @@ public sealed class Marquee : ContentControl
     // Aims the speed channel at the speed the marquee should show, then starts, rests or stops the strip.
     private void Run()
     {
-        if (!_attached) return;
+        if (!_attached)
+            return;
         var target = Held ? 0 : Direction is MarqueeDirection.Left or MarqueeDirection.Up ? -Speed : Speed;
         var seen = _inView && IsEffectivelyVisible;
         if (!seen)
@@ -272,7 +278,8 @@ public sealed class Marquee : ContentControl
         {
             foreach (var animation in _speed.Animations.Values)
             {
-                if (animation.Paused && !animation.Completed) animation.Resume();
+                if (animation.Paused && !animation.Completed)
+                    animation.Resume();
             }
         }
         _target = target;
@@ -290,7 +297,8 @@ public sealed class Marquee : ContentControl
             return;
         }
         _timer ??= Presto.CreateTimer(new TimerParams { Duration = Constants.MaxValue, Autoplay = false, OnUpdate = Advance });
-        if (!_timer.Paused) return;
+        if (!_timer.Paused)
+            return;
         // Resume moves a timer a frame ahead, so the first frame after it only takes the time.
         _time = double.NaN;
         _timer.Resume();
@@ -305,7 +313,8 @@ public sealed class Marquee : ContentControl
         // Speed is DIPs per second, so seconds mode does not rescale it.
         _offset += velocity * elapsed / (Constants.K * Globals.TimeScale);
         Write();
-        if (_target == 0 && velocity == 0) timer.Pause();
+        if (_target == 0 && velocity == 0)
+            timer.Pause();
     }
 
     // Wraps the offset into the period behind the strip's direction, where the copies cover the viewport.
@@ -313,7 +322,8 @@ public sealed class Marquee : ContentControl
     {
         var forward = Direction is MarqueeDirection.Right or MarqueeDirection.Down;
         var offset = _offset % _period;
-        if (forward ? offset < 0 : offset > 0) offset += forward ? _period : -_period;
+        if (forward ? offset < 0 : offset > 0)
+            offset += forward ? _period : -_period;
         _offset = offset;
         RenderTransformComposer.Set(_strip, Shorthand, offset);
     }
@@ -336,7 +346,8 @@ public sealed class Marquee : ContentControl
             children.RemoveRange(1, children.Count - 1);
             _mirrors = mirrors;
         }
-        if (children.Count - 1 > count) children.RemoveRange(count + 1, children.Count - 1 - count);
+        if (children.Count - 1 > count)
+            children.RemoveRange(count + 1, children.Count - 1 - count);
         while (children.Count - 1 < count)
         {
             Control copy = _mirrors
@@ -356,7 +367,8 @@ public sealed class Marquee : ContentControl
     private void UpdateMask(double viewport, bool horizontal)
     {
         var mask = (viewport, FadeEdges, horizontal);
-        if (mask == _mask) return;
+        if (mask == _mask)
+            return;
         _mask = mask;
         if (FadeEdges <= 0 || viewport <= 0)
         {
@@ -385,7 +397,8 @@ public sealed class Marquee : ContentControl
             var constraint = marquee.Horizontal
                 ? availableSize.WithWidth(double.PositiveInfinity)
                 : availableSize.WithHeight(double.PositiveInfinity);
-            foreach (var child in Children) child.Measure(constraint);
+            foreach (var child in Children)
+                child.Measure(constraint);
             return Children[0].DesiredSize;
         }
 
@@ -400,7 +413,8 @@ public sealed class Marquee : ContentControl
             var slot = marquee.Direction is MarqueeDirection.Right or MarqueeDirection.Down ? -1 : 0;
             for (var i = 1; i < Children.Count; i++, slot++)
             {
-                if (slot == 0) slot++;
+                if (slot == 0)
+                    slot++;
                 Place(Children[i], finalSize, slot * marquee._period, marquee._length);
             }
             Place(Children[0], finalSize, 0, marquee._length);
@@ -410,7 +424,8 @@ public sealed class Marquee : ContentControl
         private (double At, double Length) Fitted(Size finalSize)
         {
             var viewport = marquee.Horizontal ? finalSize.Width : finalSize.Height;
-            if (marquee._length > viewport) return (0, marquee._length);
+            if (marquee._length > viewport)
+                return (0, marquee._length);
             var alignment = marquee.Horizontal
                 ? marquee.HorizontalContentAlignment switch
                 {

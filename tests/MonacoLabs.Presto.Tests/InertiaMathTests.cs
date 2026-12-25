@@ -48,7 +48,8 @@ public sealed class InertiaMathTests : EngineTestBase
     {
         var plan = Resolve(100, -1);
         Assert.True(plan.To < 100);
-        for (var t = 1.0; t <= plan.Duration; t++) Assert.True(X(plan, 100, t) < X(plan, 100, t - 1));
+        for (var t = 1.0; t <= plan.Duration; t++)
+            Assert.True(X(plan, 100, t) < X(plan, 100, t - 1));
     }
 
     [Fact]
@@ -92,7 +93,8 @@ public sealed class InertiaMathTests : EngineTestBase
         Assert.Equal(crossingVelocity, (X(plan, 0, crossing + 3 * H) - X(plan, 0, crossing + H)) / (2 * H), 1e-3);
 
         var peak = double.MinValue;
-        for (var t = 0.0; t < plan.Duration; t++) peak = Math.Max(peak, X(plan, 0, t));
+        for (var t = 0.0; t < plan.Duration; t++)
+            peak = Math.Max(peak, X(plan, 0, t));
         Assert.True(peak > 201);
         Assert.Equal(200, X(plan, 0, plan.Duration - 1), .1);
         Assert.Equal(200, X(plan, 0, plan.Duration));
@@ -114,7 +116,8 @@ public sealed class InertiaMathTests : EngineTestBase
         var plan = Resolve(200, 1, max: 200);
         Assert.True(plan.To > 200);
         Assert.Equal(1, (X(plan, 200, H) - 200) / H, 1e-2);
-        for (var t = 1.0; t <= plan.Duration; t++) Assert.True(X(plan, 200, t) > X(plan, 200, t - 1));
+        for (var t = 1.0; t <= plan.Duration; t++)
+            Assert.True(X(plan, 200, t) > X(plan, 200, t - 1));
 
         var back = Assert.IsType<InertiaSolver.Plan>(plan.Then);
         Assert.Equal(200, back.To);
@@ -179,7 +182,8 @@ public sealed class InertiaMathTests : EngineTestBase
         var explicitly = InertiaSolver.Resolve(0, 2, new Inertia(2) { Max = 300, BounceStiffness = 500, BounceDamping = 10 });
 
         Assert.Equal(explicitly.Duration, byDefault.Duration);
-        for (var u = 0.0; u <= 1; u += .01) Assert.Equal(explicitly.Ease(u), byDefault.Ease(u));
+        for (var u = 0.0; u <= 1; u += .01)
+            Assert.Equal(explicitly.Ease(u), byDefault.Ease(u));
     }
 
     [Theory]

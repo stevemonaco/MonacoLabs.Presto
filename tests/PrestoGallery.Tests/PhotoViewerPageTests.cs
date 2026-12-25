@@ -109,8 +109,10 @@ public sealed class PhotoViewerPageTests
         TestFrames.Tick();
         var change = Difference(start, TopBand(swap));
 
-        if (reduced) Assert.True(change > 8, $"the top changed by {change:0.0} levels");
-        else Assert.True(change < 2, $"the top changed by {change:0.0} levels");
+        if (reduced)
+            Assert.True(change > 8, $"the top changed by {change:0.0} levels");
+        else
+            Assert.True(change < 2, $"the top changed by {change:0.0} levels");
         SceneHarness.Close(window);
     }
 
@@ -176,7 +178,8 @@ public sealed class PhotoViewerPageTests
     private static double Difference(byte[] a, byte[] b)
     {
         var sum = 0L;
-        for (var i = 0; i < a.Length; i++) sum += Math.Abs(a[i] - b[i]);
+        for (var i = 0; i < a.Length; i++)
+            sum += Math.Abs(a[i] - b[i]);
         return (double)sum / a.Length;
     }
 }

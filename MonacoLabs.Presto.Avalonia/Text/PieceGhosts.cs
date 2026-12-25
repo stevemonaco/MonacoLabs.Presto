@@ -39,7 +39,8 @@ internal static class PieceGhosts
         }
         finally
         {
-            if (fresh) split.Revert();
+            if (fresh)
+                split.Revert();
         }
     }
 
@@ -47,7 +48,8 @@ internal static class PieceGhosts
         IReadOnlyList<T>[] levels, TextPieces pieces, bool mask, Func<T, (Image Ghost, Point At, int Line, int IndexInLine, double LineHeight)> snapshot)
     {
         var level = Array.FindIndex(levels, (int)TextPieces.Chars - (int)pieces, list => list.Count > 0 && list.Count <= Max);
-        if (level < 0) return null;
+        if (level < 0)
+            return null;
 
         var frame = new Canvas();
         var ghosts = new Image[levels[level].Count];
@@ -72,7 +74,8 @@ internal static class PieceGhosts
         var snapshot = VisualSnapshot.Render(piece.Slot.Size, scaling, bitmap =>
         {
             using var context = bitmap.CreateDrawingContext();
-            using (context.PushTransform(Matrix.CreateTranslation(-piece.Slot.Position))) piece.DrawStill(context);
+            using (context.PushTransform(Matrix.CreateTranslation(-piece.Slot.Position)))
+                piece.DrawStill(context);
         });
         return Presence.ImageOf(snapshot, scaling, piece.Transform);
     }

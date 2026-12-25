@@ -180,7 +180,8 @@ public sealed class MainWindowTests : TempoTestBase
 
         void Count(MonacoLabs.Presto.Timer timer)
         {
-            if (timer.Origin == "Connected") connected++;
+            if (timer.Origin == "Connected")
+                connected++;
         }
     }
 
@@ -254,7 +255,8 @@ public sealed class MainWindowTests : TempoTestBase
 
         void Record(MonacoLabs.Presto.Timer timer)
         {
-            if (timer is MonacoLabs.Presto.Animation { Origin: "Animate" } drift && drift.IterationDuration > 20000) drifts.Add(drift);
+            if (timer is MonacoLabs.Presto.Animation { Origin: "Animate" } drift && drift.IterationDuration > 20000)
+                drifts.Add(drift);
         }
     }
 

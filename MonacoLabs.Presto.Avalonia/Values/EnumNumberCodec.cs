@@ -11,14 +11,16 @@ internal sealed class EnumNumberCodec<T>(int max) : IReconcilingValueCodec where
 {
     public bool TryDecode(object value, DecomposedValue into)
     {
-        if (value is not T) return false;
+        if (value is not T)
+            return false;
         into.Number = Convert.ToDouble(value);
         return true;
     }
 
     public bool TryParse(string text, DecomposedValue into)
     {
-        if (!Enum.TryParse<T>(text, ignoreCase: true, out var member)) return false;
+        if (!Enum.TryParse<T>(text, ignoreCase: true, out var member))
+            return false;
         into.Number = Convert.ToDouble(member);
         return true;
     }

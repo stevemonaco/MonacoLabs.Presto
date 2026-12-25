@@ -1049,10 +1049,16 @@ public sealed class TextSplitTests : BridgeTestBase
             return animation = Presto.Animate(s.Chars, new AnimationParams { ["Opacity"] = 0, Duration = 200 });
         };
         var split = PrestoAvalonia.SplitText(block, new() { Chars = new() });
-        if (returnsTimer) split.AddEffect(timer); else split.AddEffect(action);
+        if (returnsTimer)
+            split.AddEffect(timer);
+        else
+            split.AddEffect(action);
         Frames.Advance(100, 16);
 
-        if (returnsTimer) split.RemoveEffect(timer); else split.RemoveEffect(action);
+        if (returnsTimer)
+            split.RemoveEffect(timer);
+        else
+            split.RemoveEffect(action);
 
         Assert.Equal(!returnsTimer, undone);
         Assert.Equal(returnsTimer, animation?.Canceled == true);

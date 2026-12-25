@@ -95,7 +95,8 @@ public static class Motion
         StateProperty.Changed.AddClassHandler<Control>(HandleStateChanged);
         PreferenceProperty.Changed.AddClassHandler<AvaloniaObject>(static (_, e) =>
         {
-            if (!Design.IsDesignMode && e.NewValue is MotionPreference preference) PrestoAvalonia.MotionPreference = preference;
+            if (!Design.IsDesignMode && e.NewValue is MotionPreference preference)
+                PrestoAvalonia.MotionPreference = preference;
         });
     }
 
@@ -175,9 +176,11 @@ public static class Motion
     /// <summary>Adds <paramref name="state"/> after every other state of <paramref name="control"/>, until the returned handle is disposed.</summary>
     internal static IDisposable Add(Control control, MotionState state)
     {
-        if (Design.IsDesignMode) return new Handle(null, null);
+        if (Design.IsDesignMode)
+            return new Handle(null, null);
         var tracker = control.GetValue(TrackerProperty);
-        if (tracker is null) control.SetValue(TrackerProperty, tracker = new MotionTracker(control));
+        if (tracker is null)
+            control.SetValue(TrackerProperty, tracker = new MotionTracker(control));
         return new Handle(tracker, tracker.Add(state));
     }
 
@@ -194,7 +197,8 @@ public static class Motion
         var children = new List<(MotionTracker Tracker, Point Slot, int Index)>();
         foreach (var descendant in source.GetVisualDescendants())
         {
-            if (descendant is not Control control || control.GetValue(TrackerProperty) is not { } tracker) continue;
+            if (descendant is not Control control || control.GetValue(TrackerProperty) is not { } tracker)
+                continue;
             // Followers released by clearing the source's state return to rest on its timing too.
             var followed = tracker.Source == source;
             tracker.ResolveSource();
@@ -208,7 +212,8 @@ public static class Motion
 
         var order = GetOrder(source);
         var delay = GetDelayChildren(source);
-        if (playsOwn && order == MotionOrder.BeforeChildren) delay += own!.Play(0);
+        if (playsOwn && order == MotionOrder.BeforeChildren)
+            delay += own!.Play(0);
         var stagger = GetStaggerChildren(source) is var amount and not 0
             ? Presto.Stagger(amount, new StaggerParams { From = GetStaggerFrom(source), Total = children.Count })
             : null;
@@ -218,23 +223,27 @@ public static class Motion
             var offset = stagger?.Invoke(children[i].Tracker, i, [], 0).AsDouble ?? 0;
             end = Math.Max(end, children[i].Tracker.Play(delay + offset));
         }
-        if (playsOwn && order != MotionOrder.BeforeChildren) own!.Play(order == MotionOrder.AfterChildren ? end : 0);
+        if (playsOwn && order != MotionOrder.BeforeChildren)
+            own!.Play(order == MotionOrder.AfterChildren ? end : 0);
     }
 
     // Layout slots, ignoring render transforms.
     private static Point SlotOrigin(Visual visual, Visual ancestor)
     {
         var origin = default(Point);
-        for (Visual? current = visual; current != null && current != ancestor; current = current.GetVisualParent()) origin += current.Bounds.Position;
+        for (Visual? current = visual; current != null && current != ancestor; current = current.GetVisualParent())
+            origin += current.Bounds.Position;
         return origin;
     }
 
     private static void HandleChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         var tracker = control.GetValue(TrackerProperty);
         // Leaving the logical tree withdraws style setters before the visual detach, whose exit snapshots the states.
-        if (tracker is not null && control.IsAttachedToVisualTree() && !((ILogical)control).IsAttachedToLogicalTree) return;
+        if (tracker is not null && control.IsAttachedToVisualTree() && !((ILogical)control).IsAttachedToLogicalTree)
+            return;
         if (GetHover(control) is null && GetPress(control) is null && GetFocus(control) is null && GetStates(control) is null
             && GetLocalStates(control) is null && tracker?.HasAdded != true)
         {

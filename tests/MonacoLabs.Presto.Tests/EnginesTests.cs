@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.ExceptionServices;
@@ -23,8 +23,10 @@ public sealed class EnginesTests : EngineTestBase
         var secondTarget = new StyleTarget();
 
         Animation firstAnimation, secondAnimation;
-        using (first.Engine.MakeCurrent()) firstAnimation = Presto.Animate(firstTarget, new() { ["X"] = 100, Duration = 100 });
-        using (second.Engine.MakeCurrent()) secondAnimation = Presto.Animate(secondTarget, new() { ["X"] = 100, Duration = 100 });
+        using (first.Engine.MakeCurrent())
+            firstAnimation = Presto.Animate(firstTarget, new() { ["X"] = 100, Duration = 100 });
+        using (second.Engine.MakeCurrent())
+            secondAnimation = Presto.Animate(secondTarget, new() { ["X"] = 100, Duration = 100 });
 
         first.Frames.Advance(100, 16);
 
@@ -59,7 +61,8 @@ public sealed class EnginesTests : EngineTestBase
     {
         var scene = new IsolatedEngine();
         Timer timer;
-        using (scene.Engine.MakeCurrent()) timer = Presto.CreateTimer(new() { Duration = 100 });
+        using (scene.Engine.MakeCurrent())
+            timer = Presto.CreateTimer(new() { Duration = 100 });
 
         timer.Pause();
         scene.Frames.Advance(16);
@@ -83,7 +86,8 @@ public sealed class EnginesTests : EngineTestBase
         using (outer.Engine.MakeCurrent())
         {
             Assert.Same(outer.Engine, Engine.Current);
-            using (inner.Engine.MakeCurrent()) Assert.Same(inner.Engine, Engine.Current);
+            using (inner.Engine.MakeCurrent())
+                Assert.Same(inner.Engine, Engine.Current);
             Assert.Same(outer.Engine, Engine.Current);
         }
 
@@ -147,7 +151,8 @@ public sealed class EnginesTests : EngineTestBase
         var scene = new IsolatedEngine();
         var target = new StyleTarget();
         Scope scope;
-        using (scene.Engine.MakeCurrent()) scope = Presto.CreateScope(new() { Defaults = defaults => defaults.Duration = 500 });
+        using (scene.Engine.MakeCurrent())
+            scope = Presto.CreateScope(new() { Defaults = defaults => defaults.Duration = 500 });
 
         var animation = scope.Execute(_ => Presto.Animate(target, new() { ["X"] = 100 }));
 
@@ -171,7 +176,8 @@ public sealed class EnginesTests : EngineTestBase
         var scene = new IsolatedEngine();
         var target = new StyleTarget();
 
-        using (scene.Engine.MakeCurrent()) Presto.Animate(target, new() { ["X"] = 100, Duration = 1, Ease = "linear" });
+        using (scene.Engine.MakeCurrent())
+            Presto.Animate(target, new() { ["X"] = 100, Duration = 1, Ease = "linear" });
 
         Assert.Equal(1, scene.Engine.Speed);
 
@@ -226,8 +232,10 @@ public sealed class EnginesTests : EngineTestBase
         var target = new StyleTarget();
 
         Animation firstAnimation, secondAnimation;
-        using (first.Engine.MakeCurrent()) firstAnimation = Presto.Animate(target, new() { ["X"] = new TweenParams { From = 0, To = 100 }, Duration = 100 });
-        using (second.Engine.MakeCurrent()) secondAnimation = Presto.Animate(target, new() { ["X"] = new TweenParams { From = 200, To = 300 }, Duration = 100 });
+        using (first.Engine.MakeCurrent())
+            firstAnimation = Presto.Animate(target, new() { ["X"] = new TweenParams { From = 0, To = 100 }, Duration = 100 });
+        using (second.Engine.MakeCurrent())
+            secondAnimation = Presto.Animate(target, new() { ["X"] = new TweenParams { From = 200, To = 300 }, Duration = 100 });
 
         first.Frames.Advance(50, 10);
         Assert.InRange(target.X, 1, 99);
@@ -279,9 +287,11 @@ public sealed class EnginesTests : EngineTestBase
         var scene = new IsolatedEngine();
         var other = new IsolatedEngine();
         Timeline timeline;
-        using (scene.Engine.MakeCurrent()) timeline = Presto.CreateTimeline();
+        using (scene.Engine.MakeCurrent())
+            timeline = Presto.CreateTimeline();
 
-        using (other.Engine.MakeCurrent()) timeline.Add(new StyleTarget(), new() { ["X"] = 100, Duration = 100 }).Call(_ => { });
+        using (other.Engine.MakeCurrent())
+            timeline.Add(new StyleTarget(), new() { ["X"] = 100, Duration = 100 }).Call(_ => { });
 
         Assert.Same(scene.Engine, GetChildAtIndex(timeline, 0)!.OwnerEngine);
         Assert.Same(scene.Engine, GetChildAtIndex(timeline, 1)!.OwnerEngine);
@@ -296,7 +306,8 @@ public sealed class EnginesTests : EngineTestBase
         scene.Engine.Defaults.Duration = 500;
 
         Engine nested;
-        using (scene.Engine.MakeCurrent()) nested = new Engine(new ManualFrameSource());
+        using (scene.Engine.MakeCurrent())
+            nested = new Engine(new ManualFrameSource());
 
         Assert.Equal(250, nested.Defaults.Duration.AsDouble);
     }
@@ -336,7 +347,8 @@ public sealed class EnginesTests : EngineTestBase
             RunOnThread(() =>
             {
                 var scene = new IsolatedEngine();
-                using (scene.Engine.MakeCurrent()) Presto.Animate(course, new() { ["Distance"] = TweenValue.Of(new Furlongs(8)), Duration = 100, Ease = "linear" });
+                using (scene.Engine.MakeCurrent())
+                    Presto.Animate(course, new() { ["Distance"] = TweenValue.Of(new Furlongs(8)), Duration = 100, Ease = "linear" });
                 scene.Frames.Advance(50, 10);
             });
 
@@ -529,14 +541,17 @@ public sealed class EnginesTests : EngineTestBase
             threads[i] = new Thread(() =>
             {
                 gate.Wait();
-                try { body(index); }
+                try
+                { body(index); }
                 catch (Exception e) { errors.Enqueue(e); }
             });
             threads[i].Start();
         }
         gate.Set();
-        foreach (var thread in threads) thread.Join();
-        if (errors.TryDequeue(out var error)) ExceptionDispatchInfo.Throw(error);
+        foreach (var thread in threads)
+            thread.Join();
+        if (errors.TryDequeue(out var error))
+            ExceptionDispatchInfo.Throw(error);
     }
 
     private readonly record struct Furlongs(double Value);
@@ -559,7 +574,14 @@ public sealed class EnginesTests : EngineTestBase
 
         public double Read(string name) => name switch
         {
-            "A" => A, "B" => B, "C" => C, "D" => D, "E" => E, "F" => F, "G" => G, _ => H,
+            "A" => A,
+            "B" => B,
+            "C" => C,
+            "D" => D,
+            "E" => E,
+            "F" => F,
+            "G" => G,
+            _ => H,
         };
     }
 

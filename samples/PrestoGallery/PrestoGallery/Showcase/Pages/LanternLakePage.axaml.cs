@@ -208,7 +208,8 @@ public partial class LanternLakePage : ShowcasePage
     /// <summary>Sends every lantern to its home in <paramref name="formation"/>, gliding there while its loops play on.</summary>
     public void Choose(LanternFormation formation)
     {
-        if (formation == Formation) return;
+        if (formation == Formation)
+            return;
         Formation = formation;
         Picker.SelectedIndex = (int)formation;
         Scope.Execute(_ => GoHome(formation, glide: !Presto.Defaults.ReducedMotion));
@@ -244,26 +245,33 @@ public partial class LanternLakePage : ShowcasePage
         double Side(int k) => near[k].away.X / Math.Max(near[k].away.Length, 1);
         FunctionValue arrival = (_, k, _) => near[k % near.Length].away.Length / WaveSpeed;
         FunctionValue push = (_, k, _) => RipplePush * Side(k) * Falloff(k);
-        if (!reduced) Presto.Animate(near.Select(n => _lanterns[n.i]).ToArray(), new AvaloniaAnimationParams
+        if (!reduced)
         {
-            [Y] = new TweenParams[]
+            Presto.Animate(near.Select(n => _lanterns[n.i]).ToArray(), new AvaloniaAnimationParams
+            {
+                [Y] = new TweenParams[]
             {
                 new() { To = (FunctionValue)((_, k, _) => -RippleLift * Falloff(k)), Duration = 260, Ease = Eases.OutQuad },
                 new() { To = (FunctionValue)((_, k, _) => RippleLift * .3 * Falloff(k)), Duration = 380, Ease = Eases.InOutSine },
                 new() { To = 0, Duration = 520, Ease = Eases.InOutSine },
             },
-            [X] = Swell(push),
-            [Rotate] = Swell((FunctionValue)((_, k, _) => RippleTilt * Side(k) * Falloff(k))),
-            Delay = arrival,
-            Composition = Composition.Offset,
-        });
+                [X] = Swell(push),
+                [Rotate] = Swell((FunctionValue)((_, k, _) => RippleTilt * Side(k) * Falloff(k))),
+                Delay = arrival,
+                Composition = Composition.Offset,
+            });
+        }
         // A pool is the lantern's light on the water: it slides with the push but stays down when the lantern rises.
-        if (!reduced) Presto.Animate(near.Select(n => _pools[n.i]).ToArray(), new AvaloniaAnimationParams
+        if (!reduced)
         {
-            [X] = Swell(push),
-            Delay = arrival,
-            Composition = Composition.Offset,
-        });
+            Presto.Animate(near.Select(n => _pools[n.i]).ToArray(), new AvaloniaAnimationParams
+            {
+                [X] = Swell(push),
+                Delay = arrival,
+                Composition = Composition.Offset,
+            });
+        }
+
         Presto.Animate(near.Select(n => _bodies[n.i]).ToArray(), new AvaloniaAnimationParams
         {
             ["Background"] = Swell((FunctionValue)((_, k, _) => Light(Falloff(k))), Light(0)),
@@ -333,8 +341,10 @@ public partial class LanternLakePage : ShowcasePage
             Ease = Eases.OutCubic,
             Composition = Composition.Offset,
         };
-        if (Presto.Defaults.ReducedMotion) Presto.Set(stirred, nudge);
-        else Presto.Animate(stirred, nudge);
+        if (Presto.Defaults.ReducedMotion)
+            Presto.Set(stirred, nudge);
+        else
+            Presto.Animate(stirred, nudge);
         #endregion
     });
 
@@ -343,14 +353,17 @@ public partial class LanternLakePage : ShowcasePage
         Water.Animate(b =>
         {
             b.Property("still", Presto.Defaults.ReducedMotion ? 1 : 0).Duration(0);
-            for (var slot = 0; slot < RippleSlots; slot++) b.Property($"age{slot}", 0);
-            for (var slot = 0; slot < GustSlots; slot++) b.Property($"gust{slot}", 0);
+            for (var slot = 0; slot < RippleSlots; slot++)
+                b.Property($"age{slot}", 0);
+            for (var slot = 0; slot < GustSlots; slot++)
+                b.Property($"gust{slot}", 0);
         });
         var random = Utils.CreateSeededRandom(Seed);
         // The loops come first, so each home after them becomes the base they swing from (CORE-COMPOSITION-021).
         if (!Presto.Defaults.ReducedMotion)
         {
-            for (var i = 0; i < LanternCount; i++) Live(i, random);
+            for (var i = 0; i < LanternCount; i++)
+                Live(i, random);
         }
         GoHome(Formation, glide: false);
         Presto.CreateTimer(new TimerParams { OnUpdate = _ => DrawHairlines() });
@@ -358,7 +371,8 @@ public partial class LanternLakePage : ShowcasePage
 
     private void DrawHairlines()
     {
-        if (!ShowOwnMotion) return;
+        if (!ShowOwnMotion)
+            return;
         for (var i = 0; i < LanternCount; i++)
         {
             var (lantern, ghost) = (Drawn(i), GhostDrawn(i));
@@ -430,7 +444,8 @@ public partial class LanternLakePage : ShowcasePage
 
     private void PickerChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is TabStrip { SelectedIndex: >= 0 and var index }) Choose((LanternFormation)index);
+        if (sender is TabStrip { SelectedIndex: >= 0 and var index })
+            Choose((LanternFormation)index);
     }
 
     private void GustClicked(object? sender, RoutedEventArgs e) => Gust();
@@ -445,9 +460,11 @@ public partial class LanternLakePage : ShowcasePage
 
     private void LakeMoved(object? sender, PointerEventArgs e)
     {
-        if (_press == null) return;
+        if (_press == null)
+            return;
         var at = e.GetPosition(Lake);
-        if (Point.Distance(at, _lastStir) < StirStep) return;
+        if (Point.Distance(at, _lastStir) < StirStep)
+            return;
         Stir(_lastStir, at);
         _lastStir = at;
     }
@@ -455,7 +472,8 @@ public partial class LanternLakePage : ShowcasePage
     // A press that never travelled a stir step is a tap.
     private void LakeReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (_press is { } press && press == _lastStir) Ripple(press);
+        if (_press is { } press && press == _lastStir)
+            Ripple(press);
         _press = null;
         e.Pointer.Capture(null);
     }
@@ -526,13 +544,15 @@ public partial class LanternLakePage : ShowcasePage
         for (var s = 0; s <= Steps; s++)
         {
             points[s] = curve((double)s / Steps);
-            if (s > 0) lengths[s] = lengths[s - 1] + Point.Distance(points[s - 1], points[s]);
+            if (s > 0)
+                lengths[s] = lengths[s - 1] + Point.Distance(points[s - 1], points[s]);
         }
         var spacing = lengths[Steps] / (closed ? count : count - 1);
         var spots = new Point[count];
         for (int i = 0, s = 0; i < count; i++)
         {
-            while (s < Steps && lengths[s] < i * spacing) s++;
+            while (s < Steps && lengths[s] < i * spacing)
+                s++;
             spots[i] = points[s];
         }
         return spots;

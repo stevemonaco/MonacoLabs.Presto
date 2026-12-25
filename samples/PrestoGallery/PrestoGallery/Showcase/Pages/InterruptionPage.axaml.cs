@@ -88,7 +88,8 @@ public partial class InterruptionPage : ShowcasePage
         #region snippet InterruptionCancelNewest
         foreach (var puck in _pucks)
         {
-            if (Presto.GetAnimations(puck) is [.., var newest]) newest.Cancel();
+            if (Presto.GetAnimations(puck) is [.., var newest])
+                newest.Cancel();
         }
         #endregion
     }
@@ -105,7 +106,8 @@ public partial class InterruptionPage : ShowcasePage
     protected override void OnAttached()
     {
         ClearTrails();
-        for (var i = 0; i < Modes.Length; i++) ReleaseMoves(i);
+        for (var i = 0; i < Modes.Length; i++)
+            ReleaseMoves(i);
         Presto.CreateTimer(new TimerParams { OnUpdate = timer => Refresh(timer.CurrentTime) });
     }
 
@@ -116,7 +118,8 @@ public partial class InterruptionPage : ShowcasePage
             _lastSample = now;
             _trailHead = (_trailHead + 1) % TrailLength;
             _sampledAt[_trailHead] = now;
-            for (var i = 0; i < Modes.Length; i++) Place(_trails[i][_trailHead], Drawn(Modes[i]), TrailDot);
+            for (var i = 0; i < Modes.Length; i++)
+                Place(_trails[i][_trailHead], Drawn(Modes[i]), TrailDot);
         }
         for (var i = 0; i < Modes.Length; i++)
         {
@@ -182,7 +185,8 @@ public partial class InterruptionPage : ShowcasePage
             var ring = Rent(i, ring: true);
             Place(ring, target, Ring);
             var ghost = mode == Composition.Overlap ? Rent(i, ring: false) : null;
-            if (ghost != null) Place(ghost, from, Ghost);
+            if (ghost != null)
+                Place(ghost, from, Ghost);
             _moves[i].Add(new Move(move, from, target, ring, ghost));
         }
     }
@@ -207,14 +211,16 @@ public partial class InterruptionPage : ShowcasePage
     {
         move.Ring.IsVisible = false;
         _ringPool[pane].Push(move.Ring);
-        if (move.Ghost == null) return;
+        if (move.Ghost == null)
+            return;
         move.Ghost.IsVisible = false;
         _ghostPool[pane].Push(move.Ghost);
     }
 
     private void ReleaseMoves(int pane)
     {
-        foreach (var move in _moves[pane]) Release(pane, move);
+        foreach (var move in _moves[pane])
+            Release(pane, move);
         _moves[pane].Clear();
     }
 

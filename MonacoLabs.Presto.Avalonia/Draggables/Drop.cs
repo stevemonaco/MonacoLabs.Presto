@@ -20,7 +20,8 @@ public static class Drop
         GroupProperty.Changed.AddClassHandler<Control>(HandleGroupChanged);
         IsEnabledProperty.Changed.AddClassHandler<Control>((zone, e) =>
         {
-            if (e.NewValue is false) DropZones.Leave(zone);
+            if (e.NewValue is false)
+                DropZones.Leave(zone);
         });
     }
 
@@ -49,7 +50,8 @@ public static class Drop
             zone.DetachedFromVisualTree -= HandleDetached;
         }
         DropZones.Unregister(zone);
-        if (e.NewValue is not null && zone.IsAttachedToVisualTree()) DropZones.Register(zone);
+        if (e.NewValue is not null && zone.IsAttachedToVisualTree())
+            DropZones.Register(zone);
     }
 
     private static void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e) => DropZones.Register((Control)sender!);

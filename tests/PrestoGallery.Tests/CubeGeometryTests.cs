@@ -88,7 +88,8 @@ public sealed class CubeGeometryTests
             {
                 var wave = CubeGeometry.Wave(face, k);
                 waves[wave]++;
-                if (wave > 0) continue;
+                if (wave > 0)
+                    continue;
                 var start = CubeGeometry.TracedForward(face, k) ? cube.Corner(face, k) : cube.Corner(face, k + 1);
                 Assert.Equal(cube.Corner(0, 0).X, start.X, .01);
                 Assert.Equal(cube.Corner(0, 0).Y, start.Y, .01);

@@ -125,10 +125,12 @@ public sealed class AnimateLayoutAttachedTests : CompositorTestBase
         root.Children.Remove(leaving);
 
         var arriving = Placed(new Border { Background = Brushes.Red, Width = 40, Height = 20 }, 80, 130);
-        if (layoutFirst) Animate.SetLayout(arriving, HeldMove);
+        if (layoutFirst)
+            Animate.SetLayout(arriving, HeldMove);
         Connected.SetKey(arriving, key);
         Connected.SetMotion(arriving, HeldMove);
-        if (!layoutFirst) Animate.SetLayout(arriving, HeldMove);
+        if (!layoutFirst)
+            Animate.SetLayout(arriving, HeldMove);
         root.Children.Add(arriving);
         Tick();
         Assert.Equal(drawn, Box(arriving));
@@ -207,8 +209,10 @@ public sealed class AnimateLayoutAttachedTests : CompositorTestBase
     public void AReducedMoveIsInstant(bool reduceAll)
     {
         var (_, bar) = ShowBarInPanel();
-        if (reduceAll) Presto.Defaults.ReduceAll = true;
-        else Presto.Defaults.ReducedMotion = true;
+        if (reduceAll)
+            Presto.Defaults.ReduceAll = true;
+        else
+            Presto.Defaults.ReducedMotion = true;
         Animate.SetLayout(bar, reduceAll ? HeldMove : Recipes.Reflow(Held, ease: Eases.None));
         var start = Top(bar);
 

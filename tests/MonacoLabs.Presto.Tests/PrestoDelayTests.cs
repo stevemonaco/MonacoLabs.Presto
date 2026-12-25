@@ -28,7 +28,7 @@ public sealed class PrestoDelayTests : EngineTestBase
         Assert.Equal(6, FramesUntilComplete(Presto.Delay(100, TestToken)));
 
         Presto.Engine.Speed = 0.5;
-        Assert.Equal(12,FramesUntilComplete(Presto.Delay(100, TestToken)));
+        Assert.Equal(12, FramesUntilComplete(Presto.Delay(100, TestToken)));
     }
 
     [Fact]

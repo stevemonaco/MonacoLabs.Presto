@@ -46,10 +46,12 @@ public sealed class LottieViewTests : CompositorTestBase
     private static void AssertBarAt(Visual view, int left)
     {
         var row = Row(view, 50);
-        if (left > 0) Assert.Equal(Colors.Black, row[left - 1]);
+        if (left > 0)
+            Assert.Equal(Colors.Black, row[left - 1]);
         Assert.Equal(Colors.Red, row[left]);
         Assert.Equal(Colors.Red, row[left + 19]);
-        if (left < 80) Assert.Equal(Colors.Black, row[left + 20]);
+        if (left < 80)
+            Assert.Equal(Colors.Black, row[left + 20]);
     }
 
     [AvaloniaFact]

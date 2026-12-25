@@ -296,16 +296,24 @@ public partial class MainViewModel : ObservableObject
         get => _compact ?? false;
         set
         {
-            if (_compact == value) return;
+            if (_compact == value)
+                return;
             var starting = _compact is null;
             _compact = value;
             OnPropertyChanged();
             if (!starting)
             {
-                if (!value) AtHome = false;
+                if (!value)
+                    AtHome = false;
             }
-            else if (value && !_startGiven) AtHome = true;
-            else CurrentPage = SelectedPage?.Create();
+            else if (value && !_startGiven)
+            {
+                AtHome = true;
+            }
+            else
+            {
+                CurrentPage = SelectedPage?.Create();
+            }
         }
     }
 
@@ -381,13 +389,17 @@ public partial class MainViewModel : ObservableObject
     partial void OnSelectedPageChanged(GalleryPage? oldValue, GalleryPage? newValue)
     {
         OnPropertyChanged(nameof(NavSelectedPage));
-        if (_compact is null) return;
-        if (_goingBack) IsBack = true;
+        if (_compact is null)
+            return;
+        if (_goingBack)
+            IsBack = true;
         else
         {
             IsBack = !IsCompact && oldValue is not null && Order(newValue) < Order(oldValue);
-            if (IsCompact && AtHome) _history.Clear();
-            else if (oldValue is not null) Remember(oldValue);
+            if (IsCompact && AtHome)
+                _history.Clear();
+            else if (oldValue is not null)
+                Remember(oldValue);
         }
         CurrentPage = newValue?.Create();
         AtHome = false;
@@ -395,7 +407,8 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnAtHomeChanged(bool value)
     {
-        if (!value) CurrentPage ??= SelectedPage?.Create();
+        if (!value)
+            CurrentPage ??= SelectedPage?.Create();
     }
 
     /// <summary>Opens <paramref name="page"/> from a tap on its nav row, also when it is already selected but the compact layout is at Home.</summary>
@@ -411,7 +424,8 @@ public partial class MainViewModel : ObservableObject
     {
         if (_history.Count == 0)
         {
-            if (IsCompact) AtHome = true;
+            if (IsCompact)
+                AtHome = true;
             return;
         }
         var previous = _history[^1];
@@ -429,7 +443,8 @@ public partial class MainViewModel : ObservableObject
 
     private void Remember(GalleryPage page)
     {
-        if (_history.Count == HistoryLimit) _history.RemoveAt(0);
+        if (_history.Count == HistoryLimit)
+            _history.RemoveAt(0);
         _history.Add(page);
     }
 
@@ -444,7 +459,8 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Opens the first page the nav shows; Enter in the search box.</summary>
     public void OpenFirstMatch()
     {
-        if (VisibleSections.Count > 0) OpenFromNav(VisibleSections[0].Pages[0]);
+        if (VisibleSections.Count > 0)
+            OpenFromNav(VisibleSections[0].Pages[0]);
     }
 
     /// <summary>Filters the nav by <paramref name="tag"/>; a header chip's click, which in the compact layout goes Home to show the matches.</summary>
@@ -452,7 +468,8 @@ public partial class MainViewModel : ObservableObject
     private void SearchTag(string tag)
     {
         SearchText = tag;
-        if (IsCompact) AtHome = true;
+        if (IsCompact)
+            AtHome = true;
     }
 
     [RelayCommand]
@@ -485,7 +502,8 @@ public partial class MainViewModel : ObservableObject
                 }),
             ])),
         ])).ToArray();
-        if (byTitle.Keys.FirstOrDefault(title => !placed.Contains(title)) is { } missing) throw new InvalidOperationException($"'{missing}' is not placed.");
+        if (byTitle.Keys.FirstOrDefault(title => !placed.Contains(title)) is { } missing)
+            throw new InvalidOperationException($"'{missing}' is not placed.");
         return result;
     }
 

@@ -24,7 +24,8 @@ public sealed class ScrambleTextTests : EngineTestBase
     {
         var scrambled = tween.TextModifier!(progress);
         var mask = new char[scrambled.Length];
-        for (var i = 0; i < scrambled.Length; i++) mask[i] = scrambled[i] == Upper[i] ? 'S' : '.';
+        for (var i = 0; i < scrambled.Length; i++)
+            mask[i] = scrambled[i] == Upper[i] ? 'S' : '.';
         return new string(mask);
     }
 
@@ -111,9 +112,11 @@ public sealed class ScrambleTextTests : EngineTestBase
             for (var v = .01; v < 1; v += .01)
             {
                 var scrambled = modifier(v);
-                if (scrambled.Length <= 5) continue;
+                if (scrambled.Length <= 5)
+                    continue;
                 sawExtra = true;
-                for (var i = 0; i < 5; i++) Assert.NotEqual(Upper[i], scrambled[i]);
+                for (var i = 0; i < 5; i++)
+                    Assert.NotEqual(Upper[i], scrambled[i]);
             }
             Assert.True(sawExtra);
             Assert.Equal("ABCDE", modifier(1));
@@ -130,7 +133,8 @@ public sealed class ScrambleTextTests : EngineTestBase
 
         Assert.Equal(plain, FirstSettled(Windowed with { Perturbation = 0 }));
         Assert.Equal(plain.Order(), plain);
-        for (var c = 0; c < 10; c++) Assert.Equal(Math.Ceiling((c * .05 + .5) / step) * step, plain[c], .002);
+        for (var c = 0; c < 10; c++)
+            Assert.Equal(Math.Ceiling((c * .05 + .5) / step) * step, plain[c], .002);
         Assert.NotEqual(plain, FirstSettled(perturbed));
 
         for (var v = .001; v < 1; v += .001)
@@ -138,10 +142,14 @@ public sealed class ScrambleTextTests : EngineTestBase
             var scrambled = modifier(v);
             for (var c = 0; c < 10; c++)
             {
-                if (scrambled[c] == Upper[c]) Assert.True(v >= c * .05 + .4 - 1e-9);
-                if (v >= c * .05 + .6 + step + 1e-9) Assert.Equal(Upper[c], scrambled[c]);
-                if (scrambled[c] == '*') Assert.True(v >= c * .05 - .1 - 1e-9);
-                if (scrambled[c] == '#') Assert.True(v < c * .05 + .1 + 1e-9);
+                if (scrambled[c] == Upper[c])
+                    Assert.True(v >= c * .05 + .4 - 1e-9);
+                if (v >= c * .05 + .6 + step + 1e-9)
+                    Assert.Equal(Upper[c], scrambled[c]);
+                if (scrambled[c] == '*')
+                    Assert.True(v >= c * .05 - .1 - 1e-9);
+                if (scrambled[c] == '#')
+                    Assert.True(v < c * .05 + .1 + 1e-9);
             }
         }
 
@@ -155,7 +163,8 @@ public sealed class ScrambleTextTests : EngineTestBase
                 var scrambled = modifier(v);
                 for (var c = 0; c < 10; c++)
                 {
-                    if (double.IsNaN(first[c]) && scrambled[c] == Upper[c]) first[c] = v;
+                    if (double.IsNaN(first[c]) && scrambled[c] == Upper[c])
+                        first[c] = v;
                 }
             }
             return first;
@@ -226,7 +235,8 @@ public sealed class ScrambleTextTests : EngineTestBase
         var expected = new HashSet<char>("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!%#_");
         var seen = new HashSet<char>();
         var text = new string('x', 40);
-        for (var seed = 0; seed < 300; seed++) seen.UnionWith(Scramble(new() { Seed = seed }, text).TextModifier!(0));
+        for (var seed = 0; seed < 300; seed++)
+            seen.UnionWith(Scramble(new() { Seed = seed }, text).TextModifier!(0));
 
         Assert.True(expected.SetEquals(seen));
     }
@@ -311,7 +321,8 @@ public sealed class ScrambleTextTests : EngineTestBase
 
         for (var i = 0; i < scrambled.Length; i++)
         {
-            if (scrambled[i] != ' ' && scrambled[i] != Sentence[i]) Assert.Contains(scrambled[i], "XY");
+            if (scrambled[i] != ' ' && scrambled[i] != Sentence[i])
+                Assert.Contains(scrambled[i], "XY");
         }
     }
 
@@ -327,7 +338,8 @@ public sealed class ScrambleTextTests : EngineTestBase
             var revealed = 0;
             for (var i = 0; i < Sentence.Length; i++)
             {
-                if (scrambled[i] == Sentence[i] && Sentence[i] != ' ') revealed++;
+                if (scrambled[i] == Sentence[i] && Sentence[i] != ' ')
+                    revealed++;
             }
             return revealed;
         }

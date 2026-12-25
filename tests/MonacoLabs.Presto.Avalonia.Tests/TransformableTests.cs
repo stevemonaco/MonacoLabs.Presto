@@ -334,7 +334,8 @@ public sealed class TransformableTests : BridgeTestBase
         var touch = new Touch(window);
 
         touch.Down(1, new Point(100, 100));
-        for (var x = 90; x >= 40; x -= 10) touch.Move(1, new Point(x, 100));
+        for (var x = 90; x >= 40; x -= 10)
+            touch.Move(1, new Point(x, 100));
 
         Assert.Equal(-60, transformable.X, 3);
         Assert.True(transformable.IsManipulating);
@@ -571,7 +572,8 @@ public sealed class TransformableTests : BridgeTestBase
         var frames = new ManualFrameSource();
         var engine = new Engine(frames) { Precision = 0 };
         Transformable transformable;
-        using (engine.MakeCurrent()) transformable = target.CreateTransformable(s_free with { PanAtRest = true });
+        using (engine.MakeCurrent())
+            transformable = target.CreateTransformable(s_free with { PanAtRest = true });
         var touch = new Touch(window);
 
         touch.Down(1, new Point(100, 100));
@@ -728,7 +730,8 @@ public sealed class TransformableTests : BridgeTestBase
             OnRelease = transformable =>
             {
                 log.Add("release");
-                if (stop) transformable.Stop();
+                if (stop)
+                    transformable.Stop();
             },
             OnSettle = _ => log.Add("settle"),
         });

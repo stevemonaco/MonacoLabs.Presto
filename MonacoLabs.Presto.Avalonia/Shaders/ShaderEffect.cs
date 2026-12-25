@@ -23,7 +23,8 @@ public sealed class ShaderEffect : IMemberTarget
     public ShaderEffect(ShaderProgram program)
     {
         Program = program;
-        foreach (var uniform in program.Uniforms) _values[uniform.Name] = new float[uniform.Components];
+        foreach (var uniform in program.Uniforms)
+            _values[uniform.Name] = new float[uniform.Components];
         _members = s_members.GetValue(program, MembersOf);
     }
 
@@ -39,7 +40,8 @@ public sealed class ShaderEffect : IMemberTarget
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
             field = value;
             _snapshot = default;
             Changed?.Invoke(this);
@@ -75,7 +77,8 @@ public sealed class ShaderEffect : IMemberTarget
     {
         if (!_values.TryGetValue(name, out var slot) || slot.Length != value.Length)
         {
-            if (Program.IsCompiled) throw Undeclared(name, value.Length);
+            if (Program.IsCompiled)
+                throw Undeclared(name, value.Length);
             _values[name] = slot = new float[value.Length];
         }
         value.CopyTo(slot);
@@ -88,14 +91,16 @@ public sealed class ShaderEffect : IMemberTarget
     /// <summary>Sets a uniform as <see cref="Set(string, ReadOnlySpan{float})"/> does, unless it already holds <paramref name="value"/>, so its snapshot survives.</summary>
     internal void Update(string name, params ReadOnlySpan<float> value)
     {
-        if (_values.TryGetValue(name, out var slot) && value.SequenceEqual(slot)) return;
+        if (_values.TryGetValue(name, out var slot) && value.SequenceEqual(slot))
+            return;
         Set(name, value);
     }
 
     /// <summary>Throws as <see cref="Set(string, ReadOnlySpan{float})"/> would for a value of <paramref name="components"/> components.</summary>
     internal void Validate(string name, int components)
     {
-        if (Program.IsCompiled && (!_values.TryGetValue(name, out var slot) || slot.Length != components)) throw Undeclared(name, components);
+        if (Program.IsCompiled && (!_values.TryGetValue(name, out var slot) || slot.Length != components))
+            throw Undeclared(name, components);
     }
 
     /// <summary>The values of the program's uniforms, in declaration order and as many floats as each has components, as they stand now.</summary>
@@ -103,10 +108,12 @@ public sealed class ShaderEffect : IMemberTarget
     {
         get
         {
-            if (!_snapshot.IsDefault) return _snapshot;
+            if (!_snapshot.IsDefault)
+                return _snapshot;
             var uniforms = Program.Uniforms;
             var length = 0;
-            for (var i = 0; i < uniforms.Count; i++) length += _values[uniforms[i].Name].Length;
+            for (var i = 0; i < uniforms.Count; i++)
+                length += _values[uniforms[i].Name].Length;
             var values = new float[length];
             var at = 0;
             for (var i = 0; i < uniforms.Count; i++)
@@ -128,9 +135,11 @@ public sealed class ShaderEffect : IMemberTarget
         {
             foreach (var (name, type, x, y) in overrides)
             {
-                if (uniform.Name != name || uniform.Type != type) continue;
+                if (uniform.Name != name || uniform.Type != type)
+                    continue;
                 values[at] = x;
-                if (uniform.Components > 1) values[at + 1] = y;
+                if (uniform.Components > 1)
+                    values[at + 1] = y;
             }
             at += uniform.Components;
         }
@@ -185,7 +194,8 @@ public sealed class ShaderEffect : IMemberTarget
                 ShaderUniformType.Color => ObjectTargetAdapter.MemberAccessor.Of<ShaderEffect, Color>(effect => effect.ColorOf(name), (effect, value) => effect.Set(name, value)),
                 _ => null,
             };
-            if (member != null) members[name] = member;
+            if (member != null)
+                members[name] = member;
         }
         return members;
     }

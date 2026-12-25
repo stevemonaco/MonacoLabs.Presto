@@ -34,18 +34,21 @@ internal sealed class RootInspector : DockPanel
         Revive.Click += (_, _) => ConfirmRevive();
         ConfirmRevert.Click += (_, _) =>
         {
-            if (Root is not { } root) return;
+            if (Root is not { } root)
+                return;
             root.Revert();
             Revert.Flyout?.Hide();
         };
         Revert.Flyout = new Flyout { Content = ConfirmRevert };
         Seek.KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Enter && Root is { } root && TryParse(Seek, out var time)) root.Seek(time);
+            if (e.Key == Key.Enter && Root is { } root && TryParse(Seek, out var time))
+                root.Seek(time);
         };
         Speed.KeyDown += (_, e) =>
         {
-            if (e.Key != Key.Enter || Root is not { } root || !TryParse(Speed, out var speed) || speed <= 0) return;
+            if (e.Key != Key.Enter || Root is not { } root || !TryParse(Speed, out var speed) || speed <= 0)
+                return;
             _speeds.TryAdd(root, new StrongBox<double>(root.Speed));
             root.Speed = speed;
         };
@@ -94,7 +97,8 @@ internal sealed class RootInspector : DockPanel
 
     internal static Timer RootOf(Timer timer)
     {
-        while (timer.Parent is { } parent) timer = parent;
+        while (timer.Parent is { } parent)
+            timer = parent;
         return timer;
     }
 
@@ -109,13 +113,15 @@ internal sealed class RootInspector : DockPanel
             _warned = false;
             Warning.IsVisible = false;
             Revive.Content = "Revive";
-            if (root != null) Speed.Text = root.Speed.ToString(CultureInfo.InvariantCulture);
+            if (root != null)
+                Speed.Text = root.Speed.ToString(CultureInfo.InvariantCulture);
             CreatedAt.Text = root?.CreationTrace is { } trace ? AppFrame(trace) : null;
             CreatedAt.IsVisible = CreatedAt.Text != null;
             ToolTip.SetTip(CreatedAt, root?.CreationTrace?.ToString());
         }
         IsVisible = root != null;
-        if (root is null) return;
+        if (root is null)
+            return;
         var blocked = Blocked;
         _controls.IsEnabled = !blocked;
         Revive.IsVisible = blocked;
@@ -134,7 +140,8 @@ internal sealed class RootInspector : DockPanel
     /// <summary>Pauses the root for scrubbing, remembering whether to resume it; false while the root is ended and not revived.</summary>
     internal bool BeginScrub()
     {
-        if (Root is not { } root || Blocked) return false;
+        if (Root is not { } root || Blocked)
+            return false;
         _scrubbedRoot = root;
         _resumeAfterScrub = !root.Paused;
         root.Pause();
@@ -145,12 +152,14 @@ internal sealed class RootInspector : DockPanel
 
     internal void RestoreSpeeds()
     {
-        foreach (var (root, speed) in _speeds) root.Speed = speed.Value;
+        foreach (var (root, speed) in _speeds)
+            root.Speed = speed.Value;
     }
 
     internal void EndScrub()
     {
-        if (_resumeAfterScrub) _scrubbedRoot?.Resume();
+        if (_resumeAfterScrub)
+            _scrubbedRoot?.Resume();
         _scrubbedRoot = null;
         _resumeAfterScrub = false;
     }
@@ -159,7 +168,8 @@ internal sealed class RootInspector : DockPanel
 
     private void ConfirmRevive()
     {
-        if (Root is not { } root) return;
+        if (Root is not { } root)
+            return;
         if (!_warned && Conflicts(root) is { Length: > 0 } conflicts)
         {
             _warned = true;
@@ -180,7 +190,8 @@ internal sealed class RootInspector : DockPanel
     {
         foreach (var frame in trace.GetFrames())
         {
-            if (DiagnosticMethodInfo.Create(frame) is not { DeclaringTypeName: { } type } method || IsPresto(type)) continue;
+            if (DiagnosticMethodInfo.Create(frame) is not { DeclaringTypeName: { } type } method || IsPresto(type))
+                continue;
             var line = frame.GetFileLineNumber();
             var file = Path.GetFileName(frame.GetFileName());
             return $"created at {type[(type.LastIndexOfAny(['.', '+']) + 1)..]}.{method.Name}" + (file is null ? "" : $" ({file}:{line})");

@@ -40,8 +40,14 @@ public sealed class DistortTests : CompositorTestBase
     {
         var count = 0;
         for (var y = (int)box.Y; y < box.Bottom; y++)
+        {
             foreach (var pixel in Row(visual, y)[(int)box.X..(int)box.Right])
-                if (pixel == Colors.Red) count++;
+            {
+                if (pixel == Colors.Red)
+                    count++;
+            }
+        }
+
         return count;
     }
 
@@ -132,7 +138,8 @@ public sealed class DistortTests : CompositorTestBase
         Tick();
         var checks = distort.Checks;
 
-        for (var i = 0; i < 5; i++) Tick();
+        for (var i = 0; i < 5; i++)
+            Tick();
 
         Assert.Equal(checks, distort.Checks);
         Assert.Equal(1, distort.Snapshots);
@@ -329,8 +336,10 @@ public sealed class DistortTests : CompositorTestBase
         var source = distort.SnapshotSource!;
         Assert.NotNull(source.Copy);
 
-        if (detach) WindowOf(distort).Content = null;
-        else distort.ShaderEffect = null;
+        if (detach)
+            WindowOf(distort).Content = null;
+        else
+            distort.ShaderEffect = null;
         Tick();
 
         Assert.Null(distort.SnapshotSource);
@@ -408,7 +417,9 @@ public sealed class DistortTests : CompositorTestBase
 
         using (var operation = new DistortDrawOperation(bitmap, new Rect(0, 0, 10, 10), new Rect(0, 0, 30, 30), (8, 32, 0, 16, 6), null, owner,
             new SourceImage(bitmap)))
+        {
             operation.Render(context);
+        }
 
         Assert.Equal(["GetFeature", "DrawBitmap"], drawn.Where(name => name is "GetFeature" or "DrawBitmap"));
         Assert.True(owner.Disposed);
@@ -483,7 +494,11 @@ public sealed class DistortTests : CompositorTestBase
             var row = Row(visual, y);
             var edges = 0;
             for (var x = 1; x < 80; x++)
-                if (IsRed(row[x]) != IsRed(row[x - 1])) edges++;
+            {
+                if (IsRed(row[x]) != IsRed(row[x - 1]))
+                    edges++;
+            }
+
             most = Math.Max(most, edges);
         }
         return most;
@@ -497,8 +512,10 @@ public sealed class DistortTests : CompositorTestBase
         for (var y = 0; y < 60; y++)
         {
             var left = Array.FindIndex(Row(visual, y)[..80], IsRed);
-            if (left < 0) continue;
-            if (last is { } previous) largest = Math.Max(largest, Math.Abs(left - previous));
+            if (left < 0)
+                continue;
+            if (last is { } previous)
+                largest = Math.Max(largest, Math.Abs(left - previous));
             last = left;
         }
         return largest;

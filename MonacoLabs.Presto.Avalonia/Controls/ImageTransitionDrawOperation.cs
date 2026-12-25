@@ -56,9 +56,13 @@ internal sealed class ImageTransitionDrawOperation : ICustomDrawOperation
             _layer.Draw(backend, context, _children);
             return;
         }
-        if (_from is { Child: var from }) _fromCrossfade!.Draw(backend, context, from.Image.Bitmap, from.Source, from.Destination);
+        if (_from is { Child: var from })
+            _fromCrossfade!.Draw(backend, context, from.Image.Bitmap, from.Source, from.Destination);
         if (_to is { Child: var to })
-            using (context.PushOpacity(_progress, Bounds)) _toCrossfade!.Draw(backend, context, to.Image.Bitmap, to.Source, to.Destination);
+        {
+            using (context.PushOpacity(_progress, Bounds))
+                _toCrossfade!.Draw(backend, context, to.Image.Bitmap, to.Source, to.Destination);
+        }
     }
 
     private static FilterLayer? CrossfadeOf((SourceChild Child, IDisposable? Owner)? side) =>
@@ -66,7 +70,8 @@ internal sealed class ImageTransitionDrawOperation : ICustomDrawOperation
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
         _layer.Dispose();
         Release(_from, _fromCrossfade);
         Release(_to, _toCrossfade);
@@ -74,7 +79,8 @@ internal sealed class ImageTransitionDrawOperation : ICustomDrawOperation
 
     private static void Release((SourceChild Child, IDisposable? Owner)? side, FilterLayer? crossfade)
     {
-        if (side is not { } s) return;
+        if (side is not { } s)
+            return;
         crossfade!.Dispose();
         s.Child.Image.Dispose();
         s.Owner?.Dispose();

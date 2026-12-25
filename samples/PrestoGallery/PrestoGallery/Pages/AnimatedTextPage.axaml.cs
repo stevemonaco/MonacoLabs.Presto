@@ -69,23 +69,29 @@ public partial class AnimatedTextPage : ShowcasePage
         var thread = onGlyphs && RenderThread.IsChecked == true ? AnimationThread.Compositor : AnimationThread.UIThread;
         #region snippet AnimatedTextPlay
         // An effect runs again over the pieces a resize makes, carrying on from where the last run had got.
-        if (onGlyphs) GlyphParagraph.AddEffect(_glyphEffect = text => Playing = PrestoAvalonia.Animate(text.Glyphs, motion, thread));
-        else _split!.AddEffect(_splitEffect = split => (Playing = PrestoAvalonia.Animate(split.Chars, motion, thread)).UIThread!);
+        if (onGlyphs)
+            GlyphParagraph.AddEffect(_glyphEffect = text => Playing = PrestoAvalonia.Animate(text.Glyphs, motion, thread));
+        else
+            _split!.AddEffect(_splitEffect = split => (Playing = PrestoAvalonia.Animate(split.Chars, motion, thread)).UIThread!);
         #endregion
     });
 
     private void RemoveEffects()
     {
-        if (_glyphEffect is not null) GlyphParagraph.RemoveEffect(_glyphEffect);
-        if (_splitEffect is not null) _split?.RemoveEffect(_splitEffect);
+        if (_glyphEffect is not null)
+            GlyphParagraph.RemoveEffect(_glyphEffect);
+        if (_splitEffect is not null)
+            _split?.RemoveEffect(_splitEffect);
         (_glyphEffect, _splitEffect) = (null, null);
     }
 
     private void CountFrame(TimeSpan frame)
     {
-        if (!IsPlaying) return;
+        if (!IsPlaying)
+            return;
         _spent += frame.TotalMilliseconds;
-        if (++_frames < CostFrames) return;
+        if (++_frames < CostFrames)
+            return;
         (_onGlyphs ? GlyphCost : SplitCost).Text = string.Create(
             CultureInfo.InvariantCulture, $"UI thread {_spent / _frames:0.00} ms a frame{(Playing!.OnCompositor ? ", playing on the render thread" : "")}");
         (_spent, _frames) = (0, 0);
@@ -101,6 +107,7 @@ public partial class AnimatedTextPage : ShowcasePage
 
     private void RenderThreadChanged(object? sender, RoutedEventArgs e)
     {
-        if (_onGlyphs && IsPlaying) Play(_motion, onGlyphs: true);
+        if (_onGlyphs && IsPlaying)
+            Play(_motion, onGlyphs: true);
     }
 }

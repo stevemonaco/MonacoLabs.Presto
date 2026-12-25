@@ -37,7 +37,8 @@ public sealed class ProjectileCanvasTests : CompositorTestBase
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(0, landed);
             Assert.Equal(time < 48 ? 0 : 1, head[0].Live);
-            if (time < 48) continue;
+            if (time < 48)
+                continue;
             var particle = head[0].Particles[0];
             Assert.Equal(10 + (40 * (time - 48) / 160), particle.X, .01);
             Assert.Equal(32, particle.Y, .01);
@@ -59,7 +60,8 @@ public sealed class ProjectileCanvasTests : CompositorTestBase
         var trail = Puff with { Rate = 200, Speed = (.01, .01), Angle = 180, Spread = 0, Lifetime = (1000, 1000) };
         var effect = canvas.Launch(Shot with { Path = down, Trail = trail });
         Arrive();
-        for (var i = 0; i < 5; i++) Tick(Frame);
+        for (var i = 0; i < 5; i++)
+            Tick(Frame);
 
         Assert.Equal(90, effect.Systems[1].Particles[0].Rotation, 6);
         var left = effect.Systems[0].Particles.ToArray();
@@ -78,7 +80,8 @@ public sealed class ProjectileCanvasTests : CompositorTestBase
         var (_, canvas) = ShowScene(new ParticleScene());
         var effect = canvas.Launch(Shot with { Ease = Eases.InQuad });
         Arrive();
-        for (var i = 0; i < 5; i++) Tick(Frame);
+        for (var i = 0; i < 5; i++)
+            Tick(Frame);
 
         Assert.Equal(10 + (40 * Math.Pow(5 * Step / 160, 2)), effect.Systems[0].Particles[0].X, .01);
     }
@@ -230,11 +233,14 @@ public sealed class ProjectileCanvasTests : CompositorTestBase
         var effect = canvas.Launch(Shot with { Delay = delay, Trail = Puff with { Rate = 500 }, Impact = Puff with { Burst = 4 } }, _ => landed++);
         TickFor(64);
 
-        if (detach) panel.Children.Remove(canvas);
-        else effect.Cancel();
+        if (detach)
+            panel.Children.Remove(canvas);
+        else
+            effect.Cancel();
         Assert.True(effect.Then().IsCompleted);
         Tick();
-        if (detach) panel.Children.Add(canvas);
+        if (detach)
+            panel.Children.Add(canvas);
         TickFor(500);
 
         Assert.Equal((0, 0), (scene.Live, landed));
@@ -247,7 +253,8 @@ public sealed class ProjectileCanvasTests : CompositorTestBase
         var (_, canvas) = ShowScene(new ParticleScene());
         var landed = 0;
         var effect = canvas.Launch(Shot with { Impact = Puff with { Burst = 1 } }, _ => landed++);
-        while (effect.Systems is not [_, { Live: 1 }]) Tick(Frame);
+        while (effect.Systems is not [_, { Live: 1 }])
+            Tick(Frame);
 
         effect.Cancel();
         TickFor(100);
@@ -297,8 +304,10 @@ public sealed class ProjectileCanvasTests : CompositorTestBase
 
         Throws<ArgumentException>(Shot with { From = null });
         Throws<ArgumentException>(Shot with { To = null });
-        foreach (var duration in new[] { 0, -1, double.NaN, double.PositiveInfinity }) Throws<ArgumentOutOfRangeException>(Shot with { Duration = duration });
-        foreach (var delay in new[] { -1, double.NaN, double.PositiveInfinity }) Throws<ArgumentOutOfRangeException>(Shot with { Delay = delay });
+        foreach (var duration in new[] { 0, -1, double.NaN, double.PositiveInfinity })
+            Throws<ArgumentOutOfRangeException>(Shot with { Duration = duration });
+        foreach (var delay in new[] { -1, double.NaN, double.PositiveInfinity })
+            Throws<ArgumentOutOfRangeException>(Shot with { Delay = delay });
         Throws<ArgumentException>(Shot with { Trail = Puff with { Attached = true } });
         Throws<ArgumentException>(Shot with { Trail = Puff with { Along = new(MotionPath.Through([(0, 0), (1, 1)]), 100) } });
         Throws<ArgumentException>(Shot with { Impact = Puff with { Rate = 10 } });

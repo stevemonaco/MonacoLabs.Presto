@@ -8,7 +8,8 @@ internal sealed class ColorCodec : IValueCodec
 {
     public bool TryDecode(object value, DecomposedValue into)
     {
-        if (value is not Color color) return false;
+        if (value is not Color color)
+            return false;
         into.Kind = ValueKind.Color;
         into.Numbers = color.ToPresto().ToChannels();
         return true;

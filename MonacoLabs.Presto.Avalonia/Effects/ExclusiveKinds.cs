@@ -32,10 +32,12 @@ internal sealed class ExclusiveKinds<TShorthand>(TShorthand firstB, TShorthand l
     {
         var isB = IsB(shorthand);
         var other = _pending && IsB(_claimed) != isB ? _claimed : Running(visual, !isB);
-        if (other is { } running) throw new InvalidOperationException($"{running} and {shorthand} cannot animate one visual at once: {conflict}");
+        if (other is { } running)
+            throw new InvalidOperationException($"{running} and {shorthand} cannot animate one visual at once: {conflict}");
 
         _claimed = shorthand;
-        if (_pending) return;
+        if (_pending)
+            return;
         _pending = true;
         // A claim no animation renders, such as a Presto.Get, lapses with the current job.
         Dispatcher.UIThread.Post(() => _pending = false);
@@ -45,11 +47,13 @@ internal sealed class ExclusiveKinds<TShorthand>(TShorthand firstB, TShorthand l
     public bool Begin(TShorthand shorthand)
     {
         _pending = false;
-        if (Animates(shorthand)) return false;
+        if (Animates(shorthand))
+            return false;
 
         var isB = IsB(shorthand);
         var fresh = _animated == 0 || IsKindB != isB;
-        if (fresh) IsKindB = isB;
+        if (fresh)
+            IsKindB = isB;
         _animated = (fresh ? 0 : _animated) | Bit(shorthand);
         return fresh;
     }
@@ -73,7 +77,8 @@ internal sealed class ExclusiveKinds<TShorthand>(TShorthand firstB, TShorthand l
         for (var index = kindB ? Index(firstB) : 0; index <= end; index++)
         {
             var shorthand = Unsafe.As<int, TShorthand>(ref index);
-            if (Presto.GetAnimations(visual, shorthand.ToString()).Count != 0) return shorthand;
+            if (Presto.GetAnimations(visual, shorthand.ToString()).Count != 0)
+                return shorthand;
         }
         return null;
     }

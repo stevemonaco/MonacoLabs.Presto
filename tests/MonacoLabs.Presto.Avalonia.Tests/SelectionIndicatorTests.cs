@@ -461,8 +461,10 @@ public sealed class SelectionIndicatorTests : BridgeTestBase
     {
         Presto.Defaults.Duration = 320;
         var motion = Presto.Build().Delay(96);
-        if (duration) motion.Duration(320);
-        if (ease) motion.Ease(Eases.None);
+        if (duration)
+            motion.Duration(320);
+        if (ease)
+            motion.Ease(Eases.None);
         var list = ShowList(Orientation.Vertical);
         Selection.SetMotion(list, motion);
 
@@ -548,7 +550,8 @@ public sealed class SelectionIndicatorTests : BridgeTestBase
         var running = 0;
         for (var timer = Presto.Engine._head; timer != null; timer = timer._next)
         {
-            if (!timer.Paused) running++;
+            if (!timer.Paused)
+                running++;
         }
         return running;
     }
@@ -570,9 +573,11 @@ public sealed class SelectionIndicatorTests : BridgeTestBase
                 },
             },
         };
-        for (var i = 0; i < 5; i++) list.Items.Add(new Border { Width = horizontal ? 60 : 100, Height = horizontal ? 30 : 40 });
+        for (var i = 0; i < 5; i++)
+            list.Items.Add(new Border { Width = horizontal ? 60 : 100, Height = horizontal ? 30 : 40 });
         Selection.SetIndicator(list, Template(indicator));
-        if (mode is { } set) Selection.SetIndicatorMode(list, set);
+        if (mode is { } set)
+            Selection.SetIndicatorMode(list, set);
         list.SelectedIndex = startAt;
         Show(list);
         Layout(list);

@@ -68,7 +68,8 @@ public sealed class CollapsiblePaneTests : CompositorTestBase
         for (var i = 0; i < 40 && column.ActualWidth > 0; i++)
         {
             Run(1);
-            if (column.ActualWidth is <= 0 or >= MinWidth) continue;
+            if (column.ActualWidth is <= 0 or >= MinWidth)
+                continue;
             clipped = true;
             Assert.True(content.Bounds.Width >= MinWidth, $"The content reflowed to {content.Bounds.Width} in a {column.ActualWidth} column.");
             Assert.Equal(0, content.Bounds.X);

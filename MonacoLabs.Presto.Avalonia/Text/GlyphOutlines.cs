@@ -42,7 +42,8 @@ internal static class GlyphOutlines
     internal static Geometry Geometry(OutlineSegment[] outline)
     {
         var geometry = new StreamGeometry();
-        if (outline.Length == 0) return geometry;
+        if (outline.Length == 0)
+            return geometry;
         using var context = geometry.Open();
         context.SetFillRule(FillRule.NonZero);
         var (open, start, last) = (false, Vector2.Zero, Vector2.Zero);
@@ -51,7 +52,8 @@ internal static class GlyphOutlines
             switch (verb)
             {
                 case OutlineVerb.Move:
-                    if (open) context.EndFigure(false);
+                    if (open)
+                        context.EndFigure(false);
                     context.BeginFigure(At(p[0]), true);
                     (open, start) = (true, p[0]);
                     break;
@@ -69,14 +71,17 @@ internal static class GlyphOutlines
                     break;
                 case OutlineVerb.Close:
                     // The closing edge is a line of its own, as in SVG path data written from the outline.
-                    if (last != start) context.LineTo(At(start));
+                    if (last != start)
+                        context.LineTo(At(start));
                     context.EndFigure(true);
                     open = false;
                     break;
             }
-            if (p.Length > 0) last = p[^1];
+            if (p.Length > 0)
+                last = p[^1];
         }
-        if (open) context.EndFigure(false);
+        if (open)
+            context.EndFigure(false);
         return geometry;
     }
 
@@ -85,7 +90,8 @@ internal static class GlyphOutlines
     {
         var error = ((p[0] - 2 * p[1] + p[2]) * ((weight - 1) / (4 * (1 + weight)))).Length();
         var halvings = 0;
-        for (; halvings < 5 && error > 1 / 1024f; halvings++) error /= 4;
+        for (; halvings < 5 && error > 1 / 1024f; halvings++)
+            error /= 4;
         Split(p[0], p[1], p[2], weight, halvings);
 
         void Split(Vector2 from, Vector2 control, Vector2 to, float w, int left)

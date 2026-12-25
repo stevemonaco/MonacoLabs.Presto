@@ -209,7 +209,8 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
             .Add(_box, new AvaloniaAnimationParams { ["Opacity"] = 0, Duration = 100 })
             .Add(_box, new AvaloniaAnimationParams { ["Width"] = 98, Duration = 100, Ease = Eases.None });
         Timer second = null!;
-        foreach (var child in timeline.Children) second = child;
+        foreach (var child in timeline.Children)
+            second = child;
         _inspector.Refresh(second, null);
 
         Assert.Same(timeline, _inspector.Root);
@@ -480,7 +481,8 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
         var second = Presto.Animate(other, new AvaloniaAnimationParams { ["Opacity"] = 0, Duration = 1000 });
         Frames.Advance(100);
         Timer child = null!;
-        foreach (var each in timeline.Children) child = each;
+        foreach (var each in timeline.Children)
+            child = each;
         Select(child);
         Assert.Single(_list.Items, row => row.Timer == child).IsExpanded = true;
         Select(timeline);
@@ -492,7 +494,8 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
         Render();
         var (shown, time, detail) = (values.Text, TimeText, listed.Detail);
         formats = 0;
-        for (var i = 0; i < 5; i++) Render();
+        for (var i = 0; i < 5; i++)
+            Render();
 
         Assert.Equal(0, formats);
         Assert.False(track.Update(timeline, null));

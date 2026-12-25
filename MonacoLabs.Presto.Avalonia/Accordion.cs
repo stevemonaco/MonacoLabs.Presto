@@ -70,18 +70,22 @@ public static class Accordion
 
     private static void HandleEnabledChanged(TemplatedControl item, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         item.GetValue(BodyProperty)?.Release();
         item.ClearValue(BodyProperty);
-        if (GetEnabled(item)) item.SetValue(BodyProperty, new Body(item));
+        if (GetEnabled(item))
+            item.SetValue(BodyProperty, new Body(item));
     }
 
     private static void HandleExpanded(Expander expander, AvaloniaPropertyChangedEventArgs e)
     {
-        if (!expander.IsExpanded || GroupOf(expander) is not { } group) return;
+        if (!expander.IsExpanded || GroupOf(expander) is not { } group)
+            return;
         foreach (var other in group.GetLogicalDescendants().OfType<Expander>())
         {
-            if (other != expander && GroupOf(other) == group) other.IsExpanded = false;
+            if (other != expander && GroupOf(other) == group)
+                other.IsExpanded = false;
         }
     }
 
@@ -90,7 +94,8 @@ public static class Accordion
 
     private static void HandleChevronChanged(Control chevron, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         if (e.OldValue is null)
         {
             chevron.AttachedToVisualTree += HandleChevronAttached;
@@ -102,7 +107,8 @@ public static class Accordion
             chevron.DetachedFromVisualTree -= HandleChevronDetached;
         }
         Unlink(chevron);
-        if (e.NewValue is not null && chevron.IsAttachedToVisualTree()) Link(chevron);
+        if (e.NewValue is not null && chevron.IsAttachedToVisualTree())
+            Link(chevron);
     }
 
     private static void HandleChevronAttached(object? sender, VisualTreeAttachmentEventArgs e) => Link((Control)sender!);
@@ -113,7 +119,8 @@ public static class Accordion
     {
         for (var parent = chevron.TemplatedParent; parent is not null; parent = (parent as StyledElement)?.TemplatedParent)
         {
-            if (parent is not (Expander or TreeViewItem)) continue;
+            if (parent is not (Expander or TreeViewItem))
+                continue;
             chevron.SetValue(ChevronLinkProperty, new ChevronLink(chevron, (Control)parent));
             return;
         }
@@ -158,7 +165,8 @@ public static class Accordion
 
         private void HandleItemChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property != Expander.IsExpandedProperty && e.Property != TreeViewItem.IsExpandedProperty) return;
+            if (e.Property != Expander.IsExpandedProperty && e.Property != TreeViewItem.IsExpandedProperty)
+                return;
             LiftTransitions();
             var angle = Angle();
             _chevron.Animate(b => b.Rotate(angle).Ease(Springs.Snappy).WhenReduced(reduced => reduced.Rotate(angle).Duration(0).Ease(Eases.None)));
@@ -203,7 +211,8 @@ public static class Accordion
                 Presence.SetEnterOnShow(_part, true);
             }
             _header = Part(_item, "ExpanderHeader") as ToggleButton;
-            if (_header is not null) _header.TemplateApplied += HandleHeaderTemplateApplied;
+            if (_header is not null)
+                _header.TemplateApplied += HandleHeaderTemplateApplied;
             FindChevron();
         }
 
@@ -232,7 +241,8 @@ public static class Accordion
         {
             const string name = "PART_PathIcon";
             var icon = Part(_item, name);
-            if (icon is not null || _header is null) return icon;
+            if (icon is not null || _header is null)
+                return icon;
             // Semi's is the header's content, which the header presents only once it is measured.
             return Part(_header, name) ?? (_header.Content as Visual)?.GetSelfAndVisualDescendants().OfType<Control>()
                 .FirstOrDefault(child => child.Name == name && child.TemplatedParent == _item);
@@ -240,7 +250,8 @@ public static class Accordion
 
         private void Mark(Control chevron)
         {
-            if (GetChevron(chevron) is not null) return;
+            if (GetChevron(chevron) is not null)
+                return;
             _chevron = chevron;
             SetChevron(chevron, 180);
         }
@@ -253,7 +264,8 @@ public static class Accordion
                 _part.ClearValue(Presence.EnterOnShowProperty);
                 _part = null;
             }
-            if (_header is not null) _header.TemplateApplied -= HandleHeaderTemplateApplied;
+            if (_header is not null)
+                _header.TemplateApplied -= HandleHeaderTemplateApplied;
             _header = null;
             ReleaseChevron();
         }

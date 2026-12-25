@@ -17,7 +17,8 @@ internal sealed class GlyphContours
     private GlyphContours(Contour[] contours)
     {
         Contours = contours;
-        foreach (var contour in contours) LongestLength = Math.Max(LongestLength, contour.Length);
+        foreach (var contour in contours)
+            LongestLength = Math.Max(LongestLength, contour.Length);
     }
 
     /// <summary>The figures in path order.</summary>
@@ -62,7 +63,8 @@ internal sealed class GlyphContours
 
         void Close()
         {
-            if (points.Count > 0 && Point.Distance(points[^1], points[0]) < 1e-9) points.RemoveAt(points.Count - 1);
+            if (points.Count > 0 && Point.Distance(points[^1], points[0]) < 1e-9)
+                points.RemoveAt(points.Count - 1);
             if (points.Count >= 3)
             {
                 AddLine(points, points[0], segment);
@@ -89,7 +91,8 @@ internal sealed class GlyphContours
         {
             for (var j = i - 1; j >= 0; j--)
             {
-                if (!bySize[j].Contains(bySize[i])) continue;
+                if (!bySize[j].Contains(bySize[i]))
+                    continue;
                 bySize[i].Parent = bySize[j];
                 bySize[i].IsHole = Math.Sign(bySize[i].SignedArea) == Math.Sign(bySize[j].SignedArea) ? bySize[j].IsHole : !bySize[j].IsHole;
                 break;
@@ -101,14 +104,16 @@ internal sealed class GlyphContours
     {
         var from = points[^1];
         var steps = Math.Max(1, (int)Math.Ceiling(Point.Distance(from, to) / segment));
-        for (var k = 1; k <= steps; k++) points.Add(from + (to - from) * ((double)k / steps));
+        for (var k = 1; k <= steps; k++)
+            points.Add(from + (to - from) * ((double)k / steps));
     }
 
     // Steps by the control polygon's length, an upper bound of the arc's; AddLine caps any chord that still comes out long.
     private static void AddCurve(List<Point> points, Vector2[] p, int degree, float weight, double segment)
     {
         var length = 0d;
-        for (var i = 0; i < degree; i++) length += Vector2.Distance(p[i], p[i + 1]);
+        for (var i = 0; i < degree; i++)
+            length += Vector2.Distance(p[i], p[i + 1]);
         var steps = Math.Max(1, (int)Math.Ceiling(length / segment));
         for (var k = 1; k <= steps; k++)
         {
@@ -174,7 +179,8 @@ internal sealed class Contour
         for (int i = 0, j = Points.Length - 1; i < Points.Length; j = i++)
         {
             var (a, b) = (Points[i], Points[j]);
-            if ((a.Y > point.Y) != (b.Y > point.Y) && point.X < (b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y) + a.X) inside = !inside;
+            if ((a.Y > point.Y) != (b.Y > point.Y) && point.X < (b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y) + a.X)
+                inside = !inside;
         }
         return inside;
     }

@@ -47,7 +47,8 @@ internal sealed class PickMode : StackPanel
     {
         foreach (var tween in TickableRow.AllTweens(root))
         {
-            if (TargetOwner.Find(tween.Target) is { } visual && (visual == Picked || Picked!.IsVisualAncestorOf(visual))) return true;
+            if (TargetOwner.Find(tween.Target) is { } visual && (visual == Picked || Picked!.IsVisualAncestorOf(visual)))
+                return true;
         }
         return false;
     }
@@ -67,7 +68,8 @@ internal sealed class PickMode : StackPanel
 
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.Source is not Visual hit || hit.FindAncestorOfType<DevToolsOverlay>(includeSelf: true) != null) return;
+        if (e.Source is not Visual hit || hit.FindAncestorOfType<DevToolsOverlay>(includeSelf: true) != null)
+            return;
         e.Handled = true;
         Picked = hit;
         Toggle.IsChecked = false;

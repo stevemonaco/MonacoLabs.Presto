@@ -35,8 +35,14 @@ public sealed class RippleGestureTests : CompositorTestBase
         }
         Assert.NotNull(Extent(stage.Target, Colors.Red));
 
-        if (how == "drag out") stage.Window.MouseMove(new Point(100, 190));
-        else if (how == "scroll") ScrollStage.ScrollTo(stage.Scroller, 260);
+        if (how == "drag out")
+        {
+            stage.Window.MouseMove(new Point(100, 190));
+        }
+        else if (how == "scroll")
+        {
+            ScrollStage.ScrollTo(stage.Scroller, 260);
+        }
         else
         {
             touch.Move(1, InScroller - new Vector(0, 2));

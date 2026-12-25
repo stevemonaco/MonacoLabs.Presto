@@ -86,8 +86,10 @@ public abstract class CompositorScene
     private protected IImmutableBrush Brush(Color color, double opacity, double falloff)
     {
         var key = (color.ToUInt32(), Alpha: Quantize(opacity), falloff);
-        if (_brushes.TryGetValue(key, out var brush)) return brush;
-        if (_brushes.Count >= BrushCacheLimit) _brushes.Clear();
+        if (_brushes.TryGetValue(key, out var brush))
+            return brush;
+        if (_brushes.Count >= BrushCacheLimit)
+            _brushes.Clear();
         return _brushes[key] = falloff > 0
             ? new ImmutableRadialGradientBrush(
                 [new(1 - falloff, color), new(1, new Color(0, color.R, color.G, color.B))], key.Alpha / 255d,
@@ -115,10 +117,13 @@ public abstract class CompositorScene
     protected bool FillShader(ImmediateDrawingContext context, ShaderEffect effect, Rect rect, Blend blend = Blend.Normal)
     {
         var program = effect.Program;
-        if (program.Kind != ShaderProgramKind.Shader) throw new ArgumentException($"A {program.Kind} program cannot fill.", nameof(effect));
-        if (!program.IsCompiled || program.Children.Count > 0) return false;
+        if (program.Kind != ShaderProgramKind.Shader)
+            throw new ArgumentException($"A {program.Kind} program cannot fill.", nameof(effect));
+        if (!program.IsCompiled || program.Children.Count > 0)
+            return false;
         var backend = RenderBackends.For(context);
-        if (!backend.Supports(RenderFeature.Shaders)) return false;
+        if (!backend.Supports(RenderFeature.Shaders))
+            return false;
         backend.FillProgram(program, effect.Snapshot, new RoundedRect(rect), blend);
         return true;
     }

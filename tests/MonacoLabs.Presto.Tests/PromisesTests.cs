@@ -186,7 +186,8 @@ public sealed class PromisesTests : EngineTestBase
         reverted.Revert();
         completed.Complete(muteCallbacks: true);
 
-        foreach (var task in tasks) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        foreach (var task in tasks)
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
     }
 
     [Fact]
@@ -207,7 +208,8 @@ public sealed class PromisesTests : EngineTestBase
     {
         var tl = Presto.CreateTimeline(new()).Add(new StyleTarget(), new() { ["X"] = 100, Duration = 30 });
         Timer? child = null;
-        foreach (var c in tl.Children) child = c;
+        foreach (var c in tl.Children)
+            child = c;
         var task = child!.ThenOrCancel();
         Frames.Advance(16);
 

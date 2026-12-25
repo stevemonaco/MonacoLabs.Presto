@@ -35,7 +35,8 @@ public static class ShaderSupport
             var compositor = ElementComposition.GetElementVisual(topLevel)?.Compositor
                 ?? throw new InvalidOperationException("The top level has no compositor yet; probe it once it is loaded.");
             probe = Probe(topLevel, compositor);
-            if (!probe.IsCompleted) s_probes.AddOrUpdate(topLevel, probe);
+            if (!probe.IsCompleted)
+                s_probes.AddOrUpdate(topLevel, probe);
         }
         return probe.WaitAsync(cancellationToken);
     }
@@ -65,7 +66,8 @@ public static class ShaderSupport
             ElementComposition.SetElementChildVisual(topLevel, visual);
             return () =>
             {
-                if (ElementComposition.GetElementChildVisual(topLevel) == visual) ElementComposition.SetElementChildVisual(topLevel, null);
+                if (ElementComposition.GetElementChildVisual(topLevel) == visual)
+                    ElementComposition.SetElementChildVisual(topLevel, null);
             };
         }
         var layer = AdornerLayer.GetAdornerLayer(topLevel)
@@ -83,7 +85,8 @@ public static class ShaderSupport
 
         public override void OnRender(ImmediateDrawingContext context)
         {
-            if (Result.Task.IsCompleted) return;
+            if (Result.Task.IsCompleted)
+                return;
             var backend = RenderBackends.For(context);
             Result.TrySetResult(!SkiaShaderCompiler.LibraryLoads || !backend.Supports(RenderFeature.Shaders) ? ShaderRenderer.None
                 : backend.Supports(RenderFeature.Gpu) ? ShaderRenderer.Gpu

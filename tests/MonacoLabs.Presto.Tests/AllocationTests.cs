@@ -31,7 +31,8 @@ public sealed class AllocationTests : EngineTestBase
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;
         var targets = new TestObject[10];
-        for (var i = 0; i < targets.Length; i++) targets[i] = new TestObject();
+        for (var i = 0; i < targets.Length; i++)
+            targets[i] = new TestObject();
         Presto.Animate(targets, new() { ["PlainValue"] = 100, Delay = Presto.Stagger(10), Duration = 400, Loop = true, Alternate = true });
 
         var bytes = BytesPerTick();
@@ -204,10 +205,12 @@ public sealed class AllocationTests : EngineTestBase
             }
             : parameters with { Size = new(4, 8, "outQuad"), ColorMix = new(0, 1), EndColor = new(0, 0, 0) });
         system.Start();
-        for (var i = 0; i < 10; i++) system.Step(16);
+        for (var i = 0; i < 10; i++)
+            system.Step(16);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 200; i++) system.Step(16);
+        for (var i = 0; i < 200; i++)
+            system.Step(16);
         var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.True(system.Live > 400, $"{system.Live} live");
@@ -438,7 +441,8 @@ public sealed class AllocationTests : EngineTestBase
 
         public bool TryDecode(object value, DecomposedValue into)
         {
-            if (value is not Pair pair) return false;
+            if (value is not Pair pair)
+                return false;
             ValueParser.Decompose(new[] { pair.X, pair.Y }, into);
             return true;
         }

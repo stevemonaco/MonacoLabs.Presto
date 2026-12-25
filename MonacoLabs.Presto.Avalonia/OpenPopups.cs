@@ -13,7 +13,8 @@ internal static class OpenPopups
     internal static void Record(AvaloniaObject owner, bool open)
     {
         Owners.RemoveAll(entry => !entry.TryGetTarget(out var target) || target == owner);
-        if (open) Owners.Add(new WeakReference<AvaloniaObject>(owner));
+        if (open)
+            Owners.Add(new WeakReference<AvaloniaObject>(owner));
     }
 
     /// <summary>
@@ -26,7 +27,11 @@ internal static class OpenPopups
         foreach (var entry in Owners.ToArray().Reverse())
         {
             if (!entry.TryGetTarget(out var owner) || PopupOf(owner) is not { IsOpen: true, IsLightDismissEnabled: true } popup ||
-                RootOf(popup.PlacementTarget ?? popup) != root || popup.IsLogicalAncestorOf(overlay)) continue;
+                RootOf(popup.PlacementTarget ?? popup) != root || popup.IsLogicalAncestorOf(overlay))
+            {
+                continue;
+            }
+
             popup.Closed += HandleClosed;
             Popover.Close(owner);
 
@@ -49,7 +54,8 @@ internal static class OpenPopups
     private static TopLevel? RootOf(Visual visual)
     {
         var root = TopLevel.GetTopLevel(visual);
-        while (root is PopupRoot popup) root = popup.ParentTopLevel;
+        while (root is PopupRoot popup)
+            root = popup.ParentTopLevel;
         return root;
     }
 }

@@ -71,10 +71,18 @@ public sealed class ScrollSpikeTests : BridgeTestBase
 
         switch (input)
         {
-            case "wheel": window.MouseWheel(Inside, new Vector(0, -1)); break;
-            case "thumb": ScrollStage.DragThumb(window, scroller, 10); break;
-            case "page down": window.KeyPress(Key.PageDown, RawInputModifiers.None, PhysicalKey.PageDown, null); break;
-            default: button.Focus(); break;
+            case "wheel":
+                window.MouseWheel(Inside, new Vector(0, -1));
+                break;
+            case "thumb":
+                ScrollStage.DragThumb(window, scroller, 10);
+                break;
+            case "page down":
+                window.KeyPress(Key.PageDown, RawInputModifiers.None, PhysicalKey.PageDown, null);
+                break;
+            default:
+                button.Focus();
+                break;
         }
         Dispatcher.UIThread.RunJobs();
 
@@ -137,9 +145,11 @@ public sealed class ScrollSpikeTests : BridgeTestBase
         var seen = new List<(double Y, bool InCall)>();
         scroller.PropertyChanged += (_, e) =>
         {
-            if (e.Property != ScrollViewer.OffsetProperty) return;
+            if (e.Property != ScrollViewer.OffsetProperty)
+                return;
             seen.Add((((Vector)e.NewValue!).Y, writing));
-            if (seen.Count == 1) scroller.SetCurrentValue(ScrollViewer.OffsetProperty, new Vector(0, 50));
+            if (seen.Count == 1)
+                scroller.SetCurrentValue(ScrollViewer.OffsetProperty, new Vector(0, 50));
         };
 
         writing = true;
@@ -158,8 +168,10 @@ public sealed class ScrollSpikeTests : BridgeTestBase
         var seen = new List<string>();
         scroller.PropertyChanged += (_, e) =>
         {
-            if (e.Property == ScrollViewer.OffsetProperty) seen.Add($"offset {scroller.Offset.Y} max {scroller.ScrollBarMaximum.Y} in arrange {InArrange()} arrange valid {scroller.IsArrangeValid}/{scroller.Presenter!.IsArrangeValid}");
-            else if (e.Property == ScrollViewer.ExtentProperty) seen.Add($"extent {scroller.Extent.Height}");
+            if (e.Property == ScrollViewer.OffsetProperty)
+                seen.Add($"offset {scroller.Offset.Y} max {scroller.ScrollBarMaximum.Y} in arrange {InArrange()} arrange valid {scroller.IsArrangeValid}/{scroller.Presenter!.IsArrangeValid}");
+            else if (e.Property == ScrollViewer.ExtentProperty)
+                seen.Add($"extent {scroller.Extent.Height}");
         };
 
         trail.Height = 100;
@@ -179,7 +191,8 @@ public sealed class ScrollSpikeTests : BridgeTestBase
         var kinds = new List<string>();
         scroller.PropertyChanged += (_, e) =>
         {
-            if (e.Property != ScrollViewer.OffsetProperty) return;
+            if (e.Property != ScrollViewer.OffsetProperty)
+                return;
             var y = ((Vector)e.NewValue!).Y;
             kinds.Add(y == written ? "own" : y < written && y == scroller.ScrollBarMaximum.Y ? "clamp" : "foreign");
         };
@@ -333,7 +346,8 @@ public sealed class ScrollSpikeTests : BridgeTestBase
         var changes = new List<(double, BindingPriority, bool, (bool, bool))>();
         scroller.PropertyChanged += (_, e) =>
         {
-            if (e.Property == ScrollViewer.OffsetProperty) changes.Add((((Vector)e.NewValue!).Y, e.Priority, InArrange(), (scroller.IsArrangeValid, scroller.Presenter!.IsArrangeValid)));
+            if (e.Property == ScrollViewer.OffsetProperty)
+                changes.Add((((Vector)e.NewValue!).Y, e.Priority, InArrange(), (scroller.IsArrangeValid, scroller.Presenter!.IsArrangeValid)));
         };
         return changes;
     }

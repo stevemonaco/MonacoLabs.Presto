@@ -88,8 +88,10 @@ public sealed class ParticleCanvasTests : CompositorTestBase
         var effect = canvas.Emit(Stream, Origin);
         TickFor(100);
 
-        if (complete) effect.Complete();
-        else effect.Cancel();
+        if (complete)
+            effect.Complete();
+        else
+            effect.Cancel();
 
         Assert.True(effect.Then().IsCompleted);
         Tick();
@@ -153,7 +155,8 @@ public sealed class ParticleCanvasTests : CompositorTestBase
         var (panel, canvas) = ShowScene(scene);
         var effect = canvas.Emit(Still, Origin);
         Tick();
-        if (paused) effect.Pause();
+        if (paused)
+            effect.Pause();
 
         panel.Children.Remove(canvas);
         Assert.True(effect.Then().IsCompleted);
@@ -194,17 +197,21 @@ public sealed class ParticleCanvasTests : CompositorTestBase
     public void ReplacingTheSceneCompletesItsEffects(bool attached)
     {
         var canvas = new CompositorCanvas { Scene = new ParticleScene(), Width = 64, Height = 64 };
-        if (attached) Show(canvas);
+        if (attached)
+            Show(canvas);
         var effect = canvas.Emit(Still, Origin);
-        if (attached) Tick();
+        if (attached)
+            Tick();
         Assert.False(effect.Then().IsCompleted);
 
         var next = new ParticleScene();
         canvas.Scene = next;
 
         Assert.True(effect.Then().IsCompleted);
-        if (attached) Tick();
-        else Show(canvas);
+        if (attached)
+            Tick();
+        else
+            Show(canvas);
         Assert.Equal(0, next.Live);
     }
 
@@ -242,7 +249,8 @@ public sealed class ParticleCanvasTests : CompositorTestBase
         {
             canvas.Emit([]);
             Assert.Equal(0, scope.RevertibleCount);
-            for (var i = 0; i < 31; i++) canvas.Emit(Still, Origin).Cancel();
+            for (var i = 0; i < 31; i++)
+                canvas.Emit(Still, Origin).Cancel();
             canvas.Emit(Still, Origin);
         });
 

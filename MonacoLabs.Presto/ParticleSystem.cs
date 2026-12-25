@@ -108,7 +108,8 @@ public sealed class ParticleSystem
         _time = 0;
         _pathStart = Params.Along is { } along ? along.Offset + ahead : 0;
         _origin = CurrentOrigin();
-        for (var i = 0; i < Params.Burst; i++) Spawn(_origin, 0, 0, 0);
+        for (var i = 0; i < Params.Burst; i++)
+            Spawn(_origin, 0, 0, 0);
     }
 
     /// <summary>Stops emitting and lets the live particles finish.</summary>
@@ -121,9 +122,11 @@ public sealed class ParticleSystem
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="dt"/> is negative.</exception>
     public void Step(double dt)
     {
-        if (dt < 0) throw new ArgumentOutOfRangeException(nameof(dt), dt, "The step must not be negative.");
+        if (dt < 0)
+            throw new ArgumentOutOfRangeException(nameof(dt), dt, "The step must not be negative.");
         // An origin moved since the last step stays pending, to be spread over the next one that takes time.
-        if (dt == 0) return;
+        if (dt == 0)
+            return;
         var from = _origin;
         var fromTime = PathTime;
         _time += dt;
@@ -134,10 +137,13 @@ public sealed class ParticleSystem
         var i = 0;
         while (i < Live)
         {
-            if (Advance(ref _particles[i], dt, damping, move)) i++;
-            else _particles[i] = _particles[--Live];
+            if (Advance(ref _particles[i], dt, damping, move))
+                i++;
+            else
+                _particles[i] = _particles[--Live];
         }
-        if (!_emitting) return;
+        if (!_emitting)
+            return;
         // A lap's jump back to the start is not motion, so spawns inherit only the move along the path.
         var moved = Params.Along is null || Lap(fromTime) == Lap(PathTime) ? change : change - (PathPoint(0) - PathPoint(1));
         Emit(dt, moved);
@@ -148,7 +154,8 @@ public sealed class ParticleSystem
     private bool Advance(ref ParticleState p, double dt, double damping, Origin move)
     {
         p.Age += dt;
-        if (p.Age >= p.Lifetime) return false;
+        if (p.Age >= p.Lifetime)
+            return false;
         var gravity = Params.Gravity;
         // Half a step of gravity in the position keeps constant acceleration exact at any step size.
         p.X += p.VelocityX * dt + move.X;
@@ -157,7 +164,8 @@ public sealed class ParticleSystem
         p.VelocityX *= damping;
         p.VelocityY *= damping;
         var spin = p.Spin;
-        if (spin != 0 && Params.SpinOverLife is { } curve) spin *= curve.At((p.Age - dt / 2) / p.Lifetime);
+        if (spin != 0 && Params.SpinOverLife is { } curve)
+            spin *= curve.At((p.Age - dt / 2) / p.Lifetime);
         p.Rotation += spin * dt + move.Heading;
         p.FlutterPhase += Params.Flutter * 2 * Math.PI * dt / 1000;
         Sample(ref p);
@@ -177,12 +185,14 @@ public sealed class ParticleSystem
                 : PathOrigin(PathTime - sinceEmission);
             Spawn(origin, sinceEmission, change.X * share, change.Y * share);
         }
-        if (_time >= EmissionDuration) _emitting = false;
+        if (_time >= EmissionDuration)
+            _emitting = false;
     }
 
     private Origin CurrentOrigin()
     {
-        if (Params.Along is null) return new(X, Y, 0);
+        if (Params.Along is null)
+            return new(X, Y, 0);
         var origin = PathOrigin(PathTime);
         X = origin.X;
         Y = origin.Y;
@@ -206,7 +216,8 @@ public sealed class ParticleSystem
 
     private void Spawn(Origin origin, double sinceEmission, double inheritedX, double inheritedY)
     {
-        if (Live >= _particles.Length || SpawnBudget <= 0) return;
+        if (Live >= _particles.Length || SpawnBudget <= 0)
+            return;
         SpawnBudget--;
         var parameters = Params;
         ref var p = ref _particles[Live++];
@@ -224,7 +235,8 @@ public sealed class ParticleSystem
         p.Rotation = (spin == 0 ? 0 : Draw() * 360) + (parameters.Attached ? origin.Heading : 0);
         p.FlutterPhase = Draw() * 2 * Math.PI;
         p.BaseColor = colors[Math.Min((int)(Draw() * colors.Count), colors.Count - 1)];
-        if (!Advance(ref p, sinceEmission, Damping(sinceEmission), parameters.Attached ? _origin - origin : default)) Live--;
+        if (!Advance(ref p, sinceEmission, Damping(sinceEmission), parameters.Attached ? _origin - origin : default))
+            Live--;
     }
 
     private void Sample(ref ParticleState p)

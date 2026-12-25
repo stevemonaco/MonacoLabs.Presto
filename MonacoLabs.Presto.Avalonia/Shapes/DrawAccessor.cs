@@ -3,8 +3,8 @@ using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls.Shapes;
 using Avalonia.Media;
-using MonacoLabs.Presto.Text;
 using MonacoLabs.Presto.Targets;
+using MonacoLabs.Presto.Text;
 
 namespace MonacoLabs.Presto.Shapes;
 
@@ -31,7 +31,8 @@ internal sealed class DrawAccessor : IPropertyAccessor
 
     internal static void Restore(Shape shape)
     {
-        if (!s_states.TryGetValue(shape, out var state)) return;
+        if (!s_states.TryGetValue(shape, out var state))
+            return;
         s_states.Remove(shape);
         shape.PropertyChanged -= ThicknessChanged;
         state.Restore(shape);
@@ -48,12 +49,14 @@ internal sealed class DrawAccessor : IPropertyAccessor
         // An ease that undershoots 0 or overshoots 1 would shift the dash pattern until its next repeat shows on the far end.
         var lo = Math.Clamp(Math.Min(start, end), 0, 1);
         var hi = Math.Clamp(Math.Max(start, end), 0, 1);
-        if (state.LineCap != PenLineCap.Flat) shape.StrokeLineCap = lo == hi ? PenLineCap.Flat : state.LineCap;
+        if (state.LineCap != PenLineCap.Flat)
+            shape.StrokeLineCap = lo == hi ? PenLineCap.Flat : state.LineCap;
 
         // Skia restarts the dash on every figure, so an outline piece's longest figure is the one that must finish drawing.
         var length = TextSplitter.ContoursOf(shape)?.LongestLength ?? shape.RenderedGeometry?.ContourLength ?? 0;
         var thickness = shape.StrokeThickness;
-        if (length <= 0 || thickness <= 0) return;
+        if (length <= 0 || thickness <= 0)
+            return;
 
         var offset = -lo * length;
         var dash = (hi - lo) * length;
@@ -64,7 +67,8 @@ internal sealed class DrawAccessor : IPropertyAccessor
         // Written in place rather than as a fresh list per frame; AffectsRender listens to the list's own change notification.
         state.Dashes[0] = dash / thickness;
         state.Dashes[1] = gap / thickness;
-        if (!ReferenceEquals(shape.StrokeDashArray, state.Dashes)) shape.StrokeDashArray = state.Dashes;
+        if (!ReferenceEquals(shape.StrokeDashArray, state.Dashes))
+            shape.StrokeDashArray = state.Dashes;
     }
 
     private static DrawState State(Shape shape) => s_states.GetValue(shape, static s =>
@@ -77,7 +81,8 @@ internal sealed class DrawAccessor : IPropertyAccessor
     // dashes, and Skia's stroked-bounds pass grows superlinearly with them (seconds per glyph as T nears 0).
     private static void ThicknessChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property != Shape.StrokeThicknessProperty || !s_states.TryGetValue((Shape)sender!, out var state)) return;
+        if (e.Property != Shape.StrokeThicknessProperty || !s_states.TryGetValue((Shape)sender!, out var state))
+            return;
         Apply((Shape)sender!, state.Values[0], state.Values[1]);
     }
 

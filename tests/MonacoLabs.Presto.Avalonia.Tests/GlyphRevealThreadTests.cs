@@ -29,7 +29,8 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
     private static void Commit(AnimatedText text)
     {
         Tick();
-        foreach (var animation in text.Glyphs.Concat(text.Words).Concat(text.Lines).SelectMany(piece => Presto.GetAnimations(piece)).Distinct()) animation.ResetTime();
+        foreach (var animation in text.Glyphs.Concat(text.Words).Concat(text.Lines).SelectMany(piece => Presto.GetAnimations(piece)).Distinct())
+            animation.ResetTime();
     }
 
     private static GlyphTracks? OnCompositor(GlyphPiece piece) =>
@@ -125,16 +126,20 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
     public void ARevealPlaysOnTheThreadItsControlAsksForAndDrawsAsOnTheUIThread(string trigger) =>
         AssertDrawsAsOnTheUIThread(45, (text, frame) =>
         {
-            if (frame == 0) Start(text, trigger);
-            if (frame == 10) Assert.InRange(Value(text.Glyphs[0], "Opacity"), .4, .6);
-            if (frame == 44) Assert.Equal(trigger != "Exit", text.IsVisible);
+            if (frame == 0)
+                Start(text, trigger);
+            if (frame == 10)
+                Assert.InRange(Value(text.Glyphs[0], "Opacity"), .4, .6);
+            if (frame == 44)
+                Assert.Equal(trigger != "Exit", text.IsVisible);
         });
 
     [AvaloniaFact]
     public void AMaskedLineRevealDrawsAsOnTheUIThread() =>
         AssertDrawsAsOnTheUIThread(40, (text, frame) =>
         {
-            if (frame != 0) return;
+            if (frame != 0)
+                return;
             TextReveal.SetMask(text, true);
             Animate.SetOnTapped(text, Linear(320).Y(from: 48).Delay(Presto.Stagger(64)));
             Press(WindowOf(text), new Point(10, 10));
@@ -152,10 +157,13 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
             ShowWhite(text);
             Start(text, "Enter");
             Run(5);
-            if (freeze) TickFor(240);
-            else Run(15);
+            if (freeze)
+                TickFor(240);
+            else
+                Run(15);
             drawn.Add(Capture(text));
-            if (freeze) Frames.Advance(240);
+            if (freeze)
+                Frames.Advance(240);
             Run(5);
             drawn.Add(Capture(text));
             Run(30);
@@ -183,14 +191,22 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
             var text = Text(thread);
             ShowWhite(text);
             var fade = Linear(640).Opacity(from: 0).Delay(Presto.Stagger(32));
-            if (kind == "reveal") Animate.SetOnAttached(text, fade);
-            else text.AddEffect(control => PrestoAvalonia.Animate(control.Glyphs, kind == "loop" ? fade.Loop().Alternate() : fade, thread));
+            if (kind == "reveal")
+                Animate.SetOnAttached(text, fade);
+            else
+                text.AddEffect(control => PrestoAvalonia.Animate(control.Glyphs, kind == "loop" ? fade.Loop().Alternate() : fade, thread));
             Commit(text);
             var old = text.Glyphs;
             Run(15);
 
-            if (change == "text") text.Text = "OFOF OF";
-            else if (change == "font") text.FontSize = 38;
+            if (change == "text")
+            {
+                text.Text = "OFOF OF";
+            }
+            else if (change == "font")
+            {
+                text.FontSize = 38;
+            }
             else
             {
                 // One pass after another, as a window being dragged lays out: one line, then two, which the next frame cuts.
@@ -227,7 +243,8 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
             foreach (var thread in Enum.GetValues<AnimationThread>())
             {
                 // Forced on the render thread, an X wave takes the whole position over, so the rise stops where it was.
-                if (wave != "X" || thread != AnimationThread.Compositor) waves.Add(wave, thread);
+                if (wave != "X" || thread != AnimationThread.Compositor)
+                    waves.Add(wave, thread);
             }
         }
         return waves;
@@ -254,7 +271,8 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
                     var before = text.Glyphs.Select(StandOf).ToList();
                     var shown = Capture(text);
                     var wave = new AnimationParams { Duration = 160, Delay = Presto.Stagger(8), Ease = "linear" };
-                    foreach (var member in members.Split(' ')) wave.Properties[member] = new TweenValue[] { new TweenParams { To = member == "Opacity" ? .3 : -8 }, new TweenParams { To = member == "Opacity" ? 1 : 0 } };
+                    foreach (var member in members.Split(' '))
+                        wave.Properties[member] = new TweenValue[] { new TweenParams { To = member == "Opacity" ? .3 : -8 }, new TweenParams { To = member == "Opacity" ? 1 : 0 } };
                     var hover = waveThread == AnimationThread.UIThread ? new ThreadedAnimation(Presto.Animate(text.Glyphs, wave), null) : PrestoAvalonia.Animate(text.Glyphs, wave, waveThread);
                     hover.UIThread?.ResetTime();
 
@@ -263,7 +281,8 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
                     Assert.InRange(Difference(shown, Capture(text)), 0, .4);
                     // A wave that plays on the UI thread has the entrance there too, and one that prefers the other joins it.
                     Assert.Equal(hover.OnCompositor, OnCompositor(text.Glyphs[0]) is not null);
-                    if (waveThread == AnimationThread.PreferCompositor) Assert.Equal(entranceThread != AnimationThread.UIThread && members is not "X", hover.OnCompositor);
+                    if (waveThread == AnimationThread.PreferCompositor)
+                        Assert.Equal(entranceThread != AnimationThread.UIThread && members is not "X", hover.OnCompositor);
                 }
                 Run(1);
                 frames.AddRange(text.Glyphs.Select(StandOf));
@@ -272,7 +291,8 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
             Assert.Empty(log.Entries);
 
             var count = text.Glyphs.Count;
-            for (var i = count; i < frames.Count; i++) Assert.Equal(frames[i - count], frames[i], Near(6));
+            for (var i = count; i < frames.Count; i++)
+                Assert.Equal(frames[i - count], frames[i], Near(6));
             Assert.All(text.Glyphs, glyph =>
             {
                 Assert.Equal((0, 0, 1), StandOf(glyph), Near(1e-6));
@@ -432,9 +452,12 @@ public sealed class GlyphRevealThreadTests : CompositorTestBase
         Run(10);
         var panel = (Panel)text.Parent!;
 
-        if (end == "detach") panel.Children.Clear();
-        else if (end == "null") Animate.SetOnAttached(text, null);
-        else scope.Revert();
+        if (end == "detach")
+            panel.Children.Clear();
+        else if (end == "null")
+            Animate.SetOnAttached(text, null);
+        else
+            scope.Revert();
 
         Assert.All(text.Glyphs, glyph => Assert.Equal((0, 0, 1), StandOf(glyph)));
         if (end == "detach")

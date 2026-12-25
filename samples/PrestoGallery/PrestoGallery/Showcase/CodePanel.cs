@@ -7,9 +7,9 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
-using Path = Avalonia.Controls.Shapes.Path;
 using MonacoLabs.Presto;
 using static MonacoLabs.Presto.PrestoKeys;
+using Path = Avalonia.Controls.Shapes.Path;
 
 namespace PrestoGallery.Showcase;
 
@@ -98,18 +98,21 @@ public sealed class CodePanel : TemplatedControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == CodeProperty || change.Property == LanguageProperty) Highlight();
+        if (change.Property == CodeProperty || change.Property == LanguageProperty)
+            Highlight();
     }
 
     private void Highlight()
     {
-        if (_text is null) return;
+        if (_text is null)
+            return;
         var inlines = new InlineCollection();
         var code = Code ?? "";
         foreach (var (start, length, kind) in CodeHighlighter.Tokenize(code, Language))
         {
             var run = new Run(code.Substring(start, length));
-            if (Brush(kind) is { } brush) run.Foreground = brush;
+            if (Brush(kind) is { } brush)
+                run.Foreground = brush;
             inlines.Add(run);
         }
         _text.Inlines = inlines;
@@ -129,7 +132,8 @@ public sealed class CodePanel : TemplatedControl
 
     private async void Copy(object? sender, RoutedEventArgs e)
     {
-        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+            return;
         try
         {
             await clipboard.SetTextAsync(Code ?? "");
@@ -144,7 +148,8 @@ public sealed class CodePanel : TemplatedControl
 
     private void Hover(bool over)
     {
-        if (_copy is null || _front is null || _back is null || _copying is { Completed: false }) return;
+        if (_copy is null || _front is null || _back is null || _copying is { Completed: false })
+            return;
         var ink = TweenValue.Of(over ? Palette.Ink : Palette.InkDim);
         _copy.Animate(new() { ["Background"] = TweenValue.Of(over ? HoverFill : Brushes.Transparent), Duration = 180 });
         _front.Animate(new() { ["Stroke"] = ink, Duration = 180 });
@@ -162,11 +167,13 @@ public sealed class CodePanel : TemplatedControl
     // Copying again while the check shows restarts its hold rather than replaying.
     private void PlayCopied()
     {
-        if (_copy is null || _front is null || _back is null || _copiedClip is null || _copied is null) return;
+        if (_copy is null || _front is null || _back is null || _copiedClip is null || _copied is null)
+            return;
         if (_copying is { Completed: false } running)
         {
             var (shown, leaving) = (running.Labels["shown"], running.Labels["leave"]);
-            if (running.CurrentTime > shown && running.CurrentTime < leaving) running.Seek(shown);
+            if (running.CurrentTime > shown && running.CurrentTime < leaving)
+                running.Seek(shown);
             return;
         }
         var reduced = Presto.Defaults.ReducedMotion;

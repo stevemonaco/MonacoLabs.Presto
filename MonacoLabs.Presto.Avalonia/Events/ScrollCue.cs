@@ -43,7 +43,8 @@ internal sealed class ScrollCue
         }
         element.AttachedToVisualTree += HandleAttached;
         element.DetachedFromVisualTree += HandleDetached;
-        if (element.IsAttachedToVisualTree()) HandleAttached(null, null);
+        if (element.IsAttachedToVisualTree())
+            HandleAttached(null, null);
     }
 
     internal enum CueKind { Edge, Fade, Progress }
@@ -51,10 +52,12 @@ internal sealed class ScrollCue
     /// <summary>The scroller <paramref name="control"/> is, or the one its own template holds; scrollers in its content never count.</summary>
     public static ScrollViewer? ScrollerOf(Control control)
     {
-        if (control is ScrollViewer scroller) return scroller;
+        if (control is ScrollViewer scroller)
+            return scroller;
         foreach (var visual in control.GetVisualDescendants())
         {
-            if (visual is ScrollViewer templated && templated.TemplatedParent == control) return templated;
+            if (visual is ScrollViewer templated && templated.TemplatedParent == control)
+                return templated;
         }
         return null;
     }
@@ -68,12 +71,15 @@ internal sealed class ScrollCue
 
     public void Update()
     {
-        if (_container is not { Scroller: var scroller } container) return;
+        if (_container is not { Scroller: var scroller } container)
+            return;
         if (_progress)
         {
             var progress = container.Read(ScrollGeometry.IsHorizontal(scroller), ScrollContainer.ScrollMeasure.Progress);
-            if (_element is RangeBase range) range.SetCurrentValue(RangeBase.ValueProperty, range.Minimum + (progress * (range.Maximum - range.Minimum)));
-            else RenderTransformComposer.Follow(_element, TransformShorthand.ScaleX, progress);
+            if (_element is RangeBase range)
+                range.SetCurrentValue(RangeBase.ValueProperty, range.Minimum + (progress * (range.Maximum - range.Minimum)));
+            else
+                RenderTransformComposer.Follow(_element, TransformShorthand.ScaleX, progress);
             return;
         }
         if (_mask == null)
@@ -113,26 +119,30 @@ internal sealed class ScrollCue
 
     private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs? e)
     {
-        if (_target is TemplatedControl templated) templated.TemplateApplied += HandleTemplateApplied;
+        if (_target is TemplatedControl templated)
+            templated.TemplateApplied += HandleTemplateApplied;
         Register();
     }
 
     private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs? e)
     {
-        if (_target is TemplatedControl templated) templated.TemplateApplied -= HandleTemplateApplied;
+        if (_target is TemplatedControl templated)
+            templated.TemplateApplied -= HandleTemplateApplied;
         Unregister();
     }
 
     private void HandleTemplateApplied(object? sender, TemplateAppliedEventArgs e)
     {
-        if (ScrollerOf(_target) == _container?.Scroller) return;
+        if (ScrollerOf(_target) == _container?.Scroller)
+            return;
         Unregister();
         Register();
     }
 
     private void Register()
     {
-        if (ScrollerOf(_target) is not { } scroller) return;
+        if (ScrollerOf(_target) is not { } scroller)
+            return;
         if (_mask != null)
         {
             _target.OpacityMask = _mask;
@@ -149,21 +159,33 @@ internal sealed class ScrollCue
 
     private void Unregister()
     {
-        if (_container == null) return;
+        if (_container == null)
+            return;
         if (_mask != null)
         {
             _target.PropertyChanged -= HandleTargetPropertyChanged;
             _target.ClearValue(Visual.OpacityMaskProperty);
         }
-        else if (_written == null) RenderTransformComposer.Unfollow(_element, TransformShorthand.ScaleX);
-        else if (_localValue is { } local) _element.SetValue(_written, local);
-        else _element.ClearValue(_written);
+        else if (_written == null)
+        {
+            RenderTransformComposer.Unfollow(_element, TransformShorthand.ScaleX);
+        }
+        else if (_localValue is { } local)
+        {
+            _element.SetValue(_written, local);
+        }
+        else
+        {
+            _element.ClearValue(_written);
+        }
+
         _container.Remove(this);
         _container = null;
     }
 
     private void HandleTargetPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == Visual.BoundsProperty) Update();
+        if (e.Property == Visual.BoundsProperty)
+            Update();
     }
 }

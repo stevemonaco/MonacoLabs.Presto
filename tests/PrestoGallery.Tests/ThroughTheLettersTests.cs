@@ -90,7 +90,8 @@ public sealed class ThroughTheLettersTests
                 var pixels = SceneHarness.Capture(window).Pixels;
                 var contrast = SceneHarness.Contrast(s_sheet, pixels, inside);
                 Assert.True(contrast >= 4.5, $"{contrast:0.00} at ({x}, {y})");
-                if (near.GetVisualDescendants().OfType<Border>().Any(thing => SceneHarness.Slot(thing, window) is { X: > 200, X: < 800 })) passes++;
+                if (near.GetVisualDescendants().OfType<Border>().Any(thing => SceneHarness.Slot(thing, window) is { X: > 200, X: < 800 }))
+                    passes++;
             }
         }
         Assert.True(passes > 2, $"{passes}");
@@ -187,7 +188,8 @@ public sealed class ThroughTheLettersTests
                     AssertCovered(picture);
                     for (var i = 0; i < strips.Length; i++)
                     {
-                        if (Phase(strips[i]) > last[i]) loops[i]++;
+                        if (Phase(strips[i]) > last[i])
+                            loops[i]++;
                         last[i] = Phase(strips[i]);
                     }
                 }

@@ -53,10 +53,13 @@ public sealed class MorphoFigure : Control
         // Its shadow on the moon.
         using (context.PushTransform(Matrix.CreateTranslation(5, 9)))
         {
-            foreach (var wing in Both(Merge(Geometry.Parse(Upper), Geometry.Parse(Lower)))) context.DrawGeometry(Pigment.Solid("#2E1C3A4A"), null, wing);
+            foreach (var wing in Both(Merge(Geometry.Parse(Upper), Geometry.Parse(Lower))))
+                context.DrawGeometry(Pigment.Solid("#2E1C3A4A"), null, wing);
         }
-        foreach (var wing in Both(Geometry.Parse(Lower))) context.DrawGeometry(Dark, null, wing);
-        foreach (var wing in Both(Geometry.Parse(Upper))) context.DrawGeometry(Dark, null, wing);
+        foreach (var wing in Both(Geometry.Parse(Lower)))
+            context.DrawGeometry(Dark, null, wing);
+        foreach (var wing in Both(Geometry.Parse(Upper)))
+            context.DrawGeometry(Dark, null, wing);
     }
 
     private static IEnumerable<Geometry> Both(Geometry wing) => [Moved(wing, Far), Moved(wing, Near)];

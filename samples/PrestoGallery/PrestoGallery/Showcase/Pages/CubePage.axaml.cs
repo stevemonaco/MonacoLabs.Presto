@@ -55,7 +55,8 @@ public partial class CubePage : ShowcasePage
     private void PickLook(object? sender, RoutedEventArgs e)
     {
         // The button that lost the check hears of it after this one, so the sender says which look, not the group.
-        if (sender is not RadioButton { IsChecked: true } picked || _looks is null || Scene is null) return;
+        if (sender is not RadioButton { IsChecked: true } picked || _looks is null || Scene is null)
+            return;
         var look = CubeLook.All[Array.IndexOf(_looks, picked)];
         Send(scene => scene.Show(look));
     }
@@ -68,21 +69,24 @@ public partial class CubePage : ShowcasePage
 
     private void ExplodeChanged(object? sender, RoutedEventArgs e)
     {
-        if (_attaching) return;
+        if (_attaching)
+            return;
         var apart = ExplodeToggle.IsChecked == true;
         Send(scene => scene.Explode(apart));
     }
 
     private void PerspectiveChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (Stage is null) return;
+        if (Stage is null)
+            return;
         var distance = 1 / e.NewValue;
         Send(scene => scene.Dolly(distance));
     }
 
     private void Pressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(Pad).Properties.IsLeftButtonPressed) return;
+        if (!e.GetCurrentPoint(Pad).Properties.IsLeftButtonPressed)
+            return;
         e.PreventGestureRecognition(); // the page must not scroll under the drag
         _grabbed = e.GetPosition(Pad);
         e.Pointer.Capture(Pad);
@@ -91,7 +95,8 @@ public partial class CubePage : ShowcasePage
 
     private void Moved(object? sender, PointerEventArgs e)
     {
-        if (_grabbed is not { } last) return;
+        if (_grabbed is not { } last)
+            return;
         e.PreventGestureRecognition();
         var at = e.GetPosition(Pad);
         _grabbed = at;
@@ -105,7 +110,8 @@ public partial class CubePage : ShowcasePage
 
     private void Drop()
     {
-        if (_grabbed is null) return;
+        if (_grabbed is null)
+            return;
         _grabbed = null;
         Send(scene => scene.Release());
     }

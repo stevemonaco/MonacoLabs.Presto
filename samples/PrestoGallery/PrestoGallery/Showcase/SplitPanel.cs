@@ -45,7 +45,8 @@ public sealed class SplitPanel : Panel
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == WidthsProperty) _widths = [.. GridLength.ParseLengths(Widths)];
+        if (change.Property == WidthsProperty)
+            _widths = [.. GridLength.ParseLengths(Widths)];
     }
 
     private bool IsSplit(double width) => double.IsInfinity(width) || width >= Breakpoint;
@@ -114,7 +115,10 @@ public sealed class SplitPanel : Panel
                 stars += length.Value;
                 continue;
             }
-            if (length.IsAbsolute) columns[i] = length.Value;
+            if (length.IsAbsolute)
+            {
+                columns[i] = length.Value;
+            }
             else
             {
                 shown[i].Measure(Size.Infinity);
@@ -125,7 +129,8 @@ public sealed class SplitPanel : Panel
         var left = Math.Max(0, width - used);
         for (var i = 0; i < shown.Count; i++)
         {
-            if (stars > 0 && WidthOf(i).IsStar) columns[i] = left * WidthOf(i).Value / stars;
+            if (stars > 0 && WidthOf(i).IsStar)
+                columns[i] = left * WidthOf(i).Value / stars;
         }
         return columns;
     }

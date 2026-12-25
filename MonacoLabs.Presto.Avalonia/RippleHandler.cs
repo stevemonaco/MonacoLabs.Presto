@@ -38,13 +38,15 @@ internal sealed class RippleHandler : CompositionCustomVisualHandler
             _tintFrom = TintOpacity(Now);
             _tintSince = Now;
             _tint = tint;
-            if (tint.FadeMs > 0) Wake();
+            if (tint.FadeMs > 0)
+                Wake();
         }
         else if (ReferenceEquals(message, ReleaseMessage))
         {
             foreach (ref var ripple in CollectionsMarshal.AsSpan(_ripples))
             {
-                if (double.IsNaN(ripple.Released)) ripple.Released = Now;
+                if (double.IsNaN(ripple.Released))
+                    ripple.Released = Now;
             }
         }
         Invalidate();
@@ -55,11 +57,13 @@ internal sealed class RippleHandler : CompositionCustomVisualHandler
         var now = Now;
         for (var i = _ripples.Count - 1; i >= 0; i--)
         {
-            if (!_ripples[i].At(now, out _, out _)) _ripples.RemoveAt(i);
+            if (!_ripples[i].At(now, out _, out _))
+                _ripples.RemoveAt(i);
         }
         Invalidate();
         _ticking = _ripples.Count > 0 || (_tint is { } tint && now - _tintSince < tint.FadeMs);
-        if (_ticking) RegisterForNextAnimationFrameUpdate();
+        if (_ticking)
+            RegisterForNextAnimationFrameUpdate();
     }
 
     public override void OnRender(ImmediateDrawingContext context)
@@ -68,15 +72,18 @@ internal sealed class RippleHandler : CompositionCustomVisualHandler
         if (_tint is { } tint && TintOpacity(now) is > 0 and var tinted)
         {
             var box = new Rect(0, 0, EffectiveSize.X, EffectiveSize.Y);
-            using (context.PushClip(new RoundedRect(box, tint.Corners))) context.FillRectangle(Brush(tint.Color, tinted), box);
+            using (context.PushClip(new RoundedRect(box, tint.Corners)))
+                context.FillRectangle(Brush(tint.Color, tinted), box);
         }
         foreach (ref readonly var ripple in CollectionsMarshal.AsSpan(_ripples))
         {
-            if (!ripple.At(now, out var radius, out var opacity)) continue;
+            if (!ripple.At(now, out var radius, out var opacity))
+                continue;
             var brush = Brush(ripple.Press.Color, opacity);
             if (ripple.Press.Clip is { } clip)
             {
-                using (context.PushClip(clip)) context.DrawEllipse(brush, null, ripple.Press.Center, radius, radius);
+                using (context.PushClip(clip))
+                    context.DrawEllipse(brush, null, ripple.Press.Center, radius, radius);
             }
             else
             {
@@ -90,20 +97,23 @@ internal sealed class RippleHandler : CompositionCustomVisualHandler
         var bounds = base.GetRenderBounds();
         foreach (ref readonly var ripple in CollectionsMarshal.AsSpan(_ripples))
         {
-            if (ripple.Press.Clip is null) bounds = bounds.Union(new Rect(ripple.Press.Center, ripple.Press.Center).Inflate(ripple.Press.Reach));
+            if (ripple.Press.Clip is null)
+                bounds = bounds.Union(new Rect(ripple.Press.Center, ripple.Press.Center).Inflate(ripple.Press.Reach));
         }
         return bounds;
     }
 
     private void Wake()
     {
-        if (!_ticking) RegisterForNextAnimationFrameUpdate();
+        if (!_ticking)
+            RegisterForNextAnimationFrameUpdate();
         _ticking = true;
     }
 
     private double TintOpacity(double now)
     {
-        if (_tint is not { } tint) return 0;
+        if (_tint is not { } tint)
+            return 0;
         var progress = tint.FadeMs > 0 ? Math.Clamp((now - _tintSince) / tint.FadeMs, 0, 1) : 1;
         return _tintFrom + ((tint.Opacity - _tintFrom) * progress);
     }
@@ -112,8 +122,10 @@ internal sealed class RippleHandler : CompositionCustomVisualHandler
     private ImmutableSolidColorBrush Brush(Color color, double opacity)
     {
         var faded = Color.FromArgb((byte)Math.Round(color.A * opacity), color.R, color.G, color.B);
-        if (_brushes.TryGetValue(faded, out var brush)) return brush;
-        if (_brushes.Count >= CompositorScene.BrushCacheLimit) _brushes.Clear();
+        if (_brushes.TryGetValue(faded, out var brush))
+            return brush;
+        if (_brushes.Count >= CompositorScene.BrushCacheLimit)
+            _brushes.Clear();
         _brushes[faded] = brush = new ImmutableSolidColorBrush(faded);
         return brush;
     }

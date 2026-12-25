@@ -62,7 +62,8 @@ internal sealed class FollowBinding : IObservable<object?>, IDisposable
     public IDisposable Subscribe(IObserver<object?> observer)
     {
         _target.PropertyChanged += OnTargetChanged;
-        if (_followsItems && _target is StyledElement element) element.DataContextChanged += OnDataContextChanged;
+        if (_followsItems && _target is StyledElement element)
+            element.DataContextChanged += OnDataContextChanged;
         if (_target is Visual visual)
         {
             visual.AttachedToVisualTree += OnAttached;
@@ -80,7 +81,8 @@ internal sealed class FollowBinding : IObservable<object?>, IDisposable
     {
         _observer = null;
         _target.PropertyChanged -= OnTargetChanged;
-        if (_target is StyledElement element) element.DataContextChanged -= OnDataContextChanged;
+        if (_target is StyledElement element)
+            element.DataContextChanged -= OnDataContextChanged;
         if (_target is Visual visual)
         {
             visual.AttachedToVisualTree -= OnAttached;
@@ -95,33 +97,42 @@ internal sealed class FollowBinding : IObservable<object?>, IDisposable
 
     private void OnTargetChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property != _companion) return;
+        if (e.Property != _companion)
+            return;
         // The first value follows AnimateInitial even before the first attach.
         var snap = _newItem || (_detached && _follower.Started);
         _newItem = false;
         Listen(e.NewValue is MotionValue or MotionObjectValue ? e.NewValue : null);
-        if (_listened != null) Show(snap: true);
-        else _follower.Target(e.NewValue, snap);
+        if (_listened != null)
+            Show(snap: true);
+        else
+            _follower.Target(e.NewValue, snap);
     }
 
     private void Listen(object? source)
     {
-        if (!_detached) Watch(_listened, false);
+        if (!_detached)
+            Watch(_listened, false);
         _listened = source;
-        if (!_detached) Watch(source, true);
+        if (!_detached)
+            Watch(source, true);
     }
 
     private void Watch(object? source, bool watch)
     {
         if (source is MotionValue number)
         {
-            if (watch) number.Changed += _numberChanged;
-            else number.Changed -= _numberChanged;
+            if (watch)
+                number.Changed += _numberChanged;
+            else
+                number.Changed -= _numberChanged;
         }
         else if (source is MotionObjectValue value)
         {
-            if (watch) value.Changed += _objectChanged;
-            else value.Changed -= _objectChanged;
+            if (watch)
+                value.Changed += _objectChanged;
+            else
+                value.Changed -= _objectChanged;
         }
     }
 
@@ -146,9 +157,11 @@ internal sealed class FollowBinding : IObservable<object?>, IDisposable
 
     private void OnAttached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        if (!_detached) return;
+        if (!_detached)
+            return;
         _detached = false;
-        if (_listened == null) return;
+        if (_listened == null)
+            return;
         Watch(_listened, true);
         Show(snap: true);
     }

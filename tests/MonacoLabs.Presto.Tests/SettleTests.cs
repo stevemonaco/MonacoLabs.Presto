@@ -149,7 +149,8 @@ public sealed class SettleTests : EngineTestBase
         var slow = Settle(16);
         var fast = Settle(8);
 
-        for (var i = 0; i < slow.Length; i++) Assert.Equal(slow[i], fast[i], .001);
+        for (var i = 0; i < slow.Length; i++)
+            Assert.Equal(slow[i], fast[i], .001);
 
         double[] Settle(double step)
         {
@@ -177,8 +178,10 @@ public sealed class SettleTests : EngineTestBase
         {
             Frames.Advance(16);
             Assert.InRange(animation.Progress, 0, 1);
-            if (animation.Progress == 1) reachedEnd = true;
-            else if (reachedEnd) bouncedBack = true;
+            if (animation.Progress == 1)
+                reachedEnd = true;
+            else if (reachedEnd)
+                bouncedBack = true;
         }
 
         Assert.True(bouncedBack);
@@ -319,17 +322,39 @@ public sealed class SettleTests : EngineTestBase
 
         switch (control)
         {
-            case "Scrub": _ = animation.Scrub(Presto.CreateMotionValue(.5)); break;
-            case "ScrubNull": _ = animation.Scrub(null); break;
-            case "Seek": _ = animation.Seek(500); break;
-            case "Play": _ = animation.Play(); break;
-            case "Resume": _ = animation.Resume(); break;
-            case "Reverse": _ = animation.Reverse(); break;
-            case "Restart": _ = animation.Restart(); break;
-            case "Pause": _ = animation.Pause(); break;
-            case "Cancel": _ = animation.Cancel(); break;
-            case "Revert": _ = animation.Revert(); break;
-            case "Complete": _ = animation.Complete(); break;
+            case "Scrub":
+                _ = animation.Scrub(Presto.CreateMotionValue(.5));
+                break;
+            case "ScrubNull":
+                _ = animation.Scrub(null);
+                break;
+            case "Seek":
+                _ = animation.Seek(500);
+                break;
+            case "Play":
+                _ = animation.Play();
+                break;
+            case "Resume":
+                _ = animation.Resume();
+                break;
+            case "Reverse":
+                _ = animation.Reverse();
+                break;
+            case "Restart":
+                _ = animation.Restart();
+                break;
+            case "Pause":
+                _ = animation.Pause();
+                break;
+            case "Cancel":
+                _ = animation.Cancel();
+                break;
+            case "Revert":
+                _ = animation.Revert();
+                break;
+            case "Complete":
+                _ = animation.Complete();
+                break;
         }
 
         Assert.True(task.IsCompleted);
@@ -400,7 +425,8 @@ public sealed class SettleTests : EngineTestBase
         Presto.Engine.TimeUnit = TimeUnit.Seconds;
         var seconds = Trajectory(1, 1);
 
-        for (var i = 0; i < milliseconds.Length; i++) Assert.Equal(milliseconds[i], seconds[i], 1e-6);
+        for (var i = 0; i < milliseconds.Length; i++)
+            Assert.Equal(milliseconds[i], seconds[i], 1e-6);
 
         double[] Trajectory(double duration, double velocity)
         {

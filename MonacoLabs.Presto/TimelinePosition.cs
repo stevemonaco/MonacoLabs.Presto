@@ -66,12 +66,15 @@ public readonly struct TimelinePosition
 
     private double ParseRaw(Timeline timeline)
     {
-        if (_raw is null) return TimelineEnd(timeline);
-        if (_raw is double number) return number;
+        if (_raw is null)
+            return TimelineEnd(timeline);
+        if (_raw is double number)
+            return number;
 
         var text = (string)_raw;
         var asNumber = JsNumber.ToNumber(text);
-        if (!double.IsNaN(asNumber)) return asNumber;
+        if (!double.IsNaN(asNumber))
+            return asNumber;
 
         var operatorIndex = ValueParser.IndexOfRelativeOperator(text);
         var offset = text.StartsWith('<') ? PreviousChildOffset(timeline, start: text.Length > 1 && text[1] == '<') :
@@ -85,7 +88,8 @@ public readonly struct TimelinePosition
     private static double PreviousChildOffset(Timeline timeline, bool start)
     {
         var previous = timeline._tail;
-        if (previous == null) return 0;
+        if (previous == null)
+            return 0;
         var startTime = previous._offset + previous._delay;
         return start ? startTime : startTime + previous.Duration;
     }

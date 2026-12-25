@@ -48,9 +48,11 @@ public sealed class StateTokensExtension : MarkupExtension
             _ => null,
         } ?? "";
         var end = path.Length;
-        while (end > 0 && path[end - 1] == ']') end = Math.Max(0, path.LastIndexOf('[', end - 1));
+        while (end > 0 && path[end - 1] == ']')
+            end = Math.Max(0, path.LastIndexOf('[', end - 1));
         var start = end;
-        while (start > 0 && (char.IsLetterOrDigit(path[start - 1]) || path[start - 1] == '_')) start--;
+        while (start > 0 && (char.IsLetterOrDigit(path[start - 1]) || path[start - 1] == '_'))
+            start--;
         return path[start..end];
     }
 
@@ -66,12 +68,14 @@ public sealed class StateTokensExtension : MarkupExtension
                     case null or BindingNotification or UnsetValueType:
                         break;
                     case bool flag when names[i].Length > 0:
-                        if (flag && !tokens.Contains(names[i])) tokens.Add(names[i]);
+                        if (flag && !tokens.Contains(names[i]))
+                            tokens.Add(names[i]);
                         break;
                     case var value:
                         foreach (var token in value.ToString()?.Split(MotionTracker.Separators, StringSplitOptions.RemoveEmptyEntries) ?? [])
                         {
-                            if (!tokens.Contains(token)) tokens.Add(token);
+                            if (!tokens.Contains(token))
+                                tokens.Add(token);
                         }
                         break;
                 }

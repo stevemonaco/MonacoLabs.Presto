@@ -6,8 +6,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using MonacoLabs.Presto;
-using static MonacoLabs.Presto.PrestoKeys;
 using MonacoLabs.Presto.Controls;
+using static MonacoLabs.Presto.PrestoKeys;
 
 namespace PrestoGallery.Showcase.Pages;
 
@@ -28,10 +28,12 @@ public partial class CarouselPage : ShowcasePage
     public CarouselPage()
     {
         InitializeComponent();
-        for (var i = 0; i < Slides.Length; i++) Pager.Slides.Add(BuildSlide(i));
+        for (var i = 0; i < Slides.Length; i++)
+            Pager.Slides.Add(BuildSlide(i));
         Pager.PropertyChanged += (_, e) =>
         {
-            if (e.Property != Pager.SelectedIndexProperty) return;
+            if (e.Property != Pager.SelectedIndexProperty)
+                return;
             Scope.Execute(_ => Ring.Animate(new() { [X] = Pager.SelectedIndex * DotPitch, Duration = MarkDuration, Ease = Eases.OutQuint }));
         };
     }

@@ -28,7 +28,8 @@ public sealed class StickersPageTests
         Rect? last = null;
         ((Panel)place.Content!).Children.CollectionChanged += (_, e) =>
         {
-            if (e.Action == NotifyCollectionChangedAction.Add) last = Drawn(Assert.Single(Flyers(page)), page.GetControl<Panel>("Sheet"));
+            if (e.Action == NotifyCollectionChangedAction.Add)
+                last = Drawn(Assert.Single(Flyers(page)), page.GetControl<Panel>("Sheet"));
         };
 
         SceneHarness.Click(window, place);
@@ -60,7 +61,8 @@ public sealed class StickersPageTests
         SceneHarness.Click(window, sun);
         TestFrames.Tick(frames);
         Assert.Single(Flyers(page));
-        if (frames == 20) Assert.True(Drawn(Flyers(page).Single(), window).Contains(SceneHarness.Center(moon, window)));
+        if (frames == 20)
+            Assert.True(Drawn(Flyers(page).Single(), window).Contains(SceneHarness.Center(moon, window)));
 
         SceneHarness.Click(window, moon);
 
@@ -131,9 +133,11 @@ public sealed class StickersPageTests
         var flights = page.GetControl<Panel>("Flights");
         SceneHarness.Click(window, Place(page, name));
         // A negative count is from takeoff, so past the flight's 44 frames the sticker has landed and morphs.
-        if (frames < 0) await SceneHarness.Pump(() => flights.Children[0].Bounds.Width < 280, 400);
+        if (frames < 0)
+            await SceneHarness.Pump(() => flights.Children[0].Bounds.Width < 280, 400);
         TestFrames.Tick(Math.Abs(frames));
-        if (frames == 40) Assert.NotEmpty(SceneHarness.ParticleOverlays(window));
+        if (frames == 40)
+            Assert.NotEmpty(SceneHarness.ParticleOverlays(window));
         Assert.Equal(frames == -50 ? 0 : 1, flights.Children.Count);
 
         window.Content = null;
@@ -184,7 +188,8 @@ public sealed class StickersPageTests
         {
             window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
             window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
-            if (window.FocusManager!.GetFocusedElement() is Button { Tag: StickerKind } focused) reached.Add(AutomationProperties.GetName(focused));
+            if (window.FocusManager!.GetFocusedElement() is Button { Tag: StickerKind } focused)
+                reached.Add(AutomationProperties.GetName(focused));
         }
         Assert.Equal(["Sun sticker, not earned", "Leaf sticker, not earned", "Wave sticker, not earned", "Peak sticker, not earned", "Moon sticker, not earned", "Flame sticker, not earned"], reached);
 

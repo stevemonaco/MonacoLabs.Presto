@@ -57,7 +57,8 @@ public sealed partial class LoadInViewModel : ObservableObject
         Cancel();
         _cancel = new();
         Api.Network = Network;
-        foreach (var section in Sections) _ = section.LoadAsync(_cancel.Token);
+        foreach (var section in Sections)
+            _ = section.LoadAsync(_cancel.Token);
     }
 
     public void Cancel() => _cancel.Cancel();

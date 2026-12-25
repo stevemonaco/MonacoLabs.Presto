@@ -55,7 +55,8 @@ public sealed class VelocityTracker
     internal bool AddDisplacement(double distance, double time)
     {
         var elapsed = time - _time;
-        if (elapsed < _interval) return false;
+        if (elapsed < _interval)
+            return false;
         Push(distance / elapsed, time);
         Velocity = Strongest();
         return true;
@@ -83,7 +84,11 @@ public sealed class VelocityTracker
     {
         var velocity = 0.0;
         foreach (var sample in _samples)
-            if (Math.Abs(sample) > Math.Abs(velocity)) velocity = sample;
+        {
+            if (Math.Abs(sample) > Math.Abs(velocity))
+                velocity = sample;
+        }
+
         return velocity;
     }
 

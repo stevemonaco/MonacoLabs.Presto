@@ -89,12 +89,14 @@ public partial class ShaderLabPage : ShowcasePage
         var effect = new ShaderEffect(program);
         foreach (var uniform in program.Uniforms)
         {
-            if (_effect.Program.Uniforms.Contains(uniform)) CopyValue(uniform, _effect, effect);
+            if (_effect.Program.Uniforms.Contains(uniform))
+                CopyValue(uniform, _effect, effect);
         }
         #endregion
         var rebuild = !program.Uniforms.SequenceEqual(_effect.Program.Uniforms);
         Host(effect);
-        if (rebuild) BuildControls();
+        if (rebuild)
+            BuildControls();
     }
 
     [MemberNotNull(nameof(_effect))]
@@ -114,7 +116,8 @@ public partial class ShaderLabPage : ShowcasePage
     {
         _time?.Cancel();
         _scrub?.Cancel();
-        if (!this.IsAttachedToVisualTree()) return;
+        if (!this.IsAttachedToVisualTree())
+            return;
         var uniforms = _effect.Program.Uniforms;
         Bar.IsVisible = uniforms.Contains(ProgressUniform);
         Scope.Execute(_ =>
@@ -150,7 +153,8 @@ public partial class ShaderLabPage : ShowcasePage
         Uniforms.Children.Clear();
         foreach (var uniform in _effect.Program.Uniforms)
         {
-            if (IsSupplied(uniform) || uniform == ProgressUniform) continue;
+            if (IsSupplied(uniform) || uniform == ProgressUniform)
+                continue;
             Uniforms.Children.Add(uniform.Type switch
             {
                 ShaderUniformType.Float or ShaderUniformType.Int => SliderFor(uniform),
@@ -185,7 +189,8 @@ public partial class ShaderLabPage : ShowcasePage
         var caption = Caption(uniform, Pair(pad.Value));
         pad.PropertyChanged += (_, e) =>
         {
-            if (e.Property != XyPad.ValueProperty) return;
+            if (e.Property != XyPad.ValueProperty)
+                return;
             _effect.Set(uniform.Name, pad.Value);
             caption.Text = CaptionText(uniform, Pair(pad.Value));
         };
@@ -252,7 +257,8 @@ public partial class ShaderLabPage : ShowcasePage
         var code = CSharp();
         CopiedCode.Code = code;
         CopiedCode.IsVisible = true;
-        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+            return;
         try
         {
             await clipboard.SetTextAsync(code);
@@ -266,11 +272,13 @@ public partial class ShaderLabPage : ShowcasePage
     private string CSharp()
     {
         var code = new StringBuilder("private static readonly ShaderProgram Program = ShaderProgram.Shader(\"\"\"\n");
-        foreach (var line in _effect.Program.Source.ReplaceLineEndings("\n").TrimEnd().Split('\n')) code.Append("    ").Append(line).Append('\n');
+        foreach (var line in _effect.Program.Source.ReplaceLineEndings("\n").TrimEnd().Split('\n'))
+            code.Append("    ").Append(line).Append('\n');
         code.Append("    \"\"\");\n\nvar effect = new ShaderEffect(Program);\n");
         foreach (var uniform in _effect.Program.Uniforms)
         {
-            if (!IsSupplied(uniform) && Literal(uniform) is { } value) code.Append($"effect.Set(\"{uniform.Name}\", {value});\n");
+            if (!IsSupplied(uniform) && Literal(uniform) is { } value)
+                code.Append($"effect.Set(\"{uniform.Name}\", {value});\n");
         }
         return code.Append(_preset.OnCanvas ? "Canvas.ShaderEffect = effect;" : "Photo.ShaderEffect = effect;").ToString();
     }

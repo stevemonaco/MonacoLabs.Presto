@@ -169,7 +169,8 @@ public sealed class MotionPreferenceTests : BridgeTestBase, IDisposable
 
         scope.Execute(_ =>
         {
-            using (other.MakeCurrent()) PrestoAvalonia.MotionPreference = MotionPreference.Reduced;
+            using (other.MakeCurrent())
+                PrestoAvalonia.MotionPreference = MotionPreference.Reduced;
         });
 
         Assert.True(Presto.Defaults.ReducedMotion);

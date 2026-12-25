@@ -66,7 +66,8 @@ public sealed partial class GalleryCodeTests
                 continue;
             }
             // A panel in an unselected tab has no template yet.
-            if (!panel.IsExpanded || TopLevel.GetTopLevel(panel) is null) continue;
+            if (!panel.IsExpanded || TopLevel.GetTopLevel(panel) is null)
+                continue;
             if (panel.GetVisualDescendants().OfType<SelectableTextBlock>().SingleOrDefault(part => part.Name == "PART_Text") is not { Inlines: { } inlines })
             {
                 yield return $"{name} has no PART_Text";

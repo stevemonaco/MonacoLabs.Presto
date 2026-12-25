@@ -19,7 +19,8 @@ public sealed class PlayFramesExtension : RecipeExtension
     protected override AnimationBuilder Build(bool exit, EaseValue? ease)
     {
         var builder = Recipes.PlayFrames(Fps, Loop, Reverse, Delay);
-        if (Duration is { } duration) builder.Duration(duration);
+        if (Duration is { } duration)
+            builder.Duration(duration);
         return ease is { } value ? builder.Ease(value) : builder;
     }
 }

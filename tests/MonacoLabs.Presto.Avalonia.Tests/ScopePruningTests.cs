@@ -57,7 +57,8 @@ public sealed class ScopePruningTests : BridgeTestBase
         var split = scope.Execute(_ => PrestoAvalonia.SplitText(block, new SplitTextParams { Words = null, Chars = new() }));
         split.Revert();
 
-        for (var count = scope.RevertibleCount; count < 32; count++) scope.Register(new Scope().Revert());
+        for (var count = scope.RevertibleCount; count < 32; count++)
+            scope.Register(new Scope().Revert());
 
         Assert.Equal(0, scope.RevertibleCount);
     }
@@ -89,9 +90,11 @@ public sealed class ScopePruningTests : BridgeTestBase
         });
         Frames.Advance(50, 16);
 
-        foreach (var revertible in revertibles) revertible.Revert();
+        foreach (var revertible in revertibles)
+            revertible.Revert();
         panel.Children.Remove(boxes[4]);
-        for (var count = scope.RevertibleCount; count < 32; count++) scope.Register(new Scope().Revert());
+        for (var count = scope.RevertibleCount; count < 32; count++)
+            scope.Register(new Scope().Revert());
 
         Assert.Equal(0, scope.RevertibleCount);
     }
@@ -174,7 +177,8 @@ public sealed class ScopePruningTests : BridgeTestBase
 
     private static void Prune(Scope scope)
     {
-        for (var count = scope.RevertibleCount; count < 32; count++) scope.Register(new Scope().Revert());
+        for (var count = scope.RevertibleCount; count < 32; count++)
+            scope.Register(new Scope().Revert());
         Assert.Equal(0, scope.RevertibleCount);
     }
 
@@ -187,7 +191,8 @@ public sealed class ScopePruningTests : BridgeTestBase
         var window = Show(slot);
         var scope = new Scope();
 
-        for (var i = 0; i < Swaps; i++) Swap(scope, slot, () => Headline(i, thread));
+        for (var i = 0; i < Swaps; i++)
+            Swap(scope, slot, () => Headline(i, thread));
         Assert.InRange(scope.RevertibleCount, 0, 63);
 
         scope.Execute(_ => { slot.Child = Headline(Swaps, thread); });
@@ -215,7 +220,8 @@ public sealed class ScopePruningTests : BridgeTestBase
         var window = Show(slot);
         var scope = new Scope();
 
-        for (var i = 0; i < Swaps; i++) Swap(scope, slot, () => GlyphHeadline(i, thread));
+        for (var i = 0; i < Swaps; i++)
+            Swap(scope, slot, () => GlyphHeadline(i, thread));
         Assert.InRange(scope.RevertibleCount, 0, 63);
 
         scope.Execute(_ => { slot.Child = GlyphHeadline(Swaps, thread); });
@@ -262,8 +268,10 @@ public sealed class ScopePruningTests : BridgeTestBase
             var leaving = slot.Child;
             scope.Execute(_ => { slot.Child = Headline(i, thread); });
             Dispatcher.UIThread.RunJobs();
-            if (leaving != null) references.Add(new WeakReference(leaving));
-            foreach (var ghost in GhostImages(window)) references.Add(new WeakReference(ghost));
+            if (leaving != null)
+                references.Add(new WeakReference(leaving));
+            foreach (var ghost in GhostImages(window))
+                references.Add(new WeakReference(ghost));
             Frames.Advance(400, 16);
         }
         // Released entries leave at the next prune, which runs once the list reaches its prune threshold.

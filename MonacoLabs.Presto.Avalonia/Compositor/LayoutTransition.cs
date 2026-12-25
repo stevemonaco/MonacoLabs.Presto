@@ -59,15 +59,18 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
         _mode = mode;
         Once = once;
         // Measuring now rather than on the first layout pass is what lets the very next move ease instead of only recording.
-        if (first is null) Record(recordFirst ? null : Measure(control));
-        else _first = first;
+        if (first is null)
+            Record(recordFirst ? null : Measure(control));
+        else
+            _first = first;
         _firstOnScreen = first != null && firstOnScreen;
 
         s_live.TryGetValue(control, out var replaced);
         replaced?.Revert();
         s_live.AddOrUpdate(control, this);
         control.LayoutUpdated += OnLayoutUpdated;
-        if (scoped) Engine.Current.CurrentScope?.Register(this);
+        if (scoped)
+            Engine.Current.CurrentScope?.Register(this);
         replaced?.Replaced?.Invoke(this);
     }
 
@@ -89,7 +92,8 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     /// <summary>Handles the layout pass being reported now if no pass has been handled yet, and returns whether a move is under way or <see cref="LandedReduced"/>.</summary>
     internal bool Settle()
     {
-        if (_armed) OnLayoutUpdated(null, EventArgs.Empty);
+        if (_armed)
+            OnLayoutUpdated(null, EventArgs.Empty);
         return LandedReduced || _mirror is { Completed: false };
     }
 
@@ -114,7 +118,8 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
         Cancel();
         Disarm();
         _control.LayoutUpdated -= OnLayoutUpdated;
-        if (s_live.TryGetValue(_control, out var live) && live == this) s_live.Remove(_control);
+        if (s_live.TryGetValue(_control, out var live) && live == this)
+            s_live.Remove(_control);
         _reverted = true;
         return this;
     }
@@ -157,9 +162,12 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     public async Task<LayoutTransition> Then(Action<LayoutTransition>? callback = null)
     {
         // Continuations run after the pass's handler returns, by when its move is under way.
-        if (Once && _armed) await (_firstPass ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
-        if (_mirror is { } mirror) await mirror.Then(callback == null ? null : _ => callback(this));
-        else callback?.Invoke(this);
+        if (Once && _armed)
+            await (_firstPass ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+        if (_mirror is { } mirror)
+            await mirror.Then(callback == null ? null : _ => callback(this));
+        else
+            callback?.Invoke(this);
         return this;
     }
 
@@ -174,9 +182,11 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
         if (Once && _armed)
         {
             await (_firstPass ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task.WaitAsync(cancellationToken);
-            if (_reverted) throw new OperationCanceledException();
+            if (_reverted)
+                throw new OperationCanceledException();
         }
-        if (_mirror is { } mirror) await mirror.ThenOrCancel(cancellationToken);
+        if (_mirror is { } mirror)
+            await mirror.ThenOrCancel(cancellationToken);
         return this;
     }
 
@@ -206,7 +216,8 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
             var matrix = transform.Value;
             slot = slot.Translate(new Vector(matrix.M31, matrix.M32));
         }
-        if (!s_live.TryGetValue(control, out var live)) return slot;
+        if (!s_live.TryGetValue(control, out var live))
+            return slot;
         var scratch = live._scratch;
         return new Rect(slot.X + scratch.X, slot.Y + scratch.Y, slot.Width * scratch.ScaleX, slot.Height * scratch.ScaleY);
     }
@@ -234,7 +245,8 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     {
         foreach (var (other, prepared) in s_prepared)
         {
-            if (TimeProvider.GetElapsedTime(prepared.At) > s_preparedLifetime) s_prepared.Remove(other);
+            if (TimeProvider.GetElapsedTime(prepared.At) > s_preparedLifetime)
+                s_prepared.Remove(other);
         }
         s_prepared[key] = (drawn, motion, token, root is null ? null : new(root), TimeProvider.GetTimestamp());
     }
@@ -250,8 +262,10 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     /// </summary>
     internal static Rect? TakePrepared(string key, TopLevel? root = null)
     {
-        if (!s_prepared.TryGetValue(key, out var prepared)) return null;
-        if (root is not null && prepared.Root is { } preparedIn && (!preparedIn.TryGetTarget(out var other) || other != root)) return null;
+        if (!s_prepared.TryGetValue(key, out var prepared))
+            return null;
+        if (root is not null && prepared.Root is { } preparedIn && (!preparedIn.TryGetTarget(out var other) || other != root))
+            return null;
         s_prepared.Remove(key);
         return TimeProvider.GetElapsedTime(prepared.At) <= s_preparedLifetime ? prepared.OnScreen : null;
     }
@@ -259,17 +273,20 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     /// <summary>Removes the entry under <paramref name="key"/> if it was prepared with <paramref name="token"/>.</summary>
     internal static void DiscardPrepared(string key, object token)
     {
-        if (s_prepared.GetValueOrDefault(key).Token == token) s_prepared.Remove(key);
+        if (s_prepared.GetValueOrDefault(key).Token == token)
+            s_prepared.Remove(key);
     }
 
     private static Rect? Measure(Control control, bool onScreen, Visual? within = null)
     {
-        if (TopLevel.GetTopLevel(control) is null) return null;
+        if (TopLevel.GetTopLevel(control) is null)
+            return null;
         var position = default(Point);
         for (Visual? visual = control; visual is not null and not TopLevel && visual != within; visual = visual.GetVisualParent())
         {
             position += visual.Bounds.Position;
-            if (!onScreen && visual.GetVisualParent() is ScrollContentPresenter scroller) position += scroller.Offset;
+            if (!onScreen && visual.GetVisualParent() is ScrollContentPresenter scroller)
+                position += scroller.Offset;
         }
         return new Rect(position, control.Bounds.Size);
     }
@@ -279,7 +296,8 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     {
         for (var visual = control.GetVisualParent(); visual is not null and not TopLevel; visual = visual.GetVisualParent())
         {
-            if (visual is Control ancestor && Live(ancestor) is { } live && (!live.Once || live.InFlight)) return ancestor;
+            if (visual is Control ancestor && Live(ancestor) is { } live && (!live.Once || live.InFlight))
+                return ancestor;
         }
         return null;
     }
@@ -304,18 +322,26 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
             _corrected.RemoveAt(i);
             return;
         }
-        if (!ReferenceEquals(visual, _control) || ElementComposition.GetElementVisual(_control) is not { } element) return;
-        if (kind == CompositorTrackKind.Translation && _translating) _translating = false;
+        if (!ReferenceEquals(visual, _control) || ElementComposition.GetElementVisual(_control) is not { } element)
+            return;
+        if (kind == CompositorTrackKind.Translation && _translating)
+        {
+            _translating = false;
+        }
         else if (kind == CompositorTrackKind.Scale && _scaling)
         {
             _scaling = false;
             Uncorrect();
         }
-        else return;
+        else
+        {
+            return;
+        }
 
         element.StopAnimation(kind.ToString());
         CompositorRegistry.Drop(_control, kind, this);
-        if (_translating || _scaling) return;
+        if (_translating || _scaling)
+            return;
         _mirror?.Cancel();
         _mirror = null;
     }
@@ -323,7 +349,8 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     private void OnLayoutUpdated(object? sender, EventArgs e)
     {
         // A transition reverted by an earlier handler of this pass still runs from the event's snapshot.
-        if (Live(_control) != this || Measure(_control) is not { } window) return;
+        if (Live(_control) != this || Measure(_control) is not { } window)
+            return;
         if (Confirm is { } confirm)
         {
             Confirm = null;
@@ -343,15 +370,18 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
             Cancel();
             return;
         }
-        if (first is not { } from || ElementComposition.GetElementVisual(_control) is not { } element) return;
+        if (first is not { } from || ElementComposition.GetElementVisual(_control) is not { } element)
+            return;
         Disarm();
 
         var sizable = _mode != LayoutAnimateMode.Position && !ContentSizeTransition.Eases(_control) && last.Width > 0 && last.Height > 0;
         var scaled = sizable && (from.Size != last.Size || _scratch.ScaleX != 1 || _scratch.ScaleY != 1);
-        if (from.Position == last.Position && !scaled) return;
+        if (from.Position == last.Position && !scaled)
+            return;
 
         Play(element, from, last, scaled);
-        if (Once) _control.LayoutUpdated -= OnLayoutUpdated;
+        if (Once)
+            _control.LayoutUpdated -= OnLayoutUpdated;
     }
 
     /// <summary>The slots this layout pass moves the control between, which are the same once the pass has been handled.</summary>
@@ -377,11 +407,14 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     /// </summary>
     internal void Join(LayoutTransition neighbor)
     {
-        if (Lands(flight: false) || Measure(_control) is not { } slot || Measure(neighbor._control) is not { } neighborSlot) return;
+        if (Lands(flight: false) || Measure(_control) is not { } slot || Measure(neighbor._control) is not { } neighborSlot)
+            return;
         var (first, last) = neighbor.Slots(neighborSlot);
-        if (first is not { } from || ElementComposition.GetElementVisual(_control) is not { } element) return;
+        if (first is not { } from || ElementComposition.GetElementVisual(_control) is not { } element)
+            return;
         var offset = from.Position - last.Position + new Vector(neighbor._scratch.X, neighbor._scratch.Y);
-        if (offset == default) return;
+        if (offset == default)
+            return;
         Play(element, slot.Translate(offset), slot, scaled: false);
     }
 
@@ -424,7 +457,8 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
 
         _mirror?.Cancel();
         // This pass may run inside another feature's origin, so a null one is restored too.
-        using (PrestoDiagnostics.Origin(_origin!)) _mirror = Presto.Animate(_scratch, mirrorParams);
+        using (PrestoDiagnostics.Origin(_origin!))
+            _mirror = Presto.Animate(_scratch, mirrorParams);
         var mirror = _mirror;
 
         var move = CompositorCompiler.Segment(CompositorTrackKind.Translation, translation, [0, 0, 0], mirror, [easeX, easeY]);
@@ -441,12 +475,14 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
         }
         CommitAnchor.AtNextCommit(element.Compositor, mirror);
         Start(element, move, ref _translating);
-        if (!scaled) return;
+        if (!scaled)
+            return;
         // The inverse scale is anchored on the corner the offset math used, not on the middle a §4.3 rotation centers on.
         element.StopAnimation("CenterPoint");
         Anchor(element, default);
         Start(element, CompositorCompiler.Segment(CompositorTrackKind.Scale, scale, [1, 1, 1], mirror, [easeScale]), ref _scaling);
-        if (_mode == LayoutAnimateMode.PositionAndSizeCorrected) Correct(element);
+        if (_mode == LayoutAnimateMode.PositionAndSizeCorrected)
+            Correct(element);
     }
 
     /// <remarks>
@@ -458,7 +494,8 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
         var corrected = _corrected ??= [];
         for (var i = corrected.Count - 1; i >= 0; i--)
         {
-            if (corrected[i].Child.GetVisualParent() == _control) continue;
+            if (corrected[i].Child.GetVisualParent() == _control)
+                continue;
             Restore(corrected[i].Child, corrected[i].Element);
             corrected.RemoveAt(i);
         }
@@ -466,12 +503,14 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
         var room = _control.Bounds.Size;
         foreach (var child in _control.GetVisualChildren())
         {
-            if (ElementComposition.GetElementVisual(child) is not { } element) continue;
+            if (ElementComposition.GetElementVisual(child) is not { } element)
+                continue;
             var slot = child.Bounds;
             element.StopAnimation("CenterPoint");
             Anchor(element, new Vector3D(Across(slot.X, slot.Width, room.Width), Across(slot.Y, slot.Height, room.Height), 0));
             // A child corrected by the move this one interrupts keeps its expression, which a restore's write would detach.
-            if (CompositorRegistry.Holder(child, CompositorTrackKind.Scale) == this) continue;
+            if (CompositorRegistry.Holder(child, CompositorTrackKind.Scale) == this)
+                continue;
             CompositorRegistry.WarnIfShorthandsDrive(child, CompositorTrackKind.Scale, own: true);
             CompositorRegistry.Take(child, CompositorTrackKind.Scale, this);
             var counter = element.Compositor.CreateExpressionAnimation("Vector3(1 / parent.Scale.X, 1 / parent.Scale.Y, 1)");
@@ -485,8 +524,10 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
 
     private void Uncorrect()
     {
-        if (_corrected == null) return;
-        foreach (var (child, element) in _corrected) Restore(child, element);
+        if (_corrected == null)
+            return;
+        foreach (var (child, element) in _corrected)
+            Restore(child, element);
         _corrected.Clear();
     }
 
@@ -504,7 +545,8 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     private void Start(CompositionVisual element, CompiledTrack track, ref bool holding)
     {
         // The transition keeps the property across later layout passes, so the collision is worth saying once.
-        if (!holding) CompositorRegistry.WarnIfShorthandsDrive(_control, track.Kind, own: true);
+        if (!holding)
+            CompositorRegistry.WarnIfShorthandsDrive(_control, track.Kind, own: true);
         CompositorRegistry.Take(_control, track.Kind, this);
         holding = true;
         element.StartAnimation(track.Kind.ToString(), CompositorTracks.Build(element, track));
@@ -514,7 +556,8 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     {
         if (ElementComposition.GetElementVisual(_control) is { } element)
         {
-            if (_translating) Stop(element, CompositorTrackKind.Translation, [0, 0, 0], ref _translating);
+            if (_translating)
+                Stop(element, CompositorTrackKind.Translation, [0, 0, 0], ref _translating);
             if (_scaling)
             {
                 Stop(element, CompositorTrackKind.Scale, [1, 1, 1], ref _scaling);

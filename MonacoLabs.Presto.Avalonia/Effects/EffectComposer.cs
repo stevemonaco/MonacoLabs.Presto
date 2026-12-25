@@ -45,7 +45,8 @@ internal sealed class EffectComposer
     {
         var composer = Begin(visual, shorthand);
         composer.Apply(shorthand, value);
-        if (shorthand == EffectShorthand.ShadowOpacity) composer._faded = value <= 0 && ended;
+        if (shorthand == EffectShorthand.ShadowOpacity)
+            composer._faded = value <= 0 && ended;
         composer.Show(visual);
     }
 
@@ -61,15 +62,18 @@ internal sealed class EffectComposer
     {
         var composer = s_composers.GetValue(visual, static _ => new EffectComposer());
         composer._followed = radius;
-        if (!composer._kinds.AnimatesAny) composer.ShowFollowed(visual);
+        if (!composer._kinds.AnimatesAny)
+            composer.ShowFollowed(visual);
     }
 
     /// <summary>Drops the followed blur; unless an animation holds the effect, the user's effect shows again.</summary>
     public static void Unfollow(Visual visual)
     {
-        if (!s_composers.TryGetValue(visual, out var composer) || composer._followed == null) return;
+        if (!s_composers.TryGetValue(visual, out var composer) || composer._followed == null)
+            return;
         composer._followed = null;
-        if (composer._kinds.AnimatesAny) return;
+        if (composer._kinds.AnimatesAny)
+            return;
         composer.Hide();
         s_composers.Remove(visual);
     }
@@ -77,18 +81,22 @@ internal sealed class EffectComposer
     /// <summary>Releases one shorthand back to the user's value; the last of them takes the whole effect with it, uncovering any followed blur.</summary>
     public static void Revert(Visual visual, EffectShorthand shorthand)
     {
-        if (!s_composers.TryGetValue(visual, out var composer) || !composer._kinds.Animates(shorthand)) return;
+        if (!s_composers.TryGetValue(visual, out var composer) || !composer._kinds.Animates(shorthand))
+            return;
 
         if (composer._kinds.Release(shorthand))
         {
-            if (shorthand == EffectShorthand.ShadowOpacity) composer._faded = false;
+            if (shorthand == EffectShorthand.ShadowOpacity)
+                composer._faded = false;
             composer.Reset(visual.GetBaseValue(Visual.EffectProperty).GetValueOrDefault(), shorthand);
             composer.Show(visual);
             return;
         }
         composer.Hide();
-        if (composer._followed != null) composer.ShowFollowed(visual);
-        else s_composers.Remove(visual);
+        if (composer._followed != null)
+            composer.ShowFollowed(visual);
+        else
+            s_composers.Remove(visual);
     }
 
     private static object Read(IEffect? effect, EffectShorthand shorthand) => shorthand switch
@@ -104,23 +112,29 @@ internal sealed class EffectComposer
     private static EffectComposer Begin(Visual visual, EffectShorthand shorthand)
     {
         var composer = s_composers.GetValue(visual, static _ => new EffectComposer());
-        if (!composer._kinds.Begin(shorthand)) return composer;
+        if (!composer._kinds.Begin(shorthand))
+            return composer;
 
         composer.Hide();
         composer._faded = false;
         var isShadow = composer._kinds.IsKindB;
-        if (isShadow) composer._shadow ??= new DropShadowEffect();
-        else composer._blur ??= new BlurEffect();
+        if (isShadow)
+            composer._shadow ??= new DropShadowEffect();
+        else
+            composer._blur ??= new BlurEffect();
         var user = visual.GetBaseValue(Visual.EffectProperty).GetValueOrDefault();
         var last = isShadow ? EffectShorthand.ShadowOpacity : EffectShorthand.Blur;
-        for (var each = isShadow ? EffectShorthand.ShadowX : EffectShorthand.Blur; each <= last; each++) composer.Reset(user, each);
+        for (var each = isShadow ? EffectShorthand.ShadowX : EffectShorthand.Blur; each <= last; each++)
+            composer.Reset(user, each);
         return composer;
     }
 
     private void Reset(IEffect? user, EffectShorthand shorthand)
     {
-        if (Read(user, shorthand) is Color color) _shadow!.Color = color;
-        else Apply(shorthand, (double)Read(user, shorthand));
+        if (Read(user, shorthand) is Color color)
+            _shadow!.Color = color;
+        else
+            Apply(shorthand, (double)Read(user, shorthand));
     }
 
     private void Apply(EffectShorthand shorthand, double value)
@@ -147,16 +161,20 @@ internal sealed class EffectComposer
 
     private void Show(Visual visual)
     {
-        if (_kinds.IsKindB ? _faded : _blur!.Radius <= 0) Hide();
-        else _written ??= visual.SetValue(Visual.EffectProperty, _kinds.IsKindB ? _shadow : _blur, BindingPriority.Animation);
+        if (_kinds.IsKindB ? _faded : _blur!.Radius <= 0)
+            Hide();
+        else
+            _written ??= visual.SetValue(Visual.EffectProperty, _kinds.IsKindB ? _shadow : _blur, BindingPriority.Animation);
     }
 
     private void ShowFollowed(Visual visual)
     {
         var blur = _blur ??= new BlurEffect();
         blur.Radius = _followed!.Value;
-        if (blur.Radius <= 0) Hide();
-        else _written ??= visual.SetValue(Visual.EffectProperty, blur, BindingPriority.Animation);
+        if (blur.Radius <= 0)
+            Hide();
+        else
+            _written ??= visual.SetValue(Visual.EffectProperty, blur, BindingPriority.Animation);
     }
 
     private void Hide()

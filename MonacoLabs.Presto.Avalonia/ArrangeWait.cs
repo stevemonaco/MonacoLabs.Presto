@@ -27,7 +27,8 @@ internal sealed class ArrangeWait : IRevertible, IReleasable
     private Action? Stop()
     {
         var action = _action;
-        if (action == null) return null;
+        if (action == null)
+            return null;
         _action = null;
         _control.LayoutUpdated -= HandleLayoutUpdated;
         _control.DetachedFromVisualTree -= HandleDetached;
@@ -36,9 +37,12 @@ internal sealed class ArrangeWait : IRevertible, IReleasable
 
     private void HandleLayoutUpdated(object? sender, EventArgs e)
     {
-        if (_control.Bounds is { Width: 0 } or { Height: 0 } || Stop() is not { } action) return;
-        if (_scope is { } scope) scope.Execute(_ => action());
-        else action();
+        if (_control.Bounds is { Width: 0 } or { Height: 0 } || Stop() is not { } action)
+            return;
+        if (_scope is { } scope)
+            scope.Execute(_ => action());
+        else
+            action();
     }
 
     private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e) => Stop();

@@ -82,7 +82,8 @@ public sealed class BoardPageTests
         var page = new BoardPage();
         var window = SceneHarness.Show(page, 900, 520);
         var cards = SceneHarness.Cards(page).ToArray();
-        for (var i = 0; i < cards.Length; i++) SceneHarness.Flood(cards[i], SceneHarness.Tint(i));
+        for (var i = 0; i < cards.Length; i++)
+            SceneHarness.Flood(cards[i], SceneHarness.Tint(i));
         await SceneHarness.Settle();
 
         var binned = Cards(page, 0)[0];
@@ -169,7 +170,8 @@ public sealed class BoardPageTests
         }
         window.MouseUp(pointer, MouseButton.Left);
         var frames = 0;
-        for (; frames < 60 && !ReferenceEquals(card.Parent, Lane(page, 1)); frames++) TestFrames.Tick();
+        for (; frames < 60 && !ReferenceEquals(card.Parent, Lane(page, 1)); frames++)
+            TestFrames.Tick();
 
         Assert.True(frames <= 20, $"a gentle drop took {frames} frames to settle");
         Assert.Same(card, Cards(page, 1)[slot]);
@@ -232,7 +234,8 @@ public sealed class BoardPageTests
         for (var after = -1; after < 30 && frames.Count < 200; frames.Add(SceneHarness.Extent(page, SceneHarness.CardColor(card))))
         {
             TestFrames.Tick();
-            if (after >= 0 || ReferenceEquals(card.Parent, Lane(page, 1))) after++;
+            if (after >= 0 || ReferenceEquals(card.Parent, Lane(page, 1)))
+                after++;
         }
 
         Assert.Same(Lane(page, 1), card.Parent);
@@ -285,7 +288,8 @@ public sealed class BoardPageTests
         var card = Cards(page, 0)[1];
 
         Fling(window, SceneHarness.Center(card, window), new Vector(0, step), 4);
-        for (var i = 0; i < 200; i++) TestFrames.Tick();
+        for (var i = 0; i < 200; i++)
+            TestFrames.Tick();
         await SceneHarness.Settle();
 
         var cards = Cards(page, 0);

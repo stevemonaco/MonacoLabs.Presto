@@ -103,7 +103,8 @@ public sealed class CubeScene : CompositorScene
     protected override void OnAttached()
     {
         Presto.CreateTimer(new TimerParams { OnUpdate = Step });
-        if (_reduced) return;
+        if (_reduced)
+            return;
         Presto.Animate(_rig, new() { ["Hover"] = new double[] { -1, 1 }, Duration = 2600, Ease = Eases.InOutSine, Loop = true, Alternate = true });
         Build();
     }
@@ -113,7 +114,8 @@ public sealed class CubeScene : CompositorScene
     public void Build()
     {
         _build?.Cancel();
-        foreach (var face in _faces) face.Opacity = 0;
+        foreach (var face in _faces)
+            face.Opacity = 0;
         if (_reduced)
         {
             Presto.Animate(_faces, new() { ["Opacity"] = 1, Duration = 200, Ease = Eases.OutCubic });
@@ -185,7 +187,8 @@ public sealed class CubeScene : CompositorScene
     /// <summary>Turns the held cube so that its near side follows a pointer that moved by <paramref name="by"/> DIPs; call it on the render thread.</summary>
     public void Turn(Vector by)
     {
-        if (!Held) return;
+        if (!Held)
+            return;
         var degrees = 180 / (Math.PI * Math.Max(1, CubeGeometry.RadiusFor(Size)));
         _dragYaw += by.X * degrees;
         _dragPitch -= by.Y * degrees;
@@ -201,13 +204,16 @@ public sealed class CubeScene : CompositorScene
     /// <summary>Lets go: the throw becomes the cube's turn, which eases back to <see cref="IdleSpin"/>, and its tilt coasts to rest; call it on the render thread.</summary>
     public void Release()
     {
-        if (!Held) return;
+        if (!Held)
+            return;
         Held = false;
-        if (_reduced) return;
+        if (_reduced)
+            return;
         var thrown = Now - _turnedAt < StaleAfterMs;
         var spin = thrown ? Math.Clamp(_yawVelocity.Velocity * 1000, -MaxSpin, MaxSpin) : 0;
         _spin = Presto.Animate(_rig, new() { ["Spin"] = new double[] { spin, spin < 0 ? -IdleSpin : IdleSpin }, Duration = 1800, Ease = Eases.OutCubic });
-        if (!thrown) return;
+        if (!thrown)
+            return;
         _coast = Presto.Animate(_rig, new() { ["Pitch"] = new Inertia(_pitchVelocity.Velocity) { Min = -MaxPitch, Max = MaxPitch, TimeConstant = 220 } });
     }
     #endregion
@@ -215,7 +221,8 @@ public sealed class CubeScene : CompositorScene
     /// <inheritdoc/>
     protected override void OnRender(ImmediateDrawingContext context, Size size)
     {
-        for (var i = 0; i < _faces.Length; i++) _lifts[i] = _faces[i].Lift;
+        for (var i = 0; i < _faces.Length; i++)
+            _lifts[i] = _faces[i].Lift;
         var radius = CubeGeometry.RadiusFor(size);
         _geometry.Update(size, _rig.Yaw, _rig.Pitch + (_rig.Hover * HoverTilt), _rig.Distance, _rig.Hover * radius * HoverRise, _lifts);
 
@@ -224,7 +231,8 @@ public sealed class CubeScene : CompositorScene
         var floor = new Point(size.Width / 2, (size.Height * CubeGeometry.Middle) + (radius * 1.14));
         var pool = Math.Min(1, _rig.Trace * 1.5) * ((.55 * _rig.Glow) + (.3 * _rig.Fill)) * (1 - (.12 * _rig.Hover));
         var spread = radius * (1.3 - (.07 * _rig.Hover));
-        if (pool > 0) context.DrawEllipse(Floor(pool), null, floor, spread, spread * .16);
+        if (pool > 0)
+            context.DrawEllipse(Floor(pool), null, floor, spread, spread * .16);
 
         // The farthest face first: for one convex solid that order is exact, so nothing needs a depth buffer.
         foreach (var face in _geometry.Order)
@@ -233,11 +241,13 @@ public sealed class CubeScene : CompositorScene
             Outline(context, face, glow: false);
         }
 
-        if (_rig.Glow <= 0 || _rig.Edge <= 0) return;
+        if (_rig.Glow <= 0 || _rig.Edge <= 0)
+            return;
         using (context.PushClip(new Rect(center.X - (radius * 2), center.Y - (radius * 2), radius * 4, radius * 4)))
         using (PushBlend(context, Blend.Add))
         {
-            foreach (var face in _geometry.Order) Outline(context, face, glow: true);
+            foreach (var face in _geometry.Order)
+                Outline(context, face, glow: true);
         }
     }
 
@@ -245,30 +255,36 @@ public sealed class CubeScene : CompositorScene
     private void Fill(ImmediateDrawingContext context, int face)
     {
         var opacity = _rig.Fill * _faces[face].Opacity;
-        if (opacity < .004) return;
+        if (opacity < .004)
+            return;
         // One matrix carries the flat square onto the face, so a gradient, a letter and a bitmap all foreshorten with it.
         using var onFace = context.PushPreTransform(_geometry.Matrix(face));
-        if (_rig.Picture < 1) context.FillRectangle(Tint(face, opacity), Square);
+        if (_rig.Picture < 1)
+            context.FillRectangle(Tint(face, opacity), Square);
         if (_rig.Picture > 0)
         {
             using var faded = context.PushOpacity(opacity * _rig.Picture, Square);
             context.DrawBitmap(_pictures[face], Square);
         }
         context.FillRectangle(Brush(Colors.Black, opacity * _rig.Shade * (1 - _geometry.Lit(face))), Square);
-        if (_rig.Picture < 1) _text.Draw(context, Letters[face], _letterOrigins[face], Brush(Colors.White, .9 * opacity * (1 - _rig.Picture)));
+        if (_rig.Picture < 1)
+            _text.Draw(context, Letters[face], _letterOrigins[face], Brush(Colors.White, .9 * opacity * (1 - _rig.Picture)));
         var sheen = _rig.Gloss * (.25 + (.75 * _geometry.Gleam(face))) * Math.Min(1, opacity * 3);
-        if (_geometry.Facing(face) && sheen > .004) context.FillRectangle(Gloss(sheen), Square);
+        if (_geometry.Facing(face) && sheen > .004)
+            context.FillRectangle(Gloss(sheen), Square);
     }
     #endregion
 
     private void Outline(ImmediateDrawingContext context, int face, bool glow)
     {
         var strength = _rig.Edge * (_geometry.Facing(face) ? 1 : _rig.Hidden) * (glow ? .3 * _rig.Glow : 1);
-        if (strength < .004) return;
+        if (strength < .004)
+            return;
         for (var k = 0; k < 4; k++)
         {
             var traced = Math.Clamp((_rig.Trace * 3) - CubeGeometry.Wave(face, k), 0, 1);
-            if (traced <= 0) continue;
+            if (traced <= 0)
+                continue;
             var (from, to) = CubeGeometry.TracedForward(face, k)
                 ? (_geometry.Corner(face, k), _geometry.Corner(face, k + 1))
                 : (_geometry.Corner(face, k + 1), _geometry.Corner(face, k));
@@ -282,7 +298,8 @@ public sealed class CubeScene : CompositorScene
 
     private void Step(Timer timer)
     {
-        if (_rig.Spin != 0) _rig.Yaw = (_rig.Yaw + (_rig.Spin * timer.DeltaTime / 1000)) % 360;
+        if (_rig.Spin != 0)
+            _rig.Yaw = (_rig.Yaw + (_rig.Spin * timer.DeltaTime / 1000)) % 360;
     }
 
     private IImmutableBrush Tint(int face, double opacity)
@@ -313,7 +330,8 @@ public sealed class CubeScene : CompositorScene
     private ImmutablePen Pen(double alpha, double width, bool glow)
     {
         var key = ((byte)Math.Round(Math.Clamp(alpha, 0, 1) * 255), (int)Math.Round(width * 4), glow);
-        if (_pens.TryGetValue(key, out var pen)) return pen;
+        if (_pens.TryGetValue(key, out var pen))
+            return pen;
         var color = glow ? Palette.Accent.Color : Palette.AccentPale.Color;
         return _pens[key] = new ImmutablePen(new ImmutableSolidColorBrush(color, key.Item1 / 255d), key.Item2 / 4d, lineCap: PenLineCap.Round);
     }

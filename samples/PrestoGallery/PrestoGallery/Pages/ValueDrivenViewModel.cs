@@ -62,7 +62,8 @@ public sealed partial class ValueDrivenViewModel : ObservableObject
     {
         foreach (var row in Rows)
         {
-            if (Random.Shared.NextDouble() < .3) row.Progress = Random.Shared.Next(0, 101);
+            if (Random.Shared.NextDouble() < .3)
+                row.Progress = Random.Shared.Next(0, 101);
         }
     }
 

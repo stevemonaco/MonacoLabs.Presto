@@ -82,7 +82,8 @@ public partial class WarpStudioPage : ShowcasePage
 
     private void Play()
     {
-        if (Splits.Count == 0) return;
+        if (Splits.Count == 0)
+            return;
         _run?.Revert();
         _run = new Scope();
         var lines = Lines.Children.OfType<TextBlock>().ToList();
@@ -96,7 +97,8 @@ public partial class WarpStudioPage : ShowcasePage
 
         _run.Execute(_ =>
         {
-            foreach (var line in lines) TextWarp.SetKind(line, kind);
+            foreach (var line in lines)
+                TextWarp.SetKind(line, kind);
             // The warp is block-level, so the sweep staggers line by line rather than letter by letter.
             Warp = Presto.Animate(lines, new AnimationParams
             {
@@ -117,7 +119,8 @@ public partial class WarpStudioPage : ShowcasePage
                     Delay = Presto.Stagger(stagger),
                 })
                 : null;
-            if (follow) FollowPointer(lines);
+            if (follow)
+                FollowPointer(lines);
         });
 
         CodeText.Code = $$"""
@@ -173,7 +176,8 @@ public partial class WarpStudioPage : ShowcasePage
 
     private void Rebuild()
     {
-        if (!this.IsAttachedToVisualTree()) return;
+        if (!this.IsAttachedToVisualTree())
+            return;
         _debounce?.Cancel();
         _debounce = Scope.Execute(_ => Presto.CreateTimer(new() { Duration = 150, OnComplete = _ => Play() }));
     }

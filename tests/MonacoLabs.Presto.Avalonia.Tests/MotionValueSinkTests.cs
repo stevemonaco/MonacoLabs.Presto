@@ -151,8 +151,10 @@ public sealed class MotionValueSinkTests : BridgeTestBase
         model.Motion.Set(120);
         Frames.Advance(48, 16);
 
-        if (whenReduced) Assert.InRange(border.Width, 30, 110);
-        else Assert.Equal(120, border.Width);
+        if (whenReduced)
+            Assert.InRange(border.Width, 30, 110);
+        else
+            Assert.Equal(120, border.Width);
     }
 
     [AvaloniaTheory]

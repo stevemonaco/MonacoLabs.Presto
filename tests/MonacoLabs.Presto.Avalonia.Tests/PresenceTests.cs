@@ -361,15 +361,25 @@ public sealed class PresenceTests : CompositorTestBase
 
         switch (how)
         {
-            case "complete": Frames.Advance(150, 16); break;
+            case "complete":
+                Frames.Advance(150, 16);
+                break;
             case "muted" when compositor is not null:
                 compositor.Seek(200, muteCallbacks: true);
                 Frames.Advance(16);
                 break;
-            case "muted": exit.Complete(muteCallbacks: true); break;
-            case "cancel": new ThreadedAnimation(exit, compositor).Cancel(); break;
-            case "revert": new ThreadedAnimation(exit, compositor).Revert(); break;
-            default: PrestoAvalonia.Animate(ghost, new AnimationParams { ["Opacity"] = 1, Duration = 100 }, thread); break;
+            case "muted":
+                exit.Complete(muteCallbacks: true);
+                break;
+            case "cancel":
+                new ThreadedAnimation(exit, compositor).Cancel();
+                break;
+            case "revert":
+                new ThreadedAnimation(exit, compositor).Revert();
+                break;
+            default:
+                PrestoAvalonia.Animate(ghost, new AnimationParams { ["Opacity"] = 1, Duration = 100 }, thread);
+                break;
         }
         new ThreadedAnimation(exit, compositor).Cancel();
 
@@ -394,13 +404,15 @@ public sealed class PresenceTests : CompositorTestBase
         var incoming = new Border { Width = 40, Height = 20, Background = Brushes.Blue };
 
         host.Content = incoming;
-        if (!beforeItStarts) Tick();
+        if (!beforeItStarts)
+            Tick();
 
         Assert.Equal(0, incoming.Opacity);
         var ghost = Assert.Single(GhostImages(window));
         var bitmap = Assert.IsType<WriteableBitmap>(ghost.Source);
 
-        if (!beforeItStarts) ExitOf(ghost, thread);
+        if (!beforeItStarts)
+            ExitOf(ghost, thread);
 
         OverlayLayer.GetOverlayLayer(window)!.Children.Clear();
         if (beforeItStarts)
@@ -525,7 +537,8 @@ public sealed class PresenceTests : CompositorTestBase
 
         window.Close();
         Dispatcher.UIThread.RunJobs();
-        if (beforeItStarts) ExitOf(ghost, AnimationThread.UIThread);
+        if (beforeItStarts)
+            ExitOf(ghost, AnimationThread.UIThread);
         Frames.Advance(250, 16);
 
         Assert.Null(ghost.Source);

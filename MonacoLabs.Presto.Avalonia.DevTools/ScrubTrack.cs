@@ -60,7 +60,8 @@ internal sealed class ScrubTrack : Control
         }
         Highlight = highlight;
         var drawn = Drawn(root);
-        if (drawn == _drawn) return false;
+        if (drawn == _drawn)
+            return false;
         _drawn = drawn;
         InvalidateVisual();
         return true;
@@ -69,14 +70,20 @@ internal sealed class ScrubTrack : Control
     protected override Size MeasureOverride(Size availableSize)
     {
         var rows = 0;
-        if (_root != null) foreach (var _ in _root.Children) rows++;
+        if (_root != null)
+        {
+            foreach (var _ in _root.Children)
+                rows++;
+        }
+
         return new Size(0, BarHeight + (rows * GanttRow) + LabelHeight + 4);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (_root is not { } root || !_owner.BeginScrub()) return;
+        if (_root is not { } root || !_owner.BeginScrub())
+            return;
         _scrubbed = root;
         _scrubWindow = ScrubWindow(root);
         e.Pointer.Capture(this);
@@ -87,7 +94,8 @@ internal sealed class ScrubTrack : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (_scrubbed is not null) _owner.ScrubTo(TimeAt(e.GetPosition(this).X));
+        if (_scrubbed is not null)
+            _owner.ScrubTo(TimeAt(e.GetPosition(this).X));
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -99,14 +107,16 @@ internal sealed class ScrubTrack : Control
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
-        if (_scrubbed is null) return;
+        if (_scrubbed is null)
+            return;
         _scrubbed = null;
         _owner.EndScrub();
     }
 
     public override void Render(DrawingContext context)
     {
-        if (_root is not { } root || Bounds.Width <= 0) return;
+        if (_root is not { } root || Bounds.Width <= 0)
+            return;
         var (start, end) = Window(root);
         var scale = Bounds.Width / Math.Max(end - start, 1e-6);
         var height = Bounds.Height;
@@ -122,7 +132,8 @@ internal sealed class ScrubTrack : Control
             {
                 var iteration = i * cycle;
                 Span(s_iteration, iteration, iteration + root.IterationDuration, 0, BarHeight);
-                if (root.LoopDelay > 0) Span(s_delay, iteration + root.IterationDuration, iteration + cycle, 0, BarHeight);
+                if (root.LoopDelay > 0)
+                    Span(s_delay, iteration + root.IterationDuration, iteration + cycle, 0, BarHeight);
             }
         }
 
@@ -151,7 +162,8 @@ internal sealed class ScrubTrack : Control
                 context.DrawText(text, new Point(x + 2, height - LabelHeight));
             }
         }
-        if (Highlight is var (from, to)) context.DrawRectangle(null, s_highlight, new Rect(X(origin + from), 0, Math.Max(X(origin + to) - X(origin + from), 1), height));
+        if (Highlight is var (from, to))
+            context.DrawRectangle(null, s_highlight, new Rect(X(origin + from), 0, Math.Max(X(origin + to) - X(origin + from), 1), height));
         var playhead = X(root.CurrentTime);
         context.DrawLine(s_playhead, new Point(playhead, 0), new Point(playhead, height));
     }
@@ -188,7 +200,8 @@ internal sealed class ScrubTrack : Control
 
     private static (double Start, double End) Window(Timer root)
     {
-        if (!double.IsPositiveInfinity(root.IterationCount)) return (-root.Delay, root.Duration);
+        if (!double.IsPositiveInfinity(root.IterationCount))
+            return (-root.Delay, root.Duration);
         var iteration = root.CurrentIteration * (root.IterationDuration + root.LoopDelay);
         return (root.CurrentIteration == 0 ? -root.Delay : iteration, iteration + root.IterationDuration);
     }
@@ -203,7 +216,8 @@ internal sealed class ScrubTrack : Control
     private double TimeAt(double x)
     {
         var (start, end) = _scrubWindow;
-        if (Bounds.Width <= 0) return start;
+        if (Bounds.Width <= 0)
+            return start;
         return start + (Math.Clamp(x / Bounds.Width, 0, 1) * (end - start));
     }
 }

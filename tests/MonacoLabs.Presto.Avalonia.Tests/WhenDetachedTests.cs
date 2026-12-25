@@ -76,7 +76,10 @@ public sealed class WhenDetachedTests : BridgeTestBase
         Frames.Advance(200, 16);
         Detach(box);
 
-        if (complete) animation.Complete();
+        if (complete)
+        {
+            animation.Complete();
+        }
         else
         {
             animation.Resume();

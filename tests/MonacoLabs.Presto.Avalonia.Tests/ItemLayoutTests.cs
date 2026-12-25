@@ -169,11 +169,16 @@ public sealed class ItemLayoutTests : CompositorTestBase
     {
         var items = new ObservableCollection<string> { "a", "red" };
         var list = new ItemsControl { ItemsSource = items, ItemTemplate = Rows(), VerticalAlignment = VerticalAlignment.Top };
-        if (itemLayoutFirst) Show(list);
-        else ShowInWindow(list);
+        if (itemLayoutFirst)
+            Show(list);
+        else
+            ShowInWindow(list);
         var container = list.ContainerFromIndex(0)!;
 
-        if (itemLayoutFirst) Assert.Throws<InvalidOperationException>(() => Animate.SetLayout(container, HeldMove));
+        if (itemLayoutFirst)
+        {
+            Assert.Throws<InvalidOperationException>(() => Animate.SetLayout(container, HeldMove));
+        }
         else
         {
             Animate.SetLayout(container, HeldMove);
@@ -233,7 +238,8 @@ public sealed class ItemLayoutTests : CompositorTestBase
         Assert.DoesNotContain("red", before);
         var gap = removed.Sum(index => list.ContainerFromIndex(index)!.Bounds.Height);
 
-        foreach (var index in removed.Reverse()) items.RemoveAt(index);
+        foreach (var index in removed.Reverse())
+            items.RemoveAt(index);
         Tick();
 
         Assert.Equal(gap, OffsetOf(list, "red"));
@@ -322,7 +328,8 @@ public sealed class ItemLayoutTests : CompositorTestBase
         var list = ShowLinear(VirtualizedList(items));
         var before = Realized(list);
 
-        for (var i = 0; i < before.Length; i++) items.RemoveAt(0);
+        for (var i = 0; i < before.Length; i++)
+            items.RemoveAt(0);
         Tick();
 
         Assert.Empty(Realized(list).Intersect(before));
@@ -392,7 +399,8 @@ public sealed class ItemLayoutTests : CompositorTestBase
     {
         var drawn = list.GetRealizedContainers().Where(container => list.IndexFromContainer(container) >= from)
             .OrderBy(list.IndexFromContainer).Select(container => LayoutTransition.MeasureDrawn(container)!.Value).ToList();
-        for (var i = 1; i < drawn.Count; i++) Assert.Equal(drawn[i - 1].Bottom, drawn[i].Top, 6);
+        for (var i = 1; i < drawn.Count; i++)
+            Assert.Equal(drawn[i - 1].Bottom, drawn[i].Top, 6);
     }
 
     private static T Show<T>(T list) where T : ItemsControl

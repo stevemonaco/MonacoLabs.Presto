@@ -25,7 +25,8 @@ public sealed class TriggerThreadTests : CompositorTestBase
     // The engine stops listing a paused animation, so it is found while it still plays.
     private static Func<bool> PausedOf(Visual visual)
     {
-        if (OnCompositor(visual) is { } compositor) return () => compositor.Paused;
+        if (OnCompositor(visual) is { } compositor)
+            return () => compositor.Paused;
         var animation = Assert.Single(Presto.GetAnimations(visual));
         return () => animation.Paused;
     }
@@ -260,8 +261,10 @@ public sealed class TriggerThreadTests : CompositorTestBase
         Animate.SetOnAttached(bar, LoopX());
         var paused = PausedOf(bar);
         Run(3);
-        if (OnCompositor(bar) is { } compositor) compositor.Pause();
-        else Presto.GetAnimations(bar)[0].Pause();
+        if (OnCompositor(bar) is { } compositor)
+            compositor.Pause();
+        else
+            Presto.GetAnimations(bar)[0].Pause();
 
         bar.IsVisible = false;
         bar.IsVisible = true;
@@ -380,7 +383,8 @@ public sealed class TriggerThreadTests : CompositorTestBase
     {
         using var log = new LogSink(LogArea.Animations, LogEventLevel.Warning);
         var unfit = Presto.Build().Property("Width", 60).Duration(100);
-        for (var i = 0; i < 3; i++) Animate.SetOnAttached(Bar(AnimationThread.PreferCompositor), unfit);
+        for (var i = 0; i < 3; i++)
+            Animate.SetOnAttached(Bar(AnimationThread.PreferCompositor), unfit);
 
         var noted = Assert.Single(log.Entries).Values;
         Assert.Equal(["Border", "Animate", "Width"], noted);
@@ -413,14 +417,18 @@ public sealed class TriggerThreadTests : CompositorTestBase
                 SetOn(card, Recipes.Lift(distance: 20));
                 Animate.SetOnTapped(card, Recipes.Pulse(intensity: 8, duration: 400));
             }
-            if (frame == lifted) card.Classes.Add("on");
+            if (frame == lifted)
+                card.Classes.Add("on");
             if (frame == tapped)
             {
                 Tap(card);
-                if (tapped < lifted) Commit(card);
+                if (tapped < lifted)
+                    Commit(card);
             }
-            if (frame == Math.Max(lifted, tapped)) Assert.Empty(Holders(card));
-            if (frame == 60) card.Classes.Remove("on");
+            if (frame == Math.Max(lifted, tapped))
+                Assert.Empty(Holders(card));
+            if (frame == 60)
+                card.Classes.Remove("on");
             if (frame == 90)
             {
                 // Somewhere else, or it would be a double tap.
@@ -445,8 +453,10 @@ public sealed class TriggerThreadTests : CompositorTestBase
             {
                 SetOn(card, Raise());
                 var breathe = Recipes.Breathe(intensity: 10, duration: 320);
-                if (loop == "OnAttached") Animate.SetOnAttached(card, breathe);
-                else Presence.SetArrive(card, breathe);
+                if (loop == "OnAttached")
+                    Animate.SetOnAttached(card, breathe);
+                else
+                    Presence.SetArrive(card, breathe);
                 var canvas = (Canvas)card.Parent!;
                 canvas.Children.Remove(card);
                 canvas.Children.Add(card);
@@ -458,12 +468,15 @@ public sealed class TriggerThreadTests : CompositorTestBase
                 card.Classes.Add("on");
                 Assert.Empty(Holders(card));
             }
-            if (frame is 25 or 60) card.Classes.Remove("on");
-            if (frame is 30 or 65) Assert.Empty(Holders(card));
+            if (frame is 25 or 60)
+                card.Classes.Remove("on");
+            if (frame is 30 or 65)
+                Assert.Empty(Holders(card));
             if (frame is 40 or 75)
             {
                 Assert.Equal(onCompositor, Holders(card).Count);
-                if (onCompositor == 1) Assert.Null(card.RenderTransform);
+                if (onCompositor == 1)
+                    Assert.Null(card.RenderTransform);
             }
         });
         AssertNoteless(log);
@@ -518,7 +531,8 @@ public sealed class TriggerThreadTests : CompositorTestBase
                 canvas.Children.Add(card);
                 Commit(card);
             }
-            if (frame != 10) return;
+            if (frame != 10)
+                return;
             Animate.SetWatch(card, 2);
             Assert.Empty(Holders(card));
         });
@@ -544,30 +558,42 @@ public sealed class TriggerThreadTests : CompositorTestBase
                 var (trigger, unfit) = (Linear(960).Scale(1.5), Linear(960).Y(-40).ShadowBlur(0));
                 Animate.SetOnChanged(card, trigger);
                 Animate.SetWatch(card, 1);
-                if (other == "state") SetOn(card, unfit);
-                else if (other == "arrival") Presence.SetEnter(card, unfit);
-                else if (other == "exit") Presence.SetExit(card, unfit);
+                if (other == "state")
+                    SetOn(card, unfit);
+                else if (other == "arrival")
+                    Presence.SetEnter(card, unfit);
+                else if (other == "exit")
+                    Presence.SetExit(card, unfit);
             }
             if (frame == 2)
             {
-                if (triggerFirst) Animate.SetWatch(card, 2);
-                else StartOther();
+                if (triggerFirst)
+                    Animate.SetWatch(card, 2);
+                else
+                    StartOther();
                 Commit(card);
             }
             if (frame == 8)
             {
-                if (triggerFirst) StartOther();
-                else Animate.SetWatch(card, 2);
+                if (triggerFirst)
+                    StartOther();
+                else
+                    Animate.SetWatch(card, 2);
                 Assert.Empty(Holders(card));
             }
-            if (frame == 14) frozen.Add((FrameOf(card), Freeze(card)));
+            if (frame == 14)
+                frozen.Add((FrameOf(card), Freeze(card)));
 
             void StartOther()
             {
-                if (other == "state") card.Classes.Add("on");
-                else if (other == "trigger") Animate.SetOnAttached(card, Linear(960).Y(-40).ShadowBlur(0));
-                else card.IsVisible = false;
-                if (other == "arrival") card.IsVisible = true;
+                if (other == "state")
+                    card.Classes.Add("on");
+                else if (other == "trigger")
+                    Animate.SetOnAttached(card, Linear(960).Y(-40).ShadowBlur(0));
+                else
+                    card.IsVisible = false;
+                if (other == "arrival")
+                    card.IsVisible = true;
             }
         });
 
@@ -588,7 +614,8 @@ public sealed class TriggerThreadTests : CompositorTestBase
                 card.Classes.Add("on");
                 Commit(card);
             }
-            if (frame != 15) return;
+            if (frame != 15)
+                return;
             Tap(card);
             Assert.Empty(Holders(card));
         });

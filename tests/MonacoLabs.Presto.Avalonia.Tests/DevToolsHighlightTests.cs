@@ -110,7 +110,8 @@ public sealed class DevToolsHighlightTests : BridgeTestBase, IDisposable
     {
         var animatable = _box.CreateAnimatable(new AvaloniaAnimatableParams { ["Width"] = 500 });
         Tween tween = null!;
-        foreach (var each in animatable.Animations.Values.Single().Tweens) tween = each;
+        foreach (var each in animatable.Animations.Values.Single().Tweens)
+            tween = each;
         Presto.Engine.Freeze();
         animatable.Set("Width", 80);
         int? shown = null;

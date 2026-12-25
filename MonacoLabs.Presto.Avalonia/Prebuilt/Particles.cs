@@ -117,7 +117,8 @@ public static class Particles
     public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, AnimationBuilder? reduced = null, double? distance = null, CompositorCanvas? into = null)
     {
         // Before the overlay is made: one made for no spark would never be removed.
-        if (count <= 0 && !Engine.Current.Defaults.ReducedMotion) return new ParticleEffect();
+        if (count <= 0 && !Engine.Current.Defaults.ReducedMotion)
+            return new ParticleEffect();
         return At(anchor, reduced, into, out var none) is { } stage ? Burst(stage, count, color, distance) : none;
     }
 

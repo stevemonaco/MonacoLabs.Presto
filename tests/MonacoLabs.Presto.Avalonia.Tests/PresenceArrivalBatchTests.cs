@@ -127,10 +127,12 @@ public sealed class PresenceArrivalBatchTests : CompositorTestBase
     {
         var cells = Cells(4, (AnimationBuilder)new FadeExtension { Stagger = 50, FromOrigin = true }.ProvideValue(null!));
         var panel = Loaded(thread);
-        foreach (var origin in origins) Presence.SetIsOrigin(cells[origin], true);
+        foreach (var origin in origins)
+            Presence.SetIsOrigin(cells[origin], true);
 
         panel.Children.AddRange(cells);
-        foreach (var origin in origins) Presence.SetIsOrigin(cells[origin], false);
+        foreach (var origin in origins)
+            Presence.SetIsOrigin(cells[origin], false);
         Tick();
 
         Assert.Equal(expected, Delays(cells, thread));
@@ -169,7 +171,8 @@ public sealed class PresenceArrivalBatchTests : CompositorTestBase
         ShowWhite(list);
         Run(20);
 
-        for (var i = 2; i < 5; i++) items.Add(i);
+        for (var i = 2; i < 5; i++)
+            items.Add(i);
         Tick();
 
         Assert.Equal([100d, 50, 0], Delays([cells[2], cells[3], cells[4]], thread));
@@ -313,7 +316,8 @@ public sealed class PresenceArrivalBatchTests : CompositorTestBase
     public void ElementsScrolledIntoViewInOneFrameStaggerAsOneBatch()
     {
         var cells = Cells(3, Fade(FromLast));
-        foreach (var cell in cells) (cell[Presence.RevealProperty], cell[Presence.ArriveProperty]) = (cell[Presence.ArriveProperty], null);
+        foreach (var cell in cells)
+            (cell[Presence.RevealProperty], cell[Presence.ArriveProperty]) = (cell[Presence.ArriveProperty], null);
         var panel = new StackPanel();
         panel.Children.AddRange(cells);
         Show(new ScrollViewer { Content = panel });
@@ -352,7 +356,8 @@ public sealed class PresenceArrivalBatchTests : CompositorTestBase
         Loaded(thread, cells);
         Run(2);
 
-        foreach (var cell in cells) Presence.SetArrive(cell, Fade(Presto.Stagger(80, new() { From = StaggerFrom.Last })));
+        foreach (var cell in cells)
+            Presence.SetArrive(cell, Fade(Presto.Stagger(80, new() { From = StaggerFrom.Last })));
         Tick();
 
         Assert.Equal([160d, 80, 0], Delays(cells, thread));
@@ -387,7 +392,8 @@ public sealed class PresenceArrivalBatchTests : CompositorTestBase
             var cells = Cells(2, Fade(FromLast));
             var scope = new Scope();
             scope.Execute(_ => panel.Children.AddRange(cells));
-            if (resolved) Tick();
+            if (resolved)
+                Tick();
             scope.Revert();
             Tick();
 
