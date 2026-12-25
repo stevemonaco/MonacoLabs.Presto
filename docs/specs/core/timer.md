@@ -87,8 +87,8 @@ depends:
   - Tests: `TimingsTests.AnimationIterationCurrentTimeShouldBeNegativeWhenADelayIsDefined`, `TimingsTests.GetAndSetCurrentTimeOnALoopedTimerWithPreDefinedIterations`, `EngineTests.DefaultPrecisionShouldBe4`
 - **CORE-TIMER-013** — Setting `CurrentTime` shall seek there and leave the timer playing or paused as it was.
   - Tests: `TimingsTests.GetAndSetCurrentTimeOnALoopedTimerWithPreDefinedIterations`
-- **CORE-TIMER-014** — `Progress` shall be `CurrentTime / Duration` rounded to 10 decimals and clamped to `[0, 1]`, and setting it shall seek to `Duration × value`.
-  - Tests: `ControlsTests.SeekATimer`
+- **CORE-TIMER-014** — `Progress` shall be `CurrentTime / Duration` rounded to 10 decimals and clamped to `[0, 1]`, and 0 on an empty timeline, whose `Duration` is 0; setting it shall seek to `Duration × value`.
+  - Tests: `ControlsTests.SeekATimer`, `ControlsTests.AnEmptyTimelinesProgressIsZero`
 - **CORE-TIMER-015** — `IterationProgress` and `IterationCurrentTime` shall report the position inside the current iteration, and setting either shall seek within the current iteration, measured as `(IterationDuration + LoopDelay) × CurrentIteration` plus the value.
   - Tests: `TimingsTests.GetAndSetIterationProgressOnNonLoopedTimer`, `TimingsTests.GetAndSetIterationProgressOnALoopedTimerWithPreDefinedIterations`, `TimingsTests.GetAndSetIterationCurrentTimeOnALoopedTimerWithPreDefinedIterations`, `TimingsTests.IterationSettersStepOverTheLoopDelay`
 - **CORE-TIMER-016** — Setting `CurrentIteration` shall clamp it to `[0, IterationCount − 1]` and seek to `(IterationDuration + LoopDelay) ×` that index, the iteration's start.
@@ -228,7 +228,7 @@ depends:
 
 ## Invariants
 
-- `Duration` is always finite and at least 1e-11; `IterationDuration` is +Infinity only for a timer created with a null duration.
+- `Duration` is always finite and at least 1e-11, except for an empty timeline's, which is 0; `IterationDuration` is +Infinity only for a timer created with a null duration.
 - `CurrentTime` stays within `[−Delay, Duration]`, `Progress` and `IterationProgress` within `[0, 1]`.
 - `Completed` implies `Paused` until the timer is seeked, reset or resumed.
 - A canceled timer is never linked into its engine.

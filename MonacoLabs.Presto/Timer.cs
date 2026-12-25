@@ -284,7 +284,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     /// <summary>Position of the playhead across every iteration, from 0 to 1; setting it seeks.</summary>
     public double Progress
     {
-        get => Helpers.Clamp(Helpers.Round(_currentTime / Duration, 10), 0, 1);
+        get => Duration == 0 ? 0 : Helpers.Clamp(Helpers.Round(_currentTime / Duration, 10), 0, 1);
         set => CurrentTime = Duration * value;
     }
 
@@ -294,7 +294,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     /// <summary>Position of the playhead inside the current iteration, from 0 to 1; setting it seeks.</summary>
     public double IterationProgress
     {
-        get => Helpers.Clamp(Helpers.Round(_iterationTime / IterationDuration, 10), 0, 1);
+        get => IterationDuration == 0 ? 0 : Helpers.Clamp(Helpers.Round(_iterationTime / IterationDuration, 10), 0, 1);
         set => CurrentTime = IterationPeriod * _currentIteration + IterationDuration * value;
     }
 
@@ -716,7 +716,8 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     /// <remarks><see cref="CurrentTime"/> stays where it was and <see cref="Progress"/> is not preserved.</remarks>
     public virtual Timer Stretch(double newDuration)
     {
-        if (Duration != Helpers.NormalizeTime(newDuration))
+        // An empty timeline lasts 0, which no factor scales.
+        if (Duration > 0 && Duration != Helpers.NormalizeTime(newDuration))
             StretchBy(newDuration / Duration, newDuration);
         return this;
     }

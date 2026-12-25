@@ -723,6 +723,33 @@ public sealed class ControlsTests : EngineTestBase
         Assert.Equal(150, tl.Labels["middle"]);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(500)]
+    public void StretchingAnEmptyTimelineDoesNothing(double duration)
+    {
+        var target = new StyleTarget();
+        var tl = Presto.CreateTimeline(new() { Autoplay = false, Delay = 10 }).Label("later", 40);
+
+        tl.Stretch(duration);
+
+        Assert.Equal((0, 0, 10, 40), (tl.Duration, tl.IterationDuration, tl.Delay, tl.Labels["later"]));
+        tl.Add(target, new() { ["X"] = 100, Duration = 100, Ease = "linear" });
+        Assert.Equal(100, tl.Duration);
+        tl.Seek(50);
+        Assert.Equal(50, target.X);
+    }
+
+    [Fact]
+    public void AnEmptyTimelinesProgressIsZero()
+    {
+        var tl = Presto.CreateTimeline();
+
+        Assert.Equal((0, 0, 0), (tl.Progress, tl.IterationProgress, tl.ProgressValue.Value));
+        Frames.Advance(16);
+        Assert.Equal((0, 0, 0), (tl.Progress, tl.IterationProgress, tl.ProgressValue.Value));
+    }
+
     [Fact]
     public void StretchATimelineInSmallStepsScalesASetterChildsOffset()
     {
