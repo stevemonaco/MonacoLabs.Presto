@@ -93,17 +93,19 @@ public partial class GalleryNav : UserControl
             viewModel.OpenFromNav(page);
     }
 
-    // Tunneling and handled, so the TreeView never selects the section and scrolls the open page back into view.
+    // Tunneling and handled, so the TreeView never selects the section and scrolls the open page back into view. A press on a
+    // subheading, which is disabled, or between rows also lands on the section, but only its own header folds it.
     private void NavPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(Nav).Properties.IsLeftButtonPressed
-            || (e.Source as Visual)?.FindAncestorOfType<TreeViewItem>(includeSelf: true) is not { DataContext: NavSection section })
+            || (e.Source as Visual)?.FindAncestorOfType<TreeViewItem>(includeSelf: true) is not { DataContext: NavSection section } item)
         {
             return;
         }
 
-        section.IsExpanded = !section.IsExpanded;
         e.Handled = true;
+        if (((Visual)e.Source).GetSelfAndVisualAncestors().TakeWhile(visual => visual != item).Any(visual => visual.Name == "PART_LayoutRoot"))
+            section.IsExpanded = !section.IsExpanded;
     }
 
     // A subheading is disabled, which stops the tree's own arrow keys at it, so Up and Down walk the shown headers and pages here.

@@ -123,6 +123,24 @@ public sealed class NavMotionTests
     });
 
     [AvaloniaFact]
+    public void ClickingASubheadingDoesNothing() => With((window, gallery, nav) =>
+    {
+        TestFrames.Tick(60);
+        var section = Folding(gallery)[0];
+        var groups = section.Rows.OfType<GalleryGroup>().ToList();
+        Assert.True(groups.Count > 1);
+
+        foreach (var group in groups.Take(2))
+        {
+            var row = Container(nav, section).GetLogicalChildren().OfType<TreeViewItem>().Single(item => item.DataContext == group);
+            SceneHarness.Click(window, row);
+            Assert.True(section.IsExpanded);
+        }
+        Assert.Equal(gallery.Sections[0].Pages[0], gallery.SelectedPage);
+        Assert.Equal(gallery.SelectedPage, nav.SelectedItem);
+    });
+
+    [AvaloniaFact]
     public void ClickingASectionHeaderWithTheOpenPageOffscreenCollapsesItWithoutScrolling() => With((window, gallery, nav) =>
     {
         nav.SelectedItem = gallery.Sections[^1].Pages[^1];
