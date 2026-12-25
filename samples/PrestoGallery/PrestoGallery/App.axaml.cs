@@ -16,7 +16,7 @@ public partial class App : Application
     public static LaunchOptions Launch { get; set; } = new();
 
     /// <summary>The options a desktop head starts Avalonia with. A window reads them once, as it is created.</summary>
-    public static CompositionOptions Composition { get; } = new() { UseRegionDirtyRectClipping = false };
+    public static CompositionOptions Composition { get; } = new() { UseRegionDirtyRectClipping = true };
 
     public override void Initialize()
     {

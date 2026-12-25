@@ -222,6 +222,27 @@ public sealed class InterruptionPageTests
         SceneHarness.Close(window);
     }
 
+    [AvaloniaFact]
+    public void AtRestThePageLetsTheEngineSleepUntilTheNextMove()
+    {
+        var page = new InterruptionPage();
+        var window = SceneHarness.Show(page, Width, Height);
+        TestFrames.Tick(80);
+        Assert.False(Presto.Engine.IsRunning, "the page kept the engine awake before the first move");
+
+        ClickAt(window, page, Composition.Replace, new Point(0.7, 0.4));
+        TestFrames.Tick(20);
+        Assert.True(Presto.Engine.IsRunning);
+        Assert.Contains(All(page, Composition.Replace, "trail"), dot => dot.Opacity > 0);
+
+        TestFrames.Tick(RetargetFrames + 60);
+        Assert.False(Presto.Engine.IsRunning, "the page kept the engine awake after the move");
+        foreach (var mode in Modes)
+            Assert.All(All(page, mode, "trail"), dot => Assert.Equal(0, dot.Opacity));
+
+        SceneHarness.Close(window);
+    }
+
     private static void AssertTrailsGathered(InterruptionPage page)
     {
         foreach (var mode in Modes)

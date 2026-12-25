@@ -17,7 +17,7 @@ public partial class SettingsCard : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        DirtyRectOptions.IsVisible = TopLevel.GetTopLevel(this) is MainWindow;
+        UnionRectsToggle.IsVisible = TopLevel.GetTopLevel(this) is MainWindow;
     }
 
     private void RequestFreeze(object? sender, RoutedEventArgs e) => FreezeRequested?.Invoke(this, EventArgs.Empty);

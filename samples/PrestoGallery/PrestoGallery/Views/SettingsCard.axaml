@@ -75,6 +75,7 @@
         </Style>
         <!-- A bare presenter, so Fluent's hover and selected fills leave the gliding pill as the only selection mark. -->
         <Style Selector="ListBox.segments ListBoxItem">
+            <Setter Property="MinHeight" Value="0" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <ControlTemplate>
@@ -204,11 +205,14 @@
                         <ToggleButton x:Name="RenderGraphToggle" Classes="overlay" Content="Render graph" IsChecked="{Binding ShowsRenderGraph}" />
                     </UniformGrid>
                     <TextBlock Classes="caption" Text="Drawn over the window by Avalonia." />
-                    <StackPanel x:Name="DirtyRectOptions" Spacing="8">
-                        <ToggleButton x:Name="SeparateRectsToggle" Classes="overlay" Content="Separate dirty rects" IsChecked="{Binding SeparateDirtyRects}" />
-                        <TextBlock Classes="caption" TextWrapping="Wrap"
-                                   Text="Repaints each changed area instead of one box around them all. Reopens the window, and is often slower on a GPU." />
-                    </StackPanel>
+                    <ToggleButton x:Name="UnionRectsToggle" Classes="overlay" Content="Union dirty rects" IsChecked="{Binding UnionDirtyRects}">
+                        <ToolTip.Tip>
+                            <StackPanel Spacing="6" MaxWidth="260">
+                                <TextBlock TextWrapping="Wrap" Text="Repaints one box around every changed area, which is often faster on a GPU. Off, each area is repainted on its own." />
+                                <TextBlock TextWrapping="Wrap" Foreground="{x:Static showcase:Palette.Amber}" Text="Switching reopens the window." />
+                            </StackPanel>
+                        </ToolTip.Tip>
+                    </ToggleButton>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

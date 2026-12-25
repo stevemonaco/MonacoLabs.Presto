@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using MonacoLabs.Presto;
 using static MonacoLabs.Presto.PrestoKeys;
+using Timer = MonacoLabs.Presto.Timer;
 
 namespace PrestoGallery.Showcase.Pages;
 
@@ -39,6 +40,7 @@ public partial class InterruptionPage : ShowcasePage
     private int _trailHead;
     private double _lastSample;
     private Timeline? _burst;
+    private Timer? _tracker;
 
     public InterruptionPage()
     {
@@ -108,12 +110,13 @@ public partial class InterruptionPage : ShowcasePage
         ClearTrails();
         for (var i = 0; i < Modes.Length; i++)
             ReleaseMoves(i);
-        Presto.CreateTimer(new TimerParams { OnUpdate = timer => Refresh(timer.CurrentTime) });
+        _tracker = Presto.CreateTimer(new TimerParams { OnUpdate = timer => Refresh(timer.CurrentTime) });
     }
 
     private void Refresh(double now)
     {
-        if (now - _lastSample >= TrailInterval)
+        var moving = _moves.Any(moves => moves.Count > 0);
+        if (moving && now - _lastSample >= TrailInterval)
         {
             _lastSample = now;
             _trailHead = (_trailHead + 1) % TrailLength;
@@ -130,6 +133,9 @@ public partial class InterruptionPage : ShowcasePage
             }
             Track(i);
         }
+        // At rest with the trails faded nothing is left to draw, so the page stops asking for frames until the next move.
+        if (!moving && now - _lastSample >= TrailSpan)
+            _tracker?.Pause();
     }
 
     // Each live move rings its target; in Overlap a ghost also shows where that move is still writing.
@@ -189,6 +195,7 @@ public partial class InterruptionPage : ShowcasePage
                 Place(ghost, from, Ghost);
             _moves[i].Add(new Move(move, from, target, ring, ghost));
         }
+        _tracker?.Resume();
     }
 
     private Ellipse Rent(int pane, bool ring)

@@ -104,7 +104,7 @@ Found while running the checks above by hand on the Win32 Desktop heads and an A
 - [SAMPLE] A horizontal chapter in the Scroll story, scrubbed by vertical scroll, once a horizontal section exists (BRIDGE-SCROLLOBSERVER above).
 - [SAMPLE] A full-screen section pager on the intent observer (BRIDGE-SCROLL above), each section's arrival a timeline.
 - [SAMPLE] A responsive Dashboard whose chart motion is rebuilt per breakpoint, once responsive scopes exist (CORE-SCOPE above).
-- [SAMPLE] The Presto DevTools button in the nav footer and the DevTools page's description were left out of the settings card and the concision pass; done when the button has a place beside or inside the settings and the page reads like the others.
+- [SAMPLE] The DevTools page's description was left out of the concision pass; done when it reads like the others.
 - [SAMPLE] The Gestures page trail and resist stages share the panel's background, so their edges are hard to see; done when the stages read as distinct.
 - [SAMPLE] The Storefront and Inbox pages can draw their own exit ghosts over their own in-page `Modal`, since the shell's `PageLayers` holds both the page and its modal. Done when the content behind the modal in `StorefrontPage.axaml` and `InboxPage.axaml` sits in a `VisualLayerManager` of its own.
 

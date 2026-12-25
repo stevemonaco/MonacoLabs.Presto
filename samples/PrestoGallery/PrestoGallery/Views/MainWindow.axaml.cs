@@ -29,16 +29,16 @@ public partial class MainWindow : Window
     // Posted, so the click that asked for it is over before its window closes.
     private void GalleryChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.SeparateDirtyRects))
+        if (e.PropertyName == nameof(MainViewModel.UnionDirtyRects))
             Dispatcher.UIThread.Post(Reopen);
     }
 
     // Avalonia reads the option only as a window is created, so the view moves to a new one with its page and state.
     private void Reopen()
     {
-        if (_gallery is not { } gallery || Content is not MainView view || App.Composition.UseRegionDirtyRectClipping == gallery.SeparateDirtyRects)
+        if (_gallery is not { } gallery || Content is not MainView view || App.Composition.UseRegionDirtyRectClipping != gallery.UnionDirtyRects)
             return;
-        App.Composition.UseRegionDirtyRectClipping = gallery.SeparateDirtyRects;
+        App.Composition.UseRegionDirtyRectClipping = !gallery.UnionDirtyRects;
         // Its own value, or leaving the window would clear the view's bindings.
         view.DataContext = gallery;
         Content = null;

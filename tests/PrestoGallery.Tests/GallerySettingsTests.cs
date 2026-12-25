@@ -37,6 +37,19 @@ public sealed class GallerySettingsTests
     });
 
     [AvaloniaFact]
+    public void TheSearchBoxHasItsOwnLineAboveDevToolsSettingsAndCollapse() => Wide((window, _) =>
+    {
+        var search = SceneHarness.Slot(Named<TextBox>(window, "SearchBox"), window);
+        var icons = new[] { "DevToolsButton", "SettingsGear", "CollapsePane" }
+            .Select(name => SceneHarness.Slot(Named<Button>(window, name), window)).ToList();
+
+        Assert.All(icons, icon => Assert.True(icon.Top >= search.Bottom && icon.Center.Y == icons[0].Center.Y));
+        Assert.True(icons[0].Right <= icons[1].Left && icons[1].Right <= icons[2].Left);
+        Assert.Equal(search.Left, icons[0].Left, 1d);
+        Assert.Equal(search.Right, icons[2].Right, 1d);
+    });
+
+    [AvaloniaFact]
     public void TheFreezeButtonClosesTheCardBeforeItFreezes() => Wide((window, _) =>
     {
         SceneHarness.Click(window, Named<Button>(window, "SettingsGear"));
@@ -180,7 +193,7 @@ public sealed class GallerySettingsTests
     });
 
     [AvaloniaFact]
-    public void SeparateDirtyRectsAreOffUntilAskedForAndMoveTheGalleryToANewWindow()
+    public void DirtyRectsAreSeparateUntilUnitedWhichMovesTheGalleryToANewWindow()
     {
         TestFrames.Install();
         var gallery = new MainViewModel();
@@ -188,18 +201,21 @@ public sealed class GallerySettingsTests
         window.Show();
         TestFrames.Tick();
         var view = window.Content;
-        Assert.False(App.Composition.UseRegionDirtyRectClipping);
+        Assert.True(App.Composition.UseRegionDirtyRectClipping);
         gallery.SelectedPage = Page("Stagger");
         gallery.ShowsDirtyRects = true;
         TestFrames.Tick();
 
-        Card(window).GetControl<ToggleButton>("SeparateRectsToggle").IsChecked = true;
+        var union = Card(window).GetControl<ToggleButton>("UnionRectsToggle");
+        Assert.False(union.IsChecked);
+        Assert.False(gallery.HasCustomSettings);
+        union.IsChecked = true;
         TestFrames.Tick();
         var next = Assert.IsType<MainWindow>(TopLevel.GetTopLevel((MainView)view!));
 
         try
         {
-            Assert.True(App.Composition.UseRegionDirtyRectClipping);
+            Assert.False(App.Composition.UseRegionDirtyRectClipping);
             Assert.True(gallery.HasCustomSettings);
             Assert.NotSame(window, next);
             Assert.False(window.IsVisible);
@@ -213,13 +229,13 @@ public sealed class GallerySettingsTests
         }
         finally
         {
-            Card(next).GetControl<ToggleButton>("SeparateRectsToggle").IsChecked = false;
+            Card(next).GetControl<ToggleButton>("UnionRectsToggle").IsChecked = false;
             TestFrames.Tick();
             (TopLevel.GetTopLevel((MainView)view!) as Window)?.Close();
             PrestoAvalonia.MotionPreference = null;
         }
 
-        Assert.False(App.Composition.UseRegionDirtyRectClipping);
+        Assert.True(App.Composition.UseRegionDirtyRectClipping);
     }
 
     [AvaloniaFact]

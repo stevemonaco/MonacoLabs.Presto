@@ -98,7 +98,7 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </StackPanel>
-                                <Button x:Name="HeaderGear" Grid.Column="3" Classes="gear" Classes.changed="{Binding HasCustomSettings}"
+                                <Button x:Name="HeaderGear" Grid.Column="3" Classes="iconButton" Classes.changed="{Binding HasCustomSettings}"
                                         IsVisible="False" Margin="8,0,0,0" VerticalAlignment="Top" Click="OpenSettings"
                                         ToolTip.Tip="Settings (Ctrl+,)" AutomationProperties.Name="Settings">
                                     <PathIcon Data="{StaticResource GearIcon}" />

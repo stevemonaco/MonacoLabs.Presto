@@ -9,7 +9,7 @@ using PrestoGallery.ViewModels;
 
 namespace PrestoGallery.Views;
 
-/// <summary>The gallery's nav tree, search box and settings gear, hosted by <see cref="MainView"/>.</summary>
+/// <summary>The gallery's nav tree and search box, with the DevTools, settings and collapse buttons, hosted by <see cref="MainView"/>.</summary>
 public partial class GalleryNav : UserControl
 {
     private const double RiseCascade = 300;
