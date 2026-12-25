@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/599dc469-2cf1-4afb-890c-13bf885cf374
 
 This is an AI-created library with many iterations via prompts, developing challenging samples, and manual testing.
 
-Code quality and API maintenance are not yet uncertain, so this library should be considered experimental and aspirational though it 
+Code quality and API maintenance are not yet certain, so this library should be considered experimental and aspirational. However, it 
 is feature-complete enough to demonstrate impressive capabilities in the gallery and sample app. I'm intending to follow 
 Avalonia's latest releases so I can keep up-to-date with new features.
 

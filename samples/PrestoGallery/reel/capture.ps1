@@ -3,7 +3,7 @@
 Opens one gallery page, records its client area with ffmpeg's Desktop Duplication grabber and closes it.
 .DESCRIPTION
 The window is pinned topmost at 40,40 on the primary monitor. -Action runs once recording starts and can call
-MoveTo, Click and Glide with client coordinates.
+MoveTo, Click, Glide, Fling and WheelDown with client coordinates.
 .EXAMPLE
 samples/PrestoGallery/reel/capture.ps1 -Page chart-morph -Out artifacts/reel/clips/chart.mp4 -DrawMouse -Action 'Click 363 176'
 #>
@@ -61,12 +61,27 @@ try {
         [ReelWin32]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60
         [ReelWin32]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
     }
+    # Timed by a stopwatch, because a sleep of 8 ms can take 16.
+    function global:Travel([int]$x0, [int]$y0, [int]$x1, [int]$y1, [int]$ms, [scriptblock]$Ease) {
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            $t = [math]::Min(1.0, $watch.Elapsed.TotalMilliseconds / $ms)
+            $e = & $Ease $t
+            MoveTo ($x0 + ($x1 - $x0) * $e) ($y0 + ($y1 - $y0) * $e); Start-Sleep -Milliseconds 5
+        } while ($t -lt 1)
+    }
     function global:Glide([int]$x0, [int]$y0, [int]$x1, [int]$y1, [int]$ms) {
-        $n = [math]::Max(1, [int]($ms / 8))
-        for ($i = 0; $i -le $n; $i++) {
-            $e = 0.5 - [math]::Cos($i / $n * [math]::PI) / 2
-            MoveTo ($x0 + ($x1 - $x0) * $e) ($y0 + ($y1 - $y0) * $e); Start-Sleep -Milliseconds 8
-        }
+        Travel $x0 $y0 $x1 $y1 $ms { param($t) 0.5 - [math]::Cos($t * [math]::PI) / 2 }
+    }
+    # Speeds up until it lets go, as a throw does.
+    function global:Fling([int]$x0, [int]$y0, [int]$x1, [int]$y1, [int]$ms) {
+        MoveTo $x0 $y0; Start-Sleep -Milliseconds 40
+        [ReelWin32]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+        Travel $x0 $y0 $x1 $y1 $ms { param($t) $t * $t }
+        [ReelWin32]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+    }
+    function global:WheelDown([int]$notches) {
+        [ReelWin32]::mouse_event(0x0800, 0, 0, [uint32](4294967296 - 120 * $notches), [IntPtr]::Zero)
     }
 
     MoveTo ($w - 2) ($hh - 2)
