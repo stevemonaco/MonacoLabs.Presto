@@ -290,6 +290,21 @@ public sealed class AllocationTests : EngineTestBase
     }
 
     [Fact]
+    public void ReadingAPlainValueAsAPossibleFunctionAllocatesNothing()
+    {
+        TweenValue value = 100;
+        var target = new TestObject();
+        object[] targets = [target];
+        Animation.GetFunctionValue(value, target, 0, targets, null);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Animation.GetFunctionValue(value, target, 0, targets, null);
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, bytes);
+    }
+
+    [Fact]
     public void CancelWithoutAPendingThenOrCancelAllocatesNothing()
     {
         Presto.CreateTimer(new() { Duration = 100 }).Cancel();

@@ -515,7 +515,11 @@ public sealed class Animation : Timer
         return function();
     }
 
-    private static Func<TweenValue>? ValueFunction(TweenValue? value, object target, int index, IReadOnlyList<object> targets, Tween? chained) => value?.Raw switch
+    private static Func<TweenValue>? ValueFunction(TweenValue? value, object target, int index, IReadOnlyList<object> targets, Tween? chained) =>
+        value?.Raw is FunctionValue or ChainedFunctionValue or Stagger ? BindFunction(value, target, index, targets, chained) : null;
+
+    // Apart from ValueFunction because the captured parameters allocate on entry, even when no lambda is made.
+    private static Func<TweenValue>? BindFunction(TweenValue? value, object target, int index, IReadOnlyList<object> targets, Tween? chained) => value?.Raw switch
     {
         FunctionValue function => () => function(target, index, targets.Count).Coerce(),
         ChainedFunctionValue function => () => function(target, index, targets.Count, chained).Coerce(),

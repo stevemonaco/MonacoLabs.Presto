@@ -37,6 +37,7 @@ tests:
   - ReducedMotionTests
   - PropertyNamingTests
   - ImmediateRenderTests
+  - AllocationTests
 upstream:
   - src/animation/animation.js
   - tests/suites/animations.test.js
@@ -281,7 +282,7 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
 
 ## Allocation
 
-- Construction allocates the tweens, their channel arrays and closures for function-based values; it reuses thread-static `DecomposedValue` scratch.
+- Construction allocates the tweens, their channel arrays and closures for function-based values, none for plain ones (`AllocationTests.ReadingAPlainValueAsAPossibleFunctionAllocatesNothing`); it reuses thread-static `DecomposedValue` scratch.
 - Waiting under `ImmediateRender` false allocates nothing per frame (`ImmediateRenderTests.WaitingAndRunningTicksDoNotAllocate`). Resolving a property at its start allocates what reading the target costs, plus channel arrays only when a complex value's channel count changed.
 - Rendering a number or unit tween allocates nothing beyond what the accessor's write costs; complex and color strings are composed only when a target needs a string.
 - `Tweens` enumerates without allocating. `GetFrom`, `GetTo` and `GetCurrent` allocate and are meant for tools.
