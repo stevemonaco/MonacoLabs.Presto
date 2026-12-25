@@ -34,6 +34,7 @@ internal static class Composer
         tween._isOverridden = true;
         tween._changeDuration = Constants.MinValue;
         tween._currentTime = Constants.MinValue;
+        tween.Parent.Unsettle();
     }
 
     /// <summary>
@@ -114,6 +115,7 @@ internal static class Composer
         if (engine.ReplaceLookups.TryGetValue(tween.Target, out var replaceProperties) &&
             replaceProperties.TryGetValue(tween.Property, out var replaceSiblings))
         {
+            UnsettleSiblings(tween);
             TweenList.RemoveChild(replaceSiblings, tween, TweenLink.Replace);
         }
 
@@ -191,7 +193,10 @@ internal static class Composer
             }, true);
             // Keeps the surviving last child completing the parent at the right time in render().
             if (parentTimer != null)
+            {
                 parentTimer.IterationDuration = Math.Max(iterationDuration, (parentTimer as Timeline)?.PausePointsEnd ?? 0);
+                parentTimer.Unsettle();
+            }
         }
         else if (parentTimer != null)
         {
@@ -231,10 +236,18 @@ internal static class Composer
         return false;
     }
 
+    // What a tween renders depends on the siblings next to it, which may belong to timelines.
+    private static void UnsettleSiblings(Tween tween)
+    {
+        tween._prevRep?.Parent.Unsettle();
+        tween._nextRep?.Parent.Unsettle();
+    }
+
     private static void ComposeReplacedTween(Tween tween, TweenSiblings siblings)
     {
         var tweenAbsStartTime = tween._absoluteStartTime;
         TweenList.AddChild(siblings, tween, TweenLink.Replace, AddTweenSortMethod);
+        UnsettleSiblings(tween);
 
         var prevSibling = tween._prevRep;
         if (prevSibling == null)

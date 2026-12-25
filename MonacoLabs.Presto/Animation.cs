@@ -121,7 +121,10 @@ public sealed class Animation : Timer
                     if (codec is DiscreteCodec && tweenComposition is Composition.Additive or Composition.Offset)
                         throw new ArgumentException($"'{declaredName}' is discrete, so it cannot be {tweenComposition}.", nameof(parameters));
                     if (siblings == null && tweenComposition != Composition.Overlap)
+                    {
                         siblings = Composer.GetTweenSiblings(target, propertyName, OwnerEngine);
+                        (parent as Timeline)?.PlaceSiblings(siblings, this);
+                    }
                     // A timeline child chains off the tail sibling of the same timeline; anything else off its own previous keyframe.
                     var tailTween = siblings?._tail;
                     var chainedTween = parent != null && tailTween != null && tailTween.Parent.Parent == parent ? tailTween : prevTween;
@@ -410,6 +413,7 @@ public sealed class Animation : Timer
     /// <summary>Re-evaluates the function based from and to values of every tween against the targets' current state.</summary>
     public Animation Refresh()
     {
+        Unsettle();
         for (var tween = _headTween; tween != null; tween = tween._next)
         {
             var toFunc = tween._toFunc;

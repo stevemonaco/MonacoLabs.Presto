@@ -438,6 +438,29 @@ public sealed class TimelinesTests : EngineTestBase
     }
 
     [Fact]
+    public void AddingAChildRendersOnlyTheChildrenItCanChainOff()
+    {
+        var renders = 0;
+        Ease counted = t =>
+        {
+            renders++;
+            return t;
+        };
+        var first = new TestObject { PlainValue = 0 };
+        var timeline = Presto.CreateTimeline(new() { Autoplay = false, Defaults = new() { Duration = 100, Ease = Eases.None } })
+            .Add(first, new() { ["PlainValue"] = 100, Ease = counted });
+
+        renders = 0;
+        for (var i = 0; i < 20; i++)
+            timeline.Add(new TestObject(), new() { ["PlainValue"] = 100 });
+        Assert.Equal(0, renders);
+
+        timeline.Add(first, new() { ["PlainValue"] = 0 }, 50);
+        Assert.NotEqual(0, renders);
+        Assert.Equal(50, TestHelpers.GetTweenAtIndex(TestHelpers.GetChildAtIndex(timeline, 21)!, 0)!._fromNumber);
+    }
+
+    [Fact]
     public void WithoutCompositionAddingAChildNeitherRendersTheTimelineNorInitializesTheChild()
     {
         static Timeline Build(StyleTarget target, bool composition) =>

@@ -42,6 +42,10 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     // Set while Revert cancels, so an offset tween leaves no amount behind.
     internal bool _reverting;
     internal FrameWork _frameWork;
+    // On a timeline: nothing has rendered or changed it or a child since the last Add, which left every child at the start.
+    internal bool _isSettled;
+    // Whether the timeline adding a child has rendered this one at its position.
+    internal bool _isPlaced;
     internal Timer? _prev;
     internal Timer? _next;
     internal Tween? _headTween;
@@ -203,6 +207,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         {
             IterationCount = value.IsInfinite ? double.PositiveInfinity : value.Value + 1;
             UpdateDuration();
+            Unsettle();
             // Just short of the end: a playhead already at it would complete on the next tick without rendering or updating.
             if (Paused && _currentTime > Duration)
                 Seek(Math.BitDecrement(Duration), muteCallbacks: true);
@@ -323,9 +328,13 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         set
         {
             base.Speed = value;
+            Unsettle();
             ResetTime();
         }
     }
+
+    /// <summary>Has the timeline this timer is, or is a child of, render every child on its next <c>Add</c>.</summary>
+    internal void Unsettle() => (Parent ?? this)._isSettled = false;
 
     internal static void ResetTimerProperties(Timer timer)
     {
@@ -452,6 +461,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         if (!Paused)
             return this;
         Paused = false;
+        Unsettle();
         Revived();
         _onStateChanged?.Invoke(this);
         if (Duration <= Constants.MinValue && _delay <= Constants.MinValue && !_hasChildren)
@@ -575,6 +585,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     /// <summary>The engine's cancel of a completed timer, which leaves a <see cref="Scrub"/> running so it can seek back.</summary>
     internal Timer DetachTweens()
     {
+        Unsettle();
         if (_orCancel is { } orCancel)
         {
             _orCancel = null;
@@ -710,6 +721,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     /// <summary>The body of <see cref="Stretch"/>, which a timeline runs on each child even when the child's stretched duration rounds to its current one.</summary>
     internal virtual void StretchBy(double timeScale, double newDuration)
     {
+        Unsettle();
         var isSetter = newDuration <= Constants.MinValue;
         Duration = isSetter ? Constants.MinValue : Helpers.NormalizeTime(newDuration);
         IterationDuration = isSetter ? Constants.MinValue : Helpers.NormalizeTime(IterationDuration * timeScale);

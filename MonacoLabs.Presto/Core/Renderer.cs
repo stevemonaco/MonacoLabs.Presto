@@ -7,6 +7,7 @@ internal static class Renderer
     public static bool Render(Timer tickable, double time, bool muteCallbacks, bool internalRender, TickMode tickMode)
     {
         var parent = tickable.Parent;
+        (parent ?? tickable)._isSettled = false;
         var duration = tickable.Duration;
         var completed = tickable.Completed;
         var iterationDuration = tickable.IterationDuration;
@@ -304,6 +305,14 @@ internal static class Renderer
         if (internalRender)
             tween.HoldChainedValue(number);
         return false;
+    }
+
+    /// <summary>The part of an internal, muted <see cref="Tick"/> of <paramref name="timeline"/> that concerns <paramref name="child"/>.</summary>
+    public static void RenderChildInternally(Timer timeline, Timer child, double time, TickMode tickMode)
+    {
+        var childTime = Helpers.Round((time - child._offset) * child._speed, 12);
+        if (!timeline.Backwards || childTime <= child._delay + child.Duration)
+            Render(child, childTime, true, true, child._fps < timeline._fps ? child.RequestTick(timeline.OwnerEngine.Now) : tickMode);
     }
 
     public static void Tick(Timer tickable, double time, bool muteCallbacks, bool internalRender, TickMode tickMode)

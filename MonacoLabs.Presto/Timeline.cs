@@ -14,6 +14,12 @@ public sealed class Timeline : Timer
     private readonly PrestoDefaults _defaults;
     // Iteration times in ascending order.
     private List<(double Time, Action<Timeline>? OnPause)>? _pausePoints;
+    // Set while a child is added to a settled timeline: only the children it can chain off are rendered at its position, then rewound.
+    private bool _isPlacing;
+    // Set for good by a direction or child under which a render at an Add's position can leave a child where an earlier Add put it.
+    private bool _rendersAll;
+    private double _placingTime;
+    private List<Timer>? _placed;
 
     internal Timeline(TimelineParams parameters) : base(parameters, null, 0)
     {
@@ -57,6 +63,7 @@ public sealed class Timeline : Timer
         var parsedTargets = TargetParser.Parse(targets);
         var duration = Duration;
         var iterationDuration = IterationDuration;
+        var fitted = iterationDuration;
         var start = position.StartOffset(this);
         for (var i = 0; i < parsedTargets.Count; i++)
         {
@@ -66,7 +73,8 @@ public sealed class Timeline : Timer
             var childParameters = parameters.Id is { } id ? parameters with { Id = $"{id}-{i}" } : parameters;
             var staggered = position.Invoke(parsedTargets[i], i, parsedTargets, start);
             TimelinePosition offset = staggered.Raw is string text ? text : staggered.Raw as double? ?? 0;
-            AddChild(new Animation(parsedTargets[i], childParameters, this, ChildPosition(offset, null), index: i, allTargets: parsedTargets));
+            AddChild(new Animation(parsedTargets[i], childParameters, this, ChildPosition(offset, null), index: i, allTargets: parsedTargets), fitted);
+            fitted = IterationDuration;
         }
         return this;
     }
@@ -383,22 +391,93 @@ public sealed class Timeline : Timer
         // A setter or 0 duration child starts one minValue early so its end value lands on the requested position.
         if (childDuration <= Constants.MinValue)
             time -= Constants.MinValue;
-        if (Composition)
+        // Left over from an Add whose function value threw.
+        ForgetPlaced();
+        _isPlacing = _isSettled && !_rendersAll;
+        _placingTime = time;
+        if (Composition && _isPlacing)
+            Renderer.Render(this, time, true, true, TickMode.Auto);
+        else if (Composition)
             Renderer.Tick(this, time, true, true, TickMode.Auto);
         return time;
     }
 
-    private void AddChild(Timer child)
+    /// <summary>Renders the children holding a tween in <paramref name="siblings"/> at the position <paramref name="added"/> is being built for.</summary>
+    internal void PlaceSiblings(TweenSiblings siblings, Timer added)
     {
+        if (!_isPlacing || !Composition)
+            return;
+        for (var sibling = siblings._head; sibling != null; sibling = sibling._nextRep)
+        {
+            var child = sibling.Parent;
+            if (child.Parent != this || child == added || child._isPlaced)
+                continue;
+            child._isPlaced = true;
+            (_placed ??= []).Add(child);
+            Renderer.RenderChildInternally(this, child, _placingTime, TickMode.Auto);
+        }
+    }
+
+    // What Init(true) does to a timeline whose other children already stand at the start.
+    private void RewindPlaced(Timer added)
+    {
+        var backwards = added._prev?.Backwards;
+        _iterationTime = IterationDuration;
+        Renderer.Render(this, 0, true, true, TickMode.Force);
+        if (backwards != Backwards)
+        {
+            for (var child = _head; child != null; child = child._next)
+                child.Backwards = Backwards;
+        }
+        Rewind(added);
+        if (_placed != null)
+        {
+            foreach (var child in _placed)
+                Rewind(child);
+        }
+        ForgetPlaced();
+        ResetTimerProperties(this);
+        if (_autoplay)
+            Resume();
+
+        void Rewind(Timer child)
+        {
+            Renderer.RenderChildInternally(this, child, 0, TickMode.Force);
+            ResetTimerProperties(child);
+        }
+    }
+
+    private void ForgetPlaced()
+    {
+        if (_placed == null)
+            return;
+        foreach (var child in _placed)
+            child._isPlaced = false;
+        _placed.Clear();
+    }
+
+    private void AddChild(Timer child, double fitted = 0)
+    {
+        var isPlacing = _isPlacing;
+        _isPlacing = false;
         // An animation's duration is only known once built (defaults, a function, ReduceAll), so it gets the setter shift here.
         if (child is Animation { Duration: <= Constants.MinValue } animation)
             animation.ShiftOffset(-Constants.MinValue);
         if (Composition)
             child.Init(true);
         Helpers.AddChild(this, child);
-        FitChildren();
-        if (Composition)
+        _rendersAll |= _reversed || _alternate || child._reversed || child._alternate || child._offset + child._delay + child.Duration < 0;
+        IterationDuration = Math.Max(IterationDuration, fitted);
+        FitChild(child);
+        if (isPlacing)
+            UpdateDuration();
+        else
+            FitChildren();
+        if (Composition && isPlacing)
+            RewindPlaced(child);
+        else if (Composition)
             Init(true);
+        _isSettled = true;
         if ((_frameWork & FrameWork.AtStart) != 0)
             _frameWork |= FrameWork.StartPass;
         OwnerEngine.TimerCreated?.Invoke(child);
@@ -411,12 +490,15 @@ public sealed class Timeline : Timer
     {
         if (PausePointsEnd > IterationDuration)
             IterationDuration = PausePointsEnd;
-        for (var sibling = _head; sibling != null; sibling = sibling._next)
-        {
-            var siblingEnd = sibling._offset + sibling._delay + sibling.Duration;
-            if (siblingEnd > IterationDuration)
-                IterationDuration = siblingEnd;
-        }
+        for (var child = _head; child != null; child = child._next)
+            FitChild(child);
         UpdateDuration();
+    }
+
+    private void FitChild(Timer child)
+    {
+        var end = child._offset + child._delay + child.Duration;
+        if (end > IterationDuration)
+            IterationDuration = end;
     }
 }
