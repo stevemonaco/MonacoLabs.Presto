@@ -61,6 +61,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - A `Swipe` row, a `Sheet`, a `PullToRefresh` or a `Reorder` list no longer takes a press that a `Draggable` or a `Transformable` inside it grabbed, which ended that drag as if it had been let go.
 - A stretched timeline created a while after the engine started keeps its children's tweens in step with its playhead, where their times drifted from it and an earlier child's values could stay on show over a later one's. `Stretch` also moves a setter child by a factor too small to change its duration, as each step of a dragged slider is.
 - A `Connected` flight and a keyed `AnimateSharedElement` stay in their window, where an element could fly from where one stood in another window, such as one closed within three seconds before.
+- An `Accordion.Chevron` keeps its angle when its tree moves to another parent or window, where an open item's could turn back to closed.
 
 ## [0.6.0-preview.1] - 2026-12-22
 

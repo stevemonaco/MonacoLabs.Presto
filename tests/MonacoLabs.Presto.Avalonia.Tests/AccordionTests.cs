@@ -307,6 +307,23 @@ public sealed class AccordionTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void ARelinkedChevronIsNotPulledBackByATurnFromItsLastLink()
+    {
+        var expander = new Expander { Header = "h", Content = new Border { Height = 60 }, IsExpanded = true };
+        ShowWhite(expander);
+        var chevron = Chevron(expander);
+        Accordion.SetChevron(chevron, 90);
+
+        expander.IsExpanded = false;
+        Accordion.SetChevron(chevron, null);
+        expander.IsExpanded = true;
+        Accordion.SetChevron(chevron, 90);
+        Run(40);
+
+        Assert.Equal(90, Rotation(chevron), 0.5);
+    }
+
+    [AvaloniaFact]
     public void AChevronOutsideAnItemsTemplateDoesNotMove()
     {
         var chevron = new Border { Width = 10, Height = 10 };
