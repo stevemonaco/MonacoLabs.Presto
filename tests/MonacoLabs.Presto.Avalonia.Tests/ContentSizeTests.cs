@@ -348,6 +348,25 @@ public sealed class ContentSizeTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void ContentThatTrimsToItsSpaceSettlesWhenTheSpaceNarrows()
+    {
+        var content = new TrimmingContent();
+        var host = new Border { Child = content, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var space = new Border { Width = 165, Child = host };
+        ShowWhite(space);
+        _ = host.AnimateContentSize(Duration, "linear");
+        Assert.Equal(160, host.Bounds.Width);
+
+        space.Width = 155;
+        Tick();
+        Frames.Advance(Duration);
+        Tick();
+
+        Assert.Equal(150, host.Bounds.Width);
+        Assert.False(content.IsSet(Layoutable.MarginProperty));
+    }
+
+    [AvaloniaFact]
     public void AHostWithSeveralChildrenNeverEases()
     {
         var inner = new Border { Height = Small };
@@ -466,6 +485,12 @@ public sealed class ContentSizeTests : CompositorTestBase
     }
 
     /// <summary>A red host whose content is a bar <paramref name="height"/> tall, at the top of a white window.</summary>
+    // As wide as the whole 10 px characters that fit, as trimmed text is.
+    private sealed class TrimmingContent : Control
+    {
+        protected override Size MeasureOverride(Size availableSize) => new(Math.Min(Math.Floor(availableSize.Width / 10) * 10, 300), Small);
+    }
+
     private static (Border Host, Border Inner) ShowHost(double height)
     {
         var inner = new Border { Height = height };

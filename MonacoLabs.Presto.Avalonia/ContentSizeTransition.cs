@@ -42,6 +42,8 @@ public sealed class ContentSizeTransition : IRevertible, IReleasable
     private AnimatedValue<Geometry?>? _clip;
     private Animation? _mirror;
     private bool _reverted;
+    private bool _movedRight;
+    private bool _movedBottom;
 
     // With record false, the host's first layout pass only records its size; unscoped is for a transition whose owner reverts it.
     internal ContentSizeTransition(Control host, LayoutMotion motion, bool record, bool scoped = true)
@@ -176,16 +178,23 @@ public sealed class ContentSizeTransition : IRevertible, IReleasable
         var followsHeight = Math.Abs(_childNatural.Height - lastChild.Height) > 1 && Math.Abs(height - (_childNatural.Height - lastChild.Height)) <= 1;
         // Avalonia caps a desired size at its constraint, so a filled axis reads back this margin rather than the content.
         var (fillsWidth, fillsHeight) = Fills(child);
-        var easeWidth = followsWidth && !fillsWidth;
-        var easeHeight = followsHeight && !fillsHeight;
-        var right = followsWidth && fillsWidth ? 0 : easeWidth ? _inset.Right - width : _inset.Right;
-        var bottom = followsHeight && fillsHeight ? 0 : easeHeight ? _inset.Bottom - height : _inset.Bottom;
+        // Content that trims or wraps to its constraint changes size with the margin the last pass moved, so it lands too.
+        var landsWidth = followsWidth && (fillsWidth || _movedRight);
+        var landsHeight = followsHeight && (fillsHeight || _movedBottom);
+        var easeWidth = followsWidth && !landsWidth;
+        var easeHeight = followsHeight && !landsHeight;
+        var (lastRight, lastBottom) = (_inset.Right, _inset.Bottom);
+        var right = landsWidth ? 0 : easeWidth ? _inset.Right - width : _inset.Right;
+        var bottom = landsHeight ? 0 : easeHeight ? _inset.Bottom - height : _inset.Bottom;
         if (easeWidth || easeHeight || swapped && !Completed)
             Play(child, right, bottom);
         else if (right == 0 && bottom == 0 && (_inset.Right != 0 || _inset.Bottom != 0))
             Cancel();
         else if (right != _inset.Right || bottom != _inset.Bottom)
             Play(child, right, bottom);
+        var constraint = LayoutInformation.GetPreviousMeasureConstraint(child) ?? Size.Infinity;
+        _movedRight = _inset.Right != lastRight && double.IsFinite(constraint.Width);
+        _movedBottom = _inset.Bottom != lastBottom && double.IsFinite(constraint.Height);
     }
 
     // The clamp sets the desired size to the constraint exactly; a child that merely comes close may still grow with its margin.
