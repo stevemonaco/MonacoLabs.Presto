@@ -2148,8 +2148,10 @@ public sealed class DraggableTests : BridgeTestBase
         var (scope, draggable) = DraggableWithLayout(target);
 
         MoveLayout(target);
-        if (throughScope) scope.Revert();
-        else draggable.Revert();
+        if (throughScope)
+            scope.Revert();
+        else
+            draggable.Revert();
 
         Assert.Null(target.RenderTransform);
         Assert.Empty(warnings.Entries);

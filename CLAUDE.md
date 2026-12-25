@@ -92,6 +92,7 @@ The DevTools MCP server separately reads `AVALONIA_TOOLS_LICENSE_KEY`. Never com
 ## Code conventions (project-specific)
 
 - File-scoped namespaces; folder structure equals namespace; one public type per file.
+- One statement per line: the body of an `if`, `else`, loop or `case` goes on its own line, guard clauses included, with braces only when the condition or a body spans lines. `.editorconfig` holds the rules and CI fails on a violation; fix with `dotnet format whitespace . --folder --exclude .claude`.
 - Types are `sealed` unless designed for inheritance. Internal plumbing is `internal` and exposed to tests via `InternalsVisibleTo`.
 - Hot-path code (tick, tween render) avoids allocations and LINQ; keep the upstream linked-list approach.
 - Libraries and samples stay trim- and AOT-clean: no new reflection, string-path or reflection bindings, `MakeGenericType` or reflection JSON, and no IL2xxx/IL3xxx suppressions. A library type animated by name implements `IMemberTarget`; a sample's plain-object target calls `Presto.RegisterTarget<T>()`. Reach Avalonia internals with `[UnsafeAccessor]`.

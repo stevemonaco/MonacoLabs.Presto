@@ -497,7 +497,8 @@ public partial class MainViewModel : ObservableObject
             [
                 .. group.Titles.OrderBy(title => title, StringComparer.OrdinalIgnoreCase).Select(title =>
                 {
-                    if (!placed.Add(title)) throw new InvalidOperationException($"'{title}' is placed twice.");
+                    if (!placed.Add(title))
+                        throw new InvalidOperationException($"'{title}' is placed twice.");
                     return byTitle[title] with { Section = section.Name, Group = group.Name, Tags = TagsOf(byTitle[title]) };
                 }),
             ])),
