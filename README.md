@@ -9,7 +9,7 @@
 
 A .NET animation library inspired by [anime.js](https://animejs.com/documentation) with a primary focus on Avalonia.
 
-https://github.com/user-attachments/assets/599dc469-2cf1-4afb-890c-13bf885cf374
+https://github.com/user-attachments/assets/b77e2653-4eef-4585-b3d5-d77da6e53e6c
 
 ## Project Status
 
