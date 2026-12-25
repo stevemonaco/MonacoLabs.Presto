@@ -15,7 +15,7 @@ public sealed class DevToolsHighlightTests : BridgeTestBase, IDisposable
     private readonly Border _box = Box();
     private readonly Border _other = Box();
     private readonly Window _window = new() { Width = 900, Height = 500 };
-    private readonly DevToolsOverlay _overlay;
+    private readonly DevToolsPanel _panel;
 
     public DevToolsHighlightTests()
     {
@@ -25,10 +25,10 @@ public sealed class DevToolsHighlightTests : BridgeTestBase, IDisposable
         _window.Show();
         PrestoDevTools.Open(_window);
         Dispatcher.UIThread.RunJobs();
-        _overlay = OverlayLayer.GetOverlayLayer(_window)!.Children.OfType<DevToolsOverlay>().Single();
+        _panel = PrestoDevTools.PanelOf(_window)!;
     }
 
-    private TickableList List => _overlay.List;
+    private TickableList List => _panel.List;
 
     public void Dispose()
     {
@@ -44,9 +44,9 @@ public sealed class DevToolsHighlightTests : BridgeTestBase, IDisposable
         List.Refresh();
         List.Rows.SelectedItem = RowOf(animation);
 
-        _overlay.Highlighter.Update(_window, null, List.SelectedRow);
+        _panel.Highlighter.Update(_window, null, List.SelectedRow);
 
-        Assert.Equal(new Rect(2.5, -2.5, 75, 75), Assert.Single(_overlay.Highlighter.Outlines));
+        Assert.Equal(new Rect(2.5, -2.5, 75, 75), Assert.Single(_panel.Highlighter.Outlines));
     }
 
     [AvaloniaFact]
@@ -59,13 +59,13 @@ public sealed class DevToolsHighlightTests : BridgeTestBase, IDisposable
 
         _window.MouseMove(Center((Control)List.Rows.ContainerFromIndex(0)!, _window));
         Assert.Same(animation, List.HoveredRow?.Timer);
-        _overlay.Highlighter.Update(_window, List.HoveredRow, List.SelectedRow);
-        Assert.Contains(_overlay.Highlighter, layer.Children);
+        _panel.Highlighter.Update(_window, List.HoveredRow, List.SelectedRow);
+        Assert.Contains(_panel.Highlighter, layer.Children);
 
         _window.MouseMove(new Point(450, 10));
         Assert.Null(List.HoveredRow);
-        _overlay.Highlighter.Update(_window, List.HoveredRow, List.SelectedRow);
-        Assert.DoesNotContain(_overlay.Highlighter, layer.Children);
+        _panel.Highlighter.Update(_window, List.HoveredRow, List.SelectedRow);
+        Assert.DoesNotContain(_panel.Highlighter, layer.Children);
     }
 
     [AvaloniaFact]
@@ -96,13 +96,38 @@ public sealed class DevToolsHighlightTests : BridgeTestBase, IDisposable
         source.Set(100);
         Frames.Advance(16);
 
-        _overlay.Springs.Refresh();
+        _panel.Springs.Refresh();
 
-        var row = Assert.IsType<Grid>(Assert.Single(_overlay.Springs.Children));
+        var row = Assert.IsType<Grid>(Assert.Single(_panel.Springs.Children));
         var texts = row.Children.OfType<TextBlock>().Select(text => text.Text).ToList();
-        Assert.Equal("spring", texts[0]);
+        Assert.Equal("Motion value (spring)", texts[0]);
         Assert.Equal("100", texts[2]);
         Assert.True(follower.IsAnimating);
+    }
+
+    [AvaloniaFact]
+    public void TheSpringsPageReplacesTheListAndItsButtonCountsTheSprings()
+    {
+        Assert.False(_panel.Springs.IsEffectivelyVisible);
+        Assert.Equal("Springs", _panel.SpringsPage.Content);
+        _box.CreateAnimatable(new AvaloniaAnimatableParams { ["Width"] = 500 });
+
+        _panel.SpringsPage.IsChecked = true;
+        for (var i = 0; i < 2; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+
+        Assert.Equal("Springs 1", _panel.SpringsPage.Content);
+        Assert.False(_panel.AnimationsPage.IsChecked);
+        Assert.True(_panel.Springs.IsEffectivelyVisible);
+        Assert.False(List.IsEffectivelyVisible);
+        Assert.False(List.Filters.IsEffectivelyVisible);
+
+        _panel.AnimationsPage.IsChecked = true;
+        Assert.True(List.IsEffectivelyVisible);
+        Assert.False(_panel.Springs.IsEffectivelyVisible);
     }
 
     [AvaloniaFact]
@@ -117,14 +142,14 @@ public sealed class DevToolsHighlightTests : BridgeTestBase, IDisposable
         int? shown = null;
         Assert.True(TickableRow.ValuesMoved(tween, ref shown));
         Assert.False(TickableRow.ValuesMoved(tween, ref shown));
-        _overlay.Springs.Refresh();
+        _panel.Springs.Refresh();
 
         animatable.Set("Width", 120);
-        _overlay.Springs.Refresh();
+        _panel.Springs.Refresh();
 
         Assert.True(TickableRow.ValuesMoved(tween, ref shown));
-        Assert.EndsWith("→ 120", TickableRow.Values(tween));
-        var row = Assert.IsType<Grid>(Assert.Single(_overlay.Springs.Children));
+        Assert.Contains("→ 120, now ", TickableRow.Values(tween));
+        var row = Assert.IsType<Grid>(Assert.Single(_panel.Springs.Children));
         Assert.Equal("120", row.Children.OfType<TextBlock>().ElementAt(2).Text);
     }
 
@@ -139,9 +164,9 @@ public sealed class DevToolsHighlightTests : BridgeTestBase, IDisposable
         List.Refresh();
         List.Rows.SelectedItem = RowOf(timeline);
 
-        _overlay.Highlighter.Update(_window, null, List.SelectedRow);
+        _panel.Highlighter.Update(_window, null, List.SelectedRow);
 
-        Assert.Equal(new Rect(0, 0, 50, 50), Assert.Single(_overlay.Highlighter.Outlines));
+        Assert.Equal(new Rect(0, 0, 50, 50), Assert.Single(_panel.Highlighter.Outlines));
     }
 
     [AvaloniaFact]
@@ -151,16 +176,16 @@ public sealed class DevToolsHighlightTests : BridgeTestBase, IDisposable
         var follower = source.Spring(new Spring(stiffness: 100, damping: 10));
         source.Set(100);
         Frames.Advance(16);
-        _overlay.Springs.Refresh();
-        Assert.Single(_overlay.Springs.Children);
-        Assert.True(_overlay.Springs.IsVisible);
+        _panel.Springs.Refresh();
+        Assert.Single(_panel.Springs.Children);
+        Assert.True(_panel.Springs.IsVisible);
 
         RunUntil(() => !follower.IsAnimating, max: 20000);
-        _overlay.Springs.Refresh();
+        _panel.Springs.Refresh();
 
         Assert.False(follower.IsAnimating);
-        Assert.Empty(_overlay.Springs.Children);
-        Assert.False(_overlay.Springs.IsVisible);
+        Assert.Empty(_panel.Springs.Children);
+        Assert.False(_panel.Springs.IsVisible);
     }
 
     private TickableRow RowOf(Timer timer) => Assert.Single(List.Items, r => r.Timer == timer);

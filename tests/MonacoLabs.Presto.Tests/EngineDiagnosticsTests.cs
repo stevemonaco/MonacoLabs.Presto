@@ -34,6 +34,32 @@ public sealed class EngineDiagnosticsTests : EngineTestBase
     }
 
     [Fact]
+    public void ARootMadeBeforeEnablingIsRegisteredOnceWhenItPlays()
+    {
+        var early = Presto.CreateTimer(new() { Duration = 50, Autoplay = false });
+        Diagnostics.Enabled = true;
+        var created = 0;
+        Diagnostics.TimerCreated += _ => created++;
+        Assert.Empty(Diagnostics.Roots);
+
+        early.Play();
+        Assert.Equal(new[] { early }, Diagnostics.Roots);
+        early.Pause().Resume();
+        RunUntil(() => early.Completed);
+        early.Restart();
+
+        Assert.Equal(new[] { early }, Diagnostics.Roots);
+        Assert.Equal(0, created);
+
+        early.Pause();
+        Frames.Advance(16);
+        Diagnostics.Enabled = false;
+        Diagnostics.Enabled = true;
+        early.Resume();
+        Assert.Equal(new[] { early }, Diagnostics.Roots);
+    }
+
+    [Fact]
     public void CollectedRootsDropOut()
     {
         Diagnostics.Enabled = true;

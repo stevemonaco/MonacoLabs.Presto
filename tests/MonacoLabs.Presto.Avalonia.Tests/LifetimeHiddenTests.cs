@@ -64,6 +64,25 @@ public sealed class LifetimeHiddenTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AToolWindowLeftOpenDoesNotKeepTheEngineTicking()
+    {
+        var (window, _) = Looping();
+        var tool = new ToolWindow();
+        tool.Show();
+        _windows.Add(tool);
+
+        window.WindowState = WindowState.Minimized;
+        Assert.True(Presto.Engine.Hidden);
+
+        window.WindowState = WindowState.Normal;
+        tool.WindowState = WindowState.Minimized;
+        Assert.False(Presto.Engine.Hidden);
+        tool.Close();
+    }
+
+    private sealed class ToolWindow : Window, IToolWindow;
+
+    [AvaloniaFact]
     public void WithoutPauseOnHiddenAMinimizedWindowKeepsTicking()
     {
         Presto.Engine.PauseOnHidden = false;

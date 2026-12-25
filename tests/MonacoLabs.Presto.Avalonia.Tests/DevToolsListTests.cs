@@ -19,7 +19,7 @@ public sealed class DevToolsListTests : BridgeTestBase, IDisposable
         _window.Show();
         PrestoDevTools.Open(_window);
         Dispatcher.UIThread.RunJobs();
-        _list = OverlayLayer.GetOverlayLayer(_window)!.Children.OfType<DevToolsOverlay>().Single().List;
+        _list = PrestoDevTools.PanelOf(_window)!.List;
     }
 
     public void Dispose()
@@ -109,6 +109,71 @@ public sealed class DevToolsListTests : BridgeTestBase, IDisposable
         Assert.True(_list.Items[1].IsEnded);
         Assert.Equal(TickableState.Completed, _list.Items[1].State);
         Assert.False(_list.Items[0].IsEnded);
+    }
+
+    [AvaloniaFact]
+    public void ARowIsNamedByItsGivenIdOrElseByItsKindAndNumber()
+    {
+        var named = Animate(new() { Id = "intro", ["Opacity"] = 0, Duration = 1000 });
+        var unnamed = Animate(new() { ["Width"] = 100, Duration = 1000 });
+        var timeline = Presto.CreateTimeline(new TimelineParams()).Add(_box, new AvaloniaAnimationParams { ["Height"] = 100, Duration = 100 });
+
+        _list.Refresh();
+
+        Assert.Equal("intro", RowOf(named).Label);
+        Assert.Equal($"Animation {unnamed.Id}", RowOf(unnamed).Label);
+        Assert.Equal($"Timeline {timeline.Id}", RowOf(timeline).Label);
+    }
+
+    [AvaloniaFact]
+    public void AnAnimationMadeBeforeDevToolsOpenedIsListedWhileItRunsAndReplays()
+    {
+        PrestoDevTools.Close(_window);
+        var early = Animate(new() { ["Opacity"] = 0, Duration = 100, Autoplay = false });
+        PrestoDevTools.Open(_window);
+        var list = PrestoDevTools.PanelOf(_window)!.List;
+
+        for (var play = 0; play < 2; play++)
+        {
+            early.Restart();
+            Frames.Advance(50);
+            list.Refresh();
+            Assert.Equal(TickableState.Running, Assert.Single(list.Items).State);
+
+            RunUntil(() => early.Completed);
+            Frames.Advance(16);
+            list.Refresh();
+            Assert.Equal(TickableState.Completed, Assert.Single(list.Items).State);
+        }
+    }
+
+    [AvaloniaFact]
+    public void AnEmptyListSaysWhetherNothingRunsOrTheFiltersHideIt()
+    {
+        _list.Refresh();
+        Assert.Equal((true, "Nothing is animating."), (_list.Empty.IsVisible, _list.Empty.Text));
+
+        Animate(new() { ["Opacity"] = 0, Duration = 1000 });
+        _list.Search.Text = "no such thing";
+        _list.Refresh();
+        Assert.Equal((true, "Nothing matches the filters."), (_list.Empty.IsVisible, _list.Empty.Text));
+
+        _list.Search.Text = "";
+        _list.Refresh();
+        Assert.False(_list.Empty.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void AnEndlessLoopsRowShowsTheProgressOfItsIteration()
+    {
+        var timer = Presto.CreateTimer(new TimerParams { Duration = 100, Loop = true });
+        Frames.Advance(150, 10);
+
+        _list.Refresh();
+
+        var row = Assert.Single(_list.Items);
+        Assert.Equal(timer.IterationProgress, row.Progress);
+        Assert.InRange(row.Progress, 0.1, 0.9);
     }
 
     [AvaloniaFact]

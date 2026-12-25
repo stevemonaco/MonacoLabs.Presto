@@ -28,7 +28,7 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
         _window.Show();
         PrestoDevTools.Open(_window);
         Dispatcher.UIThread.RunJobs();
-        var overlay = OverlayLayer.GetOverlayLayer(_window)!.Children.OfType<DevToolsOverlay>().Single();
+        var overlay = PrestoDevTools.PanelOf(_window)!;
         _inspector = overlay.Inspector;
         _list = overlay.List;
     }
@@ -267,7 +267,7 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
 
         var row = Assert.Single(_inspector.Tweens.Rows);
         var current = Convert.ToDouble(Presto.Get(_box, "Opacity"), CultureInfo.InvariantCulture);
-        Assert.Equal($"1 → {current.ToString("0.###", CultureInfo.InvariantCulture)} → 0", row.Values.Text);
+        Assert.Equal(("1", current.ToString("0.###", CultureInfo.InvariantCulture), "0"), (row.From.Text, row.Now.Text, row.To.Text));
         Assert.Equal("outQuad", row.EaseName.Text);
         Assert.False(row.Marker.IsVisible);
     }
@@ -282,13 +282,13 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
         _window.UpdateLayout();
         var first = _inspector.Tweens.Rows.First();
         var last = _inspector.Tweens.Rows.Last();
-        var (firstBefore, lastBefore) = (first.Values.Text, last.Values.Text);
+        var (firstBefore, lastBefore) = (first.Now.Text, last.Now.Text);
 
         Frames.Advance(500);
         _inspector.Refresh(animation, null);
 
-        Assert.NotEqual(firstBefore, first.Values.Text);
-        Assert.Equal(lastBefore, last.Values.Text);
+        Assert.NotEqual(firstBefore, first.Now.Text);
+        Assert.Equal(lastBefore, last.Now.Text);
     }
 
     [AvaloniaFact]
@@ -307,16 +307,16 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
     }
 
     [AvaloniaFact]
-    public void TheHeaderShowsTheRootsIdTimeAndDurationWithInfinityForAnEndlessLoop()
+    public void TheHeaderShowsTheRootsNameAndTimeAndAnEndlessLoopsTimeInItsIteration()
     {
         var once = Animate(new() { ["Opacity"] = 0, Duration = 1000, Autoplay = false }).Seek(250);
         var endless = Animate(new() { ["Width"] = 100, Duration = 200, Loop = true, Autoplay = false }).Seek(250);
 
         _inspector.Refresh(once, null);
-        Assert.Equal($"#{once.Id}  250 / 1000 ms", TimeText);
+        Assert.Equal($"Animation {once.Id}  250 / 1000 ms", TimeText);
 
         _inspector.Refresh(endless, null);
-        Assert.Equal($"#{endless.Id}  250 / ∞ ms", TimeText);
+        Assert.Equal($"Animation {endless.Id}  50 / 200 ms · loop 2", TimeText);
     }
 
     [AvaloniaFact]
@@ -413,6 +413,23 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
     }
 
     [AvaloniaFact]
+    public void EachBarOfATimelinesTrackIsLabeledWithItsTargetAndPropertiesOrItsId()
+    {
+        var timeline = Presto.CreateTimeline(new TimelineParams { Autoplay = false })
+            .Add(_box, new AvaloniaAnimationParams { ["Opacity"] = 0, ["Width"] = 80, Duration = 500 })
+            .Add(_box, new AvaloniaAnimationParams { Id = "grow", ["Height"] = 100, Duration = 250 });
+        Select(timeline);
+        Render();
+
+        var children = new List<Timer>();
+        foreach (var child in timeline.Children)
+            children.Add(child);
+        Assert.Equal($"{TickableRow.Summarize(_box)} Opacity, Width", TickableRow.Summary(children[0]));
+        Assert.Equal("grow", TickableRow.Summary(children[1]));
+        Assert.Equal(children.ToHashSet(), _inspector.Track.BarTexts.Keys.ToHashSet());
+    }
+
+    [AvaloniaFact]
     public void TheTrackOfAnEndlessLoopSpansOnlyTheCurrentIteration()
     {
         var animation = Animate(new() { ["Opacity"] = 0, Duration = 100, Loop = true });
@@ -441,19 +458,19 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
         Select(first);
 
         var track = _inspector.Track;
-        Assert.Equal(10 + (2 * 7) + 12 + 4, track.Bounds.Height);
+        Assert.Equal(10 + (2 * 14) + 12 + 4, track.Bounds.Height);
         var x = (double fraction) => (int)(track.Bounds.Width * fraction);
         var bar = TrackRow(track, 5);
         Assert.True(IsGray(bar[x(0.1)]), $"{bar[x(0.1)]}");
         Assert.True(IsBlue(bar[x(0.5)]), $"{bar[x(0.5)]}");
         Assert.True(IsOrangeRed(bar[x(0.65)]), $"{bar[x(0.65)]}");
-        var firstChild = TrackRow(track, 14);
+        var firstChild = TrackRow(track, 12);
         Assert.True(IsBlue(firstChild[x(0.5)]));
         Assert.False(IsBlue(firstChild[x(0.9)]));
-        var secondChild = TrackRow(track, 21);
+        var secondChild = TrackRow(track, 26);
         Assert.False(IsBlue(secondChild[x(0.5)]));
         Assert.True(IsBlue(secondChild[x(0.9)]));
-        var gap = TrackRow(track, 26);
+        var gap = TrackRow(track, 25);
         Assert.True(IsGray(gap[x(0.375)]), $"{gap[x(0.375)]}");
         Assert.False(IsGray(gap[x(0.45)]));
         Assert.True(IsGold(TrackRow(track, 0)[x(0.5)]), $"{TrackRow(track, 0)[x(0.5)]}");
@@ -462,7 +479,7 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
     [AvaloniaFact]
     public void FrozenDevToolsSkipsRedundantVisualInvalidations()
     {
-        var overlay = OverlayLayer.GetOverlayLayer(_window)!.Children.OfType<DevToolsOverlay>().Single();
+        var overlay = PrestoDevTools.PanelOf(_window)!;
         var formats = 0;
         var width = new TweenParams
         {
@@ -487,7 +504,7 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
         Assert.Single(_list.Items, row => row.Timer == child).IsExpanded = true;
         Select(timeline);
         var (track, highlighter) = (_inspector.Track, overlay.Highlighter);
-        var values = Assert.Single(_inspector.Tweens.Rows).Values;
+        var values = Assert.Single(_inspector.Tweens.Rows).Now;
         var listed = Assert.Single(_list.Items, row => row.Tween != null);
 
         Presto.Engine.Freeze();
@@ -515,8 +532,8 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
         _inspector.EndScrub();
         Assert.True(track.Update(timeline, null));
         Render();
-        Assert.Equal("50 → 80 → 100", values.Text);
-        Assert.Equal($"#{timeline.Id}  600 / 1000 ms", TimeText);
+        Assert.Equal("80", values.Text);
+        Assert.Equal($"Timeline {timeline.Id}  600 / 1000 ms", TimeText);
 
         _box.Margin = new Thickness(40, 0, 0, 0);
         _window.UpdateLayout();

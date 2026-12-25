@@ -6,7 +6,12 @@ namespaces:
   - MonacoLabs.Presto.DevTools
 sources:
   - MonacoLabs.Presto.Avalonia.DevTools/PrestoDevTools.cs
+  - MonacoLabs.Presto.Avalonia.DevTools/DevToolsMode.cs
+  - MonacoLabs.Presto.Avalonia.DevTools/IDevToolsHost.cs
+  - MonacoLabs.Presto.Avalonia.DevTools/DevToolsPanel.cs
   - MonacoLabs.Presto.Avalonia.DevTools/DevToolsOverlay.cs
+  - MonacoLabs.Presto.Avalonia.DevTools/DevToolsWindow.cs
+  - MonacoLabs.Presto.Avalonia.DevTools/DevToolsUi.cs
   - MonacoLabs.Presto.Avalonia.DevTools/TransportBar.cs
   - MonacoLabs.Presto.Avalonia.DevTools/TickableList.cs
   - MonacoLabs.Presto.Avalonia.DevTools/TickableRow.cs
@@ -21,6 +26,7 @@ sources:
   - MonacoLabs.Presto.Avalonia.DevTools/PickMode.cs
 types:
   - PrestoDevTools
+  - DevToolsMode
 tests:
   - DevToolsShellTests
   - DevToolsListTests
@@ -41,18 +47,18 @@ depends:
 
 ## Purpose
 
-An in-app inspector for what `Presto.Engine` runs, in its own package so a release app does not carry it. It docks a panel into a window's overlay layer with a transport bar (freeze, step, time dilation, frame stats), a tree of live and recently ended roots, an inspector with scrubbing and playback controls for the selected root, a tween table, target outlines and pick mode, and a springs panel. It reads everything through the core's diagnostics registry and introspection surface (CORE-DIAGNOSTICS) and the engine's time base (CORE-ENGINE).
+An in-app inspector for what `Presto.Engine` runs, in its own package so a release app does not carry it. It docks a panel into a window's overlay layer, or on the desktop shows it in a window of its own, with a transport bar (freeze, step, time dilation, frame stats), a tree of live and recently ended roots, an inspector with scrubbing and playback controls for the selected root, a tween table, target outlines and pick mode, and a springs page. It reads everything through the core's diagnostics registry and introspection surface (CORE-DIAGNOSTICS) and the engine's time base (CORE-ENGINE).
 
 ## Requirements
 
 ### Hosting
 
-- **DEVTOOLS-OVERLAY-001** — `Open` shall add one overlay to the top level's `OverlayLayer`, and do nothing when the overlay is already open there or the top level has no overlay layer.
+- **DEVTOOLS-OVERLAY-001** — In `DevToolsMode.Floating`, the default, `Open` shall add one overlay to the top level's `OverlayLayer`, and do nothing when DevTools is already open for it or the top level has no overlay layer.
   - Tests: `DevToolsShellTests.ToggleAddsAndRemovesTheOverlayAndDiagnostics`
 - **DEVTOOLS-OVERLAY-002** — When the first overlay opens, `Presto.Engine.Diagnostics.Enabled` shall be set to true.
   - Tests: `DevToolsShellTests.ToggleAddsAndRemovesTheOverlayAndDiagnostics`
-- **DEVTOOLS-OVERLAY-003** — When the last open overlay closes, the overlay shall disable the engine's diagnostics, thaw the engine, set `TimeDilation` back to 1 and set `PrestoDiagnostics.CaptureCreationTrace` back to its value when the first overlay opened; while another top level still has one open, closing shall leave them as they are.
-  - Tests: `DevToolsShellTests.ToggleAddsAndRemovesTheOverlayAndDiagnostics`, `DevToolsShellTests.ClosingWhileFrozenAndDilatedRestoresTime`, `DevToolsShellTests.ClosingRestoresCaptureTracesAndTheRootSpeedsSetFromTheInspector`
+- **DEVTOOLS-OVERLAY-003** — When the last open overlay closes, the overlay shall disable the engine's diagnostics unless they were enabled before the first one opened, thaw the engine, set `TimeDilation` back to 1 and set `PrestoDiagnostics.CaptureCreationTrace` back to its value when the first overlay opened; while another top level still has one open, closing shall leave them as they are.
+  - Tests: `DevToolsShellTests.ToggleAddsAndRemovesTheOverlayAndDiagnostics`, `DevToolsShellTests.DiagnosticsEnabledBeforeOpeningStayOnAndListWhatWasMadeEarlier`, `DevToolsShellTests.ClosingWhileFrozenAndDilatedRestoresTime`, `DevToolsShellTests.ClosingRestoresCaptureTracesAndTheRootSpeedsSetFromTheInspector`
 - **DEVTOOLS-OVERLAY-004** — `Toggle` shall close the top level's overlay when it is open and open it otherwise; `Close` on a top level without one shall do nothing.
   - Tests: `DevToolsShellTests.ToggleAddsAndRemovesTheOverlayAndDiagnostics`
 - **DEVTOOLS-OVERLAY-005** — `Attach` shall toggle the overlay whenever the gesture is pressed in the top level, handling the key event in the tunnel phase; the default gesture is Ctrl+Shift+F12, because F12 belongs to Avalonia DevTools.
@@ -61,12 +67,21 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
   - Tests: `DevToolsShellTests.ARepeatAttachKeepsTheFirstGesture`
 - **DEVTOOLS-OVERLAY-007** (inherited) — `Detach` shall close the top level's overlay and stop listening for its gesture.
   - Tests: `DevToolsShellTests.TheAttachedGestureTogglesTheOverlay`
-- **DEVTOOLS-OVERLAY-008** — `UsePrestoDevTools` shall, after setup, call `Attach` with the given gesture on every `TopLevel` as it loads.
+- **DEVTOOLS-OVERLAY-008** — `UsePrestoDevTools` shall, after setup, enable the engine's diagnostics and call `Attach` with the given gesture on every `TopLevel` as it loads.
   - Tests: untested
 - **DEVTOOLS-OVERLAY-009** — The gesture shall work when pressed by hand on the Desktop head.
   - Tests: manual — press Ctrl+Shift+F12 in `samples/PrestoGallery/PrestoGallery.Desktop`; DevTools input cannot send modifier chords.
 - **DEVTOOLS-OVERLAY-060** — When a `TopLevel` closes or detaches, or the overlay is detached from the visual tree while open, `PrestoDevTools` shall close DevTools for that `TopLevel`, restoring its root speeds and—when it was the last open overlay—disabling diagnostics, thawing the engine, resetting `TimeDilation` to 1, and restoring `PrestoDiagnostics.CaptureCreationTrace`; the overlay shall detach once and leave its layer on the dispatcher's next turn.
   - Tests: `DevToolsShellTests.ClosingWindowWhileDevToolsIsOpenRestoresDiagnosticsAndEngineState`, `DevToolsShellTests.ClosingTheWindowDetachesTheOverlayOnceAndThenRemovesItFromItsLayer`
+
+- **DEVTOOLS-OVERLAY-065** — While `PrestoDevTools.Mode` is `Window`, `Open` for a `Window` shall show the panel in a window of its own, with outlines and picks still acting on the inspected window, and `Open`, `Close` and `Toggle` on the DevTools window shall act on the inspected one.
+  - Tests: `DevToolsShellTests.InWindowModeThePanelHasItsOwnWindowAndStillActsOnTheInspectedOne`
+- **DEVTOOLS-OVERLAY-066** — `Open` for a top level that is not a `Window`, as on mobile and in the browser, shall use the floating overlay whatever `Mode` says, without a switch button.
+  - Tests: manual — open DevTools in the gallery's Browser head; headless tests create only `Window` top levels.
+- **DEVTOOLS-OVERLAY-067** — The switch button shall move the open panel between the overlay and its own window, set `Mode` to the new place, and keep the selection, filters and engine state; Collapse and Close shall show only in the overlay.
+  - Tests: `DevToolsShellTests.TheSwitchButtonMovesThePanelBetweenTheWindowsAndKeepsTheEngineState`
+- **DEVTOOLS-OVERLAY-068** — Closing the DevTools window shall close DevTools as `Close` does, and closing the inspected window shall close its DevTools window.
+  - Tests: `DevToolsShellTests.ClosingEitherWindowClosesDevTools`
 
 ### Panel
 
@@ -80,7 +95,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
   - Tests: `DevToolsShellTests.TheOverlayRespondsToInputWhileFrozen`
 - **DEVTOOLS-OVERLAY-063** — While what a part shows is unchanged since its last refresh, as when the engine is frozen or idle, the overlay shall not repaint the scrub track or the target outlines or rebuild a row's value, iteration or time text, and the scrub track shall reuse each label's text until its root or foreground changes; a step, seek, scrub, selection change, moved target or a tween's from, current or to value changed in place shall show on the next refresh.
   - Tests: `DevToolsInspectorTests.FrozenDevToolsSkipsRedundantVisualInvalidations`, `DevToolsInspectorTests.TheTrackReusesItsLabelTextUntilTheForegroundChanges`, `DevToolsHighlightTests.AnAnimatableRetargetedWhileFrozenShowsItsNewTarget`
-- **DEVTOOLS-OVERLAY-014** (inherited) — The overlay shall use a light and a dark palette for its background and border, following the theme variant.
+- **DEVTOOLS-OVERLAY-014** (inherited) — The overlay shall use a light and a dark palette for its background, border, text and buttons, following the theme variant.
   - Tests: `DevToolsShellTests.ThePaletteFollowsTheThemeVariant`
 
 ### Transport bar
@@ -97,15 +112,27 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
   - Tests: `DevToolsShellTests.EachNewEngineFrameIsSampledIntoTheCountersAndTheSparkline`
 - **DEVTOOLS-OVERLAY-020** (inherited) — While the engine is hidden and `PauseOnHidden` is on, the bar shall show "hidden · paused".
   - Tests: `DevToolsShellTests.TheBarShowsHiddenPausedOnlyWhileHiddenWithPauseOnHidden`
-- **DEVTOOLS-OVERLAY-064** — When the overlay is narrower than 600 DIP, the bar shall put its statistics on a second line, hide the sparkline and abbreviate the counters, so all of it stays visible, and the inspector shall be at most half the layer wide.
+- **DEVTOOLS-OVERLAY-064** — When the overlay is narrower than 600 DIP, the bar shall hide the sparkline, abbreviate the counters and wrap its statistics onto further lines, so all of it stays visible, and the inspector shall be at most half the panel wide.
   - Tests: `DevToolsShellTests.ANarrowOverlayKeepsTheWholeBarInsideTheLayer`
+
+- **DEVTOOLS-OVERLAY-069** — A frame statistic whose number of digits changes within its usual range shall move nothing else in the bar: numbers use tabular figures and hold a minimum width.
+  - Tests: `DevToolsShellTests.AFrameTimeThatChangesWidthMovesNothingInTheBar`
+
+- **DEVTOOLS-OVERLAY-073** — Each frame statistic shall have a tooltip that says what it counts.
+  - Tests: `DevToolsShellTests.EachFrameStatisticExplainsItselfInATooltip`
 
 ### Tickable list
 
+- **DEVTOOLS-OVERLAY-074** — While the list is empty it shall say whether nothing is animating or the filters hide what is.
+  - Tests: `DevToolsListTests.AnEmptyListSaysWhetherNothingRunsOrTheFiltersHideIt`
+- **DEVTOOLS-OVERLAY-070** — The search box, state filter and filter toggles shall be one height, 24 DIP, whatever theme the app uses.
+  - Tests: `DevToolsShellTests.TheFilterBoxesShareOneHeight`
+- **DEVTOOLS-OVERLAY-071** — An endlessly looping root's progress bar shall show the progress of its current iteration.
+  - Tests: `DevToolsListTests.AnEndlessLoopsRowShowsTheProgressOfItsIteration`
 - **DEVTOOLS-OVERLAY-021** — The list shall show every registered root that has not completed or been canceled, running, paused and unplayed alike, followed by the recently ended roots newest first, dimmed.
   - Tests: `DevToolsListTests.ListsRunningPausedAndUnplayedAnimations`, `DevToolsListTests.ACompletedRootMovesToTheDimmedRecentlyEndedSection`
-- **DEVTOOLS-OVERLAY-022** — A root row shall show a kind glyph, the timer's id, its origin and scope chips when present, a target summary, the distinct animated property names, its state, a progress bar and `iteration/count` (∞ for an infinite loop).
-  - Tests: `DevToolsListTests.ListsRunningPausedAndUnplayedAnimations`
+- **DEVTOOLS-OVERLAY-022** — A root row shall show a kind glyph, the timer's id, or its kind and number when the app gave it none, an origin chip when it has one, its scope in the row's tooltip, a target summary, the distinct animated property names, its state, a progress bar and `iteration/count` (∞ for an infinite loop).
+  - Tests: `DevToolsListTests.ListsRunningPausedAndUnplayedAnimations`, `DevToolsListTests.ARowIsNamedByItsGivenIdOrElseByItsKindAndNumber`
 - **DEVTOOLS-OVERLAY-023** — A target shall be summarized by its `Name`, else as `Type[index]` within its parent panel, else by its type name; a timer with more than one target shall show "N targets".
   - Tests: `DevToolsListTests.ListsRunningPausedAndUnplayedAnimations`
 - **DEVTOOLS-OVERLAY-024** — A root's state shall be completed, canceled, detached (paused because its control left the tree, see BRIDGE-HELPERS), paused, running once it has begun, delay while its current time is negative or it has an unstarted delay, and pending otherwise.
@@ -114,19 +141,19 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
   - Tests: `DevToolsListTests.ATimelineChildRowShowsItsParentsStateWhileTheParentIsNotRunning`
 - **DEVTOOLS-OVERLAY-026** — When a row that has children or tweens is expanded, the list shall show its child timers, each followed by its own expanded content, and then its tweens, indented one level deeper.
   - Tests: `DevToolsListTests.ATimelineExpandsToItsChildrenAndTheirTweens`
-- **DEVTOOLS-OVERLAY-027** — A tween row shall show the property, its target, from → current → to values and its progress through its own span.
+- **DEVTOOLS-OVERLAY-027** — A tween row shall show the property, its target, its values as `from → to, now current` and its progress through its own span.
   - Tests: `DevToolsListTests.ATimelineExpandsToItsChildrenAndTheirTweens`
 - **DEVTOOLS-OVERLAY-028** — Displayed values shall round any number with four or more decimals to at most three.
   - Tests: `DevToolsInspectorTests.DisplayedValuesKeepAtMostThreeDecimals`
 - **DEVTOOLS-OVERLAY-029** — The list shall keep one row object per timer or tween across refreshes, updated in place, and keep the selection while its row is still listed.
   - Tests: `DevToolsListTests.RefreshReusesRowObjects`
-- **DEVTOOLS-OVERLAY-030** — While "Hide bridge-internal" is checked (the default), roots with an `Origin` shall be hidden.
+- **DEVTOOLS-OVERLAY-030** — While "Hide internal" is checked (the default), roots with an `Origin` shall be hidden.
   - Tests: `DevToolsListTests.BridgeOriginsAreHiddenUntilTheFilterIsOff`
 - **DEVTOOLS-OVERLAY-031** — The state filter shall show only roots in the chosen state; "All states" shows every state.
   - Tests: `DevToolsListTests.TheStateFilterShowsOnlyRootsInTheChosenState`
 - **DEVTOOLS-OVERLAY-032** — The search box shall show only roots whose id, target summary, scope or property names contain the text, ignoring case.
   - Tests: `DevToolsListTests.TheSearchFiltersByPropertyName`
-- **DEVTOOLS-OVERLAY-033** — "Capture traces" shall set `PrestoDiagnostics.CaptureCreationTrace`, so roots created from then on record their creation stack, until the last overlay closes (DEVTOOLS-OVERLAY-003).
+- **DEVTOOLS-OVERLAY-033** — "Traces" shall set `PrestoDiagnostics.CaptureCreationTrace`, so roots created from then on record their creation stack, until the last overlay closes (DEVTOOLS-OVERLAY-003).
   - Tests: `DevToolsShellTests.ClosingRestoresCaptureTracesAndTheRootSpeedsSetFromTheInspector`
 - **DEVTOOLS-OVERLAY-057** — A root shall show detached only while its pause came from its control leaving the tree, returning to running on reattach; a root the user paused before its control was removed shall stay paused.
   - Tests: `DevToolsListTests.ALoopOnARemovedControlShowsDetachedUntilItIsReattached`, `DevToolsListTests.AUserPausedRowStaysPausedWhenItsControlIsRemoved`
@@ -135,8 +162,8 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 
 - **DEVTOOLS-OVERLAY-034** — The inspector shall act on the root of the selection: selecting a timeline child or a tween selects its root for the controls and highlights the child's or tween's span on the root's track; the inspector is hidden with no selection.
   - Tests: `DevToolsInspectorTests.SelectingATimelineChildSeeksOnlyTheRoot`
-- **DEVTOOLS-OVERLAY-035** (inherited) — The inspector shall show `#id current / duration ms` for the root, with ∞ for an infinitely looping root.
-  - Tests: `DevToolsInspectorTests.TheHeaderShowsTheRootsIdTimeAndDurationWithInfinityForAnEndlessLoop`
+- **DEVTOOLS-OVERLAY-035** (inherited) — The inspector shall show the root's name as its row does and `current / duration ms`, or for an infinitely looping root the time in its iteration, the iteration's duration and `loop n`.
+  - Tests: `DevToolsInspectorTests.TheHeaderShowsTheRootsNameAndTimeAndAnEndlessLoopsTimeInItsIteration`
 - **DEVTOOLS-OVERLAY-036** — Play, Pause, Reverse and Restart shall call the root's method of that name.
   - Tests: `DevToolsInspectorTests.ThePlaybackButtonsCallTheRootsMethods`
 - **DEVTOOLS-OVERLAY-037** — Enter in the seek box shall seek the root to the invariant-culture number typed; Enter in the speed box shall set the root's `Speed` when the number is positive, and the box shows the root's speed when it is selected.
@@ -158,8 +185,8 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
   - Tests: `DevToolsInspectorTests.ZeroWidthScrubTrackDoesNotSeekNaN`
 - **DEVTOOLS-OVERLAY-041** — Scrubbing shall seek only the root, never a timeline child on its own.
   - Tests: `DevToolsInspectorTests.SelectingATimelineChildSeeksOnlyTheRoot`
-- **DEVTOOLS-OVERLAY-042** — The track shall span the root's delay through its duration, or only the current iteration for an infinitely looping root, and draw the delay, each iteration and loop delay, a timeline's child spans as a Gantt and its labels, the selection's span and the playhead.
-  - Tests: `DevToolsInspectorTests.TheTrackSpansTheDelayThroughTheDuration`, `DevToolsInspectorTests.TheTrackOfAnEndlessLoopSpansOnlyTheCurrentIteration`, `DevToolsInspectorTests.TheTrackDrawsTheDelayIterationsGanttSelectionAndPlayhead`
+- **DEVTOOLS-OVERLAY-042** — The track shall span the root's delay through its duration, or only the current iteration for an infinitely looping root, and draw the delay, each iteration and loop delay, a timeline's child spans as a Gantt, each named by its given id or its target and properties, and its labels, the selection's span and the playhead.
+  - Tests: `DevToolsInspectorTests.TheTrackSpansTheDelayThroughTheDuration`, `DevToolsInspectorTests.TheTrackOfAnEndlessLoopSpansOnlyTheCurrentIteration`, `DevToolsInspectorTests.TheTrackDrawsTheDelayIterationsGanttSelectionAndPlayhead`, `DevToolsInspectorTests.EachBarOfATimelinesTrackIsLabeledWithItsTargetAndPropertiesOrItsId`
 - **DEVTOOLS-OVERLAY-043** — Drag-scrubbing the track and hover outlines shall work by hand on the Desktop head.
   - Tests: manual — drag the scrub track and hover list rows in `samples/PrestoGallery/PrestoGallery.Desktop`; DevTools input cannot send drags or hover.
 
@@ -174,7 +201,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 
 ### Tween table
 
-- **DEVTOOLS-OVERLAY-047** — The tween table shall list one row per tween of the selected timer and its descendants, each with property, from → current → to, ease name (`custom` when unnamed), an ease curve thumbnail with the current progress, span in root-iteration ms and composition, and highlight the selected tween.
+- **DEVTOOLS-OVERLAY-047** — The tween table shall list one row per tween of the selected timer and its descendants, each with property, from, current and to values in columns of their own, ease name (`custom` when unnamed), an ease curve thumbnail with the current progress, span in root-iteration ms and composition, and highlight the selected tween.
   - Tests: `DevToolsInspectorTests.TheTweenTableShowsLiveValuesAndTheEaseName`
 - **DEVTOOLS-OVERLAY-059** — The tween table shall refresh the from → current → to values only of rows inside its scroll viewport; a row out of view keeps its last values until it is scrolled back in.
   - Tests: `DevToolsInspectorTests.OnlyTweenRowsInViewTakeValueSnapshots`
@@ -194,9 +221,11 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **DEVTOOLS-OVERLAY-053** — While a control is picked, the list shall show only roots with a tween whose target resolves to that control or a descendant, paused and unplayed roots included, and a clear button naming the pick shall drop it.
   - Tests: `DevToolsHighlightTests.PickModeFiltersTheListToTheClickedControlsAnimationsIncludingPausedOnes`
 
-### Springs panel
+### Springs page
 
-- **DEVTOOLS-OVERLAY-054** — The springs panel shall list each moving motion value, labeled "spring" when it follows a spring and "velocity" otherwise, with its value and spring target, and each registered animatable property as `target.property` with its current and target values, each with a speed sparkline.
+- **DEVTOOLS-OVERLAY-072** — The springs shall be on a page of their own, chosen by buttons beside the filters, whose Springs button shows how many are listed; the animation list, its filters and the inspector show only on the Animations page, which is the one first shown.
+  - Tests: `DevToolsHighlightTests.TheSpringsPageReplacesTheListAndItsButtonCountsTheSprings`
+- **DEVTOOLS-OVERLAY-054** — The springs panel shall list each moving motion value, labeled "Motion value (spring)" when it follows a spring and "Motion value (velocity)" otherwise, with its value and spring target, and each registered animatable property as `target.property` with its current and target values, each with a speed sparkline.
   - Tests: `DevToolsHighlightTests.TheSpringsPanelListsAnActiveSpring`
 - **DEVTOOLS-OVERLAY-055** (inherited) — The springs panel shall drop rows that are no longer active and hide while it has none.
   - Tests: `DevToolsHighlightTests.TheSpringsPanelDropsSettledRowsAndHidesWhenEmpty`
@@ -206,14 +235,14 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 ## Invariants
 
 - The overlay only reads `Presto.Engine` and calls public timer and engine methods; it never touches another engine.
-- After the last overlay closes, the engine is thawed, undilated and has diagnostics disabled, and `CaptureCreationTrace` and every root speed set from an inspector are back to their earlier values, whatever the overlay did while open.
+- After the last overlay closes, the engine is thawed, undilated and has diagnostics back as they were before the first opened, and `CaptureCreationTrace` and every root speed set from an inspector are back to their earlier values, whatever the overlay did while open.
 - Every refresh rebuilds the visible rows from the registry and drops rows not seen in it.
 
 ## Edge cases
 
-- Diagnostics discover only what is in the engine list when enabled: a paused or unplayed root, or an `Animatable`, created before the overlay opened never appears.
+- Diagnostics discover only what is in the engine list when enabled: unless the app enabled them earlier, as `UsePrestoDevTools` does, a paused or unplayed root created before the overlay opened appears only once it plays, and an `Animatable` never.
 - Compositor-played transitions appear as rows that go from pending to canceled and ignore freeze and dilation; render-thread Lottie playback and compositor scenes are not listed (see Non-Presto motion is out of scope).
-- A root with an `Origin` that the app also wants to inspect needs "Hide bridge-internal" unchecked.
+- A root with an `Origin` that the app also wants to inspect needs "Hide internal" unchecked.
 - Reviving lasts for the root last revived: selecting another root and back keeps it revived, but resets the conflict warning.
 - In a trimmed or AOT app a frame without method metadata is skipped, so the created at line may be missing (DEVTOOLS-OVERLAY-039).
 - A from or to changed in place with time standing still (`Refresh`, or `Animatable.Set` twice while frozen) shows on the next refresh, since a tween's text is keyed on its values and not on time (DEVTOOLS-OVERLAY-063).
@@ -239,7 +268,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 
 - **The inspector is purely additive.** Everything DevTools needs is an addition modeled on GSAP's GSDevTools and the Chrome Animations panel; it changes no engine semantics and no existing test moves. Reason: inspecting must not change what is inspected, so an app behaves the same with the overlay attached.
 - **DevTools is a separate package.** The overlay is `MonacoLabs.Presto.Avalonia.DevTools`, its headless tests live in the bridge test project, and the diagnostics it reads stay in the core. Reason: a release app does not carry the overlay.
-- **The overlay never observes or freezes itself.** It lives in the window's `OverlayLayer`, with highlights in the `AdornerLayer`, and runs no Presto animations; opening it enables diagnostics, and closing it disables them and thaws and undilates the engine. Reason: freezing the main engine must leave the overlay responsive, and closing must leave nothing slowed.
+- **The overlay never observes or freezes itself.** It lives in the window's `OverlayLayer` or in a window of its own, with highlights in the `AdornerLayer`, and runs no Presto animations; opening it enables diagnostics, and closing it disables them and thaws and undilates the engine. Reason: freezing the main engine must leave the overlay responsive, and closing must leave nothing slowed.
 - **The default toggle is Ctrl+Shift+F12.** It is configurable through `PrestoDevTools.Attach`. Reason: F12 belongs to Avalonia DevTools.
 - **Slow motion is dilation; `Speed` is read-only; controls act on roots.** The transport's presets set time dilation and show engine `Speed` read-only; the inspector's controls always act on the root, so a timeline child is selectable and highlighted on its parent's track but never seeked on its own; scrubbing pauses and seeks the root and restores the previous play state on release. Reason: an app-set rate must not be mistaken for the inspector's, and the timing model does not cleanly support seeking a timeline child on its own.
 - **An ended root needs an explicit revive; revert is not one click away.** A recently ended root can be scrubbed only after Revive, which first warns when it would override a live tween; revert sits behind a confirmation. Reason: `Seek` on an ended timer revives it, re-composing its tweens and possibly overriding a newer animation, and reverting is destructive to app state.
@@ -251,7 +280,12 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **The overlay compares what it polls instead of stopping the poll.** Each part keeps the values it last showed (a tween row a hash of its from, current and to numbers, a timer row its iteration and count, the header its time and duration, a spring its value and target, the scrub track a hash of everything it draws, the highlighter its outline rectangles) and formats or repaints only when they differ. Reason: the overlay polls every frame by design (DEVTOOLS-OVERLAY-013), which is what keeps it responsive while the engine is frozen, so the saving has to come from the refresh doing nothing when nothing moved; the outlines are compared as rectangles, not by engine time, because layout can move a target while the engine is frozen. A tween's values are keyed on a hash of its numbers, computed by the bridge's `TweenStamp` without allocating, because the public snapshots allocate. Rejected: refreshing only on new engine frames, which misses seeks, scrubs and layout while frozen; keying a tween on its parent's iteration time, which `Animatable.Set` resets to 0 on every retarget, so a second `Set` with time standing still, or one per pointer move during a drag, left the old target showing.
 - **The tickable list's cells are compiled bindings, not reflection bindings.** Each cell binds a `TickableRow` property through `CompiledBinding.Create`, and the creation frame is read through `DiagnosticMethodInfo`. Reason: the package is trimmable and AOT-compatible, and a reflection `Binding` by name loses its property under trimming. Rejected: writing the cells from `TickableRow.PropertyChanged`, which needs a handler per cell.
 - **A scrub keeps the window it began in.** The window is frozen on press, and past the end of an infinitely looping root's iteration the time is capped just below the iteration's end (`Math.BitDecrement`), so the root rests on its last frame. Reason: the track follows an infinite root's current iteration, whose end is the next one's start, so a scrub past the end wrapped into the next iteration at 0 and the window moved on with every drag.
-- **A narrow bar flows onto more lines.** The transport bar lays its controls out in lines, wrapping where the width runs out, and under 600 DIP starts the statistics on a line of their own, without the sparkline and with abbreviated counters; the inspector takes at most half the layer there instead of 560 DIP. Reason: on a phone the one-line bar ran past the window and the inspector left no room for the list.
+- **One panel, two hosts.** `DevToolsPanel` holds everything shown and knows the top level it inspects, and an `IDevToolsHost`, the overlay or the window, holds the panel; the switch moves the same panel. Floating is the default because it works on every platform, and a window is offered only when the inspected top level is a `Window`. The DevTools window has no owner, since an owned window stays above its owner and would cover what it inspects, and it implements the bridge's `IToolWindow`, so minimizing the app still counts as hidden (BRIDGE-INIT-020). Rejected: a second panel built for the window, which would lose the selection and filters on every switch.
+- **The panel brings its own button and progress bar themes.** Buttons and progress bars use control themes built in `DevToolsUi`, and the text and combo boxes keep the app's theme with a fixed height. Reason: with the app's theme the same padding and font gave a squashed drop-down and an unfilled progress bar under Fluent 2.
+- **Recording starts with the app, not with the panel.** `UsePrestoDevTools` enables diagnostics at setup and the last close leaves them on, so the panel lists animations made paused or unplayed before it opened, which is how a page usually makes the ones its buttons play. Cost: the registry's per-root objects for the whole session, and up to 32 ended roots held strongly; both only in an app that references DevTools. `Attach` alone does not enable them, so an app that attaches by hand sets `Presto.Engine.Diagnostics.Enabled` itself.
+- **The springs have a page, not a strip under the list.** Reason: the strip came and went as springs moved, which shifted the list above it, and it took room from it for rows most sessions never need; the button's count keeps them noticeable. Rejected: removing them, since a motion value is not a timer and shows nowhere else.
+- **The panel explains its words where they stand.** Statistics, column titles, row glyphs and the scrub track have tooltips, and a timer without an id is named by its kind and number. Reason: "root", "tween" and a bare generated number mean something only to a reader of the engine.
+- **A narrow bar flows onto more lines.** The transport bar lays its controls out in lines, wrapping where the width runs out, and under 600 DIP drops the sparkline and abbreviates the counters; the inspector takes at most half the panel there instead of 560 DIP. Reason: on a phone the one-line bar ran past the window and the inspector left no room for the list.
 - **Each engine owns its time base, and dilation is separate from `Speed`.** See CORE-ENGINE.
 - **Animations pause when their controls leave the tree.** See BRIDGE-HELPERS.
 

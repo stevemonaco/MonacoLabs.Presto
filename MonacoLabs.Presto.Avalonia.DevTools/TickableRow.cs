@@ -27,9 +27,17 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
         Timer = timer;
         Indent = new Thickness(depth * 14, 0, 0, 0);
         Glyph = timer switch { Timeline => "≡", Animation => "◆", _ => "○" };
-        Label = timer.Id;
-        Origin = timer.Origin;
+        Label = NameOf(timer);
         ScopeName = timer.Scope is { } scope ? $"scope {(scope.Root is { } owner ? Summarize(owner) : scope.GetType().Name)}" : null;
+        Hint = timer switch
+        {
+            Timeline => "Timeline: plays the animations inside it on one clock",
+            Animation => "Animation: changes properties of its targets over time",
+            _ => "Timer: runs callbacks, and animates nothing itself",
+        };
+        if (ScopeName != null)
+            Hint += $"\nMade in {ScopeName}";
+        Origin = timer.Origin;
     }
 
     internal TickableRow(Tween tween, int depth)
@@ -37,6 +45,7 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
         Tween = tween;
         Indent = new Thickness(depth * 14, 0, 0, 0);
         Glyph = "↳";
+        Hint = "Tween: one property of one target";
         Label = tween.Property;
         _target = Summarize(tween.Target);
     }
@@ -54,6 +63,8 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
     public string Glyph { get; }
 
     public string Label { get; }
+
+    public string Hint { get; }
 
     public string? Origin { get; }
 
@@ -73,7 +84,7 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
         private set => Set(ref _target, value);
     }
 
-    /// <summary>A timer's animated property names, or a tween's from → current → to values.</summary>
+    /// <summary>A timer's animated property names, or a tween's values.</summary>
     public string Detail
     {
         get => _detail;
@@ -135,7 +146,7 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
             : timer.Began ? TickableState.Running
             : timer.CurrentTime < 0 || (parent is null && timer.Delay > 0) ? TickableState.Delay
             : TickableState.Pending;
-        Progress = timer.Progress;
+        Progress = double.IsPositiveInfinity(timer.IterationCount) ? timer.IterationProgress : timer.Progress;
         if (_iterationOf != (timer.CurrentIteration, timer.IterationCount))
         {
             _iterationOf = (timer.CurrentIteration, timer.IterationCount);
@@ -147,7 +158,9 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
         {
             _shape = shape;
             OnPropertyChanged(nameof(IsExpandable));
-            Describe(timer);
+            var (target, properties) = Describe(timer);
+            Target = target;
+            Detail = string.Join(", ", properties);
         }
     }
 
@@ -167,7 +180,15 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
         return true;
     }
 
-    internal static string Values(Tween tween) => $"{Display(tween.GetFrom())} → {Display(tween.GetCurrent())} → {Display(tween.GetTo())}";
+    internal static string Values(Tween tween) => $"{Display(tween.GetFrom())} → {Display(tween.GetTo())}, now {Display(tween.GetCurrent())}";
+
+    /// <summary>The id the app gave <paramref name="timer"/>, or its kind and number: a generated id is only a number.</summary>
+    internal static string NameOf(Timer timer)
+    {
+        if (!int.TryParse(timer.Id, NumberStyles.None, CultureInfo.InvariantCulture, out _))
+            return timer.Id;
+        return $"{timer switch { Timeline => "Timeline", Animation => "Animation", _ => "Timer" }} {timer.Id}";
+    }
 
     internal static string Display(TweenSnapshot value) =>
         Decimal().Replace(value.Text, m => double.Parse(m.ValueSpan, CultureInfo.InvariantCulture).ToString("0.###", CultureInfo.InvariantCulture));
@@ -175,7 +196,17 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
     [GeneratedRegex(@"-?\d+\.\d{4,}")]
     private static partial Regex Decimal();
 
-    private void Describe(Timer timer)
+    /// <summary>What <paramref name="timer"/> does in a few words, such as "Square X, Rotate": its given id, or its targets and properties.</summary>
+    internal static string Summary(Timer timer)
+    {
+        var name = NameOf(timer);
+        if (name == timer.Id)
+            return name;
+        var (target, properties) = Describe(timer);
+        return target.Length == 0 ? name : $"{target} {string.Join(", ", properties.Select(property => property[(property.LastIndexOf('.') + 1)..]))}";
+    }
+
+    private static (string Target, List<string> Properties) Describe(Timer timer)
     {
         var targets = new HashSet<object>(ReferenceEqualityComparer.Instance);
         var properties = new List<string>();
@@ -185,13 +216,13 @@ internal sealed partial class TickableRow : INotifyPropertyChanged
             if (!properties.Contains(tween.Property))
                 properties.Add(tween.Property);
         }
-        Target = targets.Count switch
+        var target = targets.Count switch
         {
             0 => "",
             1 => Summarize(targets.First()),
             var count => $"{count} targets",
         };
-        Detail = string.Join(", ", properties);
+        return (target, properties);
     }
 
     /// <summary>The tweens of <paramref name="timer"/>, then those of each of its descendants.</summary>

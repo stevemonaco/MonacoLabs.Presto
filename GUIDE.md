@@ -3311,7 +3311,10 @@ using MonacoLabs.Presto.DevTools;
 builder.UsePresto().UsePrestoDevTools();   // Ctrl+Shift+F12 toggles it; pass a KeyGesture for another
 ```
 
-`PrestoDevTools.Open`, `Close`, `Toggle` and `Attach` do the same for one window.
+`UsePrestoDevTools` also records animations from the start, so the panel lists paused and not yet played ones made before
+it opened. `PrestoDevTools.Open`, `Close`, `Toggle` and `Attach` do the same for one window, without the recording: set
+`Presto.Engine.Diagnostics.Enabled = true` at startup to have it too. On the desktop the panel can have a
+window of its own: use the button at its top right, or set `PrestoDevTools.Mode = DevToolsMode.Window` to open it there.
 
 ## Trimming and NativeAOT
 

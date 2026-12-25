@@ -12,6 +12,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/Platform/ActivationHook.cs
   - MonacoLabs.Presto.Avalonia/Platform/FramePacer.cs
   - MonacoLabs.Presto.Avalonia/Platform/HiddenSignal.cs
+  - MonacoLabs.Presto.Avalonia/Platform/IToolWindow.cs
   - MonacoLabs.Presto.Avalonia/Platform/InertiaWake.cs
   - MonacoLabs.Presto.Avalonia/Platform/RenderWarmUp.cs
 types:
@@ -125,8 +126,8 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
 
 ### Hidden signal
 
-- **BRIDGE-INIT-020** — While the classic desktop lifetime has at least one window and every one of them is `Minimized`, the bridge shall hold `Presto.Engine.Hidden` true.
-  - Tests: `LifetimeHiddenTests.MinimizingTheOnlyWindowPausesAndRestoringResumesAtTheSameProgress`, `LifetimeHiddenTests.OneOfTwoWindowsMinimizedKeepsTicking`
+- **BRIDGE-INIT-020** — While the classic desktop lifetime has at least one window and every one of them is `Minimized`, the bridge shall hold `Presto.Engine.Hidden` true; an `IToolWindow`, such as the DevTools window, does not count.
+  - Tests: `LifetimeHiddenTests.MinimizingTheOnlyWindowPausesAndRestoringResumesAtTheSameProgress`, `LifetimeHiddenTests.OneOfTwoWindowsMinimizedKeepsTicking`, `LifetimeHiddenTests.AToolWindowLeftOpenDoesNotKeepTheEngineTicking`
 - **BRIDGE-INIT-021** — The bridge shall re-evaluate the minimized state on every `Window.WindowState` change and, in a dispatcher post, on every window opened or closed.
   - Tests: `LifetimeHiddenTests.MinimizingTheOnlyWindowPausesAndRestoringResumesAtTheSameProgress`
 - **BRIDGE-INIT-022** (inherited) — With no desktop lifetime, or one with no windows, the bridge shall treat the app as not minimized.

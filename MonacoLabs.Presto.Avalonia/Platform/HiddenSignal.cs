@@ -6,7 +6,7 @@ using Avalonia.Threading;
 namespace MonacoLabs.Presto.Platform;
 
 /// <summary>
-/// Sets <see cref="Engine.Hidden"/> on <see cref="Presto.Engine"/> while every desktop window is minimized, the mobile app
+/// Sets <see cref="Engine.Hidden"/> on <see cref="Presto.Engine"/> while every desktop window but an <see cref="IToolWindow"/> is minimized, the mobile app
 /// is in the background or the Browser page is hidden (GAPS-2-PLAN §6.3).
 /// </summary>
 internal static class HiddenSignal
@@ -39,11 +39,15 @@ internal static class HiddenSignal
 
     internal static void Update()
     {
-        var windows = Windows();
-        var minimized = windows is { Count: > 0 };
-        for (var i = 0; minimized && i < windows!.Count; i++)
-            minimized = windows[i].WindowState == WindowState.Minimized;
-        Set(minimized, s_backgrounded);
+        var (any, shown) = (false, false);
+        foreach (var window in Windows() ?? [])
+        {
+            if (window is IToolWindow)
+                continue;
+            any = true;
+            shown |= window.WindowState != WindowState.Minimized;
+        }
+        Set(any && !shown, s_backgrounded);
     }
 
     private static void Set(bool minimized, bool backgrounded)

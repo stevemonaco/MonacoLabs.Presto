@@ -463,6 +463,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         if (!Paused || Parent != null)
             return this;
         Paused = false;
+        OwnerEngine.Diagnostics.Playing(this);
         Unsettle();
         Revived();
         _onStateChanged?.Invoke(this);

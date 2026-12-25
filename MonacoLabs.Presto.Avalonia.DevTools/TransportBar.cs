@@ -2,32 +2,25 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.Media;
 using MonacoLabs.Presto.Diagnostics;
 
 namespace MonacoLabs.Presto.DevTools;
 
-/// <summary>
-/// Time controls for <see cref="Presto.Engine"/> (freeze, step, dilation) and the latest frame's statistics, flowed onto as
-/// many lines as the width needs; a <see cref="Narrow"/> bar starts the statistics on a line of their own.
-/// </summary>
-internal sealed class TransportBar : Panel
+/// <summary>Time controls for <see cref="Presto.Engine"/> (freeze, step, dilation) and the latest frame's statistics, wrapping where the width runs out.</summary>
+internal sealed class TransportBar : WrapPanel
 {
-    private const double Spacing = 4;
-
     private static readonly double[] s_dilations = [0.1, 0.25, 0.5, 1, 2];
 
-    private readonly Sparkline _sparkline = new() { Width = 120, Height = 18 };
-    private readonly Border _sparklineBox;
-    private readonly TextBlock _counters = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
-    private readonly TextBlock _speed = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Opacity = 0.7 };
-    private readonly TextBlock _hidden = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Text = "hidden · paused" };
+    private readonly (TextBlock Label, string Wide, string Narrow)[] _labels;
     private double _shownFrame = double.NaN;
     private double _shownSpeed = double.NaN;
     private bool _narrow;
 
     internal TransportBar()
     {
-        Margin = new Thickness(6, 4);
+        ItemSpacing = 12;
+        LineSpacing = 4;
         Freeze.Click += (_, _) =>
         {
             if (Presto.Engine.Frozen)
@@ -41,35 +34,65 @@ internal sealed class TransportBar : Panel
             Presto.Engine.Freeze().Step();
             Refresh();
         };
-        Children.Add(Freeze);
-        Children.Add(Step);
         Presets = new ToggleButton[s_dilations.Length];
+        var presets = new StackPanel { Orientation = Orientation.Horizontal };
         for (var i = 0; i < s_dilations.Length; i++)
         {
             var dilation = s_dilations[i];
-            var preset = Presets[i] = DevToolsOverlay.Compact(new ToggleButton { Content = $"{dilation}×" });
+            var preset = Presets[i] = DevToolsUi.Flat(new ToggleButton { Content = $"{dilation}×", Padding = new Thickness(6, 0) }, $"Run time at {dilation}×");
             preset.Click += (_, _) =>
             {
                 Presto.Engine.TimeDilation = dilation;
                 Refresh();
             };
-            Children.Add(preset);
+            presets.Children.Add(preset);
         }
-        _sparklineBox = new Border { Child = _sparkline, Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center };
-        Children.Add(_sparklineBox);
-        Children.Add(_counters);
-        Children.Add(_speed);
-        Children.Add(_hidden);
+        var (roots, tweens, springs, milliseconds) = (Label(), Label(), Label(), Label());
+        _labels = [(roots, "roots", "r"), (tweens, "tweens", "tw"), (springs, "springs", "sp"), (milliseconds, "ms", "ms")];
+        ShowLabels();
+        Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { Freeze, Step } });
+        Children.Add(presets);
+        Children.Add(new WrapPanel
+        {
+            ItemSpacing = 10,
+            Children =
+            {
+                Sparkline,
+                Pair(Milliseconds, milliseconds, "How long Presto worked on the last frame. At 60 fps a frame has 16.7 ms for everything the app does."),
+                Pair(Roots, roots, "Top-level animations, timelines and timers advanced in the last frame. An animation inside a timeline counts as part of the timeline."),
+                Pair(Tweens, tweens, "Single property changes in the last frame. An animation has one per property and target, so moving 3 controls in X and Y is 6 tweens."),
+                Pair(Springs, springs, "Motion values still moving in the last frame, such as one following a spring. A spring on an Animatable runs as an animation and counts under tweens."),
+                Speed,
+                HiddenNote,
+            },
+        });
+        ToolTip.SetTip(Sparkline, "Presto's work per frame, over the latest frames");
+        ToolTip.SetTip(Speed, "The app's own engine speed (Presto.Engine.Speed), apart from the presets on the left");
+        ToolTip.SetTip(HiddenNote, "The app is minimized or in the background, so the engine waits");
         Refresh();
     }
 
-    internal ToggleButton Freeze { get; } = DevToolsOverlay.Compact(new ToggleButton { Content = "Freeze" });
+    internal ToggleButton Freeze { get; } = DevToolsUi.Icon(new ToggleButton(), DevToolsUi.PauseIcon, "Freeze", "Freeze the engine");
 
-    internal RepeatButton Step { get; } = DevToolsOverlay.Compact(new RepeatButton { Content = "Step", Delay = 400, Interval = 1000 / 60 });
+    internal RepeatButton Step { get; } = DevToolsUi.Icon(new RepeatButton { Delay = 400, Interval = 1000 / 60 }, DevToolsUi.StepIcon, "Step", "Freeze and step one frame; hold to repeat");
 
     internal ToggleButton[] Presets { get; }
 
-    /// <summary>Whether the bar is laid out for a narrow overlay: statistics on their own line, no sparkline, abbreviated counters.</summary>
+    internal Sparkline Sparkline { get; } = new() { Width = 90, Height = 16, VerticalAlignment = VerticalAlignment.Center };
+
+    internal TextBlock Roots { get; } = Number(22);
+
+    internal TextBlock Tweens { get; } = Number(29);
+
+    internal TextBlock Springs { get; } = Number(22);
+
+    internal TextBlock Milliseconds { get; } = Number(36);
+
+    internal TextBlock Speed { get; } = Label();
+
+    internal TextBlock HiddenNote { get; } = new() { Text = "hidden · paused", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+
+    /// <summary>Whether the bar is laid out for a narrow panel, without the sparkline and with abbreviated labels.</summary>
     internal bool Narrow
     {
         get => _narrow;
@@ -78,9 +101,8 @@ internal sealed class TransportBar : Panel
             if (value == _narrow)
                 return;
             _narrow = value;
-            _sparklineBox.IsVisible = !value;
-            ShowCounters(in Presto.Engine.Diagnostics.LastFrame);
-            InvalidateMeasure();
+            Sparkline.IsVisible = !value;
+            ShowLabels();
         }
     }
 
@@ -89,70 +111,40 @@ internal sealed class TransportBar : Panel
     {
         var engine = Presto.Engine;
         Freeze.IsChecked = engine.Frozen;
-        _hidden.IsVisible = engine.Hidden && engine.PauseOnHidden;
+        HiddenNote.IsVisible = engine.Hidden && engine.PauseOnHidden;
         for (var i = 0; i < Presets.Length; i++)
             Presets[i].IsChecked = engine.TimeDilation == s_dilations[i];
         if (engine.Speed != _shownSpeed)
         {
             _shownSpeed = engine.Speed;
-            _speed.Text = $"speed {_shownSpeed:0.##}×";
+            Speed.Text = $"speed {_shownSpeed:0.##}×";
         }
         ref readonly var frame = ref engine.Diagnostics.LastFrame;
         if (frame.EngineTime == _shownFrame)
             return;
         _shownFrame = frame.EngineTime;
-        var milliseconds = frame.UpdateDuration.TotalMilliseconds;
-        _sparkline.Push(milliseconds);
-        ShowCounters(in frame);
+        Sparkline.Push(frame.UpdateDuration.TotalMilliseconds);
+        Roots.Text = $"{frame.RootsTicked}";
+        Tweens.Text = $"{frame.TweensRendered}";
+        Springs.Text = $"{frame.ValuesStepped}";
+        Milliseconds.Text = $"{frame.UpdateDuration.TotalMilliseconds:0.00}";
     }
 
-    private void ShowCounters(in FrameStats frame) => _counters.Text = _narrow
-        ? $"{frame.RootsTicked} r · {frame.TweensRendered} tw · {frame.ValuesStepped} sp · {frame.UpdateDuration.TotalMilliseconds:0.00} ms"
-        : $"{frame.RootsTicked} roots · {frame.TweensRendered} tweens · {frame.ValuesStepped} springs · {frame.UpdateDuration.TotalMilliseconds:0.00} ms";
-
-    protected override Size MeasureOverride(Size availableSize)
+    private void ShowLabels()
     {
-        foreach (var child in Children)
-            child.Measure(Size.Infinity);
-        return Flow(availableSize.Width, arrange: false);
+        foreach (var (label, wide, narrow) in _labels)
+            label.Text = _narrow ? narrow : wide;
     }
 
-    protected override Size ArrangeOverride(Size finalSize)
-    {
-        Flow(finalSize.Width, arrange: true);
-        return finalSize;
-    }
+    // The width is held for a usual value, so a digit more or less moves nothing beside it.
+    private static TextBlock Number(double width) => new() { MinWidth = width, TextAlignment = TextAlignment.Right, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
 
-    // Every line is as tall as the tallest child, so children centered vertically line up across the bar.
-    private Size Flow(double width, bool arrange)
-    {
-        var lineHeight = 0.0;
-        foreach (var child in Children)
-        {
-            if (child.IsVisible)
-                lineHeight = Math.Max(lineHeight, child.DesiredSize.Height);
-        }
+    private static TextBlock Label() => new() { Opacity = 0.6, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
 
-        double x = 0, y = 0, widest = 0;
-        var statistics = Children.IndexOf(_sparklineBox);
-        var statisticsBroken = false;
-        for (var i = 0; i < Children.Count; i++)
-        {
-            var child = Children[i];
-            if (!child.IsVisible)
-                continue;
-            var size = child.DesiredSize;
-            var statisticsStart = _narrow && i >= statistics && !statisticsBroken;
-            if (x > 0 && (x + size.Width > width || statisticsStart))
-            {
-                (x, y) = (0, y + lineHeight + Spacing);
-            }
-            statisticsBroken |= statisticsStart;
-            if (arrange)
-                child.Arrange(new Rect(x, y, size.Width, lineHeight));
-            widest = Math.Max(widest, x + size.Width);
-            x += size.Width + Spacing;
-        }
-        return new Size(widest, y + lineHeight);
+    private static StackPanel Pair(TextBlock number, TextBlock label, string tip)
+    {
+        var pair = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Height = DevToolsUi.ControlHeight, Background = Brushes.Transparent, Children = { number, label } };
+        ToolTip.SetTip(pair, tip);
+        return pair;
     }
 }

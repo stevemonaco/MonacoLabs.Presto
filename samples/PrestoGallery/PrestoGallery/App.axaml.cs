@@ -24,6 +24,7 @@ public partial class App : Application
 #if DEBUG
         this.AttachDeveloperTools();
         #region snippet DevToolsAttach
+        Presto.Engine.Diagnostics.Enabled = true;
         Control.LoadedEvent.AddClassHandler<TopLevel>((top, _) => PrestoDevTools.Attach(top));
         #endregion
 #endif

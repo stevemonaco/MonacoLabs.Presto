@@ -1,1 +1,6 @@
 #nullable enable
+MonacoLabs.Presto.DevTools.DevToolsMode
+MonacoLabs.Presto.DevTools.DevToolsMode.Floating = 0 -> MonacoLabs.Presto.DevTools.DevToolsMode
+MonacoLabs.Presto.DevTools.DevToolsMode.Window = 1 -> MonacoLabs.Presto.DevTools.DevToolsMode
+static MonacoLabs.Presto.DevTools.PrestoDevTools.Mode.get -> MonacoLabs.Presto.DevTools.DevToolsMode
+static MonacoLabs.Presto.DevTools.PrestoDevTools.Mode.set -> void

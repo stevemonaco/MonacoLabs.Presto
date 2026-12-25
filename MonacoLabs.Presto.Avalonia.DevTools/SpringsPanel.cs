@@ -10,10 +10,19 @@ namespace MonacoLabs.Presto.DevTools;
 /// <summary>The engine's moving <see cref="MotionValue"/>s and every property of the registered <see cref="Animatable"/>s: value, target and a speed sparkline.</summary>
 internal sealed class SpringsPanel : StackPanel
 {
+    private const string Columns = "2*,*,*,120";
+
     private readonly Dictionary<object, Entry> _entries = new(ReferenceEqualityComparer.Instance);
     private int _generation;
 
     internal SpringsPanel() => Margin = new Thickness(6, 2);
+
+    internal static Grid Header() => DevToolsUi.Titles(
+        Columns,
+        ("Name", "The property an Animatable moves, or, for a motion value, whether it follows a spring or is coasting"),
+        ("Now", "Its value in the current frame"),
+        ("Target", "Where it is heading; empty when it has no target, as while coasting"),
+        ("Speed", "How fast the value is changing, over the latest frames"));
 
     /// <summary>Polls the springs; the overlay calls it once per frame.</summary>
     internal void Refresh()
@@ -23,7 +32,7 @@ internal sealed class SpringsPanel : StackPanel
         _generation++;
         foreach (var value in diagnostics.ActiveValues)
         {
-            var entry = Find(value) ?? Add(value, value.FollowSpring != null ? "spring" : "velocity");
+            var entry = Find(value) ?? Add(value, value.FollowSpring != null ? "Motion value (spring)" : "Motion value (velocity)");
             var polled = (value.Value, value.SpringTarget);
             if (entry.Polled != polled)
             {
@@ -89,11 +98,11 @@ internal sealed class SpringsPanel : StackPanel
 
         internal Entry(string label)
         {
-            var name = DevToolsOverlay.Cell();
+            var name = DevToolsUi.Cell();
             name.Text = label;
             Row = new Grid
             {
-                ColumnDefinitions = new ColumnDefinitions("200,90,90,120"),
+                ColumnDefinitions = new ColumnDefinitions(Columns),
                 Children = { name, Value, Target, Speed },
             };
             for (var i = 0; i < Row.Children.Count; i++)
@@ -102,9 +111,9 @@ internal sealed class SpringsPanel : StackPanel
 
         internal Grid Row { get; }
 
-        internal TextBlock Value { get; } = DevToolsOverlay.Cell();
+        internal TextBlock Value { get; } = DevToolsUi.Cell();
 
-        internal TextBlock Target { get; } = DevToolsOverlay.Cell();
+        internal TextBlock Target { get; } = DevToolsUi.Cell();
 
         internal Sparkline Speed { get; } = new() { Height = 14, VerticalAlignment = VerticalAlignment.Center };
 

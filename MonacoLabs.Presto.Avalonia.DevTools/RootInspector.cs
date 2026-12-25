@@ -16,7 +16,7 @@ namespace MonacoLabs.Presto.DevTools;
 internal sealed class RootInspector : DockPanel
 {
     private readonly StackPanel _controls;
-    private readonly TextBlock _time = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _time = new() { FontSize = 12, MinWidth = 130, VerticalAlignment = VerticalAlignment.Center };
     private readonly ConditionalWeakTable<Timer, StrongBox<double>> _speeds = new();
     private (double Time, double Duration, double Count) _shownTime;
     private Timer? _revived;
@@ -53,13 +53,21 @@ internal sealed class RootInspector : DockPanel
             root.Speed = speed;
         };
 
+        ToolTip.SetTip(Track, "Drag to scrub.\nRed line: now\nTop bar: its loops, with delays in gray\nBars below: the animations inside a timeline\nGold frame: what is selected in the list");
+        ToolTip.SetTip(Speed, "Speed; Enter sets it");
+        ToolTip.SetTip(Seek, "Time to seek to; Enter seeks");
         _controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { Play, Pause, Reverse, Restart, Seek, Speed, Revert } };
         var header = new WrapPanel { Margin = new Thickness(6, 2), Children = { _time, CreatedAt, _controls, Revive, Warning } };
         _time.Margin = new Thickness(0, 0, 8, 0);
         SetDock(header, Dock.Top);
-        SetDock(Track, Dock.Top);
+        var track = new ScrollViewer { Content = Track, MaxHeight = 150 };
+        SetDock(track, Dock.Top);
         Children.Add(header);
-        Children.Add(Track);
+        Children.Add(track);
+        var titles = TweenTable.Header();
+        titles.Margin = new Thickness(6, 4, 6, 0);
+        SetDock(titles, Dock.Top);
+        Children.Add(titles);
         Children.Add(new ScrollViewer { Content = Tweens, Margin = new Thickness(6, 2) });
     }
 
@@ -69,27 +77,27 @@ internal sealed class RootInspector : DockPanel
 
     internal TweenTable Tweens { get; } = new();
 
-    internal Button Play { get; } = DevToolsOverlay.Compact(new Button { Content = "Play" });
+    internal Button Play { get; } = DevToolsUi.Icon(new Button(), DevToolsUi.PlayIcon, "Play");
 
-    internal Button Pause { get; } = DevToolsOverlay.Compact(new Button { Content = "Pause" });
+    internal Button Pause { get; } = DevToolsUi.Icon(new Button(), DevToolsUi.PauseIcon, "Pause");
 
-    internal Button Reverse { get; } = DevToolsOverlay.Compact(new Button { Content = "Reverse" });
+    internal Button Reverse { get; } = DevToolsUi.Icon(new Button(), DevToolsUi.ReverseIcon, "Reverse");
 
-    internal Button Restart { get; } = DevToolsOverlay.Compact(new Button { Content = "Restart" });
+    internal Button Restart { get; } = DevToolsUi.Icon(new Button(), DevToolsUi.RestartIcon, "Restart");
 
-    internal TextBox Seek { get; } = new() { PlaceholderText = "seek ms", Width = 70, FontSize = 12, MinHeight = 0, Padding = new Thickness(4, 1) };
+    internal TextBox Seek { get; } = DevToolsUi.Box(new TextBox { PlaceholderText = "seek ms", Width = 70, VerticalContentAlignment = VerticalAlignment.Center });
 
-    internal TextBox Speed { get; } = new() { Width = 50, FontSize = 12, MinHeight = 0, Padding = new Thickness(4, 1) };
+    internal TextBox Speed { get; } = DevToolsUi.Box(new TextBox { Width = 50, VerticalContentAlignment = VerticalAlignment.Center });
 
-    internal Button Revert { get; } = DevToolsOverlay.Compact(new Button { Content = "Revert…" });
+    internal Button Revert { get; } = DevToolsUi.Flat(new Button { Content = "Revert…" });
 
-    internal Button ConfirmRevert { get; } = DevToolsOverlay.Compact(new Button { Content = "Revert to the start values" });
+    internal Button ConfirmRevert { get; } = DevToolsUi.Flat(new Button { Content = "Revert to the start values" });
 
     /// <summary>Shown while the root has completed or been canceled; scrubbing it revives it and can override newer animations.</summary>
-    internal Button Revive { get; } = DevToolsOverlay.Compact(new Button { Content = "Revive" });
+    internal Button Revive { get; } = DevToolsUi.Flat(new Button { Content = "Revive" });
 
     /// <summary>The first app frame of the root's <see cref="Timer.CreationTrace"/>, with the whole trace as its tooltip; hidden without a trace.</summary>
-    internal TextBlock CreatedAt { get; } = DevToolsOverlay.Cell(0.7);
+    internal TextBlock CreatedAt { get; } = DevToolsUi.Cell(0.7);
 
     internal TextBlock Warning { get; } = new() { FontSize = 12, Foreground = Brushes.OrangeRed, IsVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0) };
 
@@ -128,8 +136,9 @@ internal sealed class RootInspector : DockPanel
         if (_shownTime != (root.CurrentTime, root.Duration, root.IterationCount))
         {
             _shownTime = (root.CurrentTime, root.Duration, root.IterationCount);
-            var duration = double.IsPositiveInfinity(root.IterationCount) ? "∞" : root.Duration.ToString("0", CultureInfo.InvariantCulture);
-            _time.Text = $"#{root.Id}  {root.CurrentTime:0} / {duration} ms";
+            _time.Text = double.IsPositiveInfinity(root.IterationCount)
+                ? $"{TickableRow.NameOf(root)}  {root.IterationCurrentTime:0} / {root.IterationDuration:0} ms · loop {root.CurrentIteration + 1}"
+                : $"{TickableRow.NameOf(root)}  {root.CurrentTime:0} / {root.Duration:0} ms";
         }
         Track.Update(root, tween != null ? Span(ScrubTrack.Origin(tween.Parent) + tween.StartTime, tween.Duration)
             : selected != root ? Span(ScrubTrack.Origin(selected!.Parent!) + selected.Offset, (selected.Delay + selected.Duration) / selected.Speed)

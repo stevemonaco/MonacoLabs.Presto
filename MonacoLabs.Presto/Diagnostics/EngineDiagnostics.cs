@@ -15,10 +15,11 @@ public sealed class EngineDiagnostics
     private int _animatablesCompactThreshold = InitialCompactThreshold;
     private FrameStats _lastFrame;
     private bool _enabled;
+    private int _enabledCount;
 
     internal EngineDiagnostics(Engine engine) => _engine = engine;
 
-    /// <summary>Whether the engine registers its roots and records <see cref="LastFrame"/>; enabling picks up the roots already running, disabling forgets everything.</summary>
+    /// <summary>Whether the engine registers its roots and records <see cref="LastFrame"/>; enabling picks up the roots already running, a root made earlier joins when it next plays, and disabling forgets everything.</summary>
     public bool Enabled
     {
         get => _enabled;
@@ -31,6 +32,7 @@ public sealed class EngineDiagnostics
             PrestoDiagnostics.EngineToggled(this, value);
             if (value)
             {
+                _enabledCount++;
                 for (var root = _engine._head; root != null; root = root._next)
                     Register(root).Announced = true;
                 return;
@@ -69,7 +71,16 @@ public sealed class EngineDiagnostics
     internal TimerDiagnostics Register(Timer root)
     {
         Add(_roots, ref _rootsCompactThreshold, root);
-        return root._diagnostics ??= new();
+        var diagnostics = root._diagnostics ??= new();
+        diagnostics.RegisteredIn = _enabledCount;
+        return diagnostics;
+    }
+
+    /// <summary>Registers a root that starts playing and was made while the registry was off.</summary>
+    internal void Playing(Timer root)
+    {
+        if (_enabled && root._diagnostics?.RegisteredIn != _enabledCount)
+            Register(root).Announced = true;
     }
 
     internal void Register(Animatable animatable) => Add(_animatables, ref _animatablesCompactThreshold, animatable);

@@ -6,6 +6,7 @@ using Tempo.Model;
 using Tempo.ViewModels;
 using Tempo.Views;
 #if DEBUG
+using MonacoLabs.Presto;
 using MonacoLabs.Presto.DevTools;
 #endif
 
@@ -26,6 +27,7 @@ public partial class App : Application
         AvaloniaXamlLoader.Load(this);
 #if DEBUG
         this.AttachDeveloperTools();
+        Presto.Engine.Diagnostics.Enabled = true;
         Control.LoadedEvent.AddClassHandler<TopLevel>((top, _) => PrestoDevTools.Attach(top));
 #endif
     }

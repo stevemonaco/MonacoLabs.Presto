@@ -38,6 +38,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `duration` and `ease` on every page recipe but `PageBloom`, and `Duration` and `Ease`, an ease string, on their XAML forms, so a recipe is retuned without writing both builders. `PageSlide` and `PagePush` took neither before, and the others no ease.
 - `Recipes.PageCover` (`Pages.PageCover`) and `{presto:PageCover}`, a page transition for a modal task: the incoming page slides over from an edge, `Bottom` by default, while the covered page stays still under a scrim of 0.32. Going back, or dismissing a `NavigationPage` modal, slides it away.
 - `Scrim`, a shorthand from 0 to 1 that draws a black overlay over a visual's content, with `PrestoKeys.Scrim` and the four `Scrim` builder overloads. It dims a visual the same on any backdrop, where `Opacity` shows what is behind it, and plays on the UI thread or the render thread. On a visual whose composition child-visual slot is taken, such as a `CompositorCanvas` or an `AnimatedText`, it writes nothing and logs one warning to Avalonia's `Animations` log area.
+- `PrestoDevTools.Mode` and `DevToolsMode`: on the desktop, DevTools can open in a window of its own, and a button moves the panel between it and the app's window. Floating over the window stays the default, and the only mode on mobile and in the browser.
 
 ### Changed
 
@@ -55,9 +56,12 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `PrestoPageTransition.Update` seeks its pair with every ease replaced by a linear one, so a page dragged in a `Carousel` stays under the finger, where an eased slide ran ahead of it. Both sides are sought to the progress of the pair's whole length, delays included, where each was sought through its own duration, so staged fades stay staged while dragged.
 - `{presto:PagePush}` and `{presto:PageSlide}` with no `Edge` use `Edge.Right`, where they used `Edge.Left` and brought the next page in from the left. Write `Edge=Left` to keep that.
 - `Recipes.PageFade`, `PageFadeThrough`, `PageSharedAxis`, `PageSlide` and `PagePush`, and their `Prebuilt.Pages` twins, take new optional parameters, so code compiled against an earlier version has to be rebuilt. Source that calls them recompiles unchanged.
+- The DevTools panel has its own compact controls in every theme, a page of its own for springs, column titles, tooltips that explain its words and numbers, names such as `Animation 12` for timers without an id, tabular figures that no longer push the bar around, a progress bar that follows the iteration of an endless loop, and a name on each bar of a timeline's track.
+- `UsePrestoDevTools` enables the engine's diagnostics at startup, so DevTools lists paused and unplayed animations made before it opened, and closing DevTools leaves diagnostics as they were before it opened.
 
 ### Fixed
 
+- An animation made before the engine's diagnostics were enabled is registered when it plays; it used to be missing from DevTools while it ran and then appear as ended.
 - A `Swipe` row, a `Sheet`, a `PullToRefresh` or a `Reorder` list no longer takes a press that a `Draggable` or a `Transformable` inside it grabbed, which ended that drag as if it had been let go.
 - A stretched timeline created a while after the engine started keeps its children's tweens in step with its playhead, where their times drifted from it and an earlier child's values could stay on show over a later one's. `Stretch` also moves a setter child by a factor too small to change its duration, as each step of a dragged slider is.
 - A `Connected` flight and a keyed `AnimateSharedElement` stay in their window, where an element could fly from where one stood in another window, such as one closed within three seconds before.

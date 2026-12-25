@@ -31,7 +31,11 @@ public static AppBuilder BuildAvaloniaApp()
 
 Press **Ctrl+Shift+F12** to toggle the overlay (F12 belongs to Avalonia DevTools); pass a `KeyGesture` to
 `UsePrestoDevTools` to choose another. `PrestoDevTools.Attach(topLevel)`, `Open`, `Close` and `Toggle` do the same for
-a single top level, for example from a button.
+a single top level, for example from a button. `UsePrestoDevTools` also records animations from the start, so paused and
+not yet played ones are listed too; when attaching by hand, set `Presto.Engine.Diagnostics.Enabled = true` at startup.
+
+The panel floats over the bottom of the window on every platform. On the desktop, the button at its top right moves it to
+a window of its own and back, and `PrestoDevTools.Mode = DevToolsMode.Window` opens it there from the start.
 
 ## Trimming and NativeAOT
 
