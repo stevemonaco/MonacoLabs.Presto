@@ -185,7 +185,7 @@ public sealed class Tween
         var composed = new StringBuilder(_strings[0]);
         for (var i = 0; i < _numbers.Length; i++)
         {
-            composed.Append(JsNumber.Format(_numbers[i]));
+            composed.Append(JsNumber.FormatPlain(_numbers[i]));
             composed.Append(_strings[i + 1]);
         }
         return composed.ToString();

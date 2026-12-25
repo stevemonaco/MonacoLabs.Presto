@@ -155,8 +155,6 @@ public sealed class ColorsTests : EngineTestBase
     [InlineData(8.87e-5, "0.0000887")]
     [InlineData(-4.2e-7, "-0.00000042")]
     [InlineData(1.9251267247000214e-13, "0.000000000000192512672470002")]
-    [InlineData(1e-40, "0")]
-    [InlineData(-1e-40, "0")]
     [InlineData(0, "0")]
     [InlineData(.0001, "0.0001")]
     [InlineData(double.NaN, "NaN")]

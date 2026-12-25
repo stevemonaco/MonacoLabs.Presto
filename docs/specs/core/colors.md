@@ -61,7 +61,7 @@ depends:
 
 - **CORE-COLORS-007** — `ToChannels` shall return `[R, G, B, A]` and `FromChannels` shall build the color back from the first four entries.
   - Tests: `ColorsTests.ChannelsRoundTrip`
-- **CORE-COLORS-008** — `FormatRgba` and `ToString` shall write `rgba(r,g,b,a)` with no spaces, R, G and B rounded half up to integers and alpha unrounded and without an exponent; an alpha within 1e-4 of 0 keeps 15 significant digits and at most 28 decimals.
+- **CORE-COLORS-008** — `FormatRgba` and `ToString` shall write `rgba(r,g,b,a)` with no spaces, R, G and B rounded half up to integers and alpha unrounded, in the plain form of a complex value's numbers (CORE-VALUES-055).
   - Tests: `ColorsTests.ToStringWritesCompactRgba`, `ColorsTests.FormatRgbaRoundsColorChannelsOnly`, `ColorsTests.FormatRgbaWritesAlphaWithoutAnExponent`
 - **CORE-COLORS-009** (inherited) — A `PrestoColor` constructed without an alpha shall have `A` = 1; the constructor shall neither clamp nor validate its channels.
   - Tests: `ColorsTests.ToStringWritesCompactRgba`

@@ -57,11 +57,7 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
 
     /// <summary>The <c>rgba(r,g,b,a)</c> string upstream writes to non-DOM targets: channels rounded, alpha as is and never with an exponent, no spaces.</summary>
     public static string FormatRgba(ReadOnlySpan<double> channels) =>
-        $"rgba({JsNumber.Format(Helpers.Round(channels[0], 0))},{JsNumber.Format(Helpers.Round(channels[1], 0))},{JsNumber.Format(Helpers.Round(channels[2], 0))},{FormatAlpha(channels[3])})";
-
-    // CSS never writes a number with an exponent, which other color parsers may reject. A double has one below 1e-4.
-    private static string FormatAlpha(double alpha) =>
-        Math.Abs(alpha) < 1e-4 ? ((decimal)alpha).ToString("0.############################", CultureInfo.InvariantCulture) : JsNumber.Format(alpha);
+        $"rgba({JsNumber.Format(Helpers.Round(channels[0], 0))},{JsNumber.Format(Helpers.Round(channels[1], 0))},{JsNumber.Format(Helpers.Round(channels[2], 0))},{JsNumber.FormatPlain(channels[3])})";
 
     /// <summary>The color in the <see cref="FormatRgba"/> form, which is also what a color tween writes.</summary>
     public override string ToString() => FormatRgba([R, G, B, A]);

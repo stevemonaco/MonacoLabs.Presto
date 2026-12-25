@@ -150,7 +150,9 @@ depends:
   - Tests: `ValuesTests.ValuesWithWhiteSpace`, `ValuesTests.ComplexCssValues`
 - **CORE-VALUES-044** — When the target holds untyped values, the tween shall write a number tween as a `double`, and every other kind, or a number tween with a `TextModifier`, as a string.
   - Tests: `ObjectTargetAdapterTests.DictionaryEntriesHoldNumbersAndComposedStrings`, `FunctionBasedValuesTests.TextModifiersWriteStringsAndSettleOnTheValueAtOne`
-- **CORE-VALUES-045** — Numbers written as strings shall use the shortest round-trip form with a JavaScript-style exponent (`1e+38`, `1e-7`), `NaN`, `Infinity` and `-Infinity`, and negative zero as `0`.
+- **CORE-VALUES-055** — Every number in a complex value a tween writes shall be a plain decimal with no exponent when its magnitude is from 1e-21 to below 1e21, one below 1e-4 keeping 15 significant digits and at most 28 decimals, and otherwise in the form of CORE-VALUES-045.
+  - Tests: `ValuesTests.AComplexValueIsWrittenWithoutExponents`, `ValuesTests.JsNumberFormatPlainWritesNoExponentForOrdinaryMagnitudes`
+- **CORE-VALUES-045** — Other numbers written as strings, a unit value's included, shall use the shortest round-trip form with a JavaScript-style exponent (`1e+38`, `1e-7`), `NaN`, `Infinity` and `-Infinity`, and negative zero as `0`.
   - Tests: `ValuesTests.JsNumberFormatMatchesJavaScript`, `ValuesTests.JsNumberFormatsNegativeZeroAsZero`
 - **CORE-VALUES-046** — The interpolation shall return either end exactly at progress 0 and 1.
   - Tests: `ValuesTests.LerpReturnsEndpointsExactly`
@@ -211,11 +213,12 @@ depends:
 - Upstream converts from any angle unit (yielding NaN for a non-angle target) and leaves the value's type unchanged through a no-op comparison; here only angle-to-angle pairs are scaled and the value always becomes a `Unit` value.
 - No CSS variable (`var(--x)`) resolution.
 - Additional inputs: `PrestoColor`, `double[]`, `bool`, codec-decoded typed values and discrete values.
-- Number formatting switches to exponent notation at 1e15 and 1e-5 (.NET) rather than 1e21 and 1e-7 (JavaScript); not emulated.
+- A complex value's number has an exponent from 1e21, as upstream's does, but a negative one only below 1e-21, where upstream's has one below 1e-6 (see "Complex values are written in plain decimals"). Elsewhere, formatting switches to an exponent at 1e15 and below 1e-4 (.NET); JavaScript's thresholds are not emulated.
 - String-to-number conversion uses .NET invariant parsing, so hex (`"0x10"`) and binary literals are not numbers.
 
 ## Decisions
 
+- **Complex values are written in plain decimals.** Colors are too (CORE-COLORS). Reason: CSS reads an exponent but never writes one, and other parsers a string may be handed to reject it; .NET writes one far sooner than JavaScript, below 1e-4. Beyond 1e-21 and 1e21, which no visual value or rounding noise reaches, the exponent stays. A single number with a unit keeps its exponent, since the ported tests expect `2.5e-10em` back as it was given. Rejected: JavaScript's threshold for small numbers too, which only makes the failure rarer.
 - **Complex exponents keep every digit.** The complex-string number pattern reads `e[-+]?\d+`, as the unit pattern already does. Reason: upstream's single digit, with the full pattern commented out beside it, split `"1e10"` into `1e1` and `0`, so a path or shadow written with an exponent animated the wrong numbers and changed shape. Rejected: upstream's single digit.
 - **Relative operators and color detection reject false positives.** `Decompose` recognizes only `+=`, `-=` and `*=` as relative operators, and `IsColor` matches hex strings or case-insensitive `rgb(`/`rgba(`/`hsl(`/`hsla(` calls whose first `)` is the last character. Reason: upstream treated `"a=5"` as a relative multiply and bare `"rgb-mode"` or `"rgb(255, 0, 0) foo"` as colors that then threw or mis-parsed, while rejecting uppercase CSS colors like `"RGB(255, 0, 0)"`; keeping malformed parenthesized calls like `"rgb(red, 0, 0)"` in `IsColor` preserves the fail-fast `FormatException` (CORE-COLORS). Rejected: upstream's `str[1] === '='` check and `validRgbHslRgx` heuristic.
 - **`TweenValue` is a small struct holding the raw value.** It converts implicitly from numbers, strings, `TweenParams`, `FunctionValue` and the other value types, takes any other object through `Of`, and is decoded by the target adapter against the property's current value. Reason: a property value of any accepted shape is then written as a literal in the params initializer, and only the adapter knows the property's type to decode it against.

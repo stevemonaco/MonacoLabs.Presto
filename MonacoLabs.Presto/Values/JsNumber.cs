@@ -25,6 +25,17 @@ internal static class JsNumber
         return $"{s.AsSpan(0, e)}e{s[e + 1]}{s.AsSpan(e + 2).TrimStart('0')}";
     }
 
+    /// <summary>
+    /// <see cref="Format"/> without an exponent, which CSS never writes and other parsers may reject, for magnitudes from 1e-21 to 1e21.
+    /// One below 1e-4 keeps 15 significant digits and at most 28 decimals.
+    /// </summary>
+    public static string FormatPlain(double v) => Math.Abs(v) switch
+    {
+        >= 1e-21 and < 1e-4 => ((decimal)v).ToString("0.############################", CultureInfo.InvariantCulture),
+        >= 1e15 and < 1e21 => v.ToString("F0", CultureInfo.InvariantCulture),
+        _ => Format(v),
+    };
+
     /// <summary>JavaScript unary <c>+</c> on a string: whitespace is 0, unparsable input is NaN.</summary>
     public static double ToNumber(ReadOnlySpan<char> s) =>
         s.IsWhiteSpace() ? 0 : double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? n : double.NaN;
