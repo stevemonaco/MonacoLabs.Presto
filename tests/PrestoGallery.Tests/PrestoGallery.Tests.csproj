@@ -13,7 +13,6 @@
     <PackageReference Include="Avalonia" />
     <!-- Real geometry measurement: the headless drawing stub reports a ContourLength of 0, which the Shapes page needs. -->
     <PackageReference Include="Avalonia.Skia" />
-    <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="Avalonia.Headless" />
     <PackageReference Include="Avalonia.Headless.XUnit" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />

@@ -148,7 +148,8 @@ public sealed class ReferencePagesTests
         var page = new LayoutPage();
         var window = SceneHarness.Show(page, 900, 1200);
         var card = page.GetControl<Border>("AvatarCard");
-        var cardColor = ((ISolidColorBrush)card.Background!).Color;
+        var cardColor = SceneHarness.Tint(0);
+        SceneHarness.Flood(card, cardColor);
         var avatarColor = ((ISolidColorBrush)page.GetControl<Avalonia.Controls.Shapes.Ellipse>("Avatar").Fill!).Color;
         TestFrames.Tick();
         var avatar = SceneHarness.Extent(page, avatarColor)!.Value;

@@ -271,6 +271,34 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
+    <!-- Fluent 2 insets and left-aligns every list item and marks the selected one with a bar; the pages size their rows themselves. -->
+    <Style Selector="ListBoxItem">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="MinWidth" Value="0" />
+    </Style>
+
+    <!-- The template sets this margin itself, which only a conditional selector outranks. -->
+    <Style Selector="ListBoxItem:not(.inset) /template/ Panel">
+        <Setter Property="Margin" Value="0" />
+    </Style>
+
+    <Style Selector="ListBoxItem /template/ Rectangle#SelectionIndicator">
+        <Setter Property="Opacity" Value="0" />
+    </Style>
+
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{x:Static showcase:Palette.AccentDeep}" />
+    </Style>
+
+    <!-- A resting Fluent 2 tab has no background, so only its glyphs would take a click, and a taller one keeps its label at the top. -->
+    <Style Selector="TabItem, TabStripItem">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <Style Selector="TabStripItem /template/ Border#PART_LayoutRoot > Grid">
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
     <!-- Real controls the reference pages animate; hover and press keep the animated Background instead of Fluent's own. -->
     <Style Selector="Button.specimen">
         <Setter Property="Background" Value="{x:Static showcase:Palette.Accent}" />
@@ -545,6 +573,7 @@
 
     <Style Selector="Button.gear">
         <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="8" />
     </Style>
 

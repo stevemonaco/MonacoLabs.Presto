@@ -12,12 +12,12 @@
             </Button>
         </Border>
 
-        <StackPanel Orientation="Horizontal" Spacing="12">
+        <WrapPanel ItemSpacing="12" LineSpacing="8">
             <Button Content="Play" Click="Play" />
             <Button Content="Pause" Click="Pause" />
             <Button Content="Restart" Click="Restart" />
             <TextBlock x:Name="StatusText" Classes="readout" FontSize="16" VerticalAlignment="Center" Text="0% · iteration 0" />
-        </StackPanel>
+        </WrapPanel>
 
         <Grid ColumnDefinitions="*,24,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="0" RowSpacing="12">
             <StackPanel Grid.Row="0" Grid.Column="0" Spacing="2">

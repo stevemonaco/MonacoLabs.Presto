@@ -338,8 +338,8 @@ public sealed class ActivityFeedPageTests
             log.Add($"{before:0}->{feed.Scroll.Offset.Y:0}");
         }
 
-        // On the tall feed a quarter-pixel thumb step can jump from above 120 straight to the top.
-        while (feed.Scroll!.Offset.Y > 120)
+        // On the tall feed a quarter-pixel thumb step can jump a hundred or more, so stop well short of the top.
+        while (feed.Scroll!.Offset.Y > 200)
         {
             Step(() =>
         {

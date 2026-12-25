@@ -16,8 +16,8 @@
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
-        <Style Selector="TabStripItem:selected /template/ Border#PART_SelectedPipe">
-            <Setter Property="IsVisible" Value="False" />
+        <Style Selector="TabStripItem:selected /template/ Rectangle#PART_SelectedPipe">
+            <Setter Property="Opacity" Value="0" />
         </Style>
         <Style Selector="Border.tile">
             <Setter Property="CornerRadius" Value="10" />

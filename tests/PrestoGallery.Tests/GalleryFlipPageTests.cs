@@ -223,9 +223,10 @@ public sealed class GalleryFlipPageTests
     // Read against the stage at full opacity, so while the page switch fades the page in this is the product of the two.
     private static double Opacity(byte[] pixels, int stride, Rect slot)
     {
-        var background = Palette.Surface.Color;
-        var red = pixels[((int)slot.Center.Y * stride) + ((int)slot.Center.X * 4)];
-        return Math.Max(0, (red - background.R) / (255d - background.R));
+        // Red over green, since the outgoing page's white text fades out over the cards.
+        var background = Palette.Surface.Color.R - Palette.Surface.Color.G;
+        var center = ((int)slot.Center.Y * stride) + ((int)slot.Center.X * 4);
+        return Math.Max(0, (pixels[center] - pixels[center + 1] - background) / (255d - background));
     }
 
     // Walks in from outside the slot to the first pixel of the card's tint; not upwards, as the row below is drawn over it.
