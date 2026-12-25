@@ -57,7 +57,7 @@ public sealed class CompositorPageTests
         TestFrames.Tick(30);
 
         Assert.Equal("X + Blur · Blur doesn't fit", page.GetControl<TextBlock>("UnfitLabel").Text);
-        Assert.Equal<string?>(["UI thread", "render thread", "render thread", "UI thread", "UI thread"], [.. page.ThreadReadouts.Where((_, i) => i != 4)]);
+        Assert.Equal(new[] { "UI thread", "render thread", "render thread", "UI thread", "UI thread" }, page.ThreadReadouts.Where((_, i) => i != 4));
         Assert.StartsWith("'Blur' has no composition property.", page.ThreadReadouts[4]);
         Border[] dots = [.. page.GetControl<Grid>("ThreadGrid").GetLogicalDescendants().OfType<Border>().Where(b => b.Classes.Contains("dot"))];
         Assert.False(dots[5].RenderTransform!.Value.IsIdentity, "the fallback never moved on the UI thread");

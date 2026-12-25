@@ -8,7 +8,7 @@ namespace PrestoGallery.Showcase.Pages;
 public partial class KineticPoemPage : ShowcasePage
 {
     private const double Beat = 500;
-    private const double Measure = 4 * Beat;
+    private const double MeasureLength = 4 * Beat;
     private const int Beats = 7 * 4;
     private const double Spread = 150;
 
@@ -38,29 +38,29 @@ public partial class KineticPoemPage : ShowcasePage
             .Label(_feel, 0)
             .Sync(Recipes.WriteIn(Feel, duration: 1.5 * Beat, ease: Eases.InOutSine, step: Beat / 10, hold: true), _feel)
             .Add(FeelLine, Recipes.FadeOut(), _feel + 1750)
-            .Label(_stretch, Measure)
+            .Label(_stretch, MeasureLength)
             .Add(stretch, Recipes.PopIn(scale: 2.5), _stretch)
             .Add(stretch, b => b.X(Presto.Stagger(new[] { -Spread, Spread })).Duration(2 * Beat).Ease(Eases.OutElastic())
                 .WhenReduced(_ => { }), _stretch + 500)
             .Add(stretch, Recipes.FadeOut(), _stretch + 1750)
-            .Label(_ride, 2 * Measure)
+            .Label(_ride, 2 * MeasureLength)
             .Add(ride, Recipes.Fade(stagger: true), _ride)
             .Add(ride, Recipes.Wave(distance: 36, step: 30, duration: Beat / 2).Loop(3), _ride + 250)
             .Add(ride, Recipes.FadeOut(), _ride + 1750)
-            .Label(_fall, 3 * Measure)
+            .Label(_fall, 3 * MeasureLength)
             .Add(fall, Recipes.Fade(duration: Beat), _fall)
             .Add(fall, Recipes.Fall(seed: 4).Delay(Presto.Stagger(30)), _fall + 800)
-            .Label(_break, 4 * Measure)
+            .Label(_break, 4 * MeasureLength)
             .Add(crack, Recipes.PopIn(scale: 2.5), _break)
             // A block holds one text effect at a time, so the word swaps for a copy of itself that shatters.
             .Add(crack, b => b.Opacity(0).Duration(1), _break + 1499)
             .Add(Broken, b => b.Opacity(1).Duration(1), _break + 1499)
             .Sync(Recipes.Shatter(Broken, distance: 320, seed: 5, hold: true), _break + 1500)
-            .Label(_melt, 5 * Measure)
+            .Label(_melt, 5 * MeasureLength)
             .Add(melt, Recipes.Fade(duration: Beat), _melt)
-            .Add(Melt, b => b.Property(PrestoKeys.Warp, TweenValue.FromTo(0, 6)).Duration(Measure - 750).Ease(Eases.InQuad), _melt + 750)
+            .Add(Melt, b => b.Property(PrestoKeys.Warp, TweenValue.FromTo(0, 6)).Duration(MeasureLength - 750).Ease(Eases.InQuad), _melt + 750)
             .Add(melt, Recipes.FadeOut(), _melt + 1750)
-            .Label(_again, 6 * Measure)
+            .Label(_again, 6 * MeasureLength)
             .Add(again, Recipes.PopIn(scale: 2.5).Delay(Presto.Stagger(Beat)), _again)
             .Init();
 

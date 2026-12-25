@@ -291,8 +291,8 @@ public sealed class PageTransitionTests : CompositorTestBase
         var task = transition.Start(a, b, true, CancellationToken.None);
         Frames.Advance(30);
 
-        Presto.Animate(a, new() { ["Opacity"] = 1, Duration = 1000 });
-        Presto.Animate(b, new() { ["Opacity"] = 1, Duration = 1000 });
+        _ = Presto.Animate(a, new() { ["Opacity"] = 1, Duration = 1000 });
+        _ = Presto.Animate(b, new() { ["Opacity"] = 1, Duration = 1000 });
         Tick();
         Dispatcher.UIThread.RunJobs();
 

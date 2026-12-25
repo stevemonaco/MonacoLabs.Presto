@@ -47,14 +47,14 @@ public sealed class ColorKeyframesTests : EngineTestBase
     [Fact]
     public void FittedSegmentsStayFewOnEasyPathsAndCappedOnHardOnes()
     {
-        Assert.InRange(Frames(new TweenKeyframesBuilder("BackgroundColor").Color("#2563eb", "#f59e0b", ease: Eases.None)).Length, 1, 2);
-        Assert.Equal(16, Frames(new TweenKeyframesBuilder("BackgroundColor").Color(Blue, Yellow, ColorSpace.Oklch, ease: new Spring(bounce: .4, duration: 500))).Length);
+        Assert.InRange(Expand(new TweenKeyframesBuilder("BackgroundColor").Color("#2563eb", "#f59e0b", ease: Eases.None)).Length, 1, 2);
+        Assert.Equal(16, Expand(new TweenKeyframesBuilder("BackgroundColor").Color(Blue, Yellow, ColorSpace.Oklch, ease: new Spring(bounce: .4, duration: 500))).Length);
     }
 
     [Fact]
     public void FittedSegmentsSplitTheDurationExactly()
     {
-        var frames = Frames(new TweenKeyframesBuilder("BackgroundColor").Color(Blue, Yellow, ColorSpace.Oklch, duration: 1000, ease: Eases.InOutBack()));
+        var frames = Expand(new TweenKeyframesBuilder("BackgroundColor").Color(Blue, Yellow, ColorSpace.Oklch, duration: 1000, ease: Eases.InOutBack()));
         Assert.True(frames.Length > 2);
         Assert.Equal(1000, frames.Sum(f => JsNumber.ToNumber(((TweenParams)f.Raw!).Duration!.Value.Raw, 0)));
     }
@@ -126,12 +126,12 @@ public sealed class ColorKeyframesTests : EngineTestBase
     public void PerTargetSegmentCountsFollowTheHueArc(ColorSpace space, HueInterpolation hue, string from, string to, int? segments, int expected)
     {
         var perTarget = (FunctionValue)((_, _, _) => 1000);
-        Assert.Equal(expected, Frames(new TweenKeyframesBuilder("BackgroundColor").Color(from, to, space, hue, duration: perTarget, segments: segments)).Length);
+        Assert.Equal(expected, Expand(new TweenKeyframesBuilder("BackgroundColor").Color(from, to, space, hue, duration: perTarget, segments: segments)).Length);
     }
 
     [Fact]
     public void AnExplicitSegmentCountIsKept() =>
-        Assert.Equal(7, Frames(new TweenKeyframesBuilder("BackgroundColor").Color(Blue, Yellow, segments: 7)).Length);
+        Assert.Equal(7, Expand(new TweenKeyframesBuilder("BackgroundColor").Color(Blue, Yellow, segments: 7)).Length);
 
     [Fact]
     public void FunctionValuedEndsResolvePerTargetUnderAStagger()
@@ -226,7 +226,7 @@ public sealed class ColorKeyframesTests : EngineTestBase
         }
     }
 
-    private static TweenValue[] Frames(TweenKeyframesBuilder builder) => TweenKeyframesBuilder.Expand(builder.ToArray(), Presto.Defaults);
+    private static TweenValue[] Expand(TweenKeyframesBuilder builder) => TweenKeyframesBuilder.Expand(builder.ToArray(), Presto.Defaults);
 
     private static double DeltaEok(PrestoColor x, PrestoColor y)
     {

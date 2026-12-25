@@ -81,7 +81,9 @@ public static class Popover
             var presentsOwner = popup.Child is ContextMenu or FlyoutPresenter or MenuFlyoutPresenter;
             OpenPopups.Record(popup, popup.IsOpen && !presentsOwner);
             if (!popup.IsOpen)
+            {
                 End(owner);
+            }
             // A flyout's or context menu's presenter can carry the builders too, but only that owner plays them.
             else if (popup.Child is { } child && child.IsAttachedToVisualTree() &&
                      (!presentsOwner || popup.GetValue(OpenProperty) is not null || popup.GetValue(CloseProperty) is not null))

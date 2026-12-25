@@ -1,3 +1,6 @@
+// A cancelable token takes ThenOrCancel down another path; these tests cover the one without.
+#pragma warning disable xUnit1051
+
 namespace MonacoLabs.Presto.Tests;
 
 /// <summary>Port of anime.js promises.test.js plus the C# awaitable.</summary>
@@ -164,10 +167,10 @@ public sealed class PromisesTests : EngineTestBase
         var timerTask = timer.ThenOrCancel();
         var animationTask = animation.ThenOrCancel();
 
-        timer.Pause();
+        _ = timer.Pause();
         RunUntil(() => animation.Completed);
         Assert.False(timerTask.IsCompleted);
-        timer.Resume();
+        _ = timer.Resume();
         RunUntil(() => timer.Completed);
 
         Assert.Same(timer, await timerTask);
@@ -182,9 +185,9 @@ public sealed class PromisesTests : EngineTestBase
         var completed = Presto.Animate(new StyleTarget(), new() { ["Y"] = 100, Duration = 30 });
         var tasks = new[] { canceled.ThenOrCancel(), reverted.ThenOrCancel(), completed.ThenOrCancel() };
 
-        canceled.Cancel();
-        reverted.Revert();
-        completed.Complete(muteCallbacks: true);
+        _ = canceled.Cancel();
+        _ = reverted.Revert();
+        _ = completed.Complete(muteCallbacks: true);
 
         foreach (var task in tasks)
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
@@ -198,7 +201,7 @@ public sealed class PromisesTests : EngineTestBase
         var task = first.ThenOrCancel();
         Frames.Advance(16);
 
-        Presto.Animate(target, new() { ["Y"] = 0, Duration = 30 });
+        _ = Presto.Animate(target, new() { ["Y"] = 0, Duration = 30 });
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
     }
@@ -213,7 +216,7 @@ public sealed class PromisesTests : EngineTestBase
         var task = child!.ThenOrCancel();
         Frames.Advance(16);
 
-        tl.Revert();
+        _ = tl.Revert();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
     }
@@ -255,9 +258,9 @@ public sealed class PromisesTests : EngineTestBase
     {
         var timer = Presto.CreateTimer(new() { Duration = 30 });
         var first = timer.ThenOrCancel();
-        timer.Cancel();
+        _ = timer.Cancel();
 
-        timer.Restart();
+        _ = timer.Restart();
         var second = timer.ThenOrCancel();
         RunUntil(() => timer.Completed);
 

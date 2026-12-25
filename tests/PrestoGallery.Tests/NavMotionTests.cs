@@ -132,7 +132,7 @@ public sealed class NavMotionTests
 
         foreach (var group in groups.Take(2))
         {
-            var row = Container(nav, section).GetLogicalChildren().OfType<TreeViewItem>().Single(item => item.DataContext == group);
+            var row = Container(nav, section).GetLogicalChildren().OfType<TreeViewItem>().Single(item => ReferenceEquals(item.DataContext, group));
             SceneHarness.Click(window, row);
             Assert.True(section.IsExpanded);
         }

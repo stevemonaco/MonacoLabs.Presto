@@ -87,7 +87,7 @@ internal sealed class ShaderCanvasScene(ShaderEffect? source, ImmutableArray<flo
         if (effect != _source || Effect is not { } copy)
             return;
         var animation = handle.Animation = Presto.Animate(copy, parameters);
-        animation.Then(_ => PostToUI(handle.Resolve));
+        _ = animation.Then(_ => PostToUI(handle.Resolve));
         animation.ThenOrCancel().ContinueWith(_ => PostToUI(handle.Interrupt), TaskContinuationOptions.OnlyOnCanceled);
     }
 

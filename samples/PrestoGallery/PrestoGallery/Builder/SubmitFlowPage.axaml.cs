@@ -83,18 +83,18 @@ public partial class SubmitFlowPage : ShowcasePage
     #region snippet SubmitFlowSend
     private async Task Send(bool fail)
     {
-        Label.Animate(Hide);
+        _ = Label.Animate(Hide);
         await Submit.Animate(Collapse);
-        Spinner.Animate(Show);
+        _ = Spinner.Animate(Show);
         var spin = Scope.Execute(_ => Spinner.Animate(Spin));
 
         await Task.Delay(1400);
 
-        spin.Pause();
-        Spinner.Animate(Hide);
+        _ = spin.Pause();
+        _ = Spinner.Animate(Hide);
         var mark = fail ? Cross : Tick;
-        Submit.Animate(fail ? Fail : Succeed);
-        Field.Animate(fail ? Shake : Pop);
+        _ = Submit.Animate(fail ? Fail : Succeed);
+        _ = Field.Animate(fail ? Shake : Pop);
         if (!fail)
             _ = Celebrate(Submit);
         await mark.Animate(DrawIn);
@@ -102,7 +102,7 @@ public partial class SubmitFlowPage : ShowcasePage
 
         await mark.Animate(Erase);
         Label.Text = fail ? "Try again" : "Send another";
-        Label.Animate(Show);
+        _ = Label.Animate(Show);
         await Submit.Animate(Expand);
     }
     #endregion

@@ -37,4 +37,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- The gallery's Hot Reload generator flows here too and would redeclare the internal types it generated there (CS0436). -->
+  <Target Name="RemoveHotReloadGenerator" AfterTargets="ResolveLockFileAnalyzers">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="'%(Filename)' == 'AvaloniaUI.DiagnosticsSupport.HotReload.Generator'" />
+    </ItemGroup>
+  </Target>
+
 </Project>
