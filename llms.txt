@@ -1,18 +1,29 @@
 # MonacoLabs.Presto
 
-> A .NET animation library ported from anime.js v4.5.0: a framework-agnostic engine (timers, animations, timelines, stagger, eases) plus an Avalonia adapter that makes controls first-class targets. Packages target net10.0.
+> A .NET animation library initially ported from anime.js v4.5.0: a framework-agnostic engine (timers, animations, timelines, stagger, eases) plus an Avalonia adapter that makes controls first-class targets. Packages target net10.0; the adapter needs Avalonia 12.2.2 or later.
 
-Start with GUIDE.md: it is the complete user manual in one file. The specs are the source of truth for exact behavior.
+Start with GUIDE.md, the complete user manual in one long file; the section links below jump into it. The specs are the source of truth for exact behavior.
+
+One `using MonacoLabs.Presto;` covers most of the API, and in XAML `xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"` covers the controls, attached properties and markup extensions. Write animations with the builder, as in `control.Animate(b => b.X(100).Duration(400))`.
 
 ## Docs
 
-- [README](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/README.md): what Presto is, install, a short quick start and a feature index.
-- [GUIDE](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md): the complete manual, every feature with its API and examples (loading skeletons are under Recipes, SkSL shaders, source effects and shader transitions, `ShaderCanvas` and `UsePresto(o => ...)` warm-up under Effects), the anime.js → Presto map and the C# differences.
-- [Timelines](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#timelines): positions and labels, `Sync` spans, playing the playhead to a label with `TweenTo`/`TweenFromTo` and stopping it at pause points with `AddPause`.
-- [Modals and sheets](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#modals-and-sheets): `Modal` and `Sheet`, refusing a dismissal, and `Modal.IsInitialFocus`, which names the element that takes focus as a modal opens.
-- [State motion](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#state-motion): `Motion` states and the one-shot triggers, with `Animate.WatchFrom`, the value an entering element's first `Watch` value plays `OnChanged` against.
+- [README](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/README.md): what Presto is, the packages, install and a feature index.
+- [GUIDE](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md): every feature with its API and examples, and the anime.js → Presto map.
 - [Feature specs](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/docs/specs/README.md): each feature's requirements, tests and design decisions, one file per feature.
 - [CHANGELOG](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/CHANGELOG.md): what changed in each release.
+
+## Guide sections
+
+- [Quick start](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#quick-start): plain objects, controls, the builder, and triggers from XAML.
+- [Lifecycle animations](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#lifecycle-animations): entrances, scroll reveals, exits, showing and hiding (`Presence`).
+- [State motion](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#state-motion): hover, press, focus and view-model states (`Motion`).
+- [Recipes](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#recipes): ready-made motion in C# and XAML, page transitions, skeletons, particles and Lottie.
+- [Controls and behaviors](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#controls-and-behaviors): carousel, toasts, accordion, selection indicator and more; [modals and sheets](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#modals-and-sheets).
+- [Motion values](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#motion-values): properties driven by a scroll, a drag, the pointer or a binding (`Follow`).
+- [Render thread](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#render-thread): motion that survives a busy UI thread, layout animation and connected animations.
+- [Effects](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#effects): blur, shadows, 3D, clips, image filters and SkSL shaders.
+- [Reduced motion](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#reduced-motion), [C# differences](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#c-differences) from anime.js, and [trimming and NativeAOT](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#trimming-and-nativeaot).
 
 ## Optional
 

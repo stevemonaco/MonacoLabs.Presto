@@ -9,15 +9,16 @@ version; each feature's full behavior and design decisions are in the [feature s
 - [Quick start](#quick-start) · [Avalonia setup](#avalonia-setup)
 - [Feature tour](#feature-tour): [Timers](#timers) · [Playback control](#playback-control) · [Values](#values) ·
   [Keyframes](#keyframes) · [Timelines](#timelines) · [Stagger](#stagger) · [Eases](#eases) ·
-  [Animatable](#animatable) · [Scope](#scope) · [Draggable](#draggable) · [Inertia](#inertia) ·
+  [Animatable](#animatable) · [Motion values](#motion-values) · [Scope](#scope) · [Draggable](#draggable) · [Inertia](#inertia) ·
   [Transformable](#transformable) · [onScroll](#onscroll) · [Parallax](#parallax) · [Shapes](#shapes) ·
   [Split and scramble text](#split-and-scramble-text) · [AnimatedText](#animatedtext) · [Marquee](#marquee) ·
   [Render thread](#render-thread) ·
   [Lifecycle animations](#lifecycle-animations) · [Modals and sheets](#modals-and-sheets) ·
-  [State motion](#state-motion) · [Effects](#effects) · [Recipes](#recipes) · [Reduced motion](#reduced-motion)
+  [Controls and behaviors](#controls-and-behaviors) · [State motion](#state-motion) · [Effects](#effects) · [Recipes](#recipes) · [Reduced motion](#reduced-motion)
 - [anime.js → Presto](#animejs--presto) · [C# differences](#c-differences)
-- [Trimming and NativeAOT](#trimming-and-nativeaot) · [Platforms and status](#platforms-and-status) ·
-  [Running the sample and the tests](#running-the-sample-and-the-tests)
+- [Presto DevTools](#presto-devtools) · [Trimming and NativeAOT](#trimming-and-nativeaot) ·
+  [Platforms and status](#platforms-and-status) · [Running the sample and the tests](#running-the-sample-and-the-tests)
+
 ## Quick start
 
 ### A plain object
@@ -503,6 +504,44 @@ not in anime.js, so it is opt-in:
 var dot = Dot.CreateAnimatable(new() { ["X"] = new(), Ease = new Spring(stiffness: 90, damping: 9), PreserveVelocity = true });
 ```
 
+### Motion values
+
+A `MotionValue` is a live number that others derive from, so one source such as a scroll offset or a drag drives several
+properties with no event handlers (Motion's `useMotionValue`, `useTransform` and `useSpring`):
+
+```csharp
+var scrolled = PrestoAvalonia.ScrollValue(Scroller);
+Follow.SetY(Hero, scrolled.Map(y => y * -0.3));                                        // moves with the scroll
+Follow.Bind(Header, Visual.OpacityProperty, scrolled.Map([0.0, 160.0], [0.0, 1.0]));   // fades in over 160 DIPs
+
+var target = Presto.CreateMotionValue();
+Follow.SetX(Dot, target.Spring(Springs.Snappy));
+target.Set(240);                                                                       // the dot springs over
+```
+
+- **Sources:** `Presto.CreateMotionValue` (the one kind that takes `Set`), a timer's `ProgressValue`, `Animatable.ValueOf`,
+  `Draggable.XValue` / `YValue`, `ScrollObserver.ProgressValue`, and on `PrestoAvalonia` `ScrollValue`,
+  `ScrollRemainingValue`, `PointerValue`, `PointerOffsetValue`, `PointerProximityValue` and `ValueOf`, which reads any
+  numeric property.
+- **Derived values:** `Map` (a function, or ranges whose outputs may also be colors, structs or strings), `Combine`,
+  `Snap`, `Resist` (rubber-bands past its bounds), `Spring`, `Lag`, `Trail` (a chain of followers) and `VelocityOf`.
+- **Reading:** `Value` is current whenever you read it, and `Changed` is raised at most once a frame.
+- **Lifetime:** a value read from a control stops when the control leaves the visual tree and does not start again, so
+  create it on each attach.
+- **`timer.Scrub(value)`** has a value drive a timer's playhead, and `timer.Settle()` springs it to rest on release.
+
+`Follow` also eases a plain bound property to each new value instead of jumping:
+
+```xml
+<Border Opacity="{presto:Follow {Binding HeaderOpacity}, Spring=Gentle}" />
+<Path presto:Follow.Rotate="{Binding DialAngle}" presto:Follow.Timing="{x:Static local:Motions.Dial}" />
+```
+
+The extension and `Follow.Bind` work on any animatable property, and the attached `Follow.X`, `Y`, `Scale`, `ScaleX`,
+`ScaleY`, `Rotate`, `Blur` and `Draw` on the shorthands. Timing is `Springs.Gentle` unless set. The first value, one that
+comes with a new `DataContext`, and every value under [reduced motion](#reduced-motion) snap. A `MotionValue` is written as
+it is, so smooth it with `Spring`.
+
 ### Scope
 
 A lifetime: everything built inside reverts together.
@@ -791,6 +830,12 @@ PrestoAvalonia.OnScroll(new()
 
   In code, the same reading as a value is `PrestoAvalonia.ScrollValue(scroller, progress: true)`.
 - **Scroll velocity as a value** is `PrestoAvalonia.ScrollValue(scroller).VelocityOf()`.
+- **`PrestoAvalonia.ScrollTo(scroller, offset)`** eases to an offset and `ScrollToIndex(list, index)` to an item, realized
+  or not; any scroll by the user stops them. `{presto:ScrollToItem}` does the latter from a `Cue<T>`.
+- **`Scroll.StickToEnd`** follows content that grows while the scroller is at its end, as a chat log does.
+  `Presence.ScrollAnchor` on a list keeps the rows being read in place when others are added or removed above them.
+- **`Scroll.FadeEdges`** fades each end of a scroller that has more content past it, and `Scroll.CueFor` with `CueEdge`
+  shows an element of your own, such as a shadow, by the same rule.
 
 ### Parallax
 
@@ -920,7 +965,7 @@ clipping border.
 <TextBlock Classes="headline" TextWrapping="Wrap" Text="{Binding Headline}"
            presto:Presence.Initial="{presto:LineMask}" />
 <TextBlock Text="{Binding Body}" presto:TextReveal.Pieces="Words"
-           presto:Presence.Reveal="{presto:FadeUp Stagger=True}" />
+           presto:Presence.Reveal="{presto:Fade Direction=Up, Stagger=20}" />
 ```
 
 The block is held at `Opacity` 0 from the trigger until it has been laid out and split, a resize re-splits it and the
@@ -951,6 +996,9 @@ split.AddEffect(s => Presto.Animate(s.Chars, b => b
 ```
 
 `PrestoAvalonia.TextOutline` and `GlyphOutline` read a variable font at the typeface's or block's instance too.
+
+A block split with `Outlines` can also be bent as a whole: `TextWarp.Kind` picks `Wave`, `Bend`, `Bulge`, `Twist`, `Melt`,
+`Perspective` or `Jelly`, and the block's `"Warp"` property is its strength, 0 for none.
 
 #### Text on a path, morphs and split-flap boards
 
@@ -1213,18 +1261,21 @@ await busyWork;                 // the icon keeps turning even while this blocks
 spin.Revert();
 ```
 
-It is a reduced model, not a second `Animate`. It animates `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY`,
-`Opacity`, [`Scrim`](#effects) and brush properties of a control, and every member of an [`AnimatedText`](#animatedtext)'s pieces, and throws for
-anything else; the animation is compiled up front into composition key
-frames, so there are no per-frame callbacks, no `Additive` composition and no timelines. `Pause`, `Resume`, `Play`,
-`Reverse`, `Alternate`, `Seek`, `Restart`, `Complete`, `Progress` and `Speed` are there, but a composition key frame
-animation has none of them of its own: each one stops what is running and starts a freshly compiled animation from
-where the UI-side model stands, so the two are a frame apart until the next call. `Cancel`, `Revert`, `Then` and
-`ThenOrCancel` finish the surface; a takeover, `Presto.Remove` or a revert cancels `ThenOrCancel` where `Then` stays pending. With `ImmediateRender` false the control stays as it is until the delay ends, even while the UI thread is
-blocked, though an earlier compositor animation of the same property stops at once, `Restart` skips the delay, and the start
-values are read when the animation is created, so a value the app writes during the delay is not picked up; a delay on
-a brush or an `AnimatedText` piece, or on a single property, throws with it. Everything else about a control is an `AvaloniaProperty` write, which is UI-thread work and stops with
-the UI thread. WebAssembly has a caveat of its own, in [Platforms and status](#platforms-and-status).
+It is a reduced model, not a second `Animate`. The animation is compiled up front into composition key frames, so:
+
+- **What it animates:** `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY`, `Opacity`, [`Scrim`](#effects) and brush properties
+  of a control, and every member of an [`AnimatedText`](#animatedtext)'s pieces. Anything else throws: it is an
+  `AvaloniaProperty` write, which stops with the UI thread.
+- **What it leaves out:** per-frame callbacks, `Additive` composition and timelines.
+- **Playback control** (`Pause`, `Resume`, `Play`, `Reverse`, `Alternate`, `Seek`, `Restart`, `Complete`, `Progress`,
+  `Speed`) stops what is running and starts a freshly compiled animation from where the UI-side model stands, so the two
+  are a frame apart until the next call.
+- **Waiting:** a takeover, `Presto.Remove` or a revert cancels `ThenOrCancel`, where `Then` stays pending.
+- **`ImmediateRender` false** leaves the control as it is until the delay ends, even while the UI thread is blocked. An
+  earlier compositor animation of the same property still stops at once, `Restart` skips the delay, and start values are
+  read when the animation is created. With it, a delay on a brush, on an `AnimatedText` piece or on a single property throws.
+
+On WebAssembly the render thread is the UI thread; see [Platforms and status](#platforms-and-status).
 
 A brush property is any `IBrush` property of the target (`Background`, `Foreground`, `BorderBrush`, `Fill`,
 `Stroke`…), by key or by name, and its end value is what the UI thread takes: a color, a color string, a
@@ -1495,7 +1546,7 @@ full motion, plays nothing around it.
 |---|---|---|
 | **Initial** | the element appears with its view: the window's first show, a page navigated in, the rows a list starts with, a view shown again | `Presence.Initial` |
 | **Enter** | it arrives on its own into a view that has loaded: an item added, content swapped in, a child added to a panel | `Presence.Enter` |
-| **Reveal** | a virtualizing list realizes its row for an item it already had, such as a row scrolled into view | `Presence.Reveal` |
+| **Reveal** | it is scrolled into view, as a row of a virtualizing list or anywhere else under a `ScrollViewer` | `Presence.Reveal` |
 | **Exit** | it leaves on its own while its loaded parent stays: an item removed, content swapped out | `Presence.Exit` |
 | *Unload* | it leaves with its view, such as a page navigated away | nothing plays |
 
@@ -1533,15 +1584,19 @@ A builder set on an element that has already loaded plays nothing until its next
 attach but before the element has loaded counts as set at the attach, so the `Enter` that a `ContainerQuery`'s setter
 gives a new row plays, in its pass's batch.
 
-`Presence.Reveal` plays when a virtualizing list realizes a row for an item it already had, which is a row scrolled into
-view. It never plays on Initial, Enter or a recycle, `Arrive` does not cover it, and outside a list's item container it
-does nothing. A list that does not virtualize realizes nothing on scroll, so scroll reveals there use
-[`OnScroll`](#onscroll). By default a row reveals once per item (`Presence.RevealOnce`, default `true`): the list
-remembers every item whose row has been shown, whether by Initial, Enter or Reveal, so scrolling back up plays nothing.
-A realized row counts as shown only once a layout pass ends with it in the viewport, so rows inserted above a scrolled
-list reveal a scroll step at a time as the reader scrolls back up to them. The list forgets an item that leaves `Items`, and a reset clears the memory; with `RevealOnce` false every realization reveals.
-Rows realized in one layout pass form a batch like any other, so a stagger ripples them in the scroll direction. A jump or
-fling that moves the list more than one viewport in a pass snaps instead: its rows are marked seen and land at rest.
+`Presence.Reveal` plays when an element is scrolled into view. It never plays on Initial, Enter or a recycle, and `Arrive`
+does not cover it. Under a `ScrollViewer` with no virtualizing list between them, the element is held hidden until its top
+reaches the bottom of the viewport, or until the `Presence.RevealThreshold` you set (`"bottom-=120 top"`, as
+[`OnScroll`](#onscroll)'s `Enter`). It reveals once, or each time with `RevealOnce` false.
+
+In a virtualizing list it plays when the list realizes a row for an item it already had. By default a row reveals once
+per item (`Presence.RevealOnce`, default `true`): the list remembers every item whose row has been shown, whether by
+Initial, Enter or Reveal, so scrolling back up plays nothing. A realized row counts as shown only once a layout pass
+ends with it in the viewport, so rows inserted above a scrolled list reveal a scroll step at a time as the reader
+scrolls back up to them. The list forgets an item that leaves `Items`, and a reset clears the memory; with `RevealOnce`
+false every realization reveals. Rows realized in one layout pass form a batch like any other, so a stagger ripples them
+in the scroll direction. A jump or fling that moves the list more than one viewport in a pass snaps instead: its rows
+are marked seen and land at rest.
 
 ```xml
 <DataTemplate x:DataType="local:Event">
@@ -1735,6 +1790,61 @@ Two limits come from Avalonia:
   The same goes for one opened in a sheet or a modal: a press outside a sheet's bounds does not close it.
 - The wrapper has to be measured with a finite size. Directly in a `ScrollViewer`, a `Viewbox` or an auto-sized panel, give
   it a `Width` and `Height`, or layout throws once a ghost is drawn. Around the `ScrollViewer` it needs neither.
+
+### Controls and behaviors
+
+Ready-made controls (`MonacoLabs.Presto.Controls`) and attached behaviors. They all follow
+[reduced motion](#reduced-motion), and each one's spec has its full behavior.
+
+| Control | What it is |
+|---|---|
+| `Pager`, `PagerIndicator` | A carousel of `Slides` that a drag throws and snaps, paged by keyboard, `SelectedIndex` or `GoTo`, with `Loop` and `AutoplayInterval`; its dots or progress bar. `Position` and `OffsetOf(slide)` are [motion values](#motion-values). |
+| `ToastHost` | A stack of up to `MaxCount` toasts. `Show(content, duration)` adds one that dismisses itself; hover or focus holds it, and a swipe dismisses it. |
+| `PullToRefresh` | Pulls its content down from the top and holds it while the `Refresh` task runs. |
+| `ProgressRing` | A ring of `Value` 0–1, whole or in `Segments`. With a `HoldDuration` it is a hold-to-confirm button that runs its `Command` when full. |
+| `Flip` | A card that turns over from `Front` to `Back` while `IsFlipped` is set. |
+
+| Attached to | Property | What it does |
+|---|---|---|
+| `Expander`, `TreeViewItem` | `Accordion.Enabled` | Eases the body open and closed and springs the chevron. `Accordion.Group` on a parent keeps one `Expander` open; `Accordion.Chevron`, in degrees, marks a chevron of your own. |
+| `ListBox`, `TabStrip`, `TabControl`, `TreeView` | `Selection.Indicator` | One pill, or a bar with `IndicatorMode="Underline"`, that glides to each new selection. |
+| `Flyout`, `ContextMenu`, `Popup`, `ToolTip` | `Popover.Open`, `Popover.Close` | Plays a builder as it opens and before it closes. `{presto:Popover}` grows it from its anchor. |
+| `Button` | `SubmitButton.State` | Collapses to a spinner while `Busy`, then draws a check or a cross. `SubmitButton.Run(button, task)` sets the states from a task. |
+| Any control | `Magnetic.Enabled` | Pulls it towards a pointer within `Radius` (48) by `Strength` (0.35). |
+
+```xml
+<presto:Pager x:Name="Photos" Loop="True" AutoplayInterval="4000">…</presto:Pager>
+<presto:PagerIndicator Pager="{Binding #Photos}" />
+
+<TabStrip presto:Selection.IndicatorMode="Underline">
+    <presto:Selection.Indicator>
+        <Template><Border Height="3" CornerRadius="1.5" Background="White" /></Template>
+    </presto:Selection.Indicator>
+</TabStrip>
+
+<presto:ToastHost presto:Animate.Cue="{Binding Saved}" presto:Animate.DoOnCue="{presto:ShowToast Duration=3000}"
+                  presto:Animate.ItemLayout="{presto:Reflow}">
+    <presto:ToastHost.ItemTemplate>
+        <DataTemplate>
+            <Border presto:Presence.Arrive="{presto:Slide Edge=Bottom, Distance=24}"
+                    presto:Presence.Exit="{presto:Fade Out=True}"><TextBlock Text="{Binding}" /></Border>
+        </DataTemplate>
+    </presto:ToastHost.ItemTemplate>
+</presto:ToastHost>
+```
+
+A `ToastHost` owns its items, so setting `ItemsSource` throws, and its motion is the template's, as above.
+`Pane.Toggle(column, content)` collapses a `Grid` column and brings back the width a splitter gave it, clipping the content
+rather than reflowing it.
+
+To filter a list with row motion, bind it to a `FilteredView<T>` over your `ObservableCollection<T>`. It raises one change
+per row, so rows enter, leave and slide, where a reset would replace them all:
+
+```csharp
+Shown = new FilteredView<Product>(products, product => product.Category == Category);
+// after Category changes:
+Shown.Refresh();
+```
 
 ### State motion
 
@@ -2104,6 +2214,16 @@ A `Presence` exit cannot dissolve or pixelate an image: the exit ghost is a plai
 properties. Play the effect on the live element, await it, then remove the element, as the Image effects page does.
 `Presence.Enter` has no such limit, since the entrance plays on the element itself.
 
+#### Distort
+
+`Distort` draws its child, usually display text, through three animatable raster effects: `Turbulence` displaces it over
+noise that `TurbulencePhase` makes flow, `Goo` fuses nearby shapes like metaballs, and `Glitch` splits the color channels and
+shifts bands. All are in DIPs and 0 at rest. Under [reduced motion](#reduced-motion) they draw as 0.
+
+```csharp
+liquid.Animate(b => b.Property(Distort.TurbulenceProperty, from: 18, to: 0).Property(Distort.TurbulencePhaseProperty, 2).Duration(1200));
+```
+
 #### Shaders
 
 Your own SkSL runs through two types in `MonacoLabs.Presto.Shaders`. A `ShaderProgram` is the compiled program, and a
@@ -2141,7 +2261,8 @@ Shader lab edits SkSL live, with a control for each uniform and a Copy as C# but
 - **Checking support.** `ShaderSupport.IsAvailable` says, before anything is built, whether this process draws
   programs at all. `await ShaderSupport.ProbeAsync(topLevel)` reads the window's next frame and answers `Gpu`,
   `Software` (a CPU raster: every program draws, but each pixel costs CPU time) or `None`, so an app can keep a
-  full-window effect off a software renderer. Each host still falls back on its own where it cannot draw.- **Uniforms.** `Uniforms` lists what the program declares, in order: `float`, `float2` to `float4`, `int`, and a
+  full-window effect off a software renderer. Each host still falls back on its own where it cannot draw.
+- **Uniforms.** `Uniforms` lists what the program declares, in order: `float`, `float2` to `float4`, `int`, and a
   `layout(color)` `half4`/`float4` as `Color`. A new effect starts every uniform at 0. Set a number through the indexer
   or `Set(name, double)`, a `float2` through `Set(name, Point)` or `Set(name, Vector)`, a color through
   `Set(name, Color)` and any uniform through `Set(name, params ReadOnlySpan<float>)`. A name the program does not
@@ -2271,7 +2392,7 @@ var spinner = icon.Animate(Recipes.Spinner());     // loops until canceled
 ```
 
 Every recipe also takes `duration`, `delay` and `ease`, defaulting to the [tokens](#motion-tokens), and all but the
-interactions and `Dots` take `stagger: true`, which starts each element of a batch `Tokens.StaggerStep` ms after the one
+interactions, `Dots` and those the table marks take `stagger: true`, which starts each element of a batch `Tokens.StaggerStep` ms after the one
 before, from `delay`. The families are classes in `MonacoLabs.Presto.Prebuilt`; `Recipes` forwards to them,
 so `using MonacoLabs.Presto;` is enough.
 
@@ -2298,6 +2419,9 @@ use to-values; attention recipes end back at identity, and loops and loaders run
 | | `Scatter` (random offset within `distance`, spin within ±`spin`°, `Scale` 0.6), `Fall` (drops `distance`, drifts and spins) | `distance`, `spin`, `seed` | yes | 〃 |
 | | `FoldOut`: folds into `edge` over `Medium`, in step with `Reflow` | `edge` (`Top`) | yes | 〃 |
 | | `DepthOut`: back to where `DepthIn` with the same arguments starts | `distance`, `scale` | yes | 〃 |
+| `Reveals` | `CircularReveal`: grows in a circle from a `RelativePoint` or from a control | `origin` or `from`; no `stagger` | no (clip) | fade in over `Short` |
+| `Draws` | `DrawIn`, `DrawOut`, for a `Shape`'s stroke, such as `Draws.Check` | | no | lands at once |
+| `Tints` | `Recolor`: a color property to `to`, mixed in the tokens' `ColorSpace` | `to` (required), `property` (`Background`), `space`, `hue` | yes, for a brush | unchanged |
 | `Attention` | `Shake`, `Pulse`, `Wobble`, `Jelly`, `Heartbeat`, `Tada`, `Bounce` | `intensity` | yes | an Opacity blink, 1 → 0.6 → 1 over `Short` |
 | | `FlashTint`, for an [image](#image-filters): `Tint` up to `intensity` and back | `color` (`DodgerBlue`), `intensity` | no (filter) | 〃 |
 | `Loops` | `Float` | `distance` | yes | static: nothing moves |
@@ -2318,7 +2442,7 @@ use to-values; attention recipes end back at identity, and loops and loaders run
 | | `Indeterminate` | `distance`, the track width (required) | yes | 〃 |
 | `Sprites` | `PlayFrames`, for a [`SpriteSheet` or `ImageSequence`](#sprite-sheets-and-image-sequences) | `fps` (24), `loop`, `reverse` | no | frame 0, still |
 | `LottieRecipes` ([Lottie package](#lottie)) | `PlayLottie`, for a `LottieView` | `segment` (the whole composition), `loop`, `reverse`, `speed` (1) | no | the segment's end frame, still |
-| `TextReveals` | `LineRise`, `LineMask`, `LineWipe`, `WordFade`, `WordBlur`, `CharCascade`, for a [text reveal](#text-reveals) | `lineStep` (3 × `StaggerStep`), `pieceStep`; no `stagger` | no | whole block fades, no split |
+| `TextReveals` | `LineRise`, `LineMask`, `LineWipe`, `WordFade`, `WordBlur`, `CharCascade`, for a [text reveal](#text-reveals) | `lineStep` (3 × `StaggerStep`), `pieceStep`; no `stagger`. Each has an exit, such as `LineRiseOut` | no | whole block fades, no split |
 | `Layouts` | `Reflow`, for [`Animate.Layout`](#layout-animation-from-xaml), `AnimateLayout` and [`Animate.ContentSize`](#content-size); `ArcFlight`, the same over `Long` with Y eased apart by `arc` (`InOutCubic`), for [connected flights](#connected-animations-from-xaml) | | layout only | an instant move |
 | `Pages` ([`IPageTransition`](#page-transitions)) | `PageFade`, `PageFadeThrough` | none; of the shared ones a page recipe takes `duration` and `ease` only, no `delay` or `stagger` | yes | a crossfade over `Short` |
 | | `PageSharedAxis` | `axis` (`X`, `Y`, `Z`), `distance` | yes | 〃 |
@@ -2335,6 +2459,9 @@ Recipes.Scatter(seed: 5).Animate(split.Chars);   // letters burst apart
 Recipes.Fall(seed: 4).Animate(split.Chars);      // and drop away
 Recipes.Wave(step: 60).Animate(split.Chars);     // or ripple until canceled
 ```
+
+`Recipes.ThemeReveal(surface, change, from: button)` runs `change`, such as a theme switch, and reveals the new look over the
+old one in a circle from the button.
 
 #### Skeletons
 
@@ -2435,6 +2562,9 @@ Each markup extension provides a new builder per element from its recipe:
 | `{presto:Slide}` | `SlideIn` | `Edge`, `Distance` | `SlideOut` |
 | `{presto:Fold}` | `Fold` | `Edge` | `FoldOut` |
 | `{presto:Depth}` | `DepthIn` | `Distance`, `Scale` | `DepthOut` |
+| `{presto:Scatter}` | `Gather` | `Distance`, `Spin`, `Seed` | `Scatter` |
+| `{presto:Popover}` | `PopoverIn`, for [`Popover.Open`](#controls-and-behaviors) | `Distance`, `Scale` | `PopoverOut` |
+| `{presto:Recolor}` | `Recolor` | `To`, `Property`, `Space`, `Hue` | |
 | `{presto:Shake}` | `Shake` | `Intensity` | |
 | `{presto:Lift}`, `{presto:PressIn}`, `{presto:Glow}` | the same | `Intensity` | |
 | `{presto:Shimmer}` | `Shimmer` | | |
@@ -2572,9 +2702,7 @@ alpha, as `Normal` does. `ShaderEffect` replaces the gradient band with a `Shade
 [Shaders](#shaders)), filled over the same shape with `Blend` and faded by `RestOpacity` as the band is. The shine sets
 the uniforms the program declares among `float position` (`Position`), `float2 tilt` (the lean of `TiltOf`, each axis
 −1 to 1, or (0, 0) without one) and `float2 size`, on a copy of the effect's values, so one effect can serve several
-shines. Where the program cannot draw, the gradient band is drawn instead. With neither property set, a shine draws as
-it always has. The Foil cards page has a Normal/Screen switch for its colored foils, and a Diffraction foil drawn by a
-program that reads the tilt.
+shines. Where the program cannot draw, the gradient band is drawn instead.
 
 ```csharp
 Recipes.Typewriter(headline);                    // each character fades in StaggerStep ms after the last
@@ -3009,7 +3137,7 @@ While `PrestoDefaults.ReducedMotion` is set, `ToParams()` builds the `WhenReduce
 with this one's settings (duration, delay, ease, loop, callbacks), including those chained after `WhenReduced`, but none
 of its properties or keyframes. So `Recipes.FadeUp().Delay(Presto.Stagger(60))` keeps its stagger when reduced. The
 flag is read when the builder becomes params, so an animation you started keeps its form. Every recipe supplies an
-alternative (the table above).
+alternative (the [Recipes](#recipes) table).
 
 `PrestoDefaults.ReduceAll` handles everything without one: each other animation, from a builder or from params, becomes
 an instant, one-iteration set of its end values, keyframes and springs included, and so do timeline children. Plain
@@ -3100,8 +3228,8 @@ Every entry point of anime.js 4.5.0's `src/index.js`:
 | `engine` | `Presto.Engine` (`Speed`, `Fps`, `Precision`, `TimeUnit`, `Pause()`, `Resume()`, `FrameSource`) |
 | `globals` / per-call defaults | `Presto.Defaults`, or `ScopeParams.Defaults` / `TimelineParams.Defaults` for a subtree |
 | `registerAdapter` (`adapters/`) | `Presto.Adapters` (an `ITargetAdapter` list) and `Presto.Codecs` (per property type). `adapters/three.js` itself is **not ported** — the interfaces are there if you want to write one. |
-| `waapi.*` | Partly, and not as an API port — there is no Web Animations API here. `waapi.animate` is `PrestoAvalonia.AnimateOnCompositor(targets, new CompositorAnimationParams { … })`, or `control.AnimateOnCompositor(new() { … })` / `(Presto.Build()…)`: the reduced model upstream has too, compiled into composition key frames on the render thread; see [Render thread](#render-thread) for the properties it takes, what it leaves out, and the `AnimationThread` modes that fall back to the UI thread for the rest (upstream has no fallback). `CompositorCanvas` / `CompositorScene`, which run a whole engine on the render thread, are Presto's own — upstream has no counterpart. |
-| `createLayout` / `AutoLayout` (`layout/`) | Partly. `PrestoAvalonia.AnimateLayout(control, duration, ease, mode)`, or `control.AnimateLayout(…)`, eases a control into its new place whenever layout moves it, as FLIP inverted onto the composition transform and played on the render thread; `AnimateSharedElement(source, target, …)` moves one between containers. From XAML, `Animate.Layout` arms it on a control and `Animate.ItemLayout` on every container of a list, for as long as each is attached; `LayoutAnimateMode.PositionAndSize` scales a resize and `PositionAndSizeCorrected` counter-scales the direct children. Upstream's real width/height animation is `Animate.ContentSize` / `AnimateContentSize(host, …)`, which eases the layout size on the UI thread. See [Render thread](#render-thread), [Layout animation from XAML](#layout-animation-from-xaml) and [Content size](#content-size). Upstream's enter and leave states (`enterFrom` / `leaveTo` / `swapAt`) are not layout moves here: entering is `Presence.Arrive`, `Initial` or `Enter`, and leaving is `Presence.Exit` (see [Lifecycle animations](#lifecycle-animations)). |
+| `waapi.*` | Partly: `waapi.animate` is `control.AnimateOnCompositor(…)`, a reduced model compiled into composition key frames on the render thread. `AnimationThread.PreferCompositor` falls back to the UI thread for the rest, which upstream does not. See [Render thread](#render-thread). |
+| `createLayout` / `AutoLayout` (`layout/`) | Partly. Moves are `control.AnimateLayout(…)`, `AnimateSharedElement(source, target, …)`, or `Animate.Layout` / `Animate.ItemLayout` in [XAML](#layout-animation-from-xaml); real width and height animation is [`Animate.ContentSize`](#content-size). The enter and leave states (`enterFrom` / `leaveTo` / `swapAt`) are [`Presence`](#lifecycle-animations)'s entrances and exits. |
 | `utils.$` (`registerTargets`) | **Not ported.** There are no selector strings: pass an object, an `IEnumerable`, or an Avalonia `Controls` collection straight to `Animate`. |
 | `utils.cleanInlineStyles` | **Not ported.** The bridge writes at `BindingPriority.Animation`, so `Revert()` clears the animated values and the control's own values reappear; there is nothing inline to clean. |
 | `core/units.js`, `core/styles.js` | Partly. Numbers, `deg` / `rad` / `turn`, and `%` against the current value are ported; `px` / `em` / `rem`, CSS variables and DOM attribute animation are **not** — Avalonia has no CSS box model. |
@@ -3120,9 +3248,6 @@ Every entry point of anime.js 4.5.0's `src/index.js`:
 | *CSS, not anime.js:* `clip-path: inset()` / `circle()` | `ClipInset`, `ClipCircle` with `ClipCircleCenter` |
 | *CSS, not anime.js:* a `mask-image` linear-gradient sweep | `MaskSweep` with `MaskSweepAngle` and `MaskSweepFeather` |
 | *Framer Motion, not anime.js:* `useReducedMotion()`, `<MotionConfig reducedMotion="always">` | `Presto.Defaults.ReducedMotion`, with `WhenReduced` for each builder's alternative and `ReduceAll` for the rest; for `reducedMotion="user"`, `Motion.Preference="System"` (or `PrestoAvalonia.MotionPreference`). To read it in a view, `{presto:ReducedMotion}` (or `PrestoAvalonia.ReducedMotionBinding`). See [Reduced motion](#reduced-motion) |
-
-The XAML surface is the `Presence` lifecycle properties for entrances, scroll reveals and exits ([Lifecycle animations](#lifecycle-animations)), `Animate.OnAttached` for loops and timers while a visual is attached ([From XAML](#from-xaml)), `Connected`'s keys,
-the `Motion` states and the `Animate.OnTapped` / `OnChanged` one-shots ([State motion](#state-motion)), and the recipe markup extensions and `Tilt` ([Recipes](#recipes)); other triggers belong in code-behind or a view model.
 
 ### Parameter names
 
@@ -3174,6 +3299,20 @@ A handful of places where the JS shape does not survive the type system:
 - **`.then()` is `Then()` or `await`.** `await animation` works directly and yields the animation itself; `Then(callback)`
   returns a `Task` for callback-style chaining.
 
+## Presto DevTools
+
+`MonacoLabs.Presto.Avalonia.DevTools` is an in-app inspector: a panel docked in the window that lists every live timer,
+animation and timeline with its tweens and frame costs, and can freeze, step, slow and scrub them. It is meant for Debug
+builds:
+
+```csharp
+using MonacoLabs.Presto.DevTools;
+
+builder.UsePresto().UsePrestoDevTools();   // Ctrl+Shift+F12 toggles it; pass a KeyGesture for another
+```
+
+`PrestoDevTools.Open`, `Close`, `Toggle` and `Attach` do the same for one window.
+
 ## Trimming and NativeAOT
 
 The four packages are marked `IsTrimmable` and `IsAotCompatible` and build with no trim or AOT warnings. Avalonia
@@ -3202,31 +3341,25 @@ NativeAOT buys startup time and no JIT, not size: the gallery's Windows x64 Nati
 
 ## Platforms and status
 
-Version `0.6.0-preview.1`: the API is settled enough to build against but not frozen, and a pass over it is planned
-before 1.0. The timing model is pinned by regression suites ported from anime.js 4.5.0 into
-`tests/MonacoLabs.Presto.Tests` and `tests/MonacoLabs.Presto.Avalonia.Tests`.
+Presto is in preview: the API is settled enough to build against but not frozen, and a pass over it is planned before 1.0.
+The timing model is pinned by regression suites ported from anime.js 4.5.0.
 
-The core is pure .NET and runs anywhere net10.0 does, and the bridge uses no desktop-only API. All four sample heads
-build; what has actually been *run* differs, and the table says so rather than implying more. Open checks are tagged
-items in [docs/BACKLOG.md](docs/BACKLOG.md).
+The packages target net10.0. The core runs anywhere .NET does, and the bridge uses no desktop-only API. The table says what
+has actually been *run*, through the sample gallery; open checks are in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 | Head | Verified |
 |------|----------|
-| **Desktop** — `net11.0`, Windows | Runs on Windows, the one desktop OS driven; macOS and Linux are expected to work but have not been run. The development target: every gallery page is driven here, and it is what the bridge is written against. Lottie parse and render costs were measured here. The AOT probe (`tests/MonacoLabs.Presto.AotProbe`) passes locally as a Windows x64 NativeAOT publish and is wired into the CI `aot` job, which has not yet run on GitHub (`[PLATFORM]`), and a NativeAOT gallery passed the smoke run: all 81 pages opened with no exception or binding error. |
-| **Browser** — `net11.0-browser`, WebAssembly | On `net11.0-browser`, where Avalonia 12.2 runs SkiaSharp 4 and Skottie 4.151.2, the Lottie page, before its `Playback` lanes were added, was driven in Chrome under `dotnet run`: the XAML-looped spinner, the marker segment buttons, the player's frame counter and its HueRotate and Grayscale filters, the timeline lane and the render-thread lane it had then all played, with no console errors. Everything else below was checked on `net10.0-browser` with Avalonia 12.1 and SkiaSharp 3 and is not yet rechecked (`[PLATFORM]`). It ran, with one caveat (below): the 15 gallery pages that predate the compositor one were stepped through in Chrome — the timer tracks wall-clock time, the draggable cards take pointer capture, the scroll observer follows the `ScrollViewer` offsets, the animatable grid follows the cursor, and split/scramble text, motion paths and stroke drawing all render. Lottie works with no extra flags: a startup probe loaded, parsed and rendered a composition through Skottie under `dotnet run` and a trimmed Release publish (full trim mode, trimmable packages), which reports no trim warnings. A trimmed WASM AOT Release publish was then driven in Chrome on `net11.0-browser`, with no console errors and no trim warnings: every lane of the Lottie page (its "Freeze UI thread" stalls the render-thread spinner too, as this head renders on the UI thread), and the Compositor, Animatable, Carousel, Typography, Liquid type, Morph lab, Morph clock, Follow bindings, Parallax, Effects, Card gallery, Particles, Particle type, Image effects and Ripple pages. All held 60 frames a second, the browser's rate there, including blur and backdrop blur and 1 000 particles, except a Dissolve or Ripple image transition of a full-width photo, which drops to about 54. Not yet checked there: the other showcase pages (`[PLATFORM]`) and the hidden signal pausing the engine in a hidden tab (`[BRIDGE-INIT]`). |
-| **Android** — `net11.0-android` | Builds, installs and launches on a device (arm64, Android 16): the activity comes up with no startup exception. On an emulator (Pixel 7, Android 15) the gallery opens in its compact layout: Home fits the screen, tapping a row or a search result opens the page, the system back button returns Home, on Gestures an open sheet closes on the first back, and back at Home leaves the app. On a phone (Android 16, 120 Hz) the Release build was checked by hand: touch drags, holds and swipes on the Board, Carousel, Draggable, Gestures and Inbox pages; `Transformable` pinch, rotate and pan on Photo viewer, inside the page's scroller; filtered images, pixel transitions and the ripple; and a backgrounded app pausing the engine and resuming in place. The Carousel's swipe needs a long drag (`[BRIDGE-PAGER]`), and the other showcase pages are unverified (`[PLATFORM]`). |
-| **iOS** — `net11.0-ios` | Compiles for `iossimulator-x64` only. Signing, packaging and running need a macOS build host, so nothing has been run (`[PLATFORM]`). |
+| **Desktop** | Windows is the development target, and every gallery page is driven there. A NativeAOT build of the gallery opened every page without an exception or a binding error, and CI publishes and runs a NativeAOT probe. macOS and Linux are expected to work but have not been run. |
+| **Browser** (WebAssembly) | A trimmed WASM AOT build ran in Chrome without console errors, holding 60 frames a second on the 16 pages stepped through, which include Lottie, particles, blur, image effects and the compositor. The exception is a Dissolve or Ripple transition of a full-width photo, at about 54. Not checked there: the remaining showcase pages, and the engine pausing in a hidden tab. |
+| **Android** | The Release build was checked by hand on a phone (Android 16, 120 Hz): drags, holds, swipes, pinch and rotate, filtered images, pixel transitions, and pausing in the background. A `Pager` swipe needs a long drag. The remaining showcase pages are unchecked. |
+| **iOS** | Compiles for the simulator only; nothing has been run. |
 
-Six platform notes:
+Platform notes:
 
-- **The gallery's Browser, Android and iOS heads have their own launch screens**: the Presto mark on its always-dark
-  background (on the web with a download progress bar). They have not yet been watched on a device or in a browser.
 - **On WebAssembly the render loop is not a thread.** `BrowserRenderTimer` drives the compositor from the single WASM
   thread that also runs the UI, so a `CompositorScene` or a `LottieView`'s render-thread `Playback`, the default, runs
   and draws there but does **not** survive a blocked UI thread — the busy-indicator guarantee is a desktop and mobile one. The same
-  goes for any platform that opts into `ShouldRenderOnUIThread` (a Win32 and X11 option). Everywhere else the render loop has a thread of its own: on Windows, and by
-  Avalonia's design rather than from a run on macOS, Linux X11, Android (`ChoreographerTimer`) and iOS
-  (`DisplayLinkTimer`), which has never run.
+  goes for any platform that opts into `ShouldRenderOnUIThread` (a Win32 and X11 option). Everywhere else the render loop has a thread of its own.
 - **Hot reload does not work on WebAssembly.** The file watcher cannot start there, and the browser head logs that at
   startup; `.axaml` edits need a rebuild.
 - **On Android the frame pump starts on a dispatcher timer.** Avalonia's Android lifetime exposes only a factory for its
@@ -3237,7 +3370,6 @@ Six platform notes:
   Avalonia's overlay) the page rendered in 0.70 ms a frame with no blur, 0.81 ms with a radius-16 `Blur` on the 400×220
   scene, and 1.24 ms (4.5 ms at worst) with a radius-16 `BackdropBlur` on the 420×132 card; the retained backdrop cache
   made it worse over moving content (2.0 ms, 7.3 ms at worst), so leave `BackdropEffectCache` to the compositor there.
-  What a blur costs in the Browser head has not been measured yet; it is to be measured in the smoke run, not assumed.
 - **A trackpad pinch reaches `Transformable` differently on each platform.** On Windows and in the Browser it arrives
   as Ctrl+wheel, which the default `WheelZoom` handles. On macOS, `Avalonia.Native` raises magnify and rotate gestures,
   which zoom and (with `Rotate` on) turn about the pointer. X11 raises no touchpad gestures, so a trackpad pinch on Linux
@@ -3246,7 +3378,7 @@ Six platform notes:
 ## Running the sample and the tests
 
 The sample gallery has a Reference page per feature, plus Builder and Showcase demos, and doubles as the
-manual acceptance surface.
+manual acceptance surface. Building it needs the .NET 11 SDK (`global.json`).
 
 ```powershell
 dotnet build MonacoLabs.Presto.slnx
@@ -3263,6 +3395,6 @@ Below 720 DIP the gallery switches to a compact layout: the nav fills the window
 a back button (`dotnet run --project samples/PrestoGallery/PrestoGallery.Desktop -- --size 400x850` to try it). Alt+Left, the mouse
 back button and the platform back request (Android's back button, compact layout only) go back.
 
-Tests use xunit v3 on Microsoft.Testing.Platform, which the .NET 10 SDK requires — hence `--project`. Run the suites one by one: `dotnet test --solution` also tries the Android heads, and stops to ask for a device when several are available.
+Tests use xunit v3 on Microsoft.Testing.Platform, hence `--project`. Run the suites one by one: `dotnet test --solution` also tries the Android heads, and stops to ask for a device when several are available.
 
 The architecture and the anime.js provenance map live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), each feature's behavior and design decisions in the [feature specs](docs/specs/README.md), and open work in [docs/BACKLOG.md](docs/BACKLOG.md).
