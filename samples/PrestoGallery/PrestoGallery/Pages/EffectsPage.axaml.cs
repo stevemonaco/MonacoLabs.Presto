@@ -5,7 +5,6 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Rendering;
 using MonacoLabs.Presto;
 using PrestoGallery.Showcase;
 
@@ -63,13 +62,6 @@ public partial class EffectsPage : ShowcasePage
         ApplyShadow();
         Drift(ElementScene);
         Drift(BackdropScene);
-        var top = TopLevel.GetTopLevel(this);
-        Scope.Add(_ => () =>
-        {
-            if (top != null)
-                top.RendererDiagnostics.DebugOverlays = RendererDebugOverlays.None;
-            TimingToggle.IsChecked = false;
-        });
     }
 
     private static void Populate(Canvas scene)
@@ -119,15 +111,6 @@ public partial class EffectsPage : ShowcasePage
         var (_, backdrop) = Snippet.Of(Glass.Animate(Presto.Build().BackdropBlur(radius).Duration(duration).Ease(Eases.OutQuad)));
         FrostCode.Code = $"{element};\n{backdrop};";
     });
-
-    private void TimingChanged(object? sender, RoutedEventArgs e)
-    {
-        if (TopLevel.GetTopLevel(this) is not { } top)
-            return;
-        top.RendererDiagnostics.DebugOverlays = TimingToggle.IsChecked == true
-            ? RendererDebugOverlays.Fps | RendererDebugOverlays.RenderTimeGraph
-            : RendererDebugOverlays.None;
-    }
 
     private void BlurOutClicked(object? sender, RoutedEventArgs e) =>
         Show(BlurCode, Scope.Execute(_ => Snippet.Of(Presto.Build().Blur(12).Opacity(.4).Duration(600).Ease(Eases.OutQuad).Animate(BlurRow.Children))));

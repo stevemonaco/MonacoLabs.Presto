@@ -1,8 +1,10 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.Rendering;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Controls;
@@ -152,6 +154,61 @@ public sealed class GallerySettingsTests
         Assert.False(Presto.Defaults.ReducedMotion);
         Assert.Equal("Full motion", Named<TextBlock>(window, "HudText").Text);
     });
+
+    [AvaloniaFact]
+    public void TheOverlayTogglesCombineAndFollowOverlaysSwitchedElsewhere() => Wide((window, gallery) =>
+    {
+        (string Name, RendererDebugOverlays Overlay)[] toggles =
+        [
+            ("FpsToggle", RendererDebugOverlays.Fps), ("DirtyRectsToggle", RendererDebugOverlays.DirtyRects),
+            ("LayoutGraphToggle", RendererDebugOverlays.LayoutTimeGraph), ("RenderGraphToggle", RendererDebugOverlays.RenderTimeGraph),
+        ];
+        var shown = RendererDebugOverlays.None;
+        foreach (var (name, overlay) in toggles)
+        {
+            Card(window).GetControl<ToggleButton>(name).IsChecked = true;
+            Assert.Equal(shown |= overlay, window.RendererDiagnostics.DebugOverlays);
+        }
+
+        gallery.SelectedPage = Page("Effect shorthands");
+        gallery.SelectedPage = Page("Storefront");
+        Assert.Equal(shown, window.RendererDiagnostics.DebugOverlays);
+
+        window.RendererDiagnostics.DebugOverlays = RendererDebugOverlays.DirtyRects;
+        Assert.Equal([false, true, false, false], toggles.Select(toggle => Card(window).GetControl<ToggleButton>(toggle.Name).IsChecked == true));
+    });
+
+    [AvaloniaFact]
+    public void CtrlGHidesTheOverlaysAndBringsBackTheOnesShownLast() => Wide((window, gallery) =>
+    {
+        Press(window, Key.G, PhysicalKey.G);
+        Assert.Equal(RendererDebugOverlays.Fps, window.RendererDiagnostics.DebugOverlays);
+        Assert.Equal("Overlays on", Named<TextBlock>(window, "HudText").Text);
+
+        gallery.ShowsRenderGraph = true;
+        Press(window, Key.G, PhysicalKey.G);
+        Assert.Equal(RendererDebugOverlays.None, window.RendererDiagnostics.DebugOverlays);
+        Assert.Equal("Overlays off", Named<TextBlock>(window, "HudText").Text);
+
+        Press(window, Key.G, PhysicalKey.G);
+        Assert.Equal(RendererDebugOverlays.Fps | RendererDebugOverlays.RenderTimeGraph, window.RendererDiagnostics.DebugOverlays);
+    });
+
+    [AvaloniaFact]
+    public void InAShortWindowTheCardScrollsToItsLastSetting() => With((window, _, _) =>
+    {
+        Press(window, Key.OemComma, PhysicalKey.Comma);
+        TestFrames.Tick(40);
+        var card = Card(window);
+        Assert.True(card.Bounds.Height <= 360, $"The card is {card.Bounds.Height} tall in a 360 window.");
+
+        var toggle = card.GetControl<ToggleButton>("RenderGraphToggle");
+        toggle.BringIntoView();
+        TestFrames.Tick(40);
+        SceneHarness.Click(window, toggle);
+
+        Assert.Equal(RendererDebugOverlays.RenderTimeGraph, window.RendererDiagnostics.DebugOverlays);
+    }, width: 800, height: 360);
 
     [AvaloniaFact]
     public void CtrlCommaOpensAndClosesTheCard() => Wide((window, _) =>

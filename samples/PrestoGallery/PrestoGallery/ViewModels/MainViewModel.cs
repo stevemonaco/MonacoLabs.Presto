@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using Avalonia.Controls;
+using Avalonia.Rendering;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MonacoLabs.Presto;
@@ -352,6 +353,51 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>Switches to full motion when motion is reduced, by choice or by the system, and to reduced motion otherwise.</summary>
     public void ToggleReducedMotion() => Motion = Presto.Defaults.ReducedMotion ? MotionPreference.Full : MotionPreference.Reduced;
+
+    /// <summary>The Avalonia diagnostic overlays drawn over the window; <c>MainView</c> keeps them in step with the window's own.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsFps), nameof(ShowsDirtyRects), nameof(ShowsLayoutGraph), nameof(ShowsRenderGraph))]
+    public partial RendererDebugOverlays Overlays { get; set; }
+
+    private RendererDebugOverlays _lastOverlays = RendererDebugOverlays.Fps;
+
+    public bool ShowsFps
+    {
+        get => Overlays.HasFlag(RendererDebugOverlays.Fps);
+        set => ShowOverlay(RendererDebugOverlays.Fps, value);
+    }
+
+    public bool ShowsDirtyRects
+    {
+        get => Overlays.HasFlag(RendererDebugOverlays.DirtyRects);
+        set => ShowOverlay(RendererDebugOverlays.DirtyRects, value);
+    }
+
+    public bool ShowsLayoutGraph
+    {
+        get => Overlays.HasFlag(RendererDebugOverlays.LayoutTimeGraph);
+        set => ShowOverlay(RendererDebugOverlays.LayoutTimeGraph, value);
+    }
+
+    public bool ShowsRenderGraph
+    {
+        get => Overlays.HasFlag(RendererDebugOverlays.RenderTimeGraph);
+        set => ShowOverlay(RendererDebugOverlays.RenderTimeGraph, value);
+    }
+
+    /// <summary>Hides every overlay, or shows the ones hidden last, the frame rate at first.</summary>
+    public void ToggleOverlays()
+    {
+        if (Overlays == RendererDebugOverlays.None)
+        {
+            Overlays = _lastOverlays;
+            return;
+        }
+        _lastOverlays = Overlays;
+        Overlays = RendererDebugOverlays.None;
+    }
+
+    private void ShowOverlay(RendererDebugOverlays overlay, bool shown) => Overlays = shown ? Overlays | overlay : Overlays & ~overlay;
 
     /// <summary>The sections the nav shows, filtered in place by <see cref="SearchText"/> so surviving rows keep their containers.</summary>
     public ObservableCollection<NavSection> VisibleSections { get; }

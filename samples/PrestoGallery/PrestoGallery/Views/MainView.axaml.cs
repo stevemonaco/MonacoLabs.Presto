@@ -5,6 +5,7 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Rendering;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using PrestoGallery.Showcase;
@@ -52,6 +53,8 @@ public partial class MainView : UserControl
         _top?.AddHandler(KeyDownEvent, HandleKeyDown, RoutingStrategies.Tunnel);
         _top?.AddHandler(PointerPressedEvent, HandleBackButton);
         _top?.AddHandler(TopLevel.BackRequestedEvent, HandleBackRequest);
+        _top?.RendererDiagnostics.PropertyChanged += DiagnosticsChanged;
+        ShowOverlays();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -60,6 +63,7 @@ public partial class MainView : UserControl
         _top?.RemoveHandler(KeyDownEvent, HandleKeyDown);
         _top?.RemoveHandler(PointerPressedEvent, HandleBackButton);
         _top?.RemoveHandler(TopLevel.BackRequestedEvent, HandleBackRequest);
+        _top?.RendererDiagnostics.PropertyChanged -= DiagnosticsChanged;
         _top = null;
     }
 
@@ -71,6 +75,7 @@ public partial class MainView : UserControl
         _gallery = DataContext as MainViewModel;
         if (_gallery != null)
             _gallery.PropertyChanged += GalleryChanged;
+        ShowOverlays();
         _compact = null;
         InvalidateMeasure();
     }
@@ -148,8 +153,23 @@ public partial class MainView : UserControl
     private void UpdatePageTransition() =>
         PageHost.PageTransition = _compact != true ? _fadeThrough : _gallery!.AtHome ? null : _push;
 
+    private void ShowOverlays()
+    {
+        if (_gallery != null)
+            _top?.RendererDiagnostics.DebugOverlays = _gallery.Overlays;
+    }
+
+    // Avalonia's own DevTools switch the same overlays.
+    private void DiagnosticsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(RendererDiagnostics.DebugOverlays) && _top != null)
+            _gallery?.Overlays = _top.RendererDiagnostics.DebugOverlays;
+    }
+
     private void GalleryChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainViewModel.Overlays))
+            ShowOverlays();
         // Going wide from Home opens a page while _compact is still true; the switch itself plays no push.
         if (e.PropertyName != nameof(MainViewModel.AtHome) || _compact != true || !_gallery!.IsCompact)
             return;
@@ -274,6 +294,11 @@ public partial class MainView : UserControl
         {
             gallery.ToggleReducedMotion();
             Flash(gallery.Motion == MotionPreference.Reduced ? "Reduced motion" : "Full motion");
+        }
+        else if (!shift && e.Key == Key.G)
+        {
+            gallery.ToggleOverlays();
+            Flash(gallery.Overlays == RendererDebugOverlays.None ? "Overlays off" : "Overlays on");
         }
         else if (!shift && e.Key == Key.U)
         {

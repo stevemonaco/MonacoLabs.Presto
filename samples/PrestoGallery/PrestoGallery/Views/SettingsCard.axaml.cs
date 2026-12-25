@@ -3,7 +3,7 @@ using Avalonia.Interactivity;
 
 namespace PrestoGallery.Views;
 
-/// <summary>The gallery-wide settings, shown in <see cref="MainView"/>'s modal: the motion preference, the engine speed and a UI-thread freeze.</summary>
+/// <summary>The gallery-wide settings, shown in <see cref="MainView"/>'s modal: the motion preference, the engine speed, a UI-thread freeze and Avalonia's diagnostic overlays.</summary>
 public partial class SettingsCard : UserControl
 {
     public SettingsCard() => InitializeComponent();

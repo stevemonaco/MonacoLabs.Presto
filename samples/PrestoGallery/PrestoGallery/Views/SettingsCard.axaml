@@ -6,12 +6,11 @@
              xmlns:local="using:PrestoGallery.Views"
              x:Class="PrestoGallery.Views.SettingsCard"
              x:DataType="vm:MainViewModel"
-             MinWidth="320" MaxWidth="380">
+             MinWidth="320" MaxWidth="380" ClipToBounds="False">
     <UserControl.Styles>
         <!-- Translucent over the modal's blurred backdrop, with a lit top edge: the card reads as a pane of glass. -->
         <Style Selector="Border#Glass">
             <Setter Property="CornerRadius" Value="18" />
-            <Setter Property="Padding" Value="22,18,22,22" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="BoxShadow" Value="0 24 64 0 #99000000" />
             <Setter Property="Background">
@@ -95,73 +94,118 @@
             <Setter Property="Foreground" Value="White" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
+
+        <Style Selector="ToggleButton.overlay">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.InkDim}" />
+            <Setter Property="Background" Value="#33000000" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Padding="0,7" HorizontalContentAlignment="Center" Content="{TemplateBinding Content}"
+                                      Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                      BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" />
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ToggleButton.overlay:pointerover">
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
+        </Style>
+        <Style Selector="ToggleButton.overlay:checked">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="{x:Static showcase:Palette.AccentDim}" />
+            <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.Accent}" />
+        </Style>
     </UserControl.Styles>
 
     <Border x:Name="Glass">
-        <StackPanel Spacing="20">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-                <TextBlock Text="Settings" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <Border Grid.Column="1" Classes="key">
-                    <TextBlock Text="Ctrl+," />
-                </Border>
-                <Button x:Name="CloseButton" Grid.Column="2" Classes="bare" Width="30" Height="30" Margin="0,0,-8,0" Cursor="Hand"
-                        ToolTip.Tip="Close (Esc)" AutomationProperties.Name="Close settings" Click="RequestClose">
-                    <Path Width="11" Height="11" Stretch="Uniform" Stroke="{x:Static showcase:Palette.InkDim}" StrokeThickness="1.6"
-                          StrokeLineCap="Round" Data="M0,0 L10,10 M10,0 L0,10" />
-                </Button>
-            </Grid>
-
-            <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Classes="label" Text="Motion" />
+        <ScrollViewer>
+            <StackPanel Spacing="20" Margin="22,18,22,22">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <TextBlock Text="Settings" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
                     <Border Grid.Column="1" Classes="key">
-                        <TextBlock Text="Ctrl+M" />
+                        <TextBlock Text="Ctrl+," />
                     </Border>
+                    <Button x:Name="CloseButton" Grid.Column="2" Classes="bare" Width="30" Height="30" Margin="0,0,-8,0" Cursor="Hand"
+                            ToolTip.Tip="Close (Esc)" AutomationProperties.Name="Close settings" Click="RequestClose">
+                        <Path Width="11" Height="11" Stretch="Uniform" Stroke="{x:Static showcase:Palette.InkDim}" StrokeThickness="1.6"
+                              StrokeLineCap="Round" Data="M0,0 L10,10 M10,0 L0,10" />
+                    </Button>
                 </Grid>
-                <ListBox x:Name="MotionPicker" Classes="segments" SelectedIndex="{Binding Motion}">
-                    <ListBoxItem>
-                        <TextBlock Text="System" />
-                    </ListBoxItem>
-                    <ListBoxItem>
-                        <TextBlock Text="Full" />
-                    </ListBoxItem>
-                    <ListBoxItem>
-                        <TextBlock Text="Reduced" />
-                    </ListBoxItem>
-                </ListBox>
-                <TextBlock Classes="caption" Text="{Binding SystemMotion}" />
-            </StackPanel>
 
-            <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                    <TextBlock Classes="label" Text="Speed" />
-                    <Border Grid.Column="1" Classes="key">
-                        <TextBlock Text="Ctrl+[" />
-                    </Border>
-                    <Border Grid.Column="2" Classes="key">
-                        <TextBlock Text="Ctrl+]" />
-                    </Border>
-                </Grid>
-                <ListBox x:Name="SpeedPicker" Classes="segments" ItemsSource="{x:Static vm:MainViewModel.Speeds}" SelectedItem="{Binding Speed}">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="x:Double">
-                            <TextBlock Text="{Binding StringFormat='{}{0:0.##}×'}" />
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </StackPanel>
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="label" Text="Motion" />
+                        <Border Grid.Column="1" Classes="key">
+                            <TextBlock Text="Ctrl+M" />
+                        </Border>
+                    </Grid>
+                    <ListBox x:Name="MotionPicker" Classes="segments" SelectedIndex="{Binding Motion}">
+                        <ListBoxItem>
+                            <TextBlock Text="System" />
+                        </ListBoxItem>
+                        <ListBoxItem>
+                            <TextBlock Text="Full" />
+                        </ListBoxItem>
+                        <ListBoxItem>
+                            <TextBlock Text="Reduced" />
+                        </ListBoxItem>
+                    </ListBox>
+                    <TextBlock Classes="caption" Text="{Binding SystemMotion}" />
+                </StackPanel>
 
-            <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Classes="label" Text="UI thread" />
-                    <Border Grid.Column="1" Classes="key">
-                        <TextBlock Text="Ctrl+U" />
-                    </Border>
-                </Grid>
-                <Button x:Name="FreezeButton" Content="Freeze for 2 s" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                        Padding="0,8" CornerRadius="10" Click="RequestFreeze" />
-                <TextBlock Classes="caption" Text="Render-thread animations keep playing." />
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                        <TextBlock Classes="label" Text="Speed" />
+                        <Border Grid.Column="1" Classes="key">
+                            <TextBlock Text="Ctrl+[" />
+                        </Border>
+                        <Border Grid.Column="2" Classes="key">
+                            <TextBlock Text="Ctrl+]" />
+                        </Border>
+                    </Grid>
+                    <ListBox x:Name="SpeedPicker" Classes="segments" ItemsSource="{x:Static vm:MainViewModel.Speeds}" SelectedItem="{Binding Speed}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="x:Double">
+                                <TextBlock Text="{Binding StringFormat='{}{0:0.##}×'}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="label" Text="UI thread" />
+                        <Border Grid.Column="1" Classes="key">
+                            <TextBlock Text="Ctrl+U" />
+                        </Border>
+                    </Grid>
+                    <Button x:Name="FreezeButton" Content="Freeze for 2 s" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Padding="0,8" CornerRadius="10" Click="RequestFreeze" />
+                    <TextBlock Classes="caption" Text="Render-thread animations keep playing." />
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="label" Text="Diagnostic overlays" />
+                        <Border Grid.Column="1" Classes="key">
+                            <TextBlock Text="Ctrl+G" />
+                        </Border>
+                    </Grid>
+                    <UniformGrid Columns="2" ColumnSpacing="6" RowSpacing="6">
+                        <ToggleButton x:Name="FpsToggle" Classes="overlay" Content="FPS" IsChecked="{Binding ShowsFps}" />
+                        <ToggleButton x:Name="DirtyRectsToggle" Classes="overlay" Content="Dirty rects" IsChecked="{Binding ShowsDirtyRects}" />
+                        <ToggleButton x:Name="LayoutGraphToggle" Classes="overlay" Content="Layout graph" IsChecked="{Binding ShowsLayoutGraph}" />
+                        <ToggleButton x:Name="RenderGraphToggle" Classes="overlay" Content="Render graph" IsChecked="{Binding ShowsRenderGraph}" />
+                    </UniformGrid>
+                    <TextBlock Classes="caption" Text="Drawn over the window by Avalonia." />
+                </StackPanel>
             </StackPanel>
-        </StackPanel>
+        </ScrollViewer>
     </Border>
 </UserControl>
