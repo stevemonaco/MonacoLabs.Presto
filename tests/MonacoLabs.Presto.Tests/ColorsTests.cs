@@ -119,8 +119,22 @@ public sealed class ColorsTests : EngineTestBase
     [InlineData("rgb(255.5, 0, 0)", 255.5, 0, 0, 1)]
     [InlineData("rgb(100%, 50%, 0%)", 255, 127.5, 0, 1)]
     [InlineData("rgba(10.5, 20, 30, 50%)", 10.5, 20, 30, .5)]
+    [InlineData("rgba(10,20,30,8.87e-5)", 10, 20, 30, 8.87e-5)]
+    [InlineData("rgba(10,20,30,-4.2e-7)", 10, 20, 30, -4.2e-7)]
     public void ParsesDecimalAndPercentageRgbChannels(string s, double r, double g, double b, double a) =>
         Assert.Equal(new PrestoColor(r, g, b, a), PrestoColor.Parse(s));
+
+    [Fact]
+    public void AFadeInterruptedAlmostTransparentCanBeAnimatedFrom()
+    {
+        var target = new Dictionary<string, object?> { ["Fill"] = "rgba(10,20,30,1)" };
+        Presto.Animate(target, new() { ["Fill"] = "rgba(10,20,30,0)", Duration = 100_000, Ease = "linear", Autoplay = false }).Seek(99_995);
+        Assert.StartsWith("rgba(10,20,30,0.0000", (string)target["Fill"]!);
+
+        Presto.Animate(target, new() { ["Fill"] = "rgba(10,20,30,1)", Duration = 100, Autoplay = false }).Seek(100);
+
+        Assert.Equal("rgba(10,20,30,1)", target["Fill"]);
+    }
 
     [Fact]
     public void AchromaticHslScalesToByteChannels() =>
@@ -136,6 +150,18 @@ public sealed class ColorsTests : EngineTestBase
     [Fact]
     public void FormatRgbaRoundsColorChannelsOnly() =>
         Assert.Equal("rgba(255,0,100,0.5)", PrestoColor.FormatRgba([254.6, 0.4, 100, .5]));
+
+    [Theory]
+    [InlineData(8.87e-5, "0.0000887")]
+    [InlineData(-4.2e-7, "-0.00000042")]
+    [InlineData(1.9251267247000214e-13, "0.000000000000192512672470002")]
+    [InlineData(1e-40, "0")]
+    [InlineData(-1e-40, "0")]
+    [InlineData(0, "0")]
+    [InlineData(.0001, "0.0001")]
+    [InlineData(double.NaN, "NaN")]
+    public void FormatRgbaWritesAlphaWithoutAnExponent(double alpha, string expected) =>
+        Assert.Equal($"rgba(1,2,3,{expected})", PrestoColor.FormatRgba([1, 2, 3, alpha]));
 
     [Fact]
     public void TheModifierAppliesToEveryChannelAlphaIncluded()

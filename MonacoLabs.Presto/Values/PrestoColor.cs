@@ -16,7 +16,7 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
     [GeneratedRegex(@"^rgb\(\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
     private static partial Regex RgbExec();
 
-    [GeneratedRegex(@"^rgba\(\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(-?\d*\.?\d+%?)\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^rgba\(\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(-?\d*\.?\d+(?:e[-+]?\d+)?%?)\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
     private static partial Regex RgbaExec();
 
     [GeneratedRegex(@"^hsl\(\s*(-?\d+|-?\d*\.\d+)\s*,\s*(-?\d+|-?\d*\.\d+)%\s*,\s*(-?\d+|-?\d*\.\d+)%\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
@@ -55,9 +55,13 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
     /// <summary>The four channels in the order a color tween interpolates them.</summary>
     public double[] ToChannels() => [R, G, B, A];
 
-    /// <summary>The <c>rgba(r,g,b,a)</c> string upstream writes to non-DOM targets: channels rounded, alpha as is, no spaces.</summary>
+    /// <summary>The <c>rgba(r,g,b,a)</c> string upstream writes to non-DOM targets: channels rounded, alpha as is and never with an exponent, no spaces.</summary>
     public static string FormatRgba(ReadOnlySpan<double> channels) =>
-        $"rgba({JsNumber.Format(Helpers.Round(channels[0], 0))},{JsNumber.Format(Helpers.Round(channels[1], 0))},{JsNumber.Format(Helpers.Round(channels[2], 0))},{JsNumber.Format(channels[3])})";
+        $"rgba({JsNumber.Format(Helpers.Round(channels[0], 0))},{JsNumber.Format(Helpers.Round(channels[1], 0))},{JsNumber.Format(Helpers.Round(channels[2], 0))},{FormatAlpha(channels[3])})";
+
+    // CSS never writes a number with an exponent, which other color parsers may reject. A double has one below 1e-4.
+    private static string FormatAlpha(double alpha) =>
+        Math.Abs(alpha) < 1e-4 ? ((decimal)alpha).ToString("0.############################", CultureInfo.InvariantCulture) : JsNumber.Format(alpha);
 
     /// <summary>The color in the <see cref="FormatRgba"/> form, which is also what a color tween writes.</summary>
     public override string ToString() => FormatRgba([R, G, B, A]);
