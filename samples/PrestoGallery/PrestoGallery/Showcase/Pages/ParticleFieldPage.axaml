@@ -7,9 +7,9 @@
                        mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="760"
                        x:Class="PrestoGallery.Showcase.Pages.ParticleFieldPage">
     <Grid RowDefinitions="*,Auto,Auto" RowSpacing="12">
-        <Border Grid.Row="0" Classes="stage" Padding="0">
+        <showcase:ClippingBorder Grid.Row="0" Classes="stage" Padding="0">
             <presto:CompositorCanvas x:Name="Field" />
-        </Border>
+        </showcase:ClippingBorder>
 
         <Border Grid.Row="1" Classes="rail showcase">
             <WrapPanel ItemSpacing="14" LineSpacing="8">

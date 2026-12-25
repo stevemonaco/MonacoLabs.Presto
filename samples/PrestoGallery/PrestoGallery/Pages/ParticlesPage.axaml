@@ -75,20 +75,22 @@
         <TextBlock Classes="eyebrow showcase" Text="IN YOUR OWN CANVAS" Margin="0,16,0,0" />
         <TextBlock Classes="caption" TextWrapping="Wrap"
                    Text="Click or tap the board for a burst, drag to pan it, and pinch or Ctrl+wheel to zoom. The canvas lies on the board, so its particles move and scale with it." />
-        <Border Height="360" CornerRadius="10" ClipToBounds="True" BorderThickness="1"
-                Background="{x:Static showcase:Palette.Background}" BorderBrush="{x:Static showcase:Palette.Border}">
+        <showcase:ClippingBorder Height="360" CornerRadius="10" BorderThickness="1"
+                                 Background="{x:Static showcase:Palette.Background}" BorderBrush="{x:Static showcase:Palette.Border}">
             <!-- Wider and taller than the stage, so there is somewhere to pan to at rest. -->
-            <Panel x:Name="Board" Classes="bleed" Margin="-160,-100" Background="{StaticResource BoardGrid}" Tapped="BoardTapped">
-                <Border x:Name="Card" Width="110" Height="64" CornerRadius="10" IsHitTestVisible="False" BorderThickness="1"
-                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                        Background="{x:Static showcase:Palette.AccentDeep}" BorderBrush="{x:Static showcase:Palette.Accent}">
-                    <TextBlock Text="Sparkles" Foreground="{x:Static showcase:Palette.Ink}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <Ellipse x:Name="TapMark" Width="24" Height="24" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top"
-                         Fill="{x:Static showcase:Palette.Coral}" />
-                <presto:CompositorCanvas x:Name="BoardParticles" IsHitTestVisible="False" />
+            <Panel>
+                <Panel x:Name="Board" Classes="bleed" Margin="-160,-100" Background="{StaticResource BoardGrid}" Tapped="BoardTapped">
+                    <Border x:Name="Card" Width="110" Height="64" CornerRadius="10" IsHitTestVisible="False" BorderThickness="1"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Background="{x:Static showcase:Palette.AccentDeep}" BorderBrush="{x:Static showcase:Palette.Accent}">
+                        <TextBlock Text="Sparkles" Foreground="{x:Static showcase:Palette.Ink}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <Ellipse x:Name="TapMark" Width="24" Height="24" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top"
+                             Fill="{x:Static showcase:Palette.Coral}" />
+                    <presto:CompositorCanvas x:Name="BoardParticles" IsHitTestVisible="False" />
+                </Panel>
             </Panel>
-        </Border>
+        </showcase:ClippingBorder>
         <showcase:CodePanel x:Name="BoardCode" />
 
         <TextBlock Classes="eyebrow showcase" Text="CURVES AND COLOR RAMPS" Margin="0,16,0,0" />
@@ -163,8 +165,8 @@
             <ToggleButton x:Name="SheetToggle" Content="Show the sheet" IsChecked="{Binding #AppSheet.IsOpen}" />
             <Button x:Name="SwitchPage" Content="Switch page" Click="SwitchPageClicked" />
         </StackPanel>
-        <Border Height="300" CornerRadius="10" ClipToBounds="True" BorderThickness="1"
-                Background="{x:Static showcase:Palette.Background}" BorderBrush="{x:Static showcase:Palette.Border}">
+        <showcase:ClippingBorder Height="300" CornerRadius="10" BorderThickness="1"
+                                 Background="{x:Static showcase:Palette.Background}" BorderBrush="{x:Static showcase:Palette.Border}">
             <!-- snippet: ParticlesUnderTheUiLayers -->
             <Panel>
                 <StackPanel x:Name="BadgePage" Orientation="Horizontal" Spacing="32" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -188,7 +190,7 @@
                 </presto:Sheet>
             </Panel>
             <!-- /snippet -->
-        </Border>
+        </showcase:ClippingBorder>
         <showcase:CodeTabs SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.ParticlesUnderTheUiLayers}" CSharp="{x:Static showcase:Snippets.ParticlesUnderTheUi}" />
     </StackPanel>
 </showcase:ShowcasePage>

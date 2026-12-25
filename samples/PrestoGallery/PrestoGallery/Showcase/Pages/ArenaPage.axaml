@@ -31,7 +31,7 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="*,Auto" RowSpacing="12">
-        <Border Classes="stage" Padding="0" MinHeight="460">
+        <showcase:ClippingBorder Classes="stage" Padding="0" MinHeight="460">
             <Panel>
                 <!-- The margin keeps the board's height from stretching the stage. -->
                 <Panel x:Name="Board" Classes="bleed" Width="1600" Height="1100" Margin="0,-320"
@@ -86,7 +86,7 @@
                     <TabStripItem x:Name="Tracer" Content="Tracer" />
                 </TabStrip>
             </Panel>
-        </Border>
+        </showcase:ClippingBorder>
 
         <showcase:CodePanel Grid.Row="1" x:Name="HowCode" Header="How it's built" IsExpanded="False" MaxHeight="280" />
     </Grid>

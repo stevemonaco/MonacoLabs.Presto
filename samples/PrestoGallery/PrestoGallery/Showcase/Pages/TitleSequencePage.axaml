@@ -37,7 +37,7 @@
     </showcase:ShowcasePage.Styles>
 
     <StackPanel Spacing="10">
-        <Border Classes="stage" Padding="0" Background="{x:Static showcase:Palette.Background}">
+        <showcase:ClippingBorder Classes="stage" Padding="0" Background="{x:Static showcase:Palette.Background}">
             <Viewbox Stretch="Uniform">
                 <Grid x:Name="Stage" Width="1160" Height="580" ClipToBounds="True"
                       presto:Parallax.Scene="{presto:ParallaxScene Pointer=20}">
@@ -223,7 +223,7 @@
                             Background="{x:Static showcase:Palette.Background}" />
                 </Grid>
             </Viewbox>
-        </Border>
+        </showcase:ClippingBorder>
 
         <!-- Compact single-row playback strip -->
         <Border Classes="rail showcase" Padding="12,8">

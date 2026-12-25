@@ -37,8 +37,8 @@
     <DockPanel>
         <showcase:CodePanel DockPanel.Dock="Bottom" Header="How it's built" IsExpanded="False" MaxHeight="280" Margin="0,12,0,0"
                             Language="Xaml" Code="{x:Static showcase:Snippets.BloomNavBloom}" />
-        <Border CornerRadius="12" ClipToBounds="True" BorderThickness="1"
-                BorderBrush="{x:Static showcase:Palette.Border}">
+        <showcase:ClippingBorder CornerRadius="12" BorderThickness="1"
+                                 BorderBrush="{x:Static showcase:Palette.Border}">
             <DockPanel>
                 <Border x:Name="Header" DockPanel.Dock="Top" Padding="12,0">
                     <TabStrip x:Name="Tabs" HorizontalAlignment="Left"
@@ -60,6 +60,6 @@
                 <TransitioningContentControl x:Name="Stage" ClipToBounds="True" PageTransition="{presto:PageBloom}" />
                 <!-- /snippet -->
             </DockPanel>
-        </Border>
+        </showcase:ClippingBorder>
     </DockPanel>
 </showcase:ShowcasePage>

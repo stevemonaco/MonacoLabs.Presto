@@ -61,7 +61,7 @@
             </WrapPanel>
         </StackPanel>
 
-        <Border Classes="stage" Padding="0" MinHeight="0">
+        <showcase:ClippingBorder Classes="stage" Padding="0" MinHeight="0">
             <Viewbox StretchDirection="DownOnly">
                 <Panel x:Name="Lake" Width="960" Height="520" ClipToBounds="True" Background="Transparent"
                        PointerPressed="LakePressed" PointerMoved="LakeMoved" PointerReleased="LakeReleased">
@@ -73,7 +73,7 @@
                     <Canvas x:Name="Ghosts" IsHitTestVisible="False" IsVisible="{Binding #OwnMotion.IsChecked}" />
                 </Panel>
             </Viewbox>
-        </Border>
+        </showcase:ClippingBorder>
 
         <Border Classes="rail showcase">
             <WrapPanel x:Name="ControlRow" ItemSpacing="10" LineSpacing="8">

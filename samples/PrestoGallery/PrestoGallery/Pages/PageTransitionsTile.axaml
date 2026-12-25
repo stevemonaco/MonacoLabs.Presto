@@ -8,8 +8,8 @@
              Width="150">
     <StackPanel Spacing="6">
         <TextBlock x:Name="Heading" FontSize="13" FontWeight="SemiBold" Foreground="{x:Static showcase:Palette.Ink}" />
-        <Border Height="190" Background="{x:Static showcase:Palette.Background}" BorderBrush="{x:Static showcase:Palette.Border}"
-                BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+        <showcase:ClippingBorder Height="190" Background="{x:Static showcase:Palette.Background}" BorderBrush="{x:Static showcase:Palette.Border}"
+                                 BorderThickness="1" CornerRadius="10">
             <Panel>
                 <Border x:Name="First" Background="{x:Static showcase:Palette.Surface}" Padding="10,4">
                     <ItemsControl x:Name="Rows">
@@ -35,7 +35,7 @@
                     </StackPanel>
                 </Border>
             </Panel>
-        </Border>
+        </showcase:ClippingBorder>
         <TextBlock x:Name="Use" Classes="caption" />
     </StackPanel>
 </UserControl>

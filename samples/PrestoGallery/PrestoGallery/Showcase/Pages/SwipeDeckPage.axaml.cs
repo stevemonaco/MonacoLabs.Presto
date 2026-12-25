@@ -57,7 +57,7 @@ public partial class SwipeDeckPage : ShowcasePage
     private static Border Card(int index, int slot)
     {
         var place = Datasets.Places[Wrap(index)];
-        var card = new Border
+        var card = new ClippingBorder
         {
             Classes = { "place" },
             Tag = place,

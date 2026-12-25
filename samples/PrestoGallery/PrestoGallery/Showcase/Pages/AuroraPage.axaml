@@ -21,7 +21,7 @@
     </showcase:ShowcasePage.Styles>
 
     <StackPanel Spacing="12" Container.Name="aurora" Container.Sizing="Width">
-        <Border Classes="stage" Padding="0" ClipToBounds="True">
+        <showcase:ClippingBorder Classes="stage" Padding="0">
             <!-- snippet: AuroraHero -->
             <Panel x:Name="Hero" Height="520" Background="{x:Static showcase:Palette.Background}">
                 <presto:ShaderCanvas x:Name="Sky" Background="{x:Static showcase:Palette.AccentDeep}" ReducedTime="8" />
@@ -34,7 +34,7 @@
                 </StackPanel>
             </Panel>
             <!-- /snippet -->
-        </Border>
+        </showcase:ClippingBorder>
         <TextBlock Classes="caption" TextWrapping="Wrap" Text="Without shaders: the hero fills with a flat deep blue, and the glow does not show." />
 
         <showcase:CodeTabs x:Name="AuroraCode" Header="How it's built" IsExpanded="False" />
