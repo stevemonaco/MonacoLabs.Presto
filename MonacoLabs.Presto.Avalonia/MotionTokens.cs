@@ -27,12 +27,19 @@ public sealed record MotionTokens(
     ColorSpace ColorSpace = ColorSpace.Oklab,
     HueInterpolation Hue = HueInterpolation.Shorter)
 {
+    /// <summary>Milliseconds a page transition lasts.</summary>
+    public double PageDuration { get; init; } = 350;
+
+    /// <summary>The ease a page travels on. A page crosses its whole host, so the presets' never overshoot.</summary>
+    public EaseValue PageEase { get; init; } = Eases.OutQuart;
+
     /// <summary>Brisk, understated motion; the default <see cref="Recipes.Tokens"/>.</summary>
     public static MotionTokens Standard { get; } = new(200, 450, 650, Eases.OutCubic, Eases.OutBack(), 24, 0.9, 12, 50);
 
     /// <summary>Slower, farther motion with overshoot.</summary>
-    public static MotionTokens Expressive { get; } = new(450, 900, 1200, Eases.OutBack(2.2), Eases.OutElastic(1, .5), 64, 0.6, 24, 90);
+    public static MotionTokens Expressive { get; } =
+        new(450, 900, 1200, Eases.OutBack(2.2), Eases.OutElastic(1, .5), 64, 0.6, 24, 90) { PageDuration = 500, PageEase = Eases.OutQuint };
 
     /// <summary>Short linear moves with no travel, for an app that tones motion down without <see cref="PrestoDefaults.ReducedMotion"/>.</summary>
-    public static MotionTokens Reduced { get; } = new(120, 150, 200, Eases.None, Eases.None, 0, 1, 0, 0);
+    public static MotionTokens Reduced { get; } = new(120, 150, 200, Eases.None, Eases.None, 0, 1, 0, 0) { PageDuration = 150, PageEase = Eases.None };
 }

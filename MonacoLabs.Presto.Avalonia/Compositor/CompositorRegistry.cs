@@ -73,7 +73,7 @@ internal static class CompositorRegistry
         }
     }
 
-    private static bool IsTransform(CompositorTrackKind kind) => kind is not (CompositorTrackKind.Opacity or CompositorTrackKind.Brush);
+    private static bool IsTransform(CompositorTrackKind kind) => kind is not (CompositorTrackKind.Opacity or CompositorTrackKind.Brush or CompositorTrackKind.Scrim);
 
     private static void Warn(Visual visual, string property) =>
         Logger.TryGet(LogEventLevel.Warning, LogArea.Animations)?.Log(

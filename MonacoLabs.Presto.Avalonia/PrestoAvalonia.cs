@@ -144,11 +144,11 @@ public static class PrestoAvalonia
     }
 
     /// <summary>
-    /// Animates the transform, opacity and brushes of <paramref name="targets"/> on the render thread,
+    /// Animates the transform, opacity, scrim and brushes of <paramref name="targets"/> on the render thread,
     /// so the animation carries on while the UI thread is busy.
     /// </summary>
     /// <remarks>
-    /// Only "X", "Y", "Rotate", "Scale", "ScaleX", "ScaleY", "Opacity" and brush properties other than <c>OpacityMask</c> have
+    /// Only "X", "Y", "Rotate", "Scale", "ScaleX", "ScaleY", "Opacity", "Scrim" and brush properties other than <c>OpacityMask</c> have
     /// composition counterparts; anything else, and an image, visual or drawing brush, throws.
     /// Every target has to be a <see cref="Visual"/>, or a <see cref="GlyphPiece"/>, all of whose members play there, or this throws
     /// <see cref="NotSupportedException"/>, and one outside the visual tree starts when it is attached to one.

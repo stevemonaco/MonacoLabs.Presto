@@ -296,19 +296,23 @@ public static partial class Recipes
         Sprites.PlayFrames(fps, loop, reverse, delay);
 
     /// <inheritdoc cref="Pages.PageFade"/>
-    public static PrestoPageTransition PageFade(double? duration = null) => Pages.PageFade(duration);
+    public static PrestoPageTransition PageFade(double? duration = null, EaseValue? ease = null) => Pages.PageFade(duration, ease);
 
     /// <inheritdoc cref="Pages.PageFadeThrough"/>
-    public static PrestoPageTransition PageFadeThrough(double? duration = null) => Pages.PageFadeThrough(duration);
+    public static PrestoPageTransition PageFadeThrough(double? duration = null, EaseValue? ease = null) => Pages.PageFadeThrough(duration, ease);
 
     /// <inheritdoc cref="Pages.PageSharedAxis"/>
-    public static PrestoPageTransition PageSharedAxis(PageAxis axis, double? distance = null, double? duration = null) => Pages.PageSharedAxis(axis, distance, duration);
+    public static PrestoPageTransition PageSharedAxis(PageAxis axis, double? distance = null, double? duration = null, EaseValue? ease = null) =>
+        Pages.PageSharedAxis(axis, distance, duration, ease);
 
     /// <inheritdoc cref="Pages.PageSlide"/>
-    public static PrestoPageTransition PageSlide(Edge edge) => Pages.PageSlide(edge);
+    public static PrestoPageTransition PageSlide(Edge edge, double? duration = null, EaseValue? ease = null) => Pages.PageSlide(edge, duration, ease);
 
     /// <inheritdoc cref="Pages.PagePush"/>
-    public static PrestoPageTransition PagePush(Edge edge) => Pages.PagePush(edge);
+    public static PrestoPageTransition PagePush(Edge edge, double? duration = null, EaseValue? ease = null) => Pages.PagePush(edge, duration, ease);
+
+    /// <inheritdoc cref="Pages.PageCover"/>
+    public static PrestoPageTransition PageCover(Edge edge = Edge.Bottom, double? duration = null, EaseValue? ease = null) => Pages.PageCover(edge, duration, ease);
 
     /// <inheritdoc cref="Pages.PageBloom"/>
     public static PrestoPageTransition PageBloom() => Pages.PageBloom();

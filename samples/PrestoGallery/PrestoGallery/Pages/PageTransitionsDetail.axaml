@@ -1,0 +1,30 @@
+<ContentPage xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+             xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+             mc:Ignorable="d" d:DesignWidth="300" d:DesignHeight="460"
+             x:Class="PrestoGallery.Pages.PageTransitionsDetail"
+             x:DataType="showcase:Datasets+Place"
+             Header="{Binding City}">
+    <StackPanel>
+        <!-- snippet: PageTransitionsStrip -->
+        <Carousel x:Name="Strip" Height="190" ClipToBounds="True"
+                  IsSwipeEnabled="True"
+                  PageTransition="{presto:PageSlide Edge=Right}">
+            <!-- snippet-skip -->
+            <showcase:Scenery Hue="{Binding Hue}" />
+            <showcase:Scenery Hue="{Binding Hue}" Index="1" />
+            <showcase:Scenery Hue="{Binding Hue}" Index="2" />
+            <showcase:Scenery Hue="{Binding Hue}" Index="3" />
+            <!-- /snippet-skip -->
+        </Carousel>
+        <!-- /snippet -->
+        <StackPanel Margin="16,14" Spacing="6">
+            <TextBlock Classes="eyebrow showcase" Text="{Binding Country}" />
+            <TextBlock Text="{Binding Blurb}" TextWrapping="Wrap" Foreground="{x:Static showcase:Palette.InkDim}" />
+            <TextBlock Classes="caption" Text="Drag the photo sideways" Margin="0,8,0,0" />
+        </StackPanel>
+    </StackPanel>
+</ContentPage>

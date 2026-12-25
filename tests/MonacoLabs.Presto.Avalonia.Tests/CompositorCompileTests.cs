@@ -91,6 +91,23 @@ public sealed class CompositorCompileTests : BridgeTestBase
         Assert.All(track.Easings, easing => Assert.IsType<LinearEasing>(easing));
     }
 
+    [AvaloniaTheory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public void AScrimCompilesFromWhereItStandsInsideZeroToOne(double from, double to)
+    {
+        var border = new Border();
+        PrestoAvalonia.Set(border, new() { ["Scrim"] = from });
+
+        var eased = Assert.Single(Compile(border, new() { ["Scrim"] = to, Duration = 400, Ease = Eases.OutBack() }));
+        var linear = Assert.Single(Compile(border, new() { ["Scrim"] = to, Duration = 400, Ease = "linear" }));
+
+        Assert.Equal(CompositorTrackKind.Scrim, eased.Kind);
+        Assert.All(eased.Values, value => Assert.InRange(value[0], 0, 1));
+        Assert.All(eased.Easings, easing => Assert.IsType<LinearEasing>(easing));
+        Assert.Equal([from, to], linear.Values.Select(value => value[0]));
+    }
+
     [AvaloniaFact]
     public void RotateCompilesToRadians()
     {
@@ -377,7 +394,7 @@ public sealed class CompositorCompileTests : BridgeTestBase
         var exception = Assert.Throws<NotSupportedException>(() => Compile(new Border(), new() { [property] = 10, Duration = 400 }));
 
         Assert.Equal(
-            $"'{property}' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity and brush properties only.",
+            $"'{property}' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity, Scrim and brush properties only.",
             exception.Message);
     }
 

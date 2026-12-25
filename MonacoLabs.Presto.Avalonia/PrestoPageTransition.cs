@@ -51,7 +51,10 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
     }
 
     /// <inheritdoc/>
-    /// <remarks>Seeks paused UI-thread animations, never compositor ones, and does nothing while several pages are visible.</remarks>
+    /// <remarks>
+    /// Seeks paused UI-thread animations, never compositor ones, to <paramref name="progress"/> of the pair's whole length with every
+    /// ease replaced by a linear one, so a dragged page stays under the pointer. It does nothing while several pages are visible.
+    /// </remarks>
     public void Update(double progress, Visual? from, Visual? to, bool forward, double pageLength, IReadOnlyList<PageTransitionItem> visibleItems)
     {
         if (visibleItems.Count > 0) return;
@@ -63,8 +66,9 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
             var (incoming, outgoing) = Begin(from, to, forward, seekable: true);
             _progress = run = (from, to, forward, incoming, outgoing);
         }
-        run.Incoming?.Seek(progress);
-        run.Outgoing?.Seek(progress);
+        var time = progress * Math.Max(run.Incoming?.Length ?? 0, run.Outgoing?.Length ?? 0);
+        run.Incoming?.Seek(time);
+        run.Outgoing?.Seek(time);
     }
 
     /// <inheritdoc/>
@@ -170,6 +174,12 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
                 if (otherThread != null) _stood = otherThread._compositorAnimation!.ScratchOf(host)!.HandOver(host, otherThread.Revert);
                 _animation = Presto.Animate(host, parameters with { Autoplay = seekable ? false : parameters.Autoplay, HostLifetime = WhenDetached.Continue });
                 _animation.WhenEnded(() => _done.TrySetResult());
+                // Whoever seeks supplies the progress and its own settle, and easing it again would move the page away from the pointer.
+                if (seekable)
+                {
+                    _animation._ease = null;
+                    for (var tween = _animation._headTween; tween != null; tween = tween._next) tween._ease = Eases.None;
+                }
             }
         }
 
@@ -186,7 +196,10 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
 
         public void Hide() => _host.IsVisible = false;
 
-        public void Seek(double progress) => _animation?.Seek(progress * _animation.Duration);
+        public double Length => _animation is { } animation ? animation._delay + animation.Duration : 0;
+
+        // Measured from the transition's start, so a staged side is sought into its delay.
+        public void Seek(double time) => _animation?.Seek(time - _animation._delay);
 
         public void Release()
         {

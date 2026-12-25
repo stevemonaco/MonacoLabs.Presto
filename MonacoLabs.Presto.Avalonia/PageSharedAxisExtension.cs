@@ -11,9 +11,13 @@ public sealed class PageSharedAxisExtension : MarkupExtension
     /// <summary>How far the pages travel in DIPs, or <see cref="MotionTokens.Distance"/> when unset.</summary>
     public double? Distance { get; set; }
 
-    /// <summary>The incoming page's duration in ms, or <see cref="MotionTokens.Medium"/> when unset.</summary>
+    /// <summary>The duration in ms, or <see cref="MotionTokens.PageDuration"/> when unset.</summary>
     public double? Duration { get; set; }
 
+    /// <summary>The ease the pages move on, in the <see cref="EaseParser"/> grammar, or <see cref="MotionTokens.PageEase"/> when unset.</summary>
+    public string? Ease { get; set; }
+
     /// <inheritdoc/>
-    public override object ProvideValue(IServiceProvider serviceProvider) => Recipes.PageSharedAxis(Axis, Distance, Duration);
+    public override object ProvideValue(IServiceProvider serviceProvider) =>
+        Recipes.PageSharedAxis(Axis, Distance, Duration, Ease is { } ease ? (EaseValue?)EaseParser.Parse(ease) : null);
 }

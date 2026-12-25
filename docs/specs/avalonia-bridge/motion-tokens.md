@@ -24,7 +24,7 @@ depends:
 
 ## Purpose
 
-`MotionTokens` is a motion system's named durations, eases and travel in one immutable record. `Recipes.Tokens` (BRIDGE-RECIPES) holds the one every recipe, and most bridge controls, read their defaults from instead of literals; three presets cover brisk, expressive and toned-down motion.
+`MotionTokens` is a motion system's named durations, eases and travel in one immutable record. `Recipes.Tokens` (BRIDGE-RECIPES) holds the one every recipe, and most bridge controls, read their defaults from instead of literals; three presets cover brisk, expressive and toned-down motion. Pages have a duration and an ease of their own, apart from the elements'.
 
 ## Requirements
 
@@ -34,15 +34,17 @@ depends:
   - Tests: `RecipeTests.SwappingTheTokensRestylesLaterCallsButNotBuildersAlreadyMade`, `BuilderRecipePagesTests.MotionTokensPlaysEachColumnUnderItsOwnPresetAndRestoresTheTokensOnDetach`
 - **BRIDGE-TOKENS-002** — When `ColorSpace` and `Hue` are not given, they shall default to `ColorSpace.Oklab` and `HueInterpolation.Shorter`.
   - Tests: `RecipeTests.TokensWithoutAColorSpaceOrHueMixInOklabTheShorterWay`
+- **BRIDGE-TOKENS-013** — `MotionTokens` shall carry `PageDuration` and `PageEase`, which take part in equality and `with`; a token set that sets neither shall have `Standard`'s.
+  - Tests: `RecipeTests.ATokenSetThatSetsNoPageTokensHasStandards`
 
 ### Presets
 
-- **BRIDGE-TOKENS-003** — `Standard` shall be `Short` 200, `Medium` 450, `Long` 650, `Ease` `Eases.OutCubic`, `EmphasizedEase` `Eases.OutBack()`, `Distance` 24, `Scale` 0.9, `BlurRadius` 12, `StaggerStep` 50.
-  - Tests: `RecipeTests.AnExitEndsAtItsStatedValues`, `RecipeTests.StaggerDelaysEachElementOfABatchByTheTokenStep`, `RecipeTests.ReflowTakesItsTimingFromTheTokensAndIsALayoutMotion`
-- **BRIDGE-TOKENS-004** — `Expressive` shall be `Short` 450, `Medium` 900, `Long` 1200, `Ease` `Eases.OutBack(2.2)`, `EmphasizedEase` `Eases.OutElastic(1, .5)`, `Distance` 64, `Scale` 0.6, `BlurRadius` 24, `StaggerStep` 90.
-  - Tests: `FollowerTests.EachTimingSourceResolves`, `BuilderRecipePagesTests.MotionTokensPlaysEachColumnUnderItsOwnPresetAndRestoresTheTokensOnDetach`
-- **BRIDGE-TOKENS-005** — `Reduced` shall be `Short` 120, `Medium` 150, `Long` 200, both eases `Eases.None`, `Distance` 0, `Scale` 1, `BlurRadius` 0, `StaggerStep` 0, giving short linear moves with no travel.
-  - Tests: `RecipeTests.TheReducedPresetIsShortAndLinearWithNoTravel`
+- **BRIDGE-TOKENS-003** — `Standard` shall be `Short` 200, `Medium` 450, `Long` 650, `Ease` `Eases.OutCubic`, `EmphasizedEase` `Eases.OutBack()`, `Distance` 24, `Scale` 0.9, `BlurRadius` 12, `StaggerStep` 50, `PageDuration` 350, `PageEase` `Eases.OutQuart`.
+  - Tests: `RecipeTests.AnExitEndsAtItsStatedValues`, `RecipeTests.StaggerDelaysEachElementOfABatchByTheTokenStep`, `RecipeTests.ReflowTakesItsTimingFromTheTokensAndIsALayoutMotion`, `RecipeTests.EachPresetCarriesItsPageTokens`
+- **BRIDGE-TOKENS-004** — `Expressive` shall be `Short` 450, `Medium` 900, `Long` 1200, `Ease` `Eases.OutBack(2.2)`, `EmphasizedEase` `Eases.OutElastic(1, .5)`, `Distance` 64, `Scale` 0.6, `BlurRadius` 24, `StaggerStep` 90, `PageDuration` 500, `PageEase` `Eases.OutQuint`.
+  - Tests: `FollowerTests.EachTimingSourceResolves`, `BuilderRecipePagesTests.MotionTokensPlaysEachColumnUnderItsOwnPresetAndRestoresTheTokensOnDetach`, `RecipeTests.EachPresetCarriesItsPageTokens`
+- **BRIDGE-TOKENS-005** — `Reduced` shall be `Short` 120, `Medium` 150, `Long` 200, both eases `Eases.None`, `Distance` 0, `Scale` 1, `BlurRadius` 0, `StaggerStep` 0, `PageDuration` 150, `PageEase` `Eases.None`, giving short linear moves with no travel.
+  - Tests: `RecipeTests.TheReducedPresetIsShortAndLinearWithNoTravel`, `RecipeTests.EachPresetCarriesItsPageTokens`
 - **BRIDGE-TOKENS-006** (inherited) — Each preset property shall return the same instance on every read.
   - Tests: `BuilderRecipePagesTests.RecipeGalleryPlaysTilesInTheirReducedFormsAndRestoresThePresetOnDetach`
 - **BRIDGE-TOKENS-007** (inherited) — Choosing the `Reduced` preset shall not set `PrestoDefaults.ReducedMotion`, and setting the flag shall not change `Recipes.Tokens`.
@@ -60,6 +62,8 @@ depends:
   - Tests: `ScrollToTests.TheDefaultDurationGrowsWithTheViewportsTraveledAndCaps`
 - **BRIDGE-TOKENS-012** — The bridge controls and helpers that animate on their own (`Accordion`, `Pane`, `Flip`, `Modal`, `PagerIndicator`, `ProgressRing`, `PullToRefresh`, `Sheet`, `Ripple`, `Selection`, `SubmitButton`, swipe and transformable release) shall read their default timings from `Recipes.Tokens` when each move starts; their specs give the members.
   - Tests: `ProgressRingTests.AHoldFillsTheRingAndConfirmsAtOneThenRewindsOnRelease`
+- **BRIDGE-TOKENS-014** — A page recipe shall take its default duration and ease from `PageDuration` and `PageEase`, except `PageFade` (`Short`, linear), `PageBloom` (`Long`, `Eases.InOutQuart`) and every reduced form (`Short` on `Ease`).
+  - Tests: `RecipeTests.PageRecipesReadThePageTokensWhenCalled`, `RecipeTests.ReducedMotionPlaysEachPageRecipesShortCrossfade`
 
 ## Invariants
 
@@ -70,6 +74,7 @@ depends:
 - Tokens with `Distance` 0 or `Scale` 1 make the travelling recipes fade in place.
 - Zero `StaggerStep` makes `stagger: true` start every element together.
 - Negative or NaN members are not validated; the recipes pass them through.
+- A `PageEase` that overshoots (a spring, `Eases.OutBack()`) carries a page that travels its full size past the host and shows the backdrop at its trailing edge; no preset has one.
 
 ## Threading and lifetime
 
@@ -92,6 +97,8 @@ depends:
 - **Motion tokens live in the library.** The public `MotionTokens` record, moved from the sample, has `Standard`, `Expressive` and `Reduced` presets, and `Recipes.Tokens` supplies every recipe's default duration, ease, distance, scale, blur radius and stagger step; named arguments override one call. Reason: replacing `Recipes.Tokens` restyles the whole app.
 - **The eases are named `Ease` and `EmphasizedEase`.** Reason: `Standard` is already a preset name.
 - **`ColorSpace` and `Hue` are trailing optional parameters.** They default to `Oklab` and `Shorter`, and `Recipes.Recolor`, a one-shot Tints recipe, mixes in them from each element's current color; reduced motion keeps it. Reason: trailing optional parameters keep the presets source-compatible; no existing recipe had a color state with a known `from` (Glow starts from current, FlashTint snaps, particle palettes are fixed), so a new recipe was needed, and a color change is not motion.
+- **Pages have their own tokens.** `PageDuration` and `PageEase` are members of `MotionTokens`, set by each preset and defaulting to `Standard`'s in a token set that does not set them; they are init-only properties beside the positional parameters. Reason: a page crosses the whole surface, so the duration and overshoot that suit a button do not suit it (under `Expressive` a full-width slide lasted 900 ms on `OutBack(2.2)` and overshot its host), and members outside the constructor leave the shipped constructor and `Deconstruct` as they were. Rejected: scaling `Medium` by a constant (a design system could not tune pages); fixed values inside each recipe (the tokens would stop restyling pages at all).
+- **A preset's page ease never overshoots.** `Standard` is 350 ms on `Eases.OutQuart`, `Expressive` 500 ms on `Eases.OutQuint`, `Reduced` 150 ms on `Eases.None`. Reason: an overshoot on full-size travel uncovers the backdrop at the trailing edge. A token set or a call may still pass a spring. The Desktop checks kept `Standard`'s and `Expressive`'s values as proposed, at full speed and at 0.1×: forward and back, every recipe's arriving page slowed into place without passing its rest or uncovering the host at its trailing edge.
 - **Recipes are factories that read the tokens at call time.** See BRIDGE-RECIPES.
 - **The default scroll motion grows with the viewports traveled.** See BRIDGE-SCROLL.
 
@@ -102,4 +109,4 @@ depends:
 
 ## Open items
 
-None.
+- `Reduced`'s `PageDuration` and `PageEase` are the proposed values, not yet watched on the Desktop sample: the Desktop checks played the page recipes under `Standard` and `Expressive` only.

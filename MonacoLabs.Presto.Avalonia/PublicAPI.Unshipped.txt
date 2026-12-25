@@ -135,3 +135,57 @@ MonacoLabs.Presto.Shaders.ShaderRenderer.Software = 1 -> MonacoLabs.Presto.Shade
 MonacoLabs.Presto.Shaders.ShaderSupport
 static MonacoLabs.Presto.Shaders.ShaderSupport.IsAvailable.get -> bool
 static MonacoLabs.Presto.Shaders.ShaderSupport.ProbeAsync(Avalonia.Controls.TopLevel! topLevel, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MonacoLabs.Presto.Shaders.ShaderRenderer>!
+static MonacoLabs.Presto.PropertyBuilderExtensions.Scrim<T>(this T! builder, MonacoLabs.Presto.FunctionValue! to) -> T!
+static MonacoLabs.Presto.PropertyBuilderExtensions.Scrim<T>(this T! builder, MonacoLabs.Presto.TweenValue to) -> T!
+static MonacoLabs.Presto.PropertyBuilderExtensions.Scrim<T>(this T! builder, MonacoLabs.Presto.TweenValue? to = null, MonacoLabs.Presto.TweenValue? from = null, MonacoLabs.Presto.TweenValue? duration = null, MonacoLabs.Presto.TweenValue? delay = null, MonacoLabs.Presto.EaseValue? ease = null, MonacoLabs.Presto.Composition? composition = null, System.Func<double, double>? modifier = null) -> T!
+static MonacoLabs.Presto.PropertyBuilderExtensions.Scrim<T>(this T! builder, System.Action<MonacoLabs.Presto.TweenKeyframesBuilder!>! keyframes) -> T!
+static readonly MonacoLabs.Presto.PrestoKeys.Scrim -> MonacoLabs.Presto.PropertyKey
+MonacoLabs.Presto.MotionTokens.PageDuration.get -> double
+MonacoLabs.Presto.MotionTokens.PageDuration.init -> void
+MonacoLabs.Presto.MotionTokens.PageEase.get -> MonacoLabs.Presto.EaseValue
+MonacoLabs.Presto.MotionTokens.PageEase.init -> void
+MonacoLabs.Presto.PageCoverExtension
+MonacoLabs.Presto.PageCoverExtension.Duration.get -> double?
+MonacoLabs.Presto.PageCoverExtension.Duration.set -> void
+MonacoLabs.Presto.PageCoverExtension.Ease.get -> string?
+MonacoLabs.Presto.PageCoverExtension.Ease.set -> void
+MonacoLabs.Presto.PageCoverExtension.Edge.get -> MonacoLabs.Presto.Edge
+MonacoLabs.Presto.PageCoverExtension.Edge.set -> void
+MonacoLabs.Presto.PageCoverExtension.PageCoverExtension() -> void
+MonacoLabs.Presto.PageFadeExtension.Ease.get -> string?
+MonacoLabs.Presto.PageFadeExtension.Ease.set -> void
+MonacoLabs.Presto.PageFadeThroughExtension.Ease.get -> string?
+MonacoLabs.Presto.PageFadeThroughExtension.Ease.set -> void
+MonacoLabs.Presto.PagePushExtension.Duration.get -> double?
+MonacoLabs.Presto.PagePushExtension.Duration.set -> void
+MonacoLabs.Presto.PagePushExtension.Ease.get -> string?
+MonacoLabs.Presto.PagePushExtension.Ease.set -> void
+MonacoLabs.Presto.PageSharedAxisExtension.Ease.get -> string?
+MonacoLabs.Presto.PageSharedAxisExtension.Ease.set -> void
+MonacoLabs.Presto.PageSlideExtension.Duration.get -> double?
+MonacoLabs.Presto.PageSlideExtension.Duration.set -> void
+MonacoLabs.Presto.PageSlideExtension.Ease.get -> string?
+MonacoLabs.Presto.PageSlideExtension.Ease.set -> void
+override MonacoLabs.Presto.PageCoverExtension.ProvideValue(System.IServiceProvider! serviceProvider) -> object!
+*REMOVED*static MonacoLabs.Presto.Prebuilt.Pages.PageFade(double? duration = null) -> MonacoLabs.Presto.PrestoPageTransition!
+*REMOVED*static MonacoLabs.Presto.Prebuilt.Pages.PageFadeThrough(double? duration = null) -> MonacoLabs.Presto.PrestoPageTransition!
+*REMOVED*static MonacoLabs.Presto.Prebuilt.Pages.PagePush(MonacoLabs.Presto.Edge edge) -> MonacoLabs.Presto.PrestoPageTransition!
+*REMOVED*static MonacoLabs.Presto.Prebuilt.Pages.PageSharedAxis(MonacoLabs.Presto.PageAxis axis, double? distance = null, double? duration = null) -> MonacoLabs.Presto.PrestoPageTransition!
+*REMOVED*static MonacoLabs.Presto.Prebuilt.Pages.PageSlide(MonacoLabs.Presto.Edge edge) -> MonacoLabs.Presto.PrestoPageTransition!
+static MonacoLabs.Presto.Prebuilt.Pages.PageCover(MonacoLabs.Presto.Edge edge = MonacoLabs.Presto.Edge.Bottom, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.PrestoPageTransition!
+static MonacoLabs.Presto.Prebuilt.Pages.PageFade(double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.PrestoPageTransition!
+static MonacoLabs.Presto.Prebuilt.Pages.PageFadeThrough(double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.PrestoPageTransition!
+static MonacoLabs.Presto.Prebuilt.Pages.PagePush(MonacoLabs.Presto.Edge edge, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.PrestoPageTransition!
+static MonacoLabs.Presto.Prebuilt.Pages.PageSharedAxis(MonacoLabs.Presto.PageAxis axis, double? distance = null, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.PrestoPageTransition!
+static MonacoLabs.Presto.Prebuilt.Pages.PageSlide(MonacoLabs.Presto.Edge edge, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.PrestoPageTransition!
+*REMOVED*static MonacoLabs.Presto.Recipes.PageFade(double? duration = null) -> MonacoLabs.Presto.PrestoPageTransition!
+*REMOVED*static MonacoLabs.Presto.Recipes.PageFadeThrough(double? duration = null) -> MonacoLabs.Presto.PrestoPageTransition!
+*REMOVED*static MonacoLabs.Presto.Recipes.PagePush(MonacoLabs.Presto.Edge edge) -> MonacoLabs.Presto.PrestoPageTransition!
+*REMOVED*static MonacoLabs.Presto.Recipes.PageSharedAxis(MonacoLabs.Presto.PageAxis axis, double? distance = null, double? duration = null) -> MonacoLabs.Presto.PrestoPageTransition!
+*REMOVED*static MonacoLabs.Presto.Recipes.PageSlide(MonacoLabs.Presto.Edge edge) -> MonacoLabs.Presto.PrestoPageTransition!
+static MonacoLabs.Presto.Recipes.PageCover(MonacoLabs.Presto.Edge edge = MonacoLabs.Presto.Edge.Bottom, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.PrestoPageTransition!
+static MonacoLabs.Presto.Recipes.PageFade(double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.PrestoPageTransition!
+static MonacoLabs.Presto.Recipes.PageFadeThrough(double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.PrestoPageTransition!
+static MonacoLabs.Presto.Recipes.PagePush(MonacoLabs.Presto.Edge edge, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.PrestoPageTransition!
+static MonacoLabs.Presto.Recipes.PageSharedAxis(MonacoLabs.Presto.PageAxis axis, double? distance = null, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.PrestoPageTransition!
+static MonacoLabs.Presto.Recipes.PageSlide(MonacoLabs.Presto.Edge edge, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.PrestoPageTransition!

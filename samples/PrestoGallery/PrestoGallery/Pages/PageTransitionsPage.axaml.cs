@@ -1,7 +1,7 @@
+using Avalonia.Animation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Threading;
 using MonacoLabs.Presto;
 using PrestoGallery.Showcase;
@@ -9,13 +9,13 @@ using PrestoGallery.Showcase;
 namespace PrestoGallery.Pages;
 
 /// <summary>
-/// <see cref="PrestoPageTransition"/> on the three Avalonia page hosts: a <c>TransitioningContentControl</c> under each page
-/// recipe or a custom builder pair with its code printed, a swipeable <c>Carousel</c> that scrubs a slide, and a
-/// <c>NavigationPage</c> that pushes and pops.
+/// The page recipes in a small app made of Avalonia's page hosts, then side by side: a <c>TabbedPage</c> in a <c>NavigationPage</c> that
+/// pushes a page with a swipeable <c>Carousel</c> and presents a modal, each kind of navigation under a picked recipe with its host's
+/// markup printed, and a grid that loops every recipe between the same two pages. The notes hold a hand-built pair and the stress checks.
 /// </summary>
-public partial class PageTransitionsPage : UserControl
+public partial class PageTransitionsPage : ShowcasePage
 {
-    private const int PageCount = 4;
+    private const double Period = 1800;
 
     private static readonly (PrestoPageTransition Value, string Code) Custom = Snippet.Of(new PrestoPageTransition
     {
@@ -25,66 +25,95 @@ public partial class PageTransitionsPage : UserControl
             .Duration(200).Ease(Eases.InQuad),
     });
 
-    // Blur has no composition counterpart, so this pair runs on the UI thread.
-    private static readonly (PrestoPageTransition Value, string Code) BlurSlide = Snippet.Of(new PrestoPageTransition
-    {
-        Enter = Presto.Build().X(from: 120).Opacity(from: 0).Blur(from: 12)
-            .Duration(900).Ease(Eases.OutQuint),
-        Exit = Presto.Build().X(-120).Opacity(0).Blur(12)
-            .Duration(900).Ease(Eases.OutQuint),
-    });
-
-    private int _page;
+    private Control _printed;
+    private bool _forward;
+    private Task _step = Task.CompletedTask;
+    private int _own;
 
     public PageTransitionsPage()
     {
         InitializeComponent();
-        Host.Content = Card(_page);
-        RecipePicker.SelectedIndex = 3;
-        Swiper.ItemsSource = Enumerable.Range(0, PageCount).Select(Card).ToList();
-        _ = Stack.PushAsync(StackPage(0));
+        FollowsReducedMotion = true;
+        Tiles.Children.AddRange(
+        [
+            new PageTransitionsTile("PageFadeThrough", "Peers with no order: top-level destinations", Recipes.PageFadeThrough()),
+            new PageTransitionsTile("PageSharedAxis X", "Peers in an order, such as tabs", Recipes.PageSharedAxis(PageAxis.X)),
+            new PageTransitionsTile("PageSharedAxis Y", "Peers in an order, such as steps", Recipes.PageSharedAxis(PageAxis.Y)),
+            new PageTransitionsTile("PageSharedAxis Z", "Parent to child on desktop", Recipes.PageSharedAxis(PageAxis.Z)),
+            new PageTransitionsTile("PagePush", "Parent to child: list to detail", Recipes.PagePush(Edge.Right)),
+            new PageTransitionsTile("PageCover", "A modal task: compose, settings", Recipes.PageCover()),
+            new PageTransitionsTile("PageSlide", "A continuous strip: carousel, pager", Recipes.PageSlide(Edge.Right)),
+            new PageTransitionsTile("PageFade", "Pictures, or pages that share a layout", Recipes.PageFade()),
+            new PageTransitionsTile("PageBloom", "A brand moment", Recipes.PageBloom()),
+        ]);
+
+        Tabs.SelectionChanged += (_, _) => Print(Tabs);
+        Stack.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == NavigationPage.IsNavigatingProperty && Stack.IsNavigating) Print(Stack);
+        };
+        Stack.AddHandler(SelectingItemsControl.SelectionChangedEvent, (_, e) =>
+        {
+            if (e.Source is Carousel strip && e.RemovedItems.Count > 0) Print(strip);
+        });
+        foreach (var picker in (ComboBox[])[TabsPicker, PushPicker, ModalPicker]) picker.SelectionChanged += RecipePicked;
+        Print(_printed = Tabs);
+
+        Own.PageTransition = Custom.Value;
+        Own.Content = Picture();
+        OwnCode.Code = $"host.PageTransition = {Custom.Code};";
     }
 
-    private void RecipeChanged(object? sender, SelectionChangedEventArgs e)
+    protected override void OnAttached()
     {
-        OptionPicker.ItemsSource = RecipePicker.SelectedIndex switch
-        {
-            2 => Enum.GetValues<PageAxis>(),
-            3 or 4 => new[] { Edge.Right, Edge.Left, Edge.Bottom, Edge.Top },
-            _ => null,
-        };
-        OptionPicker.IsVisible = OptionPicker.ItemsSource != null;
-        OptionPicker.SelectedIndex = OptionPicker.IsVisible ? 0 : -1;
-        Apply();
+        _forward = false;
+        _step = Task.CompletedTask;
+        PrestoAvalonia.AfterArrange(Tiles, PlayTiles);
+        if (Presto.Defaults.ReducedMotion) return;
+        Presto.CreateTimer(new() { Duration = Period, Loop = true, OnLoop = _ => Scope.Execute(_ => PlayTiles()) });
     }
 
-    private void OptionChanged(object? sender, SelectionChangedEventArgs e) => Apply();
-
-    private void Apply()
+    // A recipe started the other way mid-flight does not come to rest (BACKLOG, BRIDGE-PAGES), so a step inside another is dropped.
+    private void PlayTiles()
     {
-        ((PrestoPageTransition? Value, string Code) Call, string? Markup) choice = (RecipePicker.SelectedIndex, OptionPicker.SelectedItem) switch
-        {
-            (0, _) => (Snippet.Of(Recipes.PageFade()), "{presto:PageFade}"),
-            (1, _) => (Snippet.Of(Recipes.PageFadeThrough()), "{presto:PageFadeThrough}"),
-            (2, PageAxis axis) => (Snippet.Of(Recipes.PageSharedAxis(axis)), $"{{presto:PageSharedAxis Axis={axis}}}"),
-            (3, Edge edge) => (Snippet.Of(Recipes.PageSlide(edge)), $"{{presto:PageSlide Edge={edge}}}"),
-            (4, Edge edge) => (Snippet.Of(Recipes.PagePush(edge)), $"{{presto:PagePush Edge={edge}}}"),
-            (5, _) => (Custom, null),
-            (6, _) => (BlurSlide, null),
-            // The option picker is between item sources.
-            _ => default,
-        };
-        if (choice.Call.Value == null) return;
-        Host.PageTransition = choice.Call.Value;
-        var option = OptionPicker.SelectedItem switch
-        {
-            PageAxis axis => $"var axis = PageAxis.{axis};\n",
-            Edge edge => $"var edge = Edge.{edge};\n",
-            _ => "",
-        };
-        HostCode.CSharp = $"{option}host.PageTransition = {choice.Call.Code};";
-        HostCode.Xaml = choice.Markup == null ? null : $"<TransitioningContentControl\n    ClipToBounds=\"True\"\n    PageTransition=\"{choice.Markup}\" />";
+        if (!_step.IsCompleted) return;
+        _forward = !_forward;
+        _step = Task.WhenAll(Tiles.Children.OfType<PageTransitionsTile>().Select(tile => tile.Play(_forward)));
     }
+
+    // Reduced, nothing loops, so Replay steps the tiles.
+    private void Replay(object? sender, RoutedEventArgs e) => Scope.Execute(_ => PlayTiles());
+
+    private void RecipePicked(object? sender, SelectionChangedEventArgs e)
+    {
+        var picked = (IPageTransition)((ComboBoxItem)((ComboBox)sender!).SelectedItem!).Tag!;
+        if (sender == TabsPicker) Tabs.PageTransition = picked;
+        else if (sender == PushPicker) Stack.PageTransition = picked;
+        else Stack.ModalTransition = picked;
+        Print(_printed);
+    }
+
+    private void Print(Control host)
+    {
+        _printed = host;
+        HostCode.Code = host switch
+        {
+            TabbedPage => Picked(Snippets.PageTransitionsTabs, TabsPicker),
+            NavigationPage => Picked(Picked(Snippets.PageTransitionsStack, PushPicker), ModalPicker),
+            _ => Snippets.PageTransitionsStrip,
+        };
+    }
+
+    // A picker's first item is the markup its host declares, and every item's label is the markup of its own transition.
+    private static string Picked(string markup, ComboBox picker) =>
+        markup.Replace(Label(picker.Items[0]), Label(picker.SelectedItem));
+
+    private static string Label(object? item) => (string)((ComboBoxItem)item!).Content!;
+
+    private void PlaceClicked(object? sender, RoutedEventArgs e) =>
+        _ = Stack.PushAsync(new PageTransitionsDetail { DataContext = ((Control)sender!).DataContext });
+
+    private void ComposeClicked(object? sender, RoutedEventArgs e) => _ = Stack.PushModalAsync(new PageTransitionsCompose());
 
     private void NextClicked(object? sender, RoutedEventArgs e) => Go(1);
 
@@ -92,10 +121,17 @@ public partial class PageTransitionsPage : UserControl
 
     private void Go(int step)
     {
-        _page = (_page + step + PageCount) % PageCount;
-        Host.IsTransitionReversed = step < 0;
-        Host.Content = Card(_page);
+        _own = (_own + step + Datasets.Places.Count) % Datasets.Places.Count;
+        Own.IsTransitionReversed = step < 0;
+        Own.Content = Picture();
     }
+
+    private Border Picture() => new()
+    {
+        CornerRadius = new(10),
+        ClipToBounds = true,
+        Child = new Scenery { Hue = Datasets.Places[_own].Hue, Index = _own },
+    };
 
     private void FreezeClicked(object? sender, RoutedEventArgs e)
     {
@@ -109,57 +145,9 @@ public partial class PageTransitionsPage : UserControl
         Go(1);
         DispatcherTimer.RunOnce(() =>
         {
-            Host.PageTransition = RecipePicker.SelectedIndex == 6 ? Recipes.PageSlide(Edge.Right) : BlurSlide.Value;
+            Own.PageTransition = new PrestoPageTransition { Enter = Custom.Value.Enter, Exit = Custom.Value.Exit, Thread = AnimationThread.UIThread };
             Go(1);
-            Dispatcher.UIThread.Post(Apply, DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(() => Own.PageTransition = Custom.Value, DispatcherPriority.Background);
         }, TimeSpan.FromMilliseconds(200));
-    }
-
-    private void PreviousSlideClicked(object? sender, RoutedEventArgs e) => Swiper.Previous();
-
-    private void NextSlideClicked(object? sender, RoutedEventArgs e) => Swiper.Next();
-
-    private void PushClicked(object? sender, RoutedEventArgs e) => _ = Stack.PushAsync(StackPage(Stack.StackDepth));
-
-    private void PopClicked(object? sender, RoutedEventArgs e)
-    {
-        if (Stack.CanGoBack) _ = Stack.PopAsync();
-    }
-
-    private static ContentPage StackPage(int depth) => new() { Header = $"Level {depth + 1}", Content = Card(depth % PageCount) };
-
-    private static Border Card(int index)
-    {
-        var place = Datasets.Places[index];
-        return new()
-        {
-            Background = Palette.SurfaceHigh,
-            BorderBrush = Palette.Border,
-            BorderThickness = new(1),
-            CornerRadius = new(10),
-            ClipToBounds = true,
-            Child = new Grid
-            {
-                ColumnDefinitions = new("2*,3*"),
-                Children =
-                {
-                    new Image { Source = Scenery.Picture(place.Hue, index), Stretch = Stretch.UniformToFill },
-                    new StackPanel
-                    {
-                        [Grid.ColumnProperty] = 1,
-                        Margin = new(20, 12),
-                        Spacing = 4,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        Children =
-                        {
-                            new TextBlock { Text = $"PAGE {index + 1} OF {PageCount}", FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Palette.Accent },
-                            new TextBlock { Text = place.City, FontSize = 26, FontWeight = FontWeight.Bold, Foreground = Palette.Ink, TextTrimming = TextTrimming.CharacterEllipsis },
-                            new TextBlock { Text = place.Country, Foreground = Palette.InkDim },
-                            new TextBlock { Text = place.Blurb, FontSize = 12, Foreground = Palette.InkDim, TextWrapping = TextWrapping.Wrap, MaxLines = 2, Margin = new(0, 6, 0, 0) },
-                        },
-                    },
-                },
-            },
-        };
     }
 }

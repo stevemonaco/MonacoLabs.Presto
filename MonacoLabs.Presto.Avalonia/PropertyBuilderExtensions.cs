@@ -498,6 +498,20 @@ public static class PropertyBuilderExtensions
 
     /// <summary>Animates the <c>"BackdropBlur"</c> radius through the keyframes <paramref name="keyframes"/> adds.</summary>
     public static T BackdropBlur<T>(this T builder, Action<TweenKeyframesBuilder> keyframes) where T : PropertyBuilder<T> => Init(builder).Property(PrestoKeys.BackdropBlur, keyframes);
+    /// <summary>Animates the <c>"Scrim"</c>, the opacity of a black overlay over the visual's content, to <paramref name="to"/>.</summary>
+    public static T Scrim<T>(this T builder, TweenValue to) where T : PropertyBuilder<T> => Init(builder).Property(PrestoKeys.Scrim, to);
+
+    /// <summary>Animates the <c>"Scrim"</c> with its own tween settings.</summary>
+    public static T Scrim<T>(this T builder, TweenValue? to = null, TweenValue? from = null, TweenValue? duration = null,
+        TweenValue? delay = null, EaseValue? ease = null, Composition? composition = null,
+        Func<double, double>? modifier = null) where T : PropertyBuilder<T> =>
+        Init(builder).Property(PrestoKeys.Scrim, to, from, duration, delay, ease, composition, modifier);
+
+    /// <summary>Animates the <c>"Scrim"</c> to a value computed per target.</summary>
+    public static T Scrim<T>(this T builder, FunctionValue to) where T : PropertyBuilder<T> => Init(builder).Property(PrestoKeys.Scrim, to);
+
+    /// <summary>Animates the <c>"Scrim"</c> through the keyframes <paramref name="keyframes"/> adds.</summary>
+    public static T Scrim<T>(this T builder, Action<TweenKeyframesBuilder> keyframes) where T : PropertyBuilder<T> => Init(builder).Property(PrestoKeys.Scrim, keyframes);
     /// <summary>Animates the <c>"ClipInset"</c> reveal to <paramref name="to"/>.</summary>
     public static T ClipInset<T>(this T builder, TweenValue to) where T : PropertyBuilder<T> => Init(builder).Property(PrestoKeys.ClipInset, to);
 

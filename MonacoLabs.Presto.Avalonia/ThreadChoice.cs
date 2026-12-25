@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Logging;
 using Avalonia.Media;
+using MonacoLabs.Presto.Effects;
 using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Transforms;
 
@@ -54,7 +55,7 @@ internal static class ThreadChoice
 
     /// <summary>
     /// Whether two animations of <paramref name="target"/>, given by the properties they move, combine and so have to share a thread: both
-    /// move a transform, or both animate its opacity or the same brush property.
+    /// move a transform, or both animate its opacity, its scrim or the same brush property.
     /// </summary>
     public static bool Combine(Visual target, IEnumerable<string> first, IEnumerable<string> second)
     {
@@ -63,16 +64,17 @@ internal static class ThreadChoice
             if (Combined(target, name) is not { } property) continue;
             foreach (var other in second)
             {
-                if (Combined(target, other) == property) return true;
+                if (Equals(Combined(target, other), property)) return true;
             }
         }
         return false;
     }
 
-    /// <summary>The property an animation of <paramref name="name"/> writes that another can combine with, the render transform for every transform shorthand, or null.</summary>
-    public static AvaloniaProperty? Combined(Visual target, string name)
+    /// <summary>What an animation of <paramref name="name"/> writes that another can combine with, the render transform for every transform shorthand and the name for the scrim, or null.</summary>
+    public static object? Combined(Visual target, string name)
     {
         if (TransformShorthands.Parse(name) != null) return Visual.RenderTransformProperty;
+        if (name == EffectShorthands.Scrim) return name;
         var property = AvaloniaObjectTargetAdapter.ResolveProperty(target.GetType(), name);
         return property == Visual.OpacityProperty || property?.PropertyType == typeof(IBrush) ? property : null;
     }

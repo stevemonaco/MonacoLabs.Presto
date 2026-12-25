@@ -22,6 +22,7 @@ public sealed class PrestoKeysTests : BridgeTestBase
             .Concat(Enum.GetNames<MaskShorthand>()).Select(n => (n, (Func<AvaloniaObject>)(() => new Border())))
             .Concat(Enum.GetNames<WarpShorthand>().Select(n => (n, (Func<AvaloniaObject>)(() => new TextBlock()))))
             .Append(("BackdropBlur", () => new Border()))
+            .Append(("Scrim", () => new Border()))
             .Append(("Draw", () => new Rectangle()))
             .Append(("ScrollX", () => new ScrollViewer()))
             .Append(("ScrollY", () => new ScrollViewer()));

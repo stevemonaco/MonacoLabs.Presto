@@ -27,12 +27,19 @@ public sealed class RecipeMarkupTests : BridgeTestBase
         var view = new RecipeXamlView();
         PrestoPageTransition Transition(Avalonia.Controls.TransitioningContentControl host) => Assert.IsType<PrestoPageTransition>(host.PageTransition);
 
-        Assert.Equal((TweenValue)300, Transition(view.FadePage).Enter!.ToParams().Duration);
         Assert.Equal((TweenValue)90, Transition(view.FadeThroughPage).Enter!.ToParams().Delay);
         Assert.Equal(40d, From(Transition(view.AxisPage).Enter!.ToParams(), "Y"));
         Assert.Equal(-40d, Transition(view.AxisPage).Exit!.ToParams().Properties["Y"].Raw);
         Assert.Contains("Y", Transition(view.SlidePage).Enter!.ToParams().Properties.Keys);
-        Assert.Equal(["X", "Opacity"], Transition(view.PushPage).Exit!.ToParams().Properties.Keys);
+        Assert.Equal(["X", "Scrim"], Transition(view.PushPage).Exit!.ToParams().Properties.Keys);
+        Assert.Equal(["Y"], Transition(view.CoverPage).Enter!.ToParams().Properties.Keys);
+        Assert.Equal(["Scrim"], Transition(view.CoverPage).Exit!.ToParams().Properties.Keys);
+        foreach (var host in new[] { view.FadePage, view.FadeThroughPage, view.AxisPage, view.SlidePage, view.PushPage, view.CoverPage })
+        {
+            var enter = Transition(host).Enter!.ToParams();
+            Assert.Equal((TweenValue)(host == view.FadeThroughPage ? 210 : 300), enter.Duration);
+            Assert.Same(EaseParser.Parse("outQuad"), enter.Ease?.Raw);
+        }
     }
 
     [AvaloniaFact]
@@ -404,11 +411,12 @@ public sealed class RecipeMarkupTests : BridgeTestBase
     [InlineData(typeof(PageSharedAxisExtension))]
     [InlineData(typeof(PageSlideExtension))]
     [InlineData(typeof(PagePushExtension))]
+    [InlineData(typeof(PageCoverExtension))]
     [InlineData(typeof(PageBloomExtension))]
-    public void PageExtensionsTakeNoneOfTheRecipeSettings(Type extension)
+    public void PageExtensionsTakeNoDelayStaggerOrOut(Type extension)
     {
         Assert.False(extension.IsSubclassOf(typeof(RecipeExtension)));
-        foreach (var setting in new[] { nameof(RecipeExtension.Delay), nameof(RecipeExtension.Ease), nameof(RecipeExtension.Stagger), nameof(RecipeExtension.Out) })
+        foreach (var setting in new[] { nameof(RecipeExtension.Delay), nameof(RecipeExtension.Stagger), nameof(RecipeExtension.Out) })
             Assert.Null(extension.GetProperty(setting));
     }
 
@@ -427,17 +435,27 @@ public sealed class RecipeMarkupTests : BridgeTestBase
     }
 
     [AvaloniaFact]
-    public void SlideAndThePageSlidesDefaultToTheLeftEdge()
+    public void SlideDefaultsToTheLeftEdge()
     {
         var slide = ((AnimationBuilder)new SlideExtension().ProvideValue(null!)).ToParams();
-        var pageSlide = (PrestoPageTransition)new PageSlideExtension().ProvideValue(null!);
-        var pagePush = (PrestoPageTransition)new PagePushExtension().ProvideValue(null!);
 
         Assert.Equal(Describe(Recipes.SlideIn(Edge.Left).ToParams()), Describe(slide));
         Assert.NotEqual(Describe(Recipes.SlideIn(Edge.Right).ToParams()), Describe(slide));
-        Assert.Equal(Describe(Recipes.PageSlide(Edge.Left).Enter!.ToParams()), Describe(pageSlide.Enter!.ToParams()));
-        Assert.Equal(Describe(Recipes.PagePush(Edge.Left).Enter!.ToParams()), Describe(pagePush.Enter!.ToParams()));
-        Assert.NotEqual(Describe(Recipes.PagePush(Edge.Right).Enter!.ToParams()), Describe(pagePush.Enter!.ToParams()));
+    }
+
+    [AvaloniaFact]
+    public void AnUnsetPageEdgePointsForward()
+    {
+        var pageSlide = (PrestoPageTransition)new PageSlideExtension().ProvideValue(null!);
+        var pagePush = (PrestoPageTransition)new PagePushExtension().ProvideValue(null!);
+        var pageCover = (PrestoPageTransition)new PageCoverExtension().ProvideValue(null!);
+
+        Assert.Equal(Describe(Recipes.PageSlide(Edge.Right).Enter!.ToParams()), Describe(pageSlide.Enter!.ToParams()));
+        Assert.NotEqual(Describe(Recipes.PageSlide(Edge.Left).Enter!.ToParams()), Describe(pageSlide.Enter!.ToParams()));
+        Assert.Equal(Describe(Recipes.PagePush(Edge.Right).Enter!.ToParams()), Describe(pagePush.Enter!.ToParams()));
+        Assert.NotEqual(Describe(Recipes.PagePush(Edge.Left).Enter!.ToParams()), Describe(pagePush.Enter!.ToParams()));
+        Assert.Equal(Describe(Recipes.PageCover(Edge.Bottom).Enter!.ToParams()), Describe(pageCover.Enter!.ToParams()));
+        Assert.NotEqual(Describe(Recipes.PageCover(Edge.Top).Enter!.ToParams()), Describe(pageCover.Enter!.ToParams()));
     }
 
     [AvaloniaFact]

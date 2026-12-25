@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using PrestoGallery.Pages;
 using PrestoGallery.Showcase;
@@ -301,21 +302,40 @@ public sealed class ReferencePageCodeTests
     }
 
     [AvaloniaFact]
-    public void PageTransitionsPrintsTheSelectedEdgeWithTheRecipeCall()
+    public void PageTransitionsPrintsTheMarkupOfTheHostThatLastNavigated()
     {
         var page = new PageTransitionsPage();
-        var window = SceneHarness.Show(page, 900, 1200);
+        var window = SceneHarness.Show(page, 900, 1600, frames: 5);
+        var stack = page.GetControl<NavigationPage>("Stack");
+        var tabs = page.GetControl<TabbedPage>("Tabs");
+        var code = page.GetControl<CodePanel>("HostCode");
+        void Land() => Assert.True(SceneHarness.Pump(() => !stack.IsNavigating, 200).Result);
 
-        page.GetControl<ComboBox>("RecipePicker").SelectedIndex = 3;
-        page.GetControl<ComboBox>("OptionPicker").SelectedItem = Edge.Left;
+        Assert.StartsWith("<TabbedPage", code.Code);
+        Assert.Contains("PageTransition=\"{presto:PageFadeThrough}\"", code.Code);
 
-        var code = page.GetControl<CodeTabs>("HostCode");
-        Assert.Contains("Recipes.PageSlide(", code.CSharp);
-        Assert.Contains("Edge.Left", code.CSharp);
-        Assert.Contains("PageTransition=\"{presto:PageSlide Edge=Left}\"", code.Xaml);
+        page.GetControl<ComboBox>("PushPicker").SelectedIndex = 1;
+        Assert.StartsWith("<TabbedPage", code.Code);
+        SceneHarness.Click(window, stack.GetVisualDescendants().OfType<Button>().First(row => row.DataContext is Datasets.Place));
+        Assert.StartsWith("<NavigationPage", code.Code);
+        Assert.Contains("PageTransition=\"{presto:PageSharedAxis Axis=X}\"", code.Code);
+        Assert.Contains("ModalTransition=\"{presto:PageCover}\"", code.Code);
+        Land();
 
-        page.GetControl<ComboBox>("RecipePicker").SelectedIndex = 5;
-        Assert.Null(code.Xaml);
+        page.GetControl<ComboBox>("ModalPicker").SelectedIndex = 2;
+        Assert.Contains("ModalTransition=\"{presto:PageCover Edge=Top}\"", code.Code);
+
+        stack.GetVisualDescendants().OfType<Carousel>().Single().Next();
+        Assert.StartsWith("<Carousel", code.Code);
+        Assert.Contains("PageTransition=\"{presto:PageSlide Edge=Right}\"", code.Code);
+
+        _ = stack.PopAsync();
+        Assert.StartsWith("<NavigationPage", code.Code);
+        Land();
+        page.GetControl<ComboBox>("TabsPicker").SelectedIndex = 2;
+        tabs.SelectedIndex = 1;
+        Assert.StartsWith("<TabbedPage", code.Code);
+        Assert.Contains("PageTransition=\"{presto:PageSharedAxis Axis=Y}\"", code.Code);
         SceneHarness.Close(window);
     }
 

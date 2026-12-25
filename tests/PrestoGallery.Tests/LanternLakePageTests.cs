@@ -561,9 +561,9 @@ public sealed class LanternLakePageTests
             TestFrames.Tick(5);
 
             using var undo = idle(page);
-            TestFrames.Tick(10); // the cancellation comes back from the render thread
 
-            Assert.True(band.IsCanceled, "the gust's band kept running on the water");
+            // The cancellation comes back from the render thread by way of the thread pool, which test frames do not wait for.
+            Assert.True(SceneHarness.WaitFor(() => band.IsCanceled), "the gust's band kept running on the water");
         }
         finally
         {

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Media;
+using MonacoLabs.Presto.Effects;
 using MonacoLabs.Presto.Transforms;
 using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Targets;
@@ -8,7 +9,7 @@ using MonacoLabs.Presto.Values;
 namespace MonacoLabs.Presto.Compositor;
 
 /// <summary>
-/// The transform, opacity and brushes a compiled animation's mirror writes to instead of the control (COMPOSITOR-PLAN §4.3 step 1),
+/// The transform, opacity, scrim and brushes a compiled animation's mirror writes to instead of the control (COMPOSITOR-PLAN §4.3 step 1),
 /// seeded from where the control stands so a relative or inherited value starts where the UI thread would have started it.
 /// </summary>
 internal sealed class CompositorScratch : IMemberTarget
@@ -23,6 +24,7 @@ internal sealed class CompositorScratch : IMemberTarget
         [nameof(ScaleX)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.ScaleX, (scratch, value) => scratch.ScaleX = value),
         [nameof(ScaleY)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.ScaleY, (scratch, value) => scratch.ScaleY = value),
         ["Visual.Opacity"] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.Opacity, (scratch, value) => scratch.Opacity = value),
+        [nameof(Scrim)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.Scrim, (scratch, value) => scratch.Scrim = value),
     };
 
     private Dictionary<string, IPropertyAccessor>? _members;
@@ -42,10 +44,12 @@ internal sealed class CompositorScratch : IMemberTarget
 
     public double Opacity { get; set; }
 
-    internal (double X, double Y, double Rotate, double Scale, double ScaleX, double ScaleY, double Opacity) Key
+    public double Scrim { get; set; }
+
+    internal (double X, double Y, double Rotate, double Scale, double ScaleX, double ScaleY, double Opacity, double Scrim) Key
     {
-        get => (X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity);
-        set => (X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity) = value;
+        get => (X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity, Scrim);
+        set => (X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity, Scrim) = value;
     }
 
     IReadOnlyDictionary<string, IPropertyAccessor> IMemberTarget.Members => _members ?? s_members;
@@ -81,6 +85,7 @@ internal sealed class CompositorScratch : IMemberTarget
             ScaleX = RenderTransformComposer.Get(visual, TransformShorthand.ScaleX),
             ScaleY = RenderTransformComposer.Get(visual, TransformShorthand.ScaleY),
             Opacity = visual.Opacity,
+            Scrim = DrawnScrim(visual),
         };
         if (Held(visual, CompositorTrackKind.Translation) is { } translation) (scratch.X, scratch.Y) = (translation.X, translation.Y);
         if (Held(visual, CompositorTrackKind.Scale) is { } scale) (scratch.Scale, scratch.ScaleX, scratch.ScaleY) = (scale.Scale, scale.ScaleX, scale.ScaleY);
@@ -128,6 +133,7 @@ internal sealed class CompositorScratch : IMemberTarget
         Stand(nameof(ScaleX), stood.ScaleX, own.ScaleX);
         Stand(nameof(ScaleY), stood.ScaleY, own.ScaleY);
         Stand(nameof(Opacity), stood.Opacity, own.Opacity);
+        Stand(nameof(Scrim), stood.Scrim, own.Scrim);
         if (stand.Properties.Count == 0) return null;
         return onCompositor ? PrestoAvalonia.RunOnCompositor(visual, stand with { Duration = 0 }) : Presto.Set(visual, stand);
 
@@ -143,6 +149,10 @@ internal sealed class CompositorScratch : IMemberTarget
     /// <summary>The brush the mirror driving <paramref name="property"/> of <paramref name="visual"/> stands on, or null when no compositor animation drives it.</summary>
     internal static IBrush? Mirrored(Visual visual, AvaloniaProperty property) =>
         Held(visual, CompositorTrackKind.Brush, property)?.Brush(property).Value;
+
+    /// <summary>Where the scrim of <paramref name="visual"/> is drawn: where the mirror of the compositor animation playing it stands, or else where the UI thread has it.</summary>
+    internal static double DrawnScrim(Visual visual) =>
+        Math.Clamp(Held(visual, CompositorTrackKind.Scrim)?.Scrim ?? ScrimComposer.Get(visual), 0, 1);
 
     /// <summary>The brush a compositor animation of <paramref name="property"/> on <paramref name="visual"/> would start from.</summary>
     internal static IBrush? StartOf(Visual visual, AvaloniaProperty property) => Mirrored(visual, property) ?? (IBrush?)visual.GetValue(property);

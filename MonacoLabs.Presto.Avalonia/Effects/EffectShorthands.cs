@@ -3,6 +3,7 @@ namespace MonacoLabs.Presto.Effects;
 internal static class EffectShorthands
 {
     public const string BackdropBlur = "BackdropBlur";
+    public const string Scrim = "Scrim";
 
     public static EffectShorthand? Parse(string name) => name switch
     {

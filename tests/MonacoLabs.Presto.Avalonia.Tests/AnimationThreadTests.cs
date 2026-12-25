@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -43,10 +44,10 @@ public sealed class AnimationThreadTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData("property", "'Width' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity and brush properties only.")]
+    [InlineData("property", "'Width' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity, Scrim and brush properties only.")]
     [InlineData("setting", "OnUpdate has no counterpart on the compositor.")]
     [InlineData("waiting recolor", "ImmediateRender has no counterpart on the compositor.")]
-    [InlineData("mask", "'OpacityMask' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity and brush properties only.")]
+    [InlineData("mask", "'OpacityMask' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity, Scrim and brush properties only.")]
     public void ForcingTheCompositorThrowsWhatAnimateOnCompositorThrows(string kind, string message)
     {
         var forced = Assert.Throws<NotSupportedException>(() => ShowBar().Animate(Builder(kind), AnimationThread.Compositor));
@@ -54,6 +55,20 @@ public sealed class AnimationThreadTests : CompositorTestBase
 
         Assert.Equal(message, forced.Message);
         Assert.Equal(direct.Message, forced.Message);
+    }
+
+    [AvaloniaFact]
+    public void ScrimHasACompositionCounterpart()
+    {
+        var dim = Presto.Build().Scrim(.4).X(20).Duration(100).Ease("linear");
+        var bar = ShowBar();
+
+        Assert.True(PrestoAvalonia.CanAnimateOnCompositor(dim, out var reason));
+        Assert.Null(reason);
+        Assert.True(bar.Animate(dim, AnimationThread.PreferCompositor).OnCompositor);
+        Assert.True(ShowBar().Animate(dim, AnimationThread.Compositor).OnCompositor);
+        Assert.NotNull(CompositorRegistry.Holder(bar, CompositorTrackKind.Scrim));
+        Assert.Null(PrestoAvalonia.FallbackReason(bar, dim.ToParams()));
     }
 
     [AvaloniaTheory]

@@ -65,6 +65,9 @@ public static class PrestoKeys
     /// <summary>The blur radius of what is drawn behind the visual.</summary>
     public static readonly PropertyKey BackdropBlur = "BackdropBlur";
 
+    /// <summary>The opacity, 0 to 1, of a black overlay drawn over the visual's content.</summary>
+    public static readonly PropertyKey Scrim = "Scrim";
+
     /// <summary>The inset clip reveal.</summary>
     public static readonly PropertyKey ClipInset = "ClipInset";
 

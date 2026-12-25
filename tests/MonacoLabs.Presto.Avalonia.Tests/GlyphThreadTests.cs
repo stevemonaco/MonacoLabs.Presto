@@ -388,6 +388,8 @@ public sealed class GlyphThreadTests : CompositorTestBase
         Assert.Contains("Foreground", Assert.Throws<NotSupportedException>(() => Start(new() { ["Foreground"] = TweenValue.Of(new VisualBrush()) }, AnimationThread.Compositor)).Message);
         Assert.Contains("X, Y, Scale", Assert.Throws<ArgumentException>(() => Start(Mix("Blur:2"), AnimationThread.Compositor)).Message);
         Assert.Contains("X, Y, Scale", Assert.Throws<ArgumentException>(() => Start(Mix("Blur:2"), AnimationThread.PreferCompositor)).Message);
+        Assert.Contains("X, Y, Scale", Assert.Throws<ArgumentException>(() => Start(Mix("Scrim:1"), AnimationThread.Compositor)).Message);
+        Assert.Contains("X, Y, Scale", Assert.Throws<ArgumentException>(() => Start(Mix("Scrim:1"), AnimationThread.PreferCompositor)).Message);
 
         var waiting = Mix("Y:20") with { Delay = 100, ImmediateRender = false };
         Assert.False(Start(waiting, AnimationThread.PreferCompositor));

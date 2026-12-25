@@ -1,4 +1,4 @@
-using SeedKey = (double X, double Y, double Rotate, double Scale, double ScaleX, double ScaleY, double Opacity);
+using SeedKey = (double X, double Y, double Rotate, double Scale, double ScaleX, double ScaleY, double Opacity, double Scrim);
 
 namespace MonacoLabs.Presto.Compositor;
 

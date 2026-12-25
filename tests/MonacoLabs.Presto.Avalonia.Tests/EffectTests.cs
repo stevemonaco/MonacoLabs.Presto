@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Logging;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -105,6 +107,145 @@ public sealed class EffectTests : CompositorTestBase
         Seeked(border, new() { ["BackdropBlur"] = 0 });
 
         Assert.Same(own, border.BackdropEffect);
+    }
+
+    private static readonly Rect s_bar = new(30, 40, 40, 20);
+
+    private static CompositionSolidColorVisual? ScrimOf(Visual visual) => ElementComposition.GetElementChildVisual(visual) as CompositionSolidColorVisual;
+
+    [AvaloniaFact]
+    public void ScrimDrawsABlackOverlayAtTheAnimatedOpacity()
+    {
+        var bar = ShowBar();
+
+        var animation = Seeked(bar, new() { ["Scrim"] = 1 }, 0.5);
+        Tick();
+
+        var overlay = ScrimOf(bar)!;
+        Assert.Equal((Colors.Black, .5f), (overlay.Color, overlay.Opacity));
+        AssertNear(Color.FromRgb(128, 0, 0), Center(bar));
+        Assert.Equal(s_bar, Extent(bar, pixel => pixel != Colors.White));
+
+        animation.Seek(animation.Duration);
+        Seeked(bar, new() { ["Scrim"] = 3 });
+        Tick();
+
+        Assert.Same(overlay, ScrimOf(bar));
+        Assert.Equal(1, overlay.Opacity);
+        Assert.Equal(s_bar, Extent(bar, Colors.Black));
+    }
+
+    [AvaloniaFact]
+    public void AScrimOverlayFollowsItsVisualsSize()
+    {
+        var bar = ShowBar();
+        Seeked(bar, new() { ["Scrim"] = 1 });
+        Tick();
+        Assert.Equal(s_bar, Extent(bar, Colors.Black));
+
+        (bar.Width, bar.Height) = (60, 30);
+        Tick();
+
+        Assert.Equal(new Rect(30, 40, 60, 30), Extent(bar, Colors.Black));
+        Assert.Null(Extent(bar, Colors.Red));
+    }
+
+    [AvaloniaFact]
+    public void AScrimAtZeroOrRevertedLeavesNoOverlay()
+    {
+        var bar = ShowBar();
+        Presto.Set(bar, new() { ["Scrim"] = 0 });
+        Assert.Null(ScrimOf(bar));
+
+        var animation = Seeked(bar, new() { ["Scrim"] = .6 });
+        Assert.NotNull(ScrimOf(bar));
+        animation.Seek(0);
+        Assert.Null(ScrimOf(bar));
+
+        animation.Seek(animation.Duration);
+        Assert.NotNull(ScrimOf(bar));
+        animation.Revert();
+        Tick();
+
+        Assert.Null(ScrimOf(bar));
+        Assert.Equal(0d, Presto.Get(bar, "Scrim"));
+        Assert.Equal(Colors.Red, Center(bar));
+    }
+
+    [AvaloniaFact]
+    public void ScrimStartsFromTheOverlaysCurrentOpacity()
+    {
+        var bar = ShowBar();
+        Assert.Equal(0d, Presto.Get(bar, "Scrim"));
+        Seeked(bar, new() { ["Scrim"] = .8 });
+        Assert.Equal(.8, (double)Presto.Get(bar, "Scrim")!, 6);
+
+        Seeked(bar, new() { ["Scrim"] = .2 }, 0.5);
+
+        Assert.Equal(.5, ScrimOf(bar)!.Opacity, 6);
+        Assert.Equal(.5, (double)Presto.Get(bar, "Scrim")!, 6);
+    }
+
+    [AvaloniaFact]
+    public void AScrimWrittenBeforeItsVisualAttachesIsDrawnWhenItDoes()
+    {
+        var bar = new Border { Background = Brushes.Red, Width = 40, Height = 20, [Canvas.LeftProperty] = 30d, [Canvas.TopProperty] = 40d };
+        Seeked(bar, new() { ["Scrim"] = .5 });
+        Assert.Null(ScrimOf(bar));
+        Assert.Equal(.5, (double)Presto.Get(bar, "Scrim")!, 6);
+
+        var window = new Window { Content = new Canvas { Children = { bar } }, Background = Brushes.White, Width = 100, Height = 100 };
+        window.Show();
+        Tick();
+        AssertNear(Color.FromRgb(128, 0, 0), Center(bar));
+
+        var overlay = ScrimOf(bar);
+        ((Canvas)window.Content).Children.Clear();
+        Tick();
+        ((Canvas)window.Content).Children.Add(bar);
+        Tick();
+
+        Assert.Same(overlay, ScrimOf(bar));
+        AssertNear(Color.FromRgb(128, 0, 0), Center(bar));
+    }
+
+    [AvaloniaFact]
+    public void ScrimAnimatesAlongsideTheEffectAndRevealShorthands()
+    {
+        var bar = ShowBar();
+
+        Seeked(bar, new() { ["Scrim"] = 1, ["Blur"] = 4, ["BackdropBlur"] = 4, ["ClipInset"] = 4, ["MaskSweep"] = TweenValue.FromTo(0, 1) }, 0.5);
+
+        Assert.Equal(.5f, ScrimOf(bar)!.Opacity);
+        Assert.IsType<BlurEffect>(bar.Effect);
+        Assert.IsType<BlurEffect>(bar.BackdropEffect);
+        Assert.NotNull(bar.Clip);
+        Assert.NotNull(bar.OpacityMask);
+    }
+
+    [AvaloniaFact]
+    public void AScrimOnAVisualWhoseChildVisualSlotIsTakenWritesNothingAndReportsIt()
+    {
+        using var log = new LogSink(LogArea.Animations, LogEventLevel.Warning);
+        var bar = ShowBar();
+        var taken = ElementComposition.GetElementVisual(bar)!.Compositor.CreateContainerVisual();
+        ElementComposition.SetElementChildVisual(bar, taken);
+
+        var animation = Seeked(bar, new() { ["Scrim"] = 1 }, 0.5);
+        animation.Seek(animation.Duration);
+        Assert.Equal(0d, Presto.Get(bar, "Scrim"));
+        var onCompositor = bar.AnimateOnCompositor(new() { ["Scrim"] = TweenValue.FromTo(0, 1), Duration = 100, Ease = "linear" });
+        Play(200);
+
+        Assert.True(onCompositor.Completed);
+        Assert.Equal(1d, (double)Presto.Get(bar, "Scrim")!, 6);
+        Assert.Same(taken, ElementComposition.GetElementChildVisual(bar));
+        Assert.Equal(Colors.Red, Center(bar));
+        Assert.StartsWith("Presto draws no Scrim", Assert.Single(log.Entries).Message);
+
+        onCompositor.Revert();
+        animation.Revert();
+        Assert.Same(taken, ElementComposition.GetElementChildVisual(bar));
     }
 
     [AvaloniaFact]

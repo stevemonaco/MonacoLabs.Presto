@@ -48,6 +48,130 @@ public sealed class CompositorAnimationTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AScrimAnimatesItsOverlayOnTheRenderThread()
+    {
+        var bar = ShowBar();
+
+        var dim = bar.AnimateOnCompositor(new() { ["Scrim"] = .5, Duration = 400, Ease = "linear" });
+
+        // The engine's frames stand still, so only the render thread can have dimmed the bar.
+        Assert.True(Pump(() => Center(bar).R is > 135 and < 250), "the scrim never started");
+        Assert.True(Pump(() => Center(bar).R < 131), "the scrim never arrived");
+        AssertNear(Color.FromRgb(128, 0, 0), Center(bar));
+        Assert.Equal(new Rect(30, 40, 40, 20), Extent(bar, pixel => pixel != Colors.White));
+        var overlay = Assert.IsType<CompositionSolidColorVisual>(ElementComposition.GetElementChildVisual(bar));
+        Assert.Same(dim, CompositorRegistry.Holder(bar, CompositorTrackKind.Scrim));
+
+        Frames.Advance(200);
+        Assert.Equal(.25, (double)Presto.Get(bar, "Scrim")!, 2);
+        Frames.Advance(400);
+        Assert.True(dim.Completed);
+        Assert.Equal(.5, (double)Presto.Get(bar, "Scrim")!, 6);
+
+        var undim = bar.AnimateOnCompositor(new() { ["Scrim"] = 0, Duration = 100, Ease = "linear" });
+        Tick();
+        Assert.Same(overlay, ElementComposition.GetElementChildVisual(bar));
+        Play(200);
+
+        Assert.True(undim.Completed);
+        Assert.Null(ElementComposition.GetElementChildVisual(bar));
+        Assert.Equal(Colors.Red, Center(bar));
+    }
+
+    [AvaloniaFact]
+    public void ARevertedOrRemovedScrimTrackLeavesTheRestOfItsAnimation()
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["Scrim"] = 1, ["X"] = 20, Duration = 2000, Ease = "linear" });
+        Assert.True(Pump(() => Center(bar).R < 250), "the scrim never started");
+
+        PrestoAvalonia.Remove(bar, property: "Scrim");
+        Tick();
+        var frozen = Extent(bar, pixel => pixel != Colors.White)!.Value;
+
+        Assert.Null(CompositorRegistry.Holder(bar, CompositorTrackKind.Scrim));
+        Assert.Same(animation, CompositorRegistry.Holder(bar, CompositorTrackKind.Translation));
+        Assert.True(Pump(() => Extent(bar, pixel => pixel != Colors.White)?.Left > frozen.Left + 2), "removing the scrim stopped the translation too");
+
+        _ = animation.Revert();
+        Tick();
+
+        Assert.Null(ElementComposition.GetElementChildVisual(bar));
+        Assert.Equal(new Rect(30, 40, 40, 20), Extent(bar, Colors.Red));
+    }
+
+    [AvaloniaFact]
+    public void APausedSoughtOrCanceledScrimStandsWhereItsMirrorDoes()
+    {
+        var bar = ShowBar();
+        var dim = bar.AnimateOnCompositor(new() { ["Scrim"] = 1, Duration = 400, Ease = "linear" });
+        Tick();
+
+        _ = dim.Pause().Seek(100);
+        Tick();
+        AssertNear(Color.FromRgb(191, 0, 0), Center(bar));
+        Assert.False(Pump(() => Center(bar).R < 185, rounds: 8), "the paused scrim kept running");
+        _ = dim.Seek(300);
+        Tick();
+        AssertNear(Color.FromRgb(64, 0, 0), Center(bar));
+
+        _ = dim.Resume();
+        Assert.True(Pump(() => Center(bar).R < 50), "the resumed scrim never moved");
+        _ = dim.Cancel();
+        var frozen = Center(bar);
+
+        Assert.False(Pump(() => Center(bar) != frozen, rounds: 8), "the canceled scrim kept running");
+        Assert.Null(CompositorRegistry.Holder(bar, CompositorTrackKind.Scrim));
+        _ = dim.Revert();
+        Tick();
+        Assert.Null(ElementComposition.GetElementChildVisual(bar));
+        Assert.Equal(Colors.Red, Center(bar));
+    }
+
+    [AvaloniaFact]
+    public void ASecondScrimTakesTheOverlayOverFromWhereTheFirstsMirrorStands()
+    {
+        var bar = ShowBar();
+        var first = bar.AnimateOnCompositor(new() { ["Scrim"] = 1, Duration = 1000, Ease = "linear" });
+        Tick();
+        var overlay = ElementComposition.GetElementChildVisual(bar);
+        Frames.Advance(500);
+
+        var (_, tracks) = CompositorCompiler.Compile(0, [bar], new() { ["Scrim"] = 0, Duration = 400, Ease = "linear" });
+        var second = bar.AnimateOnCompositor(new() { ["Scrim"] = 0, Duration = 400, Ease = "linear" });
+        Tick();
+
+        Assert.Equal(.5, Assert.Single(tracks).Values[0][0], 2);
+        Assert.Same(second, CompositorRegistry.Holder(bar, CompositorTrackKind.Scrim));
+        Assert.Same(overlay, ElementComposition.GetElementChildVisual(bar));
+        Assert.True(Pump(() => Center(bar) == Colors.Red), "the second scrim never undimmed the bar");
+        Frames.Advance(2000);
+        Assert.True(second.Completed);
+        Assert.False(first.Completed, "the replaced scrim kept running");
+        Assert.Null(ElementComposition.GetElementChildVisual(bar));
+    }
+
+    [AvaloniaFact]
+    public void AScrimGoesOnWhenItsVisualDetachesAndAttachesAgain()
+    {
+        var bar = ShowBar();
+        var canvas = (Canvas)bar.Parent!;
+        _ = bar.AnimateOnCompositor(new() { ["Scrim"] = 1, Duration = 400, Ease = "linear" });
+        Assert.True(Pump(() => Center(bar).R < 250), "the scrim never started");
+        var overlay = ElementComposition.GetElementChildVisual(bar);
+
+        canvas.Children.Remove(bar);
+        Tick(Frame);
+        canvas.Children.Add(bar);
+        Tick(Frame);
+
+        Assert.Same(overlay, ElementComposition.GetElementChildVisual(bar));
+        var drawn = Center(bar).R;
+        Assert.InRange(drawn, 30, 249);
+        Assert.True(Pump(() => Center(bar) == Colors.Black), "the scrim stopped when its visual attached again");
+    }
+
+    [AvaloniaFact]
     public void RotationTurnsAboutTheCenterOfTheResizedControl()
     {
         var bar = ShowBar();

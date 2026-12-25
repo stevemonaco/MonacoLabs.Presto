@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
@@ -476,6 +477,65 @@ public sealed class PageTransitionTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public async Task AUIThreadRunTakesOverACompositorScrimFromWhereItStood()
+    {
+        var page = ShowPage();
+        var dim = new PrestoPageTransition { Exit = Presto.Build().Scrim(1).Duration(100).Ease("linear") };
+        using var first = new CancellationTokenSource();
+        _ = dim.Start(page, null, true, first.Token);
+        Frames.Advance(50);
+        var stood = ((CompositorAnimation)CompositorRegistry.Holder(page, CompositorTrackKind.Scrim)!).ScratchOf(page)!.Scrim;
+
+        first.Cancel();
+        var undim = new PrestoPageTransition { Enter = Presto.Build().Scrim(0).Blur(from: 2).Duration(100).Ease("linear") };
+        var second = undim.Start(null, page, true, CancellationToken.None);
+        Tick();
+
+        Assert.InRange(stood, .2, .8);
+        Assert.Null(CompositorRegistry.Holder(page, CompositorTrackKind.Scrim));
+        Assert.Equal(stood, (double)Presto.Get(page, "Scrim")!, 2);
+        Assert.InRange(Dimmed(page), stood - .16, stood + .16);
+        Frames.Advance(50);
+        Tick();
+        Assert.InRange((double)Presto.Get(page, "Scrim")!, .01, stood - .1);
+        Assert.InRange(Dimmed(page), 0, stood - .1);
+        Settle(() => second.IsCompleted);
+        await second;
+        Assert.Null(ElementComposition.GetElementChildVisual(page));
+        AssertNothingAnimated(page);
+    }
+
+    [AvaloniaFact]
+    public async Task ACompositorRunTakesOverAUIThreadScrimWithoutDrawingItTwice()
+    {
+        var page = ShowPage();
+        var dim = new PrestoPageTransition { Exit = Presto.Build().Scrim(1).Blur(2).Duration(100).Ease("linear") };
+        using var first = new CancellationTokenSource();
+        _ = dim.Start(page, null, true, first.Token);
+        Frames.Advance(50);
+        var stood = (double)Presto.Get(page, "Scrim")!;
+        var overlay = ElementComposition.GetElementChildVisual(page);
+
+        first.Cancel();
+        var second = new PrestoPageTransition { Enter = HeldMove.Scrim(0) }.Start(null, page, true, CancellationToken.None);
+        Tick();
+
+        Assert.InRange(stood, .2, .8);
+        Assert.NotNull(overlay);
+        Assert.Same(overlay, ElementComposition.GetElementChildVisual(page));
+        var held = Assert.IsType<CompositorAnimation>(CompositorRegistry.Holder(page, CompositorTrackKind.Scrim));
+        Assert.Empty(Presto.GetAnimations(page));
+        Assert.Equal(stood, (double)Presto.Get(page, "Scrim")!, 2);
+        Assert.InRange(Dimmed(page), stood - .16, stood + .16);
+        _ = held.Complete();
+        Settle(() => second.IsCompleted);
+        await second;
+        Assert.Null(ElementComposition.GetElementChildVisual(page));
+        Assert.Null(CompositorRegistry.Holder(page, CompositorTrackKind.Scrim));
+        AssertNothingAnimated(page);
+    }
+
+    [AvaloniaFact]
     public void AUIThreadRunTakesOverACompositorBrushFromWhereItsMirrorStood()
     {
         var page = ShowPage();
@@ -510,17 +570,33 @@ public sealed class PageTransitionTests : CompositorTestBase
             "the incoming page did not grow from its top left corner");
     }
 
-    [AvaloniaFact]
-    public void ASharedAxisDurationTimesTheIncomingPageAndScalesTheOutgoingOneByShortOverMedium()
+    [AvaloniaTheory]
+    [InlineData(PageAxis.X)]
+    [InlineData(PageAxis.Y)]
+    public void ASharedAxisMovesBothPagesForTheWholeDuration(PageAxis axis)
     {
-        var tokens = Recipes.Tokens;
-        var axis = Recipes.PageSharedAxis(PageAxis.X);
-        var timed = Recipes.PageSharedAxis(PageAxis.X, duration: 900);
+        var (from, to) = ShowPair();
+        var transition = Recipes.PageSharedAxis(axis, distance: 40, duration: 200, ease: Eases.None);
+        transition.Thread = AnimationThread.UIThread;
+        double At(Visual host) => Convert.ToDouble(PrestoAvalonia.Get(host, axis.ToString()));
 
-        Assert.Equal((TweenValue)tokens.Medium, axis.Enter!.ToParams().Duration);
-        Assert.Equal((TweenValue)tokens.Short, axis.Exit!.ToParams().Duration);
-        Assert.Equal((TweenValue)900, timed.Enter!.ToParams().Duration);
-        Assert.Equal((TweenValue)(900 * tokens.Short / tokens.Medium), timed.Exit!.ToParams().Duration);
+        var forward = transition.Start(from, to, forward: true, CancellationToken.None);
+
+        Assert.Equal(40, At(to));
+        Frames.Advance(100);
+        Assert.InRange(At(to), 15, 25);
+        Assert.InRange(At(from), -25, -15);
+        Frames.Advance(80);
+        Assert.InRange(At(to), 1, 8);
+        Assert.InRange(At(from), -39, -32);
+        Settle(() => forward.IsCompleted);
+
+        _ = transition.Start(to, from, forward: false, CancellationToken.None);
+
+        Assert.Equal(-40, At(from));
+        Frames.Advance(100);
+        Assert.InRange(At(from), -25, -15);
+        Assert.InRange(At(to), 15, 25);
     }
 
     [AvaloniaFact]
@@ -537,6 +613,47 @@ public sealed class PageTransitionTests : CompositorTestBase
         Assert.Equal(1, to.ZIndex);
         transition.Update(0.25, from, to, true, 0, []);
         Assert.Equal(75, X(to), 3);
+    }
+
+    [AvaloniaFact]
+    public void UpdateMovesAnEasedSlideInProportionToTheProgress()
+    {
+        var (from, to) = ShowPair();
+        var eased = new PrestoPageTransition
+        {
+            Enter = Presto.Build().X(from: 100).Duration(100).Ease(Eases.OutCubic).PlaybackEase(Eases.InQuad),
+            Exit = Presto.Build().X(-100, ease: Eases.OutBack()).Y(keys => keys.To(50, ease: Eases.OutQuart).To(100, ease: Eases.InQuart)).Duration(100),
+        };
+        var sprung = new PrestoPageTransition { Enter = Presto.Build().X(from: 100).Ease(Springs.Bouncy) };
+
+        eased.Update(0.25, from, to, true, 0, []);
+
+        Assert.Equal(75, X(to), 3);
+        Assert.Equal(-25, X(from), 3);
+        Assert.Equal(25, Convert.ToDouble(PrestoAvalonia.Get(from, "Y")), 3);
+        eased.Update(0.75, from, to, true, 0, []);
+        Assert.Equal(25, X(to), 3);
+        Assert.Equal(75, Convert.ToDouble(PrestoAvalonia.Get(from, "Y")), 3);
+
+        sprung.Update(0.25, null, to, true, 0, []);
+        Assert.Equal(75, X(to), 3);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UpdateKeepsStagedFadesStaged(bool sharedAxis)
+    {
+        var (from, to) = ShowPair();
+        var transition = sharedAxis ? Recipes.PageSharedAxis(PageAxis.X) : Recipes.PageFadeThrough();
+
+        foreach (var (progress, outgoing, incoming) in new[] { (.15, .5, 0d), (.3, 0, 0), (.65, 0, .5), (1, 0, 1), (.15, .5, 0) })
+        {
+            transition.Update(progress, from, to, true, 0, []);
+
+            Assert.Equal(outgoing, from.Opacity, 3);
+            Assert.Equal(incoming, to.Opacity, 3);
+        }
     }
 
     [AvaloniaFact]
@@ -695,6 +812,37 @@ public sealed class PageTransitionTests : CompositorTestBase
         AssertNavigationValues(root, zIndex: 0, pushed);
     }
 
+    [AvaloniaFact]
+    public async Task APageCoverPresentsAndDismissesANavigationPageModal()
+    {
+        var cover = Recipes.PageCover(duration: 100, ease: Eases.None);
+        cover.Thread = AnimationThread.UIThread;
+        var navigation = new NavigationPage { ModalTransition = cover };
+        Show(navigation);
+        await navigation.PushAsync(new ContentPage { Content = new Border { Background = Brushes.Blue } });
+        ContentPresenter Modal() => navigation.GetVisualDescendants().OfType<ContentPresenter>().Single(p => p.Name == "PART_ModalPresenter");
+        double Y(Visual host) => Convert.ToDouble(PrestoAvalonia.Get(host, "Y"));
+
+        var present = navigation.PushModalAsync(new ContentPage { Content = new Border { Background = Brushes.Green } });
+        Frames.Advance(50);
+
+        var height = Modal().GetVisualParent()!.Bounds.Height;
+        Assert.InRange(Y(Modal()), height * .2, height * .8);
+        Settle(() => present.IsCompleted);
+        await present;
+        Assert.True(Modal().IsVisible);
+        Assert.Null(Modal().RenderTransform);
+
+        var dismiss = navigation.PopModalAsync();
+        Frames.Advance(50);
+
+        Assert.InRange(Y(Modal()), height * .2, height * .8);
+        Settle(() => dismiss.IsCompleted);
+        await dismiss;
+        Assert.False(Modal().IsVisible);
+        Assert.Null(Modal().RenderTransform);
+    }
+
     private static ContentPresenter PagePresenter(NavigationPage navigation) =>
         navigation.GetVisualDescendants().OfType<ContentPresenter>()
             .Single(p => p.Name is "PART_PagePresenter" or "PART_PageBackPresenter" && p.IsVisible);
@@ -743,6 +891,8 @@ public sealed class PageTransitionTests : CompositorTestBase
         Assert.InRange(drawnX, x - 16, x + 16);
         Assert.InRange(drawnOpacity, opacity - 0.16, opacity + 0.16);
     }
+
+    private static double Dimmed(Border page) => 1 - (Row(page, (int)page.Bounds.Height / 2)[(int)page.Bounds.Width / 2].R / 255.0);
 
     private static void AssertNothingAnimated(Border page)
     {

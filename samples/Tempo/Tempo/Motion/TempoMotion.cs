@@ -343,11 +343,8 @@ public static class TempoMotion
     public static readonly AnimationBuilder ShortBreakFill = Accent("Fill", ShortBreakAccent);
     public static readonly AnimationBuilder LongBreakFill = Accent("Fill", LongBreakAccent);
 
-    /// <summary>
-    /// The page swap, wide and compact: <see cref="Recipes.PageSharedAxis"/> along X, going back with the mirrored pair rather than the
-    /// forward pair reversed, so the back motion eases out too.
-    /// </summary>
-    public static readonly PrestoPageTransition PageSwap = SharedAxisX();
+    /// <summary>The page swap, wide and compact.</summary>
+    public static readonly PrestoPageTransition PageSwap = Recipes.PageSharedAxis(PageAxis.X);
 
     /// <summary>Everything in the shell that is not flying enters alongside the ring's flight (<c>Connected.AnchorAround</c>).</summary>
     public static readonly AnimationBuilder HandoffFade = Presto.Build()
@@ -422,15 +419,6 @@ public static class TempoMotion
         .Duration(400)
         .Ease(Eases.OutQuad)
         .WhenReduced(reduced => reduced.Opacity(k => k.To(1).To(0)));
-
-    private static PrestoPageTransition SharedAxisX()
-    {
-        var swap = Recipes.PageSharedAxis(PageAxis.X);
-        var mirrored = Recipes.PageSharedAxis(PageAxis.X, -Recipes.Tokens.Distance);
-        swap.BackEnter = mirrored.Enter;
-        swap.BackExit = mirrored.Exit;
-        return swap;
-    }
 
     /// <summary>Recolors <paramref name="property"/> from its current color to <paramref name="accent"/> through OKLCH, so coral to aqua never passes through gray.</summary>
     private static AnimationBuilder Accent(PropertyKey property, Color accent) =>

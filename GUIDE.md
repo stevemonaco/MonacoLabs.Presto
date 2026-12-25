@@ -1214,7 +1214,7 @@ spin.Revert();
 ```
 
 It is a reduced model, not a second `Animate`. It animates `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY`,
-`Opacity` and brush properties of a control, and every member of an [`AnimatedText`](#animatedtext)'s pieces, and throws for
+`Opacity`, [`Scrim`](#effects) and brush properties of a control, and every member of an [`AnimatedText`](#animatedtext)'s pieces, and throws for
 anything else; the animation is compiled up front into composition key
 frames, so there are no per-frame callbacks, no `Additive` composition and no timelines. `Pause`, `Resume`, `Play`,
 `Reverse`, `Alternate`, `Seek`, `Restart`, `Complete`, `Progress` and `Speed` are there, but a composition key frame
@@ -1260,7 +1260,7 @@ if (!spin.OnCompositor) Log("spinner stops while the UI thread is busy");
 bool fits = PrestoAvalonia.CanAnimateOnCompositor(builder, out var reason);   // reason: "Blur", "OnUpdate"…
 ```
 
-An animation fits when every property is one of `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY` and `Opacity`, or a
+An animation fits when every property is one of `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY`, `Opacity` and `Scrim`, or a
 brush property other than `OpacityMask` whose brushes the brush codec decodes (any member, on the pieces of an
 [`AnimatedText`](#animatedtext)), and it sets none of `Keyframes`, `FrameRate`, `PlaybackEase`, `Composition`, `Modifier`,
 `Id`, `Priority`, `OnBeforeUpdate`, `OnUpdate`, `OnLoop`, `OnPause` or `OnRender`, nor `ImmediateRender` false where the
@@ -1289,7 +1289,7 @@ An element's `Motion` states share one thread. If one of them needs something th
 shadow in `Recipes.Lift`, a keyframed brush (`Recipes.Recolor`), or `X` in one state and `Y` in another, they all stay on the
 UI thread.
 
-Two animations of one element that both move a transform, or both animate `Opacity` or the same brush property, would come
+Two animations of one element that both move a transform, or both animate `Opacity`, `Scrim` or the same brush property, would come
 apart on two threads. So under `PreferCompositor` an element's arrivals, held exits, triggers and states play on the UI thread
 while they combine with one that has to play there: an entrance moves over without a jump when the pointer brings in a
 `Recipes.Lift`. The states, and a loop such as `Recipes.Breathe`, return to the render thread afterwards. A `Glow`, which moves
@@ -1920,6 +1920,7 @@ uncovers the control's own `Effect`, `BackdropEffect`, `Clip`, `OpacityMask` or 
 card.Animate(b => b.Shadow(0, 12, 24, Color.Parse("#66000000")).Duration(300).Ease(Eases.OutQuad));
 title.Animate(b => b.Blur(from: 12, to: 0).Opacity(from: 0, to: 1).Duration(500));
 glassCard.Animate(b => b.BackdropBlur(18).Duration(400));
+list.Animate(b => b.Scrim(0.4).Duration(300));   // dims what sits behind a focused card
 tile.Animate(b => b.RotateY(180).Perspective(600).Duration(700).Ease(Eases.InOutQuart));
 photo.Animate(b => b.ClipCircle(from: 0, to: 1).ClipCircleCenter(new RelativePoint(0.2, 0.3, RelativeUnit.Relative)).Duration(600));
 
@@ -1931,6 +1932,7 @@ photo.Animate(b => b.MaskSweep(from: 0, to: 1).MaskSweepAngle(90).Duration(1100)
 |---|---|---|
 | `Blur` | `BlurEffect.Radius` | DIPs |
 | `BackdropBlur` | the `BlurEffect` on `Visual.BackdropEffect`, which filters what is drawn behind the visual | DIPs |
+| `Scrim` | the opacity of a black overlay drawn above the visual's content, inside its bounds | 0–1 |
 | `ShadowX`, `ShadowY`, `ShadowBlur` | `DropShadowEffect.OffsetX` / `OffsetY` / `BlurRadius` | DIPs |
 | `ShadowColor` | `DropShadowEffect.Color` | color string, `Color` |
 | `ShadowOpacity` | `DropShadowEffect.Opacity` | 0–1 |
@@ -1961,8 +1963,16 @@ starts black, opaque, unblurred and at no offset, so animating `ShadowBlur` alon
   Only Avalonia.Skia draws it (headless drawing does not), and over a backdrop that moves every frame it costs a
   re-filter of the visual's area each frame (see [Platforms and status](#platforms-and-status)). `Modal.BackdropBlur`
   uses it to blur whatever lies behind the scrim.
-- **UI thread only.** The composition layer has no counterpart for any of them, so `AnimateOnCompositor` throws
-  `NotSupportedException` for these shorthands.
+- **A scrim dims without `Opacity`.** `Opacity` shows whatever is behind the visual through it, so a page dimmed that
+  way gets lighter on a light theme; `Scrim` looks the same on any backdrop. Its overlay fills the rectangle of the
+  visual's bounds and follows its size, starts from the opacity it is drawn at, never conflicts with the other
+  shorthands, and is taken away at 0 and by `Revert()`. It sits in the visual's composition child-visual slot. On a
+  visual whose slot is taken (a `CompositorCanvas`, an `AnimatedText`, one with a [`Ripple`](#ripple) or a child visual
+  of your own) a `Scrim` writes nothing and does not throw, and Avalonia's `Animations` log area gets one warning for
+  that visual.
+- **UI thread only, except `Scrim`.** The composition layer has no counterpart for the others, so `AnimateOnCompositor`
+  throws `NotSupportedException` for them. A `Scrim` also plays on the [render thread](#render-thread), on the same
+  overlay.
 
 #### Image filters
 
@@ -2310,9 +2320,11 @@ use to-values; attention recipes end back at identity, and loops and loaders run
 | `LottieRecipes` ([Lottie package](#lottie)) | `PlayLottie`, for a `LottieView` | `segment` (the whole composition), `loop`, `reverse`, `speed` (1) | no | the segment's end frame, still |
 | `TextReveals` | `LineRise`, `LineMask`, `LineWipe`, `WordFade`, `WordBlur`, `CharCascade`, for a [text reveal](#text-reveals) | `lineStep` (3 × `StaggerStep`), `pieceStep`; no `stagger` | no | whole block fades, no split |
 | `Layouts` | `Reflow`, for [`Animate.Layout`](#layout-animation-from-xaml), `AnimateLayout` and [`Animate.ContentSize`](#content-size); `ArcFlight`, the same over `Long` with Y eased apart by `arc` (`InOutCubic`), for [connected flights](#connected-animations-from-xaml) | | layout only | an instant move |
-| `Pages` ([`IPageTransition`](#page-transitions)) | `PageFade`, `PageFadeThrough` | `duration` only | yes | a crossfade over `Short` |
+| `Pages` ([`IPageTransition`](#page-transitions)) | `PageFade`, `PageFadeThrough` | none; of the shared ones a page recipe takes `duration` and `ease` only, no `delay` or `stagger` | yes | a crossfade over `Short` |
 | | `PageSharedAxis` | `axis` (`X`, `Y`, `Z`), `distance` | yes | 〃 |
-| | `PageSlide`, `PagePush` | `edge` only | yes | 〃 |
+| | `PageSlide`, `PagePush` | `edge` | yes | 〃 |
+| | `PageCover` | `edge` (`Bottom`) | yes | 〃 |
+| | `PageBloom` | none, nor `duration` or `ease` | no (clip) | the incoming page fades in over `Short` |
 
 The interactions are meant for [`Motion` states](#state-motion); they take no `stagger`, since a state belongs to one
 element. `Scatter`, `Gather` and `Fall` draw their offsets at random; a `seed` gives each index the same offsets on
@@ -2376,18 +2388,24 @@ Use `Shimmer`, which runs on the UI thread, for content that is not a solid bone
 
 `Recipes.Tokens` is a `MotionTokens` record read on every call, so replacing it restyles later calls but not builders
 already made. Entrances last `Medium` (`Develop` `Long`), exits (`FoldOut` `Medium`) and interactions `Short`, attention `Long`, and loops and loaders twice `Long` (`KenBurns` twenty times);
-pops and flips use `EmphasizedEase`.
+pops and flips use `EmphasizedEase`. A page crosses its whole host, so [page transitions](#page-transitions) have a
+duration and an ease of their own: every page recipe lasts `PageDuration` on `PageEase`, except `PageFade` (`Short`,
+linear), `PageBloom` (`Long`, `InOutQuart`) and the reduced forms (`Short` on `Ease`).
 
 ```csharp
 Recipes.Tokens = MotionTokens.Expressive;
 Recipes.Tokens = MotionTokens.Standard with { Distance = 32, StaggerStep = 40 };
+Recipes.Tokens = MotionTokens.Standard with { PageDuration = 300, PageEase = Eases.OutCubic };
 ```
 
-| Preset | `Short` / `Medium` / `Long` | `Ease` / `EmphasizedEase` | `Distance` | `Scale` | `BlurRadius` | `StaggerStep` |
-|---|---|---|---|---|---|---|
-| `Standard` (default) | 200 / 450 / 650 | `OutCubic` / `OutBack()` | 24 | 0.9 | 12 | 50 |
-| `Expressive` | 450 / 900 / 1200 | `OutBack(2.2)` / `OutElastic(1, .5)` | 64 | 0.6 | 24 | 90 |
-| `Reduced` | 120 / 150 / 200 | `None` / `None` | 0 | 1 | 0 | 0 |
+| Preset | `Short` / `Medium` / `Long` | `Ease` / `EmphasizedEase` | `Distance` | `Scale` | `BlurRadius` | `StaggerStep` | `PageDuration` / `PageEase` |
+|---|---|---|---|---|---|---|---|
+| `Standard` (default) | 200 / 450 / 650 | `OutCubic` / `OutBack()` | 24 | 0.9 | 12 | 50 | 350 / `OutQuart` |
+| `Expressive` | 450 / 900 / 1200 | `OutBack(2.2)` / `OutElastic(1, .5)` | 64 | 0.6 | 24 | 90 | 500 / `OutQuint` |
+| `Reduced` | 120 / 150 / 200 | `None` / `None` | 0 | 1 | 0 | 0 | 150 / `None` |
+
+No preset's `PageEase` overshoots, since an overshoot on full-size travel carries the page past its host and shows the
+backdrop at its trailing edge. A token set built without the two page tokens has `Standard`'s.
 
 The `Reduced` preset tones motion down by its numbers alone; it is not the [reduced-motion](#reduced-motion) flag.
 Every preset also has `ColorSpace` `Oklab` and `Hue` `Shorter`, the space and hue arc to pass to `k.Color(...)` for
@@ -2450,31 +2468,72 @@ for `LineMask`, `Mask`) their recipe needs, unless the text sets them itself. Fr
 #### Page transitions
 
 `PrestoPageTransition` is an Avalonia `IPageTransition` (and `IProgressPageTransition`) for any host that takes one:
-`TransitioningContentControl`, `Carousel`, `NavigationPage`, `TabControl`. It plays `Enter` on the incoming page and
-`Exit` on the outgoing one, going back plays the pair reversed unless `BackEnter`/`BackExit` are set, and it runs on the
-render thread whenever every property allows (`Thread`, `AnimationThread.PreferCompositor` by default; `UIThread`
-keeps it on the engine, `Compositor` throws for a builder that doesn't fit). Seeks driven by a swipe always run on the
-UI thread. The page recipes return one ready-made:
+`TransitioningContentControl`, `Carousel`, `NavigationPage`, `TabControl`. The page recipes return one ready-made, each
+shaped for one way two pages relate, so choose by the navigation:
+
+| Navigation | Recipe | Motion |
+|---|---|---|
+| Peers with no order (top-level destinations) | `PageFadeThrough()` | The outgoing page fades out in the first 30%, then the incoming one fades in while it grows from 0.92. |
+| Peers in an order (tabs, steps), parent to child on desktop | `PageSharedAxis(axis)` | Both pages move as one for the whole duration: `distance` DIPs (default `Distance`) along `X` or `Y`, or in scale along `Z`, the incoming one from `Scale`. The outgoing page is gone by 30% and the incoming one fades in from there. |
+| Parent to child (list to detail) | `PagePush(edge)` | The incoming page slides over from `edge`; the covered page shifts a third of the way the other way under a scrim of 0.2. |
+| A modal task (compose, settings) | `PageCover(edge)` | The incoming page slides over from `edge` (default `Bottom`); the covered page stays still under a scrim of 0.32. |
+| A continuous strip (carousel, pager) | `PageSlide(edge)` | Both pages travel the full width or height of the host, the incoming one in from `edge`. |
+| Pictures, or pages that share a layout | `PageFade()` | A linear crossfade over `Short`. |
+| A brand moment | `PageBloom()` | Over `Long`, the incoming page grows in a circle from the last pointer press, or from its center after a key press, then the children of its first `Panel` rise in. |
 
 ```xml
 <TransitioningContentControl Content="{Binding CurrentPage}" ClipToBounds="True"
                              IsTransitionReversed="{Binding IsBack}"
                              PageTransition="{presto:PagePush Edge=Right}" />
 
+<NavigationPage PageTransition="{presto:PagePush}" ModalTransition="{presto:PageCover Duration=280, Ease=outQuint}" />
+```
+
+```csharp
+host.PageTransition = Recipes.PageSharedAxis(PageAxis.X);
+host.PageTransition = Recipes.PagePush(Edge.Right, duration: 280, ease: Eases.OutQuint);
+```
+
+Every recipe but `PageBloom` ends with `duration` and `ease`, which default to the page [tokens](#motion-tokens)
+(`PageFade` to `Short`, linear), and they share these rules:
+
+- **Going back is mirrored.** `PageSharedAxis`, `PageSlide`, `PagePush` and `PageCover` go back with the direction
+  flipped and the eases, durations and staging kept, so no ease plays backwards and the page returned to still
+  decelerates into place. The others play the same pair both ways.
+- **Fades are staged** and linear, so two readable pages never lie over each other; travel and scale take the ease for
+  the whole duration. `PageFade` alone overlaps its fades.
+- **Depth is a scrim.** `PagePush` and `PageCover` darken the covered page with [`Scrim`](#effects), on the travel's
+  ease. A `NavigationPage` hands its `ModalTransition` the modal page alone, which then slides in and away with nothing
+  scrimmed beneath it.
+- **A drag is linear.** A host that seeks a transition through `Update`, as a `Carousel` does under a swipe, gets the
+  pair, a hand-built one too, with every ease replaced by a linear one, so the page stays under the finger, and staged
+  fades stay staged.
+- **Reduced, each side is a fade** over `Short` on `Ease`, with no scrim, whatever `duration` and `ease` were given.
+
+A pair of your own is two builders: `Enter` plays on the incoming page and `Exit` on the outgoing one. Going back
+plays that pair reversed, eases included, unless `BackEnter`/`BackExit` are set; a pair that should go back mirrored,
+as the recipes do, sets them.
+
+```xml
 <TransitioningContentControl.PageTransition>
     <presto:PrestoPageTransition Enter="{presto:Fade Direction=Up, Delay=90}" Exit="{presto:Fade Duration=90}" />
 </TransitioningContentControl.PageTransition>
 ```
 
 ```csharp
-host.PageTransition = Recipes.PageSharedAxis(PageAxis.X);
 host.PageTransition = new PrestoPageTransition { Enter = Recipes.SlideIn(Edge.Right), Exit = Recipes.FadeOut() };
 ```
 
-The extensions are `{presto:PageFade}` and `{presto:PageFadeThrough}` (`Duration`), `{presto:PageSharedAxis}` (`Axis`,
-`Distance`), and `{presto:PageSlide}` and `{presto:PagePush}` (`Edge`). A recipe extension set on `Exit` or `BackExit`
-provides its exit form without `Out=True`. The slides travel the full size of the host's panel and would otherwise show
-outside it, so give the host `ClipToBounds="True"`.
+A transition runs on the render thread whenever every property allows (`Thread`, `AnimationThread.PreferCompositor` by
+default; `UIThread` keeps it on the engine, `Compositor` throws for a builder that doesn't fit). Seeks driven by a swipe
+always run on the UI thread.
+
+The extensions are `{presto:PageFade}`, `{presto:PageFadeThrough}`, `{presto:PageSharedAxis}` (`Axis`, `Distance`),
+`{presto:PageSlide}`, `{presto:PagePush}` and `{presto:PageCover}` (`Edge`), each also taking `Duration` and `Ease` (a
+string such as `outQuint`) but no `Delay`, `Stagger` or `Out`, and `{presto:PageBloom}`, which takes nothing. An unset
+`Edge` is `Right`, or `Bottom` on `{presto:PageCover}`, and an unset `Axis` is `X`. A recipe extension set on `Exit` or
+`BackExit` provides its exit form without `Out=True`. The slides travel the full size of the host's panel and would
+otherwise show outside it, so give the host `ClipToBounds="True"`.
 
 #### Tilt, typewriter and count-up
 

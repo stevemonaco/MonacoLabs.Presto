@@ -18,7 +18,7 @@ namespace MonacoLabs.Presto.Targets;
 
 /// <summary>
 /// Resolves the properties of an <see cref="AvaloniaObject"/>: the transform shorthands ("X", "Rotate", "ScaleX"), the
-/// effect shorthands ("Blur", "ShadowX", "BackdropBlur"), the reveal shorthands ("ClipInset", "ClipCircle", "MaskSweep"), a split <see cref="TextBlock"/>'s warp shorthands ("Warp", "WarpOrigin"), a <see cref="Shape"/>'s "Draw", a <see cref="ScrollViewer"/>'s "ScrollX" and "ScrollY", plain names ("Opacity", "Margin"), qualified or attached names ("Canvas.Left"), and the typed <see cref="AvaloniaProperty"/>
+/// effect shorthands ("Blur", "ShadowX", "BackdropBlur", "Scrim"), the reveal shorthands ("ClipInset", "ClipCircle", "MaskSweep"), a split <see cref="TextBlock"/>'s warp shorthands ("Warp", "WarpOrigin"), a <see cref="Shape"/>'s "Draw", a <see cref="ScrollViewer"/>'s "ScrollX" and "ScrollY", plain names ("Opacity", "Margin"), qualified or attached names ("Canvas.Left"), and the typed <see cref="AvaloniaProperty"/>
 /// instances <see cref="AvaloniaAnimationParams"/> encodes. Any other target is left to the next adapter.
 /// </summary>
 /// <remarks>
@@ -43,6 +43,7 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
     private static readonly IPropertyAccessor?[] s_masks = new IPropertyAccessor?[Enum.GetValues<MaskShorthand>().Length];
     private static readonly IPropertyAccessor?[] s_warps = new IPropertyAccessor?[Enum.GetValues<WarpShorthand>().Length];
     private static IPropertyAccessor? s_backdropBlur;
+    private static IPropertyAccessor? s_scrim;
     private static IPropertyAccessor? s_draw;
     private static IPropertyAccessor? s_scrollX;
     private static IPropertyAccessor? s_scrollY;
@@ -78,6 +79,7 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
             }
             if (EffectShorthands.ParseMask(property) is { } mask) return s_masks[(int)mask] ??= new MaskAccessor(mask);
             if (property == EffectShorthands.BackdropBlur) return s_backdropBlur ??= new BackdropBlurAccessor();
+            if (property == EffectShorthands.Scrim) return s_scrim ??= new ScrimAccessor();
             if (visual is TextBlock && WarpComposer.Parse(property) is { } warp) return s_warps[(int)warp] ??= new WarpAccessor(warp);
             if (visual is Shape && property == "Draw") return s_draw ??= new DrawAccessor();
             if (visual is ScrollViewer && property == "ScrollX") return s_scrollX ??= new ScrollOffsetAccessor(horizontal: true);
@@ -102,7 +104,7 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
     public string? Canonicalize(object target, string property)
     {
         if (target is not AvaloniaObject) return null;
-        if (target is Visual && (TransformShorthands.Parse(property) != null || EffectShorthands.Parse(property) != null || EffectShorthands.ParseClip(property) != null || EffectShorthands.ParseMask(property) != null || property == EffectShorthands.BackdropBlur || (target is TextBlock && WarpComposer.Parse(property) != null) || (target is Shape && property == "Draw") || (target is ScrollViewer && property is "ScrollX" or "ScrollY"))) return property;
+        if (target is Visual && (TransformShorthands.Parse(property) != null || EffectShorthands.Parse(property) != null || EffectShorthands.ParseClip(property) != null || EffectShorthands.ParseMask(property) != null || property is EffectShorthands.BackdropBlur or EffectShorthands.Scrim || (target is TextBlock && WarpComposer.Parse(property) != null) || (target is Shape && property == "Draw") || (target is ScrollViewer && property is "ScrollX" or "ScrollY"))) return property;
         return ResolveProperty(target.GetType(), property) is { } resolved ? Encode(resolved) : null;
     }
 
@@ -243,6 +245,18 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
         public void SetValue(object target, double number, Tween tween) => BackdropComposer.Set((Visual)target, number);
 
         public void Revert(object target, object? originalValue) => BackdropComposer.Revert((Visual)target);
+    }
+
+    private sealed class ScrimAccessor : IPropertyAccessor
+    {
+        public IValueCodec? Codec => null;
+
+        // Only its mirror knows where a compositor animation has the overlay.
+        public object? GetValue(object target) => CompositorScratch.DrawnScrim((Visual)target);
+
+        public void SetValue(object target, double number, Tween tween) => ScrimComposer.Set((Visual)target, number);
+
+        public void Revert(object target, object? originalValue) => ScrimComposer.Revert((Visual)target);
     }
 
     private sealed class WarpAccessor(WarpShorthand shorthand) : IPropertyAccessor

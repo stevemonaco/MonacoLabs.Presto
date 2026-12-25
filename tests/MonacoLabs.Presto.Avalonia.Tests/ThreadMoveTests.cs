@@ -120,6 +120,35 @@ public sealed class ThreadMoveTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(10)]
+    [InlineData(26)]
+    public void AScrimMovesUnseen(int moveAt) =>
+        AssertMovesUnseen(new() { ["Scrim"] = TweenValue.FromTo(.1, .9), Duration = 320, Ease = "linear" }, moveAt, frames: 30);
+
+    [AvaloniaFact]
+    public void AMovedScrimLoopReturnsToTheCompositorOnOneOverlay()
+    {
+        var bar = ShowBar();
+        var loop = Start(bar, new() { ["Scrim"] = TweenValue.FromTo(.2, .8), Duration = 160, Loop = true, Alternate = true, Ease = "linear" });
+        Play(80);
+
+        loop.MoveToUIThread();
+        Play(40);
+        Assert.Null(CompositorRegistry.Holder(bar, CompositorTrackKind.Scrim));
+        Assert.InRange(Center(bar).R, 45, 210);
+
+        loop.MoveToCompositor();
+        Play(40);
+
+        Assert.Same(loop, CompositorRegistry.Holder(bar, CompositorTrackKind.Scrim));
+        Assert.Empty(Presto.GetAnimations(bar));
+        Assert.InRange(Center(bar).R, 45, 210);
+        var drawn = Center(bar).R;
+        Assert.True(Pump(() => Math.Abs(Center(bar).R - drawn) > 20), "the scrim stopped when it returned to the compositor");
+    }
+
+    [AvaloniaTheory]
     [InlineData(6)]
     [InlineData(12)]
     public void PauseResumeAndReverseWorkAsBeforeAroundTheMove(int moveAt) =>
@@ -335,6 +364,8 @@ public sealed class ThreadMoveTests : CompositorTestBase
     [InlineData("Rotate", "SkewX", true)]
     [InlineData("RotateX", "Y", true)]
     [InlineData("Opacity", "Visual.Opacity", true)]
+    [InlineData("Scrim", "Scrim", true)]
+    [InlineData("Scrim", "Opacity", false)]
     [InlineData("Background", "Border.Background", true)]
     [InlineData("Background", "BorderBrush", false)]
     [InlineData("Opacity", "Scale", false)]
@@ -343,7 +374,7 @@ public sealed class ThreadMoveTests : CompositorTestBase
     [InlineData("Blur", "Blur", false)]
     [InlineData("ClipInset", "Scale", false)]
     [InlineData("Width", "Width", false)]
-    public void AnimationsCombineWhenBothMoveATransformOrWriteOneOpacityOrBrush(string first, string second, bool combine)
+    public void AnimationsCombineWhenBothMoveATransformOrWriteOneOpacityScrimOrBrush(string first, string second, bool combine)
     {
         var border = new Border();
         string[] other = ["Height", second];

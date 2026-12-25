@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Rendering.Composition;
 using MonacoLabs.Presto.Core;
+using MonacoLabs.Presto.Effects;
 using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Text;
 
@@ -465,6 +466,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
                     if (!_brushes.Exists(held => held.Property == track.Address.Brush)) _brushes.Add(new CompositorBrush(visual, mirror, track.Address.Brush!));
                     Drive(track, playing: true);
                 }
+                else if (track.Kind == CompositorTrackKind.Scrim) Dim(track, playing: true);
                 else element.StartAnimation(track.Kind.ToString(), CompositorTracks.Build(element, track));
                 _running |= 1 << (int)track.Kind;
                 _centered |= track.Kind is CompositorTrackKind.Scale or CompositorTrackKind.RotationAngle;
@@ -596,6 +598,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             _opacity?.Push(Math.Clamp(((CompositorScratch)mirror._headTween!.Target).Opacity, 0, 1));
             // A composition brush is never deactivated, so its finished animations would keep the compositor clock busy.
             foreach (var brush in _brushes) brush.Settle();
+            if ((_running & (1 << (int)CompositorTrackKind.Scrim)) != 0 && Undimmed) ScrimComposer.Hide(visual);
             owner.OnTargetComplete(finished);
         }
 
@@ -640,6 +643,11 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
                     Drive(track, playing);
                     continue;
                 }
+                if (track.Kind == CompositorTrackKind.Scrim)
+                {
+                    Dim(track, playing);
+                    continue;
+                }
                 element.StopAnimation(track.Kind.ToString());
                 if (playing) element.StartAnimation(track.Kind.ToString(), CompositorTracks.Build(element, track));
                 else Write(element, track.Kind, track.Values[0]);
@@ -665,7 +673,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             foreach (var track in tracks)
             {
                 // Only the mirror of the animation driving it knows where a transform is drawn, and the seed adds the control's own to one nothing drives.
-                _untouched[track.Kind] = track.Kind == CompositorTrackKind.Opacity || CompositorRegistry.Holder(visual, track.Kind) is CompositorAnimation
+                _untouched[track.Kind] = track.Kind is CompositorTrackKind.Opacity or CompositorTrackKind.Scrim || CompositorRegistry.Holder(visual, track.Kind) is CompositorAnimation
                     ? CompositorCompiler.Read(scratch, track.Address)
                     : CompositorTracks.Read(element, track.Kind);
             }
@@ -678,6 +686,11 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             foreach (var track in tracks)
             {
                 if (track.Kind == CompositorTrackKind.Brush || Taken(track.Kind)) continue;
+                if (track.Kind == CompositorTrackKind.Scrim)
+                {
+                    ScrimComposer.Restore(visual);
+                    continue;
+                }
                 // The binding is already gone, so the control's own opacity goes back through the composition visual.
                 CompositorTracks.Write(element, track.Kind, track.Kind switch
                 {
@@ -718,6 +731,15 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             else if (ElementComposition.GetElementVisual(visual) is { } element) brush.Play(element.Compositor, track, playing);
         }
 
+        private void Dim(CompiledTrack track, bool playing)
+        {
+            // At rest on 0 the visual carries no overlay, as it carries none on the UI thread.
+            if (mirror.Completed && Undimmed) ScrimComposer.Hide(visual);
+            else ScrimComposer.Play(visual, track, playing);
+        }
+
+        private bool Undimmed => ((CompositorScratch)mirror._headTween!.Target).Scrim <= 0;
+
         private void Stop()
         {
             visual.AttachedToVisualTree -= OnAttachedToVisualTree;
@@ -756,7 +778,8 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
 
             if ((_running & (1 << (int)kind)) == 0) return;
             _running &= ~(1 << (int)kind);
-            _element!.StopAnimation(kind.ToString());
+            if (kind == CompositorTrackKind.Scrim) ScrimComposer.Stop(visual);
+            else _element!.StopAnimation(kind.ToString());
             if (kind == CompositorTrackKind.Opacity)
             {
                 _opacity?.Dispose();

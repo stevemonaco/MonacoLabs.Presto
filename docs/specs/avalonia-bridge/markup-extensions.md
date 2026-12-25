@@ -18,6 +18,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/LineRiseExtension.cs
   - MonacoLabs.Presto.Avalonia/LineWipeExtension.cs
   - MonacoLabs.Presto.Avalonia/PageBloomExtension.cs
+  - MonacoLabs.Presto.Avalonia/PageCoverExtension.cs
   - MonacoLabs.Presto.Avalonia/PageFadeExtension.cs
   - MonacoLabs.Presto.Avalonia/PageFadeThroughExtension.cs
   - MonacoLabs.Presto.Avalonia/PagePushExtension.cs
@@ -51,6 +52,7 @@ types:
   - LineRiseExtension
   - LineWipeExtension
   - PageBloomExtension
+  - PageCoverExtension
   - PageFadeExtension
   - PageFadeThroughExtension
   - PagePushExtension
@@ -165,17 +167,19 @@ The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each ex
 
 ### Page extensions
 
-- **BRIDGE-MARKUP-021** — `{presto:PageFade Duration=…}`, `{presto:PageFadeThrough Duration=…}`, `{presto:PageSharedAxis Axis=… Distance=… Duration=…}`, `{presto:PageSlide Edge=…}`, `{presto:PagePush Edge=…}` and `{presto:PageBloom}` shall each provide a new `PrestoPageTransition` from the same-named recipe with those settings.
+- **BRIDGE-MARKUP-021** — `{presto:PageFade}`, `{presto:PageFadeThrough}`, `{presto:PageSharedAxis Axis=… Distance=…}`, `{presto:PageSlide Edge=…}`, `{presto:PagePush Edge=…}` and `{presto:PageCover Edge=…}`, each also taking `Duration=…` and `Ease=…`, and `{presto:PageBloom}`, which takes no settings, shall each provide a new `PrestoPageTransition` from the same-named recipe with those settings.
   - Tests: `RecipeMarkupTests.PageMarkupExtensionsProduceTransitionsWithTheirSettings`
-- **BRIDGE-MARKUP-022** (inherited) — The page extensions shall not derive from `RecipeExtension`: they take no `Delay`, `Ease`, `Stagger` or `Out`.
-  - Tests: `RecipeMarkupTests.PageExtensionsTakeNoneOfTheRecipeSettings`
+- **BRIDGE-MARKUP-022** (inherited) — The page extensions shall not derive from `RecipeExtension`: all but `{presto:PageBloom}` take `Ease` in the `EaseParser` grammar, and none takes `Delay`, `Stagger` or `Out`.
+  - Tests: `RecipeMarkupTests.PageExtensionsTakeNoDelayStaggerOrOut`, `RecipeMarkupTests.PageMarkupExtensionsProduceTransitionsWithTheirSettings`
 
 ### Defaults
 
 - **BRIDGE-MARKUP-023** — When `Fps`, `Loop` or `Reverse` is not set, `{presto:PlayFrames}` shall play at 24 fps, looping, forwards, as `Recipes.PlayFrames` does.
   - Tests: `RecipeMarkupTests.PlayFramesDefaultsTo24FpsLoopingForwards`
-- **BRIDGE-MARKUP-024** (inherited) — When `Edge` is not set, `{presto:Slide}`, `{presto:PageSlide}` and `{presto:PagePush}` shall use `Edge.Left`.
-  - Tests: `RecipeMarkupTests.SlideAndThePageSlidesDefaultToTheLeftEdge`
+- **BRIDGE-MARKUP-024** — When `Edge` is not set, `{presto:PageSlide}` and `{presto:PagePush}` shall use `Edge.Right` and `{presto:PageCover}` `Edge.Bottom`.
+  - Tests: `RecipeMarkupTests.AnUnsetPageEdgePointsForward`
+- **BRIDGE-MARKUP-034** (inherited) — When `Edge` is not set, `{presto:Slide}` shall use `Edge.Left`.
+  - Tests: `RecipeMarkupTests.SlideDefaultsToTheLeftEdge`
 - **BRIDGE-MARKUP-025** (inherited) — When `Axis` is not set, `{presto:PageSharedAxis}` shall use `PageAxis.X`.
   - Tests: `RecipeMarkupTests.PageSharedAxisDefaultsToTheXAxis`
 
@@ -217,6 +221,7 @@ The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each ex
 - **A stagger setting without `Stagger` throws.** Reason: settings without a meaning are rejected, not dropped. The four are nullable so that a set default is told from an unset one.
 - **The text reveal extensions have exit forms.** Under `Presence.Exit` they provide the recipe's `*Out` form; earlier they had none, replaced when text exits gained per-piece ghosts. Reason: not recorded beyond that.
 - **A page transition's exit properties take the exit form.** On a `PrestoPageTransition`'s `Exit` or `BackExit` the extension provides the exit form, detected as a `PrestoPageTransition` target object plus the property's name. Reason: in compiled XAML a CLR property reports a property info that names the property but not its declaring type.
+- **The XAML edges default forward.** With no `Edge`, `{presto:PageSlide}` and `{presto:PagePush}` bring the next page in from the right and `{presto:PageCover}` from the bottom. Reason: an unset `Edge` was the enum's first member, `Left`, which nobody chose, and it played a push backwards: in a left-to-right app the next page arrived from the left. `{presto:Slide}` keeps `Left`, which is still nobody's choice (034).
 - **Markup: `{presto:Scatter}` only.** It provides `Gather` on enter and `Scatter` on exit; `Fall` and `Wave` are code-only, like `Grow`, `Dim` and `Pulse`. Reason: one extension per family verb, and no family has an extension for every recipe.
 - **The XAML namespace URI follows the repo**: `https://github.com/stevemonaco/MonacoLabs.Presto`, prefix `presto`. Reason: nothing had been published when the repo was renamed, so changing the URI cost nothing, and a URI naming the old repo would mislead; it is an opaque identifier and is never fetched.
 - **Reduced text reveals never split, and one attribute configures the block.** See BRIDGE-TEXTREVEAL.

@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+             mc:Ignorable="d" d:DesignWidth="150" d:DesignHeight="280"
+             x:Class="PrestoGallery.Pages.PageTransitionsTile"
+             Width="150">
+    <StackPanel Spacing="6">
+        <TextBlock x:Name="Heading" FontSize="13" FontWeight="SemiBold" Foreground="{x:Static showcase:Palette.Ink}" />
+        <Border Height="190" Background="{x:Static showcase:Palette.Background}" BorderBrush="{x:Static showcase:Palette.Border}"
+                BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+            <Panel>
+                <Border x:Name="First" Background="{x:Static showcase:Palette.Surface}" Padding="10,4">
+                    <ItemsControl x:Name="Rows">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="showcase:Datasets+Place">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,6">
+                                    <Border Width="32" Height="32" CornerRadius="6" ClipToBounds="True">
+                                        <showcase:Scenery Hue="{Binding Hue}" />
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="{Binding City}" FontSize="12" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" Foreground="{x:Static showcase:Palette.Ink}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+                <Border x:Name="Second" x:DataType="showcase:Datasets+Place" Background="{x:Static showcase:Palette.SurfaceHigh}" IsVisible="False">
+                    <StackPanel>
+                        <showcase:Scenery Height="96" Hue="{Binding Hue}" />
+                        <TextBlock Text="{Binding City}" Margin="10,8,10,2" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   Foreground="{x:Static showcase:Palette.Ink}" />
+                        <TextBlock Classes="caption" Text="{Binding Blurb}" Margin="10,0" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+            </Panel>
+        </Border>
+        <TextBlock x:Name="Use" Classes="caption" />
+    </StackPanel>
+</UserControl>

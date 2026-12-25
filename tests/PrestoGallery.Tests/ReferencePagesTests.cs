@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Headless;
@@ -1706,6 +1707,159 @@ public sealed class ReferencePagesTests
         TestFrames.Tick(10);
         Assert.Equal(second, currentTime.Text);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ThePageTransitionsAppPlaysThePickedRecipeForEachKindOfNavigation()
+    {
+        var page = new PageTransitionsPage();
+        var window = SceneHarness.Show(page, 900, 1600, frames: 5);
+        var stack = page.GetControl<NavigationPage>("Stack");
+        var tabs = page.GetControl<TabbedPage>("Tabs");
+        var navigationBar = NavScene.Part<Border>(stack, "PART_NavigationBar");
+        var tabStrip = NavScene.Part<Border>(stack, "PART_TabStrip");
+        // Held to the UI thread, where a test can read how far a page has moved.
+        void Pick(string kind, int index)
+        {
+            page.GetControl<ComboBox>($"{kind}Picker").SelectedIndex = index;
+            foreach (var transition in new[] { tabs.PageTransition, stack.PageTransition, stack.ModalTransition })
+                ((PrestoPageTransition)transition!).Thread = AnimationThread.UIThread;
+        }
+        void Land()
+        {
+            TestFrames.Tick(40);
+            Assert.False(stack.IsNavigating);
+        }
+
+        Pick("Tabs", 0);
+        tabs.SelectedIndex = 1;
+        TestFrames.Tick(12);
+        var tab = Host(tabs.SelectedPage!);
+        Assert.InRange(SceneHarness.At(tab, "Scale"), .921, .999);
+        Assert.False(tab.IsVisualAncestorOf(tabStrip) || tab.IsVisualAncestorOf(navigationBar));
+        Land();
+
+        Pick("Tabs", 1);
+        tabs.SelectedIndex = 2;
+        TestFrames.Tick(4);
+        Assert.True(SceneHarness.At(Host(tabs.SelectedPage!)) > 0);
+        Land();
+        tabs.SelectedIndex = 0;
+        TestFrames.Tick(4);
+        Assert.True(SceneHarness.At(Host(tabs.SelectedPage!)) < 0);
+        Land();
+
+        var list = Host(tabs);
+        SceneHarness.Click(window, PlaceRow(stack));
+        TestFrames.Tick(4);
+        var detail = Host(stack.CurrentPage!);
+        Assert.InRange(SceneHarness.At(detail), 1, stack.Bounds.Width - 1);
+        Assert.InRange(SceneHarness.At(list), -stack.Bounds.Width / 3, -1);
+        Assert.False(detail.IsVisualAncestorOf(navigationBar) || list.IsVisualAncestorOf(navigationBar));
+        Land();
+        Assert.Equal(0, SceneHarness.At(detail));
+
+        var strip = stack.GetVisualDescendants().OfType<Carousel>().Single();
+        var grab = SceneHarness.Center(strip, window);
+        window.MouseDown(grab, MouseButton.Left);
+        for (var i = 1; i <= 10; i++)
+        {
+            window.MouseMove(grab - new Vector(i * 12, 0));
+            TestFrames.Tick();
+        }
+        Assert.Equal(0, strip.SelectedIndex);
+        Assert.InRange(SceneHarness.At(strip.ContainerFromIndex(0)!), -120, -100);
+        window.MouseUp(grab - new Vector(120, 0), MouseButton.Left);
+        // The carousel settles a released drag on Avalonia's own clock, which test frames do not advance.
+        Assert.True(SceneHarness.WaitFor(() => strip.SelectedIndex == 1));
+        Land();
+
+        SceneHarness.Click(window, NavScene.Part<Button>(stack, "PART_BackButton"));
+        TestFrames.Tick(4);
+        Assert.InRange(SceneHarness.At(detail), 1, stack.Bounds.Width - 1);
+        Assert.InRange(SceneHarness.At(list), -stack.Bounds.Width / 3, -1);
+        Land();
+
+        Pick("Push", 2);
+        SceneHarness.Click(window, PlaceRow(stack));
+        TestFrames.Tick(4);
+        Assert.Equal(0, SceneHarness.At(Host(stack.CurrentPage!)));
+        Assert.InRange(SceneHarness.At(Host(stack.CurrentPage!), "Scale"), .5, .999);
+        Land();
+        SceneHarness.Click(window, NavScene.Part<Button>(stack, "PART_BackButton"));
+        Land();
+
+        SceneHarness.Click(window, Labelled(stack, "New note"));
+        TestFrames.Tick(4);
+        var modal = NavScene.Part<ContentPresenter>(stack, "PART_ModalPresenter");
+        Assert.InRange(SceneHarness.At(modal, "Y"), 1, stack.Bounds.Height - 1);
+        Assert.True(modal.IsVisualAncestorOf(Labelled(stack, "Cancel")));
+        Land();
+        Assert.Equal(0, SceneHarness.At(modal, "Y"));
+        SceneHarness.Click(window, Labelled(stack, "Cancel"));
+        TestFrames.Tick(4);
+        Assert.InRange(SceneHarness.At(modal, "Y"), 1, stack.Bounds.Height - 1);
+        Land();
+
+        Pick("Modal", 1);
+        SceneHarness.Click(window, Labelled(stack, "New note"));
+        TestFrames.Tick(4);
+        Assert.InRange(SceneHarness.At(modal), 1, stack.Bounds.Width - 1);
+        Assert.Equal(0, SceneHarness.At(modal, "Y"));
+        Land();
+        SceneHarness.Close(window);
+
+        static Control Host(Page shown) => (Control)shown.GetVisualParent()!;
+        static Button PlaceRow(Visual root) => root.GetVisualDescendants().OfType<Button>().First(row => row.DataContext is Datasets.Place);
+        static Button Labelled(Visual root, string content) => root.GetVisualDescendants().OfType<Button>().First(button => Equals(button.Content, content));
+    }
+
+    [AvaloniaFact]
+    public void ThePageTransitionsGridPlaysEveryRecipeAndStopsLoopingUnderReducedMotion()
+    {
+        var page = new PageTransitionsPage();
+        var window = SceneHarness.Show(page, 900, 1600);
+        var tiles = page.GetControl<Panel>("Tiles").Children.OfType<PageTransitionsTile>().ToArray();
+        bool OnList(PageTransitionsTile tile) => tile.GetControl<Border>("First").IsVisible;
+        bool OnDetail(PageTransitionsTile tile) => tile.GetControl<Border>("Second").IsVisible;
+
+        Assert.Equal(
+            ["PageFadeThrough", "PageSharedAxis X", "PageSharedAxis Y", "PageSharedAxis Z", "PagePush", "PageCover", "PageSlide", "PageFade", "PageBloom"],
+            tiles.Select(tile => tile.GetControl<TextBlock>("Heading").Text));
+        Assert.All(tiles, tile => Assert.False(string.IsNullOrEmpty(tile.GetControl<TextBlock>("Use").Text)));
+        TestFrames.Tick(3);
+        Assert.All(tiles, tile => Assert.True(OnList(tile) && OnDetail(tile)));
+        TestFrames.Tick(70);
+        Assert.All(tiles, tile => Assert.True(!OnList(tile) && OnDetail(tile)));
+        TestFrames.Tick(100);
+        Assert.All(tiles, tile => Assert.True(OnList(tile) && !OnDetail(tile)));
+
+        using var reduced = ReducedMotion.On();
+        TestFrames.Tick(40);
+        Assert.All(tiles, tile => Assert.True(!OnList(tile) && OnDetail(tile)));
+        TestFrames.Tick(300);
+        Assert.All(tiles, tile => Assert.True(!OnList(tile) && OnDetail(tile)));
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void AReplayInsideAStepOfThePageTransitionsGridIsDroppedAndTheNextOneStepsBack()
+    {
+        using var reduced = ReducedMotion.On();
+        var page = new PageTransitionsPage();
+        var window = SceneHarness.Show(page, 900, 1600);
+        var tile = page.GetControl<Panel>("Tiles").Children.OfType<PageTransitionsTile>().First();
+        var (list, detail) = (tile.GetControl<Border>("First"), tile.GetControl<Border>("Second"));
+
+        SceneHarness.Click(window, Button(page, "Replay"));
+        Assert.True(list.IsVisible && detail.IsVisible);
+        TestFrames.Tick(40);
+        Assert.True(!list.IsVisible && detail.IsVisible);
+
+        SceneHarness.Click(window, Button(page, "Replay"));
+        TestFrames.Tick(40);
+        Assert.True(list.IsVisible && !detail.IsVisible);
+        SceneHarness.Close(window);
     }
 
     private static void Smoke(UserControl page, string targetName, bool play = false)

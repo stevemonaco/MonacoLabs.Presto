@@ -549,7 +549,7 @@ internal static class CompositorCompiler
             && ReferenceEquals(only._modifier, s_noModifier)
             && mirror._ease == null
             && RunsFromStartToEnd(only._ease)
-            && (address is not ({ Kind: CompositorTrackKind.Opacity } or { Member: "Opacity" }) || StaysInRange(only._ease))
+            && (address is not ({ Kind: CompositorTrackKind.Opacity or CompositorTrackKind.Scrim } or { Member: "Opacity" }) || StaysInRange(only._ease))
                 ? only
                 : null;
     }
@@ -574,7 +574,7 @@ internal static class CompositorCompiler
     // The two key frames hold the values at the ends of the run, so an ease that stops elsewhere, as a wiggle does, has nothing to ease between.
     private static bool RunsFromStartToEnd(Ease ease) => Math.Abs(ease(0)) < 1e-6 && Math.Abs(ease(1) - 1) < 1e-6;
 
-    // Opacity samples are clamped, but an exact track eases on the server, where an overshoot would get past the clamp.
+    // Opacity and scrim samples are clamped, but an exact track eases on the server, where an overshoot would get past the clamp.
     private static bool StaysInRange(Ease ease)
     {
         for (var s = 0; s <= SamplesPerIteration; s++)
@@ -593,6 +593,7 @@ internal static class CompositorCompiler
         CompositorTrackKind.Scale => [scratch.Scale * scratch.ScaleX, scratch.Scale * scratch.ScaleY, 1],
         CompositorTrackKind.RotationAngle => [scratch.Rotate * Math.PI / 180],
         CompositorTrackKind.Brush => ReadBrush(scratch.Brush(address.Brush!).Rendered!, address),
+        CompositorTrackKind.Scrim => [Math.Clamp(scratch.Scrim, 0, 1)],
         _ => [Math.Clamp(scratch.Opacity, 0, 1)],
     };
 

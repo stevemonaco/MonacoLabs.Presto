@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Logging;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Rendering.Composition;
 using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto.Tests;
@@ -43,6 +44,29 @@ public sealed class MotionThreadTests : CompositorTestBase
         Assert.InRange(XOf(bar), 5, 15);
         Run(20);
         Assert.Equal((20, 90, 1.2, .5), (MirrorOf(bar).X, MirrorOf(bar).Rotate, MirrorOf(bar).Scale, OpacityOf(bar)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AStateDimsWithAScrimAndTakesItsOverlayAwayAtRest(AnimationThread thread)
+    {
+        var bar = Bar(thread, State(".dim", Linear().Scrim(.5)));
+        bar.Classes.Add("dim");
+        Tick();
+        Run(20);
+
+        Assert.Equal(thread != AnimationThread.UIThread, On(bar, CompositorTrackKind.Scrim) != null);
+        Assert.Equal(.5, (double)Presto.Get(bar, "Scrim")!, 6);
+        AssertNear(Color.FromRgb(128, 0, 0), Center(bar));
+
+        bar.Classes.Remove("dim");
+        Tick();
+        Run(20);
+
+        Assert.Equal(0d, Presto.Get(bar, "Scrim"));
+        Assert.Null(ElementComposition.GetElementChildVisual(bar));
+        Assert.Equal(Colors.Red, Center(bar));
     }
 
     public static TheoryData<string, string> Unfit => new()

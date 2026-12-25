@@ -337,6 +337,21 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void AScrimTweenTicksWithoutAllocating(bool diagnostics)
+    {
+        Presto.Engine.Diagnostics.Enabled = diagnostics;
+        var bar = ShowBar();
+        bar.Animate(new() { ["Scrim"] = new[] { .2, .8 }, Duration = 400, Loop = true, Alternate = true });
+
+        var bytes = BytesPerTick();
+
+        // The composer writes the opacity of its one overlay, a composition property that raises no change on the UI thread.
+        Assert.Equal(0, bytes);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void MaskSweepTicksWithinBudget(bool diagnostics)
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;

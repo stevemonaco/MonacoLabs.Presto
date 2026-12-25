@@ -69,11 +69,12 @@
         </Flyout>
       </Button.Flyout>
     </Button>
-    <TransitioningContentControl x:Name="FadePage" PageTransition="{presto:PageFade Duration=300}" />
-    <TransitioningContentControl x:Name="FadeThroughPage" PageTransition="{presto:PageFadeThrough Duration=300}" />
-    <TransitioningContentControl x:Name="AxisPage" PageTransition="{presto:PageSharedAxis Axis=Y, Distance=40}" />
-    <TransitioningContentControl x:Name="SlidePage" PageTransition="{presto:PageSlide Edge=Top}" />
-    <TransitioningContentControl x:Name="PushPage" PageTransition="{presto:PagePush Edge=Left}" />
+    <TransitioningContentControl x:Name="FadePage" PageTransition="{presto:PageFade Duration=300, Ease=outQuad}" />
+    <TransitioningContentControl x:Name="FadeThroughPage" PageTransition="{presto:PageFadeThrough Duration=300, Ease=outQuad}" />
+    <TransitioningContentControl x:Name="AxisPage" PageTransition="{presto:PageSharedAxis Axis=Y, Distance=40, Duration=300, Ease=outQuad}" />
+    <TransitioningContentControl x:Name="SlidePage" PageTransition="{presto:PageSlide Edge=Top, Duration=300, Ease=outQuad}" />
+    <TransitioningContentControl x:Name="PushPage" PageTransition="{presto:PagePush Edge=Left, Duration=300, Ease=outQuad}" />
+    <TransitioningContentControl x:Name="CoverPage" PageTransition="{presto:PageCover Edge=Top, Duration=300, Ease=outQuad}" />
     <TransitioningContentControl x:Name="CustomPage">
       <TransitioningContentControl.PageTransition>
         <presto:PrestoPageTransition Enter="{presto:Fade}" Exit="{presto:Fade}" BackExit="{presto:Slide Edge=Left}" />

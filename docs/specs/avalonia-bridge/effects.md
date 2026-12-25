@@ -19,6 +19,9 @@ tests:
   - FollowTests
   - AnimationBuilderBridgeTests
   - BridgeAllocationTests
+  - AnimationThreadTests
+  - CompositorAnimationTests
+  - MotionThreadTests
 upstream: []
 depends:
   - CORE-ANIMATABLE
@@ -26,13 +29,14 @@ depends:
   - BRIDGE-TARGETS
   - BRIDGE-TRANSFORMS
   - BRIDGE-CODECS
+  - BRIDGE-THREAD
 ---
 
 # Effect, reveal and 3D shorthands, and Tilt
 
 ## Purpose
 
-Shorthands a `Visual` resolves (BRIDGE-TARGETS-002) that animate a bridge-owned object on one of its properties, as the transform shorthands own `RenderTransform`: `Blur` and `Shadow*` on `Visual.Effect`, `BackdropBlur` on `Visual.BackdropEffect`, `ClipInset` and `ClipCircle` on `Visual.Clip`, and `MaskSweep` on `Visual.OpacityMask`. The 3D shorthands `RotateX`, `RotateY` and `Perspective` join the transform group (BRIDGE-TRANSFORMS). `Tilt` is an attached property that turns an element towards the pointer through those 3D shorthands. The warp shorthands of a split `TextBlock` (`Warp`, `WarpPhase`, `WarpOrigin`, `WarpRadius`) follow the same scalar-plus-companions pattern and are specified in BRIDGE-WARP.
+Shorthands a `Visual` resolves (BRIDGE-TARGETS-002) that animate a bridge-owned object on one of its properties, as the transform shorthands own `RenderTransform`: `Blur` and `Shadow*` on `Visual.Effect`, `BackdropBlur` on `Visual.BackdropEffect`, `ClipInset` and `ClipCircle` on `Visual.Clip`, and `MaskSweep` on `Visual.OpacityMask`. `Scrim` animates a black overlay the bridge draws over the visual instead, a composition visual of its own, and is the one shorthand here the compositor plays too. The 3D shorthands `RotateX`, `RotateY` and `Perspective` join the transform group (BRIDGE-TRANSFORMS). `Tilt` is an attached property that turns an element towards the pointer through those 3D shorthands. The warp shorthands of a split `TextBlock` (`Warp`, `WarpPhase`, `WarpOrigin`, `WarpRadius`) follow the same scalar-plus-companions pattern and are specified in BRIDGE-WARP.
 
 ## Requirements
 
@@ -72,6 +76,21 @@ Shorthands a `Visual` resolves (BRIDGE-TARGETS-002) that animate a bridge-owned 
 - **BRIDGE-EFFECTS-044** — `BackdropBlur` shall never conflict with the effect, clip or mask shorthands.
   - Tests: `EffectTests.BackdropBlurAnimatesAlongsideTheEffectShorthands`
 
+### Scrim
+
+- **BRIDGE-EFFECTS-048** — When a `Scrim` frame above 0 is written, the bridge shall draw a black overlay above the visual's content and inside its bounds at that opacity, clamped to 0–1: one solid-color composition visual it owns for that visual, set as the element's composition child visual, the size of the visual's bounds and resized whenever they change.
+  - Tests: `EffectTests.ScrimDrawsABlackOverlayAtTheAnimatedOpacity`, `EffectTests.AScrimOverlayFollowsItsVisualsSize`
+- **BRIDGE-EFFECTS-049** — `Scrim` shall start from and read as the opacity the overlay is drawn at, or 0 without one; while a compositor animation plays it (BRIDGE-THREAD-099), that is where the animation's mirror stands, clamped to 0–1.
+  - Tests: `EffectTests.ScrimStartsFromTheOverlaysCurrentOpacity`, `CompositorAnimationTests.AScrimAnimatesItsOverlayOnTheRenderThread`
+- **BRIDGE-EFFECTS-050** — While a `Scrim` frame is 0, and after a revert, the visual shall carry no overlay and its child-visual slot shall be empty; the next frame above 0 shall draw a new one.
+  - Tests: `EffectTests.AScrimAtZeroOrRevertedLeavesNoOverlay`
+- **BRIDGE-EFFECTS-051** — When the visual's composition child-visual slot holds a visual that is not its scrim's overlay, a `Scrim` frame on either thread shall leave the slot as it is, draw and keep nothing, so that `Scrim` reads 0 on the UI thread, and log one Avalonia `Animations` warning for that visual, the first time only. It shall never throw.
+  - Tests: `EffectTests.AScrimOnAVisualWhoseChildVisualSlotIsTakenWritesNothingAndReportsIt`
+- **BRIDGE-EFFECTS-052** — A `Scrim` written while the visual is outside the visual tree shall be kept and read back, and drawn when the visual attaches; a visual that detaches and attaches again shall keep its overlay, and a compositor animation playing on it shall go on.
+  - Tests: `EffectTests.AScrimWrittenBeforeItsVisualAttachesIsDrawnWhenItDoes`, `CompositorAnimationTests.AScrimGoesOnWhenItsVisualDetachesAndAttachesAgain`
+- **BRIDGE-EFFECTS-053** — `Scrim` shall never conflict with the effect, backdrop, clip or mask shorthands, and its rest value for a `Motion` state shall be 0.
+  - Tests: `EffectTests.ScrimAnimatesAlongsideTheEffectAndRevealShorthands`, `MotionThreadTests.AStateDimsWithAScrimAndTakesItsOverlayAwayAtRest`
+
 ### Clip reveals
 
 - **BRIDGE-EFFECTS-012** — `ClipInset` shall drive a bridge-owned `RectangleGeometry` on `Visual.Clip` at `Animation` priority, inset from the visual's bounds by left, top, right and bottom.
@@ -109,9 +128,9 @@ Shorthands a `Visual` resolves (BRIDGE-TARGETS-002) that animate a bridge-owned 
 
 ### Compositor and builder
 
-- **BRIDGE-EFFECTS-025** — An animation on the compositor naming any of these shorthands, `BackdropBlur` included, shall throw `NotSupportedException` (BRIDGE-THREAD).
-  - Tests: `RevealTests.TheCompositorRejectsTheShorthandsOnlyTheBridgeRenders`
-- **BRIDGE-EFFECTS-026** — Every effect and reveal shorthand shall have typed builder methods writing the same key and value as the indexer, including `Shadow(x, y, blur, color)` setting the four shadow shorthands.
+- **BRIDGE-EFFECTS-025** — An animation on the compositor naming any of these shorthands but `Scrim`, `BackdropBlur` included, shall throw `NotSupportedException` (BRIDGE-THREAD-011); `Scrim` shall play there (BRIDGE-THREAD-099).
+  - Tests: `RevealTests.TheCompositorRejectsTheShorthandsOnlyTheBridgeRenders`, `AnimationThreadTests.ScrimHasACompositionCounterpart`
+- **BRIDGE-EFFECTS-026** — Every effect and reveal shorthand, `BackdropBlur` and `Scrim` included, shall have typed builder methods writing the same key and value as the indexer, including `Shadow(x, y, blur, color)` setting the four shadow shorthands.
   - Tests: `AnimationBuilderBridgeTests.EffectAndRevealMethodsWriteTheIndexerKeysAndValues`, `AnimationBuilderBridgeTests.EffectAndRevealOverloadsWriteTheSameKey`, `AnimationBuilderBridgeTests.TypedEffectValuesAreWrappedAsTheIndexerWouldWrapThem`
 
 ### Tilt
@@ -157,6 +176,7 @@ Shorthands a `Visual` resolves (BRIDGE-TARGETS-002) that animate a bridge-owned 
 ## Invariants
 
 - A visual has at most one effect composer, one backdrop composer, one clip composer and one mask composer, each installed at `Animation` priority only while it has something to show.
+- A visual has at most one scrim overlay, whichever thread animates it, and the overlay is the only thing the bridge puts in the visual's composition child-visual slot for a `Scrim`.
 - At most one effect kind (blur or shadow) and one clip kind (inset or circle) is animated on a visual at any moment.
 
 ## Edge cases
@@ -167,10 +187,13 @@ Shorthands a `Visual` resolves (BRIDGE-TARGETS-002) that animate a bridge-owned 
 - A control that its own `RenderTransform` moves off its layout slot tilts by hit testing alone, measured from the slot; put the transform on a wrapper and set `Tilt.Over` to it. `Tilt.Over` needs a background to be hit where nothing covers it.
 - A held tilt goes on while the pointer, still in the slot, crosses something that covers the control.
 - A pointer move arriving while a `Tilt`-enabled control has zero width or height is ignored rather than dividing by zero (BRIDGE-EFFECTS-045).
+- The scrim's overlay fills the rectangle of the visual's bounds, so it also dims the corners a rounded background leaves empty, unless the visual clips them away.
+- Whatever takes the child-visual slot after the overlay (a `Ripple` on the same visual, the app) replaces it, and the frames after that write nothing (BRIDGE-EFFECTS-051); once the slot is empty again the next frame above 0 draws.
+- On a visual whose slot is taken, a compositor `Scrim` still plays its mirror to the end, drawing nothing, so `Then` resolves and `Presto.Get` reads the mirror's value, not 0, until the animation is reverted.
 
 ## Threading and lifetime
 
-- UI thread only. Composers live in `ConditionalWeakTable`s keyed by the visual and are removed when their last shorthand is released.
+- UI thread only, except that a compositor animation plays a `Scrim` on the render thread, on an overlay the UI thread makes and takes away (BRIDGE-THREAD-099). Composers live in `ConditionalWeakTable`s keyed by the visual and are removed when their last shorthand is released; the scrim's is removed with its overlay, and listens for the visual's attach and bounds only while it has one or a value waiting for the attach.
 - A `Tilt` tracker hangs off the control in a private attached value; its `Animatable` lives only while the control is attached. It listens on the top level only while a tilt it started lasts.
 
 ## Reduced motion
@@ -180,6 +203,7 @@ Shorthands a `Visual` resolves (BRIDGE-TARGETS-002) that animate a bridge-owned 
 ## Allocation
 
 - A frame mutates the bridge-owned effect, geometry or brush in place, costing Avalonia's property-changed args, a residual allocation accepted as for every animated property (BRIDGE-TARGETS). Pinned by `BridgeAllocationTests.EffectShorthandTweenTicksWithinBudget`, `BridgeAllocationTests.MaskSweepTicksWithinBudget` and `BridgeAllocationTests.AnIdleTiltAllocatesNothingPerFrame`.
+- A `Scrim` frame writes the opacity of its overlay, a composition property that raises no change on the UI thread, so it allocates nothing once the overlay exists; the first frame above 0 allocates the composer and the overlay. Pinned by `BridgeAllocationTests.AScrimTweenTicksWithoutAllocating`.
 
 ## Provenance
 
@@ -202,11 +226,17 @@ Shorthands a `Visual` resolves (BRIDGE-TARGETS-002) that animate a bridge-owned 
 - **Backdrop blur is a separate shorthand, not a second mode of `Blur`.** `BackdropBlur` drives a bridge-owned `BlurEffect` on `Visual.BackdropEffect` (Avalonia 12.2), starting from the user's own backdrop blur and removed at radius 0, as `Blur` does on `Visual.Effect`. Reason: it is a different property with its own user value, and a visual can carry both, a blurred self over a blurred backdrop. Rejected: a `Blur` argument choosing the property, which would make `Presto.Get(visual, "Blur")` ambiguous.
 - **A backdrop blur's radius animates on the UI thread.** Avalonia's composition-side backdrop properties are internal and not `Animated`, so each frame costs one `ImmutableBlurEffect` and a re-filter of the visual's area; only Avalonia.Skia draws it, and headless drawing does not. Reason: there is no render-thread path to drive. Measured on the Windows Desktop gallery (Debug, the Effects page's backdrop stage over drifting content, Avalonia's render-time overlay): 0.70 ms a frame with no blur, 0.81 ms with a radius-16 `Blur` on the 400×220 scene, 1.24 ms (4.5 ms peak) with a radius-16 `BackdropBlur` on the 420×132 card, and 2.0 ms (7.3 ms peak) with the `Retained` backdrop cache, whose snapshot a moving backdrop dirties every frame; the Browser head is unmeasured (BACKLOG).
 
+- **Depth is a scrim, not opacity or a shadow.** `Scrim` (0 to 1) is a black overlay drawn by a composition visual attached to the animated visual, above its content and inside its bounds. Reason: it looks the same on any backdrop and theme, it needs only an opacity track, so it runs on the render thread, and it is useful outside pages (dimming what sits behind a focused card). Rejected: `Opacity`, which shows whatever is behind the visual through it, so a page dimmed that way gets lighter on a light theme; `ShadowBlur` on the visual that covers it, which forces that whole visual through an effect layer on the UI thread; an overlay drawn from the covering visual beside itself, which breaks when that visual clips.
+- **A `Scrim` on a visual whose composition child-visual slot is taken writes nothing and reports it.** A `CompositorCanvas`, an `AnimatedText`, a visual with a `Ripple` or one with a child visual of the app's own keeps its slot, and the write is reported once per visual as a warning in Avalonia's `Animations` log area, as `Skeleton` reports a bone without a solid fill. Reason: throwing in the middle of a navigation is worse than a push without its scrim, and the bridge's other warnings about an element go to that log, where the app already filters them. Rejected: throwing `NotSupportedException`, as an unsupported compositor property does; a report through `PrestoDiagnostics`, which tags and traces animations for DevTools and has no channel for warnings, so it would have taken a new public member of the core for one bridge shorthand.
+- **The scrim is black and has no color key.** Reason: black is the convention on light and dark themes. A `ScrimColor` can follow when a tinted scrim is asked for.
+- **A scrim written before its visual attaches is kept.** The value waits, reads back, and is drawn when the visual attaches, as the other shorthands' values are drawn once their visual is. Reason: the overlay is made by the compositor an element has only in the visual tree, and a page host is given its start values before it is shown. Rejected: dropping the write, which would leave such a host undimmed.
+- **Both threads animate one overlay.** A compositor `Scrim` plays on the overlay the UI thread made, and the UI thread's own value is kept beside the compositor's mirror, so reverting either leaves the other's drawing alone. Reason: a second overlay would draw the dim twice for the commit a run changes threads in, and the slot holds one visual anyway.
+
 ## Non-goals
 
 - No effect group: a visual cannot carry a blur and a shadow at once; put the blur on an inner element, or use `BoxShadow` on a `Border` (BRIDGE-CODECS).
 - ~~No shader or pixel transitions~~: struck; `FilteredImage` swaps images through the built-in pixel transitions and a transition program (BRIDGE-IMAGE), and shader programs, effects that sample their source included, are BRIDGE-SHADERS.
-- No compositor counterpart for any of these shorthands.
+- No compositor counterpart for any of these shorthands but `Scrim`.
 
 ## Open items
 
