@@ -161,7 +161,7 @@ depends:
 
 ## Allocation
 
-- A frame of a `double` property costs only the property-changed args Avalonia raises. Other value types box their value per frame; a discrete property pushes its cached object and costs nothing between flips. Resolution and binding allocate once per (property, target).
+- A frame of a `double` property costs only the property-changed args Avalonia raises. Other value types box their value per frame; a discrete property pushes its cached object and costs nothing between flips. Resolution and binding allocate once per (property, target), and a typed property's name is built once per property (`BridgeAllocationTests.NamingAnAvaloniaPropertyAgainAllocatesNothing`).
 
 ## Provenance
 

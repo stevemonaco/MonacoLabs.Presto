@@ -15,6 +15,7 @@ using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Gestures;
 using MonacoLabs.Presto.Platform;
 using MonacoLabs.Presto.Shaders;
+using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Transforms;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -963,6 +964,20 @@ public sealed class BridgeAllocationTests : CompositorTestBase
             }
             return (GC.GetAllocatedBytesForCurrentThread() - before) / (double)measured;
         }
+    }
+
+    [AvaloniaFact]
+    public void NamingAnAvaloniaPropertyAgainAllocatesNothing()
+    {
+        var name = AvaloniaObjectTargetAdapter.Encode(Visual.OpacityProperty);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var again = AvaloniaObjectTargetAdapter.Encode(Visual.OpacityProperty);
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal("Visual.Opacity", name);
+        Assert.Same(name, again);
+        Assert.Equal(0, bytes);
     }
 
     [AvaloniaFact]

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -48,7 +49,11 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
     private static IPropertyAccessor? s_scrollX;
     private static IPropertyAccessor? s_scrollY;
 
-    internal static string Encode(AvaloniaProperty property) => $"{property.OwnerType.Name}.{property.Name}";
+    // Concurrent because builders name their properties on whichever thread creates them.
+    private static readonly ConcurrentDictionary<AvaloniaProperty, string> s_names = [];
+
+    internal static string Encode(AvaloniaProperty property) =>
+        s_names.GetOrAdd(property, static property => $"{property.OwnerType.Name}.{property.Name}");
 
     /// <summary>
     /// A shorthand moves the visual in device independent pixels and turns it in degrees, unless the value carries a unit of
