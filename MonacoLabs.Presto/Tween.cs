@@ -13,7 +13,10 @@ public sealed class Tween
 {
     private static int s_tweenId;
 
-    internal object? _value;
+    private object? _chainedValue;
+    private bool _isHeld;
+    private double _heldNumber;
+    private double[] _heldNumbers = [];
     internal Func<TweenValue>? _toFunc;
     internal Func<TweenValue>? _fromFunc;
     internal Ease _ease = Eases.None;
@@ -202,5 +205,54 @@ public sealed class Tween
         _ => JsNumber.Format(number),
     };
 
-    internal Tween Clone() => (Tween)MemberwiseClone();
+    /// <summary>
+    /// The value a later tween of the property continues from: the end value as built, then what the last internal render
+    /// left. Composed on read, since adding a timeline child renders every earlier one internally and almost none are read.
+    /// </summary>
+    internal object? ChainedValue
+    {
+        get
+        {
+            SettleChainedValue();
+            return _chainedValue;
+        }
+        set
+        {
+            _chainedValue = value;
+            _isHeld = false;
+        }
+    }
+
+    internal void HoldChainedValue(double number)
+    {
+        // A text modifier is user code that may keep state, and an additive tween's kind and strings can be reshaped before the read.
+        if (_discrete != null || _textModifier != null || _composition is Composition.Additive or Composition.Offset)
+        {
+            ChainedValue = ComposeValue(number);
+            return;
+        }
+        if (_heldNumbers.Length != _numbers.Length)
+            _heldNumbers = new double[_numbers.Length];
+        _numbers.CopyTo(_heldNumbers, 0);
+        _heldNumber = number;
+        _isHeld = true;
+    }
+
+    /// <summary>Composes a held value, which has to happen before the tween's kind, unit or strings change.</summary>
+    internal void SettleChainedValue()
+    {
+        if (!_isHeld)
+            return;
+        var current = _numbers;
+        _numbers = _heldNumbers;
+        ChainedValue = ComposeValue(_heldNumber);
+        _numbers = current;
+    }
+
+    internal Tween Clone()
+    {
+        var clone = (Tween)MemberwiseClone();
+        clone._heldNumbers = [.. _heldNumbers];
+        return clone;
+    }
 }

@@ -301,9 +301,8 @@ internal static class Renderer
             tween.Accessor.SetValue(tween.Target, number, tween);
             return true;
         }
-        // Composing tweens without a real render is the only path that pays for the composed value.
         if (internalRender)
-            tween._value = tween.ComposeValue(number);
+            tween.HoldChainedValue(number);
         return false;
     }
 

@@ -695,7 +695,7 @@ public static class PrestoAvalonia
         return (target, _, _, previous) =>
         {
             // Upstream writes prevTween._value back to the element before sampling it; here that value parses into the geometry to sample.
-            var source = previous?._value is string data ? Geometry.Parse(data) : Presto.Get(target, "Data") as Geometry;
+            var source = previous?.ChainedValue is string data ? Geometry.Parse(data) : Presto.Get(target, "Data") as Geometry;
             if (source == null)
                 throw new ArgumentException($"Can't morph a {target.GetType()}. MorphTo animates a Geometry Data property.", nameof(target));
             if (ContourMorph.Of(source, destination, precision) is { } contours)

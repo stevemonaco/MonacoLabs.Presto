@@ -56,7 +56,7 @@ internal static class TextScrambler
             // The scrambler's own last write means a scramble is running or just settled, so the cached text is still the real one.
             if (previous == null && currentText != state.LastWrite)
                 state.Original = currentText;
-            var startingText = previous?._value as string ?? currentText;
+            var startingText = previous?.ChainedValue as string ?? currentText;
             var settledText = parameters.Text ?? (previous != null ? startingText : state.Original!);
             var startLength = startingText.Length;
             var endLength = settledText.Length;

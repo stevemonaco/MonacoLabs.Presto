@@ -266,7 +266,7 @@ public sealed class Animation : Timer
                         prevTween._nextRep = tween;
                     }
 
-                    tween._value = ChainValue(tween);
+                    tween.ChainedValue = ChainValue(tween);
 
                     if (double.IsNaN(firstTweenChangeStartTime))
                         firstTweenChangeStartTime = tween._startTime;
@@ -428,6 +428,7 @@ public sealed class Animation : Timer
                 UnitConverter.Convert(ScratchFrom, unit);
             Reconcile(ScratchFrom, ScratchTo, codec);
 
+            tween.SettleChainedValue();
             tween._fromNumbers = Helpers.CloneNumbers(ScratchFrom.Numbers);
             tween._fromNumber = ScratchFrom.Number;
             tween._fromObject = ScratchFrom.Discrete;
@@ -556,7 +557,7 @@ public sealed class Animation : Timer
             tween._inlineValue = inlineValue;
             tween._hasInlineValue = hasInlineValue;
         }
-        tween._value = ChainValue(tween);
+        tween.ChainedValue = ChainValue(tween);
         tween._resolvesAtStart = false;
     }
 
@@ -614,14 +615,14 @@ public sealed class Animation : Timer
             else if (prevTween != null)
                 DecomposeChained(prevTween, ScratchTo);
             else
-                ValueParser.Decompose(offset ? null : inheritsFromSibling ? prevSibling!._value : ReadOriginalValue(target, accessor, ref inlineValue, ref hasInlineValue), ScratchTo, codec);
+                ValueParser.Decompose(offset ? null : inheritsFromSibling ? prevSibling!.ChainedValue : ReadOriginalValue(target, accessor, ref inlineValue, ref hasInlineValue), ScratchTo, codec);
 
             if (from != null)
                 ValueParser.Decompose(from.Value.Raw, ScratchFrom, codec);
             else if (prevTween != null)
                 DecomposeChained(prevTween, ScratchFrom);
             else
-                ValueParser.Decompose(offset ? null : inheritsFromSibling ? prevSibling!._value : ReadOriginalValue(target, accessor, ref inlineValue, ref hasInlineValue), ScratchFrom, codec);
+                ValueParser.Decompose(offset ? null : inheritsFromSibling ? prevSibling!.ChainedValue : ReadOriginalValue(target, accessor, ref inlineValue, ref hasInlineValue), ScratchFrom, codec);
         }
 
         if (ScratchFrom.Operator != '\0')

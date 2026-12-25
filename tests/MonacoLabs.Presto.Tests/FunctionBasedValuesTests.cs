@@ -133,7 +133,7 @@ public sealed class FunctionBasedValuesTests : EngineTestBase
             ["PlainValue"] = new TweenParams[]
             {
                 new() { To = 50 },
-                new() { To = new ChainedFunctionValue((_, _, _, previous) => (double)previous!._value! * 2) },
+                new() { To = new ChainedFunctionValue((_, _, _, previous) => (double)previous!.ChainedValue! * 2) },
             },
             Duration = 100,
             Autoplay = false,
@@ -182,12 +182,47 @@ public sealed class FunctionBasedValuesTests : EngineTestBase
         timeline.Add(target, new() { ["PlainValue"] = 50, Duration = 100 });
         timeline.Add(target, new()
         {
-            ["PlainValue"] = new ChainedFunctionValue((_, _, _, previous) => (double)previous!._value! * 2),
+            ["PlainValue"] = new ChainedFunctionValue((_, _, _, previous) => (double)previous!.ChainedValue! * 2),
             Duration = 100,
         });
 
         var child = TestHelpers.GetChildAtIndex(timeline, 1)!;
         Assert.Equal(100, TestHelpers.GetTweenAtIndex(child, 0)!._toNumber);
+    }
+
+    [Fact]
+    public void AChainedFunctionValueOfAnOverlappingChildReadsWhereThePreviousChildStandsThere()
+    {
+        var target = new ColorTarget { Background = new(0, 0, 0, 1) };
+        object? chained = null;
+        Presto.CreateTimeline(new() { Autoplay = false, Defaults = new() { Ease = Eases.None, Duration = 100 } })
+            .Add(target, new() { ["Background"] = "rgba(100,100,100,1)" })
+            .Add(target, new()
+            {
+                ["Background"] = new ChainedFunctionValue((_, _, _, previous) =>
+                {
+                    chained = previous!.ChainedValue;
+                    return "rgba(0,0,0,1)";
+                }),
+            }, 25);
+
+        Assert.Equal("rgba(50,50,50,1)", chained);
+    }
+
+    [Fact]
+    public void AChainedValueKeepsItsInternalRenderThroughLaterRendersAndARefreshToAnotherKind()
+    {
+        var target = new TestObject { MultiplePlainValues = "0 0" };
+        var to = "100 200";
+        var animation = Presto.Animate(target, new() { ["MultiplePlainValues"] = new FunctionValue((_, _, _) => to), Duration = 100, Ease = Eases.None, Autoplay = false });
+        var tween = TestHelpers.GetTweenAtIndex(animation, 0)!;
+
+        Renderer.Tick(animation, 50, true, true, TickMode.Force);
+        animation.Seek(100);
+        to = "1 2 3 4";
+        animation.Refresh();
+
+        Assert.Equal("50 100", tween.ChainedValue);
     }
 
     [Fact]

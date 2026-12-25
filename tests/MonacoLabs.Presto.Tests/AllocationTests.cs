@@ -362,7 +362,7 @@ public sealed class AllocationTests : EngineTestBase
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void TimelineTicksWithinItsLoopBoundaryBudget(bool diagnostics)
+    public void TimelineTicksWithoutAllocatingAcrossItsLoopBoundary(bool diagnostics)
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;
         var targets = new[] { new TestObject(), new TestObject(), new TestObject() };
@@ -373,8 +373,32 @@ public sealed class AllocationTests : EngineTestBase
 
         var bytes = BytesPerTick();
 
-        // measured .72: each loop boundary re-renders its children internally, and an internal render composes Tween._value.
-        Assert.True(bytes <= 2, $"{bytes:0.##} bytes per tick");
+        Assert.True(bytes <= 0, $"{bytes:0.##} bytes per tick");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AddingATimelineChildAllocatesTheSameHoweverManyCameBefore(bool colors)
+    {
+        BytesPerChild(200);
+        var few = BytesPerChild(20);
+        var many = BytesPerChild(200);
+
+        // measured 2.8 times for numbers and 4 for colors when every internal render composed the chained value.
+        Assert.True(many <= few * 1.1, $"{many:0} bytes per child of 200, {few:0} of 20");
+
+        double BytesPerChild(int count)
+        {
+            var targets = new object[count];
+            for (var i = 0; i < count; i++)
+                targets[i] = colors ? new ColorTarget() : new TestObject();
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var timeline = Presto.CreateTimeline(new() { Autoplay = false });
+            foreach (var target in targets)
+                timeline.Add(target, colors ? new() { ["Background"] = "rgba(40,20,10,1)", Duration = 100 } : new() { ["PlainValue"] = 100, Duration = 100 });
+            return (GC.GetAllocatedBytesForCurrentThread() - before) / (double)count;
+        }
     }
 
     [Fact]

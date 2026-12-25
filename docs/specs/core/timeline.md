@@ -28,6 +28,8 @@ tests:
   - CallbacksTests
   - ImmediateRenderTests
   - TimelinePlayheadTests
+  - AllocationTests
+  - FunctionBasedValuesTests
 upstream:
   - src/timeline/timeline.js
   - src/timeline/position.js
@@ -242,7 +244,7 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 
 ## Allocation
 
-- Adding children allocates. Ticking a timeline allocates nothing beyond its children's rendering; `Children` enumerates without allocating.
+- Adding a child allocates the child, however many came before it (`AllocationTests.AddingATimelineChildAllocatesTheSameHoweverManyCameBefore`): the internal renders that place it hold each earlier tween's numbers, and only a value read to chain off is composed. A discrete, `Additive` or `Offset` tween, or one with a `TextModifier`, composes on every internal render. Ticking a timeline, loop boundaries included, allocates nothing beyond its children's rendering (`AllocationTests.TimelineTicksWithoutAllocatingAcrossItsLoopBoundary`); `Children` enumerates without allocating.
 - Adding pause points allocates. Ticking a timeline with pause points, stops included, and the start pass allocate nothing (`AllocationTests.StoppingAtPausePointsAndTheStartPassAllocateNothing`).
 
 ## Provenance
