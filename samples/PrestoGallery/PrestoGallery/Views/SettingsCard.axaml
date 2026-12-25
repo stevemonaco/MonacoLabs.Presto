@@ -204,6 +204,11 @@
                         <ToggleButton x:Name="RenderGraphToggle" Classes="overlay" Content="Render graph" IsChecked="{Binding ShowsRenderGraph}" />
                     </UniformGrid>
                     <TextBlock Classes="caption" Text="Drawn over the window by Avalonia." />
+                    <StackPanel x:Name="DirtyRectOptions" Spacing="8">
+                        <ToggleButton x:Name="SeparateRectsToggle" Classes="overlay" Content="Separate dirty rects" IsChecked="{Binding SeparateDirtyRects}" />
+                        <TextBlock Classes="caption" TextWrapping="Wrap"
+                                   Text="Repaints each changed area instead of one box around them all. Reopens the window, and is often slower on a GPU." />
+                    </StackPanel>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

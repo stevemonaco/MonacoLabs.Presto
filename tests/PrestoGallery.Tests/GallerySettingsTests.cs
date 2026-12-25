@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -177,6 +178,49 @@ public sealed class GallerySettingsTests
         window.RendererDiagnostics.DebugOverlays = RendererDebugOverlays.DirtyRects;
         Assert.Equal([false, true, false, false], toggles.Select(toggle => Card(window).GetControl<ToggleButton>(toggle.Name).IsChecked == true));
     });
+
+    [AvaloniaFact]
+    public void SeparateDirtyRectsAreOffUntilAskedForAndMoveTheGalleryToANewWindow()
+    {
+        TestFrames.Install();
+        var gallery = new MainViewModel();
+        var window = new MainWindow { DataContext = gallery, Width = 1000, Height = 700 };
+        window.Show();
+        TestFrames.Tick();
+        var view = window.Content;
+        Assert.False(App.Composition.UseRegionDirtyRectClipping);
+        gallery.SelectedPage = Page("Stagger");
+        gallery.ShowsDirtyRects = true;
+        TestFrames.Tick();
+
+        Card(window).GetControl<ToggleButton>("SeparateRectsToggle").IsChecked = true;
+        TestFrames.Tick();
+        var next = Assert.IsType<MainWindow>(TopLevel.GetTopLevel((MainView)view!));
+
+        try
+        {
+            Assert.True(App.Composition.UseRegionDirtyRectClipping);
+            Assert.True(gallery.HasCustomSettings);
+            Assert.NotSame(window, next);
+            Assert.False(window.IsVisible);
+            Assert.True(next.IsVisible);
+            Assert.Equal(new Size(1000, 700), next.ClientSize);
+            Assert.Equal("Stagger", gallery.SelectedPage?.Title);
+            TestFrames.Tick(80);
+            var chevron = next.GetVisualDescendants().OfType<Control>().First(control => control.Name == "Chevron" && control.IsEffectivelyVisible);
+            Assert.Equal("90deg", PrestoAvalonia.Get(chevron, "Rotate")?.ToString());
+            Assert.Equal(RendererDebugOverlays.DirtyRects, next.RendererDiagnostics.DebugOverlays);
+        }
+        finally
+        {
+            Card(next).GetControl<ToggleButton>("SeparateRectsToggle").IsChecked = false;
+            TestFrames.Tick();
+            (TopLevel.GetTopLevel((MainView)view!) as Window)?.Close();
+            PrestoAvalonia.MotionPreference = null;
+        }
+
+        Assert.False(App.Composition.UseRegionDirtyRectClipping);
+    }
 
     [AvaloniaFact]
     public void CtrlGHidesTheOverlaysAndBringsBackTheOnesShownLast() => Wide((window, gallery) =>

@@ -337,8 +337,8 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial double Speed { get; set; } = 1;
 
-    /// <summary>Whether the gallery plays other than at full motion and speed; the settings gear is tinted while it does.</summary>
-    public bool HasCustomSettings => Speed != 1 || Motion == MotionPreference.Reduced;
+    /// <summary>Whether the gallery plays other than at full motion and speed, or repaints other than by default; the settings gear is tinted while it does.</summary>
+    public bool HasCustomSettings => Speed != 1 || Motion == MotionPreference.Reduced || SeparateDirtyRects;
 
     partial void OnSpeedChanged(double value)
     {
@@ -358,6 +358,11 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsFps), nameof(ShowsDirtyRects), nameof(ShowsLayoutGraph), nameof(ShowsRenderGraph))]
     public partial RendererDebugOverlays Overlays { get; set; }
+
+    /// <summary>Whether Avalonia repaints each changed area on its own instead of one box around them all; <c>MainWindow</c> reopens to apply it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCustomSettings))]
+    public partial bool SeparateDirtyRects { get; set; }
 
     private RendererDebugOverlays _lastOverlays = RendererDebugOverlays.Fps;
 

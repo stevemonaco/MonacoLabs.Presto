@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 
@@ -12,6 +13,12 @@ public partial class SettingsCard : UserControl
     public event EventHandler? FreezeRequested;
 
     public event EventHandler? CloseRequested;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        DirtyRectOptions.IsVisible = TopLevel.GetTopLevel(this) is MainWindow;
+    }
 
     private void RequestFreeze(object? sender, RoutedEventArgs e) => FreezeRequested?.Invoke(this, EventArgs.Empty);
 

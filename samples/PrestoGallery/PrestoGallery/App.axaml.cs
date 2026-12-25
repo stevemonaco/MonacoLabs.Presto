@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Rendering.Composition;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.DevTools;
 using PrestoGallery.ViewModels;
@@ -13,6 +14,9 @@ public partial class App : Application
 {
     /// <summary>Set by a head before the app starts; applied to the first view model and the main window.</summary>
     public static LaunchOptions Launch { get; set; } = new();
+
+    /// <summary>The options a desktop head starts Avalonia with. A window reads them once, as it is created.</summary>
+    public static CompositionOptions Composition { get; } = new() { UseRegionDirtyRectClipping = false };
 
     public override void Initialize()
     {

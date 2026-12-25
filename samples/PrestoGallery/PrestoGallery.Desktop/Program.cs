@@ -42,6 +42,7 @@ sealed class Program
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .UsePresto()
+            .With(App.Composition)
             .WithInterFont()
 #if DEBUG
             .LogToTrace();
