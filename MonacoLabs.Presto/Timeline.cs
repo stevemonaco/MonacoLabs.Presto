@@ -447,6 +447,9 @@ public sealed class Timeline : Timer
         }
     }
 
+    /// <summary>Has every later <c>Add</c> render all the children, as a reversed or alternating child needs.</summary>
+    internal void RenderAllOnAdd() => _rendersAll = true;
+
     private void ForgetPlaced()
     {
         if (_placed == null)

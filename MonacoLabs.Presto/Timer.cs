@@ -454,11 +454,13 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     }
 
     /// <summary>Carries on from the current position in the current direction, re-registering with the engine (upstream <c>timer.resume()</c>).</summary>
+    /// <remarks>Does nothing on a timeline's child, which only its timeline plays.</remarks>
     public Timer Resume()
     {
         OwnerEngine.AssertThreadAffinity();
         EndSettle();
-        if (!Paused)
+        // The engine's child list shares its links with the timeline's, so a child joining it would drop its later siblings.
+        if (!Paused || Parent != null)
             return this;
         Paused = false;
         Unsettle();
@@ -545,6 +547,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         var duration = IterationDuration;
         var iterations = double.IsPositiveInfinity(count) ? Math.Floor(Constants.MaxValue / duration) : count;
         _reversed = _alternate && iterations % 2 == 0 ? reversed : !reversed;
+        (Parent as Timeline)?.RenderAllOnAdd();
         if (double.IsPositiveInfinity(count))
         {
             IterationProgress = _reversed ? 1 - IterationProgress : IterationProgress;

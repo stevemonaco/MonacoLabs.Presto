@@ -106,7 +106,7 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 ### Adding children
 
 - **CORE-TIMELINE-018** — While `Composition` is true, adding a child shall first render the timeline at the child's position without callbacks, so the child's implicit from values are those the earlier children leave there. When nothing has rendered or changed the timeline since the previous child was added, only the children that share a target and property with the new one shall be rendered (see "Adding a child renders only what it can chain off").
-  - Tests: `TimelinesTests.TimelineValues`, `TimelineCallbacksTests.TimelineMixSetAndAdd`, `FunctionBasedValuesTests.ChainedFunctionValuesOnTimelineChildrenReadThePreviousChildEndValue`, `TimelinesTests.AddingAChildRendersOnlyTheChildrenItCanChainOff`
+  - Tests: `TimelinesTests.TimelineValues`, `TimelineCallbacksTests.TimelineMixSetAndAdd`, `FunctionBasedValuesTests.ChainedFunctionValuesOnTimelineChildrenReadThePreviousChildEndValue`, `TimelinesTests.AddingAChildRendersOnlyTheChildrenItCanChainOff`, `TimelinesTests.AfterAChildIsAlternatedAddingRendersEveryChild`
 - **CORE-TIMELINE-019** — While `Composition` is false, adding a child shall neither render the timeline nor initialize the child.
   - Tests: `TimelinesTests.WithoutCompositionAddingAChildNeitherRendersTheTimelineNorInitializesTheChild`
 - **CORE-TIMELINE-020** — `Add` with targets shall add an animation child; its targets may be timers or animations, whose properties such as `CurrentTime` it then animates.
