@@ -258,7 +258,7 @@ internal static class Renderer
     private static double FirstIteration(Timer timer, bool mirrored) =>
         mirrored && !double.IsPositiveInfinity(timer.IterationCount) ? timer.IterationCount - 1 : 0;
 
-    private static bool Write(Tween tween, bool internalRender)
+    internal static bool Write(Tween tween, bool internalRender)
     {
         var tweenComposition = tween._composition;
         var tweenTime = tween._currentTime / tween._updateDuration;

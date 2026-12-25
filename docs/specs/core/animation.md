@@ -205,8 +205,8 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
   - Tests: `ControlsTests.RefreshAnAnimationWithFromToUnitConversionAndRelativeOperator`
 - **CORE-ANIMATION-049** — `Refresh` shall leave tweens without function-based values, all timings and the playhead untouched.
   - Tests: `ControlsTests.RefreshAnAnimationWithRelativeValues`, `CallbacksTests.RefreshInsideAnOnLoopOnAnimation`
-- **CORE-ANIMATION-050** — When `Refresh` is called on an animation whose duration is `Constants.MinValue`, it shall restart the animation so the refreshed values are written once.
-  - Tests: `AnimationsTests.RefreshingAZeroDurationAnimationWritesTheRefreshedValues`
+- **CORE-ANIMATION-050** — When `Refresh` is called on an animation whose duration is `Constants.MinValue`, it shall restart the animation so the refreshed values are written once. A timeline child shall instead write them only when the playhead has passed it and no later sibling has taken the property over, without callbacks, and otherwise be left for the timeline to render.
+  - Tests: `AnimationsTests.RefreshingAZeroDurationAnimationWritesTheRefreshedValues`, `AnimationsTests.RefreshingAZeroDurationTimelineChildLeavesItToTheTimeline`, `AnimationsTests.RefreshingAZeroDurationTimelineChildDoesNotOverwriteALaterSibling`
 
 ### Revert
 

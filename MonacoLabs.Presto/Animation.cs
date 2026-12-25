@@ -446,9 +446,27 @@ public sealed class Animation : Timer
                 tween._numbers = Helpers.CloneNumbers(ScratchFrom.Numbers);
         }
         // Forces setter animations to render the refreshed values once.
-        if (Duration == Constants.MinValue)
+        if (Duration == Constants.MinValue && Parent == null)
+        {
             Restart();
+        }
+        else if (Duration == Constants.MinValue && _currentTime >= Duration)
+        {
+            WriteHeldValues();
+        }
         return this;
+    }
+
+    private void WriteHeldValues()
+    {
+        var playhead = Helpers.Round(_offset + Parent!._offset + _delay + _currentTime, 12);
+        for (var tween = _headTween; tween != null; tween = tween._next)
+        {
+            var isTakenOver = tween._nextRep is { _isOverridden: false } next && playhead >= next._absoluteStartTime;
+            if (!tween._isOverridden && !isTakenOver)
+                Renderer.Write(tween, false);
+        }
+        OwnerEngine.Additive.Update();
     }
 
     /// <summary>
