@@ -496,6 +496,54 @@ public sealed class ControlsTests : EngineTestBase
     }
 
     [Fact]
+    public void RefreshAFunctionThatReturnsAWholeTween()
+    {
+        var (from, to, scale) = (10d, 20d, 1d);
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, new()
+        {
+            ["X"] = new FunctionValue((_, _, _) =>
+            {
+                var by = scale;
+                return new TweenParams { From = from, To = to, Modifier = v => v * by };
+            }),
+            Duration = 100,
+            Ease = "linear",
+            Autoplay = false,
+        });
+        animation.Seek(50);
+        Assert.Equal(15, target.X);
+
+        (from, to, scale) = (100, 200, 2);
+        animation.Refresh().Restart().Seek(50);
+        Assert.Equal(300, target.X);
+        animation.Seek(100);
+        Assert.Equal(400, target.X);
+    }
+
+    [Fact]
+    public void RefreshAFunctionThatReturnsAFromToPair()
+    {
+        var (from, to) = (10d, 20d);
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, new()
+        {
+            ["X"] = new FunctionValue((_, _, _) => TweenValue.FromTo(from, to)),
+            Duration = 100,
+            Ease = "linear",
+            Autoplay = false,
+        });
+        animation.Seek(50);
+        Assert.Equal(15, target.X);
+
+        (from, to) = (100, 200);
+        animation.Refresh().Restart().Seek(50);
+        Assert.Equal(150, target.X);
+        animation.Seek(100);
+        Assert.Equal(200, target.X);
+    }
+
+    [Fact]
     public void RefreshATimeline()
     {
         var width = "128px";

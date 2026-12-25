@@ -422,9 +422,24 @@ public sealed class Animation : Timer
                 continue;
 
             var codec = tween.Accessor.Codec;
-            ValueParser.Decompose(fromFunc != null ? fromFunc().Raw : tween.Accessor.GetValue(tween.Target), ScratchFrom, codec);
-            if (toFunc != null)
-                ValueParser.Decompose(toFunc().Raw, ScratchTo, codec);
+            var from = fromFunc?.Invoke();
+            var to = toFunc?.Invoke();
+            // As at creation, a function can return a whole tween or a from/to pair instead of an end.
+            if (to?.Raw is TweenParams { To: { } keyTo } key)
+            {
+                from ??= key.From;
+                to = keyTo;
+                tween._modifier = key.Modifier ?? tween._modifier;
+                tween._textModifier = key.TextModifier;
+            }
+            if (to is { IsArray: true } pair)
+            {
+                from = fromFunc != null ? from : ArrayItem(pair, 0);
+                to = ArrayItem(pair, 1);
+            }
+            ValueParser.Decompose(from != null ? from.Value.Raw : tween.Accessor.GetValue(tween.Target), ScratchFrom, codec);
+            if (to != null)
+                ValueParser.Decompose(to.Value.Raw, ScratchTo, codec);
             else
                 ValueParser.DecomposeTween(tween, ScratchTo);
             // A unitless end keeps the tween's unit, and the from value is in it before a relative end applies (anime issue #1025).
@@ -444,6 +459,9 @@ public sealed class Animation : Timer
             tween._unit = ScratchTo.Unit;
             if (tween._numbers.Length != tween._toNumbers.Length)
                 tween._numbers = Helpers.CloneNumbers(ScratchFrom.Numbers);
+            // The scramble that follows starts from, and may settle on, the text this one now ends with.
+            if (tween is { _textModifier: { } textModifier, _nextRep: not null })
+                tween.ChainedValue = textModifier(tween._toNumber);
         }
         // Forces setter animations to render the refreshed values once.
         if (Duration == Constants.MinValue && Parent == null)

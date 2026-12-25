@@ -199,7 +199,9 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
 
 - **CORE-ANIMATION-046** — When `Refresh` is called, every tween with a function-based from or to value shall re-evaluate it against the target's current state.
   - Tests: `ControlsTests.RefreshAnAnimation`, `ControlsTests.RefreshAnAnimationFromValue`, `ControlsTests.RefreshAnAnimationFromValueInObjectForm`, `ControlsTests.RefreshAnAnimationWithFromToValues`, `DiscreteValuesTests.RefreshReReadsAFunctionValue`
-- **CORE-ANIMATION-047** — When a refreshed tween has a function-based to value and no function-based from value, its from value shall be re-read from the target, and a relative to value re-applied against it.
+- **CORE-ANIMATION-078** — When a refreshed function returns a `TweenParams`, the tween shall take its from and to values, its text modifier, and its modifier when it has one; when it returns a from/to pair, the tween shall take both ends.
+  - Tests: `ControlsTests.RefreshAFunctionThatReturnsAWholeTween`, `ControlsTests.RefreshAFunctionThatReturnsAFromToPair`, `ScrambleTextTests.RefreshingAScrambleSettlesOnTextTheAppChangedSince`
+- **CORE-ANIMATION-047** — When a refreshed tween has a function-based to value and no function-based from value, and the function returned no from value itself, its from value shall be re-read from the target, and a relative to value re-applied against it.
   - Tests: `ControlsTests.RefreshAnAnimationWithRelativeValues`
 - **CORE-ANIMATION-048** — When a refreshed from value's unit differs from the tween's, it shall be converted to the tween's unit.
   - Tests: `ControlsTests.RefreshAnAnimationWithFromToUnitConversionAndRelativeOperator`
@@ -261,7 +263,7 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
 
 - A target count above 1000 silently switches the default composition to `Overlap`, so a large group never overrides an earlier animation of the same properties.
 - A keyframe array of length 1 is one plain keyframe; a `TweenParams` array of any length is keyframes even at length 2.
-- `Refresh` does not re-run function-based durations, delays or eases.
+- `Refresh` does not re-run function-based durations, delays or eases, nor take those of a `TweenParams` a function returns, so a refreshed `ScrambleText` plays over its first duration even when the text got longer.
 - Animating a `Timer` or `Animation` as a target (its `CurrentTime` or `Progress`) works through the plain object adapter (`AnimationsTests.AnimateTheProgressOfAnAnimationWithZeroDurationTweens`).
 - While `ImmediateRender` is false, an implicit from value is read when the property is reached: created at 0 and changed to 60 while waiting, it starts from 60 (`ImmediateRenderTests.AnImplicitFromIsReadWhenThePropertyIsReached`).
 - A `ChainedFunctionValue` on a later keyframe of a waiting root animation is evaluated at creation, so it saw the previous keyframe's end as resolved then, not as it resolves at the start.

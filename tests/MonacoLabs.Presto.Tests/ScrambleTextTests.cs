@@ -444,6 +444,51 @@ public sealed class ScrambleTextTests : EngineTestBase
         Assert.Equal(Sentence, label.Text);
     }
 
+    [Fact]
+    public void RefreshingAScrambleSettlesOnTextTheAppChangedSince()
+    {
+        var label = new Label();
+        var animation = Presto.Animate(label, new AnimationParams { ["Text"] = Presto.ScrambleText(new() { Duration = 100, Seed = 1 }) });
+        RunUntil(() => animation.Completed);
+
+        label.Text = "Changed";
+        animation.Refresh().Restart();
+        Frames.Advance(50, 16);
+        Assert.NotEqual("Changed", label.Text);
+        RunUntil(() => animation.Completed);
+
+        Assert.Equal("Changed", label.Text);
+    }
+
+    [Fact]
+    public void RefreshingARunningScrambleStillSettlesOnTheOriginalText()
+    {
+        var label = new Label();
+        var animation = Presto.Animate(label, new AnimationParams { ["Text"] = Presto.ScrambleText(new() { Duration = 200, Seed = 1 }) });
+        Frames.Advance(100, 16);
+        Assert.NotEqual(Sentence, label.Text);
+
+        animation.Refresh().Refresh();
+        RunUntil(() => animation.Completed);
+
+        Assert.Equal(Sentence, label.Text);
+    }
+
+    [Fact]
+    public void RefreshingChainedScramblesCarriesTheChangedTextThrough()
+    {
+        var label = new Label();
+        var timeline = Presto.CreateTimeline(new() { Autoplay = false })
+            .Add(label, new AnimationParams { ["Text"] = Presto.ScrambleText(new() { Duration = 100 }) })
+            .Add(label, new AnimationParams { ["Text"] = Presto.ScrambleText(new() { Duration = 100 }) });
+        timeline.Seek(timeline.Duration);
+
+        label.Text = "Changed";
+        timeline.Refresh().Restart().Seek(timeline.Duration);
+
+        Assert.Equal("Changed", label.Text);
+    }
+
     private sealed class Label
     {
         public string Text { get; set; } = Sentence;
