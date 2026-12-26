@@ -193,6 +193,16 @@
 
                 <StackPanel Spacing="8">
                     <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="label" Text="Code" />
+                        <Border Grid.Column="1" Classes="key">
+                            <TextBlock Text="Ctrl+E" />
+                        </Border>
+                    </Grid>
+                    <ToggleButton x:Name="ShowAllCodeToggle" Classes="overlay" Content="Show all code" IsChecked="{Binding ShowsAllCode}" />
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Classes="label" Text="Diagnostic overlays" />
                         <Border Grid.Column="1" Classes="key">
                             <TextBlock Text="Ctrl+G" />

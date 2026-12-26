@@ -67,16 +67,18 @@ public sealed class ReferencePageCodeTests
     }
 
     [AvaloniaFact]
-    public void ValueTypesPrintsEverySpecimensCallWithItsLoopingSettings()
+    public void ValueTypesPrintsOnlyTheValuesBesideASpecimenAndTheWholeCallInTheSectionsCode()
     {
         var page = new ValueTypesPage();
         var window = SceneHarness.Show(page, 900, 2400);
 
-        Assert.All(page.GetLogicalDescendants().OfType<CodePanel>(), panel => Assert.False(string.IsNullOrWhiteSpace(panel.Code), panel.Name));
-        var gradient = page.GetControl<CodePanel>("GradientCode").Code;
-        Assert.Contains("new LinearGradientBrush", gradient);
-        Assert.Contains("GradientStops", gradient);
-        Assert.Contains("Duration = 1400", page.GetControl<CodePanel>("NumberCode").Code);
+        Assert.Equal("[\"X\"] = 220,", page.GetControl<CodePanel>("NumberValues").Code);
+        var panels = page.GetLogicalDescendants().OfType<CodePanel>().ToLookup(panel => panel.Classes.Contains("compact"));
+        Assert.Equal(panels[false].Count(), panels[true].Count());
+        Assert.All(panels[true], panel => Assert.False(string.IsNullOrWhiteSpace(panel.Code), panel.Name));
+        Assert.All(panels[true], panel => Assert.DoesNotMatch(@"\b(Duration|Ease|Loop|Alternate)\b", panel.Code));
+        Assert.All(panels[false], panel => Assert.Matches(@"(?s)Animate\(.*Duration.*Ease.*Loop.*Alternate", panel.Code));
+        Assert.Contains("GradientStops", page.GetControl<CodePanel>("GradientCode").Code);
         SceneHarness.Close(window);
     }
 

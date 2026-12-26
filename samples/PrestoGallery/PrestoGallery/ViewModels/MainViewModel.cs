@@ -369,6 +369,10 @@ public partial class MainViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasCustomSettings))]
     public partial bool UnionDirtyRects { get; set; }
 
+    /// <summary>Whether every sample section shows its code; <c>MainView</c> binds it to <c>SampleSection.ShowAllCode</c> on its page host.</summary>
+    [ObservableProperty]
+    public partial bool ShowsAllCode { get; set; }
+
     private RendererDebugOverlays _lastOverlays = RendererDebugOverlays.Fps;
 
     public bool ShowsFps

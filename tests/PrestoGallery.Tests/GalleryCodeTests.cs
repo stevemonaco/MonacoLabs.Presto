@@ -20,6 +20,7 @@ public sealed partial class GalleryCodeTests
         {
             var page = entry.Create();
             var window = SceneHarness.Show(page, 1280, 900, frames: 5);
+            SceneHarness.FoldSections(page, open: true);
             failures.AddRange(CodeInTextBlocks(entry.Title, page));
             failures.AddRange(UnhighlightedPanels(entry.Title, page));
             SceneHarness.Close(window);

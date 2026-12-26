@@ -60,6 +60,21 @@ internal static class SceneHarness
         window.Close();
     }
 
+    /// <summary>Opens or closes the notes and code of every sample section of <paramref name="page"/> and lays them out; false when it has none.</summary>
+    public static bool FoldSections(Visual page, bool open)
+    {
+        var sections = page.GetLogicalDescendants().OfType<SampleSection>().ToList();
+        if (sections.Count == 0)
+            return false;
+        foreach (var section in sections)
+        {
+            section.IsNotesOpen = open;
+            section.IsCodeOpen = open;
+        }
+        TestFrames.Tick(2);
+        return true;
+    }
+
     /// <summary>Clicks the center of <paramref name="target"/> with real pointer input and ticks the frame it schedules.</summary>
     public static void Click(Window window, Visual target)
     {

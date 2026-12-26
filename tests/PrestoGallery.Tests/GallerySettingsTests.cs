@@ -9,6 +9,7 @@ using Avalonia.Rendering;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Controls;
+using PrestoGallery.Showcase;
 using PrestoGallery.ViewModels;
 using PrestoGallery.Views;
 using static PrestoGallery.Tests.NavScene;
@@ -252,6 +253,56 @@ public sealed class GallerySettingsTests
 
         Press(window, Key.G, PhysicalKey.G);
         Assert.Equal(RendererDebugOverlays.Fps | RendererDebugOverlays.RenderTimeGraph, window.RendererDiagnostics.DebugOverlays);
+    });
+
+    [AvaloniaFact]
+    public void TheShowAllCodeToggleReachesThePageHostAndLeavesTheGearUntinted() => Wide((window, gallery) =>
+    {
+        var host = Named<TransitioningContentControl>(window, "PageHost");
+        var toggle = Card(window).GetControl<ToggleButton>("ShowAllCodeToggle");
+        Assert.False(toggle.IsChecked);
+
+        toggle.IsChecked = true;
+
+        Assert.True(gallery.ShowsAllCode);
+        Assert.True(SampleSection.GetShowAllCode(host));
+        Assert.DoesNotContain("changed", Named<Button>(window, "SettingsGear").Classes);
+
+        toggle.IsChecked = false;
+
+        Assert.False(gallery.ShowsAllCode);
+        Assert.False(SampleSection.GetShowAllCode(host));
+    });
+
+    [AvaloniaFact]
+    public void CtrlEShowsAllCodeAndHidesItAgainAndShiftDoesNot() => Wide((window, gallery) =>
+    {
+        var hud = Named<TextBlock>(window, "HudText");
+        window.KeyPress(Key.E, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.E, null);
+        Assert.False(gallery.ShowsAllCode);
+        Assert.True(string.IsNullOrEmpty(hud.Text));
+
+        Press(window, Key.E, PhysicalKey.E);
+        Assert.True(gallery.ShowsAllCode);
+        Assert.Equal("All code shown", hud.Text);
+
+        Press(window, Key.E, PhysicalKey.E);
+        Assert.False(gallery.ShowsAllCode);
+        Assert.Equal("Code as each page starts", hud.Text);
+    });
+
+    [AvaloniaFact]
+    public void APageOpenedWhileAllCodeShowsHasItsCodeOpenUntilSwitchedOff() => Wide((window, gallery) =>
+    {
+        Press(window, Key.E, PhysicalKey.E);
+        var section = new SampleSection { Header = "Sample", Code = new CodePanel { Code = "var x = 1;" } };
+
+        gallery.SelectedPage = new GalleryPage("Test", "", () => section);
+        TestFrames.Tick();
+        Assert.True(section.IsCodeOpen);
+
+        Press(window, Key.E, PhysicalKey.E);
+        Assert.False(section.IsCodeOpen);
     });
 
     [AvaloniaFact]

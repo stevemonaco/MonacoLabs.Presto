@@ -1,9 +1,10 @@
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 
 namespace PrestoGallery.Showcase;
 
 /// <summary>Pairs a value with the source text that produced it, so a page prints exactly the code it ran.</summary>
-public static class Snippet
+public static partial class Snippet
 {
     /// <summary>
     /// Returns <paramref name="value"/> with its source expression, continuation lines re-indented one level under
@@ -26,4 +27,20 @@ public static class Snippet
         }
         return (value, string.Join('\n', lines));
     }
+
+    /// <summary>
+    /// Returns the lines of a printed <c>Animate</c> call between the opening brace of its parameters and their
+    /// <c>Duration</c>, moved to the left edge: the values that set the call apart.
+    /// </summary>
+    public static string Values(string code)
+    {
+        var match = ValuesPattern().Match(code.ReplaceLineEndings("\n"));
+        if (!match.Success)
+            throw new ArgumentException($"No Animate call with values above its Duration in: {code}", nameof(code));
+        return match.Groups["values"].Value.Replace("\n" + match.Groups["indent"].Value, "\n");
+    }
+
+    // Duration has to share the first value's indent, so one nested inside a value does not end the block.
+    [GeneratedRegex(@"\bAnimate\([^\n]*\n *\{\n(?<indent> *)(?<values>\S.*?)\n\k<indent>Duration\b", RegexOptions.Singleline)]
+    private static partial Regex ValuesPattern();
 }

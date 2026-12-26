@@ -107,7 +107,8 @@
                                               Margin="8,0,0,0" VerticalAlignment="Top" />
                             </Grid>
                             <TransitioningContentControl x:Name="PageHost" Grid.Row="1" ClipToBounds="True" Content="{Binding CurrentPage}"
-                                                         IsTransitionReversed="{Binding IsBack}" />
+                                                         IsTransitionReversed="{Binding IsBack}"
+                                                         showcase:SampleSection.ShowAllCode="{Binding ShowsAllCode}" />
                         </Grid>
                     </ScrollViewer>
                 </VisualLayerManager>

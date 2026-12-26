@@ -39,8 +39,11 @@ public sealed class PhoneLayoutTests
         Open(window, gallery, title);
         var scroller = Named<ScrollViewer>(window, "PageScroller");
         var page = (Visual)Named<TransitioningContentControl>(window, "PageHost").Content!;
-        var first = page.GetVisualChildren().Select(child => Overflowing(child, scroller)).FirstOrDefault(found => found != null);
-        Assert.True(first == null, $"{title}: {Describe(first)} runs {Over(first, scroller):0} DIP past the right edge, in {Ancestry(first)}");
+        InEveryFold(page, () =>
+        {
+            var first = page.GetVisualChildren().Select(child => Overflowing(child, scroller)).FirstOrDefault(found => found != null);
+            Assert.True(first == null, $"{title}: {Describe(first)} runs {Over(first, scroller):0} DIP past the right edge, in {Ancestry(first)}");
+        });
     }, width: 360, height: 740);
 
     [AvaloniaTheory]
@@ -51,9 +54,23 @@ public sealed class PhoneLayoutTests
         Open(window, gallery, title);
         TestFrames.Tick(150);
         var page = (Visual)Named<TransitioningContentControl>(window, "PageHost").Content!;
-        var problem = page.GetVisualChildren().Select(Cramped).FirstOrDefault(found => found != null);
-        Assert.True(problem == null, $"{title}: {problem}");
+        InEveryFold(page, () =>
+        {
+            var problem = page.GetVisualChildren().Select(Cramped).FirstOrDefault(found => found != null);
+            Assert.True(problem == null, $"{title}: {problem}");
+        });
     }, width: 360, height: 740);
+
+    // With every sample section closed, then with every one open; once for a page without sections.
+    private static void InEveryFold(Visual page, Action check)
+    {
+        var folds = SceneHarness.FoldSections(page, open: false);
+        check();
+        if (!folds)
+            return;
+        SceneHarness.FoldSections(page, open: true);
+        check();
+    }
 
     // A one-line text wider than its box, or a star column a fixed column has left under 60 DIP.
     private static string? Cramped(Visual visual)

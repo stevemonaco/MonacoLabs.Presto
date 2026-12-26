@@ -300,6 +300,11 @@ public partial class MainView : UserControl
             gallery.ToggleOverlays();
             Flash(gallery.Overlays == RendererDebugOverlays.None ? "Overlays off" : "Overlays on");
         }
+        else if (!shift && e.Key == Key.E)
+        {
+            gallery.ShowsAllCode = !gallery.ShowsAllCode;
+            Flash(gallery.ShowsAllCode ? "All code shown" : "Code as each page starts");
+        }
         else if (!shift && e.Key == Key.U)
         {
             Freeze();

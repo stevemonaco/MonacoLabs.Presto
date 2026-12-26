@@ -337,6 +337,31 @@ public sealed class SpringsPageTests
         }
     }
 
+    [AvaloniaFact]
+    public void TheContinuousVelocityNotesLinkToTheRelatedPages()
+    {
+        var gallery = new MainViewModel();
+        var window = SceneHarness.Show(new MainView { DataContext = gallery }, 1400, 1000);
+        try
+        {
+            gallery.SelectedPage = gallery.Sections.SelectMany(section => section.Pages).First(page => page.Title == "Springs");
+            TestFrames.Tick(60);
+            var section = window.GetLogicalDescendants().OfType<SampleSection>().Single(section => section.Header == "Continuous velocity");
+            section.IsNotesOpen = true;
+            TestFrames.Tick();
+            var links = ((Control)section.Notes!).GetLogicalDescendants().OfType<HyperlinkButton>().ToList();
+            Assert.Equal(["Interruption lab", "Animatable"], links.Select(link => link.Content));
+
+            SceneHarness.Click(window, Reach(links[1]));
+
+            Assert.Equal("Animatable", gallery.SelectedPage?.Title);
+        }
+        finally
+        {
+            SceneHarness.Close(window);
+        }
+    }
+
     private static T Reach<T>(T control) where T : Control
     {
         control.BringIntoView();

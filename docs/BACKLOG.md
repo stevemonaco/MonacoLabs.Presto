@@ -107,6 +107,7 @@ Found while running the checks above by hand on the Win32 Desktop heads and an A
 - [SAMPLE] The DevTools page's description was left out of the concision pass; done when it reads like the others.
 - [SAMPLE] The Gestures page trail and resist stages share the panel's background, so their edges are hard to see; done when the stages read as distinct.
 - [SAMPLE] The Storefront and Inbox pages can draw their own exit ghosts over their own in-page `Modal`, since the shell's `PageLayers` holds both the page and its modal. Done when the content behind the modal in `StorefrontPage.axaml` and `InboxPage.axaml` sits in a `VisualLayerManager` of its own.
+- [SAMPLE] Convert the remaining Reference and Builder pages to `SampleSection` (ARCHITECTURE section 5). Done when every page with more than one sample uses `SampleSection` and `NotesPanel` is gone or has a recorded use.
 
 ## Tooling and tests
 
