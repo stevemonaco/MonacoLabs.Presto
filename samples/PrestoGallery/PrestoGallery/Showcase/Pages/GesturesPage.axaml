@@ -6,10 +6,6 @@
                        xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
                        mc:Ignorable="d" d:DesignWidth="712" d:DesignHeight="440"
                        x:Class="PrestoGallery.Showcase.Pages.GesturesPage">
-    <showcase:ShowcasePage.Resources>
-        <StreamGeometry x:Key="ArchiveIcon">M1,2 L15,2 L15,6 L1,6 Z M2,7 L14,7 L14,15 L2,15 Z M5.5,9 L10.5,9 L10.5,10.5 L5.5,10.5 Z</StreamGeometry>
-        <StreamGeometry x:Key="DeleteIcon">M5.5,1 L10.5,1 L10.5,3 L14.5,3 L14.5,5 L1.5,5 L1.5,3 L5.5,3 Z M2.5,6 L13.5,6 L12.5,15 L3.5,15 Z</StreamGeometry>
-    </showcase:ShowcasePage.Resources>
     <showcase:ShowcasePage.Styles>
         <Style Selector="Border.panel TextBlock.mono">
             <Setter Property="Margin" Value="0" />

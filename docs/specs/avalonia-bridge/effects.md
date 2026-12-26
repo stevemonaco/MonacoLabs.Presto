@@ -185,6 +185,7 @@ Shorthands a `Visual` resolves (BRIDGE-TARGETS-002) that animate a bridge-owned 
 - Changing `Tilt.Strength` while hovering takes effect on the next pointer move; turning reduced motion on while tilted leaves the tilt until the pointer leaves.
 - Tilt sets `Perspective` on attach, so an enabled, attached control carries a transform group even before the pointer enters.
 - A control that its own `RenderTransform` moves off its layout slot tilts by hit testing alone, measured from the slot; put the transform on a wrapper and set `Tilt.Over` to it. `Tilt.Over` needs a background to be hit where nothing covers it.
+- `BackdropBlur` on a `Glass` blurs under the glass, over its whole rectangle; `Glass.Frost` is the blur that keeps to its shape (BRIDGE-GLASS-023).
 - A held tilt goes on while the pointer, still in the slot, crosses something that covers the control.
 - A pointer move arriving while a `Tilt`-enabled control has zero width or height is ignored rather than dividing by zero (BRIDGE-EFFECTS-045).
 - The scrim's overlay fills the rectangle of the visual's bounds, so it also dims the corners a rounded background leaves empty, unless the visual clips them away.

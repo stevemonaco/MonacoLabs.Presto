@@ -32,6 +32,8 @@ When an item is closed, its line is deleted.
 - [SAMPLE] On Desktop and on a touch screen (`--page canvas`), by hand (DevTools cannot drag, pinch or turn the wheel): drag, throw, pinch, and zoom with a wheel and a touchpad, at rest, during a flight and during the tour, and drag the minimap's rectangle and press beside it. Done when each takes over without a jump and ends the tour, a drag never flies to a card, the rectangle stays under the pointer, a touch drag does not scroll the page, and text does not shimmer visibly in flight.
 - [SAMPLE] Watch Canvas flights in an unlocked session on a 60 Hz display, in Release: they were measured with the session locked, so without vertical sync (ARCHITECTURE section 5). Done when a flight from corner to corner holds 60 frames a second, its first one included, or the frames it drops are explained.
 - [SAMPLE] On Desktop and on a touch screen (`--page pipeline`), by hand (DevTools cannot drag): drag jobs about at rest, during a run and while the scan is added, past each other and against the edge, wide and at 360 DIPs. Done when the lines and their light stay on the jobs with no visible lag, a job stays where it is let go and on the stage, and a touch drag on a job does not scroll the page while one beside it does.
+- [SAMPLE] On Desktop and on a touch screen (`--page island`), by hand: watch the automatic run at 1×, press states in quick succession, tap the pill to open and close the player, and open and close the form with Tab, Enter and Escape alone (DevTools showed single frames and sent single keys). Done when nothing jumps or flickers, the glide of the cover reads as one object, and the focus is visible when it returns to the button.
+- [SAMPLE] On Desktop and on a touch screen (`--page glass`), by hand (DevTools cannot drag, and took single frames): drag and throw the lens over the text, watch the player bar over the scrolling wall at full speed, press the toolbar's tabs and round button in quick succession, drag the tuned pane and pull its edges, and scroll the page past each glass, wide and at 360 DIPs. Done when the lens stays under the pointer, no glass flickers, trails or shows a stale backdrop, the drops part without a jump, the edge stays under the pointer, and a touch drag on the lens does not scroll the page while one beside it does.
 - [PLATFORM] Run the gallery's and Tempo's iOS heads on a simulator (needs a macOS build host; both only compile for `iossimulator-x64`), and on an iPhone with ProMotion confirm animations run at 120 Hz (`CADisableMinimumFrameDurationOnPhone` is in both `Info.plist` files; nothing in `AvaloniaFrameSource` changed for it).
 - [PLATFORM] Recheck on `net11.0-browser` (Avalonia 12.2, SkiaSharp 4) the gallery pages last driven on `net10.0-browser` (the 15 that predate the Compositor page) that were not stepped through on a trimmed WASM AOT Release publish in Chrome, at 60 frames a second (Lottie, Compositor, Animatable, Carousel, Typography, Liquid type, Morph lab, Morph clock, Follow bindings, Parallax, Effects, Card gallery, Particles, Particle type, Image effects and Ripple were).
 - [PLATFORM] In the gallery's Browser head, compare Image effects, Ripple, Liquid type (`Distort`), Glyph lab, Kinetic poster and Particle type with a build from before the render backend seam (BRIDGE-BACKENDS), at the same scrub position or resting state. The head compiles, but no page was compared there. On Desktop the pages were compared only at rest or at scrubbed positions; still to compare there, frame by frame, are a Ripple press, Glyph lab's shatter click, an image `SourceTransition` mid-flight, Particle type's flights, `Disintegrate` and `Assemble`. Done when both heads match or each difference is fixed.
@@ -174,6 +176,19 @@ Friction found while building the gallery's Canvas page (`--page canvas`).
 Friction found while building the gallery's Pipeline page (`--page pipeline`).
 
 - [BRIDGE-DRAGGABLE] A draggable clamps to its container again when the target or the container changes size (BRIDGE-DRAGGABLE-024), but not when layout gives the target another slot, so a job dragged to the edge can leave the stage as a job is added, and Pipeline calls `Refresh` on each after the layout pass. Done when a new slot clamps as a new size does, or the spec says that the app refreshes.
+
+## Island findings
+
+Friction found while building the gallery's Island page (`--page island`).
+
+- [BRIDGE-MORPH] Nothing picks a template by a state's name: a `ContentTemplate` changed beside `Content` goes to whichever content is shown as it is set, and templates by data type need a type per state, so Island builds its keyed templates itself (`IslandPage.Become`). Done when a surface takes a content with its template in one step, or GUIDE.md shows this way.
+- [BRIDGE-MORPH] A content that leaves takes no hits but can still be reached with Tab until it has faded (read in the source, not reproduced), and the focus inside it is lost with it, so Island moves the focus itself. Done when a leaving content is out of the tab order, and GUIDE.md says that the app moves the focus.
+
+## Glass findings
+
+Friction found while building the gallery's Glass page (`--page glass`).
+
+- [BRIDGE-MARQUEE] The mirror of a control content can be drawn too low once the content has partly scrolled out: on Desktop a vertical `Marquee` around a `UniformGrid` of three rows of photos left a gap one row high between the content and its copy, while the layout and the period were right. The cause was not found, and headless at `Speed` 0 the copy is right. Glass gives its wall as data with a template, whose copies are real elements. Done when the gap is reproduced in a test and fixed, or the spec records it.
 
 ## Shader samples findings
 

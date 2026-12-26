@@ -16,5 +16,6 @@ public class Application : AvaloniaAndroidApplication<Tempo.App>
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) =>
         base.CustomizeAppBuilder(builder)
             .UsePresto()
+            .With(Tempo.App.Skia)
             .WithInterFont();
 }

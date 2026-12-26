@@ -78,6 +78,39 @@ public sealed class ContentSizePresenceTests : CompositorTestBase
         Assert.Equal(Small + 10, host.Bounds.Height);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASwapMidResizeKeepsTheSpeedOfASpring(bool contentControl)
+    {
+        var (host, swap) = ShowHost(contentControl, Bar(Small));
+        host.UseLayoutRounding = false;
+        Animate.SetContentSize(host, Presto.Build().Ease(Eases.Spring(bounce: .25, duration: 500)));
+        swap(Bar(100));
+        Tick();
+        Frames.Advance(96);
+        Tick();
+
+        var before = Step();
+        swap(Bar(150));
+        Tick();
+
+        Assert.True(before > 1, $"moved {before} in the frame before the swap");
+        // Resume dates the start 12 ms back (CORE-TIMER-037), so this 5 ms frame covers 17.
+        Assert.Equal(before, Step() * 5 / 17, before * .3);
+        Settle(() => !((Layoutable)host.GetVisualChildren().Single()).IsSet(Layoutable.MarginProperty));
+        Tick();
+        Assert.Equal(150, host.Bounds.Height);
+
+        double Step()
+        {
+            var last = host.Bounds.Height;
+            Frames.Advance(5);
+            Tick();
+            return host.Bounds.Height - last;
+        }
+    }
+
     /// <summary>An exit of the host itself snapshots it at the size it was drawn, not the size its content was laid out at.</summary>
     [AvaloniaFact]
     public void TheHostRemovedMidResizeGhostsAtItsDrawnSize()

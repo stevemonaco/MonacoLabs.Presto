@@ -15,9 +15,9 @@ namespace MonacoLabs.Presto.Rendering.Skia;
 /// Draws through the Skia canvas a context leases, holding the lease only to push, to pop a layer or to fill, so Avalonia's opacity,
 /// clip and transform still apply to what is drawn into a layer. Without a context it only reads outlines.
 /// </summary>
-internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRenderBackend
+internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia, ImmediateDrawingContext? context) : IRenderBackend
 {
-    private static readonly SkiaRenderBackend s_withoutContext = new(null);
+    private static readonly SkiaRenderBackend s_withoutContext = new(null, null);
 
     // Per thread, since a backend lives for one render and the paint and shaders outlive it.
     [ThreadStatic] private static SKPaint? s_fillPaint;
@@ -28,7 +28,7 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
 
     /// <summary>A backend over <paramref name="context"/>'s canvas, or null when it offers no lease.</summary>
     public static SkiaRenderBackend? TryCreate(ImmediateDrawingContext context) =>
-        context.TryGetFeature<ISkiaSharpApiLeaseFeature>() is { } skia ? new SkiaRenderBackend(skia) : null;
+        context.TryGetFeature<ISkiaSharpApiLeaseFeature>() is { } skia ? new SkiaRenderBackend(skia, context) : null;
 
     /// <summary>The backend without a context, or null when Skia did not build <paramref name="geometry"/>.</summary>
     public static SkiaRenderBackend? TryCreate(Geometry geometry) => SkiaOutlineReader.CanRead(geometry) ? s_withoutContext : null;
@@ -40,8 +40,12 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
     {
         RenderFeature.Outlines => true,
         RenderFeature.Gpu => skia != null && LeasesGpu(skia),
+        RenderFeature.Backdrop => context != null && NeutralRenderBackend.PlatformImpl(context) is IDrawingContextImplWithBackdropSupport impl && IsBackdropSamplingSafe(impl),
         _ => skia != null,
     };
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_IsBackdropSamplingSafe")]
+    private static extern bool IsBackdropSamplingSafe(IDrawingContextImplWithBackdropSupport impl);
 
     private static bool LeasesGpu(ISkiaSharpApiLeaseFeature skia)
     {
@@ -81,7 +85,7 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
         var bounds = SKRect.Create(size, size);
         var info = new SKImageInfo(size, size);
         using var lease = Skia.Lease();
-        using var surface = (lease.GrContext is { } gpu ? SKSurface.Create(gpu, false, info) : null) ?? SKSurface.Create(info);
+        using var surface = Scratch(lease, info);
         var canvas = surface.Canvas;
         using var paint = new SKPaint { Color = SKColors.White };
         foreach (var chain in chains)
@@ -94,6 +98,9 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
         }
         surface.Flush(submit: false);
     }
+
+    private static SKSurface Scratch(ISkiaSharpApiLease lease, SKImageInfo info) =>
+        (lease.GrContext is { } gpu ? SKSurface.Create(gpu, false, info) : null) ?? SKSurface.Create(info);
 
     public void PushBlend(Blend blend)
     {
@@ -143,15 +150,18 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
         SkiaStroke.Draw(lease.SkCanvas, points, lines, lease.CurrentOpacity, paint);
     }
 
-    // Drawn at the origin of a translated canvas, so the cached shader needs no local matrix of its own.
     public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, Blend blend)
     {
         if (ProgramShader(program, uniforms) is not { } shader)
             return;
-        var (x, y) = ((float)shape.Rect.X, (float)shape.Rect.Y);
         using var lease = Skia.Lease();
-        var canvas = lease.SkCanvas;
-        var paint = ShaderPaint(blend, lease.CurrentOpacity, shader);
+        DrawShape(lease.SkCanvas, shape, ShaderPaint(blend, lease.CurrentOpacity, shader));
+    }
+
+    // Drawn at the origin of a translated canvas, so the shader needs no local matrix of its own.
+    private static void DrawShape(SKCanvas canvas, RoundedRect shape, SKPaint paint)
+    {
+        var (x, y) = ((float)shape.Rect.X, (float)shape.Rect.Y);
         canvas.Save();
         canvas.Translate(x, y);
         if (shape.IsRounded)
@@ -178,6 +188,52 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
         var paint = ShaderPaint(blend, lease.CurrentOpacity, placed);
         lease.SkCanvas.DrawPath(path, paint);
         paint.Shader = null;
+    }
+
+    public void FillBackdrop(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, double blur, ShaderTileMode tileMode)
+    {
+        if (!Supports(RenderFeature.Backdrop))
+            throw new NotSupportedException();
+        if (!program.IsSource || SkiaShaderCompiler.EffectOf(program) is not { } effect)
+            return;
+        using var lease = Skia.Lease();
+        using var content = Backdrop(lease, shape.Rect, blur, SkiaFilterCompiler.ModeOf(tileMode));
+        if (content is null)
+            return;
+        using var values = SkiaShaderCompiler.Write(new SKRuntimeEffectUniforms(effect), program, uniforms);
+        using var children = new SKRuntimeEffectChildren(effect);
+        children.Add("content", content);
+        using var shader = effect.ToShader(values, children);
+        DrawShape(lease.SkCanvas, shape, ShaderPaint(Blend.Normal, lease.CurrentOpacity, shader));
+    }
+
+    // In DIPs from the bounds' top left; null when none of it is on the surface.
+    private static SKShader? Backdrop(ISkiaSharpApiLease lease, Rect bounds, double blur, SKShaderTileMode mode)
+    {
+        var toDevice = lease.SkCanvas.TotalMatrix.PreConcat(SKMatrix.CreateTranslation((float)bounds.X, (float)bounds.Y));
+        if (!toDevice.TryInvert(out var toLocal))
+            return null;
+        var device = SKRectI.Ceiling(toDevice.MapRect(SKRect.Create((float)bounds.Width, (float)bounds.Height)), true);
+        // The snapshot starts at the surface's edge when the region starts before it.
+        device.Left = Math.Max(device.Left, 0);
+        device.Top = Math.Max(device.Top, 0);
+        using var drawn = lease.SkSurface!.Snapshot(device);
+        if (drawn is null)
+            return null;
+        using var blurred = blur > 0 ? Blur(lease, drawn, SkiaFilterCompiler.Sigma((float)blur) * ScaleOf(toDevice)) : null;
+        return (blurred ?? drawn).ToShader(mode, mode, new SKSamplingOptions(SKFilterMode.Linear),
+            toLocal.PreConcat(SKMatrix.CreateTranslation(device.Left, device.Top)));
+    }
+
+    private static float ScaleOf(in SKMatrix matrix) => MathF.Sqrt(MathF.Abs(matrix.ScaleX * matrix.ScaleY - matrix.SkewX * matrix.SkewY));
+
+    private static SKImage Blur(ISkiaSharpApiLease lease, SKImage image, float sigma)
+    {
+        using var surface = Scratch(lease, new SKImageInfo(image.Width, image.Height));
+        using var filter = SKImageFilter.CreateBlur(sigma, sigma, SKShaderTileMode.Mirror, null, SKRect.Create(image.Width, image.Height));
+        using var paint = new SKPaint { ImageFilter = filter };
+        surface.Canvas.DrawImage(image, 0, 0, paint);
+        return surface.Snapshot();
     }
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_Bounds")]

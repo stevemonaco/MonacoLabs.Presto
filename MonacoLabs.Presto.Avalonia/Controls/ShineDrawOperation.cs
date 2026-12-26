@@ -40,7 +40,7 @@ internal sealed class ShineDrawOperation(IImmutableBrush band, IGeometryImpl? da
         var blends = blend != Blend.Normal && backend.Supports(RenderFeature.Blending);
         if (blends)
             backend.PushBlend(blend);
-        var impl = PlatformImpl(context);
+        var impl = NeutralRenderBackend.PlatformImpl(context);
         if (data is null)
             DrawRectangle(impl, band, null, shape, default);
         else
@@ -52,9 +52,6 @@ internal sealed class ShineDrawOperation(IImmutableBrush band, IGeometryImpl? da
     public void Dispose()
     {
     }
-
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_PlatformImpl")]
-    private static extern IDrawingContextImpl PlatformImpl(ImmediateDrawingContext context);
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "DrawRectangle")]
     private static extern void DrawRectangle(IDrawingContextImpl impl, IBrush? brush, IPen? pen, RoundedRect rect, BoxShadows boxShadows);

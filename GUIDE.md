@@ -13,8 +13,8 @@ version; each feature's full behavior and design decisions are in the [feature s
   [Transformable](#transformable) · [onScroll](#onscroll) · [Parallax](#parallax) · [Shapes](#shapes) · [Connectors](#connectors) ·
   [Split and scramble text](#split-and-scramble-text) · [AnimatedText](#animatedtext) · [Marquee](#marquee) ·
   [Render thread](#render-thread) ·
-  [Lifecycle animations](#lifecycle-animations) · [Modals and sheets](#modals-and-sheets) ·
-  [Controls and behaviors](#controls-and-behaviors) · [State motion](#state-motion) · [Effects](#effects) · [Recipes](#recipes) · [Reduced motion](#reduced-motion)
+  [Lifecycle animations](#lifecycle-animations) · [Modals and sheets](#modals-and-sheets) · [Morph surface](#morph-surface) ·
+  [Controls and behaviors](#controls-and-behaviors) · [State motion](#state-motion) · [Effects](#effects) · [Glass](#glass) · [Recipes](#recipes) · [Reduced motion](#reduced-motion)
 - [anime.js → Presto](#animejs--presto) · [C# differences](#c-differences)
 - [Presto DevTools](#presto-devtools) · [Trimming and NativeAOT](#trimming-and-nativeaot) ·
   [Platforms and status](#platforms-and-status) · [Running the sample and the tests](#running-the-sample-and-the-tests)
@@ -1237,6 +1237,11 @@ the strip to a stop, and so does the pointer over it or keyboard focus brought i
 by the content alignment. A marquee scrolled out of view or hidden stops ticking, and goes on from where it was once it
 is back.
 
+Put photos in as `Image` rather than `ImageBrush`. Avalonia draws an `ImageBrush` without smoothing between pixels, so at a
+slow speed the photo steps a whole pixel at a time. Decode them near the size they show at (`Bitmap.DecodeToWidth`):
+photos that overflow Skia's GPU cache, 29 MB unless `SkiaOptions.MaxGpuResourceSizeBytes` says otherwise, are uploaded
+again every frame.
+
 It scrolls under [reduced motion](#reduced-motion) too, since its motion is how the content is read. An app that wants a
 still form swaps one in:
 
@@ -1562,8 +1567,11 @@ panel.Child = nextView;                          // a view with presto:Presence.
 Swapping the host's `Content` or `Child` resizes it from the size drawn to the new content's while `Presence` ghosts the
 old content out, clipped to the old box, and enters the new one (≈ `AnimatedContent` with `SizeTransform`). The host owns
 its size: `Animate.Layout` on it eases only its moves, and its neighbors' layout moves land with the resize rather than
-trailing it. The builder takes timing and an ease only. `ThenOrCancel()` waits for the resize in flight, and is canceled
+trailing it. The builder takes timing and an ease only. With a spring, a resize interrupted by another change keeps its
+speed instead of starting again from rest. `ThenOrCancel()` waits for the resize in flight, and is canceled
 when it is canceled, reverted, retargeted or replaced.
+
+For a surface whose corners, color and shadow change with its size as well, use a [`MorphSurface`](#morph-surface).
 
 #### Connected animations from XAML
 
@@ -1908,6 +1916,58 @@ One limit comes from Avalonia:
   wrapper's layers. A clip above the wrapper, or a control drawn after it, keeps the press away and the popup stays open.
   The same goes for one opened in a sheet or a modal: a press outside a sheet's bounds does not close it.
 
+### Morph surface
+
+`MorphSurface` is a `ContentControl` that stays put and becomes its next content, as a phone's Dynamic Island does. Its size,
+corners, background and shadow move on one spring while the old content blurs and fades out and the new one in. Give it a
+template per state and change its `Content`:
+
+```xml
+<presto:MorphSurface Content="{Binding Activity}" HorizontalAlignment="Center" VerticalAlignment="Top"
+                     CornerRadius="999" Background="Black" BoxShadow="0 8 24 0 #60000000">
+    <presto:MorphSurface.DataTemplates>
+        <DataTemplate DataType="local:Idle">
+            <Border Width="120" Height="36" />
+        </DataTemplate>
+        <DataTemplate DataType="local:Call">
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="16">
+                <Border Width="44" Height="44" CornerRadius="22" Background="Orange" presto:MorphSurface.Key="picture" />
+                <TextBlock Text="{Binding Name}" Foreground="White" VerticalAlignment="Center" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate DataType="local:Player">
+            <StackPanel Width="260" Spacing="12" Margin="20" presto:MorphSurface.SurfaceCornerRadius="32"
+                        presto:MorphSurface.SurfaceBackground="#1C1C2E">
+                <Border Width="80" Height="80" CornerRadius="14" HorizontalAlignment="Left" Background="Orange"
+                        presto:MorphSurface.Key="picture" />
+                <TextBlock Text="{Binding Title}" Foreground="White" />
+            </StackPanel>
+        </DataTemplate>
+    </presto:MorphSurface.DataTemplates>
+</presto:MorphSurface>
+```
+
+- **Looks.** `SurfaceCornerRadius`, `SurfaceBackground` and `SurfaceBoxShadow` on a content's root say what the surface becomes
+  for it; without them it takes its own `CornerRadius`, `Background` and `BoxShadow`. Corners never pass half the shorter
+  side, so any large radius is a pill, and a pill stays one all the way to the next.
+- **Size.** It is real layout size, as with [`Animate.ContentSize`](#content-size), so neighbors make room, and both contents are
+  laid out at their final size, so text never rewraps. The surface grows from its own alignment: a centered one opens
+  evenly to both sides.
+- **Shared pieces.** An element with the same `MorphSurface.Key` in both contents glides from one place and size to the other
+  instead of fading. The arriving one is drawn, as a picture, so what moves in it holds still until it lands. Keys count
+  within one surface.
+- **Interruptions.** A change mid-morph goes on from the size, corners, colors and speed on screen, and so does a gliding piece.
+- **Timing.** `Motion` replaces the shape's spring. It takes timing and an ease only, and the contents keep their own:
+
+```csharp
+surface.Motion = Presto.Build().Ease(Eases.Spring(bounce: .4, duration: 600));
+```
+
+A control used directly as `Content` keeps its parent until it has faded out, so set it as the content again if you like, but do
+not put it elsewhere at once. The surface is laid out in every frame of a morph, so let it push its neighbors rather than
+resize them. Under [reduced motion](#reduced-motion) the shape lands at once and the contents, keyed pieces included,
+cross-fade.
+
 ### Controls and behaviors
 
 Ready-made controls (`MonacoLabs.Presto.Controls`) and attached behaviors. They all follow
@@ -2189,7 +2249,7 @@ starts black, opaque, unblurred and at no offset, so animating `ShadowBlur` alon
   It never conflicts with the other shorthands, starts from the control's own backdrop blur, and is removed at radius 0.
   Only Avalonia.Skia draws it (headless drawing does not), and over a backdrop that moves every frame it costs a
   re-filter of the visual's area each frame (see [Platforms and status](#platforms-and-status)). `Modal.BackdropBlur`
-  uses it to blur whatever lies behind the scrim.
+  uses it to blur whatever lies behind the scrim. For a panel that also bends what is behind it, use [`Glass`](#glass).
 - **A scrim dims without `Opacity`.** `Opacity` shows whatever is behind the visual through it, so a page dimmed that
   way gets lighter on a light theme; `Scrim` looks the same on any backdrop. Its overlay fills the rectangle of the
   visual's bounds and follows its size, starts from the opacity it is drawn at, never conflicts with the other
@@ -2346,7 +2406,11 @@ liquid.Animate(b => b.Property(Distort.TurbulenceProperty, from: 18, to: 0).Prop
 Your own SkSL runs through two types in `MonacoLabs.Presto.Shaders`. A `ShaderProgram` is the compiled program, and a
 `ShaderEffect` is a program plus the values of its uniforms, which you set and animate by name. A program's kind is
 fixed by its factory, and `ShaderProgram.Load(uri)` reads an `avares://` `.sksl` asset and takes the kind from the
-signature of its `main`:
+signature of its `main`.
+
+An app that wants no runtime shaders can leave this section out: apart from what you write yourself, only
+[`Glass`](#glass) runs an SkSL program. Everything else, blur, filters, `Distort` and `Shine` included, uses Skia's
+built-in effects. The gallery tags every page and sample that needs one with "SkSL".
 
 | Factory | `main` | What it does |
 |---|---|---|
@@ -2492,6 +2556,84 @@ AppBuilder.Configure<App>()
 `PrestoAvalonia.WarmUpCompositor` does. `WarmUpFilters()` removes most of the first `Distort` frame's stall, and
 `WarmUpShaders()` the first `ShaderEffect`'s member-table build (measured in the distort and shaders specs). The
 gallery's Desktop head turns this on with `--warm-up on`.
+
+#### Glass
+
+`Glass` (`MonacoLabs.Presto.Controls`) is a decorator whose background is the live content behind it, bent through a rounded
+slab with a beveled edge. The child is drawn on top, unbent, and not clipped to the corners. Put it over what it should show:
+
+```xml
+<Panel>
+    <ListBox ItemsSource="{Binding Photos}" />
+    <presto:Glass VerticalAlignment="Bottom" Margin="24" Padding="20" CornerRadius="28" Tint="#8C000000">
+        <TextBlock Text="Now playing" Foreground="White" />
+    </presto:Glass>
+</Panel>
+```
+
+| Property | Default | What it sets |
+|---|---|---|
+| `CornerRadius` | 20 | the corners of the slab, each on its own |
+| `Thickness` | 24 | how far the edge bends light, in DIPs |
+| `Bevel` | 16 | how far in from the edge the slab curves, in DIPs; the rest is flat and bends nothing |
+| `Dispersion` | 0.1 | the color fringe at the edge, 0–1 |
+| `Frost` | 2 | the radius of the blur over the backdrop, in DIPs |
+| `Tint` | `#30FFFFFF` | the color over the backdrop, at its own alpha |
+| `Rim` | 0.7 | the strength of the light on the edge, 0–1 |
+| `LightAngle` | 225 | where that light comes from, in degrees clockwise from the right; 225 is the top left |
+
+Each animates like any other property, through the builder or by its name:
+
+```csharp
+panel.Animate(b => b.Property(Glass.FrostProperty, 12).Property(Glass.TintProperty, "#8C000000").Duration(400));
+Presto.Animate(panel, new AnimationParams { ["Thickness"] = 40, ["LightAngle"] = 315, Duration = 600 });
+```
+
+In a `GlassGroup`, a decorator around any layout, panels that come close flow into one shape and part again as they move
+away. `MergeDistance` (32) is the gap below which they begin to bulge toward each other; they touch at half of it.
+
+```xml
+<presto:GlassGroup MergeDistance="40" Padding="12">
+    <StackPanel Orientation="Horizontal" Spacing="12">
+        <presto:Glass x:Name="Back" Width="56" Height="56" CornerRadius="28" />
+        <presto:Glass x:Name="Share" Width="56" Height="56" CornerRadius="28" Tint="#603080FF" />
+    </StackPanel>
+</presto:GlassGroup>
+```
+
+```csharp
+Share.Animate(b => b.X(80).Duration(500).Ease(Eases.InOutCubic));   // lets go of Back
+```
+
+`ShaderEffect` replaces the built-in look with a [source effect](#shaders) of your own, in the same corners. Its `content`
+is the backdrop, already blurred by `Frost`, and a declared `size` is the glass's size:
+
+```csharp
+Lens.ShaderEffect = new ShaderEffect(ShaderProgram.Shader("""
+    uniform shader content;
+    uniform float2 size;
+    half4 main(float2 p) { return content.eval(size / 2 + (p - size / 2) * 0.6); }
+    """));
+```
+
+- **It reads what is drawn beneath it.** The glass shows whatever its window has drawn before it, within its own bounds, and
+  follows it as it changes or moves. Where two glasses overlap outside a group, the upper one bends what lies under it, the
+  lower glass included, and nothing more is promised.
+- **Opacity is fine, an effect or a mask is not.** Under `Opacity`, its own or an ancestor's, the glass still bends. An
+  `Effect` or an `OpacityMask` on it or on an ancestor draws it into a layer that lacks the window behind, so it falls back.
+- **Fallback.** There, and where shaders do not draw, the glass is a frosted panel: `Tint` over a blur of `Frost`, with no
+  bend, fringe or rim. In a layer the blur shows only what that layer holds. Where a backdrop blur does not draw either,
+  it is `Tint` alone.
+- **Text needs a stronger tint.** The default is faint. White text stays legible over any backdrop from a black tint of
+  about 55% (`#8C000000`), and black text from a white one of about 46%.
+- **Groups have limits.** Eight panels merge; any past them, and a panel with a `ShaderEffect`, draw alone. Each panel keeps
+  its look, blended where they join, but the group has one frost, their average. It draws the glass beneath its whole
+  layout, so a `Background` on a panel inside it covers the glass, and cuts it off at its own bounds, which `Padding`
+  widens. While a panel moves on the [render thread](#render-thread), its glass trails the child a little.
+- **Cost.** Every change beneath a glass redraws all that lies under it and copies that area once, and `Frost` adds a
+  blur. On Desktop, a panel without frost cost less than half of what `BackdropBlur` does, and an equally frosted one a
+  little less (see [Platforms and status](#platforms-and-status)). A group copies, and blurs, its whole bounds, so put one around a
+  toolbar, not a window.
 
 ### Recipes
 
@@ -3294,7 +3436,7 @@ poster.Bind(Visual.IsVisibleProperty, PrestoAvalonia.ReducedMotionBinding());   
 When either flag of an engine's own defaults changes, the engine raises `ReducedMotionChanged`. The bridge's own triggers
 (`Animate.OnAttached`, a running `OnTapped`/`OnChanged`), `Motion` states and a `LottieView`'s `Playback` replay in their
 new form when it differs and either form loops forever, so an endless loop on screen switches at once; `PullToRefresh`,
-`Distort`, a `Connector`'s `Flow`, a `ShaderCanvas`'s `time` and the layers of a `Parallax` scene follow it too. Animations you start yourself, timelines and compositor scenes keep their form; subscribe to
+`Distort`, a `Connector`'s `Flow`, a `ShaderCanvas`'s `time` and the layers of a `Parallax` scene follow it too. A `MorphSurface` reads the flag as each morph starts. Animations you start yourself, timelines and compositor scenes keep their form; subscribe to
 the event to restart them:
 
 ```csharp
@@ -3474,8 +3616,8 @@ has actually been *run*, through the sample gallery; open checks are in [docs/BA
 | Head | Verified |
 |------|----------|
 | **Desktop** | Windows is the development target, and every gallery page is driven there. A NativeAOT build of the gallery opened every page without an exception or a binding error, and CI publishes and runs a NativeAOT probe. macOS and Linux are expected to work but have not been run. |
-| **Browser** (WebAssembly) | A trimmed WASM AOT build ran in Chrome without console errors, holding 60 frames a second on the 16 pages stepped through, which include Lottie, particles, blur, image effects and the compositor. The exception is a Dissolve or Ripple transition of a full-width photo, at about 54. Not checked there: the remaining showcase pages, and the engine pausing in a hidden tab. |
-| **Android** | The Release build was checked by hand on a phone (Android 16, 120 Hz): drags, holds, swipes, pinch and rotate, filtered images, pixel transitions, and pausing in the background. A `Pager` swipe needs a long drag. The remaining showcase pages are unchecked. |
+| **Browser** (WebAssembly) | A trimmed WASM AOT build ran in Chrome without console errors, holding 60 frames a second on the 16 pages stepped through, which include Lottie, particles, blur, image effects and the compositor. The exception is a Dissolve or Ripple transition of a full-width photo, at about 54. Not checked there: the remaining showcase pages, the engine pausing in a hidden tab, and the finished `Glass`, of which only the prototype ran there. |
+| **Android** | The Release build was checked by hand on a phone (Android 16, 120 Hz): drags, holds, swipes, pinch and rotate, filtered images, pixel transitions, and pausing in the background. A `Pager` swipe needs a long drag. The remaining showcase pages and `Glass` are unchecked. |
 | **iOS** | Compiles for the simulator only; nothing has been run. |
 
 Platform notes:
@@ -3494,6 +3636,18 @@ Platform notes:
   Avalonia's overlay) the page rendered in 0.70 ms a frame with no blur, 0.81 ms with a radius-16 `Blur` on the 400×220
   scene, and 1.24 ms (4.5 ms at worst) with a radius-16 `BackdropBlur` on the 420×132 card; the retained backdrop cache
   made it worse over moving content (2.0 ms, 7.3 ms at worst), so leave `BackdropEffectCache` to the compositor there.
+- **`Glass` costs a copy of what is behind each panel.** The prototype it was built from was timed over a list that moves every
+  frame, with 420×132 panels at scale 1 (Release, Ryzen 9 9950X, Intel Arc B580). The times are medians in ms, and include the
+  measuring itself, which took 0.27 on Desktop and 0.8 in the Browser (WASM AOT, headless Edge with WebGL):
+
+  | Drawn | Desktop, 1 panel | Desktop, 4 panels | Browser, 4 panels |
+  |---|---|---|---|
+  | `BackdropBlur` 16 | 0.73 to 0.91 | 1.78 to 1.89 | 1.5 to 1.6 |
+  | Glass, no frost | 0.39 to 0.42 | 0.56 to 0.62 | 1.0 |
+  | Glass, frost 16 | 0.73 to 0.80 | 1.29 to 1.54 | 1.6 |
+
+  Redrawing the content under a panel is not in them. A `GlassGroup`, phones, higher scalings and a browser without WebGL
+  were not measured.
 - **A trackpad pinch reaches `Transformable` differently on each platform.** On Windows and in the Browser it arrives
   as Ctrl+wheel, which the default `WheelZoom` handles. On macOS, `Avalonia.Native` raises magnify and rotate gestures,
   which zoom and (with `Rotate` on) turn about the pointer. X11 raises no touchpad gestures, so a trackpad pinch on Linux

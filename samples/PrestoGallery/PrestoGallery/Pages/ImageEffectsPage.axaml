@@ -142,7 +142,7 @@
             </showcase:SampleSection.Code>
         </showcase:SampleSection>
 
-        <showcase:SampleSection Header="Shader grade"
+        <showcase:SampleSection UsesSksl="True" Header="Shader grade"
                                 Summary="Drag the slider, or press Sweep to animate the grade"
                                 Notes="A warm/cool grade from an SkSL ColorFilter on ShaderEffect: the slider sets its amount uniform and Sweep animates it by name.">
             <Border Classes="stage" MinHeight="0">
@@ -159,7 +159,7 @@
             </Border>
         </showcase:SampleSection>
 
-        <showcase:SampleSection Header="Slideshow transitions" IsCodeOpen="True"
+        <showcase:SampleSection UsesSksl="True" Header="Slideshow transitions" IsCodeOpen="True"
                                 Summary="Pick a transition and click Next; click quickly to interrupt a swap"
                                 Notes="SourceTransition plays on every Source change, and a swap that interrupts another starts from the composite on screen.">
             <Border Classes="stage" MinHeight="0">

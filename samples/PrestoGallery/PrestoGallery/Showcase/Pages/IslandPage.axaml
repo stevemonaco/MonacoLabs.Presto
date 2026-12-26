@@ -1,0 +1,229 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       xmlns:pages="using:PrestoGallery.Showcase.Pages"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+                       mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="760"
+                       x:Class="PrestoGallery.Showcase.Pages.IslandPage">
+    <showcase:ShowcasePage.Resources>
+        <StreamGeometry x:Key="PhoneIcon">M4,1 L7,1 L8,5 L6,6.5 C7,8.5 7.5,9 9.5,10 L11,8 L15,9 L15,12 C15,14 14,15 12,15 C6,14.5 1.5,10 1,4 C1,2 2,1 4,1 Z</StreamGeometry>
+
+        <StreamGeometry x:Key="FaceIcon">M2,11 V7 A5,5 0 0 1 7,2 H11 M29,2 H33 A5,5 0 0 1 38,7 V11 M38,29 V33 A5,5 0 0 1 33,38 H29 M11,38 H7 A5,5 0 0 1 2,33 V29 M13,13 V17 M27,13 V17 M20,13 V21 H18 M13,26 A10,10 0 0 0 27,26</StreamGeometry>
+
+        <DataTemplate x:Key="Idle">
+            <Border Width="126" Height="38" />
+        </DataTemplate>
+        <DataTemplate x:Key="Unlock">
+            <Panel Width="116" Height="116" presto:MorphSurface.SurfaceCornerRadius="38">
+                <Path Data="{StaticResource FaceIcon}" Width="54" Height="54" Classes="line" StrokeThickness="3" presto:Animate.OnAttached="{x:Static pages:IslandPage.Scan}" />
+                <Path Data="{x:Static presto:Draws.Check}" Width="46" Height="46" Classes="line" StrokeThickness="4.5" presto:Animate.OnAttached="{x:Static pages:IslandPage.Unlocked}" />
+            </Panel>
+        </DataTemplate>
+        <!-- snippet: IslandPlayers -->
+        <DataTemplate x:Key="Track">
+            <Grid Width="236" Height="44" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="10,0,14,0">
+                <Border Width="28" Height="28" CornerRadius="8" Background="{x:Static pages:IslandPage.Cover}" presto:MorphSurface.Key="cover" />
+                <TextBlock Grid.Column="1" Text="Low Tide" HorizontalAlignment="Left" presto:MorphSurface.Key="title" />
+                <showcase:Equalizer Grid.Column="2" Height="18" Fill="{x:Static showcase:Palette.Coral}" IsPlaying="{Binding $parent[pages:IslandPage].IsPlaying}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="Player">
+            <Grid Width="308" Height="172" RowDefinitions="Auto,*,Auto" Margin="20,18"
+                  presto:MorphSurface.SurfaceCornerRadius="44"
+                  presto:MorphSurface.SurfaceBoxShadow="0 18 44 0 #B0000000">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                    <Border Width="72" Height="72" CornerRadius="18" Background="{x:Static pages:IslandPage.Cover}" presto:MorphSurface.Key="cover" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Low Tide" FontSize="20" HorizontalAlignment="Left" presto:MorphSurface.Key="title" />
+                        <TextBlock Classes="dim" Text="Paper Harbor" />
+                    </StackPanel>
+                    <showcase:Equalizer Grid.Column="2" Height="26" Fill="{x:Static showcase:Palette.Coral}" IsPlaying="{Binding $parent[pages:IslandPage].IsPlaying}" />
+                </Grid>
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                    <TextBlock Classes="dim" Width="32" FontFeatures="+tnum" Text="{Binding $parent[pages:IslandPage].Elapsed}" />
+                    <ProgressBar Grid.Column="1" MinWidth="0" VerticalAlignment="Center" Value="{Binding $parent[pages:IslandPage].Played}" />
+                    <TextBlock Grid.Column="2" Classes="dim" FontFeatures="+tnum" Text="3:34" />
+                </Grid>
+                <Button x:Name="PlayPause" Grid.Row="2" Classes="bare" Width="48" Height="36" HorizontalAlignment="Center"
+                        AutomationProperties.Name="Play or pause" Click="PlayPauseClicked">
+                    <Panel>
+                        <PathIcon Data="{StaticResource PauseIcon}" Width="22" Height="22" IsVisible="{Binding $parent[pages:IslandPage].IsPlaying}" />
+                        <PathIcon Data="{StaticResource PlayIcon}" Width="22" Height="22" IsVisible="{Binding !$parent[pages:IslandPage].IsPlaying}" />
+                    </Panel>
+                </Button>
+            </Grid>
+        </DataTemplate>
+        <!-- /snippet -->
+        <DataTemplate x:Key="Timer">
+            <Grid Width="196" Height="44" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="14,0">
+                <Path Data="M10,1 A9,9 0 0 1 10,19 A9,9 0 0 1 10,1" Width="20" Height="20" VerticalAlignment="Center"
+                      Stroke="{x:Static showcase:Palette.Amber}" StrokeThickness="3" StrokeLineCap="Round" presto:Animate.OnAttached="{x:Static pages:IslandPage.Drain}" />
+                <TextBlock Grid.Column="1" Text="Tea" />
+                <TextBlock Grid.Column="2" Foreground="{x:Static showcase:Palette.Amber}" FontFeatures="+tnum"
+                           presto:Animate.OnAttached="{x:Static pages:IslandPage.CountDown}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="Call">
+            <Grid Width="316" Height="88" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Margin="18,0,16,0"
+                  presto:MorphSurface.SurfaceBoxShadow="0 18 44 0 #B0000000">
+                <Panel>
+                    <Border Width="52" Height="52" CornerRadius="26" Background="{x:Static showcase:Palette.Amber}" Opacity="0"
+                            presto:Animate.OnAttached="{x:Static pages:IslandPage.Ring}" />
+                    <Border Width="52" Height="52" CornerRadius="26" Background="{x:Static showcase:Palette.Amber}" presto:MorphSurface.Key="caller">
+                        <TextBlock Text="MO" FontSize="18" Foreground="{x:Static showcase:Palette.Background}" HorizontalAlignment="Center" />
+                    </Border>
+                </Panel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Classes="dim" Text="Incoming call" />
+                    <TextBlock Text="Mira Okafor" FontSize="16" />
+                </StackPanel>
+                <Button x:Name="Decline" Grid.Column="2" Classes="call" Background="{x:Static showcase:Palette.Coral}"
+                        AutomationProperties.Name="Decline" Click="EndCall">
+                    <PathIcon Data="{StaticResource PhoneIcon}" RenderTransform="rotate(135deg)" />
+                </Button>
+                <Button x:Name="Accept" Grid.Column="3" Classes="call" Background="{x:Static showcase:Palette.Lime}"
+                        AutomationProperties.Name="Accept" Click="AcceptCall">
+                    <PathIcon Data="{StaticResource PhoneIcon}" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="Talking">
+            <Grid Width="252" Height="48" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Margin="8,0">
+                <Border Width="32" Height="32" CornerRadius="16" Background="{x:Static showcase:Palette.Amber}" presto:MorphSurface.Key="caller">
+                    <TextBlock Text="MO" FontSize="11" Foreground="{x:Static showcase:Palette.Background}" HorizontalAlignment="Center" />
+                </Border>
+                <TextBlock Grid.Column="1" Foreground="{x:Static showcase:Palette.Lime}" FontFeatures="+tnum" presto:Animate.OnAttached="{x:Static pages:IslandPage.CountUp}" />
+                <showcase:Equalizer Grid.Column="2" Height="20" Fill="{x:Static showcase:Palette.Lime}" />
+                <Button x:Name="HangUp" Grid.Column="3" Classes="call small" Background="{x:Static showcase:Palette.Coral}"
+                        AutomationProperties.Name="Hang up" Click="EndCall">
+                    <PathIcon Data="{StaticResource PhoneIcon}" RenderTransform="rotate(135deg)" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="Upload">
+            <Grid Width="296" Height="78" RowDefinitions="*,Auto" Margin="22,0"
+                  presto:MorphSurface.SurfaceCornerRadius="30"
+                  presto:MorphSurface.SurfaceBackground="{x:Static showcase:Palette.AccentDeep}"
+                  presto:MorphSurface.SurfaceBoxShadow="0 14 36 0 #90000000">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="holiday.mov" HorizontalAlignment="Left" />
+                    <TextBlock Grid.Column="1" Classes="dim" FontFeatures="+tnum" Text="{Binding #Sent.Value, StringFormat={}{0:0}%}" />
+                </Grid>
+                <ProgressBar x:Name="Sent" Grid.Row="1" MinWidth="0" Margin="0,0,0,18" presto:Animate.OnAttached="{x:Static pages:IslandPage.Send}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="Sent">
+            <Grid Width="128" Height="44" ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="16,0" presto:MorphSurface.SurfaceBackground="{x:Static showcase:Palette.Aqua}">
+                <Path Data="{x:Static presto:Draws.Check}" Width="18" Height="18" Classes="line dark" StrokeThickness="3" presto:Animate.OnAttached="{x:Static pages:IslandPage.Tick}" />
+                <TextBlock Grid.Column="1" Text="Sent" Foreground="{x:Static showcase:Palette.Background}" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- snippet: IslandForm -->
+        <DataTemplate x:Key="InviteButton">
+            <Button Classes="bare" Content="Invite a guest" Padding="22,10" Click="OpenForm"
+                    presto:MorphSurface.SurfaceBackground="{x:Static showcase:Palette.AccentDim}" />
+        </DataTemplate>
+        <DataTemplate x:Key="InviteForm">
+            <StackPanel Width="256" Spacing="12" Margin="20" presto:MorphSurface.SurfaceCornerRadius="24"
+                        presto:MorphSurface.SurfaceBoxShadow="0 14 36 0 #A0000000">
+                <TextBlock Text="Invite a guest" FontSize="16" FontWeight="SemiBold" />
+                <TextBox PlaceholderText="Name" />
+                <TextBox PlaceholderText="Email" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Click="CloseForm" />
+                    <Button Classes="accent" Content="Send" Click="CloseForm" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+        <!-- /snippet -->
+    </showcase:ShowcasePage.Resources>
+
+    <showcase:ShowcasePage.Styles>
+        <Style Selector="presto|MorphSurface#Island TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="presto|MorphSurface#Island TextBlock.dim">
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.AccentPale}" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Path.line">
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="Stroke" Value="{x:Static showcase:Palette.Lime}" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Path.line.dark">
+            <Setter Property="Stroke" Value="{x:Static showcase:Palette.Background}" />
+        </Style>
+        <Style Selector="Button.call">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="22" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.call.small">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="CornerRadius" Value="16" />
+        </Style>
+        <Style Selector="Button.call > PathIcon">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Background}" />
+        </Style>
+    </showcase:ShowcasePage.Styles>
+
+    <StackPanel Spacing="12">
+        <showcase:SplitPanel Widths="3*,2*" Breakpoint="760">
+            <Border Classes="stage" Padding="16">
+                <StackPanel Spacing="14">
+                    <WrapPanel x:Name="States" ItemSpacing="8" LineSpacing="8" ItemsAlignment="Center">
+                        <Button Content="Idle" Click="StateClicked" />
+                        <Button Content="Unlock" Click="StateClicked" />
+                        <Button Content="Track" Click="StateClicked" />
+                        <Button Content="Player" Click="StateClicked" />
+                        <Button Content="Timer" Click="StateClicked" />
+                        <Button Content="Call" Click="StateClicked" />
+                        <Button Content="Upload" Click="StateClicked" />
+                    </WrapPanel>
+                    <CheckBox x:Name="AutoBox" Content="Change by itself" HorizontalAlignment="Center" IsCheckedChanged="AutoChanged" />
+                    <Viewbox StretchDirection="DownOnly">
+                        <Border Width="392" Height="560" CornerRadius="58" BorderThickness="5" BorderBrush="{x:Static showcase:Palette.Border}">
+                            <Border.Background>
+                                <ImageBrush Source="/Assets/Photos/margarita-sunset.jpg" Stretch="UniformToFill" />
+                            </Border.Background>
+                            <Panel>
+                                <Border CornerRadius="53" Background="#400B0E14" />
+                                <StackPanel x:Name="Clock" VerticalAlignment="Top" Margin="0,116,0,0">
+                                    <TextBlock Text="Thursday, June 12" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                    <TextBlock Text="10:24" FontSize="96" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                </StackPanel>
+                                <!-- snippet: IslandSurface -->
+                                <presto:MorphSurface x:Name="Island" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12"
+                                                     CornerRadius="999" Background="{x:Static pages:IslandPage.Glossy}" Tapped="IslandTapped" />
+                                <!-- /snippet -->
+                            </Panel>
+                        </Border>
+                    </Viewbox>
+                </StackPanel>
+            </Border>
+            <Border Classes="stage" Padding="12">
+                <!-- snippet: IslandInvite -->
+                <presto:MorphSurface x:Name="Invite" HorizontalAlignment="Center" VerticalAlignment="Center" KeyDown="InviteKeyDown"
+                                     CornerRadius="999" Background="{x:Static showcase:Palette.SurfaceHigh}" />
+                <!-- /snippet -->
+            </Border>
+        </showcase:SplitPanel>
+        <showcase:CodeTabs x:Name="HowCode" Header="How it's built" IsExpanded="False" />
+    </StackPanel>
+</showcase:ShowcasePage>

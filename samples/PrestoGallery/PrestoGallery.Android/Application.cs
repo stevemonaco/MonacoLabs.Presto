@@ -17,6 +17,7 @@ public class Application : AvaloniaAndroidApplication<App>
     {
         return base.CustomizeAppBuilder(builder)
         .UsePresto()
+        .With(App.Skia)
         .WithInterFont();
     }
 }

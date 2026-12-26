@@ -175,7 +175,7 @@ A `Connector` is a control that draws a line between two others, stays attached 
 - An end is registered while its connector is attached, holds both visuals strongly and is disposed on detach or when `From` or `To` changes. A disposed end no longer affects any transition.
 - A pulse's timer and the timer of a flow run on the engine current when they start. Pulses are held only while they play or stand part-way, and a flow's timer is paused by the render that finds nothing to run, so neither keeps a detached connector alive.
 - The light is a snapshot of points handed to a draw operation, which the render thread draws.
-- While attached, each end listens to the visuals between its control and their nearest common ancestor, and between the connector and that ancestor: to their bounds, visibility, opacity and render transform, and to a mutable transform itself. Composition moves raise no property change, so a layout transition and a compositor animation report each step of their mirrors, and the registry each track taken or dropped.
+- While attached, each end listens to the visuals between its control and their nearest common ancestor, and between the connector and that ancestor: to their bounds, visibility, opacity and render transform, and to a mutable transform itself. A `GlassGroup` follows its panels with the same class (BRIDGE-GLASS), which is what needs the opacity. Composition moves raise no property change, so a layout transition and a compositor animation report each step of their mirrors, and the registry each track taken or dropped.
 - `From` and `To` hold their controls as any property does, so a removed control lives until the property is changed or the connector goes.
 
 ## Reduced motion

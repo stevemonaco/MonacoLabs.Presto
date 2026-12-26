@@ -250,6 +250,41 @@ internal static partial class Program
         Check(lit && Count(window, Colors.Lime) == unlit && landed.IsCompletedSuccessfully, "the pulse did not light the line and land");
     }
 
+    private static void GlassPanels()
+    {
+        var look = new Glass { Width = 40, Height = 40, Rim = 0 };
+        var beside = new Glass { Width = 40, Height = 40, Rim = 0, Tint = Colors.Lime };
+        var own = new Glass
+        {
+            Width = 40, Height = 40,
+            ShaderEffect = new ShaderEffect(ShaderProgram.Shader("uniform shader content; half4 main(float2 p) { return content.eval(p).bgra; }")),
+        };
+        var frosted = new Glass { Width = 40, Height = 40, Frost = 12, Tint = Colors.Transparent };
+        var red = new Border { Width = 20, Height = 40, Background = Brushes.Red };
+        // The mask opens a layer, so this glass draws its fallback.
+        var layer = new Canvas { Width = 40, Height = 40, Background = Brushes.Blue, OpacityMask = Brushes.Black, Children = { red, frosted } };
+        Canvas.SetLeft(beside, 52);
+        Canvas.SetLeft(own, 120);
+        Canvas.SetTop(layer, 100);
+        var group = new GlassGroup { MergeDistance = 0, Child = new Canvas { Width = 200, Height = 100, Children = { look, beside, own } } };
+        var window = Show(new Canvas { Background = Brushes.Red, Children = { group, layer } });
+        var gap = At(window, 46, 20);
+
+        look.Animate(new()
+        {
+            ["Thickness"] = 10, ["Bevel"] = 8, ["Dispersion"] = .5, ["Frost"] = 6, ["LightAngle"] = 45, ["Tint"] = TweenValue.Of(Colors.Lime), Duration = 100,
+        });
+        group.Animate(new() { ["MergeDistance"] = 32, Duration = 100 });
+        Advance(200);
+
+        Check((look.Thickness, look.Bevel, look.Dispersion, look.Frost, look.LightAngle, look.Tint, group.MergeDistance) == (10, 8, .5, 6, 45, Colors.Lime, 32),
+            "the look did not animate to its end values");
+        Check(gap == Colors.Red && At(window, 46, 20) == Colors.Lime && At(window, 20, 20) == Colors.Lime,
+            $"the gap between the panels went from {gap} to {At(window, 46, 20)}, beside a panel of {At(window, 20, 20)}");
+        Check(At(window, 140, 20) == Colors.Blue, $"the shader effect drew {At(window, 140, 20)} over red");
+        Check(At(window, 17, 120).B > 10, $"the layer under the frosted panel is not blurred: {At(window, 17, 120)}");
+    }
+
     private static void ConnectedHandoff()
     {
         var host = new ContentControl { Content = new Canvas { Children = { Ring(ConnectedRole.Source, 0) } } };
@@ -357,6 +392,48 @@ internal static partial class Program
         Advance(100);
 
         Check(halfway is > 25 and < 55 && host.Bounds.Height == 60, $"the host was {halfway} halfway and ended at {host.Bounds.Height}");
+    }
+
+    private static void MorphSurface()
+    {
+        var surface = new MorphSurface
+        {
+            Content = Content(40, 0, 20, Brushes.Black),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        var window = Show(surface);
+        var shape = (Border)surface.GetVisualChildren().Single();
+
+        surface.Content = Content(120, 40, 60, Brushes.Blue);
+        Render();
+        Advance(96);
+        var color = ((ISolidColorBrush)shape.Background!).Color;
+        var halfway = shape.Bounds.Height is > 41 and < 119 && shape.CornerRadius.TopLeft is > 5.1 and < 19.9 && color.B is > 0 and < 255;
+        var piece = Count(window, Colors.Lime);
+        Advance(1500);
+
+        Check(halfway && piece is > 500 and < 3500, $"halfway the surface was {shape.Bounds.Height} high and {color}, and its piece {piece} pixels");
+        Check(shape.Bounds.Height == 120 && shape.CornerRadius == new CornerRadius(20) && shape.Background == Brushes.Blue && Count(window, Colors.Lime) == 3600,
+            $"it ended {shape.Bounds.Height} high with corners of {shape.CornerRadius} and a piece of {Count(window, Colors.Lime)} pixels");
+
+        static Panel Content(double size, double left, double piece, IBrush background)
+        {
+            var keyed = new Border
+            {
+                Width = piece,
+                Height = piece,
+                Margin = new Thickness(left, 10, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                Background = Brushes.Lime,
+            };
+            Controls.MorphSurface.SetKey(keyed, "piece");
+            var content = new Panel { Width = size, Height = size, Children = { keyed } };
+            Controls.MorphSurface.SetSurfaceCornerRadius(content, new CornerRadius(size == 40 ? 5 : 20));
+            Controls.MorphSurface.SetSurfaceBackground(content, background);
+            return content;
+        }
     }
 
     private static void SelectionGlide()

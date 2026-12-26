@@ -29,6 +29,7 @@ tests:
   - BridgeAllocationTests
   - ImageTransitionTests
   - ShaderSupportTests
+  - GlassTests
 upstream:
   - src/adapters/three/uniform.js
 depends:
@@ -45,7 +46,7 @@ depends:
 
 ## Purpose
 
-SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an immutable SkSL program of one kind, compiled when it is built. A `ShaderEffect` holds the values of its uniforms, set and animated by name. The Skia backend compiles programs and draws them as `Program` elements of a filter chain (BRIDGE-BACKENDS). A source program declares `uniform shader content;` and samples the source of the host it runs on as an image child, in DIPs, past the source's edges by the effect's `TileMode`; a transition program declares `from` and `to` and mixes two images by `progress`. `ShaderCanvas` (`MonacoLabs.Presto.Controls`) is a control filled by a `Shader` program on the render thread through an internal `CompositorScene` (BRIDGE-SCENES), which supplies the built-in `size`, `time` and `pointer`, animates the uniforms there through `Animate`, whose handle is a `ShaderAnimation`, and drives them from `MotionValue`s through `Follow`.
+SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an immutable SkSL program of one kind, compiled when it is built. A `ShaderEffect` holds the values of its uniforms, set and animated by name. The Skia backend compiles programs and draws them as `Program` elements of a filter chain (BRIDGE-BACKENDS). A source program declares `uniform shader content;` and samples the source of the host it runs on as an image child, in DIPs, past the source's edges by the effect's `TileMode`; on a `Glass` that source is the live backdrop (BRIDGE-GLASS). A transition program declares `from` and `to` and mixes two images by `progress`. `ShaderCanvas` (`MonacoLabs.Presto.Controls`) is a control filled by a `Shader` program on the render thread through an internal `CompositorScene` (BRIDGE-SCENES), which supplies the built-in `size`, `time` and `pointer`, animates the uniforms there through `Animate`, whose handle is a `ShaderAnimation`, and drives them from `MotionValue`s through `Follow`.
 
 ## Requirements
 
@@ -139,6 +140,9 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 - **BRIDGE-SHADERS-042** — Setting `TileMode` to a new value shall raise `Changed` once and renew the effect's snapshot, and a host's element shall carry it.
   - Tests: `ShaderEffectTests.TileModeRaisesChangedOnceAndReachesTheElement`
 
+- **BRIDGE-SHADERS-050** — On a `Glass`, `content` shall be what is drawn behind the control, sampled as BRIDGE-SHADERS-040 and BRIDGE-SHADERS-041 say, `p` in DIPs from the glass's top left (BRIDGE-GLASS-015).
+  - Tests: `GlassTests.AShaderEffectReplacesTheLookAndKeepsTheCornersAndTheFrost`, `GlassTests.PastTheBackdropAShaderEffectsTileModeApplies`
+
 ### Transition programs
 
 - **BRIDGE-SHADERS-044** — A transition program, a `Shader` that declares `uniform shader from;` and `uniform shader to;` and no other child, shall receive the outgoing image as `from` and the incoming one as `to`, each sampled in DIPs as `content` is (BRIDGE-SHADERS-040, BRIDGE-SHADERS-041), and a declared `float progress` running from 0 to 1 over the transition (BRIDGE-IMAGE-081).
@@ -227,7 +231,7 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 - `Follow` keeps writing the effect it was given after `ShaderEffect` is swapped, so it no longer reaches the canvas; a follower for the new effect is made after the swap.
 - The copy takes `pointer` when it draws, so with nothing else to redraw, the copy holds a new position a compositor frame after the message that carried it, as the drawn pixels of any uniform do.
 - Touch drives `pointer` only as its pointer events report it: the canvas has no rule of its own for a touch that is not pressed.
-- Only a host that knows a child's name binds it: `content` for a source effect, `from` and `to` for a transition. A program with a child no host binds throws nothing: a fill (`FillProgram`, `CompositorScene.FillShader`, `Shine.ShaderEffect`) draws nothing, so a `ShaderCanvas` shows its `Background` (BRIDGE-SHADERS-024), and a mask, a color filter or the warm-up leaves it out, as BRIDGE-BACKENDS-027 and -031 do for unbuildable programs.
+- Only a host that knows a child's name binds it: `content` for a source effect or the backdrop of a `Glass`, `from` and `to` for a transition. A program with a child no host binds throws nothing: a fill (`FillProgram`, `CompositorScene.FillShader`, `Shine.ShaderEffect`) draws nothing, so a `ShaderCanvas` shows its `Background` (BRIDGE-SHADERS-024), and a mask, a color filter or the warm-up leaves it out, as BRIDGE-BACKENDS-027 and -031 do for unbuildable programs.
 
 ## Threading and lifetime
 
@@ -245,7 +249,7 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 
 - Setting a value writes into the effect's own storage and allocates nothing. The first snapshot after a change allocates the snapshot; a program's member table is built once, by its first effect.
 - A `ShaderCanvas` change allocates, on the UI thread, the effect's snapshot and one message per compositor frame, which also carries the pointer; each `Animate` allocates its handle, params and message, and each `Follow` its follower.
-- On the render thread, the canvas writes a built-in uniform only when its value changed (BRIDGE-SHADERS-036). A frame whose values changed, as every frame does while `time` is declared or an animation runs, allocates a new snapshot, and in SkiaSharp the copied `SKData` and the new `SKShader`: 392 bytes for a program of three uniforms, on top of the fill's backend and lease (112, BRIDGE-BACKENDS Allocation). The backend refills one uniform buffer per program and thread, which SkiaSharp copies into each shader, and the snapshot is one array of the exact size. BRIDGE-SHADERS-037's budget was measured as a median of 504 bytes on a Ryzen 9 9950X, Windows 11, in the Debug net10.0 headless suite; the canvas adds nothing to the same fill from a scene of the app's own.
+- On the render thread, the canvas writes a built-in uniform only when its value changed (BRIDGE-SHADERS-036). A frame whose values changed, as every frame does while `time` is declared or an animation runs, allocates a new snapshot, and in SkiaSharp the copied `SKData` and the new `SKShader`: 392 bytes for a program of three uniforms, on top of the fill's backend and lease (120, BRIDGE-BACKENDS Allocation). The backend refills one uniform buffer per program and thread, which SkiaSharp copies into each shader, and the snapshot is one array of the exact size. BRIDGE-SHADERS-037's budget was measured as a median of 512 bytes on a Ryzen 9 9950X, Windows 11, in the Debug net10.0 headless suite; the canvas adds nothing to the same fill from a scene of the app's own.
 
 ## Provenance
 

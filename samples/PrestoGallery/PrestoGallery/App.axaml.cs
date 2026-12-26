@@ -18,6 +18,9 @@ public partial class App : Application
     /// <summary>The options a desktop head starts Avalonia with. A window reads them once, as it is created.</summary>
     public static CompositionOptions Composition { get; } = new() { UseRegionDirtyRectClipping = true };
 
+    /// <summary>The options every head starts Skia with: Avalonia's 29 MB GPU cache holds only three 1920 px photos, and uploads what overflows it again every frame.</summary>
+    public static SkiaOptions Skia { get; } = new() { MaxGpuResourceSizeBytes = 256 * 1024 * 1024 };
+
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);

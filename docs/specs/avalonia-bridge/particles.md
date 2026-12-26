@@ -381,7 +381,7 @@ depends:
 
 - Drawing a scene of 500 live particles allocates nothing per frame once the brush cache is warm; stepping them allocates nothing (CORE-PARTICLES).
   - Pinned by `BridgeAllocationTests.AParticleSceneOf500DrawsWithoutAllocating`.
-- A system with a blend other than `Normal` allocates a fixed amount per frame and nothing per particle: 112 bytes measured for one system of circles or glows. Avalonia allocates 88 of them to lease the canvas, 24 for the feature and 64 for the lease, so the 64 bytes of the other budgets are out of reach; the other 24 are the frame's one backend. A blended `Glyph` allocates its layer, which is not pinned.
+- A system with a blend other than `Normal` allocates a fixed amount per frame and nothing per particle: 120 bytes measured for one system of circles or glows. Avalonia allocates 88 of them to lease the canvas, 24 for the feature and 64 for the lease, so the 64 bytes of the other budgets are out of reach; the other 32 are the frame's one backend. A blended `Glyph` allocates its layer, which is not pinned.
   - Pinned by `BridgeAllocationTests.AnAdditiveGlowSceneOf500DrawsWithinItsBudget`.
 - A `Normal` `Glow` allocates 344 bytes per particle and frame, measured at 500 particles: Avalonia builds a shader for each ellipse a gradient brush fills. Not pinned.
 - Stepping and drawing a formation of 500 particles pushed by a repel point allocates nothing per frame; `AddFormation` and `Retarget` allocate their buffers once.

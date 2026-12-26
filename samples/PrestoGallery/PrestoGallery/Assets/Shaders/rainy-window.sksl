@@ -1,0 +1,71 @@
+// Assets/Shaders/rainy-window.sksl: rain on a fogged pane. Beads sit where they landed, drops run down and wipe a clear streak behind
+// them, and each bends the backdrop upside down as a real one does. amount, 0 to 1, is how hard it rains.
+uniform shader content;
+uniform float time;
+uniform float amount;
+
+float random(float2 p) {
+    p = fract(p * float2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+// The way to the drop's middle in x and y, how much of a drop is here in z, and how much its streak has cleared in w.
+float4 running(float2 uv, float seed) {
+    float2 grid = float2(2.4, 0.9);
+    float lane = random(float2(floor(uv.x * grid.x), seed));
+    float2 at = float2(uv.x * grid.x, uv.y * grid.y - time * (0.05 + 0.05 * lane) + lane);
+    float2 cell = floor(at);
+    float n = random(cell + seed);
+    if (n > amount) return float4(0);
+
+    float2 f = fract(at) - 0.5;
+    float age = fract(time * 0.16 + n * 7.0);
+    float y = mix(-0.38, 0.38, age * age * (3.0 - 2.0 * age));
+    float x = (random(cell + seed + 3.1) - 0.5) * 0.5 + 0.05 * sin(uv.y * 14.0 + n * 6.28);
+    float shown = smoothstep(0.0, 0.08, age) * smoothstep(1.0, 0.9, age);
+
+    float2 toDrop = (f - float2(x, y)) / grid;
+    toDrop.y *= 0.8;
+    float drop = smoothstep(0.062, 0.04, length(toDrop)) * shown;
+    float above = smoothstep(y, y - 0.05, f.y) * smoothstep(-0.5, y, f.y) * shown;
+    float streak = smoothstep(0.045, 0.02, abs(toDrop.x)) * above;
+    float2 toBead = float2(toDrop.x, (fract(uv.y * 9.0) - 0.5) / 9.0);
+    float bead = smoothstep(0.022, 0.01, length(toBead)) * above;
+    return float4(toDrop * drop + toBead * bead, max(drop, bead), max(streak, drop));
+}
+
+float3 resting(float2 uv) {
+    float2 at = uv * 11.0;
+    float2 cell = floor(at);
+    float n = random(cell + 9.7);
+    float2 f = fract(at) - 0.5 - (float2(random(cell + 1.3), random(cell + 5.9)) - 0.5) * 0.5;
+    float life = fract(time * 0.05 + n * 5.0);
+    float bead = smoothstep(0.28 * n, 0.12 * n, length(f)) * smoothstep(0.0, 0.05, life) * smoothstep(1.0, 0.6, life) * step(n, amount + 0.15);
+    return float3(f / 11.0 * bead, bead);
+}
+
+half4 main(float2 p) {
+    float2 uv = p / 200.0;
+    float4 near = running(uv, 1.0);
+    float4 far = running(uv * 1.7 + 4.3, 7.0);
+    float3 still = resting(uv);
+    float2 bend = near.xy + far.xy / 1.7 + still.xy;
+    float water = max(near.z, max(far.z, still.z));
+    float clear = max(near.w, max(far.w, still.z));
+
+    float fog = 13.0 * (1.0 - clear);
+    half4 color = content.eval(p - bend * 1500.0);
+    if (fog > 0.5) {
+        float turn = random(p) * 6.28;
+        for (int i = 1; i < 14; i++) {
+            float2 way = float2(cos(turn + float(i) * 2.4), sin(turn + float(i) * 2.4));
+            color += content.eval(p - bend * 1500.0 + way * fog * sqrt(float(i) / 14.0));
+        }
+        color /= 14.0;
+    }
+    color.rgb = mix(color.rgb, half3(0.62, 0.68, 0.76), half(0.2 * (1.0 - clear)));
+    float glint = water * smoothstep(0.012, 0.03, dot(bend, float2(-0.7, -0.7)));
+    float shade = water * smoothstep(0.012, 0.05, dot(bend, float2(0.6, 0.8)));
+    return half4(clamp(color.rgb * half(1.0 - 0.45 * shade) + half(0.55 * glint), 0.0, 1.0), 1.0);
+}

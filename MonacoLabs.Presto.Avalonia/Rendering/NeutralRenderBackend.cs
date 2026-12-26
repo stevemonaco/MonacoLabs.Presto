@@ -50,12 +50,14 @@ internal sealed class NeutralRenderBackend(ImmediateDrawingContext? context) : I
 
     public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, IGeometryImpl shape, Blend blend) => throw new NotSupportedException();
 
+    public void FillBackdrop(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, double blur, ShaderTileMode tileMode) => throw new NotSupportedException();
+
     public OutlineSegment[] ReadOutline(TextLayout layout, int start, int length) => throw new NotSupportedException();
 
     public OutlineSegment[]? ReadOutline(Geometry geometry) => throw new NotSupportedException();
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_PlatformImpl")]
-    private static extern IDrawingContextImpl PlatformImpl(ImmediateDrawingContext context);
+    internal static extern IDrawingContextImpl PlatformImpl(ImmediateDrawingContext context);
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "PushRenderOptions")]
     private static extern void PushRenderOptions(IDrawingContextImpl impl, RenderOptions options);

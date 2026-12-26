@@ -19,10 +19,10 @@ One `using MonacoLabs.Presto;` covers most of the API, and in XAML `xmlns:presto
 - [Lifecycle animations](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#lifecycle-animations): entrances, scroll reveals, exits, showing and hiding (`Presence`).
 - [State motion](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#state-motion): hover, press, focus and view-model states (`Motion`).
 - [Recipes](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#recipes): ready-made motion in C# and XAML, page transitions, skeletons, particles and Lottie.
-- [Controls and behaviors](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#controls-and-behaviors): carousel, toasts, accordion, selection indicator and more; [modals and sheets](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#modals-and-sheets).
+- [Controls and behaviors](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#controls-and-behaviors): carousel, toasts, accordion, selection indicator and more; [modals and sheets](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#modals-and-sheets); [a surface that morphs between contents](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#morph-surface).
 - [Motion values](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#motion-values): properties driven by a scroll, a drag, the pointer or a binding (`Follow`).
 - [Render thread](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#render-thread): motion that survives a busy UI thread, layout animation and connected animations.
-- [Effects](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#effects): blur, shadows, 3D, clips, image filters and SkSL shaders.
+- [Effects](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#effects): blur, shadows, 3D, clips, image filters, SkSL shaders and [glass](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#glass) that bends the content behind it.
 - [Reduced motion](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#reduced-motion), [C# differences](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#c-differences) from anime.js, and [trimming and NativeAOT](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#trimming-and-nativeaot).
 
 ## Optional

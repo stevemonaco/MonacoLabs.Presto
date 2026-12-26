@@ -5,6 +5,30 @@ MonacoLabs.Presto.Controls.Distort.ShaderEffect.get -> MonacoLabs.Presto.Shaders
 MonacoLabs.Presto.Controls.Distort.ShaderEffect.set -> void
 MonacoLabs.Presto.Controls.FilteredImage.ShaderEffect.get -> MonacoLabs.Presto.Shaders.ShaderEffect?
 MonacoLabs.Presto.Controls.FilteredImage.ShaderEffect.set -> void
+MonacoLabs.Presto.Controls.Glass
+MonacoLabs.Presto.Controls.Glass.Bevel.get -> double
+MonacoLabs.Presto.Controls.Glass.Bevel.set -> void
+MonacoLabs.Presto.Controls.Glass.CornerRadius.get -> Avalonia.CornerRadius
+MonacoLabs.Presto.Controls.Glass.CornerRadius.set -> void
+MonacoLabs.Presto.Controls.Glass.Dispersion.get -> double
+MonacoLabs.Presto.Controls.Glass.Dispersion.set -> void
+MonacoLabs.Presto.Controls.Glass.Frost.get -> double
+MonacoLabs.Presto.Controls.Glass.Frost.set -> void
+MonacoLabs.Presto.Controls.Glass.Glass() -> void
+MonacoLabs.Presto.Controls.Glass.LightAngle.get -> double
+MonacoLabs.Presto.Controls.Glass.LightAngle.set -> void
+MonacoLabs.Presto.Controls.Glass.Rim.get -> double
+MonacoLabs.Presto.Controls.Glass.Rim.set -> void
+MonacoLabs.Presto.Controls.Glass.ShaderEffect.get -> MonacoLabs.Presto.Shaders.ShaderEffect?
+MonacoLabs.Presto.Controls.Glass.ShaderEffect.set -> void
+MonacoLabs.Presto.Controls.Glass.Thickness.get -> double
+MonacoLabs.Presto.Controls.Glass.Thickness.set -> void
+MonacoLabs.Presto.Controls.Glass.Tint.get -> Avalonia.Media.Color
+MonacoLabs.Presto.Controls.Glass.Tint.set -> void
+MonacoLabs.Presto.Controls.GlassGroup
+MonacoLabs.Presto.Controls.GlassGroup.GlassGroup() -> void
+MonacoLabs.Presto.Controls.GlassGroup.MergeDistance.get -> double
+MonacoLabs.Presto.Controls.GlassGroup.MergeDistance.set -> void
 MonacoLabs.Presto.Controls.ImageTransition.Effect.get -> MonacoLabs.Presto.Shaders.ShaderEffect?
 MonacoLabs.Presto.Controls.ImageTransition.Effect.init -> void
 MonacoLabs.Presto.Controls.ImageTransitionKind.Shader = 5 -> MonacoLabs.Presto.Controls.ImageTransitionKind
@@ -57,6 +81,8 @@ MonacoLabs.Presto.Shaders.ShaderUniformType.Float3 = 2 -> MonacoLabs.Presto.Shad
 MonacoLabs.Presto.Shaders.ShaderUniformType.Float4 = 3 -> MonacoLabs.Presto.Shaders.ShaderUniformType
 MonacoLabs.Presto.Shaders.ShaderUniformType.Int = 4 -> MonacoLabs.Presto.Shaders.ShaderUniformType
 MonacoLabs.Presto.ThreadedAnimation.ThenOrCancel(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MonacoLabs.Presto.ThreadedAnimation!>!
+override MonacoLabs.Presto.Controls.Glass.Render(Avalonia.Media.DrawingContext! context) -> void
+override MonacoLabs.Presto.Controls.GlassGroup.Render(Avalonia.Media.DrawingContext! context) -> void
 override MonacoLabs.Presto.Shaders.ShaderUniform.Equals(object? obj) -> bool
 override MonacoLabs.Presto.Shaders.ShaderUniform.GetHashCode() -> int
 override MonacoLabs.Presto.Shaders.ShaderUniform.ToString() -> string!
@@ -68,6 +94,16 @@ static MonacoLabs.Presto.Shaders.ShaderUniform.operator !=(MonacoLabs.Presto.Sha
 static MonacoLabs.Presto.Shaders.ShaderUniform.operator ==(MonacoLabs.Presto.Shaders.ShaderUniform? left, MonacoLabs.Presto.Shaders.ShaderUniform? right) -> bool
 static readonly MonacoLabs.Presto.Controls.Distort.ShaderEffectProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.Shaders.ShaderEffect?>!
 static readonly MonacoLabs.Presto.Controls.FilteredImage.ShaderEffectProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.Shaders.ShaderEffect?>!
+static readonly MonacoLabs.Presto.Controls.Glass.BevelProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Controls.Glass.CornerRadiusProperty -> Avalonia.StyledProperty<Avalonia.CornerRadius>!
+static readonly MonacoLabs.Presto.Controls.Glass.DispersionProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Controls.Glass.FrostProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Controls.Glass.LightAngleProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Controls.Glass.RimProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Controls.Glass.ShaderEffectProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.Shaders.ShaderEffect?>!
+static readonly MonacoLabs.Presto.Controls.Glass.ThicknessProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Controls.Glass.TintProperty -> Avalonia.StyledProperty<Avalonia.Media.Color>!
+static readonly MonacoLabs.Presto.Controls.GlassGroup.MergeDistanceProperty -> Avalonia.StyledProperty<double>!
 static readonly MonacoLabs.Presto.Controls.Shine.BlendProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.Compositor.Blend>!
 static readonly MonacoLabs.Presto.Controls.Shine.ShaderEffectProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.Shaders.ShaderEffect?>!
 MonacoLabs.Presto.PrestoOptions
@@ -295,3 +331,23 @@ MonacoLabs.Presto.Controls.ConnectorFlow.None = 0 -> MonacoLabs.Presto.Controls.
 MonacoLabs.Presto.Controls.ConnectorFlow.Pulses = 2 -> MonacoLabs.Presto.Controls.ConnectorFlow
 static readonly MonacoLabs.Presto.Controls.Connector.FlowProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.Controls.ConnectorFlow>!
 static readonly MonacoLabs.Presto.Controls.Connector.PulseColorProperty -> Avalonia.StyledProperty<Avalonia.Media.Color>!
+MonacoLabs.Presto.Controls.MorphSurface
+MonacoLabs.Presto.Controls.MorphSurface.BoxShadow.get -> Avalonia.Media.BoxShadows
+MonacoLabs.Presto.Controls.MorphSurface.BoxShadow.set -> void
+MonacoLabs.Presto.Controls.MorphSurface.MorphSurface() -> void
+MonacoLabs.Presto.Controls.MorphSurface.Motion.get -> MonacoLabs.Presto.AnimationBuilder?
+MonacoLabs.Presto.Controls.MorphSurface.Motion.set -> void
+static MonacoLabs.Presto.Controls.MorphSurface.GetKey(Avalonia.Controls.Control! element) -> string?
+static MonacoLabs.Presto.Controls.MorphSurface.GetSurfaceBackground(Avalonia.Controls.Control! content) -> Avalonia.Media.IBrush?
+static MonacoLabs.Presto.Controls.MorphSurface.GetSurfaceBoxShadow(Avalonia.Controls.Control! content) -> Avalonia.Media.BoxShadows?
+static MonacoLabs.Presto.Controls.MorphSurface.GetSurfaceCornerRadius(Avalonia.Controls.Control! content) -> Avalonia.CornerRadius?
+static MonacoLabs.Presto.Controls.MorphSurface.SetKey(Avalonia.Controls.Control! element, string? value) -> void
+static MonacoLabs.Presto.Controls.MorphSurface.SetSurfaceBackground(Avalonia.Controls.Control! content, Avalonia.Media.IBrush? value) -> void
+static MonacoLabs.Presto.Controls.MorphSurface.SetSurfaceBoxShadow(Avalonia.Controls.Control! content, Avalonia.Media.BoxShadows? value) -> void
+static MonacoLabs.Presto.Controls.MorphSurface.SetSurfaceCornerRadius(Avalonia.Controls.Control! content, Avalonia.CornerRadius? value) -> void
+static readonly MonacoLabs.Presto.Controls.MorphSurface.BoxShadowProperty -> Avalonia.StyledProperty<Avalonia.Media.BoxShadows>!
+static readonly MonacoLabs.Presto.Controls.MorphSurface.KeyProperty -> Avalonia.AttachedProperty<string?>!
+static readonly MonacoLabs.Presto.Controls.MorphSurface.MotionProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.AnimationBuilder?>!
+static readonly MonacoLabs.Presto.Controls.MorphSurface.SurfaceBackgroundProperty -> Avalonia.AttachedProperty<Avalonia.Media.IBrush?>!
+static readonly MonacoLabs.Presto.Controls.MorphSurface.SurfaceBoxShadowProperty -> Avalonia.AttachedProperty<Avalonia.Media.BoxShadows?>!
+static readonly MonacoLabs.Presto.Controls.MorphSurface.SurfaceCornerRadiusProperty -> Avalonia.AttachedProperty<Avalonia.CornerRadius?>!

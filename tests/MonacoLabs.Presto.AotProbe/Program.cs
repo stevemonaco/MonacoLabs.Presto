@@ -43,6 +43,7 @@ internal static partial class Program
         Case("draggable", Draggable);
         Case("draggable-auto-scroll", DraggableAutoScroll);
         Case("content-size", ContentSize);
+        Case("morph-surface", MorphSurface);
         Case("selection-glide", SelectionGlide);
         Case("follow-channels", FollowChannels);
         Case("distort-redraw", DistortRedraw);
@@ -50,6 +51,7 @@ internal static partial class Program
         Case("scene-batches", SceneBatches);
         Case("camera-flight", CameraFlight);
         Case("connector", ConnectorLine);
+        Case("glass", GlassPanels);
         Case("shader-uniforms", ShaderUniforms);
         Case("shader-canvas", ShaderCanvasAnimate);
         Case("shader-source", ShaderSource);

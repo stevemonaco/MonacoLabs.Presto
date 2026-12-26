@@ -20,6 +20,7 @@ public partial class AppDelegate : AvaloniaAppDelegate<App>
     {
         return base.CustomizeAppBuilder(builder)
             .UsePresto()
+            .With(App.Skia)
             .WithInterFont();
     }
 }

@@ -23,17 +23,19 @@ depends:
   - BRIDGE-LAYOUT
   - BRIDGE-ATTACH
   - BRIDGE-PRESENCE
+  - CORE-ANIMATABLE
   - CORE-ANIMATION
   - CORE-BUILDER
   - CORE-CALLBACKS
   - CORE-SCOPE
+  - CORE-SPRING
 ---
 
 # Content size transitions
 
 ## Purpose
 
-Eases a host's real layout size whenever its content changes size (Compose's `animateContentSize`), clipping the content meanwhile, on the UI thread. Unlike a scaling layout transition nothing is stretched, so corner radius, shadow and text stay true, at the cost of a layout pass per frame. Available from code (`AnimateContentSize`) and XAML (`Animate.ContentSize`, whose attached property is otherwise BRIDGE-ATTACH's). Works with `Presence` content swaps (BRIDGE-PRESENCE) and takes precedence over layout transitions on and beside the host (BRIDGE-LAYOUT). Also specifies `PrestoAvalonia.AnimateContentSize`, `AnimateExtensions.AnimateContentSize` and `Animate.ContentSize`.
+Eases a host's real layout size whenever its content changes size (Compose's `animateContentSize`), clipping the content meanwhile, on the UI thread. Unlike a scaling layout transition nothing is stretched, so corner radius, shadow and text stay true, at the cost of a layout pass per frame. Available from code (`AnimateContentSize`) and XAML (`Animate.ContentSize`, whose attached property is otherwise BRIDGE-ATTACH's). Works with `Presence` content swaps (BRIDGE-PRESENCE) and takes precedence over layout transitions on and beside the host (BRIDGE-LAYOUT). `MorphSurface` eases its size with one (BRIDGE-MORPH). Also specifies `PrestoAvalonia.AnimateContentSize`, `AnimateExtensions.AnimateContentSize` and `Animate.ContentSize`.
 
 ## Requirements
 
@@ -57,6 +59,8 @@ Eases a host's real layout size whenever its content changes size (Compose's `an
   - Tests: `ContentSizeTests.ContentThatTrimsToItsSpaceSettlesWhenTheSpaceNarrows`
 - **BRIDGE-CONTENTSIZE-007** — When the content changes size again mid-resize, the new resize shall start from the size drawn now.
   - Tests: `ContentSizeTests.AChangeMidFlightRetargetsFromTheCurrentSize`
+- **BRIDGE-CONTENTSIZE-035** — When a resize that eases with a spring is retargeted mid-flight, by a size change or a content swap, each axis shall go on at the speed it is drawn at, without waiting for the delay again once the resize is moving. An axis that lands at once shall drop its speed, and an ease with a duration shall restart in full.
+  - Tests: `ContentSizeTests.ASpringRetargetedMidFlightKeepsItsSpeedAndLandsExactly`, `ContentSizeTests.ASpringRetargetKeepsEachAxisAtItsOwnSpeed`, `ContentSizeTests.ASpringRetargetedToTheSizeDrawnRunsPastItAndReturns`, `ContentSizeTests.ASpringRetargetedPastItsTargetKeepsItsSpeed`, `ContentSizeTests.ATimedEaseRetargetedMidFlightPlaysInFull`, `ContentSizeTests.ASpringRetargetWaitsForTheDelayOnlyUntilTheResizeMoves`, `ContentSizeTests.AnAxisThatLandsAtOnceDropsItsSpeedWhileTheOtherKeepsIts`, `ContentSizePresenceTests.ASwapMidResizeKeepsTheSpeedOfASpring`
 - **BRIDGE-CONTENTSIZE-008** (inherited) — When the host does not have exactly one layoutable visual child, the transition shall ease nothing and cancel any resize in flight.
   - Tests: `ContentSizeTests.AHostWithSeveralChildrenNeverEases`, `ContentSizeTests.LosingItsSoleChildCancelsTheResizeInFlight`
 - **BRIDGE-CONTENTSIZE-009** — When the resize completes, the margin and clip holds shall be released.
@@ -66,7 +70,7 @@ Eases a host's real layout size whenever its content changes size (Compose's `an
 - **BRIDGE-CONTENTSIZE-011** — `Then` shall resolve with the transition when the resize in flight lands, and at once when none has started.
   - Tests: `ContentSizeTests.ThenCompletesWhenTheResizeLands`
 - **BRIDGE-CONTENTSIZE-033** — `ThenOrCancel` shall complete with the transition when the resize in flight at the call lands, and be canceled when that resize is canceled, reverted, retargeted by a later size change, or the transition is replaced on its host. With no resize in flight, it shall return a completed task. The token shall cancel only the wait, as in BRIDGE-LAYOUT-076.
-  - Tests: `ContentSizeTests.ThenOrCancelCompletesWhenTheResizeLandsAndIsCanceledByCancel`
+  - Tests: `ContentSizeTests.ThenOrCancelCompletesWhenTheResizeLandsAndIsCanceledByCancel`, `ContentSizeTests.ASpringRetargetedMidFlightKeepsItsSpeedAndLandsExactly`
 
 ### Content swaps
 
@@ -139,6 +143,7 @@ Eases a host's real layout size whenever its content changes size (Compose's `an
 
 - A host whose visual child is swapped while no resize is in flight resizes only along axes that follow the content; with one in flight it retargets even when no axis qualifies.
 - A `Panel` host with several children never eases.
+- The frame after a retarget covers 12 ms more than its own time, as every resumed animation's first frame does (CORE-TIMER-037), so a spring moves further in it at the speed it keeps.
 - Min/max size on the host are not overridden: the margin works inside the host's own constraint.
 
 ## Threading and lifetime
@@ -164,6 +169,7 @@ Eases a host's real layout size whenever its content changes size (Compose's `an
 - **Only an axis that follows the content eases, within 1 px.** An axis eases only when the host grew by as much as its content. Reason: a change of a pixel or less is not worth easing, and layout rounding can leave the host's growth a fraction off its content's; a stretched axis then moves in one frame.
 - **An axis whose content fills the space it is given does not ease.** When the child's desired size equals its measure constraint, that axis lands in one frame (an inset on it is dropped). Reason: Avalonia caps a desired size at its constraint (`Layoutable.MeasureCore`), so a clamped child reads back this transition's own margin instead of its content's size, and each pass re-targeted by the same step until `MediaContext` threw "Infinite layout loop detected" (Tempo's Done expander opening in a short window). Rejected: capping the child's `MaxHeight` while it grows, which fixes only the growing case; and a 1 DIP tolerance, which the gallery sidebar's tree items, whose content widens with the margin, crossed back and forth until the same exception.
 - **Content whose size depends on the margin does not ease.** On a bounded axis the margin changes the room the content is measured in, and trimmed or wrapped text takes a different size for it without filling it, so an axis whose content changes in the pass after the layout handler moved the margin lands at once. Reason: each pass otherwise re-targeted on the last one's margin until `MediaContext` threw "Infinite layout loop detected" (the gallery sidebar's trimmed page titles while its pane collapsed, at a display scale of 125%). Accepted: a content change that lands in that same pass is not eased. Rejected: a wider tolerance in the fill test, since a trimmed line can end any part of a character short of its space; only ignoring such a change, which left the margin in place and restarted the resize each time it eased past a trim point.
+- **A retargeted spring keeps its speed, each axis with a spring of its own.** The speed is read from the running mirror as `Animatable` reads it for `PreserveVelocity` (CORE-ANIMATABLE), and a new mirror starts with a copy of the spring thrown at that speed. The inset is drawn minus natural size and the natural size holds still between retargets, so the inset's speed is the drawn size's. Reason: an interrupted resize stopped and started again, and parted from a corner radius that `Follow` eased on the same spring. A distance near 0 is widened to a ten-thousandth of the speed per second, since a spring's velocity is relative to its distance and limited. The delay is dropped mid-flight, as waiting would stop the resize. Rejected: an `Animatable` in place of the mirror, whose retarget neither cancels a `ThenOrCancel` wait nor keeps the speed when no distance is left; and a solver of its own. Accepted: the thrown copies do not raise the spring's `OnComplete`, as in CORE-ANIMATABLE.
 - **The margin is written in the `LayoutUpdated` that sees the change.** Reason: the re-layout it triggers then runs before the next render, so that frame still shows the old size.
 - **The content is clipped, not the host.** While a resize is in flight the child's `Clip` is held at `Animation` priority to the host's inner box and released with the margin. Reason: the host's shadow and rounded corners still draw outside it.
 - **A content size host owns its size.** A layout transition on the host eases only position; while it resizes, layout moves anywhere else in its top level (outside it and not above it) land in one frame; a content swap resizes from the drawn size while `Presence` ghosts the old content clipped to the box at the swap. Reason: the resize already eases whatever it moves and a compositor flight would trail behind it; before this, `ItemLayout` neighbors of an expanding row lagged, and limiting it to the host's parent let a list nested under a sibling (the gallery nav's pages in a section below one that unfolds) fly after the move. Accepted: an unrelated layout move elsewhere in the window during a resize also lands in one frame.

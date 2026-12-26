@@ -72,6 +72,14 @@ internal interface IRenderBackend
     void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, IGeometryImpl shape, Blend blend);
 
     /// <summary>
+    /// Fills <paramref name="shape"/> as <see cref="FillProgram(ShaderProgram, ImmutableArray{float}, RoundedRect, Blend)"/> does, with what is
+    /// already drawn within its bounds bound as the program's child <c>content</c>, sampled at the same <c>p</c> and past the bounds by
+    /// <paramref name="tileMode"/>, after a blur of <paramref name="blur"/> DIPs as Avalonia's <c>BlurEffect</c> of that radius does.
+    /// Needs <see cref="RenderFeature.Backdrop"/>.
+    /// </summary>
+    void FillBackdrop(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, double blur, ShaderTileMode tileMode);
+
+    /// <summary>
     /// The outline of the glyphs <paramref name="layout"/> shaped for the text from <paramref name="start"/>, in the layout's
     /// coordinates. Missing glyphs and glyphs of color or bitmap fonts add nothing.
     /// </summary>

@@ -20,6 +20,9 @@ public partial class App : Application
     /// <summary>Set by a head before the app starts; null keeps the data in a <see cref="FileTempoStorage"/>.</summary>
     public static ITempoStorage? Storage { get; set; }
 
+    /// <summary>The options every head starts Skia with. What overflows the GPU cache, 29 MB by default, is uploaded again every frame.</summary>
+    public static SkiaOptions Skia { get; } = new() { MaxGpuResourceSizeBytes = 256 * 1024 * 1024 };
+
     private static Task<MainViewModel>? _load;
 
     public override void Initialize()

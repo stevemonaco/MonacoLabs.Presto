@@ -1,0 +1,13 @@
+// Assets/Shaders/fluted-glass.sksl: the ribbed glass of an old door. Each rib is half a cylinder, rib DIPs wide, that shows a
+// wider strip of the backdrop than it covers, lit along one side and dark in the groove between two.
+uniform shader content;
+uniform float rib;
+
+half4 main(float2 p) {
+    float middle = (floor(p.x / rib) + 0.5) * rib;
+    float across = (p.x - middle) / rib * 2.0;
+    half4 color = content.eval(float2(middle + across * rib * 1.4, p.y));
+    float lit = 0.22 * smoothstep(0.5, 0.0, abs(across + 0.45));
+    float groove = 0.35 * smoothstep(0.6, 1.0, abs(across));
+    return mix(color, half4(1.0), half(lit)) * half4(half3(1.0 - groove), 1.0);
+}

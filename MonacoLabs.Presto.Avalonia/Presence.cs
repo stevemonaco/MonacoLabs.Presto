@@ -13,6 +13,7 @@ using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Diagnostics;
 using MonacoLabs.Presto.Events;
 using MonacoLabs.Presto.Prebuilt;
@@ -484,6 +485,9 @@ public static class Presence
                 continue;
             if (IsPrestoPage(ancestor))
                 return PresenceMoment.Initial;
+            // The surface moves the content it swaps in itself; what is inside that content arrives with it.
+            if (ancestor is MorphSurface.Stage { IsLoaded: true })
+                return control.GetVisualParent() is MorphSurface.Slot ? PresenceMoment.Move : PresenceMoment.Initial;
             if (IsContainerPart(ancestor))
                 continue;
             if (ancestor.IsLoaded)

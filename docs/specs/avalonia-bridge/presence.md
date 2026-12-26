@@ -18,6 +18,7 @@ types:
   - PresenceMode
 tests:
   - PresenceLifecycleTests
+  - MorphSurfaceTests
   - FoldRecipeTests
   - PresenceThreadTests
   - PresenceArrivalBatchTests
@@ -91,6 +92,8 @@ depends:
   - Tests: `PresenceLifecycleTests.AViewShownAgainIsInitialAgain`, `PresenceLifecycleTests.AViewPutStraightBackIsInitialAgainWithoutGhosts`
 - **BRIDGE-PRESENCE-009** — When the walk reaches the content of a page host whose `PageTransition` is a `PrestoPageTransition` (a `TransitioningContentControl` or `NavigationPage` presenter, a `TabControl`'s content presenter, a `Carousel` item container), the arrival shall classify as `Initial`, so a page root's `Enter` does not play and its `Initial` does.
   - Tests: `PresencePageTransitionTests.APageRootsEnterDoesNotPlayUnderAPrestoTransition`, `PresencePageTransitionTests.APageRootsInitialPlaysUnderAPrestoTransition`, `PresencePageTransitionTests.ANavigationPageRootNeitherEntersNorLeavesAGhost`, `PresencePageTransitionTests.ATabPageNeitherEntersNorLeavesAGhost`, `PresencePageTransitionTests.ACarouselPageNeitherEntersNorLeavesAGhost`
+- **BRIDGE-PRESENCE-099** — When the walk reaches a loaded `MorphSurface`, the root of the content it swaps in shall play nothing, and an element inside that content shall classify as `Initial`.
+  - Tests: `MorphSurfaceTests.ThePresenceOfAContentsRootStaysOutOfTheMorph`
 - **BRIDGE-PRESENCE-010** — When the control is an item container, or (in) the content of one, and its list has been watched for one finished layout pass, an arrival the walk calls `Enter` shall stay `Enter` only when the control's item (`DataContext`) was just added; otherwise the list decides. A container's list is the `ItemsControl` hosting its items panel, so a container nested in a `TreeView` section belongs to that section.
   - Tests: `PresenceLifecycleTests.ItemsAListLoadsWithAreInitialAndItemsAddedLaterEnter`, `PresenceLifecycleTests.AVirtualizedListStillEntersAddedItemsAndExitsRemovedOnes`, `PresenceLifecycleTests.APageInATreeViewSectionBelongsToTheSection`, `PresenceLifecycleTests.APageRemovedFromATreeViewSectionExits`
 - **BRIDGE-PRESENCE-011** — When the list realizes a row for an item it already had (as it does while scrolling), the arrival shall classify as a realization, which plays no `Initial`, `Enter` or `Arrive` (only `Reveal`, BRIDGE-REVEAL).

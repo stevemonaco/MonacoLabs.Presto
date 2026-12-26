@@ -8,7 +8,7 @@ namespace MonacoLabs.Presto;
 /// </summary>
 public sealed class Spring
 {
-    private const double MaxSpringParamValue = Constants.K * 10;
+    internal const double MaxSpringParamValue = Constants.K * 10;
     private const double TimeStep = .02;
     internal const double RestThreshold = .0005;
 

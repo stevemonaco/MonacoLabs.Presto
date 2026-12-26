@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -8,12 +9,14 @@ using Avalonia.VisualTree;
 using PrestoGallery.Builder;
 using PrestoGallery.Pages;
 using PrestoGallery.Showcase;
+using PrestoGallery.Showcase.Pages;
+using PrestoGallery.ViewModels;
 using static PrestoGallery.Tests.NavScene;
 
 namespace PrestoGallery.Tests;
 
 /// <summary>A sample's name, summary and stage, with its notes and code folded under the stage.</summary>
-public sealed class SampleSectionTests
+public sealed partial class SampleSectionTests
 {
     private static SampleSection Section(string header = "Colorize on hover", bool codeOpen = false) => new()
     {
@@ -252,6 +255,10 @@ public sealed class SampleSectionTests
                 ["Sprite sheet", "Image sequence"],
                 [],
                 ["Sprite sheet", "Image sequence"]),
+            (() => new GlassPage(),
+                ["Player bar", "Lens", "Toolbar", "Every property", "Your own program"],
+                ["Every property"],
+                []),
             (() => new ImageEffectsPage(),
                 ["Filters", "Colorize on hover", "Develop in", "Duotone by theme", "Hue cycle", "Shader grade", "Slideshow transitions", "Dissolve and pixelate"],
                 ["Filters", "Slideshow transitions"],
@@ -358,6 +365,55 @@ public sealed class SampleSectionTests
             Assert.Equal(withoutCode, sections.Where(section => section.Code is null).Select(section => section.Header));
         }
     }
+
+    [AvaloniaFact]
+    public void TheSkslTagShowsOnlyOnASectionThatNeedsAShader()
+    {
+        var section = Section();
+        With(new StackPanel { Children = { section } }, _ =>
+        {
+            Assert.False(Part<Border>(section, "PART_Sksl").IsVisible);
+            section.UsesSksl = true;
+            Assert.True(Part<Border>(section, "PART_Sksl").IsVisible);
+        });
+    }
+
+    [AvaloniaFact]
+    public void EveryPageWhoseSourceUsesAShaderIsTaggedAndSoAreItsSections()
+    {
+        string[] whole = ["Glass"];
+        Dictionary<string, string[]> some = new()
+        {
+            ["Image effects"] = ["Shader grade", "Slideshow transitions"],
+            ["Shaders"] = ["Filters", "Uniform by name", "Shader canvas", "Source lens", "Shader transition"],
+        };
+        var sources = Path.Combine(RepositoryRoot(), "samples", "PrestoGallery", "PrestoGallery");
+        Assert.All(NavScene.Pages, entry =>
+        {
+            var page = entry.Create();
+            var folder = page.GetType().Namespace!["PrestoGallery.".Length..].Replace('.', Path.DirectorySeparatorChar);
+            var files = Directory.GetFiles(Path.Combine(sources, folder), page.GetType().Name + ".axaml*");
+            Assert.NotEmpty(files);
+            var uses = files.Any(file => UsesShader().IsMatch(File.ReadAllText(file)));
+            Assert.True(uses == entry.Tags.Contains(Tags.Sksl), $"{entry.Title} {(uses ? "uses a shader but is not tagged" : "is tagged but uses no shader")}");
+
+            var sections = page.GetLogicalDescendants().OfType<SampleSection>().ToList();
+            var expected = whole.Contains(entry.Title) ? sections.Select(section => section.Header!) : some.GetValueOrDefault(entry.Title, []);
+            Assert.Equal(expected, sections.Where(section => section.UsesSksl).Select(section => section.Header!));
+            Assert.Equal(uses && sections.Count > 0, sections.Any(section => section.UsesSksl));
+        });
+    }
+
+    private static string RepositoryRoot()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(folder!.FullName, "MonacoLabs.Presto.slnx")))
+            folder = folder.Parent;
+        return folder.FullName;
+    }
+
+    [GeneratedRegex(@"ShaderProgram\.|new ShaderEffect\(|ShaderPresets\.|<\w+:(Glass|ShaderCanvas)\b|new (Glass|ShaderCanvas)\b")]
+    private static partial Regex UsesShader();
 
     [AvaloniaFact]
     public void EveryPageNamesItsSectionsUniquely()

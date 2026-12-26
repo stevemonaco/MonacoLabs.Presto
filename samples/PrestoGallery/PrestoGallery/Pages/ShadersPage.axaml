@@ -31,7 +31,7 @@
                        Text="A program on this page did not compile here, so its card draws the fallback named in its notes." />
         </Border>
 
-        <showcase:SampleSection Header="Filters"
+        <showcase:SampleSection UsesSksl="True" Header="Filters"
                                 Summary="Switch between a grade and a mask, and drag to set the amount uniform both declare"
                                 Notes="FilteredImage.ShaderEffect runs after the built-in filters: a ColorFilter program grades each pixel, and a Shader program keeps the pixels by its alpha. Without shaders: the photo draws unfiltered.">
             <Border Classes="stage" MinHeight="0">
@@ -56,7 +56,7 @@
             </showcase:SampleSection.Code>
         </showcase:SampleSection>
 
-        <showcase:SampleSection Header="Uniform by name"
+        <showcase:SampleSection UsesSksl="True" Header="Uniform by name"
                                 Summary="Press Twist to animate the progress uniform"
                                 Notes="A ShaderEffect is a target whose members are its program's uniforms, so Presto.Animate twists this source effect through its progress uniform by name. Without shaders: the photo draws untwisted.">
             <Border Classes="stage" MinHeight="0">
@@ -75,7 +75,7 @@
             </showcase:SampleSection.Code>
         </showcase:SampleSection>
 
-        <showcase:SampleSection Header="Shader canvas"
+        <showcase:SampleSection UsesSksl="True" Header="Shader canvas"
                                 Summary="A noise field that keeps drifting while the UI thread is frozen"
                                 Notes="A ShaderCanvas fills itself with an SkSL asset on the render thread. The canvas supplies size, time and the pointer, and Animate swells the warp uniform on the scene's own engine. Without shaders: the canvas fills with its Background.">
             <Border Classes="stage" MinHeight="0">
@@ -95,7 +95,7 @@
             </showcase:SampleSection.Code>
         </showcase:SampleSection>
 
-        <showcase:SampleSection Header="Source lens"
+        <showcase:SampleSection UsesSksl="True" Header="Source lens"
                                 Summary="Move the pointer over the card and the lens follows"
                                 Notes="Distort.ShaderEffect with a program that declares uniform shader content samples the control's snapshot, and the lens follows the pointer through its center uniform. Without shaders: the content draws without the lens.">
             <Border Classes="stage" MinHeight="0">
@@ -124,7 +124,7 @@
             </showcase:SampleSection.Code>
         </showcase:SampleSection>
 
-        <showcase:SampleSection Header="Shader transition"
+        <showcase:SampleSection UsesSksl="True" Header="Shader transition"
                                 Summary="Press Next or Previous to swirl one photo into another"
                                 Notes="ImageTransitionKind.Shader plays its Effect's program between the old and the new photo, which it receives as from and to, with progress running from 0 to 1. Without shaders: the swap plays as a crossfade.">
             <Border Classes="stage" MinHeight="0">

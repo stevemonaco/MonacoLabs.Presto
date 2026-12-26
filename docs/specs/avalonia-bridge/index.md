@@ -119,4 +119,6 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | [Split-flap display](split-flap.md) | BRIDGE-SPLITFLAP | `SplitFlap` |
 | [Progress ring and submit button](progress-and-submit.md) | BRIDGE-SUBMIT | `ProgressRing`, `SubmitButton`, `SubmitState` |
 | [Marquee](marquee.md) | BRIDGE-MARQUEE | `Marquee`, `MarqueeDirection`, `MarqueeMode` |
+| [Morph surface](morph-surface.md) | BRIDGE-MORPH | `MorphSurface` |
+| [Glass](glass.md) | BRIDGE-GLASS | `Glass`, `GlassGroup` |
 

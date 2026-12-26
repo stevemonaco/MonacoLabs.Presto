@@ -1,0 +1,21 @@
+// Assets/Shaders/shallow-water.sksl: the backdrop under a hand of clear water. Waves crossing at five angles tilt the surface, which
+// bends what lies below by height DIPs at most and gathers light in bright lines where they level out.
+uniform shader content;
+uniform float time;
+uniform float height;
+
+half4 main(float2 p) {
+    float2 slope = float2(0);
+    float light = 0.0;
+    float2 q = p / 34.0;
+    for (int i = 0; i < 5; i++) {
+        float angle = float(i) * 1.26 + 0.4;
+        float2 way = float2(cos(angle), sin(angle));
+        float phase = dot(q, way) * (1.0 + 0.23 * float(i)) + time * (0.9 + 0.17 * float(i)) + 1.7 * sin(dot(q, way.yx) * 0.6 + time * 0.4);
+        slope += way * cos(phase);
+        light += sin(phase);
+    }
+    half4 color = content.eval(p + slope * height / 5.0);
+    float caustic = pow(clamp(1.0 - abs(light) * 0.55, 0.0, 1.0), 4.0) * clamp(height / 60.0, 0.0, 1.0);
+    return half4(clamp(color.rgb * half3(0.86, 0.96, 1.0) + half3(0.75, 0.95, 1.0) * half(caustic * 0.6), 0.0, 1.0), 1.0);
+}

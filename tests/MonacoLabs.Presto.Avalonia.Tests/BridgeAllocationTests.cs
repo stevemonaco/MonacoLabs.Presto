@@ -1133,7 +1133,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     /// <remarks>Priced as the scene above, against the same dots drawn opaque one at a time.</remarks>
     [AvaloniaFact]
     public void ASceneThatFillsDotsDrawsWithinItsBudget() =>
-        // measured 112: 88 are Avalonia's lease feature and lease, 24 the backend, whatever the number of dots.
+        // measured 120: 88 are Avalonia's lease feature and lease, 32 the backend, whatever the number of dots.
         AssertDrawsWithin(128, new DotScene(batched: true));
 
     /// <remarks>Priced as the scene above, against a frame that draws none of the lines.</remarks>
@@ -1141,7 +1141,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     [InlineData(1)]
     [InlineData(20)]
     public void ASceneThatStrokesLinesDrawsWithinItsBudgetWhateverTheirNumber(int lines) =>
-        // measured 192: 112 as for the dots above, 80 the managed wrapper of the native copy of the vertices.
+        // measured 200: 120 as for the dots above, 80 the managed wrapper of the native copy of the vertices.
         AssertDrawsWithin(208, new StrokeScene(lines));
 
     private static void AssertDrawsWithin(int budget, CompositorScene scene)
@@ -1194,7 +1194,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         Array.Sort(measured);
         var bytes = measured[blocks / 2];
 
-        // measured 504: 112 are the fill's backend and lease, 392 the snapshot and SkiaSharp's copied SKData and new SKShader.
+        // measured 512: 120 are the fill's backend and lease, 392 the snapshot and SkiaSharp's copied SKData and new SKShader.
         Assert.True(bytes <= 576, $"{bytes:0.##} bytes per frame, median of {string.Join(", ", measured.Select(d => d.ToString("0")))}");
     }
 
@@ -1212,7 +1212,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     [AvaloniaFact]
     public void AnAdditiveGlowSceneOf500DrawsWithinItsBudget()
     {
-        // measured 112: 88 are Avalonia's lease feature and lease, 24 the frame's backend, whatever the number of particles.
+        // measured 120: 88 are Avalonia's lease feature and lease, 32 the frame's backend, whatever the number of particles.
         AssertDraws500Within(128, ParticleShape.Glow() with { Blend = Blend.Add });
     }
 

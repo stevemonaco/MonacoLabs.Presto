@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+             xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+             x:Class="MonacoLabs.Presto.Tests.MorphSurfaceXamlView">
+  <presto:MorphSurface x:Name="Surface" HorizontalAlignment="Center" VerticalAlignment="Top" UseLayoutRounding="False"
+                       CornerRadius="999" Background="#000000" BoxShadow="0 4 16 0 #40000000">
+    <presto:MorphSurface.DataTemplates>
+      <DataTemplate DataType="sys:String">
+        <Border Width="100" Height="40">
+          <TextBlock Text="{Binding}" presto:MorphSurface.Key="label" />
+        </Border>
+      </DataTemplate>
+      <DataTemplate DataType="sys:Int32">
+        <Border Width="200" Height="120" presto:MorphSurface.SurfaceCornerRadius="24"
+                presto:MorphSurface.SurfaceBackground="#FF0000" presto:MorphSurface.SurfaceBoxShadow="0 8 24 0 #80000000">
+          <Border Width="60" Height="60" presto:MorphSurface.Key="label" />
+        </Border>
+      </DataTemplate>
+    </presto:MorphSurface.DataTemplates>
+  </presto:MorphSurface>
+</UserControl>

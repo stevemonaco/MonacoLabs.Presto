@@ -43,6 +43,7 @@ sealed class Program
             .UsePlatformDetect()
             .UsePresto()
             .With(App.Composition)
+            .With(App.Skia)
             .WithInterFont()
 #if DEBUG
             .LogToTrace();

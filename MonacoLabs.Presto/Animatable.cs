@@ -320,33 +320,22 @@ public sealed class Animatable : IRevertible, IReleasable
         for (var tween = animation._headTween; tween != null; tween = tween._next)
         {
             var eases = new Ease[tween._numbers.Length];
-            var isColor = tween._valueType == ValueKind.Color;
-            var additive = tween._composition == Composition.Additive;
-            var (oldFromAlpha, oldToAlpha) = isColor ? (tween._fromNumbers[3], tween._toNumbers[3]) : (0, 0);
-            var fromAlpha = isColor ? tween._modifier(tween._numbers[3]) : 0;
-            var toAlpha = to.Count > 3 ? to[3] : fromAlpha;
+            var ends = new double[eases.Length];
+            for (var i = 0; i < eases.Length; i++)
+                ends[i] = i < to.Count ? to[i] : tween._modifier(tween._numbers[i]);
             for (var i = 0; i < eases.Length; i++)
             {
-                var squared = isColor && i < 3;
-                var from = tween._modifier(tween._numbers[i]);
-                var target = i < to.Count ? to[i] : from;
-                var distance = squared ? SquaredTravel(from, target, fromAlpha, toAlpha, additive ? 0 : fromAlpha, from) : target - from;
-                Spring? thrown = null;
-                if (distance != 0)
+                var thrown = ThrowChannel(tween, i, ends, spring, atRest: animation.Paused);
+                if (thrown != null)
                 {
-                    var ease = tween._channelEases?[i] ?? tween._ease;
-                    var (oldFrom, oldTo) = (tween._fromNumbers[i], tween._toNumbers[i]);
-                    var oldAlpha = !squared || additive ? 0 : Helpers.Lerp(oldFromAlpha, oldToAlpha, Pure(ease)(tween._currentTime / tween._updateDuration));
-                    var traveled = squared ? SquaredTravel(oldFrom, oldTo, oldFromAlpha, oldToAlpha, oldAlpha, from) : oldTo - oldFrom;
-                    var velocity = animation.Paused ? 0 : Velocity(tween, ease, traveled) * Constants.K * Globals.TimeScale / distance;
-                    thrown = new Spring(spring.Mass, spring.Stiffness, spring.Damping, velocity);
                     span = Math.Max(span, thrown.SolverDuration);
                     settling = Math.Max(settling, thrown.SettlingDuration);
                 }
                 eases[i] = thrown == null ? AtRest : t => t >= 1 ? 1 : thrown.Solve(t * span);
-                tween._fromNumbers[i] = from;
-                tween._toNumbers[i] = target;
             }
+            for (var i = 0; i < eases.Length; i++)
+                tween._fromNumbers[i] = tween._modifier(tween._numbers[i]);
+            ends.CopyTo(tween._toNumbers, 0);
             tween._currentTime = 0;
             // The tween's own ease only decides when the renderer rounds, and is what a later Set without an ease plays.
             tween._ease = t => t >= 1 ? 1 : spring.Solve(t * span);
@@ -355,8 +344,45 @@ public sealed class Animatable : IRevertible, IReleasable
         return Replay(animation, duration ?? (settling > 0 ? settling : spring.SettlingDuration));
     }
 
+    /// <summary>
+    /// Has <paramref name="next"/>, which starts where <paramref name="running"/> stood when it was canceled and eases with
+    /// <paramref name="spring"/>, keep the speed of each channel. One of another shape starts from rest.
+    /// </summary>
+    internal static void Carry(Tween running, Tween next, Spring spring)
+    {
+        if (next._valueType != running._valueType || next._numbers.Length != running._numbers.Length)
+            return;
+        var eases = new Ease[next._numbers.Length];
+        for (var i = 0; i < eases.Length; i++)
+        {
+            var thrown = ThrowChannel(running, i, next._toNumbers, spring, atRest: false);
+            // Over the spring's own span, so the channel stays in step with whatever else eases with it.
+            eases[i] = thrown == null ? AtRest : t => t >= 1 ? 1 : thrown.Solve(t * spring.SolverDuration);
+        }
+        next._channelEases = eases;
+    }
+
+    private static Spring? ThrowChannel(Tween tween, int i, double[] to, Spring spring, bool atRest)
+    {
+        var isColor = tween._valueType == ValueKind.Color;
+        var squared = isColor && i < 3;
+        var additive = tween._composition == Composition.Additive;
+        var fromAlpha = isColor ? tween._modifier(tween._numbers[3]) : 0;
+        var from = tween._modifier(tween._numbers[i]);
+        var distance = squared ? SquaredTravel(from, to[i], fromAlpha, to[3], additive ? 0 : fromAlpha, from) : to[i] - from;
+        if (distance == 0)
+            return null;
+        var (oldFromAlpha, oldToAlpha) = isColor ? (tween._fromNumbers[3], tween._toNumbers[3]) : (0, 0);
+        var ease = tween._channelEases?[i] ?? tween._ease;
+        var (oldFrom, oldTo) = (tween._fromNumbers[i], tween._toNumbers[i]);
+        var oldAlpha = !squared || additive ? 0 : Helpers.Lerp(oldFromAlpha, oldToAlpha, Pure(ease)(tween._currentTime / tween._updateDuration));
+        var traveled = squared ? SquaredTravel(oldFrom, oldTo, oldFromAlpha, oldToAlpha, oldAlpha, from) : oldTo - oldFrom;
+        var velocity = atRest ? 0 : Velocity(tween, ease, traveled) * Constants.K * Globals.TimeScale / distance;
+        return new Spring(spring.Mass, spring.Stiffness, spring.Damping, velocity);
+    }
+
     /// <summary>How fast a value eased by <paramref name="ease"/> over <paramref name="distance"/> is changing at <paramref name="tween"/>'s current time, in units per engine-time unit.</summary>
-    private static double Velocity(Tween tween, Ease ease, double distance)
+    internal static double Velocity(Tween tween, Ease ease, double distance)
     {
         ease = Pure(ease);
         var duration = tween._updateDuration;

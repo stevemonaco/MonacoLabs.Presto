@@ -470,7 +470,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
 
         public bool OnUIThread { get; private set; }
 
-        /// <summary>Has the connectors that end at the visual follow the mirror, since the composition visual tells of no change.</summary>
+        /// <summary>Has the connectors that end at the visual, and the glass group it is in, follow the mirror, since the composition visual tells of no change.</summary>
         public void ReportMoves()
         {
             if (Array.Exists(tracks, static track => CompositorRegistry.MovesOrFades(track.Kind)))

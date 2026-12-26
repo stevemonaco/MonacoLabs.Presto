@@ -165,7 +165,7 @@ public partial class GesturesPage : ShowcasePage
     {
         Classes = { "swipe", kind },
         Command = command,
-        Content = new PathIcon { Data = (Geometry)this.FindResource(icon)! },
+        Content = new PathIcon { Data = (Geometry)Application.Current!.FindResource(icon)! },
     };
 
     private void Dismiss(Datasets.Card card)

@@ -118,12 +118,16 @@ internal static class SkiaFilterCompiler
             bounds.Top + bounds.Height * (float)(0.5 + sin * (along - 0.5) * extent));
     }
 
-    // Avalonia's BlurEffect radius-to-sigma conversion.
     private static SKImageFilter Blur(float radius, SKImageFilter? input)
     {
-        var sigma = 0.288675f * radius + 0.5f;
+        var sigma = Sigma(radius);
         return SKImageFilter.CreateBlur(sigma, sigma, input);
     }
+
+    /// <summary>Avalonia's <c>BlurEffect</c> radius-to-sigma conversion.</summary>
+    public static float Sigma(float radius) => 0.288675f * radius + 0.5f;
+
+    public static SKShaderTileMode ModeOf(ShaderTileMode tileMode) => tileMode == ShaderTileMode.Decal ? SKShaderTileMode.Decal : SKShaderTileMode.Clamp;
 
     private static SKImageFilter BandShift(FilterElement.BandShift element, SKImageFilter? input, SKRect bounds)
     {
@@ -184,7 +188,7 @@ internal static class SkiaFilterCompiler
         canvas.DrawImage(copy, source, destination, new SKSamplingOptions(SKFilterMode.Linear));
         canvas.Restore();
         using var image = surface.Snapshot();
-        var mode = tileMode == ShaderTileMode.Decal ? SKShaderTileMode.Decal : SKShaderTileMode.Clamp;
+        var mode = ModeOf(tileMode);
         var place = SKMatrix.CreateTranslation(destination.Left - bounds.Left, destination.Top - bounds.Top)
             .PreConcat(SKMatrix.CreateScale(destination.Width / width, destination.Height / height));
         return image.ToShader(mode, mode, new SKSamplingOptions(SKFilterMode.Linear), place);

@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -65,6 +66,7 @@ public sealed partial class RenderBackendTests : CompositorTestBase
 
         Assert.IsType<NeutralRenderBackend>(backend);
         Assert.All(Enum.GetValues<RenderFeature>(), feature => Assert.False(backend.Supports(feature)));
+        Assert.Throws<NotSupportedException>(() => FillBackdrop(backend, new ShaderEffect(ShaderProgram.Shader(Sampled)), new RoundedRect(Bounds)));
     }
 
     [AvaloniaFact]
@@ -109,6 +111,8 @@ public sealed partial class RenderBackendTests : CompositorTestBase
         public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, Blend blend) => throw new NotSupportedException();
 
         public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, IGeometryImpl shape, Blend blend) => throw new NotSupportedException();
+
+        public void FillBackdrop(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, double blur, ShaderTileMode tileMode) => throw new NotSupportedException();
 
         public void WarmUp(IReadOnlyList<FilterChain> chains) => throw new NotSupportedException();
 
@@ -488,6 +492,166 @@ public sealed partial class RenderBackendTests : CompositorTestBase
         Assert.Same(first, again);
         Assert.NotSame(first, rebuilt);
         Assert.Equal(IntPtr.Zero, first!.Handle);
+    }
+
+    private const string Inverted = "uniform shader content; half4 main(float2 p) { return half4(1 - content.eval(p).rgb, 1); }";
+
+    private static ShaderEffect ShiftedBy(double dx) =>
+        new(ShaderProgram.Shader("uniform shader content; uniform float dx; half4 main(float2 p) { return content.eval(p - float2(dx, 0)); }")) { ["dx"] = dx };
+
+    private static void FillBackdrop(IRenderBackend backend, ShaderEffect effect, RoundedRect shape, double blur = 0) =>
+        backend.FillBackdrop(effect.Program, effect.Snapshot, shape, blur, effect.TileMode);
+
+    /// <summary>Draws <paramref name="rects"/>, then fills <paramref name="shape"/> through <paramref name="effect"/> from them.</summary>
+    private static Stage ShowBackdrop(ShaderEffect effect, RoundedRect shape, double blur, params (Rect Rect, IImmutableSolidColorBrush Brush)[] rects) => Show(context =>
+    {
+        foreach (var (rect, brush) in rects)
+            context.FillRectangle(brush, rect);
+        FillBackdrop(RenderBackends.For(context), effect, shape, blur);
+    });
+
+    /// <summary>Moves what <paramref name="stage"/> draws by <paramref name="margin"/> DIPs and renders it at <paramref name="scaling"/>.</summary>
+    private static void Place(Stage stage, double scaling, double margin)
+    {
+        stage.Margin = new Thickness(margin);
+        WindowOf(stage).SetRenderScaling(scaling);
+        Tick();
+    }
+
+    [AvaloniaFact]
+    public void AnIdentityProgramReproducesTheBackdrop()
+    {
+        var plain = Show(context => context.FillRectangle(Brushes.White, new Rect(5, 5, 17, 20)));
+
+        var drawn = ShowBackdrop(new ShaderEffect(ShaderProgram.Shader(Sampled)), new RoundedRect(Plain), 0, (new Rect(5, 5, 17, 20), Brushes.White));
+
+        Assert.Equal(Capture(plain), Capture(drawn));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1, 0)]
+    [InlineData(1, 6)]
+    [InlineData(1.5, 0)]
+    [InlineData(2, 6)]
+    public void ABackdropProgramSamplesInDipsFromTheShapesTopLeft(double scaling, double margin)
+    {
+        var drawn = ShowBackdrop(ShiftedBy(10), new RoundedRect(Plain), 0, (new Rect(12, 10, 4, 20), Brushes.White));
+
+        Place(drawn, scaling, margin);
+
+        Assert.Equal(new Rect((margin + 22) * scaling, (margin + 10) * scaling, 4 * scaling, 20 * scaling), Extent(drawn, Colors.White));
+    }
+
+    [AvaloniaFact]
+    public void ABackdropPartlyOffTheSurfaceKeepsItsPlace()
+    {
+        var drawn = ShowBackdrop(ShiftedBy(10), new RoundedRect(new Rect(-10, -10, 40, 40)), 0, (new Rect(2, 10, 4, 20), Brushes.White));
+
+        Assert.Equal(new Rect(12, 10, 4, 20), Extent(drawn, Colors.White));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ShaderTileMode.Clamp, "#FF0000")]
+    [InlineData(ShaderTileMode.Decal, "#FFFFFF")]
+    public void SamplingABackdropPastItsBoundsFollowsTheTileMode(ShaderTileMode mode, string past)
+    {
+        var shifted = ShiftedBy(20);
+        shifted.TileMode = mode;
+
+        var row = Row(ShowBackdrop(shifted, new RoundedRect(Bounds), 0, (Bounds, Brushes.White), (new Rect(0, 0, 10, 40), Brushes.Red)), 20);
+
+        Assert.Equal((Color.Parse(past), Colors.Red, Colors.White), (row[15], row[25], row[35]));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ABackdropIsBlurredBeforeItsProgramByTheSameDipsAtAnyScaling(double scaling)
+    {
+        var threshold = new ShaderEffect(ShaderProgram.Shader("uniform shader content; half4 main(float2 p) { return half4(half3(step(0.25, content.eval(p).r)), 1); }"));
+
+        var drawn = ShowBackdrop(threshold, new RoundedRect(Bounds), 12, (new Rect(20, 0, 20, 40), Brushes.White));
+        Place(drawn, scaling, 0);
+
+        // A quarter of a blurred edge's brightness is two thirds of a sigma (3.96) before it.
+        Assert.InRange(Extent(drawn, Colors.White)!.Value.Left / scaling, 16.5, 18);
+        Assert.Null(Extent(drawn, color => color != Colors.White && color != Colors.Black));
+    }
+
+    [AvaloniaFact]
+    public void ABackdropFillTakesTheContextsOpacityAndStaysInsideItsShape()
+    {
+        var drawn = Show(context =>
+        {
+            using (context.PushOpacity(0.5, Bounds))
+                FillBackdrop(RenderBackends.For(context), new ShaderEffect(ShaderProgram.Shader(Inverted)), new RoundedRect(Plain, 8));
+        });
+
+        AssertClose(Color.FromRgb(128, 128, 128), Row(drawn, 20)[20]);
+        Assert.Equal((Colors.Black, Colors.Black), (Row(drawn, 10)[10], Row(drawn, 20)[5]));
+    }
+
+    [AvaloniaFact]
+    public void ABackdropFillOfAProgramThatIsUncompiledOrLacksContentDrawsNothing()
+    {
+        var uncompiled = new ShaderEffect(ShaderProgramTests.WithoutTheNativeLibrary(() => ShaderProgram.Shader(Inverted)));
+
+        Assert.Equal(0, CountPixels(ShowBackdrop(uncompiled, new RoundedRect(Bounds), 0), Bounds, Colors.Black));
+        Assert.Equal(0, CountPixels(ShowBackdrop(EdgeAt(40), new RoundedRect(Bounds), 0), Bounds, Colors.Black));
+    }
+
+    [AvaloniaFact]
+    public void ABackdropIsReadUnderOpacityButNotInsideALayer()
+    {
+        bool? supported = null;
+        Exception? thrown = null;
+        var stage = Show(context =>
+        {
+            var backend = RenderBackends.For(context);
+            supported = backend.Supports(RenderFeature.Backdrop);
+            thrown = Record.Exception(() => FillBackdrop(backend, new ShaderEffect(ShaderProgram.Shader(Inverted)), new RoundedRect(Bounds)));
+        });
+        stage.Opacity = 0.5;
+        Tick();
+        Assert.True(supported);
+        Assert.Null(thrown);
+
+        stage.Effect = new BlurEffect { Radius = 2 };
+        Tick();
+        Assert.False(supported);
+        Assert.IsType<NotSupportedException>(thrown);
+
+        (stage.Effect, stage.OpacityMask) = (null, new LinearGradientBrush { GradientStops = { new(Colors.Black, 0), new(Colors.Transparent, 1) } });
+        Tick();
+        Assert.False(supported);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(8)]
+    public void ABackdropFillReleasesItsNativeObjects(double blur)
+    {
+        var inverted = new ShaderEffect(ShaderProgram.Shader(Inverted));
+        List<SKObject> left = [];
+        var draws = 0;
+        Show(context =>
+        {
+            var before = LiveSkiaObjects();
+            FillBackdrop(RenderBackends.For(context), inverted, new RoundedRect(Bounds), blur);
+            left = [.. LiveSkiaObjects().Except(before).Where(o => o is SKImage or SKShader or SKSurface or SKImageFilter)];
+            draws++;
+        });
+
+        Assert.NotEqual(0, draws);
+        Assert.Empty(left);
+    }
+
+    /// <summary>Every wrapper of a native Skia object that has not been disposed, from SkiaSharp's own table of them.</summary>
+    private static HashSet<SKObject> LiveSkiaObjects()
+    {
+        var instances = (Dictionary<IntPtr, WeakReference>)typeof(SKObject).Assembly.GetType("SkiaSharp.HandleDictionary", throwOnError: true)!
+            .GetField("instances", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+        return [.. instances.Values.Select(reference => reference.Target).OfType<SKObject>()];
     }
 
     private static readonly Color Backdrop = Color.FromRgb(200, 100, 50);

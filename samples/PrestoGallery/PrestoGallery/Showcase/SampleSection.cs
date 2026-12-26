@@ -23,6 +23,8 @@ public sealed class SampleSection : ContentControl
 
     public static readonly StyledProperty<bool> IsCodeOpenProperty = AvaloniaProperty.Register<SampleSection, bool>(nameof(IsCodeOpen));
 
+    public static readonly StyledProperty<bool> UsesSkslProperty = AvaloniaProperty.Register<SampleSection, bool>(nameof(UsesSksl));
+
     public static readonly AttachedProperty<bool> ShowAllCodeProperty =
         AvaloniaProperty.RegisterAttached<SampleSection, Control, bool>("ShowAllCode", inherits: true);
 
@@ -63,6 +65,13 @@ public sealed class SampleSection : ContentControl
     {
         get => GetValue(IsCodeOpenProperty);
         set => SetValue(IsCodeOpenProperty, value);
+    }
+
+    /// <summary>Whether the sample needs an SkSL shader, its own or one inside a control such as <c>Glass</c>, which shows a tag beside its name.</summary>
+    public bool UsesSksl
+    {
+        get => GetValue(UsesSkslProperty);
+        set => SetValue(UsesSkslProperty, value);
     }
 
     public static bool GetShowAllCode(Control control) => control.GetValue(ShowAllCodeProperty);

@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+             x:Class="MonacoLabs.Presto.Tests.GlassXamlView">
+  <Panel>
+    <Border Background="Black" />
+    <presto:Glass x:Name="Pane" CornerRadius="24,0,24,0" Thickness="30" Bevel="12" Dispersion="0.2" Frost="6"
+                  Tint="#80FFFFFF" Rim="0.5" LightAngle="270" Padding="12">
+      <TextBlock x:Name="Label" Text="On glass" />
+    </presto:Glass>
+  </Panel>
+</UserControl>

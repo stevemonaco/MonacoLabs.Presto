@@ -12,12 +12,14 @@ public static class Tags
     /// <summary>Written with the fluent builder, printing the code that ran.</summary>
     public const string Builder = "Builder";
 
-    public const string Shader = "Shader";
+    /// <summary>Needs an SkSL shader, the page's own or one inside a control such as <c>Glass</c>; built-in image filters do not count.</summary>
+    public const string Sksl = "SkSL shader";
+
     public const string Particles = "Particles";
     public const string RenderThread = "Render thread";
     public const string Touch = "Touch";
     public const string Xaml = "XAML";
 
     /// <summary>The order tags are shown in after the page's own kind, which always comes first.</summary>
-    public static readonly string[] Order = [Reference, Demo, Builder, Shader, Particles, RenderThread, Touch, Xaml];
+    public static readonly string[] Order = [Reference, Demo, Builder, Sksl, Particles, RenderThread, Touch, Xaml];
 }
