@@ -6,7 +6,7 @@ The best-known data animation on the web is a globe with orders arcing across it
 
 It also tests the library where it is least proven: a dense 3D scene on the render thread, fed from the UI thread, under live controls.
 
-Depends on [Scene batches](scene-batches.md).
+Depends on `CompositorScene.FillDots` and `StrokeLines` ([BRIDGE-SCENES](../specs/avalonia-bridge/compositor-scenes.md), [BRIDGE-BACKENDS](../specs/avalonia-bridge/render-backends.md)).
 
 ## What
 
@@ -51,5 +51,5 @@ None for the page: no spec owns sample code, and its decisions go to the Gallery
 
 ## Open questions
 
-- How many dots can each head afford? GitHub draws about 12 000 for the whole globe and drops to about 8 000 when slow. The dot measurement in Scene batches settles the starting number.
+- How many dots can each head afford? GitHub draws about 12 000 for the whole globe and drops to about 8 000 when slow. Measured on a desktop machine ([BRIDGE-BACKENDS](../specs/avalonia-bridge/render-backends.md) Decisions; the methods are in [BRIDGE-SCENES](../specs/avalonia-bridge/compositor-scenes.md)), 6 000 dots with 100 lines of 48 points take 3.9 to 5.2 ms a frame on Desktop and 4.6 to 5.1 ms on Browser (5.8 to 6.4 ms there when the GPU is waited for), nearly all of it the dots. Phones were not measured, and the starting number is still to be chosen.
 - Should the camera have perspective? Proposed: no. A flat projection is simpler and close to how these globes look from far away. Decide on screen in task 3.

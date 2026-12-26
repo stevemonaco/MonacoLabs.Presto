@@ -9,11 +9,17 @@ sources:
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorScene.cs
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorSceneHandler.cs
   - MonacoLabs.Presto.Avalonia/Compositor/PushedBlend.cs
+  - MonacoLabs.Presto.Avalonia/Compositor/SceneDot.cs
+  - MonacoLabs.Presto.Avalonia/Compositor/SceneLine.cs
+  - MonacoLabs.Presto.Avalonia/Compositor/ScenePoint.cs
   - MonacoLabs.Presto.Avalonia/Compositor/SceneText.cs
 types:
   - CompositorCanvas
   - CompositorScene
   - PushedBlend
+  - SceneDot
+  - SceneLine
+  - ScenePoint
   - SceneText
 tests:
   - CompositorSceneTests
@@ -38,7 +44,7 @@ depends:
 
 ## Purpose
 
-A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is ticked by Avalonia's render loop and which draws with an `ImmediateDrawingContext`, so the whole Presto model (tweens, keyframes, springs, stagger, timelines, callbacks) keeps running while the UI thread is blocked. The scene's targets are plain objects it draws itself; it never writes an `AvaloniaProperty`. `SceneText` draws ASCII text there without allocating, and `FillShader` fills through a shader program (BRIDGE-SHADERS). Particle scenes (BRIDGE-PARTICLES) build on this.
+A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is ticked by Avalonia's render loop and which draws with an `ImmediateDrawingContext`, so the whole Presto model (tweens, keyframes, springs, stagger, timelines, callbacks) keeps running while the UI thread is blocked. The scene's targets are plain objects it draws itself; it never writes an `AvaloniaProperty`. `SceneText` draws ASCII text there without allocating, `FillDots` draws thousands of dots in one call, `StrokeLines` hundreds of lines that taper and fade, and `FillShader` fills through a shader program (BRIDGE-SHADERS). Particle scenes (BRIDGE-PARTICLES) build on this.
 
 ## Requirements
 
@@ -102,12 +108,40 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
   - Tests: `CompositorRenderTests.TheBrushCacheReusesInstancesAndQuantizesOpacity`
 - **BRIDGE-SCENES-024** — When the brush cache holds 1 024 brushes, the next new brush shall clear it first.
   - Tests: `CompositorSceneTests.TheBrushCacheNeverGrowsPastItsBoundAndHandsBackTheSameBrushForOneColor`
-- **BRIDGE-SCENES-025** — Once the brush cache is warm, a scene frame that tweens and draws, without a blend or a `Normal` `Glow` (BRIDGE-PARTICLES Allocation), shall allocate no more than 64 bytes per frame (median).
+- **BRIDGE-SCENES-025** — Once the brush cache is warm, a scene frame that tweens and draws, without a blend, a `FillDots` (BRIDGE-SCENES-042), a `StrokeLines` (BRIDGE-SCENES-050) or a `Normal` `Glow` (BRIDGE-PARTICLES Allocation), shall allocate no more than 64 bytes per frame (median).
   - Tests: `BridgeAllocationTests.CompositorSceneFramesWithinBudget`
 - **BRIDGE-SCENES-035** — `PushBlend(context, blend)` shall draw what follows, until the `PushedBlend` it returns is disposed, as one layer combined by `blend` (BRIDGE-PARTICLES) with what is under it, the controls beneath the canvas included; for `Normal`, and where the render backend does not support blending (BRIDGE-BACKENDS), it shall change nothing.
   - Tests: `CompositorRenderTests.ALineInsideAPushedBlendBlendsWithTheControlUnderTheCanvasAndOneAfterItDoesNot`, `CompositorRenderTests.WithoutBlendingAPushedBlendDrawsAsNormal`
 - **BRIDGE-SCENES-036** — `FillShader(context, effect, rect, blend)` shall fill `rect` through the effect's program at the values the effect holds when it is called, its `p` in DIPs from the rect's top left, combined by `blend` with what is under it (BRIDGE-BACKENDS-029), and return true. Where the render backend does not support shaders, or the program is uncompiled, it shall draw nothing and return false; for a program that is not a `Shader` it shall throw `ArgumentException`, whatever the backend.
   - Tests: `CompositorRenderTests.FillShaderPaintsTheProgramOverTheCanvas`, `CompositorRenderTests.FillShaderDrawsNothingAndReturnsFalseWithoutShadersOrACompiledProgram`, `CompositorRenderTests.FillShaderThrowsForAProgramOfAnotherKind`
+- **BRIDGE-SCENES-037** — `FillDots(context, dots, blend)` shall draw each `SceneDot` as a filled circle of its radius in DIPs around its center, in its color with the alpha multiplied by its opacity clamped to 0..1, in order, each combined by `blend` with what is under it, the dots before it and the controls beneath the canvas included.
+  - Tests: `CompositorRenderTests.ALaterDotCoversTheOnesBeforeIt`, `CompositorRenderTests.ADotsOpacityMultipliesItsColorsAlpha`, `CompositorRenderTests.OverlappingDotsBlendWithEachOtherAndTheControlUnderTheCanvas`
+- **BRIDGE-SCENES-038** — `FillDots` of an empty span shall draw nothing and ask for no render backend.
+  - Tests: `CompositorRenderTests.NoDotsDrawNothingAndAskForNoBackend`
+- **BRIDGE-SCENES-039** — A dot whose radius is 0 or less shall draw nothing.
+  - Tests: `CompositorRenderTests.ADotWithoutARadiusDrawsNothing`
+- **BRIDGE-SCENES-040** — Where the render backend does not support blending (BRIDGE-BACKENDS), `FillDots` shall draw the dots one at a time, in order, as `Normal`.
+  - Tests: `CompositorRenderTests.WithoutBlendingDotsDrawOneAtATimeAsNormal`
+- **BRIDGE-SCENES-041** — `SupportsBlending` shall be true until `PushBlend`, `FillDots`, `StrokeLines` or a `ParticleScene`'s own drawing (BRIDGE-PARTICLES-080) has drawn with a blend other than `Normal`, and from then on say whether the backend it last drew such a blend with supported it.
+  - Tests: `CompositorRenderTests.WithoutBlendingDotsDrawOneAtATimeAsNormal`, `CompositorRenderTests.WithoutStrokesLinesDrawSegmentBySegmentAsNormal`, `CompositorRenderTests.WithoutBlendingAPushedBlendDrawsAsNormal`, `ParticleSceneTests.WithoutBlendingABlendedSystemDrawsAsNormal`
+- **BRIDGE-SCENES-042** — A warm scene frame that tweens its dots and draws them with one `FillDots` shall allocate no more than 128 bytes (median) more than a frame that draws the same dots opaque from cached brushes.
+  - Tests: `BridgeAllocationTests.ASceneThatFillsDotsDrawsWithinItsBudget`
+- **BRIDGE-SCENES-043** — `StrokeLines(context, points, lines, blend)` shall draw each `SceneLine` in order through its range of `points`, straight from point to point, in its color, its width in DIPs and its opacity (clamped to 0..1, multiplying the color's alpha) running evenly from each point's to the next one's, each line combined by `blend` with what is under it, the lines before it and the controls beneath the canvas included.
+  - Tests: `CompositorRenderTests.ALineTapersFromItsWidthAtOneEndToNothingAtTheOther`, `CompositorRenderTests.ALineFadesFromOpaqueToNothing`, `CompositorRenderTests.LinesDrawInOrderAndBlendWithEachOtherAndTheControlUnderTheCanvas`
+- **BRIDGE-SCENES-044** — A translucent line shall cover itself again where it crosses itself or bends tighter than half its width; at any other turn it shall cover each pixel once. A sharp turn shall be rounded to half the line's width.
+  - Tests: `CompositorRenderTests.ATranslucentLineCoversItselfAgainWhereItCrossesItselfButNotAtItsTurns`
+- **BRIDGE-SCENES-045** — Neighboring points at one position shall draw as the first of them alone.
+  - Tests: `CompositorRenderTests.PointsAtOnePlaceDrawAsOne`
+- **BRIDGE-SCENES-046** — `StrokeLines` with no lines shall draw nothing and ask for no render backend.
+  - Tests: `CompositorRenderTests.NoLinesDrawNothingAndAskForNoBackend`
+- **BRIDGE-SCENES-047** — A line of fewer than two points, or whose points are all at one position, shall draw nothing.
+  - Tests: `CompositorRenderTests.ALineOfFewerThanTwoPointsDrawsNothing`
+- **BRIDGE-SCENES-048** — When the range of any line is not inside `points`, `StrokeLines` shall throw `ArgumentOutOfRangeException` before it draws anything, whatever the backend.
+  - Tests: `CompositorRenderTests.ALineOutsideThePointsThrowsBeforeAnythingIsDrawn`
+- **BRIDGE-SCENES-049** — Where the render backend does not support blending (BRIDGE-BACKENDS), `StrokeLines` shall draw each segment as a straight line of the mean width and opacity of its ends, in order, as `Normal`, leaving out the ones without a width.
+  - Tests: `CompositorRenderTests.WithoutStrokesLinesDrawSegmentBySegmentAsNormal`
+- **BRIDGE-SCENES-050** — A warm scene frame that draws its lines with one `StrokeLines` shall allocate no more than 208 bytes (median) more than a frame that draws none of them, whatever the number of lines.
+  - Tests: `BridgeAllocationTests.ASceneThatStrokesLinesDrawsWithinItsBudgetWhateverTheirNumber`
 
 ### Reaching the UI thread
 
@@ -147,6 +181,7 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 - After a rejected swap the `Scene` property names the rejected scene while the canvas keeps running the previous one: setting `Scene` back to the previous scene changes nothing, any other value swaps as usual, and detaching releases the previous scene. If the canvas later attaches again it attaches what `Scene` names.
 - The effects of a `ParticleScene` complete when its canvas detaches or is given another scene (BRIDGE-PARTICLES-076).
 - Drawings that overlap inside one `PushBlend` cover each other as usual, and only their layer blends; for two beams to add up where they cross, give each its own push. The layer is as large as the clip, so a scene with many pushes should clip each.
+- A line ends flat, half a device pixel past its first and last point. Where it is thinner than a device pixel it stays a pixel wide and fades instead.
 - After detach, `Scene.Engine` and `Scope` still name the reverted engine and scope until the next attach.
 - A plain object a scene animates by name is reached by reflection; in a trimmed or NativeAOT app its type is passed to `Presto.RegisterTarget<T>()` (CORE-TARGETS).
 
@@ -163,7 +198,7 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 
 ## Allocation
 
-- A frame is the core tick plus `OnRender`; with brushes from `Brush` and text from `SceneText` it allocates nothing beyond the budget of BRIDGE-SCENES-025. `Post` allocates per message; `Invoke` allocates a wrapper delegate. A `PushBlend` other than `Normal` allocates its backend, paint and leases, but no wrapper: `PushedBlend` is a struct. A `FillShader` allocates its backend and a lease, and rebuilds the program's shader only after a value of the effect changed (BRIDGE-BACKENDS-032).
+- A frame is the core tick plus `OnRender`; with brushes from `Brush` and text from `SceneText` it allocates nothing beyond the budget of BRIDGE-SCENES-025. `Post` allocates per message; `Invoke` allocates a wrapper delegate. A `PushBlend` other than `Normal` allocates its backend, paint and leases, but no wrapper: `PushedBlend` is a struct. A `FillDots` allocates 112 bytes, its backend and a lease, whatever the number of dots, once the buffer the scene keeps has grown to them; its fallback allocates only brushes the cache does not hold. A `StrokeLines` allocates 192 bytes whatever the number of lines and points: the same 112, and the 80 of the managed wrapper around the vertices, whose native copy grows with the points; the thread keeps the buffers they are built in. Its fallback allocates a pen per segment. A `FillShader` allocates its backend and a lease, and rebuilds the program's shader only after a value of the effect changed (BRIDGE-BACKENDS-032).
 
 ## Provenance
 
@@ -174,9 +209,13 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 - **Render-thread work is a separate API named "Compositor", and a scene owns its engine.** `CompositorCanvas` and `CompositorScene` are explicit types; the UI thread never ticks a scene, the render thread never writes an `AvaloniaProperty`, and the scene engine is ambient while its code runs. Reason: "compositor" is Avalonia's own term; a scene engine is the only path where the full Presto model survives a stalled UI thread, and an ambient engine lets scene code call `Presto.Animate` exactly as UI-thread code does. Rejected: `RenderThread*` names; `Composition*` names, since the core already uses `Composition` for replace/overlap/additive.
 - **An idle scene stops requesting frames.** The handler renews its render-loop registration only while the engine has children, and invalidates once after a frame in which the engine ticked. Reason: an idle scene costs nothing and lets the render loop sleep, as the UI-thread frame source does.
 - **The scene tick is wrapped in a try/catch that logs.** Reason: Avalonia does not catch exceptions from the animation-frame callback, so one would take the render thread down; message and render exceptions Avalonia already catches.
-- **Scenes draw with `ImmediateDrawingContext`; path drawing is the app's own business.** Scenes cache immutable brushes and pens, and a scene that needs paths leases Skia itself through the lease feature. Reason: `ImmediateDrawingContext` has no geometry drawing, and the bridge keeps Skia behind its internal render seam (BRIDGE-BACKENDS), so a scene's API names no Skia type.
+- **Scenes draw with `ImmediateDrawingContext`; path drawing is the app's own business.** Scenes cache immutable brushes and pens, and a scene that needs more than the polylines of `StrokeLines` leases Skia itself through the lease feature. Reason: `ImmediateDrawingContext` has no geometry drawing, and the bridge keeps Skia behind its internal render seam (BRIDGE-BACKENDS), so a scene's API names no Skia type.
 - **`PushBlend` blends a layer.** Reason: a layer takes anything Avalonia can draw, and a scene pushes a blend around a few beams or flashes. Particles, which have to add up among themselves by the thousand, take another path (BRIDGE-BACKENDS Decisions).
 - **`FillShader` reports whether it drew instead of drawing a fallback.** Reason: what stands in for a shader is the scene's own choice (a `ShaderCanvas` draws its `Background`), as `ParticleScene` chooses for blending. The kind is checked before the backend, so a wrong program fails on every head alike. Rejected: falling back to a plain fill of some color, which the scene would have to name anyway.
+- **Two shapes, not a general batch.** `FillDots` draws circles and `StrokeLines` polylines, and nothing else. Reason: dots and tapering lines cover globes, graphs, trails and star fields, and a span of either maps to one lease. Rejected: public vertices or a mesh, which hands triangulation and antialiasing to the app; exposing the render seam's rounded fill, whose transform per item is more than a dot needs.
+- **A line carries width and opacity per point.** All lines share one span of points, and a `SceneLine` names its range and its color. Reason: a trail is the common case, and faking one with segments of constant width shows its joints. Rejected: a gradient brush per line, which needs a shader each and runs straight across a line that bends.
+- **A line's range is checked before anything is drawn.** Reason: a wrong range fails the same way on every head, instead of after some of the lines on one and none on another. Rejected: clipping the range, which hides the mistake.
+- **`FillDots` and `StrokeLines` fall back instead of returning false.** Reason: `FillShader` returns false because what stands in for a shader is the scene's choice, while a dot and a line have an obvious plain form. A scene that wants another look without blending reads `SupportsBlending`, which every scene has for that, not only a `ParticleScene`; why it starts true is in BRIDGE-PARTICLES Decisions. Rejected: a result to check on every call.
 - **After attach a scene belongs to the render thread.** The UI thread reaches it only through `Post` and `Invoke`, the scene reaches back with `PostToUI`, callbacks must not touch controls, and `Then()` on a scene timer completes on the thread pool; a scene built on the UI thread (in XAML) is handed over untouched at attach. Reason: the render thread has no synchronization context, and handing over at attach is safe because the composition batch queue publishes the object.
 - **The scene engine's defaults are snapshotted on the UI thread at attach.** `Presto.Engine.OwnDefaults with { }` is taken in the canvas and sent with the attach message. Reason: it satisfies "taken when the scene attaches" literally, never reads `Presto.Engine.Defaults` from the render thread, and cannot capture an active `Scope`'s temporary defaults. Rejected: locking around `Presto.Defaults`, which breaks the lock-free design.
 - **Browser's blocked-UI-thread limitation is documented, not worked around.** See BRIDGE-THREAD.
@@ -188,7 +227,7 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 
 ## Non-goals
 
-- Path or geometry drawing in the bridge: `ImmediateDrawingContext` has none, and the render seam is internal (a scene may lease Skia itself).
+- Path or geometry drawing in the bridge beyond `StrokeLines`: `ImmediateDrawingContext` has none, and the render seam is internal (a scene may lease Skia itself).
 - A design-mode or previewer placeholder for the canvas.
 - Text beyond printable ASCII, kerning or shaping in `SceneText`.
 

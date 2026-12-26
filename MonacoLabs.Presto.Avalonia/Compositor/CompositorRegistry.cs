@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Logging;
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Transforms;
 
 namespace MonacoLabs.Presto.Compositor;
@@ -28,6 +29,8 @@ internal static class CompositorRegistry
         if (held.TryGetValue((kind, brush), out var holder) && !ReferenceEquals(holder, owner))
             holder.Release(visual, kind, brush);
         held[(kind, brush)] = owner;
+        if (MovesOrFades(kind))
+            ConnectorEnd.Moved(visual);
     }
 
     /// <summary>Whoever drives <paramref name="kind"/> (the composition brush of <paramref name="brush"/>) on <paramref name="visual"/>, if anyone.</summary>
@@ -37,8 +40,11 @@ internal static class CompositorRegistry
     /// <summary>Drops <paramref name="owner"/>'s claim on <paramref name="kind"/> (the composition brush of <paramref name="brush"/>), if it still holds it.</summary>
     public static void Drop(Visual visual, CompositorTrackKind kind, ICompositorTrackOwner owner, AvaloniaProperty? brush = null)
     {
-        if (s_held.TryGetValue(visual, out var held) && held.TryGetValue((kind, brush), out var holder) && holder == owner)
-            held.Remove((kind, brush));
+        if (!s_held.TryGetValue(visual, out var held) || !held.TryGetValue((kind, brush), out var holder) || holder != owner)
+            return;
+        held.Remove((kind, brush));
+        if (MovesOrFades(kind))
+            ConnectorEnd.Moved(visual);
     }
 
     /// <summary>
@@ -79,6 +85,8 @@ internal static class CompositorRegistry
             return;
         }
     }
+
+    public static bool MovesOrFades(CompositorTrackKind kind) => kind is not (CompositorTrackKind.Brush or CompositorTrackKind.Scrim);
 
     private static bool IsTransform(CompositorTrackKind kind) => kind is not (CompositorTrackKind.Opacity or CompositorTrackKind.Brush or CompositorTrackKind.Scrim);
 

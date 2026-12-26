@@ -76,11 +76,13 @@ internal static class SceneHarness
     }
 
     /// <summary>Clicks the center of <paramref name="target"/> with real pointer input and ticks the frame it schedules.</summary>
-    public static void Click(Window window, Visual target)
+    public static void Click(Window window, Visual target) => Click(window, Center(target, window));
+
+    /// <summary>Clicks <paramref name="at"/>, in <paramref name="window"/>'s coordinates, with real pointer input and ticks the frame it schedules.</summary>
+    public static void Click(Window window, Point at)
     {
-        var center = Center(target, window);
-        window.MouseDown(center, MouseButton.Left);
-        window.MouseUp(center, MouseButton.Left);
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
         TestFrames.Tick();
     }
 

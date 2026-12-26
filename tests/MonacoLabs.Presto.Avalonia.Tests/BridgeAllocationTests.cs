@@ -91,10 +91,13 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         ShowWhite(panel);
         Arrive();
 
-        var bytes = Arrive();
+        // The median, since a weak table keyed by target that happens to double during one arrival adds thousands of bytes to it.
+        long[] arrivals = [.. Enumerable.Range(0, 5).Select(_ => Arrive())];
+        Array.Sort(arrivals);
+        var bytes = arrivals[arrivals.Length / 2];
 
         // measured 6900 on the UI thread and 12200 on the compositor.
-        Assert.True(bytes <= budget, $"{bytes} bytes per arrival");
+        Assert.True(bytes <= budget, $"{bytes} bytes per arrival, median of {string.Join(", ", arrivals)}");
 
         long Arrive()
         {
@@ -753,6 +756,55 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         Assert.True(bytes <= 320, $"{bytes:0.##} bytes per tick");
     }
     [AvaloniaTheory]
+    [InlineData(ConnectorShape.Straight)]
+    [InlineData(ConnectorShape.Curve)]
+    [InlineData(ConnectorShape.Elbow)]
+    public void AConnectorWithAMovingEndDrawsWithinBudget(ConnectorShape shape)
+    {
+        var (from, to) = (Box(), Box());
+        Canvas.SetLeft(to, 120);
+        var root = new Canvas { Children = { from, to } };
+        Show(root);
+        from.Animate(b => b.X(60).Y(100).Duration(Held).Ease(Eases.None));
+        var alone = BytesPerRun();
+        root.Children.Add(new Connector { From = from, To = to, Shape = shape });
+
+        var bytes = BytesPerRun() - alone;
+
+        // measured 1520 whatever the shape: a new geometry each frame and Avalonia's recording of it.
+        Assert.InRange(bytes, 0, 1600);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ConnectorFlow.Dashes, 1250)]
+    [InlineData(ConnectorFlow.Pulses, 2250)]
+    public void AConnectorsFlowDrawsWithinBudget(ConnectorFlow flow, int budget)
+    {
+        var (from, to, busy) = (Box(), Box(), Box());
+        Canvas.SetLeft(to, 120);
+        Canvas.SetTop(to, 100);
+        var connector = new Connector { From = from, To = to };
+        Show(new Canvas { Children = { from, to, busy, connector } });
+        // Something else moves, so a frame's fixed cost is not counted as the flow's.
+        busy.Animate(b => b.X(60).Y(100).Duration(Held).Ease(Eases.None));
+        var still = BytesPerRun();
+        connector.Flow = flow;
+
+        var bytes = BytesPerRun() - still;
+
+        // measured 1176 for dashes, most of it Avalonia recording the line and its pen, and 2084 with the points of two comets.
+        Assert.InRange(bytes, 0, budget);
+    }
+
+    private double BytesPerRun()
+    {
+        Run(30);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Run(100);
+        return (GC.GetAllocatedBytesForCurrentThread() - before) / 100d;
+    }
+
+    [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void APinchMoveAllocatesOnlyItsWrites(bool diagnostics)
@@ -772,6 +824,23 @@ public sealed class BridgeAllocationTests : CompositorTestBase
 
         // ~400 B is Avalonia's change args for X, Y, ScaleX, ScaleY and Angle; the rest is Animatable.Set composing each value (see GESTURES-PLAN §7).
         Assert.True(bytes <= 600, $"{bytes:0.##} bytes per move");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFlightFrameAllocatesOnlyItsWrites(bool diagnostics)
+    {
+        Presto.Engine.Diagnostics.Enabled = diagnostics;
+        var target = new Border { Background = Brushes.Red };
+        Show(new Panel { Children = { target } });
+        var camera = target.CreateTransformable(new() { MinScale = .5, Rotate = true }).RotateTo(90, animate: false);
+        camera.FlyTo(new Rect(100, 100, 20, 20)).Stretch(100000);
+
+        var bytes = BytesPerTick();
+
+        // The same writes as a pinch move's, which its budget explains.
+        Assert.True(bytes <= 600, $"{bytes:0.##} bytes per tick");
     }
 
     [AvaloniaTheory]
@@ -1056,9 +1125,30 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     public void CompositorSceneFramesWithinBudget(bool diagnostics)
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;
+
+        // measured a median of 0 to 6 over twelve full runs, with single blocks ±80: once the brush cache is full, tweening costs nothing.
+        AssertDrawsWithin(64, new DotScene());
+    }
+
+    /// <remarks>Priced as the scene above, against the same dots drawn opaque one at a time.</remarks>
+    [AvaloniaFact]
+    public void ASceneThatFillsDotsDrawsWithinItsBudget() =>
+        // measured 112: 88 are Avalonia's lease feature and lease, 24 the backend, whatever the number of dots.
+        AssertDrawsWithin(128, new DotScene(batched: true));
+
+    /// <remarks>Priced as the scene above, against a frame that draws none of the lines.</remarks>
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(20)]
+    public void ASceneThatStrokesLinesDrawsWithinItsBudgetWhateverTheirNumber(int lines) =>
+        // measured 192: 112 as for the dots above, 80 the managed wrapper of the native copy of the vertices.
+        AssertDrawsWithin(208, new StrokeScene(lines));
+
+    private static void AssertDrawsWithin(int budget, CompositorScene scene)
+    {
         const int blocks = 11;
-        var (_, canvas) = ShowScene(new DotScene());
-        // Two alternate cycles of the scene fill the brush cache.
+        var (_, canvas) = ShowScene(scene);
+        // Two alternate cycles of a dot scene fill its brush cache.
         TickFor(1000);
 
         var differences = new double[blocks];
@@ -1070,8 +1160,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         Array.Sort(differences);
         var bytes = differences[blocks / 2];
 
-        // measured a median of 0 to 6 over twelve full runs, with single blocks ±80: once the brush cache is full, tweening costs nothing.
-        Assert.True(bytes <= 64, $"{bytes:0.##} bytes per frame, median of {string.Join(", ", differences.Select(d => d.ToString("0")))}");
+        Assert.True(bytes <= budget, $"{bytes:0.##} bytes per frame, median of {string.Join(", ", differences.Select(d => d.ToString("0")))}");
     }
 
     /// <remarks>
@@ -1240,17 +1329,21 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         return (GC.GetAllocatedBytesForCurrentThread() - before) / (double)measured;
     }
 
-    /// <summary>Bytes the render loop allocates per compositor frame while the scene draws its dots tweened or opaque.</summary>
+    /// <summary>Bytes the render loop allocates per compositor frame once the scene has been told whether to draw what is priced.</summary>
     private static double BytesPerFrame(CompositorCanvas canvas, bool animated)
     {
         canvas.Post(animated);
         return BytesPerFrame();
     }
 
-    /// <summary>A ring of dots whose opacity tweens; <see cref="OnMessage"/> switches between drawing that opacity and drawing them opaque.</summary>
-    private sealed class DotScene : CompositorScene
+    /// <summary>
+    /// A ring of dots whose opacity tweens, that opacity drawn in one <c>FillDots</c> when <paramref name="batched"/>;
+    /// <see cref="OnMessage"/> switches between drawing that opacity and drawing them opaque, one at a time.
+    /// </summary>
+    private sealed class DotScene(bool batched = false) : CompositorScene
     {
         private readonly SceneTarget[] _dots = [.. Enumerable.Range(0, 36).Select(_ => new SceneTarget())];
+        private readonly SceneDot[] _batch = new SceneDot[36];
         private bool _animated = true;
 
         protected override void OnMessage(object message) => _animated = (bool)message;
@@ -1272,8 +1365,33 @@ public sealed class BridgeAllocationTests : CompositorTestBase
             {
                 var angle = i * Math.Tau / _dots.Length;
                 var center = new Point(size.Width / 2 + Math.Cos(angle) * 18, size.Height / 2 + Math.Sin(angle) * 18);
-                context.DrawEllipse(Brush(Colors.SteelBlue, _animated ? _dots[i].Opacity : 1), null, center, 3, 3);
+                if (batched && _animated)
+                    _batch[i] = new(center, 3, Colors.SteelBlue, _dots[i].Opacity);
+                else
+                    context.DrawEllipse(Brush(Colors.SteelBlue, _animated ? _dots[i].Opacity : 1), null, center, 3, 3);
             }
+            if (batched && _animated)
+                FillDots(context, _batch);
+        }
+    }
+
+    /// <summary>Moving lines of 48 points, drawn while <see cref="OnMessage"/> says so and redrawn every frame by a timer that never ends.</summary>
+    private sealed class StrokeScene(int lines) : CompositorScene
+    {
+        private readonly ScenePoint[] _points = new ScenePoint[lines * 48];
+        private readonly SceneLine[] _lines = [.. Enumerable.Range(0, lines).Select(i => new SceneLine(i * 48, 48, Colors.SteelBlue))];
+        private bool _drawn = true;
+
+        protected override void OnMessage(object message) => _drawn = (bool)message;
+
+        protected override void OnAttached() => Presto.CreateTimer();
+
+        protected override void OnRender(ImmediateDrawingContext context, Size size)
+        {
+            for (var i = 0; i < _points.Length; i++)
+                _points[i] = new(new(i % 48, 32 + (Math.Sin((i + Now) / 10) * 20)), 3, (i % 48) / 48d);
+            if (_drawn)
+                StrokeLines(context, _points, _lines);
         }
     }
 

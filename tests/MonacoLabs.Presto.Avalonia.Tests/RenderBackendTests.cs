@@ -46,17 +46,16 @@ public sealed partial class RenderBackendTests : CompositorTestBase
     public void AContextWithASkiaLeaseSelectsTheSkiaBackend()
     {
         IRenderBackend? backend = null;
-        bool? gpu = null;
+        RenderFeature[] unsupported = [];
         Show(context =>
         {
             backend = RenderBackends.For(context);
-            gpu = backend.Supports(RenderFeature.Gpu);
+            unsupported = [.. Enum.GetValues<RenderFeature>().Where(feature => !backend.Supports(feature))];
         });
 
         Assert.IsType<SkiaRenderBackend>(backend);
-        Assert.All(Enum.GetValues<RenderFeature>().Where(feature => feature != RenderFeature.Gpu), feature => Assert.True(backend.Supports(feature)));
         // Headless Skia draws into a CPU raster.
-        Assert.False(gpu);
+        Assert.Equal([RenderFeature.Gpu], unsupported);
     }
 
     [AvaloniaFact]
@@ -104,6 +103,8 @@ public sealed partial class RenderBackendTests : CompositorTestBase
         public void Pop() => calls.Add("Pop");
 
         public void Fill(ReadOnlySpan<RoundedFill> fills, Blend blend) => throw new NotSupportedException();
+
+        public void Stroke(ReadOnlySpan<ScenePoint> points, ReadOnlySpan<SceneLine> lines, Blend blend) => throw new NotSupportedException();
 
         public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, Blend blend) => throw new NotSupportedException();
 
@@ -407,6 +408,18 @@ public sealed partial class RenderBackendTests : CompositorTestBase
         {
             using (context.PushOpacity(0.5, Bounds))
                 FillProgram(context, EdgeAt(40), new RoundedRect(Plain));
+        });
+
+        AssertClose(Color.FromRgb(128, 128, 128), Row(drawn, 20)[20]);
+    }
+
+    [AvaloniaFact]
+    public void AStrokeTakesTheContextsOpacity()
+    {
+        var drawn = Show(context =>
+        {
+            using (context.PushOpacity(0.5, Bounds))
+                RenderBackends.For(context).Stroke([new(new(0, 20), 10), new(new(40, 20), 10)], [new(0, 2, Colors.White)], Blend.Normal);
         });
 
         AssertClose(Color.FromRgb(128, 128, 128), Row(drawn, 20)[20]);

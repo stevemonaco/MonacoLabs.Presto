@@ -130,7 +130,8 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
 
         _lastTickTime = timerInitTime;
         _startTime = timerInitTime;
-        _lastTime = timerInitTime;
+        // Unlike the tick times, DeltaTime is measured on the timer's own playhead, which starts at 0.
+        _lastTime = 0;
         _fps = parameters.FrameRate ?? timerDefaults.FrameRate;
         _speed = parameters.PlaybackRate ?? timerDefaults.PlaybackRate;
         _priority = parameters.Priority;

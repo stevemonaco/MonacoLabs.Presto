@@ -222,6 +222,34 @@ internal static partial class Program
         Check(halfway is > 0 and < 1 && transition.Completed, $"the layout transition was at {halfway} halfway");
     }
 
+    private static void ConnectorLine()
+    {
+        var from = new Border { Width = 40, Height = 20 };
+        var to = new Border { Width = 40, Height = 20 };
+        Canvas.SetLeft(to, 140);
+        var connector = new Connector { From = from, To = to, Stroke = Brushes.Lime, StrokeThickness = 4, PulseColor = Colors.Red };
+        var window = Show(new Canvas { Children = { from, to, connector } });
+
+        connector.Animate(new() { ["Draw"] = TweenValue.FromTo("0 0", "0 1"), Duration = 100 });
+        Render();
+        var hidden = Count(window, Colors.Lime) == 0;
+        Advance(200);
+        Check(hidden && At(window, 90, 10) == Colors.Lime, "the line did not draw itself on");
+
+        _ = to.AnimateLayout(200, Eases.None);
+        Canvas.SetTop(to, 100);
+        Render();
+        Advance(300);
+        Check(At(window, 90, 60) == Colors.Lime, "the line did not follow the end it is attached to");
+
+        var unlit = Count(window, Colors.Lime);
+        var landed = connector.Pulse(duration: 200).Then();
+        Advance(112);
+        var lit = Count(window, Colors.Lime) < unlit;
+        Advance(200);
+        Check(lit && Count(window, Colors.Lime) == unlit && landed.IsCompletedSuccessfully, "the pulse did not light the line and land");
+    }
+
     private static void ConnectedHandoff()
     {
         var host = new ContentControl { Content = new Canvas { Children = { Ring(ConnectedRole.Source, 0) } } };
@@ -547,6 +575,43 @@ internal static partial class Program
 
         public void Dispose()
         {
+        }
+    }
+
+    private static void CameraFlight()
+    {
+        foreach (var reduced in new[] { false, true })
+        {
+            Presto.Defaults.ReducedMotion = reduced;
+            var board = new Border();
+            Show(board);
+            var camera = board.CreateTransformable();
+
+            var flight = camera.FlyTo(new Rect(0, 0, 1, 1));
+            Advance(3000);
+            Presto.Defaults.ReducedMotion = false;
+
+            Check(flight.Completed && camera.Zoom.Value == 4, $"the flight{(reduced ? " under reduced motion" : "")} stopped at a scale of {camera.Zoom.Value}");
+        }
+    }
+
+    private static void SceneBatches()
+    {
+        var canvas = new CompositorCanvas { Scene = new BatchScene() };
+        var window = Show(new Panel { Background = Brushes.Lime, Children = { canvas } }, 100, 100);
+        Render();
+
+        Check(At(window, 20, 20) == Colors.Yellow, $"a red dot added to green drew {At(window, 20, 20)}");
+        Check(At(window, 50, 70) == Colors.Yellow, $"a red line added to green drew {At(window, 50, 70)}");
+        Check(At(window, 80, 20) == Colors.Lime, $"beside the dot and the line is {At(window, 80, 20)}");
+    }
+
+    private sealed class BatchScene : CompositorScene
+    {
+        protected override void OnRender(ImmediateDrawingContext context, Size size)
+        {
+            FillDots(context, [new(new(20, 20), 8, Colors.Red)], Blend.Add);
+            StrokeLines(context, [new(new(10, 70), 8), new(new(90, 70), 8)], [new(0, 2, Colors.Red)], Blend.Add);
         }
     }
 

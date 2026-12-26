@@ -1,0 +1,24 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="760"
+                       x:Class="PrestoGallery.Showcase.Pages.PipelinePage">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+        <WrapPanel ItemSpacing="12" LineSpacing="8">
+            <Button x:Name="RunButton" Classes="accent" Content="Run" MinWidth="76" HorizontalContentAlignment="Center" Click="RunClicked" />
+            <Button x:Name="ScanButton" Content="Add a scan" Click="ScanClicked" />
+            <CheckBox x:Name="FailBox" Content="UI tests fail at first" IsChecked="True" />
+        </WrapPanel>
+        <TextBlock Grid.Row="1" Classes="caption"
+                   Text="A job starts when the light from every job before it has arrived. Drag the jobs about at any time, also during a run." />
+        <Border Grid.Row="2" Classes="stage" Padding="12" MinHeight="380" SizeChanged="StageSizeChanged">
+            <Panel x:Name="Board">
+                <Panel x:Name="Lines" />
+                <Grid x:Name="Nodes" VerticalAlignment="Center" />
+            </Panel>
+        </Border>
+        <showcase:CodePanel Grid.Row="3" x:Name="HowCode" Header="How it's built" IsExpanded="False" MaxHeight="280" />
+    </Grid>
+</showcase:ShowcasePage>

@@ -18,6 +18,14 @@ internal static class TransformMath
         return c - Rotate(c - translation, newRotation - rotation) * (newScale / scale);
     }
 
+    /// <summary>The content point under <paramref name="point"/> of the parent's space.</summary>
+    public static Point ContentAt(Point layoutOffset, Point origin, Vector translation, double scale, double rotation, Point point) =>
+        origin + Rotate(point - layoutOffset - origin - translation, -rotation) / scale;
+
+    /// <summary>The translation that puts <paramref name="content"/> under <paramref name="point"/> of the parent's space.</summary>
+    public static Vector TranslationTo(Point layoutOffset, Point origin, Point content, double scale, double rotation, Point point) =>
+        point - layoutOffset - origin - Rotate(content - origin, rotation) * scale;
+
     /// <summary>Damps a scale beyond [<paramref name="min"/>, <paramref name="max"/>] by <paramref name="friction"/>, in log-scale space.</summary>
     public static double RubberBand(double scale, double min, double max, double friction) =>
         scale > max ? max * Math.Pow(scale / max, friction)
@@ -57,6 +65,20 @@ internal static class TransformMath
     /// <summary>Clamps <paramref name="translation"/> into a range from <see cref="PanRange"/>.</summary>
     public static Vector Clamp(Vector translation, Rect range) =>
         new(Math.Clamp(translation.X, range.Left, range.Right), Math.Clamp(translation.Y, range.Top, range.Bottom));
+
+    /// <summary>Clamps as <see cref="Clamp(Vector, Rect)"/> does, curving into each edge from <paramref name="softness"/> before it, so a moving translation meets it without a kink.</summary>
+    public static Vector Clamp(Vector translation, Rect range, double softness) =>
+        new(Clamp(translation.X, range.Left, range.Right, softness), Clamp(translation.Y, range.Top, range.Bottom, softness));
+
+    private static double Clamp(double value, double min, double max, double softness)
+    {
+        softness = Math.Min(softness, (max - min) / 2);
+        if (Math.Abs(value - min) < softness)
+            return min + Math.Pow(value - min + softness, 2) / (4 * softness);
+        if (Math.Abs(max - value) < softness)
+            return max - Math.Pow(max - value + softness, 2) / (4 * softness);
+        return Math.Clamp(value, min, max);
+    }
 
     // alignStart puts the content's near edge on the container's; alignEnd its far edge on the container's.
     private static void Axis(PanBounds bounds, double alignStart, double alignEnd, out double min, out double max)

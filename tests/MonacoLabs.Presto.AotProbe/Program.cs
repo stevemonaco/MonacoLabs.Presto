@@ -47,6 +47,9 @@ internal static partial class Program
         Case("follow-channels", FollowChannels);
         Case("distort-redraw", DistortRedraw);
         Case("neutral-blend", NeutralBlend);
+        Case("scene-batches", SceneBatches);
+        Case("camera-flight", CameraFlight);
+        Case("connector", ConnectorLine);
         Case("shader-uniforms", ShaderUniforms);
         Case("shader-canvas", ShaderCanvasAnimate);
         Case("shader-source", ShaderSource);

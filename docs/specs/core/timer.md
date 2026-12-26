@@ -103,6 +103,8 @@ depends:
   - Tests: `DirectionsTests.BackwardsCombinesReversedAlternationAndTheParentsDirection`
 - **CORE-TIMER-021** — `ProgressValue` shall be a `MotionValue` on the timer's engine, created on first read and assigned `Progress` on every render.
   - Tests: `MotionValueDynamicsTests.ProgressValueTracksAPlayingTimer`
+- **CORE-TIMER-078** — A new timer's `DeltaTime` shall be 0 at its first update, however long its engine has run, and at each later one the time its playhead moved in the frame before.
+  - Tests: `TimingsTests.DeltaTimeStartsAtZeroHoweverLongTheEngineHasRun`
 
 ### Iterations and direction
 
@@ -257,6 +259,7 @@ depends:
 
 ## Provenance
 
+- A root timer's first `DeltaTime` is 0, where upstream measures it from the engine's clock (see "`DeltaTime` is measured on the timer's own playhead from the start").
 - The iteration setters include `LoopDelay` in their step, where upstream leaves it out (see "The iteration setters step over the loop delay").
 - `Autoplay` takes no scroll observer; `ScrollObserver.Link` stands in for `autoplay: onScroll()` (see "`Autoplay` is a `bool?`; a scroll observer links the timer instead").
 - `Stretch` leaves a root timer's offset unchanged, a timeline's included: scaling the creation-time offset lost precision when stretching a setter (see "Stretch keeps a root timer's offset").
@@ -272,6 +275,7 @@ depends:
 
 ## Decisions
 
+- **`DeltaTime` is measured on the timer's own playhead from the start.** Reason: upstream takes the first one from the engine's clock, so a root timer made after its engine had run for a while began with a large negative delta, and whatever stepped by it jumped. That it trails by a frame is upstream's and stays. Rejected: every caller clamping its first delta.
 - **The iteration setters step over the loop delay.** `CurrentIteration`, `IterationCurrentTime` and `IterationProgress` seek in steps of `IterationDuration + LoopDelay`, the period the renderer counts iterations by. Reason: upstream steps by `IterationDuration` alone, so with a loop delay `CurrentIteration = 2` landed inside an earlier iteration; without one the result is unchanged. Rejected: upstream's step.
 - **`Autoplay` is a `bool?`; a scroll observer links the timer instead.** Upstream's `autoplay: onScroll(...)` is `ScrollObserver.Link(timer)` (BRIDGE-SCROLLOBSERVER), which pauses the timer and ties their lifetimes the same way. Reason: the observer is a bridge type the core cannot name, and `Link` gives the same behavior without a core driver interface and an `Autoplay` union across `TimerParams`, `DefaultsParams` and `PrestoDefaults` that only scroll would use. Rejected: an `ITimerDriver` interface with `Autoplay` accepting a driver.
 - **`tick()` is ported structurally, first.** `Renderer.Tick` keeps the structure of upstream `render.js` `tick()`, and was ported and tested (timings, controls, callbacks, directions) before tweens existed. Reason: it is the subtlest, highest-value part of the timing model, and a structural port lets the upstream suites be ported one-to-one.

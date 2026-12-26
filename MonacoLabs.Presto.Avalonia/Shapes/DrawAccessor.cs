@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls.Shapes;
 using Avalonia.Media;
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Text;
 
@@ -10,7 +11,8 @@ namespace MonacoLabs.Presto.Shapes;
 
 /// <summary>
 /// The "Draw" pseudo-property: upstream's drawable <c>draw</c> attribute (<c>"v1 v2"</c>, both 0-1) written as the
-/// <see cref="Shape.StrokeDashArray"/> and <see cref="Shape.StrokeDashOffset"/> that reveal that slice of the contour.
+/// <see cref="Shape.StrokeDashArray"/> and <see cref="Shape.StrokeDashOffset"/> that reveal that slice of the contour, or handed
+/// to a <see cref="Connector"/>, which draws that slice itself.
 /// </summary>
 /// <remarks>
 /// Upstream normalizes the path to <c>pathLength="1000"</c> and works in those units; Avalonia has no such attribute, so the
@@ -23,11 +25,29 @@ internal sealed class DrawAccessor : IPropertyAccessor
 
     public IValueCodec? Codec => null;
 
-    public object GetValue(object target) => State((Shape)target).Values;
+    public object GetValue(object target)
+    {
+        if (target is not Connector connector)
+            return State((Shape)target).Values;
+        var (start, end) = connector.Drawn ?? default;
+        return new[] { start, end };
+    }
 
-    public void SetValue(object target, double number, Tween tween) => Apply((Shape)target, tween._numbers[0], tween._numbers[1]);
+    public void SetValue(object target, double number, Tween tween)
+    {
+        if (target is Connector connector)
+            connector.Drawn = (tween._numbers[0], tween._numbers[1]);
+        else
+            Apply((Shape)target, tween._numbers[0], tween._numbers[1]);
+    }
 
-    public void Revert(object target, object? originalValue) => Restore((Shape)target);
+    public void Revert(object target, object? originalValue)
+    {
+        if (target is Connector connector)
+            connector.Drawn = null;
+        else
+            Restore((Shape)target);
+    }
 
     internal static void Restore(Shape shape)
     {

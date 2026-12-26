@@ -23,7 +23,6 @@ public sealed class ParticleScene : CompositorScene
     private readonly List<(ParticleSystem System, Action? Finished)> _systems = [];
     private readonly List<(ParticleFormation Formation, Action? Finished)> _formations = [];
     private readonly List<(ProjectileFlight Flight, Action Finished)> _flights = [];
-    private readonly List<RoundedFill> _fills = [];
     private Timer? _timer;
     private bool _woke;
 
@@ -43,12 +42,6 @@ public sealed class ParticleScene : CompositorScene
             return live;
         }
     }
-
-    /// <summary>
-    /// Whether the renderer can draw a <see cref="ParticleShape.Blend"/> other than <see cref="Blend.Normal"/>; where it cannot,
-    /// such particles draw as normal. True until a blended system has drawn and found otherwise; read it on the render thread.
-    /// </summary>
-    public bool SupportsBlending { get; private set; } = true;
 
     internal int SystemCount => _systems.Count;
 

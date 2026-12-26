@@ -77,10 +77,10 @@ public static AppBuilder BuildAvaloniaApp()
 | [Animatable](GUIDE.md#animatable) | Push values into paused animations, for followers and live input |
 | [Scope](GUIDE.md#scope) | Revert everything built inside together |
 | [Draggable](GUIDE.md#draggable) and [inertia](GUIDE.md#inertia) | Drag with bounds, snapping and release velocity, out of a list or to reorder it |
-| [Transformable](GUIDE.md#transformable) | Pan, pinch-zoom and rotate a control |
+| [Transformable](GUIDE.md#transformable) | Pan, pinch-zoom and rotate a control, and fly to a part of its content |
 | [onScroll](GUIDE.md#onscroll) | Drive or trigger animations from a `ScrollViewer` |
 | [Parallax](GUIDE.md#parallax) | Pictures in layers that move with depth as the pointer, the scroll or a value moves the camera |
-| [Shapes](GUIDE.md#shapes) | Stroke drawing, motion paths and path morphing |
+| [Shapes](GUIDE.md#shapes) and [connectors](GUIDE.md#connectors) | Stroke drawing, motion paths and path morphing; lines that stay attached to two moving controls and carry light |
 | [Split and scramble text](GUIDE.md#split-and-scramble-text), [AnimatedText](GUIDE.md#animatedtext) and [Marquee](GUIDE.md#marquee) | Lines, words and characters as targets; scrambled and morphing text; a text control for character effects on long text; a scrolling marquee |
 | [Render thread](GUIDE.md#render-thread) | Composition animations of transforms, opacity and brushes, scenes and layout animations that keep running when the UI thread is busy |
 | [Lifecycle animations](GUIDE.md#lifecycle-animations) | Entrances, scroll reveals and exits from XAML |

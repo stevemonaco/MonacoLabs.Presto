@@ -189,3 +189,109 @@ static MonacoLabs.Presto.Recipes.PageFadeThrough(double? duration = null, Monaco
 static MonacoLabs.Presto.Recipes.PagePush(MonacoLabs.Presto.Edge edge, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.PrestoPageTransition!
 static MonacoLabs.Presto.Recipes.PageSharedAxis(MonacoLabs.Presto.PageAxis axis, double? distance = null, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.PrestoPageTransition!
 static MonacoLabs.Presto.Recipes.PageSlide(MonacoLabs.Presto.Edge edge, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.PrestoPageTransition!
+*REMOVED*MonacoLabs.Presto.Compositor.ParticleScene.SupportsBlending.get -> bool
+MonacoLabs.Presto.Compositor.CompositorScene.FillDots(Avalonia.Media.ImmediateDrawingContext! context, System.ReadOnlySpan<MonacoLabs.Presto.Compositor.SceneDot> dots, MonacoLabs.Presto.Compositor.Blend blend = MonacoLabs.Presto.Compositor.Blend.Normal) -> void
+MonacoLabs.Presto.Compositor.CompositorScene.StrokeLines(Avalonia.Media.ImmediateDrawingContext! context, System.ReadOnlySpan<MonacoLabs.Presto.Compositor.ScenePoint> points, System.ReadOnlySpan<MonacoLabs.Presto.Compositor.SceneLine> lines, MonacoLabs.Presto.Compositor.Blend blend = MonacoLabs.Presto.Compositor.Blend.Normal) -> void
+MonacoLabs.Presto.Compositor.CompositorScene.SupportsBlending.get -> bool
+MonacoLabs.Presto.Compositor.SceneDot
+MonacoLabs.Presto.Compositor.SceneDot.Center.get -> Avalonia.Point
+MonacoLabs.Presto.Compositor.SceneDot.Center.init -> void
+MonacoLabs.Presto.Compositor.SceneDot.Color.get -> Avalonia.Media.Color
+MonacoLabs.Presto.Compositor.SceneDot.Color.init -> void
+MonacoLabs.Presto.Compositor.SceneDot.Deconstruct(out Avalonia.Point Center, out double Radius, out Avalonia.Media.Color Color, out double Opacity) -> void
+MonacoLabs.Presto.Compositor.SceneDot.Equals(MonacoLabs.Presto.Compositor.SceneDot other) -> bool
+MonacoLabs.Presto.Compositor.SceneDot.Opacity.get -> double
+MonacoLabs.Presto.Compositor.SceneDot.Opacity.init -> void
+MonacoLabs.Presto.Compositor.SceneDot.Radius.get -> double
+MonacoLabs.Presto.Compositor.SceneDot.Radius.init -> void
+MonacoLabs.Presto.Compositor.SceneDot.SceneDot() -> void
+MonacoLabs.Presto.Compositor.SceneDot.SceneDot(Avalonia.Point Center, double Radius, Avalonia.Media.Color Color, double Opacity = 1) -> void
+MonacoLabs.Presto.Compositor.SceneLine
+MonacoLabs.Presto.Compositor.SceneLine.Color.get -> Avalonia.Media.Color
+MonacoLabs.Presto.Compositor.SceneLine.Color.init -> void
+MonacoLabs.Presto.Compositor.SceneLine.Count.get -> int
+MonacoLabs.Presto.Compositor.SceneLine.Count.init -> void
+MonacoLabs.Presto.Compositor.SceneLine.Deconstruct(out int Start, out int Count, out Avalonia.Media.Color Color) -> void
+MonacoLabs.Presto.Compositor.SceneLine.Equals(MonacoLabs.Presto.Compositor.SceneLine other) -> bool
+MonacoLabs.Presto.Compositor.SceneLine.SceneLine() -> void
+MonacoLabs.Presto.Compositor.SceneLine.SceneLine(int Start, int Count, Avalonia.Media.Color Color) -> void
+MonacoLabs.Presto.Compositor.SceneLine.Start.get -> int
+MonacoLabs.Presto.Compositor.SceneLine.Start.init -> void
+MonacoLabs.Presto.Compositor.ScenePoint
+MonacoLabs.Presto.Compositor.ScenePoint.Deconstruct(out Avalonia.Point Position, out double Width, out double Opacity) -> void
+MonacoLabs.Presto.Compositor.ScenePoint.Equals(MonacoLabs.Presto.Compositor.ScenePoint other) -> bool
+MonacoLabs.Presto.Compositor.ScenePoint.Opacity.get -> double
+MonacoLabs.Presto.Compositor.ScenePoint.Opacity.init -> void
+MonacoLabs.Presto.Compositor.ScenePoint.Position.get -> Avalonia.Point
+MonacoLabs.Presto.Compositor.ScenePoint.Position.init -> void
+MonacoLabs.Presto.Compositor.ScenePoint.ScenePoint() -> void
+MonacoLabs.Presto.Compositor.ScenePoint.ScenePoint(Avalonia.Point Position, double Width, double Opacity = 1) -> void
+MonacoLabs.Presto.Compositor.ScenePoint.Width.get -> double
+MonacoLabs.Presto.Compositor.ScenePoint.Width.init -> void
+override MonacoLabs.Presto.Compositor.SceneDot.GetHashCode() -> int
+override MonacoLabs.Presto.Compositor.SceneLine.GetHashCode() -> int
+override MonacoLabs.Presto.Compositor.ScenePoint.GetHashCode() -> int
+~override MonacoLabs.Presto.Compositor.SceneDot.Equals(object obj) -> bool
+~override MonacoLabs.Presto.Compositor.SceneDot.ToString() -> string
+~override MonacoLabs.Presto.Compositor.SceneLine.Equals(object obj) -> bool
+~override MonacoLabs.Presto.Compositor.SceneLine.ToString() -> string
+~override MonacoLabs.Presto.Compositor.ScenePoint.Equals(object obj) -> bool
+~override MonacoLabs.Presto.Compositor.ScenePoint.ToString() -> string
+static MonacoLabs.Presto.Compositor.SceneDot.operator !=(MonacoLabs.Presto.Compositor.SceneDot left, MonacoLabs.Presto.Compositor.SceneDot right) -> bool
+static MonacoLabs.Presto.Compositor.SceneDot.operator ==(MonacoLabs.Presto.Compositor.SceneDot left, MonacoLabs.Presto.Compositor.SceneDot right) -> bool
+static MonacoLabs.Presto.Compositor.SceneLine.operator !=(MonacoLabs.Presto.Compositor.SceneLine left, MonacoLabs.Presto.Compositor.SceneLine right) -> bool
+static MonacoLabs.Presto.Compositor.SceneLine.operator ==(MonacoLabs.Presto.Compositor.SceneLine left, MonacoLabs.Presto.Compositor.SceneLine right) -> bool
+static MonacoLabs.Presto.Compositor.ScenePoint.operator !=(MonacoLabs.Presto.Compositor.ScenePoint left, MonacoLabs.Presto.Compositor.ScenePoint right) -> bool
+static MonacoLabs.Presto.Compositor.ScenePoint.operator ==(MonacoLabs.Presto.Compositor.ScenePoint left, MonacoLabs.Presto.Compositor.ScenePoint right) -> bool
+MonacoLabs.Presto.Gestures.Transformable.FitTo(double margin = 24) -> MonacoLabs.Presto.Timer!
+MonacoLabs.Presto.Gestures.Transformable.FlyTo(Avalonia.Controls.Control! control, double margin = 24) -> MonacoLabs.Presto.Timer!
+MonacoLabs.Presto.Gestures.Transformable.FlyTo(Avalonia.Rect area, double margin = 24, Avalonia.Rect? from = null) -> MonacoLabs.Presto.Timer!
+MonacoLabs.Presto.Gestures.Transformable.Zoom.get -> MonacoLabs.Presto.MotionValue!
+MonacoLabs.Presto.Controls.ConnectorShape
+MonacoLabs.Presto.Controls.ConnectorShape.Curve = 1 -> MonacoLabs.Presto.Controls.ConnectorShape
+MonacoLabs.Presto.Controls.ConnectorShape.Elbow = 2 -> MonacoLabs.Presto.Controls.ConnectorShape
+MonacoLabs.Presto.Controls.ConnectorShape.Straight = 0 -> MonacoLabs.Presto.Controls.ConnectorShape
+MonacoLabs.Presto.Controls.ConnectorSide
+MonacoLabs.Presto.Controls.ConnectorSide.Auto = 0 -> MonacoLabs.Presto.Controls.ConnectorSide
+MonacoLabs.Presto.Controls.ConnectorSide.Bottom = 4 -> MonacoLabs.Presto.Controls.ConnectorSide
+MonacoLabs.Presto.Controls.ConnectorSide.Left = 1 -> MonacoLabs.Presto.Controls.ConnectorSide
+MonacoLabs.Presto.Controls.ConnectorSide.Right = 3 -> MonacoLabs.Presto.Controls.ConnectorSide
+MonacoLabs.Presto.Controls.ConnectorSide.Top = 2 -> MonacoLabs.Presto.Controls.ConnectorSide
+MonacoLabs.Presto.Controls.Connector
+MonacoLabs.Presto.Controls.Connector.Connector() -> void
+MonacoLabs.Presto.Controls.Connector.Curvature.get -> double
+MonacoLabs.Presto.Controls.Connector.Curvature.set -> void
+MonacoLabs.Presto.Controls.Connector.From.get -> Avalonia.Controls.Control?
+MonacoLabs.Presto.Controls.Connector.From.set -> void
+MonacoLabs.Presto.Controls.Connector.FromSide.get -> MonacoLabs.Presto.Controls.ConnectorSide
+MonacoLabs.Presto.Controls.Connector.FromSide.set -> void
+MonacoLabs.Presto.Controls.Connector.Shape.get -> MonacoLabs.Presto.Controls.ConnectorShape
+MonacoLabs.Presto.Controls.Connector.Shape.set -> void
+MonacoLabs.Presto.Controls.Connector.Stroke.get -> Avalonia.Media.IBrush?
+MonacoLabs.Presto.Controls.Connector.Stroke.set -> void
+MonacoLabs.Presto.Controls.Connector.StrokeThickness.get -> double
+MonacoLabs.Presto.Controls.Connector.StrokeThickness.set -> void
+MonacoLabs.Presto.Controls.Connector.To.get -> Avalonia.Controls.Control?
+MonacoLabs.Presto.Controls.Connector.To.set -> void
+MonacoLabs.Presto.Controls.Connector.ToSide.get -> MonacoLabs.Presto.Controls.ConnectorSide
+MonacoLabs.Presto.Controls.Connector.ToSide.set -> void
+override MonacoLabs.Presto.Controls.Connector.Render(Avalonia.Media.DrawingContext! context) -> void
+static readonly MonacoLabs.Presto.Controls.Connector.CurvatureProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Controls.Connector.FromProperty -> Avalonia.StyledProperty<Avalonia.Controls.Control?>!
+static readonly MonacoLabs.Presto.Controls.Connector.FromSideProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.Controls.ConnectorSide>!
+static readonly MonacoLabs.Presto.Controls.Connector.ShapeProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.Controls.ConnectorShape>!
+static readonly MonacoLabs.Presto.Controls.Connector.StrokeProperty -> Avalonia.StyledProperty<Avalonia.Media.IBrush?>!
+static readonly MonacoLabs.Presto.Controls.Connector.StrokeThicknessProperty -> Avalonia.StyledProperty<double>!
+static readonly MonacoLabs.Presto.Controls.Connector.ToProperty -> Avalonia.StyledProperty<Avalonia.Controls.Control?>!
+static readonly MonacoLabs.Presto.Controls.Connector.ToSideProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.Controls.ConnectorSide>!
+MonacoLabs.Presto.Controls.Connector.Flow.get -> MonacoLabs.Presto.Controls.ConnectorFlow
+MonacoLabs.Presto.Controls.Connector.Flow.set -> void
+MonacoLabs.Presto.Controls.Connector.Pulse(Avalonia.Media.Color? color = null, double length = 80, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Timer!
+MonacoLabs.Presto.Controls.Connector.PulseColor.get -> Avalonia.Media.Color
+MonacoLabs.Presto.Controls.Connector.PulseColor.set -> void
+MonacoLabs.Presto.Controls.ConnectorFlow
+MonacoLabs.Presto.Controls.ConnectorFlow.Dashes = 1 -> MonacoLabs.Presto.Controls.ConnectorFlow
+MonacoLabs.Presto.Controls.ConnectorFlow.None = 0 -> MonacoLabs.Presto.Controls.ConnectorFlow
+MonacoLabs.Presto.Controls.ConnectorFlow.Pulses = 2 -> MonacoLabs.Presto.Controls.ConnectorFlow
+static readonly MonacoLabs.Presto.Controls.Connector.FlowProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.Controls.ConnectorFlow>!
+static readonly MonacoLabs.Presto.Controls.Connector.PulseColorProperty -> Avalonia.StyledProperty<Avalonia.Media.Color>!

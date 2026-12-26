@@ -5,6 +5,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Diagnostics;
 
 namespace MonacoLabs.Presto.Compositor;
@@ -12,7 +13,8 @@ namespace MonacoLabs.Presto.Compositor;
 /// <summary>
 /// A layout transition played as FLIP on the compositor (COMPOSITOR-PLAN §4.4): where the control was and where
 /// layout has just put it are measured on the UI thread, the move is inverted onto the composition <c>Translation</c>, and
-/// the render thread eases that back to identity, so the transition keeps running while the UI thread is busy.
+/// the render thread eases that back to identity, so the transition keeps running while the UI thread is busy. A move that carries
+/// one end of a connector is eased on the UI thread instead, in step with the line.
 /// </summary>
 /// <remarks>
 /// Layout itself stays immediate — <see cref="Visual.Bounds"/> is right in the same pass and only the pixels lag behind —
@@ -45,6 +47,7 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
     private Animation? _mirror;
     private bool _translating;
     private bool _scaling;
+    private bool _onUIThread;
     private List<(Visual Child, CompositionVisual Element)>? _corrected;
     private bool _reverted;
 
@@ -99,6 +102,9 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
 
     /// <summary>How far from its slot the move has the control.</summary>
     internal (double X, double Y) Offset => (_scratch.X, _scratch.Y);
+
+    /// <summary>How large the move draws the control, as a factor of the size of its slot.</summary>
+    internal (double X, double Y) Scale => (_scratch.ScaleX, _scratch.ScaleY);
 
     /// <summary>Whether this is a one-shot that stops easing once its first move is under way, such as a shared element flight.</summary>
     internal bool Once { get; }
@@ -436,6 +442,8 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
         }
 
         var motion = _motion.Current;
+        // Avalonia may never evaluate a counter-scale expression started again, so a corrected move stays here until it settles.
+        _onUIThread = ConnectorEnd.IsCarriedBy(_control) || (_onUIThread && _corrected is { Count: > 0 });
         var ease = CompositorCompiler.Pure(motion.Ease ?? Engine.Current.Defaults.Ease, _control, 0, 1, out var spring);
         var easeX = Axis(motion.EaseX, ease);
         var easeY = Axis(motion.EaseY, ease);
@@ -459,6 +467,12 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
         // This pass may run inside another feature's origin, so a null one is restored too.
         using (PrestoDiagnostics.Origin(_origin!))
             _mirror = Presto.Animate(_scratch, mirrorParams);
+        _mirror._onRender += _ =>
+        {
+            if (_onUIThread)
+                Draw(element);
+            ConnectorEnd.Moved(_control);
+        };
         var mirror = _mirror;
 
         var move = CompositorCompiler.Segment(CompositorTrackKind.Translation, translation, [0, 0, 0], mirror, [easeX, easeY]);
@@ -473,7 +487,8 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
             }
             return;
         }
-        CommitAnchor.AtNextCommit(element.Compositor, mirror);
+        if (!_onUIThread)
+            CommitAnchor.AtNextCommit(element.Compositor, mirror);
         Start(element, move, ref _translating);
         if (!scaled)
             return;
@@ -508,15 +523,25 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
             var slot = child.Bounds;
             element.StopAnimation("CenterPoint");
             Anchor(element, new Vector3D(Across(slot.X, slot.Width, room.Width), Across(slot.Y, slot.Height, room.Height), 0));
-            // A child corrected by the move this one interrupts keeps its expression, which a restore's write would detach.
-            if (CompositorRegistry.Holder(child, CompositorTrackKind.Scale) == this)
+            var held = CompositorRegistry.Holder(child, CompositorTrackKind.Scale) == this;
+            if (!held)
+            {
+                CompositorRegistry.WarnIfShorthandsDrive(child, CompositorTrackKind.Scale, own: true);
+                CompositorRegistry.Take(child, CompositorTrackKind.Scale, this);
+                corrected.Add((child, element));
+            }
+            if (_onUIThread)
+            {
+                // An expression on a scale that is written rather than animated is first evaluated a frame late.
+                CompositorTracks.Write(element, CompositorTrackKind.Scale, [1 / _scratch.ScaleX, 1 / _scratch.ScaleY, 1]);
                 continue;
-            CompositorRegistry.WarnIfShorthandsDrive(child, CompositorTrackKind.Scale, own: true);
-            CompositorRegistry.Take(child, CompositorTrackKind.Scale, this);
+            }
+            // A child corrected by the move this one interrupts keeps its expression, which a restore's write would detach.
+            if (held)
+                continue;
             var counter = element.Compositor.CreateExpressionAnimation("Vector3(1 / parent.Scale.X, 1 / parent.Scale.Y, 1)");
             counter.SetReferenceParameter("parent", parent);
             element.StartAnimation("Scale", counter);
-            corrected.Add((child, element));
         }
     }
 
@@ -549,7 +574,23 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
             CompositorRegistry.WarnIfShorthandsDrive(_control, track.Kind, own: true);
         CompositorRegistry.Take(_control, track.Kind, this);
         holding = true;
-        element.StartAnimation(track.Kind.ToString(), CompositorTracks.Build(element, track));
+        if (_onUIThread)
+            CompositorTracks.Write(element, track.Kind, track.Values[0]);
+        else
+            element.StartAnimation(track.Kind.ToString(), CompositorTracks.Build(element, track));
+    }
+
+    private void Draw(CompositionVisual element)
+    {
+        if (_translating)
+            element.Translation = new Vector3D(_scratch.X, _scratch.Y, 0);
+        if (!_scaling)
+            return;
+        element.Scale = new Vector3D(_scratch.ScaleX, _scratch.ScaleY, 1);
+        if (_corrected is null)
+            return;
+        foreach (var (_, child) in _corrected)
+            child.Scale = new Vector3D(1 / _scratch.ScaleX, 1 / _scratch.ScaleY, 1);
     }
 
     private void Identity()

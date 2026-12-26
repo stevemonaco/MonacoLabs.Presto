@@ -10,7 +10,7 @@ version; each feature's full behavior and design decisions are in the [feature s
 - [Feature tour](#feature-tour): [Timers](#timers) · [Playback control](#playback-control) · [Values](#values) ·
   [Keyframes](#keyframes) · [Timelines](#timelines) · [Stagger](#stagger) · [Eases](#eases) ·
   [Animatable](#animatable) · [Motion values](#motion-values) · [Scope](#scope) · [Draggable](#draggable) · [Inertia](#inertia) ·
-  [Transformable](#transformable) · [onScroll](#onscroll) · [Parallax](#parallax) · [Shapes](#shapes) ·
+  [Transformable](#transformable) · [onScroll](#onscroll) · [Parallax](#parallax) · [Shapes](#shapes) · [Connectors](#connectors) ·
   [Split and scramble text](#split-and-scramble-text) · [AnimatedText](#animatedtext) · [Marquee](#marquee) ·
   [Render thread](#render-thread) ·
   [Lifecycle animations](#lifecycle-animations) · [Modals and sheets](#modals-and-sheets) ·
@@ -740,7 +740,8 @@ Pan, pinch-zoom and rotate on one control, which anime.js has no counterpart for
 their midpoint while one pans, and a scale pushed past `MinScale` or `MaxScale` rubber-bands. On release the pan and
 rotation coast with an `Inertia` and the scale springs back inside its limits. A double-tap toggles zoom about the tap
 point and Ctrl+wheel zooms about the cursor. `ZoomTo`, `PanTo`, `RotateTo` and `Reset` animate through the same
-`Settle` animation.
+`Settle` animation, and `FlyTo` and `FitTo` [fly the view](#flying-to-a-part-of-the-content) to a part of the content or
+all of it.
 
 ```csharp
 using MonacoLabs.Presto.Gestures;
@@ -765,6 +766,47 @@ ResetButton.Click += (_, _) => viewer.Reset();
 - **The transform is the `X`, `Y`, `Scale` and `Rotate` shorthands**, about `RenderTransformOrigin`. A `RenderTransform`
   of your own stays underneath them and is not part of the math. A `Motion` hover on the same control would animate
   the same shorthands, so put hover motion on an inner element.
+
+#### Flying to a part of the content
+
+`FlyTo` centers an area of the content in the container, as large as fits with a margin around it, and a long trip pulls
+back on its way:
+
+```csharp
+// Board is a Canvas larger than the Border around it, so it needs a MinScale below 1 to fit whole.
+var camera = Board.CreateTransformable(new() { MinScale = 0.1, PanAtRest = true });
+
+camera.FlyTo(new Rect(1200, 400, 640, 360));    // a part of the board
+await camera.FlyTo(card, margin: 48);           // a control inside it, then wait for the landing
+camera.FitTo();                                 // all of it
+```
+
+- **The rect is in the target's own coordinates**, before its pan and zoom: (0, 0) is the board's top left, and a direct
+  child's `Bounds` is such a rect. The margin is in the parent's units, 24 by default, so it does not zoom.
+- **Limits apply.** A flight stays inside `MinScale`, `MaxScale` and `PanBounds`, so an area near an edge may land off
+  center, and it turns the rotation back to 0.
+- **Interruption:** a grab, a wheel zoom, another move or a new flight takes over from where the view stands. That cancels
+  the flight, so an `await` on it stays pending; `ThenOrCancel()` is canceled instead.
+- **Reduced motion:** under [reduced motion](#reduced-motion) a flight cuts to its end and fades in there.
+
+A flight is a `Timer` that lasts longer the farther it goes, and several go on one [timeline](#timelines). Each names the
+area it starts `from`, which returns it paused for the timeline to play:
+
+```csharp
+var tour = Presto.CreateTimeline()
+    .Sync(camera.FlyTo(intro.Bounds, from: new Rect(Board.Bounds.Size)))
+    .Sync(camera.FlyTo(details.Bounds, from: intro.Bounds), "+=800");    // after a stop of 800 ms
+```
+
+Taking over cancels only the flight in motion, not the timeline, whose next flight takes the view back. Pause the timeline
+when the user takes over, and build it again to replay it.
+
+`Zoom` is the scale as a [`MotionValue`](#motion-values), updated by gestures, flights and everything else that changes it.
+Here the labels fade out as the view zooms out:
+
+```csharp
+Follow.Bind(Labels, Visual.OpacityProperty, camera.Zoom.Map([0.4, 0.8], [0.0, 1.0]));
+```
 
 ### onScroll
 
@@ -934,6 +976,46 @@ Recipes.MorphIcon(CopyIcon, Draws.FilledCheck, hold: 1200);      // "Copied!"; a
 
 A filled icon needs a filled mark (`Draws.FilledCheck`, `FilledCross`) and a stroked one a stroked mark (`Draws.Check`,
 `Cross`). On `Animate.DoOnChanged`, a watched `bool` shows `To` while true and the path's own icon while false.
+
+### Connectors
+
+`Connector` draws a line between two controls and stays on them while either moves, by layout, a transform, a drag or a
+[layout animation](#layout-animation-from-xaml). Put it in a panel over or under the controls; it takes no room and no
+hits:
+
+```xml
+<Panel>
+  <Canvas>
+    <Border x:Name="Build" Classes="node" />
+    <Border x:Name="Deploy" Classes="node" Canvas.Left="300" Canvas.Top="120" />
+  </Canvas>
+  <presto:Connector x:Name="Line" From="{Binding #Build}" To="{Binding #Deploy}"
+                    Shape="Elbow" Stroke="SlateGray" Flow="Dashes" />
+</Panel>
+```
+
+`Shape` is `Straight`, `Curve` (the default, bent by `Curvature`) or `Elbow`. Each end leaves from the side facing the other
+control unless `FromSide` or `ToSide` names one. While an end is hidden or detached, no line is drawn.
+
+`Pulse` sends a comet of light along the line, from `From` to `To`, and returns a [`Timer`](#timers) to await, cancel or `Sync`
+to a timeline. Several may run at once, each keeping to the line as it moves:
+
+```csharp
+Line.Animate(b => b.Draw(from: "0 0", to: "0 1").Duration(600));   // draws itself on
+await Line.Pulse();
+await Line.Pulse(Colors.OrangeRed, length: 120, duration: 700, ease: Eases.InOutQuad);
+
+Presto.CreateTimeline()
+    .Sync(Line.Pulse(duration: 500))
+    .Add(Deploy, b => b.Scale(1.1).Duration(150));
+```
+
+`Flow` keeps a stream going: `Dashes` makes the line itself travel, `Pulses` sends evenly spaced comets of `PulseColor` over it.
+It stops while there is nothing to see. When the connector is detached or hidden, a playing pulse completes, so an `await`
+does not hang. Under reduced motion `Flow` stands still, and a pulse lights the whole line and fades.
+
+A layout animation that moves one end runs on the UI thread, so the control and the line land in the same frame. An end
+moved by `AnimateOnCompositor` stays on the render thread, and the line trails it slightly until it lands.
 
 ### Split and scramble text
 
@@ -1227,8 +1309,9 @@ The rules that come with the thread:
   render thread has no synchronization context.
 - **Drawing is `ImmediateDrawingContext`**: bitmaps, lines, rectangles, ellipses and glyph runs, with immutable brushes
   and pens. `Brush(color, opacity)` caches them per scene, so drawing from a tween does not allocate a brush per frame.
-  `PushBlend(context, blend)` combines what is drawn with what is under it. There is no path or geometry drawing: Presto's own
-  render seam is internal, so if you need paths, lease the Skia canvas yourself through Avalonia's `ISkiaSharpApiLeaseFeature`.
+  `PushBlend(context, blend)` combines what is drawn with what is under it, and `FillDots` and
+  `StrokeLines` draw thousands of dots or hundreds of lines at once. There is no path or geometry drawing beyond `StrokeLines`:
+  Presto's own render seam is internal, so if you need paths, lease the Skia canvas yourself through Avalonia's `ISkiaSharpApiLeaseFeature`.
 - **The scene's `Engine` is its own.** It starts from a copy of `Presto.Defaults`, and after that `Presto.Engine`'s
   speed, fps and pause state do not apply to it.
 
@@ -1244,6 +1327,42 @@ protected override void OnRender(ImmediateDrawingContext context, Size size)
 
 What is drawn inside one push is blended as a single layer, so for two beams to add up where they cross, give each its own
 push. On a renderer that cannot blend, it draws as usual.
+
+For many dots or lines, keep them in arrays and hand the scene spans of them. A `ScenePoint` carries its own width and opacity,
+which run evenly to the next point, so one line can taper to nothing. Here a comet's tail does, over a field of stars:
+
+```csharp
+public sealed class CometScene : CompositorScene
+{
+    private readonly SceneDot[] _stars = new SceneDot[2000];
+    private readonly ScenePoint[] _tail = new ScenePoint[48];
+    private readonly SceneLine[] _lines = [new(Start: 0, Count: 48, Colors.DeepSkyBlue)];
+
+    protected override void OnAttached() => Presto.CreateTimer(new());                // redraws every frame
+
+    protected override void OnRender(ImmediateDrawingContext context, Size size)
+    {
+        for (var i = 0; i < _stars.Length; i++)
+        {
+            var place = new Point(i * Math.Sqrt(2) % 1 * size.Width, i * i * Math.Sqrt(3) % 1 * size.Height);
+            _stars[i] = new(place, Radius: 1, Colors.White, Opacity: 0.5 + 0.5 * Math.Sin(Now / 400 + i));
+        }
+        for (var i = 0; i < _tail.Length; i++)
+        {
+            var angle = Now / 600 - i * 0.03;                             // the head is point 0
+            var left = 1 - i / 47d;                                       // 1 at the head, 0 at the end of the tail
+            _tail[i] = new(new Point(size.Width / 2 + Math.Cos(angle) * 80, size.Height / 2 + Math.Sin(angle) * 80), Width: 6 * left, Opacity: left);
+        }
+        FillDots(context, _stars);
+        StrokeLines(context, _tail, _lines, Blend.Add);
+    }
+}
+```
+
+Each call draws its whole span in one batch and allocates next to nothing once warm, however many dots or lines there are. Each
+item blends with the ones before it as well as with what is beneath. Where the renderer cannot blend, both draw one item at a
+time as `Normal`, a line in segments of one width and opacity, and the scene's `SupportsBlending` turns false once something
+with another blend has drawn.
 
 `ParticleScene` is a ready-made scene of emitted particles: `canvas.Emit(emitterParams, origin)`, called on the UI thread,
 starts a core `ParticleSystem` drawn as a `ParticleShape` (rect, rounded rect, circle, glow, streak, glyph or bitmap), capped
@@ -2893,7 +3012,7 @@ Effects.Emit(fire, new Point(320, 200));
   brightens more gently. `Multiply` darkens, for soot and shadows. `Normal`, the default, covers.
 - **A glow lights up the controls beneath the canvas**, not only itself. It shows nothing over white, and where an
   ancestor has an `Effect` or an `OpacityMask`, it blends only with what is inside that ancestor.
-- **Where the renderer cannot blend, everything draws as `Normal`**, and `ParticleScene.SupportsBlending` turns false once
+- **Where the renderer cannot blend, everything draws as `Normal`**, and the scene's `SupportsBlending` turns false once
   a blended system has drawn. Read it on the render thread, in an `Invoke<ParticleScene>` callback, to pick another look.
 
 For a one-shot effect, build a timeline inside a scope rooted on the board. Here a shell flies, bursts where it lands and is
@@ -3175,7 +3294,7 @@ poster.Bind(Visual.IsVisibleProperty, PrestoAvalonia.ReducedMotionBinding());   
 When either flag of an engine's own defaults changes, the engine raises `ReducedMotionChanged`. The bridge's own triggers
 (`Animate.OnAttached`, a running `OnTapped`/`OnChanged`), `Motion` states and a `LottieView`'s `Playback` replay in their
 new form when it differs and either form loops forever, so an endless loop on screen switches at once; `PullToRefresh`,
-`Distort`, a `ShaderCanvas`'s `time` and the layers of a `Parallax` scene follow it too. Animations you start yourself, timelines and compositor scenes keep their form; subscribe to
+`Distort`, a `Connector`'s `Flow`, a `ShaderCanvas`'s `time` and the layers of a `Parallax` scene follow it too. Animations you start yourself, timelines and compositor scenes keep their form; subscribe to
 the event to restart them:
 
 ```csharp

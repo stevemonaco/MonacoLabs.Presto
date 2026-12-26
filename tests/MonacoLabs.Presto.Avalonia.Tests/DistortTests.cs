@@ -435,21 +435,25 @@ public sealed class DistortTests : CompositorTestBase
         public void Dispose() => Disposed = true;
     }
 
-    /// <summary>A drawing context with no features, so no Skia lease, that records the calls it gets.</summary>
+    /// <summary>A drawing context with no features, so no Skia lease, that records the calls it gets, and the arguments of those that draw.</summary>
     public class NoLease : DispatchProxy
     {
         private List<string> _calls = [];
+        private List<object?[]>? _drawn;
 
-        public static ImmediateDrawingContext Create(List<string> calls)
+        public static ImmediateDrawingContext Create(List<string> calls, List<object?[]>? drawn = null)
         {
             var proxy = Create<IDrawingContextImpl, NoLease>();
-            ((NoLease)(object)proxy)._calls = calls;
+            var recorder = (NoLease)(object)proxy;
+            (recorder._calls, recorder._drawn) = (calls, drawn);
             return NewContext(proxy, ownsImpl: false);
         }
 
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
             _calls.Add(method!.Name);
+            if (method.Name.StartsWith("Draw", StringComparison.Ordinal))
+                _drawn?.Add(args!);
             return method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null;
         }
     }

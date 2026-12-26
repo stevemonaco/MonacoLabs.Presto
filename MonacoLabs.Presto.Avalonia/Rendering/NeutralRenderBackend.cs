@@ -44,6 +44,8 @@ internal sealed class NeutralRenderBackend(ImmediateDrawingContext? context) : I
 
     public void Fill(ReadOnlySpan<RoundedFill> fills, Blend blend) => throw new NotSupportedException();
 
+    public void Stroke(ReadOnlySpan<ScenePoint> points, ReadOnlySpan<SceneLine> lines, Blend blend) => throw new NotSupportedException();
+
     public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, Blend blend) => throw new NotSupportedException();
 
     public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, IGeometryImpl shape, Blend blend) => throw new NotSupportedException();

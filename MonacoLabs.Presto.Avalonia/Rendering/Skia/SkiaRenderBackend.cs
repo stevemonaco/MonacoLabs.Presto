@@ -135,6 +135,14 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia) : IRend
         }
     }
 
+    public void Stroke(ReadOnlySpan<ScenePoint> points, ReadOnlySpan<SceneLine> lines, Blend blend)
+    {
+        var paint = FillPaint(blend);
+        paint.Color = SKColors.Black;
+        using var lease = Skia.Lease();
+        SkiaStroke.Draw(lease.SkCanvas, points, lines, lease.CurrentOpacity, paint);
+    }
+
     // Drawn at the origin of a translated canvas, so the cached shader needs no local matrix of its own.
     public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, Blend blend)
     {

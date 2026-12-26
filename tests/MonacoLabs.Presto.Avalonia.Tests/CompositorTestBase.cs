@@ -492,6 +492,14 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
         return (ShowInWindow(list), items);
     }
 
+    protected static void Place(Control control, double left, double top)
+    {
+        Canvas.SetLeft(control, left);
+        Canvas.SetTop(control, top);
+    }
+
+    protected static double LengthOf(IReadOnlyList<Point> points) => points.Zip(points.Skip(1), Point.Distance).Sum();
+
     protected static Window WindowOf(Visual visual) => (Window)TopLevel.GetTopLevel(visual)!;
 
     /// <summary>The layout slot of <paramref name="control"/> in window coordinates.</summary>

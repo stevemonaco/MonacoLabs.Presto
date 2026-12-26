@@ -19,7 +19,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | Spec | Id | Owns |
 |---|---|---|
 | [Animation thread and compositor animations](animation-thread.md) | BRIDGE-THREAD | `AnimationThread`, `ThreadedAnimation`, `CompositorAnimation`, `CompositorAnimationParams` |
-| [Compositor scenes](compositor-scenes.md) | BRIDGE-SCENES | `CompositorCanvas`, `CompositorScene`, `PushedBlend`, `SceneText` |
+| [Compositor scenes](compositor-scenes.md) | BRIDGE-SCENES | `CompositorCanvas`, `CompositorScene`, `PushedBlend`, `SceneDot`, `SceneLine`, `ScenePoint`, `SceneText` |
 
 ## Layout
 
@@ -71,6 +71,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | Spec | Id | Owns |
 |---|---|---|
 | [Shapes (drawable, motion path, morph)](shapes.md) | BRIDGE-SHAPES | — |
+| [Connectors](connectors.md) | BRIDGE-CONNECTOR | `Connector`, `ConnectorSide`, `ConnectorShape`, `ConnectorFlow` |
 | [Text splitting](text.md) | BRIDGE-TEXT | `TextSplitter`, `SplitTextParams`, `SplitPieceParams` |
 | [Animated text](animated-text.md) | BRIDGE-ANIMATEDTEXT | `AnimatedText`, `GlyphPiece` |
 | [Text reveals and text exits](text-reveal.md) | BRIDGE-TEXTREVEAL | `TextReveal`, `TextRevealExtension`, `TextPieces` |

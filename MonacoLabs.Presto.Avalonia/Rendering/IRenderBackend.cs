@@ -55,6 +55,12 @@ internal interface IRenderBackend
     void Fill(ReadOnlySpan<RoundedFill> fills, Blend blend);
 
     /// <summary>
+    /// Draws <paramref name="lines"/> through their ranges of <paramref name="points"/> in order, at the context's opacity, each with
+    /// <paramref name="blend"/> over what is under it, the ones before it included; needs <see cref="RenderFeature.Blending"/>.
+    /// </summary>
+    void Stroke(ReadOnlySpan<ScenePoint> points, ReadOnlySpan<SceneLine> lines, Blend blend);
+
+    /// <summary>
     /// Fills <paramref name="shape"/> through <paramref name="program"/> with <paramref name="uniforms"/>, laid out as
     /// <see cref="ShaderEffect.Snapshot"/> is, its <c>p</c> in DIPs from the shape's top left, with <paramref name="blend"/> over
     /// what is under it; an uncompiled program draws nothing. Needs <see cref="RenderFeature.Shaders"/>.

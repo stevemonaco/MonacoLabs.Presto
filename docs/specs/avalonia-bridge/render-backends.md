@@ -12,6 +12,7 @@ tests:
   - DistortTests
   - GlyphOutlineTests
   - ParticleSceneTests
+  - CompositorRenderTests
   - ShaderProgramTests
   - PrestoAvaloniaTests
   - ShaderSupportTests
@@ -23,7 +24,7 @@ depends: []
 
 ## Purpose
 
-The internal seam between the bridge's features and what draws them, for drawing Avalonia's own API cannot express. A feature describes what it draws as plain data and asks the backend of its drawing context to draw it, or asks the platform's backend for an outline as plain data; everything that names a SkiaSharp or Avalonia.Skia type is inside the Skia backend. BRIDGE-IMAGE and BRIDGE-DISTORT draw their filter layers through it, and BRIDGE-GLYPHS reads text and geometry outlines, for itself and for BRIDGE-SHAPES' morphs. BRIDGE-PARTICLES draws its blended particles through it, and BRIDGE-SCENES a scene's own blended drawing. BRIDGE-SHADERS compiles its programs through the Skia backend's shader compiler; a filter layer draws them as `Program` elements, a source layer fills its bounds through a program that samples image children, and a program fill fills a shape through one, for `CompositorScene.FillShader` (BRIDGE-SCENES). It has no public types.
+The internal seam between the bridge's features and what draws them, for drawing Avalonia's own API cannot express. A feature describes what it draws as plain data and asks the backend of its drawing context to draw it, or asks the platform's backend for an outline as plain data; everything that names a SkiaSharp or Avalonia.Skia type is inside the Skia backend. BRIDGE-IMAGE and BRIDGE-DISTORT draw their filter layers through it, and BRIDGE-GLYPHS reads text and geometry outlines, for itself and for BRIDGE-SHAPES' morphs. BRIDGE-PARTICLES draws its blended particles through it, and BRIDGE-SCENES a scene's own blended drawing and, through the same fill as the particles, its dots (`CompositorScene.FillDots`); its lines go through a stroke (`CompositorScene.StrokeLines`). BRIDGE-SHADERS compiles its programs through the Skia backend's shader compiler; a filter layer draws them as `Program` elements, a source layer fills its bounds through a program that samples image children, and a program fill fills a shape through one, for `CompositorScene.FillShader` (BRIDGE-SCENES). It has no public types.
 
 ## Requirements
 
@@ -98,12 +99,17 @@ The internal seam between the bridge's features and what draws them, for drawing
 - **BRIDGE-BACKENDS-021** — Between the push and the pop of a blend, the neutral backend shall combine each bitmap drawn with what is under it, to the same colors as BRIDGE-BACKENDS-020.
   - Tests: `RenderBackendTests.TheNeutralBackendsBlendCombinesABitmapWithTheBackdropUntilItsPop`
 - **BRIDGE-BACKENDS-022** — A fill shall draw rounded rectangles in order, each through its own transform, in its color at its opacity times the context's, and each combined by the blend with what is under it, the ones before it included. The Skia backend shall do it in one lease; the neutral backend does not support it.
-  - Tests: `ParticleSceneTests.EveryShapeAddsEachParticleToTheOnesUnderIt`, `ParticleSceneTests.OverlappingParticlesBlendWithEachOtherAndTheControlUnderTheCanvas`, `ParticleSceneTests.ABlendedShapeKeepsItsRotationFlutterAndSize`
+  - Tests: `ParticleSceneTests.EveryShapeAddsEachParticleToTheOnesUnderIt`, `ParticleSceneTests.OverlappingParticlesBlendWithEachOtherAndTheControlUnderTheCanvas`, `ParticleSceneTests.ABlendedShapeKeepsItsRotationFlutterAndSize`, `CompositorRenderTests.ALaterDotCoversTheOnesBeforeIt`, `CompositorRenderTests.ADotsOpacityMultipliesItsColorsAlpha`, `CompositorRenderTests.OverlappingDotsBlendWithEachOtherAndTheControlUnderTheCanvas`
 - **BRIDGE-BACKENDS-023** — The backend asked for by a caller that draws only bitmaps shall be the neutral one on every context, a Skia one included, so each bitmap also blends with the ones before it.
   - Tests: `RenderBackendTests.TheNeutralBackendsBlendCombinesABitmapWithTheBackdropUntilItsPop`, `ParticleSceneTests.EveryShapeAddsEachParticleToTheOnesUnderIt`
 
 - **BRIDGE-BACKENDS-024** — A fill with a falloff above 0 shall draw the circle in its box, its alpha falling linearly to 0 at the edge over that outer part of the radius. The Skia backend shall cache one shader per color and falloff, and dispose all of them when a new one would exceed 1 024.
   - Tests: `ParticleSceneTests.AGlowFallsFromItsOpacityInTheCenterToNothingAtItsEdge`, `ParticleSceneTests.AFullGlowCacheDisposesItsShaders`
+
+### Strokes
+
+- **BRIDGE-BACKENDS-036** — A stroke shall draw lines through their ranges of points in order, their width and opacity running evenly between neighboring points, antialiased at any width, in their color at its opacity times the context's, and each combined by the blend with what is under it, the ones before it included. The Skia backend shall do it in one lease; the neutral backend does not support it.
+  - Tests: `RenderBackendTests.AStrokeTakesTheContextsOpacity`, `CompositorRenderTests.AThinSlantedLineCoversAsMuchAsItsWidth`, `CompositorRenderTests.ALineTapersFromItsWidthAtOneEndToNothingAtTheOther`, `CompositorRenderTests.ALineFadesFromOpaqueToNothing`, `CompositorRenderTests.LinesDrawInOrderAndBlendWithEachOtherAndTheControlUnderTheCanvas`, `RenderBackendTests.AContextWithoutASkiaLeaseSelectsTheNeutralBackendWhichSupportsNoFeature`
 
 ### Outlines
 
@@ -122,9 +128,9 @@ The internal seam between the bridge's features and what draws them, for drawing
 ## Invariants
 
 - No member of the seam has a Skia type in its signature.
-- The Skia canvas is leased only to push a layer, to pop one or to fill (a source layer's fill included), never while Avalonia draws into it (BRIDGE-IMAGE Decisions). A source layer's children are built on raster surfaces of their own, never on the leased canvas.
+- The Skia canvas is leased only to push a layer, to pop one, to fill (a source layer's fill included) or to stroke, never while Avalonia draws into it (BRIDGE-IMAGE Decisions). A source layer's children are built on raster surfaces of their own, never on the leased canvas.
 - No source file outside `Rendering/Skia/` holds a pixel copy as a Skia type: a source image keeps it as an `IDisposable`.
-- A draw queries its context for a backend once, again only for the backend that blends bitmaps, once per `CompositorScene.PushBlend` of a blend other than `Normal`, and once per `CompositorScene.FillShader` of a compiled program.
+- A draw queries its context for a backend once, again only for the backend that blends bitmaps, once per `CompositorScene.PushBlend` of a blend other than `Normal`, once per `CompositorScene.FillDots` of at least one dot, once per `CompositorScene.StrokeLines` of at least one line, and once per `CompositorScene.FillShader` of a compiled program.
 
 ## Edge cases
 
@@ -140,7 +146,7 @@ The internal seam between the bridge's features and what draws them, for drawing
 
 - A chain is immutable data built on the UI thread. A backend is selected, and compiles, pushes and pops, on the thread that renders the context: the render thread, or the UI thread for an offscreen draw.
 - A backend holds its context or that context's lease feature, so it lives no longer than one render. Outlines are read on the UI thread, through a backend without a context that is shared by every read; the Skia one caches a typeface per Avalonia glyph typeface (BRIDGE-GLYPHS).
-- The paint, the falloff shaders and the program shaders of the Skia backend's fills outlive the render: they are held per thread, so without a lock, and the next fills reuse them. A program shader holds its program until it is replaced or the cache is cleared.
+- The paint, the falloff shaders and the program shaders of the Skia backend's fills, and the lists its strokes are built in, outlive the render: they are held per thread, so without a lock, and the next fills and strokes reuse them. The arrays a stroke hands to Skia are rented from the shared pool while it draws. A program shader holds its program until it is replaced or the cache is cleared.
 - A program's compiled effect, unlike the falloff shaders (BRIDGE-BACKENDS-024), is held once per process in a thread-safe weak table keyed by the program, built when the program is built on any thread and shared by the UI and render threads. A `Program` element carries an immutable snapshot of the uniform values, taken on the UI thread.
 - The compiled chain belongs to the draw operation's filter layer, which disposes it; each native stage is released once the next one holds its own reference to it.
 - A source layer's compiled shader, which holds its built children, belongs to the layer in the same way. The source image's pixel copy is shared by every layer over it: it is made on the thread that renders, by the first layer drawn, and released when the source image's last holder disposes it; a shader built from it holds its own native reference.
@@ -151,7 +157,7 @@ The internal seam between the bridge's features and what draws them, for drawing
 
 ## Allocation
 
-- Not budgeted. Each draw operation allocates its chain, and its first draw the native filters; each render allocates one backend, plus one per pushed scene blend, and on Skia a lease per push, pop or fill and a paint per pushed blend. A fill allocates 112 bytes, backend included, whatever the number of rectangles (BRIDGE-PARTICLES-086). A program fill allocates a lease, and a shader with its native copy of the uniforms only when the snapshot changed (BRIDGE-BACKENDS-032), written through a uniform buffer kept per program and thread; a rounded rectangle also allocates its Skia counterpart, and a geometry the shader placed at its bounds. A source image's first draw allocates its pixel copy, the size of its bitmap; each source layer's first draw allocates, per child, a raster surface of the child's source pixels, its image and its image shader, and then the program's shader; later draws allocate a lease. Reading an outline allocates its segments, and for text an empty geometry to select the backend by.
+- Not budgeted. Each draw operation allocates its chain, and its first draw the native filters; each render allocates one backend, plus one per pushed scene blend, and on Skia a lease per push, pop, fill or stroke and a paint per pushed blend. A fill allocates 112 bytes, backend included, whatever the number of rectangles (BRIDGE-PARTICLES-086, BRIDGE-SCENES-042). A stroke allocates 192, backend included, whatever the number of lines and points (BRIDGE-SCENES-050); the vertices are copied into native memory, up to twice as many as the lines need, since a pooled array is passed whole. A program fill allocates a lease, and a shader with its native copy of the uniforms only when the snapshot changed (BRIDGE-BACKENDS-032), written through a uniform buffer kept per program and thread; a rounded rectangle also allocates its Skia counterpart, and a geometry the shader placed at its bounds. A source image's first draw allocates its pixel copy, the size of its bitmap; each source layer's first draw allocates, per child, a raster surface of the child's source pixels, its image and its image shader, and then the program's shader; later draws allocate a lease. Reading an outline allocates its segments, and for text an empty geometry to select the backend by.
 
 ## Provenance
 
@@ -177,6 +183,29 @@ The internal seam between the bridge's features and what draws them, for drawing
   | One Skia layer per particle | 18 to 25 ms | 12 ms |
 
   All three blended paths gave the same pixels on both heads, combined with the control under the visual and with each other. Reason: the lease costs what normal drawing does, and one rounded rectangle is exactly a rect, a rounded rect, a circle or a streak at any size, where a sprite would need a texture per color and would distort a corner radius or a streak's ends as it stretches. So where both paths are available the lease wins. Rejected: sprites, although they allocate nothing per frame; one layer around a system, inside which its particles cover each other instead of adding up.
+- **Lines are stroked as one triangle strip with feathered edges.** Measured in a custom visual, 100 lines of 48 points tapering from 4 to 1 DIP and fading out, on Windows (OpenGL, Intel Arc B580) at scale 1, median of 120 frames in Release, recording plus a synchronous GPU flush; the error is the root mean square over the touched pixels, of 255, of one line at 7° against the same line drawn 16 times larger:
+
+  | Path | Frame | Allocated | Error at 1 DIP, GPU | Error at 2 DIPs, GPU | Translucent line crossing itself |
+  |---|---|---|---|---|---|
+  | `DrawVertices`, hard edges | 0.9 ms | 80 B | 72 | 60 | darker |
+  | `DrawVertices`, feathered edges, one call | 0.8 ms | 80 B | 5 | 4 | darker |
+  | `DrawVertices`, feathered edges, a call per line | 1.1 ms | 8 000 B | as above | as above | darker |
+  | Filled outline per line, one opacity | 22 ms | 8 000 B | 22 | 15 | even |
+  | Filled outline per line, a gradient shader each | 19 ms | 21 600 B | not measured | not measured | even |
+  | Filled outline per segment, each its own opacity | 14 ms | 376 000 B | not measured | not measured | not looked at |
+
+  Skia does not antialias vertices, on the GPU or on a CPU raster, so the strip's outer vertices are transparent and its color falls off over one device pixel; a part thinner than a pixel stays a pixel wide and fades by its width. At 0°, 33° and 45° the feathered error was 3 to 17 at 1 DIP and 6 to 7 at 2 DIPs, on both. Reason: the strip is the fastest and the closest at 1 to 2 DIPs on a GPU, and only vertices take an opacity per point that follows a bend. A line that crosses itself gets darker there, which two lines do as well. Rejected: the filled outline, which is even at a crossing but costs over twenty times as much, needs a path per line, and has no opacity along a line that bends.
+- **A scene's dots and lines stay one fill and one stroke at the size of a globe.** Measured through `CompositorScene.FillDots` and `StrokeLines` in a scene over a colored control, 6 000 dots 4 DIPs across in 16 colors and 100 lines of 48 points tapering from 4 to 1 DIP and fading out, all moved every frame (moving them is not in the numbers). Windows on a Ryzen 9 9950X and an Intel Arc B580 at scale 1, high performance power plan; medians of 120 frames in Release, recording plus a synchronous GPU flush, as the range over the repeated rounds of two runs, on Desktop without each run's first round, in which the `Normal` lines took 2.1 ms:
+
+  | Drawn, `Normal` / `Add` | Desktop (OpenGL, 1200×900) | Browser (WASM AOT Release publish, headless Edge, WebGL on D3D11, 1176×808) |
+  |---|---|---|
+  | 6 000 dots | 3.4 to 4.3 / 4.0 to 4.6 ms | 3.8 to 3.9 / 4.3 to 4.4 ms |
+  | 100 lines | 0.7 to 0.8 / 0.7 to 0.8 ms | 0.7 to 0.8 / 0.7 to 0.8 ms |
+  | Both | 3.9 to 4.5 / 4.3 to 5.2 ms | 4.6 / 5.0 to 5.1 ms |
+
+  A flush does not wait for the GPU in a browser (an empty one took 0.01 ms), so the same scenes were also timed up to the read of one pixel, which does: in the browser the dots took 5.2 to 5.4 / 5.6 to 5.8 ms, the lines 1.5 / 1.5 and both 5.8 to 5.9 / 6.2 to 6.4, 0.8 of it the read; on Desktop 3.6 to 3.7 / 4.1 to 4.3, 1.1 to 1.5 / 1.0 to 1.9 and 4.1 to 4.3 / 4.5 to 4.7, 0.4 to 0.5 of it the read. Reason: both together fit a 60 Hz frame on either head with more than half of it left, so the fill needs no faster path for small circles. Phones were not measured.
+- **A stroke's turns share their inner vertices.** Up to 22.5° a turn is a miter; above, the outer side is an arc of steps of at most that, all joined to one inner vertex, which reaches back no further than the shorter of its two segments. Reason: a translucent line covers no pixel twice at a turn, and nothing sticks out. Rejected: overlapping segments with round joints, which show as darker spots.
+- **A stroke pads pooled arrays.** Reason: SkiaSharp copies a whole array into its vertices and takes no count, and repeating the last vertex adds only triangles without an area. Rejected: arrays of the exact size, allocated whenever the number of vertices changes; one grow-only array, whose largest batch every smaller one would pay for.
 - **Falloff shaders are cached per color, opaque, on a circle of radius 1.** Reason: the paint's alpha gives each particle its opacity and the canvas its size, so a system needs one shader per color. They are held by the backend's thread rather than by a scene. Reason: a shader depends on nothing of the scene's, and the seam needs no member to build and release one. Rejected: a white shader tinted by a color filter, which needs a filter per color instead.
 - **Bitmaps blend through `BitmapBlendingMode` on Skia too.** Reason: Avalonia's `Bitmap` does not give out its Skia image, the mode applies to each bitmap on its own, and a layer per bitmap is the slow path above. Glyph runs do not give theirs out either and take no bitmap blend, so each blended glyph is a layer clipped to the glyph, which holds for the few dozen glyphs a scene can draw anyway (BRIDGE-PARTICLES).
 - **A backend that blends only bitmaps draws every particle as `Normal`.** Reason: one answer for the app, `ParticleScene.SupportsBlending`, instead of one per shape. Rejected: blending `Bitmap` particles there alone.

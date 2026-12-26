@@ -163,7 +163,7 @@ depends:
   - Tests: `ParticleSceneTests.OverlappingParticlesBlendWithEachOtherAndTheControlUnderTheCanvas`, `ParticleSceneTests.EveryShapeAddsEachParticleToTheOnesUnderIt`, `ParticleSceneTests.ABlendedShapeKeepsItsRotationFlutterAndSize`
 - **BRIDGE-PARTICLES-079** — The scene shall draw its systems in the order they were added, each with its own blend.
   - Tests: `ParticleSceneTests.SystemsDrawInTheOrderAddedEachWithItsOwnBlend`
-- **BRIDGE-PARTICLES-080** — Where the render backend does not support blending (BRIDGE-BACKENDS), every blend shall draw as `Normal`. `SupportsBlending` shall be true until a system with another blend has drawn, and from then on say whether the backend it last drew with supported it.
+- **BRIDGE-PARTICLES-080** — Where the render backend does not support blending (BRIDGE-BACKENDS), every blend shall draw as `Normal`, and `SupportsBlending` shall say so (BRIDGE-SCENES-041).
   - Tests: `ParticleSceneTests.WithoutBlendingABlendedSystemDrawsAsNormal`
 - **BRIDGE-PARTICLES-081** — Two `ParticleShape`s that differ only in `Blend` shall not be equal.
   - Tests: `ParticleSceneTests.ShapesThatDifferOnlyInBlendAreNotEqual`

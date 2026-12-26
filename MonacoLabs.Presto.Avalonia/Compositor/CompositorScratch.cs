@@ -166,7 +166,7 @@ internal sealed class CompositorScratch : IMemberTarget
     /// <summary>The brush a compositor animation of <paramref name="property"/> on <paramref name="visual"/> would start from.</summary>
     internal static IBrush? StartOf(Visual visual, AvaloniaProperty property) => Mirrored(visual, property) ?? (IBrush?)visual.GetValue(property);
 
-    private static CompositorScratch? Held(Visual visual, CompositorTrackKind kind, AvaloniaProperty? brush = null) =>
+    internal static CompositorScratch? Held(Visual visual, CompositorTrackKind kind, AvaloniaProperty? brush = null) =>
         (CompositorRegistry.Holder(visual, kind, brush) as CompositorAnimation)?.ScratchOf(visual);
 
     /// <summary>

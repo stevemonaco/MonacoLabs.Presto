@@ -62,6 +62,6 @@ public sealed record TransformableParams
     /// <summary>Runs when the last pointer lets go.</summary>
     public Action<Transformable>? OnRelease { get; init; }
 
-    /// <summary>Runs once the transform has come to rest after a release or anything played through <see cref="Settle"/>.</summary>
+    /// <summary>Runs once the transform has come to rest after a release, a flight or anything played through <see cref="Settle"/>.</summary>
     public Action<Transformable>? OnSettle { get; init; }
 }

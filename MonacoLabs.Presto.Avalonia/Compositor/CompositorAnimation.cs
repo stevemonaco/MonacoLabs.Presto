@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Rendering.Composition;
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Effects;
 using MonacoLabs.Presto.Targets;
@@ -58,6 +59,8 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
 
         foreach (var part in _parts)
             part.Clock.OnComplete = part.OnComplete;
+        foreach (var target in Targets)
+            target.ReportMoves();
         _control = LastToFinish();
         foreach (var part in _parts)
         {
@@ -345,9 +348,10 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     /// <summary>Where the playback mirror of <paramref name="visual"/> stands, or null when the animation does not drive it.</summary>
     internal CompositorScratch? ScratchOf(Visual visual)
     {
-        foreach (var target in Targets)
+        // Read per frame by whatever follows the visual, so without the iterator behind Targets.
+        foreach (var part in _parts)
         {
-            if (ReferenceEquals(target.Visual, visual))
+            if (part is TargetAnimation target && ReferenceEquals(target.Visual, visual))
                 return target.Clock._headTween?.Target as CompositorScratch;
         }
         return null;
@@ -465,6 +469,13 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         public Visual Visual => visual;
 
         public bool OnUIThread { get; private set; }
+
+        /// <summary>Has the connectors that end at the visual follow the mirror, since the composition visual tells of no change.</summary>
+        public void ReportMoves()
+        {
+            if (Array.Exists(tracks, static track => CompositorRegistry.MovesOrFades(track.Kind)))
+                mirror._onRender += _ => ConnectorEnd.Moved(visual);
+        }
 
         /// <summary>Whether any of this target's tracks is still on its composition visual, or its tweens on the control.</summary>
         public override bool Running => _running != 0 || (OnUIThread && (mirror.Completed || !mirror.Canceled));
