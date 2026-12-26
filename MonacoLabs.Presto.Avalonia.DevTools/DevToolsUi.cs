@@ -37,6 +37,7 @@ internal static class DevToolsUi
     internal const string CollapseIcon = "M2,5.4 L3.4,4 L8,8.6 L12.6,4 L14,5.4 L8,11.4 Z";
     internal const string WindowIcon = "M2,2 H14 V14 H2 Z M3.5,5.5 V12.5 H12.5 V5.5 Z";
     internal const string DockIcon = "M2,2 H14 V14 H2 Z M3.5,3.5 V9 H12.5 V3.5 Z";
+    internal const string OverlaysIcon = "M8,1 L15,5 L8,9 L1,5 Z M1,8 L2.8,7 L8,10 L13.2,7 L15,8 L8,12 Z M1,11 L2.8,10 L8,13 L13.2,10 L15,11 L8,15 Z";
     internal const string PickIcon = "M3,2 L14,7 L9,9 L7,14 Z";
 
     internal const string ExpandIcon = "M5,2.5 L11,8 L5,13.5 Z";

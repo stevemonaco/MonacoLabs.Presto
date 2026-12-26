@@ -10,7 +10,7 @@ using MonacoLabs.Presto.Diagnostics;
 namespace MonacoLabs.Presto.DevTools;
 
 /// <summary>Shows Presto DevTools, an inspector of what <see cref="Presto.Engine"/> runs, over a window or in one of its own.</summary>
-/// <remarks>While DevTools is open for any top level the engine's diagnostics are enabled; closing the last one disables them unless they were on before, thaws and undilates the engine and restores <see cref="PrestoDiagnostics.CaptureCreationTrace"/>. Closing one restores the root speeds set from its inspector.</remarks>
+/// <remarks>While DevTools is open for any top level the engine's diagnostics are enabled; closing the last one disables them unless they were on before, thaws and undilates the engine and restores <see cref="PrestoDiagnostics.CaptureCreationTrace"/>. Closing one restores the root speeds set from its inspector and the diagnostic overlays switched from its bar.</remarks>
 public static class PrestoDevTools
 {
     private static readonly ConditionalWeakTable<TopLevel, EventHandler<KeyEventArgs>> s_attached = new();
@@ -120,6 +120,7 @@ public static class PrestoDevTools
         else
             panel.Host!.Release();
         panel.Inspector.RestoreSpeeds();
+        panel.Transport.Overlays.Restore();
         if (--s_openCount > 0)
             return;
         var engine = Presto.Engine;

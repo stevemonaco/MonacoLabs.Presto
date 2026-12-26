@@ -13,6 +13,7 @@ sources:
   - MonacoLabs.Presto.Avalonia.DevTools/DevToolsWindow.cs
   - MonacoLabs.Presto.Avalonia.DevTools/DevToolsUi.cs
   - MonacoLabs.Presto.Avalonia.DevTools/TransportBar.cs
+  - MonacoLabs.Presto.Avalonia.DevTools/OverlaySwitch.cs
   - MonacoLabs.Presto.Avalonia.DevTools/TickableList.cs
   - MonacoLabs.Presto.Avalonia.DevTools/TickableRow.cs
   - MonacoLabs.Presto.Avalonia.DevTools/TickableState.cs
@@ -47,7 +48,7 @@ depends:
 
 ## Purpose
 
-An in-app inspector for what `Presto.Engine` runs, in its own package so a release app does not carry it. It docks a panel into a window's overlay layer, or on the desktop shows it in a window of its own, with a transport bar (freeze, step, time dilation, frame stats), a tree of live and recently ended roots, an inspector with scrubbing and playback controls for the selected root, a tween table, target outlines and pick mode, and a springs page. It reads everything through the core's diagnostics registry and introspection surface (CORE-DIAGNOSTICS) and the engine's time base (CORE-ENGINE).
+An in-app inspector for what `Presto.Engine` runs, in its own package so a release app does not carry it. It docks a panel into a window's overlay layer, or on the desktop shows it in a window of its own, with a transport bar (freeze, step, time dilation, Avalonia's diagnostic overlays, frame stats), a tree of live and recently ended roots, an inspector with scrubbing and playback controls for the selected root, a tween table, target outlines and pick mode, and a springs page. It reads everything through the core's diagnostics registry and introspection surface (CORE-DIAGNOSTICS) and the engine's time base (CORE-ENGINE).
 
 ## Requirements
 
@@ -108,18 +109,24 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
   - Tests: `DevToolsShellTests.ADilationPresetSetsTimeDilation`
 - **DEVTOOLS-OVERLAY-018** — The bar shall show `Engine.Speed` read-only, so an app-set rate is not mistaken for the inspector's dilation.
   - Tests: `DevToolsShellTests.TheBarShowsTheEngineSpeedApartFromTheDilation`
-- **DEVTOOLS-OVERLAY-019** — When the engine has run a frame since the last refresh, the bar shall push its update time to a frame-time sparkline and show the frame's roots ticked, tweens rendered, springs stepped and update milliseconds.
-  - Tests: `DevToolsShellTests.EachNewEngineFrameIsSampledIntoTheCountersAndTheSparkline`
+- **DEVTOOLS-OVERLAY-019** — When the engine has run a frame since the last refresh, the bar shall show the frame's roots ticked, tweens rendered and springs stepped.
+  - Tests: `DevToolsShellTests.EachNewEngineFrameUpdatesTheCounters`
 - **DEVTOOLS-OVERLAY-020** (inherited) — While the engine is hidden and `PauseOnHidden` is on, the bar shall show "hidden · paused".
   - Tests: `DevToolsShellTests.TheBarShowsHiddenPausedOnlyWhileHiddenWithPauseOnHidden`
-- **DEVTOOLS-OVERLAY-064** — When the overlay is narrower than 600 DIP, the bar shall hide the sparkline, abbreviate the counters and wrap its statistics onto further lines, so all of it stays visible, and the inspector shall be at most half the panel wide.
+- **DEVTOOLS-OVERLAY-064** — When the overlay is narrower than 600 DIP, the bar shall abbreviate the counters and wrap its statistics onto further lines, so all of it stays visible, and the inspector shall be at most half the panel wide.
   - Tests: `DevToolsShellTests.ANarrowOverlayKeepsTheWholeBarInsideTheLayer`
 
 - **DEVTOOLS-OVERLAY-069** — A frame statistic whose number of digits changes within its usual range shall move nothing else in the bar: numbers use tabular figures and hold a minimum width.
-  - Tests: `DevToolsShellTests.AFrameTimeThatChangesWidthMovesNothingInTheBar`
+  - Tests: `DevToolsShellTests.ACounterThatChangesWidthMovesNothingInTheBar`
 
 - **DEVTOOLS-OVERLAY-073** — Each frame statistic shall have a tooltip that says what it counts.
   - Tests: `DevToolsShellTests.EachFrameStatisticExplainsItselfInATooltip`
+- **DEVTOOLS-OVERLAY-075** — The overlays button shall hide the diagnostic overlays Avalonia draws on the inspected top level when any is on, and otherwise show the ones last seen on, the frame rate at first; its drop-down shall switch the frame rate, dirty rects, layout graph and render graph one by one.
+  - Tests: `DevToolsShellTests.TheOverlaysButtonHidesAndBringsBackTheChosenOverlays`
+- **DEVTOOLS-OVERLAY-076** — The button and its drop-down shall show the top level's `RendererDiagnostics.DebugOverlays`, whoever set them.
+  - Tests: `DevToolsShellTests.TheOverlaysButtonFollowsOverlaysSwitchedElsewhere`
+- **DEVTOOLS-OVERLAY-077** — When DevTools closes, the top level shall get back the diagnostic overlays it had before the button or its drop-down changed them, unless something else has changed them since.
+  - Tests: `DevToolsShellTests.ClosingRestoresTheOverlaysUnlessTheyWereSwitchedElsewhere`
 
 ### Tickable list
 
@@ -285,7 +292,9 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **Recording starts with the app, not with the panel.** `UsePrestoDevTools` enables diagnostics at setup and the last close leaves them on, so the panel lists animations made paused or unplayed before it opened, which is how a page usually makes the ones its buttons play. Cost: the registry's per-root objects for the whole session, and up to 32 ended roots held strongly; both only in an app that references DevTools. `Attach` alone does not enable them, so an app that attaches by hand sets `Presto.Engine.Diagnostics.Enabled` itself.
 - **The springs have a page, not a strip under the list.** Reason: the strip came and went as springs moved, which shifted the list above it, and it took room from it for rows most sessions never need; the button's count keeps them noticeable. Rejected: removing them, since a motion value is not a timer and shows nowhere else.
 - **The panel explains its words where they stand.** Statistics, column titles, row glyphs and the scrub track have tooltips, and a timer without an id is named by its kind and number. Reason: "root", "tween" and a bare generated number mean something only to a reader of the engine.
-- **A narrow bar flows onto more lines.** The transport bar lays its controls out in lines, wrapping where the width runs out, and under 600 DIP drops the sparkline and abbreviates the counters; the inspector takes at most half the panel there instead of 560 DIP. Reason: on a phone the one-line bar ran past the window and the inspector left no room for the list.
+- **A narrow bar flows onto more lines.** The transport bar lays its controls out in lines, wrapping where the width runs out, and under 600 DIP abbreviates the counters; the inspector takes at most half the panel there instead of 560 DIP. Reason: on a phone the one-line bar ran past the window and the inspector left no room for the list.
+- **The bar shows no frame time.** It counts what ran in the last frame and leaves timing to `FrameStats.UpdateDuration`. Reason: the figure and its sparkline changed on every frame while anything ran, showed mostly noise, and covered only Presto's own update, not layout or rendering, so they rarely explained a stutter. Rejected: a warning shown only after a slow frame, which needs a threshold and state of its own for the same partial measure.
+- **Avalonia's overlays are switched from the bar.** The switch reads and writes the inspected top level's `RendererDiagnostics.DebugOverlays` and keeps no state of its own but the last set shown, so it agrees with Avalonia's DevTools and an app's own switches. Reason: they show whether a stutter comes from layout, rendering or repainting too much, which Presto's own counters cannot. A docked panel's repaints count in them, which the tooltip says. Rejected: the gallery's union of dirty rects, which Avalonia reads only as a window is created.
 - **Each engine owns its time base, and dilation is separate from `Speed`.** See CORE-ENGINE.
 - **Animations pause when their controls leave the tree.** See BRIDGE-HELPERS.
 

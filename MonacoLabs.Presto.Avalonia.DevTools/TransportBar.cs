@@ -7,7 +7,7 @@ using MonacoLabs.Presto.Diagnostics;
 
 namespace MonacoLabs.Presto.DevTools;
 
-/// <summary>Time controls for <see cref="Presto.Engine"/> (freeze, step, dilation) and the latest frame's statistics, wrapping where the width runs out.</summary>
+/// <summary>Time controls for <see cref="Presto.Engine"/> (freeze, step, dilation), the switch for Avalonia's overlays and the latest frame's statistics, wrapping where the width runs out.</summary>
 internal sealed class TransportBar : WrapPanel
 {
     private static readonly double[] s_dilations = [0.1, 0.25, 0.5, 1, 2];
@@ -17,8 +17,9 @@ internal sealed class TransportBar : WrapPanel
     private double _shownSpeed = double.NaN;
     private bool _narrow;
 
-    internal TransportBar()
+    internal TransportBar(TopLevel inspected)
     {
+        Overlays = new OverlaySwitch(inspected);
         ItemSpacing = 12;
         LineSpacing = 4;
         Freeze.Click += (_, _) =>
@@ -47,18 +48,17 @@ internal sealed class TransportBar : WrapPanel
             };
             presets.Children.Add(preset);
         }
-        var (roots, tweens, springs, milliseconds) = (Label(), Label(), Label(), Label());
-        _labels = [(roots, "roots", "r"), (tweens, "tweens", "tw"), (springs, "springs", "sp"), (milliseconds, "ms", "ms")];
+        var (roots, tweens, springs) = (Label(), Label(), Label());
+        _labels = [(roots, "roots", "r"), (tweens, "tweens", "tw"), (springs, "springs", "sp")];
         ShowLabels();
         Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { Freeze, Step } });
         Children.Add(presets);
+        Children.Add(Overlays);
         Children.Add(new WrapPanel
         {
             ItemSpacing = 10,
             Children =
             {
-                Sparkline,
-                Pair(Milliseconds, milliseconds, "How long Presto worked on the last frame. At 60 fps a frame has 16.7 ms for everything the app does."),
                 Pair(Roots, roots, "Top-level animations, timelines and timers advanced in the last frame. An animation inside a timeline counts as part of the timeline."),
                 Pair(Tweens, tweens, "Single property changes in the last frame. An animation has one per property and target, so moving 3 controls in X and Y is 6 tweens."),
                 Pair(Springs, springs, "Motion values still moving in the last frame, such as one following a spring. A spring on an Animatable runs as an animation and counts under tweens."),
@@ -66,7 +66,6 @@ internal sealed class TransportBar : WrapPanel
                 HiddenNote,
             },
         });
-        ToolTip.SetTip(Sparkline, "Presto's work per frame, over the latest frames");
         ToolTip.SetTip(Speed, "The app's own engine speed (Presto.Engine.Speed), apart from the presets on the left");
         ToolTip.SetTip(HiddenNote, "The app is minimized or in the background, so the engine waits");
         Refresh();
@@ -78,7 +77,7 @@ internal sealed class TransportBar : WrapPanel
 
     internal ToggleButton[] Presets { get; }
 
-    internal Sparkline Sparkline { get; } = new() { Width = 90, Height = 16, VerticalAlignment = VerticalAlignment.Center };
+    internal OverlaySwitch Overlays { get; }
 
     internal TextBlock Roots { get; } = Number(22);
 
@@ -86,13 +85,11 @@ internal sealed class TransportBar : WrapPanel
 
     internal TextBlock Springs { get; } = Number(22);
 
-    internal TextBlock Milliseconds { get; } = Number(36);
-
     internal TextBlock Speed { get; } = Label();
 
     internal TextBlock HiddenNote { get; } = new() { Text = "hidden · paused", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
 
-    /// <summary>Whether the bar is laid out for a narrow panel, without the sparkline and with abbreviated labels.</summary>
+    /// <summary>Whether the bar is laid out for a narrow panel, with abbreviated labels.</summary>
     internal bool Narrow
     {
         get => _narrow;
@@ -101,14 +98,14 @@ internal sealed class TransportBar : WrapPanel
             if (value == _narrow)
                 return;
             _narrow = value;
-            Sparkline.IsVisible = !value;
             ShowLabels();
         }
     }
 
-    /// <summary>Syncs the controls with the engine and, when it has run a frame since the last call, samples that frame.</summary>
+    /// <summary>Syncs the controls with the engine and, when it has run a frame since the last call, shows its counters.</summary>
     internal void Refresh()
     {
+        Overlays.Refresh();
         var engine = Presto.Engine;
         Freeze.IsChecked = engine.Frozen;
         HiddenNote.IsVisible = engine.Hidden && engine.PauseOnHidden;
@@ -123,11 +120,9 @@ internal sealed class TransportBar : WrapPanel
         if (frame.EngineTime == _shownFrame)
             return;
         _shownFrame = frame.EngineTime;
-        Sparkline.Push(frame.UpdateDuration.TotalMilliseconds);
         Roots.Text = $"{frame.RootsTicked}";
         Tweens.Text = $"{frame.TweensRendered}";
         Springs.Text = $"{frame.ValuesStepped}";
-        Milliseconds.Text = $"{frame.UpdateDuration.TotalMilliseconds:0.00}";
     }
 
     private void ShowLabels()

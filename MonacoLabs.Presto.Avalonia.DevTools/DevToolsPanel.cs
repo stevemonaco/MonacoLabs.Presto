@@ -29,6 +29,7 @@ internal sealed class DevToolsPanel : Border
     {
         Inspected = inspected;
         List = new TickableList(inspected);
+        Transport = new TransportBar(inspected);
         Resources.ThemeDictionaries[ThemeVariant.Light] = DevToolsUi.Palette("#F3F3F3", "#D0D0D0", "#1B1B1B", "#18000000", "#40307FE8", "#307FE8");
         Resources.ThemeDictionaries[ThemeVariant.Dark] = DevToolsUi.Palette("#202020", "#3C3C3C", "#E8E8E8", "#1CFFFFFF", "#664C8DFF", "#4C8DFF");
         Bind(BackgroundProperty, this.GetResourceObservable(DevToolsUi.BackgroundKey));
@@ -92,7 +93,7 @@ internal sealed class DevToolsPanel : Border
         }
     }
 
-    internal TransportBar Transport { get; } = new();
+    internal TransportBar Transport { get; }
 
     internal Button Switch => _switch;
 

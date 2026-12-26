@@ -39,6 +39,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `Recipes.PageCover` (`Pages.PageCover`) and `{presto:PageCover}`, a page transition for a modal task: the incoming page slides over from an edge, `Bottom` by default, while the covered page stays still under a scrim of 0.32. Going back, or dismissing a `NavigationPage` modal, slides it away.
 - `Scrim`, a shorthand from 0 to 1 that draws a black overlay over a visual's content, with `PrestoKeys.Scrim` and the four `Scrim` builder overloads. It dims a visual the same on any backdrop, where `Opacity` shows what is behind it, and plays on the UI thread or the render thread. On a visual whose composition child-visual slot is taken, such as a `CompositorCanvas` or an `AnimatedText`, it writes nothing and logs one warning to Avalonia's `Animations` log area.
 - `PrestoDevTools.Mode` and `DevToolsMode`: on the desktop, DevTools can open in a window of its own, and a button moves the panel between it and the app's window. Floating over the window stays the default, and the only mode on mobile and in the browser.
+- An overlays button in the DevTools bar that shows Avalonia's frame rate, dirty rects, and layout and render time graphs on the inspected app, with a drop-down to choose among them. Closing DevTools puts back the ones shown before.
 
 ### Changed
 
@@ -58,6 +59,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `Recipes.PageFade`, `PageFadeThrough`, `PageSharedAxis`, `PageSlide` and `PagePush`, and their `Prebuilt.Pages` twins, take new optional parameters, so code compiled against an earlier version has to be rebuilt. Source that calls them recompiles unchanged.
 - The DevTools panel has its own compact controls in every theme, a page of its own for springs, column titles, tooltips that explain its words and numbers, names such as `Animation 12` for timers without an id, tabular figures that no longer push the bar around, a progress bar that follows the iteration of an endless loop, and a name on each bar of a timeline's track.
 - `UsePrestoDevTools` enables the engine's diagnostics at startup, so DevTools lists paused and unplayed animations made before it opened, and closing DevTools leaves diagnostics as they were before it opened.
+- The DevTools bar no longer shows Presto's time per frame or its sparkline; `FrameStats.UpdateDuration` still has it.
 
 ### Fixed
 

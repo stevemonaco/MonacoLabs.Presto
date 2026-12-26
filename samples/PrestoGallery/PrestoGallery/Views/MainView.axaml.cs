@@ -159,7 +159,7 @@ public partial class MainView : UserControl
             _top?.RendererDiagnostics.DebugOverlays = _gallery.Overlays;
     }
 
-    // Avalonia's own DevTools switch the same overlays.
+    // Presto DevTools and Avalonia's own switch the same overlays.
     private void DiagnosticsChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(RendererDiagnostics.DebugOverlays) && _top != null)

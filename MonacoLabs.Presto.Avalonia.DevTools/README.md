@@ -2,7 +2,7 @@
 
 An in-app inspector for [MonacoLabs.Presto.Avalonia](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia). The
 overlay docks to the bottom of a window and shows what `Presto.Engine` runs: every live timer, animation and timeline
-with its progress, the tweens of the selected one, springs, and per-frame costs. It can freeze the engine, step it a
+with its progress, the tweens of the selected one, springs, and per-frame counts. It can freeze the engine, step it a
 frame at a time, slow it with dilation presets, scrub a selection and outline the controls it animates.
 
 ## Install
@@ -36,6 +36,9 @@ not yet played ones are listed too; when attaching by hand, set `Presto.Engine.D
 
 The panel floats over the bottom of the window on every platform. On the desktop, the button at its top right moves it to
 a window of its own and back, and `PrestoDevTools.Mode = DevToolsMode.Window` opens it there from the start.
+
+The layers button in the bar shows Avalonia's own diagnostic overlays on the app, and the arrow beside it chooses among
+the frame rate, dirty rects, and the layout and render time graphs.
 
 ## Trimming and NativeAOT
 

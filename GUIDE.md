@@ -3302,7 +3302,7 @@ A handful of places where the JS shape does not survive the type system:
 ## Presto DevTools
 
 `MonacoLabs.Presto.Avalonia.DevTools` is an in-app inspector: a panel docked in the window that lists every live timer,
-animation and timeline with its tweens and frame costs, and can freeze, step, slow and scrub them. It is meant for Debug
+animation and timeline with its tweens, and can freeze, step, slow and scrub them. It is meant for Debug
 builds:
 
 ```csharp
@@ -3315,6 +3315,10 @@ builder.UsePresto().UsePrestoDevTools();   // Ctrl+Shift+F12 toggles it; pass a 
 it opened. `PrestoDevTools.Open`, `Close`, `Toggle` and `Attach` do the same for one window, without the recording: set
 `Presto.Engine.Diagnostics.Enabled = true` at startup to have it too. On the desktop the panel can have a
 window of its own: use the button at its top right, or set `PrestoDevTools.Mode = DevToolsMode.Window` to open it there.
+
+The layers button in the bar shows Avalonia's own overlays on the app (frame rate, dirty rects, layout and render time
+graphs), and the arrow beside it chooses which. Docked in the app's window, the panel's own repaints count in them, so
+give it its own window for clean readings.
 
 ## Trimming and NativeAOT
 
