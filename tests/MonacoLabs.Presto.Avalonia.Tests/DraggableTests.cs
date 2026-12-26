@@ -69,6 +69,129 @@ public sealed class DraggableTests : BridgeTestBase
         }
     }
 
+    private static double At(Control target, string axis) => Convert.ToDouble(Presto.Get(target, axis, withUnit: false));
+
+    [AvaloniaFact]
+    public void AnEntranceMovingTheTargetPlaysOnWhenADraggableIsCreatedOnIt()
+    {
+        var (window, container, target) = Show();
+        target.Animate(b => b.X(from: -40, to: 0).Y(from: 30, to: 0).Duration(400).Ease("linear"));
+        Frames.Advance(100);
+
+        var draggable = PrestoAvalonia.CreateDraggable(target, new() { Container = container });
+        Frames.Advance(100);
+        Assert.Equal(-20, At(target, "X"), 2d);
+        Frames.Advance(300);
+        Assert.Equal((0, 0), (At(target, "X"), At(target, "Y")));
+
+        draggable.Revert();
+        Assert.Equal((0, 0), (At(target, "X"), At(target, "Y")));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void AnEntrancePlaysOnWhenItsDraggableIsRevertedOrRefreshed()
+    {
+        var (window, container, target) = Show();
+        target.Animate(b => b.X(from: -40, to: 0).Duration(400).Ease("linear"));
+        Frames.Advance(100);
+        var draggable = PrestoAvalonia.CreateDraggable(target, new() { Container = container });
+
+        draggable.Refresh();
+        Frames.Advance(100);
+        Assert.Equal(-20, At(target, "X"), 2d);
+        draggable.Revert();
+        Frames.Advance(100);
+        Assert.Equal(-10, At(target, "X"), 2d);
+        Frames.Advance(200);
+        Assert.Equal(0, At(target, "X"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void AClickOnATargetStillEnteringLeavesTheEntranceToFinish()
+    {
+        var (window, _, target) = Show();
+        PrestoAvalonia.CreateDraggable(target);
+        target.Animate(b => b.X(from: -10, to: 0).Duration(400).Ease("linear"));
+        Frames.Advance(200);
+
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        Frames.Advance(20);
+        window.MouseUp(new Point(25, 25), MouseButton.Left);
+        Frames.Advance(400);
+
+        Assert.Equal(0, At(target, "X"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ADragTakesATargetStillEnteringFromWhereItIsDrawn()
+    {
+        var (window, _, target) = Show();
+        PrestoAvalonia.CreateDraggable(target, new() { MaxVelocity = 0 });
+        target.Animate(b => b.X(from: -20, to: 0).Duration(400).Ease("linear"));
+        Frames.Advance(200);
+
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        window.MouseMove(new Point(65, 25));
+        Frames.Advance(20);
+        Assert.Equal(30, At(target, "X"), 2d);
+        Frames.Advance(400);
+        Assert.Equal(30, At(target, "X"), 2d);
+        window.MouseUp(new Point(65, 25), MouseButton.Left);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void AGrabStartsFromWhereAnotherAnimationLeftTheTarget()
+    {
+        var (window, _, target) = Show();
+        PrestoAvalonia.CreateDraggable(target, new() { MaxVelocity = 0 });
+        target.Animate(b => b.X(to: 60).Duration(100));
+        Frames.Advance(200);
+
+        window.MouseDown(new Point(85, 25), MouseButton.Left);
+        window.MouseMove(new Point(95, 25));
+        Frames.Advance(20);
+
+        Assert.Equal(70, At(target, "X"), 1d);
+        window.MouseUp(new Point(95, 25), MouseButton.Left);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ADraggableCreatedBeforeItsTargetIsLaidOutIsNotShiftedByThePadding()
+    {
+        var (window, container, _) = Show();
+        var late = new Border { Width = TargetSize, Height = TargetSize, Background = Brushes.Blue };
+        Canvas.SetLeft(late, 100);
+        Canvas.SetTop(late, 100);
+        container.Children.Add(late);
+
+        PrestoAvalonia.CreateDraggable(late, new() { Container = container, ContainerPadding = new Thickness(40) });
+        Dispatcher.UIThread.RunJobs();
+        Frames.Advance(400);
+
+        Assert.Equal((0, 0), (At(late, "X"), At(late, "Y")));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ATargetLaidOutPastTheBoundsAfterItsDraggableIsCreatedIsClampedIntoThem()
+    {
+        var (window, container, _) = Show();
+        var late = new Border { Width = TargetSize, Height = TargetSize, Background = Brushes.Blue };
+        container.Children.Add(late);
+
+        PrestoAvalonia.CreateDraggable(late, new() { Container = container, ContainerPadding = new Thickness(40) });
+        Dispatcher.UIThread.RunJobs();
+        Frames.Advance(400);
+
+        Assert.Equal((40, 40), (At(late, "X"), At(late, "Y")));
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void EscapeMidDragSpringsTheTargetBackToWhereItWasGrabbed()
     {

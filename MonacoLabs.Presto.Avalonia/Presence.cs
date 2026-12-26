@@ -1904,16 +1904,17 @@ public static class Presence
 
                 // An item container leaves with its item, or is recycled for another, so only what is outside it clips the ghost.
                 var clipping = ItemContainerOf(anchor)?.GetVisualParent() ?? anchor;
-                var from = clipping.TranslatePoint(default, layer) ?? default;
+                var path = new GhostPath(clipping, layer);
+                var from = path.OriginOf(clipping) ?? default;
                 var clips = Clips(clipping, layer, top);
                 var box = new Canvas { ClipToBounds = clips.Length > 0, Children = { ghost } };
                 // A zero-size canvas draws its children unclipped, so this host lays out the same whether or not the overlay positions it.
                 var host = new Canvas { IsHitTestVisible = false, Children = { box } };
                 Place(from);
-                // A scroll moves the anchor and its clip by a layout pass, so the ghost follows; the handler leaves with the host.
+                // A scroll moves the anchor and its clip by a layout pass; the handler leaves with the host.
                 host.LayoutUpdated += (_, _) =>
                 {
-                    if (clipping.TranslatePoint(default, layer) is { } at)
+                    if (path.OriginOf(clipping) is { } at)
                         Place(at);
                 };
                 overlay.Children.Add(host);
@@ -1921,7 +1922,7 @@ public static class Presence
 
                 void Place(Point at)
                 {
-                    var clip = Clip(clips, layer);
+                    var clip = Clip(clips, path);
                     Canvas.SetLeft(ghost, drawnAt.X + at.X - from.X - clip.X);
                     Canvas.SetTop(ghost, drawnAt.Y + at.Y - from.Y - clip.Y);
                     box.Width = clip.Width;
@@ -2199,15 +2200,15 @@ public static class Presence
     }
 
     /// <summary>
-    /// The intersection of <paramref name="clips"/> where they stand now in <paramref name="layer"/>'s coordinates, empty when there
+    /// The intersection of <paramref name="clips"/> where <paramref name="path"/> has them stand now in its layer, empty when there
     /// are none. Each keeps the size it had when the exit started, so a list shrinking as the element leaves does not cut off its ghost.
     /// </summary>
-    private static Rect Clip((Visual Visual, Size Size)[] clips, VisualLayerManager layer)
+    private static Rect Clip((Visual Visual, Size Size)[] clips, GhostPath path)
     {
         Rect? clip = null;
         foreach (var (visual, size) in clips)
         {
-            if (visual.TranslatePoint(default, layer) is not { } origin)
+            if (path.OriginOf(visual) is not { } origin)
                 continue;
             var box = new Rect(origin, size);
             clip = clip?.Intersect(box) ?? box;

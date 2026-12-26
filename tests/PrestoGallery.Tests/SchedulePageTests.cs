@@ -242,7 +242,7 @@ public sealed class SchedulePageTests
         var (window, page) = await Show();
 
         SceneHarness.Click(window, page.GetControl<Button>(button));
-        Assert.NotEqual(0, SceneHarness.At(Hours(page)));
+        Assert.All(Blocks(page), block => Assert.NotEqual(0, SceneHarness.At(block)));
         await SceneHarness.Settle();
 
         Assert.All(Blocks(page), block => AssertDrawnInSlot(block, window));

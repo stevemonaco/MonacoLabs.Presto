@@ -115,13 +115,6 @@ public partial class SchedulePage : ShowcasePage
     }
 
     #region snippet ScheduleShow
-    // The panel slides rather than its events: a draggable takes over its target's X, and would strand an entrance that animates it.
-    private void Slide(double from)
-    {
-        if (!Presto.Defaults.ReducedMotion)
-            Scope.Execute(_ => Hours.Animate(b => b.X(from: from, to: 0).Duration(Recipes.Tokens.Medium).Ease(Recipes.Tokens.Ease)));
-    }
-
     // Events in both the old view and the new one keep their block, which eases to its new slot; the rest leave and enter.
     private void Show(DateOnly day, AnimationBuilder exit, AnimationBuilder enter)
     {
@@ -138,7 +131,7 @@ public partial class SchedulePage : ShowcasePage
             Hours.Children.Remove(block);
         }
         foreach (var item in _events.Where(item => IsShown(item.Day)))
-            Add(item, Recipes.Fade());
+            Add(item, enter);
         Arrange();
         ShowHeader(exit, enter);
         PlaceNow();
@@ -166,9 +159,7 @@ public partial class SchedulePage : ShowcasePage
     private void Arm(ScheduleBlock block)
     {
         Canvas.SetTop(block.Grip, 0);
-        // A draggable clamps its target into the container as it is created, so the block needs its slot first.
-        _drags[block.Item] = [Scope.Execute(_ => PrestoAvalonia.AfterArrange(block, () =>
-            _drags[block.Item] = Scope.Execute(_ => new IRevertible[] { BuildMove(block), BuildResize(block) })))];
+        _drags[block.Item] = Scope.Execute(_ => new IRevertible[] { BuildMove(block), BuildResize(block) });
     }
 
     private void Disarm(ScheduleBlock block)
@@ -379,7 +370,6 @@ public partial class SchedulePage : ShowcasePage
     {
         var forward = day > _focus;
         Show(day, forward ? Recipes.FadeOutLeft(PageTravel) : Recipes.FadeOutRight(PageTravel), forward ? Recipes.FadeLeft(PageTravel) : Recipes.FadeRight(PageTravel));
-        Slide(forward ? PageTravel : -PageTravel);
     }
 
     private void SetView(DateOnly day, bool wantsDay)
@@ -416,7 +406,7 @@ public partial class SchedulePage : ShowcasePage
         var start = Math.Min((int)(SchedulePanel.MinutesIn(at.Y) / 30) * 30, ScheduleEvent.DayLength - 60);
         var item = new ScheduleEvent { Title = "New event", Day = _first.AddDays(Hours.ColumnAt(at.X)), Start = start, Minutes = 60, Hue = 7 };
         _events.Add(item);
-        Add(item, Recipes.ScaleIn());
+        Add(item, Recipes.Fold(Edge.Top));
         Arrange();
     }
 

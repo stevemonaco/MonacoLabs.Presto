@@ -138,6 +138,9 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     private bool _released;
     private bool _reverted;
     private bool _scrollLocked;
+    // Another animation was moving the target when it was pressed, and does until a drag takes over.
+    private bool _shared;
+    private IRevertible? _awaitingLayout;
     private bool _hovering;
     private MotionValue? _xValue;
     private MotionValue? _yValue;
@@ -318,16 +321,19 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     }
 
     /// <summary>Stops the drag and puts both axes back to 0, unclamped even when the container's bounds exclude it.</summary>
-    public Draggable Reset()
+    public Draggable Reset() => Reset(reverting: false);
+
+    private Draggable Reset(bool reverting)
     {
         Stop();
+        AdoptAxes();
         _resizeTicker.Pause();
-        _grabbed = _dragged = _updated = _released = false;
+        _grabbed = _dragged = _updated = _released = _shared = false;
         LockedAxis = null;
         LeaveArena();
         StopListeningForEscape();
-        SetX(0, true, write: Animate.Get(_xProp) != 0);
-        SetY(0, true, write: Animate.Get(_yProp) != 0);
+        SetX(0, true, write: Animate.Get(_xProp) != 0 && !(reverting && Animate.IsDrivenElsewhere(_xProp)));
+        SetY(0, true, write: Animate.Get(_yProp) != 0 && !(reverting && Animate.IsDrivenElsewhere(_yProp)));
         Lower();
         RemoveCopy();
         _coordX = _coordY = 0;
@@ -372,6 +378,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     /// </remarks>
     public Draggable Refresh()
     {
+        AdoptAxes();
         var currentX = X;
         var currentY = Y;
         _padding = _parameters.ContainerPadding ?? default;
@@ -392,14 +399,21 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _hoverCursor = cursor is { Enabled: false } ? null : cursor?.OnHover ?? (_parameters.Carry?.Source is null ? s_grab : null);
         _grabCursor = cursor is { Enabled: false } ? null : cursor?.OnGrab ?? s_grabbing;
         _host?.Cursor = _grabCursor;
+        if (_parameters.Container is not null && _target.Bounds is { Width: 0 } or { Height: 0 })
+        {
+            // Without a slot the target reads as standing in the container's corner.
+            _awaitingLayout?.Revert();
+            _awaitingLayout = PrestoAvalonia.AfterArrange(_target, () => Refresh());
+            return this;
+        }
         UpdateBoundingValues();
         if (!_grabbed && ReleaseRemaining() is { } remaining)
         {
             RetargetRelease(remaining);
             return this;
         }
-        SetX(Utils.Clamp(currentX, _boundsLeft, _boundsRight), true);
-        SetY(Utils.Clamp(currentY, _boundsTop, _boundsBottom), true);
+        SetX(Utils.Clamp(currentX, _boundsLeft, _boundsRight), true, write: !Animate.IsDrivenElsewhere(_xProp));
+        SetY(Utils.Clamp(currentY, _boundsTop, _boundsBottom), true, write: !Animate.IsDrivenElsewhere(_yProp));
         return this;
     }
 
@@ -485,7 +499,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     /// <summary>Undoes everything the draggable did: the axes and the cursor go back to what they were before it existed and every handler is detached.</summary>
     public Draggable Revert()
     {
-        Reset();
+        _awaitingLayout?.Revert();
+        Reset(reverting: true);
         Disable();
         _updateTicker.Revert();
         _overshootTicker.Revert();
@@ -1089,13 +1104,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         LockedAxis = null;
         // Not Stop: a throw grabbed again keeps its zone, and the drop resolves when the new release settles.
         Halt();
-        UpdateBoundingValues();
-        var friction = 1 - _containerFriction;
-        var x = _grabValueX = X;
-        var y = _grabValueY = Y;
-        // The raw coordinate the cushioned position came from, so the next drag picks up where the friction left off.
-        _coordX = _prevX = friction == 0 ? x : TransformMath.Cushion(x, _boundsLeft, _boundsRight, 1 / friction);
-        _coordY = _prevY = friction == 0 ? y : TransformMath.Cushion(y, _boundsTop, _boundsBottom, 1 / friction);
+        TakeAxes();
+        _shared = IsShared();
         _pointerX = _pointerPrevX = _appliedX = _grabX = position.X;
         _pointerY = _pointerPrevY = _appliedY = _grabY = position.Y;
         ClearVelocity();
@@ -1110,6 +1120,29 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         Raise();
         _parameters.OnGrab?.Invoke(this);
     }
+
+    private void TakeAxes()
+    {
+        AdoptAxes();
+        UpdateBoundingValues();
+        var friction = 1 - _containerFriction;
+        var x = _grabValueX = X;
+        var y = _grabValueY = Y;
+        // The raw coordinate the cushioned position came from, so the next drag picks up where the friction left off.
+        _coordX = _prevX = friction == 0 ? x : TransformMath.Cushion(x, _boundsLeft, _boundsRight, 1 / friction);
+        _coordY = _prevY = friction == 0 ? y : TransformMath.Cushion(y, _boundsTop, _boundsBottom, 1 / friction);
+    }
+
+    private void AdoptAxes()
+    {
+        if (Animate.Adopt(_xProp))
+            _destX = X;
+        if (Animate.Adopt(_yProp))
+            _destY = Y;
+    }
+
+    private bool IsShared() =>
+        (!_disabledX && Animate.IsDrivenElsewhere(_xProp)) || (!_disabledY && Animate.IsDrivenElsewhere(_yProp));
 
     private void Raise()
     {
@@ -1146,6 +1179,11 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     private void DragTo(Point position)
     {
+        if (_shared || (!_dragged && IsShared()))
+        {
+            _shared = false;
+            TakeAxes();
+        }
         _updateTicker.Resume();
         _pointerPrevX = _pointerX;
         _pointerPrevY = _pointerY;
@@ -1186,14 +1224,23 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     {
         if (!_grabbed)
             return;
+        var isLeftToOther = !_dragged && (_shared || IsShared());
         // Cleared first: dropping the capture raises PointerCaptureLost, which lands back here.
         _grabbed = false;
+        _shared = false;
         _dragged = false;
         _updateTicker.Pause();
         ReleasePointer();
         if (_host is null)
             TakeCursor(_hoverCursor);
         _lift?.Reverse();
+
+        if (isLeftToOther)
+        {
+            HandleSettle(Animate);
+            _parameters.OnRelease?.Invoke(this);
+            return;
+        }
 
         if (cancel)
         {

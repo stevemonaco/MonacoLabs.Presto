@@ -189,7 +189,7 @@ public sealed class Animation : Timer
                     var prevSibling = prevTween;
 
                     // The previous keyframe of a property that joins its siblings later is not among them yet.
-                    var joinsLater = _deferred && parent == null;
+                    var joinsLater = parameters.CreatedDetached || (_deferred && parent == null);
                     if (tweenComposition != Composition.Overlap && !(joinsLater && prevTween != null))
                     {
                         prevSibling = Composer.PreviousSibling(siblings!, absoluteStartTime, overrideLater: !joinsLater) ?? prevTween;
@@ -247,7 +247,7 @@ public sealed class Animation : Timer
                         _inlineValue = inlineValue,
                         _hasInlineValue = hasInlineValue,
                         _awaitsStart = _deferred,
-                        _untouched = _deferred,
+                        _untouched = _deferred || parameters.CreatedDetached,
                         _resolvesAtStart = propertyResolvesLater,
                         _rawFrom = propertyResolvesLater ? fromEnd : null,
                         _rawTo = propertyResolvesLater ? toEnd : null,
@@ -258,7 +258,7 @@ public sealed class Animation : Timer
                     inlineValue = null;
                     hasInlineValue = false;
 
-                    if (tween.IsComposed)
+                    if (tween.IsComposed && !parameters.CreatedDetached)
                     {
                         Composer.ComposeTween(tween, siblings!);
                     }
@@ -319,6 +319,7 @@ public sealed class Animation : Timer
         _onRender = parameters.OnRender ?? animDefaults.OnRender;
         _ease = playbackEase;
         _delay = iterationDelay;
+        _canceled = parameters.CreatedDetached;
 
         if (!_autoplay && shouldTriggerRender && !_deferred)
             _onRender?.Invoke(this);
@@ -399,6 +400,61 @@ public sealed class Animation : Timer
                 return true;
         }
         return false;
+    }
+
+    /// <summary>Whether another animation that is playing writes a property this one animates.</summary>
+    internal bool IsDrivenElsewhere()
+    {
+        for (var tween = _headTween; tween != null; tween = tween._next)
+        {
+            for (var other = Composer.GetTweenSiblings(tween.Target, tween.Property, OwnerEngine)._head; other != null; other = other._nextRep)
+            {
+                if (other.Parent != this && !other._isOverridden && IsPlaying(other.Parent))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool IsPlaying(Timer timer)
+    {
+        if (timer._canceled || timer.Completed)
+            return false;
+        while (timer.Parent is { } parent)
+            timer = parent;
+        return !timer.Paused;
+    }
+
+    /// <summary>Has every single number tween read the value its property holds now, as something else may have moved it since.</summary>
+    /// <returns>Whether any of them had moved.</returns>
+    internal bool AdoptValues()
+    {
+        var moved = false;
+        for (var tween = _headTween; tween != null; tween = tween._next)
+        {
+            if (tween._valueType is not (ValueKind.Number or ValueKind.Unit) || tween._discrete != null)
+                continue;
+            ValueParser.Decompose(tween.Accessor.GetValue(tween.Target), ScratchFrom, tween.Accessor.Codec);
+            if (tween._unit is { } unit && ScratchFrom.Unit != unit)
+                UnitConverter.Convert(ScratchFrom, unit);
+            if (Helpers.Round(ScratchFrom.Number - tween._modifier(tween._number), OwnerEngine.Precision) == 0)
+                continue;
+            tween._number = ScratchFrom.Number;
+            moved = true;
+        }
+        return moved;
+    }
+
+    /// <summary>Takes the values the properties hold now as the ones <see cref="Revert"/> restores, for the tweens that have written nothing.</summary>
+    internal void CaptureOriginals()
+    {
+        for (var tween = _headTween; tween != null; tween = tween._next)
+        {
+            if (!tween._untouched)
+                continue;
+            tween._untouched = false;
+            ReadOriginalValue(tween.Target, tween.Accessor, ref tween._inlineValue, ref tween._hasInlineValue);
+        }
     }
 
     /// <summary>Drops the tweens whose property another animation has taken over, so <see cref="Revert"/> leaves it alone.</summary>

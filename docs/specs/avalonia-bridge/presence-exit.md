@@ -6,6 +6,7 @@ namespaces:
   - MonacoLabs.Presto
 sources:
   - MonacoLabs.Presto.Avalonia/Presence.cs
+  - MonacoLabs.Presto.Avalonia/GhostPath.cs
   - MonacoLabs.Presto.Avalonia/VisualSnapshot.cs
   - MonacoLabs.Presto.Avalonia/Text/PieceGhosts.cs
   - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
@@ -105,6 +106,8 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
   - Tests: `PresenceTests.AClippingAncestorShrinkingAsTheElementLeavesKeepsItsExitStartSizeForTheGhost`
 - **BRIDGE-PRESENCE-EXIT-019** — When the attachment point and its clipping ancestors move during the exit (a scroll), `Presence` shall re-place the ghost and recompute its clip on each layout pass of the ghost's host, so the ghost follows its anchor and never draws outside the clip.
   - Tests: `PresenceGhostScrollTests.ScrollingMidExitMovesTheGhostWithItsAnchorAndReclipsIt`
+- **BRIDGE-PRESENCE-EXIT-060** — A render transform of the attachment point or of an ancestor below the layer that changes after the exit started shall move neither the ghost nor its clip.
+  - Tests: `PresenceGhostScrollTests.AnAncestorThatStartsToSlideInTheSameTurnLeavesTheGhostWhereItsElementWasDrawn`
 - **BRIDGE-PRESENCE-EXIT-057** — A ghost shall be placed, clipped and kept in step with its anchor in its layer's coordinates, so in a layer that is translated or scaled it stands on its element, and a render transform on or above the layer moves the ghost and its clip with it, with no layout pass.
   - Tests: `NestedLayerTests.AGhostStandsOnItsElementWhereverItsLayerIs`, `PresenceGhostScrollTests.ScrollingMidExitMovesTheGhostWithItsAnchorAndReclipsIt`
 - **BRIDGE-PRESENCE-EXIT-020** — When the exit completes or is canceled, `Presence` shall remove the ghost's host from the overlay and dispose every ghost bitmap exactly once; an exit that completes inside its creation (as under `ReduceAll`) shall do so in the same call.
@@ -240,6 +243,7 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 - **The snapshot borrows the removed branch's styles.** The branch's logical root is lent to the nearest logically attached ancestor with its `DataContext` pinned for the render, then released; the transform the shorthands hold is suspended by emptying the composer's group and moved onto the ghost as a `MatrixTransform`, while other render transforms stay baked in. The snapshot is a still frame. Reason: Avalonia strips a removed branch's styles and dynamic resources before any detach event fires, and a compositor snapshot is impossible once the composition visual is gone; emptying the group changes no property, so the composer does not re-assert; `RenderTargetBitmap` bakes in the render transform and crops to the untransformed box.
 - **Ghosts of virtualized rows use the last drawn slot.** Content of a container in a `VirtualizingPanel` records where it is drawn after each layout pass and its ghost uses that slot, clipped only by what is outside the item container. Reason: a virtualizing panel moves a removed item's container before the content detaches, and the recycled container clipped the ghost to itself.
 - **Ghosts are re-placed on every layout pass.** A ghost's host is re-placed and its clip recomputed on each layout pass while it lives. Reason: placing it once at the exit's start left ghosts shifted and outside their card after a scroll mid-exit. Rejected: hosting ghosts in a layer inside the nearest clipping ancestor (reason not recorded).
+- **A ghost follows layout, not the render transforms under its layer.** The transforms between the attachment point and the layer are kept as they were when the exit started (BRIDGE-PRESENCE-EXIT-060). Reason: a panel that slides its new content in moves to its start in the turn the old content leaves, and the ghost jumped there on its first layout pass, then stood still while the panel slid, since a render transform brings no layout pass. Rejected: following the transform on every frame, which draws the leaving content sliding in with the arriving.
 - **Exit builders animate only what an `Image` has.** An exit animates transform shorthands, `Opacity`, effects and other `Image` properties; a property only the original control has (such as `Background`) throws as on any other target, as the docs on `Exit` say. Reason: a consequence of the ghost being an `Image`.
 - **A ghost's clip is not inflated for blur.** Effect shorthands apply to the ghost directly. Reason: the clip box is the set of ancestor clips that would have cut the live element's blur too.
 - **`AnimateExit` ghosts only what is drawn.** A control hidden or at opacity 0, itself or through an ancestor, gets no ghost and `null`, by the same on-screen test a departure uses. Reason: a snapshot of an undrawn control would pop into view as it exits; before, `AnimateExit` ghosted it anyway, unlike a departure.

@@ -76,6 +76,8 @@ public sealed class Animatable : IRevertible, IReleasable
                     PlaybackRate = parameters.PlaybackRate,
                     FrameRate = parameters.FrameRate,
                     Autoplay = false,
+                    // Or an idle animatable would stop whatever animates the property. An additive tween needs its base from the start.
+                    CreatedDetached = settings.Composition is null or Composition.Replace,
                     OnBegin = HandleBegin,
                     OnComplete = HandlePause,
                     OnPause = HandlePause,
@@ -105,6 +107,13 @@ public sealed class Animatable : IRevertible, IReleasable
     /// <summary>The property's current value, or 0 once <see cref="Revert"/> has run.</summary>
     public double Get(PropertyKey property) =>
         _animations.TryGetValue(Key(property.Unwrap()), out var animation) && animation._headTween is { } tween ? tween._modifier(tween._number) : 0;
+
+    /// <summary>Has an idle property read its target's value again, which something else may have moved; true when it had.</summary>
+    internal bool Adopt(string property) =>
+        _animations.TryGetValue(Key(property), out var animation) && animation.Paused && animation.AdoptValues();
+
+    /// <summary>Whether an animation that is not this animatable's is playing on the property.</summary>
+    internal bool IsDrivenElsewhere(string property) => _animations.TryGetValue(Key(property), out var animation) && animation.IsDrivenElsewhere();
 
     /// <summary>The channels of a color or complex property, empty for a scalar one.</summary>
     public double[] GetChannels(PropertyKey property) =>

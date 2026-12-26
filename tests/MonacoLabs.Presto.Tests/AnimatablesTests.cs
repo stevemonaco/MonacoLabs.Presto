@@ -35,6 +35,50 @@ public sealed class AnimatablesTests : EngineTestBase
         Assert.Equal(45, animatable.Get("Rotate"));
     }
 
+    [Fact]
+    public void AnIdleAnimatableLeavesARunningAnimationOfItsPropertyAlone()
+    {
+        var target = new StyleTarget();
+        var entrance = Presto.Animate(target, new() { ["TranslateX"] = 100, Duration = 160, Ease = Eases.None });
+        Frames.Advance(80, 16);
+
+        var animatable = Presto.CreateAnimatable(target, new() { ["TranslateX"] = 20 });
+        Frames.Advance(160, 16);
+        Assert.True(entrance.Completed);
+        Assert.Equal("100px", target.TranslateX);
+
+        animatable.Revert();
+        Assert.Equal("100px", target.TranslateX);
+    }
+
+    [Fact]
+    public void TheFirstSetTakesThePropertyFromARunningAnimation()
+    {
+        var target = new StyleTarget();
+        var entrance = Presto.Animate(target, new() { ["TranslateX"] = 100, Duration = 1600, Ease = Eases.None });
+        var animatable = Presto.CreateAnimatable(target, new() { ["TranslateX"] = 0 });
+        Frames.Advance(800, 16);
+
+        animatable.Set("TranslateX", 5);
+        Frames.Advance(160, 16);
+
+        Assert.True(entrance.Canceled);
+        Assert.Equal("5px", target.TranslateX);
+    }
+
+    [Fact]
+    public void RevertRestoresTheValueThePropertyHadBeforeTheFirstSet()
+    {
+        var target = new StyleTarget();
+        var animatable = Presto.CreateAnimatable(target, new() { ["TranslateX"] = 0 });
+        Presto.Set(target, new() { ["TranslateX"] = 40 });
+
+        animatable.Set("TranslateX", 5);
+        animatable.Revert();
+
+        Assert.Equal("40px", target.TranslateX);
+    }
+
     /// <summary>
     /// Retargeting a zero duration property with a real duration, long after the engine started, still eases every frame:
     /// stretching the setter duration must not scale the animation's creation offset past what a double can resolve.

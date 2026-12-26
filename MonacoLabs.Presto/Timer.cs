@@ -353,6 +353,8 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         }
         else
         {
+            if (!timer._deferred)
+                (timer as Animation)?.CaptureOriginals();
             TweenList.ForEachChildren(timer, static tween =>
             {
                 if (tween.IsComposed)
@@ -418,7 +420,16 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         Speed = _speed;
         if (!internalRender && _hasChildren)
             Renderer.Tick(this, Duration, true, internalRender, TickMode.Force);
-        Reset(internalRender);
+        if (_canceled)
+        {
+            // Created detached, which the reset would end by composing the tweens.
+            Renderer.Tick(this, 0, true, true, TickMode.Force);
+            ResetTimerProperties(this);
+        }
+        else
+        {
+            Reset(internalRender);
+        }
         if (_autoplay)
             Resume();
         Announce();
@@ -743,7 +754,8 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     {
         EndSettle();
         _holding = true;
-        Renderer.Tick(this, 0, true, false, TickMode.Auto);
+        // One that never wrote has no start value to put back, and its target may have moved since.
+        Renderer.Tick(this, 0, true, !_deferred && _headTween is { _untouched: true }, TickMode.Auto);
         _holding = false;
         _onRevert?.Invoke(this);
         _reverting = true;

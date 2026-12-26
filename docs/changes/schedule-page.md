@@ -16,7 +16,7 @@ A Demo page, `--page schedule`, under UI, Date & time. It shows a week of invent
 - **Day and week.** The switch widens the chosen day: its events ease to their new width while the others fade. Paging moves in the direction of travel.
 - **Keyboard.** On a focused event the arrows move it, Shift with Up or Down resizes it, Enter opens it and Delete removes it.
 
-Under reduced motion events land at once, and what comes and goes only fades. The library does not change.
+Under reduced motion events land at once, and what comes and goes only fades.
 
 ## Decisions
 
@@ -25,14 +25,14 @@ Under reduced motion events land at once, and what comes and goes only fades. Th
 - **Layout decides every place, and `AnimateLayout` eases every change of it.** A panel turns a slot (day, start, length, lane) into a rectangle, and the page only writes slots. Reason: a move, a resize, a new neighbor and a change of view are then one code path, and each may interrupt another. It uses `PositionAndSizeCorrected`, so titles are not stretched.
 - **An event is dropped with `Draggable.Reparent` into the panel it came from.** Reason: it measures where the event is drawn and flies it to its new slot; resetting the drag and letting the layout transition run would start from the slot it left.
 - **Resizing is a second draggable, on the grip, whose Y is only a number.** Reason: touch, Escape and edge scrolling come with it. Rejected: `Thumb`, which has none of them.
-- **Paging slides the panel, and its events only fade.** Reason: a new draggable takes over its target's X and Y, so an entrance that moves the event itself is stopped where it stands.
+- **Paging fades and moves each event through `Presence`.** Reason: the events are draggables, layout targets and `Presence` elements at once, so the page also shows that the three work together. Rejected: sliding the panel, which takes the grid lines along.
 - **Overlapping events split the width of their cluster evenly.** Reason: it is predictable while a drag changes the cluster many times a second. Rejected: letting an event spread over free lanes to its right, which makes widths jump.
 - **It opens on the working day, and a narrow page shows one day.** Reason: opened in the evening on the current time, the grid would be empty; and seven columns in 360 DIPs hold no text. Rejected: panning a week sideways, which competes with the drag.
 - **No drag to create, recurring events or events past midnight.** Reason: they add calendar rules, not motion.
 
 ## Spec changes
 
-None: no library behavior changes, and no spec owns sample code. The decisions go to the Gallery list in ARCHITECTURE section 5.
+The page showed that a draggable stopped its target's entrance and clamped a target not yet laid out, and that an exit ghost jumped with an ancestor that started to slide. BRIDGE-DRAGGABLE-134 to 136, CORE-ANIMATABLE-064 and 065 and BRIDGE-PRESENCE-EXIT-060 settle these. No spec owns sample code; its decisions go to the Gallery list in ARCHITECTURE section 5.
 
 ## Tasks
 

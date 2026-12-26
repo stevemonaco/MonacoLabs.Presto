@@ -64,6 +64,9 @@ public record AnimationParams : TimerParams
     /// <summary>Resolves every tween's ends at creation even while <see cref="ImmediateRender"/> is false, as the compositor's mirror needs.</summary>
     internal bool ResolvesAtCreation { get; init; }
 
+    /// <summary>Creates the animation canceled, its tweens in no sibling list until it is first reset, restarted or seeked.</summary>
+    internal bool CreatedDetached { get; init; }
+
     /// <summary>What a host replays the animation for when it changes, opaque to the core.</summary>
     internal object? ReplayOn { get; init; }
 

@@ -63,6 +63,10 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ### Fixed
 
+- Creating, refreshing, reverting or clicking a `Draggable` no longer stops an entrance or another animation of its target's X or Y where it stands; a drag takes over from where the target is drawn, also when something else has moved it since.
+- A `Draggable` with a `Container` created before its target's first layout waits for it before clamping, instead of shifting the target by the `ContainerPadding`.
+- An `Animatable` leaves a running animation of its property alone until its first `Set` or `Fling`, and `Revert` restores the value from just before it.
+- A `Presence` exit ghost no longer jumps when a panel above it starts to slide, scale or rotate as its element leaves.
 - An animation made before the engine's diagnostics were enabled is registered when it plays; it used to be missing from DevTools while it ran and then appear as ended.
 - A `Swipe` row, a `Sheet`, a `PullToRefresh` or a `Reorder` list no longer takes a press that a `Draggable` or a `Transformable` inside it grabbed, which ended that drag as if it had been let go.
 - A stretched timeline created a while after the engine started keeps its children's tweens in step with its playhead, where their times drifted from it and an earlier child's values could stay on show over a later one's. `Stretch` also moves a setter child by a factor too small to change its duration, as each step of a dragged slider is.
