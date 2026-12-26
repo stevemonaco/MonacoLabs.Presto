@@ -187,7 +187,7 @@ A `Connector` is a control that draws a line between two others, stays attached 
 
 - Measuring an end and rebuilding or slicing a line allocate nothing once the lists have grown to the line's size, and an unchanged line is not rebuilt (`ConnectorGeometryTests.ALineIsRebuiltOnlyWhenSomethingChangedAndAllocatesNothingOnceWarm`, `ConnectorEndTests.MovingAndMeasuringAnEndAllocatesNothingPerFrame`).
 - A frame in which an end moves allocates at most 1600 bytes for its connector, whatever the shape: a new geometry and Avalonia's recording of it, measured at 1520 (`BridgeAllocationTests.AConnectorWithAMovingEndDrawsWithinBudget`).
-- A frame with a flow running allocates at most 1250 bytes for dashes and 2250 for two comets, measured at 1176 and 2084: Avalonia's recording of the line and its pen, and the snapshot of the comets' points (`BridgeAllocationTests.AConnectorsFlowDrawsWithinBudget`).
+- A frame with a flow running allocates at most 1250 bytes (median) for dashes and 2250 for two comets, measured at 1176 and 1952: Avalonia's recording of the line and its pen, and the snapshot of the comets' points (`BridgeAllocationTests.AConnectorsFlowDrawsWithinBudget`).
 - A Release build on the desktop took about 0.3 µs to measure an end and 0.5 µs to rebuild a curve of 95 points.
 
 ## Provenance

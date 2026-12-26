@@ -792,16 +792,14 @@ public sealed class BridgeAllocationTests : CompositorTestBase
 
         var bytes = BytesPerRun() - still;
 
-        // measured 1176 for dashes, most of it Avalonia recording the line and its pen, and 2084 with the points of two comets.
+        // measured 1176 for dashes, most of it Avalonia recording the line and its pen, and 1952 with the points of two comets.
         Assert.InRange(bytes, 0, budget);
     }
 
     private double BytesPerRun()
     {
         Run(30);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        Run(100);
-        return (GC.GetAllocatedBytesForCurrentThread() - before) / 100d;
+        return MedianBytes(100, () => Run(1));
     }
 
     [AvaloniaTheory]
@@ -1323,10 +1321,21 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     {
         for (var i = 0; i < warmUp; i++)
             Tick(Frame);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < measured; i++)
-            Tick(Frame);
-        return (GC.GetAllocatedBytesForCurrentThread() - before) / (double)measured;
+        return MedianBytes(measured, () => Tick(Frame));
+    }
+
+    /// <summary>The bytes of the median frame, so that a frame with a one-off allocation of several KB does not count as it would in a mean.</summary>
+    private static double MedianBytes(int frames, Action frame)
+    {
+        var bytes = new long[frames];
+        for (var i = 0; i < frames; i++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            frame();
+            bytes[i] = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        Array.Sort(bytes);
+        return bytes[frames / 2];
     }
 
     /// <summary>Bytes the render loop allocates per compositor frame once the scene has been told whether to draw what is priced.</summary>

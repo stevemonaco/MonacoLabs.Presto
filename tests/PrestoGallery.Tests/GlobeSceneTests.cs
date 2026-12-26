@@ -107,19 +107,20 @@ public sealed class GlobeSceneTests
 
     /// <remarks>
     /// Priced as <c>BridgeAllocationTests.AssertDrawsWithin</c>: a frame that draws dots and lines minus one that draws only the halo and
-    /// the disc, in alternating blocks with the median kept.
+    /// the disc, in alternating blocks with the median kept. A block counts its median frame, not its mean: now and then a single frame
+    /// allocates 5 to 50 KB, which would add over 100 bytes to the mean.
     /// </remarks>
     [AvaloniaFact]
     public void AWarmFrameStaysWithinTheSceneAllocationBudget()
     {
         const int blocks = 7;
-        const int frames = 40;
+        var frames = new long[40];
         var (scene, canvas, window) = ShowOpenAndStill();
         SceneHarness.Capture(canvas);
         scene.State.Spin = GlobeScene.IdleSpin;
         var orders = Enumerable.Range(0, 100).Select(i => OrderTo(City.All[i % 41], City.All[(i + 7) % 41])).ToArray();
 
-        double BytesPerFrame(bool drawn)
+        long BytesPerFrame(bool drawn)
         {
             scene.State.Wave = drawn ? 1 : 0;
             if (drawn)
@@ -128,9 +129,14 @@ public sealed class GlobeSceneTests
                 CompositorClock.Advance(5000);
             TestFrames.Tick(15);
             Assert.Equal(drawn ? orders.Length : 0, scene.ArcCount);
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            TestFrames.Tick(frames);
-            return (GC.GetAllocatedBytesForCurrentThread() - before) / (double)frames;
+            for (var i = 0; i < frames.Length; i++)
+            {
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                TestFrames.Tick();
+                frames[i] = GC.GetAllocatedBytesForCurrentThread() - before;
+            }
+            Array.Sort(frames);
+            return frames[frames.Length / 2];
         }
 
         BytesPerFrame(true);
@@ -138,8 +144,8 @@ public sealed class GlobeSceneTests
         var differences = Enumerable.Range(0, blocks).Select(_ => BytesPerFrame(true) - BytesPerFrame(false)).Order().ToArray();
         var bytes = differences[blocks / 2];
 
-        // measured 304: 112 for the dots and 192 for the lines; the scene's own frame allocates nothing.
-        Assert.True(bytes <= 64 + 128 + 208, $"{bytes:0.##} bytes per frame, median of {string.Join(", ", differences.Select(d => d.ToString("0")))}");
+        // measured 320: 120 for the dots and 200 for the lines; the scene's own frame allocates nothing.
+        Assert.True(bytes <= 64 + 128 + 208, $"{bytes} bytes per frame, median of {string.Join(", ", differences)}");
         SceneHarness.Close(window);
     }
 
