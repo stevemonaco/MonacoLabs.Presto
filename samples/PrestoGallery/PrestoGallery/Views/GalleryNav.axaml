@@ -10,6 +10,11 @@
              x:Class="PrestoGallery.Views.GalleryNav"
              x:DataType="vm:MainViewModel">
     <UserControl.Styles>
+        <!-- Below the pointer, the default, a window near the screen's bottom edge gets the tooltip pushed up over the button. -->
+        <Style Selector="Button.iconButton">
+            <Setter Property="ToolTip.Placement" Value="Top" />
+            <Setter Property="ToolTip.VerticalOffset" Value="-4" />
+        </Style>
         <Style Selector="local|GalleryNav.compact TreeViewItem">
             <Setter Property="MinHeight" Value="44" />
         </Style>
