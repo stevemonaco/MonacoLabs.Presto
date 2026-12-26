@@ -39,7 +39,8 @@ public sealed class InterruptionPageTests
         Assert.Equal(5, page.Alive(Composition.Overlap));
 
         TestFrames.Tick(RetargetFrames);
-        foreach (var mode in Modes) Assert.Equal(0, page.Alive(mode));
+        foreach (var mode in Modes)
+            Assert.Equal(0, page.Alive(mode));
 
         SceneHarness.Close(window);
     }
@@ -113,7 +114,8 @@ public sealed class InterruptionPageTests
             Assert.Equal(target.Y, Center(ring).Y, 6);
         }
         TestFrames.Tick(RetargetFrames);
-        foreach (var mode in Modes) Assert.Empty(Shown(page, mode, "ring"));
+        foreach (var mode in Modes)
+            Assert.Empty(Shown(page, mode, "ring"));
 
         page.Burst();
         TestFrames.Tick(BurstFrames);
@@ -214,7 +216,29 @@ public sealed class InterruptionPageTests
         SceneHarness.Click(window, page.GetControl<Button>("ResetPucks"));
         TestFrames.Tick();
         AssertTrailsGathered(page);
-        foreach (var mode in Modes) Assert.Equal(trailLength, All(page, mode, "trail").Count());
+        foreach (var mode in Modes)
+            Assert.Equal(trailLength, All(page, mode, "trail").Count());
+
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void AtRestThePageLetsTheEngineSleepUntilTheNextMove()
+    {
+        var page = new InterruptionPage();
+        var window = SceneHarness.Show(page, Width, Height);
+        TestFrames.Tick(80);
+        Assert.False(Presto.Engine.IsRunning, "the page kept the engine awake before the first move");
+
+        ClickAt(window, page, Composition.Replace, new Point(0.7, 0.4));
+        TestFrames.Tick(20);
+        Assert.True(Presto.Engine.IsRunning);
+        Assert.Contains(All(page, Composition.Replace, "trail"), dot => dot.Opacity > 0);
+
+        TestFrames.Tick(RetargetFrames + 60);
+        Assert.False(Presto.Engine.IsRunning, "the page kept the engine awake after the move");
+        foreach (var mode in Modes)
+            Assert.All(All(page, mode, "trail"), dot => Assert.Equal(0, dot.Opacity));
 
         SceneHarness.Close(window);
     }

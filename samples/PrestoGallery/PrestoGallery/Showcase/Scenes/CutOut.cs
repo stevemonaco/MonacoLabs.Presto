@@ -43,13 +43,15 @@ internal sealed class CutOut : Control
         var scale = WindowCamera.Scale(Thickness);
         foreach (var face in s_faces)
         {
-            if (Vector.Dot(viewer - face.From, face.Normal) <= 0) continue;
+            if (Vector.Dot(viewer - face.From, face.Normal) <= 0)
+                continue;
             var front = face.From + ((face.To - face.From) / 2);
             var fill = new ImmutableLinearGradientBrush(face.Fill, 1, null, null, GradientSpreadMethod.Pad,
                 new RelativePoint(front, RelativeUnit.Absolute), new RelativePoint(Rear(front), RelativeUnit.Absolute));
             context.DrawGeometry(fill, null, Polygon([face.From, face.To, Rear(face.To), Rear(face.From)]));
         }
-        foreach (var face in s_faces) context.DrawLine(face.Edge, face.From, face.To);
+        foreach (var face in s_faces)
+            context.DrawLine(face.Edge, face.From, face.To);
 
         Point Rear(Point front) => viewer + ((front - viewer) * scale);
     }
@@ -62,12 +64,14 @@ internal sealed class CutOut : Control
         for (int first = 0, next; first < points.Count; first = next)
         {
             // The jump to the next contour is longer than a step.
-            for (next = first + 1; next < points.Count && Point.Distance(points[next - 1], points[next]) < 2 * step; next++) ;
+            for (next = first + 1; next < points.Count && Point.Distance(points[next - 1], points[next]) < 2 * step; next++)
+                ;
             for (var start = first; start < next;)
             {
                 var along = Direction(start);
                 var end = start + 1;
-                while (end < next && Vector.Dot(along, Direction(end)) > .998) end++;
+                while (end < next && Vector.Dot(along, Direction(end)) > .998)
+                    end++;
                 // Contours run clockwise around the opening and the other way around a counter, so it is always on the right.
                 var normal = new Vector(-along.Y, along.X);
                 // On a curve the next face overlaps this one, so that no land shows through the seam.

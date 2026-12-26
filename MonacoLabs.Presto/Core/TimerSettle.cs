@@ -32,9 +32,13 @@ internal sealed class TimerSettle
     {
         if (settings.Points is { } points)
         {
-            if (points.Length == 0) throw new ArgumentException("Points must not be empty.", nameof(settings));
+            if (points.Length == 0)
+                throw new ArgumentException("Points must not be empty.", nameof(settings));
             foreach (var point in points)
-                if (!double.IsFinite(point)) throw new ArgumentException("Points must be finite.", nameof(settings));
+            {
+                if (!double.IsFinite(point))
+                    throw new ArgumentException("Points must be finite.", nameof(settings));
+            }
         }
 
         if (!double.IsFinite(settings.Projection) || settings.Projection < 0)
@@ -47,9 +51,14 @@ internal sealed class TimerSettle
     public static double[] RestingPoints(Timer timer, SettleParams settings)
     {
         var points = new SortedSet<double>();
-        foreach (var point in settings.Points ?? [0, 1]) points.Add(Math.Clamp(point, 0, 1));
+        foreach (var point in settings.Points ?? [0, 1])
+            points.Add(Math.Clamp(point, 0, 1));
         if (settings.Labels && timer is Timeline timeline && timeline.Duration > 0)
-            foreach (var time in timeline.Labels.Values) points.Add(Math.Clamp(time / timeline.Duration, 0, 1));
+        {
+            foreach (var time in timeline.Labels.Values)
+                points.Add(Math.Clamp(time / timeline.Duration, 0, 1));
+        }
+
         return [.. points];
     }
 
@@ -61,19 +70,31 @@ internal sealed class TimerSettle
             if (velocity > 0)
             {
                 foreach (var point in points)
-                    if (point > progress) return point;
+                {
+                    if (point > progress)
+                        return point;
+                }
+
                 return points[^1];
             }
 
             for (var i = points.Length - 1; i >= 0; i--)
-                if (points[i] < progress) return points[i];
+            {
+                if (points[i] < progress)
+                    return points[i];
+            }
+
             return points[0];
         }
 
         var projected = progress + velocity * projection;
         var nearest = points[0];
         foreach (var point in points)
-            if (Math.Abs(point - projected) < Math.Abs(nearest - projected)) nearest = point;
+        {
+            if (Math.Abs(point - projected) < Math.Abs(nearest - projected))
+                nearest = point;
+        }
+
         return nearest;
     }
 
@@ -96,7 +117,8 @@ internal sealed class TimerSettle
 
     private void OnSettled()
     {
-        if (!_seekedTarget) _timer.SeekTime(_target * _timer.Duration);
+        if (!_seekedTarget)
+            _timer.SeekTime(_target * _timer.Duration);
         End(_target);
     }
 }

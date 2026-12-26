@@ -26,7 +26,7 @@ public struct ParticleState
     /// <summary>Rotation in degrees.</summary>
     public double Rotation { get; internal set; }
 
-    /// <summary>Rotation rate in degrees per ms.</summary>
+    /// <summary>Rotation rate in degrees per ms, as drawn at spawn; <see cref="EmitterParams.SpinOverLife"/> scales it in <see cref="Rotation"/> only.</summary>
     public double Spin { get; internal set; }
 
     /// <summary>Flutter phase in radians; a renderer scales one axis by its cosine.</summary>

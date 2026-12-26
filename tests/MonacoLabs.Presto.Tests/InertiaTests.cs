@@ -47,7 +47,8 @@ public sealed class InertiaTests : EngineTestBase
     {
         var target = new StyleTarget { X = 20 };
         var animation = Presto.Animate(target, new() { ["X"] = new Inertia(1) });
-        for (var i = 0; i < 5; i++) Frames.Advance(16);
+        for (var i = 0; i < 5; i++)
+            Frames.Advance(16);
         Assert.NotEqual(20, target.X);
 
         animation.Revert();
@@ -85,7 +86,8 @@ public sealed class InertiaTests : EngineTestBase
         var actual = times.Select(t => { inSeconds.Seek(t / 1000); return seconds.X; }).ToArray();
 
         Assert.Equal(inMillis.Duration / 1000, inSeconds.Duration, 1e-9);
-        for (var i = 0; i < times.Length; i++) Assert.Equal(expected[i], actual[i], 1e-3);
+        for (var i = 0; i < times.Length; i++)
+            Assert.Equal(expected[i], actual[i], 1e-3);
     }
 
     [Fact]
@@ -109,7 +111,8 @@ public sealed class InertiaTests : EngineTestBase
         }
 
         animation.Complete();
-        for (var i = 0; i < targets.Length; i++) Assert.Equal((i + 1) * 350, targets[i].X, 1e-9);
+        for (var i = 0; i < targets.Length; i++)
+            Assert.Equal((i + 1) * 350, targets[i].X, 1e-9);
     }
 
     [Fact]

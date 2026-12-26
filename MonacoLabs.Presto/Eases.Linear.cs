@@ -11,7 +11,8 @@ public static partial class Eases
     /// </summary>
     public static Ease Linear(params LinearStop[] stops)
     {
-        if (stops.Length == 0) return None;
+        if (stops.Length == 0)
+            return None;
         var totalPoints = stops.Length - 1;
         var xPoints = new double[stops.Length];
         var yPoints = new double[xPoints.Length];

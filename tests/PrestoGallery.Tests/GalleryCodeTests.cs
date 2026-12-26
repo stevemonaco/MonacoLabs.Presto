@@ -20,6 +20,7 @@ public sealed partial class GalleryCodeTests
         {
             var page = entry.Create();
             var window = SceneHarness.Show(page, 1280, 900, frames: 5);
+            SceneHarness.FoldSections(page, open: true);
             failures.AddRange(CodeInTextBlocks(entry.Title, page));
             failures.AddRange(UnhighlightedPanels(entry.Title, page));
             SceneHarness.Close(window);
@@ -66,7 +67,8 @@ public sealed partial class GalleryCodeTests
                 continue;
             }
             // A panel in an unselected tab has no template yet.
-            if (!panel.IsExpanded || TopLevel.GetTopLevel(panel) is null) continue;
+            if (!panel.IsExpanded || TopLevel.GetTopLevel(panel) is null)
+                continue;
             if (panel.GetVisualDescendants().OfType<SelectableTextBlock>().SingleOrDefault(part => part.Name == "PART_Text") is not { Inlines: { } inlines })
             {
                 yield return $"{name} has no PART_Text";

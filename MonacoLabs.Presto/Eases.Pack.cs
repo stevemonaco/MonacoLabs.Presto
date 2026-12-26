@@ -29,7 +29,8 @@ public static partial class Eases
     private static Ease RandomSwings(int swings, Random random)
     {
         var amplitudes = new double[swings];
-        for (var i = 0; i < swings; i++) amplitudes[i] = random.NextDouble();
+        for (var i = 0; i < swings; i++)
+            amplitudes[i] = random.NextDouble();
         return t => amplitudes[(int)(t * swings)] * (1 - t);
     }
 
@@ -48,7 +49,8 @@ public static partial class Eases
         for (var i = points - 1; i >= 0; i--)
         {
             var x = randomize ? random.NextDouble() : (double)i / points;
-            if (x <= 0) continue;
+            if (x <= 0)
+                continue;
             var edge = Math.Min(x, 1 - x) * 2;
             var bump = taper switch
             {
@@ -104,12 +106,14 @@ public static partial class Eases
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(startScale);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(endScale);
-        if (startScale == endScale) throw new ArgumentOutOfRangeException(nameof(endScale), "Start and end scales must differ.");
+        if (startScale == endScale)
+            throw new ArgumentOutOfRangeException(nameof(endScale), "Start and end scales must differ.");
         ease ??= None;
         var logRatio = Math.Log(endScale / startScale);
         var range = endScale - startScale;
         Ease scaled = p => (startScale * Math.Exp(logRatio * ease(p)) - startScale) / range;
-        if (!PrestoDiagnostics.Active) return scaled;
+        if (!PrestoDiagnostics.Active)
+            return scaled;
         var inner = TryGetName(ease, out var innerName) ? $", {innerName}" : "";
         return Name(scaled, $"expoScale({JsNumber.Format(startScale)}, {JsNumber.Format(endScale)}{inner})");
     }

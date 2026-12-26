@@ -29,18 +29,24 @@ public static class TimelineExtensions
         {
             // At its exact position the effect is still to come, unless the timeline ends there.
             var past = Helpers.Round(time, Globals.Precision) > 0 || (time >= 0 && timeline._iterationTime > 0 && timeline._iterationTime >= timeline.IterationDuration);
-            if (!past) Undo();
-            else if (!played || timeline.Backwards) (current ??= Create()).Complete();
+            if (!past)
+                Undo();
+            else if (!played || timeline.Backwards)
+                (current ??= Create()).Complete();
             // A callback earlier in this tick may have paused the timeline, as reaching its end also does.
-            else if (current is null && (!timeline.Paused || timeline._currentTime >= timeline.Duration)) current = Create();
+            else if (current is null && (!timeline.Paused || timeline._currentTime >= timeline.Duration))
+                current = Create();
         }
 
         void Follow(Timer _)
         {
-            if (!timeline.Paused) current?.Resume();
-            else if (!timeline.Canceled && !DetachTracker.IsDetachPaused(timeline)) current?.Pause();
+            if (!timeline.Paused)
+                current?.Resume();
+            else if (!timeline.Canceled && !DetachTracker.IsDetachPaused(timeline))
+                current?.Pause();
             // Nothing may resume it, and frozen particles would stay over the window.
-            else if (!timeline.Completed) current?.Complete();
+            else if (!timeline.Completed)
+                current?.Complete();
         }
 
         void Undo()

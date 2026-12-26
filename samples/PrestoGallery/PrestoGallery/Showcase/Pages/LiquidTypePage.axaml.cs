@@ -21,10 +21,11 @@ public partial class LiquidTypePage : ShowcasePage
     {
         GlitchIn();
         Strength.IsEnabled = !Presto.Defaults.ReducedMotion;
-        if (Presto.Defaults.ReducedMotion) return;
+        if (Presto.Defaults.ReducedMotion)
+            return;
         Flow();
         Fuse();
-        AfterFirstArrange(VectorWord, Wave);
+        PrestoAvalonia.AfterArrange(VectorWord, Wave);
     }
 
     #region snippet LiquidTypeFlow
@@ -63,7 +64,8 @@ public partial class LiquidTypePage : ShowcasePage
     #region snippet LiquidTypeGlitch
     private void GlitchHeading(object? sender, PointerEventArgs e)
     {
-        if (Presto.Defaults.ReducedMotion) return;
+        if (Presto.Defaults.ReducedMotion)
+            return;
         Scope.Execute(_ => Presto.Animate(Heading, new AnimationParams
         {
             ["Glitch"] = new TweenParams[]

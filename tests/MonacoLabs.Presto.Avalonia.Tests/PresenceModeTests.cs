@@ -222,13 +222,15 @@ public sealed class PresenceModeTests : CompositorTestBase
         {
             ((INotifyPropertyChanged)items).PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(items.Count)) empty.IsVisible = items.Count == 0;
+                if (e.PropertyName == nameof(items.Count))
+                    empty.IsVisible = items.Count == 0;
             };
         }
         var host = WaitPanel(new ItemsControl { ItemsSource = items, ItemTemplate = new FuncDataTemplate<string>((_, _) => Content()) }, empty);
 
         items.Clear();
-        if (!countFirst) empty.IsVisible = true;
+        if (!countFirst)
+            empty.IsVisible = true;
         Tick();
         Frames.Advance(150, 16);
         Assert.Equal(2, Ghosts(host).Count);

@@ -22,7 +22,8 @@ internal static class HeadlessDrawing
         var server = CompositorClock.Server();
         var manager = CompositorClock.Property(server.GetType(), "RenderInterface").GetValue(server)!;
         var backend = CompositorClock.Property(manager.GetType(), "Value").GetValue(manager)!;
-        if (backend is DrawGate) return;
+        if (backend is DrawGate)
+            return;
         const string context = "Avalonia.Platform.IPlatformRenderInterfaceContext";
         var contract = backend.GetType().GetInterface(context) ?? throw new InvalidOperationException(
             $"HeadlessDrawing wraps {context}, which {backend.GetType().FullName} no longer implements.");
@@ -35,7 +36,8 @@ internal static class HeadlessDrawing
     /// <returns>Whether drawing was suspended, in which case no frame shows the current scene yet.</returns>
     public static bool Resume()
     {
-        if (s_gate is not { Draws: false } gate) return false;
+        if (s_gate is not { Draws: false } gate)
+            return false;
         gate.Draws = true;
         return true;
     }
@@ -48,7 +50,8 @@ internal static class HeadlessDrawing
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
-            if (!Draws && targetMethod!.Name == "IsReadyToCreateRenderTarget") return false;
+            if (!Draws && targetMethod!.Name == "IsReadyToCreateRenderTarget")
+                return false;
             try
             {
                 return targetMethod!.Invoke(Inner, args);

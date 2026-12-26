@@ -16,7 +16,8 @@ public sealed class IntrospectionTests : EngineTestBase
         var count = 0;
         foreach (var child in timeline.Children)
         {
-            foreach (var _ in child.Tweens) count++;
+            foreach (var _ in child.Tweens)
+                count++;
         }
         var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
 

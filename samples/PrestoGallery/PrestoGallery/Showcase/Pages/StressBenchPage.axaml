@@ -15,9 +15,9 @@
                         <Canvas x:Name="Targets" />
                         <presto:CompositorCanvas x:Name="SceneField" />
                     </Panel>
-                    <Border BorderBrush="{x:Static showcase:Palette.Border}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+                    <showcase:ClippingBorder BorderBrush="{x:Static showcase:Palette.Border}" BorderThickness="1" CornerRadius="8">
                         <presto:CompositorCanvas x:Name="Graph" Width="720" Height="120" />
-                    </Border>
+                    </showcase:ClippingBorder>
                 </StackPanel>
             </Viewbox>
         </Border>

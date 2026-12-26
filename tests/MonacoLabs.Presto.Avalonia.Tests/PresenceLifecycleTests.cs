@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -12,7 +13,6 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
-using Avalonia.Controls.Documents;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -224,7 +224,8 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
             Presence.SetEnter(row, FadeIn);
             row.AttachedToVisualTree += (_, _) =>
             {
-                if (row.DataContext is string item) moments[item] = Presence.ClassifyArrival(row);
+                if (row.DataContext is string item)
+                    moments[item] = Presence.ClassifyArrival(row);
             };
         }), grid);
         Show(list);
@@ -258,7 +259,8 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
         }), grid));
         added.Clear();
 
-        foreach (var item in new[] { "c", "d", "e" }) items.Add(item);
+        foreach (var item in new[] { "c", "d", "e" })
+            items.Add(item);
         Tick();
 
         Assert.Equal([0d, 50, 100], added.Where(row => row.IsAttachedToVisualTree()).Select(row => ExitOf(row, AnimationThread.UIThread).Delay));
@@ -273,7 +275,8 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
     {
         var items = new ObservableCollection<string>(["a", "red", "c"]);
         var list = InPanel(VirtualizedList(items, decorate: row => Presence.SetExit(row, FadeOut)), grid);
-        if (!virtualized) list.ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel());
+        if (!virtualized)
+            list.ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel());
         var panel = Show(list);
 
         items.Remove("red");
@@ -548,7 +551,8 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
         Frames.Advance(300, 16);
 
         items.Clear();
-        foreach (var i in Enumerable.Range(0, 50)) items.Add($"row{i}");
+        foreach (var i in Enumerable.Range(0, 50))
+            items.Add($"row{i}");
         Tick();
         var revealed = ScrollTo(list, rows, 600);
 
@@ -572,7 +576,8 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
         Tick();
         Assert.All(Presence.Seen(list), item => Assert.Contains((string)item, items));
 
-        while (items.Count > 0) items.RemoveAt(items.Count - 1);
+        while (items.Count > 0)
+            items.RemoveAt(items.Count - 1);
         Tick();
         Assert.Empty(Presence.Seen(list));
     }
@@ -607,7 +612,8 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
         {
             window.MouseWheel(new Point(20, 50), new Vector(0, 1));
             // A live insert landing in the same frame as the notch, as the Activity feed's timer does.
-            if (notch % 4 == 0 && added.Count < 8) Insert();
+            if (notch % 4 == 0 && added.Count < 8)
+                Insert();
             Tick();
             foreach (var item in added.Where(item => !revealed.ContainsKey(item) && rows.TryGetValue(item, out var row) && row.IsAttachedToVisualTree() && row.Opacity < 1))
             {
@@ -636,9 +642,11 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
                 row.Background = Brushes.Red;
                 row.AttachedToVisualTree += (_, _) =>
                 {
-                    if (row.DataContext is not null) return;
+                    if (row.DataContext is not null)
+                        return;
                     blankAttaches++;
-                    if (ItemChanges.For(list!).Held.Contains(row) || Presto.GetAnimations(row).Count > 0) violations++;
+                    if (ItemChanges.For(list!).Held.Contains(row) || Presto.GetAnimations(row).Count > 0)
+                        violations++;
                 };
                 return row;
             }),
@@ -702,7 +710,8 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
         var list = ListHoldingRows(rows, items);
         var held = ItemChanges.For(list).Held.Select(row => (string)row.DataContext!).ToList();
 
-        foreach (var item in held) items.Remove(item);
+        foreach (var item in held)
+            items.Remove(item);
         Tick();
         Assert.DoesNotContain(ItemChanges.For(list).Held, row => held.Contains((string)row.DataContext!));
         Assert.DoesNotContain(Presence.Seen(list), item => held.Contains((string)item));
@@ -721,7 +730,8 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
         list.Scroll!.Offset = new Vector(0, 1000);
         Tick();
         Frames.Advance(300, 16);
-        for (var notch = 0; notch < 20 && ItemChanges.For(list).Held.Count == 0; notch++) Wheel(list, -1);
+        for (var notch = 0; notch < 20 && ItemChanges.For(list).Held.Count == 0; notch++)
+            Wheel(list, -1);
         Assert.NotEmpty(ItemChanges.For(list).Held);
         return list;
     }
@@ -740,7 +750,7 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
     private static List<Border> ScrollTo(ListBox list, Dictionary<string, Border> rows, double offset)
     {
         var shown = Realized(rows);
-        for (var y = list.Scroll!.Offset.Y; y != offset; )
+        for (var y = list.Scroll!.Offset.Y; y != offset;)
         {
             y = y < offset ? Math.Min(y + 80, offset) : Math.Max(y - 80, offset);
             shown = Realized(rows);
@@ -762,8 +772,10 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
             var row = reveal is not null ? Arriving(reveal: reveal) : viaArrive ? Arriving(arrive: FadeIn, exit: FadeOut) : Arriving(initial: FadeIn, enter: FadeIn, exit: FadeOut);
             Presence.SetRevealOnce(row, revealOnce);
             row.Background = Brushes.Red;
-            if (item is not null && height is not null) row.Height = height(item);
-            if (item is not null) rows[item] = row;
+            if (item is not null && height is not null)
+                row.Height = height(item);
+            if (item is not null)
+                rows[item] = row;
             return row;
         }),
     };
@@ -929,6 +941,7 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
     {
         var row = new Border { Width = 40, Height = 20 };
         var panel = Show(row);
+        Assert.True(row.IsLoaded);
 
         Presence.SetEnter(row, FadeIn);
 
@@ -939,6 +952,57 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
         panel.Children.Add(row);
 
         Assert.Equal(0, row.Opacity);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEnterAContainerQuerySetsOnANewRowPlaysAsItArrives(bool matchesInLayout)
+    {
+        var panel = new StackPanel { [Container.NameProperty] = "list", [Container.SizingProperty] = ContainerSizing.Width, Children = { new Border { Height = 10 } } };
+        var window = new Window
+        {
+            Width = matchesInLayout ? 100 : 300, Height = 100, Background = Brushes.White, Content = panel,
+            Styles =
+            {
+                new ContainerQuery(query => StyleQueries.Width(query, StyleQueryComparisonOperator.GreaterThanOrEquals, 200), "list")
+                {
+                    Children = { new Style(x => x.OfType<Border>().Class("row")) { Setters = { new Setter(Presence.EnterProperty, FadeIn) } } },
+                },
+            },
+        };
+        window.Show();
+        Tick();
+        var row = new Border { Classes = { "row" }, Width = 40, Height = 20, Background = Brushes.Red, HorizontalAlignment = HorizontalAlignment.Left };
+
+        panel.Children.Add(row);
+        // The setter lands in the attach when the query already matches, and in the container's measure when it matches as it is laid out.
+        Assert.Equal(!matchesInLayout, Presence.GetEnter(row) is not null);
+        if (matchesInLayout)
+            window.Width = 300;
+        Tick();
+
+        Assert.NotNull(Presence.GetEnter(row));
+        Assert.All(Row(row, 20)[..40], pixel => Assert.Equal(Colors.White, pixel));
+        Run(14);
+        Assert.Equal(1, row.Opacity);
+        Assert.All(Row(row, 20)[..40], pixel => Assert.Equal(Colors.Red, pixel));
+    }
+
+    [AvaloniaFact]
+    public void ABuilderSetBeforeLoadedJoinsItsPassesBatch()
+    {
+        var staggered = Presto.Build().Opacity(from: 0, to: 1).Duration(100).Delay(Presto.Stagger(100)).Ease("linear");
+        var panel = Show();
+        var first = Arriving(enter: staggered);
+        var second = new Border { Width = 40, Height = 20 };
+
+        panel.Children.Add(first);
+        panel.Children.Add(second);
+        Presence.SetEnter(second, staggered);
+
+        Assert.Equal(0, second.Opacity);
+        Assert.Equal([0d, 100d], new[] { first, second }.Select(row => Assert.Single(Presto.GetAnimations(row)).Delay));
     }
 
     [AvaloniaFact]
@@ -1040,7 +1104,8 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
         public void Replace(params string[] items)
         {
             Items.Clear();
-            foreach (var item in items) Items.Add(item);
+            foreach (var item in items)
+                Items.Add(item);
             OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
         }
     }

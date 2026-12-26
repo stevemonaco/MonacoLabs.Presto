@@ -68,16 +68,20 @@ public static class Skeleton
         {
             if (child is Control control)
             {
-                if (GetIsBone(control)) yield return control;
-                if (control.GetValue(SpanProperty) != null) continue;
+                if (GetIsBone(control))
+                    yield return control;
+                if (control.GetValue(SpanProperty) != null)
+                    continue;
             }
-            foreach (var bone in BonesBelow(child)) yield return bone;
+            foreach (var bone in BonesBelow(child))
+                yield return bone;
         }
     }
 
     private static void HandleIsActiveChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         if (e.NewValue is true)
         {
             PrestoAvalonia.EnsureInitialized();
@@ -115,7 +119,8 @@ public static class Skeleton
     private static void ScheduleAbove(Control control)
     {
         SkeletonSpan? span = null;
-        for (var parent = control.GetVisualParent(); parent != null && span == null; parent = parent.GetVisualParent()) span = parent.GetValue(SpanProperty);
+        for (var parent = control.GetVisualParent(); parent != null && span == null; parent = parent.GetVisualParent())
+            span = parent.GetValue(SpanProperty);
         span?.Schedule();
     }
 }

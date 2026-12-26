@@ -14,6 +14,8 @@ using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Gestures;
 using MonacoLabs.Presto.Platform;
+using MonacoLabs.Presto.Shaders;
+using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Transforms;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -89,10 +91,13 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         ShowWhite(panel);
         Arrive();
 
-        var bytes = Arrive();
+        // The median, since a weak table keyed by target that happens to double during one arrival adds thousands of bytes to it.
+        long[] arrivals = [.. Enumerable.Range(0, 5).Select(_ => Arrive())];
+        Array.Sort(arrivals);
+        var bytes = arrivals[arrivals.Length / 2];
 
         // measured 6900 on the UI thread and 12200 on the compositor.
-        Assert.True(bytes <= budget, $"{bytes} bytes per arrival");
+        Assert.True(bytes <= budget, $"{bytes} bytes per arrival, median of {string.Join(", ", arrivals)}");
 
         long Arrive()
         {
@@ -108,18 +113,36 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         }
     }
 
+    /// <remarks>Without targets, so what is measured is the cancel path's own hook rather than the detaching of tracks, which allocates on its own.</remarks>
+    [AvaloniaFact]
+    public void CancelingACompositorAnimationWithoutAPendingThenOrCancelAllocatesNothing()
+    {
+        var animations = new CompositorAnimation[100];
+        for (var i = 0; i < animations.Length; i++)
+            animations[i] = PrestoAvalonia.AnimateOnCompositor(Array.Empty<Visual>(), new() { ["X"] = 40, Duration = 200 });
+        animations[0].Cancel();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 1; i < animations.Length; i++)
+            animations[i].Cancel();
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
     [AvaloniaFact]
     public void ASignalWithNothingLiveAllocatesNothing()
     {
         var border = new Border();
         Show(border);
         var engine = new Engine(new ManualFrameSource());
-        using (engine.MakeCurrent()) Animate.SetOnAttached(border, Presto.Build().X(100).Loop().WhenReduced(reduced => reduced.Opacity(0)));
+        using (engine.MakeCurrent())
+            Animate.SetOnAttached(border, Presto.Build().X(100).Loop().WhenReduced(reduced => reduced.Opacity(0)));
         Animate.SetOnAttached(border, null);
         var defaults = engine.Defaults;
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++) defaults.ReducedMotion = !defaults.ReducedMotion;
+        for (var i = 0; i < 100; i++)
+            defaults.ReducedMotion = !defaults.ReducedMotion;
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
@@ -322,6 +345,21 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void AScrimTweenTicksWithoutAllocating(bool diagnostics)
+    {
+        Presto.Engine.Diagnostics.Enabled = diagnostics;
+        var bar = ShowBar();
+        bar.Animate(new() { ["Scrim"] = new[] { .2, .8 }, Duration = 400, Loop = true, Alternate = true });
+
+        var bytes = BytesPerTick();
+
+        // The composer writes the opacity of its one overlay, a composition property that raises no change on the UI thread.
+        Assert.Equal(0, bytes);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void MaskSweepTicksWithinBudget(bool diagnostics)
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;
@@ -366,6 +404,21 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         Assert.True(cued - bare <= 224, $"{cued:0.##} bytes per offset write with the cues, {bare:0.##} without");
     }
 
+    [AvaloniaFact]
+    public void AScrollProgressBarAddsOnlyItsPropertyChangeToAnOffsetWrite()
+    {
+        var bare = BytesPerOffsetWrite(ScrollStage.Show().Scroller);
+        var stage = ScrollStage.Show();
+        var rail = new Border();
+        Scroll.SetProgressFor(rail, stage.Scroller);
+        stage.Panel.Children.Add(rail);
+
+        var shown = BytesPerOffsetWrite(stage.Scroller);
+
+        // measured 80 more: the change args Avalonia raises for the scale transform.
+        Assert.True(shown - bare <= 96, $"{shown:0.##} bytes per offset write with the bar, {bare:0.##} without");
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -381,6 +434,22 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         Assert.True(bytes <= 96, $"{bytes:0.##} bytes per tick");
     }
 
+    [AvaloniaFact]
+    public void AColorOffsetOntoAGradientBrushTicksWithinAGradientTweensBudget()
+    {
+        static Border Gradient() => new() { Background = new LinearGradientBrush { GradientStops = { new GradientStop(Colors.Orange, 0), new GradientStop(Colors.Coral, 1) } } };
+        var to = new LinearGradientBrush { GradientStops = { new GradientStop(Colors.Blue, 0), new GradientStop(Colors.Red, 1) } };
+        var recolor = Gradient().Animate(new() { ["Background"] = TweenValue.Of(to), Duration = 400, Loop = true, Alternate = true });
+        var recolored = BytesPerTick();
+        recolor.Cancel();
+
+        Gradient().Animate(new() { ["Background"] = "#404040", Duration = 400, Loop = true, Alternate = true, Composition = Composition.Offset });
+        var offset = BytesPerTick();
+
+        // measured 210 against 231: both are the stop color changes Avalonia raises on the reused brush, and the additive pass adds nothing.
+        Assert.True(offset <= recolored, $"{offset:0.##} bytes per tick for the offset, {recolored:0.##} for the gradient tween");
+    }
+
     [AvaloniaTheory]
     [InlineData(new[] { "X", "Y", "Scale", "Rotate", "RotateY", "Opacity" }, 180)]
     [InlineData(new[] { "SkewX", "SkewY" }, 180)]
@@ -391,7 +460,8 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         AnimatedText text = new() { Text = new string('a', count), TextWrapping = TextWrapping.Wrap };
         ShowWhite(text);
         var parameters = new AnimationParams { Duration = 400, Loop = true, Alternate = true };
-        foreach (var member in members) parameters.Properties[member] = member == "Foreground" ? "#ff0000" : .5;
+        foreach (var member in members)
+            parameters.Properties[member] = member == "Foreground" ? "#ff0000" : .5;
         Presto.Animate(text.Glyphs, parameters);
         Run(frames);
 
@@ -507,10 +577,12 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     {
         var bar = ShowBar();
         CompositorAnimationParams Deal() => new() { ["Y"] = 100, ["Rotate"] = 20, ["Opacity"] = .9, Duration = 400, Ease = Eases.OutBack() };
-        for (var i = 0; i < 20; i++) CompositorCompiler.Compile(0, [bar], Deal());
+        for (var i = 0; i < 20; i++)
+            CompositorCompiler.Compile(0, [bar], Deal());
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++) CompositorCompiler.Compile(0, [bar], Deal());
+        for (var i = 0; i < 100; i++)
+            CompositorCompiler.Compile(0, [bar], Deal());
         var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / 100;
 
         // measured about 23,600, down from 31,300 when the exact Y and Rotate tracks were read at every sample too.
@@ -525,12 +597,15 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         void Batch()
         {
             var tracks = new TrackCache();
-            for (var i = 0; i < rows.Length; i++) CompositorCompiler.Compile(i, rows, PrestoAvalonia.ForCompositor(builder.ToParams()), tracks, builder);
+            for (var i = 0; i < rows.Length; i++)
+                CompositorCompiler.Compile(i, rows, PrestoAvalonia.ForCompositor(builder.ToParams()), tracks, builder);
         }
-        for (var i = 0; i < 5; i++) Batch();
+        for (var i = 0; i < 5; i++)
+            Batch();
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 10; i++) Batch();
+        for (var i = 0; i < 10; i++)
+            Batch();
         var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / 10;
 
         // measured about 239,000, where compiling each member alone took 882,000.
@@ -551,10 +626,12 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         {
             ["Background"] = TweenValue.FromTo(TweenValue.Of(Band(-100)), TweenValue.Of(Band(300))), Duration = 1500, Loop = true, Ease = "linear",
         };
-        for (var i = 0; i < 20; i++) CompositorCompiler.Compile(bones, sweep);
+        for (var i = 0; i < 20; i++)
+            CompositorCompiler.Compile(bones, sweep);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 10; i++) CompositorCompiler.Compile(bones, sweep);
+        for (var i = 0; i < 10; i++)
+            CompositorCompiler.Compile(bones, sweep);
         var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / 10;
 
         // measured about 551,000, down from 2,334,000 when the stop colors that never change were sampled too.
@@ -679,6 +756,53 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         Assert.True(bytes <= 320, $"{bytes:0.##} bytes per tick");
     }
     [AvaloniaTheory]
+    [InlineData(ConnectorShape.Straight)]
+    [InlineData(ConnectorShape.Curve)]
+    [InlineData(ConnectorShape.Elbow)]
+    public void AConnectorWithAMovingEndDrawsWithinBudget(ConnectorShape shape)
+    {
+        var (from, to) = (Box(), Box());
+        Canvas.SetLeft(to, 120);
+        var root = new Canvas { Children = { from, to } };
+        Show(root);
+        from.Animate(b => b.X(60).Y(100).Duration(Held).Ease(Eases.None));
+        var alone = BytesPerRun();
+        root.Children.Add(new Connector { From = from, To = to, Shape = shape });
+
+        var bytes = BytesPerRun() - alone;
+
+        // measured 1520 whatever the shape: a new geometry each frame and Avalonia's recording of it.
+        Assert.InRange(bytes, 0, 1600);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ConnectorFlow.Dashes, 1250)]
+    [InlineData(ConnectorFlow.Pulses, 2250)]
+    public void AConnectorsFlowDrawsWithinBudget(ConnectorFlow flow, int budget)
+    {
+        var (from, to, busy) = (Box(), Box(), Box());
+        Canvas.SetLeft(to, 120);
+        Canvas.SetTop(to, 100);
+        var connector = new Connector { From = from, To = to };
+        Show(new Canvas { Children = { from, to, busy, connector } });
+        // Something else moves, so a frame's fixed cost is not counted as the flow's.
+        busy.Animate(b => b.X(60).Y(100).Duration(Held).Ease(Eases.None));
+        var still = BytesPerRun();
+        connector.Flow = flow;
+
+        var bytes = BytesPerRun() - still;
+
+        // measured 1176 for dashes, most of it Avalonia recording the line and its pen, and 1952 with the points of two comets.
+        Assert.InRange(bytes, 0, budget);
+    }
+
+    private double BytesPerRun()
+    {
+        Run(30);
+        return MedianBytes(100, () => Run(1));
+    }
+
+    [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void APinchMoveAllocatesOnlyItsWrites(bool diagnostics)
@@ -703,11 +827,29 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void AFlightFrameAllocatesOnlyItsWrites(bool diagnostics)
+    {
+        Presto.Engine.Diagnostics.Enabled = diagnostics;
+        var target = new Border { Background = Brushes.Red };
+        Show(new Panel { Children = { target } });
+        var camera = target.CreateTransformable(new() { MinScale = .5, Rotate = true }).RotateTo(90, animate: false);
+        camera.FlyTo(new Rect(100, 100, 20, 20)).Stretch(100000);
+
+        var bytes = BytesPerTick();
+
+        // The same writes as a pinch move's, which its budget explains.
+        Assert.True(bytes <= 600, $"{bytes:0.##} bytes per tick");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void APointerMoveOverProximityValuesAllocatesNothing(bool diagnostics)
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;
         var boxes = new StackPanel { Orientation = Orientation.Horizontal };
-        for (var i = 0; i < 6; i++) boxes.Children.Add(new Border { Width = 20, Height = 20, Background = Brushes.Red });
+        for (var i = 0; i < 6; i++)
+            boxes.Children.Add(new Border { Width = 20, Height = 20, Background = Brushes.Red });
         var stage = new Border { Height = 100, Background = Brushes.Blue, Child = boxes };
         var bystander = new Border();
         var window = Show(new StackPanel { Children = { stage, bystander } });
@@ -721,7 +863,8 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         // Bystander is outside the stage, so raising the same args on it prices Avalonia's routing without the tracker.
         // The median of alternating blocks keeps a one-off allocation in a full run from failing a zero budget.
         var differences = new double[5];
-        for (var i = 0; i < differences.Length; i++) differences[i] = BytesPerMove(boxes, moves) - BytesPerMove(bystander, moves);
+        for (var i = 0; i < differences.Length; i++)
+            differences[i] = BytesPerMove(boxes, moves) - BytesPerMove(bystander, moves);
         Array.Sort(differences);
         var bytes = differences[differences.Length / 2];
 
@@ -760,7 +903,8 @@ public sealed class BridgeAllocationTests : CompositorTestBase
             for (var i = 0; i < 20; i++)
             {
                 var layer = new Border();
-                if (scene != null) Parallax.SetDepth(layer, i + 1);
+                if (scene != null)
+                    Parallax.SetDepth(layer, i + 1);
                 layers.Children.Add(layer);
             }
             var host = new Border { Background = Brushes.Red, Child = layers };
@@ -776,8 +920,10 @@ public sealed class BridgeAllocationTests : CompositorTestBase
             var before = 0L;
             for (var i = 0; i < 110; i++)
             {
-                if (i == 10) before = GC.GetAllocatedBytesForCurrentThread();
-                foreach (var visual in visuals) RenderTransformComposer.Follow(visual, TransformShorthand.X, i);
+                if (i == 10)
+                    before = GC.GetAllocatedBytesForCurrentThread();
+                foreach (var visual in visuals)
+                    RenderTransformComposer.Follow(visual, TransformShorthand.X, i);
             }
             return (GC.GetAllocatedBytesForCurrentThread() - before) / 100d;
         }
@@ -825,13 +971,36 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void APendingTouchOnADraggableAllocatesItsArenaAndNothingPerMove(bool diagnostics)
+    public void ADragUnderAScaledAncestorAllocatesNothingPerFrame(bool diagnostics)
+    {
+        Presto.Engine.Diagnostics.Enabled = diagnostics;
+        var plainTarget = Box();
+        var plainWindow = Show(new Canvas { Children = { plainTarget } });
+        var target = Box();
+        var window = Show(new LayoutTransformControl
+        {
+            LayoutTransform = new ScaleTransform(2, 2),
+            Child = new Canvas { Width = 100, Height = 100, Children = { target } },
+        });
+
+        var plain = BytesPerDragFrame(plainWindow, plainTarget, new());
+        var scaled = BytesPerDragFrame(window, target, new());
+
+        // measured equal, as with the conversion to the parent's units skipped.
+        Assert.True(scaled - plain <= 0, $"{scaled:0.##} bytes per frame under a scaled ancestor, {plain:0.##} without one");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void APendingTouchOnADraggableAllocatesItsArenaAndNothingPerMove(bool diagnostics, bool locked)
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;
         var target = Box();
         var bystander = new Border();
         var window = Show(new ScrollViewer { Content = new Panel { Height = 1000, Children = { target, bystander } } });
-        PrestoAvalonia.CreateDraggable(target, new() { Y = new() { Enabled = false } });
+        PrestoAvalonia.CreateDraggable(target, locked ? new() { DirectionLock = true } : new() { Y = new() { Enabled = false } });
         var touch = new Touch(window);
         touch.Press(1, new Point(20, 20));
         PointerEventArgs[] moves = [touch.Move(1, new Point(22, 20)), touch.Move(1, new Point(20, 20))];
@@ -855,7 +1024,8 @@ public sealed class BridgeAllocationTests : CompositorTestBase
             var before = 0L;
             for (var i = 0; i < 10 + measured; i++)
             {
-                if (i == 10) before = GC.GetAllocatedBytesForCurrentThread();
+                if (i == 10)
+                    before = GC.GetAllocatedBytesForCurrentThread();
                 on.RaiseEvent(down);
                 on.RaiseEvent(up);
             }
@@ -864,14 +1034,30 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void NamingAnAvaloniaPropertyAgainAllocatesNothing()
+    {
+        var name = AvaloniaObjectTargetAdapter.Encode(Visual.OpacityProperty);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var again = AvaloniaObjectTargetAdapter.Encode(Visual.OpacityProperty);
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal("Visual.Opacity", name);
+        Assert.Same(name, again);
+        Assert.Equal(0, bytes);
+    }
+
+    [AvaloniaFact]
     public void PacingAFrameAllocatesNothing()
     {
         var pacer = new FramePacer();
         var now = 0.0;
-        for (var i = 0; i < 100; i++) pacer.Frame(now += 5.56);
+        for (var i = 0; i < 100; i++)
+            pacer.Frame(now += 5.56);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1000; i++) pacer.Frame(now += i % 3 == 0 ? 4.3 : 6.2);
+        for (var i = 0; i < 1000; i++)
+            pacer.Frame(now += i % 3 == 0 ? 4.3 : 6.2);
         var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.True(bytes == 0, $"{bytes} bytes over 1000 frames");
@@ -883,7 +1069,8 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         var before = 0L;
         for (var i = 0; i < 20 + measured; i++)
         {
-            if (i == 20) before = GC.GetAllocatedBytesForCurrentThread();
+            if (i == 20)
+                before = GC.GetAllocatedBytesForCurrentThread();
             scroller.Offset = new Vector(0, 500 - Math.Abs((i % 46) - 23)); // sweeps the 24 units before the end of 500, inside the fade
         }
         return (GC.GetAllocatedBytesForCurrentThread() - before) / (double)measured;
@@ -915,7 +1102,8 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         var before = 0L;
         for (var i = 0; i < 10 + measured; i++)
         {
-            if (i == 10) before = GC.GetAllocatedBytesForCurrentThread();
+            if (i == 10)
+                before = GC.GetAllocatedBytesForCurrentThread();
             var move = moves[i % moves.Length];
             move.Handled = false;
             on.RaiseEvent(move);
@@ -935,9 +1123,30 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     public void CompositorSceneFramesWithinBudget(bool diagnostics)
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;
+
+        // measured a median of 0 to 6 over twelve full runs, with single blocks ±80: once the brush cache is full, tweening costs nothing.
+        AssertDrawsWithin(64, new DotScene());
+    }
+
+    /// <remarks>Priced as the scene above, against the same dots drawn opaque one at a time.</remarks>
+    [AvaloniaFact]
+    public void ASceneThatFillsDotsDrawsWithinItsBudget() =>
+        // measured 120: 88 are Avalonia's lease feature and lease, 32 the backend, whatever the number of dots.
+        AssertDrawsWithin(128, new DotScene(batched: true));
+
+    /// <remarks>Priced as the scene above, against a frame that draws none of the lines.</remarks>
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(20)]
+    public void ASceneThatStrokesLinesDrawsWithinItsBudgetWhateverTheirNumber(int lines) =>
+        // measured 200: 120 as for the dots above, 80 the managed wrapper of the native copy of the vertices.
+        AssertDrawsWithin(208, new StrokeScene(lines));
+
+    private static void AssertDrawsWithin(int budget, CompositorScene scene)
+    {
         const int blocks = 11;
-        var (_, canvas) = ShowScene(new DotScene());
-        // Two alternate cycles of the scene fill the brush cache.
+        var (_, canvas) = ShowScene(scene);
+        // Two alternate cycles of a dot scene fill its brush cache.
         TickFor(1000);
 
         var differences = new double[blocks];
@@ -949,8 +1158,42 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         Array.Sort(differences);
         var bytes = differences[blocks / 2];
 
-        // measured a median of 0 to 6 over twelve full runs, with single blocks ±80: once the brush cache is full, tweening costs nothing.
-        Assert.True(bytes <= 64, $"{bytes:0.##} bytes per frame, median of {string.Join(", ", differences.Select(d => d.ToString("0")))}");
+        Assert.True(bytes <= budget, $"{bytes:0.##} bytes per frame, median of {string.Join(", ", differences.Select(d => d.ToString("0")))}");
+    }
+
+    /// <remarks>
+    /// Priced as a frame of the canvas minus a frame of a scene that fills the same window with a cached brush, in alternating
+    /// blocks with the median kept as above, so Avalonia's redraw of the window cancels out. Its program declares <c>time</c>
+    /// and <c>size</c> and an animation of another uniform runs, so every frame builds a new shader.
+    /// </remarks>
+    [AvaloniaFact]
+    public void AShaderCanvasFrameWithinBudget()
+    {
+        const int blocks = 11;
+        var canvas = new ShaderCanvas
+        {
+            ShaderEffect = new ShaderEffect(ShaderProgram.Shader("uniform float level; uniform float time; uniform float2 size; half4 main(float2 p) { return half4(level, fract(time), size.x / 1000, 1); }")),
+            Width = 64,
+            Height = 64,
+        };
+        var window = new Window { Width = 64, Height = 64 };
+        window.Show();
+
+        var differences = new double[blocks + 1];
+        for (var i = 0; i < differences.Length; i++)
+        {
+            window.Content = canvas;
+            canvas.Animate(Presto.Build().Property("level", to: 1).Duration(400).Loop().Alternate());
+            var drawing = BytesPerFrame();
+            window.Content = new CompositorCanvas { Scene = new SolidScene(), Width = 64, Height = 64 };
+            differences[i] = drawing - BytesPerFrame();
+        }
+        var measured = differences[1..];
+        Array.Sort(measured);
+        var bytes = measured[blocks / 2];
+
+        // measured 512: 120 are the fill's backend and lease, 392 the snapshot and SkiaSharp's copied SKData and new SKShader.
+        Assert.True(bytes <= 576, $"{bytes:0.##} bytes per frame, median of {string.Join(", ", measured.Select(d => d.ToString("0")))}");
     }
 
     /// <remarks>
@@ -967,7 +1210,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     [AvaloniaFact]
     public void AnAdditiveGlowSceneOf500DrawsWithinItsBudget()
     {
-        // measured 112: 88 are Avalonia's lease feature and lease, 24 the frame's backend, whatever the number of particles.
+        // measured 120: 88 are Avalonia's lease feature and lease, 32 the frame's backend, whatever the number of particles.
         AssertDraws500Within(128, ParticleShape.Glow() with { Blend = Blend.Add });
     }
 
@@ -1056,10 +1299,12 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         var differences = new double[blocks + 1];
         for (var i = 0; i < differences.Length; i++)
         {
-            foreach (var host in grid.Children) host.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, Source = host });
+            foreach (var host in grid.Children)
+                host.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, Source = host });
             Tick(Frame);
             var growing = BytesPerFrame(2, 20);
-            foreach (var host in grid.Children) host.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.Enter, Source = host });
+            foreach (var host in grid.Children)
+                host.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.Enter, Source = host });
             TickFor(500);
             differences[i] = growing - BytesPerFrame(2, 20);
         }
@@ -1074,23 +1319,40 @@ public sealed class BridgeAllocationTests : CompositorTestBase
     /// <summary>Bytes the render loop allocates per compositor frame, after the frames that deliver what was posted.</summary>
     private static double BytesPerFrame(int warmUp = 10, int measured = 100)
     {
-        for (var i = 0; i < warmUp; i++) Tick(Frame);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < measured; i++) Tick(Frame);
-        return (GC.GetAllocatedBytesForCurrentThread() - before) / (double)measured;
+        for (var i = 0; i < warmUp; i++)
+            Tick(Frame);
+        return MedianBytes(measured, () => Tick(Frame));
     }
 
-    /// <summary>Bytes the render loop allocates per compositor frame while the scene draws its dots tweened or opaque.</summary>
+    /// <summary>The bytes of the median frame, so that a frame with a one-off allocation of several KB does not count as it would in a mean.</summary>
+    private static double MedianBytes(int frames, Action frame)
+    {
+        var bytes = new long[frames];
+        for (var i = 0; i < frames; i++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            frame();
+            bytes[i] = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        Array.Sort(bytes);
+        return bytes[frames / 2];
+    }
+
+    /// <summary>Bytes the render loop allocates per compositor frame once the scene has been told whether to draw what is priced.</summary>
     private static double BytesPerFrame(CompositorCanvas canvas, bool animated)
     {
         canvas.Post(animated);
         return BytesPerFrame();
     }
 
-    /// <summary>A ring of dots whose opacity tweens; <see cref="OnMessage"/> switches between drawing that opacity and drawing them opaque.</summary>
-    private sealed class DotScene : CompositorScene
+    /// <summary>
+    /// A ring of dots whose opacity tweens, that opacity drawn in one <c>FillDots</c> when <paramref name="batched"/>;
+    /// <see cref="OnMessage"/> switches between drawing that opacity and drawing them opaque, one at a time.
+    /// </summary>
+    private sealed class DotScene(bool batched = false) : CompositorScene
     {
         private readonly SceneTarget[] _dots = [.. Enumerable.Range(0, 36).Select(_ => new SceneTarget())];
+        private readonly SceneDot[] _batch = new SceneDot[36];
         private bool _animated = true;
 
         protected override void OnMessage(object message) => _animated = (bool)message;
@@ -1112,8 +1374,41 @@ public sealed class BridgeAllocationTests : CompositorTestBase
             {
                 var angle = i * Math.Tau / _dots.Length;
                 var center = new Point(size.Width / 2 + Math.Cos(angle) * 18, size.Height / 2 + Math.Sin(angle) * 18);
-                context.DrawEllipse(Brush(Colors.SteelBlue, _animated ? _dots[i].Opacity : 1), null, center, 3, 3);
+                if (batched && _animated)
+                    _batch[i] = new(center, 3, Colors.SteelBlue, _dots[i].Opacity);
+                else
+                    context.DrawEllipse(Brush(Colors.SteelBlue, _animated ? _dots[i].Opacity : 1), null, center, 3, 3);
             }
+            if (batched && _animated)
+                FillDots(context, _batch);
         }
+    }
+
+    /// <summary>Moving lines of 48 points, drawn while <see cref="OnMessage"/> says so and redrawn every frame by a timer that never ends.</summary>
+    private sealed class StrokeScene(int lines) : CompositorScene
+    {
+        private readonly ScenePoint[] _points = new ScenePoint[lines * 48];
+        private readonly SceneLine[] _lines = [.. Enumerable.Range(0, lines).Select(i => new SceneLine(i * 48, 48, Colors.SteelBlue))];
+        private bool _drawn = true;
+
+        protected override void OnMessage(object message) => _drawn = (bool)message;
+
+        protected override void OnAttached() => Presto.CreateTimer();
+
+        protected override void OnRender(ImmediateDrawingContext context, Size size)
+        {
+            for (var i = 0; i < _points.Length; i++)
+                _points[i] = new(new(i % 48, 32 + (Math.Sin((i + Now) / 10) * 20)), 3, (i % 48) / 48d);
+            if (_drawn)
+                StrokeLines(context, _points, _lines);
+        }
+    }
+
+    /// <summary>A canvas filled with one cached brush, redrawn every frame by a timer that never ends.</summary>
+    private sealed class SolidScene : CompositorScene
+    {
+        protected override void OnAttached() => Presto.CreateTimer();
+
+        protected override void OnRender(ImmediateDrawingContext context, Size size) => context.DrawRectangle(Brush(Colors.Red, 1), null, new Rect(size));
     }
 }

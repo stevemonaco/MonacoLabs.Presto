@@ -8,7 +8,8 @@ public sealed class VelocityTrackerTests
     {
         var tracker = new VelocityTracker();
 
-        for (var t = 0; t <= 200; t += 20) tracker.Add(t * 1.5, t);
+        for (var t = 0; t <= 200; t += 20)
+            tracker.Add(t * 1.5, t);
 
         Assert.Equal(1.5, tracker.Velocity, 9);
     }
@@ -85,7 +86,8 @@ public sealed class VelocityTrackerTests
         for (var i = 0; i < times.Length; i++)
         {
             // Earlier samples keep the limits they were clamped to.
-            if (i == 6) max = .5;
+            if (i == 6)
+                max = .5;
             if (i == 10)
             {
                 replica.Clear();
@@ -119,7 +121,8 @@ public sealed class VelocityTrackerTests
         var tracker = new VelocityTracker();
         tracker.AddDisplacement(0, 0);
 
-        for (var i = 1; i <= 30; i++) tracker.AddDisplacement(frame, i * frame, 1, 0, 10);
+        for (var i = 1; i <= 30; i++)
+            tracker.AddDisplacement(frame, i * frame, 1, 0, 10);
 
         Assert.Equal(1, tracker.Velocity, 2);
     }
@@ -128,10 +131,12 @@ public sealed class VelocityTrackerTests
     public void AddDoesNotAllocate()
     {
         var tracker = new VelocityTracker();
-        for (var i = 0; i < 10; i++) tracker.Add(i, i * 20);
+        for (var i = 0; i < 10; i++)
+            tracker.Add(i, i * 20);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 10; i < 1000; i++) tracker.Add(i * (i % 3), i * 10);
+        for (var i = 10; i < 1000; i++)
+            tracker.Add(i * (i % 3), i * 10);
         var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.Equal(0, bytes);

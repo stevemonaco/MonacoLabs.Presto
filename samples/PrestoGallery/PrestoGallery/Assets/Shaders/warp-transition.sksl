@@ -1,0 +1,19 @@
+// Assets/Shaders/warp-transition.sksl: a soft front sweeps across at angle degrees (0 moves rightward), pushing the old photo ahead of it and pulling the new one in behind.
+uniform shader from;
+uniform shader to;
+uniform float progress;
+uniform float2 size;
+uniform float angle;
+
+half4 main(float2 p) {
+    float a = radians(angle);
+    float2 dir = float2(cos(a), sin(a));
+    float extent = abs(dir.x) * size.x + abs(dir.y) * size.y;
+    float along = dot(p - size * 0.5, dir) / extent + 0.5;
+    float band = 0.3;
+    float m = smoothstep(0.0, 1.0, (progress * (1.0 + band) - along) / band);
+    float2 shift = dir * extent * 0.15;
+    half4 old = from.eval(p - shift * m);
+    half4 next = to.eval(p + shift * (1.0 - m));
+    return mix(old, next, half(m));
+}

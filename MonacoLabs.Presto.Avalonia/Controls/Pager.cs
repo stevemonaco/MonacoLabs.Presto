@@ -4,8 +4,8 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Metadata;
-using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Core;
+using MonacoLabs.Presto.Draggables;
 
 namespace MonacoLabs.Presto.Controls;
 
@@ -125,7 +125,8 @@ public sealed class Pager : Control
     /// <summary>Springs to <paramref name="index"/>, which wraps when <see cref="Loop"/> is set and is clamped to the slides otherwise.</summary>
     public void GoTo(int index)
     {
-        if (Slides.Count == 0) return;
+        if (Slides.Count == 0)
+            return;
         Select(index);
         RestartAutoplay();
     }
@@ -211,7 +212,8 @@ public sealed class Pager : Control
             Key.End => Slides.Count - 1,
             _ => null,
         };
-        if (e.Handled || index is null) return;
+        if (e.Handled || index is null)
+            return;
         GoTo(index.Value);
         e.Handled = true;
     }
@@ -255,16 +257,19 @@ public sealed class Pager : Control
 
     private void Moved()
     {
-        if (_dragging) _sideways.Add(_drag!.X, Engine.Current.Now);
+        if (_dragging)
+            _sideways.Add(_drag!.X, Engine.Current.Now);
         _position.Assign(_width > 0 ? -_drag!.X / _width : 0);
-        if (Loop && Slots(_position.Value) != _arrangedSlots) _strip.InvalidateArrange();
+        if (Loop && Slots(_position.Value) != _arrangedSlots)
+            _strip.InvalidateArrange();
     }
 
     // The sum of the columns, which are whole and each step the same way with the page, changes when any of them does.
     private double Slots(double page)
     {
         var sum = 0d;
-        for (var i = 0; i < Slides.Count; i++) sum += Slot(i, page);
+        for (var i = 0; i < Slides.Count; i++)
+            sum += Slot(i, page);
         return sum;
     }
 
@@ -283,18 +288,22 @@ public sealed class Pager : Control
 
     private void Travel(int index)
     {
-        if (_drag is null || _width <= 0) return;
+        if (_drag is null || _width <= 0)
+            return;
         _travel?.Pause();
         var x = -Slot(index, _position.Value) * _width;
-        if (Engine.Current.Defaults.ReducedMotion) _drag.X = x;
-        else _travel = Presto.Animate(_drag, new AnimationParams { ["X"] = x, Ease = s_travel });
+        if (Engine.Current.Defaults.ReducedMotion)
+            _drag.X = x;
+        else
+            _travel = Presto.Animate(_drag, new AnimationParams { ["X"] = x, Ease = s_travel });
     }
 
     // Lands on the selected slide at once, as the pager is attached or resized.
     private void Place()
     {
         _travel?.Pause();
-        if (_drag is null) return;
+        if (_drag is null)
+            return;
         _drag.Refresh();
         _drag.X = -Slot(SelectedIndex, _position.Value) * _width;
     }
@@ -315,7 +324,8 @@ public sealed class Pager : Control
     private double Turn(Draggable drag)
     {
         var x = drag.X;
-        if (_width <= 0) return x;
+        if (_width <= 0)
+            return x;
         var dragged = x - _grabX;
         var side = _sideways.Velocity != 0 ? Math.Sign(_sideways.Velocity) : Math.Sign(dragged);
         var speed = side * drag.Velocity * Math.Abs(Math.Cos(drag.DragAngle));
@@ -334,14 +344,16 @@ public sealed class Pager : Control
         {
             page = projected;
         }
-        if (!Loop) page = Math.Clamp(page, 0, Math.Max(0, Slides.Count - 1));
+        if (!Loop)
+            page = Math.Clamp(page, 0, Math.Max(0, Slides.Count - 1));
         return -page * _width;
     }
 
     // Only the release itself turns by the rule; a settle retargeted later snaps as the draggable would.
     private double ReleaseTarget(double target)
     {
-        if (!_released || _drag is null) return _width > 0 ? Utils.Snap(target, _width) : target;
+        if (!_released || _drag is null)
+            return _width > 0 ? Utils.Snap(target, _width) : target;
         _released = false;
         return Turn(_drag);
     }
@@ -352,7 +364,8 @@ public sealed class Pager : Control
 
     private void Settle()
     {
-        if (_dragging || Slides.Count == 0) return;
+        if (_dragging || Slides.Count == 0)
+            return;
         SetSelected((int)Math.Round(_position.Value));
     }
 
@@ -361,7 +374,8 @@ public sealed class Pager : Control
         _autoplay?.Cancel();
         _autoplay = null;
         _autoplayProgress.Assign(0);
-        if (AutoplayInterval <= 0) return;
+        if (AutoplayInterval <= 0)
+            return;
         _autoplay = Presto.CreateTimer(new TimerParams
         {
             Duration = AutoplayInterval,
@@ -369,7 +383,8 @@ public sealed class Pager : Control
             OnUpdate = timer => _autoplayProgress.Assign(Engine.Current.Defaults.ReducedMotion ? 0 : timer.IterationProgress),
             OnLoop = _ =>
             {
-                if (Slides.Count > 0) Select(Mod(SelectedIndex + 1, Slides.Count));
+                if (Slides.Count > 0)
+                    Select(Mod(SelectedIndex + 1, Slides.Count));
             },
         });
         Hold();
@@ -377,7 +392,8 @@ public sealed class Pager : Control
 
     private void RestartAutoplay()
     {
-        if (_autoplay is null) return;
+        if (_autoplay is null)
+            return;
         _autoplay.Restart();
         _autoplayProgress.Assign(0);
         Hold();
@@ -385,13 +401,16 @@ public sealed class Pager : Control
 
     private void Hold()
     {
-        if (_dragging || _pressed is not null || IsPointerOver || _keyboardFocus) _autoplay?.Pause();
-        else _autoplay?.Resume();
+        if (_dragging || _pressed is not null || IsPointerOver || _keyboardFocus)
+            _autoplay?.Pause();
+        else
+            _autoplay?.Resume();
     }
 
     private void HandlePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_pressed is not null || TopLevel.GetTopLevel(this) is not { } root) return;
+        if (_pressed is not null || TopLevel.GetTopLevel(this) is not { } root)
+            return;
         _pressed = e.Pointer;
         _pressRoot = root;
         // At the root, so a release goes on counting when another element holds the capture.
@@ -401,12 +420,14 @@ public sealed class Pager : Control
 
     private void HandleRootReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.Pointer == _pressed) EndPress();
+        if (e.Pointer == _pressed)
+            EndPress();
     }
 
     private void EndPress()
     {
-        if (_pressed is null) return;
+        if (_pressed is null)
+            return;
         _pressRoot?.RemoveHandler(PointerReleasedEvent, HandleRootReleased);
         _pressed = null;
         _pressRoot = null;

@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+             xmlns:showcase="using:PrestoGallery.Showcase"
+             x:Class="PrestoGallery.Showcase.MonthCalendar">
+    <UserControl.Styles>
+        <Style Selector="ListBox.cells">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+        </Style>
+        <!-- snippet: MonthCalendarPill -->
+        <Style Selector="ListBox.cells:not(.range)">
+            <Setter Property="presto:Selection.Indicator">
+                <Template>
+                    <Border Margin="2" CornerRadius="10" Background="{x:Static showcase:Palette.AccentDim}" />
+                </Template>
+            </Setter>
+        </Style>
+        <!-- /snippet -->
+        <!-- A bare template, so Fluent's hover and selected fills leave the pill or the band as the only selection mark. -->
+        <Style Selector="ListBox.cells ListBoxItem">
+            <Setter Property="Height" Value="40" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <Border Margin="2" CornerRadius="10" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.cells.wide ListBoxItem">
+            <Setter Property="Height" Value="48" />
+        </Style>
+        <Style Selector="ListBox.cells ListBoxItem.today">
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.AccentPale}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.AccentDim}" />
+        </Style>
+        <Style Selector="ListBox.cells ListBoxItem:pointerover">
+            <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.Accent}" />
+        </Style>
+        <Style Selector="UniformGrid#Weekdays TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.InkDim}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.step">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.step Path">
+            <Setter Property="Stroke" Value="{x:Static showcase:Palette.Ink}" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+            <Button x:Name="Title" Classes="bare" HorizontalAlignment="Left" ClipToBounds="False" ToolTip.Tip="Show months and years" Click="ZoomOut">
+                <StackPanel>
+                    <TextBlock x:Name="Heading" FontSize="20" FontWeight="SemiBold" Foreground="{x:Static showcase:Palette.Ink}" />
+                    <TextBlock x:Name="Year" FontSize="13" FontFeatures="+tnum" Foreground="{x:Static showcase:Palette.InkDim}" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="TodayButton" Grid.Column="1" Height="40" VerticalContentAlignment="Center" Content="Today" Click="GoToToday" />
+            <Button x:Name="Previous" Grid.Column="2" Classes="step" AutomationProperties.Name="Previous" Click="PageBack">
+                <Path Data="M 5,0 L 0,5 L 5,10" />
+            </Button>
+            <Button x:Name="Next" Grid.Column="3" Classes="step" AutomationProperties.Name="Next" Click="PageForward">
+                <Path Data="M 0,0 L 5,5 L 0,10" />
+            </Button>
+        </Grid>
+        <UniformGrid x:Name="Weekdays" Rows="1" />
+        <!-- snippet: MonthCalendarHost -->
+        <Border x:Name="PageHost" presto:Animate.ContentSize="{presto:Reflow}" />
+        <!-- /snippet -->
+    </StackPanel>
+</UserControl>

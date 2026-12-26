@@ -20,10 +20,12 @@ internal static class ScrollGeometry
         for (Visual visual = element; visual.GetVisualParent() is { } parent; visual = parent)
         {
             rect = rect.Translate(visual.Bounds.Position);
-            if (parent is not ScrollContentPresenter { TemplatedParent: ScrollViewer scroller }) continue;
+            if (parent is not ScrollContentPresenter { TemplatedParent: ScrollViewer scroller })
+                continue;
             rect = rect.Translate(scroller.Offset);
             var to = Target(scroller, rect, alignment, margin);
-            if (to != scroller.Offset) targets.Add((scroller, to));
+            if (to != scroller.Offset)
+                targets.Add((scroller, to));
             rect = rect.Translate(-to).Intersect(new Rect(scroller.Viewport));
         }
         return targets;
@@ -36,7 +38,8 @@ internal static class ScrollGeometry
         for (Visual visual = element; visual.GetVisualParent() is { } parent; visual = parent)
         {
             rect = rect.Translate(visual.Bounds.Position);
-            if (parent is ScrollContentPresenter { TemplatedParent: var owner } && owner == scroller) break;
+            if (parent is ScrollContentPresenter { TemplatedParent: var owner } && owner == scroller)
+                break;
         }
         return rect.Translate(scroller.Offset);
     }
@@ -53,8 +56,10 @@ internal static class ScrollGeometry
         for (Visual visual = element; visual.GetVisualParent() is { } parent; visual = parent)
         {
             slot = slot.Translate(visual.Bounds.Position);
-            if (parent is not ScrollContentPresenter { TemplatedParent: ScrollViewer scroller }) continue;
-            if (!Overlaps(slot) && !Overlaps(bounds.TransformToAABB(element.TransformToVisual(parent)!.Value))) return false;
+            if (parent is not ScrollContentPresenter { TemplatedParent: ScrollViewer scroller })
+                continue;
+            if (!Overlaps(slot) && !Overlaps(bounds.TransformToAABB(element.TransformToVisual(parent)!.Value)))
+                return false;
 
             bool Overlaps(Rect rect) =>
                 (scroller.HorizontalScrollBarVisibility == ScrollBarVisibility.Disabled || (rect.Right > 0 && rect.X < scroller.Viewport.Width))

@@ -11,7 +11,8 @@ public sealed class OriginTests : EngineTestBase
         Timer outer, inner;
         using (PrestoDiagnostics.Origin("Outer"))
         {
-            using (PrestoDiagnostics.Origin("Inner")) inner = Presto.CreateTimer(new() { Autoplay = false });
+            using (PrestoDiagnostics.Origin("Inner"))
+                inner = Presto.CreateTimer(new() { Autoplay = false });
             outer = Presto.CreateTimer(new() { Autoplay = false });
         }
         var untagged = Presto.CreateTimer(new() { Autoplay = false });
@@ -26,10 +27,12 @@ public sealed class OriginTests : EngineTestBase
     {
         Presto.Engine.Diagnostics.Enabled = true;
         Timeline timeline;
-        using (PrestoDiagnostics.Origin("Feature")) timeline = Presto.CreateTimeline();
+        using (PrestoDiagnostics.Origin("Feature"))
+            timeline = Presto.CreateTimeline();
         timeline.Add(new TimerParams { Duration = 100 });
 
-        foreach (var child in timeline.Children) Assert.Equal("Feature", child.Origin);
+        foreach (var child in timeline.Children)
+            Assert.Equal("Feature", child.Origin);
     }
 
     [Fact]
@@ -61,8 +64,10 @@ public sealed class OriginTests : EngineTestBase
         {
             var timer = Presto.CreateTimer(new() { Autoplay = false });
 
-            if (enabled && capture) Assert.Contains(nameof(CreationTraceNeedsBothFlags), timer.CreationTrace!.ToString());
-            else Assert.Null(timer.CreationTrace);
+            if (enabled && capture)
+                Assert.Contains(nameof(CreationTraceNeedsBothFlags), timer.CreationTrace!.ToString());
+            else
+                Assert.Null(timer.CreationTrace);
         }
         finally
         {
@@ -87,7 +92,8 @@ public sealed class OriginTests : EngineTestBase
         Presto.Engine.Diagnostics.Enabled = true;
         var untagged = Presto.CreateAnimatable(new StyleTarget(), new() { ["X"] = 100 });
         Animatable tagged;
-        using (PrestoDiagnostics.Origin("Feature")) tagged = Presto.CreateAnimatable(new StyleTarget(), new() { ["X"] = 100 });
+        using (PrestoDiagnostics.Origin("Feature"))
+            tagged = Presto.CreateAnimatable(new StyleTarget(), new() { ["X"] = 100 });
 
         Assert.Equal("Animatable", untagged.Animations["X"].Origin);
         Assert.Equal("Feature", tagged.Animations["X"].Origin);

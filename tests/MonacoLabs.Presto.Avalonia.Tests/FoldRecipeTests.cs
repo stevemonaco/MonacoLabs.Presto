@@ -171,7 +171,8 @@ public sealed class FoldRecipeTests : CompositorTestBase
             ItemTemplate = new FuncDataTemplate<string>((item, _) =>
             {
                 var row = new Border { Width = 40, Height = 80, Background = item == "red" ? Brushes.Red : Brushes.Blue, HorizontalAlignment = HorizontalAlignment.Left };
-                if (item != "red") return row;
+                if (item != "red")
+                    return row;
                 Presence.SetEnter(row, Recipes.Fold());
                 Presence.SetExit(row, Recipes.FoldOut());
                 return row;
@@ -180,10 +181,13 @@ public sealed class FoldRecipeTests : CompositorTestBase
         Animate.SetItemLayout(list, Recipes.Reflow());
         ShowWhite(list);
 
-        if (insert) items.Insert(0, "red");
-        else items.RemoveAt(0);
+        if (insert)
+            items.Insert(0, "red");
+        else
+            items.RemoveAt(0);
         Tick();
-        if (align) Commit(insert ? Row(list, Brushes.Red) : Assert.Single(GhostImages(list)));
+        if (align)
+            Commit(insert ? Row(list, Brushes.Red) : Assert.Single(GhostImages(list)));
 
         var sampled = 0;
         for (var frame = 0; frame < 30; frame++)
@@ -192,7 +196,8 @@ public sealed class FoldRecipeTests : CompositorTestBase
             if (Extent(list, pixel => pixel != Colors.White && pixel.R > pixel.B) is { } folding)
             {
                 Assert.True(Math.Abs(next - folding.Bottom) <= 1, $"Frame {frame} draws the folding row to {folding.Bottom} and the next from {next}.");
-                if (next is > 4 and < 76) sampled++;
+                if (next is > 4 and < 76)
+                    sampled++;
             }
             Run(1);
         }

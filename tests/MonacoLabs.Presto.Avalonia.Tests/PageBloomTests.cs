@@ -216,8 +216,10 @@ public sealed class PageBloomTests : CompositorTestBase
         var reveal = Recipes.ThemeReveal(window, () => content.Background = Brushes.Blue, duration: 400);
         Frames.Advance(50, 10);
         Assert.Single(layer.Children);
-        if (revert) reveal.Revert();
-        else reveal.Cancel();
+        if (revert)
+            reveal.Revert();
+        else
+            reveal.Cancel();
 
         Settle(() => layer.Children.Count == 0);
         Assert.Empty(layer.Children);
@@ -236,7 +238,8 @@ public sealed class PageBloomTests : CompositorTestBase
     private static Border Page(IBrush background, int tiles = 0)
     {
         var grid = new UniformGrid { Columns = tiles };
-        for (var i = 0; i < tiles; i++) grid.Children.Add(new Border { Height = 20, Background = Brushes.White });
+        for (var i = 0; i < tiles; i++)
+            grid.Children.Add(new Border { Height = 20, Background = Brushes.White });
         return new Border { Background = background, Child = grid };
     }
 

@@ -147,9 +147,14 @@ public sealed class LottieComposition : IImage
             var animation = Parse(zip.GetEntry($"animations/{id}.json") ?? zip.GetEntry($"a/{id}.json")
                 ?? throw new FormatException($"dotLottie archive has no JSON for animation '{id}'."));
             if (animation["assets"] is JsonArray assets)
-                foreach (var asset in assets) EmbedImage(zip, asset!);
+            {
+                foreach (var asset in assets)
+                    EmbedImage(zip, asset!);
+            }
+
             var json = new ArrayBufferWriter<byte>();
-            using (var writer = new Utf8JsonWriter(json)) animation.WriteTo(writer);
+            using (var writer = new Utf8JsonWriter(json))
+                animation.WriteTo(writer);
             return new(json.WrittenSpan.ToArray(), ids);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or InvalidDataException)
@@ -176,7 +181,8 @@ public sealed class LottieComposition : IImage
     {
         foreach (var candidate in Segments)
         {
-            if (!string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase))
+                continue;
             segment = candidate;
             return true;
         }
@@ -216,11 +222,14 @@ public sealed class LottieComposition : IImage
     // Skottie's ResourceProvider cannot be subclassed from C#, so archive images are inlined as data URIs.
     private static void EmbedImage(ZipArchive zip, JsonNode asset)
     {
-        if ((string?)asset["p"] is not { } file || file.StartsWith("data:", StringComparison.Ordinal)) return;
+        if ((string?)asset["p"] is not { } file || file.StartsWith("data:", StringComparison.Ordinal))
+            return;
         var folder = ((string?)asset["u"] ?? "").TrimStart('/');
-        if ((zip.GetEntry(folder + file) ?? zip.GetEntry("images/" + file) ?? zip.GetEntry("i/" + file)) is not { } entry) return;
+        if ((zip.GetEntry(folder + file) ?? zip.GetEntry("images/" + file) ?? zip.GetEntry("i/" + file)) is not { } entry)
+            return;
         using var image = new MemoryStream();
-        using (var stream = entry.Open()) stream.CopyTo(image);
+        using (var stream = entry.Open())
+            stream.CopyTo(image);
         asset["u"] = "";
         asset["p"] = $"data:image/{Path.GetExtension(file).TrimStart('.')};base64,{Convert.ToBase64String(image.GetBuffer(), 0, (int)image.Length)}";
         asset["e"] = 1;
@@ -246,7 +255,8 @@ public sealed class LottieComposition : IImage
     // Some exporters write the comment as a JSON object string, {"name":"hover"}.
     private static string MarkerName(string comment)
     {
-        if (!comment.TrimStart().StartsWith('{')) return comment;
+        if (!comment.TrimStart().StartsWith('{'))
+            return comment;
         try
         {
             using var document = JsonDocument.Parse(comment);

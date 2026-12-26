@@ -3,7 +3,7 @@ using PrestoGallery.Showcase;
 
 namespace PrestoGallery.Pages;
 
-/// <summary>The Derived values page's model: a sweep the view feeds from the pointer, and a header opacity derived from it.</summary>
+/// <summary>The Motion values page's model: a sweep the view feeds from the pointer, and a header opacity derived from it.</summary>
 public sealed class DerivedValuesViewModel
 {
     public DerivedValuesViewModel()

@@ -9,14 +9,15 @@
 
 A .NET animation library inspired by [anime.js](https://animejs.com/documentation) with a primary focus on Avalonia.
 
-https://github.com/user-attachments/assets/599dc469-2cf1-4afb-890c-13bf885cf374
+https://github.com/user-attachments/assets/b77e2653-4eef-4585-b3d5-d77da6e53e6c
 
 ## Project Status
 
 This is an AI-created library with many iterations via prompts, developing challenging samples, and manual testing.
 
-Code quality and API maintenance are uncertain, so this library should be considered experimental and aspirational though it 
-is feature-complete enough to demonstrate impressive capabilities in the gallery and sample app.
+Code quality and API maintenance are not yet certain, so this library should be considered experimental and aspirational. However, it 
+is feature-complete enough to demonstrate impressive capabilities in the gallery and sample app. I'm intending to follow 
+Avalonia's latest releases so I can keep up-to-date with new features.
 
 **[Try the gallery in your browser](https://stevemonaco.github.io/MonacoLabs.Presto/)**: a reference page per feature
 and multi-feature showcases, each printing the code that runs it.
@@ -76,15 +77,17 @@ public static AppBuilder BuildAvaloniaApp()
 | [Animatable](GUIDE.md#animatable) | Push values into paused animations, for followers and live input |
 | [Scope](GUIDE.md#scope) | Revert everything built inside together |
 | [Draggable](GUIDE.md#draggable) and [inertia](GUIDE.md#inertia) | Drag with bounds, snapping and release velocity, out of a list or to reorder it |
-| [Transformable](GUIDE.md#transformable) | Pan, pinch-zoom and rotate a control |
+| [Transformable](GUIDE.md#transformable) | Pan, pinch-zoom and rotate a control, and fly to a part of its content |
 | [onScroll](GUIDE.md#onscroll) | Drive or trigger animations from a `ScrollViewer` |
 | [Parallax](GUIDE.md#parallax) | Pictures in layers that move with depth as the pointer, the scroll or a value moves the camera |
-| [Shapes](GUIDE.md#shapes) | Stroke drawing, motion paths and path morphing |
+| [Shapes](GUIDE.md#shapes) and [connectors](GUIDE.md#connectors) | Stroke drawing, motion paths and path morphing; lines that stay attached to two moving controls and carry light |
 | [Split and scramble text](GUIDE.md#split-and-scramble-text), [AnimatedText](GUIDE.md#animatedtext) and [Marquee](GUIDE.md#marquee) | Lines, words and characters as targets; scrambled and morphing text; a text control for character effects on long text; a scrolling marquee |
 | [Render thread](GUIDE.md#render-thread) | Composition animations of transforms, opacity and brushes, scenes and layout animations that keep running when the UI thread is busy |
 | [Lifecycle animations](GUIDE.md#lifecycle-animations) | Entrances, scroll reveals and exits from XAML |
+| [Morph surface](GUIDE.md#morph-surface) | One surface whose size, corners, color and content morph into the next, like a phone's Dynamic Island |
 | [State motion](GUIDE.md#state-motion) | Hover, press, focus and view-model states, Framer Motion style |
-| [Effects](GUIDE.md#effects) | Blur and backdrop blur, shadows, 3D rotation, clips and masks, image filters and pixel transitions |
+| [Effects](GUIDE.md#effects) | Blur and backdrop blur, shadows, 3D rotation, clips and masks, image filters, pixel transitions, and [glass](GUIDE.md#glass) that bends the live content behind it |
+| [Shaders](GUIDE.md#shaders) | Your own SkSL color filters, masks and lenses on images and `Distort`, image transitions written as programs, generated fills that animate on the render thread (`ShaderCanvas`) and shader foils on `Shine`, with uniforms animated by name |
 | [Recipes](GUIDE.md#recipes) | Motion tokens, page transitions, ripples, confetti, sprite sheets and Lottie |
 | [Reduced motion](GUIDE.md#reduced-motion) | Each builder states what it becomes when the user asks for less motion |
 

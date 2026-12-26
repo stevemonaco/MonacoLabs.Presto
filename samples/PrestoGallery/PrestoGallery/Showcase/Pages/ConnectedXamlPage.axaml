@@ -56,7 +56,7 @@
                                     <StackPanel>
                                         <Border Classes="photo"
                                                 presto:Connected.Key="{Binding Id, StringFormat=photo-{0}}"
-                                                presto:Connected.Motion="{x:Static showcase:PhotoFlight.Arc}">
+                                                presto:Connected.Motion="{presto:ArcFlight 620}">
                                             <showcase:Scenery Hue="{Binding Hue}" Index="{Binding Id}" />
                                         </Border>
                                         <TextBlock Classes="city" Text="{Binding City}" Margin="2,8,0,0"
@@ -78,7 +78,7 @@
                   presto:Connected.AnchorAround="{Binding Destination.Id, StringFormat=photo-{0}}">
                 <Border Classes="photo hero"
                         presto:Connected.Key="{Binding Destination.Id, StringFormat=photo-{0}}"
-                        presto:Connected.Motion="{x:Static showcase:PhotoFlight.Arc}">
+                        presto:Connected.Motion="{presto:ArcFlight 620}">
                     <showcase:Scenery Hue="{Binding Destination.Hue}" Index="{Binding Destination.Id}" />
                 </Border>
                 <StackPanel Grid.Column="1">
@@ -111,7 +111,6 @@
         <showcase:CodePanel x:Name="CardCode" Language="Xaml" Code="{x:Static showcase:Snippets.ConnectedXamlCard}" />
         <TextBlock Classes="caption" Text="The detail view: the same keys, the arc recipe for the hero, and everything else entering around the photo's flight" />
         <showcase:CodePanel x:Name="DetailCode" Language="Xaml" Code="{x:Static showcase:Snippets.ConnectedXamlDetail}" />
-        <showcase:CodePanel x:Name="ArcCode" />
         <TextBlock Classes="caption" Text="The hosts: the switch moves the pages from one to the other" />
         <showcase:CodePanel x:Name="HostsCode" Language="Xaml" Code="{x:Static showcase:Snippets.ConnectedXamlHosts}" />
     </StackPanel>

@@ -52,7 +52,8 @@ public partial class ActivityFeedPage : ShowcasePage
             ViewModel.Unseen = null;
             return;
         }
-        if (ViewModel.Loading || scroll.Offset.Y + scroll.Viewport.Height < scroll.Extent.Height - NearBottom) return;
+        if (ViewModel.Loading || scroll.Offset.Y + scroll.Viewport.Height < scroll.Extent.Height - NearBottom)
+            return;
         ViewModel.BeginLoad();
         Scope.Execute(_ => Presto.CreateTimer(new TimerParams { Duration = PageDelay, OnComplete = _ => ViewModel.EndLoad() }));
     }

@@ -45,12 +45,14 @@ public partial class PlaybackSettingsPage : ShowcasePage
 
     private void FrameRateChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_animation != null) _animation.Fps = FrameRateSlider.Value;
+        if (_animation != null)
+            _animation.Fps = FrameRateSlider.Value;
     }
 
     private void PlaybackRateChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_animation != null) _animation.Speed = PlaybackRateSlider.Value;
+        if (_animation != null)
+            _animation.Speed = PlaybackRateSlider.Value;
     }
 
     private void Play(object? sender, RoutedEventArgs e) => _animation?.Play();

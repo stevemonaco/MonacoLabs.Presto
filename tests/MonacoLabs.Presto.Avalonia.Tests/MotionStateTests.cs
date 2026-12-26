@@ -460,7 +460,8 @@ public sealed class MotionStateTests : CompositorTestBase
     public void AHeldLoopWhoseReducedFormIsEmptyLoopsOnceTheFlagClears(bool enteredReduced, AnimationThread thread)
     {
         var box = Box(thread);
-        if (enteredReduced) Presto.Defaults.ReducedMotion = true;
+        if (enteredReduced)
+            Presto.Defaults.ReducedMotion = true;
         Show(box);
         Motion.SetStates(box, States(".busy", Linear().Loop().Alternate().X(20).WhenReduced(reduced => reduced.Loop(false).Alternate(false))));
         box.Classes.Add("busy");

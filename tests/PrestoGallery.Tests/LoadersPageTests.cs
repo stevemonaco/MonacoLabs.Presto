@@ -66,20 +66,6 @@ public sealed class LoadersPageTests
     }
 
     [AvaloniaFact]
-    public void TheSpeedSliderRetunesEveryLoaderAndLeavesTheEngineAlone()
-    {
-        var page = new LoadersPage();
-        var window = SceneHarness.Show(page, 1280, 900);
-        var engineSpeed = Presto.Engine.Speed;
-
-        page.GetControl<Slider>("Speed").Value = 2.5;
-
-        Assert.All(page.Loaders, loader => Assert.Equal(2.5, loader.Speed));
-        Assert.Equal(engineSpeed, Presto.Engine.Speed);
-        SceneHarness.Close(window);
-    }
-
-    [AvaloniaFact]
     public void PauseAllPausesEveryLoaderAndResumesThem()
     {
         var page = new LoadersPage();

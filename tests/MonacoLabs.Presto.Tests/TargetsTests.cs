@@ -124,7 +124,8 @@ public sealed class TargetsTests : EngineTestBase
             var animation = Presto.Animate(new[] { first, second }, new() { ["Alias"] = new double[] { 10, 20, 30 }, Autoplay = false });
 
             Assert.Equal([(first, "X"), (second, "X")], adapter.Resolved);
-            foreach (var tween in animation.Tweens) Assert.Equal("X", tween.Property);
+            foreach (var tween in animation.Tweens)
+                Assert.Equal("X", tween.Property);
         }
         finally
         {

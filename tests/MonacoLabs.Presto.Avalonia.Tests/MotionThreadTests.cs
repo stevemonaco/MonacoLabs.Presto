@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Logging;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Rendering.Composition;
 using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto.Tests;
@@ -43,6 +44,29 @@ public sealed class MotionThreadTests : CompositorTestBase
         Assert.InRange(XOf(bar), 5, 15);
         Run(20);
         Assert.Equal((20, 90, 1.2, .5), (MirrorOf(bar).X, MirrorOf(bar).Rotate, MirrorOf(bar).Scale, OpacityOf(bar)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AStateDimsWithAScrimAndTakesItsOverlayAwayAtRest(AnimationThread thread)
+    {
+        var bar = Bar(thread, State(".dim", Linear().Scrim(.5)));
+        bar.Classes.Add("dim");
+        Tick();
+        Run(20);
+
+        Assert.Equal(thread != AnimationThread.UIThread, On(bar, CompositorTrackKind.Scrim) != null);
+        Assert.Equal(.5, (double)Presto.Get(bar, "Scrim")!, 6);
+        AssertNear(Color.FromRgb(128, 0, 0), Center(bar));
+
+        bar.Classes.Remove("dim");
+        Tick();
+        Run(20);
+
+        Assert.Equal(0d, Presto.Get(bar, "Scrim"));
+        Assert.Null(ElementComposition.GetElementChildVisual(bar));
+        Assert.Equal(Colors.Red, Center(bar));
     }
 
     public static TheoryData<string, string> Unfit => new()
@@ -214,7 +238,8 @@ public sealed class MotionThreadTests : CompositorTestBase
     public void AStateTakingPartOfACompositionPropertyBringsTheRestOfItToRest(bool loops)
     {
         var motion = Linear().Y(-16);
-        if (loops) motion.Loop().Alternate();
+        if (loops)
+            motion.Loop().Alternate();
         var bar = Bar(AnimationThread.PreferCompositor, State(".on", motion));
         _ = bar.AnimateOnCompositor(new() { ["X"] = TweenValue.FromTo(32, 0), Duration = 320, Ease = Eases.None });
         Tick();
@@ -258,7 +283,8 @@ public sealed class MotionThreadTests : CompositorTestBase
     public void ABrushReturnsToABaseThatIsMissingOrSet(bool missing)
     {
         var bar = Bar(AnimationThread.PreferCompositor, State(".on", Linear().Background(Brushes.Blue)));
-        if (missing) bar.Background = null;
+        if (missing)
+            bar.Background = null;
         bar.Classes.Add("on");
         Run(15);
         Assert.Equal(Colors.Blue, Center(bar));
@@ -299,9 +325,11 @@ public sealed class MotionThreadTests : CompositorTestBase
         var image = new ImageBrush(new RenderTargetBitmap(new PixelSize(4, 4)));
         var bar = ShowBar();
         PrestoAvalonia.SetThread(bar, thread);
-        if (beforeStates) bar.Background = image;
+        if (beforeStates)
+            bar.Background = image;
         Motion.SetStates(bar, [State(".on", Linear().Background(Brushes.Blue).X(20))]);
-        if (!beforeStates) bar.Background = image;
+        if (!beforeStates)
+            bar.Background = image;
 
         bar.Classes.Add("on");
         Tick();

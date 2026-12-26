@@ -57,7 +57,8 @@ public partial class CountersPage : ShowcasePage
         for (var i = 0; i < Digits; i++)
         {
             var strip = new StackPanel();
-            for (var digit = 0; digit < 10; digit++) strip.Children.Add(new TextBlock { Text = digit.ToString(CultureInfo.InvariantCulture), Width = 34, Height = DigitHeight });
+            for (var digit = 0; digit < 10; digit++)
+                strip.Children.Add(new TextBlock { Text = digit.ToString(CultureInfo.InvariantCulture), Width = 34, Height = DigitHeight });
             _strips.Add(strip);
             Odometer.Children.Add(new Border { Height = DigitHeight, Child = strip });
         }
@@ -100,7 +101,8 @@ public partial class CountersPage : ShowcasePage
             .Delay(Presto.Stagger(90, new() { From = StaggerFrom.Last }))
             .Duration(1400)
             .Ease(Eases.OutQuart);
-        if (MechanicalBox.IsChecked == true) odometer.Modifier(SnapToDigit);
+        if (MechanicalBox.IsChecked == true)
+            odometer.Modifier(SnapToDigit);
         Roll = odometer.Animate(_strips);
         #endregion
         OdometerValue = value;

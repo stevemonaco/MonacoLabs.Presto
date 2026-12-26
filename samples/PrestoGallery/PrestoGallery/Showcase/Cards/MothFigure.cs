@@ -48,8 +48,10 @@ public sealed class MothFigure : Control
     public override void Render(DrawingContext context)
     {
         context.DrawEllipse(Halo, null, new Point(X, Y), 112, 100);
-        foreach (var wing in Mirrored(Lower, X)) context.DrawGeometry(LowerWing, null, wing);
-        foreach (var wing in Mirrored(Upper, X)) context.DrawGeometry(UpperWing, null, wing);
+        foreach (var wing in Mirrored(Lower, X))
+            context.DrawGeometry(LowerWing, null, wing);
+        foreach (var wing in Mirrored(Upper, X))
+            context.DrawGeometry(UpperWing, null, wing);
         foreach (var side in new[] { -1, 1 })
         {
             Spot(context, new Point(X + (66 * side), Y - 46), 11);
@@ -58,7 +60,8 @@ public sealed class MothFigure : Control
 
         context.DrawEllipse(Fur, null, new Point(X, Y + 14), 6, 25);
         var stripe = new Pen(Pigment.Solid("#5A7A4F8F"), .9);
-        for (var i = 0; i < 5; i++) context.DrawGeometry(null, stripe, Path($"M{X - 5},{Y + 10 + (i * 5)} q5,2.4 10,0"));
+        for (var i = 0; i < 5; i++)
+            context.DrawGeometry(null, stripe, Path($"M{X - 5},{Y + 10 + (i * 5)} q5,2.4 10,0"));
         // The ruff is a star with many soft points.
         context.DrawGeometry(Fur, null, Star(X, Y - 12, 12.5, 9, 16));
         context.DrawEllipse(Fur, null, new Point(X, Y - 25), 6.4, 5.8);

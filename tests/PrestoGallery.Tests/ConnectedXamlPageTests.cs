@@ -35,7 +35,8 @@ public sealed class ConnectedXamlPageTests
         Model(page).CrossFade = crossFade;
         var window = await Show(page);
         // The views still overlap for the whole fade, but the hero is only drawn in its exact tint once it is opaque.
-        if (crossFade) page.GetVisualDescendants().OfType<TransitioningContentControl>().Single().PageTransition = Recipes.PageFade(16);
+        if (crossFade)
+            page.GetVisualDescendants().OfType<TransitioningContentControl>().Single().PageTransition = Recipes.PageFade(16);
         var card = Cards(page)[Picked];
         var from = SceneHarness.Slot(Photo(card), window);
 
@@ -112,7 +113,6 @@ public sealed class ConnectedXamlPageTests
         Assert.Equal(Snippets.ConnectedXamlCard, page.GetControl<CodePanel>("CardCode").Code);
         Assert.Equal(Snippets.ConnectedXamlDetail, page.GetControl<CodePanel>("DetailCode").Code);
         Assert.Equal(Snippets.ConnectedXamlHosts, page.GetControl<CodePanel>("HostsCode").Code);
-        Assert.Contains("public static AnimationBuilder Arc =>", page.GetControl<CodePanel>("ArcCode").Code);
     }
 
     // Waits out flights claimed from keys an earlier test's window prepared as it closed.

@@ -42,14 +42,16 @@ public static class CodeHighlighter
 
         void Add(int start, int length, CodeTokenKind kind)
         {
-            if (start > position) tokens.Add((position, start - position, CodeTokenKind.Plain));
+            if (start > position)
+                tokens.Add((position, start - position, CodeTokenKind.Plain));
             tokens.Add((start, length, kind));
             position = start + length;
         }
 
         void AddGroup(Group group, CodeTokenKind kind)
         {
-            if (group.Success) Add(group.Index, group.Length, kind);
+            if (group.Success)
+                Add(group.Index, group.Length, kind);
         }
 
         if (language == CodeLanguage.CSharp)
@@ -59,7 +61,8 @@ public static class CodeHighlighter
                 AddGroup(match.Groups["comment"], CodeTokenKind.Comment);
                 AddGroup(match.Groups["string"], CodeTokenKind.String);
                 AddGroup(match.Groups["number"], CodeTokenKind.Number);
-                if (match.Groups["word"].Success && Keywords.Contains(match.Value)) Add(match.Index, match.Length, CodeTokenKind.Keyword);
+                if (match.Groups["word"].Success && Keywords.Contains(match.Value))
+                    Add(match.Index, match.Length, CodeTokenKind.Keyword);
             }
         }
         else
@@ -69,7 +72,8 @@ public static class CodeHighlighter
                 AddGroup(match.Groups["comment"], CodeTokenKind.Comment);
                 AddGroup(match.Groups["tag"], CodeTokenKind.Tag);
                 var body = match.Groups["body"];
-                if (!body.Success) continue;
+                if (!body.Success)
+                    continue;
                 foreach (Match attribute in XamlAttribute.Matches(code, body.Index).TakeWhile(a => a.Index < body.Index + body.Length))
                 {
                     AddGroup(attribute.Groups["name"], CodeTokenKind.Attribute);
@@ -88,7 +92,8 @@ public static class CodeHighlighter
             }
         }
 
-        if (position < code.Length) tokens.Add((position, code.Length - position, CodeTokenKind.Plain));
+        if (position < code.Length)
+            tokens.Add((position, code.Length - position, CodeTokenKind.Plain));
         return tokens;
     }
 }

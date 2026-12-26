@@ -74,7 +74,8 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     {
         get
         {
-            if (!_disposed && _compute != null && (_dirty || !IsAttached)) Refresh();
+            if (!_disposed && _compute != null && (_dirty || !IsAttached))
+                Refresh();
             return _value;
         }
     }
@@ -87,19 +88,25 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     {
         add
         {
-            if (value == null || _disposed) return;
-            if (!IsObserved) Attach();
+            if (value == null || _disposed)
+                return;
+            if (!IsObserved)
+                Attach();
             // Reading cleans the chain Attach marked dirty, so the next Set reaches this sink.
-            if (_changed == null) _flushedValue = Value;
+            if (_changed == null)
+                _flushedValue = Value;
             _changed += value;
         }
         remove
         {
-            if (_changed == null) return;
+            if (_changed == null)
+                return;
             _changed -= value;
-            if (_changed != null) return;
+            if (_changed != null)
+                return;
             _queued = false;
-            if (!IsObserved) Detach();
+            if (!IsObserved)
+                Detach();
         }
     }
 
@@ -111,9 +118,11 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     {
         get
         {
-            if (_disposed) return 0;
+            if (_disposed)
+                return 0;
             _velocityTracked = true;
-            if (_tracker == null) Track();
+            if (_tracker == null)
+                Track();
             return _tracker!.Velocity / Globals.TimeScale;
         }
     }
@@ -138,18 +147,22 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     /// <exception cref="InvalidOperationException">This value is derived from others.</exception>
     public void Set(double value)
     {
-        if (_derived) throw new InvalidOperationException("A derived MotionValue follows its sources and cannot be set.");
+        if (_derived)
+            throw new InvalidOperationException("A derived MotionValue follows its sources and cannot be set.");
         _engine.AssertThreadAffinity();
         Assign(value);
     }
 
     internal void Assign(double value)
     {
-        if (value == _value) return;
+        if (value == _value)
+            return;
         _value = value;
         _version++;
-        if (_changed != null) Enqueue();
-        if (_tracker != null) Activate();
+        if (_changed != null)
+            Enqueue();
+        if (_tracker != null)
+            Activate();
         Invalidate();
     }
 
@@ -211,7 +224,8 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
         var buffer = new double[sources.Length];
         return new(sources, () =>
         {
-            for (var i = 0; i < sources.Length; i++) buffer[i] = sources[i].Value;
+            for (var i = 0; i < sources.Length; i++)
+                buffer[i] = sources[i].Value;
             return combine(buffer);
         });
     }
@@ -234,7 +248,8 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="delay"/> is not a finite number greater than 0.</exception>
     public MotionValue Lag(double delay)
     {
-        if (!double.IsFinite(delay) || delay <= 0) throw new ArgumentOutOfRangeException(nameof(delay), delay, "A lag needs a finite delay greater than 0.");
+        if (!double.IsFinite(delay) || delay <= 0)
+            throw new ArgumentOutOfRangeException(nameof(delay), delay, "A lag needs a finite delay greater than 0.");
         const int capacity = 16;
         var lag = new MotionValue(_engine, [this], Value)
         {
@@ -262,7 +277,8 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
         var trail = new MotionValue[count];
         var previous = this;
-        for (var i = 0; i < count; i++) previous = trail[i] = next(previous);
+        for (var i = 0; i < count; i++)
+            previous = trail[i] = next(previous);
         return trail;
     }
 
@@ -273,7 +289,8 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     /// <exception cref="ArgumentException"><paramref name="min"/> is greater than <paramref name="max"/>.</exception>
     public MotionValue Resist(double min, double max, double friction = 0.8)
     {
-        if (min > max) throw new ArgumentException("min must not be greater than max.", nameof(min));
+        if (min > max)
+            throw new ArgumentException("min must not be greater than max.", nameof(min));
         var scale = 1 - Utils.Clamp(friction, 0, 1);
         return Map(v => v > max ? max + (v - max) * scale : v < min ? min + (v - min) * scale : v);
     }
@@ -296,7 +313,8 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     {
         _onSettled = null;
         _queued = false;
-        if (!_active) return;
+        if (!_active)
+            return;
         _active = false;
         _engine._activeValues.Remove(this);
     }
@@ -305,16 +323,19 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     /// <remarks>Calls made in the same <see cref="Scope"/>, or all those made outside any, share one value, so a scope's revert disposes only its own.</remarks>
     public MotionValue VelocityOf()
     {
-        if (_disposed) return new(_engine, [], 0) { _disposed = true };
+        if (_disposed)
+            return new(_engine, [], 0) { _disposed = true };
         var scope = _engine.CurrentScope;
         if (_velocities != null)
         {
             foreach (var shared in _velocities)
             {
-                if (shared._velocityScope == scope) return shared;
+                if (shared._velocityScope == scope)
+                    return shared;
             }
         }
-        if (_tracker == null) Track();
+        if (_tracker == null)
+            Track();
         var velocity = new MotionValue(_engine, [], _tracker!.Velocity / Globals.TimeScale) { _velocityOwner = this, _velocityScope = scope };
         (_velocities ??= []).Add(velocity);
         scope?.Register(velocity);
@@ -327,7 +348,8 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     /// </summary>
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         var wasObserved = IsObserved;
         _disposed = true;
         Stop();
@@ -337,7 +359,8 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
         _lagValues = null;
         _tracker = null;
         _velocities = null;
-        if (wasObserved) Detach();
+        if (wasObserved)
+            Detach();
         if (_velocityOwner is { } owner)
         {
             _velocityOwner = null;
@@ -353,7 +376,8 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
                         owner._active = false;
                         owner._engine._activeValues.Remove(owner);
                     }
-                    if (!owner.IsObserved) owner.Detach();
+                    if (!owner.IsObserved)
+                        owner.Detach();
                 }
             }
         }
@@ -367,7 +391,8 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     internal bool Step(double now)
     {
         var active = (_spring != null && StepSpring(now)) || (_lagTimes != null && StepLag(now));
-        if (_tracker != null && Sample(now)) active = true;
+        if (_tracker != null && Sample(now))
+            active = true;
         return active;
     }
 
@@ -375,7 +400,8 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     internal void Rebase(double paused)
     {
         _time += paused;
-        for (var i = 0; i < _lagCount; i++) _lagTimes![Slot(i)] += paused;
+        for (var i = 0; i < _lagCount; i++)
+            _lagTimes![Slot(i)] += paused;
     }
 
     internal void Flush()
@@ -411,18 +437,22 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
             return last;
         }
         var i = 1;
-        while (i < last && v > input[i]) i++;
+        while (i < last && v > input[i])
+            i++;
         progress = ease((v - input[i - 1]) / (input[i] - input[i - 1]));
         return i;
     }
 
     private static void ValidateRange(double[] input, int outputLength, string outputName)
     {
-        if (input.Length != outputLength) throw new ArgumentException("Input and output ranges must be the same length.", outputName);
-        if (input.Length < 2) throw new ArgumentException("A range needs at least two points.", nameof(input));
+        if (input.Length != outputLength)
+            throw new ArgumentException("Input and output ranges must be the same length.", outputName);
+        if (input.Length < 2)
+            throw new ArgumentException("A range needs at least two points.", nameof(input));
         for (var i = 1; i < input.Length; i++)
         {
-            if (input[i] <= input[i - 1]) throw new ArgumentException("Input breakpoints must ascend.", nameof(input));
+            if (input[i] <= input[i - 1])
+                throw new ArgumentException("Input breakpoints must ascend.", nameof(input));
         }
     }
 
@@ -434,13 +464,16 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
         {
             var source = _sources[i];
             _ = source.Value;
-            if (source._version == _seenVersions[i]) continue;
+            if (source._version == _seenVersions[i])
+                continue;
             _seenVersions[i] = source._version;
             moved = true;
         }
-        if (!moved) return;
+        if (!moved)
+            return;
         var value = _compute!();
-        if (value == _value) return;
+        if (value == _value)
+            return;
         _value = value;
         _version++;
     }
@@ -456,7 +489,8 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
         {
             _springVelocity = 0;
             Assign(target);
-            if (_onSettled != null) Enqueue();
+            if (_onSettled != null)
+                Enqueue();
             return false;
         }
         _springVelocity = velocity;
@@ -541,11 +575,13 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     private bool Sample(double now)
     {
         var value = Value;
-        if (_tracker!.AddDisplacement(value - _sampledValue, now)) _sampledValue = value;
+        if (_tracker!.AddDisplacement(value - _sampledValue, now))
+            _sampledValue = value;
         if (_velocities is { } velocities)
         {
             var velocity = _tracker.Velocity / Globals.TimeScale;
-            for (var i = 0; i < velocities.Count; i++) velocities[i].Assign(velocity);
+            for (var i = 0; i < velocities.Count; i++)
+                velocities[i].Assign(velocity);
         }
         return _tracker.Velocity != 0 || value != _sampledValue;
     }
@@ -554,14 +590,16 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     {
         var wasObserved = IsObserved;
         _tracker = new VelocityTracker();
-        if (!wasObserved) Attach();
+        if (!wasObserved)
+            Attach();
         _sampledValue = Value;
         _tracker.Add(_sampledValue, _engine.Now);
     }
 
     private void Activate()
     {
-        if (_disposed || _active) return;
+        if (_disposed || _active)
+            return;
         _active = true;
         var now = _time = _engine.Now;
         // Rebased to now: the value sat still until this change, however long the engine slept.
@@ -576,7 +614,8 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
 
     private void Invalidate()
     {
-        if (_dependents == null) return;
+        if (_dependents == null)
+            return;
         for (var i = 0; i < _dependents.Count; i++)
         {
             var dependent = _dependents[i];
@@ -585,17 +624,21 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
                 dependent.Activate();
                 continue;
             }
-            if (dependent._dirty) continue;
+            if (dependent._dirty)
+                continue;
             dependent._dirty = true;
-            if (dependent._changed != null) dependent.Enqueue();
-            if (dependent._tracker != null) dependent.Activate();
+            if (dependent._changed != null)
+                dependent.Enqueue();
+            if (dependent._tracker != null)
+                dependent.Activate();
             dependent.Invalidate();
         }
     }
 
     private void Enqueue()
     {
-        if (_queued) return;
+        if (_queued)
+            return;
         _queued = true;
         _engine.QueueSink(this);
     }
@@ -603,14 +646,16 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     // Only observed values link into their sources, so an unobserved chain is collectable and never queued.
     private void Attach()
     {
-        if (_disposed || _sources.Length == 0) return;
+        if (_disposed || _sources.Length == 0)
+            return;
         _dirty = true;
         foreach (var source in _sources)
         {
             var wasObserved = source.IsObserved;
             (source._dependents ??= []).Add(this);
             source._observedDependents++;
-            if (!wasObserved) source.Attach();
+            if (!wasObserved)
+                source.Attach();
         }
     }
 
@@ -618,9 +663,11 @@ public sealed class MotionValue : IDisposable, IRevertible, IReleasable
     {
         foreach (var source in _sources)
         {
-            if (source._dependents == null || !source._dependents.Remove(this)) continue;
+            if (source._dependents == null || !source._dependents.Remove(this))
+                continue;
             source._observedDependents--;
-            if (!source.IsObserved) source.Detach();
+            if (!source.IsObserved)
+                source.Detach();
         }
     }
 }

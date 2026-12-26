@@ -20,6 +20,7 @@ internal static class GestureOwners
 
     public static void Release(Control target, object owner)
     {
-        if (s_owners.TryGetValue(target, out var current) && ReferenceEquals(current, owner)) s_owners.Remove(target);
+        if (s_owners.TryGetValue(target, out var current) && ReferenceEquals(current, owner))
+            s_owners.Remove(target);
     }
 }

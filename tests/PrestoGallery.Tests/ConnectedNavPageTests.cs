@@ -112,7 +112,8 @@ public sealed class ConnectedNavPageTests
             var (pixels, stride) = SceneHarness.Capture(page);
             foreach (var i in seen)
             {
-                if (back[i] == 0 && SceneHarness.PixelAt(pixels, ((int)centers[i].Y * stride / 4) + (int)centers[i].X) == Tint) back[i] = tick;
+                if (back[i] == 0 && SceneHarness.PixelAt(pixels, ((int)centers[i].Y * stride / 4) + (int)centers[i].X) == Tint)
+                    back[i] = tick;
             }
             TestFrames.Tick();
         }

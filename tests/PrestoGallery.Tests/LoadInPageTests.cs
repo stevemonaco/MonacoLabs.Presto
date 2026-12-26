@@ -56,7 +56,8 @@ public sealed class LoadInPageTests
         AssertLoaded(page, Sections[ProfileCall]);
         Assert.All(waiting, i => AssertWaiting(page, Sections[i]));
 
-        foreach (var i in waiting) api.Respond(i);
+        foreach (var i in waiting)
+            api.Respond(i);
         TestFrames.Tick(3);
         Assert.All(Bones(page, "OrderBones"), bone => Assert.IsType<IGradientBrush>(bone.Background, exactMatch: false));
         TestFrames.Tick(60);
@@ -153,7 +154,8 @@ public sealed class LoadInPageTests
             TestFrames.Tick();
             for (var i = 0; i < tiles.Length; i++)
             {
-                if (starts[i] == 0 && tiles[i].Opacity > 0) starts[i] = frame;
+                if (starts[i] == 0 && tiles[i].Opacity > 0)
+                    starts[i] = frame;
             }
         }
 
@@ -208,7 +210,8 @@ public sealed class LoadInPageTests
     {
         var gates = new Gates();
         var page = new LoadInPage { DataContext = new LoadInViewModel(new FakeApi(gates.Delay)) };
-        if (onUIThread) PrestoAvalonia.SetThread(page, AnimationThread.UIThread);
+        if (onUIThread)
+            PrestoAvalonia.SetThread(page, AnimationThread.UIThread);
         var window = SceneHarness.Show(page, 1000, 1100, frames: 3);
         return (window, page, gates);
     }

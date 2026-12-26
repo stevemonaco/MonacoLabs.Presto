@@ -26,17 +26,20 @@ internal static class ReducedMotionFollowers
 
     public static void Remove(Engine engine, Action follow)
     {
-        if (s_followers.TryGetValue(engine, out var followers)) followers.Remove(follow);
+        if (s_followers.TryGetValue(engine, out var followers))
+            followers.Remove(follow);
     }
 
     internal static List<Action> Of(Engine engine) => s_followers.TryGetValue(engine, out var followers) ? followers : [];
 
     private static void HandleChanged(Engine engine)
     {
-        if (!s_followers.TryGetValue(engine, out var followers) || followers.Count == 0) return;
+        if (!s_followers.TryGetValue(engine, out var followers) || followers.Count == 0)
+            return;
         using var current = engine.MakeCurrent();
         // A replay re-registers its follower, so walk a copy.
-        foreach (var follow in followers.ToArray()) follow();
+        foreach (var follow in followers.ToArray())
+            follow();
     }
 
     /// <summary>The form resolved params play on the current engine: the reduced alternative, collapsed by <see cref="PrestoDefaults.ReduceAll"/>, looping forever.</summary>

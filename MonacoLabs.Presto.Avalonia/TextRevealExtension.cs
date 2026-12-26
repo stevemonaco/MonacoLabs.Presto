@@ -21,8 +21,11 @@ public abstract class TextRevealExtension(TextPieces pieces, bool mask = false) 
     /// <inheritdoc/>
     protected override void Configure(IProvideValueTarget? target)
     {
-        if (target?.TargetObject is not Control text || text is not (TextBlock or AnimatedText)) return;
-        if (!text.IsSet(TextReveal.PiecesProperty)) TextReveal.SetPieces(text, pieces);
-        if (mask && !text.IsSet(TextReveal.MaskProperty)) TextReveal.SetMask(text, true);
+        if (target?.TargetObject is not Control text || text is not (TextBlock or AnimatedText))
+            return;
+        if (!text.IsSet(TextReveal.PiecesProperty))
+            TextReveal.SetPieces(text, pieces);
+        if (mask && !text.IsSet(TextReveal.MaskProperty))
+            TextReveal.SetMask(text, true);
     }
 }

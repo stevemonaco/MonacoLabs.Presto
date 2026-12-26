@@ -9,15 +9,16 @@ version; each feature's full behavior and design decisions are in the [feature s
 - [Quick start](#quick-start) · [Avalonia setup](#avalonia-setup)
 - [Feature tour](#feature-tour): [Timers](#timers) · [Playback control](#playback-control) · [Values](#values) ·
   [Keyframes](#keyframes) · [Timelines](#timelines) · [Stagger](#stagger) · [Eases](#eases) ·
-  [Animatable](#animatable) · [Scope](#scope) · [Draggable](#draggable) · [Inertia](#inertia) ·
-  [Transformable](#transformable) · [onScroll](#onscroll) · [Parallax](#parallax) · [Shapes](#shapes) ·
+  [Animatable](#animatable) · [Motion values](#motion-values) · [Scope](#scope) · [Draggable](#draggable) · [Inertia](#inertia) ·
+  [Transformable](#transformable) · [onScroll](#onscroll) · [Parallax](#parallax) · [Shapes](#shapes) · [Connectors](#connectors) ·
   [Split and scramble text](#split-and-scramble-text) · [AnimatedText](#animatedtext) · [Marquee](#marquee) ·
   [Render thread](#render-thread) ·
-  [Lifecycle animations](#lifecycle-animations) · [Modals and sheets](#modals-and-sheets) ·
-  [State motion](#state-motion) · [Effects](#effects) · [Recipes](#recipes) · [Reduced motion](#reduced-motion)
+  [Lifecycle animations](#lifecycle-animations) · [Modals and sheets](#modals-and-sheets) · [Morph surface](#morph-surface) ·
+  [Controls and behaviors](#controls-and-behaviors) · [State motion](#state-motion) · [Effects](#effects) · [Glass](#glass) · [Recipes](#recipes) · [Reduced motion](#reduced-motion)
 - [anime.js → Presto](#animejs--presto) · [C# differences](#c-differences)
-- [Trimming and NativeAOT](#trimming-and-nativeaot) · [Platforms and status](#platforms-and-status) ·
-  [Running the sample and the tests](#running-the-sample-and-the-tests)
+- [Presto DevTools](#presto-devtools) · [Trimming and NativeAOT](#trimming-and-nativeaot) ·
+  [Platforms and status](#platforms-and-status) · [Running the sample and the tests](#running-the-sample-and-the-tests)
+
 ## Quick start
 
 ### A plain object
@@ -190,6 +191,9 @@ public static AppBuilder BuildAvaloniaApp()
 engine at the Avalonia frame source and registers the adapter and codecs. Call it yourself if you animate a control
 through the core `Presto.Animate` overload rather than the `Animate` extension.
 
+`UsePresto(o => ...)` does the same, then names first-use work to pay when the first window or view loads: the
+built-in filters, your own shader programs and the compositor (see [Shaders](#shaders)).
+
 Frames come from `TopLevel.RequestAnimationFrame`, re-requested every frame while the engine has children, with a
 render-priority `DispatcherTimer` fallback until a `TopLevel` exists. The engine stops the pump when nothing is running.
 
@@ -227,6 +231,18 @@ await animation.Then(a => Log(a.Id));
 await Presto.Delay(300);                // hold between animations, in engine time
 ```
 
+`Then` never resolves for an animation that is canceled, reverted or replaced first, so the code after it does not run once
+something else owns the target. Code that must not hang awaits `ThenOrCancel` instead, which completes when `Then` would and
+is canceled when the animation is interrupted. Its token cancels only the wait:
+
+```csharp
+try { await panel.Animate(b => b.Opacity(0)).ThenOrCancel(token); panel.IsVisible = false; }
+catch (OperationCanceledException) { }  // interrupted, or the token canceled the wait
+```
+
+The bridge's handles have it too: `ThreadedAnimation`, `CompositorAnimation`, a `ShaderCanvas`'s `ShaderAnimation`,
+`LayoutTransition`, `ContentSizeTransition` and `ParticleEffect`.
+
 Hold between animations with `Presto.Delay`: it waits in engine time, so it follows `Engine.Speed`, DevTools dilation
 and a manually advanced frame source in tests, and it takes a `CancellationToken`. Use `Task.Delay` only for simulated
 work that should take wall-clock time.
@@ -240,9 +256,10 @@ flash.Animate(b => b.Opacity(from: 1, to: 0).Scale(from: 0.35, to: 1.4).Delay(15
 ```
 
 `Restart` and `Reset` make it wait again, and an earlier animation of the same property plays on until the new one starts
-(a [timeline](#timelines)'s children take over when they are added). A start value you do not give is still read when the
-animation is created, so give a `from` if the property may change during the delay. `Presto.Defaults.ImmediateRender` sets it
-for every animation.
+(a [timeline](#timelines)'s children take over when they are added). A start value you do not give, and a relative value's
+base, are read when the playhead reaches the property, so a move queued behind one still running starts where that one stands;
+a timeline child and the compositor read them when they are created. `Presto.Defaults.ImmediateRender` sets it for every
+animation.
 
 ### Values
 
@@ -261,7 +278,8 @@ for every animation.
 
 Gradients with different stop counts are resampled onto the union of their offsets, a solid brush takes the gradient's
 shape, and a gradient eased to a color ends on a `SolidColorBrush`. Two kinds of gradient interpolate their stops, while
-the geometry snaps to the end value's.
+the geometry snaps to the end value's. An `Additive` or `Offset` brush keeps the shape of the brush beneath: a color
+`Offset` on a gradient adds to every stop's color, so a brightening that ends at 0 returns to the exact gradient.
 
 Color tweens blend RGB pseudo-linearly with premultiplied alpha. For a perceptual path, `PrestoColor.Mix(from, to, t, space, hue)` mixes the
 CSS Color 4 way in `Srgb`, `LinearSrgb`, `Oklab` or `Oklch` (with CSS hue arcs and gamut mapping), and `k.Color(...)`
@@ -274,6 +292,22 @@ var start = PrestoColor.FromOklch(0.7, 0.15, 0);   // also ToOklch, WithOklch(c:
 glow.Animate(b => b.Property("Background", k => k.Color(start, start, ColorSpace.Oklch, HueInterpolation.Increasing,
                                                         duration: 8000, ease: Eases.None)).Loop());   // an even-brightness hue cycle
 ```
+
+A new animation of a property takes it over from the one running (`Composition.Replace`, the default). `Overlap` leaves the
+running one alone, `Additive` sums its motion onto it, and `Offset` adds an amount to wherever the property is, on top of
+any additive motion:
+
+```csharp
+puck.Animate(b => b.X(240).Composition(Composition.Additive));                                                // a move others sum onto
+puck.Animate(b => b.Y(k => k.To(-24, duration: 150).To(0, duration: 250)).Composition(Composition.Offset));   // a hop on top
+badge.Animate(b => b.Y(-14).Composition(Composition.Offset));                                                 // lifts it 14 and stays
+```
+
+An `Offset` starts from the amount 0, and its amount stays in the property when it completes or is canceled, so a retarget
+of the move during the hop still lands hopped; `Revert` takes it away. Discrete and `Animatable` properties cannot be
+`Offset`, and `PreferCompositor` plays it on the UI thread, as it does any `Composition`. The gallery's Lantern lake page
+(`--page lantern-lake`) shows `Offset` layered on elements that already move: the lanterns' own motion is `Additive`, and
+a tap, a gust or a drag lays an `Offset` over it.
 
 ### Keyframes
 
@@ -335,8 +369,56 @@ var tl = Presto.CreateTimeline()
 tl.Seek(flash);
 ```
 
-`Init`, `Reset` and `Restart` write the start values of every child, also of those that play later. With
-`ImmediateRender = false` in the `TimelineParams`, children that do not set their own wait until the playhead reaches them.
+A timeline draws every child's start values before its first frame or seek, so a from value or a later entrance never
+shows the state before it, with no `Init()` and no seek to the end and back. That covers the children added before the
+playhead first moves; one added after waits for the playhead to reach it. `Init`, `Reset` and `Restart` write the starts
+too. With `ImmediateRender = false` in the `TimelineParams`, children that do not set their own wait until the playhead
+reaches them.
+
+A timeline built inside a layout callback (`LayoutUpdated`, `PrestoAvalonia.AfterArrange`) gets its first frame only after
+that layout's frame is drawn, so it ends its chain with `.Init()`, which writes the starts at once:
+
+```csharp
+PrestoAvalonia.AfterArrange(Stage, () => Presto.CreateTimeline()
+    .Add(Title, b => b.Opacity(from: 0))
+    .Add(Subtitle, b => b.Opacity(from: 0))
+    .Init());
+```
+
+`Sync(synced, from, to, …)` drives a span of a timer or animation: backwards when `to` is below `from`, or one section of
+it, over `duration` (by default the distance) with `ease` (by default linear). Two spans of one timer hand over at the
+later one's start, and `Sync(synced, position)` is the span from 0 to its duration:
+
+```csharp
+tl.Sync(shatter, 0, shatter.Duration, 0)                                   // plays it
+  .Sync(shatter, shatter.Duration, 0, 2500, duration: 800, ease: Eases.OutQuad);  // and back, faster
+```
+
+`TweenTo(time)` plays the playhead to a time, a label or `TimelinePosition.End`, landing where `Seek` there lands, and
+`TweenFromTo(from, to)` seeks to `from` first. Each pauses the timeline and returns an `Animation` of its `CurrentTime`,
+with a duration (by default the distance in milliseconds) and an ease of its own, which can be awaited or canceled and
+reverts with its scope. A later `TweenTo` takes over from where the earlier one is, the `Call`s it crosses fire, and the
+timeline stays paused where it lands:
+
+```csharp
+await tl.TweenTo("flash", ease: Eases.InOutQuad);
+tl.TweenFromTo(0, "flash", duration: 400);
+```
+
+`AddPause(position, onPause)` stops a playing timeline exactly at a time, by default its end so far: the frame that would
+cross it renders there instead, then the timeline pauses and `onPause` runs. The point is where the children are, so it
+stops the timeline either way it plays, in every loop and under a `PlaybackEase`. `Play`, `Resume` and `Reverse` move on
+from the point it rests on, while seeks, scrubs, `TweenTo` and a parent's `Sync` pass through. A point past the end extends
+the timeline, and `Stretch` scales the points with the rest:
+
+```csharp
+var tour = Presto.CreateTimeline()
+    .Add(Intro, b => b.Opacity(from: 0))
+    .AddPause(onPause: _ => Next.IsEnabled = true)    // stops after the intro
+    .Add(Details, b => b.Opacity(from: 0));
+
+Next.Click += (_, _) => tour.Play();
+```
 
 `Recipes.WriteIn`, `Shatter` and `MorphGlyphs` join a timeline through `Sync` with `hold: true`, and particle effects through
 [`AddEffect`](#confetti-sparkles-and-bursts).
@@ -422,6 +504,44 @@ not in anime.js, so it is opt-in:
 var dot = Dot.CreateAnimatable(new() { ["X"] = new(), Ease = new Spring(stiffness: 90, damping: 9), PreserveVelocity = true });
 ```
 
+### Motion values
+
+A `MotionValue` is a live number that others derive from, so one source such as a scroll offset or a drag drives several
+properties with no event handlers (Motion's `useMotionValue`, `useTransform` and `useSpring`):
+
+```csharp
+var scrolled = PrestoAvalonia.ScrollValue(Scroller);
+Follow.SetY(Hero, scrolled.Map(y => y * -0.3));                                        // moves with the scroll
+Follow.Bind(Header, Visual.OpacityProperty, scrolled.Map([0.0, 160.0], [0.0, 1.0]));   // fades in over 160 DIPs
+
+var target = Presto.CreateMotionValue();
+Follow.SetX(Dot, target.Spring(Springs.Snappy));
+target.Set(240);                                                                       // the dot springs over
+```
+
+- **Sources:** `Presto.CreateMotionValue` (the one kind that takes `Set`), a timer's `ProgressValue`, `Animatable.ValueOf`,
+  `Draggable.XValue` / `YValue`, `ScrollObserver.ProgressValue`, and on `PrestoAvalonia` `ScrollValue`,
+  `ScrollRemainingValue`, `PointerValue`, `PointerOffsetValue`, `PointerProximityValue` and `ValueOf`, which reads any
+  numeric property.
+- **Derived values:** `Map` (a function, or ranges whose outputs may also be colors, structs or strings), `Combine`,
+  `Snap`, `Resist` (rubber-bands past its bounds), `Spring`, `Lag`, `Trail` (a chain of followers) and `VelocityOf`.
+- **Reading:** `Value` is current whenever you read it, and `Changed` is raised at most once a frame.
+- **Lifetime:** a value read from a control stops when the control leaves the visual tree and does not start again, so
+  create it on each attach.
+- **`timer.Scrub(value)`** has a value drive a timer's playhead, and `timer.Settle()` springs it to rest on release.
+
+`Follow` also eases a plain bound property to each new value instead of jumping:
+
+```xml
+<Border Opacity="{presto:Follow {Binding HeaderOpacity}, Spring=Gentle}" />
+<Path presto:Follow.Rotate="{Binding DialAngle}" presto:Follow.Timing="{x:Static local:Motions.Dial}" />
+```
+
+The extension and `Follow.Bind` work on any animatable property, and the attached `Follow.X`, `Y`, `Scale`, `ScaleX`,
+`ScaleY`, `Rotate`, `Blur` and `Draw` on the shorthands. Timing is `Springs.Gentle` unless set. The first value, one that
+comes with a new `DataContext`, and every value under [reduced motion](#reduced-motion) snap. A `MotionValue` is written as
+it is, so smooth it with `Spring`.
+
 ### Scope
 
 A lifetime: everything built inside reverts together.
@@ -439,6 +559,18 @@ PrestoAvalonia.CreateScope(this).Execute(_ =>
 {
     PrestoAvalonia.CreateDraggable(Card, new() { Container = Stage });
 });
+```
+
+`PrestoAvalonia.AfterArrange` runs code once a control has a current size: after the first layout pass following the
+call that leaves it with a nonzero width and height. What the code creates registers with the scope current at the call,
+and the wait ends unrun if the control leaves the visual tree first or the returned `IRevertible` is reverted:
+
+```csharp
+protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+{
+    base.OnAttachedToVisualTree(e);
+    PrestoAvalonia.AfterArrange(Stage, () => Dot.Animate(b => b.X(Stage.Bounds.Width - Dot.Width).Duration(800)));
+}
 ```
 
 ### Draggable
@@ -466,6 +598,26 @@ dragged on both axes has no such direction, so it grabs on the press unless `Tou
 ```csharp
 PrestoAvalonia.CreateDraggable(BoardCard, new() { TouchHold = 350 });   // rest 350 ms to lift, move first to scroll
 ```
+
+`DirectionLock = true` commits a drag on both axes to the axis it first moves along, judged on the move that passes
+`DragThreshold`, and leaves the other axis alone until the release, throw included. `LockedAxis` reads that axis from the
+first `OnDrag` through `OnSettle`, and null before. Inside a list that scrolls one way, a locked touch across the list
+drags the target and one along it scrolls:
+
+```csharp
+PrestoAvalonia.CreateDraggable(Card, new()
+{
+    DirectionLock = true,
+    OnDrag = d => AxisText.Text = $"{d.LockedAxis}",   // Horizontal or Vertical
+});
+```
+
+A drag under a scaled, rotated or skewed ancestor, such as a zoomed `Transformable` or a `Viewbox`, follows the pointer:
+the movement is measured in the units of the target's parent, and so are `Velocity`, `MinVelocity` and `MaxVelocity`,
+which keeps a throw the same length on screen. `DragThreshold` and the touch slops stay in window DIPs.
+
+A press a draggable grabbed is its own: a `Swipe` row around it leaves that press alone. To let a touch swipe the row
+from the draggable, set `TouchHold`: a finger that moves first swipes the row, and one that rests lifts the draggable.
 
 #### Dragging out of a list
 
@@ -588,7 +740,8 @@ Pan, pinch-zoom and rotate on one control, which anime.js has no counterpart for
 their midpoint while one pans, and a scale pushed past `MinScale` or `MaxScale` rubber-bands. On release the pan and
 rotation coast with an `Inertia` and the scale springs back inside its limits. A double-tap toggles zoom about the tap
 point and Ctrl+wheel zooms about the cursor. `ZoomTo`, `PanTo`, `RotateTo` and `Reset` animate through the same
-`Settle` animation.
+`Settle` animation, and `FlyTo` and `FitTo` [fly the view](#flying-to-a-part-of-the-content) to a part of the content or
+all of it.
 
 ```csharp
 using MonacoLabs.Presto.Gestures;
@@ -613,6 +766,47 @@ ResetButton.Click += (_, _) => viewer.Reset();
 - **The transform is the `X`, `Y`, `Scale` and `Rotate` shorthands**, about `RenderTransformOrigin`. A `RenderTransform`
   of your own stays underneath them and is not part of the math. A `Motion` hover on the same control would animate
   the same shorthands, so put hover motion on an inner element.
+
+#### Flying to a part of the content
+
+`FlyTo` centers an area of the content in the container, as large as fits with a margin around it, and a long trip pulls
+back on its way:
+
+```csharp
+// Board is a Canvas larger than the Border around it, so it needs a MinScale below 1 to fit whole.
+var camera = Board.CreateTransformable(new() { MinScale = 0.1, PanAtRest = true });
+
+camera.FlyTo(new Rect(1200, 400, 640, 360));    // a part of the board
+await camera.FlyTo(card, margin: 48);           // a control inside it, then wait for the landing
+camera.FitTo();                                 // all of it
+```
+
+- **The rect is in the target's own coordinates**, before its pan and zoom: (0, 0) is the board's top left, and a direct
+  child's `Bounds` is such a rect. The margin is in the parent's units, 24 by default, so it does not zoom.
+- **Limits apply.** A flight stays inside `MinScale`, `MaxScale` and `PanBounds`, so an area near an edge may land off
+  center, and it turns the rotation back to 0.
+- **Interruption:** a grab, a wheel zoom, another move or a new flight takes over from where the view stands. That cancels
+  the flight, so an `await` on it stays pending; `ThenOrCancel()` is canceled instead.
+- **Reduced motion:** under [reduced motion](#reduced-motion) a flight cuts to its end and fades in there.
+
+A flight is a `Timer` that lasts longer the farther it goes, and several go on one [timeline](#timelines). Each names the
+area it starts `from`, which returns it paused for the timeline to play:
+
+```csharp
+var tour = Presto.CreateTimeline()
+    .Sync(camera.FlyTo(intro.Bounds, from: new Rect(Board.Bounds.Size)))
+    .Sync(camera.FlyTo(details.Bounds, from: intro.Bounds), "+=800");    // after a stop of 800 ms
+```
+
+Taking over cancels only the flight in motion, not the timeline, whose next flight takes the view back. Pause the timeline
+when the user takes over, and build it again to replay it.
+
+`Zoom` is the scale as a [`MotionValue`](#motion-values), updated by gestures, flights and everything else that changes it.
+Here the labels fade out as the view zooms out:
+
+```csharp
+Follow.Bind(Labels, Visual.OpacityProperty, camera.Zoom.Map([0.4, 0.8], [0.0, 1.0]));
+```
 
 ### onScroll
 
@@ -666,7 +860,24 @@ PrestoAvalonia.OnScroll(new()
   above 1 it leads. It suits one loose element; layers that make up a picture belong in a [`Parallax`](#parallax) scene.
 - **`Scroll.Smooth`** eases mouse-wheel notches instead of jumping, and leaves touchpads and touch alone. In Chromium
   browsers and Safari it does nothing, because they report a wheel the same way as a touchpad.
+- **`Scroll.ProgressFor`** shows how far a scroller, or a list that templates one, has scrolled: 0 at the start, 1 at
+  the end. A `ProgressBar` or `Slider` gets it as its `Value`, any other element as its `ScaleX`, under which a `ScaleX`
+  animation still plays. It moves in the same frame as the content, reduced motion included, and throws beside
+  `Follow.ScaleX`:
+
+  ```xml
+  <Border presto:Scroll.ProgressFor="{Binding #Page}" RenderTransformOrigin="0%,50%" Height="3" Background="Coral" />
+  <ProgressBar presto:Scroll.ProgressFor="{Binding #Page}" />
+  ```
+
+  In code, the same reading as a value is `PrestoAvalonia.ScrollValue(scroller, progress: true)`.
 - **Scroll velocity as a value** is `PrestoAvalonia.ScrollValue(scroller).VelocityOf()`.
+- **`PrestoAvalonia.ScrollTo(scroller, offset)`** eases to an offset and `ScrollToIndex(list, index)` to an item, realized
+  or not; any scroll by the user stops them. `{presto:ScrollToItem}` does the latter from a `Cue<T>`.
+- **`Scroll.StickToEnd`** follows content that grows while the scroller is at its end, as a chat log does.
+  `Presence.ScrollAnchor` on a list keeps the rows being read in place when others are added or removed above them.
+- **`Scroll.FadeEdges`** fades each end of a scroller that has more content past it, and `Scroll.CueFor` with `CueEdge`
+  shows an element of your own, such as a shadow, by the same rule.
 
 ### Parallax
 
@@ -766,6 +977,46 @@ Recipes.MorphIcon(CopyIcon, Draws.FilledCheck, hold: 1200);      // "Copied!"; a
 A filled icon needs a filled mark (`Draws.FilledCheck`, `FilledCross`) and a stroked one a stroked mark (`Draws.Check`,
 `Cross`). On `Animate.DoOnChanged`, a watched `bool` shows `To` while true and the path's own icon while false.
 
+### Connectors
+
+`Connector` draws a line between two controls and stays on them while either moves, by layout, a transform, a drag or a
+[layout animation](#layout-animation-from-xaml). Put it in a panel over or under the controls; it takes no room and no
+hits:
+
+```xml
+<Panel>
+  <Canvas>
+    <Border x:Name="Build" Classes="node" />
+    <Border x:Name="Deploy" Classes="node" Canvas.Left="300" Canvas.Top="120" />
+  </Canvas>
+  <presto:Connector x:Name="Line" From="{Binding #Build}" To="{Binding #Deploy}"
+                    Shape="Elbow" Stroke="SlateGray" Flow="Dashes" />
+</Panel>
+```
+
+`Shape` is `Straight`, `Curve` (the default, bent by `Curvature`) or `Elbow`. Each end leaves from the side facing the other
+control unless `FromSide` or `ToSide` names one. While an end is hidden or detached, no line is drawn.
+
+`Pulse` sends a comet of light along the line, from `From` to `To`, and returns a [`Timer`](#timers) to await, cancel or `Sync`
+to a timeline. Several may run at once, each keeping to the line as it moves:
+
+```csharp
+Line.Animate(b => b.Draw(from: "0 0", to: "0 1").Duration(600));   // draws itself on
+await Line.Pulse();
+await Line.Pulse(Colors.OrangeRed, length: 120, duration: 700, ease: Eases.InOutQuad);
+
+Presto.CreateTimeline()
+    .Sync(Line.Pulse(duration: 500))
+    .Add(Deploy, b => b.Scale(1.1).Duration(150));
+```
+
+`Flow` keeps a stream going: `Dashes` makes the line itself travel, `Pulses` sends evenly spaced comets of `PulseColor` over it.
+It stops while there is nothing to see. When the connector is detached or hidden, a playing pulse completes, so an `await`
+does not hang. Under reduced motion `Flow` stands still, and a pulse lights the whole line and fades.
+
+A layout animation that moves one end runs on the UI thread, so the control and the line land in the same frame. An end
+moved by `AnimateOnCompositor` stays on the render thread, and the line trails it slightly until it lands.
+
 ### Split and scramble text
 
 ```csharp
@@ -796,7 +1047,7 @@ clipping border.
 <TextBlock Classes="headline" TextWrapping="Wrap" Text="{Binding Headline}"
            presto:Presence.Initial="{presto:LineMask}" />
 <TextBlock Text="{Binding Body}" presto:TextReveal.Pieces="Words"
-           presto:Presence.Reveal="{presto:FadeUp Stagger=True}" />
+           presto:Presence.Reveal="{presto:Fade Direction=Up, Stagger=20}" />
 ```
 
 The block is held at `Opacity` 0 from the trigger until it has been laid out and split, a resize re-splits it and the
@@ -827,6 +1078,9 @@ split.AddEffect(s => Presto.Animate(s.Chars, b => b
 ```
 
 `PrestoAvalonia.TextOutline` and `GlyphOutline` read a variable font at the typeface's or block's instance too.
+
+A block split with `Outlines` can also be bent as a whole: `TextWarp.Kind` picks `Wave`, `Bend`, `Bulge`, `Twist`, `Melt`,
+`Perspective` or `Jelly`, and the block's `"Warp"` property is its strength, 0 for none.
 
 #### Text on a path, morphs and split-flap boards
 
@@ -983,6 +1237,11 @@ the strip to a stop, and so does the pointer over it or keyboard focus brought i
 by the content alignment. A marquee scrolled out of view or hidden stops ticking, and goes on from where it was once it
 is back.
 
+Put photos in as `Image` rather than `ImageBrush`. Avalonia draws an `ImageBrush` without smoothing between pixels, so at a
+slow speed the photo steps a whole pixel at a time. Decode them near the size they show at (`Bitmap.DecodeToWidth`):
+photos that overflow Skia's GPU cache, 29 MB unless `SkiaOptions.MaxGpuResourceSizeBytes` says otherwise, are uploaded
+again every frame.
+
 It scrolls under [reduced motion](#reduced-motion) too, since its motion is how the content is read. An app that wants a
 still form swaps one in:
 
@@ -1055,8 +1314,9 @@ The rules that come with the thread:
   render thread has no synchronization context.
 - **Drawing is `ImmediateDrawingContext`**: bitmaps, lines, rectangles, ellipses and glyph runs, with immutable brushes
   and pens. `Brush(color, opacity)` caches them per scene, so drawing from a tween does not allocate a brush per frame.
-  `PushBlend(context, blend)` combines what is drawn with what is under it. There is no path or geometry drawing: Presto's own
-  render seam is internal, so if you need paths, lease the Skia canvas yourself through Avalonia's `ISkiaSharpApiLeaseFeature`.
+  `PushBlend(context, blend)` combines what is drawn with what is under it, and `FillDots` and
+  `StrokeLines` draw thousands of dots or hundreds of lines at once. There is no path or geometry drawing beyond `StrokeLines`:
+  Presto's own render seam is internal, so if you need paths, lease the Skia canvas yourself through Avalonia's `ISkiaSharpApiLeaseFeature`.
 - **The scene's `Engine` is its own.** It starts from a copy of `Presto.Defaults`, and after that `Presto.Engine`'s
   speed, fps and pause state do not apply to it.
 
@@ -1072,6 +1332,42 @@ protected override void OnRender(ImmediateDrawingContext context, Size size)
 
 What is drawn inside one push is blended as a single layer, so for two beams to add up where they cross, give each its own
 push. On a renderer that cannot blend, it draws as usual.
+
+For many dots or lines, keep them in arrays and hand the scene spans of them. A `ScenePoint` carries its own width and opacity,
+which run evenly to the next point, so one line can taper to nothing. Here a comet's tail does, over a field of stars:
+
+```csharp
+public sealed class CometScene : CompositorScene
+{
+    private readonly SceneDot[] _stars = new SceneDot[2000];
+    private readonly ScenePoint[] _tail = new ScenePoint[48];
+    private readonly SceneLine[] _lines = [new(Start: 0, Count: 48, Colors.DeepSkyBlue)];
+
+    protected override void OnAttached() => Presto.CreateTimer(new());                // redraws every frame
+
+    protected override void OnRender(ImmediateDrawingContext context, Size size)
+    {
+        for (var i = 0; i < _stars.Length; i++)
+        {
+            var place = new Point(i * Math.Sqrt(2) % 1 * size.Width, i * i * Math.Sqrt(3) % 1 * size.Height);
+            _stars[i] = new(place, Radius: 1, Colors.White, Opacity: 0.5 + 0.5 * Math.Sin(Now / 400 + i));
+        }
+        for (var i = 0; i < _tail.Length; i++)
+        {
+            var angle = Now / 600 - i * 0.03;                             // the head is point 0
+            var left = 1 - i / 47d;                                       // 1 at the head, 0 at the end of the tail
+            _tail[i] = new(new Point(size.Width / 2 + Math.Cos(angle) * 80, size.Height / 2 + Math.Sin(angle) * 80), Width: 6 * left, Opacity: left);
+        }
+        FillDots(context, _stars);
+        StrokeLines(context, _tail, _lines, Blend.Add);
+    }
+}
+```
+
+Each call draws its whole span in one batch and allocates next to nothing once warm, however many dots or lines there are. Each
+item blends with the ones before it as well as with what is beneath. Where the renderer cannot blend, both draw one item at a
+time as `Normal`, a line in segments of one width and opacity, and the scene's `SupportsBlending` turns false once something
+with another blend has drawn.
 
 `ParticleScene` is a ready-made scene of emitted particles: `canvas.Emit(emitterParams, origin)`, called on the UI thread,
 starts a core `ParticleSystem` drawn as a `ParticleShape` (rect, rounded rect, circle, glow, streak, glyph or bitmap), capped
@@ -1089,17 +1385,21 @@ await busyWork;                 // the icon keeps turning even while this blocks
 spin.Revert();
 ```
 
-It is a reduced model, not a second `Animate`. It animates `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY`,
-`Opacity` and brush properties of a control, and every member of an [`AnimatedText`](#animatedtext)'s pieces, and throws for
-anything else; the animation is compiled up front into composition key
-frames, so there are no per-frame callbacks, no `Additive` composition and no timelines. `Pause`, `Resume`, `Play`,
-`Reverse`, `Alternate`, `Seek`, `Restart`, `Complete`, `Progress` and `Speed` are there, but a composition key frame
-animation has none of them of its own: each one stops what is running and starts a freshly compiled animation from
-where the UI-side model stands, so the two are a frame apart until the next call. `Cancel`, `Revert` and `Then` finish
-the surface. With `ImmediateRender` false the control stays as it is until the delay ends, even while the UI thread is
-blocked, though an earlier compositor animation of the same property stops at once and `Restart` skips the delay; a delay on
-a brush or an `AnimatedText` piece, or on a single property, throws with it. Everything else about a control is an `AvaloniaProperty` write, which is UI-thread work and stops with
-the UI thread. WebAssembly has a caveat of its own, in [Platforms and status](#platforms-and-status).
+It is a reduced model, not a second `Animate`. The animation is compiled up front into composition key frames, so:
+
+- **What it animates:** `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY`, `Opacity`, [`Scrim`](#effects) and brush properties
+  of a control, and every member of an [`AnimatedText`](#animatedtext)'s pieces. Anything else throws: it is an
+  `AvaloniaProperty` write, which stops with the UI thread.
+- **What it leaves out:** per-frame callbacks, `Additive` composition and timelines.
+- **Playback control** (`Pause`, `Resume`, `Play`, `Reverse`, `Alternate`, `Seek`, `Restart`, `Complete`, `Progress`,
+  `Speed`) stops what is running and starts a freshly compiled animation from where the UI-side model stands, so the two
+  are a frame apart until the next call.
+- **Waiting:** a takeover, `Presto.Remove` or a revert cancels `ThenOrCancel`, where `Then` stays pending.
+- **`ImmediateRender` false** leaves the control as it is until the delay ends, even while the UI thread is blocked. An
+  earlier compositor animation of the same property still stops at once, `Restart` skips the delay, and start values are
+  read when the animation is created. With it, a delay on a brush, on an `AnimatedText` piece or on a single property throws.
+
+On WebAssembly the render thread is the UI thread; see [Platforms and status](#platforms-and-status).
 
 A brush property is any `IBrush` property of the target (`Background`, `Foreground`, `BorderBrush`, `Fill`,
 `Stroke`…), by key or by name, and its end value is what the UI thread takes: a color, a color string, a
@@ -1121,7 +1421,7 @@ that keeps moving, use `Recipes.Sheen` or [`Skeleton`](#skeletons)); image, visu
 
 `Animate` with an `AnimationThread` picks the thread for params, a builder or a builder lambda, and returns a
 `ThreadedAnimation` that says which one it got (`OnCompositor`) and exposes the live animation (`UIThread` or
-`Compositor`) beside `Play`, `Pause`, `Resume`, `Cancel`, `Revert` and `Then`:
+`Compositor`) beside `Play`, `Pause`, `Resume`, `Cancel`, `Revert`, `Then` and `ThenOrCancel`:
 
 | Mode | Runs on | When the animation doesn't fit |
 |---|---|---|
@@ -1135,7 +1435,7 @@ if (!spin.OnCompositor) Log("spinner stops while the UI thread is busy");
 bool fits = PrestoAvalonia.CanAnimateOnCompositor(builder, out var reason);   // reason: "Blur", "OnUpdate"…
 ```
 
-An animation fits when every property is one of `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY` and `Opacity`, or a
+An animation fits when every property is one of `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY`, `Opacity` and `Scrim`, or a
 brush property other than `OpacityMask` whose brushes the brush codec decodes (any member, on the pieces of an
 [`AnimatedText`](#animatedtext)), and it sets none of `Keyframes`, `FrameRate`, `PlaybackEase`, `Composition`, `Modifier`,
 `Id`, `Priority`, `OnBeforeUpdate`, `OnUpdate`, `OnLoop`, `OnPause` or `OnRender`, nor `ImmediateRender` false where the
@@ -1164,7 +1464,7 @@ An element's `Motion` states share one thread. If one of them needs something th
 shadow in `Recipes.Lift`, a keyframed brush (`Recipes.Recolor`), or `X` in one state and `Y` in another, they all stay on the
 UI thread.
 
-Two animations of one element that both move a transform, or both animate `Opacity` or the same brush property, would come
+Two animations of one element that both move a transform, or both animate `Opacity`, `Scrim` or the same brush property, would come
 apart on two threads. So under `PreferCompositor` an element's arrivals, held exits, triggers and states play on the UI thread
 while they combine with one that has to play there: an entrance moves over without a jump when the pointer brings in a
 `Recipes.Lift`. The states, and a loop such as `Recipes.Breathe`, return to the render thread afterwards. A `Glow`, which moves
@@ -1195,7 +1495,8 @@ corner, which scales its content with it. `LayoutAnimateMode.PositionAndSizeCorr
 direct children on the render thread so they keep their size and alignment; what the control draws itself, corner
 radius and shadow included, still scales, so a rounded surface wants [`Animate.ContentSize`](#content-size) instead. Layout itself is unchanged: `Bounds` is right in the same pass and only the
 pixels lag behind, so a control is hit where layout put it while it is still drawn on the way there. `Revert()` takes it
-off again.
+off again. `await transition` (or `Then()`) waits for the move in flight; `ThenOrCancel()` waits for the same move but is
+canceled when it is canceled, reverted, retargeted by another layout change or replaced, where `Then()` stays pending.
 
 A shared element is measured where it is seen, scroll included, so a card in a scrolled list flies from the right place.
 When the two views never exist at once, as with navigation driven by a view model, prepare the source under a key
@@ -1266,7 +1567,11 @@ panel.Child = nextView;                          // a view with presto:Presence.
 Swapping the host's `Content` or `Child` resizes it from the size drawn to the new content's while `Presence` ghosts the
 old content out, clipped to the old box, and enters the new one (≈ `AnimatedContent` with `SizeTransform`). The host owns
 its size: `Animate.Layout` on it eases only its moves, and its neighbors' layout moves land with the resize rather than
-trailing it. The builder takes timing and an ease only.
+trailing it. The builder takes timing and an ease only. With a spring, a resize interrupted by another change keeps its
+speed instead of starting again from rest. `ThenOrCancel()` waits for the resize in flight, and is canceled
+when it is canceled, reverted, retargeted or replaced.
+
+For a surface whose corners, color and shadow change with its size as well, use a [`MorphSurface`](#morph-surface).
 
 #### Connected animations from XAML
 
@@ -1280,7 +1585,7 @@ the prepare and start calls can move into markup, and neither view needs code:
 <!-- Detail view -->
 <Border Classes="photo hero"
         presto:Connected.Key="{Binding Id, StringFormat=photo-{0}}"
-        presto:Connected.Motion="{x:Static local:Motions.Flight}" />
+        presto:Connected.Motion="{presto:ArcFlight}" />
 <StackPanel presto:Connected.Anchor="{Binding Id, StringFormat=photo-{0}}">…</StackPanel>
 ```
 
@@ -1302,6 +1607,8 @@ recycles while its item is still in the list neither leaves nor arrives, so scro
 The arriving element's `Motion` wins, then the leaving element's `MotionOut`; the leaving element's `Motion` is never
 used. With neither, flights use `Connected.DefaultMotion` (500 ms, `OutQuint`), and anchored entrances with no `Motion`
 use `Connected.DefaultAnchorMotion` (rise 24 px and fade in over 400 ms, `OutQuart`, 150 ms delay); both are settable.
+`{presto:ArcFlight}` (`Recipes.ArcFlight` in code) bends the flight into an arc: X and the size ease out over
+`Tokens.Long` while Y eases in and out. `{presto:ArcFlight 620, Arc=inOutQuad}` sets the duration and Y's ease.
 
 Under [reduced motion](#reduced-motion) the default flight lands at once and the default entrance is a short fade.
 A `Motion` of your own needs its own `WhenReduced`, such as `.WhenReduced(b => b.Duration(0))` on a flight with no delay.
@@ -1366,7 +1673,7 @@ full motion, plays nothing around it.
 |---|---|---|
 | **Initial** | the element appears with its view: the window's first show, a page navigated in, the rows a list starts with, a view shown again | `Presence.Initial` |
 | **Enter** | it arrives on its own into a view that has loaded: an item added, content swapped in, a child added to a panel | `Presence.Enter` |
-| **Reveal** | a virtualizing list realizes its row for an item it already had, such as a row scrolled into view | `Presence.Reveal` |
+| **Reveal** | it is scrolled into view, as a row of a virtualizing list or anywhere else under a `ScrollViewer` | `Presence.Reveal` |
 | **Exit** | it leaves on its own while its loaded parent stays: an item removed, content swapped out | `Presence.Exit` |
 | *Unload* | it leaves with its view, such as a page navigated away | nothing plays |
 
@@ -1400,15 +1707,23 @@ start values. A function value that reads the total is not waited for and sees o
 <Border presto:Presence.Arrive="{presto:Fade Stagger=30, StaggerFrom=Center}">…</Border>
 ```
 
-`Presence.Reveal` plays when a virtualizing list realizes a row for an item it already had, which is a row scrolled into
-view. It never plays on Initial, Enter or a recycle, `Arrive` does not cover it, and outside a list's item container it
-does nothing. A list that does not virtualize realizes nothing on scroll, so scroll reveals there use
-[`OnScroll`](#onscroll). By default a row reveals once per item (`Presence.RevealOnce`, default `true`): the list
-remembers every item whose row has been shown, whether by Initial, Enter or Reveal, so scrolling back up plays nothing.
-A realized row counts as shown only once a layout pass ends with it in the viewport, so rows inserted above a scrolled
-list reveal a scroll step at a time as the reader scrolls back up to them. The list forgets an item that leaves `Items`, and a reset clears the memory; with `RevealOnce` false every realization reveals.
-Rows realized in one layout pass form a batch like any other, so a stagger ripples them in the scroll direction. A jump or
-fling that moves the list more than one viewport in a pass snaps instead: its rows are marked seen and land at rest.
+A builder set on an element that has already loaded plays nothing until its next arrival or show. One set after the
+attach but before the element has loaded counts as set at the attach, so the `Enter` that a `ContainerQuery`'s setter
+gives a new row plays, in its pass's batch.
+
+`Presence.Reveal` plays when an element is scrolled into view. It never plays on Initial, Enter or a recycle, and `Arrive`
+does not cover it. Under a `ScrollViewer` with no virtualizing list between them, the element is held hidden until its top
+reaches the bottom of the viewport, or until the `Presence.RevealThreshold` you set (`"bottom-=120 top"`, as
+[`OnScroll`](#onscroll)'s `Enter`). It reveals once, or each time with `RevealOnce` false.
+
+In a virtualizing list it plays when the list realizes a row for an item it already had. By default a row reveals once
+per item (`Presence.RevealOnce`, default `true`): the list remembers every item whose row has been shown, whether by
+Initial, Enter or Reveal, so scrolling back up plays nothing. A realized row counts as shown only once a layout pass
+ends with it in the viewport, so rows inserted above a scrolled list reveal a scroll step at a time as the reader
+scrolls back up to them. The list forgets an item that leaves `Items`, and a reset clears the memory; with `RevealOnce`
+false every realization reveals. Rows realized in one layout pass form a batch like any other, so a stagger ripples them
+in the scroll direction. A jump or fling that moves the list more than one viewport in a pass snaps instead: its rows
+are marked seen and land at rest.
 
 ```xml
 <DataTemplate x:DataType="local:Event">
@@ -1472,6 +1787,13 @@ A row that folds away while the others close the gap needs three parts, all in m
 
 The reflow always plays on the render thread. `Thread="PreferCompositor"` puts the fold there too, which keeps the two exactly
 in step; on the UI thread, the default, the fold can run up to 12 ms ahead.
+
+A row can also go by a swipe. `Swipe.Leading` and `Swipe.Trailing` hold the actions a horizontal drag reveals, and a
+release past half the row's width commits that side: it runs `Swipe.LeadingCommand` or `TrailingCommand` with
+`CommandParameter` (or `Command`, given the `Edge`), and with `Swipe.Dismiss` it slides the row out first, so a command
+that removes the item plays the row's `Presence.Exit` where the swipe left it. A side commits only when its command can
+execute, or with `Dismiss` and no command at all, which slides the row out and hides it. A side whose command cannot
+execute stops at its actions' width, and a full swipe on it springs back instead of committing, with or without `Dismiss`.
 
 #### Showing and hiding
 
@@ -1553,6 +1875,16 @@ While a modal is open, Tab stays inside it, and closing it gives focus back to t
 closes the flyouts, menus and other light-dismiss popups open on its window, which would draw above it. A sheet does
 neither, since the page beside it can stay in use.
 
+As it opens, a modal focuses the first element in its content marked with `Modal.IsInitialFocus` that is enabled, visible
+and focusable, or else the content's panel, so a reply box takes typing at once:
+
+```xml
+<TextBox Text="{Binding Draft}" presto:Modal.IsInitialFocus="True" />
+```
+
+When a popup the modal closed takes focus away as it closes, focus goes back to the element inside that last had it, or
+else to the same initial focus.
+
 Under [reduced motion](#reduced-motion) a modal's content shows and hides at once while its scrim still fades, a sheet
 lands on its detent at once, and `Refusal` plays its reduced form: `{presto:Shake}` blinks the opacity.
 
@@ -1578,13 +1910,118 @@ A modal's `Backdrop` should be the wrapper, as here, so that the ghosts blur wit
 recipes](#confetti-sparkles-and-bursts) stay on the window's overlay, above the sheet, unless given `into`. They end
 when the control they came from is hidden or removed.
 
-Two limits come from Avalonia:
+One limit comes from Avalonia:
 
 - A flyout, menu flyout or drop-down opened inside the wrapper closes on a press outside it only if that press can reach the
   wrapper's layers. A clip above the wrapper, or a control drawn after it, keeps the press away and the popup stays open.
   The same goes for one opened in a sheet or a modal: a press outside a sheet's bounds does not close it.
-- The wrapper has to be measured with a finite size. Directly in a `ScrollViewer`, a `Viewbox` or an auto-sized panel, give
-  it a `Width` and `Height`, or layout throws once a ghost is drawn. Around the `ScrollViewer` it needs neither.
+
+### Morph surface
+
+`MorphSurface` is a `ContentControl` that stays put and becomes its next content, as a phone's Dynamic Island does. Its size,
+corners, background and shadow move on one spring while the old content blurs and fades out and the new one in. Give it a
+template per state and change its `Content`:
+
+```xml
+<presto:MorphSurface Content="{Binding Activity}" HorizontalAlignment="Center" VerticalAlignment="Top"
+                     CornerRadius="999" Background="Black" BoxShadow="0 8 24 0 #60000000">
+    <presto:MorphSurface.DataTemplates>
+        <DataTemplate DataType="local:Idle">
+            <Border Width="120" Height="36" />
+        </DataTemplate>
+        <DataTemplate DataType="local:Call">
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="16">
+                <Border Width="44" Height="44" CornerRadius="22" Background="Orange" presto:MorphSurface.Key="picture" />
+                <TextBlock Text="{Binding Name}" Foreground="White" VerticalAlignment="Center" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate DataType="local:Player">
+            <StackPanel Width="260" Spacing="12" Margin="20" presto:MorphSurface.SurfaceCornerRadius="32"
+                        presto:MorphSurface.SurfaceBackground="#1C1C2E">
+                <Border Width="80" Height="80" CornerRadius="14" HorizontalAlignment="Left" Background="Orange"
+                        presto:MorphSurface.Key="picture" />
+                <TextBlock Text="{Binding Title}" Foreground="White" />
+            </StackPanel>
+        </DataTemplate>
+    </presto:MorphSurface.DataTemplates>
+</presto:MorphSurface>
+```
+
+- **Looks.** `SurfaceCornerRadius`, `SurfaceBackground` and `SurfaceBoxShadow` on a content's root say what the surface becomes
+  for it; without them it takes its own `CornerRadius`, `Background` and `BoxShadow`. Corners never pass half the shorter
+  side, so any large radius is a pill, and a pill stays one all the way to the next.
+- **Size.** It is real layout size, as with [`Animate.ContentSize`](#content-size), so neighbors make room, and both contents are
+  laid out at their final size, so text never rewraps. The surface grows from its own alignment: a centered one opens
+  evenly to both sides.
+- **Shared pieces.** An element with the same `MorphSurface.Key` in both contents glides from one place and size to the other
+  instead of fading. The arriving one is drawn, as a picture, so what moves in it holds still until it lands. Keys count
+  within one surface.
+- **Interruptions.** A change mid-morph goes on from the size, corners, colors and speed on screen, and so does a gliding piece.
+- **Timing.** `Motion` replaces the shape's spring. It takes timing and an ease only, and the contents keep their own:
+
+```csharp
+surface.Motion = Presto.Build().Ease(Eases.Spring(bounce: .4, duration: 600));
+```
+
+A control used directly as `Content` keeps its parent until it has faded out, so set it as the content again if you like, but do
+not put it elsewhere at once. The surface is laid out in every frame of a morph, so let it push its neighbors rather than
+resize them. Under [reduced motion](#reduced-motion) the shape lands at once and the contents, keyed pieces included,
+cross-fade.
+
+### Controls and behaviors
+
+Ready-made controls (`MonacoLabs.Presto.Controls`) and attached behaviors. They all follow
+[reduced motion](#reduced-motion), and each one's spec has its full behavior.
+
+| Control | What it is |
+|---|---|
+| `Pager`, `PagerIndicator` | A carousel of `Slides` that a drag throws and snaps, paged by keyboard, `SelectedIndex` or `GoTo`, with `Loop` and `AutoplayInterval`; its dots or progress bar. `Position` and `OffsetOf(slide)` are [motion values](#motion-values). |
+| `ToastHost` | A stack of up to `MaxCount` toasts. `Show(content, duration)` adds one that dismisses itself; hover or focus holds it, and a swipe dismisses it. |
+| `PullToRefresh` | Pulls its content down from the top and holds it while the `Refresh` task runs. |
+| `ProgressRing` | A ring of `Value` 0–1, whole or in `Segments`. With a `HoldDuration` it is a hold-to-confirm button that runs its `Command` when full. |
+| `Flip` | A card that turns over from `Front` to `Back` while `IsFlipped` is set. |
+
+| Attached to | Property | What it does |
+|---|---|---|
+| `Expander`, `TreeViewItem` | `Accordion.Enabled` | Eases the body open and closed and springs the chevron. `Accordion.Group` on a parent keeps one `Expander` open; `Accordion.Chevron`, in degrees, marks a chevron of your own. |
+| `ListBox`, `TabStrip`, `TabControl`, `TreeView` | `Selection.Indicator` | One pill, or a bar with `IndicatorMode="Underline"`, that glides to each new selection. |
+| `Flyout`, `ContextMenu`, `Popup`, `ToolTip` | `Popover.Open`, `Popover.Close` | Plays a builder as it opens and before it closes. `{presto:Popover}` grows it from its anchor. |
+| `Button` | `SubmitButton.State` | Collapses to a spinner while `Busy`, then draws a check or a cross. `SubmitButton.Run(button, task)` sets the states from a task. |
+| Any control | `Magnetic.Enabled` | Pulls it towards a pointer within `Radius` (48) by `Strength` (0.35). |
+
+```xml
+<presto:Pager x:Name="Photos" Loop="True" AutoplayInterval="4000">…</presto:Pager>
+<presto:PagerIndicator Pager="{Binding #Photos}" />
+
+<TabStrip presto:Selection.IndicatorMode="Underline">
+    <presto:Selection.Indicator>
+        <Template><Border Height="3" CornerRadius="1.5" Background="White" /></Template>
+    </presto:Selection.Indicator>
+</TabStrip>
+
+<presto:ToastHost presto:Animate.Cue="{Binding Saved}" presto:Animate.DoOnCue="{presto:ShowToast Duration=3000}"
+                  presto:Animate.ItemLayout="{presto:Reflow}">
+    <presto:ToastHost.ItemTemplate>
+        <DataTemplate>
+            <Border presto:Presence.Arrive="{presto:Slide Edge=Bottom, Distance=24}"
+                    presto:Presence.Exit="{presto:Fade Out=True}"><TextBlock Text="{Binding}" /></Border>
+        </DataTemplate>
+    </presto:ToastHost.ItemTemplate>
+</presto:ToastHost>
+```
+
+A `ToastHost` owns its items, so setting `ItemsSource` throws, and its motion is the template's, as above.
+`Pane.Toggle(column, content)` collapses a `Grid` column and brings back the width a splitter gave it, clipping the content
+rather than reflowing it.
+
+To filter a list with row motion, bind it to a `FilteredView<T>` over your `ObservableCollection<T>`. It raises one change
+per row, so rows enter, leave and slide, where a reset would replace them all:
+
+```csharp
+Shown = new FilteredView<Product>(products, product => product.Category == Category);
+// after Category changes:
+Shown.Refresh();
+```
 
 ### State motion
 
@@ -1748,6 +2185,18 @@ animation completes or the element detaches:
            presto:Animate.OnChanged="{x:Static local:Motions.Bump}" />
 ```
 
+An element added to a live list skips its first value too. `Animate.WatchFrom` is the value an entering element is taken
+to have changed from: when [`Presence`](#lifecycle-animations) would classify its arrival as an `Enter`, `OnChanged` plays
+once if its first `Watch` value differs. The elements a view loads with, the rows a virtualizing list realizes as it
+scrolls and every later attach still skip it. A string matches a value whose invariant-culture text is the same, ignoring
+case, so `WatchFrom="False"` works for a `bool`, and `{x:Null}` is a baseline of null. Tempo's session dots pop when a
+session past a task's estimate adds one already filled, while those shown with the list do not:
+
+```xml
+<Ellipse presto:Animate.Watch="{Binding IsFilled}" presto:Animate.WatchFrom="False"
+         presto:Animate.OnChanged="{x:Static local:Motions.Pop}" />
+```
+
 ### Effects
 
 Blur, backdrop blur, drop shadow, 3D rotation and clip or mask reveals are shorthands, like the transform ones. They
@@ -1758,6 +2207,7 @@ uncovers the control's own `Effect`, `BackdropEffect`, `Clip`, `OpacityMask` or 
 card.Animate(b => b.Shadow(0, 12, 24, Color.Parse("#66000000")).Duration(300).Ease(Eases.OutQuad));
 title.Animate(b => b.Blur(from: 12, to: 0).Opacity(from: 0, to: 1).Duration(500));
 glassCard.Animate(b => b.BackdropBlur(18).Duration(400));
+list.Animate(b => b.Scrim(0.4).Duration(300));   // dims what sits behind a focused card
 tile.Animate(b => b.RotateY(180).Perspective(600).Duration(700).Ease(Eases.InOutQuart));
 photo.Animate(b => b.ClipCircle(from: 0, to: 1).ClipCircleCenter(new RelativePoint(0.2, 0.3, RelativeUnit.Relative)).Duration(600));
 
@@ -1769,6 +2219,7 @@ photo.Animate(b => b.MaskSweep(from: 0, to: 1).MaskSweepAngle(90).Duration(1100)
 |---|---|---|
 | `Blur` | `BlurEffect.Radius` | DIPs |
 | `BackdropBlur` | the `BlurEffect` on `Visual.BackdropEffect`, which filters what is drawn behind the visual | DIPs |
+| `Scrim` | the opacity of a black overlay drawn above the visual's content, inside its bounds | 0–1 |
 | `ShadowX`, `ShadowY`, `ShadowBlur` | `DropShadowEffect.OffsetX` / `OffsetY` / `BlurRadius` | DIPs |
 | `ShadowColor` | `DropShadowEffect.Color` | color string, `Color` |
 | `ShadowOpacity` | `DropShadowEffect.Opacity` | 0–1 |
@@ -1798,9 +2249,17 @@ starts black, opaque, unblurred and at no offset, so animating `ShadowBlur` alon
   It never conflicts with the other shorthands, starts from the control's own backdrop blur, and is removed at radius 0.
   Only Avalonia.Skia draws it (headless drawing does not), and over a backdrop that moves every frame it costs a
   re-filter of the visual's area each frame (see [Platforms and status](#platforms-and-status)). `Modal.BackdropBlur`
-  uses it to blur whatever lies behind the scrim.
-- **UI thread only.** The composition layer has no counterpart for any of them, so `AnimateOnCompositor` throws
-  `NotSupportedException` for these shorthands.
+  uses it to blur whatever lies behind the scrim. For a panel that also bends what is behind it, use [`Glass`](#glass).
+- **A scrim dims without `Opacity`.** `Opacity` shows whatever is behind the visual through it, so a page dimmed that
+  way gets lighter on a light theme; `Scrim` looks the same on any backdrop. Its overlay fills the rectangle of the
+  visual's bounds and follows its size, starts from the opacity it is drawn at, never conflicts with the other
+  shorthands, and is taken away at 0 and by `Revert()`. It sits in the visual's composition child-visual slot. On a
+  visual whose slot is taken (a `CompositorCanvas`, an `AnimatedText`, one with a [`Ripple`](#ripple) or a child visual
+  of your own) a `Scrim` writes nothing and does not throw, and Avalonia's `Animations` log area gets one warning for
+  that visual.
+- **UI thread only, except `Scrim`.** The composition layer has no counterpart for the others, so `AnimateOnCompositor`
+  throws `NotSupportedException` for them. A `Scrim` also plays on the [render thread](#render-thread), on the same
+  overlay.
 
 #### Image filters
 
@@ -1896,6 +2355,32 @@ hero.SourceTransition = new ImageTransition { Kind = ImageTransitionKind.Ripple,
 | `Pixelate` | the old image breaks into blocks that grow to a peak mid-way, then shrink away on the new image | `PeakPixelate` (24) |
 | `Ripple` | a crossfade under a displacement that peaks mid-way | `PeakRipple` (20), the image's `RippleScale` |
 | `Wipe` | the new image is revealed behind a soft edge sweeping across the old one, as `MaskSweep` | `Angle` (0, left to right), `Feather` (0.2) |
+| `Shader` | your own SkSL transition program mixes the two images (see below) | `Effect` (required), its uniforms |
+
+**Shader transitions.** `Shader` plays a [program](#shaders) you write: a `ShaderProgram.Shader` that declares
+`uniform shader from;`, `uniform shader to;` and `uniform float progress;`, set as `ImageTransition.Effect`. `from` is
+the old image as the control drew it (or what was on screen, when it interrupts another transition), `to` is the new
+one at its placement, both through the filters and a `ShaderEffect` that does not sample its source, and `progress`
+runs from 0 to 1 on the timing, clamped. `p` and a declared `float2 size` are the control's bounds in DIPs.
+`progress` is written into the draw's copy of the values, never into your effect, so its other uniforms (an angle, a
+seed, a tint) are yours to set and animate. Without an `Effect`, or with one that does not declare `from` and `to`,
+`TransitionTo` throws `ArgumentException` before `Source` changes, as setting `SourceTransition` does. `Shader` has no
+XAML string form, since it needs a program, and `ImageTransition.Parse("Shader")` throws `FormatException`. Where the
+drawing context has no Skia or the program is uncompiled, it plays as a `Crossfade` on the same timing.
+
+```csharp
+static readonly ShaderProgram RadialWipe = ShaderProgram.Load(new("avares://PrestoGallery/Assets/Shaders/radial-wipe.sksl"));
+
+hero.SourceTransition = new ImageTransition { Kind = ImageTransitionKind.Shader, Effect = new ShaderEffect(RadialWipe) };
+await hero.TransitionTo(next, new ImageTransition
+{
+    Kind = ImageTransitionKind.Shader,
+    Effect = new ShaderEffect(ShaderProgram.Shader("""
+        uniform shader from; uniform shader to; uniform float2 size; uniform float progress;
+        half4 main(float2 p) { return p.x < size.x * progress ? to.eval(p) : from.eval(p); }
+        """)),
+});
+```
 
 `Builder` gives the timing; without one a transition runs 600 ms on `Eases.InOutQuad`. The color filters apply to both
 images, and each keeps its own `Stretch` placement. Changing `Source` while a transition is running starts the next one
@@ -1905,6 +2390,250 @@ outgoing image is released when the transition completes or is reverted, and det
 A `Presence` exit cannot dissolve or pixelate an image: the exit ghost is a plain `Image` snapshot with none of these
 properties. Play the effect on the live element, await it, then remove the element, as the Image effects page does.
 `Presence.Enter` has no such limit, since the entrance plays on the element itself.
+
+#### Distort
+
+`Distort` draws its child, usually display text, through three animatable raster effects: `Turbulence` displaces it over
+noise that `TurbulencePhase` makes flow, `Goo` fuses nearby shapes like metaballs, and `Glitch` splits the color channels and
+shifts bands. All are in DIPs and 0 at rest. Under [reduced motion](#reduced-motion) they draw as 0.
+
+```csharp
+liquid.Animate(b => b.Property(Distort.TurbulenceProperty, from: 18, to: 0).Property(Distort.TurbulencePhaseProperty, 2).Duration(1200));
+```
+
+#### Shaders
+
+Your own SkSL runs through two types in `MonacoLabs.Presto.Shaders`. A `ShaderProgram` is the compiled program, and a
+`ShaderEffect` is a program plus the values of its uniforms, which you set and animate by name. A program's kind is
+fixed by its factory, and `ShaderProgram.Load(uri)` reads an `avares://` `.sksl` asset and takes the kind from the
+signature of its `main`.
+
+An app that wants no runtime shaders can leave this section out: apart from what you write yourself, only
+[`Glass`](#glass) runs an SkSL program. Everything else, blur, filters, `Distort` and `Shine` included, uses Skia's
+built-in effects. The gallery tags every page and sample that needs one with "SkSL".
+
+| Factory | `main` | What it does |
+|---|---|---|
+| `ShaderProgram.Shader` | `half4 main(float2 p)` | generates a color at each point; a host uses its alpha as a mask |
+| `ShaderProgram.ColorFilter` | `half4 main(half4 c)` | maps each pixel's color, which arrives premultiplied |
+| `ShaderProgram.Blender` | `half4 main(half4 src, half4 dst)` | combines two colors; no host takes one yet |
+
+```csharp
+using MonacoLabs.Presto.Shaders;
+
+public static readonly ShaderProgram WarmCool = ShaderProgram.ColorFilter("""
+    uniform float amount;
+    half4 main(half4 c) { return half4(saturate(c.rgb + half3(0.18, 0.04, -0.18) * amount * c.a), c.a); }
+    """);
+
+var grade = new ShaderEffect(WarmCool);
+photo.ShaderEffect = grade;                 // a FilteredImage; Distort.ShaderEffect works the same way
+grade["amount"] = 0.5;
+Presto.Build().Property("amount", from: -1.0, to: 1.0).Duration(1500).Alternate().Loop(1).Animate(grade);
+```
+
+The gallery's Shaders page (`--page shaders`) shows each host on a card beside the `.sksl` asset it loads, and its
+Shader lab edits SkSL live, with a control for each uniform and a Copy as C# button.
+
+- **Compiled when built.** The factory compiles the program at once, on any thread and before Avalonia is set up, so a
+  `static readonly` field works. SkSL that Skia rejects throws `FormatException` carrying Skia's errors. Where the
+  native Skia library cannot load, the program is built uncompiled instead: `IsCompiled` is false, it draws nothing,
+  and its effects store whatever you set.
+- **Checking support.** `ShaderSupport.IsAvailable` says, before anything is built, whether this process draws
+  programs at all. `await ShaderSupport.ProbeAsync(topLevel)` reads the window's next frame and answers `Gpu`,
+  `Software` (a CPU raster: every program draws, but each pixel costs CPU time) or `None`, so an app can keep a
+  full-window effect off a software renderer. Each host still falls back on its own where it cannot draw.
+- **Uniforms.** `Uniforms` lists what the program declares, in order: `float`, `float2` to `float4`, `int`, and a
+  `layout(color)` `half4`/`float4` as `Color`. A new effect starts every uniform at 0. Set a number through the indexer
+  or `Set(name, double)`, a `float2` through `Set(name, Point)` or `Set(name, Vector)`, a color through
+  `Set(name, Color)` and any uniform through `Set(name, params ReadOnlySpan<float>)`. A name the program does not
+  declare, or a value of the wrong size, throws `ArgumentException`.
+- **Animated by name.** An effect is a target like any other: `float` and `int` uniforms animate as numbers (an `int`
+  rounded), a `float2` as a `Point`, and a color as a `Color` (`["tint"] = TweenValue.Of(Colors.Blue)`). Each change
+  raises `Changed` and redraws the host. `float3` and `float4` uniforms are set only.
+- **Hosts.** `FilteredImage.ShaderEffect` and `Distort.ShaderEffect` apply the effect last, after every built-in filter
+  and distortion. A `ColorFilter` maps the pixels; a `Shader` keeps them by its alpha. An effect over a `Blender`
+  throws `ArgumentException` and leaves the property as it was. `p` is in DIPs from the top left of the drawn image (or
+  of the `Distort`), and a `uniform float2 size;` the program declares is filled with that area's size, so
+  `half4 main(float2 p) { return half4(step(size.x / 2, p.x)); }` keeps the right half. Where a drawing context has no
+  Skia, a `FilteredImage` draws unfiltered. Under reduced motion a `Distort` drops its distortions but keeps its shader effect.
+- **Source effects.** A `Shader` program that declares `uniform shader content;` reads its host's pixels at any point
+  through `content.eval(p)`, in the same DIPs `main` receives, so lenses, swirls and ripples are one program. On a
+  `FilteredImage`, `content` is the image after the built-in filters (a grade and a lens compose); on a `Distort`, it
+  is the child's snapshot after turbulence, goo and glitch. The host fills the drawn area with the program instead of
+  drawing the source. `ShaderEffect.TileMode` decides what sampling past the edge gives: `ShaderTileMode.Clamp`, the
+  default, repeats the edge pixels, and `Decal` gives transparency. The source's pixels are copied once per bitmap and
+  render scaling (about 13 ms for a 2 048 px photo on a desktop), so animating a uniform copies nothing.
+
+```csharp
+var lens = new ShaderEffect(ShaderProgram.Shader("""
+    uniform shader content;
+    uniform float2 center;
+    uniform float zoom;
+    half4 main(float2 p) {
+        float d = length(p - center) / 80.0;
+        return content.eval(d < 1.0 ? center + (p - center) * mix(zoom, 1.0, d * d) : p);
+    }
+    """)) { ["zoom"] = 0.5 };
+photo.ShaderEffect = lens;
+photo.PointerMoved += (_, e) => lens.Set("center", e.GetPosition(photo));
+```
+
+**Generated fills.** `ShaderCanvas` (`MonacoLabs.Presto.Controls`) is a control filled by a `Shader` program on the
+render thread, through a compositor scene of its own, so its surface keeps moving while the UI thread is busy. This is
+the gallery's noise field on the Shaders page:
+
+```xml
+<presto:ShaderCanvas x:Name="NoiseField" Height="200" Background="{x:Static showcase:Palette.AccentDeep}" />
+```
+
+```csharp
+private static readonly ShaderProgram NoiseFieldProgram = ShaderProgram.Load(new("avares://PrestoGallery/Assets/Shaders/noise-field.sksl"));
+
+var noise = new ShaderEffect(NoiseFieldProgram);
+noise.Set("deep", Palette.Background.Color);
+noise.Set("mid", Palette.AccentDim.Color);
+noise.Set("glow", Palette.Aqua.Color);
+NoiseField.ShaderEffect = noise;
+
+// On every attach: each one starts a new scene, so time restarts from 0 and the last attach's animations have ended.
+NoiseField.Animate(b => b.Property("warp", from: .4, to: 2.4).Duration(5000).Ease(Eases.InOutSine).Loop().Alternate()
+    .WhenReduced(still => still.Property("warp", 1.4).Duration(0).Loop(false)));
+```
+
+- **Built-in uniforms.** The canvas sets the ones the program declares before each draw: `uniform float2 size;` (its
+  size in DIPs), `uniform float time;` (seconds since it attached, on the compositor clock, starting again from 0 every
+  `TimeWrap` seconds, 3 600 by default) and `uniform float2 pointer;` (the pointer in its DIPs, or (-1, -1) while the
+  pointer is outside it). The pointer is read on the top level, so controls laid over the canvas do not hide it.
+- **Your uniforms.** Set them on the `ShaderEffect` on the UI thread. Whatever you set before a frame reaches the canvas
+  on the next compositor frame, the latest value of each uniform. Reading the effect returns what you set, never a
+  render-thread animated value. A UI-thread animation of the effect also reaches the canvas, but a frame late.
+- **`Animate(builder)`** plays the builder on the render thread with the canvas's uniforms as its targets and returns a
+  `ShaderAnimation`. Its `Pause`, `Resume`, `Seek` and `Cancel` reach the animation on the next compositor frame, and
+  `Then()` (or `await`) completes on the UI thread once it completes, staying pending after `Cancel`; `ThenOrCancel()`
+  is canceled instead, by `Cancel`, a detach or an effect swap. The reduced form
+  is picked when you call it. Called before the canvas is shown, it starts once it is; detaching the canvas or
+  swapping `ShaderEffect` ends it.
+- **`Follow(uniform, value)`** drives a `float` or `int` uniform from a `MotionValue`, and `Follow(uniform, x, y)` a
+  `float2` from two. Each change is set on the effect, as a set from code is. Disposing the result stops it; detaching
+  the canvas suspends it until the canvas is shown again.
+- **`Blend`** (`Normal`, `Add`, `Screen`, `Multiply`) combines the fill with what is under the canvas.
+- **Fallback.** Where the renderer cannot draw shaders, the program is uncompiled or there is no `ShaderEffect`, the
+  canvas fills itself with `Background`.
+- **Reduced motion and hidden apps.** While `ReducedMotion` or `ReduceAll` is set on `Presto.Engine`, `time` stands at
+  `ReducedTime` (0 by default) and resumes from there when both are cleared. Pick a still form for your own animations
+  with `WhenReduced`, as above, and the canvas draws one still frame. While the app is hidden, `time` stops and resumes
+  where it was.
+- **Idle canvases.** A program that declares no `time`, with no animation running, asks for no frames and redraws only
+  when a value changes.
+
+A `CompositorScene` of your own fills with a program through the protected `FillShader(context, effect, rect, blend)`.
+`p` is in DIPs from the rect's top left, and the scene sets and animates the effect from its own code on the render
+thread. It returns false, having drawn nothing, where the renderer cannot draw shaders or the program is uncompiled, so
+the scene can draw its own fallback:
+
+```csharp
+protected override void OnRender(ImmediateDrawingContext context, Size size)
+{
+    if (!FillShader(context, _effect, new Rect(size), Blend.Screen)) context.DrawRectangle(_fallback, null, new Rect(size));
+}
+```
+
+A program that is not a `Shader` throws `ArgumentException` from `ShaderCanvas.ShaderEffect` and from `FillShader`.
+
+**Warm-up.** The first draw of a filter in a process builds GPU work on the render thread, and the first effect over a
+program builds its member table. `UsePresto(configure)` pays both when the first window or view loads, behind whatever
+it shows first:
+
+```csharp
+AppBuilder.Configure<App>()
+    .UsePlatformDetect()
+    .UsePresto(o => o.WarmUpFilters().WarmUpShaders(Grades.WarmCool).WarmUpCompositor());
+```
+
+`WarmUpFilters()` draws one unseen layer through each built-in filter the image controls and `Distort` use,
+`WarmUpShaders(...)` one through each compiled color filter and shader program, and `WarmUpCompositor()` does what
+`PrestoAvalonia.WarmUpCompositor` does. `WarmUpFilters()` removes most of the first `Distort` frame's stall, and
+`WarmUpShaders()` the first `ShaderEffect`'s member-table build (measured in the distort and shaders specs). The
+gallery's Desktop head turns this on with `--warm-up on`.
+
+#### Glass
+
+`Glass` (`MonacoLabs.Presto.Controls`) is a decorator whose background is the live content behind it, bent through a rounded
+slab with a beveled edge. The child is drawn on top, unbent, and not clipped to the corners. Put it over what it should show:
+
+```xml
+<Panel>
+    <ListBox ItemsSource="{Binding Photos}" />
+    <presto:Glass VerticalAlignment="Bottom" Margin="24" Padding="20" CornerRadius="28" Tint="#8C000000">
+        <TextBlock Text="Now playing" Foreground="White" />
+    </presto:Glass>
+</Panel>
+```
+
+| Property | Default | What it sets |
+|---|---|---|
+| `CornerRadius` | 20 | the corners of the slab, each on its own |
+| `Thickness` | 24 | how far the edge bends light, in DIPs |
+| `Bevel` | 16 | how far in from the edge the slab curves, in DIPs; the rest is flat and bends nothing |
+| `Dispersion` | 0.1 | the color fringe at the edge, 0–1 |
+| `Frost` | 2 | the radius of the blur over the backdrop, in DIPs |
+| `Tint` | `#30FFFFFF` | the color over the backdrop, at its own alpha |
+| `Rim` | 0.7 | the strength of the light on the edge, 0–1 |
+| `LightAngle` | 225 | where that light comes from, in degrees clockwise from the right; 225 is the top left |
+
+Each animates like any other property, through the builder or by its name:
+
+```csharp
+panel.Animate(b => b.Property(Glass.FrostProperty, 12).Property(Glass.TintProperty, "#8C000000").Duration(400));
+Presto.Animate(panel, new AnimationParams { ["Thickness"] = 40, ["LightAngle"] = 315, Duration = 600 });
+```
+
+In a `GlassGroup`, a decorator around any layout, panels that come close flow into one shape and part again as they move
+away. `MergeDistance` (32) is the gap below which they begin to bulge toward each other; they touch at half of it.
+
+```xml
+<presto:GlassGroup MergeDistance="40" Padding="12">
+    <StackPanel Orientation="Horizontal" Spacing="12">
+        <presto:Glass x:Name="Back" Width="56" Height="56" CornerRadius="28" />
+        <presto:Glass x:Name="Share" Width="56" Height="56" CornerRadius="28" Tint="#603080FF" />
+    </StackPanel>
+</presto:GlassGroup>
+```
+
+```csharp
+Share.Animate(b => b.X(80).Duration(500).Ease(Eases.InOutCubic));   // lets go of Back
+```
+
+`ShaderEffect` replaces the built-in look with a [source effect](#shaders) of your own, in the same corners. Its `content`
+is the backdrop, already blurred by `Frost`, and a declared `size` is the glass's size:
+
+```csharp
+Lens.ShaderEffect = new ShaderEffect(ShaderProgram.Shader("""
+    uniform shader content;
+    uniform float2 size;
+    half4 main(float2 p) { return content.eval(size / 2 + (p - size / 2) * 0.6); }
+    """));
+```
+
+- **It reads what is drawn beneath it.** The glass shows whatever its window has drawn before it, within its own bounds, and
+  follows it as it changes or moves. Where two glasses overlap outside a group, the upper one bends what lies under it, the
+  lower glass included, and nothing more is promised.
+- **Opacity is fine, an effect or a mask is not.** Under `Opacity`, its own or an ancestor's, the glass still bends. An
+  `Effect` or an `OpacityMask` on it or on an ancestor draws it into a layer that lacks the window behind, so it falls back.
+- **Fallback.** There, and where shaders do not draw, the glass is a frosted panel: `Tint` over a blur of `Frost`, with no
+  bend, fringe or rim. In a layer the blur shows only what that layer holds. Where a backdrop blur does not draw either,
+  it is `Tint` alone.
+- **Text needs a stronger tint.** The default is faint. White text stays legible over any backdrop from a black tint of
+  about 55% (`#8C000000`), and black text from a white one of about 46%.
+- **Groups have limits.** Eight panels merge; any past them, and a panel with a `ShaderEffect`, draw alone. Each panel keeps
+  its look, blended where they join, but the group has one frost, their average. It draws the glass beneath its whole
+  layout, so a `Background` on a panel inside it covers the glass, and cuts it off at its own bounds, which `Padding`
+  widens. While a panel moves on the [render thread](#render-thread), its glass trails the child a little.
+- **Cost.** Every change beneath a glass redraws all that lies under it and copies that area once, and `Frost` adds a
+  blur. On Desktop, a panel without frost cost less than half of what `BackdropBlur` does, and an equally frosted one a
+  little less (see [Platforms and status](#platforms-and-status)). A group copies, and blurs, its whole bounds, so put one around a
+  toolbar, not a window.
 
 ### Recipes
 
@@ -1922,7 +2651,7 @@ var spinner = icon.Animate(Recipes.Spinner());     // loops until canceled
 ```
 
 Every recipe also takes `duration`, `delay` and `ease`, defaulting to the [tokens](#motion-tokens), and all but the
-interactions and `Dots` take `stagger: true`, which starts each element of a batch `Tokens.StaggerStep` ms after the one
+interactions, `Dots` and those the table marks take `stagger: true`, which starts each element of a batch `Tokens.StaggerStep` ms after the one
 before, from `delay`. The families are classes in `MonacoLabs.Presto.Prebuilt`; `Recipes` forwards to them,
 so `using MonacoLabs.Presto;` is enough.
 
@@ -1949,6 +2678,9 @@ use to-values; attention recipes end back at identity, and loops and loaders run
 | | `Scatter` (random offset within `distance`, spin within ±`spin`°, `Scale` 0.6), `Fall` (drops `distance`, drifts and spins) | `distance`, `spin`, `seed` | yes | 〃 |
 | | `FoldOut`: folds into `edge` over `Medium`, in step with `Reflow` | `edge` (`Top`) | yes | 〃 |
 | | `DepthOut`: back to where `DepthIn` with the same arguments starts | `distance`, `scale` | yes | 〃 |
+| `Reveals` | `CircularReveal`: grows in a circle from a `RelativePoint` or from a control | `origin` or `from`; no `stagger` | no (clip) | fade in over `Short` |
+| `Draws` | `DrawIn`, `DrawOut`, for a `Shape`'s stroke, such as `Draws.Check` | | no | lands at once |
+| `Tints` | `Recolor`: a color property to `to`, mixed in the tokens' `ColorSpace` | `to` (required), `property` (`Background`), `space`, `hue` | yes, for a brush | unchanged |
 | `Attention` | `Shake`, `Pulse`, `Wobble`, `Jelly`, `Heartbeat`, `Tada`, `Bounce` | `intensity` | yes | an Opacity blink, 1 → 0.6 → 1 over `Short` |
 | | `FlashTint`, for an [image](#image-filters): `Tint` up to `intensity` and back | `color` (`DodgerBlue`), `intensity` | no (filter) | 〃 |
 | `Loops` | `Float` | `distance` | yes | static: nothing moves |
@@ -1969,11 +2701,13 @@ use to-values; attention recipes end back at identity, and loops and loaders run
 | | `Indeterminate` | `distance`, the track width (required) | yes | 〃 |
 | `Sprites` | `PlayFrames`, for a [`SpriteSheet` or `ImageSequence`](#sprite-sheets-and-image-sequences) | `fps` (24), `loop`, `reverse` | no | frame 0, still |
 | `LottieRecipes` ([Lottie package](#lottie)) | `PlayLottie`, for a `LottieView` | `segment` (the whole composition), `loop`, `reverse`, `speed` (1) | no | the segment's end frame, still |
-| `TextReveals` | `LineRise`, `LineMask`, `LineWipe`, `WordFade`, `WordBlur`, `CharCascade`, for a [text reveal](#text-reveals) | `lineStep` (3 × `StaggerStep`), `pieceStep`; no `stagger` | no | whole block fades, no split |
-| `Layouts` | `Reflow`, for [`Animate.Layout`](#layout-animation-from-xaml), `AnimateLayout` and [`Animate.ContentSize`](#content-size) | | layout only | an instant move |
-| `Pages` ([`IPageTransition`](#page-transitions)) | `PageFade`, `PageFadeThrough` | `duration` only | yes | a crossfade over `Short` |
+| `TextReveals` | `LineRise`, `LineMask`, `LineWipe`, `WordFade`, `WordBlur`, `CharCascade`, for a [text reveal](#text-reveals) | `lineStep` (3 × `StaggerStep`), `pieceStep`; no `stagger`. Each has an exit, such as `LineRiseOut` | no | whole block fades, no split |
+| `Layouts` | `Reflow`, for [`Animate.Layout`](#layout-animation-from-xaml), `AnimateLayout` and [`Animate.ContentSize`](#content-size); `ArcFlight`, the same over `Long` with Y eased apart by `arc` (`InOutCubic`), for [connected flights](#connected-animations-from-xaml) | | layout only | an instant move |
+| `Pages` ([`IPageTransition`](#page-transitions)) | `PageFade`, `PageFadeThrough` | none; of the shared ones a page recipe takes `duration` and `ease` only, no `delay` or `stagger` | yes | a crossfade over `Short` |
 | | `PageSharedAxis` | `axis` (`X`, `Y`, `Z`), `distance` | yes | 〃 |
-| | `PageSlide`, `PagePush` | `edge` only | yes | 〃 |
+| | `PageSlide`, `PagePush` | `edge` | yes | 〃 |
+| | `PageCover` | `edge` (`Bottom`) | yes | 〃 |
+| | `PageBloom` | none, nor `duration` or `ease` | no (clip) | the incoming page fades in over `Short` |
 
 The interactions are meant for [`Motion` states](#state-motion); they take no `stagger`, since a state belongs to one
 element. `Scatter`, `Gather` and `Fall` draw their offsets at random; a `seed` gives each index the same offsets on
@@ -1984,6 +2718,9 @@ Recipes.Scatter(seed: 5).Animate(split.Chars);   // letters burst apart
 Recipes.Fall(seed: 4).Animate(split.Chars);      // and drop away
 Recipes.Wave(step: 60).Animate(split.Chars);     // or ripple until canceled
 ```
+
+`Recipes.ThemeReveal(surface, change, from: button)` runs `change`, such as a theme switch, and reveals the new look over the
+old one in a circle from the button.
 
 #### Skeletons
 
@@ -2037,18 +2774,24 @@ Use `Shimmer`, which runs on the UI thread, for content that is not a solid bone
 
 `Recipes.Tokens` is a `MotionTokens` record read on every call, so replacing it restyles later calls but not builders
 already made. Entrances last `Medium` (`Develop` `Long`), exits (`FoldOut` `Medium`) and interactions `Short`, attention `Long`, and loops and loaders twice `Long` (`KenBurns` twenty times);
-pops and flips use `EmphasizedEase`.
+pops and flips use `EmphasizedEase`. A page crosses its whole host, so [page transitions](#page-transitions) have a
+duration and an ease of their own: every page recipe lasts `PageDuration` on `PageEase`, except `PageFade` (`Short`,
+linear), `PageBloom` (`Long`, `InOutQuart`) and the reduced forms (`Short` on `Ease`).
 
 ```csharp
 Recipes.Tokens = MotionTokens.Expressive;
 Recipes.Tokens = MotionTokens.Standard with { Distance = 32, StaggerStep = 40 };
+Recipes.Tokens = MotionTokens.Standard with { PageDuration = 300, PageEase = Eases.OutCubic };
 ```
 
-| Preset | `Short` / `Medium` / `Long` | `Ease` / `EmphasizedEase` | `Distance` | `Scale` | `BlurRadius` | `StaggerStep` |
-|---|---|---|---|---|---|---|
-| `Standard` (default) | 200 / 450 / 650 | `OutCubic` / `OutBack()` | 24 | 0.9 | 12 | 50 |
-| `Expressive` | 450 / 900 / 1200 | `OutBack(2.2)` / `OutElastic(1, .5)` | 64 | 0.6 | 24 | 90 |
-| `Reduced` | 120 / 150 / 200 | `None` / `None` | 0 | 1 | 0 | 0 |
+| Preset | `Short` / `Medium` / `Long` | `Ease` / `EmphasizedEase` | `Distance` | `Scale` | `BlurRadius` | `StaggerStep` | `PageDuration` / `PageEase` |
+|---|---|---|---|---|---|---|---|
+| `Standard` (default) | 200 / 450 / 650 | `OutCubic` / `OutBack()` | 24 | 0.9 | 12 | 50 | 350 / `OutQuart` |
+| `Expressive` | 450 / 900 / 1200 | `OutBack(2.2)` / `OutElastic(1, .5)` | 64 | 0.6 | 24 | 90 | 500 / `OutQuint` |
+| `Reduced` | 120 / 150 / 200 | `None` / `None` | 0 | 1 | 0 | 0 | 150 / `None` |
+
+No preset's `PageEase` overshoots, since an overshoot on full-size travel carries the page past its host and shows the
+backdrop at its trailing edge. A token set built without the two page tokens has `Standard`'s.
 
 The `Reduced` preset tones motion down by its numbers alone; it is not the [reduced-motion](#reduced-motion) flag.
 Every preset also has `ColorSpace` `Oklab` and `Hue` `Shorter`, the space and hue arc to pass to `k.Color(...)` for
@@ -2078,6 +2821,9 @@ Each markup extension provides a new builder per element from its recipe:
 | `{presto:Slide}` | `SlideIn` | `Edge`, `Distance` | `SlideOut` |
 | `{presto:Fold}` | `Fold` | `Edge` | `FoldOut` |
 | `{presto:Depth}` | `DepthIn` | `Distance`, `Scale` | `DepthOut` |
+| `{presto:Scatter}` | `Gather` | `Distance`, `Spin`, `Seed` | `Scatter` |
+| `{presto:Popover}` | `PopoverIn`, for [`Popover.Open`](#controls-and-behaviors) | `Distance`, `Scale` | `PopoverOut` |
+| `{presto:Recolor}` | `Recolor` | `To`, `Property`, `Space`, `Hue` | |
 | `{presto:Shake}` | `Shake` | `Intensity` | |
 | `{presto:Lift}`, `{presto:PressIn}`, `{presto:Glow}` | the same | `Intensity` | |
 | `{presto:Shimmer}` | `Shimmer` | | |
@@ -2086,6 +2832,7 @@ Each markup extension provides a new builder per element from its recipe:
 | `{presto:PlayLottie}` ([Lottie package](#lottie)) | `PlayLottie` | `Segment`, `Loop`, `Reverse`, `Speed` | |
 | `{presto:LineRise}`, `{presto:LineMask}`, `{presto:LineWipe}`, `{presto:WordFade}`, `{presto:WordBlur}`, `{presto:CharCascade}` | the same | `LineStep`, `PieceStep` | |
 | `{presto:Reflow}` | `Reflow` | `Duration` also positional: `{presto:Reflow 320}`; no `Stagger` | |
+| `{presto:ArcFlight}` | `ArcFlight` | `Arc` (an ease string); `Duration` also positional: `{presto:ArcFlight 620}`; no `Stagger` | |
 | `{presto:Reorder}` | `ReorderLift` | `Intensity` | |
 
 All of them take `Duration`, `Delay`, `Ease` (a string such as `outBack`), `Stagger` (the step in ms) and `Out`. Set
@@ -2110,31 +2857,72 @@ for `LineMask`, `Mask`) their recipe needs, unless the text sets them itself. Fr
 #### Page transitions
 
 `PrestoPageTransition` is an Avalonia `IPageTransition` (and `IProgressPageTransition`) for any host that takes one:
-`TransitioningContentControl`, `Carousel`, `NavigationPage`, `TabControl`. It plays `Enter` on the incoming page and
-`Exit` on the outgoing one, going back plays the pair reversed unless `BackEnter`/`BackExit` are set, and it runs on the
-render thread whenever every property allows (`Thread`, `AnimationThread.PreferCompositor` by default; `UIThread`
-keeps it on the engine, `Compositor` throws for a builder that doesn't fit). Seeks driven by a swipe always run on the
-UI thread. The page recipes return one ready-made:
+`TransitioningContentControl`, `Carousel`, `NavigationPage`, `TabControl`. The page recipes return one ready-made, each
+shaped for one way two pages relate, so choose by the navigation:
+
+| Navigation | Recipe | Motion |
+|---|---|---|
+| Peers with no order (top-level destinations) | `PageFadeThrough()` | The outgoing page fades out in the first 30%, then the incoming one fades in while it grows from 0.92. |
+| Peers in an order (tabs, steps), parent to child on desktop | `PageSharedAxis(axis)` | Both pages move as one for the whole duration: `distance` DIPs (default `Distance`) along `X` or `Y`, or in scale along `Z`, the incoming one from `Scale`. The outgoing page is gone by 30% and the incoming one fades in from there. |
+| Parent to child (list to detail) | `PagePush(edge)` | The incoming page slides over from `edge`; the covered page shifts a third of the way the other way under a scrim of 0.2. |
+| A modal task (compose, settings) | `PageCover(edge)` | The incoming page slides over from `edge` (default `Bottom`); the covered page stays still under a scrim of 0.32. |
+| A continuous strip (carousel, pager) | `PageSlide(edge)` | Both pages travel the full width or height of the host, the incoming one in from `edge`. |
+| Pictures, or pages that share a layout | `PageFade()` | A linear crossfade over `Short`. |
+| A brand moment | `PageBloom()` | Over `Long`, the incoming page grows in a circle from the last pointer press, or from its center after a key press, then the children of its first `Panel` rise in. |
 
 ```xml
 <TransitioningContentControl Content="{Binding CurrentPage}" ClipToBounds="True"
                              IsTransitionReversed="{Binding IsBack}"
                              PageTransition="{presto:PagePush Edge=Right}" />
 
+<NavigationPage PageTransition="{presto:PagePush}" ModalTransition="{presto:PageCover Duration=280, Ease=outQuint}" />
+```
+
+```csharp
+host.PageTransition = Recipes.PageSharedAxis(PageAxis.X);
+host.PageTransition = Recipes.PagePush(Edge.Right, duration: 280, ease: Eases.OutQuint);
+```
+
+Every recipe but `PageBloom` ends with `duration` and `ease`, which default to the page [tokens](#motion-tokens)
+(`PageFade` to `Short`, linear), and they share these rules:
+
+- **Going back is mirrored.** `PageSharedAxis`, `PageSlide`, `PagePush` and `PageCover` go back with the direction
+  flipped and the eases, durations and staging kept, so no ease plays backwards and the page returned to still
+  decelerates into place. The others play the same pair both ways.
+- **Fades are staged** and linear, so two readable pages never lie over each other; travel and scale take the ease for
+  the whole duration. `PageFade` alone overlaps its fades.
+- **Depth is a scrim.** `PagePush` and `PageCover` darken the covered page with [`Scrim`](#effects), on the travel's
+  ease. A `NavigationPage` hands its `ModalTransition` the modal page alone, which then slides in and away with nothing
+  scrimmed beneath it.
+- **A drag is linear.** A host that seeks a transition through `Update`, as a `Carousel` does under a swipe, gets the
+  pair, a hand-built one too, with every ease replaced by a linear one, so the page stays under the finger, and staged
+  fades stay staged.
+- **Reduced, each side is a fade** over `Short` on `Ease`, with no scrim, whatever `duration` and `ease` were given.
+
+A pair of your own is two builders: `Enter` plays on the incoming page and `Exit` on the outgoing one. Going back
+plays that pair reversed, eases included, unless `BackEnter`/`BackExit` are set; a pair that should go back mirrored,
+as the recipes do, sets them.
+
+```xml
 <TransitioningContentControl.PageTransition>
     <presto:PrestoPageTransition Enter="{presto:Fade Direction=Up, Delay=90}" Exit="{presto:Fade Duration=90}" />
 </TransitioningContentControl.PageTransition>
 ```
 
 ```csharp
-host.PageTransition = Recipes.PageSharedAxis(PageAxis.X);
 host.PageTransition = new PrestoPageTransition { Enter = Recipes.SlideIn(Edge.Right), Exit = Recipes.FadeOut() };
 ```
 
-The extensions are `{presto:PageFade}` and `{presto:PageFadeThrough}` (`Duration`), `{presto:PageSharedAxis}` (`Axis`,
-`Distance`), and `{presto:PageSlide}` and `{presto:PagePush}` (`Edge`). A recipe extension set on `Exit` or `BackExit`
-provides its exit form without `Out=True`. The slides travel the full size of the host's panel and would otherwise show
-outside it, so give the host `ClipToBounds="True"`.
+A transition runs on the render thread whenever every property allows (`Thread`, `AnimationThread.PreferCompositor` by
+default; `UIThread` keeps it on the engine, `Compositor` throws for a builder that doesn't fit). Seeks driven by a swipe
+always run on the UI thread.
+
+The extensions are `{presto:PageFade}`, `{presto:PageFadeThrough}`, `{presto:PageSharedAxis}` (`Axis`, `Distance`),
+`{presto:PageSlide}`, `{presto:PagePush}` and `{presto:PageCover}` (`Edge`), each also taking `Duration` and `Ease` (a
+string such as `outQuint`) but no `Delay`, `Stagger` or `Out`, and `{presto:PageBloom}`, which takes nothing. An unset
+`Edge` is `Right`, or `Bottom` on `{presto:PageCover}`, and an unset `Axis` is `X`. A recipe extension set on `Exit` or
+`BackExit` provides its exit form without `Out=True`. The slides travel the full size of the host's panel and would
+otherwise show outside it, so give the host `ClipToBounds="True"`.
 
 #### Tilt, typewriter and count-up
 
@@ -2166,6 +2954,14 @@ With no `Stops` it is a soft white glint that shows only while the card leans. A
 `RestOpacity`, how much of it shows on a flat card, to 1. `Data` fills a shape instead of the bounds: opaque gold stops
 over line art read as metal ink. Without a tilt, drive `Position` (0 and 1 are just outside the edges) with a tween or
 `Follow.Bind`. The gallery's Foil cards page stacks all three.
+
+`Blend` (`Normal` by default) draws the band with `Screen`, `Add` or `Multiply` over the content beneath it, so a
+`Screen` foil lightens the art instead of laying color over it. Where the renderer cannot blend, it draws with plain
+alpha, as `Normal` does. `ShaderEffect` replaces the gradient band with a `Shader` program (see
+[Shaders](#shaders)), filled over the same shape with `Blend` and faded by `RestOpacity` as the band is. The shine sets
+the uniforms the program declares among `float position` (`Position`), `float2 tilt` (the lean of `TiltOf`, each axis
+−1 to 1, or (0, 0) without one) and `float2 size`, on a copy of the effect's values, so one effect can serve several
+shines. Where the program cannot draw, the gradient band is drawn instead.
 
 ```csharp
 Recipes.Typewriter(headline);                    // each character fades in StaggerStep ms after the last
@@ -2239,7 +3035,9 @@ ends when the particles come to rest. In XAML, `{presto:Burst Distance=120}` set
 
 Each returns a `ParticleEffect`: `Stop`, `Cancel` (clears at once; also `Revert`), `Complete` (clears at once and leaves the
 block as the effect would), `Pause`/`Resume` for its own particles, and `Then()`/`await`, which completes on the UI thread
-when the last particle dies. An effect reverts with the [scope](#scope) it was created in. Under reduced motion nothing
+when the last particle dies, and at once on a cancel. `ThenOrCancel()` completes as `Then()` does when the particles die,
+on `Complete` or when the anchor ends the effect, but is canceled by `Cancel`, `Revert`, a later `Disintegrate` or
+`Assemble` on the same block, or the canvas leaving, so code can tell the two apart. An effect reverts with the [scope](#scope) it was created in. Under reduced motion nothing
 is emitted and the effect is complete at once: `reduced` plays on the anchor instead (default `Recipes.Pulse()`, an
 opacity blink when reduced), and `Disintegrate` and `Assemble` fade the block.
 
@@ -2332,6 +3130,8 @@ Effects.Emit(flame, new Point(320, 200));
 - **To fade out without a change of hue**, end in the same color at alpha 0, as above. Ending in `#00000000` darkens it too.
 - **It replaces `ColorMix` and `EndColor`**, the two-color form. Setting it together with either throws `ArgumentException`.
 - **Two stops at the same age make a step.**
+- **`SpinOverLife` scales each particle's `Spin` rate** by a curve over its life, so the variety drawn from `Spin` stays:
+  `new(1, 0, Eases.OutQuad)` spins down to a stop, as settling confetti or leaves do, and `new(1, -1)` turns back the other way.
 
 Fire is light. `ParticleShape.Glow()` is a circle that fades out towards its edge, and with `Blend.Add` its particles add
 up, so the same flame turns soft and burns brightest where it is dense:
@@ -2354,7 +3154,7 @@ Effects.Emit(fire, new Point(320, 200));
   brightens more gently. `Multiply` darkens, for soot and shadows. `Normal`, the default, covers.
 - **A glow lights up the controls beneath the canvas**, not only itself. It shows nothing over white, and where an
   ancestor has an `Effect` or an `OpacityMask`, it blends only with what is inside that ancestor.
-- **Where the renderer cannot blend, everything draws as `Normal`**, and `ParticleScene.SupportsBlending` turns false once
+- **Where the renderer cannot blend, everything draws as `Normal`**, and the scene's `SupportsBlending` turns false once
   a blended system has drawn. Read it on the render thread, in an `Invoke<ParticleScene>` callback, to pick another look.
 
 For a one-shot effect, build a timeline inside a scope rooted on the board. Here a shell flies, bursts where it lands and is
@@ -2408,6 +3208,28 @@ card.PointerReleased += (_, _) => sparks.Stop();
   `AlignAngle` they turn with the path too.
 - **`MoveTo` takes canvas coordinates** and is one frame behind the UI thread. It moves every emitter of the effect to the same
   point, except those that ride `Along`.
+
+A path can lap: `Loop` counts the laps after the first, as a timer's does, and `true` laps forever, each lap shaped by the
+ease. `Offset` starts the path's clock that many ms in. To restart an emitter with new parameters where another one is on
+its path, pass that effect as `inStepWith`:
+
+```csharp
+var lap = new EmitterPath(MotionPath.Through([(80, 200), (240, 80), (400, 200), (240, 320)], closed: true), 3000) { Loop = true };
+var aqua = Effects.Emit(comet with { Along = lap }, default(Point));
+var amber = Effects.Emit(comet with { Along = lap with { Offset = 750 } }, default(Point), aqua);   // a quarter lap ahead
+
+amber.Stop();                                                             // later, with a new Rate
+amber = Effects.Emit(comet with { Along = lap with { Offset = 750 }, Rate = 600 }, default(Point), aqua);
+```
+
+- **With `Loop` and no `Duration`, emission lasts until the last lap ends**, or until `Stop` when the path laps forever. An
+  `Offset` shortens it by as much.
+- **On an open path, the emitter jumps back to the start** at each lap's end, `Attached` particles with it; spawns inherit
+  only the move along the path. A closed path has no seam.
+- **`inStepWith` starts each emitter that rides a path** at the clock of that effect's first emitter on a path, read on the
+  render thread, plus its own `Offset`, so the two stay in step however long the first has flown. Given a complete effect,
+  or one with nothing on a path, the clock starts at `Offset`; an effect of another canvas throws `ArgumentException`.
+- **`ParticleSystem.PathTime`** is the path's clock, counting on through the laps; read it on the render thread.
 
 ##### Inheriting velocity
 
@@ -2574,7 +3396,7 @@ While `PrestoDefaults.ReducedMotion` is set, `ToParams()` builds the `WhenReduce
 with this one's settings (duration, delay, ease, loop, callbacks), including those chained after `WhenReduced`, but none
 of its properties or keyframes. So `Recipes.FadeUp().Delay(Presto.Stagger(60))` keeps its stagger when reduced. The
 flag is read when the builder becomes params, so an animation you started keeps its form. Every recipe supplies an
-alternative (the table above).
+alternative (the [Recipes](#recipes) table).
 
 `PrestoDefaults.ReduceAll` handles everything without one: each other animation, from a builder or from params, becomes
 an instant, one-iteration set of its end values, keyframes and springs included, and so do timeline children. Plain
@@ -2614,7 +3436,7 @@ poster.Bind(Visual.IsVisibleProperty, PrestoAvalonia.ReducedMotionBinding());   
 When either flag of an engine's own defaults changes, the engine raises `ReducedMotionChanged`. The bridge's own triggers
 (`Animate.OnAttached`, a running `OnTapped`/`OnChanged`), `Motion` states and a `LottieView`'s `Playback` replay in their
 new form when it differs and either form loops forever, so an endless loop on screen switches at once; `PullToRefresh`,
-`Distort` and the layers of a `Parallax` scene follow it too. Animations you start yourself, timelines and compositor scenes keep their form; subscribe to
+`Distort`, a `Connector`'s `Flow`, a `ShaderCanvas`'s `time` and the layers of a `Parallax` scene follow it too. A `MorphSurface` reads the flag as each morph starts. Animations you start yourself, timelines and compositor scenes keep their form; subscribe to
 the event to restart them:
 
 ```csharp
@@ -2665,8 +3487,8 @@ Every entry point of anime.js 4.5.0's `src/index.js`:
 | `engine` | `Presto.Engine` (`Speed`, `Fps`, `Precision`, `TimeUnit`, `Pause()`, `Resume()`, `FrameSource`) |
 | `globals` / per-call defaults | `Presto.Defaults`, or `ScopeParams.Defaults` / `TimelineParams.Defaults` for a subtree |
 | `registerAdapter` (`adapters/`) | `Presto.Adapters` (an `ITargetAdapter` list) and `Presto.Codecs` (per property type). `adapters/three.js` itself is **not ported** — the interfaces are there if you want to write one. |
-| `waapi.*` | Partly, and not as an API port — there is no Web Animations API here. `waapi.animate` is `PrestoAvalonia.AnimateOnCompositor(targets, new CompositorAnimationParams { … })`, or `control.AnimateOnCompositor(new() { … })` / `(Presto.Build()…)`: the reduced model upstream has too, compiled into composition key frames on the render thread; see [Render thread](#render-thread) for the properties it takes, what it leaves out, and the `AnimationThread` modes that fall back to the UI thread for the rest (upstream has no fallback). `CompositorCanvas` / `CompositorScene`, which run a whole engine on the render thread, are Presto's own — upstream has no counterpart. |
-| `createLayout` / `AutoLayout` (`layout/`) | Partly. `PrestoAvalonia.AnimateLayout(control, duration, ease, mode)`, or `control.AnimateLayout(…)`, eases a control into its new place whenever layout moves it, as FLIP inverted onto the composition transform and played on the render thread; `AnimateSharedElement(source, target, …)` moves one between containers. From XAML, `Animate.Layout` arms it on a control and `Animate.ItemLayout` on every container of a list, for as long as each is attached; `LayoutAnimateMode.PositionAndSize` scales a resize and `PositionAndSizeCorrected` counter-scales the direct children. Upstream's real width/height animation is `Animate.ContentSize` / `AnimateContentSize(host, …)`, which eases the layout size on the UI thread. See [Render thread](#render-thread), [Layout animation from XAML](#layout-animation-from-xaml) and [Content size](#content-size). Upstream's enter and leave states (`enterFrom` / `leaveTo` / `swapAt`) are not layout moves here: entering is `Presence.Arrive`, `Initial` or `Enter`, and leaving is `Presence.Exit` (see [Lifecycle animations](#lifecycle-animations)). |
+| `waapi.*` | Partly: `waapi.animate` is `control.AnimateOnCompositor(…)`, a reduced model compiled into composition key frames on the render thread. `AnimationThread.PreferCompositor` falls back to the UI thread for the rest, which upstream does not. See [Render thread](#render-thread). |
+| `createLayout` / `AutoLayout` (`layout/`) | Partly. Moves are `control.AnimateLayout(…)`, `AnimateSharedElement(source, target, …)`, or `Animate.Layout` / `Animate.ItemLayout` in [XAML](#layout-animation-from-xaml); real width and height animation is [`Animate.ContentSize`](#content-size). The enter and leave states (`enterFrom` / `leaveTo` / `swapAt`) are [`Presence`](#lifecycle-animations)'s entrances and exits. |
 | `utils.$` (`registerTargets`) | **Not ported.** There are no selector strings: pass an object, an `IEnumerable`, or an Avalonia `Controls` collection straight to `Animate`. |
 | `utils.cleanInlineStyles` | **Not ported.** The bridge writes at `BindingPriority.Animation`, so `Revert()` clears the animated values and the control's own values reappear; there is nothing inline to clean. |
 | `core/units.js`, `core/styles.js` | Partly. Numbers, `deg` / `rad` / `turn`, and `%` against the current value are ported; `px` / `em` / `rem`, CSS variables and DOM attribute animation are **not** — Avalonia has no CSS box model. |
@@ -2686,9 +3508,6 @@ Every entry point of anime.js 4.5.0's `src/index.js`:
 | *CSS, not anime.js:* a `mask-image` linear-gradient sweep | `MaskSweep` with `MaskSweepAngle` and `MaskSweepFeather` |
 | *Framer Motion, not anime.js:* `useReducedMotion()`, `<MotionConfig reducedMotion="always">` | `Presto.Defaults.ReducedMotion`, with `WhenReduced` for each builder's alternative and `ReduceAll` for the rest; for `reducedMotion="user"`, `Motion.Preference="System"` (or `PrestoAvalonia.MotionPreference`). To read it in a view, `{presto:ReducedMotion}` (or `PrestoAvalonia.ReducedMotionBinding`). See [Reduced motion](#reduced-motion) |
 
-The XAML surface is the `Presence` lifecycle properties for entrances, scroll reveals and exits ([Lifecycle animations](#lifecycle-animations)), `Animate.OnAttached` for loops and timers while a visual is attached ([From XAML](#from-xaml)), `Connected`'s keys,
-the `Motion` states and the `Animate.OnTapped` / `OnChanged` one-shots ([State motion](#state-motion)), and the recipe markup extensions and `Tilt` ([Recipes](#recipes)); other triggers belong in code-behind or a view model.
-
 ### Parameter names
 
 anime.js parameter objects become `init`-only records with the same names in PascalCase.
@@ -2706,7 +3525,7 @@ anime.js parameter objects become `init`-only records with the same names in Pas
 | `playbackRate` | `PlaybackRate` |
 | `ease` | `Ease` |
 | `playbackEase` | `PlaybackEase` |
-| `composition` | `Composition` (`Replace` / `Overlap` / `Additive`) |
+| `composition` | `Composition` (`Replace` / `Overlap` / `Additive`, plus `Offset`, which upstream has no counterpart for) |
 | `modifier` | `Modifier` |
 | `keyframes` | `Keyframes` |
 | `id` | `Id` |
@@ -2739,6 +3558,27 @@ A handful of places where the JS shape does not survive the type system:
 - **`.then()` is `Then()` or `await`.** `await animation` works directly and yields the animation itself; `Then(callback)`
   returns a `Task` for callback-style chaining.
 
+## Presto DevTools
+
+`MonacoLabs.Presto.Avalonia.DevTools` is an in-app inspector: a panel docked in the window that lists every live timer,
+animation and timeline with its tweens, and can freeze, step, slow and scrub them. It is meant for Debug
+builds:
+
+```csharp
+using MonacoLabs.Presto.DevTools;
+
+builder.UsePresto().UsePrestoDevTools();   // Ctrl+Shift+F12 toggles it; pass a KeyGesture for another
+```
+
+`UsePrestoDevTools` also records animations from the start, so the panel lists paused and not yet played ones made before
+it opened. `PrestoDevTools.Open`, `Close`, `Toggle` and `Attach` do the same for one window, without the recording: set
+`Presto.Engine.Diagnostics.Enabled = true` at startup to have it too. On the desktop the panel can have a
+window of its own: use the button at its top right, or set `PrestoDevTools.Mode = DevToolsMode.Window` to open it there.
+
+The layers button in the bar shows Avalonia's own overlays on the app (frame rate, dirty rects, layout and render time
+graphs), and the arrow beside it chooses which. Docked in the app's window, the panel's own repaints count in them, so
+give it its own window for clean readings.
+
 ## Trimming and NativeAOT
 
 The four packages are marked `IsTrimmable` and `IsAotCompatible` and build with no trim or AOT warnings. Avalonia
@@ -2767,31 +3607,25 @@ NativeAOT buys startup time and no JIT, not size: the gallery's Windows x64 Nati
 
 ## Platforms and status
 
-Version `0.6.0-preview.1`: the API is settled enough to build against but not frozen, and a pass over it is planned
-before 1.0. The timing model is pinned by regression suites ported from anime.js 4.5.0 into
-`tests/MonacoLabs.Presto.Tests` and `tests/MonacoLabs.Presto.Avalonia.Tests`.
+Presto is in preview: the API is settled enough to build against but not frozen, and a pass over it is planned before 1.0.
+The timing model is pinned by regression suites ported from anime.js 4.5.0.
 
-The core is pure .NET and runs anywhere net10.0 does, and the bridge uses no desktop-only API. All four sample heads
-build; what has actually been *run* differs, and the table says so rather than implying more. Open checks are tagged
-items in [docs/BACKLOG.md](docs/BACKLOG.md).
+The packages target net10.0. The core runs anywhere .NET does, and the bridge uses no desktop-only API. The table says what
+has actually been *run*, through the sample gallery; open checks are in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 | Head | Verified |
 |------|----------|
-| **Desktop** — `net11.0`, Windows | Runs on Windows, the one desktop OS driven; macOS and Linux are expected to work but have not been run. The development target: every gallery page is driven here, and it is what the bridge is written against. Lottie parse and render costs were measured here. The AOT probe (`tests/MonacoLabs.Presto.AotProbe`) passes locally as a Windows x64 NativeAOT publish and is wired into the CI `aot` job, which has not yet run on GitHub (`[PLATFORM]`), and a NativeAOT gallery passed the smoke run: all 81 pages opened with no exception or binding error. |
-| **Browser** — `net11.0-browser`, WebAssembly | On `net11.0-browser`, where Avalonia 12.2 runs SkiaSharp 4 and Skottie 4.151.2, the Lottie page, before its `Playback` lanes were added, was driven in Chrome under `dotnet run`: the XAML-looped spinner, the marker segment buttons, the player's frame counter and its HueRotate and Grayscale filters, the timeline lane and the render-thread lane it had then all played, with no console errors. Everything else below was checked on `net10.0-browser` with Avalonia 12.1 and SkiaSharp 3 and is not yet rechecked (`[PLATFORM]`). It ran, with one caveat (below): the 15 gallery pages that predate the compositor one were stepped through in Chrome — the timer tracks wall-clock time, the draggable cards take pointer capture, the scroll observer follows the `ScrollViewer` offsets, the animatable grid follows the cursor, and split/scramble text, motion paths and stroke drawing all render. Lottie works with no extra flags: a startup probe loaded, parsed and rendered a composition through Skottie under `dotnet run` and a trimmed Release publish (full trim mode, trimmable packages), which reports no trim warnings. A trimmed WASM AOT Release publish was then driven in Chrome on `net11.0-browser`, with no console errors and no trim warnings: every lane of the Lottie page (its "Freeze UI thread" stalls the render-thread spinner too, as this head renders on the UI thread), and the Compositor, Animatable, Carousel, Typography, Liquid type, Morph lab, Morph clock, Value-driven, Parallax, Effects, Card gallery, Particles, Particle type, Image effects and Ripple pages. All held 60 frames a second, the browser's rate there, including blur and backdrop blur and 1 000 particles, except a Dissolve or Ripple image transition of a full-width photo, which drops to about 54. Not yet checked there: the other showcase pages (`[PLATFORM]`) and the hidden signal pausing the engine in a hidden tab (`[BRIDGE-INIT]`). |
-| **Android** — `net11.0-android` | Builds, installs and launches on a device (arm64, Android 16): the activity comes up with no startup exception. On an emulator (Pixel 7, Android 15) the gallery opens in its compact layout: Home fits the screen, tapping a row or a search result opens the page, the system back button returns Home, on Gestures an open sheet closes on the first back, and back at Home leaves the app. On a phone (Android 16, 120 Hz) the Release build was checked by hand: touch drags, holds and swipes on the Board, Carousel, Draggable, Gestures and Inbox pages; `Transformable` pinch, rotate and pan on Photo viewer, inside the page's scroller; filtered images, pixel transitions and the ripple; and a backgrounded app pausing the engine and resuming in place. The Carousel's swipe needs a long drag (`[BRIDGE-PAGER]`), and the other showcase pages are unverified (`[PLATFORM]`). |
-| **iOS** — `net11.0-ios` | Compiles for `iossimulator-x64` only. Signing, packaging and running need a macOS build host, so nothing has been run (`[PLATFORM]`). |
+| **Desktop** | Windows is the development target, and every gallery page is driven there. A NativeAOT build of the gallery opened every page without an exception or a binding error, and CI publishes and runs a NativeAOT probe. macOS and Linux are expected to work but have not been run. |
+| **Browser** (WebAssembly) | A trimmed WASM AOT build ran in Chrome without console errors, holding 60 frames a second on the 16 pages stepped through, which include Lottie, particles, blur, image effects and the compositor. The exception is a Dissolve or Ripple transition of a full-width photo, at about 54. Not checked there: the remaining showcase pages, the engine pausing in a hidden tab, and the finished `Glass`, of which only the prototype ran there. |
+| **Android** | The Release build was checked by hand on a phone (Android 16, 120 Hz): drags, holds, swipes, pinch and rotate, filtered images, pixel transitions, and pausing in the background. A `Pager` swipe needs a long drag. The remaining showcase pages and `Glass` are unchecked. |
+| **iOS** | Compiles for the simulator only; nothing has been run. |
 
-Six platform notes:
+Platform notes:
 
-- **The gallery's Browser, Android and iOS heads have their own launch screens**: the Presto mark on its always-dark
-  background (on the web with a download progress bar). They have not yet been watched on a device or in a browser.
 - **On WebAssembly the render loop is not a thread.** `BrowserRenderTimer` drives the compositor from the single WASM
   thread that also runs the UI, so a `CompositorScene` or a `LottieView`'s render-thread `Playback`, the default, runs
   and draws there but does **not** survive a blocked UI thread — the busy-indicator guarantee is a desktop and mobile one. The same
-  goes for any platform that opts into `ShouldRenderOnUIThread` (a Win32 and X11 option). Everywhere else the render loop has a thread of its own: on Windows, and by
-  Avalonia's design rather than from a run on macOS, Linux X11, Android (`ChoreographerTimer`) and iOS
-  (`DisplayLinkTimer`), which has never run.
+  goes for any platform that opts into `ShouldRenderOnUIThread` (a Win32 and X11 option). Everywhere else the render loop has a thread of its own.
 - **Hot reload does not work on WebAssembly.** The file watcher cannot start there, and the browser head logs that at
   startup; `.axaml` edits need a rebuild.
 - **On Android the frame pump starts on a dispatcher timer.** Avalonia's Android lifetime exposes only a factory for its
@@ -2802,7 +3636,18 @@ Six platform notes:
   Avalonia's overlay) the page rendered in 0.70 ms a frame with no blur, 0.81 ms with a radius-16 `Blur` on the 400×220
   scene, and 1.24 ms (4.5 ms at worst) with a radius-16 `BackdropBlur` on the 420×132 card; the retained backdrop cache
   made it worse over moving content (2.0 ms, 7.3 ms at worst), so leave `BackdropEffectCache` to the compositor there.
-  What a blur costs in the Browser head has not been measured yet; it is to be measured in the smoke run, not assumed.
+- **`Glass` costs a copy of what is behind each panel.** The prototype it was built from was timed over a list that moves every
+  frame, with 420×132 panels at scale 1 (Release, Ryzen 9 9950X, Intel Arc B580). The times are medians in ms, and include the
+  measuring itself, which took 0.27 on Desktop and 0.8 in the Browser (WASM AOT, headless Edge with WebGL):
+
+  | Drawn | Desktop, 1 panel | Desktop, 4 panels | Browser, 4 panels |
+  |---|---|---|---|
+  | `BackdropBlur` 16 | 0.73 to 0.91 | 1.78 to 1.89 | 1.5 to 1.6 |
+  | Glass, no frost | 0.39 to 0.42 | 0.56 to 0.62 | 1.0 |
+  | Glass, frost 16 | 0.73 to 0.80 | 1.29 to 1.54 | 1.6 |
+
+  Redrawing the content under a panel is not in them. A `GlassGroup`, phones, higher scalings and a browser without WebGL
+  were not measured.
 - **A trackpad pinch reaches `Transformable` differently on each platform.** On Windows and in the Browser it arrives
   as Ctrl+wheel, which the default `WheelZoom` handles. On macOS, `Avalonia.Native` raises magnify and rotate gestures,
   which zoom and (with `Rotate` on) turn about the pointer. X11 raises no touchpad gestures, so a trackpad pinch on Linux
@@ -2811,7 +3656,7 @@ Six platform notes:
 ## Running the sample and the tests
 
 The sample gallery has a Reference page per feature, plus Builder and Showcase demos, and doubles as the
-manual acceptance surface.
+manual acceptance surface. Building it needs the .NET 11 SDK (`global.json`).
 
 ```powershell
 dotnet build MonacoLabs.Presto.slnx
@@ -2828,6 +3673,6 @@ Below 720 DIP the gallery switches to a compact layout: the nav fills the window
 a back button (`dotnet run --project samples/PrestoGallery/PrestoGallery.Desktop -- --size 400x850` to try it). Alt+Left, the mouse
 back button and the platform back request (Android's back button, compact layout only) go back.
 
-Tests use xunit v3 on Microsoft.Testing.Platform, which the .NET 10 SDK requires — hence `--project`. Run the suites one by one: `dotnet test --solution` also tries the Android heads, and stops to ask for a device when several are available.
+Tests use xunit v3 on Microsoft.Testing.Platform, hence `--project`. Run the suites one by one: `dotnet test --solution` also tries the Android heads, and stops to ask for a device when several are available.
 
 The architecture and the anime.js provenance map live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), each feature's behavior and design decisions in the [feature specs](docs/specs/README.md), and open work in [docs/BACKLOG.md](docs/BACKLOG.md).

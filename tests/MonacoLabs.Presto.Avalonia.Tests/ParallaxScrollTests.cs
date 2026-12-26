@@ -182,23 +182,27 @@ public sealed class ParallaxScrollTests : BridgeTestBase
         Parallax.SetDepth(near, .5);
         var host = new Border { Child = new Panel { Children = { far, near } } };
         Parallax.SetScene(host, new ParallaxScene { Pointer = 12, Scroll = 30, Drift = 6, Shift = 8, Seed = 4 });
-        foreach (var layer in new[] { far, near }) Parallax.SetCover(layer, true);
+        foreach (var layer in new[] { far, near })
+            Parallax.SetCover(layer, true);
         var stage = ScrollStage.Show(trail: 600, target: host);
         var furthest = 0d;
 
         // One unit short of leaving the viewport, with the pointer on the host's edge: below the scroller, or on its top edge.
         foreach (var (offset, pointerY, shiftY) in new[] { (101d, 199d, 1d), (399, 1, -1) })
-        foreach (var side in new[] { 1, -1 })
         {
-            ScrollStage.ScrollTo(stage.Scroller, offset);
-            stage.Window.MouseMove(new Point(side > 0 ? 0 : 200, pointerY));
-            Parallax.SetShiftX(host, side);
-            Parallax.SetShiftY(host, shiftY);
-            for (var i = 0; i < 1250; i++)
+            foreach (var side in new[] { 1, -1 })
             {
-                Frames.Advance(16);
-                foreach (var layer in new[] { far, near }) AssertCovers(layer);
-                furthest = Math.Max(furthest, Math.Abs(Y(far)));
+                ScrollStage.ScrollTo(stage.Scroller, offset);
+                stage.Window.MouseMove(new Point(side > 0 ? 0 : 200, pointerY));
+                Parallax.SetShiftX(host, side);
+                Parallax.SetShiftY(host, shiftY);
+                for (var i = 0; i < 1250; i++)
+                {
+                    Frames.Advance(16);
+                    foreach (var layer in new[] { far, near })
+                        AssertCovers(layer);
+                    furthest = Math.Max(furthest, Math.Abs(Y(far)));
+                }
             }
         }
 

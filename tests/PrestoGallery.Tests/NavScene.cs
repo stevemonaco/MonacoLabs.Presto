@@ -38,6 +38,13 @@ internal static class NavScene
         }
     }
 
+    /// <summary>The sections shown with a header that folds, which every section but the pinned one is.</summary>
+    public static List<NavSection> Folding(MainViewModel gallery) => [.. gallery.VisibleSections.Where(section => !section.IsPinned)];
+
+    /// <summary>The page rows under <paramref name="section"/>, without its subheadings.</summary>
+    public static List<TreeViewItem> PageRows(TreeViewItem section) =>
+        [.. section.GetLogicalChildren().OfType<TreeViewItem>().Where(row => row.DataContext is GalleryPage)];
+
     public static TreeViewItem Container(TreeView nav, object item) => (TreeViewItem)nav.TreeContainerFromItem(item)!;
 
     public static T Part<T>(Visual visual, string name) where T : Control =>

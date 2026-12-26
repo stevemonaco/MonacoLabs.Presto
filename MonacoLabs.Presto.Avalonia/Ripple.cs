@@ -91,19 +91,24 @@ public static class Ripple
 
     private static void HandleEnabledChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         control.GetValue(TrackerProperty)?.Release();
         if (e.NewValue is true)
         {
             PrestoAvalonia.EnsureInitialized();
             control.SetValue(TrackerProperty, new Tracker(control));
         }
-        else control.ClearValue(TrackerProperty);
+        else
+        {
+            control.ClearValue(TrackerProperty);
+        }
     }
 
     private static Color InkColor(Control host)
     {
-        if (GetColor(host) is { } color) return color;
+        if (GetColor(host) is { } color)
+            return color;
         var theme = host.ActualThemeVariant;
         var accent = host.TryFindResource(theme == ThemeVariant.Dark ? "SystemAccentColorLight2" : "SystemAccentColor", theme, out var value) && value is Color found
             ? found
@@ -148,7 +153,8 @@ public static class Ripple
             host.AddHandler(InputElement.PointerCaptureLostEvent, HandleCaptureLost, handledEventsToo: true);
             host.AddHandler(InputElement.KeyDownEvent, HandleKeyDown, handledEventsToo: true);
             host.AddHandler(InputElement.KeyUpEvent, HandleKeyUp, handledEventsToo: true);
-            if (host.IsAttachedToVisualTree()) HandleAttached(null, null);
+            if (host.IsAttachedToVisualTree())
+                HandleAttached(null, null);
         }
 
         public RippleHandler? Handler { get; private set; }
@@ -170,7 +176,8 @@ public static class Ripple
 
         private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs? e)
         {
-            if (ElementComposition.GetElementVisual(_host) is not { } element) return;
+            if (ElementComposition.GetElementVisual(_host) is not { } element)
+                return;
             Handler = new RippleHandler();
             _visual = element.Compositor.CreateCustomVisual(Handler);
             _visual.Size = new Vector(_host.Bounds.Width, _host.Bounds.Height);
@@ -182,7 +189,8 @@ public static class Ripple
             End(released: false);
             _keyHeld = false;
             _tint = 0;
-            if (_visual is null) return;
+            if (_visual is null)
+                return;
             ElementComposition.SetElementChildVisual(_host, null);
             _visual = null;
             Handler = null;
@@ -190,22 +198,26 @@ public static class Ripple
 
         private void HandleSizeChanged(object? sender, SizeChangedEventArgs e)
         {
-            if (_visual is not null) _visual.Size = new Vector(e.NewSize.Width, e.NewSize.Height);
+            if (_visual is not null)
+                _visual.Size = new Vector(e.NewSize.Width, e.NewSize.Height);
         }
 
         private void HandlePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property == InputElement.IsPointerOverProperty || e.Property == InputElement.IsFocusedProperty || e.Property == StateLayerProperty) UpdateTint();
+            if (e.Property == InputElement.IsPointerOverProperty || e.Property == InputElement.IsFocusedProperty || e.Property == StateLayerProperty)
+                UpdateTint();
         }
 
         private void HandlePressed(object? sender, PointerPressedEventArgs e)
         {
-            if (!e.GetCurrentPoint(_host).Properties.IsLeftButtonPressed) return;
+            if (!e.GetCurrentPoint(_host).Properties.IsLeftButtonPressed)
+                return;
             End(released: false);
             _pointer = e.Pointer;
             _reduced = Engine.Current.Defaults.ReducedMotion;
             _scroller = _host.FindAncestorOfType<ScrollViewer>();
-            if (_scroller is not null) _scroller.ScrollChanged += HandleScrolled;
+            if (_scroller is not null)
+                _scroller.ScrollChanged += HandleScrolled;
             if (e.Pointer.Type != PointerType.Touch || _scroller is null)
             {
                 Show(e.GetPosition(_host));
@@ -219,27 +231,32 @@ public static class Ripple
 
         private void HandleMoved(object? sender, PointerEventArgs e)
         {
-            if (ReferenceEquals(e.Pointer, _pointer) && !new Rect(_host.Bounds.Size).Contains(e.GetPosition(_host))) End(released: false);
+            if (ReferenceEquals(e.Pointer, _pointer) && !new Rect(_host.Bounds.Size).Contains(e.GetPosition(_host)))
+                End(released: false);
         }
 
         private void HandleReleased(object? sender, PointerReleasedEventArgs e)
         {
-            if (ReferenceEquals(e.Pointer, _pointer)) End(released: true);
+            if (ReferenceEquals(e.Pointer, _pointer))
+                End(released: true);
         }
 
         private void HandleCaptureLost(object? sender, PointerCaptureLostEventArgs e)
         {
-            if (ReferenceEquals(e.Pointer, _pointer)) End(released: false);
+            if (ReferenceEquals(e.Pointer, _pointer))
+                End(released: false);
         }
 
         private void HandleScrolled(object? sender, ScrollChangedEventArgs e)
         {
-            if (e.OffsetDelta != default) End(released: false);
+            if (e.OffsetDelta != default)
+                End(released: false);
         }
 
         private void HandleKeyDown(object? sender, KeyEventArgs e)
         {
-            if (_keyHeld || e.Key is not (Key.Enter or Key.Space) || !ReferenceEquals(e.Source, _host)) return;
+            if (_keyHeld || e.Key is not (Key.Enter or Key.Space) || !ReferenceEquals(e.Source, _host))
+                return;
             _keyHeld = true;
             _reduced = Engine.Current.Defaults.ReducedMotion;
             Show(new Rect(_host.Bounds.Size).Center);
@@ -247,7 +264,8 @@ public static class Ripple
 
         private void HandleKeyUp(object? sender, KeyEventArgs e)
         {
-            if (!_keyHeld || e.Key is not (Key.Enter or Key.Space)) return;
+            if (!_keyHeld || e.Key is not (Key.Enter or Key.Space))
+                return;
             _keyHeld = false;
             End(released: true);
         }
@@ -259,10 +277,13 @@ public static class Ripple
             {
                 _tapTimer!.Cancel();
                 _pending = false;
-                if (released) Show(_pendingAt);
+                if (released)
+                    Show(_pendingAt);
             }
-            if (_pressed) _visual?.SendHandlerMessage(RippleHandler.ReleaseMessage);
-            if (_scroller is not null) _scroller.ScrollChanged -= HandleScrolled;
+            if (_pressed)
+                _visual?.SendHandlerMessage(RippleHandler.ReleaseMessage);
+            if (_scroller is not null)
+                _scroller.ScrollChanged -= HandleScrolled;
             _scroller = null;
             _pointer = null;
             _pressed = false;
@@ -273,7 +294,8 @@ public static class Ripple
         {
             _pressed = true;
             UpdateTint();
-            if (_visual is null || _reduced) return;
+            if (_visual is null || _reduced)
+                return;
             var box = new Rect(_host.Bounds.Size);
             var bounded = GetBounded(_host);
             var center = bounded ? at : box.Center;
@@ -297,7 +319,8 @@ public static class Ripple
                 : _host.IsFocused && _host.Classes.Contains(":focus-visible") ? FocusOpacity
                 : _host.IsPointerOver ? HoverOpacity
                 : 0;
-            if (opacity == _tint || _visual is null) return;
+            if (opacity == _tint || _visual is null)
+                return;
             _tint = opacity;
             var color = InkColor(_host);
             _visual.SendHandlerMessage(new RippleHandler.Tint(

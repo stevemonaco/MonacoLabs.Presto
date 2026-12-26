@@ -129,7 +129,8 @@ public partial class SpringsPage : ShowcasePage
         }
         #region snippet SpringFollowerRow
         _rowTarget = Presto.CreateMotionValue();
-        foreach (var dot in FollowerRow.Children) Follow.SetY(dot, _rowTarget.Spring(_rowSpring));
+        foreach (var dot in FollowerRow.Children)
+            Follow.SetY(dot, _rowTarget.Spring(_rowSpring));
         #endregion
         EaseFollowerCode.Code = $"{Snippets.SpringEaseRow}\n\n{Snippets.SpringFollowerRow}\n\n{Snippets.SpringFollowerRetarget}";
 
@@ -197,7 +198,8 @@ public partial class SpringsPage : ShowcasePage
 
     private void Set(bool designer, Action apply)
     {
-        if (_syncing) return;
+        if (_syncing)
+            return;
         apply();
         _designer = designer;
         Refresh();
@@ -276,7 +278,8 @@ public partial class SpringsPage : ShowcasePage
 
     private void ThrowMoved(object? sender, PointerEventArgs e)
     {
-        if (e.Pointer.Captured != ThrowPuck) return;
+        if (e.Pointer.Captured != ThrowPuck)
+            return;
         var (x, y) = e.GetPosition(ThrowStage) - _grab;
         #region snippet SpringThrowMove
         _trackX.Add(x, Presto.Engine.Now);
@@ -287,7 +290,8 @@ public partial class SpringsPage : ShowcasePage
 
     private void ThrowReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.Pointer.Captured != ThrowPuck) return;
+        if (e.Pointer.Captured != ThrowPuck)
+            return;
         e.Pointer.Capture(null);
         var from = new Point(Canvas.GetLeft(ThrowPuck) + (ThrowPuck.Width / 2) + _throw.Get("X"), Canvas.GetTop(ThrowPuck) + (ThrowPuck.Height / 2) + _throw.Get("Y"));
         var released = new Vector(_trackX.Velocity, _trackY.Velocity);
@@ -308,7 +312,8 @@ public partial class SpringsPage : ShowcasePage
 
     private void DrawArrow(Point from, Vector velocity)
     {
-        if (velocity.Length == 0) return;
+        if (velocity.Length == 0)
+            return;
         var tip = from + (velocity * ArrowScale);
         var back = -velocity.Normalize() * ArrowHead;
         Point Barb(double angle)
@@ -451,7 +456,8 @@ public partial class SpringsPage : ShowcasePage
         double PlotX(double time) => time / span * width;
 
         var points = new List<Point>(Samples);
-        for (var i = 0; i < Samples; i++) points.Add(new Point((double)i / (Samples - 1) * width, PlotY(samples[i])));
+        for (var i = 0; i < Samples; i++)
+            points.Add(new Point((double)i / (Samples - 1) * width, PlotY(samples[i])));
         Curve.Points = points;
 
         ZeroLine.StartPoint = new Point(0, PlotY(0));

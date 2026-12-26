@@ -34,7 +34,8 @@ internal sealed record GlyphPlayback(GlyphPlayback.PieceSkew[] Skews, IImmutable
 
         public PieceSkew At(TimeSpan now)
         {
-            if (Track is not { } played) return this;
+            if (Track is not { } played)
+                return this;
             var (from, to, progress) = played.At(now);
             return new(Center, from[0] + ((to[0] - from[0]) * progress), from[1] + ((to[1] - from[1]) * progress));
         }
@@ -43,13 +44,15 @@ internal sealed record GlyphPlayback(GlyphPlayback.PieceSkew[] Skews, IImmutable
     public Matrix SkewAt(TimeSpan now)
     {
         var skew = Matrix.Identity;
-        foreach (var piece in Skews) skew *= piece.At(now).Matrix;
+        foreach (var piece in Skews)
+            skew *= piece.At(now).Matrix;
         return skew;
     }
 
     public IImmutableBrush? BrushAt(TimeSpan now)
     {
-        if (Foreground is not { } played) return Brush;
+        if (Foreground is not { } played)
+            return Brush;
         var (from, to, progress) = played.At(now);
         return Between(played.Track.Brushes[(int)from[0]], played.Track.Brushes[(int)to[0]], progress);
     }
@@ -58,7 +61,8 @@ internal sealed record GlyphPlayback(GlyphPlayback.PieceSkew[] Skews, IImmutable
     {
         foreach (var piece in Skews)
         {
-            if (piece.Track?.EndsBy(now) == false) return false;
+            if (piece.Track?.EndsBy(now) == false)
+                return false;
         }
         return Foreground?.EndsBy(now) != false;
     }
@@ -66,7 +70,8 @@ internal sealed record GlyphPlayback(GlyphPlayback.PieceSkew[] Skews, IImmutable
     // Neighboring samples are near enough for a plain blend to stay on the codec's colors.
     private static IImmutableBrush? Between(IImmutableBrush? from, IImmutableBrush? to, double progress)
     {
-        if (progress == 0 || ReferenceEquals(from, to)) return from;
+        if (progress == 0 || ReferenceEquals(from, to))
+            return from;
         switch (from, to)
         {
             case (ISolidColorBrush a, ISolidColorBrush b):

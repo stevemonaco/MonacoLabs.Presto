@@ -43,7 +43,8 @@ internal sealed class ClipComposer
 
     public static object Get(Visual visual, ClipShorthand shorthand)
     {
-        if (!s_composers.TryGetValue(visual, out var composer) || !composer._kinds.Shows(shorthand)) return Identity(shorthand);
+        if (!s_composers.TryGetValue(visual, out var composer) || !composer._kinds.Shows(shorthand))
+            return Identity(shorthand);
         return shorthand switch
         {
             ClipShorthand.ClipInset => composer.FormatInset(),
@@ -84,7 +85,8 @@ internal sealed class ClipComposer
     /// <summary>Releases one shorthand back to its identity; the last of them takes the whole clip with it.</summary>
     public static void Revert(Visual visual, ClipShorthand shorthand)
     {
-        if (!s_composers.TryGetValue(visual, out var composer) || !composer._kinds.Animates(shorthand)) return;
+        if (!s_composers.TryGetValue(visual, out var composer) || !composer._kinds.Animates(shorthand))
+            return;
 
         if (composer._kinds.Release(shorthand))
         {
@@ -99,12 +101,16 @@ internal sealed class ClipComposer
     private static ClipComposer Begin(Visual visual, ClipShorthand shorthand)
     {
         var composer = s_composers.GetValue(visual, static _ => new ClipComposer());
-        if (!composer._kinds.Begin(shorthand)) return composer;
+        if (!composer._kinds.Begin(shorthand))
+            return composer;
 
         composer.Hide(visual);
-        if (composer._kinds.IsKindB) composer._ellipse ??= new EllipseGeometry();
-        else composer._rectangle ??= new RectangleGeometry();
-        for (var each = ClipShorthand.ClipInset; each <= ClipShorthand.ClipCircleCenter; each++) composer.Reset(each);
+        if (composer._kinds.IsKindB)
+            composer._ellipse ??= new EllipseGeometry();
+        else
+            composer._rectangle ??= new RectangleGeometry();
+        for (var each = ClipShorthand.ClipInset; each <= ClipShorthand.ClipCircleCenter; each++)
+            composer.Reset(each);
         return composer;
     }
 
@@ -142,14 +148,16 @@ internal sealed class ClipComposer
             return;
         }
         Layout(visual);
-        if (_written != null) return;
+        if (_written != null)
+            return;
         _written = visual.SetValue(Visual.ClipProperty, _kinds.IsKindB ? _ellipse : _rectangle, BindingPriority.Animation);
         visual.PropertyChanged += HandlePropertyChanged;
     }
 
     private void Hide(Visual visual)
     {
-        if (_written == null) return;
+        if (_written == null)
+            return;
         visual.PropertyChanged -= HandlePropertyChanged;
         _written.Dispose();
         _written = null;
@@ -182,6 +190,7 @@ internal sealed class ClipComposer
 
     private void HandlePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == Visual.BoundsProperty) Layout((Visual)sender!);
+        if (e.Property == Visual.BoundsProperty)
+            Layout((Visual)sender!);
     }
 }

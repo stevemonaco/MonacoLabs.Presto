@@ -27,7 +27,8 @@ public sealed class Keyframes
     /// <see cref="Keyframe.Modifier"/> or <see cref="Keyframe.Composition"/>.</exception>
     public static implicit operator Keyframes(Dictionary<string, Keyframe> frames)
     {
-        foreach (var (key, frame) in frames) RejectSettings(key, frame);
+        foreach (var (key, frame) in frames)
+            RejectSettings(key, frame);
         return new(null, frames);
     }
 
@@ -39,6 +40,7 @@ public sealed class Keyframes
             frame.Modifier != null ? nameof(Keyframe.Modifier) :
             frame.Composition != null ? nameof(Keyframe.Composition) :
             null;
-        if (setting != null) throw new ArgumentException($"Percentage keyframe \"{key}\" sets {setting}; a percentage frame takes only property values and Ease.");
+        if (setting != null)
+            throw new ArgumentException($"Percentage keyframe \"{key}\" sets {setting}; a percentage frame takes only property values and Ease.");
     }
 }

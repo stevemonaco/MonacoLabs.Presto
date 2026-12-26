@@ -61,14 +61,17 @@ public sealed partial class InboxViewModel : ObservableObject
         Opened = null;
         Unpick();
         Messages.Refresh();
-        if (Messages.Count > 0) FolderOpened.Raise(Messages[0]);
+        if (Messages.Count > 0)
+            FolderOpened.Raise(Messages[0]);
     }
 
     [RelayCommand]
     private void Open(MailMessageViewModel? message)
     {
-        if (Picked.Count > 0) Pick(message);
-        else Opened = message;
+        if (Picked.Count > 0)
+            Pick(message);
+        else
+            Opened = message;
     }
 
     [RelayCommand]
@@ -95,18 +98,23 @@ public sealed partial class InboxViewModel : ObservableObject
     [RelayCommand]
     private void GoTo(MailFolder folder)
     {
-        if (Picked.Count == 0) Folder = folder;
-        else if (folder != Folder) Move(folder, [.. Picked]);
+        if (Picked.Count == 0)
+            Folder = folder;
+        else if (folder != Folder)
+            Move(folder, [.. Picked]);
     }
 
     [RelayCommand]
     private void Pick(MailMessageViewModel? message)
     {
-        if (message is null) return;
+        if (message is null)
+            return;
         MarkLastPicked(false);
         message.IsPicked = !message.IsPicked;
-        if (message.IsPicked) Picked.Add(message);
-        else Picked.Remove(message);
+        if (message.IsPicked)
+            Picked.Add(message);
+        else
+            Picked.Remove(message);
         MarkLastPicked(true);
     }
 
@@ -114,13 +122,15 @@ public sealed partial class InboxViewModel : ObservableObject
     private void Unpick()
     {
         MarkLastPicked(false);
-        foreach (var message in Picked) message.IsPicked = false;
+        foreach (var message in Picked)
+            message.IsPicked = false;
         Picked.Clear();
     }
 
     private void MarkLastPicked(bool value)
     {
-        if (Picked is [.., var last]) last.IsLastPicked = value;
+        if (Picked is [.., var last])
+            last.IsLastPicked = value;
     }
 
     [RelayCommand]
@@ -139,7 +149,8 @@ public sealed partial class InboxViewModel : ObservableObject
     [RelayCommand]
     private void Undo()
     {
-        foreach (var (message, from) in _lastMove) message.Folder = from;
+        foreach (var (message, from) in _lastMove)
+            message.Folder = from;
         _lastMove = [];
     }
 
@@ -147,11 +158,13 @@ public sealed partial class InboxViewModel : ObservableObject
     public void Move(MailFolder to, params MailMessageViewModel[] messages)
     {
         _lastMove = [.. messages.Select(message => (message, message.Folder))];
-        if (messages.Contains(Opened)) Opened = null;
+        if (messages.Contains(Opened))
+            Opened = null;
         foreach (var message in messages)
         {
             message.Folder = to;
-            if (message.IsPicked) Pick(message);
+            if (message.IsPicked)
+                Pick(message);
         }
         Noticed.Raise(new Notice($"{to}: {(messages is [var only] ? only.Mail.Subject : $"{messages.Length} messages")}", CanUndo: true));
     }

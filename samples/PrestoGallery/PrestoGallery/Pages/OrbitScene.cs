@@ -97,7 +97,8 @@ public sealed class OrbitScene : CompositorScene
     /// <inheritdoc/>
     protected override void OnMessage(object message)
     {
-        if (message is Heartbeat(var timestamp)) _beat = timestamp;
+        if (message is Heartbeat(var timestamp))
+            _beat = timestamp;
     }
 
     /// <inheritdoc/>
@@ -118,7 +119,8 @@ public sealed class OrbitScene : CompositorScene
         }
 
         _text.Draw(context, _fps, FpsOrigin, Brush(Palette.InkDim.Color));
-        if (FrozenFor == 0) return;
+        if (FrozenFor == 0)
+            return;
         var width = _text.Measure(_frozen);
         var pill = new Rect((size.Width - width) / 2 - 10, size.Height - _text.Height - 16, width + 20, _text.Height + 8);
         context.FillRectangle(Brush(Palette.SurfaceHigh.Color), pill, 6);
@@ -136,7 +138,8 @@ public sealed class OrbitScene : CompositorScene
             _frozen = string.Create(CultureInfo.InvariantCulture, $"UI thread frozen for {tenths / 10d:0.0} s");
         }
 
-        if (FpsMeter.TrySample(timer, ref _frames, ref _windowStart, out var fps)) _fps = FpsMeter.Format("render", fps);
+        if (FpsMeter.TrySample(timer, ref _frames, ref _windowStart, out var fps))
+            _fps = FpsMeter.Format("render", fps);
     }
 
     /// <summary>The UI thread's <see cref="Stopwatch.GetTimestamp"/>, posted once per UI frame.</summary>

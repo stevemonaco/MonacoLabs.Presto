@@ -29,7 +29,8 @@ public sealed class StopwatchFrameSource : IFrameSource
     /// <inheritdoc/>
     public void Start(Action onFrame)
     {
-        if (_pump is not null) return;
+        if (_pump is not null)
+            return;
         var pump = new Pump(this, onFrame, SynchronizationContext.Current);
         _pump = pump;
         pump.Start();
@@ -39,7 +40,8 @@ public sealed class StopwatchFrameSource : IFrameSource
     public void Stop()
     {
         var pump = _pump;
-        if (pump is null) return;
+        if (pump is null)
+            return;
         _pump = null;
         pump.Join();
     }
@@ -66,7 +68,8 @@ public sealed class StopwatchFrameSource : IFrameSource
 
         public void Join()
         {
-            if (_thread != Thread.CurrentThread) _thread.Join();
+            if (_thread != Thread.CurrentThread)
+                _thread.Join();
         }
 
         private void Run()
@@ -74,9 +77,11 @@ public sealed class StopwatchFrameSource : IFrameSource
             // Comparing against the owner's field lets a Stop from inside the callback followed by a Start retire this loop instead of doubling the pump.
             while (_owner._pump == this)
             {
-                if (_context is null) _onFrame();
+                if (_context is null)
+                    _onFrame();
                 // One frame in flight at a time, so a busy context thread never accumulates a backlog of stale frames.
-                else if (Interlocked.Exchange(ref _posted, 1) == 0) _context.Post(_postedFrame, null);
+                else if (Interlocked.Exchange(ref _posted, 1) == 0)
+                    _context.Post(_postedFrame, null);
                 Thread.Sleep(1);
             }
         }
@@ -85,7 +90,8 @@ public sealed class StopwatchFrameSource : IFrameSource
         {
             try
             {
-                if (_owner._pump == this) _onFrame();
+                if (_owner._pump == this)
+                    _onFrame();
             }
             finally
             {

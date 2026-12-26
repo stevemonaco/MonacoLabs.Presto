@@ -69,14 +69,17 @@ public class Scope : IRevertible, IReleasable
     public void Register(IRevertible revertible)
     {
         Reuse();
-        if (revertible is Timer { _diagnostics: { } diagnostics }) diagnostics.Scope = this;
+        if (revertible is Timer { _diagnostics: { } diagnostics })
+            diagnostics.Scope = this;
         Append(revertible, _once);
     }
 
     internal void Return(IRevertible revertible, int ticket)
     {
-        if (ticket == _generation) Append(revertible, false);
-        else if (ticket == -_onceGeneration) Append(revertible, true);
+        if (ticket == _generation)
+            Append(revertible, false);
+        else if (ticket == -_onceGeneration)
+            Append(revertible, true);
     }
 
     private void Append(IRevertible revertible, bool once)
@@ -84,7 +87,8 @@ public class Scope : IRevertible, IReleasable
         var revertibles = once ? _revertiblesOnce : _revertibles;
         revertibles.Add(revertible);
         ref var nextPrune = ref once ? ref _nextOncePrune : ref _nextPrune;
-        if (revertibles.Count < nextPrune) return;
+        if (revertibles.Count < nextPrune)
+            return;
         Prune(revertibles, once ? -_onceGeneration : _generation);
         // Doubling what the prune kept keeps registration amortized constant time however many entries stay live.
         nextPrune = Math.Max(FirstPrune, revertibles.Count * 2);
@@ -99,7 +103,8 @@ public class Scope : IRevertible, IReleasable
     /// <summary>Returns <paramref name="revertible"/>, live again after a prune dropped it, to the scope that dropped it, unless that scope has been reverted or refreshed since.</summary>
     internal static void Revived(IRevertible revertible)
     {
-        if (!s_pruned.TryGetValue(revertible, out var mark)) return;
+        if (!s_pruned.TryGetValue(revertible, out var mark))
+            return;
         s_pruned.Remove(revertible);
         mark.Value.Rejoin(revertible);
     }
@@ -123,7 +128,8 @@ public class Scope : IRevertible, IReleasable
         _once = once;
         try
         {
-            using (_engine.MakeCurrent()) return callback(this);
+            using (_engine.MakeCurrent())
+                return callback(this);
         }
         finally
         {
@@ -146,7 +152,8 @@ public class Scope : IRevertible, IReleasable
         _constructors.Add(constructor);
         Execute(scope =>
         {
-            if (constructor(scope) is { } cleanup) _revertConstructors.Add(cleanup);
+            if (constructor(scope) is { } cleanup)
+                _revertConstructors.Add(cleanup);
         }, once: false);
         return this;
     }
@@ -168,11 +175,13 @@ public class Scope : IRevertible, IReleasable
     public Scope AddOnce(Func<Scope, Action?> constructor)
     {
         Reuse();
-        if (_onceIndex++ < _constructorsOnce.Count) return this;
+        if (_onceIndex++ < _constructorsOnce.Count)
+            return this;
         _constructorsOnce.Add(constructor);
         Execute(scope =>
         {
-            if (constructor(scope) is { } cleanup) _revertConstructorsOnce.Add(cleanup);
+            if (constructor(scope) is { } cleanup)
+                _revertConstructorsOnce.Add(cleanup);
         }, once: true);
         return this;
     }
@@ -185,7 +194,8 @@ public class Scope : IRevertible, IReleasable
     {
         Reuse();
         var index = _onceIndex++;
-        if (index < _constructorsOnce.Count) return Execute((Func<Scope, Timer>)_constructorsOnce[index], once: true);
+        if (index < _constructorsOnce.Count)
+            return Execute((Func<Scope, Timer>)_constructorsOnce[index], once: true);
         var timekeeper = Utils.KeepTime(constructor);
         _constructorsOnce.Add(timekeeper);
         return Execute(timekeeper, once: true);
@@ -198,14 +208,16 @@ public class Scope : IRevertible, IReleasable
         Execute(_ =>
         {
             RevertAll(_revertibles);
-            for (var i = _revertConstructors.Count - 1; i >= 0; i--) _revertConstructors[i]();
+            for (var i = _revertConstructors.Count - 1; i >= 0; i--)
+                _revertConstructors[i]();
             _revertibles.Clear();
             _generation++;
             _nextPrune = FirstPrune;
             _revertConstructors.Clear();
             for (var i = 0; i < _constructors.Count; i++)
             {
-                if (_constructors[i](this) is { } cleanup) _revertConstructors.Add(cleanup);
+                if (_constructors[i](this) is { } cleanup)
+                    _revertConstructors.Add(cleanup);
             }
         }, once: false);
         return this;
@@ -215,9 +227,11 @@ public class Scope : IRevertible, IReleasable
     public virtual Scope Revert()
     {
         RevertAll(_revertibles);
-        for (var i = _revertConstructors.Count - 1; i >= 0; i--) _revertConstructors[i]();
+        for (var i = _revertConstructors.Count - 1; i >= 0; i--)
+            _revertConstructors[i]();
         RevertAll(_revertiblesOnce);
-        for (var i = _revertConstructorsOnce.Count - 1; i >= 0; i--) _revertConstructorsOnce[i]();
+        for (var i = _revertConstructorsOnce.Count - 1; i >= 0; i--)
+            _revertConstructorsOnce[i]();
         _revertibles.Clear();
         _revertConstructors.Clear();
         _constructors.Clear();
@@ -243,7 +257,8 @@ public class Scope : IRevertible, IReleasable
     {
         for (var i = revertibles.Count - 1; i >= 0; i--)
         {
-            if (!IsReleased(revertibles[i])) revertibles[i].Revert();
+            if (!IsReleased(revertibles[i]))
+                revertibles[i].Revert();
         }
     }
 
@@ -269,9 +284,12 @@ public class Scope : IRevertible, IReleasable
 
     private void MarkPruned(IRevertible revertible, int ticket)
     {
-        if (revertible is Timer timer) timer._pruned = new(this, ticket);
-        else if (revertible is Scope scope) scope._pruned = new(this, ticket);
-        else s_pruned.AddOrUpdate(revertible, new(new(this, ticket)));
+        if (revertible is Timer timer)
+            timer._pruned = new(this, ticket);
+        else if (revertible is Scope scope)
+            scope._pruned = new(this, ticket);
+        else
+            s_pruned.AddOrUpdate(revertible, new(new(this, ticket)));
     }
 
     private bool DroppedWithParent(IRevertible revertible) => revertible is Timer { IsDetached: true, Parent._pruned.By: { } scope } && scope == this;
@@ -281,20 +299,25 @@ public class Scope : IRevertible, IReleasable
     {
         if (revertible is Animation { IsDetached: true, Parent: null } animation)
         {
-            if (!CanHandOver(animation, revertibles, start)) return false;
+            if (!CanHandOver(animation, revertibles, start))
+                return false;
             HandOver(animation, revertibles, start);
             return true;
         }
-        if (revertible is not Timeline { IsDetached: true } timeline) return false;
+        if (revertible is not Timeline { IsDetached: true } timeline)
+            return false;
         foreach (var child in timeline.Children)
         {
             var index = revertibles.IndexOf(child, start);
-            if (index < 0) return false;
-            if (!IsReleased(child) && (child is not Animation { IsDetached: true } childAnimation || !CanHandOver(childAnimation, revertibles, index + 1))) return false;
+            if (index < 0)
+                return false;
+            if (!IsReleased(child) && (child is not Animation { IsDetached: true } childAnimation || !CanHandOver(childAnimation, revertibles, index + 1)))
+                return false;
         }
         for (var i = start; i < revertibles.Count; i++)
         {
-            if (revertibles[i] is Animation child && child.Parent == timeline && !IsReleased(child)) HandOver(child, revertibles, i + 1);
+            if (revertibles[i] is Animation child && child.Parent == timeline && !IsReleased(child))
+                HandOver(child, revertibles, i + 1);
         }
         return true;
     }
@@ -303,7 +326,8 @@ public class Scope : IRevertible, IReleasable
     {
         for (var tween = animation._headTween; tween != null; tween = tween._next)
         {
-            if (tween is { _hasInlineValue: true, _untouched: false } && FindSuccessor(tween, revertibles, start) == null) return false;
+            if (tween is { _hasInlineValue: true, _untouched: false } && FindSuccessor(tween, revertibles, start) == null)
+                return false;
         }
         return true;
     }
@@ -313,7 +337,8 @@ public class Scope : IRevertible, IReleasable
     {
         for (var tween = animation._headTween; tween != null; tween = tween._next)
         {
-            if (!tween._hasInlineValue || tween._untouched) continue;
+            if (!tween._hasInlineValue || tween._untouched)
+                continue;
             var successor = FindSuccessor(tween, revertibles, start)!;
             successor._inlineValue = tween._inlineValue;
             successor._hasInlineValue = true;
@@ -325,10 +350,12 @@ public class Scope : IRevertible, IReleasable
     {
         for (var i = start; i < revertibles.Count; i++)
         {
-            if (revertibles[i] is not Animation later || IsReleased(later) || DroppedWithParent(later)) continue;
+            if (revertibles[i] is not Animation later || IsReleased(later) || DroppedWithParent(later))
+                continue;
             for (var candidate = later._headTween; candidate != null; candidate = candidate._next)
             {
-                if (ReferenceEquals(candidate.Target, tween.Target) && candidate.Property == tween.Property) return candidate;
+                if (ReferenceEquals(candidate.Target, tween.Target) && candidate.Property == tween.Property)
+                    return candidate;
             }
         }
         return null;
@@ -348,7 +375,8 @@ internal struct PruneMark(Scope by, int ticket)
 
     public void Rejoin(IRevertible self)
     {
-        if (By is not { } scope) return;
+        if (By is not { } scope)
+            return;
         By = null;
         scope.Return(self, Ticket);
     }

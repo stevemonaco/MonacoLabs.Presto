@@ -534,7 +534,8 @@ public sealed class AnimationBuilderTests : EngineTestBase
         engine.Defaults.ReducedMotion = timelineReduced;
         Presto.Defaults.ReducedMotion = !timelineReduced;
         Timeline timeline;
-        using (engine.MakeCurrent()) timeline = Presto.CreateTimeline(new() { Autoplay = false });
+        using (engine.MakeCurrent())
+            timeline = Presto.CreateTimeline(new() { Autoplay = false });
         var target = new StyleTarget();
 
         timeline.Add(target, Presto.Build().Property("X", 100).Duration(100).WhenReduced(b => b.Property("Opacity", .5)));
@@ -620,10 +621,12 @@ public sealed class AnimationBuilderTests : EngineTestBase
     private static void AssertEquivalent(AnimationParams expected, AnimationParams actual)
     {
         Assert.Equal(expected.Properties.Keys, actual.Properties.Keys);
-        foreach (var (name, value) in expected.Properties) AssertSameValue(value, actual.Properties[name]);
+        foreach (var (name, value) in expected.Properties)
+            AssertSameValue(value, actual.Properties[name]);
         foreach (var property in typeof(AnimationParams).GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (property.GetIndexParameters().Length > 0) continue;
+            if (property.GetIndexParameters().Length > 0)
+                continue;
             AssertSameValue(property.GetValue(expected), property.GetValue(actual));
         }
     }
@@ -641,7 +644,8 @@ public sealed class AnimationBuilderTests : EngineTestBase
             case TweenValue[] frames:
                 var actualFrames = Assert.IsType<TweenValue[]>(actual);
                 Assert.Equal(frames.Length, actualFrames.Length);
-                for (var i = 0; i < frames.Length; i++) AssertSameValue(frames[i], actualFrames[i]);
+                for (var i = 0; i < frames.Length; i++)
+                    AssertSameValue(frames[i], actualFrames[i]);
                 break;
             case TweenParams tween:
                 var actualTween = Assert.IsType<TweenParams>(actual);
@@ -658,20 +662,24 @@ public sealed class AnimationBuilderTests : EngineTestBase
             case Keyframe[] keyframeArray:
                 var actualArray = Assert.IsType<Keyframe[]>(actual);
                 Assert.Equal(keyframeArray.Length, actualArray.Length);
-                for (var i = 0; i < keyframeArray.Length; i++) AssertSameValue(keyframeArray[i], actualArray[i]);
+                for (var i = 0; i < keyframeArray.Length; i++)
+                    AssertSameValue(keyframeArray[i], actualArray[i]);
                 break;
             case Dictionary<string, Keyframe> percentages:
                 var actualPercentages = Assert.IsType<Dictionary<string, Keyframe>>(actual);
                 Assert.Equal(percentages.Keys.Order(), actualPercentages.Keys.Order());
-                foreach (var (key, frame) in percentages) AssertSameValue(frame, actualPercentages[key]);
+                foreach (var (key, frame) in percentages)
+                    AssertSameValue(frame, actualPercentages[key]);
                 break;
             case Keyframe frame:
                 var actualFrame = Assert.IsType<Keyframe>(actual);
                 Assert.Equal(frame.Properties.Keys, actualFrame.Properties.Keys);
-                foreach (var (name, value) in frame.Properties) AssertSameValue(value, actualFrame.Properties[name]);
+                foreach (var (name, value) in frame.Properties)
+                    AssertSameValue(value, actualFrame.Properties[name]);
                 foreach (var property in typeof(Keyframe).GetProperties(BindingFlags.Public | BindingFlags.Instance))
                 {
-                    if (property.GetIndexParameters().Length > 0) continue;
+                    if (property.GetIndexParameters().Length > 0)
+                        continue;
                     AssertSameValue(property.GetValue(frame), property.GetValue(actualFrame));
                 }
                 break;

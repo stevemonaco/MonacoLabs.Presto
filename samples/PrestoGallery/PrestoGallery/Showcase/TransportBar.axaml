@@ -18,16 +18,10 @@
 
             <Slider x:Name="Scrubber" Minimum="0" Maximum="1" ValueChanged="Scrub" />
 
-            <WrapPanel ItemSpacing="16" LineSpacing="6">
-                <StackPanel Spacing="2">
-                    <TextBlock Classes="caption" Text="{Binding #SpeedSlider.Value, StringFormat='Speed {0:0.00}x'}" />
-                    <Slider x:Name="SpeedSlider" Width="180" Minimum="0.1" Maximum="3" Value="1" ValueChanged="SpeedChanged" />
-                </StackPanel>
-                <StackPanel Spacing="2">
-                    <TextBlock Classes="caption" Text="{Binding #StretchSlider.Value, StringFormat='Duration {0:0.00}x'}" />
-                    <Slider x:Name="StretchSlider" Width="180" Minimum="0.25" Maximum="3" Value="1" ValueChanged="StretchChanged" />
-                </StackPanel>
-            </WrapPanel>
+            <StackPanel Spacing="2" HorizontalAlignment="Left">
+                <TextBlock Classes="caption" Text="{Binding #StretchSlider.Value, StringFormat='Duration {0:0.00}x'}" />
+                <Slider x:Name="StretchSlider" Width="180" Minimum="0.25" Maximum="3" Value="1" ValueChanged="StretchChanged" />
+            </StackPanel>
         </StackPanel>
     </Border>
 </UserControl>

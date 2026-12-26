@@ -82,7 +82,8 @@ public sealed class MotionValueDynamicsTests : EngineTestBase
 
         for (var i = 1; i <= 30; i++)
         {
-            if (i <= 20) source.Set(i * i * .5);
+            if (i <= 20)
+                source.Set(i * i * .5);
             Frames.Advance(16);
             reference.Add(source.Value, Frames.Now);
             Assert.Equal(reference.Velocity, source.Velocity, 9);
@@ -195,7 +196,8 @@ public sealed class MotionValueDynamicsTests : EngineTestBase
         var x = animatable.ValueOf("X");
         var subscribers = animatable.Animations["X"]._onRender!.GetInvocationList().Length;
 
-        for (var i = 0; i < 10; i++) Assert.Same(x, animatable.ValueOf("X"));
+        for (var i = 0; i < 10; i++)
+            Assert.Same(x, animatable.ValueOf("X"));
 
         Assert.Equal(subscribers, animatable.Animations["X"]._onRender!.GetInvocationList().Length);
     }
@@ -224,7 +226,8 @@ public sealed class MotionValueDynamicsTests : EngineTestBase
             double[] times = [250, 1000 / 3d, 500];
             for (var i = 0; i < times.Length; i++)
             {
-                while (Frames.Now - start < times[i] - step / 2) Frames.Advance(step);
+                while (Frames.Now - start < times[i] - step / 2)
+                    Frames.Advance(step);
                 readings[i] = lag.Value;
             }
             return readings;
@@ -309,14 +312,19 @@ public sealed class MotionValueDynamicsTests : EngineTestBase
         var reference = Run(null);
         var interrupted = Run(() =>
         {
-            if (hide) Presto.Engine.Hidden = true;
-            else Presto.Engine.Pause();
+            if (hide)
+                Presto.Engine.Hidden = true;
+            else
+                Presto.Engine.Pause();
             Frames.Advance(1000);
-            if (hide) Presto.Engine.Hidden = false;
-            else Presto.Engine.Resume();
+            if (hide)
+                Presto.Engine.Hidden = false;
+            else
+                Presto.Engine.Resume();
         });
 
-        for (var i = 0; i < reference.Length; i++) Assert.Equal(reference[i], interrupted[i], 1e-9);
+        for (var i = 0; i < reference.Length; i++)
+            Assert.Equal(reference[i], interrupted[i], 1e-9);
 
         double[] Run(Action? interrupt)
         {
@@ -325,8 +333,10 @@ public sealed class MotionValueDynamicsTests : EngineTestBase
             var readings = new double[16];
             for (var i = 0; i < readings.Length; i++)
             {
-                if (i < 8) source.Set((i + 1) * 10);
-                if (i == 6) interrupt?.Invoke();
+                if (i < 8)
+                    source.Set((i + 1) * 10);
+                if (i == 6)
+                    interrupt?.Invoke();
                 Frames.Advance(16);
                 readings[i] = lag.Value;
             }
@@ -357,7 +367,8 @@ public sealed class MotionValueDynamicsTests : EngineTestBase
         Presto.Engine.TimeUnit = TimeUnit.Seconds;
         var seconds = Trajectory(.05);
 
-        for (var i = 0; i < milliseconds.Length; i++) Assert.Equal(milliseconds[i], seconds[i], 1e-9);
+        for (var i = 0; i < milliseconds.Length; i++)
+            Assert.Equal(milliseconds[i], seconds[i], 1e-9);
 
         double[] Trajectory(double delay)
         {
@@ -366,7 +377,8 @@ public sealed class MotionValueDynamicsTests : EngineTestBase
             var samples = new double[12];
             for (var i = 0; i < samples.Length; i++)
             {
-                if (i < 4) source.Set(i * i * 10);
+                if (i < 4)
+                    source.Set(i * i * 10);
                 Frames.Advance(16);
                 samples[i] = lag.Value;
             }
@@ -421,7 +433,8 @@ public sealed class MotionValueDynamicsTests : EngineTestBase
         for (var frame = 0; frame < 40; frame++)
         {
             Frames.Advance(16);
-            for (var i = 0; i < trail.Length; i++) Assert.Equal(expected[i].Value, trail[i].Value);
+            for (var i = 0; i < trail.Length; i++)
+                Assert.Equal(expected[i].Value, trail[i].Value);
         }
         Assert.NotEqual(0, trail[2].Value);
     }
@@ -544,7 +557,8 @@ public sealed class MotionValueDynamicsTests : EngineTestBase
         var disposed = false;
         Action<MotionValue> handler = _ =>
         {
-            if (disposed) onRaisedAfterDispose();
+            if (disposed)
+                onRaisedAfterDispose();
         };
         spring.Changed += handler;
         lag.Changed += handler;

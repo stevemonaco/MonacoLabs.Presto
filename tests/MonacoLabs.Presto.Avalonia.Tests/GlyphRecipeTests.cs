@@ -411,12 +411,17 @@ public sealed class GlyphRecipeTests : BridgeTestBase
         var parent = new Border { Child = block };
         var window = Show(parent);
         Timeline? morph = null;
-        if (when == "DuringDetach") parent.DetachedFromVisualTree += (_, _) => morph = Recipes.MorphGlyphs(block, "9");
+        if (when == "DuringDetach")
+            parent.DetachedFromVisualTree += (_, _) => morph = Recipes.MorphGlyphs(block, "9");
 
-        if (when == "BeforeClose") morph = Recipes.MorphGlyphs(block, "9");
-        if (when == "BeforeClose") window.Close();
-        else window.Content = null;
-        if (when == "AfterDetach") morph = Recipes.MorphGlyphs(block, "9");
+        if (when == "BeforeClose")
+            morph = Recipes.MorphGlyphs(block, "9");
+        if (when == "BeforeClose")
+            window.Close();
+        else
+            window.Content = null;
+        if (when == "AfterDetach")
+            morph = Recipes.MorphGlyphs(block, "9");
         Frames.Advance(100, 10);
 
         Assert.True(morph!.Completed);
@@ -460,7 +465,8 @@ public sealed class GlyphRecipeTests : BridgeTestBase
 
         AssertSeekable(player, synced ? 50 : 0, () => State(block));
 
-        if (reduced) Assert.Equal(OldText, block.Text);
+        if (reduced)
+            Assert.Equal(OldText, block.Text);
     }
 
     [AvaloniaTheory]
@@ -487,9 +493,12 @@ public sealed class GlyphRecipeTests : BridgeTestBase
             outer.Pause();
             outer.Seek(end == "Revert" ? 100 + (effect.Duration / 2) : outer.Duration);
 
-            if (end == "Revert") effect.Revert();
-            else if (end == "Scope") scope.Revert();
-            else window.Content = null;
+            if (end == "Revert")
+                effect.Revert();
+            else if (end == "Scope")
+                scope.Revert();
+            else
+                window.Content = null;
 
             foreach (var step in (Action[])[() => { }, () => outer.Seek(100 + (effect.Duration / 2)), () => outer.Seek(0), () => effect.Revert()])
             {
@@ -554,11 +563,13 @@ public sealed class GlyphRecipeTests : BridgeTestBase
             "Shatter" => Recipes.Shatter(block),
             _ => null,
         };
-        if (second == "Extension") Watched(block, new MorphGlyphsExtension(), "56");
+        if (second == "Extension")
+            Watched(block, new MorphGlyphsExtension(), "56");
 
         Assert.Equal("12", start);
         Assert.Empty(Pieces(block).Intersect(pieces));
-        if (next is not null) RunUntil(() => next.Completed);
+        if (next is not null)
+            RunUntil(() => next.Completed);
         AssertPlain(block, second is "WriteIn" or "Shatter" ? "12" : "56");
     }
 
@@ -702,7 +713,8 @@ public sealed class GlyphRecipeTests : BridgeTestBase
         morph.Resume();
         RunUntil(() => morph.Completed);
         Assert.Equal(hold, !block.ClipToBounds);
-        if (hold) morph.Revert();
+        if (hold)
+            morph.Revert();
         Assert.True(block.ClipToBounds);
         Assert.False(block.IsSet(Avalonia.Visual.ClipToBoundsProperty));
     }

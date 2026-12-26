@@ -42,8 +42,9 @@ function hasWebGL() {
     catch { return false; }
 }
 
+const softwareRendering = !hasWebGL();
 const renderNotice = document.querySelector('.render-notice');
-renderNotice.hidden = hasWebGL();
+renderNotice.hidden = !softwareRendering;
 renderNotice.querySelector('button').addEventListener('click', () => renderNotice.hidden = true);
 
 const rootStyle = document.documentElement.style;
@@ -139,4 +140,4 @@ const dotnetRuntime = await dotnet
 
 const config = dotnetRuntime.getConfig();
 
-await dotnetRuntime.runMain(config.mainAssemblyName, [globalThis.location.href]);
+await dotnetRuntime.runMain(config.mainAssemblyName, softwareRendering ? [globalThis.location.href, '--software-rendering'] : [globalThis.location.href]);

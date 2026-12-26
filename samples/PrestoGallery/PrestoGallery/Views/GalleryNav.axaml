@@ -10,7 +10,16 @@
              x:Class="PrestoGallery.Views.GalleryNav"
              x:DataType="vm:MainViewModel">
     <UserControl.Styles>
+        <!-- Below the pointer, the default, a window near the screen's bottom edge gets the tooltip pushed up over the button. -->
+        <Style Selector="Button.iconButton">
+            <Setter Property="ToolTip.Placement" Value="Top" />
+            <Setter Property="ToolTip.VerticalOffset" Value="-4" />
+        </Style>
         <Style Selector="local|GalleryNav.compact TreeViewItem">
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <Style Selector="local|GalleryNav.compact Button.iconButton">
+            <Setter Property="MinWidth" Value="44" />
             <Setter Property="MinHeight" Value="44" />
         </Style>
         <Style Selector="local|GalleryNav.compact Button#CollapsePane">
@@ -32,6 +41,15 @@
                     <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
                     <Setter Property="presto:Presence.Exit" Value="{presto:Fade Direction=Left, Duration=180, Out=True}" />
                     <Setter Property="presto:Animate.ItemLayout" Value="{presto:Reflow}" />
+                </Style>
+                <!-- A subheading only labels the pages under it, so it never takes the pointer, focus or the selection. -->
+                <Style Selector="TreeViewItem.group">
+                    <Setter Property="IsEnabled" Value="False" />
+                    <Setter Property="MinHeight" Value="22" />
+                    <Setter Property="Margin" Value="0,8,0,0" />
+                </Style>
+                <Style Selector="TreeViewItem.pinned /template/ Border#PART_LayoutRoot">
+                    <Setter Property="IsVisible" Value="False" />
                 </Style>
                 <Style Selector="TreeViewItem:not(:empty)">
                     <Setter Property="presto:Accordion.Enabled" Value="True" />
@@ -65,9 +83,12 @@
                 </Style>
             </TreeView.Styles>
             <TreeView.DataTemplates>
-                <TreeDataTemplate x:DataType="vm:NavSection" ItemsSource="{Binding Pages}">
+                <TreeDataTemplate x:DataType="vm:NavSection" ItemsSource="{Binding Rows}">
                     <TextBlock Classes="section" Text="{Binding Name}" />
                 </TreeDataTemplate>
+                <DataTemplate x:DataType="vm:GalleryGroup">
+                    <TextBlock Classes="group" Text="{Binding Name}" />
+                </DataTemplate>
                 <DataTemplate x:DataType="vm:GalleryPage">
                     <TextBlock Text="{Binding Title}" />
                 </DataTemplate>
@@ -77,53 +98,23 @@
 
         <Border Grid.Row="1" Background="{x:Static showcase:Palette.Surface}" BorderBrush="{x:Static showcase:Palette.Border}"
                 BorderThickness="0,1,1,0" Padding="16,10">
-            <StackPanel Spacing="4">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" Margin="0,0,0,8">
-                    <TextBox x:Name="SearchBox" Classes="clearButton" PlaceholderText="Search samples"
-                             Text="{Binding SearchText}" />
-                    <Button x:Name="CollapsePane" Grid.Column="1" Background="Transparent" Padding="8" VerticalAlignment="Stretch"
-                            Click="RequestCollapse" ToolTip.Tip="Hide sidebar (Ctrl+B)">
-                        <Path Width="12" Height="12" Stretch="Uniform" Fill="{x:Static showcase:Palette.InkDim}"
-                              Data="M9,0 L0,10 9,20 10,19 2,10 10,1 Z" />
+            <StackPanel Spacing="6">
+                <TextBox x:Name="SearchBox" Classes="clearButton" PlaceholderText="Search samples"
+                         Text="{Binding SearchText}" />
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="4">
+                    <Button x:Name="DevToolsButton" Classes="iconButton" Click="ToggleDevTools"
+                            ToolTip.Tip="Presto DevTools (Ctrl+Shift+F12)" AutomationProperties.Name="Presto DevTools">
+                        <PathIcon Data="{StaticResource WrenchIcon}" />
+                    </Button>
+                    <Button x:Name="SettingsGear" Grid.Column="1" Classes="iconButton" Classes.changed="{Binding HasCustomSettings}"
+                            Click="RequestSettings" ToolTip.Tip="Settings (Ctrl+,)" AutomationProperties.Name="Settings">
+                        <PathIcon Data="{StaticResource GearIcon}" />
+                    </Button>
+                    <Button x:Name="CollapsePane" Grid.Column="3" Classes="iconButton"
+                            Click="RequestCollapse" ToolTip.Tip="Hide sidebar (Ctrl+B)" AutomationProperties.Name="Hide sidebar">
+                        <PathIcon Data="{StaticResource CollapseIcon}" />
                     </Button>
                 </Grid>
-                <TextBlock Classes="eyebrow showcase" Text="SETTINGS" />
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <ComboBox x:Name="MotionPicker" HorizontalAlignment="Stretch"
-                              SelectedIndex="{Binding Motion}">
-                        <ComboBoxItem Content="OS preference" />
-                        <ComboBoxItem Content="Full motion" />
-                        <ComboBoxItem Content="Reduced motion" />
-                    </ComboBox>
-                    <Border x:Name="MotionHelp" Grid.Column="1" Width="20" Height="20" CornerRadius="10"
-                            VerticalAlignment="Center" Background="Transparent" BorderThickness="1"
-                            BorderBrush="{x:Static showcase:Palette.InkDim}" ToolTip.ShowDelay="0">
-                        <TextBlock Text="?" FontSize="12" FontWeight="SemiBold" Foreground="{x:Static showcase:Palette.InkDim}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <ToolTip.Tip>
-                            <StackPanel MaxWidth="320" Spacing="6">
-                                <TextBlock TextWrapping="Wrap" FontWeight="SemiBold"
-                                           Text="Sets PrestoAvalonia.MotionPreference, bound as presto:Motion.Preference on the main view, which writes Presto.Defaults.ReducedMotion for every page. OS preference keeps the flag in step with the system's reduce-motion preference, re-read when the window is activated." />
-                                <StackPanel Spacing="2">
-                                    <TextBlock TextWrapping="Wrap" Text="• Recipes play a short fade with no travel" />
-                                    <TextBlock TextWrapping="Wrap" Text="• Page transitions crossfade" />
-                                    <TextBlock TextWrapping="Wrap" Text="• Text reveals fade the whole block" />
-                                    <TextBlock TextWrapping="Wrap" Text="• Hover tilt stays flat" />
-                                    <TextBlock TextWrapping="Wrap" Text="• Frame players hold their first frame" />
-                                    <TextBlock TextWrapping="Wrap" Text="• Bindings, gesture releases and layout moves land at once" />
-                                    <TextBlock TextWrapping="Wrap" Text="• Builder pages' loops, spins and shakes play calm WhenReduced forms" />
-                                    <TextBlock TextWrapping="Wrap" Text="• Showcase pages stop their autoplay, parallax and endless loops" />
-                                </StackPanel>
-                                <TextBlock TextWrapping="Wrap" FontStyle="Italic"
-                                           Text="Reference pages that link a Builder twin play in full on purpose: each shows one API's raw behavior, and its twin shows the reduced-motion-aware form. Other hand-written loops, such as Loaders, Particle field, Stress bench, DevTools, Compositor and Properties and keyframes, also play as normal. Animate.OnAttached loops and Motion states switch form at once; other animations pick up a change when the page is reopened or replayed." />
-                            </StackPanel>
-                        </ToolTip.Tip>
-                    </Border>
-                </Grid>
-                <TextBlock Classes="caption" Text="{Binding SystemMotion}" />
-                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                        Margin="0,4,0,0" Content="Presto DevTools" Click="ToggleDevTools"
-                        ToolTip.Tip="Show or hide the Presto animation inspector (Ctrl+Shift+F12)" />
             </StackPanel>
         </Border>
     </Grid>

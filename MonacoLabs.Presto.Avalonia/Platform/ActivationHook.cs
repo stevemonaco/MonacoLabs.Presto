@@ -15,7 +15,8 @@ internal static class ActivationHook
 
     public static void TryHook()
     {
-        if (Hooked is not null || FindLifetime() is not { } lifetime) return;
+        if (Hooked is not null || FindLifetime() is not { } lifetime)
+            return;
         Hooked = lifetime;
         // Mobile backgrounding and Browser page visibility both arrive as Background activations; File and OpenUri share the events.
         lifetime.Activated += static (_, e) =>

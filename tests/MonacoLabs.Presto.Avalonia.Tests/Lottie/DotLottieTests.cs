@@ -40,11 +40,13 @@ public sealed class DotLottieTests : CompositorTestBase
                 entry.Write(content);
             }
 
-            if (manifest is not null) Add("manifest.json", Encoding.UTF8.GetBytes(manifest));
+            if (manifest is not null)
+                Add("manifest.json", Encoding.UTF8.GetBytes(manifest));
             Add("animations/badge.json", Encoding.UTF8.GetBytes(Badge("""{"id":"img","w":40,"h":40,"u":"/images/","p":"red.png","e":0}""")));
             Add("animations/blank.json", Encoding.UTF8.GetBytes(Blank));
             Add("images/red.png", RedPng());
-            foreach (var (name, content) in extra) Add(name, Encoding.UTF8.GetBytes(content));
+            foreach (var (name, content) in extra)
+                Add(name, Encoding.UTF8.GetBytes(content));
         }
         stream.Position = 0;
         return stream;

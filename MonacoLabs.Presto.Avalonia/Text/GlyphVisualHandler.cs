@@ -22,7 +22,8 @@ internal sealed record GlyphDrawing(GlyphRun Glyphs, IImmutableGlyphRunReference
     /// <summary><paramref name="brush"/> with a gradient fixed where it lies over the whole run instead of over this cluster.</summary>
     public IImmutableBrush? Map(IImmutableBrush? brush)
     {
-        if (brush is not IGradientBrush gradient) return brush;
+        if (brush is not IGradientBrush gradient)
+            return brush;
         ImmutableGradientStop[] stops = [.. gradient.GradientStops.Select(stop => new ImmutableGradientStop(stop.Offset, stop.Color))];
         var (transform, origin) = (new ImmutableTransform(Transform(gradient)), new RelativePoint(0, 0, RelativeUnit.Absolute));
         return gradient switch
@@ -75,37 +76,46 @@ internal sealed class GlyphVisualHandler(GlyphDrawing drawing, Matrix skew, IImm
     public void Draw(Matrix skew, IImmutableBrush? brush, GlyphPlayback? playback)
     {
         _playback = playback;
-        if (playback is null) Draw(skew, brush);
-        else OnAnimationFrameUpdate();
+        if (playback is null)
+            Draw(skew, brush);
+        else
+            OnAnimationFrameUpdate();
     }
 
     public override void OnAnimationFrameUpdate()
     {
-        if (_playback is not { } playback) return;
+        if (_playback is not { } playback)
+            return;
         Draw(playback.SkewAt(CompositionNow), playback.BrushAt(CompositionNow));
-        if (playback.EndsBy(CompositionNow)) _playback = null;
-        else RegisterForNextAnimationFrameUpdate();
+        if (playback.EndsBy(CompositionNow))
+            _playback = null;
+        else
+            RegisterForNextAnimationFrameUpdate();
     }
 
     public override Rect GetRenderBounds()
     {
         // The compositor reads the bounds a frame after a message, and what is drawn has to change with them or be cut off by the old ones.
         (_skew, var brush) = _next;
-        if (!ReferenceEquals(brush, _unmapped)) (_unmapped, _brush) = (brush, drawing.Map(brush));
+        if (!ReferenceEquals(brush, _unmapped))
+            (_unmapped, _brush) = (brush, drawing.Map(brush));
         return drawing.Ink.Translate(drawing.Origin).TransformToAABB(_skew);
     }
 
     private void Draw(Matrix skew, IImmutableBrush? brush)
     {
-        if (_next == (skew, brush)) return;
+        if (_next == (skew, brush))
+            return;
         _next = (skew, brush);
         Invalidate();
     }
 
     public override void OnRender(ImmediateDrawingContext context)
     {
-        if (_brush is null) return;
-        using (context.PushPreTransform(Matrix.CreateTranslation(drawing.Origin) * _skew)) context.DrawGlyphRun(_brush, drawing.Run);
+        if (_brush is null)
+            return;
+        using (context.PushPreTransform(Matrix.CreateTranslation(drawing.Origin) * _skew))
+            context.DrawGlyphRun(_brush, drawing.Run);
     }
 }
 
@@ -118,7 +128,8 @@ internal sealed class GlyphChanges
     /// <summary>Takes it back to fill again, if the render thread is done with it.</summary>
     public bool TryReuse()
     {
-        if (!_applied) return false;
+        if (!_applied)
+            return false;
         _applied = false;
         return true;
     }
@@ -127,7 +138,8 @@ internal sealed class GlyphChanges
 
     public void Apply()
     {
-        foreach (var (glyph, skew, brush, playback) in _glyphs) glyph.Draw(skew, brush, playback);
+        foreach (var (glyph, skew, brush, playback) in _glyphs)
+            glyph.Draw(skew, brush, playback);
         _glyphs.Clear();
         _applied = true;
     }

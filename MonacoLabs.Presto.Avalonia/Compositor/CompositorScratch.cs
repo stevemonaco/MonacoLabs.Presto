@@ -1,14 +1,15 @@
 using Avalonia;
 using Avalonia.Media;
-using MonacoLabs.Presto.Transforms;
 using MonacoLabs.Presto.Core;
+using MonacoLabs.Presto.Effects;
 using MonacoLabs.Presto.Targets;
+using MonacoLabs.Presto.Transforms;
 using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto.Compositor;
 
 /// <summary>
-/// The transform, opacity and brushes a compiled animation's mirror writes to instead of the control (COMPOSITOR-PLAN §4.3 step 1),
+/// The transform, opacity, scrim and brushes a compiled animation's mirror writes to instead of the control (COMPOSITOR-PLAN §4.3 step 1),
 /// seeded from where the control stands so a relative or inherited value starts where the UI thread would have started it.
 /// </summary>
 internal sealed class CompositorScratch : IMemberTarget
@@ -23,6 +24,7 @@ internal sealed class CompositorScratch : IMemberTarget
         [nameof(ScaleX)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.ScaleX, (scratch, value) => scratch.ScaleX = value),
         [nameof(ScaleY)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.ScaleY, (scratch, value) => scratch.ScaleY = value),
         ["Visual.Opacity"] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.Opacity, (scratch, value) => scratch.Opacity = value),
+        [nameof(Scrim)] = ObjectTargetAdapter.MemberAccessor.Of<CompositorScratch, double>(scratch => scratch.Scrim, (scratch, value) => scratch.Scrim = value),
     };
 
     private Dictionary<string, IPropertyAccessor>? _members;
@@ -42,10 +44,12 @@ internal sealed class CompositorScratch : IMemberTarget
 
     public double Opacity { get; set; }
 
-    internal (double X, double Y, double Rotate, double Scale, double ScaleX, double ScaleY, double Opacity) Key
+    public double Scrim { get; set; }
+
+    internal (double X, double Y, double Rotate, double Scale, double ScaleX, double ScaleY, double Opacity, double Scrim) Key
     {
-        get => (X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity);
-        set => (X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity) = value;
+        get => (X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity, Scrim);
+        set => (X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity, Scrim) = value;
     }
 
     IReadOnlyDictionary<string, IPropertyAccessor> IMemberTarget.Members => _members ?? s_members;
@@ -58,7 +62,8 @@ internal sealed class CompositorScratch : IMemberTarget
     {
         var channel = AvaloniaObjectTargetAdapter.Encode(property);
         _members ??= new(s_members);
-        if (_members.TryGetValue(channel, out var existing)) return (BrushSlot)existing;
+        if (_members.TryGetValue(channel, out var existing))
+            return (BrushSlot)existing;
         var slot = new BrushSlot(property, StartOf(visual, property));
         _members[channel] = slot;
         return slot;
@@ -81,11 +86,16 @@ internal sealed class CompositorScratch : IMemberTarget
             ScaleX = RenderTransformComposer.Get(visual, TransformShorthand.ScaleX),
             ScaleY = RenderTransformComposer.Get(visual, TransformShorthand.ScaleY),
             Opacity = visual.Opacity,
+            Scrim = DrawnScrim(visual),
         };
-        if (Held(visual, CompositorTrackKind.Translation) is { } translation) (scratch.X, scratch.Y) = (translation.X, translation.Y);
-        if (Held(visual, CompositorTrackKind.Scale) is { } scale) (scratch.Scale, scratch.ScaleX, scratch.ScaleY) = (scale.Scale, scale.ScaleX, scale.ScaleY);
-        if (Held(visual, CompositorTrackKind.RotationAngle) is { } rotation) scratch.Rotate = rotation.Rotate;
-        if (Held(visual, CompositorTrackKind.Opacity) is { } opacity) scratch.Opacity = opacity.Opacity;
+        if (Held(visual, CompositorTrackKind.Translation) is { } translation)
+            (scratch.X, scratch.Y) = (translation.X, translation.Y);
+        if (Held(visual, CompositorTrackKind.Scale) is { } scale)
+            (scratch.Scale, scratch.ScaleX, scratch.ScaleY) = (scale.Scale, scale.ScaleX, scale.ScaleY);
+        if (Held(visual, CompositorTrackKind.RotationAngle) is { } rotation)
+            scratch.Rotate = rotation.Rotate;
+        if (Held(visual, CompositorTrackKind.Opacity) is { } opacity)
+            scratch.Opacity = opacity.Opacity;
         return scratch;
     }
 
@@ -95,7 +105,8 @@ internal sealed class CompositorScratch : IMemberTarget
         var scratch = Seed(visual);
         foreach (var name in properties)
         {
-            if (CompositorProperty.Resolve(name, visual) is { Brush: { } brush }) scratch.AddBrush(visual, brush);
+            if (CompositorProperty.Resolve(name, visual) is { Brush: { } brush })
+                scratch.AddBrush(visual, brush);
         }
         return scratch;
     }
@@ -117,7 +128,8 @@ internal sealed class CompositorScratch : IMemberTarget
         foreach (var (property, drawn, brush) in brushes)
         {
             // Another animation may hold the brush, and goes on with it.
-            if (brush != null && StartOf(visual, property) != drawn) stand.Properties[AvaloniaObjectTargetAdapter.Encode(property)] = At(TweenValue.Of(brush));
+            if (brush != null && StartOf(visual, property) != drawn)
+                stand.Properties[AvaloniaObjectTargetAdapter.Encode(property)] = At(TweenValue.Of(brush));
         }
 
         var own = Seed(visual).Key;
@@ -128,12 +140,15 @@ internal sealed class CompositorScratch : IMemberTarget
         Stand(nameof(ScaleX), stood.ScaleX, own.ScaleX);
         Stand(nameof(ScaleY), stood.ScaleY, own.ScaleY);
         Stand(nameof(Opacity), stood.Opacity, own.Opacity);
-        if (stand.Properties.Count == 0) return null;
+        Stand(nameof(Scrim), stood.Scrim, own.Scrim);
+        if (stand.Properties.Count == 0)
+            return null;
         return onCompositor ? PrestoAvalonia.RunOnCompositor(visual, stand with { Duration = 0 }) : Presto.Set(visual, stand);
 
         void Stand(string property, double at, double from)
         {
-            if (at != from) stand.Properties[property] = At(at);
+            if (at != from)
+                stand.Properties[property] = At(at);
         }
 
         // A track lasts at least 1 ms, so it needs the value at both ends.
@@ -144,10 +159,14 @@ internal sealed class CompositorScratch : IMemberTarget
     internal static IBrush? Mirrored(Visual visual, AvaloniaProperty property) =>
         Held(visual, CompositorTrackKind.Brush, property)?.Brush(property).Value;
 
+    /// <summary>Where the scrim of <paramref name="visual"/> is drawn: where the mirror of the compositor animation playing it stands, or else where the UI thread has it.</summary>
+    internal static double DrawnScrim(Visual visual) =>
+        Math.Clamp(Held(visual, CompositorTrackKind.Scrim)?.Scrim ?? ScrimComposer.Get(visual), 0, 1);
+
     /// <summary>The brush a compositor animation of <paramref name="property"/> on <paramref name="visual"/> would start from.</summary>
     internal static IBrush? StartOf(Visual visual, AvaloniaProperty property) => Mirrored(visual, property) ?? (IBrush?)visual.GetValue(property);
 
-    private static CompositorScratch? Held(Visual visual, CompositorTrackKind kind, AvaloniaProperty? brush = null) =>
+    internal static CompositorScratch? Held(Visual visual, CompositorTrackKind kind, AvaloniaProperty? brush = null) =>
         (CompositorRegistry.Holder(visual, kind, brush) as CompositorAnimation)?.ScratchOf(visual);
 
     /// <summary>
@@ -187,7 +206,8 @@ internal sealed class CompositorScratch : IMemberTarget
             _number = number;
             _stale = true;
             // A keyframe rewind resets an ended tween's time without rendering, and the codec reads it to end on a solid brush.
-            if (tween._currentTime >= tween._changeDuration) _ = Value;
+            if (tween._currentTime >= tween._changeDuration)
+                _ = Value;
         }
 
         public void Revert(object target, object? originalValue)

@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Media;
 using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Effects;
 using MonacoLabs.Presto.Targets;
 
 namespace MonacoLabs.Presto.Compositor;
@@ -23,6 +24,9 @@ internal enum CompositorTrackKind
 
     /// <summary>The place of a brush among those sampled for the track.</summary>
     Foreground,
+
+    /// <summary>The opacity of the overlay <c>Scrim</c> draws over a visual, a composition visual of its own rather than a property of the visual's.</summary>
+    Scrim,
 }
 
 /// <summary>
@@ -38,13 +42,17 @@ internal readonly record struct CompositorProperty(CompositorTrackKind Kind, str
     /// <summary>Resolves <paramref name="property"/> on <paramref name="target"/> as <see cref="Parse"/> does, or null when it has no composition counterpart.</summary>
     public static CompositorProperty? Resolve(string property, Visual target)
     {
-        if (Find(property) is { } found) return found;
+        if (Find(property) is { } found)
+            return found;
         // An opacity mask and the glyphs' foreground are converted to an immutable brush, which a composition brush is not.
         if (AvaloniaObjectTargetAdapter.ResolveProperty(target.GetType(), property) is { } brush
             && brush.PropertyType == typeof(IBrush)
             && brush != Visual.OpacityMaskProperty
             && !(target is AnimatedText && brush == AnimatedText.ForegroundProperty))
+        {
             return new(CompositorTrackKind.Brush, AvaloniaObjectTargetAdapter.Encode(brush), brush);
+        }
+
         return null;
     }
 
@@ -57,12 +65,15 @@ internal readonly record struct CompositorProperty(CompositorTrackKind Kind, str
         var dot = property.IndexOf('.');
         var name = property.AsSpan(dot + 1);
         // DrawingGroup registers a brush property named OpacityMask too.
-        if (name.SequenceEqual(Visual.OpacityMaskProperty.Name)) return false;
+        if (name.SequenceEqual(Visual.OpacityMaskProperty.Name))
+            return false;
         foreach (var registered in RegisteredProperties(AvaloniaPropertyRegistry.Instance))
         {
             if (registered.PropertyType == typeof(IBrush) && name.SequenceEqual(registered.Name)
                 && (dot < 0 || property.AsSpan(0, dot).SequenceEqual(registered.OwnerType.Name)))
+            {
                 return true;
+            }
         }
         return false;
     }
@@ -70,17 +81,18 @@ internal readonly record struct CompositorProperty(CompositorTrackKind Kind, str
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_Properties")]
     private static extern IReadOnlyCollection<AvaloniaProperty> RegisteredProperties(AvaloniaPropertyRegistry registry);
 
-    /// <summary>The composition property <paramref name="property"/> feeds among the transform and opacity keys, or null when it is not one.</summary>
+    /// <summary>The composition property <paramref name="property"/> feeds among the transform, opacity and scrim keys, or null when it is not one.</summary>
     public static CompositorProperty? Find(string property) => property switch
     {
         "X" or "Y" => new(CompositorTrackKind.Translation, property),
         "Scale" or "ScaleX" or "ScaleY" => new(CompositorTrackKind.Scale, property),
         "Rotate" => new(CompositorTrackKind.RotationAngle, property),
         "Opacity" or "Visual.Opacity" => new(CompositorTrackKind.Opacity, "Visual.Opacity"),
+        EffectShorthands.Scrim => new(CompositorTrackKind.Scrim, property),
         _ => null,
     };
 
-    /// <summary>What <paramref name="member"/> of a <see cref="Text.GlyphPiece"/> feeds, or null when a piece has no such member. Beside a 3D turn <c>Rotate</c> is part of the <see cref="CompositorTrackKind.Orientation"/>.</summary>
+    /// <summary>What <paramref name="member"/> of a mirror feeds, a <see cref="Text.GlyphPiece"/>'s own members included, or null when it feeds no track. Beside a 3D turn <c>Rotate</c> is part of the <see cref="CompositorTrackKind.Orientation"/>.</summary>
     public static CompositorTrackKind? KindOf(string member) => Find(member)?.Kind ?? member switch
     {
         "RotateX" or "RotateY" => CompositorTrackKind.Orientation,
@@ -90,5 +102,5 @@ internal readonly record struct CompositorProperty(CompositorTrackKind Kind, str
     };
 
     public static NotSupportedException Unsupported(string property) => new(
-        $"'{property}' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity and brush properties only.");
+        $"'{property}' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity, Scrim and brush properties only.");
 }

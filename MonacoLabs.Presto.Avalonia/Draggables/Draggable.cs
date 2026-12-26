@@ -9,11 +9,11 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
-using MonacoLabs.Presto.Gestures;
-using MonacoLabs.Presto.Transforms;
 using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Diagnostics;
+using MonacoLabs.Presto.Gestures;
 using MonacoLabs.Presto.Targets;
+using MonacoLabs.Presto.Transforms;
 
 namespace MonacoLabs.Presto.Draggables;
 
@@ -72,6 +72,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     private readonly bool _yIsLayout;
     private readonly bool _disabledX;
     private readonly bool _disabledY;
+    private readonly bool _locks;
 
     private Thickness _padding;
     private Func<double, double>? _snapX;
@@ -86,6 +87,10 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     private bool _cursorTaken;
     private double _dragThreshold = GestureGate.DefaultDragThreshold;
     private GestureGate? _gate;
+    // The gates a locked draggable joins with among scrollers of one axis, dragging across them.
+    private GestureGate? _lockGateX;
+    private GestureGate? _lockGateY;
+    private Orientation? _contestedAxis;
     private double _containerFriction;
     private double _releaseContainerFriction;
     private double _minVelocity;
@@ -133,6 +138,9 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     private bool _released;
     private bool _reverted;
     private bool _scrollLocked;
+    // Another animation was moving the target when it was pressed, and does until a drag takes over.
+    private bool _shared;
+    private IRevertible? _awaitingLayout;
     private bool _hovering;
     private MotionValue? _xValue;
     private MotionValue? _yValue;
@@ -150,7 +158,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _trigger = parameters.Trigger ?? target;
         _parameters = parameters;
         // Unrounded, as the copy stands exactly where a scaled parent draws its source.
-        if (parameters.Carry is not null) _host = new Canvas { IsHitTestVisible = false, UseLayoutRounding = false };
+        if (parameters.Carry is not null)
+            _host = new Canvas { IsHitTestVisible = false, UseLayoutRounding = false };
         _dragging = _host ?? target;
         _captor = _host ?? _trigger;
 
@@ -162,6 +171,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _yIsLayout = TransformShorthands.Parse(_yProp) is null;
         _disabledX = x is { Enabled: false };
         _disabledY = y is { Enabled: false };
+        _locks = parameters.DirectionLock && !_disabledX && !_disabledY;
 
         var suppliedSpring = parameters.ReleaseEase?.Raw as Spring;
         _hasReleaseSpring = suppliedSpring != null;
@@ -193,13 +203,15 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
                 _updated = true;
                 _manual = true;
                 // Duration 1 rather than 0 so the animatable does not complete mid-throw and report a settle.
-                if (!_disabledX) Animate.Set(_xProp, _overshoot.X, 1);
-                if (!_disabledY) Animate.Set(_yProp, _overshoot.Y, 1);
+                if (!OffX)
+                    Animate.Set(_xProp, _overshoot.X, 1);
+                if (!OffY)
+                    Animate.Set(_yProp, _overshoot.Y, 1);
             },
             OnComplete = _ =>
             {
                 _manual = false;
-                SetAxes(_overshoot.X, 0, null, _overshoot.Y, 0, null);
+                SetAxes(OffX ? null : _overshoot.X, 0, null, OffY ? null : _overshoot.Y, 0, null);
             },
         });
         _resizeTicker = Presto.CreateTimer(new TimerParams
@@ -217,7 +229,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         Enable();
         Refresh();
         _target.SizeChanged += HandleSizeChanged;
-        if (parameters.Container is { } container && container != _target) container.SizeChanged += HandleSizeChanged;
+        if (parameters.Container is { } container && container != _target)
+            container.SizeChanged += HandleSizeChanged;
     }
 
     /// <summary>The animatable the axes are written through, so a drag can be scripted: <c>Animate.Set("X", 100, 250)</c>.</summary>
@@ -259,8 +272,10 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     IReadOnlyDictionary<string, IPropertyAccessor> IMemberTarget.Members => s_members;
 
-    /// <summary>The angle of the whole drag, from where it was grabbed to the pointer.</summary>
-    internal double DragAngle => Math.Atan2(_pointerY - _grabY, _pointerX - _grabX);
+    /// <summary>The angle of the whole drag, from where it was grabbed to the pointer, in the parent's units.</summary>
+    internal double DragAngle => Math.Atan2(Travel.Y, Travel.X);
+
+    private Point Travel => new Point(_pointerX - _grabX, _pointerY - _grabY) * WindowToParent();
 
     Visual IGestureMember.Element => _host is null ? _trigger : _pressedSource!;
 
@@ -271,6 +286,16 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     /// <summary>Direction of the last pointer move, in radians.</summary>
     public double Angle { get; private set; }
+
+    /// <summary>
+    /// The axis a <see cref="DraggableParams.DirectionLock"/> committed the drag to, null until it locks; it stays through the
+    /// release and clears at the next grab.
+    /// </summary>
+    public Orientation? LockedAxis { get; private set; }
+
+    private bool OffX => _disabledX || LockedAxis == Orientation.Vertical;
+
+    private bool OffY => _disabledY || LockedAxis == Orientation.Horizontal;
 
     /// <summary>The <see cref="DraggableParams.DropGroup"/> zone the target is over, tracked through the drag and the release throw.</summary>
     public Control? Zone { get; private set; }
@@ -296,15 +321,19 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     }
 
     /// <summary>Stops the drag and puts both axes back to 0, unclamped even when the container's bounds exclude it.</summary>
-    public Draggable Reset()
+    public Draggable Reset() => Reset(reverting: false);
+
+    private Draggable Reset(bool reverting)
     {
         Stop();
+        AdoptAxes();
         _resizeTicker.Pause();
-        _grabbed = _dragged = _updated = _released = false;
+        _grabbed = _dragged = _updated = _released = _shared = false;
+        LockedAxis = null;
         LeaveArena();
         StopListeningForEscape();
-        SetX(0, true, write: Animate.Get(_xProp) != 0);
-        SetY(0, true, write: Animate.Get(_yProp) != 0);
+        SetX(0, true, write: Animate.Get(_xProp) != 0 && !(reverting && Animate.IsDrivenElsewhere(_xProp)));
+        SetY(0, true, write: Animate.Get(_yProp) != 0 && !(reverting && Animate.IsDrivenElsewhere(_yProp)));
         Lower();
         RemoveCopy();
         _coordX = _coordY = 0;
@@ -321,8 +350,10 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     /// <exception cref="InvalidOperationException">The target's parent is not a <see cref="Panel"/>, or the draggable carries a copy.</exception>
     public Draggable Reparent(Panel panel, int? index = null)
     {
-        if (_host is not null) throw new InvalidOperationException("Reparent moves the target, which stays in place with Carry.");
-        if (_target.Parent is not Panel parent) throw new InvalidOperationException("Reparent needs the target's parent to be a Panel.");
+        if (_host is not null)
+            throw new InvalidOperationException("Reparent moves the target, which stays in place with Carry.");
+        if (_target.Parent is not Panel parent)
+            throw new InvalidOperationException("Reparent needs the target's parent to be a Panel.");
         // Taken before the flight replaces it; a XAML Animate.Layout (Replaced set) re-arms itself.
         if (LayoutTransition.Live(_target) is { Once: false, Replaced: null } layout)
         {
@@ -335,7 +366,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         parent.Children.Remove(_target);
         panel.Children.Insert(index ?? panel.Children.Count, _target);
         Reset();
-        if (_displacedLayout is not null) RearmLayoutAfter(flight);
+        if (_displacedLayout is not null)
+            RearmLayoutAfter(flight);
         return this;
     }
 
@@ -346,13 +378,16 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     /// </remarks>
     public Draggable Refresh()
     {
+        AdoptAxes();
         var currentX = X;
         var currentY = Y;
         _padding = _parameters.ContainerPadding ?? default;
         _snapX = _parameters.X?.Snap ?? _parameters.Snap;
         _snapY = _parameters.Y?.Snap ?? _parameters.Snap;
         _dragThreshold = _parameters.DragThreshold ?? GestureGate.DefaultDragThreshold;
-        _gate = ContestedGate();
+        _gate = ContestedGate(_disabledX, _disabledY);
+        if (_locks)
+            (_lockGateX, _lockGateY) = (ContestedGate(false, true), ContestedGate(true, false));
         _containerFriction = Utils.Clamp(_parameters.ContainerFriction ?? .8, 0, 1);
         _releaseContainerFriction = Utils.Clamp(_parameters.ReleaseContainerFriction ?? _containerFriction, 0, 1);
         _minVelocity = _parameters.MinVelocity ?? 0;
@@ -364,22 +399,31 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _hoverCursor = cursor is { Enabled: false } ? null : cursor?.OnHover ?? (_parameters.Carry?.Source is null ? s_grab : null);
         _grabCursor = cursor is { Enabled: false } ? null : cursor?.OnGrab ?? s_grabbing;
         _host?.Cursor = _grabCursor;
+        if (_parameters.Container is not null && _target.Bounds is { Width: 0 } or { Height: 0 })
+        {
+            // Without a slot the target reads as standing in the container's corner.
+            _awaitingLayout?.Revert();
+            _awaitingLayout = PrestoAvalonia.AfterArrange(_target, () => Refresh());
+            return this;
+        }
         UpdateBoundingValues();
         if (!_grabbed && ReleaseRemaining() is { } remaining)
         {
             RetargetRelease(remaining);
             return this;
         }
-        SetX(Utils.Clamp(currentX, _boundsLeft, _boundsRight), true);
-        SetY(Utils.Clamp(currentY, _boundsTop, _boundsBottom), true);
+        SetX(Utils.Clamp(currentX, _boundsLeft, _boundsRight), true, write: !Animate.IsDrivenElsewhere(_xProp));
+        SetY(Utils.Clamp(currentY, _boundsTop, _boundsBottom), true, write: !Animate.IsDrivenElsewhere(_yProp));
         return this;
     }
 
     /// <summary>Scrolls the nearest <see cref="ScrollViewer"/> until the target's destination is <paramref name="gap"/> inside its viewport.</summary>
     public Draggable ScrollInView(double? duration = null, double gap = 0, EaseValue? ease = null)
     {
-        if (_scroller is not { } scroller || OutOfView(gap, _destX - X, _destY - Y) is not { } overflow) return this;
-        if (overflow.X == 0 && overflow.Y == 0) return this;
+        if (_scroller is not { } scroller || OutOfView(gap, _destX - X, _destY - Y) is not { } overflow)
+            return this;
+        if (overflow.X == 0 && overflow.Y == 0)
+            return this;
         var offset = scroller.Offset;
         _scroll.X = offset.X;
         _scroll.Y = offset.Y;
@@ -402,19 +446,22 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     {
         Stop();
         UpdateBoundingValues();
-        if (OutOfView(gap, 0, 0) is not { } overflow) return this;
+        if (OutOfView(gap, 0, 0) is not { } overflow)
+            return this;
+        var back = new Point(overflow.X, overflow.Y) * Linear(_scroller!, _target.GetVisualParent()!);
         var easeValue = ease ?? (EaseValue)Eases.InOutQuad;
         var length = duration ?? ScrollInViewDuration * Globals.TimeScale;
         SetAxes(
-            overflow.X != 0 ? Snapped(X - overflow.X, _snapX, _boundsLeft, _boundsRight) : null, length, easeValue,
-            overflow.Y != 0 ? Snapped(Y - overflow.Y, _snapY, _boundsTop, _boundsBottom) : null, length, easeValue);
+            back.X != 0 ? Snapped(X - back.X, _snapX, _boundsLeft, _boundsRight) : null, length, easeValue,
+            back.Y != 0 ? Snapped(Y - back.Y, _snapY, _boundsTop, _boundsBottom) : null, length, easeValue);
         return this;
     }
 
     /// <summary>Starts listening for pointers on the trigger.</summary>
     public Draggable Enable()
     {
-        if (_enabled) return this;
+        if (_enabled)
+            return this;
         _enabled = true;
         _reverted = false;
         Scope.Revived(this);
@@ -433,6 +480,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     {
         _enabled = false;
         _grabbed = _dragged = _updated = _released = false;
+        LockedAxis = null;
         EndDrop();
         LeaveArena();
         Lower();
@@ -451,7 +499,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     /// <summary>Undoes everything the draggable did: the axes and the cursor go back to what they were before it existed and every handler is detached.</summary>
     public Draggable Revert()
     {
-        Reset();
+        _awaitingLayout?.Revert();
+        Reset(reverting: true);
         Disable();
         _updateTicker.Revert();
         _overshootTicker.Revert();
@@ -460,7 +509,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _flight?.Revert();
         _target.DetachedFromVisualTree -= HandleDetached;
         _target.SizeChanged -= HandleSizeChanged;
-        if (_parameters.Container is { } container && container != _target) container.SizeChanged -= HandleSizeChanged;
+        if (_parameters.Container is { } container && container != _target)
+            container.SizeChanged -= HandleSizeChanged;
         GestureOwners.Release(_target, this);
         _reverted = true;
         return this;
@@ -472,7 +522,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     void IGestureMember.Won(Point at, bool held)
     {
-        if (_pending is not { } pointer) return;
+        if (_pending is not { } pointer)
+            return;
         _pending = null;
         if (_host is not null)
         {
@@ -486,17 +537,22 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
             pointer.Capture(_host);
             Grab(pointer, held ? at : _pressedAt);
             // The move that won was routed before the host had the capture; OnGrab may have ended the drag.
-            if (!held && _grabbed) DragTo(at);
+            if (!held && _grabbed)
+                DragTo(at);
             return;
         }
         // A move that won has already paid the slop.
         _dragged = !held;
         Grab(pointer, at);
+        // Only a lock's crosswise gate wins a two-axis press by moving, and the drag locks along it.
+        if (!held && _locks && _grabbed)
+            LockedAxis = _contestedAxis;
     }
 
     void IGestureMember.Lost()
     {
-        if (_pending is null) return;
+        if (_pending is null)
+            return;
         _pending = null;
         _onPressLost?.Invoke();
     }
@@ -505,7 +561,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     {
         _updateTicker.Pause();
         _overshootTicker.Pause();
-        foreach (var animation in Animate.Animations.Values) animation.Pause();
+        foreach (var animation in Animate.Animations.Values)
+            animation.Pause();
         Presto.Remove(this);
         // Canceled rather than removed: unlinking the engine's next child mid-frame drops every child after it.
         _overshootOut?.Cancel();
@@ -522,7 +579,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         double x = 0, y = 0;
         for (Visual? visual = from; visual != null; visual = visual.GetVisualParent())
         {
-            if (ReferenceEquals(visual, to)) return new Point(x, y);
+            if (ReferenceEquals(visual, to))
+                return new Point(x, y);
             x += visual.Bounds.X;
             y += visual.Bounds.Y;
         }
@@ -542,7 +600,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     private void SetX(double x, bool muteUpdateCallback, bool write = true)
     {
-        if (_disabledX) return;
+        if (_disabledX)
+            return;
         var value = Utils.Round(x, 5);
         _overshootTicker.Pause();
         // A zero duration write completes inside Set, so _manual keeps that completion from reading as a settle.
@@ -550,27 +609,31 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _updated = !muteUpdateCallback;
         _destX = value;
         _snappedX = _snapX?.Invoke(value) ?? value;
-        if (write) Animate.Set(_xProp, value, 0);
+        if (write)
+            Animate.Set(_xProp, value, 0);
         _manual = false;
     }
 
     private void SetY(double y, bool muteUpdateCallback, bool write = true)
     {
-        if (_disabledY) return;
+        if (_disabledY)
+            return;
         var value = Utils.Round(y, 5);
         _overshootTicker.Pause();
         _manual = true;
         _updated = !muteUpdateCallback;
         _destY = value;
         _snappedY = _snapY?.Invoke(value) ?? value;
-        if (write) Animate.Set(_yProp, value, 0);
+        if (write)
+            Animate.Set(_yProp, value, 0);
         _manual = false;
     }
 
     private void UpdateBoundingValues()
     {
         // A carry keeps the one it took at the grab, as its source can be recycled mid-drag.
-        if (_host is null) _scroller = _target.FindAncestorOfType<ScrollViewer>();
+        if (_host is null)
+            _scroller = _target.FindAncestorOfType<ScrollViewer>();
         if (_parameters.ContainerBounds is { } bounds)
         {
             var rect = bounds(this);
@@ -581,7 +644,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
             return;
         }
         // Keeps the last measurement rather than throwing when the container has left the tree mid-drag.
-        if (_parameters.Container is not { } container || LayoutOffset(_target, container) is not { } offset) return;
+        if (_parameters.Container is not { } container || LayoutOffset(_target, container) is not { } offset)
+            return;
         // Bounds are the target at axis value 0; a layout property moves the target's own bounds, a render transform does not.
         var originX = offset.X - (_xIsLayout ? X : 0);
         var originY = offset.Y - (_yIsLayout ? Y : 0);
@@ -593,13 +657,23 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     private Vector? OutOfView(double gap, double dx, double dy)
     {
-        if (_host is not null || _scroller is not { } scroller || _target.TranslatePoint(default, scroller) is not { } origin) return null;
-        var left = origin.X + dx - gap;
-        var top = origin.Y + dy - gap;
-        var right = origin.X + dx + _target.Bounds.Width + gap - scroller.Viewport.Width;
-        var bottom = origin.Y + dy + _target.Bounds.Height + gap - scroller.Viewport.Height;
+        if (_host is not null || _scroller is not { } scroller || _target.GetVisualParent() is not { } parent || Drawn(_target, scroller) is not { } drawn)
+            return null;
+        var shift = new Point(dx, dy) * Linear(parent, scroller);
+        var left = drawn.X + shift.X - gap;
+        var top = drawn.Y + shift.Y - gap;
+        var right = drawn.Right + shift.X + gap - scroller.Viewport.Width;
+        var bottom = drawn.Bottom + shift.Y + gap - scroller.Viewport.Height;
         return new Vector(left < 0 ? left : Math.Max(right, 0), top < 0 ? top : Math.Max(bottom, 0));
     }
+
+    // Read each frame rather than at the grab, as an ancestor can zoom mid-drag.
+    private Matrix WindowToParent() =>
+        _dragging.GetVisualParent() is { } parent && TopLevel.GetTopLevel(parent) is { } root ? Linear(root, parent) : Matrix.Identity;
+
+    // The linear part of the transform between two visuals' units; zero, moving nothing, when it cannot be inverted.
+    private static Matrix Linear(Visual from, Visual to) =>
+        from.TransformToVisual(to) is { } m ? new Matrix(m.M11, m.M12, m.M21, m.M22, 0, 0) : new Matrix(0, 0, 0, 0, 0, 0);
 
     private double ComputeVelocity(double dx, double dy)
     {
@@ -607,6 +681,20 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
             Velocity = _velocityTracker.Velocity;
         return Velocity;
     }
+
+    private double PointerAngle(Matrix toParent)
+    {
+        var last = AlongLock(new Point(_pointerX - _pointerPrevX, _pointerY - _pointerPrevY) * toParent);
+        return Math.Atan2(last.Y, last.X);
+    }
+
+    // A literal 0 rather than a product, as a -0 would turn a leftward angle from π to -π.
+    private Point AlongLock(Point moved) => LockedAxis switch
+    {
+        Orientation.Horizontal => new Point(moved.X, 0),
+        Orientation.Vertical => new Point(0, moved.Y),
+        _ => moved,
+    };
 
     private void ClearVelocity()
     {
@@ -617,22 +705,28 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     private void AutoScroll()
     {
-        if (_scrollLocked || _scrollSpeed == 0 || _scrollThreshold == 0) return;
-        if (_scroller is not { } scroller) return;
-        if (TopLevel.GetTopLevel(scroller) is not { } root || root.TranslatePoint(new Point(_pointerX, _pointerY), scroller) is not { } point) return;
+        if (_scrollLocked || _scrollSpeed == 0 || _scrollThreshold == 0)
+            return;
+        if (_scroller is not { } scroller)
+            return;
+        if (TopLevel.GetTopLevel(scroller) is not { } root || root.TranslatePoint(new Point(_pointerX, _pointerY), scroller) is not { } point)
+            return;
         var viewport = scroller.Viewport;
         // A copy leaves the list, which must not scroll on while it is over a zone outside.
-        if (_host is not null && !new Rect(viewport).Contains(point)) return;
+        if (_host is not null && !new Rect(viewport).Contains(point))
+            return;
         var delta = EdgeScroll(point, viewport, _scrollSpeed, _scrollThreshold);
-        if (delta.X == 0 && delta.Y == 0) return;
+        if (delta.X == 0 && delta.Y == 0)
+            return;
         var offset = scroller.Offset;
-        var x = _disabledX ? offset.X : ClampScroll(offset.X + delta.X, scroller.Extent.Width, viewport.Width);
-        var y = _disabledY ? offset.Y : ClampScroll(offset.Y + delta.Y, scroller.Extent.Height, viewport.Height);
+        var x = OffX ? offset.X : ClampScroll(offset.X + delta.X, scroller.Extent.Width, viewport.Width);
+        var y = OffY ? offset.Y : ClampScroll(offset.Y + delta.Y, scroller.Extent.Height, viewport.Height);
         if (_host is null)
         {
             // The content slides under the pointer, so the target follows it to stay where the pointer left it.
-            _coordX += x - offset.X;
-            _coordY += y - offset.Y;
+            var followed = new Point(x - offset.X, y - offset.Y) * Linear(scroller, _target.GetVisualParent()!);
+            _coordX += followed.X;
+            _coordY += followed.Y;
         }
         scroller.Offset = new Vector(x, y);
     }
@@ -642,26 +736,31 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         AutoScroll();
         var snappedX = _snappedX;
         var snappedY = _snappedY;
-        var movedX = _pointerX - _appliedX;
-        var movedY = _pointerY - _appliedY;
-        _coordX += movedX;
-        _coordY += movedY;
+        var toParent = WindowToParent();
+        var moved = AlongLock(new Point(_pointerX - _appliedX, _pointerY - _appliedY) * toParent);
+        _coordX += moved.X;
+        _coordY += moved.Y;
         _appliedX = _pointerX;
         _appliedY = _pointerY;
         var friction = 1 - _containerFriction;
-        SetX(TransformMath.Cushion(_coordX, _boundsLeft, _boundsRight, friction), false);
-        SetY(TransformMath.Cushion(_coordY, _boundsTop, _boundsBottom, friction), false);
-        ComputeVelocity(movedX, movedY);
-        Angle = Math.Atan2(_pointerY - _pointerPrevY, _pointerX - _pointerPrevX);
-        if ((_snapX != null && _snappedX != snappedX) || (_snapY != null && _snappedY != snappedY)) _parameters.OnSnap?.Invoke(this);
+        if (!OffX)
+            SetX(TransformMath.Cushion(_coordX, _boundsLeft, _boundsRight, friction), false);
+        if (!OffY)
+            SetY(TransformMath.Cushion(_coordY, _boundsTop, _boundsBottom, friction), false);
+        ComputeVelocity(moved.X, moved.Y);
+        Angle = PointerAngle(toParent);
+        if ((_snapX != null && _snappedX != snappedX) || (_snapY != null && _snappedY != snappedY))
+            _parameters.OnSnap?.Invoke(this);
         HoverZones();
     }
 
     private void HoverZones()
     {
-        if (!_hovering || _parameters.DropGroup is not { } group || TopLevel.GetTopLevel(_dragging) is not { } root) return;
+        if (!_hovering || _parameters.DropGroup is not { } group || TopLevel.GetTopLevel(_dragging) is not { } root)
+            return;
         var zone = FindZone(group, root);
-        if (zone == Zone) return;
+        if (zone == Zone)
+            return;
         MoveZone(zone);
         _parameters.OnZoneChange?.Invoke(this);
     }
@@ -690,7 +789,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     private void HandleZoneLeft(Control zone)
     {
-        if (zone != Zone) return;
+        if (zone != Zone)
+            return;
         MoveZone(null);
         _parameters.OnZoneChange?.Invoke(this);
     }
@@ -698,7 +798,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     // Zones are walked in registration order, so on a tie the one registered last wins.
     private Control? FindZone(string group, TopLevel root)
     {
-        if (DropZones.Of(root) is not { } zones || Drawn(_dragging, root) is not { } drawn) return null;
+        if (DropZones.Of(root) is not { } zones || Drawn(_dragging, root) is not { } drawn)
+            return null;
         var hit = _parameters.DropHit;
         var point = hit == DropHit.Pointer ? new Point(_pointerX, _pointerY) : drawn.Center;
         Control? found = null;
@@ -706,13 +807,16 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         for (var i = 0; i < zones.Count; i++)
         {
             var zone = zones[i];
-            if (!DropZones.IsUsable(zone, group) || zone == _dragging || _dragging.IsVisualAncestorOf(zone)) continue;
-            if (Drawn(zone, root) is not { } bounds) continue;
+            if (!DropZones.IsUsable(zone, group) || zone == _dragging || _dragging.IsVisualAncestorOf(zone))
+                continue;
+            if (Drawn(zone, root) is not { } bounds)
+                continue;
             if (hit == DropHit.Overlap)
             {
                 var overlap = bounds.Intersect(drawn);
                 var area = overlap.Width * overlap.Height;
-                if (area <= 0 || area < largest || !Accepts(zone)) continue;
+                if (area <= 0 || area < largest || !Accepts(zone))
+                    continue;
                 largest = area;
                 found = zone;
             }
@@ -735,7 +839,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         var dy = y - _prevY;
         _prevX = x;
         _prevY = y;
-        if (_updated && (dx != 0 || dy != 0)) _parameters.OnUpdate?.Invoke(this);
+        if (_updated && (dx != 0 || dy != 0))
+            _parameters.OnUpdate?.Invoke(this);
         if (!hasReleased)
         {
             _updated = false;
@@ -745,32 +850,40 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
             ComputeVelocity(dx, dy);
             Angle = Math.Atan2(dy, dx);
         }
-        if (!_grabbed && _parameters.DropHit != DropHit.Pointer) HoverZones();
+        if (!_grabbed && _parameters.DropHit != DropHit.Pointer)
+            HoverZones();
     }
 
     private void HandleSettle(Animatable _)
     {
         // Cleared before the callback so a drag started from inside it is not taken for the tail of this one.
-        if (!_grabbed && _released) _released = false;
-        if (_manual) return;
+        if (!_grabbed && _released)
+            _released = false;
+        if (_manual)
+            return;
         // A grab pauses the release into a settle here; its drop waits for the next release.
         var dropping = _hovering && !_grabbed;
         // Taken before OnSettle, so a Reset there does not swallow the drop.
         var zone = Zone;
-        if (dropping) _hovering = false;
+        if (dropping)
+            _hovering = false;
         // Before the callbacks, so a drop measures and animates the target at rest.
-        if (!_grabbed) Lower();
+        if (!_grabbed)
+            Lower();
         ClearVelocity();
         _parameters.OnSettle?.Invoke(this);
         if (!dropping)
         {
-            if (_fade is null) RemoveCopy();
+            if (_fade is null)
+                RemoveCopy();
             return;
         }
         if (zone is null)
         {
-            if (_parameters.DropMiss == DropMiss.ReturnHome && Home() is { } home && (X != home.X || Y != home.Y)) ReturnTo(home);
-            else FadeCopy();
+            if (_parameters.DropMiss == DropMiss.ReturnHome && Home() is { } home && (X != home.X || Y != home.Y))
+                ReturnTo(home);
+            else
+                FadeCopy();
             _parameters.OnDropMiss?.Invoke(this);
             return;
         }
@@ -789,7 +902,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e)
     {
         EndDrop();
-        if (_host is null) return;
+        if (_host is null)
+            return;
         Release();
         RemoveCopy();
     }
@@ -798,69 +912,87 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     private void HandleEntered(object? sender, PointerEventArgs e)
     {
-        if (!_grabbed) TakeCursor(_hoverCursor);
+        if (!_grabbed)
+            TakeCursor(_hoverCursor);
     }
 
     private void HandleExited(object? sender, PointerEventArgs e)
     {
-        if (!_grabbed) RestoreCursor();
+        if (!_grabbed)
+            RestoreCursor();
     }
 
     private void HandlePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_grabbed || _pending is not null) return;
-        if (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(null).Properties.IsLeftButtonPressed) return;
+        if (_grabbed || _pending is not null)
+            return;
+        if (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(null).Properties.IsLeftButtonPressed)
+            return;
         if (_parameters.Carry is { } carry)
         {
-            if (e.Source is not Visual pressed || (carry.Source is { } pick ? pick(pressed) : _target) is not { } source) return;
+            if (e.Source is not Visual pressed || (carry.Source is { } pick ? pick(pressed) : _target) is not { } source)
+                return;
             _pressedSource = source;
             _pressedAt = e.GetPosition(null);
             _pending = e.Pointer;
-            GestureArena.Join(e, this, CarryGate(e.Pointer.Type != PointerType.Mouse));
+            if (!GestureArena.Join(e, this, CarryGate(e.Pointer.Type != PointerType.Mouse)))
+                _pending = null;
             return;
         }
-        if (e.Pointer.Type != PointerType.Mouse && IsContested())
+        if (e.Pointer.Type != PointerType.Mouse && ContestingGate() is { } gate)
         {
             _pending = e.Pointer;
-            GestureArena.Join(e, this, _gate!);
+            _contestedAxis = gate.Axis;
+            if (!GestureArena.Join(e, this, gate))
+                _pending = null;
             return;
         }
-        if (GestureArena.HasDraggable(e.Pointer)) return;
+        if (GestureArena.HasDraggable(e.Pointer))
+            return;
         e.Handled = true;
         e.Pointer.Capture(_trigger);
+        // Before OnGrab, which may already let go.
+        GestureArena.Grabbed(e.Pointer, _trigger);
         Grab(e.Pointer, e.GetPosition(null));
     }
 
-    private bool IsContested()
+    private GestureGate? ContestingGate()
     {
-        if (ReleaseRemaining() is not null) return false;
-        if (_parameters.TouchHold > 0) return true;
+        if (ReleaseRemaining() is not null)
+            return null;
+        bool scrollsX = false, scrollsY = false;
         for (var scroller = _target.FindAncestorOfType<ScrollViewer>(); scroller is not null; scroller = scroller.FindAncestorOfType<ScrollViewer>())
         {
-            if (_disabledX && scroller.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled && scroller.Extent.Width > scroller.Viewport.Width) return true;
-            if (_disabledY && scroller.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled && scroller.Extent.Height > scroller.Viewport.Height) return true;
+            scrollsX |= scroller.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled && scroller.Extent.Width > scroller.Viewport.Width;
+            scrollsY |= scroller.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled && scroller.Extent.Height > scroller.Viewport.Height;
         }
-        return false;
+        if (_locks && scrollsX != scrollsY)
+            return scrollsY ? _lockGateX : _lockGateY;
+        return _parameters.TouchHold > 0 || (_disabledX && scrollsX) || (_disabledY && scrollsY) ? _gate : null;
     }
 
-    private GestureGate ContestedGate()
+    private GestureGate ContestedGate(bool disabledX, bool disabledY)
     {
         // With both axes dragged no direction tells a drag from a scroll, so only the hold claims.
-        if (_disabledX == _disabledY) return GestureGate.HoldOnly(_disabledX ? 0 : _parameters.TouchHold);
-        var gate = GestureGate.Crosswise(_disabledX ? Orientation.Vertical : Orientation.Horizontal);
+        if (disabledX == disabledY)
+            return GestureGate.HoldOnly(disabledX ? 0 : _parameters.TouchHold);
+        var gate = GestureGate.Crosswise(disabledX ? Orientation.Vertical : Orientation.Horizontal);
         return gate with { Touch = gate.Touch with { Slop = Math.Max(_dragThreshold, GestureGate.TouchSlop) }, Hold = _parameters.TouchHold };
     }
 
     private GestureGate CarryGate(bool touch)
     {
-        if (_disabledX && _disabledY) return GestureGate.HoldOnly(0);
-        if (touch && _parameters.TouchHold > 0) return GestureGate.HoldOnly(_parameters.TouchHold);
+        if (_disabledX && _disabledY)
+            return GestureGate.HoldOnly(0);
+        if (touch && _parameters.TouchHold > 0)
+            return GestureGate.HoldOnly(_parameters.TouchHold);
         return GestureGate.SameAxis(_disabledX ? Orientation.Vertical : _disabledY ? Orientation.Horizontal : null, _dragThreshold);
     }
 
     private bool PlaceCopy(Canvas host, Control source)
     {
-        if (TopLevel.GetTopLevel(source) is not { } top || OverlayLayer.GetOverlayLayer(top) is not { } layer) return false;
+        if (TopLevel.GetTopLevel(source) is not { } top || OverlayLayer.GetOverlayLayer(top) is not { } layer)
+            return false;
         Source = source;
         Item = source.DataContext;
         _scroller = source.FindAncestorOfType<ScrollViewer>();
@@ -907,12 +1039,14 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     private void HandleSourceItemChanged(object? sender, EventArgs e)
     {
-        if (!Equals(Source!.DataContext, Item)) Undim();
+        if (!Equals(Source!.DataContext, Item))
+            Undim();
     }
 
     private void Undim()
     {
-        if (_dimmed is null) return;
+        if (_dimmed is null)
+            return;
         Source!.DataContextChanged -= HandleSourceItemChanged;
         _dimmed.Dispose();
         _dimmed = null;
@@ -920,7 +1054,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     private void FadeCopy()
     {
-        if (_host?.Parent is null) return;
+        if (_host?.Parent is null)
+            return;
         // First, so a lift of the opacity does not play under the fade.
         Lower();
         using var origin = PrestoDiagnostics.Origin("Draggable");
@@ -936,12 +1071,14 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     private void RemoveCopy()
     {
-        if (_host is null || _grabbed) return;
+        if (_host is null || _grabbed)
+            return;
         // Or a return cut short would play on when the next grab attaches the host.
         Halt();
         _fade?.Revert();
         _fade = null;
-        if (_host.Parent is not OverlayLayer layer) return;
+        if (_host.Parent is not OverlayLayer layer)
+            return;
         // First, as Avalonia hands the capture of an element that leaves the tree to its parent.
         ReleasePointer();
         layer.Children.Remove(_host);
@@ -953,7 +1090,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     private void LeaveArena()
     {
-        if (_pending is not { } pointer) return;
+        if (_pending is not { } pointer)
+            return;
         _pending = null;
         GestureArena.Leave(pointer, this);
     }
@@ -963,19 +1101,16 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _pointer = pointer;
         _grabbed = true;
         _released = false;
+        LockedAxis = null;
         // Not Stop: a throw grabbed again keeps its zone, and the drop resolves when the new release settles.
         Halt();
-        UpdateBoundingValues();
-        var friction = 1 - _containerFriction;
-        var x = _grabValueX = X;
-        var y = _grabValueY = Y;
-        // The raw coordinate the cushioned position came from, so the next drag picks up where the friction left off.
-        _coordX = _prevX = friction == 0 ? x : TransformMath.Cushion(x, _boundsLeft, _boundsRight, 1 / friction);
-        _coordY = _prevY = friction == 0 ? y : TransformMath.Cushion(y, _boundsTop, _boundsBottom, 1 / friction);
+        TakeAxes();
+        _shared = IsShared();
         _pointerX = _pointerPrevX = _appliedX = _grabX = position.X;
         _pointerY = _pointerPrevY = _appliedY = _grabY = position.Y;
         ClearVelocity();
-        if (_host is null) TakeCursor(_grabCursor);
+        if (_host is null)
+            TakeCursor(_grabCursor);
         ScrollInView(100, 0, Eases.Out(3));
         if (_parameters.CancelOnEscape && TopLevel.GetTopLevel(_trigger) is { } root)
         {
@@ -986,6 +1121,29 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _parameters.OnGrab?.Invoke(this);
     }
 
+    private void TakeAxes()
+    {
+        AdoptAxes();
+        UpdateBoundingValues();
+        var friction = 1 - _containerFriction;
+        var x = _grabValueX = X;
+        var y = _grabValueY = Y;
+        // The raw coordinate the cushioned position came from, so the next drag picks up where the friction left off.
+        _coordX = _prevX = friction == 0 ? x : TransformMath.Cushion(x, _boundsLeft, _boundsRight, 1 / friction);
+        _coordY = _prevY = friction == 0 ? y : TransformMath.Cushion(y, _boundsTop, _boundsBottom, 1 / friction);
+    }
+
+    private void AdoptAxes()
+    {
+        if (Animate.Adopt(_xProp))
+            _destX = X;
+        if (Animate.Adopt(_yProp))
+            _destY = Y;
+    }
+
+    private bool IsShared() =>
+        (!_disabledX && Animate.IsDrivenElsewhere(_xProp)) || (!_disabledY && Animate.IsDrivenElsewhere(_yProp));
+
     private void Raise()
     {
         if (_lift is { } lift)
@@ -993,7 +1151,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
             lift.Play();
             return;
         }
-        if (_parameters.Lift is not { } builder) return;
+        if (_parameters.Lift is not { } builder)
+            return;
         using var origin = PrestoDiagnostics.Origin("Draggable");
         _lift = Presto.Animate(_dragging, builder.ToParams());
     }
@@ -1006,23 +1165,35 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     private void HandleMoved(object? sender, PointerEventArgs e)
     {
-        if (!_grabbed || e.Pointer != _pointer) return;
+        if (!_grabbed || e.Pointer != _pointer)
+            return;
         // A scroller's recognizer tracks even a handled press, and would take the capture after its 5 DIPs.
         e.PreventGestureRecognition();
         var position = e.GetPosition(null);
         var passed = _dragged
             || (!_disabledX && Math.Abs(position.X - _grabX) > _dragThreshold)
             || (!_disabledY && Math.Abs(position.Y - _grabY) > _dragThreshold);
-        if (passed) DragTo(position);
+        if (passed)
+            DragTo(position);
     }
 
     private void DragTo(Point position)
     {
+        if (_shared || (!_dragged && IsShared()))
+        {
+            _shared = false;
+            TakeAxes();
+        }
         _updateTicker.Resume();
         _pointerPrevX = _pointerX;
         _pointerPrevY = _pointerY;
         _pointerX = position.X;
         _pointerY = position.Y;
+        if (_locks && LockedAxis is null)
+        {
+            var travel = Travel;
+            LockedAxis = Math.Abs(travel.Y) > Math.Abs(travel.X) ? Orientation.Vertical : Orientation.Horizontal;
+        }
         _dragged = true;
         _hovering = true;
         _released = false;
@@ -1031,31 +1202,45 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     private void HandleReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (ReferenceEquals(e.Pointer, _pointer)) Release();
+        if (ReferenceEquals(e.Pointer, _pointer))
+            Release();
     }
 
     private void HandleCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
-        if (ReferenceEquals(e.Pointer, _pointer)) Release();
+        if (ReferenceEquals(e.Pointer, _pointer))
+            Release();
     }
 
     private void HandleKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || !_grabbed) return;
+        if (e.Key != Key.Escape || !_grabbed)
+            return;
         e.Handled = true;
         Release(cancel: true);
     }
 
     private void Release(bool cancel = false)
     {
-        if (!_grabbed) return;
+        if (!_grabbed)
+            return;
+        var isLeftToOther = !_dragged && (_shared || IsShared());
         // Cleared first: dropping the capture raises PointerCaptureLost, which lands back here.
         _grabbed = false;
+        _shared = false;
         _dragged = false;
         _updateTicker.Pause();
         ReleasePointer();
-        if (_host is null) TakeCursor(_hoverCursor);
+        if (_host is null)
+            TakeCursor(_hoverCursor);
         _lift?.Reverse();
+
+        if (isLeftToOther)
+        {
+            HandleSettle(Animate);
+            _parameters.OnRelease?.Invoke(this);
+            return;
+        }
 
         if (cancel)
         {
@@ -1063,25 +1248,31 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
             var home = Home();
             // Cleared before the return, which settles at once when the target is already home.
             EndDrop();
-            if (home is null) FadeCopy();
+            if (home is null)
+                FadeCopy();
             ReturnTo(home ?? new Point(X, Y));
             _parameters.OnRelease?.Invoke(this);
-            if (missed) _parameters.OnDropMiss?.Invoke(this);
+            if (missed)
+                _parameters.OnDropMiss?.Invoke(this);
             return;
         }
 
-        var velocity = ComputeVelocity(_pointerX - _appliedX, _pointerY - _appliedY);
-        var angle = Angle = Math.Atan2(_pointerY - _pointerPrevY, _pointerX - _pointerPrevX);
+        var toParent = WindowToParent();
+        var unapplied = AlongLock(new Point(_pointerX - _appliedX, _pointerY - _appliedY) * toParent);
+        var velocity = ComputeVelocity(unapplied.X, unapplied.Y);
+        var angle = Angle = PointerAngle(toParent);
         var longest = _parameters.ReleaseInertia is { } inertia
             ? FlingRelease(inertia, velocity * Math.Cos(angle), velocity * Math.Sin(angle))
             : Throw(velocity, angle);
 
         ScrollInView(longest, _scrollThreshold, _releaseEase);
 
-        var snapped = (_snapX != null && _destX != _snappedX) || (_snapY != null && _destY != _snappedY);
+        var snapped = (LockedAxis != Orientation.Vertical && _snapX != null && _destX != _snappedX)
+            || (LockedAxis != Orientation.Horizontal && _snapY != null && _destY != _snappedY);
         _snappedX = _destX;
         _snappedY = _destY;
-        if (snapped) _parameters.OnSnap?.Invoke(this);
+        if (snapped)
+            _parameters.OnSnap?.Invoke(this);
 
         _updated = true;
         _released = true;
@@ -1093,33 +1284,38 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     {
         var x = X;
         var y = Y;
+        var offX = OffX;
+        var offY = OffY;
         var thrown = velocity * ReleaseDistance;
         var friction = 1 - _releaseContainerFriction;
         var thrownX = x + Math.Cos(angle) * thrown;
         var thrownY = y + Math.Sin(angle) * thrown;
         var cushionedX = TransformMath.Cushion(thrownX, _boundsLeft, _boundsRight, friction);
         var cushionedY = TransformMath.Cushion(thrownY, _boundsTop, _boundsBottom, friction);
-        var destX = _destX = Snapped(cushionedX, _snapX, _boundsLeft, _boundsRight);
-        var destY = _destY = Snapped(cushionedY, _snapY, _boundsTop, _boundsBottom);
-        var outOfBounds = (!_disabledX && (thrownX < _boundsLeft || thrownX > _boundsRight))
-            || (!_disabledY && (thrownY < _boundsTop || thrownY > _boundsBottom));
+        // The axis a lock turned away from stays where it is, unsnapped.
+        var destX = _destX = LockedAxis == Orientation.Vertical ? x : Snapped(cushionedX, _snapX, _boundsLeft, _boundsRight);
+        var destY = _destY = LockedAxis == Orientation.Horizontal ? y : Snapped(cushionedY, _snapY, _boundsTop, _boundsBottom);
+        var outOfBounds = (!offX && (thrownX < _boundsLeft || thrownX > _boundsRight))
+            || (!offY && (thrownY < _boundsTop || thrownY > _boundsBottom));
 
         double durationX = 0, durationY = 0, longest = 0;
         Ease easeX = _releaseEase, easeY = _releaseEase;
         _overshoot.X = x;
         _overshoot.Y = y;
 
-        if (!_disabledX)
+        if (!offX)
         {
-            durationX = ReleaseDuration(_releaseSpringX, x, destX, _boundsLeft, _boundsRight, thrown, velocity, _disabledY);
-            if (_hasReleaseSpring) easeX = _releaseSpringX.Ease;
+            durationX = ReleaseDuration(_releaseSpringX, x, destX, _boundsLeft, _boundsRight, thrown, velocity, offY);
+            if (_hasReleaseSpring)
+                easeX = _releaseSpringX.Ease;
             longest = Math.Max(longest, durationX);
         }
 
-        if (!_disabledY)
+        if (!offY)
         {
-            durationY = ReleaseDuration(_releaseSpringY, y, destY, _boundsTop, _boundsBottom, thrown, velocity, _disabledX);
-            if (_hasReleaseSpring) easeY = _releaseSpringY.Ease;
+            durationY = ReleaseDuration(_releaseSpringY, y, destY, _boundsTop, _boundsBottom, thrown, velocity, offX);
+            if (_hasReleaseSpring)
+                easeY = _releaseSpringY.Ease;
             longest = Math.Max(longest, durationY);
         }
 
@@ -1145,7 +1341,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         }
         else
         {
-            SetAxes(destX, durationX, easeX, destY, durationY, easeY);
+            SetAxes(offX ? null : destX, durationX, easeX, offY ? null : destY, durationY, easeY);
         }
         return longest;
     }
@@ -1153,11 +1349,15 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     // Null for a copy that has no way back: its source is gone, shows another item or is out of view, or motion is reduced.
     private Point? Home()
     {
-        if (_host is null) return new Point(_grabValueX, _grabValueY);
-        if (_engine.Defaults.ReducedMotion || _host.Parent is not Visual layer) return null;
+        if (_host is null)
+            return new Point(_grabValueX, _grabValueY);
+        if (_engine.Defaults.ReducedMotion || _host.Parent is not Visual layer)
+            return null;
         var source = Source!;
-        if (!source.IsEffectivelyVisible || !Equals(source.DataContext, Item) || Drawn(source, layer) is not { } drawn) return null;
-        if (_scroller is { } scroller && !(Drawn(source, scroller) is { } seen && new Rect(scroller.Viewport).Intersects(seen))) return null;
+        if (!source.IsEffectivelyVisible || !Equals(source.DataContext, Item) || Drawn(source, layer) is not { } drawn)
+            return null;
+        if (_scroller is { } scroller && !(Drawn(source, scroller) is { } seen && new Rect(scroller.Viewport).Intersects(seen)))
+            return null;
         return new Point(_grabValueX + drawn.X - _host.Margin.Left, _grabValueY + drawn.Y - _host.Margin.Top);
     }
 
@@ -1182,10 +1382,13 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         var writesY = !_disabledY && y is not null;
         var manual = _manual;
         _manual = true;
-        if (writesX) Animate.Set(_xProp, x!.Value, durationX, easeX);
-        if (writesY) Animate.Set(_yProp, y!.Value, durationY, easeY);
+        if (writesX)
+            Animate.Set(_xProp, x!.Value, durationX, easeX);
+        if (writesY)
+            Animate.Set(_yProp, y!.Value, durationY, easeY);
         _manual = manual;
-        if (!manual && (writesX || writesY) && (!writesX || durationX == 0) && (!writesY || durationY == 0)) HandleSettle(Animate);
+        if (!manual && (writesX || writesY) && (!writesX || durationX == 0) && (!writesY || durationY == 0))
+            HandleSettle(Animate);
     }
 
     private double ReturnDuration(Spring spring, double from, double to)
@@ -1201,7 +1404,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     private async void RearmLayoutAfter(LayoutTransition flight)
     {
         await flight.Then();
-        if (LayoutTransition.Live(_target) != flight || _displacedLayout is not { } layout) return;
+        if (LayoutTransition.Live(_target) != flight || _displacedLayout is not { } layout)
+            return;
         _displacedLayout = null;
         layout.Rearm();
     }
@@ -1210,8 +1414,10 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     private double FlingRelease(Inertia template, double? velocityX, double? velocityY)
     {
         var longest = 0d;
-        if (!_disabledX) _destX = Fling(_xProp, velocityX, template, _snapX, _boundsLeft, _boundsRight, ref longest);
-        if (!_disabledY) _destY = Fling(_yProp, velocityY, template, _snapY, _boundsTop, _boundsBottom, ref longest);
+        if (!OffX)
+            _destX = Fling(_xProp, velocityX, template, _snapX, _boundsLeft, _boundsRight, ref longest);
+        if (!OffY)
+            _destY = Fling(_yProp, velocityY, template, _snapY, _boundsTop, _boundsBottom, ref longest);
         return longest;
     }
 
@@ -1220,8 +1426,10 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     {
         // A target larger than its container inverts its bounds, which Inertia rejects.
         var settings = template with { ModifyTarget = template.ModifyTarget ?? snap, Min = Math.Min(min, max), Max = Math.Max(min, max) };
-        if (velocity is { } v) Animate.Fling(property, v, settings);
-        else Animate.Fling(property, settings);
+        if (velocity is { } v)
+            Animate.Fling(property, v, settings);
+        else
+            Animate.Fling(property, settings);
         var animation = Animate.Animations[Presto.Canonicalize(_dragging, property)];
         longest = Math.Max(longest, animation.Duration);
         var tween = animation._headTween!;
@@ -1232,12 +1440,15 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     // Null when no release is in flight; the overshoot clears _released mid-throw, so its ticker is checked first.
     private double? ReleaseRemaining()
     {
-        if (!_overshootTicker.Paused) return _overshootTicker.Duration - _overshootTicker.CurrentTime;
-        if (!_released) return null;
+        if (!_overshootTicker.Paused)
+            return _overshootTicker.Duration - _overshootTicker.CurrentTime;
+        if (!_released)
+            return null;
         double? remaining = null;
         foreach (var animation in Animate.Animations.Values)
         {
-            if (!animation.Paused) remaining = Math.Max(remaining ?? 0, animation.Duration - animation.CurrentTime);
+            if (!animation.Paused)
+                remaining = Math.Max(remaining ?? 0, animation.Duration - animation.CurrentTime);
         }
         return remaining;
     }
@@ -1246,7 +1457,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     {
         if (_parameters.ReleaseInertia is { } inertia)
         {
-            if (Utils.Clamp(_destX, _boundsLeft, _boundsRight) == _destX && Utils.Clamp(_destY, _boundsTop, _boundsBottom) == _destY) return;
+            if (Utils.Clamp(_destX, _boundsLeft, _boundsRight) == _destX && Utils.Clamp(_destY, _boundsTop, _boundsBottom) == _destY)
+                return;
             FlingRelease(inertia, null, null);
             _snappedX = _destX;
             _snappedY = _destY;
@@ -1254,7 +1466,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         }
         var destX = Snapped(_destX, _snapX, _boundsLeft, _boundsRight);
         var destY = Snapped(_destY, _snapY, _boundsTop, _boundsBottom);
-        if (destX == _destX && destY == _destY) return;
+        if (destX == _destX && destY == _destY)
+            return;
         _overshootTicker.Pause();
         _overshootOut?.Cancel();
         _overshootBack?.Cancel();
@@ -1279,7 +1492,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     private void TakeCursor(Cursor? cursor)
     {
-        if (cursor is null) return;
+        if (cursor is null)
+            return;
         if (!_cursorTaken)
         {
             _originalCursor = _trigger.Cursor;
@@ -1290,7 +1504,8 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     private void RestoreCursor()
     {
-        if (!_cursorTaken) return;
+        if (!_cursorTaken)
+            return;
         _trigger.Cursor = _originalCursor;
         _originalCursor = null;
         _cursorTaken = false;
@@ -1298,7 +1513,12 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
 
     private void ReleasePointer()
     {
-        if (_pointer is { } pointer && ReferenceEquals(pointer.Captured, _captor)) pointer.Capture(null);
+        if (_pointer is { } pointer)
+        {
+            if (ReferenceEquals(pointer.Captured, _captor))
+                pointer.Capture(null);
+            GestureArena.LetGo(pointer);
+        }
         _pointer = null;
         StopListeningForEscape();
     }

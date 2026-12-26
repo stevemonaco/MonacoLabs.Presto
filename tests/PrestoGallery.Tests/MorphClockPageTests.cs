@@ -76,7 +76,8 @@ public sealed class MorphClockPageTests
 
         for (var frame = 0; frame < Second + 3; frame++)
         {
-            if (frame == 1) SceneHarness.Click(window, page.GetControl<Button>("SubmitButton"));
+            if (frame == 1)
+                SceneHarness.Click(window, page.GetControl<Button>("SubmitButton"));
             TestFrames.Tick();
             sawPieces |= Pieces(clock).Length + Pieces(countdown).Length > 0;
             dimmestTick = Math.Min(dimmestTick, Math.Min(clock.Opacity, countdown.Opacity));

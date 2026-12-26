@@ -45,6 +45,8 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet --info
+      - name: Check formatting
+        run: dotnet format whitespace . --folder --exclude .claude --verify-no-changes
       - uses: actions/cache@v4
         with:
           path: ~/.nuget/packages

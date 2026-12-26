@@ -17,8 +17,10 @@ namespace MonacoLabs.Presto.Values;
 /// snaps its geometry to the end value's while its stops interpolate. A gradient eased to a solid brush ends on a
 /// <see cref="SolidColorBrush"/>. The end brush's <see cref="Brush.Transform"/>, <see cref="Brush.TransformOrigin"/> and
 /// <see cref="Brush.RelativeTransform"/> are discrete too, carried in <see cref="DecomposedValue.Discrete"/> to every brush written.
+/// Additive and offset values take their group's base shape: a color spreads over every stop, a gradient is resampled onto the
+/// base's offsets, and the discrete fields stay the base's.
 /// </remarks>
-internal sealed class BrushCodec : IReconcilingValueCodec
+internal sealed class BrushCodec : IAdditiveValueCodec
 {
     private const int Kind = 0;
     private const int Spread = 1;
@@ -78,12 +80,92 @@ internal sealed class BrushCodec : IReconcilingValueCodec
         to.Discrete = transforms;
     }
 
+    public void Reshape(DecomposedValue baseValue, DecomposedValue value, bool amount)
+    {
+        var (baseTransforms, transforms) = (baseValue.Discrete, value.Discrete);
+        if (ColorOf(value) is { } color)
+        {
+            value.Kind = ValueKind.Color;
+            value.Numbers = color;
+        }
+
+        if (IsGradient(value))
+        {
+            if (baseValue.Kind == ValueKind.Color)
+            {
+                Shape(baseValue, value);
+                // A solid has no geometry, so a gradient amount's own places it rather than adding to it.
+                if (amount)
+                    Array.Clear(baseValue.Numbers!, Geometry, Stops - Geometry);
+            }
+            if (!IsGradient(baseValue))
+                return;
+            Align(baseValue.Numbers!, value, amount);
+        }
+        else if (IsGradient(baseValue))
+        {
+            if (!amount)
+            {
+                Shape(value, baseValue);
+            }
+            else if (value.Kind == ValueKind.Color)
+            {
+                var numbers = new double[baseValue.Numbers!.Length];
+                for (var at = Stops; at < numbers.Length; at += StopSize)
+                    value.Numbers!.CopyTo(numbers, at + 1);
+                ValueParser.Decompose(numbers, value);
+            }
+        }
+        baseValue.Discrete = baseTransforms;
+        value.Discrete = transforms;
+    }
+
+    // An amount's header and offsets are zeroed so the sum keeps the base's; geometry of another kind means nothing on the base.
+    private static void Align(double[] baseNumbers, DecomposedValue value, bool amount)
+    {
+        var numbers = value.Numbers!;
+        if (numbers[Kind] != baseNumbers[Kind])
+        {
+            if (amount)
+                Array.Clear(numbers, Geometry, Stops - Geometry);
+            else
+                Array.Copy(baseNumbers, Geometry, numbers, Geometry, Stops - Geometry);
+        }
+        Array.Copy(baseNumbers, numbers, Opacity);
+        if (numbers.Length != baseNumbers.Length || !SameOffsets(numbers, baseNumbers))
+        {
+            var offsets = new double[(baseNumbers.Length - Stops) / StopSize];
+            for (var i = 0; i < offsets.Length; i++)
+                offsets[i] = baseNumbers[Stops + i * StopSize];
+            numbers = Restop(numbers, offsets);
+        }
+        if (amount)
+        {
+            Array.Clear(numbers, 0, Opacity);
+            for (var at = Stops; at < numbers.Length; at += StopSize)
+                numbers[at] = 0;
+        }
+        ValueParser.Decompose(numbers, value);
+    }
+
+    // A gradient of kind Solid is how Reconcile shapes a color end against a gradient.
+    private static double[]? ColorOf(DecomposedValue value)
+    {
+        if (value.Kind == ValueKind.Color)
+            return value.Numbers;
+        if (!IsGradient(value) || (int)value.Numbers![Kind] != Solid)
+            return null;
+        return value.Numbers.Length >= Stops + StopSize ? value.Numbers[(Stops + 1)..(Stops + StopSize)] : new double[4];
+    }
+
     /// <summary>Recolors or restops one brush per tween; the brush being animated from is often immutable or shared, so it is never touched.</summary>
     public object Encode(double number, Tween tween)
     {
         var numbers = tween._numbers;
-        if (tween._valueType == ValueKind.Color) return SolidBrush(tween, PrestoColor.FromChannels(numbers).ToAvalonia());
-        if (DrawnKind(tween) is not { } kind) return SolidBrush(tween, Colors.Transparent);
+        if (tween._valueType == ValueKind.Color)
+            return SolidBrush(tween, PrestoColor.FromChannels(numbers).ToAvalonia());
+        if (DrawnKind(tween) is not { } kind)
+            return SolidBrush(tween, Colors.Transparent);
 
         if ((int)tween._toNumbers[Kind] == Solid && tween._currentTime >= tween._changeDuration)
         {
@@ -101,8 +183,10 @@ internal sealed class BrushCodec : IReconcilingValueCodec
     /// </summary>
     internal static int? DrawnKind(Tween tween)
     {
-        if (tween._valueType == ValueKind.Color) return Solid;
-        if (tween._valueType != ValueKind.Complex || tween._toNumbers.Length < Stops) return null;
+        if (tween._valueType == ValueKind.Color)
+            return Solid;
+        if (tween._valueType != ValueKind.Complex || tween._toNumbers.Length < Stops)
+            return null;
         var kind = (int)tween._toNumbers[Kind];
         return kind == Solid ? (int)tween._fromNumbers[Kind] : kind;
     }
@@ -120,7 +204,8 @@ internal sealed class BrushCodec : IReconcilingValueCodec
             brush.TransformOrigin = transforms.Origin;
             brush.RelativeTransform = transforms.Relative;
         }
-        if (brush is CompositionGradientBrush gradient) gradient.SpreadMethod = (GradientSpreadMethod)(int)tween._toNumbers[Spread];
+        if (brush is CompositionGradientBrush gradient)
+            gradient.SpreadMethod = (GradientSpreadMethod)(int)tween._toNumbers[Spread];
     }
 
     private IBrush SolidBrush(Tween tween, Color color)
@@ -179,8 +264,10 @@ internal sealed class BrushCodec : IReconcilingValueCodec
         brush.Opacity = Math.Clamp(numbers[Opacity], 0, 1);
         var count = (numbers.Length - Stops) / StopSize;
         var stops = brush.GradientStops;
-        while (stops.Count > count) stops.RemoveAt(stops.Count - 1);
-        while (stops.Count < count) stops.Add(new GradientStop());
+        while (stops.Count > count)
+            stops.RemoveAt(stops.Count - 1);
+        while (stops.Count < count)
+            stops.Add(new GradientStop());
         for (var i = 0; i < count; i++)
         {
             var at = Stops + i * StopSize;
@@ -203,7 +290,8 @@ internal sealed class BrushCodec : IReconcilingValueCodec
                 Geometry: [conic.Center.Point.X, conic.Center.Point.Y, conic.Angle, 0, 0, 0]),
             _ => null,
         };
-        if (header is not { } shape) return null;
+        if (header is not { } shape)
+            return null;
 
         var stops = gradient.GradientStops.OrderBy(stop => stop.Offset).ToArray();
         var numbers = new double[Stops + stops.Length * StopSize];
@@ -236,11 +324,14 @@ internal sealed class BrushCodec : IReconcilingValueCodec
         }
         var numbers = (double[])gradient.Numbers!.Clone();
         // the solid's opacity is already in its folded alpha
-        if (color != null) numbers[Opacity] = 1;
+        if (color != null)
+            numbers[Opacity] = 1;
         for (var at = Stops; at < numbers.Length; at += StopSize)
         {
-            if (color != null) color.CopyTo(numbers, at + 1);
-            else numbers[at + 4] = 0;
+            if (color != null)
+                color.CopyTo(numbers, at + 1);
+            else
+                numbers[at + 4] = 0;
         }
         ValueParser.Decompose(numbers, value);
     }
@@ -250,13 +341,17 @@ internal sealed class BrushCodec : IReconcilingValueCodec
         var fromNumbers = from.Numbers!;
         var toNumbers = to.Numbers!;
         // Geometry cannot be converted between gradient kinds, so the start takes the end's instead.
-        if (fromNumbers[Kind] != toNumbers[Kind]) Array.Copy(toNumbers, Geometry, fromNumbers, Geometry, Stops - Geometry);
+        if (fromNumbers[Kind] != toNumbers[Kind])
+            Array.Copy(toNumbers, Geometry, fromNumbers, Geometry, Stops - Geometry);
 
-        if (fromNumbers.Length == toNumbers.Length && SameOffsets(fromNumbers, toNumbers)) return;
+        if (fromNumbers.Length == toNumbers.Length && SameOffsets(fromNumbers, toNumbers))
+            return;
 
         var offsets = new SortedSet<double>();
-        for (var at = Stops; at < fromNumbers.Length; at += StopSize) offsets.Add(fromNumbers[at]);
-        for (var at = Stops; at < toNumbers.Length; at += StopSize) offsets.Add(toNumbers[at]);
+        for (var at = Stops; at < fromNumbers.Length; at += StopSize)
+            offsets.Add(fromNumbers[at]);
+        for (var at = Stops; at < toNumbers.Length; at += StopSize)
+            offsets.Add(toNumbers[at]);
         ValueParser.Decompose(Restop(fromNumbers, offsets), from);
         ValueParser.Decompose(Restop(toNumbers, offsets), to);
     }
@@ -265,13 +360,14 @@ internal sealed class BrushCodec : IReconcilingValueCodec
     {
         for (var at = Stops; at < a.Length; at += StopSize)
         {
-            if (a[at] != b[at]) return false;
+            if (a[at] != b[at])
+                return false;
         }
         return true;
     }
 
     /// <summary>The same gradient with a stop at each of <paramref name="offsets"/>, colored as the original is at that offset.</summary>
-    private static double[] Restop(double[] numbers, SortedSet<double> offsets)
+    private static double[] Restop(double[] numbers, IReadOnlyCollection<double> offsets)
     {
         var result = new double[Stops + offsets.Count * StopSize];
         Array.Copy(numbers, result, Stops);
@@ -301,7 +397,8 @@ internal sealed class BrushCodec : IReconcilingValueCodec
         for (var at = Stops; at < last; at += StopSize)
         {
             var next = at + StopSize;
-            if (offset > numbers[next]) continue;
+            if (offset > numbers[next])
+                continue;
             var span = numbers[next] - numbers[at];
             var progress = span <= 0 ? 1 : (offset - numbers[at]) / span;
             var (fromAlpha, toAlpha) = (numbers[at + 4], numbers[next + 4]);
@@ -335,9 +432,12 @@ internal sealed class BrushCodec : IReconcilingValueCodec
         // Compared first, so a frame writing the same transforms raises no property change.
         public static void Apply(BrushTransforms? transforms, Brush brush)
         {
-            if (!ReferenceEquals(brush.Transform, transforms?.Transform)) brush.Transform = transforms?.Transform;
-            if (brush.TransformOrigin != (transforms?.Origin ?? default)) brush.TransformOrigin = transforms?.Origin ?? default;
-            if (!ReferenceEquals(brush.RelativeTransform, transforms?.Relative)) brush.RelativeTransform = transforms?.Relative;
+            if (!ReferenceEquals(brush.Transform, transforms?.Transform))
+                brush.Transform = transforms?.Transform;
+            if (brush.TransformOrigin != (transforms?.Origin ?? default))
+                brush.TransformOrigin = transforms?.Origin ?? default;
+            if (!ReferenceEquals(brush.RelativeTransform, transforms?.Relative))
+                brush.RelativeTransform = transforms?.Relative;
         }
     }
 }

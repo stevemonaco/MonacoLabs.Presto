@@ -56,7 +56,8 @@ internal sealed class LottieVisualHandler(LottiePlayerHandle player, double fram
     /// <inheritdoc/>
     public void Start(Action onFrame)
     {
-        if (_onFrame is not null) return;
+        if (_onFrame is not null)
+            return;
         _onFrame = onFrame;
         RegisterForNextAnimationFrameUpdate();
     }
@@ -67,27 +68,35 @@ internal sealed class LottieVisualHandler(LottiePlayerHandle player, double fram
     /// <inheritdoc/>
     public override void OnMessage(object message)
     {
-        if (message is SceneMessage scene) Show(scene);
-        else if (message is HiddenMessage hidden) Hide(hidden.Hidden);
-        else if (message is AnimationBuilder play) Play(play);
-        else if (ReferenceEquals(message, DetachMessage)) Detach();
+        if (message is SceneMessage scene)
+            Show(scene);
+        else if (message is HiddenMessage hidden)
+            Hide(hidden.Hidden);
+        else if (message is AnimationBuilder play)
+            Play(play);
+        else if (ReferenceEquals(message, DetachMessage))
+            Detach();
     }
 
     /// <inheritdoc/>
     public override void OnAnimationFrameUpdate()
     {
-        if (_engine is not { } engine || _onFrame is not { } onFrame) return;
-        using (engine.MakeCurrent()) onFrame();
+        if (_engine is not { } engine || _onFrame is not { } onFrame)
+            return;
+        using (engine.MakeCurrent())
+            onFrame();
         Invalidate();
         // The engine stops its own frame source once it runs out of children, which is the signal to let the render loop sleep.
-        if (_onFrame is null) return;
+        if (_onFrame is null)
+            return;
         RegisterForNextAnimationFrameUpdate();
     }
 
     /// <inheritdoc/>
     public override void OnRender(ImmediateDrawingContext drawingContext)
     {
-        if (_player is not { } shared || _scene is not { } scene) return;
+        if (_player is not { } shared || _scene is not { } scene)
+            return;
         LottieDrawOperation.Draw(drawingContext, shared, Frame, scene.Placed, scene.Bounds, _layerPaint);
         Volatile.Write(ref _drawnFrame, Frame);
     }
@@ -108,15 +117,18 @@ internal sealed class LottieVisualHandler(LottiePlayerHandle player, double fram
     {
         _engine = new Engine(this, defaults);
         // A zero-length playback completes as it starts, even on a hidden engine, so one that starts hidden is held by Autoplay.
-        using (_engine.MakeCurrent()) _playback = play.Autoplay(!_hidden).OnComplete(_ => Complete()).Animate(this);
+        using (_engine.MakeCurrent())
+            _playback = play.Autoplay(!_hidden).OnComplete(_ => Complete()).Animate(this);
     }
 
     private void Hide(bool hidden)
     {
         _hidden = hidden;
-        if (_engine is not { } engine) return;
+        if (_engine is not { } engine)
+            return;
         engine.Hidden = hidden;
-        if (!hidden) _playback!.Resume();
+        if (!hidden)
+            _playback!.Resume();
     }
 
     private void Complete()

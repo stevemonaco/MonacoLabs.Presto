@@ -28,7 +28,8 @@ public sealed class VisibilitySpikeTests : CompositorTestBase
         var hold = new object();
         TrackBaseFlips(box, visible =>
         {
-            if (!visible) VisibilityHold.Hold(box, hold, true);
+            if (!visible)
+                VisibilityHold.Hold(box, hold, true);
         });
         var measures = box.Measures;
 
@@ -60,12 +61,14 @@ public sealed class VisibilitySpikeTests : CompositorTestBase
         var hold = new object();
         TrackBaseFlips(box, visible =>
         {
-            if (!visible) VisibilityHold.Hold(box, hold, true);
+            if (!visible)
+                VisibilityHold.Hold(box, hold, true);
         });
         var late = new List<object?>();
         box.PropertyChanged += (_, e) =>
         {
-            if (e.Property == Visual.IsVisibleProperty) late.Add(e.NewValue);
+            if (e.Property == Visual.IsVisibleProperty)
+                late.Add(e.NewValue);
         };
         var mirror = new Border();
         mirror.Bind(Visual.IsVisibleProperty, box.GetObservable(Visual.IsVisibleProperty));
@@ -86,7 +89,8 @@ public sealed class VisibilitySpikeTests : CompositorTestBase
         var box = Box();
         box.Styles.Add(new Style(x => x.OfType<Border>().Class("hidden")) { Setters = { new Setter(Visual.IsVisibleProperty, false) } });
         var bound = new Border();
-        if (source == BindingPriority.Template) box.Bind(Visual.IsVisibleProperty, bound.GetObservable(Visual.IsVisibleProperty), BindingPriority.Template);
+        if (source == BindingPriority.Template)
+            box.Bind(Visual.IsVisibleProperty, bound.GetObservable(Visual.IsVisibleProperty), BindingPriority.Template);
         ShowWhite(box);
         var hold = new object();
         VisibilityHold.Hold(box, hold, true);
@@ -94,9 +98,15 @@ public sealed class VisibilitySpikeTests : CompositorTestBase
 
         switch (source)
         {
-            case BindingPriority.LocalValue: box.IsVisible = false; break;
-            case BindingPriority.StyleTrigger: box.Classes.Add("hidden"); break;
-            default: bound.IsVisible = false; break;
+            case BindingPriority.LocalValue:
+                box.IsVisible = false;
+                break;
+            case BindingPriority.StyleTrigger:
+                box.Classes.Add("hidden");
+                break;
+            default:
+                bound.IsVisible = false;
+                break;
         }
         Tick();
 
@@ -123,9 +133,11 @@ public sealed class VisibilitySpikeTests : CompositorTestBase
         var seen = new List<(BindingPriority, bool)>();
         box.PropertyChanged += (_, e) =>
         {
-            if (e.Property != Visual.IsVisibleProperty) return;
+            if (e.Property != Visual.IsVisibleProperty)
+                return;
             seen.Add((e.Priority, BaseVisible(box)));
-            if (e.Priority != BindingPriority.Animation && !BaseVisible(box)) VisibilityHold.Hold(box, hold, true);
+            if (e.Priority != BindingPriority.Animation && !BaseVisible(box))
+                VisibilityHold.Hold(box, hold, true);
         };
 
         bound.IsVisible = false;
@@ -187,7 +199,8 @@ public sealed class VisibilitySpikeTests : CompositorTestBase
         var hold = new object();
         TrackBaseFlips(content, visible =>
         {
-            if (!visible) VisibilityHold.Hold(content, hold, true);
+            if (!visible)
+                VisibilityHold.Hold(content, hold, true);
         });
 
         expander.IsExpanded = false;
@@ -256,7 +269,8 @@ public sealed class VisibilitySpikeTests : CompositorTestBase
         var priorities = new List<BindingPriority>();
         visual.PropertyChanged += (_, e) =>
         {
-            if (e.Property == Visual.IsVisibleProperty) priorities.Add(e.Priority);
+            if (e.Property == Visual.IsVisibleProperty)
+                priorities.Add(e.Priority);
         };
         return priorities;
     }
@@ -267,7 +281,8 @@ public sealed class VisibilitySpikeTests : CompositorTestBase
         var last = BaseVisible(visual);
         visual.PropertyChanged += (_, e) =>
         {
-            if (e.Property != Visual.IsVisibleProperty || e.Priority == BindingPriority.Animation || BaseVisible(visual) == last) return;
+            if (e.Property != Visual.IsVisibleProperty || e.Priority == BindingPriority.Animation || BaseVisible(visual) == last)
+                return;
             last = !last;
             flips.Add(last);
             flipped?.Invoke(last);

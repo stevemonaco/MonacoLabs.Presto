@@ -70,6 +70,7 @@ tests:
   - RevealTests
   - BuilderRecipePagesTests
   - TypeLabPageTests
+  - ConnectedTests
 upstream: []
 depends:
   - BRIDGE-TOKENS
@@ -93,6 +94,7 @@ depends:
   - BRIDGE-SHAPES
   - BRIDGE-PARALLAX
   - BRIDGE-PRESENCE-EXIT
+  - BRIDGE-LAYOUT
 ---
 
 # Recipes
@@ -108,7 +110,7 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - **BRIDGE-RECIPES-001** — Each builder recipe shall return a new `AnimationBuilder` per call, so chaining onto one never changes another call's builder.
   - Tests: `RecipeTests.SwappingTheTokensRestylesLaterCallsButNotBuildersAlreadyMade`, `RecipeMarkupTests.EachElementGetsItsOwnBuilder`
 - **BRIDGE-RECIPES-002** — `Recipes.Tokens` shall default to `MotionTokens.Standard`, and a recipe shall read it when called: replacing it shall restyle later calls and leave builders already made unchanged.
-  - Tests: `RecipeTests.SwappingTheTokensRestylesLaterCallsButNotBuildersAlreadyMade`, `BuilderRecipePagesTests.MotionTokensReplaysTheRecipesWithTheSelectedPresetAndFlagAndRestoresThePresetOnDetach`
+  - Tests: `RecipeTests.SwappingTheTokensRestylesLaterCallsButNotBuildersAlreadyMade`, `BuilderRecipePagesTests.MotionTokensPlaysEachColumnUnderItsOwnPresetAndRestoresTheTokensOnDetach`
 - **BRIDGE-RECIPES-003** — When a `duration`, `ease`, `distance`, `scale`, `radius` or `intensity` argument is given, the recipe shall use it in place of its token default for that call only.
   - Tests: `RecipeTests.NamedArgumentsOverrideTheTokens`, `RecipeTests.IntensityScalesTheTravel`
 - **BRIDGE-RECIPES-004** — When `delay` is given and `stagger` is false, the recipe shall set it as the builder's delay; when both are unset, it shall set no delay.
@@ -227,6 +229,12 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 
 - **BRIDGE-RECIPES-036** — `Reflow` shall set only timing (`duration ?? Medium`, `delay`, `ease ?? Ease`), usable as a layout motion; reduced, its duration and delay shall be 0.
   - Tests: `RecipeTests.ReflowTakesItsTimingFromTheTokensAndIsALayoutMotion`, `RecipeTests.ReducedReflowMovesInstantly`
+- **BRIDGE-RECIPES-135** — `ArcFlight` shall set only timing, usable as a layout motion: `duration ?? Long`, `delay`, `ease ?? Ease` for every axis but Y, and `arc ?? InOutCubic` as Y's ease.
+  - Tests: `RecipeTests.ArcFlightTakesItsTimingFromTheTokensAndEasesYApart`
+- **BRIDGE-RECIPES-136** — Reduced, `ArcFlight`'s duration and delay shall be 0.
+  - Tests: `RecipeTests.ReducedArcFlightMovesInstantly`
+- **BRIDGE-RECIPES-137** — As a connected flight, `ArcFlight` shall pass the shared-element builder rules (BRIDGE-CONNECTED-005) and its X shall lead its Y, so the element's path bends away from the straight line between its two slots.
+  - Tests: `ConnectedTests.AnArcFlightLeadsWithXAndPassesTheSharedElementRules`
 - **BRIDGE-RECIPES-037** — `PopoverIn` shall start at `Opacity` 0, `Scale` `scale ?? Tokens.Scale` and an `X`/`Y` offset of `distance ?? Distance / 2` towards the anchor from the presenter's edge facing it; `PopoverOut` shall end at the same values; both over `Tokens.Short`.
   - Tests: `PopoverRecipeTests.ThePresenterSlidesFromAndBackIntoTheEdgeFacingItsAnchor`, `RecipeMarkupTests.PopoverIsAnEntranceOnOpenAndAnExitOnClose`
 - **BRIDGE-RECIPES-038** — When the popover recipe resolves the facing edge, it shall read the presenter's placed rect for `PopoverOut`, and for `PopoverIn` predict it from `Popup.Placement`, flipped where the presenter would not fit in the window (or screen for a native popup); a `Center` placement shall travel nowhere and a target that is not a popup's child shall use `Top`.
@@ -246,20 +254,30 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 
 ### Pages
 
-- **BRIDGE-RECIPES-044** — Each page recipe shall return a new `PrestoPageTransition` whose sides default to `Tokens.Medium` and `Tokens.Ease`, and whose properties all have composition counterparts except `PageBloom`'s.
-  - Tests: `RecipeTests.EveryPropertyOfAPageRecipeHasACompositionCounterpart`, `RecipeMarkupTests.PageMarkupExtensionsProduceTransitionsWithTheirSettings`
-- **BRIDGE-RECIPES-045** — `PageFade` shall fade the incoming page from 0 and the outgoing one to 0 over `duration`.
-  - Tests: `RecipeMarkupTests.PageMarkupExtensionsProduceTransitionsWithTheirSettings`
-- **BRIDGE-RECIPES-046** — `PageFadeThrough` shall fade the outgoing page out over the first 30% of `duration`, then fade the incoming one in growing from 0.92 over the remaining 70%, and play the same pair going back.
-  - Tests: `RecipeMarkupTests.PageMarkupExtensionsProduceTransitionsWithTheirSettings`
-- **BRIDGE-RECIPES-047** — `PageSharedAxis` shall fade both pages, the incoming over `duration` (default `Medium`) and the outgoing over `duration × Short / Medium` (`Short` when `duration` is null or `Medium` is 0); along `X` or `Y` the incoming one arrives from `+distance` (default `Distance`) and the outgoing one leaves to `-distance`; along `Z` the incoming one grows from `Tokens.Scale` and the outgoing one to `2 - Tokens.Scale`.
-  - Tests: `RecipeMarkupTests.PageMarkupExtensionsProduceTransitionsWithTheirSettings`, `PageTransitionTests.ASharedAxisScaleOnTheCompositorHonorsTheHostsOrigin`, `PageTransitionTests.ASharedAxisDurationTimesTheIncomingPageAndScalesTheOutgoingOneByShortOverMedium`
-- **BRIDGE-RECIPES-048** — `PageSlide(edge)` shall bring the incoming page in from a full host size towards `edge` and move the outgoing one a full size out the opposite side, the size read from the host's visual parent when the transition starts.
-  - Tests: `RecipeTests.APageSlideTravelsTheWidthOfTheHostsParent`
-- **BRIDGE-RECIPES-049** — `PagePush(edge)` shall slide the incoming page as `PageSlide` does while the outgoing one moves a third of the size out the opposite side and dims to `Opacity` 0.6.
-  - Tests: `RecipeMarkupTests.PageMarkupExtensionsProduceTransitionsWithTheirSettings`
-- **BRIDGE-RECIPES-050** — While `ReducedMotion` is set, each side of `PageFade`, `PageFadeThrough`, `PageSharedAxis`, `PageSlide` and `PagePush` shall be an `Opacity` fade (in from 0, out to 0) over `Short` with no delay.
+- **BRIDGE-RECIPES-044** — Each page recipe shall return a new `PrestoPageTransition` whose sides default to `Tokens.PageDuration` and `Tokens.PageEase`, read when the recipe is called, except as 045 and 051 state; each but `PageBloom` shall take `duration` and `ease` as its last arguments and use only transform, `Opacity` and `Scrim` keys, which all have composition counterparts.
+  - Tests: `RecipeTests.EveryPropertyOfAPageRecipeHasACompositionCounterpart`, `RecipeTests.PageRecipesReadThePageTokensWhenCalled`, `RecipeMarkupTests.PageMarkupExtensionsProduceTransitionsWithTheirSettings`
+- **BRIDGE-RECIPES-045** — `PageFade` shall crossfade the two pages at once over `duration` (default `Tokens.Short`), the incoming one from `Opacity` 0 and the outgoing one to 0, linearly unless `ease` is given, which then eases both fades.
+  - Tests: `RecipeTests.PageRecipesReadThePageTokensWhenCalled`, `RecipeMarkupTests.PageMarkupExtensionsProduceTransitionsWithTheirSettings`
+- **BRIDGE-RECIPES-046** — `PageFadeThrough` shall fade the outgoing page out over the first 30% of `duration` (default `PageDuration`), then fade the incoming one in while it grows from 0.92 on `ease` over the remaining 70%.
+  - Tests: `RecipeMarkupTests.PageMarkupExtensionsProduceTransitionsWithTheirSettings`, `RecipeTests.NoPageRecipeShowsBothPagesAboveZeroOpacityAtOnce`
+- **BRIDGE-RECIPES-047** — `PageSharedAxis` shall move both pages for the whole `duration` on `ease`, with staged fades (139): along `X` or `Y` the incoming one from `+distance` (default `Tokens.Distance`) and the outgoing one to `-distance`; along `Z` the incoming one from `Tokens.Scale` and the outgoing one to `2 - Tokens.Scale`, `distance` unused. Going back the incoming one shall arrive from `-distance` (or `2 - Tokens.Scale`) and the outgoing one leave to `+distance` (or `Tokens.Scale`).
+  - Tests: `PageTransitionTests.ASharedAxisMovesBothPagesForTheWholeDuration`, `RecipeTests.ADirectionalPageRecipeGoesBackMirroredOnTheSameEase`, `RecipeMarkupTests.PageMarkupExtensionsProduceTransitionsWithTheirSettings`, `PageTransitionTests.ASharedAxisScaleOnTheCompositorHonorsTheHostsOrigin`
+- **BRIDGE-RECIPES-048** — `PageSlide(edge)` shall bring the incoming page in from a full host size towards `edge` and move the outgoing one a full size out the opposite side, over `duration` on `ease`, the size read from the host's visual parent when the transition starts; going back the incoming page shall arrive from the opposite side and the outgoing one leave towards `edge`.
+  - Tests: `RecipeTests.APageSlideTravelsTheWidthOfTheHostsParent`, `RecipeTests.ADirectionalPageRecipeGoesBackMirroredOnTheSameEase`
+- **BRIDGE-RECIPES-049** — `PagePush(edge)` shall slide the incoming page in from a full size towards `edge` above the outgoing one, which moves a third of the size the other way while its `Scrim` rises from 0 to 0.2 and its `Opacity` stays; going back the outgoing page shall leave towards `edge` above the incoming one, which returns from a third of the size away while its `Scrim` falls from 0.2 to 0.
+  - Tests: `RecipeTests.APagePushScrimsTheCoveredPageInsteadOfFadingIt`, `RecipeTests.ADirectionalPageRecipeGoesBackMirroredOnTheSameEase`, `RecipeMarkupTests.PageMarkupExtensionsProduceTransitionsWithTheirSettings`
+- **BRIDGE-RECIPES-050** — While `ReducedMotion` is set, each side of `PageFade`, `PageFadeThrough`, `PageSharedAxis`, `PageSlide`, `PagePush` and `PageCover`, in both directions, shall be an `Opacity` fade (in from 0, out to 0) over `Short` on `Tokens.Ease` with no delay, whatever `duration` and `ease` were given, and shall write no `Scrim`.
   - Tests: `RecipeTests.ReducedMotionPlaysEachPageRecipesShortCrossfade`
+- **BRIDGE-RECIPES-138** — `PageSharedAxis`, `PageSlide`, `PagePush` and `PageCover` shall set `BackEnter` and `BackExit` to their forward pair mirrored in direction, with the same eases, durations and staging, so no ease plays backwards; `PageFade` and `PageFadeThrough` shall set them to the forward pair itself.
+  - Tests: `RecipeTests.ADirectionalPageRecipeGoesBackMirroredOnTheSameEase`, `RecipeTests.APageRecipeWithoutADirectionPlaysTheSamePairGoingBack`, `PageTransitionTests.ASharedAxisMovesBothPagesForTheWholeDuration`
+- **BRIDGE-RECIPES-139** — `PageFadeThrough` and `PageSharedAxis` shall stage their fades: the outgoing page shall reach `Opacity` 0 linearly over the first 30% of the duration and the incoming one shall leave 0 from there, linearly over the rest, in both directions and on both threads, so the two pages never show above 0 together.
+  - Tests: `RecipeTests.NoPageRecipeShowsBothPagesAboveZeroOpacityAtOnce`, `PageTransitionTests.UpdateKeepsStagedFadesStaged`
+- **BRIDGE-RECIPES-140** — `PageCover(edge)`, `edge` defaulting to `Bottom`, shall slide the incoming page in from a full size towards `edge` above the outgoing one, which stays in place with no transform while its `Scrim` rises from 0 to 0.32; going back the outgoing page shall leave towards `edge` above the incoming one, whose `Scrim` falls from 0.32 to 0.
+  - Tests: `RecipeTests.APageCoverLeavesTheCoveredPageInPlace`, `RecipeTests.ADirectionalPageRecipeGoesBackMirroredOnTheSameEase`
+- **BRIDGE-RECIPES-141** — When a host hands `PageCover` one page only, as `NavigationPage` does for a modal, that page shall play alone: sliding in from `edge` when presented and away towards `edge` when dismissed.
+  - Tests: `PageTransitionTests.APageCoverPresentsAndDismissesANavigationPageModal`
+- **BRIDGE-RECIPES-142** — A `PagePush` or `PageCover` scrim shall run the whole `duration` on `ease`, as the travel does.
+  - Tests: `RecipeTests.ADirectionalPageRecipeGoesBackMirroredOnTheSameEase`
 - **BRIDGE-RECIPES-051** — `PageBloom` shall reveal the incoming page with `IncomingAbove` stacking in a `ClipCircle` over `Long` with `InOutQuart`, from the last pointer press in its window, or the host's center when a key was pressed since; the bloom that starts spends the press.
   - Tests: `PageBloomTests.TheClipGrowsFromThePressedPoint`, `PageBloomTests.TheKeyboardOriginIsTheCenter`, `PageBloomTests.ThePressIsSpentByTheBloomItStarted`
 - **BRIDGE-RECIPES-052** — `PageBloom`'s exit shall finish the outgoing page's circle to 1 over `Short`, so interrupted blooms never stack, and both directions shall bloom; reduced, the exit shall set `ClipCircle` to 1 at once.
@@ -410,7 +428,7 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 
 - **BRIDGE-RECIPES-066** (inherited) — When `angle` is not given, `FlipIn` shall start `RotateX` at 90 degrees.
   - Tests: `RecipeTests.FlipInStartsAtNinetyDegreesByDefault`
-- **BRIDGE-RECIPES-067** — When `ease` is not given, the popover recipes, `CircularReveal`, `ThemeReveal`, the text reveals other than `CharCascade` and `CharCascadeOut`, `Typewriter`, `CountUp` and `RollDigits` shall use `Tokens.Ease`, and `ThemeReveal` shall last `Tokens.Long` when `duration` is not given.
+- **BRIDGE-RECIPES-067** — When `ease` is not given, the popover recipes, `ArcFlight`, `CircularReveal`, `ThemeReveal`, the text reveals other than `CharCascade` and `CharCascadeOut`, `Typewriter`, `CountUp` and `RollDigits` shall use `Tokens.Ease`, and `ThemeReveal` shall last `Tokens.Long` when `duration` is not given.
   - Tests: `RecipeTests.WithoutAnEaseTheseRecipesUseTheTokenEase`, `RecipeTests.ThemeRevealDefaultsToTheSurfacesCenterTheLongDurationAndTheTokenEase`
 - **BRIDGE-RECIPES-068** (inherited) — When `from` is not given, `ThemeReveal` shall reveal from the surface's center.
   - Tests: `RecipeTests.ThemeRevealDefaultsToTheSurfacesCenterTheLongDurationAndTheTokenEase`
@@ -432,7 +450,7 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - `RollDigits`, `Typewriter`, `MorphText`, `WriteIn`, `MorphGlyphs` and `Shatter` need a laid-out block, which a `DigitRoll` does not: `RollDigits` reads `TextLayout.TextLines[0]`, `MorphGlyphs` reads its slots and outlines from `TextLayout`, the others split by wrapped lines.
 - A stretched block whose container resizes mid-morph keeps its width until the morph completes, or a held effect is reverted, then takes the new one (081, 122). A block in no window morphs without ghosts and without the window-position correction.
 - Pieces in the adorner layer follow the block's transforms and its own `Opacity`, not an ancestor's `Opacity`. A held `Shatter`'s emoji snapshots are rendered at the window's scale, so a scaled-up block shows them softer than its text.
-- Pieces, ghosts and shards draw over everything in the layer manager they are in, so under the window's own they show over an in-tree `Sheet` or `Modal` that covers the block, and pieces trail an ancestor that moves until the next layout pass. Content inside a `Sheet` or `Modal` has layers of its own; wrap a page behind them in a `VisualLayerManager` with `EnableOverlayLayer="True"`. That manager has to be measured with a finite size: directly in a `Viewbox`, a `ScrollViewer` or an auto-sized panel it needs a `Width` and `Height`, or Avalonia 12.2's overlay layer throws in layout once something is drawn in it.
+- Pieces, ghosts and shards draw over everything in the layer manager they are in, so under the window's own they show over an in-tree `Sheet` or `Modal` that covers the block, and pieces trail an ancestor that moves until the next layout pass. Content inside a `Sheet` or `Modal` has layers of its own; wrap a page behind them in a `VisualLayerManager` with `EnableOverlayLayer="True"`. That manager may be measured with infinite space, as in a `ScrollViewer` or an auto-sized panel (BRIDGE-PRESENCE-EXIT-061).
 - A held effect does not follow a later change of its block's `Foreground`, font or, `MorphGlyphs` aside (103), `Text`: it has to be reverted and played again.
 - `DepthOut` holds its layer still against the camera while it plays, as every animation of `"Y"` does (BRIDGE-PARALLAX-021).
 - A block that reveals by pieces (BRIDGE-TEXTREVEAL) only fades under `DepthIn` and a held `DepthOut`: they play on its pieces, which have no depth.
@@ -442,6 +460,8 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - `KenBurns` with a negative `intensity`, or an ease that undershoots, shrinks the image below its box and shows its edges.
 - `MorphIcon` on a path drawn only in part leaves gaps in the stroke: the dashes keep the first icon's length (BRIDGE-SHAPES-004) while `Data` changes.
 - `PageBloom` with no `Panel` in the incoming page reveals the page and animates no children.
+- `PagePush` and `PageCover` darken the page beneath only where the host hands the transition both pages: a `NavigationPage` modal hands it the modal alone (141), so nothing is scrimmed there.
+- A host whose composition child-visual slot is taken gets no scrim under `PagePush` or `PageCover` (BRIDGE-EFFECTS); the pages still travel.
 
 ## Threading and lifetime
 
@@ -453,7 +473,7 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 
 ## Reduced motion
 
-- Each family's reduced form is a requirement above: entrances, exits, text reveals, popovers, reveals and pages fade over `Short`; attention blinks; loops are static; loading pulses; interactions keep color, opacity and shadow; `Reflow` lands at once; `MorphText` crossfades the unsplit block, `MorphGlyphs` crossfades it or, with `Instant`, sets it at once, `WriteIn` fades it in and `Shatter` fades it out. With `hold` these forms are held as the full ones are.
+- Each family's reduced form is a requirement above: entrances, exits, text reveals, popovers, reveals and pages fade over `Short`; attention blinks; loops are static; loading pulses; interactions keep color, opacity and shadow; `Reflow` and `ArcFlight` land at once; `MorphText` crossfades the unsplit block, `MorphGlyphs` crossfades it or, with `Instant`, sets it at once, `WriteIn` fades it in and `Shatter` fades it out. With `hold` these forms are held as the full ones are.
 - The reduced forms inherit the full form's settings, so delays, staggers and callbacks survive (CORE-REDUCED).
 
 ## Allocation
@@ -509,8 +529,16 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - **An icon morph called again carries on from where it stands.** Reason: a second copy while the check shows should keep it there rather than replay it, and a toggle flipped back mid-morph should turn around rather than jump.
 - **`RollDigits` builds its own column row.** It builds clipped columns inside one `InlineUIContainer`, with margins from the first line's metrics so the line box matches the plain text, and rolls straight from old to new. Reason: a `TextSplitter` piece holds a single glyph and cannot gain or lose a column; without the margins Consolas drew 3 px taller on desktop. Rejected: `TextSplitter`; counting through the values between, as `CountUp` does.
 - **`Reflow` is a `Layouts` family of its own and takes no `stagger`.** Reason: the `Interactions` family's "short, reduced keeps color" shape does not fit, and a stagger makes the delay per-target, which `LayoutMotion.From` rejects. Rejected: placing it in `Interactions`.
-- **Page recipes are transform and opacity only.** They live in `Prebuilt.Pages` and return a new transition reading the tokens when called. Reason: so they run on the compositor.
-- **Page recipe shapes.** `PageFadeThrough` spends 30% of its duration on the exit, delays the enter by as much, and plays the same pair going back; `PageSharedAxis` enters over `duration` (default `Medium`), exits over the same share of it that `Short` is of `Medium`, and ignores `distance` along Z; `PagePush` dims the outgoing page to 0.6. Reason: fade-through stages the same way both ways; shared-axis timing matches the entrance and exit families, and scaling both sides keeps that ratio while taking a duration like `PageFade` and `PageFadeThrough`.
+- **`ArcFlight` reads the tokens, with Y's arc ease fixed.** Duration is `Tokens.Long` and the travel ease `Tokens.Ease`, read at the call as every recipe does; `arc` defaults to `InOutCubic` whatever the tokens. Reason: a flight across a view is the "large or deliberate move" `Long` is for, and the arc comes from the contrast between an ease-out travel and an in-out Y; each token set's ease is out-shaped or linear, so the path bends under all three. Rejected: `OutQuint` and 620 ms, the gallery's values, which would ignore `Recipes.Tokens` (the sample states its own duration); a parameter choosing which axis leads, since swapping `ease` and `arc` already does.
+- **Page recipes are transform, opacity and scrim only.** They live in `Prebuilt.Pages`, return a new transition reading the tokens when called, and each but `PageBloom` ends with `duration` and `ease`. Reason: every key has a composition counterpart, so they run on the render thread while the UI thread builds the new page; and a recipe that could not be retuned had to be rebuilt by hand, both builders, to change one duration.
+- **Page recipe shapes.** Each recipe is shaped for one relation between two pages: `PageFadeThrough` for peers with no order, `PageSharedAxis` for peers in an order, `PagePush` for parent to child, `PageCover` for a modal task, `PageSlide` for a continuous strip and `PageFade` for pictures and pages that share a layout. Reason: a transition says how two pages relate, so a set chosen by relation gives an app one default to keep per kind of navigation. The Desktop checks, at full speed and at 0.1×, kept the scrim strengths (0.2 for `PagePush`, 0.32 for `PageCover`) and the 30% split: each scrim rose evenly over the whole covered page with no seam at the edge of the page above, and no staged pair showed its two pages together.
+- **Recipes mirror going back; the transition still reverses.** `PageSharedAxis`, `PageSlide`, `PagePush` and `PageCover` build their back pair through one helper that takes a direction sign, so the direction flips and the eases, durations and staging do not; `PrestoPageTransition` keeps reversing a pair that sets no back builders (BRIDGE-PAGES). Reason: a reversed ease-out is an ease-in, so the page returned to started slowly and stopped dead, and a reversed shared axis gave the entrance's timing to the leaving page. Mirroring is defined for a recipe that knows its own axis, but not for an arbitrary builder (function values, keyframes, scale). Rejected: changing the transition's default, which breaks hand-built pairs that rely on reversal; an automatic mirror that negates `X` and `Y`.
+- **Page fades are linear and staged at 30%; travel takes the ease.** Where a recipe fades both pages while one of them moves, the outgoing page fades to 0 over the first 30% of the duration and the incoming one from 0 over the rest, both linear, while translation and scale run the whole duration on the ease. Reason: two readable pages never lie over each other, and the split is fade-through's, which already read well. Rejected: a crossfade the length of the travel, which showed text over text for the first 200 ms.
+- **`PageFade` is a true crossfade.** Both pages fade at once over `Short`, linearly unless an `ease` is given, and the same pair plays going back. Reason: it is the recipe for pictures and pages that share a layout, where the overlap is the point and a staged fade would blink what the two pages share; and the same pair both ways keeps a given ease from playing backwards. Rejected: staging it like the others, which makes it a fade-through without the scale.
+- **Shared axis is one movement.** Both sides of `PageSharedAxis` last the same duration, replacing the earlier `Short`/`Medium` ratio. Reason: the two pages are meant to move as one sheet, and different durations made the back direction give the entrance to the wrong page.
+- **`PagePush` and `PageCover` darken the covered page with `Scrim`.** The scrim (BRIDGE-EFFECTS) rises for the whole duration on the travel's ease, and the page's `Opacity` is left alone. Reason: an `Opacity` of 0.6 showed whatever is behind the host through the page (on a light theme the page got lighter) and nothing separated two pages with the same background; and on the travel's ease the darkening follows how far the page above has come.
+- **`PageCover` leaves the covered page still.** It gets the scrim and no transform. Reason: a scaled page uncovers the host's background around it, outside the scrim. Rejected: receding to 0.96 as a sheet does.
+- **A reduced page side keeps `Tokens.Ease`.** Each reduced side is a `Short` fade on `Tokens.Ease` with no delay and no `Scrim`, whatever `duration` and `ease` the call gave. Reason: it is the crossfade every page recipe had before the page tokens, and a travel curve, a staged delay or a scrim has no meaning for a fade that short.
 - **`PageBloom` is a page recipe whose origin is the last press.** It returns a `PrestoPageTransition` (a `ClipCircle` reveal, `IncomingAbove`); a tunneling `TopLevel` handler records the last press per window, a key press clears it and the bloom that uses it spends it; its tiles are the first `Panel`'s children. Reason: it inherits the take-over and revert rules of the page recipes, and a transition is handed only the two hosts. Rejected: a transition type of its own; a colored disk over the old page.
 - **`PageBloom`'s reduced exit lands at once.** Its `WhenReduced` sets `ClipCircle` to 1 with zero duration. Reason: the exit only finishes an interrupted circle, and a growing circle is the motion reduced motion opts out of; the incoming page's fade is the whole reduced transition. Rejected: keeping the exit exempt from BRIDGE-RECIPES-007.
 - **`PopoverIn` predicts the facing edge from the placement.** It reads `Popup.Placement`, flipped by measured fit; a `Center` placement does not slide. Reason: nothing reports a constraint flip, and at open the placed rects do not exist yet.
@@ -563,4 +591,3 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 ## Open items
 
 - `MorphText(explode, shape)` has no shard-count parameter (fixed at 8, BRIDGE-RECIPES-095; a `shards` parameter was rejected), so a shard-count control cannot drive a shatter-then-re-form morph: Glyph lab's Shatter panel runs `Shatter` at the slider's count and pops the next word in with `PopIn` rather than forming it from the shards.
-- The `PageSharedAxis` `Y`/`X` exit travel lacks a direct test.

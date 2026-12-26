@@ -8,8 +8,21 @@ namespace MonacoLabs.Presto.DevTools;
 /// <summary>The tweens of the selected timer and its children, one row each, with live values, ease and composition.</summary>
 internal sealed class TweenTable : StackPanel
 {
+    private const string Columns = "2*,2*,2*,2*,60,40,90,60,Auto";
+
     private Timer? _timer;
     private int _shape = -1;
+
+    internal static Grid Header() => DevToolsUi.Titles(
+        Columns,
+        ("Property", "The property this tween changes"),
+        ("From", "Its value at the start"),
+        ("Now", "Its value in the current frame"),
+        ("To", "Its value at the end"),
+        ("Ease", "The curve the value follows, with a dot at the current progress"),
+        ("", ""),
+        ("When", "When it plays, from the start of the selected root's loop"),
+        ("Overlap", "What it does to an earlier animation of the same property (Composition)"));
 
     internal IEnumerable<Row> Rows => Children.OfType<Row>();
 
@@ -19,7 +32,8 @@ internal sealed class TweenTable : StackPanel
         var root = RootInspector.RootOf(tween.Parent);
         foreach (var other in root.Engine.Diagnostics.Roots)
         {
-            if (other != root && !other.Completed && !other.Canceled && Takes(other, tween)) return other;
+            if (other != root && !other.Completed && !other.Canceled && Takes(other, tween))
+                return other;
         }
         return null;
     }
@@ -32,10 +46,12 @@ internal sealed class TweenTable : StackPanel
             _timer = timer;
             _shape = shape;
             Children.Clear();
-            foreach (var tween in TickableRow.AllTweens(timer)) Children.Add(new Row(tween));
+            foreach (var tween in TickableRow.AllTweens(timer))
+                Children.Add(new Row(tween));
         }
         var (top, bottom) = Parent is ScrollViewer scroll ? (scroll.Offset.Y, scroll.Offset.Y + scroll.Viewport.Height) : (0, double.PositiveInfinity);
-        foreach (var control in Children) ((Row)control).Update(selected, control.Bounds.Bottom >= top && control.Bounds.Top <= bottom);
+        foreach (var control in Children)
+            ((Row)control).Update(selected, control.Bounds.Bottom >= top && control.Bounds.Top <= bottom);
     }
 
     private static bool Takes(Timer timer, Tween tween) =>
@@ -50,25 +66,30 @@ internal sealed class TweenTable : StackPanel
         internal Row(Tween tween)
         {
             Tween = tween;
-            ColumnDefinitions = new ColumnDefinitions("90,*,60,40,90,55,Auto");
+            ColumnDefinitions = new ColumnDefinitions(Columns);
             EaseName.Text = Eases.TryGetName(tween.Ease, out var name) ? name : "custom";
             Thumbnail.Ease = tween.Ease;
             var start = ScrubTrack.Origin(tween.Parent) + tween.StartTime;
-            var span = DevToolsOverlay.Cell(0.7);
+            var span = DevToolsUi.Cell(0.7);
             span.Text = $"{start:0}–{start + tween.Duration:0} ms";
-            var composition = DevToolsOverlay.Cell(0.7);
+            var composition = DevToolsUi.Cell(0.7);
             composition.Text = tween.Composition.ToString().ToLowerInvariant();
-            var property = DevToolsOverlay.Cell();
+            var property = DevToolsUi.Cell();
             property.Text = tween.Property;
-            Children.AddRange([property, Values, EaseName, Thumbnail, span, composition, Marker]);
-            for (var i = 0; i < Children.Count; i++) SetColumn(Children[i], i);
+            Children.AddRange([property, From, Now, To, EaseName, Thumbnail, span, composition, Marker]);
+            for (var i = 0; i < Children.Count; i++)
+                SetColumn(Children[i], i);
         }
 
         internal Tween Tween { get; }
 
-        internal TextBlock Values { get; } = DevToolsOverlay.Cell();
+        internal TextBlock From { get; } = DevToolsUi.Cell(0.8);
 
-        internal TextBlock EaseName { get; } = DevToolsOverlay.Cell(0.8);
+        internal TextBlock Now { get; } = DevToolsUi.Cell();
+
+        internal TextBlock To { get; } = DevToolsUi.Cell(0.8);
+
+        internal TextBlock EaseName { get; } = DevToolsUi.Cell(0.8);
 
         internal EaseThumbnail Thumbnail { get; } = new() { Width = 32, Height = 16, Margin = new Thickness(0, 1, 8, 1) };
 
@@ -77,11 +98,18 @@ internal sealed class TweenTable : StackPanel
         internal void Update(Tween? selected, bool inView)
         {
             Background = Tween == selected ? s_selected : null;
-            if (inView && TickableRow.ValuesMoved(Tween, ref _valuesStamp)) Values.Text = TickableRow.Values(Tween);
+            if (inView && TickableRow.ValuesMoved(Tween, ref _valuesStamp))
+            {
+                From.Text = TickableRow.Display(Tween.GetFrom());
+                Now.Text = TickableRow.Display(Tween.GetCurrent());
+                To.Text = TickableRow.Display(Tween.GetTo());
+            }
             Thumbnail.Progress = TickableRow.ProgressOf(Tween);
-            if (Marker.IsVisible == Tween.IsOverridden) return;
+            if (Marker.IsVisible == Tween.IsOverridden)
+                return;
             Marker.IsVisible = Tween.IsOverridden;
-            if (Marker.IsVisible) Marker.Text = $"overridden by #{NewerOwner(Tween)?.Id ?? "?"}";
+            if (Marker.IsVisible)
+                Marker.Text = $"overridden by #{NewerOwner(Tween)?.Id ?? "?"}";
         }
     }
 }

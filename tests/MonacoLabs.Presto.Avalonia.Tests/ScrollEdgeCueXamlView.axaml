@@ -11,11 +11,16 @@
       <Setter Property="presto:Scroll.CueRamp" Value="48" />
       <Setter Property="presto:Scroll.FadeEdges" Value="24" />
     </Style>
+    <Style Selector="ProgressBar.reading">
+      <Setter Property="presto:Scroll.ProgressFor" Value="{Binding #Scroller}" />
+    </Style>
   </UserControl.Styles>
   <Panel>
     <ScrollViewer x:Name="Scroller" Width="200" Height="200" HorizontalAlignment="Left" VerticalAlignment="Top">
       <Border Height="700" />
     </ScrollViewer>
     <Border x:Name="Shadow" Classes="shadow" presto:Scroll.CueFor="{Binding #Scroller}" />
+    <Border x:Name="Rail" presto:Scroll.ProgressFor="{Binding #Scroller}" RenderTransformOrigin="0%,50%" />
+    <ProgressBar x:Name="Bar" Classes="reading" />
   </Panel>
 </UserControl>

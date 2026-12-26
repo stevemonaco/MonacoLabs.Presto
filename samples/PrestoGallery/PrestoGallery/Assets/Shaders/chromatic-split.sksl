@@ -1,0 +1,14 @@
+// Assets/Shaders/chromatic-split.sksl: red and blue pulled apart outward from the center, as a cheap lens does, the split breathing with time.
+uniform shader content;
+uniform float2 size;
+uniform float time;
+uniform float amount;
+
+half4 main(float2 p) {
+    float2 outward = (p - size * 0.5) / (length(size) * 0.5);
+    float2 offset = outward * amount * (1.0 + 0.25 * sin(time * 2.0));
+    half4 color = content.eval(p);
+    half red = content.eval(p + offset).r;
+    half blue = content.eval(p - offset).b;
+    return half4(red, color.g, blue, color.a);
+}

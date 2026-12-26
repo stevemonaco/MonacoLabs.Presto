@@ -45,7 +45,10 @@ public sealed class ScrollObserverTests : BridgeTestBase
         var trail = new Border();
         foreach (var (control, size) in new[] { (target, TargetSize), (lead, leadSize), (trail, trailSize) })
         {
-            if (orientation == Orientation.Horizontal) control.Width = size; else control.Height = size;
+            if (orientation == Orientation.Horizontal)
+                control.Width = size;
+            else
+                control.Height = size;
         }
 
         var scroller = new ScrollViewer
@@ -927,7 +930,8 @@ public sealed class ScrollObserverTests : BridgeTestBase
         var originalFrames = Presto.Engine.FrameSource;
         Presto.Engine.FrameSource = new StartCallbackFrameSource(originalFrames, () =>
         {
-            if (valuesMutated) return;
+            if (valuesMutated)
+                return;
             valuesMutated = true;
             scope.Revert();
         });
@@ -935,13 +939,15 @@ public sealed class ScrollObserverTests : BridgeTestBase
         var p1Translate = ((TransformGroup)p1.RenderTransform!).Children.OfType<TranslateTransform>().Single();
         p1Translate.PropertyChanged += (_, _) =>
         {
-            if (parallaxUpdateMutated) return;
+            if (parallaxUpdateMutated)
+                return;
             parallaxUpdateMutated = true;
             Scroll.SetSpeed(p1, 1);
         };
         cue1.PropertyChanged += (_, e) =>
         {
-            if (cueMutated || e.Property != Visual.OpacityProperty) return;
+            if (cueMutated || e.Property != Visual.OpacityProperty)
+                return;
             cueMutated = true;
             Scroll.SetCueFor(cue1, null);
         };
@@ -968,7 +974,8 @@ public sealed class ScrollObserverTests : BridgeTestBase
         var p2Translate = ((TransformGroup)p2.RenderTransform!).Children.OfType<TranslateTransform>().Single();
         p2Translate.PropertyChanged += (_, _) =>
         {
-            if (parallaxMeasureMutated) return;
+            if (parallaxMeasureMutated)
+                return;
             parallaxMeasureMutated = true;
             Scroll.SetSpeed(p2, 1);
         };

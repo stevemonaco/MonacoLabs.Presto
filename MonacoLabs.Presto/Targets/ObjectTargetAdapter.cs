@@ -23,7 +23,8 @@ public sealed class ObjectTargetAdapter : ITargetAdapter
     /// </summary>
     public IPropertyAccessor Resolve(object target, string property)
     {
-        if (target is IDictionary<string, object?>) return new DictionaryAccessor(property);
+        if (target is IDictionary<string, object?>)
+            return new DictionaryAccessor(property);
         if (target is IMemberTarget { Members: var members })
         {
             if (!members.TryGetValue(property, out var member))
@@ -45,8 +46,10 @@ public sealed class ObjectTargetAdapter : ITargetAdapter
 
         public void Revert(object target, object? originalValue)
         {
-            if (originalValue == null) Entries(target).Remove(property);
-            else Entries(target)[property] = originalValue;
+            if (originalValue == null)
+                Entries(target).Remove(property);
+            else
+                Entries(target)[property] = originalValue;
         }
 
         private static IDictionary<string, object?> Entries(object target) => (IDictionary<string, object?>)target;
@@ -80,7 +83,8 @@ public sealed class ObjectTargetAdapter : ITargetAdapter
                 : type.GetField(name, BindingFlags.Public | BindingFlags.Instance) is { IsInitOnly: false } field
                     ? field
                     : null;
-            if (member is null) throw new ArgumentException($"{type} has no public readable and writable property or field named '{name}'. In a trimmed or NativeAOT app, call Presto.RegisterTarget<T>() for this type or register an ITargetAdapter.", nameof(name));
+            if (member is null)
+                throw new ArgumentException($"{type} has no public readable and writable property or field named '{name}'. In a trimmed or NativeAOT app, call Presto.RegisterTarget<T>() for this type or register an ITargetAdapter.", nameof(name));
 
             var memberType = member is PropertyInfo info ? info.PropertyType : ((FieldInfo)member).FieldType;
             var memberWrite = WriteOf(memberType);
@@ -143,9 +147,12 @@ public sealed class ObjectTargetAdapter : ITargetAdapter
 
         public void SetValue(object target, double number, Tween tween)
         {
-            if (setNumber != null) setNumber(target, number);
-            else if (setColor != null) setColor(target, PrestoColor.FromChannels(tween._numbers));
-            else set(target, Compose(number, tween));
+            if (setNumber != null)
+                setNumber(target, number);
+            else if (setColor != null)
+                setColor(target, PrestoColor.FromChannels(tween._numbers));
+            else
+                set(target, Compose(number, tween));
         }
 
         public void Revert(object target, object? originalValue) => set(target, originalValue);

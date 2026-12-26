@@ -23,7 +23,8 @@ internal sealed class FontVariationSettingsCodec : IReconcilingValueCodec
 
     public bool TryDecode(object value, DecomposedValue into)
     {
-        if (value is not FontVariationSettings settings) return false;
+        if (value is not FontVariationSettings settings)
+            return false;
         Decompose(settings, into);
         return true;
     }
@@ -41,7 +42,8 @@ internal sealed class FontVariationSettingsCodec : IReconcilingValueCodec
         var tags = new List<string>(fromAxes.Keys);
         foreach (var tag in toAxes.Keys)
         {
-            if (!fromAxes.ContainsKey(tag)) tags.Add(tag);
+            if (!fromAxes.ContainsKey(tag))
+                tags.Add(tag);
         }
         tags.Sort(string.CompareOrdinal);
 
@@ -54,7 +56,8 @@ internal sealed class FontVariationSettingsCodec : IReconcilingValueCodec
     {
         var frame = s_frames.GetValue(tween, static t => new Frame(t));
         // A refreshed tween decomposes its ends again, possibly into other axes.
-        if (!frame.Matches(tween)) s_frames.AddOrUpdate(tween, frame = new Frame(tween));
+        if (!frame.Matches(tween))
+            s_frames.AddOrUpdate(tween, frame = new Frame(tween));
         return frame.Write(tween);
     }
 
@@ -80,8 +83,10 @@ internal sealed class FontVariationSettingsCodec : IReconcilingValueCodec
     private static string[] Strings(List<string> tags, bool progress)
     {
         var strings = new string[tags.Count + (progress ? 2 : 1)];
-        for (var i = 0; i < tags.Count; i++) strings[i] = (i == 0 ? "" : ",") + tags[i] + "=";
-        if (progress) strings[tags.Count] = ";";
+        for (var i = 0; i < tags.Count; i++)
+            strings[i] = (i == 0 ? "" : ",") + tags[i] + "=";
+        if (progress)
+            strings[tags.Count] = ";";
         strings[^1] = "";
         return strings;
     }
@@ -90,10 +95,12 @@ internal sealed class FontVariationSettingsCodec : IReconcilingValueCodec
     private static Dictionary<string, double> Axes(DecomposedValue value)
     {
         var axes = new Dictionary<string, double>();
-        if (value.Kind != ValueKind.Complex || value.Numbers is not { } numbers || value.Strings is not { } strings) return axes;
+        if (value.Kind != ValueKind.Complex || value.Numbers is not { } numbers || value.Strings is not { } strings)
+            return axes;
         for (var i = 0; i < numbers.Length && i < strings.Length; i++)
         {
-            if (strings[i].EndsWith('=')) axes[strings[i].TrimStart(',')[..^1]] = numbers[i];
+            if (strings[i].EndsWith('='))
+                axes[strings[i].TrimStart(',')[..^1]] = numbers[i];
         }
         return axes;
     }
@@ -101,7 +108,8 @@ internal sealed class FontVariationSettingsCodec : IReconcilingValueCodec
     private static void Fill(DecomposedValue into, List<string> tags, Dictionary<string, double> axes, string[] strings, double progress)
     {
         var numbers = new double[tags.Count + 1];
-        for (var i = 0; i < tags.Count; i++) numbers[i] = axes.TryGetValue(tags[i], out var value) ? value : double.NaN;
+        for (var i = 0; i < tags.Count; i++)
+            numbers[i] = axes.TryGetValue(tags[i], out var value) ? value : double.NaN;
         numbers[^1] = progress;
         into.Kind = ValueKind.Complex;
         into.Numbers = numbers;
@@ -137,10 +145,12 @@ internal sealed class FontVariationSettingsCodec : IReconcilingValueCodec
                 _steps[i] = 1;
                 foreach (var axis in axes)
                 {
-                    if (axis.Tag != _tags[i]) continue;
+                    if (axis.Tag != _tags[i])
+                        continue;
                     _defaults[i] = axis.DefaultValue;
                     var range = axis.MaximumValue - axis.MinimumValue;
-                    if (range is > 0 and < 10) _steps[i] = range / 100;
+                    if (range is > 0 and < 10)
+                        _steps[i] = range / 100;
                 }
             }
         }
@@ -155,17 +165,23 @@ internal sealed class FontVariationSettingsCodec : IReconcilingValueCodec
             {
                 var from = tween._fromNumbers[i];
                 var to = tween._toNumbers[i];
-                if (double.IsNaN(from)) tween._fromNumbers[i] = from = _defaults[i] ?? (double.IsNaN(to) ? 0 : to);
-                if (double.IsNaN(to)) tween._toNumbers[i] = to = _defaults[i] ?? from;
+                if (double.IsNaN(from))
+                    tween._fromNumbers[i] = from = _defaults[i] ?? (double.IsNaN(to) ? 0 : to);
+                if (double.IsNaN(to))
+                    tween._toNumbers[i] = to = _defaults[i] ?? from;
                 var value = tween._numbers[i];
-                if (double.IsNaN(value)) value = from + (to - from) * progress;
+                if (double.IsNaN(value))
+                    value = from + (to - from) * progress;
                 value = Quantize(value, _steps[i]);
-                if (value == _values[i]) continue;
+                if (value == _values[i])
+                    continue;
                 _values[i] = value;
                 changed = true;
             }
-            if (!changed) return _last!;
-            for (var i = 0; i < _values.Length; i++) _variations[i] = new FontVariation(_tags[i], _values[i]);
+            if (!changed)
+                return _last!;
+            for (var i = 0; i < _values.Length; i++)
+                _variations[i] = new FontVariation(_tags[i], _values[i]);
             return _last = new FontVariationSettings(_variations);
         }
 
@@ -177,7 +193,8 @@ internal sealed class FontVariationSettingsCodec : IReconcilingValueCodec
 
         private static IReadOnlyList<FontVariationAxis> AxesOf(object target)
         {
-            if (target is not AvaloniaObject element) return [];
+            if (target is not AvaloniaObject element)
+                return [];
             var typeface = new Typeface(element.GetValue(TextElement.FontFamilyProperty), element.GetValue(TextElement.FontStyleProperty),
                 element.GetValue(TextElement.FontWeightProperty), element.GetValue(TextElement.FontStretchProperty));
             return FontManager.Current.TryGetGlyphTypeface(typeface, out var glyphTypeface) ? glyphTypeface.VariationAxes : [];

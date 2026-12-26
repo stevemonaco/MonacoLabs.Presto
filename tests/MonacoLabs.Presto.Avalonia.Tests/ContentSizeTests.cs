@@ -17,6 +17,9 @@ public sealed class ContentSizeTests : CompositorTestBase
     private const double Small = 20;
     private const double Large = 60;
 
+    // How far back Resume dates a timer's start (CORE-TIMER-037), which its first frame covers too.
+    private const double HeadStart = 12;
+
     [AvaloniaTheory]
     [InlineData(Small, Large)]
     [InlineData(Large, Small)]
@@ -85,7 +88,8 @@ public sealed class ContentSizeTests : CompositorTestBase
             Assert.Equal(glyphs, text.TextLayout.Width);
             var right = host.Bounds.Right;
             Assert.Equal(0, CountPixels(host, new Rect(right, 0, 200 - right, 200), Colors.White));
-            if (frame == 3) Assert.InRange(right, 70, 150);
+            if (frame == 3)
+                Assert.InRange(right, 70, 150);
         }
         Assert.Equal(160, host.Bounds.Width);
     }
@@ -142,6 +146,156 @@ public sealed class ContentSizeTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(150)]
+    [InlineData(20)]
+    public async Task ASpringRetargetedMidFlightKeepsItsSpeedAndLandsExactly(double to)
+    {
+        var (host, inner) = ShowBox(20, 20);
+        var transition = host.AnimateContentSize(Duration, Eases.Spring(bounce: .25, duration: 500));
+        inner.Height = 100;
+        Tick();
+        Step(host, 95);
+        var interrupted = transition.ThenOrCancel();
+
+        var before = Step(host).Height;
+        var drawn = host.Bounds.Height;
+        inner.Height = to;
+        Tick();
+        Assert.Equal(drawn, host.Bounds.Height, 6);
+        var after = StepAfterRetarget(host).Height;
+
+        Assert.True(before > 1, $"moved {before} in the frame before the retarget");
+        Assert.Equal(before, after, before * .3);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => interrupted);
+        AssertLands(host, inner, transition);
+    }
+
+    [AvaloniaFact]
+    public void ASpringRetargetKeepsEachAxisAtItsOwnSpeed()
+    {
+        var (host, inner) = ShowBox(20, 100);
+        var transition = host.AnimateContentSize(Duration, Eases.Spring(bounce: .25, duration: 500));
+        (inner.Width, inner.Height) = (120, 50);
+        Tick();
+        Step(host, 95);
+
+        var before = Step(host);
+        inner.Height = 150;
+        Tick();
+        var after = StepAfterRetarget(host);
+
+        Assert.True(before is { Width: > 1, Height: < -.5 }, $"moved {before} in the frame before the retarget");
+        Assert.Equal(before.Width, after.Width, before.Width * .1);
+        Assert.Equal(before.Height, after.Height, before.Width * .3);
+        AssertLands(host, inner, transition);
+    }
+
+    /// <remarks>Retargeted twice in the frame, the second time to the size drawn, which leaves the spring no distance to travel.</remarks>
+    [AvaloniaFact]
+    public void ASpringRetargetedToTheSizeDrawnRunsPastItAndReturns()
+    {
+        var (host, inner) = ShowBox(20, 20);
+        var transition = host.AnimateContentSize(Duration, Eases.Spring(bounce: .25, duration: 500));
+        inner.Height = 100;
+        Tick();
+        Step(host, 95);
+        var before = Step(host).Height;
+        var drawn = host.Bounds.Height;
+
+        inner.Height = 150;
+        Tick();
+        inner.Height = drawn;
+        Tick();
+        Assert.Equal(drawn, host.Bounds.Height, .1);
+
+        Assert.Equal(before, StepAfterRetarget(host).Height, before * .3);
+        Step(host, 50);
+        Assert.True(host.Bounds.Height > drawn + 5, $"{host.Bounds.Height} is not past {drawn}");
+        AssertLands(host, inner, transition);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(150)]
+    [InlineData(60)]
+    public void ASpringRetargetedPastItsTargetKeepsItsSpeed(double to)
+    {
+        var (host, inner) = ShowBox(20, 20);
+        var transition = host.AnimateContentSize(Duration, Eases.Spring(bounce: .6, duration: 500));
+        inner.Height = 100;
+        Tick();
+        while (host.Bounds.Height < 104)
+            Step(host);
+
+        var before = Step(host).Height;
+        inner.Height = to;
+        Tick();
+
+        Assert.True(before > .5, $"moved {before} in the frame before the retarget");
+        Assert.Equal(before, StepAfterRetarget(host).Height, .6);
+        AssertLands(host, inner, transition);
+    }
+
+    [AvaloniaFact]
+    public void ATimedEaseRetargetedMidFlightPlaysInFull()
+    {
+        var (host, inner) = ShowBox(20, 20);
+        _ = host.AnimateContentSize(Duration, "linear");
+        inner.Height = 100;
+        Tick();
+        Step(host, 50);
+        var drawn = host.Bounds.Height;
+
+        inner.Height = 160;
+        Tick();
+        Step(host, 50);
+        Assert.Equal(drawn + (160 - drawn) * (50 + HeadStart) / Duration, host.Bounds.Height, 1);
+        Step(host, 50);
+        Assert.Equal(160, host.Bounds.Height);
+    }
+
+    [AvaloniaFact]
+    public void ASpringRetargetWaitsForTheDelayOnlyUntilTheResizeMoves()
+    {
+        var (host, inner) = ShowBox(20, 20);
+        Animate.SetContentSize(host, Presto.Build().Delay(100).Ease(Eases.Spring(bounce: .25, duration: 500)));
+        inner.Height = 60;
+        Tick();
+        Step(host, 80);
+        inner.Height = 100;
+        Tick();
+        Step(host, 80);
+        Assert.Equal(20, host.Bounds.Height);
+
+        Step(host, 100);
+        var before = Step(host).Height;
+        inner.Height = 150;
+        Tick();
+
+        Assert.True(before > 1, $"moved {before} in the frame before the retarget");
+        Assert.Equal(before, StepAfterRetarget(host).Height, before * .3);
+    }
+
+    [AvaloniaFact]
+    public void AnAxisThatLandsAtOnceDropsItsSpeedWhileTheOtherKeepsIts()
+    {
+        const double Space = 40;
+        var (host, inner) = ShowBox(20, 20, Space);
+        _ = host.AnimateContentSize(Duration, Eases.Spring(bounce: .25, duration: 500));
+        (inner.Width, inner.Height) = (120, 35);
+        Tick();
+        Step(host, 95);
+
+        var before = Step(host).Width;
+        inner.Height = Large;
+        Tick();
+        Assert.Equal(Space, host.Bounds.Height);
+        var after = StepAfterRetarget(host);
+
+        Assert.Equal(before, after.Width, before * .1);
+        Assert.Equal(0, after.Height);
+    }
+
+    [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void CancelOrRevertRestoresTheUsersOwnValues(bool revert)
@@ -157,8 +311,10 @@ public sealed class ContentSizeTests : CompositorTestBase
         Tick();
         Assert.NotSame(clip, content.Clip);
 
-        if (revert) transition.Revert();
-        else transition.Cancel();
+        if (revert)
+            transition.Revert();
+        else
+            transition.Cancel();
         Tick();
 
         Assert.Equal(new Thickness(2), content.Margin);
@@ -204,8 +360,10 @@ public sealed class ContentSizeTests : CompositorTestBase
     public void AReducedResizeIsInstant(bool reduceAll)
     {
         var (host, inner) = ShowHost(Small);
-        if (reduceAll) Presto.Defaults.ReduceAll = true;
-        else Presto.Defaults.ReducedMotion = true;
+        if (reduceAll)
+            Presto.Defaults.ReduceAll = true;
+        else
+            Presto.Defaults.ReducedMotion = true;
         Animate.SetContentSize(host, Presto.Build().Duration(Held).WhenReduced(reduced => reduced.Duration(0)));
 
         inner.Height = Large;
@@ -244,6 +402,35 @@ public sealed class ContentSizeTests : CompositorTestBase
 
         Assert.True(landed.IsCompleted);
         Assert.True(transition.Completed);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("cancel")]
+    [InlineData("revert")]
+    [InlineData("replace")]
+    public async Task ThenOrCancelCompletesWhenTheResizeLandsAndIsCanceledByCancel(string ending)
+    {
+        var (host, inner) = ShowHost(Small);
+        var transition = host.AnimateContentSize(Duration, "linear");
+        Assert.True(transition.ThenOrCancel().IsCompletedSuccessfully, "a transition with no resize in flight left its wait pending");
+        inner.Height = Large;
+        Tick();
+
+        var landed = transition.ThenOrCancel();
+        Settle(() => landed.IsCompleted);
+        Assert.Same(transition, await landed);
+
+        inner.Height = Small;
+        Tick();
+        var interrupted = transition.ThenOrCancel();
+        _ = ending switch
+        {
+            "cancel" => transition.Cancel(),
+            "revert" => transition.Revert(),
+            _ => host.AnimateContentSize(Duration, "linear"),
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => interrupted);
     }
 
     [AvaloniaFact]
@@ -311,6 +498,25 @@ public sealed class ContentSizeTests : CompositorTestBase
         Frames.Advance(Duration);
         Tick();
         Assert.Equal(Small, host.Bounds.Height);
+    }
+
+    [AvaloniaFact]
+    public void ContentThatTrimsToItsSpaceSettlesWhenTheSpaceNarrows()
+    {
+        var content = new TrimmingContent();
+        var host = new Border { Child = content, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var space = new Border { Width = 165, Child = host };
+        ShowWhite(space);
+        _ = host.AnimateContentSize(Duration, "linear");
+        Assert.Equal(160, host.Bounds.Width);
+
+        space.Width = 155;
+        Tick();
+        Frames.Advance(Duration);
+        Tick();
+
+        Assert.Equal(150, host.Bounds.Width);
+        Assert.False(content.IsSet(Layoutable.MarginProperty));
     }
 
     [AvaloniaFact]
@@ -432,11 +638,56 @@ public sealed class ContentSizeTests : CompositorTestBase
     }
 
     /// <summary>A red host whose content is a bar <paramref name="height"/> tall, at the top of a white window.</summary>
+    // As wide as the whole 10 px characters that fit, as trimmed text is.
+    private sealed class TrimmingContent : Control
+    {
+        protected override Size MeasureOverride(Size availableSize) => new(Math.Min(Math.Floor(availableSize.Width / 10) * 10, 300), Small);
+    }
+
     private static (Border Host, Border Inner) ShowHost(double height)
     {
         var inner = new Border { Height = height };
         var host = new Border { Background = Brushes.Red, Child = new StackPanel { Children = { inner } }, VerticalAlignment = VerticalAlignment.Top };
         ShowWhite(host);
         return (host, inner);
+    }
+
+    private static (Border Host, Border Inner) ShowBox(double width, double height, double space = double.NaN)
+    {
+        var inner = new Border { Width = width, Height = height };
+        var host = new Border
+        {
+            Child = new StackPanel { Children = { inner } },
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        ShowWhite(new Border { Height = space, Child = host, UseLayoutRounding = false });
+        return (host, inner);
+    }
+
+    private (double Width, double Height) Step(Border host, double ms = 5)
+    {
+        var last = host.Bounds.Size;
+        for (var elapsed = 0d; elapsed < ms; elapsed += 5)
+        {
+            last = host.Bounds.Size;
+            Frames.Advance(5);
+            Tick();
+        }
+        return (host.Bounds.Width - last.Width, host.Bounds.Height - last.Height);
+    }
+
+    private (double Width, double Height) StepAfterRetarget(Border host)
+    {
+        var (width, height) = Step(host);
+        return (width * 5 / (5 + HeadStart), height * 5 / (5 + HeadStart));
+    }
+
+    private void AssertLands(Border host, Border inner, ContentSizeTransition transition)
+    {
+        Settle(() => transition.Completed);
+        Tick();
+        Assert.Equal(new Size(inner.Width, inner.Height), host.Bounds.Size);
+        Assert.False(inner.Parent!.IsSet(Layoutable.MarginProperty));
     }
 }

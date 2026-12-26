@@ -13,12 +13,13 @@ using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Diagnostics;
 using MonacoLabs.Presto.Events;
 using MonacoLabs.Presto.Prebuilt;
 using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Text;
 using MonacoLabs.Presto.Transforms;
-using MonacoLabs.Presto.Diagnostics;
 
 namespace MonacoLabs.Presto;
 
@@ -269,12 +270,14 @@ public static class Presence
         ExitOnHideProperty.Changed.AddClassHandler<Control>(HandleChanged);
         IsOriginProperty.Changed.AddClassHandler<Control>((control, _) =>
         {
-            if (TrackerOf(control) is { } tracker && IsBeingRemoved(control)) tracker.OriginWithdrawn |= !GetIsOrigin(control);
+            if (TrackerOf(control) is { } tracker && IsBeingRemoved(control))
+                tracker.OriginWithdrawn |= !GetIsOrigin(control);
         });
         ScrollAnchorProperty.Changed.AddClassHandler<ItemsControl>((list, _) => ItemChanges.For(list));
         ModeProperty.Changed.AddClassHandler<Control>((host, _) =>
         {
-            if (GetMode(host) != PresenceMode.Wait) host.GetValue(WaitingProperty)?.Release();
+            if (GetMode(host) != PresenceMode.Wait)
+                host.GetValue(WaitingProperty)?.Release();
         });
         // Its constructor watches popups open, and a popup may carry only EnterOnShow or ExitOnHide.
         RuntimeHelpers.RunClassConstructor(typeof(Popover).TypeHandle);
@@ -371,7 +374,8 @@ public static class Presence
     /// </summary>
     internal static Control? SurfaceHost(Control presenter, AttachedProperty<bool> property)
     {
-        if (presenter.GetValue(property)) return presenter;
+        if (presenter.GetValue(property))
+            return presenter;
         var root = presenter switch
         {
             ContentControl control => ContentRoot(control),
@@ -398,29 +402,35 @@ public static class Presence
     /// </summary>
     internal static void EnterOnOpen(Control presenter)
     {
-        if (presenter.IsAttachedToVisualTree() && presenter.IsArrangeValid) EnterUnder(presenter);
-        else EnterOnLayout(presenter);
+        if (presenter.IsAttachedToVisualTree() && presenter.IsArrangeValid)
+            EnterUnder(presenter);
+        else
+            EnterOnLayout(presenter);
     }
 
     private static void EnterOnLayout(Control host)
     {
-        if (s_revealing.Add(host)) host.LayoutUpdated += EnterRevealed;
+        if (s_revealing.Add(host))
+            host.LayoutUpdated += EnterRevealed;
     }
 
     internal static void CancelRevealed(Control host)
     {
-        if (s_revealing.Remove(host)) host.LayoutUpdated -= EnterRevealed;
+        if (s_revealing.Remove(host))
+            host.LayoutUpdated -= EnterRevealed;
     }
 
     private static void EnterRevealed(object? sender, EventArgs e)
     {
         var host = (Control)sender!;
         CancelRevealed(host);
-        if (!host.IsEffectivelyVisible) return;
+        if (!host.IsEffectivelyVisible)
+            return;
         // A host shown in the same pass as one above it is part of that one's batch.
         for (var visual = host.GetVisualParent(); visual is not null; visual = visual.GetVisualParent())
         {
-            if (visual is Control above && s_revealing.Contains(above)) return;
+            if (visual is Control above && s_revealing.Contains(above))
+                return;
         }
         EnterUnder(host);
     }
@@ -435,7 +445,8 @@ public static class Presence
     {
         foreach (var child in parent.GetVisualChildren())
         {
-            if (!child.IsVisible || child is not Control control) continue;
+            if (!child.IsVisible || child is not Control control)
+                continue;
             CancelRevealed(control);
             TrackerOf(control)?.Reenter(batchKey);
             EnterUnder(control, batchKey);
@@ -454,11 +465,15 @@ public static class Presence
     internal static PresenceMoment ClassifyArrival(Control control)
     {
         var moment = LoadMoment(control);
-        if (OwnerOfItem(control.GetVisualParent()) is not { } owner || moment == PresenceMoment.Initial) return moment;
+        if (OwnerOfItem(control.GetVisualParent()) is not { } owner || moment == PresenceMoment.Initial)
+            return moment;
         // Confirmed only at the container's first layout pass; a decline plays the entrance then (EnterDeclined).
-        if (control.DataContext is { } item && ItemTransfers.IsTransferredIn(owner, item)) return PresenceMoment.Move;
-        if (ItemChanges.Of(owner) is not { } changes || changes.Added.Contains(control.DataContext!)) return moment;
-        if (changes.Moved.Contains(control.DataContext!)) return PresenceMoment.Move;
+        if (control.DataContext is { } item && ItemTransfers.IsTransferredIn(owner, item))
+            return PresenceMoment.Move;
+        if (ItemChanges.Of(owner) is not { } changes || changes.Added.Contains(control.DataContext!))
+            return moment;
+        if (changes.Moved.Contains(control.DataContext!))
+            return PresenceMoment.Move;
         return changes.Reset ? PresenceMoment.Initial : PresenceMoment.Realize;
     }
 
@@ -466,13 +481,21 @@ public static class Presence
     {
         for (var visual = control.GetVisualParent(); visual is not null; visual = visual.GetVisualParent())
         {
-            if (visual is not Control ancestor) continue;
-            if (IsPrestoPage(ancestor)) return PresenceMoment.Initial;
-            if (IsContainerPart(ancestor)) continue;
-            if (ancestor.IsLoaded) return PresenceMoment.Enter;
+            if (visual is not Control ancestor)
+                continue;
+            if (IsPrestoPage(ancestor))
+                return PresenceMoment.Initial;
+            // The surface moves the content it swaps in itself; what is inside that content arrives with it.
+            if (ancestor is MorphSurface.Stage { IsLoaded: true })
+                return control.GetVisualParent() is MorphSurface.Slot ? PresenceMoment.Move : PresenceMoment.Initial;
+            if (IsContainerPart(ancestor))
+                continue;
+            if (ancestor.IsLoaded)
+                return PresenceMoment.Enter;
             // A panel realizing its first item has one child for a moment, so only a child count outside panels means a wrapper.
             // A layer manager's layers, made on first use, are visual children beside the one it wraps.
-            if (ancestor is Panel || (ancestor is not VisualLayerManager && ancestor.GetVisualChildren().Count() != 1)) break;
+            if (ancestor is Panel || (ancestor is not VisualLayerManager && ancestor.GetVisualChildren().Count() != 1))
+                break;
         }
         return PresenceMoment.Initial;
     }
@@ -484,10 +507,13 @@ public static class Presence
     /// </summary>
     internal static (PresenceMoment Moment, Point Position) ClassifyDeparture(Control control, Visual? parent)
     {
-        if (parent is null || !parent.IsAttachedToVisualTree() || TopLevel.GetTopLevel(parent) is not { } top) return (PresenceMoment.Unload, default);
+        if (parent is null || !parent.IsAttachedToVisualTree() || TopLevel.GetTopLevel(parent) is not { } top)
+            return (PresenceMoment.Unload, default);
         // A view shown again re-creates its item containers before it has loaded, which is part of its load and not an exit.
-        if (parent.FindAncestorOfType<Control>(includeSelf: true) is { IsLoaded: false }) return (PresenceMoment.Unload, default);
-        if (IsPrestoPage(parent) || !IsOnScreen(parent)) return (PresenceMoment.Unload, default);
+        if (parent.FindAncestorOfType<Control>(includeSelf: true) is { IsLoaded: false })
+            return (PresenceMoment.Unload, default);
+        if (IsPrestoPage(parent) || !IsOnScreen(parent))
+            return (PresenceMoment.Unload, default);
         if (OwnerOfItem(parent) is { } owner &&
             ((ItemChanges.Of(owner) is { Reset: false } changes && (control.DataContext is not { } item || !changes.Removed.Contains(item))) ||
              (control.DataContext is { } left && ItemTransfers.IsClaimed(owner, left))))
@@ -501,14 +527,18 @@ public static class Presence
         while (true)
         {
             // What hid with a host above it is not drawn either.
-            if (visual.Opacity == 0 || (visual != control && !visual.IsVisible)) return (PresenceMoment.Unload, default);
+            if (visual.Opacity == 0 || (visual != control && !visual.IsVisible))
+                return (PresenceMoment.Unload, default);
             position += visual.Bounds.Position;
-            if (visual.GetVisualParent() is not { } above) break;
-            if (above is VisualLayerManager manager ? manager.Child != visual : above.GetVisualChildren().Count() != 1) return (PresenceMoment.Unload, default);
+            if (visual.GetVisualParent() is not { } above)
+                break;
+            if (above is VisualLayerManager manager ? manager.Child != visual : above.GetVisualChildren().Count() != 1)
+                return (PresenceMoment.Unload, default);
             visual = above;
         }
         // Content its popup waits for has left by now, and goes with the popup when that could not wait.
-        if (visual is Control { Parent: Popup } presenter && SurfaceHost(presenter, ExitOnHideProperty) is not null) return (PresenceMoment.Unload, default);
+        if (visual is Control { Parent: Popup } presenter && SurfaceHost(presenter, ExitOnHideProperty) is not null)
+            return (PresenceMoment.Unload, default);
         return parent.TranslatePoint(position, top) is { } onScreen ? (PresenceMoment.Exit, onScreen) : (PresenceMoment.Unload, default);
     }
 
@@ -520,10 +550,18 @@ public static class Presence
         // Found through the panel: a container being recycled has already lost the logical parent ItemsControlFromItemContainer reads.
         (parent is Panel { IsItemsHost: true } ? parent : ItemContainerOf(parent)?.GetVisualParent())?.FindAncestorOfType<ItemsControl>();
 
+    /// <summary>
+    /// Watches the list whose item <paramref name="control"/> shows, which keeps a virtualized list's realizations from
+    /// classifying as entering; null when it shows no list item.
+    /// </summary>
+    internal static ItemChanges? WatchOwnerList(Control control) =>
+        control.DataContext is not null && OwnerOfItem(control.GetVisualParent()) is { } owner ? ItemChanges.For(owner) : null;
+
     /// <summary>The item container <paramref name="parent"/> is, or is part of the template of; null for anything else.</summary>
     internal static Control? ItemContainerOf(Visual? parent)
     {
-        if (parent is not Control host) return null;
+        if (parent is not Control host)
+            return null;
         var container = IsItemContainer(host) ? host : host.TemplatedParent as Control;
         return container is not null && IsItemContainer(container) ? container : null;
     }
@@ -541,7 +579,8 @@ public static class Presence
     {
         for (var visual = from; visual is not null; visual = visual.GetVisualParent())
         {
-            if (visual is TopLevel || (visual is Panel panel && !IsContainerPart(panel))) return visual;
+            if (visual is TopLevel || (visual is Panel panel && !IsContainerPart(panel)))
+                return visual;
         }
         return null;
     }
@@ -550,7 +589,8 @@ public static class Presence
     {
         for (var visual = from; visual is not null; visual = OwnerOfItem(visual) ?? visual.GetVisualParent())
         {
-            if (visual is Control host && host.IsSet(ModeProperty)) return host;
+            if (visual is Control host && host.IsSet(ModeProperty))
+                return host;
         }
         return null;
     }
@@ -568,10 +608,12 @@ public static class Presence
 
     internal static bool IsOnScreen(Visual from)
     {
-        if (!from.IsEffectivelyVisible) return false;
+        if (!from.IsEffectivelyVisible)
+            return false;
         for (Visual? visual = from; visual is not null; visual = visual.GetVisualParent())
         {
-            if (visual.Opacity == 0) return false;
+            if (visual.Opacity == 0)
+                return false;
         }
         return true;
     }
@@ -588,7 +630,8 @@ public static class Presence
     internal static void EnterDeclined(Visual container)
     {
         (container as Control)?.GetValue(TrackerProperty)?.EnterDeclined();
-        foreach (var child in container.GetVisualChildren()) EnterDeclined(child);
+        foreach (var child in container.GetVisualChildren())
+            EnterDeclined(child);
     }
 
     /// <summary>Reverts the arrival of <paramref name="control"/>, for another entrance to play instead.</summary>
@@ -596,27 +639,28 @@ public static class Presence
 
     private static void HandleChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         var tracker = control.GetValue(TrackerProperty);
         // Leaving the logical tree withdraws style setters before the visual detach that plays the exit.
         if (tracker is not null && IsBeingRemoved(control))
         {
-            if (e.Property == ExitProperty && e.OldValue is AnimationBuilder exit) tracker.Withdrawn = exit;
+            if (e.Property == ExitProperty && e.OldValue is AnimationBuilder exit)
+                tracker.Withdrawn = exit;
             return;
         }
         if (IsUnused(control))
         {
             tracker?.Release();
             control.ClearValue(TrackerProperty);
+            return;
         }
-        else if (tracker is null)
-        {
-            control.SetValue(TrackerProperty, new Tracker(control));
-        }
-        else if (e.Property != ExitProperty && e.Property != EnterOnShowProperty && e.Property != ExitOnHideProperty)
-        {
+        if (tracker is null)
+            control.SetValue(TrackerProperty, tracker = new Tracker(control));
+        if (e.Property == InitialProperty || e.Property == EnterProperty || e.Property == ArriveProperty)
+            tracker.ArrivalChanged();
+        else if (e.Property == RevealProperty)
             tracker.Restart();
-        }
     }
 
     private static bool IsBeingRemoved(Control control) => control.IsAttachedToVisualTree() && !((ILogical)control).IsAttachedToLogicalTree;
@@ -624,7 +668,8 @@ public static class Presence
     // Send priority: after a collection change has detached all its containers, before layout.
     private static void EndTurnLater()
     {
-        if (s_endingTurn) return;
+        if (s_endingTurn)
+            return;
         s_endingTurn = true;
         Dispatcher.UIThread.Post(EndTurn, DispatcherPriority.Send);
     }
@@ -646,7 +691,8 @@ public static class Presence
             {
                 var shown = s_shown.ToArray();
                 s_shown.Clear();
-                foreach (var tracker in shown) tracker.EnterShown();
+                foreach (var tracker in shown)
+                    tracker.EnterShown();
             }
         }
     }
@@ -666,10 +712,12 @@ public static class Presence
     /// <summary>Resolves the batches formed by elements that were laid out already, which no later layout pass does.</summary>
     internal static void ResolveLaidOut()
     {
-        if (s_laidOut.Count == 0) return;
+        if (s_laidOut.Count == 0)
+            return;
         var batches = s_laidOut.ToArray();
         s_laidOut.Clear();
-        foreach (var batch in batches) batch.Resolve();
+        foreach (var batch in batches)
+            batch.Resolve();
     }
 
     /// <summary>Whether a value comes out wrong before the whole batch is there and laid out.</summary>
@@ -677,17 +725,20 @@ public static class Presence
 
     private static void Remeasure(AnimationParams parameters, Func<Visual, Visual?>? replace = null) => Contains(parameters, raw =>
     {
-        if (raw is Stagger stagger) stagger.Remeasure(stagger.Origin is Visual origin ? replace?.Invoke(origin) : null);
+        if (raw is Stagger stagger)
+            stagger.Remeasure(stagger.Origin is Visual origin ? replace?.Invoke(origin) : null);
         return false;
     });
 
     private static bool Contains(AnimationParams parameters, Func<object?, bool> matches)
     {
-        if (CompositorCompiler.Contains(parameters.Delay, matches) || CompositorCompiler.Contains(parameters.Duration, matches)) return true;
+        if (CompositorCompiler.Contains(parameters.Delay, matches) || CompositorCompiler.Contains(parameters.Duration, matches))
+            return true;
         var properties = MotionTracker.Expand(parameters);
         for (var i = 0; i < properties.Count; i++)
         {
-            if (CompositorCompiler.Contains(properties[i].Value, matches)) return true;
+            if (CompositorCompiler.Contains(properties[i].Value, matches))
+                return true;
         }
         return false;
     }
@@ -704,27 +755,34 @@ public static class Presence
         /// <summary>Resolves the batch once it is complete: after the layout pass that forms it, or the loop that does when <paramref name="laidOut"/>.</summary>
         public void ResolveLater(bool laidOut)
         {
-            if (_waits) return;
+            if (_waits)
+                return;
             _waits = true;
-            if (laidOut) s_laidOut.Add(this);
-            else ItemChanges.AfterLayout((Layoutable)key, Resolve, posted: false);
+            if (laidOut)
+                s_laidOut.Add(this);
+            else
+                ItemChanges.AfterLayout((Layoutable)key, Resolve, posted: false);
         }
 
         public void Close()
         {
-            if (s_batches.GetValueOrDefault(key) == this) s_batches.Remove(key);
+            if (s_batches.GetValueOrDefault(key) == this)
+                s_batches.Remove(key);
         }
 
         /// <summary>Plays the members that waited for the whole batch and its layout, each with its place among those still in it.</summary>
         public void Resolve()
         {
             Close();
-            if (!key.IsAttachedToVisualTree()) return;
+            if (!key.IsAttachedToVisualTree())
+                return;
             Tracker[] members = [.. Elements.Select(element => TrackerOf((Visual)element)).Where(tracker => tracker?.IsIn(this) == true)!];
             var targets = Array.ConvertAll(members, object (member) => member.Control);
             // All stand-ins go first, so positions are measured where the elements rest and not at their start values.
-            foreach (var member in members) member.EndStandIn();
-            for (var i = 0; i < members.Length; i++) members[i].PlayResolved(i, targets);
+            foreach (var member in members)
+                member.EndStandIn();
+            for (var i = 0; i < members.Length; i++)
+                members[i].PlayResolved(i, targets);
         }
     }
 
@@ -740,6 +798,8 @@ public static class Presence
         // Has the states join an arrival on the UI thread, until it is reverted.
         private StateLoan? _arrivalLoan;
         private PresenceMoment _moment;
+        // Whether _moment is this attach's: a tracker made after its control attached classifies at its first arrival builder.
+        private bool _classified;
         private ItemChanges? _list;
         private ExitGhost? _ghost;
         private Point? _slot;
@@ -812,7 +872,8 @@ public static class Presence
         /// </summary>
         private void StartRecording()
         {
-            if (_recording || ItemContainerOf(_control.GetVisualParent()) is not { } container || container.GetVisualParent() is not VirtualizingPanel) return;
+            if (_recording || ItemContainerOf(_control.GetVisualParent()) is not { } container || container.GetVisualParent() is not VirtualizingPanel)
+                return;
             _recording = true;
             _control.LayoutUpdated += RecordSlot;
             RecordSlot(null, EventArgs.Empty);
@@ -820,7 +881,8 @@ public static class Presence
 
         private void StopRecording()
         {
-            if (!_recording) return;
+            if (!_recording)
+                return;
             _recording = false;
             _control.LayoutUpdated -= RecordSlot;
             _slot = null;
@@ -829,7 +891,8 @@ public static class Presence
         private void RecordSlot(object? sender, EventArgs e)
         {
             // Kept in the layer's space, since a layer slid by a render transform brings no layout pass to record a slot again.
-            if (_control.GetVisualParent() is { } parent && parent.FindAncestorOfType<VisualLayerManager>() is { } layer) _slot = parent.TranslatePoint(_control.Bounds.Position, layer);
+            if (_control.GetVisualParent() is { } parent && parent.FindAncestorOfType<VisualLayerManager>() is { } layer)
+                _slot = parent.TranslatePoint(_control.Bounds.Position, layer);
         }
 
         private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e)
@@ -841,11 +904,22 @@ public static class Presence
             _ghost = null;
             RevertArrival();
             ReadOrigin();
+            Classify();
+            if (_moment is PresenceMoment.Initial or PresenceMoment.Enter)
+                PlayArrival(laidOut: false);
+            if (GetReveal(_control) is not null && PlainScroller(_control) is { } scroller)
+                Watch(scroller);
+            if (GetExit(_control) is not null)
+                StartRecording();
+        }
 
-            var changes = _control.DataContext is not null && OwnerOfItem(_control.GetVisualParent()) is { } owner ? ItemChanges.For(owner) : null;
-            var moment = ClassifyArrival(_control);
+        private void Classify()
+        {
+            _classified = true;
+            var changes = WatchOwnerList(_control);
+            _moment = ClassifyArrival(_control);
             // A container being recycled first hosts its template built for no item, which is not a row to reveal.
-            if (moment == PresenceMoment.Realize && changes is { Jumped: false } && GetReveal(_control) is not null &&
+            if (_moment == PresenceMoment.Realize && changes is { Jumped: false } && GetReveal(_control) is not null &&
                 (GetRevealOnce(_control) ? !changes.Seen.Contains(_control.DataContext!) : !changes.KeptInView(_control.DataContext!)))
             {
                 // A panel re-estimating after a change above can realize rows out of view, so the pass that shows the row reveals it.
@@ -855,11 +929,25 @@ public static class Presence
             else
             {
                 changes?.Seen.Add(_control.DataContext!);
-                _moment = moment;
-                if (moment is PresenceMoment.Initial or PresenceMoment.Enter) PlayArrival(laidOut: false);
             }
-            if (GetReveal(_control) is not null && PlainScroller(_control) is { } scroller) Watch(scroller);
-            if (GetExit(_control) is not null) StartRecording();
+        }
+
+        /// <summary>
+        /// Plays the arrival a builder set between the attach and <see cref="Control.Loaded"/> calls for, as if it had been set
+        /// at the attach, unless an arrival has played since; otherwise replays a running arrival (<see cref="Restart"/>).
+        /// </summary>
+        public void ArrivalChanged()
+        {
+            if (!_control.IsAttachedToVisualTree() || _control.IsLoaded || _arrival is not null || _shown is not null)
+            {
+                Restart();
+                return;
+            }
+            ReadOrigin();
+            if (!_classified)
+                Classify();
+            if (_moment is PresenceMoment.Initial or PresenceMoment.Enter)
+                PlayArrival(laidOut: false);
         }
 
         private void PlayArrival(bool laidOut)
@@ -890,14 +978,17 @@ public static class Presence
             PrestoAvalonia.EnsureInitialized();
             var parameters = builder.Resolve() with { HostLifetime = ThreadChoice.Own };
             using var origin = PrestoDiagnostics.Origin("Presence");
-            if (PieceTargets.Play(_control, builder, parameters, PrestoAvalonia.GetThread(_control), "Presence") is { } reveal) return reveal;
+            if (PieceTargets.Play(_control, builder, parameters, PrestoAvalonia.GetThread(_control), "Presence") is { } reveal)
+                return reveal;
             var key = batchKey ?? BatchKey(_control.GetVisualParent()) ?? _control;
             if (!s_batches.TryGetValue(key, out var batch))
             {
                 s_batches[key] = batch = new ArrivalBatch(key);
                 // Called from LayoutUpdated, AfterLayout would keep the batch open until the next pass.
-                if (laidOut) Dispatcher.UIThread.Post(batch.Close, DispatcherPriority.Background);
-                else ItemChanges.AfterLayout((Layoutable)key, batch.Close);
+                if (laidOut)
+                    Dispatcher.UIThread.Post(batch.Close, DispatcherPriority.Background);
+                else
+                    ItemChanges.AfterLayout((Layoutable)key, batch.Close);
             }
             var elements = batch.Elements;
             // Content moved between two hosts in one pass attaches twice.
@@ -907,12 +998,14 @@ public static class Presence
                 index = elements.Count;
                 elements.Add(_control);
             }
-            if (!NeedsLayout(parameters)) return Play(builder, parameters, index, elements.ToArray(), batch.Tracks);
+            if (!NeedsLayout(parameters))
+                return Play(builder, parameters, index, elements.ToArray(), batch.Tracks);
 
             _standsFor = (batch, builder, parameters, Engine.Current.CurrentScope);
             batch.ResolveLater(laidOut);
             // A replay from a changed builder brings no layout pass of its own.
-            if (!laidOut) _control.InvalidateArrange();
+            if (!laidOut)
+                _control.InvalidateArrange();
             // Alone it has no distance to any origin, and the stagger's own may not have attached yet, which would throw.
             Remeasure(parameters, _ => _control);
             return Play(builder, parameters, 0, [_control], batch.Tracks, standIn: true);
@@ -923,9 +1016,11 @@ public static class Presence
             _arrivalMoves = MotionTracker.Moved(parameters);
             var thread = PrestoAvalonia.GetThread(_control);
             var compositor = ThreadChoice.IsCompositor(_control, builder, parameters, "Presence") && !ThreadChoice.JoinsUIThread(_control, thread, _arrivalMoves);
-            if (standIn) parameters = parameters with { OnBegin = null, OnBeforeUpdate = null, OnUpdate = null, OnLoop = null, OnPause = null, OnComplete = null, OnRender = null };
+            if (standIn)
+                parameters = parameters with { OnBegin = null, OnBeforeUpdate = null, OnUpdate = null, OnLoop = null, OnPause = null, OnComplete = null, OnRender = null };
             // The render thread draws nothing before the batch resolves, so a stand-in there need not pause.
-            if (compositor) return PrestoAvalonia.RunOnCompositor(_control, parameters, index, targets, builder, tracks);
+            if (compositor)
+                return PrestoAvalonia.RunOnCompositor(_control, parameters, index, targets, builder, tracks);
             StateLoan? loan = null;
             if (thread != AnimationThread.UIThread)
             {
@@ -933,8 +1028,10 @@ public static class Presence
                 loan = _arrivalLoan = new StateLoan(_control, _arrivalMoves);
             }
             var arrival = new Animation(_control, parameters, null, 0, index: index, allTargets: targets).Init();
-            if (loan is not null) arrival.WhenEnded(loan.Settle);
-            if (standIn) arrival.Pause();
+            if (loan is not null)
+                arrival.WhenEnded(loan.Settle);
+            if (standIn)
+                arrival.Pause();
             return arrival;
         }
 
@@ -944,12 +1041,15 @@ public static class Presence
         /// <summary>Takes the stand-in off the element, keeping of what it stands for the properties nothing has taken over since.</summary>
         public void EndStandIn()
         {
-            if (_standsFor is not var (batch, builder, parameters, scope)) return;
+            if (_standsFor is not var (batch, builder, parameters, scope))
+                return;
             _standsFor = null;
             var properties = new OrderedDictionary<string, TweenValue>(MotionTracker.Expand(parameters).Where(property => Drives(property.Key)));
-            if (properties.Count == 0) return;
+            if (properties.Count == 0)
+                return;
             // Reverted, it would put what was taken over back too.
-            if (_arrival is Animation standIn) standIn.DropOverlapped();
+            if (_arrival is Animation standIn)
+                standIn.DropOverlapped();
             RevertArrival();
             Remeasure(parameters);
             _standsFor = (batch, builder, parameters with { Keyframes = null, Properties = properties }, scope);
@@ -967,7 +1067,8 @@ public static class Presence
         /// <summary>Plays what the stand-in stood for, as member <paramref name="index"/> of <paramref name="targets"/> and in the scope of the arrival.</summary>
         public void PlayResolved(int index, IReadOnlyList<object> targets)
         {
-            if (_standsFor is not var (batch, builder, parameters, arrivedIn)) return;
+            if (_standsFor is not var (batch, builder, parameters, arrivedIn))
+                return;
             _standsFor = null;
             using var origin = PrestoDiagnostics.Origin("Presence");
             var engine = Engine.Current;
@@ -985,7 +1086,8 @@ public static class Presence
 
         public void EnterDeclined()
         {
-            if (_moment != PresenceMoment.Move) return;
+            if (_moment != PresenceMoment.Move)
+                return;
             _moment = PresenceMoment.Enter;
             PlayArrival(laidOut: true);
         }
@@ -1001,7 +1103,8 @@ public static class Presence
 
         public void Reveal()
         {
-            if (GetReveal(_control) is not { } builder) return;
+            if (GetReveal(_control) is not { } builder)
+                return;
             _moment = PresenceMoment.Realize;
             ReadOrigin();
             _arrival = Arrive(builder, laidOut: true);
@@ -1010,7 +1113,8 @@ public static class Presence
         /// <summary>Replays a running arrival from the builders now set, or reverts it when its moment has none left.</summary>
         public void Restart()
         {
-            if (_arrival is not (Animation { Completed: false } or CompositorAnimation { Completed: false } or PieceTargets { Animation: Animation { Completed: false } or CompositorAnimation { Completed: false } })) return;
+            if (_arrival is not (Animation { Completed: false } or CompositorAnimation { Completed: false } or PieceTargets { Animation: Animation { Completed: false } or CompositorAnimation { Completed: false } }))
+                return;
             RevertArrival();
             _arrival = ArrivalBuilder(_control, _moment) is { } builder ? Arrive(builder) : null;
         }
@@ -1031,14 +1135,16 @@ public static class Presence
 
         private void ScrolledIn()
         {
-            if (s_scrolledIn.Count == 0) Utils.Sync(_ => RevealScrolledIn());
+            if (s_scrolledIn.Count == 0)
+                Utils.Sync(_ => RevealScrolledIn());
             s_scrolledIn.Add(this);
         }
 
         private void ScrolledOut()
         {
             s_scrolledIn.Remove(this);
-            if (_unseen is not null) return;
+            if (_unseen is not null)
+                return;
             RevertArrival();
             _unseen = Unseen(_control);
         }
@@ -1049,17 +1155,20 @@ public static class Presence
             s_scrolledIn.Clear();
             var at = Array.ConvertAll(crossed, tracker => tracker._control.TranslatePoint(default, tracker.Window) ?? default);
             Array.Sort(at, crossed, Comparer<Point>.Create((a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X)));
-            foreach (var tracker in crossed) tracker.RevealScrolled();
+            foreach (var tracker in crossed)
+                tracker.RevealScrolled();
             ResolveLaidOut();
             // Each crossing is its own batch, so the next one does not stagger on from this one's last index.
-            foreach (var tracker in crossed) s_batches.Remove(tracker.Window);
+            foreach (var tracker in crossed)
+                s_batches.Remove(tracker.Window);
         }
 
         private Visual Window => TopLevel.GetTopLevel(_control) ?? _control;
 
         private void RevealScrolled()
         {
-            if (GetRevealOnce(_control)) Unwatch();
+            if (GetRevealOnce(_control))
+                Unwatch();
             _unseen?.Dispose();
             _unseen = null;
             RevertArrival();
@@ -1079,10 +1188,12 @@ public static class Presence
 
         private void Leave()
         {
-            if (_list is not { } list) return;
+            if (_list is not { } list)
+                return;
             list.Held.Remove(_control);
             // A panel re-estimating for the scroll anchor recycles rows the reader has not seen revealed.
-            if (list.Anchoring && _arrival is Animation { Completed: false } or CompositorAnimation { Completed: false } && _control.DataContext is { } item) list.Seen.Remove(item);
+            if (list.Anchoring && _arrival is Animation { Completed: false } or CompositorAnimation { Completed: false } && _control.DataContext is { } item)
+                list.Seen.Remove(item);
             _list = null;
         }
 
@@ -1100,10 +1211,12 @@ public static class Presence
             IsOrigin = GetIsOrigin(_control) || OriginWithdrawn;
             OriginWithdrawn = false;
             var leaving = _baseVisible && !left ? GetExit(_control) ?? withdrawn : null;
-            if (leaving is not null) StandWhereDrawn();
+            if (leaving is not null)
+                StandWhereDrawn();
             if (leaving is { } exit && ClassifyDeparture(_control, e.AttachmentPoint) is (PresenceMoment.Exit, var position))
             {
-                if (_slot is { } slot && e.AttachmentPoint!.FindAncestorOfType<VisualLayerManager>() is { } layer) position = layer.TranslatePoint(slot, TopLevel.GetTopLevel(layer)!) ?? position;
+                if (_slot is { } slot && e.AttachmentPoint!.FindAncestorOfType<VisualLayerManager>() is { } layer)
+                    position = layer.TranslatePoint(slot, TopLevel.GetTopLevel(layer)!) ?? position;
                 _ghost = PlayGhost(e.AttachmentPoint!, position, exit, batched: true);
                 if (_ghost is { } ghost && _control.DataContext is { } item && OwnerOfItem(e.AttachmentPoint) is { } owner && Animate.GetItemGroup(owner) is not null)
                     ItemTransfers.Claim(owner, item, ghost);
@@ -1111,7 +1224,8 @@ public static class Presence
             StopRecording();
             RevertArrival();
             ReturnStates();
-            if (!IsUnused(_control)) return;
+            if (!IsUnused(_control))
+                return;
             Release();
             _control.ClearValue(TrackerProperty);
         }
@@ -1129,25 +1243,31 @@ public static class Presence
                 waiting?.Ended();
                 throw;
             }
-            if (ghost is null) waiting?.Ended();
-            else if (batched && ghost.Batches) ghost.Join(_control, anchor, position, IsOrigin);
-            else ghost.Start(0, null);
+            if (ghost is null)
+                waiting?.Ended();
+            else if (batched && ghost.Batches)
+                ghost.Join(_control, anchor, position, IsOrigin);
+            else
+                ghost.Start(0, null);
             return ghost;
         }
 
         private void HandleProperty(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property == Visual.IsVisibleProperty && e.Priority != BindingPriority.Animation) Sync();
+            if (e.Property == Visual.IsVisibleProperty && e.Priority != BindingPriority.Animation)
+                Sync();
         }
 
         // A hold hides base flips from notifications, so the base watcher calls this each frame.
         public void Sync()
         {
             var visible = BaseVisible(_control);
-            if (visible == _baseVisible) return;
+            if (visible == _baseVisible)
+                return;
             _baseVisible = visible;
             CancelShown();
-            if (!_control.IsAttachedToVisualTree()) return;
+            if (!_control.IsAttachedToVisualTree())
+                return;
             if (_joined is { } joined)
             {
                 HoldLeaving(!joined.Back);
@@ -1160,17 +1280,23 @@ public static class Presence
             }
             var exit = GetExit(_control);
             var withContent = _batch is not null || (_hide is null && GetExitOnHide(_control) && GetHideMode(_control) != PresenceHideMode.Ghost);
-            if (exit is null && !withContent) return;
-            if (!_control.IsLoaded || !IsDrawn || _control.GetVisualParent() is not { } parent || !IsOnScreen(parent)) return;
-            if (!withContent) Hide(exit!);
-            else if (_batch is not null || exit is not null || HideBatch.HasExits(_control)) HideWithContent(exit);
+            if (exit is null && !withContent)
+                return;
+            if (!_control.IsLoaded || !IsDrawn || _control.GetVisualParent() is not { } parent || !IsOnScreen(parent))
+                return;
+            if (!withContent)
+                Hide(exit!);
+            else if (_batch is not null || exit is not null || HideBatch.HasExits(_control))
+                HideWithContent(exit);
         }
 
         // A ghost's snapshot and a UI-thread exit read the element's own properties, which compositor arrivals and states never write.
         private void StandWhereDrawn()
         {
-            if (_arrival is CompositorAnimation { OnUIThread: false } arrival) HandOver(arrival);
-            else LendStates();
+            if (_arrival is CompositorAnimation { OnUIThread: false } arrival)
+                HandOver(arrival);
+            else
+                LendStates();
         }
 
         /// <summary>
@@ -1192,7 +1318,8 @@ public static class Presence
 
             CompositorAnimation? Move(IRevertible? own, string[]? moves)
             {
-                if (own is not CompositorAnimation { Running: true, OnUIThread: false } animation || !ThreadChoice.Combine(_control, moves!, starting)) return null;
+                if (own is not CompositorAnimation { Running: true, OnUIThread: false } animation || !ThreadChoice.Combine(_control, moves!, starting))
+                    return null;
                 animation.MoveToUIThread();
                 return animation;
             }
@@ -1212,9 +1339,11 @@ public static class Presence
             {
                 exit?.Revert();
                 arrival.Revert();
-                if (exit is null) LendStates();
+                if (exit is null)
+                    LendStates();
             }, onCompositor: exit is { OnUIThread: false });
-            if (_arrival is Animation) (_arrivalLoan ??= new StateLoan(_control, _arrivalMoves)).Settle();
+            if (_arrival is Animation)
+                (_arrivalLoan ??= new StateLoan(_control, _arrivalMoves)).Settle();
         }
 
         private void Show()
@@ -1222,8 +1351,10 @@ public static class Presence
             if (_hide is not null || _batch is not null)
             {
                 VisibilityHold.Release(_control, this);
-                if (_batch is { } batch) batch.PlayBack();
-                else PlayBack();
+                if (_batch is { } batch)
+                    batch.PlayBack();
+                else
+                    PlayBack();
                 return;
             }
             _ghost?.Cancel();
@@ -1233,8 +1364,14 @@ public static class Presence
             ReadOrigin();
             if (ArrivalBuilder(_control, _moment) is { } builder)
             {
-                if (ModeHost(_control.GetVisualParent()) is not { } host || GetMode(host) != PresenceMode.Wait || Engine.Current.Defaults.ReduceAll) _arrival = Arrive(builder);
-                else if (host.GetValue(WaitingProperty) is { } waiting) HoldShown(waiting, builder);
+                if (ModeHost(_control.GetVisualParent()) is not { } host || GetMode(host) != PresenceMode.Wait || Engine.Current.Defaults.ReduceAll)
+                {
+                    _arrival = Arrive(builder);
+                }
+                else if (host.GetValue(WaitingProperty) is { } waiting)
+                {
+                    HoldShown(waiting, builder);
+                }
                 else
                 {
                     // An exit under the host can still start this turn: a list's Count changes before its items do.
@@ -1243,15 +1380,19 @@ public static class Presence
                     EndTurnLater();
                 }
             }
-            if (GetEnterOnShow(_control)) EnterOnLayout(_control);
+            if (GetEnterOnShow(_control))
+                EnterOnLayout(_control);
         }
 
         public void EnterShown()
         {
-            if (_shown is not { } builder) return;
+            if (_shown is not { } builder)
+                return;
             _shown = null;
-            if (ModeHost(_control.GetVisualParent())?.GetValue(WaitingProperty) is { } waiting) HoldShown(waiting, builder);
-            else _arrival = Arrive(builder);
+            if (ModeHost(_control.GetVisualParent())?.GetValue(WaitingProperty) is { } waiting)
+                HoldShown(waiting, builder);
+            else
+                _arrival = Arrive(builder);
         }
 
         private void HoldShown(Waiting waiting, AnimationBuilder builder) =>
@@ -1259,14 +1400,16 @@ public static class Presence
 
         private void CancelShown()
         {
-            if (_shown is null) return;
+            if (_shown is null)
+                return;
             _shown = null;
             s_shown.Remove(this);
         }
 
         public void Reenter(Visual batchKey)
         {
-            if (IsLeaving || ArrivalBuilder(_control, PresenceMoment.Enter) is not { } builder) return;
+            if (IsLeaving || ArrivalBuilder(_control, PresenceMoment.Enter) is not { } builder)
+                return;
             _moment = PresenceMoment.Enter;
             ReadOrigin();
             RevertArrival();
@@ -1281,7 +1424,8 @@ public static class Presence
                 StandWhereDrawn();
                 // Held for the snapshot only, since a hidden element draws nothing.
                 var parent = _control.GetVisualParent()!;
-                if (parent.TranslatePoint(_control.Bounds.Position, TopLevel.GetTopLevel(_control)!) is { } position) _ghost = PlayGhost(parent, position, exit, batched: false);
+                if (parent.TranslatePoint(_control.Bounds.Position, TopLevel.GetTopLevel(_control)!) is { } position)
+                    _ghost = PlayGhost(parent, position, exit, batched: false);
                 VisibilityHold.Release(_control, this);
                 RevertArrival();
                 ReturnStates();
@@ -1301,7 +1445,8 @@ public static class Presence
                 VisibilityHold.Release(_control, this);
                 throw;
             }
-            if (_hide is not null) WatchBase();
+            if (_hide is not null)
+                WatchBase();
         }
 
         private void HideWithContent(AnimationBuilder? exit)
@@ -1326,13 +1471,15 @@ public static class Presence
         public void StartBatch()
         {
             _batch!.Start();
-            if (_batch is not null) WatchBase();
+            if (_batch is not null)
+                WatchBase();
         }
 
         /// <summary>Puts this element under <paramref name="batch"/>; a pending host gives up its own, but stays held.</summary>
         public void Join(HideBatch batch)
         {
-            if (HideBatch.Drop(this)) _batch = null;
+            if (HideBatch.Drop(this))
+                _batch = null;
             _joined = batch;
         }
 
@@ -1346,8 +1493,10 @@ public static class Presence
         public void HoldLeaving(bool hold)
         {
             _baseVisible = BaseVisible(_control);
-            if (!hold) VisibilityHold.Release(_control, this);
-            else if (!_baseVisible && (Exit is not null || GetExitOnHide(_control))) VisibilityHold.Hold(_control, this, true);
+            if (!hold)
+                VisibilityHold.Release(_control, this);
+            else if (!_baseVisible && (Exit is not null || GetExitOnHide(_control)))
+                VisibilityHold.Hold(_control, this, true);
         }
 
         /// <summary>Pauses an entrance that has shown nothing yet, so nothing appears in a host that is hiding, or carries it on.</summary>
@@ -1355,11 +1504,21 @@ public static class Presence
         {
             switch (_arrival)
             {
-                case Animation { Completed: false } arrival when paused: arrival.Pause(); break;
-                case Animation { Completed: false } arrival: arrival.Resume(); break;
-                case CompositorAnimation { Completed: false } arrival when paused: arrival.Pause(); break;
-                case CompositorAnimation { Completed: false } arrival: arrival.Resume(); break;
-                case PieceTargets reveal: reveal.Paused = paused; break;
+                case Animation { Completed: false } arrival when paused:
+                    arrival.Pause();
+                    break;
+                case Animation { Completed: false } arrival:
+                    arrival.Resume();
+                    break;
+                case CompositorAnimation { Completed: false } arrival when paused:
+                    arrival.Pause();
+                    break;
+                case CompositorAnimation { Completed: false } arrival:
+                    arrival.Resume();
+                    break;
+                case PieceTargets reveal:
+                    reveal.Paused = paused;
+                    break;
             }
         }
 
@@ -1373,7 +1532,8 @@ public static class Presence
             PrestoAvalonia.EnsureInitialized();
             var parameters = exit.Resolve() with { HostLifetime = ThreadChoice.Own };
             // A block still split by its reveal would split its emptied text again.
-            if (_arrival is PieceTargets) RevertArrival();
+            if (_arrival is PieceTargets)
+                RevertArrival();
             _exitEnded = ended;
             _hide = PieceTargets.Play(_control, exit, parameters, thread, "Presence", ended) ?? PlayHeld(exit, parameters, thread, index, targets, tracks);
             WhenExitEnds();
@@ -1393,26 +1553,32 @@ public static class Presence
         private void WhenExitEnds()
         {
             var animation = HideAnimation;
-            if (animation is CompositorAnimation exit) exit.WhenEnded(Ended);
-            else (animation as Animation)?.WhenEnded(Ended);
+            if (animation is CompositorAnimation exit)
+                exit.WhenEnded(Ended);
+            else
+                (animation as Animation)?.WhenEnded(Ended);
 
             void Ended()
             {
                 // New pieces revert the animation they replace, which does not end the exit.
-                if (HideAnimation == animation) _exitEnded!();
+                if (HideAnimation == animation)
+                    _exitEnded!();
             }
         }
 
         // A re-split replaces the animation within its call, so one still gone was reverted with its scope.
         public void EndIfGone()
         {
-            if (_hide is PieceTargets { Animation: null }) _exitEnded!();
+            if (_hide is PieceTargets { Animation: null })
+                _exitEnded!();
         }
 
         void IHideExit.Start(Action ended)
         {
-            if (GetExit(_control) is { } exit) StartExit(exit, PrestoAvalonia.GetThread(_control), 0, [_control], null, ended);
-            else ended();
+            if (GetExit(_control) is { } exit)
+                StartExit(exit, PrestoAvalonia.GetThread(_control), 0, [_control], null, ended);
+            else
+                ended();
         }
 
         public void PlayBack()
@@ -1423,15 +1589,19 @@ public static class Presence
                 _exitEnded!();
                 return;
             }
-            if (HideAnimation is CompositorAnimation exit) exit.Reverse();
-            else (HideAnimation as Animation)?.Reverse();
+            if (HideAnimation is CompositorAnimation exit)
+                exit.Reverse();
+            else
+                (HideAnimation as Animation)?.Reverse();
             WhenExitEnds();
         }
 
         public void PlayForward()
         {
-            if (HideAnimation is CompositorAnimation exit) exit.Play();
-            else (HideAnimation as Animation)?.Play();
+            if (HideAnimation is CompositorAnimation exit)
+                exit.Play();
+            else
+                (HideAnimation as Animation)?.Play();
             WhenExitEnds();
         }
 
@@ -1458,7 +1628,8 @@ public static class Presence
 
         private void EndHide()
         {
-            if (_hide is null && _batch is null) return;
+            if (_hide is null && _batch is null)
+                return;
             HideBatch.Drop(this);
             _baseWatcher?.Cancel();
             _baseWatcher = null;
@@ -1475,7 +1646,8 @@ public static class Presence
         /// <summary>Takes the exit off the element, and its arrival with it when <paramref name="hidden"/>.</summary>
         public void Revert(bool hidden)
         {
-            if (_hide is not { } hide) return;
+            if (_hide is not { } hide)
+                return;
             _hide = null;
             ReturnStates();
             // On another thread than the exit, an arrival that still holds anything lost nothing to it.
@@ -1491,7 +1663,8 @@ public static class Presence
                 return;
             }
             hide.Revert();
-            if (hidden) RevertArrival();
+            if (hidden)
+                RevertArrival();
         }
 
         private void StandWhereArrived(Animation arrival, IRevertible exit)
@@ -1515,7 +1688,8 @@ public static class Presence
             var stand = new AnimationParams { HostLifetime = ThreadChoice.Own };
             foreach (var (property, value) in drawn)
             {
-                if (!Equals(Presto.Get(_control, property), value)) stand.Properties[property] = TweenValue.Of(value);
+                if (!Equals(Presto.Get(_control, property), value))
+                    stand.Properties[property] = TweenValue.Of(value);
             }
             _arrival = stand.Properties.Count == 0 ? null : Presto.Set(_control, stand);
         }
@@ -1528,8 +1702,10 @@ public static class Presence
     {
         for (var visual = control.GetVisualParent(); visual is not null; visual = visual.GetVisualParent())
         {
-            if (visual is VirtualizingPanel) return null;
-            if (visual is ScrollViewer scroller) return scroller;
+            if (visual is VirtualizingPanel)
+                return null;
+            if (visual is ScrollViewer scroller)
+                return scroller;
         }
         return null;
     }
@@ -1565,7 +1741,8 @@ public static class Presence
 
         public void Ended()
         {
-            if (--_exits == 0) Release();
+            if (--_exits == 0)
+                Release();
         }
 
         public void Hold(Control element, Action? play)
@@ -1585,8 +1762,10 @@ public static class Presence
 
         public void Release()
         {
-            if (host.GetValue(WaitingProperty) == this) host.ClearValue(WaitingProperty);
-            if (_content is not null) _content.PropertyChanged -= HandleContent;
+            if (host.GetValue(WaitingProperty) == this)
+                host.ClearValue(WaitingProperty);
+            if (_content is not null)
+                _content.PropertyChanged -= HandleContent;
             _content = null;
             var held = _held.ToArray();
             _held.Clear();
@@ -1596,20 +1775,23 @@ public static class Presence
                 opacity.Dispose();
             }
             // Every hold is lifted first, so no entrance starts from a held opacity.
-            foreach (var (_, _, play) in held) play?.Invoke();
+            foreach (var (_, _, play) in held)
+                play?.Invoke();
             ResolveLaidOut();
         }
 
         private void HandleContent(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if ((e.Property == ContentPresenter.ChildProperty || e.Property == Decorator.ChildProperty) && e.NewValue is Control content) Hold(content, null);
+            if ((e.Property == ContentPresenter.ChildProperty || e.Property == Decorator.ChildProperty) && e.NewValue is Control content)
+                Hold(content, null);
         }
 
         private void Drop(object? sender, VisualTreeAttachmentEventArgs e)
         {
             for (var i = _held.Count - 1; i >= 0; i--)
             {
-                if (_held[i].Element != sender) continue;
+                if (_held[i].Element != sender)
+                    continue;
                 _held[i].Element.DetachedFromVisualTree -= Drop;
                 // Descendants detach after their root and must still see it hidden, so they are not ghosted.
                 Dispatcher.UIThread.Post(_held[i].Opacity.Dispose);
@@ -1634,6 +1816,8 @@ public static class Presence
     internal sealed class ExitGhost
     {
         private static readonly Dictionary<Visual, List<ExitGhost>> s_open = [];
+        private static readonly Comparer<ExitGhost> s_inLine = Comparer<ExitGhost>.Create((a, b) =>
+            a._box.X != b._box.X ? (a._rightToLeft ? b._box.X.CompareTo(a._box.X) : a._box.X.CompareTo(b._box.X)) : a._order.CompareTo(b._order));
 
         private readonly TopLevel _top;
         private readonly OverlayLayer _overlay;
@@ -1649,7 +1833,7 @@ public static class Presence
         private List<ExitGhost>? _batch;
         private Control? _element;
         private Control? _container;
-        private Point _at;
+        private Rect _box;
         private bool _rightToLeft;
         private int _order;
         private bool _dismissed;
@@ -1686,10 +1870,12 @@ public static class Presence
         public static ExitGhost? Place(Control element, Visual anchor, Point position, AnimationBuilder exit, Action? dismissed, AnimationThread? thread = null)
         {
             var size = element.Bounds.Size;
-            if (size.Width <= 0 || size.Height <= 0 || TopLevel.GetTopLevel(anchor) is not { } top || OverlayLayer.GetOverlayLayer(anchor) is not { } overlay) return null;
+            if (size.Width <= 0 || size.Height <= 0 || TopLevel.GetTopLevel(anchor) is not { } top || OverlayLayers.Of(anchor) is not { } overlay)
+                return null;
             // The layer fills its manager from the corner, and unlike it the manager is laid out by now.
             var layer = overlay.FindAncestorOfType<VisualLayerManager>()!;
-            if (top.TranslatePoint(position, layer) is not { } drawnAt) return null;
+            if (top.TranslatePoint(position, layer) is not { } drawnAt)
+                return null;
 
             var parameters = exit.Resolve() with { HostLifetime = null };
             var context = element.DataContext;
@@ -1722,23 +1908,25 @@ public static class Presence
 
                 // An item container leaves with its item, or is recycled for another, so only what is outside it clips the ghost.
                 var clipping = ItemContainerOf(anchor)?.GetVisualParent() ?? anchor;
-                var from = clipping.TranslatePoint(default, layer) ?? default;
+                var path = new GhostPath(clipping, layer);
+                var from = path.OriginOf(clipping) ?? default;
                 var clips = Clips(clipping, layer, top);
                 var box = new Canvas { ClipToBounds = clips.Length > 0, Children = { ghost } };
                 // A zero-size canvas draws its children unclipped, so this host lays out the same whether or not the overlay positions it.
                 var host = new Canvas { IsHitTestVisible = false, Children = { box } };
                 Place(from);
-                // A scroll moves the anchor and its clip by a layout pass, so the ghost follows; the handler leaves with the host.
+                // A scroll moves the anchor and its clip by a layout pass; the handler leaves with the host.
                 host.LayoutUpdated += (_, _) =>
                 {
-                    if (clipping.TranslatePoint(default, layer) is { } at) Place(at);
+                    if (path.OriginOf(clipping) is { } at)
+                        Place(at);
                 };
                 overlay.Children.Add(host);
                 return new ExitGhost(top, overlay, host, ghosts, exit, parameters, split, onCompositor, dismissed);
 
                 void Place(Point at)
                 {
-                    var clip = Clip(clips, layer);
+                    var clip = Clip(clips, path);
                     Canvas.SetLeft(ghost, drawnAt.X + at.X - from.X - clip.X);
                     Canvas.SetTop(ghost, drawnAt.Y + at.Y - from.Y - clip.Y);
                     box.Width = clip.Width;
@@ -1758,10 +1946,12 @@ public static class Presence
         public void Join(Control element, Visual anchor, Point at, bool isOrigin)
         {
             var key = BatchKey(anchor)!;
-            if (isOrigin) SetIsOrigin(_ghosts[0], true);
+            if (isOrigin)
+                SetIsOrigin(_ghosts[0], true);
             EndTurnLater();
-            if (!s_open.TryGetValue(key, out var batch)) s_open[key] = batch = [];
-            _at = at;
+            if (!s_open.TryGetValue(key, out var batch))
+                s_open[key] = batch = [];
+            _box = new Rect(at, element.Bounds.Size);
             _rightToLeft = anchor.FlowDirection == FlowDirection.RightToLeft;
             _order = batch.Count == 0 ? 0 : batch[^1]._order + 1;
             _batch = batch;
@@ -1777,10 +1967,12 @@ public static class Presence
             ExceptionDispatchInfo? failure = null;
             foreach (var batch in batches)
             {
-                batch.Sort(InPosition);
+                ByLine(batch);
                 var targets = new object[batch.Count];
-                for (var i = 0; i < batch.Count; i++) targets[i] = batch[i]._ghosts[0];
-                if (batch.Exists(ghost => NeedsLayout(ghost._parameters))) LayOut(batch);
+                for (var i = 0; i < batch.Count; i++)
+                    targets[i] = batch[i]._ghosts[0];
+                if (batch.Exists(ghost => NeedsLayout(ghost._parameters)))
+                    LayOut(batch);
                 var tracks = batch.Count > 1 ? new TrackCache() : null;
                 for (var i = 0; i < batch.Count; i++)
                 {
@@ -1815,12 +2007,31 @@ public static class Presence
             }
         }
 
-        private static int InPosition(ExitGhost a, ExitGhost b)
+        // Two ghosts share a line when the vertical center of either lies within the other; each line is measured against its topmost, so masonry does not chain.
+        private static void ByLine(List<ExitGhost> batch)
         {
-            if (a._at.Y != b._at.Y) return a._at.Y.CompareTo(b._at.Y);
-            if (a._at.X != b._at.X) return a._rightToLeft ? b._at.X.CompareTo(a._at.X) : a._at.X.CompareTo(b._at.X);
-            return a._order.CompareTo(b._order);
+            batch.Sort(ByTop);
+            for (var start = 0; start < batch.Count;)
+            {
+                var first = batch[start]._box;
+                var end = start + 1;
+                for (var i = end; i < batch.Count && batch[i]._box.Top <= first.Bottom; i++)
+                {
+                    var box = batch[i]._box;
+                    if (!Within(first.Center.Y, box) && !Within(box.Center.Y, first))
+                        continue;
+                    var member = batch[i];
+                    batch.RemoveAt(i);
+                    batch.Insert(end++, member);
+                }
+                batch.Sort(start, end - start, s_inLine);
+                start = end;
+            }
+
+            static bool Within(double y, Rect box) => y >= box.Top && y <= box.Bottom;
         }
+
+        private static int ByTop(ExitGhost a, ExitGhost b) => a._box.Y != b._box.Y ? a._box.Y.CompareTo(b._box.Y) : a._order.CompareTo(b._order);
 
         /// <summary>Starts the exit as member <paramref name="index"/> of <paramref name="allTargets"/>, or of its own ghosts when null, sharing compiled tracks through <paramref name="tracks"/>.</summary>
         public ThreadedAnimation Start(int index, IReadOnlyList<object>? allTargets, TrackCache? tracks = null)
@@ -1834,7 +2045,8 @@ public static class Presence
             ThreadedAnimation animation;
             try
             {
-                if (allTargets is null && NeedsLayout(_parameters)) LayOut([this]);
+                if (allTargets is null && NeedsLayout(_parameters))
+                    LayOut([this]);
                 // Outside the tree, as when its window has closed, a compositor animation would wait for an attach that never comes.
                 animation = _animation = _onCompositor && ElementComposition.GetElementVisual(_ghosts[0]) is not null
                     ? new ThreadedAnimation(null, PrestoAvalonia.RunOnCompositor(_ghosts[0], _parameters, index, allTargets ?? _ghosts, _exit, tracks))
@@ -1869,14 +2081,17 @@ public static class Presence
 
         private void HandleLayerVisibility(object? sender, EventArgs e)
         {
-            if (!_overlay.IsEffectivelyVisible) EndWithLayer();
+            if (!_overlay.IsEffectivelyVisible)
+                EndWithLayer();
         }
 
         private void EndWithLayer()
         {
             // A closing window hides first, and its exits run to completion.
-            if (!_top.IsVisible) return;
-            if (_animation is null) Cancel();
+            if (!_top.IsVisible)
+                return;
+            if (_animation is null)
+                Cancel();
             _animation?.UIThread?.Complete();
             _animation?.Compositor?.Complete();
         }
@@ -1885,7 +2100,8 @@ public static class Presence
         {
             _animation?.UIThread?._released = true;
             _animation?.Compositor?.Discard();
-            if (_dismissed) return;
+            if (_dismissed)
+                return;
             _dismissed = true;
             _overlay.DetachedFromVisualTree -= HandleLayerDetached;
             Animate.RemoveVisibilityHandler(_overlay, HandleLayerVisibility);
@@ -1915,7 +2131,8 @@ public static class Presence
     {
         WriteableBitmap snapshot = null!;
         var transform = RenderTransformComposer.Untransformed(visual, () => snapshot = VisualSnapshot.Render(visual, scaling));
-        if (transform is null) snapshot = VisualSnapshot.Render(visual, scaling);
+        if (transform is null)
+            snapshot = VisualSnapshot.Render(visual, scaling);
         var image = ImageOf(snapshot, scaling, transform);
         image.RenderTransformOrigin = visual.RenderTransformOrigin;
         return image;
@@ -1942,9 +2159,11 @@ public static class Presence
     private static void Styled(Control element, Visual anchor, Action render)
     {
         StyledElement root = element;
-        while (root.Parent is { } parent) root = parent;
+        while (root.Parent is { } parent)
+            root = parent;
         Visual? host = anchor;
-        while (host is ILogical { IsAttachedToLogicalTree: false }) host = host.GetVisualParent();
+        while (host is ILogical { IsAttachedToLogicalTree: false })
+            host = host.GetVisualParent();
         if (((ILogical)root).IsAttachedToLogicalTree || host is null)
         {
             render();
@@ -1952,10 +2171,12 @@ public static class Presence
         }
 
         var pinned = !root.IsSet(StyledElement.DataContextProperty);
-        if (pinned) root.DataContext = root.DataContext;
+        if (pinned)
+            root.DataContext = root.DataContext;
         ((ISetLogicalParent)root).SetParent(host);
         // Inherited values such as the font come from where the branch was drawn, not from the ancestor lending it styles.
-        if (root is Visual branch && branch != anchor && !branch.IsVisualAncestorOf(anchor)) ((ISetInheritanceParent)root).SetParent(anchor);
+        if (root is Visual branch && branch != anchor && !branch.IsVisualAncestorOf(anchor))
+            ((ISetInheritanceParent)root).SetParent(anchor);
         try
         {
             render();
@@ -1963,7 +2184,8 @@ public static class Presence
         finally
         {
             ((ISetLogicalParent)root).SetParent(null);
-            if (pinned) root.ClearValue(StyledElement.DataContextProperty);
+            if (pinned)
+                root.ClearValue(StyledElement.DataContextProperty);
         }
     }
 
@@ -1972,23 +2194,26 @@ public static class Presence
         var clips = new List<(Visual, Size)>();
         for (Visual? visual = anchor; visual is not null and not TopLevel && visual != layer; visual = visual.GetVisualParent())
         {
-            if (visual.ClipToBounds || ContentSizeTransition.Clips(visual)) clips.Add((visual, visual.Bounds.Size));
+            if (visual.ClipToBounds || ContentSizeTransition.Clips(visual))
+                clips.Add((visual, visual.Bounds.Size));
         }
         // What is above a nested layer clips the layer itself, which a slide moves without a layout pass.
-        if (layer.FindAncestorOfType<VisualLayerManager>() is null) clips.Add((top, top.Bounds.Size));
+        if (layer.FindAncestorOfType<VisualLayerManager>() is null)
+            clips.Add((top, top.Bounds.Size));
         return clips.ToArray();
     }
 
     /// <summary>
-    /// The intersection of <paramref name="clips"/> where they stand now in <paramref name="layer"/>'s coordinates, empty when there
+    /// The intersection of <paramref name="clips"/> where <paramref name="path"/> has them stand now in its layer, empty when there
     /// are none. Each keeps the size it had when the exit started, so a list shrinking as the element leaves does not cut off its ghost.
     /// </summary>
-    private static Rect Clip((Visual Visual, Size Size)[] clips, VisualLayerManager layer)
+    private static Rect Clip((Visual Visual, Size Size)[] clips, GhostPath path)
     {
         Rect? clip = null;
         foreach (var (visual, size) in clips)
         {
-            if (visual.TranslatePoint(default, layer) is not { } origin) continue;
+            if (path.OriginOf(visual) is not { } origin)
+                continue;
             var box = new Rect(origin, size);
             clip = clip?.Intersect(box) ?? box;
         }

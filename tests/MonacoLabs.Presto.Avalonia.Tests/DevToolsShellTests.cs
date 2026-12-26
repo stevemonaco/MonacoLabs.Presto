@@ -1,6 +1,6 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -8,8 +8,10 @@ using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Rendering;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto.DevTools;
 using MonacoLabs.Presto.Diagnostics;
 
@@ -28,6 +30,7 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
     public void Dispose()
     {
         PrestoDevTools.Close(_window);
+        PrestoDevTools.Mode = DevToolsMode.Floating;
         _window.Close();
     }
 
@@ -43,6 +46,21 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
         PrestoDevTools.Toggle(_window);
         Assert.Empty(layer.Children.OfType<DevToolsOverlay>());
         Assert.False(Presto.Engine.Diagnostics.Enabled);
+    }
+
+    [AvaloniaFact]
+    public void DiagnosticsEnabledBeforeOpeningStayOnAndListWhatWasMadeEarlier()
+    {
+        Presto.Engine.Diagnostics.Enabled = true;
+        var unplayed = Presto.CreateTimer(new TimerParams { Duration = 1000, Autoplay = false });
+
+        Open();
+        Panel.List.Refresh();
+        Assert.Contains(Panel.List.Items, row => row.Timer == unplayed);
+
+        PrestoDevTools.Close(_window);
+        Assert.True(Presto.Engine.Diagnostics.Enabled);
+        Presto.Engine.Diagnostics.Enabled = false;
     }
 
     [AvaloniaFact]
@@ -109,7 +127,7 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
     public void ClosingRestoresCaptureTracesAndTheRootSpeedsSetFromTheInspector()
     {
         Open();
-        var overlay = OverlayLayer.GetOverlayLayer(_window)!.Children.OfType<DevToolsOverlay>().Single();
+        var overlay = Panel;
         var timer = Presto.CreateTimer(new TimerParams { Duration = 1000 });
         overlay.List.CaptureTraces.IsChecked = true;
         overlay.Inspector.Refresh(timer, null);
@@ -130,7 +148,7 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
     public void ClosingWindowWhileDevToolsIsOpenRestoresDiagnosticsAndEngineState()
     {
         Open();
-        var overlay = Overlay;
+        var overlay = Panel;
         var timer = Presto.CreateTimer(new TimerParams { Duration = 1000 });
         overlay.List.CaptureTraces.IsChecked = true;
         overlay.Inspector.Refresh(timer, null);
@@ -138,6 +156,7 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
         overlay.Inspector.Speed.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
         Presto.Engine.Freeze();
         Presto.Engine.TimeDilation = 0.25;
+        Click(overlay.Transport.Overlays.Toggle);
         Assert.True(PrestoDevTools.IsOpen(_window));
 
         _window.Close();
@@ -202,12 +221,12 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
     public void ThePanelDocksAtTheBottomAndResizesFromItsTopEdgeWithinTheLayer()
     {
         Open();
-        var dock = DockOf(Overlay);
+        var dock = Overlay.Dock;
         Assert.Equal(new Size(900, 500), Overlay.Bounds.Size);
         Assert.Equal(260, dock.Bounds.Height);
         Assert.Equal(500, dock.Bounds.Bottom);
 
-        var gripControl = GripOf(Overlay);
+        var gripControl = Overlay.Grip;
         var grip = Center(gripControl, _window);
         var pointer = new Pointer(1, PointerType.Mouse, true);
         gripControl.RaiseEvent(new PointerPressedEventArgs(
@@ -243,9 +262,9 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
         var box = new Border { Width = 50, Height = 50 };
         _window.Content = new Panel { Children = { box } };
         Open();
-        var overlay = Overlay;
-        var dock = DockOf(overlay);
-        var grip = Center(GripOf(overlay), _window);
+        var overlay = Panel;
+        var dock = Overlay.Dock;
+        var grip = Center(Overlay.Grip, _window);
         _window.MouseDown(grip, MouseButton.Left);
         Drag(grip.X, 200);
         _window.MouseUp(new Point(grip.X, 200), MouseButton.Left);
@@ -256,18 +275,18 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
         var adorners = AdornerLayer.GetAdornerLayer(box)!;
         Assert.Contains(overlay.Highlighter, adorners.Children);
 
-        CollapseOf(overlay).IsChecked = true;
+        overlay.Collapse.IsChecked = true;
         _window.UpdateLayout();
         var later = Presto.Animate(box, new AvaloniaAnimationParams { ["Width"] = 100, Duration = 1000 });
         NextFrame();
 
         Assert.False(overlay.Body.IsVisible);
-        Assert.False(GripOf(overlay).IsVisible);
+        Assert.False(Overlay.Grip.IsVisible);
         Assert.InRange(dock.Bounds.Height, 1, 79);
         Assert.DoesNotContain(overlay.Highlighter, adorners.Children);
         Assert.DoesNotContain(overlay.List.Items, row => row.Timer == later);
 
-        CollapseOf(overlay).IsChecked = false;
+        overlay.Collapse.IsChecked = false;
         _window.UpdateLayout();
         NextFrame();
 
@@ -280,7 +299,7 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
     {
         Open();
 
-        ActionsOf(Overlay)[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Panel.Close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
         Assert.False(PrestoDevTools.IsOpen(_window));
         Assert.False(Presto.Engine.Diagnostics.Enabled);
@@ -294,10 +313,8 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
         _window.RequestedThemeVariant = variant == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light;
         Open();
 
-        var dock = DockOf(Overlay);
-
-        Assert.Equal(Color.Parse(background), Assert.IsType<SolidColorBrush>(dock.Background).Color);
-        Assert.Equal(Color.Parse(border), Assert.IsType<SolidColorBrush>(dock.BorderBrush).Color);
+        Assert.Equal(Color.Parse(background), Assert.IsType<SolidColorBrush>(Panel.Background).Color);
+        Assert.Equal(Color.Parse(border), Assert.IsType<SolidColorBrush>(Panel.BorderBrush).Color);
     }
 
     [AvaloniaFact]
@@ -308,32 +325,186 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
 
         bar.Refresh();
 
-        Assert.Equal("speed 0.5×", TextsOf(bar)[1].Text);
+        Assert.Equal("speed 0.5×", bar.Speed.Text);
         Assert.Equal(1, Presto.Engine.TimeDilation);
         Assert.False(bar.Presets[2].IsChecked);
         Assert.True(bar.Presets[3].IsChecked);
     }
 
     [AvaloniaFact]
-    public void EachNewEngineFrameIsSampledIntoTheCountersAndTheSparkline()
+    public void EachNewEngineFrameUpdatesTheCounters()
     {
         var box = new Border { Width = 50, Height = 50 };
         _window.Content = new Panel { Children = { box } };
         var bar = Open();
-        var sparkline = bar.Children.OfType<Border>().Select(border => border.Child).OfType<Sparkline>().Single();
         Presto.Animate(box, new AvaloniaAnimationParams { ["Opacity"] = 0, ["Width"] = 100, Duration = 1000 });
-        NextFrame();
-        Assert.Equal(0, Ink(sparkline));
 
-        for (var i = 0; i < 30; i++)
-        {
-            Frames.Advance(16);
-            bar.Refresh();
-        }
-        NextFrame();
+        Frames.Advance(16);
+        bar.Refresh();
 
-        Assert.Matches(@"^1 roots · 2 tweens · 0 springs · \d+\.\d\d ms$", TextsOf(bar)[0].Text);
-        Assert.True(Ink(sparkline) > 0);
+        Assert.Equal(("1", "2", "0"), (bar.Roots.Text, bar.Tweens.Text, bar.Springs.Text));
+    }
+
+    [AvaloniaFact]
+    public void ACounterThatChangesWidthMovesNothingInTheBar()
+    {
+        var bar = Open();
+        bar.Tweens.Text = "1";
+        _window.UpdateLayout();
+        var (springs, speed) = (bar.Springs.TranslatePoint(default, bar), bar.Speed.TranslatePoint(default, bar));
+
+        bar.Tweens.Text = "888";
+        _window.UpdateLayout();
+
+        Assert.Equal((springs, speed), (bar.Springs.TranslatePoint(default, bar), bar.Speed.TranslatePoint(default, bar)));
+        Assert.Contains(TextElement.GetFontFeatures(bar.Tweens)!, feature => feature is { Tag: "tnum", Value: 1 });
+    }
+
+    [AvaloniaFact]
+    public void EachFrameStatisticExplainsItselfInATooltip()
+    {
+        var bar = Open();
+
+        foreach (var number in new[] { bar.Roots, bar.Tweens, bar.Springs })
+            Assert.False(string.IsNullOrEmpty(ToolTip.GetTip((Control)number.Parent!) as string));
+    }
+
+    [AvaloniaFact]
+    public void TheOverlaysButtonHidesAndBringsBackTheChosenOverlays()
+    {
+        var overlays = Open().Overlays;
+
+        Click(overlays.Toggle);
+        Assert.Equal(RendererDebugOverlays.Fps, _window.RendererDiagnostics.DebugOverlays);
+        Assert.True(overlays.Toggle.IsChecked);
+
+        Click(overlays.More);
+        Assert.True(overlays.More.Flyout!.IsOpen);
+        foreach (var choice in overlays.Choices)
+            choice.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        const RendererDebugOverlays chosen = RendererDebugOverlays.DirtyRects | RendererDebugOverlays.LayoutTimeGraph | RendererDebugOverlays.RenderTimeGraph;
+        Assert.Equal(chosen, _window.RendererDiagnostics.DebugOverlays);
+        Assert.Equal([false, true, true, true], overlays.Choices.Select(choice => choice.IsChecked == true));
+        overlays.More.Flyout.Hide();
+
+        overlays.Toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(RendererDebugOverlays.None, _window.RendererDiagnostics.DebugOverlays);
+        Assert.False(overlays.Toggle.IsChecked);
+
+        overlays.Toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(chosen, _window.RendererDiagnostics.DebugOverlays);
+    }
+
+    [AvaloniaFact]
+    public void TheOverlaysButtonFollowsOverlaysSwitchedElsewhere()
+    {
+        var bar = Open();
+
+        _window.RendererDiagnostics.DebugOverlays = RendererDebugOverlays.DirtyRects;
+        bar.Refresh();
+        Assert.True(bar.Overlays.Toggle.IsChecked);
+        Assert.True(bar.Overlays.Choices[1].IsChecked);
+
+        _window.RendererDiagnostics.DebugOverlays = RendererDebugOverlays.None;
+        bar.Refresh();
+        Assert.False(bar.Overlays.Toggle.IsChecked);
+
+        Click(bar.Overlays.Toggle);
+        Assert.Equal(RendererDebugOverlays.DirtyRects, _window.RendererDiagnostics.DebugOverlays);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ClosingRestoresTheOverlaysUnlessTheyWereSwitchedElsewhere(bool elsewhere)
+    {
+        _window.RendererDiagnostics.DebugOverlays = RendererDebugOverlays.DirtyRects;
+        Click(Open().Overlays.Toggle);
+        Assert.Equal(RendererDebugOverlays.None, _window.RendererDiagnostics.DebugOverlays);
+        if (elsewhere)
+            _window.RendererDiagnostics.DebugOverlays = RendererDebugOverlays.Fps;
+
+        PrestoDevTools.Close(_window);
+
+        Assert.Equal(elsewhere ? RendererDebugOverlays.Fps : RendererDebugOverlays.DirtyRects, _window.RendererDiagnostics.DebugOverlays);
+    }
+
+    [AvaloniaFact]
+    public void TheFilterBoxesShareOneHeight()
+    {
+        Open();
+        _window.UpdateLayout();
+        var list = Panel.List;
+
+        Assert.All(new Control[] { list.Search, list.StateFilter, list.HideInternal, list.CaptureTraces, list.Pick.Toggle }, box => Assert.Equal(24, box.Bounds.Height));
+    }
+
+    [AvaloniaFact]
+    public void InWindowModeThePanelHasItsOwnWindowAndStillActsOnTheInspectedOne()
+    {
+        var box = new Border { Width = 50, Height = 50, Background = Brushes.Red };
+        _window.Content = new Panel { Children = { box } };
+        PrestoDevTools.Mode = DevToolsMode.Window;
+        Open();
+        var tools = Assert.IsType<DevToolsWindow>(TopLevel.GetTopLevel(Panel));
+        Assert.Empty(OverlayLayer.GetOverlayLayer(_window)!.Children.OfType<DevToolsOverlay>());
+        Presto.Animate(box, new AvaloniaAnimationParams { ["Opacity"] = 0, Duration = 1000 });
+
+        Panel.List.Refresh();
+        Panel.List.Rows.SelectedItem = Panel.List.Items[0];
+        NextFrame();
+        Assert.Contains(Panel.Highlighter, AdornerLayer.GetAdornerLayer(box)!.Children);
+
+        Panel.List.Pick.Toggle.IsChecked = true;
+        Click(box);
+        Assert.Same(box, Panel.List.Pick.Picked);
+
+        PrestoDevTools.Toggle(tools);
+        Assert.False(tools.IsVisible);
+        Assert.False(PrestoDevTools.IsOpen(_window));
+        Assert.False(Presto.Engine.Diagnostics.Enabled);
+    }
+
+    [AvaloniaFact]
+    public void TheSwitchButtonMovesThePanelBetweenTheWindowsAndKeepsTheEngineState()
+    {
+        var bar = Open();
+        var panel = Panel;
+        Click(bar.Presets[1]);
+
+        Click(panel.Switch);
+        Dispatcher.UIThread.RunJobs();
+        var tools = Assert.IsType<DevToolsWindow>(TopLevel.GetTopLevel(panel));
+        Assert.Equal(DevToolsMode.Window, PrestoDevTools.Mode);
+        Assert.False(panel.Collapse.IsVisible);
+
+        panel.Switch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Same(_window, TopLevel.GetTopLevel(panel));
+        Assert.False(tools.IsVisible);
+        Assert.Equal(DevToolsMode.Floating, PrestoDevTools.Mode);
+        Assert.Same(panel, Panel);
+        Assert.True(Presto.Engine.Diagnostics.Enabled);
+        Assert.Equal(0.25, Presto.Engine.TimeDilation);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ClosingEitherWindowClosesDevTools(bool inspected)
+    {
+        PrestoDevTools.Mode = DevToolsMode.Window;
+        Open();
+        var tools = (DevToolsWindow)TopLevel.GetTopLevel(Panel)!;
+        Presto.Engine.Freeze();
+
+        (inspected ? _window : tools).Close();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(tools.IsVisible);
+        Assert.False(PrestoDevTools.IsOpen(_window));
+        Assert.False(Presto.Engine.Frozen);
+        Assert.False(Presto.Engine.Diagnostics.Enabled);
     }
 
     [AvaloniaFact]
@@ -346,20 +517,18 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
             PrestoDevTools.Open(window);
             Dispatcher.UIThread.RunJobs();
             var layer = OverlayLayer.GetOverlayLayer(window)!;
-            var overlay = layer.Children.OfType<DevToolsOverlay>().Single();
+            var panel = PrestoDevTools.PanelOf(window)!;
             window.UpdateLayout();
 
-            var bar = overlay.Transport;
-            var counters = TextsOf(bar)[0];
-            Assert.Matches(@"^\d+ r · \d+ tw · \d+ sp · ", counters.Text);
-            Assert.False(bar.Children.OfType<Border>().Single().IsVisible);
-            foreach (var child in bar.Children.Where(child => child.IsVisible))
+            var bar = panel.Transport;
+            Assert.Contains(bar.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "tw");
+            foreach (var child in bar.GetVisualDescendants().OfType<Control>().Where(child => child.IsEffectivelyVisible))
             {
                 var bounds = new Rect(child.TranslatePoint(default, layer)!.Value, child.Bounds.Size);
                 Assert.True(new Rect(layer.Bounds.Size).Contains(bounds), $"{child} at {bounds} is outside {layer.Bounds}");
             }
-            Assert.True(counters.TranslatePoint(default, bar)!.Value.Y > bar.Freeze.TranslatePoint(default, bar)!.Value.Y);
-            Assert.True(overlay.Inspector.Bounds.Width <= layer.Bounds.Width / 2);
+            Assert.True(bar.Roots.TranslatePoint(default, bar)!.Value.Y > bar.Freeze.TranslatePoint(default, bar)!.Value.Y);
+            Assert.True(panel.Inspector.Width <= layer.Bounds.Width / 2);
         }
         finally
         {
@@ -372,7 +541,7 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
     public void TheBarShowsHiddenPausedOnlyWhileHiddenWithPauseOnHidden()
     {
         var bar = Open();
-        var hidden = TextsOf(bar)[2];
+        var hidden = bar.HiddenNote;
         Assert.False(hidden.IsVisible);
 
         Presto.Engine.Hidden = true;
@@ -389,21 +558,12 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
     {
         PrestoDevTools.Open(_window);
         Dispatcher.UIThread.RunJobs();
-        return Overlay.Transport;
+        return Panel.Transport;
     }
 
     private DevToolsOverlay Overlay => OverlayLayer.GetOverlayLayer(_window)!.Children.OfType<DevToolsOverlay>().Single();
 
-    private static Border DockOf(DevToolsOverlay overlay) => (Border)overlay.Children[0];
-
-    private static Control GripOf(DevToolsOverlay overlay) => ((DockPanel)DockOf(overlay).Child!).Children[0];
-
-    private static Avalonia.Controls.Controls ActionsOf(DevToolsOverlay overlay) =>
-        ((StackPanel)((DockPanel)((DockPanel)DockOf(overlay).Child!).Children[1]).Children[0]).Children;
-
-    private static ToggleButton CollapseOf(DevToolsOverlay overlay) => (ToggleButton)ActionsOf(overlay)[0];
-
-    private static TextBlock[] TextsOf(TransportBar bar) => bar.Children.OfType<TextBlock>().ToArray();
+    private DevToolsPanel Panel => PrestoDevTools.PanelOf(_window)!;
 
     private static void NextFrame()
     {
@@ -418,23 +578,6 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
     {
         _window.MouseMove(new Point(x, y), RawInputModifiers.LeftMouseButton);
         _window.UpdateLayout();
-    }
-
-    private int Ink(Control control)
-    {
-        using var frame = _window.GetLastRenderedFrame()!;
-        using var locked = frame.Lock();
-        var origin = control.TranslatePoint(default, _window)!.Value;
-        var background = Marshal.ReadInt32(locked.Address, ((int)origin.Y * locked.RowBytes) + ((int)(origin.X + control.Bounds.Width - 1) * 4));
-        var ink = 0;
-        for (var y = (int)origin.Y - 1; y <= (int)(origin.Y + control.Bounds.Height); y++)
-        {
-            for (var x = (int)origin.X; x < (int)(origin.X + control.Bounds.Width); x++)
-            {
-                if (Marshal.ReadInt32(locked.Address, (y * locked.RowBytes) + (x * 4)) != background) ink++;
-            }
-        }
-        return ink;
     }
 
     private void Click(Control button)

@@ -72,17 +72,25 @@ public sealed class MotionVisibilityTests : CompositorTestBase
     public void ALoopStartedWhileHiddenWaitsUntilShown(string path, AnimationThread thread)
     {
         var (panel, box) = Stage(thread, State(".busy", Wobble().WhenReduced(reduced => reduced.X(0).Loop(false))), State(".lifted", Linear().X(40)));
-        if (path == "attached") panel.Children.Remove(box);
-        if (path == "replayed") Presto.Defaults.ReducedMotion = true;
-        if (path != "entered") box.Classes.Add("busy");
-        if (path == "resumed") box.Classes.Add("lifted");
+        if (path == "attached")
+            panel.Children.Remove(box);
+        if (path == "replayed")
+            Presto.Defaults.ReducedMotion = true;
+        if (path != "entered")
+            box.Classes.Add("busy");
+        if (path == "resumed")
+            box.Classes.Add("lifted");
         Play(150);
 
         box.IsVisible = false;
-        if (path == "entered") box.Classes.Add("busy");
-        if (path == "resumed") box.Classes.Remove("lifted");
-        if (path == "replayed") Presto.Defaults.ReducedMotion = false;
-        if (path == "attached") panel.Children.Add(box);
+        if (path == "entered")
+            box.Classes.Add("busy");
+        if (path == "resumed")
+            box.Classes.Remove("lifted");
+        if (path == "replayed")
+            Presto.Defaults.ReducedMotion = false;
+        if (path == "attached")
+            panel.Children.Add(box);
         var start = XOf(box);
         Play(330);
 
@@ -166,8 +174,10 @@ public sealed class MotionVisibilityTests : CompositorTestBase
         var (_, box) = Stage(thread, State(".busy", Sway()));
         box.Classes.Add("busy");
         Play(50);
-        if (thread == AnimationThread.UIThread) Assert.Single(Presto.GetAnimations(box)).Pause();
-        else Assert.Single(Holders(box)).Pause();
+        if (thread == AnimationThread.UIThread)
+            Assert.Single(Presto.GetAnimations(box)).Pause();
+        else
+            Assert.Single(Holders(box)).Pause();
         var pausedAt = XOf(box);
 
         box.IsVisible = false;
@@ -187,8 +197,10 @@ public sealed class MotionVisibilityTests : CompositorTestBase
         box.Classes.Add("busy");
         Play(50);
         box.IsVisible = false;
-        if (thread == AnimationThread.UIThread) Assert.Single(Presto.GetAnimations(box)).Cancel();
-        else Assert.Single(Holders(box)).Cancel();
+        if (thread == AnimationThread.UIThread)
+            Assert.Single(Presto.GetAnimations(box)).Cancel();
+        else
+            Assert.Single(Holders(box)).Cancel();
 
         box.IsVisible = true;
         Play(50);

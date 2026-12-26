@@ -55,7 +55,8 @@ public sealed class GlyphPiece : IMemberTarget
         Text = text;
         Slot = slot;
         _parts = parts;
-        foreach (var part in parts) part._parent = this;
+        foreach (var part in parts)
+            part._parent = this;
     }
 
     /// <summary>The position of the piece in its list, in reading order.</summary>
@@ -125,7 +126,8 @@ public sealed class GlyphPiece : IMemberTarget
             var skew = Matrix.Identity;
             for (var piece = this; piece is not null; piece = piece._parent)
             {
-                if (piece.OwnSkew is { X: 0, Y: 0 }) continue;
+                if (piece.OwnSkew is { X: 0, Y: 0 })
+                    continue;
                 skew *= piece.OwnSkew.Matrix;
             }
             return skew;
@@ -158,10 +160,12 @@ public sealed class GlyphPiece : IMemberTarget
         Apply(CompositorTrackKind.Scale);
         Apply(CompositorTrackKind.RotationAngle);
         parent.Children.Add(Visual);
-        foreach (var part in _parts) part.Show(Visual);
+        foreach (var part in _parts)
+            part.Show(Visual);
         foreach (var slot in Slots)
         {
-            if (HolderOf(slot) is { } track) track.Tracks.Shown(track, slot);
+            if (HolderOf(slot) is { } track)
+                track.Tracks.Shown(track, slot);
         }
     }
 
@@ -171,9 +175,11 @@ public sealed class GlyphPiece : IMemberTarget
         (Visual, _handler) = (null, null);
         foreach (var slot in Slots)
         {
-            if (HolderOf(slot) is { } track) playing.Add(track.Tracks);
+            if (HolderOf(slot) is { } track)
+                playing.Add(track.Tracks);
         }
-        foreach (var part in _parts) part.Hide(playing);
+        foreach (var part in _parts)
+            part.Hide(playing);
     }
 
     /// <summary>The composition property <paramref name="kind"/> shares an owner under: the flat and the 3D turn are one.</summary>
@@ -187,34 +193,43 @@ public sealed class GlyphPiece : IMemberTarget
     /// <summary>Reads where the render thread has the members of <paramref name="slot"/>, for the UI thread to go on from.</summary>
     internal void Sync(CompositorTrackKind slot)
     {
-        if (slot == CompositorTrackKind.Foreground) _parent?.Sync(slot);
-        if (HolderOf(slot) is not { } track) return;
+        if (slot == CompositorTrackKind.Foreground)
+            _parent?.Sync(slot);
+        if (HolderOf(slot) is not { } track)
+            return;
         var drawn = track.Tracks.Read(track);
         for (var i = 0; i < _transforms.Length; i++)
         {
-            if (SlotOf((TransformShorthand)i) == slot && !track.HasWritten((TransformShorthand)i)) _transforms[i] = drawn._transforms[i];
+            if (SlotOf((TransformShorthand)i) == slot && !track.HasWritten((TransformShorthand)i))
+                _transforms[i] = drawn._transforms[i];
         }
-        if (slot == CompositorTrackKind.Opacity) _opacity = drawn._opacity;
-        if (slot == CompositorTrackKind.Foreground) _foreground = drawn._foreground;
+        if (slot == CompositorTrackKind.Opacity)
+            _opacity = drawn._opacity;
+        if (slot == CompositorTrackKind.Foreground)
+            _foreground = drawn._foreground;
     }
 
     internal void Sync()
     {
-        if (_holders is null && _parent?._holders is null && _parent?._parent?._holders is null) return;
-        foreach (var slot in Slots) Sync(slot);
+        if (_holders is null && _parent?._holders is null && _parent?._parent?._holders is null)
+            return;
+        foreach (var slot in Slots)
+            Sync(slot);
     }
 
     /// <summary>Writes the members of <paramref name="slot"/> where they stand, which also ends any track still on the visual.</summary>
     internal void Stand(CompositorTrackKind slot)
     {
-        if (Visual is null) return;
+        if (Visual is null)
+            return;
         if (slot is CompositorTrackKind.Skew or CompositorTrackKind.Foreground)
         {
             Redraw();
             return;
         }
         CompositorTracks.Write(Visual, slot, Read(slot));
-        if (slot == CompositorTrackKind.RotationAngle) CompositorTracks.Write(Visual, CompositorTrackKind.Orientation, Turned ? Read(CompositorTrackKind.Orientation) : [0, 0, 0, 1]);
+        if (slot == CompositorTrackKind.RotationAngle)
+            CompositorTracks.Write(Visual, CompositorTrackKind.Orientation, Turned ? Read(CompositorTrackKind.Orientation) : [0, 0, 0, 1]);
     }
 
     /// <summary>Puts the members of <paramref name="slot"/> that <paramref name="track"/> still animates back to rest.</summary>
@@ -222,7 +237,8 @@ public sealed class GlyphPiece : IMemberTarget
     {
         for (var tween = track.Group.Mirror._headTween; tween != null; tween = tween._next)
         {
-            if (SlotOf(CompositorProperty.KindOf(tween.Property)!.Value) != slot || (TransformShorthands.Parse(tween.Property) is { } shorthand && track.HasWritten(shorthand))) continue;
+            if (SlotOf(CompositorProperty.KindOf(tween.Property)!.Value) != slot || (TransformShorthands.Parse(tween.Property) is { } shorthand && track.HasWritten(shorthand)))
+                continue;
             tween.Accessor.Revert(this, null);
         }
         Stand(slot);
@@ -262,8 +278,10 @@ public sealed class GlyphPiece : IMemberTarget
     /// <summary>Has the glyphs of the piece drawn again in this frame's message.</summary>
     internal void Redraw()
     {
-        foreach (var part in _parts) part.Redraw();
-        if (_handler is null || _queued) return;
+        foreach (var part in _parts)
+            part.Redraw();
+        if (_handler is null || _queued)
+            return;
         _queued = true;
         Owner.Redraw(this);
     }
@@ -272,7 +290,8 @@ public sealed class GlyphPiece : IMemberTarget
     internal void AddTo(GlyphChanges changes)
     {
         _queued = false;
-        if (_handler is { } handler) changes.Add(handler, Skew, Foreground, Playback());
+        if (_handler is { } handler)
+            changes.Add(handler, Skew, Foreground, Playback());
     }
 
     /// <summary>
@@ -282,7 +301,8 @@ public sealed class GlyphPiece : IMemberTarget
     internal void Draw(DrawingContext context)
     {
         Sync();
-        using (context.PushTransform(AboutCenter(Transform))) DrawStill(context);
+        using (context.PushTransform(AboutCenter(Transform)))
+            DrawStill(context);
     }
 
     /// <summary>Draws as <see cref="Draw"/> does, but leaves out the piece's own <see cref="Transform"/> and the <see cref="Sync()"/> before it.</summary>
@@ -292,9 +312,11 @@ public sealed class GlyphPiece : IMemberTarget
         {
             if (Drawing is { } drawing)
             {
-                using (context.PushTransform(Matrix.CreateTranslation(drawing.Origin) * Skew)) context.DrawGlyphRun(drawing.Map(Foreground), drawing.Glyphs);
+                using (context.PushTransform(Matrix.CreateTranslation(drawing.Origin) * Skew))
+                    context.DrawGlyphRun(drawing.Map(Foreground), drawing.Glyphs);
             }
-            foreach (var part in _parts) part.Draw(context);
+            foreach (var part in _parts)
+                part.Draw(context);
         }
     }
 
@@ -302,15 +324,19 @@ public sealed class GlyphPiece : IMemberTarget
     {
         // The nearest piece with a foreground of its own, still or playing.
         var colored = this;
-        while (colored._parent is { } parent && colored._foreground is null && colored.Played(CompositorTrackKind.Foreground) is null) colored = parent;
+        while (colored._parent is { } parent && colored._foreground is null && colored.Played(CompositorTrackKind.Foreground) is null)
+            colored = parent;
         var foreground = colored.Played(CompositorTrackKind.Foreground);
 
         var plays = foreground is not null;
-        for (var piece = this; piece is not null; piece = piece._parent) plays |= piece.Played(CompositorTrackKind.Skew) is not null;
-        if (!plays) return null;
+        for (var piece = this; piece is not null; piece = piece._parent)
+            plays |= piece.Played(CompositorTrackKind.Skew) is not null;
+        if (!plays)
+            return null;
 
         var skews = new List<GlyphPlayback.PieceSkew>();
-        for (var piece = this; piece is not null; piece = piece._parent) skews.Add(piece.OwnSkew with { Track = piece.Played(CompositorTrackKind.Skew) });
+        for (var piece = this; piece is not null; piece = piece._parent)
+            skews.Add(piece.OwnSkew with { Track = piece.Played(CompositorTrackKind.Skew) });
         return new([.. skews], Foreground, foreground);
     }
 
@@ -327,11 +353,13 @@ public sealed class GlyphPiece : IMemberTarget
     /// <summary>Stops the compositor animation playing <paramref name="slot"/>, or only its <paramref name="member"/> when the UI thread draws it, leaving the piece where it is drawn.</summary>
     internal void Stop(CompositorTrackKind slot, TransformShorthand? member = null)
     {
-        if (HolderOf(slot) is not { } track) return;
+        if (HolderOf(slot) is not { } track)
+            return;
         if (track.OnUIThread && member is { } shorthand)
         {
             track.Written |= 1 << (int)shorthand;
-            if (track.Tracks.Moves(slot, track.Written)) return;
+            if (track.Tracks.Moves(slot, track.Written))
+                return;
         }
         track.Tracks.Release(track, slot);
     }
@@ -339,10 +367,12 @@ public sealed class GlyphPiece : IMemberTarget
     // Compositor animations of the piece that combine with the write go on on the UI thread, without the member written.
     private void Claim(CompositorTrackKind slot, TransformShorthand? member = null)
     {
-        if (_holders is null) return;
+        if (_holders is null)
+            return;
         foreach (var other in Slots)
         {
-            if (GlyphTracks.Combined(other) == GlyphTracks.Combined(slot) && HolderOf(other) is { } track) track.Tracks.MoveToUIThread(track);
+            if (GlyphTracks.Combined(other) == GlyphTracks.Combined(slot) && HolderOf(other) is { } track)
+                track.Tracks.MoveToUIThread(track);
         }
         Stop(slot, member);
     }
@@ -356,7 +386,8 @@ public sealed class GlyphPiece : IMemberTarget
     /// <summary>Writes the members of <paramref name="slot"/> where they stand, for a visual no track is on.</summary>
     internal void Apply(CompositorTrackKind slot)
     {
-        if (Visual is null) return;
+        if (Visual is null)
+            return;
         switch (slot)
         {
             case CompositorTrackKind.Opacity:
@@ -401,7 +432,8 @@ public sealed class GlyphPiece : IMemberTarget
         {
             var piece = (GlyphPiece)target;
             // A compositor animation that has taken the member over since keeps it.
-            if (piece.HolderOf(SlotOf(shorthand)) is not { } track || track.HasWritten(shorthand)) piece.Put(shorthand, RenderTransformComposer.Identity(shorthand));
+            if (piece.HolderOf(SlotOf(shorthand)) is not { } track || track.HasWritten(shorthand))
+                piece.Put(shorthand, RenderTransformComposer.Identity(shorthand));
         }
     }
 
@@ -424,7 +456,8 @@ public sealed class GlyphPiece : IMemberTarget
 
         public void Revert(object target, object? originalValue)
         {
-            if (((GlyphPiece)target).HolderOf(CompositorTrackKind.Opacity) is null) Put((GlyphPiece)target, 1);
+            if (((GlyphPiece)target).HolderOf(CompositorTrackKind.Opacity) is null)
+                Put((GlyphPiece)target, 1);
         }
 
         private static void Put(GlyphPiece piece, double opacity)
@@ -449,7 +482,8 @@ public sealed class GlyphPiece : IMemberTarget
 
         public void Revert(object target, object? originalValue)
         {
-            if (((GlyphPiece)target).HolderOf(CompositorTrackKind.Foreground) is null) Set((GlyphPiece)target, null);
+            if (((GlyphPiece)target).HolderOf(CompositorTrackKind.Foreground) is null)
+                Set((GlyphPiece)target, null);
         }
 
         private static void Set(GlyphPiece piece, IImmutableBrush? brush)
@@ -468,7 +502,8 @@ public sealed class GlyphPiece : IMemberTarget
         public int GetHashCode(GlyphPiece piece)
         {
             var hash = new HashCode();
-            foreach (var value in piece._transforms) hash.Add(value);
+            foreach (var value in piece._transforms)
+                hash.Add(value);
             hash.Add(piece._opacity);
             return hash.ToHashCode();
         }

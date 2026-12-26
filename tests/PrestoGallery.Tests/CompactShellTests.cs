@@ -44,9 +44,9 @@ public sealed class CompactShellTests
     [AvaloniaFact]
     public void TappingARowOpensItAndTappingTheOpenPagesRowFromHomeOpensItAgain() => Compact((window, gallery, nav) =>
     {
-        SceneHarness.Click(window, NavScene.Container(nav, Page("Callbacks")));
+        SceneHarness.Click(window, NavScene.Container(nav, Page("Keyframes")));
         Assert.False(gallery.AtHome);
-        var page = Assert.IsType<CallbacksPage>(gallery.CurrentPage);
+        var page = Assert.IsType<KeyframesPage>(gallery.CurrentPage);
         Assert.True(Rested(window));
         Assert.False(Named<Border>(window, "Home").IsVisible);
 
@@ -54,7 +54,7 @@ public sealed class CompactShellTests
         Assert.True(gallery.AtHome);
         Assert.True(Rested(window));
 
-        SceneHarness.Click(window, NavScene.Container(nav, Page("Callbacks")));
+        SceneHarness.Click(window, NavScene.Container(nav, Page("Keyframes")));
         Assert.False(gallery.AtHome);
         Assert.Same(page, gallery.CurrentPage);
         Assert.True(Rested(window));
@@ -98,6 +98,18 @@ public sealed class CompactShellTests
 
         Assert.True(description.IsEffectivelyVisible);
         Assert.True(twin.IsEffectivelyVisible);
+    });
+
+    [AvaloniaTheory]
+    [InlineData("Eases", true)]
+    [InlineData("Timeline", true)]
+    [InlineData("Springs", false)]
+    public void AboutShowsOnlyForAPageWithADescriptionOrATwin(string title, bool shows) => Compact((window, gallery, _) =>
+    {
+        gallery.OpenFromNav(Page(title));
+        TestFrames.Tick();
+
+        Assert.Equal(shows, Named<ToggleButton>(window, "About").IsEffectivelyVisible);
     });
 
     [AvaloniaFact]
@@ -179,7 +191,7 @@ public sealed class CompactShellTests
         gallery.OpenCommand.Execute("Builder basics");
         Assert.True(Rested(window));
         gallery.SearchText = "e";
-        var section = gallery.VisibleSections[0];
+        var section = NavScene.Folding(gallery)[0];
         section.IsExpanded = false;
         var page = gallery.CurrentPage!;
 
@@ -217,7 +229,7 @@ public sealed class CompactShellTests
     {
         Resize(window, 1400);
         Assert.False(gallery.AtHome);
-        Assert.IsType<TimerPage>(gallery.CurrentPage);
+        Assert.IsType<TitleSequencePage>(gallery.CurrentPage);
         Assert.True(gallery.CurrentPage!.IsEffectivelyVisible);
 
         Resize(window, 400);

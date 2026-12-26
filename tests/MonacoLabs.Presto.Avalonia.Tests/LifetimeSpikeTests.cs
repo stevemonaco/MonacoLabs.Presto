@@ -26,7 +26,8 @@ public sealed class LifetimeSpikeTests : BridgeTestBase
         var states = new List<WindowState>();
         window.PropertyChanged += (_, e) =>
         {
-            if (e.Property == Window.WindowStateProperty) states.Add((WindowState)e.NewValue!);
+            if (e.Property == Window.WindowStateProperty)
+                states.Add((WindowState)e.NewValue!);
         };
         var activations = new List<string>();
         window.Activated += (_, _) => activations.Add("activated");
@@ -72,12 +73,14 @@ public sealed class LifetimeSpikeTests : BridgeTestBase
     {
         var owner = new Border();
         var brushes = new SolidColorBrush[Count];
-        for (var i = 0; i < Count; i++) brushes[i] = new SolidColorBrush(Colors.Red);
+        for (var i = 0; i < Count; i++)
+            brushes[i] = new SolidColorBrush(Colors.Red);
         TargetOwner.Record(new SolidColorBrush(Colors.Blue), owner);
 
         var watch = Stopwatch.StartNew();
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < Count; i++) TargetOwner.Record(brushes[i], owner);
+        for (var i = 0; i < Count; i++)
+            TargetOwner.Record(brushes[i], owner);
         var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / (double)Count;
         watch.Stop();
 
@@ -94,13 +97,15 @@ public sealed class LifetimeSpikeTests : BridgeTestBase
         var panel = new StackPanel();
         Show(panel);
         var borders = new Border[Count];
-        for (var i = 0; i < Count; i++) panel.Children.Add(borders[i] = new Border());
+        for (var i = 0; i < Count; i++)
+            panel.Children.Add(borders[i] = new Border());
         var detached = 0;
         EventHandler<VisualTreeAttachmentEventArgs> shared = (_, _) => detached++;
 
         var watch = Stopwatch.StartNew();
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < Count; i++) borders[i].DetachedFromVisualTree += perVisual ? Capturing(borders[i], shared) : shared;
+        for (var i = 0; i < Count; i++)
+            borders[i].DetachedFromVisualTree += perVisual ? Capturing(borders[i], shared) : shared;
         var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / (double)Count;
         watch.Stop();
         panel.Children.Clear();

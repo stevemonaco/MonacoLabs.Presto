@@ -363,6 +363,20 @@ public sealed class TimingsTests : EngineTestBase
     }
 
     [Fact]
+    public void DeltaTimeStartsAtZeroHoweverLongTheEngineHasRun()
+    {
+        Presto.CreateTimer();
+        Frames.Advance(1600, 16);
+        List<double> deltas = [];
+        Presto.CreateTimer(new() { OnUpdate = timer => deltas.Add(timer.DeltaTime) });
+
+        Frames.Advance(64, 16);
+
+        Assert.Equal(0, deltas[0]);
+        Assert.All(deltas.Skip(1), delta => Assert.InRange(delta, 1, 32));
+    }
+
+    [Fact]
     public void ANullDurationIsInfiniteIgnoresTheDefaultAndNeverCompletes()
     {
         Presto.Defaults.Duration = 500;

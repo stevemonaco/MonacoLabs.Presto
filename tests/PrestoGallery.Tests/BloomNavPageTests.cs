@@ -27,7 +27,7 @@ public sealed class BloomNavPageTests
         TestFrames.Tick(80);
 
         AssertSettled(page);
-        Assert.Equal(Palette.Violet.Color, ((ISolidColorBrush)Shown(page).Background!).Color);
+        Assert.Equal(BloomNavPage.Fill(2).Color, ((ISolidColorBrush)Shown(page).Background!).Color);
         Assert.Contains(Datasets.Albums[0].Artist, Texts(page));
         SceneHarness.Close(window);
     }
@@ -46,7 +46,7 @@ public sealed class BloomNavPageTests
         TestFrames.Tick(90);
 
         AssertSettled(page);
-        Assert.Equal(Palette.Amber.Color, ((ISolidColorBrush)Shown(page).Background!).Color);
+        Assert.Equal(BloomNavPage.Fill(3).Color, ((ISolidColorBrush)Shown(page).Background!).Color);
         Assert.Contains(Datasets.Metrics[0].Label, string.Join('\n', Texts(page)));
         SceneHarness.Close(window);
     }

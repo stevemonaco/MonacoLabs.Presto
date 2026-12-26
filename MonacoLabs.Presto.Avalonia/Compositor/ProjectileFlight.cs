@@ -37,7 +37,8 @@ internal sealed class ProjectileFlight
             Opacity = new(1, 1),
             Colors = [head.Color.ToPresto()],
         });
-        if (projectile.Trail is { } trail) _trail = new ParticleSystem(trail with { Along = along });
+        if (projectile.Trail is { } trail)
+            _trail = new ParticleSystem(trail with { Along = along });
         if (projectile.Impact is { } impact)
         {
             path.Sample(path.Length, out var x, out var y, out _);
@@ -65,14 +66,17 @@ internal sealed class ProjectileFlight
         {
             _launched = true;
             _time -= Projectile.Delay;
-            if (_trail is not null) scene.Start(_trail, _time);
+            if (_trail is not null)
+                scene.Start(_trail, _time);
             scene.Start(_head, _time);
         }
         if (_launched && !_landed && _time >= Projectile.Duration)
         {
             _landed = true;
-            if (_impact is not null) scene.Start(_impact, _time - Projectile.Duration);
-            if (Arrived is not null) Dispatcher.UIThread.Post(Arrived);
+            if (_impact is not null)
+                scene.Start(_impact, _time - Projectile.Duration);
+            if (Arrived is not null)
+                Dispatcher.UIThread.Post(Arrived);
         }
         return _landed && _head.IsFinished && _trail is not { IsFinished: false } && _impact is not { IsFinished: false };
     }
@@ -80,7 +84,8 @@ internal sealed class ProjectileFlight
     /// <summary>Drops the projectile if it is still in its delay; one in flight goes on to land.</summary>
     public void Stop()
     {
-        if (!_launched) Cancel();
+        if (!_launched)
+            Cancel();
     }
 
     /// <summary>Starts nothing more.</summary>

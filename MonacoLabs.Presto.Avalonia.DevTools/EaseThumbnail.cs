@@ -31,7 +31,8 @@ internal sealed class EaseThumbnail : Control
         get => _progress;
         set
         {
-            if (_progress == value) return;
+            if (_progress == value)
+                return;
             _progress = value;
             InvalidateVisual();
         }
@@ -39,8 +40,10 @@ internal sealed class EaseThumbnail : Control
 
     public override void Render(DrawingContext context)
     {
-        if (_ease is not { } ease || TextElement.GetForeground(this) is not { } brush) return;
-        if (_pen?.Brush != brush) _pen = new Pen(brush);
+        if (_ease is not { } ease || TextElement.GetForeground(this) is not { } brush)
+            return;
+        if (_pen?.Brush != brush)
+            _pen = new Pen(brush);
         double low = 0, high = 1;
         for (var i = 0; i <= Samples; i++)
         {

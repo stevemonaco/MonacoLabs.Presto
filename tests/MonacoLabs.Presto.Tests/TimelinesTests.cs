@@ -352,7 +352,8 @@ public sealed class TimelinesTests : EngineTestBase
                 ["TranslateX"] = 100,
                 OnUpdate = self =>
                 {
-                    if (removed || self.CurrentTime < 50) return;
+                    if (removed || self.CurrentTime < 50)
+                        return;
                     removed = true;
                     Presto.Remove(b);
                 },
@@ -434,6 +435,83 @@ public sealed class TimelinesTests : EngineTestBase
         Assert.False(TestHelpers.GetChildAtIndex(tl, 1)!.IsScheduled);
         Assert.Equal(0, TestHelpers.GetChildAtIndex(tl, 1)!.CurrentTime);
         Assert.Equal(0, target.X);
+    }
+
+    [Fact]
+    public void AddingAChildRendersOnlyTheChildrenItCanChainOff()
+    {
+        var renders = 0;
+        Ease counted = t =>
+        {
+            renders++;
+            return t;
+        };
+        var first = new TestObject { PlainValue = 0 };
+        var timeline = Presto.CreateTimeline(new() { Autoplay = false, Defaults = new() { Duration = 100, Ease = Eases.None } })
+            .Add(first, new() { ["PlainValue"] = 100, Ease = counted });
+
+        renders = 0;
+        for (var i = 0; i < 20; i++)
+            timeline.Add(new TestObject(), new() { ["PlainValue"] = 100 });
+        Assert.Equal(0, renders);
+
+        timeline.Add(first, new() { ["PlainValue"] = 0 }, 50);
+        Assert.NotEqual(0, renders);
+        Assert.Equal(50, TestHelpers.GetTweenAtIndex(TestHelpers.GetChildAtIndex(timeline, 21)!, 0)!._fromNumber);
+    }
+
+    [Theory]
+    [InlineData("Resume")]
+    [InlineData("Play")]
+    [InlineData("Restart")]
+    [InlineData("Reverse")]
+    public void PlayingAChildLeavesItToItsTimeline(string control)
+    {
+        var first = new TestObject { PlainValue = 0 };
+        var last = new TestObject { PlainValue = 0 };
+        var timeline = Presto.CreateTimeline(new() { Defaults = new() { Duration = 100, Ease = "linear" } })
+            .Add(first, new() { ["PlainValue"] = 100 })
+            .Add(last, new() { ["PlainValue"] = 100 });
+        Frames.Advance(50);
+        var child = TestHelpers.GetChildAtIndex(timeline, 0)!;
+
+        _ = control switch
+        {
+            "Resume" => child.Resume(),
+            "Play" => child.Play(),
+            "Restart" => child.Restart(),
+            _ => child.Reverse(),
+        };
+        Assert.True(child.Paused);
+        Assert.False(child.IsScheduled);
+        Assert.Equal(2, TestHelpers.GetChildLength(timeline));
+
+        Frames.Advance(200);
+        Assert.True(timeline.Completed);
+        Assert.Equal(control == "Reverse" ? 0 : 100, first.PlainValue);
+        Assert.Equal(100, last.PlainValue);
+        timeline.Remove(first);
+        Assert.Equal(1, TestHelpers.GetChildLength(timeline));
+    }
+
+    [Fact]
+    public void AfterAChildIsAlternatedAddingRendersEveryChild()
+    {
+        var renders = 0;
+        Ease counted = t =>
+        {
+            renders++;
+            return t;
+        };
+        var timeline = Presto.CreateTimeline(new() { Autoplay = false, Defaults = new() { Duration = 100, Ease = Eases.None } })
+            .Add(new TestObject(), new() { ["PlainValue"] = 100, Ease = counted });
+        TestHelpers.GetChildAtIndex(timeline, 0)!.Alternate();
+        timeline.Add(new TestObject(), new() { ["PlainValue"] = 100 });
+
+        renders = 0;
+        timeline.Add(new TestObject(), new() { ["PlainValue"] = 100 });
+
+        Assert.NotEqual(0, renders);
     }
 
     [Fact]

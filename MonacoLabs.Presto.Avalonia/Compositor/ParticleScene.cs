@@ -23,7 +23,6 @@ public sealed class ParticleScene : CompositorScene
     private readonly List<(ParticleSystem System, Action? Finished)> _systems = [];
     private readonly List<(ParticleFormation Formation, Action? Finished)> _formations = [];
     private readonly List<(ProjectileFlight Flight, Action Finished)> _flights = [];
-    private readonly List<RoundedFill> _fills = [];
     private Timer? _timer;
     private bool _woke;
 
@@ -36,17 +35,13 @@ public sealed class ParticleScene : CompositorScene
         get
         {
             var live = 0;
-            foreach (var (system, _) in _systems) live += system.Live;
-            foreach (var (formation, _) in _formations) live += formation.Count;
+            foreach (var (system, _) in _systems)
+                live += system.Live;
+            foreach (var (formation, _) in _formations)
+                live += formation.Count;
             return live;
         }
     }
-
-    /// <summary>
-    /// Whether the renderer can draw a <see cref="ParticleShape.Blend"/> other than <see cref="Blend.Normal"/>; where it cannot,
-    /// such particles draw as normal. True until a blended system has drawn and found otherwise; read it on the render thread.
-    /// </summary>
-    public bool SupportsBlending { get; private set; } = true;
 
     internal int SystemCount => _systems.Count;
 
@@ -56,10 +51,13 @@ public sealed class ParticleScene : CompositorScene
     public ParticleSystem Add(EmitterParams parameters, Point origin) => Add(parameters, origin, null);
 
     /// <summary>As <see cref="Add(EmitterParams, Point)"/>, on the render thread too; <paramref name="finished"/> runs on the UI thread once the system is dropped.</summary>
-    public ParticleSystem Add(EmitterParams parameters, Point origin, Action? finished)
+    public ParticleSystem Add(EmitterParams parameters, Point origin, Action? finished) => Add(parameters, origin, finished, 0);
+
+    /// <summary>As <see cref="Add(EmitterParams, Point, Action?)"/>, with the path's clock starting <paramref name="ahead"/> ms past its offset.</summary>
+    internal ParticleSystem Add(EmitterParams parameters, Point origin, Action? finished, double ahead)
     {
         var system = new ParticleSystem(parameters, origin.X, origin.Y);
-        Start(system, 0, finished);
+        Start(system, 0, finished, ahead);
         Wake();
         return system;
     }
@@ -125,18 +123,19 @@ public sealed class ParticleScene : CompositorScene
         Wake();
     }
 
-    /// <summary>Starts <paramref name="system"/> as if <paramref name="late"/> ms ago.</summary>
-    internal void Start(ParticleSystem system, double late, Action? finished = null)
+    /// <summary>Starts <paramref name="system"/> as if <paramref name="late"/> ms ago, its path's clock <paramref name="ahead"/> ms past its offset.</summary>
+    internal void Start(ParticleSystem system, double late, Action? finished = null, double ahead = 0)
     {
         system.SpawnBudget = MaxLive - Live;
-        system.Start();
+        system.Start(ahead);
         system.Step(late);
         _systems.Add((system, finished));
     }
 
     private void Wake()
     {
-        if (_timer is not { Paused: true } timer) return;
+        if (_timer is not { Paused: true } timer)
+            return;
         _woke = true;
         timer.Resume();
     }
@@ -150,32 +149,40 @@ public sealed class ParticleScene : CompositorScene
         for (var i = 0; i < _systems.Count; i++)
         {
             var (system, finished) = _systems[i];
-            if (system.Paused) continue;
+            if (system.Paused)
+                continue;
             var before = system.Live;
             system.SpawnBudget = MaxLive - live;
             system.Step(dt);
             live += system.Live - before;
-            if (!system.IsFinished) continue;
+            if (!system.IsFinished)
+                continue;
             _systems.RemoveAt(i--);
-            if (finished is not null) PostToUI(finished);
+            if (finished is not null)
+                PostToUI(finished);
         }
         for (var i = 0; i < _formations.Count; i++)
         {
             var (formation, finished) = _formations[i];
-            if (formation.Step(dt) is { } settled) PostToUI(settled);
-            if (formation.Count > 0) continue;
+            if (formation.Step(dt) is { } settled)
+                PostToUI(settled);
+            if (formation.Count > 0)
+                continue;
             _formations.RemoveAt(i--);
-            if (finished is not null) PostToUI(finished);
+            if (finished is not null)
+                PostToUI(finished);
         }
         for (var i = 0; i < _flights.Count; i++)
         {
             var (flight, finished) = _flights[i];
-            if (flight.Paused || !flight.Step(this, dt)) continue;
+            if (flight.Paused || !flight.Step(this, dt))
+                continue;
             _flights.RemoveAt(i--);
             PostToUI(finished);
         }
         Invalidate();
-        if (IsEmpty) timer.Pause();
+        if (IsEmpty)
+            timer.Pause();
     }
 
     private void DrawBlended(ImmediateDrawingContext context, IRenderBackend backend, ParticleSystem system, ParticleShape shape)
@@ -183,7 +190,8 @@ public sealed class ParticleScene : CompositorScene
         switch (shape.Kind)
         {
             case Kind.Bitmap:
-                using (new PushedBlend(RenderBackends.ForBitmaps(context), shape.Blend)) DrawParticles(context, system, shape);
+                using (new PushedBlend(RenderBackends.ForBitmaps(context), shape.Blend))
+                    DrawParticles(context, system, shape);
                 break;
             case Kind.Glyph:
                 DrawParticles(context, system, shape, backend);
@@ -218,7 +226,8 @@ public sealed class ParticleScene : CompositorScene
                 }
                 // The clip bounds the layer, which would otherwise be as large as the scene.
                 using (context.PushClip(new Rect(default(Size)).Inflate(ParticleShape.GlyphFontSize)))
-                using (new PushedBlend(layers, shape.Blend)) Draw(context, shape, particle, brush);
+                using (new PushedBlend(layers, shape.Blend))
+                    Draw(context, shape, particle, brush);
             }
         }
     }
@@ -226,7 +235,8 @@ public sealed class ParticleScene : CompositorScene
     private static Matrix Placement(Kind kind, in ParticleState particle, bool flutter)
     {
         var translation = Matrix.CreateTranslation(particle.X, particle.Y);
-        if (kind == Kind.Streak) return Matrix.CreateRotation(Math.Atan2(particle.VelocityY, particle.VelocityX)) * translation;
+        if (kind == Kind.Streak)
+            return Matrix.CreateRotation(Math.Atan2(particle.VelocityY, particle.VelocityX)) * translation;
         var scale = kind == Kind.Glyph ? particle.Size / ParticleShape.GlyphFontSize : 1;
         var scaleX = flutter ? scale * Math.Cos(particle.FlutterPhase) : scale;
         return Matrix.CreateScale(scaleX, scale) * Matrix.CreateRotation(Utils.DegToRad(particle.Rotation)) * translation;

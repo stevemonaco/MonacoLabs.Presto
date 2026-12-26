@@ -50,6 +50,13 @@ public partial class DraggablePage : ShowcasePage
             OnGrab = _ => HoldCard.Animate(new() { ["Scale"] = 1.1, Duration = 150 }),
             OnRelease = _ => HoldCard.Animate(new() { ["Scale"] = 1, Duration = 150 }),
         })).Code;
+        LockCode.Code = Snippet.Of(PrestoAvalonia.CreateDraggable(LockCard, new()
+        {
+            Container = LockStage,
+            DirectionLock = true,
+            OnGrab = _ => LockText.Text = "Not locked",
+            OnDrag = drag => LockText.Text = $"Locked {drag.LockedAxis}",
+        })).Code;
         foreach (var (list, other) in new[] { (ToPack, Suitcase), (Suitcase, ToPack) })
         {
             CarryCode.Code = Snippet.Of(PrestoAvalonia.CreateDraggable(list, new()
@@ -98,7 +105,8 @@ public partial class DraggablePage : ShowcasePage
 
     private void ReleaseChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_spring is null) return;
+        if (_spring is null)
+            return;
         Scope.Execute(_ =>
         {
             _spring.Revert();
@@ -134,7 +142,8 @@ public partial class DraggablePage : ShowcasePage
     private Action<Draggable> Record(string callback) => _ =>
     {
         _log.Insert(0, callback);
-        if (_log.Count > LogLines) _log.RemoveAt(LogLines);
+        if (_log.Count > LogLines)
+            _log.RemoveAt(LogLines);
         LogText.Text = string.Join(Environment.NewLine, _log);
     };
 

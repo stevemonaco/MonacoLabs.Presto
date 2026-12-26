@@ -43,8 +43,10 @@ public sealed class CompositorCanvas : Control
     public void Post(object message)
     {
         Debug.Assert(Dispatcher.UIThread.CheckAccess(), "A compositor scene may only be posted to from the UI thread.");
-        if (_visual is { } visual) visual.SendHandlerMessage(message);
-        else (_queued ??= []).Add(message);
+        if (_visual is { } visual)
+            visual.SendHandlerMessage(message);
+        else
+            (_queued ??= []).Add(message);
     }
 
     /// <summary>Runs <paramref name="action"/> against the live scene on the render thread, or does nothing when the attached scene is not a <typeparamref name="TScene"/>.</summary>
@@ -52,24 +54,31 @@ public sealed class CompositorCanvas : Control
     public void Invoke<TScene>(Action<TScene> action) where TScene : CompositorScene =>
         Post(new Action<CompositorScene>(scene =>
         {
-            if (scene is TScene typed) action(typed);
+            if (scene is TScene typed)
+                action(typed);
         }));
 
     /// <inheritdoc/>
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (ElementComposition.GetElementVisual(this) is not { } element) return;
+        if (ElementComposition.GetElementVisual(this) is not { } element)
+            return;
         var scene = Scene;
-        if (scene != null) Claim(scene);
+        if (scene != null)
+            Claim(scene);
         _visual = element.Compositor.CreateCustomVisual(new CompositorSceneHandler());
         ElementComposition.SetElementChildVisual(this, _visual);
         _visual.Size = new Vector(Bounds.Width, Bounds.Height);
         HiddenSignal.Changed += SendHidden;
-        if (HiddenSignal.Hidden) SendHidden();
-        if (scene != null) _visual.SendHandlerMessage(new CompositorSceneHandler.AttachMessage(scene, Presto.Engine.OwnDefaults with { }));
-        if (_queued is not { } queued) return;
-        foreach (var message in queued) _visual.SendHandlerMessage(message);
+        if (HiddenSignal.Hidden)
+            SendHidden();
+        if (scene != null)
+            _visual.SendHandlerMessage(new CompositorSceneHandler.AttachMessage(scene, Presto.Engine.OwnDefaults with { }));
+        if (_queued is not { } queued)
+            return;
+        foreach (var message in queued)
+            _visual.SendHandlerMessage(message);
         _queued = null;
     }
 
@@ -87,7 +96,8 @@ public sealed class CompositorCanvas : Control
 
     private void Claim(CompositorScene scene)
     {
-        if (scene.Canvas is { } other && other != this) throw new InvalidOperationException("The scene is already attached to another CompositorCanvas.");
+        if (scene.Canvas is { } other && other != this)
+            throw new InvalidOperationException("The scene is already attached to another CompositorCanvas.");
         scene.Canvas = this;
         _held = scene;
     }
@@ -106,7 +116,8 @@ public sealed class CompositorCanvas : Control
         base.OnPropertyChanged(change);
         if (_visual is not { } visual)
         {
-            if (change.Property != SceneProperty || change.OldValue is null) return;
+            if (change.Property != SceneProperty || change.OldValue is null)
+                return;
             _queued = null;
             SceneReleasing?.Invoke();
             return;
@@ -119,14 +130,17 @@ public sealed class CompositorCanvas : Control
         {
             // After a rejected swap Scene names the rejected scene, so the scene to detach is the one held, not the old value.
             var scene = change.GetNewValue<CompositorScene?>();
-            if (scene == _held) return;
+            if (scene == _held)
+                return;
             var old = _held;
-            if (scene != null) Claim(scene);
+            if (scene != null)
+                Claim(scene);
             SceneReleasing?.Invoke();
             visual.SendHandlerMessage(CompositorSceneHandler.DetachMessage);
             old?.Canvas = null;
             _held = scene;
-            if (scene != null) visual.SendHandlerMessage(new CompositorSceneHandler.AttachMessage(scene, Presto.Engine.OwnDefaults with { }));
+            if (scene != null)
+                visual.SendHandlerMessage(new CompositorSceneHandler.AttachMessage(scene, Presto.Engine.OwnDefaults with { }));
         }
     }
 }

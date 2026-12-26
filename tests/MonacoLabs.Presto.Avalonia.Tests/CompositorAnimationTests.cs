@@ -48,6 +48,130 @@ public sealed class CompositorAnimationTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AScrimAnimatesItsOverlayOnTheRenderThread()
+    {
+        var bar = ShowBar();
+
+        var dim = bar.AnimateOnCompositor(new() { ["Scrim"] = .5, Duration = 400, Ease = "linear" });
+
+        // The engine's frames stand still, so only the render thread can have dimmed the bar.
+        Assert.True(Pump(() => Center(bar).R is > 135 and < 250), "the scrim never started");
+        Assert.True(Pump(() => Center(bar).R < 131), "the scrim never arrived");
+        AssertNear(Color.FromRgb(128, 0, 0), Center(bar));
+        Assert.Equal(new Rect(30, 40, 40, 20), Extent(bar, pixel => pixel != Colors.White));
+        var overlay = Assert.IsType<CompositionSolidColorVisual>(ElementComposition.GetElementChildVisual(bar));
+        Assert.Same(dim, CompositorRegistry.Holder(bar, CompositorTrackKind.Scrim));
+
+        Frames.Advance(200);
+        Assert.Equal(.25, (double)Presto.Get(bar, "Scrim")!, 2);
+        Frames.Advance(400);
+        Assert.True(dim.Completed);
+        Assert.Equal(.5, (double)Presto.Get(bar, "Scrim")!, 6);
+
+        var undim = bar.AnimateOnCompositor(new() { ["Scrim"] = 0, Duration = 100, Ease = "linear" });
+        Tick();
+        Assert.Same(overlay, ElementComposition.GetElementChildVisual(bar));
+        Play(200);
+
+        Assert.True(undim.Completed);
+        Assert.Null(ElementComposition.GetElementChildVisual(bar));
+        Assert.Equal(Colors.Red, Center(bar));
+    }
+
+    [AvaloniaFact]
+    public void ARevertedOrRemovedScrimTrackLeavesTheRestOfItsAnimation()
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["Scrim"] = 1, ["X"] = 20, Duration = 2000, Ease = "linear" });
+        Assert.True(Pump(() => Center(bar).R < 250), "the scrim never started");
+
+        PrestoAvalonia.Remove(bar, property: "Scrim");
+        Tick();
+        var frozen = Extent(bar, pixel => pixel != Colors.White)!.Value;
+
+        Assert.Null(CompositorRegistry.Holder(bar, CompositorTrackKind.Scrim));
+        Assert.Same(animation, CompositorRegistry.Holder(bar, CompositorTrackKind.Translation));
+        Assert.True(Pump(() => Extent(bar, pixel => pixel != Colors.White)?.Left > frozen.Left + 2), "removing the scrim stopped the translation too");
+
+        _ = animation.Revert();
+        Tick();
+
+        Assert.Null(ElementComposition.GetElementChildVisual(bar));
+        Assert.Equal(new Rect(30, 40, 40, 20), Extent(bar, Colors.Red));
+    }
+
+    [AvaloniaFact]
+    public void APausedSoughtOrCanceledScrimStandsWhereItsMirrorDoes()
+    {
+        var bar = ShowBar();
+        var dim = bar.AnimateOnCompositor(new() { ["Scrim"] = 1, Duration = 400, Ease = "linear" });
+        Tick();
+
+        _ = dim.Pause().Seek(100);
+        Tick();
+        AssertNear(Color.FromRgb(191, 0, 0), Center(bar));
+        Assert.False(Pump(() => Center(bar).R < 185, rounds: 8), "the paused scrim kept running");
+        _ = dim.Seek(300);
+        Tick();
+        AssertNear(Color.FromRgb(64, 0, 0), Center(bar));
+
+        _ = dim.Resume();
+        Assert.True(Pump(() => Center(bar).R < 50), "the resumed scrim never moved");
+        _ = dim.Cancel();
+        var frozen = Center(bar);
+
+        Assert.False(Pump(() => Center(bar) != frozen, rounds: 8), "the canceled scrim kept running");
+        Assert.Null(CompositorRegistry.Holder(bar, CompositorTrackKind.Scrim));
+        _ = dim.Revert();
+        Tick();
+        Assert.Null(ElementComposition.GetElementChildVisual(bar));
+        Assert.Equal(Colors.Red, Center(bar));
+    }
+
+    [AvaloniaFact]
+    public void ASecondScrimTakesTheOverlayOverFromWhereTheFirstsMirrorStands()
+    {
+        var bar = ShowBar();
+        var first = bar.AnimateOnCompositor(new() { ["Scrim"] = 1, Duration = 1000, Ease = "linear" });
+        Tick();
+        var overlay = ElementComposition.GetElementChildVisual(bar);
+        Frames.Advance(500);
+
+        var (_, tracks) = CompositorCompiler.Compile(0, [bar], new() { ["Scrim"] = 0, Duration = 400, Ease = "linear" });
+        var second = bar.AnimateOnCompositor(new() { ["Scrim"] = 0, Duration = 400, Ease = "linear" });
+        Tick();
+
+        Assert.Equal(.5, Assert.Single(tracks).Values[0][0], 2);
+        Assert.Same(second, CompositorRegistry.Holder(bar, CompositorTrackKind.Scrim));
+        Assert.Same(overlay, ElementComposition.GetElementChildVisual(bar));
+        Assert.True(Pump(() => Center(bar) == Colors.Red), "the second scrim never undimmed the bar");
+        Frames.Advance(2000);
+        Assert.True(second.Completed);
+        Assert.False(first.Completed, "the replaced scrim kept running");
+        Assert.Null(ElementComposition.GetElementChildVisual(bar));
+    }
+
+    [AvaloniaFact]
+    public void AScrimGoesOnWhenItsVisualDetachesAndAttachesAgain()
+    {
+        var bar = ShowBar();
+        var canvas = (Canvas)bar.Parent!;
+        _ = bar.AnimateOnCompositor(new() { ["Scrim"] = 1, Duration = 400, Ease = "linear" });
+        Assert.True(Pump(() => Center(bar).R < 250), "the scrim never started");
+        var overlay = ElementComposition.GetElementChildVisual(bar);
+
+        canvas.Children.Remove(bar);
+        Tick(Frame);
+        canvas.Children.Add(bar);
+        Tick(Frame);
+
+        Assert.Same(overlay, ElementComposition.GetElementChildVisual(bar));
+        var drawn = Center(bar).R;
+        Assert.InRange(drawn, 30, 249);
+        Assert.True(Pump(() => Center(bar) == Colors.Black), "the scrim stopped when its visual attached again");
+    }
+
+    [AvaloniaFact]
     public void RotationTurnsAboutTheCenterOfTheResizedControl()
     {
         var bar = ShowBar();
@@ -70,7 +194,8 @@ public sealed class CompositorAnimationTests : CompositorTestBase
     public void AScalePivotsOnTheRenderTransformOrigin(string? origin, string property, double x, double y, double width, double height)
     {
         var bar = ShowBar();
-        if (origin != null) bar.RenderTransformOrigin = RelativePoint.Parse(origin);
+        if (origin != null)
+            bar.RenderTransformOrigin = RelativePoint.Parse(origin);
 
         _ = bar.AnimateOnCompositor(new() { [property] = 0.5, Duration = 300, Ease = "linear" });
 
@@ -130,17 +255,32 @@ public sealed class CompositorAnimationTests : CompositorTestBase
     {
         var bar = ShowBar();
         var animation = bar.AnimateOnCompositor(new() { ["X"] = TweenValue.FromTo(20, 0), Delay = 320, Duration = 60000, Ease = "linear", ImmediateRender = false });
-        if (kind != "pause before the commit") Play(80);
+        if (kind != "pause before the commit")
+            Play(80);
 
         switch (kind)
         {
-            case "speed": animation.Speed = .5; break;
-            case "seek inside the delay": animation.Seek(-200); break;
-            case "seek past it": animation.Pause().Seek(10); break;
-            case "seek past it and back": animation.Pause().Seek(10).Seek(-100); break;
-            case "restart": animation.Restart(); break;
-            case "reverse": animation.Reverse(); break;
-            default: animation.Pause(); break;
+            case "speed":
+                animation.Speed = .5;
+                break;
+            case "seek inside the delay":
+                animation.Seek(-200);
+                break;
+            case "seek past it":
+                animation.Pause().Seek(10);
+                break;
+            case "seek past it and back":
+                animation.Pause().Seek(10).Seek(-100);
+                break;
+            case "restart":
+                animation.Restart();
+                break;
+            case "reverse":
+                animation.Reverse();
+                break;
+            default:
+                animation.Pause();
+                break;
         }
         Play(48);
         Assert.Equal(left, Box(bar).Left, 1d);
@@ -148,7 +288,8 @@ public sealed class CompositorAnimationTests : CompositorTestBase
         animation.Resume();
         Play(48);
         Assert.Equal(left, Box(bar).Left, 1d);
-        if (kind == "reverse") Assert.True(animation.Completed);
+        if (kind == "reverse")
+            Assert.True(animation.Completed);
         Play(640);
         Assert.Equal(kind == "reverse" ? 30 : 50, Box(bar).Left, 1d);
     }
@@ -179,14 +320,16 @@ public sealed class CompositorAnimationTests : CompositorTestBase
         var bar = ShowBar();
         var first = bar.AnimateOnCompositor(new() { ["X"] = 20, ["Opacity"] = TweenValue.FromTo(.5, .5), Duration = 160, Ease = "linear" });
         Play(earlier == "running" ? 80 : 240);
-        if (earlier == "reverted") first.Revert();
+        if (earlier == "reverted")
+            first.Revert();
         var before = Capture(bar);
 
         bar.AnimateOnCompositor(new() { ["X"] = TweenValue.FromTo(-20, 0), ["Opacity"] = TweenValue.FromTo(1, 1), Delay = 160, Duration = 160, Ease = "linear", ImmediateRender = false });
         Play(80);
 
         Assert.Equal(left, Extent(bar, pixel => pixel != Colors.White)!.Value.Left, 1d);
-        if (earlier == "completed") Assert.Equal(0, Difference(before, Capture(bar)));
+        if (earlier == "completed")
+            Assert.Equal(0, Difference(before, Capture(bar)));
         Play(100);
         Assert.Equal(11, Box(bar).Left, 2d);
     }
@@ -245,6 +388,118 @@ public sealed class CompositorAnimationTests : CompositorTestBase
         Assert.Same(animation, await animation.Then());
         Assert.True(animation.Completed);
         Assert.Equal(1, animation.Progress);
+    }
+
+    [AvaloniaFact]
+    public async Task ThenOrCancelCompletesWhenTheMirrorCompletes()
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["X"] = 40, Duration = 200, Ease = "linear" });
+        var tickThread = Environment.CurrentManagedThreadId;
+        var ticking = false;
+        var resumedInTick = (bool?)null;
+        var task = animation.ThenOrCancel();
+        var continuation = task.ContinueWith(_ => resumedInTick = ticking && Environment.CurrentManagedThreadId == tickThread, TaskContinuationOptions.ExecuteSynchronously);
+        Assert.Same(task, animation.ThenOrCancel());
+        Play(40);
+
+        _ = animation.Pause();
+        Frames.Advance(400);
+        Assert.False(task.IsCompleted);
+        _ = animation.Resume();
+        ticking = true;
+        Frames.Advance(400);
+        Tick();
+        ticking = false;
+
+        Assert.Same(animation, await task);
+        await continuation;
+        Assert.False(resumedInTick);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("cancel")]
+    [InlineData("revert")]
+    [InlineData("takeover")]
+    [InlineData("remove")]
+    public async Task ThenOrCancelIsCanceledByCancelRevertAndATakeover(string how)
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["X"] = 40, Duration = 2000, Ease = "linear" });
+        var task = animation.ThenOrCancel();
+        Play(40);
+
+        switch (how)
+        {
+            case "cancel":
+                _ = animation.Cancel();
+                break;
+            case "revert":
+                _ = animation.Revert();
+                break;
+            case "takeover":
+                _ = bar.AnimateOnCompositor(new() { ["X"] = 10, Duration = 2000 });
+                break;
+            case "remove":
+                Presto.Remove(bar);
+                break;
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        Assert.False(animation.Then().IsCompleted);
+    }
+
+    [AvaloniaFact]
+    public async Task ThenOrCancelOnACompletedOrCanceledAnimationReturnsAtOnce()
+    {
+        var bar = ShowBar();
+        var unstarted = bar.AnimateOnCompositor(new() { ["Y"] = 40, Duration = 200, Autoplay = false });
+        var completed = bar.AnimateOnCompositor(new() { ["X"] = 40, Duration = 200 });
+        Play(400);
+        var canceled = bar.AnimateOnCompositor(new() { ["Opacity"] = 0, Duration = 200 });
+        Play(40);
+        _ = canceled.Cancel();
+
+        Assert.Same(unstarted, await unstarted.ThenOrCancel());
+        Assert.True(completed.ThenOrCancel().IsCompletedSuccessfully);
+        Assert.Same(completed, await completed.ThenOrCancel());
+        Assert.True(canceled.ThenOrCancel().IsCanceled);
+    }
+
+    [AvaloniaFact]
+    public async Task TheTokenCancelsTheWaitButNotTheAnimation()
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["X"] = 40, Duration = 200, Ease = "linear" });
+        using var source = new CancellationTokenSource();
+        var task = animation.ThenOrCancel(source.Token);
+        var untokened = animation.ThenOrCancel();
+        Play(40);
+
+        source.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        Assert.False(animation.Paused);
+        Play(400);
+        Assert.Same(animation, await untokened);
+    }
+
+    [AvaloniaFact]
+    public async Task ARestartedAnimationKeepsItsCanceledTaskAndGivesANewOne()
+    {
+        var bar = ShowBar();
+        var animation = bar.AnimateOnCompositor(new() { ["X"] = 40, Duration = 200, Ease = "linear", Autoplay = false });
+        _ = animation.Seek(100);
+        var first = animation.ThenOrCancel();
+        _ = animation.Cancel();
+
+        _ = animation.Restart();
+        var second = animation.ThenOrCancel();
+        Play(400);
+
+        Assert.True(first.IsCanceled);
+        Assert.NotSame(first, second);
+        Assert.Same(animation, await second);
     }
 
     [AvaloniaFact]
@@ -389,7 +644,8 @@ public sealed class CompositorAnimationTests : CompositorTestBase
 
         Assert.Equal(autoplay, Pump(() => Extent(bar, Colors.Red)!.Value.Left > 30, rounds: 8));
 
-        if (!autoplay) _ = animation.Resume();
+        if (!autoplay)
+            _ = animation.Resume();
         Frames.Advance(100);
         Assert.InRange(animation.Progress, .1, .5);
     }
@@ -497,8 +753,10 @@ public sealed class CompositorAnimationTests : CompositorTestBase
 
         Frames.Advance(400);
 
-        if (gradient) Assert.IsType<LinearGradientBrush>(bar.Background);
-        else Assert.Equal(Colors.Blue, Assert.IsType<SolidColorBrush>(bar.Background).Color);
+        if (gradient)
+            Assert.IsType<LinearGradientBrush>(bar.Background);
+        else
+            Assert.Equal(Colors.Blue, Assert.IsType<SolidColorBrush>(bar.Background).Color);
         Assert.True(Pump(() => Center(bar) == Colors.Blue), "the end brush was not drawn");
     }
 

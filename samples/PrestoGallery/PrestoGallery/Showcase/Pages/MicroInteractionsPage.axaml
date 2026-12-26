@@ -36,11 +36,12 @@
             <Setter Property="FontSize" Value="14" />
             <Setter Property="Padding" Value="10,0" />
             <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="44" />
             <Setter Property="presto:Motion.Hover" Value="{x:Static local:MicroInteractionsPage.TabLift}" />
         </Style>
         <!-- The Presto underline replaces Fluent's own selection pipe. -->
-        <Style Selector="TabStripItem:selected /template/ Border#PART_SelectedPipe">
-            <Setter Property="IsVisible" Value="False" />
+        <Style Selector="TabStripItem:selected /template/ Rectangle#PART_SelectedPipe">
+            <Setter Property="Opacity" Value="0" />
         </Style>
         <Style Selector="TabStrip">
             <Setter Property="presto:Selection.IndicatorMode" Value="Underline" />

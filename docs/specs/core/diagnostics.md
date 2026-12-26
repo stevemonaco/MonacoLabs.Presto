@@ -35,7 +35,7 @@ depends:
 
 ## Purpose
 
-Opt-in, pay-for-play observability of what an engine runs, for inspectors such as the DevTools overlay (DEVTOOLS-OVERLAY): a weak registry of root timers and animatables, the recently ended roots, the moving motion values, per-frame statistics, and who created each root (`Origin`, `CreationTrace`, `Scope`). With diagnostics off it costs one branch per timer created and one per engine update, and allocates nothing. The engine time base the overlay also uses (freeze, step, dilation) is specified in CORE-ENGINE; the read-only timer and tween getters in CORE-TIMER and CORE-ANIMATION; ease names in CORE-EASES. Also specifies `Engine.Diagnostics`, `Timer.Origin`, `Timer.CreationTrace` and `Timer.Scope`.
+Opt-in, pay-for-play observability of what an engine runs, for inspectors such as the DevTools overlay (DEVTOOLS-OVERLAY): a weak registry of root timers and animatables, the recently ended roots, the moving motion values, per-frame statistics, and who created each root (`Origin`, `CreationTrace`, `Scope`). With diagnostics off it costs one branch per timer created, one per timer started and one per engine update, and allocates nothing. The engine time base the overlay also uses (freeze, step, dilation) is specified in CORE-ENGINE; the read-only timer and tween getters in CORE-TIMER and CORE-ANIMATION; ease names in CORE-EASES. Also specifies `Engine.Diagnostics`, `Timer.Origin`, `Timer.CreationTrace` and `Timer.Scope`.
 
 ## Requirements
 
@@ -56,6 +56,8 @@ Opt-in, pay-for-play observability of what an engine runs, for inspectors such a
 
 - **CORE-DIAGNOSTICS-006** — While enabled, every root timer created on the engine shall be registered in `Roots`, in creation order and in any state, including paused and never-played ones; timeline children are not.
   - Tests: `EngineDiagnosticsTests.PausedAndUnplayedRootsAreListed`
+- **CORE-DIAGNOSTICS-031** — While enabled, a root created while the registry was off shall be registered once when it next starts playing, without raising `TimerCreated`.
+  - Tests: `EngineDiagnosticsTests.ARootMadeBeforeEnablingIsRegisteredOnceWhenItPlays`, `DevToolsListTests.AnAnimationMadeBeforeDevToolsOpenedIsListedWhileItRunsAndReplays`
 - **CORE-DIAGNOSTICS-007** — While disabled, creating a timer shall not register it or allocate its diagnostics state.
   - Tests: `AllocationTests.CreatingATimerWithDiagnosticsOffNeverTouchesTheRegistry`, `EngineDiagnosticsTests.EnablingRegistersTheRunningRoots`
 - **CORE-DIAGNOSTICS-008** — `Roots` and `Animatables` shall hold their entries weakly, dropping collected ones, and return a new list on each read.
@@ -132,7 +134,7 @@ Opt-in, pay-for-play observability of what an engine runs, for inspectors such a
 ## Edge cases
 
 - An `Animatable`'s property animation ends again on every settled `Set` and moves to the end of `RecentlyEnded` each time.
-- A root created while diagnostics were off and still running when they are enabled is registered but has no origin, trace or scope.
+- A root created while diagnostics were off is registered when they are enabled or when it plays, but has no origin, trace or scope.
 - Disposing `OriginScope` handles out of order restores whatever tag each captured, not a stack.
 - The default `OriginScope` (`default(OriginScope)`) disposes as a no-op.
 
@@ -157,8 +159,8 @@ Opt-in, pay-for-play observability of what an engine runs, for inspectors such a
 
 ## Decisions
 
-- **Diagnostics are opt-in and pay-for-play.** With diagnostics off, the hot path gains one branch in the timer constructor and one in the engine update, no allocation and no thread-static read; a timer's origin, creation trace and scope live in one lazily created side object behind a single field (8 bytes per timer). Reason: a release app must not pay for the inspector, and the tick stays allocation-free with diagnostics on or off.
-- **Weak registry of roots plus a strong recently-ended ring.** Only root timers are registered (children are reached through `Timer.Children`), held weakly and compacted both on read and at a growing threshold during registration; a ring of 32 strong references keeps roots that completed, were canceled or reverted, and is cleared on disable. Enabling discovers only what is in the engine list at that moment. Reason: weak so the inspector never extends a lifetime; the ring keeps short animations inspectable after they finish.
+- **Diagnostics are opt-in and pay-for-play.** With diagnostics off, the hot path gains one branch in the timer constructor, one in `Resume` and one in the engine update, no allocation and no thread-static read; a timer's origin, creation trace and scope live in one lazily created side object behind a single field (8 bytes per timer). Reason: a release app must not pay for the inspector, and the tick stays allocation-free with diagnostics on or off.
+- **Weak registry of roots plus a strong recently-ended ring.** Only root timers are registered (children are reached through `Timer.Children`), held weakly and compacted both on read and at a growing threshold during registration; a ring of 32 strong references keeps roots that completed, were canceled or reverted, and is cleared on disable. Enabling discovers only what is in the engine list at that moment, and a root made earlier joins when it starts playing: otherwise it ran unlisted and then appeared among the ended roots. Reason: weak so the inspector never extends a lifetime; the ring keeps short animations inspectable after they finish.
 - **Inspectors poll state instead of receiving per-frame events.** `LastFrame` is a struct filled by the engine update while enabled, and timer state changes are read by polling public flags, not hooked into the renderer's tick; a later break-on-event feature would add one internal notification behind the enabled branch. Reason: the overlay redraws every frame anyway, and polling keeps the tick allocation-free, avoids callbacks inside the update, and leaves the tick code that the ported regression suites pin untouched.
 - **Origins are tagged through an ambient scope.** `PrestoDiagnostics.Origin(tag)` is a disposable scope shaped like `Engine.MakeCurrent()`; bridge features tag their timers, the core tags the additive animation, and untagged means app code. `CaptureCreationTrace` is off by default and honored only while enabled. Reason: without an origin, library timers flood the list indistinguishably from the app's; an inactive `Origin()` returns an empty struct so release apps pay nothing; stack traces are expensive by design.
 - **Frame cost is measured on real time.** The update cost in `LastFrame` is read from a `Stopwatch`, not from the frame source's `TimeProvider`. Reason: diagnostics measure real cost, not animation time.
@@ -170,7 +172,7 @@ Opt-in, pay-for-play observability of what an engine runs, for inspectors such a
 ## Non-goals
 
 - No per-frame events: inspectors poll `LastFrame` and the timer flags (see Decisions).
-- No retroactive discovery of paused, unplayed or finished roots, or of animatables created before enabling.
+- No retroactive discovery of paused or finished roots until they play again, or of animatables created before enabling; an app that wants them enables diagnostics at startup.
 - No visibility into render-thread engines from another thread.
 
 ## Open items

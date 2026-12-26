@@ -172,11 +172,17 @@ public sealed class SwipeTests : CompositorTestBase
         Assert.Empty(leading.Runs);
     }
 
-    [AvaloniaFact]
-    public void ASideWhoseCommandCannotExecuteSpringsBackInsteadOfCommitting()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASideWhoseCommandCannotExecuteSpringsBackInsteadOfCommitting(bool dismiss)
     {
         var trailing = new Recorder();
-        var (window, rows) = Stage(row => Swipe.SetTrailingCommand(row, trailing));
+        var (window, rows) = Stage(row =>
+        {
+            Swipe.SetTrailingCommand(row, trailing);
+            Swipe.SetDismiss(row, dismiss);
+        });
         var touch = new Touch(window);
         var from = Center(rows[0], window);
 
@@ -191,6 +197,30 @@ public sealed class SwipeTests : CompositorTestBase
 
         Assert.Empty(trailing.Runs);
         Assert.Equal(-Open, X(rows[0]), 3);
+        Assert.True(rows[0].IsVisible);
+
+        from = Center(rows[1], window);
+        touch.Press(1, from);
+        Frames.Advance(20);
+        touch.Move(1, from + new Vector(-12, 0));
+        touch.Move(1, from + new Vector(-130, 0));
+        Assert.Equal(-Open - 70 * .35, X(rows[1]), 3);
+        touch.Up(1, from + new Vector(-130, 0));
+        Frames.Advance(3000, 20);
+
+        Assert.Empty(trailing.Runs);
+        Assert.True(rows[1].IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void ADismissWithNoCommandStillSlidesTheRowOutAndHidesIt()
+    {
+        var (window, rows) = Stage(row => Swipe.SetDismiss(row, true));
+
+        new Touch(window).Drag(Frames, Center(rows[0], window), new Vector(-130, 0));
+        Frames.Advance(3000, 20);
+
+        Assert.False(rows[0].IsVisible);
     }
 
     [AvaloniaFact]
@@ -388,6 +418,62 @@ public sealed class SwipeTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(PointerType.Mouse)]
+    [InlineData(PointerType.Touch)]
+    public void ASwipeLeavesAPressADraggableInsideTheRowGrabbed(PointerType type)
+    {
+        var (touch, from, row, draggable, log) = RowWithDraggable(new());
+
+        touch.Drag(Frames, from, new Vector(-40, 0), type: type);
+        Frames.Advance(3000, 20);
+
+        Assert.Equal(-40, draggable.X, 3);
+        Assert.Equal(0, X(row), 3);
+        Assert.Equal(["grab", "drag", "release"], log.Distinct());
+        Assert.Single(log, entry => entry == "release");
+    }
+
+    [AvaloniaFact]
+    public void ASwipeLeavesAPressAZoomedInTransformableInsideTheRowTook()
+    {
+        var (window, rows) = Stage();
+        var photo = new Border { Width = 40, Background = Brushes.Blue };
+        rows[0].Child = photo;
+        Tick();
+        var transformable = photo.CreateTransformable(new() { PanBounds = PanBounds.Free }).ZoomTo(2, animate: false);
+        var from = Center(photo, window);
+
+        new Touch(window).Drag(Frames, from, new Vector(-40, 0));
+        Frames.Advance(3000, 20);
+
+        Assert.True(transformable.X < -30);
+        Assert.Equal(0, X(rows[0]), 3);
+    }
+
+    [AvaloniaFact]
+    public void OnceTheDraggableLetsGoTheNextPressSwipesTheRow()
+    {
+        var (_, from, row, draggable, _) = RowWithDraggable(new());
+
+        // The headless mouse is one pointer for every press, so a grab still on record would refuse the swipe.
+        var window = (Window)TopLevel.GetTopLevel(row)!;
+        window.MouseDown(from, MouseButton.Left);
+        Frames.Advance(20);
+        window.MouseMove(from + new Point(0, 20));
+        Frames.Advance(20);
+        window.MouseUp(from + new Point(0, 20), MouseButton.Left);
+        Frames.Advance(3000, 20);
+        var elsewhere = from - new Point(60, 0);
+        window.MouseDown(elsewhere, MouseButton.Left);
+        window.MouseMove(elsewhere - new Point(40, 0));
+        window.MouseUp(elsewhere - new Point(40, 0), MouseButton.Left);
+        Frames.Advance(3000, 20);
+
+        Assert.True(draggable.Y > 0);
+        Assert.Equal(-Open, X(row), 3);
+    }
+
+    [AvaloniaTheory]
     [InlineData(PointerType.Mouse, -6, true)]
     [InlineData(PointerType.Pen, -6, false)]
     [InlineData(PointerType.Pen, -40, true)]
@@ -506,8 +592,10 @@ public sealed class SwipeTests : CompositorTestBase
     {
         var row = new Border { Height = 40, Background = Brushes.Red };
         ShowWindow(Stack([row]));
-        if (owner == "draggable") PrestoAvalonia.CreateDraggable(row);
-        else PrestoAvalonia.CreateTransformable(row);
+        if (owner == "draggable")
+            PrestoAvalonia.CreateDraggable(row);
+        else
+            PrestoAvalonia.CreateTransformable(row);
 
         Assert.Throws<InvalidOperationException>(() => Swipe.SetTrailing(row, new Button { Width = Open }));
     }
@@ -553,9 +641,12 @@ public sealed class SwipeTests : CompositorTestBase
         var command = new Recorder();
         var (window, rows) = Stage(row =>
         {
-            if (setup == "command") Swipe.SetCommand(row, command);
-            if (setup == "trailing only") Swipe.SetLeading(row, null);
-            if (setup != "dismiss without actions") return;
+            if (setup == "command")
+                Swipe.SetCommand(row, command);
+            if (setup == "trailing only")
+                Swipe.SetLeading(row, null);
+            if (setup != "dismiss without actions")
+                return;
             Swipe.SetDismiss(row, true);
             Swipe.SetLeading(row, null);
             Swipe.SetTrailing(row, null);
@@ -631,8 +722,14 @@ public sealed class SwipeTests : CompositorTestBase
     {
         var (_, rows) = Stage(row =>
         {
-            if (how == "context menu") row.ContextMenu = new ContextMenu();
-            else if (how == "context flyout") row.ContextFlyout = new MenuFlyout();
+            if (how == "context menu")
+            {
+                row.ContextMenu = new ContextMenu();
+            }
+            else if (how == "context flyout")
+            {
+                row.ContextFlyout = new MenuFlyout();
+            }
             else
             {
                 Swipe.SetDismiss(row, true);
@@ -645,7 +742,8 @@ public sealed class SwipeTests : CompositorTestBase
         rows[0].RaiseEvent(request);
         Frames.Advance(3000, 20);
 
-        if (how == "no actions") Assert.False(request.Handled);
+        if (how == "no actions")
+            Assert.False(request.Handled);
         Assert.Empty(rows[0].GetVisualChildren());
         Assert.Equal(0, X(rows[0]), 3);
     }
@@ -701,8 +799,10 @@ public sealed class SwipeTests : CompositorTestBase
         var pointer = touch.Press(1, new Point(100, 60));
         touch.Move(1, new Point(88, 60));
         touch.Move(1, new Point(60, 60));
-        if (state != "dragged") touch.Up(1, new Point(60, 60));
-        if (state == "open") Frames.Advance(3000, 20);
+        if (state != "dragged")
+            touch.Up(1, new Point(60, 60));
+        if (state == "open")
+            Frames.Advance(3000, 20);
         Assert.NotEqual(0, X(row));
         stage.List.ContainerFromIndex(recycled ? 4 : 1)!.Focus();
 
@@ -742,7 +842,8 @@ public sealed class SwipeTests : CompositorTestBase
         });
         new Touch(stage.Window).Drag(Frames, Center(stage.List.ContainerFromIndex(1)!, stage.Window), new Vector(-130, 0));
         Run(2);
-        if (recycled) stage.List.ContainerFromIndex(4)!.Focus();
+        if (recycled)
+            stage.List.ContainerFromIndex(4)!.Focus();
 
         stage.Scroller.Offset = new Vector(0, 80);
         stage.Window.UpdateLayout();
@@ -801,8 +902,10 @@ public sealed class SwipeTests : CompositorTestBase
         var command = new Recorder(item =>
         {
             stage.List.ContainerFromIndex(4)!.Focus();
-            if (how == "remove") stage.Items.Remove((int)item!);
-            else stage.Scroller.Offset = new Vector(0, 80);
+            if (how == "remove")
+                stage.Items.Remove((int)item!);
+            else
+                stage.Scroller.Offset = new Vector(0, 80);
             stage.Window.UpdateLayout();
         });
         stage = SwipeList(command);
@@ -835,7 +938,8 @@ public sealed class SwipeTests : CompositorTestBase
         var below = stage.List.ContainerFromIndex(2)!;
 
         new Touch(stage.Window).Drag(Frames, Center(stage.List.ContainerFromIndex(1)!, stage.Window), new Vector(-130, 0));
-        for (var i = 0; i < 60 && remove.Runs.Count == 0; i++) Run(1);
+        for (var i = 0; i < 60 && remove.Runs.Count == 0; i++)
+            Run(1);
         Run(2);
 
         var ghost = Assert.Single(GhostImages(stage.Window));
@@ -1021,7 +1125,8 @@ public sealed class SwipeTests : CompositorTestBase
     private static (Window Window, Border[] Rows) Stage(Action<Border>? decorate = null)
     {
         var rows = Enumerable.Range(0, 3).Select(_ => SwipeRow()).ToArray();
-        foreach (var row in rows) decorate?.Invoke(row);
+        foreach (var row in rows)
+            decorate?.Invoke(row);
         return (ShowWindow(Stack(rows)), rows);
     }
 

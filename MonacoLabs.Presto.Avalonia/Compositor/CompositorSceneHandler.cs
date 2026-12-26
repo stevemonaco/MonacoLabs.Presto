@@ -24,7 +24,8 @@ internal sealed class CompositorSceneHandler : CompositionCustomVisualHandler, I
     /// <inheritdoc/>
     public void Start(Action onFrame)
     {
-        if (_onFrame is not null) return;
+        if (_onFrame is not null)
+            return;
         _onFrame = onFrame;
         RegisterForNextAnimationFrameUpdate();
     }
@@ -35,20 +36,26 @@ internal sealed class CompositorSceneHandler : CompositionCustomVisualHandler, I
     /// <inheritdoc/>
     public override void OnMessage(object message)
     {
-        if (message is AttachMessage attach) Attach(attach);
-        else if (ReferenceEquals(message, DetachMessage)) Detach();
-        else if (message is HiddenMessage hidden) Hide(hidden.Hidden);
-        else Dispatch(message);
+        if (message is AttachMessage attach)
+            Attach(attach);
+        else if (ReferenceEquals(message, DetachMessage))
+            Detach();
+        else if (message is HiddenMessage hidden)
+            Hide(hidden.Hidden);
+        else
+            Dispatch(message);
     }
 
     /// <inheritdoc/>
     /// <remarks>Avalonia does not catch what this throws, so a faulted tick would take the render thread down with it.</remarks>
     public override void OnAnimationFrameUpdate()
     {
-        if (_engine is not { } engine || _onFrame is not { } onFrame) return;
+        if (_engine is not { } engine || _onFrame is not { } onFrame)
+            return;
         try
         {
-            using (engine.MakeCurrent()) onFrame();
+            using (engine.MakeCurrent())
+                onFrame();
         }
         catch (Exception e)
         {
@@ -56,7 +63,8 @@ internal sealed class CompositorSceneHandler : CompositionCustomVisualHandler, I
                 ?.Log(this, $"Exception in {nameof(CompositorScene)} tick {{0}}", e);
         }
         // The engine stops its own frame source once it runs out of children, which is the signal to let the render loop sleep.
-        if (_onFrame is null) return;
+        if (_onFrame is null)
+            return;
         Invalidate();
         RegisterForNextAnimationFrameUpdate();
     }
@@ -64,8 +72,10 @@ internal sealed class CompositorSceneHandler : CompositionCustomVisualHandler, I
     /// <inheritdoc/>
     public override void OnRender(ImmediateDrawingContext drawingContext)
     {
-        if (_scene is not { } scene || _engine is not { } engine) return;
-        using (engine.MakeCurrent()) scene.Render(drawingContext);
+        if (_scene is not { } scene || _engine is not { } engine)
+            return;
+        using (engine.MakeCurrent())
+            scene.Render(drawingContext);
     }
 
     internal void InvalidateScene() => Invalidate();
@@ -88,20 +98,25 @@ internal sealed class CompositorSceneHandler : CompositionCustomVisualHandler, I
     // scene leaves nothing behind; Avalonia's DispatchMessages logs it and carries on with the rest of the batch.
     private void Dispatch(object message)
     {
-        if (_scene is not { } scene || _scope is not { } scope) return;
-        if (message is Action<CompositorScene> invoke) scope.Execute(_ => invoke(scene));
-        else scope.Execute(_ => scene.RaiseMessage(message));
+        if (_scene is not { } scene || _scope is not { } scope)
+            return;
+        if (message is Action<CompositorScene> invoke)
+            scope.Execute(_ => invoke(scene));
+        else
+            scope.Execute(_ => scene.RaiseMessage(message));
     }
 
     private void Hide(bool hidden)
     {
         _hidden = hidden;
-        if (_engine is { } engine) engine.Hidden = hidden;
+        if (_engine is { } engine)
+            engine.Hidden = hidden;
     }
 
     private void Detach()
     {
-        if (_engine is not { } engine || _scope is not { } scope) return;
+        if (_engine is not { } engine || _scope is not { } scope)
+            return;
         try
         {
             using (engine.MakeCurrent())

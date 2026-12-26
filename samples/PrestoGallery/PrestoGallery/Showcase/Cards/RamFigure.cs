@@ -56,21 +56,30 @@ public sealed class RamFigure : Control
         var (wool, eye) = (Pigment.Radial(("#FFFFF0D8", 0), ("#FFE2B48C", .6), ("#FF97533C", 1)), Pigment.Solid("#FFFFC25A"));
         using (context.PushTransform(Matrix.CreateTranslation(0, 5)))
         {
-            foreach (var horn in Mirrored(Horn, 130)) context.DrawGeometry(null, new Pen(Pigment.Solid("#50120206"), 8), horn);
+            foreach (var horn in Mirrored(Horn, 130))
+                context.DrawGeometry(null, new Pen(Pigment.Solid("#50120206"), 8), horn);
         }
-        foreach (var ear in Mirrored(Ear, 130)) context.DrawGeometry(Pigment.Vertical(0, 1, ("#FFB8694A", 0), ("#FF5E2420", 1)), null, ear);
-        foreach (var horn in Mirrored(Horn, 130)) context.DrawGeometry(Pigment.Vertical(0, 1, ("#FFF0C389", 0), ("#FFB4693A", .45), ("#FF5A2418", 1)), null, horn);
-        for (var i = 3; i < Fleece.Length; i++) Puff(context, wool, Fleece[i]);
-        foreach (var side in Mirrored(HalfFace, 130)) context.DrawGeometry(Pigment.Vertical(0, 1, ("#FF8C4434", 0), ("#FF5A2320", .5), ("#FF2E0F12", 1)), null, side);
-        for (var i = 2; i >= 0; i--) Puff(context, wool, Fleece[i]);
-        foreach (var lid in Mirrored(Geometry.Parse("M134,176 C138,172 146,171 150,174 C147,180 139,181 134,176 Z"), 130)) context.DrawGeometry(eye, null, lid);
-        foreach (var side in new[] { -1, 1 }) context.FillRectangle(Pigment.Solid("#FF1A0608"), new Rect(130 + (12.5 * side) - 3, 174.8, 6, 1.9));
+        foreach (var ear in Mirrored(Ear, 130))
+            context.DrawGeometry(Pigment.Vertical(0, 1, ("#FFB8694A", 0), ("#FF5E2420", 1)), null, ear);
+        foreach (var horn in Mirrored(Horn, 130))
+            context.DrawGeometry(Pigment.Vertical(0, 1, ("#FFF0C389", 0), ("#FFB4693A", .45), ("#FF5A2418", 1)), null, horn);
+        for (var i = 3; i < Fleece.Length; i++)
+            Puff(context, wool, Fleece[i]);
+        foreach (var side in Mirrored(HalfFace, 130))
+            context.DrawGeometry(Pigment.Vertical(0, 1, ("#FF8C4434", 0), ("#FF5A2320", .5), ("#FF2E0F12", 1)), null, side);
+        for (var i = 2; i >= 0; i--)
+            Puff(context, wool, Fleece[i]);
+        foreach (var lid in Mirrored(Geometry.Parse("M134,176 C138,172 146,171 150,174 C147,180 139,181 134,176 Z"), 130))
+            context.DrawGeometry(eye, null, lid);
+        foreach (var side in new[] { -1, 1 })
+            context.FillRectangle(Pigment.Solid("#FF1A0608"), new Rect(130 + (12.5 * side) - 3, 174.8, 6, 1.9));
     }
 
     private static void Puff(DrawingContext context, IBrush wool, (double X, double Y, double Size) curl)
     {
         context.DrawEllipse(wool, null, new Point(curl.X, curl.Y), curl.Size, curl.Size);
-        if (curl.X != 130) context.DrawEllipse(wool, null, new Point(260 - curl.X, curl.Y), curl.Size, curl.Size);
+        if (curl.X != 130)
+            context.DrawEllipse(wool, null, new Point(260 - curl.X, curl.Y), curl.Size, curl.Size);
     }
 
     private static Geometry Curl(double x, double y, double size) =>

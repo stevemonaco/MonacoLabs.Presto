@@ -93,10 +93,13 @@ public static class Tilt
 
     private static void HandleEnabledChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         control.GetValue(TrackerProperty)?.Release();
-        if (e.NewValue is true) control.SetValue(TrackerProperty, new Tracker(control));
-        else control.ClearValue(TrackerProperty);
+        if (e.NewValue is true)
+            control.SetValue(TrackerProperty, new Tracker(control));
+        else
+            control.ClearValue(TrackerProperty);
     }
 
     private sealed class Tracker
@@ -115,7 +118,8 @@ public static class Tilt
             control.AttachedToVisualTree += HandleAttached;
             control.DetachedFromVisualTree += HandleDetached;
             Subscribe();
-            if (control.IsAttachedToVisualTree()) HandleAttached(null, null);
+            if (control.IsAttachedToVisualTree())
+                HandleAttached(null, null);
         }
 
         public Vector Lean => _animatable is { } animatable ? new(animatable.Get("RotateY"), -animatable.Get("RotateX")) : default;
@@ -176,7 +180,8 @@ public static class Tilt
 
         private void HandleMoved(object? sender, PointerEventArgs e)
         {
-            if (_animatable is null || Engine.Current.Defaults.ReducedMotion) return;
+            if (_animatable is null || Engine.Current.Defaults.ReducedMotion)
+                return;
             if (_surface is null && TopLevel.GetTopLevel(_source) is { } surface)
             {
                 _surface = surface;
@@ -190,24 +195,30 @@ public static class Tilt
         private void HandleSurfaceMoved(object? sender, PointerEventArgs e)
         {
             // Over the source, the source's own event follows the pointer.
-            if (e.Pointer != _pointer || _source.IsPointerOver) return;
-            if (IsInSlot(e)) Follow(e);
-            else Flatten();
+            if (e.Pointer != _pointer || _source.IsPointerOver)
+                return;
+            if (IsInSlot(e))
+                Follow(e);
+            else
+                Flatten();
         }
 
         private void HandleSurfaceExited(object? sender, PointerEventArgs e)
         {
-            if (e.Pointer == _pointer) Flatten();
+            if (e.Pointer == _pointer)
+                Flatten();
         }
 
         private void HandleExited(object? sender, PointerEventArgs e)
         {
-            if (e.Pointer.Type == PointerType.Touch || !IsInSlot(e)) Flatten();
+            if (e.Pointer.Type == PointerType.Touch || !IsInSlot(e))
+                Flatten();
         }
 
         private void HandleSourceDetached(object? sender, VisualTreeAttachmentEventArgs e)
         {
-            if (_source != _control) Flatten();
+            if (_source != _control)
+                Flatten();
         }
 
         private bool IsInSlot(PointerEventArgs e) =>
@@ -216,9 +227,11 @@ public static class Tilt
         private void Follow(PointerEventArgs e)
         {
             // Measured against the untransformed layout slot, since the element's own tilt would skew a position relative to it.
-            if (_animatable is null || Engine.Current.Defaults.ReducedMotion || _control.GetVisualParent() is not { } parent) return;
+            if (_animatable is null || Engine.Current.Defaults.ReducedMotion || _control.GetVisualParent() is not { } parent)
+                return;
             var bounds = _control.Bounds;
-            if (bounds.Width <= 0 || bounds.Height <= 0) return;
+            if (bounds.Width <= 0 || bounds.Height <= 0)
+                return;
             var position = e.GetPosition(parent);
             var strength = GetStrength(_control);
             _animatable
@@ -235,7 +248,8 @@ public static class Tilt
         private void LetGo()
         {
             _pointer = null;
-            if (_surface is not { } surface) return;
+            if (_surface is not { } surface)
+                return;
             _surface = null;
             surface.RemoveHandler(InputElement.PointerMovedEvent, HandleSurfaceMoved);
             surface.RemoveHandler(InputElement.PointerExitedEvent, HandleSurfaceExited);

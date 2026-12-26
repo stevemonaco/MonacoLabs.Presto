@@ -54,7 +54,8 @@ public sealed class CompositorCompileTests : BridgeTestBase
 
         Assert.Equal(2, track.Keys.Length);
         var easing = Assert.IsType<PrestoEasing>(track.Easings[1]);
-        for (var i = 0; i < 200; i++) easing.Ease(i / 199d);
+        for (var i = 0; i < 200; i++)
+            easing.Ease(i / 199d);
         Assert.False(spring.Completed);
     }
 
@@ -89,6 +90,23 @@ public sealed class CompositorCompileTests : BridgeTestBase
         Assert.Equal(to, track.Values[^1][0]);
         // An eased segment would overshoot between its two key frames on the server.
         Assert.All(track.Easings, easing => Assert.IsType<LinearEasing>(easing));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public void AScrimCompilesFromWhereItStandsInsideZeroToOne(double from, double to)
+    {
+        var border = new Border();
+        PrestoAvalonia.Set(border, new() { ["Scrim"] = from });
+
+        var eased = Assert.Single(Compile(border, new() { ["Scrim"] = to, Duration = 400, Ease = Eases.OutBack() }));
+        var linear = Assert.Single(Compile(border, new() { ["Scrim"] = to, Duration = 400, Ease = "linear" }));
+
+        Assert.Equal(CompositorTrackKind.Scrim, eased.Kind);
+        Assert.All(eased.Values, value => Assert.InRange(value[0], 0, 1));
+        Assert.All(eased.Easings, easing => Assert.IsType<LinearEasing>(easing));
+        Assert.Equal([from, to], linear.Values.Select(value => value[0]));
     }
 
     [AvaloniaFact]
@@ -349,18 +367,42 @@ public sealed class CompositorCompileTests : BridgeTestBase
         var first = Member(0);
         switch (changed)
         {
-            case "delay": builder.Delay(100); break;
-            case "seed": PrestoAvalonia.Set(targets[1], new() { ["X"] = 20 }); break;
-            case "builder": builder = builder.Clone(); break;
-            case "value": builder.X(200); break;
-            case "function value": builder.X((_, _, _) => 100); break;
-            case "duration": builder.Duration(200); break;
-            case "ease": builder.Ease("inBack"); break;
-            case "immediate render": builder.ImmediateRender(false); break;
-            case "rate": builder.PlaybackRate(2); break;
-            case "engine speed": Presto.Engine.Speed = 2; break;
-            case "default modifier": Presto.Defaults.Modifier = Math.Round; break;
-            case "reduced form": Presto.Defaults.ReducedMotion = true; break;
+            case "delay":
+                builder.Delay(100);
+                break;
+            case "seed":
+                PrestoAvalonia.Set(targets[1], new() { ["X"] = 20 });
+                break;
+            case "builder":
+                builder = builder.Clone();
+                break;
+            case "value":
+                builder.X(200);
+                break;
+            case "function value":
+                builder.X((_, _, _) => 100);
+                break;
+            case "duration":
+                builder.Duration(200);
+                break;
+            case "ease":
+                builder.Ease("inBack");
+                break;
+            case "immediate render":
+                builder.ImmediateRender(false);
+                break;
+            case "rate":
+                builder.PlaybackRate(2);
+                break;
+            case "engine speed":
+                Presto.Engine.Speed = 2;
+                break;
+            case "default modifier":
+                Presto.Defaults.Modifier = Math.Round;
+                break;
+            case "reduced form":
+                Presto.Defaults.ReducedMotion = true;
+                break;
         }
         var second = Member(1);
 
@@ -377,7 +419,7 @@ public sealed class CompositorCompileTests : BridgeTestBase
         var exception = Assert.Throws<NotSupportedException>(() => Compile(new Border(), new() { [property] = 10, Duration = 400 }));
 
         Assert.Equal(
-            $"'{property}' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity and brush properties only.",
+            $"'{property}' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity, Scrim and brush properties only.",
             exception.Message);
     }
 
@@ -635,8 +677,10 @@ public sealed class CompositorCompileTests : BridgeTestBase
 
         var thrown = Record.Exception(() => Compile(new Border(), parameters));
 
-        if (compiles) Assert.Null(thrown);
-        else Assert.Equal("ImmediateRender has no counterpart on the compositor.", Assert.IsType<NotSupportedException>(thrown).Message);
+        if (compiles)
+            Assert.Null(thrown);
+        else
+            Assert.Equal("ImmediateRender has no counterpart on the compositor.", Assert.IsType<NotSupportedException>(thrown).Message);
     }
 
     private static CompiledTrack[] Compile(Visual visual, CompositorAnimationParams parameters) =>

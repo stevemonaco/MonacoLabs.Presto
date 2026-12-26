@@ -33,9 +33,12 @@ public sealed class NavHoverTests
             var under = pages.SingleOrDefault(page => SceneHarness.Slot(page, window).Contains(point));
             var lit = pages.Where(ShowsHover).ToList();
             // The selected page shows only the selection pill beneath it, never the hover.
-            if (under is null || under.IsSelected) Assert.Empty(lit);
-            else Assert.Equal([under], lit);
-            if (under is not null) Assert.DoesNotContain(sections, ShowsHover);
+            if (under is null || under.IsSelected)
+                Assert.Empty(lit);
+            else
+                Assert.Equal([under], lit);
+            if (under is not null)
+                Assert.DoesNotContain(sections, ShowsHover);
         }
     });
 

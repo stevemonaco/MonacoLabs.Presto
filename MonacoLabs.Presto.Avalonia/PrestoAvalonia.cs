@@ -69,7 +69,8 @@ public static class PrestoAvalonia
     public static void EnsureInitialized()
     {
         ActivationHook.TryHook();
-        if (Initialized) return;
+        if (Initialized)
+            return;
         Initialized = true;
         Presto.Engine.FrameSource = new AvaloniaFrameSource();
         Presto.Adapters.Add(new AvaloniaObjectTargetAdapter());
@@ -144,11 +145,11 @@ public static class PrestoAvalonia
     }
 
     /// <summary>
-    /// Animates the transform, opacity and brushes of <paramref name="targets"/> on the render thread,
+    /// Animates the transform, opacity, scrim and brushes of <paramref name="targets"/> on the render thread,
     /// so the animation carries on while the UI thread is busy.
     /// </summary>
     /// <remarks>
-    /// Only "X", "Y", "Rotate", "Scale", "ScaleX", "ScaleY", "Opacity" and brush properties other than <c>OpacityMask</c> have
+    /// Only "X", "Y", "Rotate", "Scale", "ScaleX", "ScaleY", "Opacity", "Scrim" and brush properties other than <c>OpacityMask</c> have
     /// composition counterparts; anything else, and an image, visual or drawing brush, throws.
     /// Every target has to be a <see cref="Visual"/>, or a <see cref="GlyphPiece"/>, all of whose members play there, or this throws
     /// <see cref="NotSupportedException"/>, and one outside the visual tree starts when it is attached to one.
@@ -189,12 +190,16 @@ public static class PrestoAvalonia
         EnsureInitialized();
         var p = parameters.Resolve(Engine.Current);
         reason = UnsupportedOnCompositor(p);
-        if (reason != null) return false;
+        if (reason != null)
+            return false;
         foreach (var (name, value) in p.Properties)
         {
             if (CompositorProperty.Find(name) != null
                 || (CompositorProperty.NamesBrush(name) && CompositorCompiler.Decodes(value.Raw, Presto.Codecs[typeof(IBrush)])))
+            {
                 continue;
+            }
+
             reason = name;
             return false;
         }
@@ -247,7 +252,8 @@ public static class PrestoAvalonia
     internal static CompositorAnimationParams ForCompositor(AnimationParams p)
     {
         p = p.Resolve(Engine.Current);
-        if (UnsupportedOnCompositor(p) is { } unsupported) throw new NotSupportedException($"{unsupported} has no counterpart on the compositor.");
+        if (UnsupportedOnCompositor(p) is { } unsupported)
+            throw new NotSupportedException($"{unsupported} has no counterpart on the compositor.");
 
         var parameters = new CompositorAnimationParams
         {
@@ -266,7 +272,8 @@ public static class PrestoAvalonia
             IsReducedMotion = p.IsReducedMotion,
             HostLifetime = p.HostLifetime,
         };
-        foreach (var (name, value) in p.Properties) parameters.Properties[name] = value;
+        foreach (var (name, value) in p.Properties)
+            parameters.Properties[name] = value;
         return parameters;
     }
 
@@ -281,18 +288,23 @@ public static class PrestoAvalonia
     {
         object[] pieces = [.. parsed.Where(target => target is GlyphPiece)];
         var onlyPieces = pieces.Length > 0 && pieces.Length == parsed.Count;
-        if (!onlyPieces && !CanAnimateOnCompositor(parameters, out var reason)) return reason;
+        if (!onlyPieces && !CanAnimateOnCompositor(parameters, out var reason))
+            return reason;
         parameters = parameters.Resolve(Engine.Current);
-        if (pieces.Length > 0 && UnsupportedOnCompositor(parameters, glyphs: true) is { } unsupported) return unsupported;
+        if (pieces.Length > 0 && UnsupportedOnCompositor(parameters, glyphs: true) is { } unsupported)
+            return unsupported;
         var properties = parameters.Properties;
         var codec = Presto.Codecs[typeof(IBrush)];
         foreach (var target in parsed)
         {
-            if (target is GlyphPiece) continue;
-            if (target is not Visual visual) return target.GetType().Name;
+            if (target is GlyphPiece)
+                continue;
+            if (target is not Visual visual)
+                return target.GetType().Name;
             foreach (var name in properties.Keys)
             {
-                if (CompositorProperty.Find(name) != null) continue;
+                if (CompositorProperty.Find(name) != null)
+                    continue;
                 if (CompositorProperty.Resolve(name, visual) is not { Brush: { } brush } || !CompositorCompiler.Decodes(CompositorScratch.StartOf(visual, brush), codec))
                     return name;
             }
@@ -325,9 +337,23 @@ public static class PrestoAvalonia
     private static bool CarriesEverySetting(AnimationParams p) =>
         p with
         {
-            Properties = s_uncarried.Properties, Duration = null, Delay = null, Ease = null, ImmediateRender = null, Loop = null, LoopDelay = null, Alternate = null,
-            Reversed = null, Autoplay = null, PlaybackRate = null, OnBegin = null, OnComplete = null, WhenReduced = null, IsReducedMotion = false,
-            ReplayOn = null, HostLifetime = null,
+            Properties = s_uncarried.Properties,
+            Duration = null,
+            Delay = null,
+            Ease = null,
+            ImmediateRender = null,
+            Loop = null,
+            LoopDelay = null,
+            Alternate = null,
+            Reversed = null,
+            Autoplay = null,
+            PlaybackRate = null,
+            OnBegin = null,
+            OnComplete = null,
+            WhenReduced = null,
+            IsReducedMotion = false,
+            ReplayOn = null,
+            HostLifetime = null,
         } == (p is AvaloniaAnimationParams ? s_uncarriedAvalonia ??= new() { Properties = s_uncarried.Properties } : s_uncarried);
 
     /// <inheritdoc cref="AnimateOnCompositor(object?, AnimationBuilder)"/>
@@ -475,7 +501,7 @@ public static class PrestoAvalonia
     /// the slot layout gives it next, taking the entry: the Toolkit's <c>GetAnimation(key)?.TryStart(target)</c>.
     /// A move that starts while <see cref="PrestoDefaults.ReducedMotion"/> is set lands in one frame.
     /// </summary>
-    /// <returns>The transition, or <c>null</c> when nothing live is prepared under the key.</returns>
+    /// <returns>The transition, or <c>null</c> when nothing live is prepared under the key, or it was prepared in a window other than <paramref name="target"/>'s.</returns>
     public static LayoutTransition? AnimateSharedElement(
         string key,
         Control target,
@@ -508,7 +534,7 @@ public static class PrestoAvalonia
     private static LayoutTransition? AnimateSharedElement(string key, Control target, LayoutMotion motion, LayoutAnimateMode mode, bool once)
     {
         EnsureInitialized();
-        return LayoutTransition.TakePrepared(key) is { } from
+        return LayoutTransition.TakePrepared(key, TopLevel.GetTopLevel(target)) is { } from
             ? new LayoutTransition(target, from, firstOnScreen: true, motion, mode, once)
             : null;
     }
@@ -522,8 +548,10 @@ public static class PrestoAvalonia
     public static ThreadedAnimation? AnimateExit(Control control, AnimationBuilder exit)
     {
         EnsureInitialized();
-        if (control.GetVisualParent() is not { } parent || TopLevel.GetTopLevel(control) is not { } top || !Presence.IsOnScreen(control)) return null;
-        if (parent.TranslatePoint(control.Bounds.Position, top) is not { } position) return null;
+        if (control.GetVisualParent() is not { } parent || TopLevel.GetTopLevel(control) is not { } top || !Presence.IsOnScreen(control))
+            return null;
+        if (parent.TranslatePoint(control.Bounds.Position, top) is not { } position)
+            return null;
         StateLoan? loan = null;
         // The snapshot reads the control's own properties, which states on the compositor never write.
         var stand = Motion.TrackerOf(control) is null ? null : CompositorScratch.Seed(control).HandOver(control, () => loan = new StateLoan(control, null));
@@ -631,7 +659,8 @@ public static class PrestoAvalonia
     private static (double X, double Y)[] ToTuples(IReadOnlyList<Point> points)
     {
         var tuples = new (double X, double Y)[points.Count];
-        for (var i = 0; i < tuples.Length; i++) tuples[i] = (points[i].X, points[i].Y);
+        for (var i = 0; i < tuples.Length; i++)
+            tuples[i] = (points[i].X, points[i].Y);
         return tuples;
     }
 
@@ -666,9 +695,11 @@ public static class PrestoAvalonia
         return (target, _, _, previous) =>
         {
             // Upstream writes prevTween._value back to the element before sampling it; here that value parses into the geometry to sample.
-            var source = previous?._value is string data ? Geometry.Parse(data) : Presto.Get(target, "Data") as Geometry;
-            if (source == null) throw new ArgumentException($"Can't morph a {target.GetType()}. MorphTo animates a Geometry Data property.", nameof(target));
-            if (ContourMorph.Of(source, destination, precision) is { } contours) return TweenValue.FromTo(contours.From, contours.To);
+            var source = previous?.ChainedValue is string data ? Geometry.Parse(data) : Presto.Get(target, "Data") as Geometry;
+            if (source == null)
+                throw new ArgumentException($"Can't morph a {target.GetType()}. MorphTo animates a Geometry Data property.", nameof(target));
+            if (ContourMorph.Of(source, destination, precision) is { } contours)
+                return TweenValue.FromTo(contours.From, contours.To);
             var points = GeometryCodec.PointCount(Math.Max(source.ContourLength, destination.ContourLength), precision);
             return TweenValue.FromTo(GeometryCodec.Sample(source, points), GeometryCodec.Sample(destination, points));
         };
@@ -757,7 +788,8 @@ public static class PrestoAvalonia
     /// <summary>Measures every resolved observer of <paramref name="scroller"/> again now, instead of 250ms after its size changes.</summary>
     public static void RefreshScroll(ScrollViewer scroller)
     {
-        if (ScrollContainer.Containers.TryGetValue(scroller, out var container)) container.Refresh();
+        if (ScrollContainer.Containers.TryGetValue(scroller, out var container))
+            container.Refresh();
     }
 
     /// <summary>
@@ -779,8 +811,10 @@ public static class PrestoAvalonia
         var max = scroller.ScrollBarMaximum;
         var to = new Vector(Math.Clamp(offset.X, 0, max.X), Math.Clamp(offset.Y, 0, max.Y));
         var properties = new OrderedDictionary<string, TweenValue>(p.Properties);
-        if (to.X != from.X) properties["ScrollX"] = ScrollMotion.Tween(scroller, horizontal: true, from.X, offset.X);
-        if (to.Y != from.Y) properties["ScrollY"] = ScrollMotion.Tween(scroller, horizontal: false, from.Y, offset.Y);
+        if (to.X != from.X)
+            properties["ScrollX"] = ScrollMotion.Tween(scroller, horizontal: true, from.X, offset.X);
+        if (to.Y != from.Y)
+            properties["ScrollY"] = ScrollMotion.Tween(scroller, horizontal: false, from.Y, offset.Y);
         return Presto.Animate(scroller, ScrollMotion.Apply(p with { Properties = properties }, ScrollMotion.Viewports(to - from, scroller.Viewport)));
     }
 
@@ -818,11 +852,14 @@ public static class PrestoAvalonia
         foreach (var (scroller, to) in moves)
         {
             viewports = Math.Max(viewports, ScrollMotion.Viewports(to - scroller.Offset, scroller.Viewport));
-            if (to.X != scroller.Offset.X) properties["ScrollX"] = (FunctionValue)((_, i, _) => Tween(i, horizontal: true));
-            if (to.Y != scroller.Offset.Y) properties["ScrollY"] = (FunctionValue)((_, i, _) => Tween(i, horizontal: false));
+            if (to.X != scroller.Offset.X)
+                properties["ScrollX"] = (FunctionValue)((_, i, _) => Tween(i, horizontal: true));
+            if (to.Y != scroller.Offset.Y)
+                properties["ScrollY"] = (FunctionValue)((_, i, _) => Tween(i, horizontal: false));
         }
         var animation = Presto.Animate(moves.ConvertAll(move => move.Scroller), ScrollMotion.Apply(p with { Properties = properties }, viewports));
-        if (moves.Count == 0) animation.Complete();
+        if (moves.Count == 0)
+            animation.Complete();
         return animation;
 
         TweenValue Tween(int index, bool horizontal)
@@ -888,7 +925,8 @@ public static class PrestoAvalonia
         var value = ScrollContainer.AddValue(scroller, axis, measure);
         return MotionValueSource.Listen(scroller, value, () =>
         {
-            if (ScrollContainer.Containers.TryGetValue(scroller, out var container)) container.RemoveValue(value);
+            if (ScrollContainer.Containers.TryGetValue(scroller, out var container))
+                container.RemoveValue(value);
         });
     }
 
@@ -928,7 +966,8 @@ public static class PrestoAvalonia
     /// </remarks>
     public static MotionValue PointerProximityValue(Control control, double radius, InputElement? over = null, bool fromCenter = false)
     {
-        if (!(radius > 0)) throw new ArgumentOutOfRangeException(nameof(radius), radius, "The radius must be positive.");
+        if (!(radius > 0))
+            throw new ArgumentOutOfRangeException(nameof(radius), radius, "The radius must be positive.");
         EnsureInitialized();
         return PointerTracker.Track(control, over, axis: null, radius, fromCenter);
     }
@@ -985,7 +1024,8 @@ public static class PrestoAvalonia
         var value = new MotionValue(Engine.Current, [], Convert.ToDouble(target.GetValue(property), CultureInfo.InvariantCulture));
         EventHandler<AvaloniaPropertyChangedEventArgs> handle = (_, e) =>
         {
-            if (e.Property == property) value.Assign(Convert.ToDouble(target.GetValue(property), CultureInfo.InvariantCulture));
+            if (e.Property == property)
+                value.Assign(Convert.ToDouble(target.GetValue(property), CultureInfo.InvariantCulture));
         };
         target.PropertyChanged += handle;
         return MotionValueSource.Listen(target, value, () => target.PropertyChanged -= handle);
@@ -999,6 +1039,17 @@ public static class PrestoAvalonia
     }
 
     /// <summary>
+    /// Runs <paramref name="action"/> once, after the first layout pass following the call that leaves <paramref name="control"/> with a
+    /// nonzero size, inside the scope current at the call. The wait ends unrun when the control leaves the visual tree first or the
+    /// returned handle, or that scope, is reverted.
+    /// </summary>
+    public static IRevertible AfterArrange(Control control, Action action)
+    {
+        EnsureInitialized();
+        return new ArrangeWait(control, action);
+    }
+
+    /// <summary>
     /// Where <see cref="PrestoDefaults.ReducedMotion"/> of <see cref="Presto.Engine"/> comes from: the OS setting, followed
     /// through <see cref="SystemReducedMotionProbe"/>, or fixed off or on. <c>null</c>, the default, stops following and leaves
     /// the flag to the app. <see cref="PrestoDefaults.ReduceAll"/> is never written; <c>Motion.Preference</c> sets this from XAML.
@@ -1008,7 +1059,8 @@ public static class PrestoAvalonia
         get => s_motionPreference;
         set
         {
-            if (value == s_motionPreference) return;
+            if (value == s_motionPreference)
+                return;
             s_motionPreference = value;
             ApplyMotionPreference();
         }
@@ -1020,9 +1072,11 @@ public static class PrestoAvalonia
         get => s_systemReducedMotionProbe;
         set
         {
-            if (value == s_systemReducedMotionProbe) return;
+            if (value == s_systemReducedMotionProbe)
+                return;
             s_systemReducedMotionProbe = value;
-            if (s_motionPreference == MonacoLabs.Presto.MotionPreference.System) ApplyMotionPreference();
+            if (s_motionPreference == MonacoLabs.Presto.MotionPreference.System)
+                ApplyMotionPreference();
         }
     }
 
@@ -1038,7 +1092,8 @@ public static class PrestoAvalonia
         s_preferenceFollower = null;
         if (s_motionPreference == MonacoLabs.Presto.MotionPreference.System)
         {
-            using (Presto.Engine.MakeCurrent()) s_preferenceFollower = FollowSystemReducedMotion(s_systemReducedMotionProbe);
+            using (Presto.Engine.MakeCurrent())
+                s_preferenceFollower = FollowSystemReducedMotion(s_systemReducedMotionProbe);
         }
         else if (s_motionPreference is { } preference)
         {
@@ -1063,7 +1118,8 @@ public static class PrestoAvalonia
         probe ??= ReducedMotionProbe.Read;
         return ReadSystemReducedMotion(() =>
         {
-            if (probe() is not { } reduced || reduced == engine.OwnDefaults.ReducedMotion) return;
+            if (probe() is not { } reduced || reduced == engine.OwnDefaults.ReducedMotion)
+                return;
             engine.OwnDefaults.ReducedMotion = reduced;
             changed?.Invoke(reduced);
         });
@@ -1083,7 +1139,8 @@ public static class PrestoAvalonia
         return ReadSystemReducedMotion(() =>
         {
             var reduced = probe();
-            if (reported && reduced == last) return;
+            if (reported && reduced == last)
+                return;
             reported = true;
             last = reduced;
             changed(reduced);
@@ -1093,7 +1150,8 @@ public static class PrestoAvalonia
     /// <summary>Reads the OS reduce-motion setting again for every <see cref="FollowSystemReducedMotion"/> and <see cref="WatchSystemReducedMotion"/> still active.</summary>
     public static void RefreshSystemReducedMotion()
     {
-        foreach (var reader in s_systemMotionReaders.ToArray()) reader.Read();
+        foreach (var reader in s_systemMotionReaders.ToArray())
+            reader.Read();
     }
 
     private static SystemMotionReader ReadSystemReducedMotion(Action read)
@@ -1104,7 +1162,8 @@ public static class PrestoAvalonia
             s_reducedMotionHooked = true;
             WindowBase.IsActiveProperty.Changed.AddClassHandler<WindowBase>((window, _) =>
             {
-                if (window.IsActive) RefreshSystemReducedMotion();
+                if (window.IsActive)
+                    RefreshSystemReducedMotion();
             });
             ReducedMotionProbe.Listen(RefreshSystemReducedMotion);
         }
@@ -1142,10 +1201,12 @@ public static class PrestoAvalonia
 
     private static double[]? MeasureCenter(object target)
     {
-        if (target is not Visual visual) return null;
+        if (target is not Visual visual)
+            return null;
         var root = visual;
         // The visual root is the host around the window, whose drawn decorations can inset the window's own coordinates.
-        while (root is not TopLevel && root.GetVisualParent() is { } parent) root = parent;
+        while (root is not TopLevel && root.GetVisualParent() is { } parent)
+            root = parent;
         var center = visual.TranslatePoint(new Point(visual.Bounds.Width / 2, visual.Bounds.Height / 2), root) ?? default;
         return [center.X, center.Y];
     }

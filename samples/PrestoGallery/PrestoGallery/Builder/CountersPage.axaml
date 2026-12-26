@@ -46,32 +46,47 @@
         </ContainerQuery>
     </showcase:ShowcasePage.Styles>
 
-    <StackPanel Container.Name="page" Container.Sizing="Width" Spacing="16">
+    <StackPanel Container.Name="page" Container.Sizing="Width" Spacing="40">
         <Button Content="New data" Click="Refresh" HorizontalAlignment="Left" />
 
-        <TextBlock Classes="caption" Text="A Text tween per tile, formatted by its textModifier and counted on from the value it shows" />
-        <Border Classes="stage" MinHeight="0">
-            <UniformGrid x:Name="Tiles" />
-        </Border>
-        <showcase:CodePanel x:Name="CountersCode" />
+        <showcase:SampleSection Header="Text tween"
+                                Summary="Press New data and each tile counts on from the value it shows"
+                                Notes="One Text tween per tile, formatted by its textModifier.">
+            <Border Classes="stage" MinHeight="0">
+                <UniformGrid x:Name="Tiles" />
+            </Border>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel x:Name="CountersCode" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
 
-        <TextBlock Classes="caption" Text="An odometer: one Y tween over every digit strip, the target digit supplied per index by a function value" />
-        <Border Classes="stage" MinHeight="0">
-            <StackPanel Spacing="16" HorizontalAlignment="Center">
-                <StackPanel x:Name="Odometer" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" />
-                <CheckBox x:Name="MechanicalBox" Content="Mechanical: a Modifier snaps each strip to whole digits" HorizontalAlignment="Center"
-                          IsCheckedChanged="Refresh" />
-            </StackPanel>
-        </Border>
-        <showcase:CodePanel x:Name="OdometerCode" Code="{x:Static showcase:Snippets.CountersOdometer}" />
+        <showcase:SampleSection Header="Odometer"
+                                Summary="One Y tween over every digit strip"
+                                Notes="A function value supplies the target digit of each strip by its index.">
+            <Border Classes="stage" MinHeight="0">
+                <StackPanel Spacing="16" HorizontalAlignment="Center">
+                    <StackPanel x:Name="Odometer" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" />
+                    <CheckBox x:Name="MechanicalBox" Content="Mechanical: a Modifier snaps each strip to whole digits" HorizontalAlignment="Center"
+                              IsCheckedChanged="Refresh" />
+                </StackPanel>
+            </Border>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel x:Name="OdometerCode" Code="{x:Static showcase:Snippets.CountersOdometer}" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
 
-        <TextBlock Classes="caption" Text="Recipes.RollDigits: only the characters that change roll, each in its own clipped column, right to left" />
-        <Border Classes="stage" MinHeight="0">
-            <StackPanel Spacing="16" HorizontalAlignment="Center">
-                <TextBlock x:Name="RollReadout" Text="0" HorizontalAlignment="Center" />
-                <Button Content="Roll to a random value" Click="RollDigits" HorizontalAlignment="Center" />
-            </StackPanel>
-        </Border>
-        <showcase:CodePanel Code="{x:Static showcase:Snippets.CountersRollDigits}" />
+        <showcase:SampleSection Header="Rolling digits"
+                                Summary="Only the characters that change roll, from right to left"
+                                Notes="Recipes.RollDigits rolls each character in its own clipped column.">
+            <Border Classes="stage" MinHeight="0">
+                <StackPanel Spacing="16" HorizontalAlignment="Center">
+                    <TextBlock x:Name="RollReadout" Text="0" HorizontalAlignment="Center" />
+                    <Button Content="Roll to a random value" Click="RollDigits" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Border>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel Code="{x:Static showcase:Snippets.CountersRollDigits}" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
     </StackPanel>
 </showcase:ShowcasePage>

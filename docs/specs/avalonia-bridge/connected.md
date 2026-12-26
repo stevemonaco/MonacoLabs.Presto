@@ -41,6 +41,8 @@ Six attached properties give MVVM navigation connected animations with no code-b
   - Tests: `ConnectedTests.ARowScrolledOutAndBackStaysAtRest`, `ConnectedTests.ARowWhoseItemOrWholeListLeavesPreparesItsKey`
 - **BRIDGE-CONNECTED-040** — When a keyed element arrives while the key's prepared entry is one it prepared itself, it shall discard that entry.
   - Tests: `ConnectedTests.AnElementShownAgainWithNoCounterpartDiscardsItsOwnEntryAndDoesNotFly`
+- **BRIDGE-CONNECTED-041** — Only elements and prepared entries in a keyed element's own `TopLevel` shall count for it: an arriving element shall neither fly from nor discard those of another, and a leaving one shall prepare whatever another `TopLevel`'s elements hold.
+  - Tests: `ConnectedTests.AKeyedElementFliesOnlyFromAnElementOrEntryOfItsOwnWindow`
 
 ### Arriving
 
@@ -165,7 +167,7 @@ Six attached properties give MVVM navigation connected animations with no code-b
 
 ## Allocation
 
-- Not on the tick path. Each layout pass of a keyed element walks its parents and stores a `Rect`; each arrival allocates a transition. A container walks its visual tree once, in the layout pass after it arrives. An element leaving a list looks its item up in the list once.
+- Not on the tick path. Each layout pass of a keyed element walks its parents and stores a `Rect`; each arrival allocates a transition and walks up from each other element under its key to its `TopLevel`. A container walks its visual tree once, in the layout pass after it arrives. An element leaving a list looks its item up in the list once.
 
 ## Provenance
 
@@ -192,6 +194,7 @@ Six attached properties give MVVM navigation connected animations with no code-b
 - **Keyed flights are always `PositionAndSize`.** There is no property for the mode. Reason: no sample needs another mode yet.
 - **Effective visibility counts as presence.** A keyed element, an anchor or an `AnchorAround` container arrives when it becomes attached and effectively visible, and leaves when it stops being either; setting or changing `Key` while present re-registers it without flying. Reason: to the user a covered view and a removed one are the same navigation, and which of the two an app uses is a matter of keeping state, such as a list's scroll offset; `Animate.OnAttached` and `Motion` already follow effective visibility (BRIDGE-ATTACH-032). A key change is no arrival because a recycled list container whose binding changes must not fly. Rejected: an opt-in `Connected.IsActive`, one more thing to bind that always repeats `IsVisible`; taking the list out by clearing a host's `Template`, which rebuilds every row on each return.
 - **An element never flies from an entry it prepared itself.** The entry carries a token of the element that prepared it, not the element, so the prepared table still keeps no control alive. Reason: hiding a view and showing it again with no counterpart in between is not a handoff, and a tab page shown again after a resize would fly from its old slot.
+- **A flight stays in its `TopLevel`.** A live element and a prepared entry count only for elements in the `TopLevel` they are in or were prepared in. Reason: a drawn rect is in its own window's coordinates, so a flight between windows starts from a place that means nothing in the other. Rejected: dropping a window's entries when it closes, which still lets two open windows fly between each other.
 - **The list's own hiding of a container is not leaving.** Only visibility at or above the list, or on an element inside the row, counts. Reason: a panel hides containers with `IsVisible` as it recycles them, which says nothing about the item.
 - **The scrolling fix is on the leaving side.** A row whose container is recycled while its item is still in the list prepares nothing. Reason: when a row leaves, the list can say whether its item is still there. Rejected: ignoring the entry on the arriving side, where a row realized by `ScrollIntoView` as the reader closes looks the same as one realized by a wheel, and the first should fly. Accepted: a row realized by hand within three seconds of the reader closing, when no row was there to receive the flight, still flies from the reader.
 - **Elements record their slot every layout pass and prepare as they leave.** The slot is moved by the render-transform translation and the live transition's offset and scale, and nothing is prepared while another present element holds the key; the per-pass parent walk is documented, with the advice that a virtualizing list of thousands keys only what it needs. Reason: a spike showed a detaching element can no longer be measured in the window, and a `ContentControl` swap detaches the old view before the new one attaches; reading the live translation lets a mid-flight leaver fly from where it was drawn, and skipping when another holder exists avoids an entry that would fly the next unrelated arrival.

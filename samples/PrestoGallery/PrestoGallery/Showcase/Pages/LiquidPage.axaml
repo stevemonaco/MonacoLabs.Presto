@@ -2,6 +2,7 @@
                        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
                        xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
                        mc:Ignorable="d" d:DesignWidth="712" d:DesignHeight="440"
                        x:Class="PrestoGallery.Showcase.Pages.LiquidPage">
@@ -23,7 +24,7 @@
         </Style>
     </showcase:ShowcasePage.Styles>
 
-    <Grid RowDefinitions="*,Auto" RowSpacing="12">
+    <Grid RowDefinitions="*,Auto,Auto,Auto" RowSpacing="12">
         <showcase:SplitPanel>
             <Border Classes="panel showcase">
                 <DockPanel>
@@ -56,6 +57,47 @@
                 </DockPanel>
             </Border>
         </showcase:SplitPanel>
-        <showcase:CodePanel Grid.Row="1" x:Name="HowCode" Header="How it's built" IsExpanded="False" MaxHeight="280" />
+        <Border Grid.Row="1" Classes="panel showcase">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Classes="eyebrow showcase" Text="HEAT HAZE" />
+                <TextBlock DockPanel.Dock="Bottom" Classes="caption" TextWrapping="Wrap" Margin="0,8,0,0"
+                           Text="Click to drop a water ring. Without shaders the plate draws still, with no haze or rings; reduced motion holds the haze and a ring only fades." />
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
+                    <presto:Distort x:Name="Haze" PointerPressed="DropRing">
+                        <Grid Width="320" Height="150" Background="{x:Static showcase:Palette.Background}">
+                            <TextBlock Text="250°" FontSize="56" FontWeight="Bold" Foreground="{x:Static showcase:Palette.Ink}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0" />
+                            <Ellipse Width="280" Height="70" VerticalAlignment="Bottom" Margin="0,0,0,-14">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Offset="0" Color="#B0F97316" />
+                                        <GradientStop Offset="1" Color="#00F97316" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <Ellipse Width="200" Height="26" VerticalAlignment="Bottom" Margin="0,0,0,16">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Offset="0" Color="#FFFDE68A" />
+                                        <GradientStop Offset=".45" Color="#FFF97316" />
+                                        <GradientStop Offset="1" Color="#FF7F1D1D" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <Border Width="210" Height="16" CornerRadius="0,0,6,6" VerticalAlignment="Bottom" Margin="0,0,0,4">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                        <GradientStop Offset="0" Color="#FF52525B" />
+                                        <GradientStop Offset="1" Color="#FF18181B" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
+                        </Grid>
+                    </presto:Distort>
+                </Viewbox>
+            </DockPanel>
+        </Border>
+        <showcase:CodePanel Grid.Row="2" x:Name="HazeSource" Header="Assets/Shaders/heat-haze.sksl" IsExpanded="False" MaxHeight="280" />
+        <showcase:CodePanel Grid.Row="3" x:Name="HowCode" Header="How it's built" IsExpanded="False" MaxHeight="280" />
     </Grid>
 </showcase:ShowcasePage>

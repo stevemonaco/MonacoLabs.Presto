@@ -68,7 +68,8 @@ public partial class ShapesPage : ShowcasePage
 
     private void OnCurvinessChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_spline != null) Scope.Execute(_ => StartSpline());
+        if (_spline != null)
+            Scope.Execute(_ => StartSpline());
     }
 
     private void OnMorph(object? sender, RoutedEventArgs e) => Scope.Execute(_ => Morph());
@@ -88,6 +89,5 @@ public partial class ShapesPage : ShowcasePage
         }));
         MorphCode.Code = $"var destination = (Geometry)this.FindResource(\"{key}\")!;\n{code}";
         MorphBuilderCode.Code = Snippet.Of(Presto.Build().Data(PrestoAvalonia.MorphTo(destination)).Duration(900).Ease(Eases.InOutQuad)).Code;
-        MorphCode.IsVisible = MorphBuilderCode.IsVisible = true;
     }
 }

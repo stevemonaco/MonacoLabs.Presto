@@ -45,16 +45,21 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
     /// <exception cref="NotSupportedException"><see cref="Thread"/> is <see cref="AnimationThread.Compositor"/> and a builder in play sets something the compositor has no counterpart for.</exception>
     public Task Start(Visual? from, Visual? to, bool forward, CancellationToken cancellationToken)
     {
-        if (cancellationToken.IsCancellationRequested) return Task.CompletedTask;
+        if (cancellationToken.IsCancellationRequested)
+            return Task.CompletedTask;
         var (incoming, outgoing) = Begin(from, to, forward, seekable: false);
         return Finish(incoming, outgoing, cancellationToken);
     }
 
     /// <inheritdoc/>
-    /// <remarks>Seeks paused UI-thread animations, never compositor ones, and does nothing while several pages are visible.</remarks>
+    /// <remarks>
+    /// Seeks paused UI-thread animations, never compositor ones, to <paramref name="progress"/> of the pair's whole length with every
+    /// ease replaced by a linear one, so a dragged page stays under the pointer. It does nothing while several pages are visible.
+    /// </remarks>
     public void Update(double progress, Visual? from, Visual? to, bool forward, double pageLength, IReadOnlyList<PageTransitionItem> visibleItems)
     {
-        if (visibleItems.Count > 0) return;
+        if (visibleItems.Count > 0)
+            return;
         if (_progress is not { } run || run.From != from || run.To != to || run.Forward != forward
             || run.Incoming?.IsCurrent == false || run.Outgoing?.IsCurrent == false)
         {
@@ -63,8 +68,9 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
             var (incoming, outgoing) = Begin(from, to, forward, seekable: true);
             _progress = run = (from, to, forward, incoming, outgoing);
         }
-        run.Incoming?.Seek(progress);
-        run.Outgoing?.Seek(progress);
+        var time = progress * Math.Max(run.Incoming?.Length ?? 0, run.Outgoing?.Length ?? 0);
+        run.Incoming?.Seek(time);
+        run.Outgoing?.Seek(time);
     }
 
     /// <inheritdoc/>
@@ -76,7 +82,10 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
             progress.Outgoing?.Release();
             _progress = null;
         }
-        else if (s_hosts.TryGetValue(visual, out var run)) run.Release();
+        else if (s_hosts.TryGetValue(visual, out var run))
+        {
+            run.Release();
+        }
     }
 
     private (HostRun? Incoming, HostRun? Outgoing) Begin(Visual? from, Visual? to, bool forward, bool seekable)
@@ -99,7 +108,8 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
             _ => null,
         };
 
-        if (to != null) to.IsVisible = true;
+        if (to != null)
+            to.IsVisible = true;
         var incoming = to == null ? null : new HostRun(to, enter, compositor, seekable, incomingAbove is { } above ? above ? 1 : 0 : null);
         var outgoing = from == null ? null : new HostRun(from, exit, compositor, seekable, incomingAbove is { } below ? below ? 0 : 1 : null);
         return (incoming, outgoing);
@@ -121,9 +131,11 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
             await (outgoing?.Done ?? Task.CompletedTask);
         }
 
-        if (cancellationToken.IsCancellationRequested) return;
+        if (cancellationToken.IsCancellationRequested)
+            return;
         // Hidden before anything reverts, so the outgoing host never shows at rest.
-        if (outgoing is { IsCurrent: true }) outgoing.Hide();
+        if (outgoing is { IsCurrent: true })
+            outgoing.Hide();
         incoming?.Release();
         outgoing?.Release();
     }
@@ -146,13 +158,17 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
             {
                 previous.Stop();
                 // A seek measures from the host's base values, so it cannot start where a running transition stands.
-                if (seekable) previous.Revert();
-                else if (parameters != null && (compositor ? previous._animation != null : previous._compositorAnimation != null)) otherThread = previous;
-                else _previous = previous;
+                if (seekable)
+                    previous.Revert();
+                else if (parameters != null && (compositor ? previous._animation != null : previous._compositorAnimation != null))
+                    otherThread = previous;
+                else
+                    _previous = previous;
             }
             s_hosts.AddOrUpdate(host, this);
 
-            if (zIndex is { } z) _zIndex = host.SetValue(Visual.ZIndexProperty, z, BindingPriority.Animation);
+            if (zIndex is { } z)
+                _zIndex = host.SetValue(Visual.ZIndexProperty, z, BindingPriority.Animation);
             if (parameters == null)
             {
                 _done.SetResult();
@@ -167,9 +183,17 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
             else
             {
                 // The UI thread reads its start values from the host, so the host has to stand where the compositor left it.
-                if (otherThread != null) _stood = otherThread._compositorAnimation!.ScratchOf(host)!.HandOver(host, otherThread.Revert);
+                if (otherThread != null)
+                    _stood = otherThread._compositorAnimation!.ScratchOf(host)!.HandOver(host, otherThread.Revert);
                 _animation = Presto.Animate(host, parameters with { Autoplay = seekable ? false : parameters.Autoplay, HostLifetime = WhenDetached.Continue });
                 _animation.WhenEnded(() => _done.TrySetResult());
+                // Whoever seeks supplies the progress and its own settle, and easing it again would move the page away from the pointer.
+                if (seekable)
+                {
+                    _animation._ease = null;
+                    for (var tween = _animation._headTween; tween != null; tween = tween._next)
+                        tween._ease = Eases.None;
+                }
             }
         }
 
@@ -180,17 +204,23 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
         public void Cancel()
         {
             Stop();
-            if (TopLevel.GetTopLevel(_host) is { } top) top.RequestAnimationFrame(_ => Dispatcher.UIThread.Post(Release));
-            else Release();
+            if (TopLevel.GetTopLevel(_host) is { } top)
+                top.RequestAnimationFrame(_ => Dispatcher.UIThread.Post(Release));
+            else
+                Release();
         }
 
         public void Hide() => _host.IsVisible = false;
 
-        public void Seek(double progress) => _animation?.Seek(progress * _animation.Duration);
+        public double Length => _animation is { } animation ? animation._delay + animation.Duration : 0;
+
+        // Measured from the transition's start, so a staged side is sought into its delay.
+        public void Seek(double time) => _animation?.Seek(time - _animation._delay);
 
         public void Release()
         {
-            if (!IsCurrent) return;
+            if (!IsCurrent)
+                return;
             s_hosts.Remove(_host);
             Revert();
         }

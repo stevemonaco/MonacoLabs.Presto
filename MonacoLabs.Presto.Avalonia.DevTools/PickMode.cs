@@ -15,10 +15,11 @@ namespace MonacoLabs.Presto.DevTools;
 /// </summary>
 internal sealed class PickMode : StackPanel
 {
-    private TopLevel? _top;
+    private readonly TopLevel _inspected;
 
-    internal PickMode()
+    internal PickMode(TopLevel inspected)
     {
+        _inspected = inspected;
         Orientation = Orientation.Horizontal;
         Spacing = 4;
         Toggle.IsCheckedChanged += (_, _) => Arm(Toggle.IsChecked == true);
@@ -27,9 +28,9 @@ internal sealed class PickMode : StackPanel
         Children.Add(Clear);
     }
 
-    internal ToggleButton Toggle { get; } = DevToolsOverlay.Compact(new ToggleButton { Content = "Pick" });
+    internal ToggleButton Toggle { get; } = DevToolsUi.Icon(new ToggleButton(), DevToolsUi.PickIcon, "Pick", "Pick a control in the app to list only its animations");
 
-    internal Button Clear { get; } = DevToolsOverlay.Compact(new Button { IsVisible = false });
+    internal Button Clear { get; } = DevToolsUi.Flat(new Button { IsVisible = false }, "Drop the pick");
 
     internal Visual? Picked
     {
@@ -47,7 +48,8 @@ internal sealed class PickMode : StackPanel
     {
         foreach (var tween in TickableRow.AllTweens(root))
         {
-            if (TargetOwner.Find(tween.Target) is { } visual && (visual == Picked || Picked!.IsVisualAncestorOf(visual))) return true;
+            if (TargetOwner.Find(tween.Target) is { } visual && (visual == Picked || Picked!.IsVisualAncestorOf(visual)))
+                return true;
         }
         return false;
     }
@@ -60,14 +62,15 @@ internal sealed class PickMode : StackPanel
 
     private void Arm(bool armed)
     {
-        _top?.RemoveHandler(PointerPressedEvent, OnPressed);
-        _top = armed ? TopLevel.GetTopLevel(this) : null;
-        _top?.AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        _inspected.RemoveHandler(PointerPressedEvent, OnPressed);
+        if (armed)
+            _inspected.AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.Source is not Visual hit || hit.FindAncestorOfType<DevToolsOverlay>(includeSelf: true) != null) return;
+        if (e.Source is not Visual hit || hit.FindAncestorOfType<DevToolsOverlay>(includeSelf: true) != null)
+            return;
         e.Handled = true;
         Picked = hit;
         Toggle.IsChecked = false;

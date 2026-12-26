@@ -19,6 +19,7 @@ tests:
   - MorphLabPageTests
   - RenderBackendTests
   - ChartMorphPageTests
+  - ConnectorTests
 upstream:
   - src/svg/drawable.js
   - src/svg/motionpath.js
@@ -43,7 +44,7 @@ depends:
 
 ## Purpose
 
-Ports of anime.js's `svg` helpers onto Avalonia shapes and geometries: `CreateDrawable` and the `"Draw"` pseudo-property reveal a slice of a `Shape`'s stroke; `CreateMotionPath` returns the `"X"`/`"Y"`/`"Rotate"` tweens that ride a shape's contour or a spline through points; `MorphTo` morphs a `Geometry` `Data` property into another by resampling both. The geometry value codec itself is BRIDGE-CODECS'; the spline is CORE-MOTIONPATH's. `TextPath` (BRIDGE-TEXTPATH) is the live form of the motion path, re-reading the geometry as it changes. Also specifies `PrestoAvalonia.CreateDrawable`, `CreateMotionPath`, `MotionPathGeometry`, `MorphTo` and `MorphPointCount`, and `PropertyBuilderExtensions.Draw` and `Data`.
+Ports of anime.js's `svg` helpers onto Avalonia shapes and geometries: `CreateDrawable` and the `"Draw"` pseudo-property reveal a slice of a `Shape`'s stroke (`"Draw"` also of a `Connector`'s line); `CreateMotionPath` returns the `"X"`/`"Y"`/`"Rotate"` tweens that ride a shape's contour or a spline through points; `MorphTo` morphs a `Geometry` `Data` property into another by resampling both. The geometry value codec itself is BRIDGE-CODECS'; the spline is CORE-MOTIONPATH's. `TextPath` (BRIDGE-TEXTPATH) is the live form of the motion path, re-reading the geometry as it changes. Also specifies `PrestoAvalonia.CreateDrawable`, `CreateMotionPath`, `MotionPathGeometry`, `MorphTo` and `MorphPointCount`, and `PropertyBuilderExtensions.Draw` and `Data`.
 
 ## Requirements
 
@@ -69,6 +70,8 @@ Ports of anime.js's `svg` helpers onto Avalonia shapes and geometries: `CreateDr
   - Tests: `ShapesTests.AThicknessChangeAfterADrawKeepsOneDashPerContour`, `ShapesTests.ARevertedDrawNoLongerFollowsTheThickness`
 - **BRIDGE-SHAPES-031** — On a character outline piece (BRIDGE-TEXT-055), `L` shall be the perimeter of the piece's longest flattened figure, so a `0 1` slice traces every contour of the outline.
   - Tests: `ShapesTests.DrawOnAnOutlinePieceWalksTheDashOverItsLongestFigure`
+- **BRIDGE-SHAPES-037** — On a `Connector`, `"Draw"` shall take the same value, read `0 0` before it is first applied, and show that slice of the line as BRIDGE-CONNECTOR-026 has it, writing no dashes.
+  - Tests: `ConnectorTests.DrawShowsAGrowingSliceOfTheLineAndARevertTheWholeOfIt`
 - **BRIDGE-SHAPES-009** — The builder's `Draw(start, end)` shall animate `"Draw"` to `"start end"` formatted with the invariant culture.
   - Tests: `ShapesTests.TheDrawBuilderFormatsItsSliceInTheInvariantCulture`
 

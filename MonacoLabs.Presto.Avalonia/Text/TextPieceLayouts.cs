@@ -30,7 +30,8 @@ internal sealed class TextPieceLayouts
     public TextLayout Acquire(in Key key)
     {
         ref var entry = ref CollectionsMarshal.GetValueRefOrAddDefault(_layouts, key, out var exists);
-        if (!exists) entry.Layout = Create(key);
+        if (!exists)
+            entry.Layout = Create(key);
         entry.Users++;
         return entry.Layout;
     }
@@ -39,7 +40,8 @@ internal sealed class TextPieceLayouts
     public void Release(in Key key)
     {
         ref var entry = ref CollectionsMarshal.GetValueRefOrNullRef(_layouts, key);
-        if (!Unsafe.IsNullRef(ref entry) && --entry.Users == 0) _layouts.Remove(key);
+        if (!Unsafe.IsNullRef(ref entry) && --entry.Users == 0)
+            _layouts.Remove(key);
     }
 
     /// <summary>The layout <see cref="TextBlock"/> builds for <paramref name="key"/>'s text, unwrapped and left-aligned by default.</summary>

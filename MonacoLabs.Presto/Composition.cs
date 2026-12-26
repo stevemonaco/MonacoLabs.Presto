@@ -15,4 +15,11 @@ public enum Composition
     /// in the same frame. An additive tween's <c>To</c> sets the base the additive group composes from.
     /// </remarks>
     Additive = 2,
+
+    /// <summary>Joins the additive group like <see cref="Additive"/>, but its values are amounts added to the property: <c>To = 10</c> moves it 10 from wherever it is.</summary>
+    /// <remarks>
+    /// Its implicit from is the amount 0 and it never sets the group's base. When it completes or is canceled, its amount joins the
+    /// base so the property stays where it stands; <c>Revert</c> leaves none behind.
+    /// </remarks>
+    Offset = 3,
 }

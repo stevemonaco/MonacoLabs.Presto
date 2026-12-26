@@ -57,7 +57,7 @@ public sealed class CompositorPageTests
         TestFrames.Tick(30);
 
         Assert.Equal("X + Blur · Blur doesn't fit", page.GetControl<TextBlock>("UnfitLabel").Text);
-        Assert.Equal<string?>(["UI thread", "render thread", "render thread", "UI thread", "UI thread"], [.. page.ThreadReadouts.Where((_, i) => i != 4)]);
+        Assert.Equal(new[] { "UI thread", "render thread", "render thread", "UI thread", "UI thread" }, page.ThreadReadouts.Where((_, i) => i != 4));
         Assert.StartsWith("'Blur' has no composition property.", page.ThreadReadouts[4]);
         Border[] dots = [.. page.GetControl<Grid>("ThreadGrid").GetLogicalDescendants().OfType<Border>().Where(b => b.Classes.Contains("dot"))];
         Assert.False(dots[5].RenderTransform!.Value.IsIdentity, "the fallback never moved on the UI thread");
@@ -120,7 +120,7 @@ public sealed class CompositorPageTests
         var canvas = new CompositorCanvas { Scene = new OrbitScene(), Width = OrbitScene.Extent, Height = OrbitScene.Extent };
         SceneHarness.Show(canvas);
 
-        canvas.Post(new OrbitScene.Heartbeat(Stopwatch.GetTimestamp() -Stopwatch.Frequency * 7 / 5));
+        canvas.Post(new OrbitScene.Heartbeat(Stopwatch.GetTimestamp() - Stopwatch.Frequency * 7 / 5));
         Assert.True(await SceneHarness.Pump(() => FrozenFor(canvas) >= 1400), "a heartbeat 1.4 s old did not read as frozen");
 
         canvas.Post(new OrbitScene.Heartbeat(Stopwatch.GetTimestamp()));

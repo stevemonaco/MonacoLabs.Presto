@@ -74,6 +74,8 @@ Initially ported from anime.js `scrambleText`. `Presto.ScrambleText` is a chaine
   - Tests: `ScrambleTextTests.RevertRestoresTheOriginalText`
 - **CORE-SCRAMBLE-028** — When an unchained scramble starts, it shall cache the target's current text as its original unless that text is the last one a scramble wrote to the target, so a scramble interrupting a running one still settles on the real text while a text the app set since is honored.
   - Tests: `ScrambleTextTests.AnUnchainedScrambleSettlesOnTextTheAppChangedSince`, `ScrambleTextTests.AScrambleInterruptingARunningOneSettlesOnTheOriginalText`
+- **CORE-SCRAMBLE-029** — When its animation is refreshed, a scramble shall be built again from the target's current text as CORE-SCRAMBLE-028 reads it, and a scramble chained to it shall start from the text it then ends on.
+  - Tests: `ScrambleTextTests.RefreshingAScrambleSettlesOnTextTheAppChangedSince`, `ScrambleTextTests.RefreshingARunningScrambleStillSettlesOnTheOriginalText`, `ScrambleTextTests.RefreshingChainedScramblesCarriesTheChangedTextThrough`
 
 ### Defaults
 

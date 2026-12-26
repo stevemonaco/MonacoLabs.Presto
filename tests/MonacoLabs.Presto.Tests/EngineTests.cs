@@ -171,7 +171,10 @@ public sealed class EngineTests : EngineTestBase
                 Duration = 200,
                 OnUpdate = self =>
                 {
-                    if (hasRemoved) updatesSinceRemoval[index]++;
+                    if (hasRemoved)
+                    {
+                        updatesSinceRemoval[index]++;
+                    }
                     else if (index == remover && self.CurrentTime >= 50)
                     {
                         hasRemoved = true;
@@ -187,7 +190,8 @@ public sealed class EngineTests : EngineTestBase
         Assert.True(animations[removed].Paused);
         for (var i = 0; i < 3; i++)
         {
-            if (i != removed) Assert.Equal(i > remover ? 2 : 1, updatesSinceRemoval[i]);
+            if (i != removed)
+                Assert.Equal(i > remover ? 2 : 1, updatesSinceRemoval[i]);
         }
 
         var later = Presto.Animate(new StyleTarget(), new() { ["TranslateX"] = 100, Duration = 200 });
@@ -283,11 +287,14 @@ public sealed class EngineTests : EngineTestBase
         }).Spring(new(stiffness: 120, damping: 12));
         follower.Changed += _ => log.Add("flush");
         var frame = 0;
-        Presto.CreateTimer(new() { Duration = 1000, OnUpdate = _ =>
+        Presto.CreateTimer(new()
+        {
+            Duration = 1000, OnUpdate = _ =>
         {
             log.Add("children");
             source.Set(++frame * 10);
-        } });
+        }
+        });
         Presto.Animate(target, new() { ["X"] = 100, Duration = 1000, Ease = "linear", Composition = Composition.Additive });
         Frames.Advance(48, 16);
 

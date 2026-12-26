@@ -336,7 +336,8 @@ public sealed class PopupSpikeTests : CompositorTestBase
         (bool Attached, Size Size, double Opacity)? seen = null;
         anchor.PropertyChanged += (_, e) =>
         {
-            if (e.Property == ToolTip.IsOpenProperty) seen = (toolTip.IsAttachedToVisualTree(), toolTip.Bounds.Size, toolTip.Opacity);
+            if (e.Property == ToolTip.IsOpenProperty)
+                seen = (toolTip.IsAttachedToVisualTree(), toolTip.Bounds.Size, toolTip.Opacity);
         };
 
         ToolTip.SetIsOpen(anchor, false);
@@ -475,7 +476,8 @@ public sealed class PopupSpikeTests : CompositorTestBase
         AnimatedValue<bool>? hold = null;
         owner.PropertyChanged += (_, e) =>
         {
-            if (e.Property != property || e.Priority == BindingPriority.Animation || hold is not null) return;
+            if (e.Property != property || e.Priority == BindingPriority.Animation || hold is not null)
+                return;
             seen?.Invoke(e);
             (hold = new AnimatedValue<bool>(owner, property)).Push(true);
         };

@@ -1,11 +1,15 @@
 # Sprites
 
-Characters from Kenney's [Platformer Characters](https://kenney.nl/assets/platformer-characters) pack, dedicated to the
-public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The sheets are the pack's own
-tilesheets (9 × 3 cells of 80 × 110 px, 24 poses); the sequence is eight of its separate pose images, renamed in order.
+Original art for this gallery, drawn by [`sprites/generate.py`](../../../sprites/generate.py) (Python with Pillow) and
+covered by the repository's license. Every cell is 240 × 330 px, so a sheet stays sharp at the 220 px the Frames page
+shows it at on a 150% display. To redraw them after changing the script:
 
-| File | Source | Author | License |
-|---|---|---|---|
-| `adventurer.png` | [Platformer Characters](https://kenney.nl/assets/platformer-characters), `PNG/Adventurer/adventurer_tilesheet.png` | Kenney (kenney.nl) | CC0 1.0 |
-| `zombie.png` | [Platformer Characters](https://kenney.nl/assets/platformer-characters), `PNG/Zombie/zombie_tilesheet.png` | Kenney (kenney.nl) | CC0 1.0 |
-| `female_000.png` … `female_007.png` | [Platformer Characters](https://kenney.nl/assets/platformer-characters), `PNG/Female/Poses/female_{stand,walk1,walk2,duck,jump,fall,cheer1,cheer2}.png` | Kenney (kenney.nl) | CC0 1.0 |
+```powershell
+python samples/PrestoGallery/sprites/generate.py samples/PrestoGallery/PrestoGallery/Assets/Sprites
+```
+
+| File | Content |
+|---|---|
+| `runner.png` | A robot's run cycle: 16 frames in 8 × 2 cells |
+| `drone.png` | A hovering drone that bobs and blinks: 12 frames in 6 × 2 cells |
+| `pose_000.png` … `pose_007.png` | The robot standing, walking (2), ducking, jumping, falling and cheering (2) |

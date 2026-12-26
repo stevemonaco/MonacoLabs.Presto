@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+             mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="44"
+             x:Class="PrestoGallery.Builder.MotionTokensBlend">
+    <showcase:SplitPanel Widths="150,*" Spacing="6" Breakpoint="440">
+        <TextBlock x:Name="Heading" Classes="mono" VerticalAlignment="Center" Foreground="{x:Static showcase:Palette.Ink}" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <Border x:Name="Swatch" Width="84" Height="44" CornerRadius="12" />
+            <Border Grid.Column="1" Height="44" CornerRadius="12" ClipToBounds="True">
+                <Panel>
+                    <Border x:Name="Strip" />
+                    <Border x:Name="Ahead" Background="{x:Static showcase:Palette.Surface}" Opacity="0.72"
+                            RenderTransformOrigin="100%,50%" />
+                </Panel>
+            </Border>
+        </Grid>
+    </showcase:SplitPanel>
+</UserControl>

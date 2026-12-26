@@ -44,8 +44,8 @@ depends:
   - Tests: `ColorsTests.ConvertsFromToColorPairs`, `ColorsTests.AnimatesATypedColorMemberToTheParsedChannels`
 - **CORE-COLORS-002** — When a hex color carries alpha, the parser shall take it as the byte over 255, rounded to 3 decimals; otherwise alpha shall be 1.
   - Tests: `ColorsTests.ConvertsFromToColorPairs`
-- **CORE-COLORS-003** — When the whole string matches `rgb(r, g, b)` (alpha 1) or `rgba(r, g, b, a)` in either case, the parser shall read each channel as a non-negative decimal or a percentage of 255 and alpha as a decimal or a percentage of 1, whitespace allowed around each, rejecting other leading or trailing text.
-  - Tests: `ColorsTests.ConvertsFromToColorPairs`, `ColorsTests.AnimatesATypedColorMemberToTheParsedChannels`, `ColorsTests.ParsesDecimalAndPercentageRgbChannels`, `ColorsTests.ColorParsingRejectsMalformedHslAndWrapsLargeHues`
+- **CORE-COLORS-003** — When the whole string matches `rgb(r, g, b)` (alpha 1) or `rgba(r, g, b, a)` in either case, the parser shall read each channel as a non-negative decimal or a percentage of 255 and alpha as a decimal, which may be negative or carry an exponent, or a percentage of 1, whitespace allowed around each, rejecting other leading or trailing text.
+  - Tests: `ColorsTests.ConvertsFromToColorPairs`, `ColorsTests.AnimatesATypedColorMemberToTheParsedChannels`, `ColorsTests.ParsesDecimalAndPercentageRgbChannels`, `ColorsTests.ColorParsingRejectsMalformedHslAndWrapsLargeHues`, `ColorsTests.AFadeInterruptedAlmostTransparentCanBeAnimatedFrom`
 - **CORE-COLORS-004** — When the whole string matches `hsl(h, s%, l%)` or `hsla(h, s%, l%, a)` in either case with decimal numbers (an actual decimal point), the parser shall wrap `h` modulo 360° and convert it to RGB channels rounded to integers, rejecting other leading or trailing text.
   - Tests: `ColorsTests.ConvertsFromToColorPairs`, `ColorsTests.AnimatesATypedColorMemberToTheParsedChannels`, `ColorsTests.ColorParsingRejectsMalformedHslAndWrapsLargeHues`
 - **CORE-COLORS-005** — When an `hsl` color's saturation is 0, the parser shall set R, G and B to the lightness times 255, rounded to an integer.
@@ -61,8 +61,8 @@ depends:
 
 - **CORE-COLORS-007** — `ToChannels` shall return `[R, G, B, A]` and `FromChannels` shall build the color back from the first four entries.
   - Tests: `ColorsTests.ChannelsRoundTrip`
-- **CORE-COLORS-008** — `FormatRgba` and `ToString` shall write `rgba(r,g,b,a)` with no spaces, R, G and B rounded half up to integers and alpha unrounded in JavaScript number form.
-  - Tests: `ColorsTests.ToStringWritesCompactRgba`, `ColorsTests.FormatRgbaRoundsColorChannelsOnly`
+- **CORE-COLORS-008** — `FormatRgba` and `ToString` shall write `rgba(r,g,b,a)` with no spaces, R, G and B rounded half up to integers and alpha unrounded, in the plain form of a complex value's numbers (CORE-VALUES-055).
+  - Tests: `ColorsTests.ToStringWritesCompactRgba`, `ColorsTests.FormatRgbaRoundsColorChannelsOnly`, `ColorsTests.FormatRgbaWritesAlphaWithoutAnExponent`
 - **CORE-COLORS-009** (inherited) — A `PrestoColor` constructed without an alpha shall have `A` = 1; the constructor shall neither clamp nor validate its channels.
   - Tests: `ColorsTests.ToStringWritesCompactRgba`
 
@@ -78,8 +78,8 @@ depends:
   - Tests: `PremultipliedColorTests.EndsAreExactToTheBit`
 - **CORE-COLORS-014** — When the interpolated alpha is 0 or below, the renderer shall fall back to the straight blend, and shall clamp a negative sum under the square root to 0, so no channel is ever NaN.
   - Tests: `PremultipliedColorTests.TransparentPairsAndOvershootingEasesNeverProduceNaN`
-- **CORE-COLORS-015** — When a color tween's composition is `Additive`, the renderer shall use the straight blend whatever the alphas.
-  - Tests: `PremultipliedColorTests.AdditiveColorTweensKeepTheStraightBlend`
+- **CORE-COLORS-015** — When a color tween's composition is `Additive` or `Offset`, the renderer shall use the straight blend whatever the alphas.
+  - Tests: `PremultipliedColorTests.AdditiveColorTweensKeepTheStraightBlend`, `PremultipliedColorTests.OffsetColorTweensKeepTheStraightBlend`
 - **CORE-COLORS-016** — When a color tween carries per-channel eases, the renderer shall ease each of the four channels by its own ease.
   - Tests: `PremultipliedColorTests.RetargetingAChannelFadeBetweenAlphasCarriesOnWithoutAJump`
 - **CORE-COLORS-017** — The renderer shall apply the tween's `Modifier` to each of the four interpolated channels.
@@ -175,14 +175,15 @@ depends:
 
 ## Provenance
 
-- Premultiplied alpha when the ends' alphas differ, because upstream's straight alpha shows a transparent end's RGB mid-fade (see "Colors interpolate with premultiplied alpha"). Equal alphas and `Additive` keep upstream's expression bit for bit.
+- Premultiplied alpha when the ends' alphas differ, because upstream's straight alpha shows a transparent end's RGB mid-fade (see "Colors interpolate with premultiplied alpha"). Equal alphas, and `Additive` and `Offset` composition, keep upstream's expression bit for bit.
 - Decimal and percentage `rgb` channels parse where upstream throws, and achromatic `hsl` is scaled to 0–255 where upstream leaves 0–1 (see "Color strings parse as CSS does, or throw").
 - `Mix`, OKLab/OKLCH, gamut mapping and the relative-color helpers have no upstream counterpart: they exist for the hue path no straight-line blend gives (see "Color spaces are a utility, not a per-tween setting"). The full turn for equal hues deviates from CSS Color 4 so a hue cycle can be written as one mix (see "Equal hues make a full turn").
 
 ## Decisions
 
 - **Color strings parse as CSS does, or throw.** `rgb`/`hsl` forms match case-insensitively across the whole string with escaped decimal points, `rgb` channels accept decimals and percentages, HSL hues wrap modulo 360°, achromatic `hsl` scales to 0–255 like the chromatic branch, and `Parse` throws `FormatException` on anything else. Reason: CSS accepts these forms and wraps arbitrary hue angles, while upstream's unescaped dot matched non-digits, unanchored patterns accepted trailing garbage, and achromatic grays stayed near black; a silent opaque black hid typos until they showed on screen. Whitespace around the color is trimmed first, since anchoring the patterns to reject trailing garbage also rejected a trailing space or newline, which a color read from XAML, a resource or a text field often carries and CSS ignores. Rejected: upstream parity (throws `TypeError` on decimal/percentage `rgb`, accepts malformed HSL/trailing text, wraps hue by at most one turn, and keeps unscaled grays); returning opaque black.
-- **Colors interpolate with premultiplied alpha.** A color tween mixes RGB as `sqrt(lerp(a₀·c₀², a₁·c₁², p) / lerp(a₀, a₁, p))` with alpha linear, as CSS Color 4 does; equal alphas take the original expression, ends are exact and a lerped alpha of 0 or below falls back to the straight lerp. `Additive` composition and color slots inside complex values stay straight; `Mix` premultiplies the same way in every space (hue excluded). Reason: with straight alpha a fade from transparent shows the transparent color's RGB (transparent teal to gray flashed green); equal alphas stay bit-identical, so upstream tests and opaque tweens are unchanged. Rejected: anime.js's straight-alpha mix.
+- **Alpha is read with an exponent and written without one.** Reason: CSS does both, and .NET writes a double below 1e-4 with an exponent, so a fade caught almost transparent wrote a string the core's own parser, and a UI framework's, rejected. Rejected: only reading it, which leaves strings other parsers reject; rounding alpha, which would move values that parse fine.
+- **Colors interpolate with premultiplied alpha.** A color tween mixes RGB as `sqrt(lerp(a₀·c₀², a₁·c₁², p) / lerp(a₀, a₁, p))` with alpha linear, as CSS Color 4 does; equal alphas take the original expression, ends are exact and a lerped alpha of 0 or below falls back to the straight lerp. `Additive` and `Offset` composition and color slots inside complex values stay straight; `Mix` premultiplies the same way in every space (hue excluded). Reason: with straight alpha a fade from transparent shows the transparent color's RGB (transparent teal to gray flashed green); equal alphas stay bit-identical, so upstream tests and opaque tweens are unchanged. Rejected: anime.js's straight-alpha mix.
 - **The core parses colors.** `PrestoColor` parses `#rgb`, `#rrggbb(aa)`, `rgb(a)()` and `hsl(a)()`; typed structs decompose through their codec as complex values. Reason: color strings are part of the value syntax on every target, including plain objects with no UI framework to parse them; it also lets upstream `colors.test.js` run against the core.
 - **Color spaces are a utility, not a per-tween setting.** The CSS Color 4 math lives on `PrestoColor` (`Mix` in four spaces) and reaches tweens only as keyframes through CORE-KEYFRAMES's `Color` expander; tweens, the renderer, codecs, composition, `Animatable` and the compositor are unchanged, and gradients and shadows keep lerping color slots in plain sRGB. Reason: measured, the default premultiplied blend already matches OKLab lightness (midpoints within .01 L) and complementary pairs go gray in every straight-line space, so the real new capability is the hue path (OKLCH arcs, even-lightness sweeps), which keyframes express; existing tests and fixtures stay untouched. Rejected: a color space on every tween (per-tween space buffers, blending, `Animatable` retargets and codec color slots in the space), designed first and dropped once measured as buying little for its cost.
 - **Own implementation, no package.** The conversions are an internal static class written from the CSS Color 4 formulas and Ottosson's OKLab matrices. Reason: the core has no package references and stays that way; the formulas are fully specified. Rejected: Wacton.Unicolor (large, object-per-color, the core's first dependency); Colorful (color science, not CSS mixing); the UI framework's HSL/HSV colors (bridge-only, wrong spaces).

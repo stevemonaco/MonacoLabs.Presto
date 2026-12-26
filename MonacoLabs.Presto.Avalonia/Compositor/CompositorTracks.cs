@@ -29,32 +29,38 @@ internal static class CompositorTracks
                 break;
             case null when track.Kind == CompositorTrackKind.Orientation:
                 var quaternion = compositor.CreateQuaternionKeyFrameAnimation();
-                for (var i = 0; i < track.Keys.Length; i++) quaternion.InsertKeyFrame(track.Keys[i], QuaternionOf(track.Values[i]), track.Easings[i]);
+                for (var i = 0; i < track.Keys.Length; i++)
+                    quaternion.InsertKeyFrame(track.Keys[i], QuaternionOf(track.Values[i]), track.Easings[i]);
                 animation = quaternion;
                 break;
             case null:
                 var scalar = compositor.CreateScalarKeyFrameAnimation();
-                for (var i = 0; i < track.Keys.Length; i++) scalar.InsertKeyFrame(track.Keys[i], (float)track.Values[i][0], track.Easings[i]);
+                for (var i = 0; i < track.Keys.Length; i++)
+                    scalar.InsertKeyFrame(track.Keys[i], (float)track.Values[i][0], track.Easings[i]);
                 animation = scalar;
                 break;
             case "Color":
                 var color = compositor.CreateColorKeyFrameAnimation();
-                for (var i = 0; i < track.Keys.Length; i++) color.InsertKeyFrame(track.Keys[i], ColorOf(track.Values[i], 0), track.Easings[i]);
+                for (var i = 0; i < track.Keys.Length; i++)
+                    color.InsertKeyFrame(track.Keys[i], ColorOf(track.Values[i], 0), track.Easings[i]);
                 animation = color;
                 break;
             case "StartPoint" or "EndPoint" or "Center" or "GradientOrigin":
                 var point = compositor.CreateRelativePointKeyFrameAnimation();
-                for (var i = 0; i < track.Keys.Length; i++) point.InsertKeyFrame(track.Keys[i], PointOf(track.Values[i], 0), track.Easings[i]);
+                for (var i = 0; i < track.Keys.Length; i++)
+                    point.InsertKeyFrame(track.Keys[i], PointOf(track.Values[i], 0), track.Easings[i]);
                 animation = point;
                 break;
             case "RadiusX" or "RadiusY":
                 var radius = compositor.CreateRelativeScalarKeyFrameAnimation();
-                for (var i = 0; i < track.Keys.Length; i++) radius.InsertKeyFrame(track.Keys[i], ScalarOf(track.Values[i], 0), track.Easings[i]);
+                for (var i = 0; i < track.Keys.Length; i++)
+                    radius.InsertKeyFrame(track.Keys[i], ScalarOf(track.Values[i], 0), track.Easings[i]);
                 animation = radius;
                 break;
             default:
                 var number = compositor.CreateDoubleKeyFrameAnimation();
-                for (var i = 0; i < track.Keys.Length; i++) number.InsertKeyFrame(track.Keys[i], track.Values[i][0], track.Easings[i]);
+                for (var i = 0; i < track.Keys.Length; i++)
+                    number.InsertKeyFrame(track.Keys[i], track.Values[i][0], track.Easings[i]);
                 animation = number;
                 break;
         }

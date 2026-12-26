@@ -51,7 +51,8 @@ public sealed class ColorSpacesPageTests
         while (page.StatusFlips.Any(flip => !flip.Completed))
         {
             TestFrames.Tick();
-            for (var i = 0; i < page.Pills.Count; i++) chroma[i].Add(Oklch(page.Pills[i]).C);
+            for (var i = 0; i < page.Pills.Count; i++)
+                chroma[i].Add(Oklch(page.Pills[i]).C);
         }
 
         Assert.Equal(5, page.Pills.Count);
@@ -72,7 +73,8 @@ public sealed class ColorSpacesPageTests
         var window = SceneHarness.Show(page, 1280, 900);
 
         page.GetControl<Button>("NextButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        while (page.StatusFlips.Any(flip => !flip.Completed)) TestFrames.Tick();
+        while (page.StatusFlips.Any(flip => !flip.Completed))
+            TestFrames.Tick();
 
         Assert.All(page.Pills, pill => Assert.Equal("Error", ((TextBlock)pill.Child!).Text));
         Assert.All(page.Pills, pill => Assert.Equal(Color.Parse("#ef4444"), ((ISolidColorBrush)pill.Background!).Color));

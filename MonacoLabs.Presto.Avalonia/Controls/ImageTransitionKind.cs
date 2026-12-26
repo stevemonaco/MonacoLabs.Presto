@@ -17,4 +17,10 @@ public enum ImageTransitionKind
 
     /// <summary>The new image is revealed behind a soft edge sweeping across the old one.</summary>
     Wipe,
+
+    /// <summary>
+    /// <see cref="ImageTransition.Effect"/>'s program mixes the old image (<c>from</c>) and the new (<c>to</c>) by <c>progress</c>;
+    /// a <see cref="Crossfade"/> where shaders are not supported.
+    /// </summary>
+    Shader,
 }

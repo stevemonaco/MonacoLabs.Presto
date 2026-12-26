@@ -334,7 +334,8 @@ public sealed class TransformableTests : BridgeTestBase
         var touch = new Touch(window);
 
         touch.Down(1, new Point(100, 100));
-        for (var x = 90; x >= 40; x -= 10) touch.Move(1, new Point(x, 100));
+        for (var x = 90; x >= 40; x -= 10)
+            touch.Move(1, new Point(x, 100));
 
         Assert.Equal(-60, transformable.X, 3);
         Assert.True(transformable.IsManipulating);
@@ -571,7 +572,8 @@ public sealed class TransformableTests : BridgeTestBase
         var frames = new ManualFrameSource();
         var engine = new Engine(frames) { Precision = 0 };
         Transformable transformable;
-        using (engine.MakeCurrent()) transformable = target.CreateTransformable(s_free with { PanAtRest = true });
+        using (engine.MakeCurrent())
+            transformable = target.CreateTransformable(s_free with { PanAtRest = true });
         var touch = new Touch(window);
 
         touch.Down(1, new Point(100, 100));
@@ -728,7 +730,8 @@ public sealed class TransformableTests : BridgeTestBase
             OnRelease = transformable =>
             {
                 log.Add("release");
-                if (stop) transformable.Stop();
+                if (stop)
+                    transformable.Stop();
             },
             OnSettle = _ => log.Add("settle"),
         });
@@ -1032,5 +1035,654 @@ public sealed class TransformableTests : BridgeTestBase
 
         transformable.Revert();
         PrestoAvalonia.CreateDraggable(target).Revert();
+    }
+
+    // A 200x200 viewport over a 1000x1000 board, so a scale of 0.2 shows all of it.
+    private static (Window Window, Canvas Board, Transformable Camera) Wall(TransformableParams? parameters = null, RelativePoint? origin = null)
+    {
+        var board = new Canvas { Background = Brushes.Red, Width = 1000, Height = 1000, RenderTransformOrigin = origin ?? RelativePoint.Center };
+        var window = Show(new Canvas { Children = { board } });
+        return (window, board, board.CreateTransformable(parameters ?? new() { PanBounds = PanBounds.Free, MinScale = .1 }));
+    }
+
+    // Where the target draws `area` of its content, in its parent's space.
+    private static Rect Seen(Control target, Rect area) => area.TransformToAABB(target.TransformToVisual((Visual)target.Parent!)!.Value);
+
+    private static void AssertFrames(Control target, Rect area, Rect expected)
+    {
+        var seen = Seen(target, area);
+        Assert.Equal(expected.X, seen.X, 1e-3);
+        Assert.Equal(expected.Y, seen.Y, 1e-3);
+        Assert.Equal(expected.Width, seen.Width, 1e-3);
+        Assert.Equal(expected.Height, seen.Height, 1e-3);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0, 0)]
+    [InlineData(.5, .5)]
+    [InlineData(1, .25)]
+    public void AFlightCentersItsAreaWithTheMarginWhateverTheOrigin(double originX, double originY)
+    {
+        var (_, board, camera) = Wall(origin: new(originX, originY, RelativeUnit.Relative));
+        (board[Canvas.LeftProperty], board[Canvas.TopProperty]) = (30, -20);
+        ((Control)board.Parent!).UpdateLayout();
+
+        camera.FlyTo(new Rect(600, 300, 100, 50));
+        Frames.Advance(5000, 20);
+        AssertFrames(board, new Rect(600, 300, 100, 50), new Rect(24, 62, 152, 76));
+
+        camera.FlyTo(new Rect(600, 300, 100, 50), margin: 50);
+        Frames.Advance(5000, 20);
+        AssertFrames(board, new Rect(600, 300, 100, 50), new Rect(50, 75, 100, 50));
+    }
+
+    [AvaloniaFact]
+    public void AFlightFramesItsAreaInTheContainer()
+    {
+        var viewport = new Border { Width = 100, Height = 100 };
+        var target = new Border { Background = Brushes.Red, Width = 100, Height = 100 };
+        Canvas.SetLeft(viewport, 80);
+        Show(new Canvas { Children = { viewport, target } });
+
+        target.CreateTransformable(s_free with { Container = viewport }).FlyTo(new Rect(0, 0, 50, 50), margin: 10);
+        Frames.Advance(5000, 20);
+
+        AssertFrames(target, new Rect(0, 0, 50, 50), new Rect(90, 10, 80, 80));
+    }
+
+    [AvaloniaFact]
+    public void AMarginTakesNoMoreThanAQuarterOfTheContainerASide()
+    {
+        var (_, board, camera) = Wall();
+
+        camera.FlyTo(new Rect(0, 0, 100, 100), margin: 500);
+        Frames.Advance(5000, 20);
+
+        AssertFrames(board, new Rect(0, 0, 100, 100), new Rect(50, 50, 100, 100));
+    }
+
+    [AvaloniaFact]
+    public void AFlightToAControlFramesItsBoxUnderItsOwnAndItsAncestorsTransforms()
+    {
+        var (_, board, camera) = Wall();
+        var card = new Border { Width = 100, Height = 50, RenderTransform = new RotateTransform(90) };
+        var cluster = new Canvas { Width = 200, Height = 200, Children = { card }, RenderTransformOrigin = RelativePoint.TopLeft, RenderTransform = new ScaleTransform(2, 2) };
+        (cluster[Canvas.LeftProperty], cluster[Canvas.TopProperty]) = (400, 100);
+        board.Children.Add(cluster);
+        board.UpdateLayout();
+        camera.ZoomTo(3, animate: false).RotateTo(30, animate: false);
+
+        camera.FlyTo(card);
+        Frames.Advance(5000, 20);
+
+        var box = new Rect(card.Bounds.Size).TransformToAABB(card.TransformToVisual((Visual)board.Parent!)!.Value);
+        Assert.Equal(62, box.X, 1e-3);
+        Assert.Equal(24, box.Y, 1e-3);
+        Assert.Equal(76, box.Width, 1e-3);
+        Assert.Equal(152, box.Height, 1e-3);
+    }
+
+    [AvaloniaFact]
+    public void AFlightWithNothingToFrameDoesNothingAndIsAlreadyComplete()
+    {
+        var (_, board, camera) = Wall();
+        var unmeasured = new Border();
+        board.Children.Add(unmeasured);
+        camera.PanTo(10, 10, animate: false);
+        var before = State(camera);
+
+        Assert.True(camera.FlyTo(new Border { Width = 10, Height = 10 }).Completed);
+        Assert.True(camera.FlyTo((Control)board.Parent!).Completed);
+        Assert.True(camera.FlyTo(unmeasured).Completed);
+        ((Panel)board.Parent!).Children.Remove(board);
+        Assert.True(camera.FlyTo(new Rect(0, 0, 100, 100)).Completed);
+        Assert.True(camera.FitTo().Completed);
+        Frames.Advance(1000, 20);
+
+        Assert.Equal(before, State(camera));
+    }
+
+    [AvaloniaFact]
+    public void AFlightEndsInsideTheScaleLimitsAndThePanBounds()
+    {
+        var (_, _, camera) = Wall(new() { MinScale = .5, MaxScale = 2 });
+
+        camera.FlyTo(new Rect(0, 0, 10, 10));
+        Frames.Advance(5000, 20);
+        Assert.Equal(2, camera.Scale);
+        Assert.Equal((500, 500), (camera.X, camera.Y));
+
+        camera.FitTo();
+        Frames.Advance(5000, 20);
+        Assert.Equal(.5, camera.Scale);
+        Assert.Equal((-400, -400), (camera.X, camera.Y));
+    }
+
+    [AvaloniaFact]
+    public void FitToFramesTheWholeTarget()
+    {
+        var (_, board, camera) = Wall();
+
+        camera.FitTo(margin: 10);
+        Frames.Advance(5000, 20);
+
+        AssertFrames(board, new Rect(0, 0, 1000, 1000), new Rect(10, 10, 180, 180));
+    }
+
+    [AvaloniaFact]
+    public void ALongFlightPullsBackNoFurtherThanTheScaleAndPanLimitsAndMovesSmoothly()
+    {
+        var (_, board, camera) = Wall(new() { MinScale = .4, MaxScale = 4 });
+        // Both ends are clear of the edges, which the pull-back between them runs into.
+        camera.FlyTo(new Rect(100, 60, 50, 50));
+        Frames.Advance(8000, 20);
+        var flight = camera.FlyTo(new Rect(850, 400, 50, 50));
+        flight.Pause();
+        var (smallest, sharpest) = (double.MaxValue, 0d);
+        var (last, step) = (Seen(board, new Rect(0, 0, 1000, 1000)), default(Vector));
+
+        for (var i = 1; i <= 1000; i++)
+        {
+            flight.Seek(flight.Duration * i / 1000);
+            var seen = Seen(board, new Rect(0, 0, 1000, 1000));
+            smallest = Math.Min(smallest, camera.Animate.Get("Scale"));
+            Assert.True(seen is { X: <= 1e-6, Y: <= 1e-6 } && seen.Right >= 200 - 1e-6 && seen.Bottom >= 200 - 1e-6, $"{seen} at {i}");
+            Vector moved = seen.Position - last.Position;
+            sharpest = Math.Max(sharpest, (moved - step).Length);
+            (last, step) = (seen, moved);
+        }
+
+        Assert.Equal(.4, smallest, 1e-3);
+        Assert.True(sharpest < .15, $"the speed jumped by {sharpest}");
+    }
+
+    [AvaloniaFact]
+    public void AFlightStartsWhereTheViewStandsAndReturnsRotationToZeroTheShortWay()
+    {
+        var (_, board, camera) = Wall(new() { PanBounds = PanBounds.Free, MinScale = .1, Rotate = true });
+        camera.ZoomTo(1.7, animate: false).PanTo(-120, 45, animate: false).RotateTo(330, animate: false);
+        var corner = new Rect(0, 0, 0, 0);
+        var before = Seen(board, corner).Position;
+
+        var flight = camera.FlyTo(new Rect(600, 300, 100, 50));
+        flight.Pause().Seek(.01);
+        var after = Seen(board, corner).Position;
+        Assert.Equal(before.X, after.X, .01);
+        Assert.Equal(before.Y, after.Y, .01);
+
+        flight.Seek(flight.Duration / 2);
+        Assert.Equal(-15, camera.Rotation, 3);
+        flight.Seek(flight.Duration);
+        Assert.Equal(0, camera.Rotation);
+        AssertFrames(board, new Rect(600, 300, 100, 50), new Rect(24, 62, 152, 76));
+    }
+
+    [AvaloniaFact]
+    public void AFlightFromARubberBandedViewStartsWithoutAJump()
+    {
+        var (window, _, target) = Scene();
+        var camera = target.CreateTransformable(new() { MaxScale = 1.5 });
+        var touch = new Touch(window);
+        touch.Down(1, new Point(40, 60));
+        touch.Down(2, new Point(80, 60));
+        touch.Move(2, new Point(200, 60));
+        touch.Move(1, new Point(100, 60));
+        var (x, y, scale) = (camera.X, camera.Y, camera.Scale);
+        Assert.True(scale > 1.5 && x > 100 * (scale - 1), $"{x} at {scale}");
+
+        var flight = camera.FlyTo(new Rect(100, 100, 50, 50));
+        flight.Pause().Seek(.01);
+
+        Assert.Equal(x, camera.X, .01);
+        Assert.Equal(y, camera.Y, .01);
+        Assert.Equal(scale, camera.Scale, .001);
+        flight.Seek(flight.Duration);
+        Assert.Equal((-37.5, -37.5, 1.5), (camera.X, camera.Y, camera.Scale));
+    }
+
+    [AvaloniaFact]
+    public void AFlightLastsLongerTheFartherItGoes()
+    {
+        var (_, _, camera) = Wall(new() { PanBounds = PanBounds.Free, MinScale = .1, Rotate = true });
+        camera.FlyTo(new Rect(0, 0, 100, 100));
+        Frames.Advance(5000, 20);
+
+        Assert.Equal(200, camera.FlyTo(new Rect(1, 0, 100, 100)).Duration);
+        var near = camera.FlyTo(new Rect(200, 0, 100, 100)).Duration;
+        var far = camera.FlyTo(new Rect(900, 900, 100, 100)).Duration;
+        Assert.InRange(near, 400, far * .8);
+        camera.RotateTo(180, animate: false);
+        Assert.Equal(1000, camera.FlyTo(new Rect(1, 0, 100, 100)).Duration, 300d);
+    }
+
+    [AvaloniaFact]
+    public void OnlyOnUpdateAndOnSettleRunForAFlight()
+    {
+        int grabs = 0, updates = 0, releases = 0, settles = 0;
+        var (_, _, camera) = Wall(new()
+        {
+            OnGrab = _ => grabs++, OnUpdate = _ => updates++, OnRelease = _ => releases++, OnSettle = _ => settles++,
+        });
+        var frames = 0;
+
+        var flight = camera.FlyTo(new Rect(0, 0, 100, 100));
+        Assert.Equal(0, updates);
+        while (!flight.Completed)
+        {
+            Assert.Equal(0, settles);
+            Frames.Advance(20);
+            Assert.Equal(++frames, updates);
+        }
+        Frames.Advance(1000, 20);
+
+        Assert.Equal((0, frames, 0, 1), (grabs, updates, releases, settles));
+        Assert.Equal(0, camera.Velocity);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("grab")]
+    [InlineData("pinch")]
+    [InlineData("wheel")]
+    [InlineData("magnify")]
+    [InlineData("double-tap")]
+    [InlineData("ZoomTo")]
+    [InlineData("PanTo")]
+    [InlineData("RotateTo")]
+    [InlineData("Reset")]
+    [InlineData("Stop")]
+    [InlineData("Disable")]
+    [InlineData("Revert")]
+    [InlineData("FlyTo")]
+    public async Task WhateverTakesOverFromAFlightDoesSoWhereTheViewStands(string how)
+    {
+        var settles = 0;
+        // At scale 1, the least, where a press would otherwise be left alone.
+        var (window, board, camera) = Wall(new() { PanBounds = PanBounds.Free, OnSettle = _ => settles++ });
+        var flight = camera.FlyTo(new Rect(600, 300, 200, 200));
+        var canceled = flight.ThenOrCancel(TestContext.Current.CancellationToken);
+        var completed = flight.Then();
+        Frames.Advance(300, 20);
+        var touch = new Touch(window);
+        var stood = State(camera);
+        Assert.Equal(1, stood.Scale);
+
+        switch (how)
+        {
+            case "grab":
+                Assert.True(touch.Down(1, new Point(100, 100)).Handled);
+                break;
+            case "pinch":
+                touch.Down(1, new Point(80, 100));
+                touch.Down(2, new Point(120, 100));
+                break;
+            case "wheel":
+                window.MouseWheel(new Point(100, 100), new Vector(0, 1), RawInputModifiers.Control);
+                break;
+            case "magnify":
+                using (var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true))
+                    board.RaiseEvent(new PointerDeltaEventArgs(InputElement.PointerTouchPadGestureMagnifyEvent, board, pointer, window,
+                        new Point(100, 100), 0, PointerPointProperties.None, KeyModifiers.None, new Vector(.1, 0)));
+                Assert.Equal(1.1, State(camera).Scale, 6);
+                break;
+            case "double-tap":
+                DoubleClick(window, new Point(100, 100));
+                break;
+            case "Stop":
+                camera.Stop();
+                break;
+            case "Disable":
+                camera.Disable();
+                break;
+            case "Revert":
+                camera.Revert();
+                break;
+            case "FlyTo":
+                _ = camera.FlyTo(new Rect(0, 0, 200, 200));
+                break;
+            default:
+                MoveTo(camera, how);
+                break;
+        }
+
+        var animated = how is "FlyTo" or "double-tap";
+        if (animated || how is "grab" or "pinch" or "Stop" or "Disable")
+            Assert.Equal(stood, State(camera));
+        var taken = State(camera);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceled);
+        Frames.Advance(5000, 20);
+        Assert.False(completed.IsCompleted);
+        Assert.Equal(animated ? 1 : 0, settles);
+        if (!animated)
+            Assert.Equal(taken, State(camera));
+        var landed = State(camera);
+        _ = flight.Seek(flight.Duration);
+        Assert.Equal(landed, State(camera));
+    }
+
+    [AvaloniaFact]
+    public void AFlightDropsAGestureWithoutARelease()
+    {
+        var releases = 0;
+        var (window, _, target) = Scene();
+        var camera = target.CreateTransformable(s_free with { OnRelease = _ => releases++ });
+        var touch = new Touch(window);
+        foreach (var fly in new Func<Timer>[] { () => camera.FlyTo(new Rect(50, 50, 50, 50)), () => camera.FitTo() })
+        {
+            touch.Down(1, new Point(40, 60));
+            touch.Down(2, new Point(80, 60));
+
+            fly();
+
+            Assert.False(camera.IsManipulating);
+            touch.Up(1, new Point(40, 60));
+            touch.Up(2, new Point(80, 60));
+            Frames.Advance(5000, 20);
+        }
+        Assert.Equal(0, releases);
+    }
+
+    [AvaloniaFact]
+    public async Task AwaitingAFlightReturnsOnceItHasLanded()
+    {
+        var (_, board, camera) = Wall();
+        var landed = camera.FlyTo(new Rect(600, 300, 100, 50)).ThenOrCancel(TestContext.Current.CancellationToken);
+        Frames.Advance(100, 20);
+        Assert.False(landed.IsCompleted);
+        Frames.Advance(5000, 20);
+
+        await landed;
+
+        AssertFrames(board, new Rect(600, 300, 100, 50), new Rect(24, 62, 152, 76));
+    }
+
+    [AvaloniaFact]
+    public void CancelingAFlightLeavesTheViewWhereItStands()
+    {
+        var settles = 0;
+        var (_, _, camera) = Wall(new() { PanBounds = PanBounds.Free, MinScale = .1, OnSettle = _ => settles++ });
+        var flight = camera.FlyTo(new Rect(600, 300, 100, 50));
+        Frames.Advance(200, 20);
+
+        flight.Cancel();
+        var stood = State(camera);
+        Frames.Advance(5000, 20);
+
+        Assert.Equal(stood, State(camera));
+        Assert.Equal(0, settles);
+    }
+
+    [AvaloniaFact]
+    public void RevertingAFlightReturnsToItsStart()
+    {
+        var (_, _, camera) = Wall();
+        camera.PanTo(10, 20, animate: false);
+        var flight = camera.FlyTo(new Rect(600, 300, 100, 50));
+        Frames.Advance(200, 20);
+
+        flight.Revert();
+
+        Assert.Equal((10, 20, 1, 0), State(camera));
+    }
+
+    [AvaloniaFact]
+    public void AFlightLandsThoughItsTargetLeftTheTree()
+    {
+        var (_, board, camera) = Wall();
+        var parent = (Panel)board.Parent!;
+        var flight = camera.FlyTo(new Rect(600, 300, 100, 50));
+        Frames.Advance(200, 20);
+
+        parent.Children.Remove(board);
+        Frames.Advance(5000, 20);
+
+        Assert.True(flight.Completed);
+        parent.Children.Add(board);
+        parent.UpdateLayout();
+        AssertFrames(board, new Rect(600, 300, 100, 50), new Rect(24, 62, 152, 76));
+    }
+
+    private static readonly Rect[] s_stops = [new(0, 0, 100, 100), new(900, 0, 100, 100), new(900, 900, 50, 50), new(400, 400, 200, 200)];
+
+    private static Timeline Tour(Transformable camera)
+    {
+        var tour = Presto.CreateTimeline(new() { Autoplay = false });
+        for (var i = 1; i < s_stops.Length; i++)
+            tour.Sync(camera.FlyTo(s_stops[i], from: s_stops[i - 1]), "+=100").Label($"stop{i}");
+        return tour;
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATourOfFlightsBuiltUpFrontShowsTheRightViewWhereverItIsSought(bool reduced)
+    {
+        Presto.Defaults.ReducedMotion = reduced;
+        var settles = 0;
+        var (_, board, camera) = Wall(new() { PanBounds = PanBounds.Free, MinScale = .1, OnSettle = _ => settles++ });
+        var tour = Tour(camera);
+        Assert.Equal((0, 0, 1, 0), State(camera));
+        void AssertAt(int stop) => AssertFrames(board, s_stops[stop], new Rect(24, 24, 152, 152));
+
+        tour.Play();
+        Frames.Advance(20);
+        AssertAt(0);
+        Frames.Advance(20000, 20);
+        AssertAt(3);
+        Assert.Equal(3, settles);
+        Assert.Equal(1, board.Opacity);
+
+        foreach (var stop in new[] { 1, 3, 2, 1, 2 })
+        {
+            tour.Seek(tour.Labels[$"stop{stop}"] + 50);
+            AssertAt(stop);
+        }
+        tour.Seek(0);
+        AssertAt(0);
+
+        var middle = tour.Labels["stop2"] + 100 + (tour.Labels["stop3"] - tour.Labels["stop2"] - 100) / 2;
+        tour.Seek(middle);
+        var there = State(camera);
+        tour.Seek(tour.Duration);
+        tour.Seek(middle);
+        Assert.Equal(there, State(camera));
+        tour.Seek(0);
+        Assert.Equal(1, board.Opacity);
+        tour.Seek(middle);
+        Assert.Equal(there, State(camera));
+    }
+
+    [AvaloniaFact]
+    public void AFlightFromWhereTheViewStandsCanLeadATour()
+    {
+        var (_, board, camera) = Wall();
+        camera.PanTo(-50, -50, animate: false);
+        var tour = Presto.CreateTimeline(new()).Sync(camera.FlyTo(s_stops[0])).Sync(camera.FlyTo(s_stops[1], from: s_stops[0]));
+
+        Frames.Advance(20);
+        Assert.InRange(camera.X, -80, -20);
+        Frames.Advance(10000, 20);
+
+        Assert.True(tour.Completed);
+        AssertFrames(board, s_stops[1], new Rect(24, 24, 152, 152));
+        tour.Seek(0);
+        Assert.Equal((-50, -50, 1), (camera.X, camera.Y, camera.Scale));
+    }
+
+    [AvaloniaFact]
+    public void AFlightATimelineDrivesWritesNothingOnceTheViewIsTakenOver()
+    {
+        var (window, _, camera) = Wall();
+        var tour = Presto.CreateTimeline(new()).Sync(camera.FlyTo(s_stops[1], from: s_stops[0]));
+        Frames.Advance(300, 20);
+
+        new Touch(window).Down(1, new Point(100, 100));
+        var stood = State(camera);
+        Frames.Advance(10000, 20);
+        Assert.True(tour.Completed);
+        tour.Seek(100);
+
+        Assert.True(camera.IsManipulating);
+        Assert.Equal(stood, State(camera));
+    }
+
+    [AvaloniaFact]
+    public void AFlightFollowsItsContainerAndRefreshShowsItThereAtOnce()
+    {
+        var (window, board, camera) = Wall();
+        var parent = (Control)board.Parent!;
+        var flight = camera.FlyTo(s_stops[1]);
+        Frames.Advance(200, 20);
+        flight.Pause();
+        var before = State(camera);
+        parent.Width = 100;
+        parent.UpdateLayout();
+        Assert.Equal(before, State(camera));
+
+        camera.Refresh();
+
+        Assert.NotEqual(before, State(camera));
+        flight.Resume();
+        Frames.Advance(10000, 20);
+        Assert.True(flight.Completed);
+        AssertFrames(board, s_stops[1], new Rect(24, 74, 52, 52));
+    }
+
+    [AvaloniaFact]
+    public void AFlightKeepsTheEngineOfItsTransformable()
+    {
+        var (_, _, target) = Scene();
+        var frames = new ManualFrameSource();
+        var engine = new Engine(frames);
+        Transformable camera;
+        using (engine.MakeCurrent())
+            camera = target.CreateTransformable(s_free);
+
+        var flight = camera.FlyTo(new Rect(0, 0, 50, 50));
+
+        Assert.Same(engine, flight.Engine);
+        Frames.Advance(5000, 20);
+        Assert.Equal(1, camera.Scale);
+        frames.Advance(5000, 20);
+        Assert.Equal(3.04, camera.Scale, 3);
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionAFlightCutsToItsEndAndFadesInOverTheTargetsOwnOpacity()
+    {
+        Presto.Defaults.ReducedMotion = true;
+        var settles = 0;
+        var (_, board, camera) = Wall(new() { PanBounds = PanBounds.Free, MinScale = .1, OnSettle = _ => settles++ });
+        board.Opacity = .8;
+
+        var flight = camera.FlyTo(s_stops[1]);
+        Frames.Advance(20);
+        AssertFrames(board, s_stops[1], new Rect(24, 24, 152, 152));
+        Assert.InRange(board.Opacity, 0, .3);
+        Frames.Advance(80, 20);
+        Assert.InRange(board.Opacity, .3, .6);
+        Assert.Equal(0, settles);
+        Frames.Advance(200, 20);
+
+        Assert.True(flight.Completed);
+        Assert.Equal((.8, 1), (board.Opacity, settles));
+        Assert.False(board.IsAnimating(Visual.OpacityProperty));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AReducedFlightCutShortUncoversTheTargetsOpacity(bool byHandle)
+    {
+        Presto.Defaults.ReducedMotion = true;
+        var (window, board, camera) = Wall();
+        board.Opacity = .8;
+        var flight = camera.FlyTo(s_stops[1]);
+        Frames.Advance(60, 20);
+        Assert.InRange(board.Opacity, 0, .5);
+
+        if (byHandle)
+            flight.Cancel();
+        else
+            new Touch(window).Down(1, new Point(100, 100));
+
+        Assert.Equal(.8, board.Opacity);
+        Assert.False(board.IsAnimating(Visual.OpacityProperty));
+    }
+
+    [AvaloniaFact]
+    public void UnderReduceAllAFlightAndATourLandAtOnce()
+    {
+        Presto.Defaults.ReduceAll = true;
+        var settles = 0;
+        var (_, board, camera) = Wall(new() { PanBounds = PanBounds.Free, MinScale = .1, OnSettle = _ => settles++ });
+
+        Assert.True(camera.FlyTo(s_stops[1]).Completed);
+        AssertFrames(board, s_stops[1], new Rect(24, 24, 152, 152));
+        Assert.Equal(1, settles);
+
+        Tour(camera).Play();
+        Frames.Advance(200, 20);
+        AssertFrames(board, s_stops[3], new Rect(24, 24, 152, 152));
+    }
+
+    [AvaloniaFact]
+    public void ZoomFollowsEverythingThatChangesTheScale()
+    {
+        var (window, _, target) = Scene();
+        var camera = target.CreateTransformable(s_free with { MaxScale = 1.5 });
+        var zoom = camera.Zoom;
+        var raised = 0d;
+        zoom.Changed += value => raised = value.Value;
+        void AssertFollows(double expected)
+        {
+            Assert.Equal(expected, zoom.Value, 1e-3);
+            Assert.Equal(expected, camera.Scale, 1e-3);
+            Frames.Advance(20);
+            Assert.Equal(zoom.Value, raised);
+        }
+        Assert.Same(zoom, camera.Zoom);
+        Assert.Equal(1, zoom.Value);
+
+        window.MouseWheel(new Point(60, 80), new Vector(0, 1), RawInputModifiers.Control);
+        AssertFollows(1.15);
+        camera.ZoomTo(1, animate: false);
+        AssertFollows(1);
+
+        var touch = new Touch(window);
+        PinchPastMaxScale(touch);
+        AssertFollows(1.5 * Math.Pow(2 / 1.5, 0.35));
+        Frames.Advance(1000, 20);
+        AssertFollows(1.5);
+
+        camera.Reset();
+        Frames.Advance(200, 20);
+        Assert.InRange(zoom.Value, 1.0001, 1.4999);
+        Frames.Advance(1000, 20);
+        AssertFollows(1);
+
+        camera.FlyTo(new Rect(0, 0, 10, 10));
+        Frames.Advance(200, 20);
+        Assert.InRange(zoom.Value, 1.0001, 1.4999);
+        Frames.Advance(1000, 20);
+        AssertFollows(1.5);
+
+        touch.Down(1, new Point(130, 130));
+        touch.Down(2, new Point(150, 130));
+        touch.Move(2, new Point(170, 130));
+        Assert.True(zoom.Value > 1.5);
+        camera.Refresh();
+        AssertFollows(1.5);
+
+        camera.Revert();
+        Assert.Equal(1, zoom.Value);
+        Assert.Same(zoom, camera.Zoom);
+    }
+
+    [AvaloniaFact]
+    public void ZoomCannotBeSet()
+    {
+        var (_, _, target) = Scene();
+
+        Assert.Throws<InvalidOperationException>(() => target.CreateTransformable().Zoom.Set(2));
     }
 }

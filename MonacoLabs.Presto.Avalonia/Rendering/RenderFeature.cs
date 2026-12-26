@@ -13,4 +13,16 @@ internal enum RenderFeature
 
     /// <summary>Reading the figures of shaped text and of a geometry as <see cref="OutlineSegment"/>s.</summary>
     Outlines,
+
+    /// <summary>Filling a shape through a <see cref="Shaders.ShaderProgramKind.Shader"/> program.</summary>
+    Shaders,
+
+    /// <summary>
+    /// Reading back what is already drawn, here and now: an answer for the moment it is asked, since a layer Avalonia opens around the draw,
+    /// such as for an ancestor's effect, hides the backdrop.
+    /// </summary>
+    Backdrop,
+
+    /// <summary>Drawing on a GPU, rather than into a CPU raster.</summary>
+    Gpu,
 }

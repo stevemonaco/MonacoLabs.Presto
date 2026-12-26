@@ -27,7 +27,7 @@
         <Border Classes="rail showcase">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
                 <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
-                           Text="Press Ctrl+Shift+F12 (debug builds) to open the Presto inspector over this window: freeze, step or slow every animation, scrub one, read its tweens and outline what it moves. It only discovers paused animations and springs created while it is open, so Toggle inspector also rebuilds this page." />
+                           Text="Press Ctrl+Shift+F12 (debug builds) to open the Presto inspector over this window: freeze, step or slow every animation, scrub one, read its tweens and outline what it moves. Outside debug builds it misses paused animations and springs made before it opened, so Toggle inspector also rebuilds this page." />
                 <Button Grid.Column="1" Content="Toggle inspector" Click="ToggleInspector" />
             </Grid>
         </Border>

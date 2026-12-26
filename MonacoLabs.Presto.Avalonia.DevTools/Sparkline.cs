@@ -19,16 +19,20 @@ internal sealed class Sparkline : Control
     {
         _samples[_next] = sample;
         _next = (_next + 1) % _samples.Length;
-        if (_count < _samples.Length) _count++;
+        if (_count < _samples.Length)
+            _count++;
         InvalidateVisual();
     }
 
     public override void Render(DrawingContext context)
     {
-        if (_count < 2 || TextElement.GetForeground(this) is not { } brush) return;
-        if (_pen?.Brush != brush) _pen = new Pen(brush);
+        if (_count < 2 || TextElement.GetForeground(this) is not { } brush)
+            return;
+        if (_pen?.Brush != brush)
+            _pen = new Pen(brush);
         var peak = 0.01;
-        for (var i = 0; i < _count; i++) peak = Math.Max(peak, _samples[i]);
+        for (var i = 0; i < _count; i++)
+            peak = Math.Max(peak, _samples[i]);
         var length = _samples.Length;
         var dx = Bounds.Width / (length - 1);
         var height = Bounds.Height;
@@ -37,7 +41,8 @@ internal sealed class Sparkline : Control
         for (var i = 0; i < _count; i++)
         {
             var point = new Point(i * dx, height - (_samples[(oldest + i) % length] / peak * height));
-            if (i > 0) context.DrawLine(_pen, previous, point);
+            if (i > 0)
+                context.DrawLine(_pen, previous, point);
             previous = point;
         }
     }

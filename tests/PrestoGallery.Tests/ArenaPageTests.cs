@@ -114,7 +114,8 @@ public sealed class ArenaPageTests
         Assert.NotEmpty(impact);
         Assert.Single(Systems(page), system => system.Params.ColorOverLife is not null);
         var reach = 0d;
-        foreach (var flame in jet.Particles) reach = Math.Max(reach, Point.Distance(muzzle, new Point(flame.X, flame.Y)));
+        foreach (var flame in jet.Particles)
+            reach = Math.Max(reach, Point.Distance(muzzle, new Point(flame.X, flame.Y)));
         Assert.InRange(reach / aim.Length, .85, 1.2);
 
         Assert.True(SceneHarness.Pump(() => impact.All(system => system.IsFinished), rounds: 150).Result);

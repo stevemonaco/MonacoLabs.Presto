@@ -108,7 +108,8 @@ public sealed class ScrollToIndexTests : BridgeTestBase
         Step();
         Step();
 
-        for (var i = 0; i < 5; i++) stage.Items.Insert(2990, 10_000 + i);
+        for (var i = 0; i < 5; i++)
+            stage.Items.Insert(2990, 10_000 + i);
         stage.Items.Insert(0, 20_000);
         Run();
 
@@ -176,7 +177,8 @@ public sealed class ScrollToIndexTests : BridgeTestBase
 
     private void Run()
     {
-        for (var i = 0; i < 60; i++) Step();
+        for (var i = 0; i < 60; i++)
+            Step();
     }
 
     [AvaloniaFact]

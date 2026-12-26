@@ -1,3 +1,6 @@
+using MonacoLabs.Presto.Targets;
+using MonacoLabs.Presto.Values;
+
 namespace MonacoLabs.Presto.Core;
 
 /// <summary>
@@ -13,13 +16,15 @@ internal static class Composer
     {
         additive.UnparkTarget(target);
         var lookups = additive.Lookups;
-        if (!lookups.TryGetValue(target, out var targetLookup)) lookups[target] = targetLookup = [];
+        if (!lookups.TryGetValue(target, out var targetLookup))
+            lookups[target] = targetLookup = [];
         return GetPropertySiblings(targetLookup, property);
     }
 
     private static TweenSiblings GetPropertySiblings(Dictionary<string, TweenSiblings> targetLookup, string property)
     {
-        if (!targetLookup.TryGetValue(property, out var siblings)) targetLookup[property] = siblings = new();
+        if (!targetLookup.TryGetValue(property, out var siblings))
+            targetLookup[property] = siblings = new();
         return siblings;
     }
 
@@ -29,6 +34,7 @@ internal static class Composer
         tween._isOverridden = true;
         tween._changeDuration = Constants.MinValue;
         tween._currentTime = Constants.MinValue;
+        tween.Parent.Unsettle();
     }
 
     /// <summary>
@@ -42,28 +48,37 @@ internal static class Composer
         while (sibling != null && sibling._absoluteStartTime <= absoluteStartTime)
         {
             // Overridden siblings are skipped so the chain resolves to the latest live value.
-            if (!sibling._isOverridden) previous = sibling;
+            if (!sibling._isOverridden)
+                previous = sibling;
             sibling = sibling._nextRep;
-            if (!overrideLater || sibling == null || sibling._absoluteStartTime < absoluteStartTime) continue;
-            for (; sibling != null; sibling = sibling._nextRep) OverrideTween(sibling);
+            if (!overrideLater || sibling == null || sibling._absoluteStartTime < absoluteStartTime)
+                continue;
+            for (; sibling != null; sibling = sibling._nextRep)
+                OverrideTween(sibling);
         }
         return previous;
     }
 
     /// <summary>
-    /// Ends the wait of the property <paramref name="tween"/> animates, all its keyframes at once. A root animation's join their
-    /// siblings here, so an earlier animation of the property plays on until this one starts.
+    /// Ends the wait of the property <paramref name="tween"/> animates, all its keyframes at once. A root animation's resolve their ends
+    /// on the first reach and join their siblings here, so an earlier animation of the property plays on until this one starts.
     /// </summary>
     public static void StartProperty(Tween tween)
     {
         var first = tween;
-        while (first._prev is { } previous && IsSameProperty(previous, tween)) first = previous;
+        while (first._prev is { } previous && IsSameProperty(previous, tween))
+            first = previous;
+        for (Tween? each = first, prev = null; each is { _resolvesAtStart: true } && IsSameProperty(each, tween); prev = each, each = each._next)
+        {
+            Animation.ResolveAtStart(each, prev);
+        }
         for (var each = first; each != null && IsSameProperty(each, tween); each = each._next)
         {
             var composes = !each.IsComposed && each._composition != Composition.Overlap;
             each._awaitsStart = false;
             each._untouched = false;
-            if (!composes) continue;
+            if (!composes)
+                continue;
             var siblings = GetTweenSiblings(each.Target, each.Property, each.Parent.OwnerEngine);
             // The time it was created would cut the earlier tween short of where it has already played to.
             each._absoluteUpdateStartTime = each._absoluteStartTime;
@@ -76,35 +91,46 @@ internal static class Composer
 
     public static void ComposeTween(Tween tween, TweenSiblings siblings)
     {
-        if (tween._composition == Composition.Replace) ComposeReplacedTween(tween, siblings);
-        else if (tween._composition == Composition.Additive) ComposeAdditiveTween(tween);
+        if (tween._composition == Composition.Replace)
+            ComposeReplacedTween(tween, siblings);
+        else if (tween._composition is Composition.Additive or Composition.Offset)
+            ComposeAdditiveTween(tween);
     }
 
     /// <summary>Has <paramref name="tween"/> wait for its property to be reached, a root animation's outside its sibling lists.</summary>
     public static void Await(Tween tween)
     {
         tween._awaitsStart = true;
-        if (!tween.IsComposed) RemoveTweenSiblings(tween);
+        if (!tween.IsComposed)
+            RemoveTweenSiblings(tween);
     }
 
     public static void RemoveTweenSiblings(Tween tween)
     {
         var composition = tween._composition;
-        if (composition == Composition.Overlap) return;
+        if (composition == Composition.Overlap)
+            return;
 
         var engine = tween.Parent.OwnerEngine;
         if (engine.ReplaceLookups.TryGetValue(tween.Target, out var replaceProperties) &&
             replaceProperties.TryGetValue(tween.Property, out var replaceSiblings))
         {
+            UnsettleSiblings(tween);
             TweenList.RemoveChild(replaceSiblings, tween, TweenLink.Replace);
         }
 
-        if (composition != Composition.Additive) return;
+        if (composition is not (Composition.Additive or Composition.Offset))
+            return;
 
         var additive = engine.Additive;
         if ((!additive.Lookups.TryGetValue(tween.Target, out var additiveProperties) && !additive.Parked.TryGetValue(tween.Target, out additiveProperties)) ||
-            !additiveProperties.TryGetValue(tween.Property, out var additiveSiblings)) return;
+            !additiveProperties.TryGetValue(tween.Property, out var additiveSiblings))
+        {
+            return;
+        }
 
+        if (composition == Composition.Offset && tween._prevAdd != null && !IsReverting(tween.Parent))
+            LeaveAmount(tween, additiveSiblings._head!);
         TweenList.RemoveChild(additiveSiblings, tween, TweenLink.Additive);
         if (tween._ownFromNumbers is { } ownFromNumbers)
         {
@@ -116,16 +142,20 @@ internal static class Composer
 
         // A single remaining tween in an additive list is the lookup tween itself, so the whole entry goes with it.
         var lookupTween = additiveSiblings._head;
-        if (lookupTween == null || lookupTween != additiveSiblings._tail) return;
+        if (lookupTween == null || lookupTween != additiveSiblings._tail)
+            return;
 
         TweenList.RemoveChild(additiveSiblings, lookupTween, TweenLink.Additive);
-        if (additive.Animation is { } additiveAnimation) TweenList.RemoveChild(additiveAnimation, lookupTween);
+        if (additive.Animation is { } additiveAnimation)
+            TweenList.RemoveChild(additiveAnimation, lookupTween);
 
         foreach (var properties in additiveProperties.Values)
         {
-            if (properties._head != null) return;
+            if (properties._head != null)
+                return;
         }
-        if (!additive.Lookups.Remove(tween.Target)) additive.Parked.Remove(tween.Target);
+        if (!additive.Lookups.Remove(tween.Target))
+            additive.Parked.Remove(tween.Target);
     }
 
     /// <summary>
@@ -152,20 +182,28 @@ internal static class Composer
                     else
                     {
                         var childEnd = child._offset + child._delay + child.Duration;
-                        if (childEnd > iterationDuration) iterationDuration = childEnd;
+                        if (childEnd > iterationDuration)
+                            iterationDuration = childEnd;
                     }
                 }
-                if (child._head != null) RemoveTargetsFromRenderable(targets, child, property);
-                else child._hasChildren = false;
+                if (child._head != null)
+                    RemoveTargetsFromRenderable(targets, child, property);
+                else
+                    child._hasChildren = false;
             }, true);
             // Keeps the surviving last child completing the parent at the right time in render().
-            if (parentTimer != null) parentTimer.IterationDuration = iterationDuration;
+            if (parentTimer != null)
+            {
+                parentTimer.IterationDuration = Math.Max(iterationDuration, (parentTimer as Timeline)?.PausePointsEnd ?? 0);
+                parentTimer.Unsettle();
+            }
         }
         else if (parentTimer != null)
         {
             removeMatches = RemoveTargetsFromAnimation(targets, parentTimer, property);
         }
-        if (!removeMatches || parent._head != null || parentTimer?._headTween != null) return;
+        if (!removeMatches || parent._head != null || parentTimer?._headTween != null)
+            return;
         parent._hasChildren = false;
         // The engine is a valid parent and has nothing to cancel.
         parentTimer?.Cancel();
@@ -177,8 +215,10 @@ internal static class Composer
         var matched = false;
         TweenList.ForEachChildren(animation, tween =>
         {
-            if (!Contains(targets, tween.Target)) return;
-            if (!string.IsNullOrEmpty(property) && Presto.Canonicalize(tween.Target, property) != tween.Property) return;
+            if (!Contains(targets, tween.Target))
+                return;
+            if (!string.IsNullOrEmpty(property) && Presto.Canonicalize(tween.Target, property) != tween.Property)
+                return;
             TweenList.RemoveChild(animation, tween);
             RemoveTweenSiblings(tween);
             matched = true;
@@ -190,18 +230,28 @@ internal static class Composer
     {
         for (var i = 0; i < targets.Count; i++)
         {
-            if (ReferenceEquals(targets[i], target)) return true;
+            if (ReferenceEquals(targets[i], target))
+                return true;
         }
         return false;
+    }
+
+    // What a tween renders depends on the siblings next to it, which may belong to timelines.
+    private static void UnsettleSiblings(Tween tween)
+    {
+        tween._prevRep?.Parent.Unsettle();
+        tween._nextRep?.Parent.Unsettle();
     }
 
     private static void ComposeReplacedTween(Tween tween, TweenSiblings siblings)
     {
         var tweenAbsStartTime = tween._absoluteStartTime;
         TweenList.AddChild(siblings, tween, TweenLink.Replace, AddTweenSortMethod);
+        UnsettleSiblings(tween);
 
         var prevSibling = tween._prevRep;
-        if (prevSibling == null) return;
+        if (prevSibling == null)
+            return;
 
         var prevParent = prevSibling.Parent;
         var prevAbsEndTime = prevSibling._absoluteEndTime;
@@ -231,13 +281,16 @@ internal static class Composer
             prevSibling._changeDuration = updatedPrevChangeDuration;
             prevSibling._currentTime = updatedPrevChangeDuration;
             prevSibling._isOverlapped = true;
-            if (updatedPrevChangeDuration < Constants.MinValue) OverrideTween(prevSibling);
+            if (updatedPrevChangeDuration < Constants.MinValue)
+                OverrideTween(prevSibling);
         }
 
         // A timeline cannot replace itself, so tweens sharing a parent timeline never cancel each other.
         var tweenParentTimeline = tween.Parent.Parent;
-        if (tweenParentTimeline != null && tweenParentTimeline == prevParent.Parent) return;
-        if (!AllTweensOverlapped(prevParent)) return;
+        if (tweenParentTimeline != null && tweenParentTimeline == prevParent.Parent)
+            return;
+        if (!AllTweensOverlapped(prevParent))
+            return;
 
         var prevParentTimeline = prevParent.Parent;
         if (prevParentTimeline == null)
@@ -249,7 +302,8 @@ internal static class Composer
         // A loop rather than ForEachChildren: its closure would be allocated on every call, since the capture is method-wide.
         for (var child = prevParentTimeline._head; child != null; child = child._next)
         {
-            if (child != prevParent && !AllTweensOverlapped(child)) return;
+            if (child != prevParent && !AllTweensOverlapped(child))
+                return;
         }
         prevParentTimeline.Cancel();
     }
@@ -260,6 +314,7 @@ internal static class Composer
         var additiveSiblings = GetTweenSiblings(tween.Target, tween.Property, additive);
         var additiveAnimation = additive.GetOrCreate();
         var lookupTween = additiveSiblings._head;
+        var previous = tween._composition == Composition.Offset && additiveSiblings._tail is { _composition: Composition.Offset } tail && tail.Parent == tween.Parent ? tail : null;
 
         if (lookupTween == null)
         {
@@ -274,12 +329,44 @@ internal static class Composer
             lookupTween._awaitsStart = false;
             TweenList.AddChild(additiveSiblings, lookupTween, TweenLink.Additive);
             TweenList.AddChild(additiveAnimation, lookupTween);
+            if (tween._composition == Composition.Offset)
+            {
+                TakeBase(lookupTween);
+                Reshape(tween, lookupTween, previous);
+            }
         }
+        else
+        {
+            Reshape(tween, lookupTween, previous);
+            if (tween._leftIn == lookupTween)
+                AddAmount(lookupTween, tween._leftNumber, tween._leftNumbers, -1);
+        }
+        tween._leftIn = null;
 
         tween._ownFromNumber = tween._fromNumber;
         tween._ownToNumber = tween._toNumber;
         tween._ownFromNumbers = Helpers.CloneNumbers(tween._fromNumbers);
         tween._ownToNumbers = Helpers.CloneNumbers(tween._toNumbers);
+
+        if (tween._composition == Composition.Offset)
+        {
+            // The keyframe before it stays in the sum at its end, so a later one adds only its change over that amount.
+            if (previous != null)
+            {
+                tween._fromNumber -= previous._ownToNumber;
+                tween._toNumber -= previous._ownToNumber;
+                var previousTo = previous._ownToNumbers!;
+                for (var i = 0; i < tween._toNumbers.Length && i < previousTo.Length; i++)
+                {
+                    tween._fromNumbers[i] -= previousTo[i];
+                    tween._toNumbers[i] -= previousTo[i];
+                }
+            }
+            tween._number = tween._fromNumber;
+            tween._numbers = Helpers.CloneNumbers(tween._fromNumbers);
+            TweenList.AddChild(additiveSiblings, tween, TweenLink.Additive);
+            return;
+        }
 
         // The lookup tween holds the composed value the additive tweens add their deltas to.
         var toNumber = tween._toNumber;
@@ -306,6 +393,153 @@ internal static class Composer
         TweenList.AddChild(additiveSiblings, tween, TweenLink.Additive);
     }
 
+    private static void TakeBase(Tween lookupTween)
+    {
+        var value = new DecomposedValue();
+        ValueParser.Decompose(lookupTween.Accessor.GetValue(lookupTween.Target), value, lookupTween.Accessor.Codec);
+        SetBase(lookupTween, value);
+    }
+
+    private static void SetBase(Tween lookupTween, DecomposedValue value)
+    {
+        lookupTween._valueType = value.Kind;
+        lookupTween._fromNumber = value.Number;
+        lookupTween._fromNumbers = Helpers.CloneNumbers(value.Numbers);
+        lookupTween._strings = value.Strings ?? [];
+        lookupTween._unit = value.Unit;
+        lookupTween._fromObject = lookupTween._toObject = value.Discrete;
+        lookupTween._toNumbers = new double[lookupTween._fromNumbers.Length];
+        lookupTween._numbers = new double[lookupTween._fromNumbers.Length];
+    }
+
+    // Through the codec while the ends are as built (no own ends yet) or shaped for another base, then padded or truncated to the base's channels.
+    private static void Reshape(Tween tween, Tween lookupTween, Tween? previous)
+    {
+        if (tween.Accessor.Codec is IAdditiveValueCodec codec &&
+            (tween._ownFromNumbers == null || tween._valueType != lookupTween._valueType || tween._toNumbers.Length != lookupTween._fromNumbers.Length))
+        {
+            Reshape(codec, tween, lookupTween, previous);
+        }
+        var length = lookupTween._fromNumbers.Length;
+        if (tween._fromNumbers.Length == length && tween._toNumbers.Length == length)
+            return;
+        tween._fromNumbers = Fit(tween._fromNumbers, length);
+        tween._toNumbers = Fit(tween._toNumbers, length);
+        tween._strings = lookupTween._strings;
+    }
+
+    private static void Reshape(IAdditiveValueCodec codec, Tween tween, Tween lookupTween, Tween? previous)
+    {
+        var amounts = tween._composition == Composition.Offset;
+        var groupBase = ValueOf(lookupTween, lookupTween._fromNumber, lookupTween._fromNumbers, lookupTween._toObject);
+        var baseNumbers = groupBase.Numbers;
+        var to = ValueOf(tween, tween._toNumber, tween._toNumbers, tween._toObject);
+        codec.Reshape(groupBase, to, amounts);
+
+        DecomposedValue from;
+        // Built against the to value, a fresh offset's implicit from is rebuilt here: the amount 0, or the previous keyframe's own amount.
+        if (amounts && tween._ownFromNumbers == null && !tween._hasFromValue)
+        {
+            from = previous == null ? new DecomposedValue() : ValueOf(lookupTween, previous._ownToNumber, previous._ownToNumbers!, null);
+            if (previous == null || groupBase.Numbers != baseNumbers)
+                codec.Reshape(groupBase, from, true);
+        }
+        else
+        {
+            from = ValueOf(tween, tween._fromNumber, tween._fromNumbers, tween._fromObject);
+            codec.Reshape(groupBase, from, amounts);
+        }
+
+        if (tween._leftIn == lookupTween)
+        {
+            var left = ValueOf(tween, tween._leftNumber, tween._leftNumbers, null);
+            codec.Reshape(groupBase, left, true);
+            tween._leftNumbers = left.Numbers ?? [];
+        }
+        if (groupBase.Numbers != baseNumbers)
+            Follow(codec, lookupTween, groupBase);
+
+        tween._fromNumber = from.Number;
+        tween._toNumber = to.Number;
+        tween._fromNumbers = from.Numbers ?? [];
+        tween._toNumbers = to.Numbers ?? [];
+        tween._fromObject = from.Discrete;
+        tween._toObject = to.Discrete;
+        tween._valueType = groupBase.Kind;
+        tween._strings = groupBase.Strings ?? [];
+        tween._unit = groupBase.Unit;
+    }
+
+    // The live siblings' channels are still in the lookup's shape, which changes last.
+    private static void Follow(IAdditiveValueCodec codec, Tween lookupTween, DecomposedValue groupBase)
+    {
+        for (var sibling = lookupTween._nextAdd; sibling != null; sibling = sibling._nextAdd)
+        {
+            var amounts = sibling._composition == Composition.Offset;
+            sibling._fromNumbers = Follow(codec, lookupTween, groupBase, sibling._fromNumbers, true);
+            sibling._toNumbers = Follow(codec, lookupTween, groupBase, sibling._toNumbers, true);
+            sibling._numbers = Follow(codec, lookupTween, groupBase, sibling._numbers, true);
+            sibling._ownFromNumbers = Follow(codec, lookupTween, groupBase, sibling._ownFromNumbers!, amounts);
+            sibling._ownToNumbers = Follow(codec, lookupTween, groupBase, sibling._ownToNumbers!, amounts);
+            sibling._valueType = groupBase.Kind;
+            sibling._strings = groupBase.Strings ?? [];
+            sibling._unit = groupBase.Unit;
+        }
+        SetBase(lookupTween, groupBase);
+    }
+
+    private static double[] Follow(IAdditiveValueCodec codec, Tween lookupTween, DecomposedValue groupBase, double[] numbers, bool amount)
+    {
+        var value = ValueOf(lookupTween, 0, numbers, null);
+        codec.Reshape(groupBase, value, amount);
+        return Fit(value.Numbers ?? [], groupBase.Numbers!.Length);
+    }
+
+    private static DecomposedValue ValueOf(Tween shapeOf, double number, double[] numbers, object? discrete) => new()
+    {
+        Kind = shapeOf._valueType,
+        Number = number,
+        Unit = shapeOf._unit,
+        Numbers = Helpers.CloneNumbers(numbers),
+        Strings = shapeOf._strings,
+        Discrete = discrete,
+    };
+
+    private static double[] Fit(double[] numbers, int length)
+    {
+        if (numbers.Length == length)
+            return numbers;
+        var fitted = new double[length];
+        Array.Copy(numbers, fitted, Math.Min(numbers.Length, length));
+        return fitted;
+    }
+
+    private static void LeaveAmount(Tween tween, Tween lookupTween)
+    {
+        tween._leftNumber = tween._number;
+        tween._leftNumbers = Helpers.CloneNumbers(tween._numbers);
+        tween._leftIn = lookupTween;
+        AddAmount(lookupTween, tween._number, tween._numbers, 1);
+    }
+
+    private static void AddAmount(Tween lookupTween, double number, double[] numbers, int sign)
+    {
+        lookupTween._fromNumber += sign * number;
+        var baseNumbers = lookupTween._fromNumbers;
+        for (var i = 0; i < baseNumbers.Length && i < numbers.Length; i++)
+            baseNumbers[i] += sign * numbers[i];
+    }
+
+    private static bool IsReverting(Timer? timer)
+    {
+        for (; timer != null; timer = timer.Parent)
+        {
+            if (timer._reverting)
+                return true;
+        }
+        return false;
+    }
+
     private static bool AddTweenSortMethod(Tween prev, Tween child) =>
         prev._isOverridden || prev._absoluteStartTime > child._absoluteStartTime;
 
@@ -313,7 +547,8 @@ internal static class Composer
     {
         for (var tween = animation._headTween; tween != null; tween = tween._next)
         {
-            if (!tween._isOverlapped) return false;
+            if (!tween._isOverlapped)
+                return false;
         }
         return true;
     }

@@ -64,4 +64,35 @@ public sealed class PresenceGhostScrollTests : BridgeTestBase
         var viewport = WindowRect(scroll.GetVisualDescendants().OfType<ScrollContentPresenter>().Single(), window);
         AssertRect(WindowRect(card, window).Intersect(viewport), WindowRect(box, window));
     }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnAncestorThatStartsToSlideInTheSameTurnLeavesTheGhostWhereItsElementWasDrawn(bool clipped)
+    {
+        var element = Box();
+        Presence.SetExit(element, Long);
+        var anchor = new Panel { ClipToBounds = clipped, Children = { element } };
+        var window = new Window { Content = new Panel { Children = { anchor } }, Width = 260, Height = 200 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var drawn = element.TranslatePoint(default, window)!.Value;
+
+        anchor.Children.Remove(element);
+        anchor.Animate(b => b.X(from: -48, to: 0).Duration(400).Ease("linear"));
+        Dispatcher.UIThread.RunJobs();
+
+        for (var i = 0; i < 6; i++)
+        {
+            var ghost = OverlayLayer.GetOverlayLayer(anchor)!.GetVisualDescendants().OfType<Image>().Single();
+            var at = ghost.TranslatePoint(default, window)!.Value;
+            Assert.Equal(drawn.X, at.X, 1d);
+            Assert.Equal(drawn.Y, at.Y, 1d);
+            anchor.InvalidateArrange();
+            window.InvalidateMeasure();
+            Dispatcher.UIThread.RunJobs();
+            Frames.Advance(50);
+        }
+        window.Close();
+    }
 }

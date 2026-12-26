@@ -58,11 +58,13 @@ internal sealed class RenderTransformComposer
     /// <summary>Whether a running animation, other than the element's own with <paramref name="exceptOwn"/>, drives a shorthand of <paramref name="visual"/>; one that has ended only holds its value.</summary>
     public static bool Animates(Visual visual, bool exceptOwn)
     {
-        if (!s_composers.TryGetValue(visual, out var composer)) return false;
+        if (!s_composers.TryGetValue(visual, out var composer))
+            return false;
         for (var i = 0; i < s_identities.Length; i++)
         {
             var shorthand = (TransformShorthand)i;
-            if (composer.Animates(shorthand) && Presto.GetAnimations(visual, shorthand.ToString()).Any(animation => !exceptOwn || !ThreadChoice.IsOwn(animation))) return true;
+            if (composer.Animates(shorthand) && Presto.GetAnimations(visual, shorthand.ToString()).Any(animation => !exceptOwn || !ThreadChoice.IsOwn(animation)))
+                return true;
         }
         return false;
     }
@@ -71,7 +73,8 @@ internal sealed class RenderTransformComposer
     {
         var composer = s_composers.GetValue(visual, static v => new RenderTransformComposer(v));
         composer._values[(int)shorthand] = value;
-        if (!composer.Animates(shorthand)) composer.Include(visual, shorthand, ref composer._animated, own: animation != null && ThreadChoice.IsOwn(animation));
+        if (!composer.Animates(shorthand))
+            composer.Include(visual, shorthand, ref composer._animated, own: animation != null && ThreadChoice.IsOwn(animation));
         composer.Apply(shorthand, value);
     }
 
@@ -80,8 +83,10 @@ internal sealed class RenderTransformComposer
     {
         var composer = s_composers.GetValue(visual, static v => new RenderTransformComposer(v));
         composer._bases[(int)shorthand] = value;
-        if (!composer.Follows(shorthand)) composer.Include(visual, shorthand, ref composer._followed);
-        if (composer.Animates(shorthand)) return;
+        if (!composer.Follows(shorthand))
+            composer.Include(visual, shorthand, ref composer._followed);
+        if (composer.Animates(shorthand))
+            return;
         composer._values[(int)shorthand] = value;
         composer.Apply(shorthand, value);
     }
@@ -89,7 +94,8 @@ internal sealed class RenderTransformComposer
     /// <summary>Releases one shorthand from its animation, back to its followed base or else its identity value; the last of them takes the whole group with it.</summary>
     public static void Revert(Visual visual, TransformShorthand shorthand)
     {
-        if (!s_composers.TryGetValue(visual, out var composer) || !composer.Animates(shorthand)) return;
+        if (!s_composers.TryGetValue(visual, out var composer) || !composer.Animates(shorthand))
+            return;
         composer._animated &= ~(1 << (int)shorthand);
         composer.Release(visual, shorthand);
     }
@@ -97,9 +103,11 @@ internal sealed class RenderTransformComposer
     /// <summary>Drops one shorthand's followed base; unless an animation holds it, it returns to its identity value.</summary>
     public static void Unfollow(Visual visual, TransformShorthand shorthand)
     {
-        if (!s_composers.TryGetValue(visual, out var composer) || !composer.Follows(shorthand)) return;
+        if (!s_composers.TryGetValue(visual, out var composer) || !composer.Follows(shorthand))
+            return;
         composer._followed &= ~(1 << (int)shorthand);
-        if (!composer.Animates(shorthand)) composer.Release(visual, shorthand);
+        if (!composer.Animates(shorthand))
+            composer.Release(visual, shorthand);
     }
 
     /// <summary>
@@ -109,7 +117,8 @@ internal sealed class RenderTransformComposer
     /// <returns>The group's transform, or null, with <paramref name="action"/> not run, when the visual's render transform is not a composer's.</returns>
     public static Matrix? Untransformed(Visual visual, Action action)
     {
-        if (!s_composers.TryGetValue(visual, out var composer) || !ReferenceEquals(visual.RenderTransform, composer._group)) return null;
+        if (!s_composers.TryGetValue(visual, out var composer) || !ReferenceEquals(visual.RenderTransform, composer._group))
+            return null;
         var matrix = composer._group.Value;
         var children = composer._group.Children;
         var saved = children.ToArray();
@@ -135,7 +144,8 @@ internal sealed class RenderTransformComposer
     private void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         var visual = (Visual)sender!;
-        if (_reasserting || e.Property != Visual.RenderTransformProperty || ReferenceEquals(visual.RenderTransform, _group)) return;
+        if (_reasserting || e.Property != Visual.RenderTransformProperty || ReferenceEquals(visual.RenderTransform, _group))
+            return;
         var displaced = _written;
         // Detaching removes a transition mid re-evaluation, where each re-assert raises another change instead of winning.
         _reasserting = true;
@@ -151,7 +161,8 @@ internal sealed class RenderTransformComposer
         // The transition starts before the style's new value is committed as the base value.
         Dispatcher.UIThread.Post(() =>
         {
-            if (!s_composers.TryGetValue(visual, out var composer) || composer != this) return;
+            if (!s_composers.TryGetValue(visual, out var composer) || composer != this)
+                return;
             _existing = AsTransform(visual.GetBaseValue(Visual.RenderTransformProperty).GetValueOrDefault());
             Rebuild(visual);
         }, DispatcherPriority.Send);
@@ -167,7 +178,8 @@ internal sealed class RenderTransformComposer
     {
         var shown = Shows(shorthand);
         mask |= 1 << (int)shorthand;
-        if (shown) return;
+        if (shown)
+            return;
         CompositorRegistry.WarnIfCompositorDrives(visual, shorthand, own);
         Rebuild(visual);
     }
@@ -191,14 +203,21 @@ internal sealed class RenderTransformComposer
     {
         var children = _group.Children;
         children.Clear();
-        if (_existing != null) children.Add(_existing);
-        if (Shows(TransformShorthand.SkewX) || Shows(TransformShorthand.SkewY)) children.Add(_skew ??= new SkewTransform());
-        if (Shows(TransformShorthand.Scale) || Shows(TransformShorthand.ScaleX) || Shows(TransformShorthand.ScaleY)) children.Add(_scale ??= new ScaleTransform());
-        if (Shows(TransformShorthand.RotateX) || Shows(TransformShorthand.RotateY) || Shows(TransformShorthand.Perspective)) children.Add(_rotate3D ??= new Rotate3DTransform());
-        if (Shows(TransformShorthand.Rotate)) children.Add(_rotate ??= new RotateTransform());
-        if (Shows(TransformShorthand.X) || Shows(TransformShorthand.Y)) children.Add(_translate ??= new TranslateTransform());
+        if (_existing != null)
+            children.Add(_existing);
+        if (Shows(TransformShorthand.SkewX) || Shows(TransformShorthand.SkewY))
+            children.Add(_skew ??= new SkewTransform());
+        if (Shows(TransformShorthand.Scale) || Shows(TransformShorthand.ScaleX) || Shows(TransformShorthand.ScaleY))
+            children.Add(_scale ??= new ScaleTransform());
+        if (Shows(TransformShorthand.RotateX) || Shows(TransformShorthand.RotateY) || Shows(TransformShorthand.Perspective))
+            children.Add(_rotate3D ??= new Rotate3DTransform());
+        if (Shows(TransformShorthand.Rotate))
+            children.Add(_rotate ??= new RotateTransform());
+        if (Shows(TransformShorthand.X) || Shows(TransformShorthand.Y))
+            children.Add(_translate ??= new TranslateTransform());
         TargetOwner.Record(_group, visual);
-        for (var i = 0; i < children.Count; i++) TargetOwner.Record(children[i], visual);
+        for (var i = 0; i < children.Count; i++)
+            TargetOwner.Record(children[i], visual);
     }
 
     private void Apply(TransformShorthand shorthand, double value)

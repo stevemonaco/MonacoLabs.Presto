@@ -54,7 +54,8 @@ public partial class ChartMorphPage : ShowcasePage
             };
             _points[i].PropertyChanged += (_, e) =>
             {
-                if (e.Property == IsPointerOverProperty) Scope.Execute(_ => ShowTip(index, e.GetNewValue<bool>()));
+                if (e.Property == IsPointerOverProperty)
+                    Scope.Execute(_ => ShowTip(index, e.GetNewValue<bool>()));
             };
             Plot.Children.Insert(Plot.Children.IndexOf(Tip), _points[i]);
 
@@ -208,7 +209,8 @@ public partial class ChartMorphPage : ShowcasePage
     private void ViewChanged(object? sender, SelectionChangedEventArgs e)
     {
         var view = (ChartView)((TabStrip)sender!).SelectedIndex;
-        if (view != _view) Scope.Execute(_ => Show(view));
+        if (view != _view)
+            Scope.Execute(_ => Show(view));
     }
 
     private void ShuffleClicked(object? sender, RoutedEventArgs e)

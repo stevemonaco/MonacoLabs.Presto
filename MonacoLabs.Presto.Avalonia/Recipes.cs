@@ -8,9 +8,9 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Diagnostics;
 using MonacoLabs.Presto.Prebuilt;
 using MonacoLabs.Presto.Text;
-using MonacoLabs.Presto.Diagnostics;
 using MonacoLabs.Presto.Values;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -246,6 +246,10 @@ public static partial class Recipes
     public static AnimationBuilder Reflow(double? duration = null, double? delay = null, EaseValue? ease = null) =>
         Layouts.Reflow(duration, delay, ease);
 
+    /// <inheritdoc cref="Layouts.ArcFlight"/>
+    public static AnimationBuilder ArcFlight(double? duration = null, double? delay = null, EaseValue? ease = null, EaseValue? arc = null) =>
+        Layouts.ArcFlight(duration, delay, ease, arc);
+
     /// <inheritdoc cref="Loading.Shimmer"/>
     public static AnimationBuilder Shimmer(double? duration = null, double? delay = null, EaseValue? ease = null, bool stagger = false) =>
         Loading.Shimmer(duration, delay, ease, stagger);
@@ -292,19 +296,23 @@ public static partial class Recipes
         Sprites.PlayFrames(fps, loop, reverse, delay);
 
     /// <inheritdoc cref="Pages.PageFade"/>
-    public static PrestoPageTransition PageFade(double? duration = null) => Pages.PageFade(duration);
+    public static PrestoPageTransition PageFade(double? duration = null, EaseValue? ease = null) => Pages.PageFade(duration, ease);
 
     /// <inheritdoc cref="Pages.PageFadeThrough"/>
-    public static PrestoPageTransition PageFadeThrough(double? duration = null) => Pages.PageFadeThrough(duration);
+    public static PrestoPageTransition PageFadeThrough(double? duration = null, EaseValue? ease = null) => Pages.PageFadeThrough(duration, ease);
 
     /// <inheritdoc cref="Pages.PageSharedAxis"/>
-    public static PrestoPageTransition PageSharedAxis(PageAxis axis, double? distance = null, double? duration = null) => Pages.PageSharedAxis(axis, distance, duration);
+    public static PrestoPageTransition PageSharedAxis(PageAxis axis, double? distance = null, double? duration = null, EaseValue? ease = null) =>
+        Pages.PageSharedAxis(axis, distance, duration, ease);
 
     /// <inheritdoc cref="Pages.PageSlide"/>
-    public static PrestoPageTransition PageSlide(Edge edge) => Pages.PageSlide(edge);
+    public static PrestoPageTransition PageSlide(Edge edge, double? duration = null, EaseValue? ease = null) => Pages.PageSlide(edge, duration, ease);
 
     /// <inheritdoc cref="Pages.PagePush"/>
-    public static PrestoPageTransition PagePush(Edge edge) => Pages.PagePush(edge);
+    public static PrestoPageTransition PagePush(Edge edge, double? duration = null, EaseValue? ease = null) => Pages.PagePush(edge, duration, ease);
+
+    /// <inheritdoc cref="Pages.PageCover"/>
+    public static PrestoPageTransition PageCover(Edge edge = Edge.Bottom, double? duration = null, EaseValue? ease = null) => Pages.PageCover(edge, duration, ease);
 
     /// <inheritdoc cref="Pages.PageBloom"/>
     public static PrestoPageTransition PageBloom() => Pages.PageBloom();
@@ -394,7 +402,8 @@ public static partial class Recipes
     public static Animation Typewriter(TextBlock textBlock, double? charDelay = null, double? duration = null, double? delay = null, EaseValue? ease = null)
     {
         using var origin = PrestoDiagnostics.Origin("Recipe");
-        if (Engine.Current.Defaults.ReducedMotion) return Fade(delay: delay).Animate(textBlock);
+        if (Engine.Current.Defaults.ReducedMotion)
+            return Fade(delay: delay).Animate(textBlock);
         var step = charDelay ?? Tokens.StaggerStep;
         var split = PrestoAvalonia.SplitText(textBlock, new() { Words = null, Chars = new() });
         return Presto.Build()
@@ -430,8 +439,10 @@ public static partial class Recipes
     /// </summary>
     public static Animation RollDigits(TextBlock textBlock, double to, string? format = null, double? duration = null, double? delay = null, EaseValue? ease = null)
     {
-        if (Rolls.TryGetValue(textBlock, out var running)) running.Complete();
-        if (Engine.Current.Defaults.ReducedMotion) return CountUp(textBlock, to, format, delay: delay);
+        if (Rolls.TryGetValue(textBlock, out var running))
+            running.Complete();
+        if (Engine.Current.Defaults.ReducedMotion)
+            return CountUp(textBlock, to, format, delay: delay);
 
         var from = double.TryParse(textBlock.Text, NumberStyles.Any, CultureInfo.CurrentCulture, out var shown) ? shown : 0;
         var newText = DigitRoll.Format(to, format);
@@ -456,7 +467,8 @@ public static partial class Recipes
             var column = new Panel { ClipToBounds = true };
             foreach (var (glyph, enters) in new[] { (leaving, false), (entering, true) })
             {
-                if (glyph == null) continue;
+                if (glyph == null)
+                    continue;
                 var piece = new TextBlock { Text = glyph.ToString(), HorizontalAlignment = HorizontalAlignment.Center };
                 column.Children.Add(piece);
                 glyphs.Add(piece);
@@ -515,7 +527,8 @@ public static partial class Recipes
             OnComplete = _ => roll.Settle(),
             Autoplay = true,
         });
-        if (!animation.Completed) roll.Track(animation);
+        if (!animation.Completed)
+            roll.Track(animation);
         roll.Raise();
         return animation;
     }
@@ -553,7 +566,8 @@ public static partial class Recipes
         CompleteTextMorph(textBlock);
         var tokens = Tokens;
         using var origin = PrestoDiagnostics.Origin("Recipe");
-        if (Engine.Current.Defaults.ReducedMotion || IsDetached(textBlock)) return CompleteIfDetached(textBlock, Crossfade(textBlock, text, tokens));
+        if (Engine.Current.Defaults.ReducedMotion || IsDetached(textBlock))
+            return CompleteIfDetached(textBlock, Crossfade(textBlock, text, tokens));
 
         var oldOrigin = OriginInWindow(textBlock);
         var before = PieceGhosts.Split(textBlock, TextPieces.Chars);
@@ -564,12 +578,13 @@ public static partial class Recipes
         {
             slots[i] = before.SlotOf(before.Chars[i]);
             graphemes[i] = TextSplitter.GraphemeOf(before.Chars[i]);
-            if (!unpaired.TryGetValue(graphemes[i], out var occurrences)) unpaired[graphemes[i]] = occurrences = new();
+            if (!unpaired.TryGetValue(graphemes[i], out var occurrences))
+                unpaired[graphemes[i]] = occurrences = new();
             occurrences.Enqueue(i);
         }
         var partners = TextSplitter.CharsOf(text).Select(g => unpaired.TryGetValue(g, out var queue) && queue.TryDequeue(out var i) ? i : -1).ToArray();
         var leftovers = unpaired.Values.SelectMany(queue => queue).ToList();
-        var (host, ghosts) = Ghosts(textBlock, before, leftovers, OverlayLayer.GetOverlayLayer(textBlock));
+        var (host, ghosts) = Ghosts(textBlock, before, leftovers, OverlayLayers.Of(textBlock));
         before.Revert();
 
         var outlines = new Dictionary<int, Geometry>();
@@ -577,7 +592,8 @@ public static partial class Recipes
         {
             foreach (var i in leftovers)
             {
-                if (OutlineOf(textBlock, graphemes[i]) is { } outline) outlines[i] = outline;
+                if (OutlineOf(textBlock, graphemes[i]) is { } outline)
+                    outlines[i] = outline;
             }
         }
         var (morph, after, shift) = Retext(textBlock, text, oldOrigin, shape, host, ghosts);
@@ -601,14 +617,18 @@ public static partial class Recipes
                 outlines.Remove(nearest);
                 DropGhost(host, ghosts, nearest);
             }
-            else entering.Add(piece);
+            else
+            {
+                entering.Add(piece);
+            }
         }
         var leaving = new List<Control>();
         if (explode)
         {
             foreach (var (i, outline) in outlines)
             {
-                if (DropGhost(host, ghosts, i)) leaving.AddRange(Shards(host, outline, slots[i].Position, textBlock.Foreground, ShardsPerGlyph, i));
+                if (DropGhost(host, ghosts, i))
+                    leaving.AddRange(Shards(host, outline, slots[i].Position, textBlock.Foreground, ShardsPerGlyph, i));
             }
         }
         leaving.AddRange(ghosts.Values);
@@ -628,8 +648,10 @@ public static partial class Recipes
             morph.Add(flying, b => b.X(from: fromX, to: 0).Y(from: fromY, to: 0).Duration(tokens.Long).Ease(tokens.EmphasizedEase), 0);
         }
         MorphOutlines(morph, morphing, tokens);
-        if (leaving.Count > 0) morph.Add(leaving, Scatter(), 0);
-        if (entering.Count > 0) morph.Add(entering, PopIn(), 0);
+        if (leaving.Count > 0)
+            morph.Add(leaving, Scatter(), 0);
+        if (entering.Count > 0)
+            morph.Add(entering, PopIn(), 0);
         return morph;
     }
 
@@ -637,7 +659,8 @@ public static partial class Recipes
     internal static AnimationBuilder Start(MotionTokens tokens, double duration, double? delay, EaseValue ease, bool stagger)
     {
         var builder = Presto.Build().Duration(duration).Ease(ease);
-        if (stagger) return builder.Delay(Presto.Stagger(tokens.StaggerStep, new() { Start = delay }));
+        if (stagger)
+            return builder.Delay(Presto.Stagger(tokens.StaggerStep, new() { Start = delay }));
         return delay is { } ms ? builder.Delay(ms) : builder;
     }
 

@@ -16,12 +16,14 @@
         </Style>
     </showcase:ShowcasePage.Styles>
 
-    <StackPanel Spacing="16">
-        <Button Content="Replay" Click="Replay" HorizontalAlignment="Left" />
-        <TextBlock Classes="caption" TextWrapping="Wrap" Text="Use Presence (Arrive, Initial, Enter, Exit) for entrances and exits, and Animate.OnAttached for loops and timers tied to being on screen, such as the looping star below." />
-        <StackPanel x:Name="Demos" Spacing="32">
-            <StackPanel Spacing="12">
-                <TextBlock Classes="caption" Text="{}{x:Static}: a fixed, named builder any view can reuse, written out in full" />
+    <StackPanel Spacing="40">
+        <StackPanel Spacing="12">
+            <Button Content="Replay" Click="Replay" HorizontalAlignment="Left" />
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="Use Presence (Arrive, Initial, Enter, Exit) for entrances and exits, and Animate.OnAttached for loops and timers tied to being on screen, such as the looping star below." />
+        </StackPanel>
+        <StackPanel x:Name="Demos" Spacing="40">
+            <showcase:SampleSection Header="Static builder"
+                                    Summary="{}{x:Static} names one fixed builder that any view can reuse">
                 <Border Classes="stage" MinHeight="140">
                     <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <!-- snippet: XamlStatic -->
@@ -32,11 +34,14 @@
                         <Border Classes="swatch" Width="64" Height="64" presto:Presence.Arrive="{x:Static local:XamlPage.FadeUp}" />
                     </StackPanel>
                 </Border>
-                <showcase:CodeTabs x:Name="StaticCode" SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.XamlStatic}" CSharp="{x:Static showcase:Snippets.XamlFadeUp}" />
-            </StackPanel>
+                <showcase:SampleSection.Code>
+                    <showcase:CodeTabs x:Name="StaticCode" SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.XamlStatic}" CSharp="{x:Static showcase:Snippets.XamlFadeUp}" />
+                </showcase:SampleSection.Code>
+            </showcase:SampleSection>
 
-            <StackPanel Spacing="12">
-                <TextBlock Classes="caption" Text="Recipe markup extension: {presto:Fade} provides a fresh Recipes.FadeUp builder per element, parameterized in the markup" />
+            <showcase:SampleSection Header="Recipe extension"
+                                    Summary="Each row sets its own delay in the markup"
+                                    Notes="{}{presto:Fade} provides a fresh Recipes.FadeUp builder per element.">
                 <Border Classes="stage" MinHeight="0">
                     <StackPanel Spacing="8">
                         <!-- snippet: XamlExtension -->
@@ -47,11 +52,13 @@
                         <!-- /snippet -->
                     </StackPanel>
                 </Border>
-                <showcase:CodePanel x:Name="ExtensionCode" Language="Xaml" Code="{x:Static showcase:Snippets.XamlExtension}" />
-            </StackPanel>
+                <showcase:SampleSection.Code>
+                    <showcase:CodePanel x:Name="ExtensionCode" Language="Xaml" Code="{x:Static showcase:Snippets.XamlExtension}" />
+                </showcase:SampleSection.Code>
+            </showcase:SampleSection>
 
-            <StackPanel Spacing="12">
-                <TextBlock Classes="caption" Text="Binding: view state picks the animation, and the element re-animates when it changes" />
+            <showcase:SampleSection Header="Binding"
+                                    Summary="Flip the switch: the view model picks another animation, and the star plays it">
                 <Border Classes="stage" MinHeight="160">
                     <StackPanel Spacing="24" HorizontalAlignment="Center" VerticalAlignment="Center" x:DataType="local:EmphasisViewModel">
                         <StackPanel.DataContext>
@@ -63,11 +70,14 @@
                         <!-- /snippet -->
                     </StackPanel>
                 </Border>
-                <showcase:CodeTabs x:Name="BindingCode" SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.XamlBinding}" CSharp="{x:Static showcase:Snippets.XamlEmphasis}" />
-            </StackPanel>
+                <showcase:SampleSection.Code>
+                    <showcase:CodeTabs x:Name="BindingCode" SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.XamlBinding}" CSharp="{x:Static showcase:Snippets.XamlEmphasis}" />
+                </showcase:SampleSection.Code>
+            </showcase:SampleSection>
 
-            <StackPanel Spacing="12">
-                <TextBlock Classes="caption" TextWrapping="Wrap" Text="Cues: the view model raises a Cue and the view picks what it looks like. Save with no @ to shake the field, save a valid address for a toast, or press Cheer for a burst." />
+            <showcase:SampleSection Header="Cues"
+                                    Summary="Save with no @ to shake the field, save a valid address for a toast, or press Cheer for a burst"
+                                    Notes="The view model raises a Cue and the view picks what it looks like.">
                 <Border Classes="stage" MinHeight="200">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" x:DataType="local:CuesViewModel">
                         <Grid.DataContext>
@@ -101,8 +111,10 @@
                         <!-- /snippet -->
                     </Grid>
                 </Border>
-                <showcase:CodeTabs x:Name="CuesCode" SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.XamlCues}" CSharp="{x:Static showcase:Snippets.XamlCuesViewModel}" />
-            </StackPanel>
+                <showcase:SampleSection.Code>
+                    <showcase:CodeTabs x:Name="CuesCode" SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.XamlCues}" CSharp="{x:Static showcase:Snippets.XamlCuesViewModel}" />
+                </showcase:SampleSection.Code>
+            </showcase:SampleSection>
         </StackPanel>
     </StackPanel>
 </showcase:ShowcasePage>

@@ -4,10 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
-using MonacoLabs.Presto.Targets;
-using MonacoLabs.Presto.Transforms;
 using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Diagnostics;
+using MonacoLabs.Presto.Targets;
+using MonacoLabs.Presto.Transforms;
 using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto.Events;
@@ -90,8 +90,10 @@ public sealed class ScrollObserver : IRevertible, IReleasable
 
         Id = parameters.Id ?? (++s_observerId).ToString(CultureInfo.InvariantCulture);
         Sync = isEase || isSmooth || isMethods;
-        if (isEase) SyncEase = ease;
-        if (isSmooth) SyncSmooth = isLinear || mode is not double smoothing ? 1 : smoothing;
+        if (isEase)
+            SyncEase = ease;
+        if (isSmooth)
+            SyncSmooth = isLinear || mode is not double smoothing ? 1 : smoothing;
         Target = parameters.Target;
         if (parameters.Snap is { } snap)
         {
@@ -116,7 +118,8 @@ public sealed class ScrollObserver : IRevertible, IReleasable
         {
             Container = ScrollContainer.Register(scroller, this);
         }
-        if (Target != null) ThrowIfUnresolvable();
+        if (Target != null)
+            ThrowIfUnresolvable();
         // Resolution waits a frame so an observer created before the animation it watches can still take its target.
         Utils.Sync(_ => Resolve());
     }
@@ -212,7 +215,8 @@ public sealed class ScrollObserver : IRevertible, IReleasable
             Target = target;
             Refresh();
         }
-        if (!Ready) ThrowIfUnresolvable();
+        if (!Ready)
+            ThrowIfUnresolvable();
         return this;
     }
 
@@ -235,7 +239,8 @@ public sealed class ScrollObserver : IRevertible, IReleasable
         _enter = _parameters.Enter ?? "end start";
         _leave = _parameters.Leave ?? "start end";
         var pin = _parameters.Pin == true ? Horizontal ? TransformShorthand.X : TransformShorthand.Y : (TransformShorthand?)null;
-        if (pin != _pin) Unpin();
+        if (pin != _pin)
+            Unpin();
         _pin = pin;
         UpdateBounds();
         UpdateSpacer();
@@ -247,9 +252,12 @@ public sealed class ScrollObserver : IRevertible, IReleasable
     /// <summary>Detaches the observer from its container, which reverts with its last observer.</summary>
     public ScrollObserver Revert()
     {
-        if (Reverted) return this;
-        if (Linked is { } linked) linked._onRevert -= HandleLinkedRevert;
-        if (Target is { } target) target.Loaded -= HandleTargetLoaded;
+        if (Reverted)
+            return this;
+        if (Linked is { } linked)
+            linked._onRevert -= HandleLinkedRevert;
+        if (Target is { } target)
+            target.Loaded -= HandleTargetLoaded;
         Leave();
         Reverted = true;
         return this;
@@ -264,13 +272,15 @@ public sealed class ScrollObserver : IRevertible, IReleasable
     internal void HandleOffsetChanged()
     {
         UpdatePin();
-        if (!ScrollWriter.Of(Container!.Scroller).Wrote(this, Horizontal, ScrollerOffset())) WaitToSnap();
+        if (!ScrollWriter.Of(Container!.Scroller).Wrote(this, Horizontal, ScrollerOffset()))
+            WaitToSnap();
     }
 
     /// <summary>Stops a running snap and waits for the scroll position to settle again.</summary>
     internal void WaitToSnap()
     {
-        if (_snapWait == null) return;
+        if (_snapWait == null)
+            return;
         _snapTween!.Cancel();
         ScrollWriter.Of(Container!.Scroller).Release(this);
         _snapWait.Restart();
@@ -278,12 +288,14 @@ public sealed class ScrollObserver : IRevertible, IReleasable
 
     private void UpdatePin()
     {
-        if (_pin is { } pin) RenderTransformComposer.Set(Target!, pin, Utils.Clamp(Scroll - OffsetStart, 0, Distance));
+        if (_pin is { } pin)
+            RenderTransformComposer.Set(Target!, pin, Utils.Clamp(Scroll - OffsetStart, 0, Distance));
     }
 
     internal void HandleScroll()
     {
-        if (!Ready) return;
+        if (!Ready)
+            return;
         var linked = Linked;
         var smooth = SyncSmooth ?? 0;
         var shouldSeek = linked != null && (SyncEase != null || smooth != 0);
@@ -298,8 +310,10 @@ public sealed class ScrollObserver : IRevertible, IReleasable
         var progress = Progress;
         _progressValue?.Assign(progress);
 
-        if (isBefore && _began) _began = false;
-        if (progress > 0 && !_began) _began = true;
+        if (isBefore && _began)
+            _began = false;
+        if (progress > 0 && !_began)
+            _began = true;
 
         if (shouldSeek)
         {
@@ -322,28 +336,34 @@ public sealed class ScrollObserver : IRevertible, IReleasable
             hasUpdated = progress != _prevProgress;
             syncCompleted = linkedProgress == 1;
             // A smoothed progress keeps converging after the scroll stopped, so the ticker is kept awake for it.
-            if (hasUpdated && !syncCompleted && smooth != 0 && linkedProgress != 0) Container!.WakeTicker.Restart();
+            if (hasUpdated && !syncCompleted && smooth != 0 && linkedProgress != 0)
+                Container!.WakeTicker.Restart();
         }
 
         if ((isInView && !IsInView) || (forceEnter && !_forceEnter && !_hasEntered))
         {
-            if (isInView) IsInView = true;
+            if (isInView)
+                IsInView = true;
             if (!_forceEnter || !_hasEntered)
             {
-                if (!_biDirSync) InvokeSyncMethod(0);
+                if (!_biDirSync)
+                    InvokeSyncMethod(0);
                 _parameters.OnEnter?.Invoke(this);
                 if (Backward)
                 {
-                    if (_biDirSync) InvokeSyncMethod(2);
+                    if (_biDirSync)
+                        InvokeSyncMethod(2);
                     _parameters.OnEnterBackward?.Invoke(this);
                 }
                 else
                 {
-                    if (_biDirSync) InvokeSyncMethod(0);
+                    if (_biDirSync)
+                        InvokeSyncMethod(0);
                     _parameters.OnEnterForward?.Invoke(this);
                 }
                 _hasEntered = true;
-                if (forceEnter) _forceEnter = true;
+                if (forceEnter)
+                    _forceEnter = true;
             }
             else if (isInView)
             {
@@ -351,40 +371,49 @@ public sealed class ScrollObserver : IRevertible, IReleasable
             }
         }
 
-        if (isInView || IsInView) hasUpdated = true;
+        if (isInView || IsInView)
+            hasUpdated = true;
 
         if (hasUpdated)
         {
-            if (shouldSeek) linked!.Seek(linked.Duration * progress);
+            if (shouldSeek)
+                linked!.Seek(linked.Duration * progress);
             _parameters.OnUpdate?.Invoke(this);
         }
 
         if (!isInView && IsInView)
         {
             IsInView = false;
-            if (!_biDirSync) InvokeSyncMethod(1);
+            if (!_biDirSync)
+                InvokeSyncMethod(1);
             _parameters.OnLeave?.Invoke(this);
             if (Backward)
             {
-                if (_biDirSync) InvokeSyncMethod(3);
+                if (_biDirSync)
+                    InvokeSyncMethod(3);
                 _parameters.OnLeaveBackward?.Invoke(this);
             }
             else
             {
-                if (_biDirSync) InvokeSyncMethod(1);
+                if (_biDirSync)
+                    InvokeSyncMethod(1);
                 _parameters.OnLeaveForward?.Invoke(this);
             }
-            if (Sync && smooth == 0) syncCompleted = true;
+            if (Sync && smooth == 0)
+                syncCompleted = true;
         }
 
         if (progress >= 1 && _began && !_completed && (!Sync || syncCompleted))
         {
-            if (Sync) _parameters.OnSyncComplete?.Invoke(this);
+            if (Sync)
+                _parameters.OnSyncComplete?.Invoke(this);
             _completed = true;
-            if (!Repeat && (linked == null || linked.Completed)) Revert();
+            if (!Repeat && (linked == null || linked.Completed))
+                Revert();
         }
 
-        if (progress < 1 && _completed) _completed = false;
+        if (progress < 1 && _completed)
+            _completed = false;
 
         _prevProgress = progress;
     }
@@ -400,17 +429,21 @@ public sealed class ScrollObserver : IRevertible, IReleasable
             _ => text,
         }, s_bound);
         var parsed = s_bound.Unit == "%" ? s_bound.Number / 100 * size : s_bound.Number;
-        if (text is "max" && under < 0) parsed += under;
-        if (text is "min" && over > 0) parsed += over;
+        if (text is "max" && under < 0)
+            parsed += under;
+        if (text is "min" && over > 0)
+            parsed += over;
         return parsed;
     }
 
     // Upstream parseBoundValue.
     private static double ParseBoundValue(object value, double size, double under = 0, double over = 0)
     {
-        if (value is not string text) return Utils.Round((double)value, 0);
+        if (value is not string text)
+            return Utils.Round((double)value, 0);
         var at = ValueParser.IndexOfRelativeOperator(text);
-        if (at < 0) return Utils.Round(ConvertValueToPx(text, size, under, over), 0);
+        if (at < 0)
+            return Utils.Round(ConvertValueToPx(text, size, under, over), 0);
         var head = text[..at];
         var clamped = ConvertValueToPx(head, size, under, over);
         // The move starts from the unclamped bound; "min" and "max" then keep whichever of the two lies further inside.
@@ -425,14 +458,16 @@ public sealed class ScrollObserver : IRevertible, IReleasable
     {
         foreach (var target in animation.Targets)
         {
-            if (target is Control control) return control;
+            if (target is Control control)
+                return control;
         }
         return null;
     }
 
     private void Resolve()
     {
-        if (Reverted) return;
+        if (Reverted)
+            return;
         // A target created during the layout pass this frame renders has neither its ScrollViewer ancestor nor bounds yet.
         if (Target is { IsLoaded: false } pending)
         {
@@ -449,7 +484,8 @@ public sealed class ScrollObserver : IRevertible, IReleasable
 
     private void ThrowIfUnresolvable()
     {
-        if (Target is { IsLoaded: false } || (Target != null && (Container != null || Target.FindAncestorOfType<ScrollViewer>() != null))) return;
+        if (Target is { IsLoaded: false } || (Target != null && (Container != null || Target.FindAncestorOfType<ScrollViewer>() != null)))
+            return;
         throw new InvalidOperationException(
             "A ScrollObserver watches a control inside a ScrollViewer: set ScrollObserverParams.Target, or link an animation of one.");
     }
@@ -465,7 +501,8 @@ public sealed class ScrollObserver : IRevertible, IReleasable
         // Measured with the linked object at its start, so the animation it drives does not move its own thresholds.
         linked?.Seek(0, true);
         // TranslatePoint includes the render transform, so the pin is lifted while measuring and re-applied by Measure.
-        if (_pin is { } pin) RenderTransformComposer.Set(target, pin, 0);
+        if (_pin is { } pin)
+            RenderTransformComposer.Set(target, pin, 0);
 
         var origin = target.TranslatePoint(default, scroller) ?? default;
         var offset = isHorizontal ? origin.X + container.ScrollX : origin.Y + container.ScrollY;
@@ -510,7 +547,8 @@ public sealed class ScrollObserver : IRevertible, IReleasable
 
     private void Unpin()
     {
-        if (_pin is { } pin) RenderTransformComposer.Revert(Target!, pin);
+        if (_pin is { } pin)
+            RenderTransformComposer.Revert(Target!, pin);
         _pin = null;
         UpdateSpacer();
     }
@@ -523,31 +561,38 @@ public sealed class ScrollObserver : IRevertible, IReleasable
 
     private void StartSnap()
     {
-        if (!Ready || Container!.PointerDown || ScrollWriter.Of(Container.Scroller).Tweening(Horizontal)) return;
+        if (!Ready || Container!.PointerDown || ScrollWriter.Of(Container.Scroller).Tweening(Horizontal))
+            return;
         var scroll = ScrollerOffset();
-        if (scroll < OffsetStart || scroll > OffsetEnd || Distance == 0) return;
+        if (scroll < OffsetStart || scroll > OffsetEnd || Distance == 0)
+            return;
         var max = Container.Scroller.ScrollBarMaximum;
         var progress = _parameters.Snap!.Map(this, (scroll - OffsetStart) / Distance);
         var to = Utils.Clamp(OffsetStart + progress * Distance, 0, Horizontal ? max.X : max.Y);
-        if (to == scroll) return;
+        if (to == scroll)
+            return;
         _snapFrom = scroll;
         _snapTo = to;
         _snapTween!.Restart();
         var defaults = _snapTween.Engine.Defaults;
-        if (defaults.ReducedMotion || defaults.ReduceAll) _snapTween.Complete();
+        if (defaults.ReducedMotion || defaults.ReduceAll)
+            _snapTween.Complete();
     }
 
     private void WriteSnap(double value) => ScrollWriter.Of(Container!.Scroller).Write(this, Horizontal, value);
 
     private void InvokeSyncMethod(int index)
     {
-        if (Linked is { } linked) _syncMethods[index]?.Invoke(linked);
+        if (Linked is { } linked)
+            _syncMethods[index]?.Invoke(linked);
     }
 
     private Control? LinkedTarget()
     {
-        if (Linked is Animation animation) return FirstControl(animation);
-        if (Linked is not Timeline timeline) return null;
+        if (Linked is Animation animation)
+            return FirstControl(animation);
+        if (Linked is not Timeline timeline)
+            return null;
         Control? found = null;
         Helpers.ForEachChildren(timeline, child => found ??= child is Animation animated ? FirstControl(animated) : null);
         return found;
@@ -562,7 +607,8 @@ public sealed class ScrollObserver : IRevertible, IReleasable
     private void HandleTargetDetached(object? sender, VisualTreeAttachmentEventArgs e)
     {
         // An earlier handler of the same detach can have reverted the observer.
-        if (!Ready) return;
+        if (!Ready)
+            return;
         Leave();
         Container = null;
         Target!.Loaded += HandleTargetLoaded;
@@ -584,7 +630,8 @@ public sealed class ScrollObserver : IRevertible, IReleasable
 
     private void UnwatchDetach()
     {
-        if (_detachWatched != null) _detachWatched.DetachedFromVisualTree -= HandleTargetDetached;
+        if (_detachWatched != null)
+            _detachWatched.DetachedFromVisualTree -= HandleTargetDetached;
         _detachWatched = null;
     }
 

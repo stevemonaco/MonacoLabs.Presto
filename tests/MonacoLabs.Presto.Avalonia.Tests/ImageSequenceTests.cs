@@ -73,23 +73,23 @@ public sealed class ImageSequenceTests : CompositorTestBase
     [AvaloniaFact]
     public void FromAssetsDecodesEachFormattedIndexFromStart()
     {
-        var frames = ImageSequence.FromAssets("avares://MonacoLabs.Presto.Avalonia.Tests/Sprites/female_{0:000}.png", 3, 5);
+        var frames = ImageSequence.FromAssets("avares://MonacoLabs.Presto.Avalonia.Tests/Sprites/pose_{0:000}.png", 3, 5);
 
         Assert.Equal(3, frames.Count);
         Assert.All(frames, frame => Assert.IsType<Bitmap>(frame));
-        Assert.Equal(Decode("female_005.png"), Pixels(frames[0]));
-        Assert.Equal(Decode("female_007.png"), Pixels(frames[2]));
+        Assert.Equal(Decode("pose_005.png"), Pixels(frames[0]));
+        Assert.Equal(Decode("pose_007.png"), Pixels(frames[2]));
         Assert.NotEqual(Pixels(frames[0]), Pixels(frames[2]));
-        Assert.Throws<FileNotFoundException>(() => ImageSequence.FromAssets("avares://MonacoLabs.Presto.Avalonia.Tests/Sprites/female_{0:000}.png", 4, 5));
+        Assert.Throws<FileNotFoundException>(() => ImageSequence.FromAssets("avares://MonacoLabs.Presto.Avalonia.Tests/Sprites/pose_{0:000}.png", 4, 5));
     }
 
     [AvaloniaFact]
     public void FromAssetsStartsAtZeroWhenNoStartIsGiven()
     {
-        var frames = ImageSequence.FromAssets("avares://MonacoLabs.Presto.Avalonia.Tests/Sprites/female_{0:000}.png", 2);
+        var frames = ImageSequence.FromAssets("avares://MonacoLabs.Presto.Avalonia.Tests/Sprites/pose_{0:000}.png", 2);
 
-        Assert.Equal(Decode("female_000.png"), Pixels(frames[0]));
-        Assert.Equal(Decode("female_001.png"), Pixels(frames[1]));
+        Assert.Equal(Decode("pose_000.png"), Pixels(frames[0]));
+        Assert.Equal(Decode("pose_001.png"), Pixels(frames[1]));
     }
 
     [AvaloniaFact]

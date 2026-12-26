@@ -42,7 +42,8 @@ public sealed class LayoutSizeSnapTests : BridgeTestBase
             animation.Seek(time);
             parent.UpdateLayout();
             Assert.Equal(gap, box.Bounds.X - (parentWidth - box.Bounds.Right), 6);
-            if (box.Bounds.Width >= contentWidth) Assert.Equal(contentX, box.Bounds.X + content.Bounds.X, 6);
+            if (box.Bounds.Width >= contentWidth)
+                Assert.Equal(contentX, box.Bounds.X + content.Bounds.X, 6);
             overshot |= box.Bounds.Width < 44;
         }
 

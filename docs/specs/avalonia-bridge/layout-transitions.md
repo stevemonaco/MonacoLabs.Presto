@@ -25,6 +25,8 @@ tests:
   - ConnectedTests
   - ReferencePagesTests
   - ScopePruningTests
+  - ConnectorTests
+  - ConnectorEndTests
 upstream:
   - src/layout/layout.js
 depends:
@@ -34,6 +36,7 @@ depends:
   - BRIDGE-CONTENTSIZE
   - CORE-ANIMATION
   - CORE-BUILDER
+  - CORE-CALLBACKS
   - CORE-DIAGNOSTICS
   - CORE-SCOPE
   - CORE-REDUCED
@@ -44,7 +47,7 @@ depends:
 
 ## Purpose
 
-Eases a control into the place layout gives it instead of letting it jump: where it was (First) and where layout put it (Last) are measured on the UI thread, the difference is inverted onto the composition `Translation` (and `Scale`), and the render thread plays it back to identity, so the move survives a blocked UI thread. Layout itself stays immediate. The same type flies a shared element from another control or from a prepared rectangle. XAML arming is BRIDGE-DECLLAYOUT, XAML keys are BRIDGE-CONNECTED, and real-size easing is BRIDGE-CONTENTSIZE. Also specifies `PrestoAvalonia.AnimateLayout`, `AnimateSharedElement` and `PrepareSharedElement`, and `AnimateExtensions.AnimateLayout`.
+Eases a control into the place layout gives it instead of letting it jump: where it was (First) and where layout put it (Last) are measured on the UI thread, the difference is inverted onto the composition `Translation` (and `Scale`), and the render thread plays it back to identity, so the move survives a blocked UI thread; a move that carries one end of a connector is eased by the UI thread instead (BRIDGE-LAYOUT-078). Layout itself stays immediate. The same type flies a shared element from another control or from a prepared rectangle. XAML arming is BRIDGE-DECLLAYOUT, XAML keys are BRIDGE-CONNECTED, and real-size easing is BRIDGE-CONTENTSIZE. Also specifies `PrestoAvalonia.AnimateLayout`, `AnimateSharedElement` and `PrepareSharedElement`, and `AnimateExtensions.AnimateLayout`.
 
 ## Requirements
 
@@ -74,7 +77,7 @@ Eases a control into the place layout gives it instead of letting it jump: where
 
 ### Playing a move
 
-- **BRIDGE-LAYOUT-009** — When layout moves the control, the transition shall invert the move onto the composition `Translation` in the same pass and ease it to zero on the render thread, while `Bounds` already holds the new slot.
+- **BRIDGE-LAYOUT-009** — When layout moves the control, the transition shall invert the move onto the composition `Translation` in the same pass and ease it to zero on the render thread, or on the UI thread under BRIDGE-LAYOUT-078, while `Bounds` already holds the new slot.
   - Tests: `LayoutTransitionTests.ALayoutMoveEasesIntoPlaceInsteadOfJumping`, `ReferencePagesTests.LayoutShufflesAndCloses`
 - **BRIDGE-LAYOUT-010** — The frame rendered right after a layout change shall still show the control at its old position.
   - Tests: `LayoutTransitionTests.TheFrameAfterALayoutChangeStillShowsTheOldPosition`, `LayoutTransitionTests.AnItemReflowedByAFlexOrJustifiedWrapPanelEasesFromItsOldSlot`
@@ -90,8 +93,20 @@ Eases a control into the place layout gives it instead of letting it jump: where
   - Tests: `LayoutTransitionTests.AReducedOrZeroDurationMoveLandsInOneFrame`
 - **BRIDGE-LAYOUT-016** — `Then` shall resolve with the transition when the move in flight completes, and at once when no move has started, except that a one-shot awaited before its first layout pass shall wait for that pass and then for the move it starts.
   - Tests: `LayoutTransitionTests.ThenResolvesWhenTheMoveCompletes`, `LayoutTransitionTests.ThenOnAFreshFlightWaitsForItsMove`
-- **BRIDGE-LAYOUT-050** — When a move starts, the transition shall re-anchor its mirror, just before the commit that carries the move, to where the move begins, so `Progress`, `Then`, the corrected children's release and an interrupted move's invert follow the render thread's clock (BRIDGE-THREAD-072).
+- **BRIDGE-LAYOUT-073** — `ThenOrCancel` shall complete with the transition when the move in flight at the call lands. With no move in flight and no first pass to wait for, it shall return a completed task.
+  - Tests: `LayoutTransitionTests.ThenOrCancelCompletesWhenTheMoveLands`
+- **BRIDGE-LAYOUT-074** — `ThenOrCancel` shall be canceled when the move in flight is canceled, reverted, retargeted by a later layout change or displaced by a draggable's flight, or the transition is replaced on its control.
+  - Tests: `LayoutTransitionTests.ThenOrCancelIsCanceledByARetargetCancelOrRevert`
+- **BRIDGE-LAYOUT-075** — A one-shot's `ThenOrCancel` called before its first layout pass shall wait for that pass and follow the move it starts. A revert before the pass, `Confirm` answering false included, shall cancel it, and a pass that moves nothing shall complete it.
+  - Tests: `LayoutTransitionTests.ThenOrCancelOnAFreshFlightWaitsForItsMoveOrIsCanceledByARevertFirst`
+- **BRIDGE-LAYOUT-076** — The token shall cancel only the wait, leaving the move playing. As for the core's (CORE-CALLBACKS-043, -044), a canceled task stays canceled when the control moves again, a later call returns a new task, and continuations run asynchronously, never inside a tick or a layout pass.
+  - Tests: `LayoutTransitionTests.ThenOrCancelCompletesWhenTheMoveLands`, `LayoutTransitionTests.ThenOrCancelIsCanceledByARetargetCancelOrRevert`
+- **BRIDGE-LAYOUT-050** — When a move starts on the render thread, the transition shall re-anchor its mirror, just before the commit that carries the move, to where the move begins, so `Progress`, `Then`, the corrected children's release and an interrupted move's invert follow the render thread's clock (BRIDGE-THREAD-072).
   - Tests: `LayoutTransitionTests.TheMoveIsTimedFromTheCommitThatStartsIt`
+- **BRIDGE-LAYOUT-078** — When a move starts that carries one end of an attached connector, or the connector, but not both alike (BRIDGE-CONNECTOR-013), the transition shall write the composition `Translation` and `Scale` from its mirror on each tick of the UI thread instead of starting composition animations, with the same inverse, eases and delay.
+  - Tests: `ConnectorTests.TheLineFollowsALayoutTransitionInEveryFrameThroughARetarget`, `ConnectorEndTests.ATransitionThatMovesNoEndOrBothAlikeStaysOnTheRenderThread`
+- **BRIDGE-LAYOUT-079** — While a `PositionAndSizeCorrected` move is eased on the UI thread, its children's counter-scale shall be written on the same ticks, and the transition shall stay on the UI thread through retargets until it settles, even if the connector goes.
+  - Tests: `ConnectorEndTests.ACounterScaledChildIsMeasuredAsItIsDrawn`, `ConnectorEndTests.AChildStaysCounterScaledWhenAConnectorComesOrGoesMidMove`
 - **BRIDGE-LAYOUT-051** — The mirror of a move shall carry the diagnostics origin (CORE-DIAGNOSTICS-018) current when its transition was created, or none when there was none, whatever origin is current in the layout pass that starts the move.
   - Tests: `LayoutTransitionTests.AMoveCarriesTheOriginItsTransitionWasCreatedUnder`
 - **BRIDGE-LAYOUT-017** — A move in flight shall keep running and complete after its control leaves the visual tree.
@@ -103,7 +118,7 @@ Eases a control into the place layout gives it instead of letting it jump: where
   - Tests: `LayoutTransitionTests.AResizeUnderPositionAloneLandsAtItsNewSizeInOneFrame`
 - **BRIDGE-LAYOUT-019** — Under `PositionAndSize`, when the size changes to a positive size, or a scale from an interrupted move is still held, the transition shall invert the size ratio onto the composition `Scale` anchored at the top-left corner and ease it to 1.
   - Tests: `LayoutTransitionTests.AResizeUnderPositionAndSizeGrowsIntoPlace`
-- **BRIDGE-LAYOUT-020** — Under `PositionAndSizeCorrected`, while a resize scales the control, each direct visual child shall be counter-scaled on the render thread by `1 / parent scale` so it keeps its size.
+- **BRIDGE-LAYOUT-020** — Under `PositionAndSizeCorrected`, while a resize scales the control, each direct visual child shall be counter-scaled on the thread that eases the move by `1 / parent scale` so it keeps its size.
   - Tests: `CorrectedLayoutTransitionTests.APlainGrowShrinksTheChildMidFlight`, `ReferencePagesTests.TheCorrectedAvatarKeepsItsSizeWhileItsCardGrows`
 - **BRIDGE-LAYOUT-021** — Each counter-scaled child shall be anchored at the point as far across itself as it sits across the room the control leaves it, so it keeps its alignment.
   - Tests: `CorrectedLayoutTransitionTests.TheChildKeepsItsAlignmentInsideTheCardAsItIsDrawn`
@@ -149,6 +164,8 @@ Eases a control into the place layout gives it instead of letting it jump: where
   - Tests: `LayoutTransitionTests.AKeyedSharedElementFliesFromWhereItsSourceWasPreparedAfterTheSourceIsGone`
 - **BRIDGE-LAYOUT-038** — When the key has no entry, or its entry is more than three seconds old, a keyed `AnimateSharedElement` shall return null, discard the entry and leave `target` alone.
   - Tests: `LayoutTransitionTests.AKeyedSharedElementWithNothingPreparedReturnsNullAndLeavesTheTargetAlone`, `ConnectedTests.APreparedRectIsTakenWithinThreeSecondsAndExpiresAfter`
+- **BRIDGE-LAYOUT-077** — When `target` is attached to a `TopLevel` other than the one the key was prepared in, a keyed `AnimateSharedElement` shall return null, leave `target` alone and keep the entry for its own `TopLevel`. A `target` not yet attached shall take the entry wherever it was prepared.
+  - Tests: `LayoutTransitionTests.AKeyedSharedElementInAnotherWindowLeavesTheEntryToItsOwn`
 - **BRIDGE-LAYOUT-049** — When a key is prepared, entries older than three seconds under other keys shall be discarded, so prepared keys that are never taken do not accumulate.
   - Tests: `ConnectedTests.AKeyThatNeverReturnsDoesNotAccumulate`
 
@@ -194,8 +211,8 @@ Eases a control into the place layout gives it instead of letting it jump: where
 
 ## Threading and lifetime
 
-- Created and measured on the UI thread on `LayoutUpdated`; the move plays on the render thread and survives a blocked UI thread except on Browser and headless (BRIDGE-THREAD: Browser's blocked-UI-thread limitation is documented, not worked around). Freeze-proofing is checked by hand on the Layout page with the freeze button.
-- The transition subscribes to the control's `LayoutUpdated` and is kept in a weak per-control table; `Revert` unsubscribes. Prepared entries hold a rectangle, a timestamp and, from a `Connected` element, its motion (BRIDGE-CONNECTED-027) and a token that identifies its entries (BRIDGE-CONNECTED-040), never a control.
+- Created and measured on the UI thread on `LayoutUpdated`; the move plays on the render thread and survives a blocked UI thread, unless it carries one end of a connector (BRIDGE-LAYOUT-078), except on Browser and headless (BRIDGE-THREAD: Browser's blocked-UI-thread limitation is documented, not worked around). Freeze-proofing is checked by hand on the Layout page with the gallery's freeze (Settings, or Ctrl+Shift+U).
+- The transition subscribes to the control's `LayoutUpdated` and is kept in a weak per-control table; `Revert` unsubscribes. Prepared entries hold a rectangle, a timestamp, a weak reference to the `TopLevel` they were prepared in and, from a `Connected` element, its motion (BRIDGE-CONNECTED-027) and a token that identifies its entries (BRIDGE-CONNECTED-040), never a control.
 - Headless green is not acceptance for layout motion: new motion is watched on the Desktop head.
 
 ## Reduced motion
@@ -204,7 +221,7 @@ Eases a control into the place layout gives it instead of letting it jump: where
 
 ## Allocation
 
-- A pass that does not move the control walks its ancestors at most three times (window slot, carrier, slot within the carrier) and allocates nothing. Each move allocates a mirror animation and composition animations.
+- A pass that does not move the control walks its ancestors at most three times (window slot, carrier, slot within the carrier) and allocates nothing. Each move allocates a mirror animation and composition animations. A move eased on the UI thread allocates nothing per tick.
 
 ## Provenance
 
@@ -224,16 +241,20 @@ Eases a control into the place layout gives it instead of letting it jump: where
 - **Layout-transition builders carry timing and eases only; per-axis eases make arcs.** Builders give `Duration`, `Delay` (the control holds its inverted place during it) and `Ease`; `X`, `Y` and `Scale` may carry only an ease, and anything else throws `NotSupportedException` naming it. One ease plays as one exact segment, differing X and Y eases are sampled into 100 segments, and the mirror carries the same eases. Reason: the layout decides where the control goes, so it owns the values, and the mirror must follow the arc so an interruption measures where the control is drawn.
 - **A nested transition measures within the ancestor that carries it.** A control whose ancestor has a transition easing its moves measures its slot relative to that ancestor, falling back to the window slot when the ancestor changes or stops easing between passes. Reason: the ancestor's `Translation` already draws the child along its move, so a window-relative child inverted the same move a second time and first flew the wrong way (the Gallery nav's pages inside a section that reflows); measuring within the ancestor is independent of which `LayoutUpdated` handler runs first. Rejected: subtracting the ancestor's move from the child's, which depends on the ancestor having handled the pass first.
 - **A fresh one-shot's `Then()` waits for its flight.** Awaited before its first layout pass, a one-shot waits for that pass, then for the move it starts, and resolves at once if the pass moves nothing or it is reverted first. Reason: a flight plays on the target's next layout pass, so resolving at once returned before it flew and made `Animate.Layout` wait a layout pass before awaiting it. A persistent transition still resolves at once before its first move, since it may never move.
+- **`ThenOrCancel` follows the move in flight at the call.** It awaits the mirror's own `ThenOrCancel`, after a fresh one-shot's first pass as `Then` does, so a retarget, which cancels that mirror, cancels the wait. Reason: a retarget replaces the move as composition replaces an animation (CORE-CALLBACKS-040), and `Then` resolves on the same move, so the two never disagree about what finished. Rejected: following retargets until the control settles, which leaves the wait unbounded under continuous layout changes.
 - **An off-screen source degrades to a one-shot `AnimateLayout`.** With nothing on screen to measure, the unkeyed `AnimateSharedElement` measures the target as First and still returns a transition, documented on the member. Reason: the target still eases its next layout move, which suits a caller that started the flight without checking the source, while the keyed form's null mirrors the Toolkit's `GetAnimation(key)` and has no source to fall back on.
 - **Zero-length moves are not started.** A move whose compiled track has zero duration and zero delay lands in one frame without a composition animation. Reason: a zero-length composition animation can draw its first key for a frame, which broke `ReduceAll` making layout moves instant.
 - **Duration overloads land at once under the flag.** The `(duration, ease)` overloads read `ReducedMotion` as each move starts and land in one frame, as `Recipes.Reflow`'s reduced form does. Reason: they built their motion directly and kept easing, forcing workarounds in the sample.
 - **The signal is an event on `Engine`, not on `PrestoDefaults`.** See CORE-REDUCED.
+- **A layout transition that carries one end is eased on the UI thread.** See BRIDGE-CONNECTOR.
+- **A corrected move does not leave the UI thread before it settles.** Reason: a counter-scale written by hand detaches the child's expression, and Avalonia 12.2 may never evaluate one started again, because it re-evaluates an expression only when the parent's `Scale` changes from a state some expression has read. Rejected: starting the expression again at the retarget, built, which left the child scaled by its last written value.
 - **Only pure eases cross to the render thread.** See BRIDGE-THREAD.
 - **One owner per composition property.** See BRIDGE-THREAD.
 - **Arming on attach records, never eases.** See BRIDGE-DECLLAYOUT.
 - **A content size host owns its size.** See BRIDGE-CONTENTSIZE.
 - **A flight's origin is `"Connected"`.** See BRIDGE-CONNECTED.
 - **Wall-clock reads take a `TimeProvider`.** See CORE-ENGINE.
+- **A prepared entry flies only a target in its own `TopLevel`.** The entry keeps its `TopLevel` weakly, and a target in another leaves it in place; a target not yet attached takes it, as the Toolkit's pattern starts the flight before the new view is in the tree. Reason: the rect is in its window's coordinates. Rejected: keeping the `TopLevel` strongly, which holds a closed window until the next prepare sweeps its entry.
 - **Expired prepared entries are swept when a key is prepared.** Each prepare drops every entry past the three-second lifetime. Reason: a key that leaves and never returns (a deleted row keyed by id) was otherwise kept for good, and sweeping on prepare needs no timer and costs nothing while nothing is prepared.
 - **A displaced transition is not released.** A transition that a draggable's `Reparent` flight reverts, to re-arm on landing, does not count as released until it is re-armed. Reason: a prune in between would drop it from its scope, and the re-armed transition would then escape the scope's revert.
 
@@ -244,4 +265,4 @@ Eases a control into the place layout gives it instead of letting it jump: where
 
 ## Open items
 
-None.
+- Under `PositionAndSizeCorrected`, a move that starts after an earlier one has settled was seen headless to leave its children scaled with the parent, with no connector involved: the counter-scale expression started for the second move is not evaluated. No test covers it.

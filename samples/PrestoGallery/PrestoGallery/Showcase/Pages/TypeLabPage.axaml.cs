@@ -5,10 +5,10 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using MonacoLabs.Presto;
-using static MonacoLabs.Presto.PrestoKeys;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Text;
+using static MonacoLabs.Presto.PrestoKeys;
 using Path = Avalonia.Controls.Shapes.Path;
 
 namespace PrestoGallery.Showcase.Pages;
@@ -100,7 +100,8 @@ public partial class TypeLabPage : ShowcasePage
     private static Action Ripple(TextSplitter split, AnimationParams wave, AnimationParams reduced)
     {
         // Squash and skew pivot on each letter's foot, so it stays planted on the line.
-        foreach (var letter in split.Chars) letter.RenderTransformOrigin = new RelativePoint(.5, 1, RelativeUnit.Relative);
+        foreach (var letter in split.Chars)
+            letter.RenderTransformOrigin = new RelativePoint(.5, 1, RelativeUnit.Relative);
         var animation = Presto.Animate(split.Chars, wave with
         {
             Duration = 1200,
@@ -143,7 +144,8 @@ public partial class TypeLabPage : ShowcasePage
 
     private void ShowDepartures()
     {
-        for (var row = 0; row < _boards.Length; row++) _boards[row].Text = Departures[(_departure + row) % Departures.Length];
+        for (var row = 0; row < _boards.Length; row++)
+            _boards[row].Text = Departures[(_departure + row) % Departures.Length];
     }
     #endregion
 
@@ -188,7 +190,8 @@ public partial class TypeLabPage : ShowcasePage
         }
         return () =>
         {
-            foreach (var drag in drags) drag.Revert();
+            foreach (var drag in drags)
+                drag.Revert();
             ElasticProxies.Children.Clear();
         };
     }
@@ -204,18 +207,23 @@ public partial class TypeLabPage : ShowcasePage
 
     private void Morph(object? sender, RoutedEventArgs e)
     {
-        if (_morph is { Completed: false }) return;
+        if (_morph is { Completed: false })
+            return;
         _morph?.Revert();
         var next = _next;
         _next = next == Step ? Wave : Step;
-        if (Presto.Defaults.ReducedMotion) Shape(next);
-        else _morph = Scope.Execute(_ => MorphThrough(next));
+        if (Presto.Defaults.ReducedMotion)
+            Shape(next);
+        else
+            _morph = Scope.Execute(_ => MorphThrough(next));
     }
 
     private void Flow(object? sender, RoutedEventArgs e)
     {
-        if (FlowToggle.IsChecked == true) _flow = Scope.Execute(_ => FlowAlong());
-        else _flow?.Revert();
+        if (FlowToggle.IsChecked == true)
+            _flow = Scope.Execute(_ => FlowAlong());
+        else
+            _flow?.Revert();
     }
 
     #region snippet TypeLabMorph
@@ -263,7 +271,8 @@ public partial class TypeLabPage : ShowcasePage
 
     private void DragHandle(object? sender, PointerEventArgs e)
     {
-        if (sender != _dragged) return;
+        if (sender != _dragged)
+            return;
         var at = e.GetPosition(PathStage);
         _points[Array.IndexOf(_handles, _dragged)] = new Point(Math.Clamp(at.X, 0, PathStage.Width), Math.Clamp(at.Y, 0, PathStage.Height));
         Shape(_points);

@@ -88,7 +88,9 @@ public static class SnippetExtractor
                 i = skipEnd[i];
             }
             else if (!isMarker[i])
+            {
                 body.Add(string.IsNullOrWhiteSpace(lines[i]) ? "" : lines[i]);
+            }
         }
 
         var indent = body.Where(line => line.Length > 0).Select(line => line.Length - line.TrimStart().Length).DefaultIfEmpty(0).Min();

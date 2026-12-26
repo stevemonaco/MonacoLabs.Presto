@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
-using MonacoLabs.Presto.Events;
 using MonacoLabs.Presto.Core;
+using MonacoLabs.Presto.Events;
 using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto.Targets;
@@ -38,10 +38,12 @@ internal sealed class ScrollOffsetAccessor : IPropertyAccessor
             scroller.PropertyChanged -= _handlePropertyChanged;
             scroller.PropertyChanged += _handlePropertyChanged;
             // A first write equal to the offset raises no change, so a running snap is stopped here rather than by the write.
-            if (ScrollContainer.Containers.TryGetValue(scroller, out var container)) container.WaitToSnap();
+            if (ScrollContainer.Containers.TryGetValue(scroller, out var container))
+                container.WaitToSnap();
         }
         writer.Write(this, _horizontal, number);
-        if (tween._currentTime >= tween._changeDuration) Release(scroller);
+        if (tween._currentTime >= tween._changeDuration)
+            Release(scroller);
     }
 
     public void Revert(object target, object? originalValue)
@@ -62,16 +64,19 @@ internal sealed class ScrollOffsetAccessor : IPropertyAccessor
     private void Release(ScrollViewer scroller)
     {
         Detach(scroller);
-        if (ScrollContainer.Containers.TryGetValue(scroller, out var container)) container.WaitToSnap();
+        if (ScrollContainer.Containers.TryGetValue(scroller, out var container))
+            container.WaitToSnap();
     }
 
     private void HandlePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property != ScrollViewer.OffsetProperty) return;
+        if (e.Property != ScrollViewer.OffsetProperty)
+            return;
         var scroller = (ScrollViewer)sender!;
         var writer = ScrollWriter.Of(scroller);
         var value = ScrollWriter.Along(scroller.Offset, _horizontal);
-        if (writer.Wrote(this, _horizontal, value) || writer.Clamped(this, _horizontal, value)) return;
+        if (writer.Wrote(this, _horizontal, value) || writer.Clamped(this, _horizontal, value))
+            return;
         Release(scroller);
         Presto.Remove(scroller, property: _horizontal ? "ScrollX" : "ScrollY");
     }

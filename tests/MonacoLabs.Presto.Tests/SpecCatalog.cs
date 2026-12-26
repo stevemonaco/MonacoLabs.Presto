@@ -105,7 +105,8 @@ internal static partial class SpecCatalog
         for (var i = 1; i < end; i++)
         {
             var line = lines[i];
-            if (string.IsNullOrWhiteSpace(line)) continue;
+            if (string.IsNullOrWhiteSpace(line))
+                continue;
             if (ListItem().Match(line) is { Success: true } item && currentList != null)
             {
                 currentList.Add(item.Groups[1].Value.Trim());
@@ -148,7 +149,8 @@ internal static partial class SpecCatalog
                 inFence = !inFence;
                 continue;
             }
-            if (inFence) continue;
+            if (inFence)
+                continue;
             if (line.StartsWith("## ", StringComparison.Ordinal))
             {
                 var title = line[3..].Trim();
@@ -163,7 +165,8 @@ internal static partial class SpecCatalog
                 decisions.Add(new SpecDecision(decision.Groups[1].Value.TrimEnd('.'), pointer.Success ? pointer.Groups[1].Value : null, i + 1));
                 continue;
             }
-            if (!inRequirements) continue;
+            if (!inRequirements)
+                continue;
             var requirement = RequirementLine().Match(line);
             if (!requirement.Success)
             {

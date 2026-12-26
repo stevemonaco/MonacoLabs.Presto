@@ -13,111 +13,155 @@
         </Style>
     </showcase:ShowcasePage.Styles>
 
-    <StackPanel Spacing="14">
-        <StackPanel Spacing="4">
-            <TextBlock Classes="caption" Text="Value stagger" />
-            <showcase:CodePanel x:Name="ValueCode" />
-            <Border Classes="demo lane">
-                <StackPanel x:Name="ValueStrip" Orientation="Horizontal" Spacing="6" />
-            </Border>
-        </StackPanel>
+    <StackPanel Spacing="40">
+        <showcase:SampleSection Header="Values"
+                                Summary="A step added from dot to dot, and a range spread over all of them">
+            <StackPanel Spacing="12">
+                <showcase:SplitPanel Widths="360,*" Spacing="12">
+                    <Border Classes="demo lane">
+                        <StackPanel x:Name="ValueStrip" Orientation="Horizontal" Spacing="6" />
+                    </Border>
+                    <showcase:CodePanel x:Name="ValueValues" Classes="compact" />
+                </showcase:SplitPanel>
 
-        <StackPanel Spacing="4">
-            <TextBlock Classes="caption" Text="Time stagger" />
-            <showcase:CodePanel x:Name="TimeCode" />
-            <Border Classes="demo lane">
-                <StackPanel x:Name="TimeStrip" Orientation="Horizontal" Spacing="6" />
-            </Border>
-        </StackPanel>
+                <showcase:SplitPanel Widths="360,*" Spacing="12">
+                    <Border Classes="demo lane">
+                        <StackPanel x:Name="RangeStrip" Orientation="Horizontal" Spacing="6" />
+                    </Border>
+                    <showcase:CodePanel x:Name="RangeValues" Classes="compact" />
+                </showcase:SplitPanel>
+            </StackPanel>
+            <showcase:SampleSection.Code>
+                <StackPanel Spacing="10">
+                    <showcase:CodePanel x:Name="ValueCode" />
+                    <showcase:CodePanel x:Name="RangeCode" />
+                </StackPanel>
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
 
-        <StackPanel Spacing="4">
-            <TextBlock Classes="caption" Text="The range is spread over the targets" />
-            <showcase:CodePanel x:Name="RangeCode" />
-            <Border Classes="demo lane">
-                <StackPanel x:Name="RangeStrip" Orientation="Horizontal" Spacing="6" />
-            </Border>
-        </StackPanel>
+        <showcase:SampleSection Header="Timing"
+                                Summary="Delays that step from dot to dot, start late, or center on a row of 24">
+            <StackPanel Spacing="12">
+                <showcase:SplitPanel Widths="360,*" Spacing="12">
+                    <Border Classes="demo lane">
+                        <StackPanel x:Name="TimeStrip" Orientation="Horizontal" Spacing="6" />
+                    </Border>
+                    <showcase:CodePanel x:Name="TimeValues" Classes="compact" />
+                </showcase:SplitPanel>
 
-        <StackPanel Spacing="4">
-            <showcase:CodePanel x:Name="EaseCode" />
-            <Border Classes="demo lane">
-                <StackPanel x:Name="EaseStrip" Orientation="Horizontal" Spacing="6" />
-            </Border>
-        </StackPanel>
+                <showcase:SplitPanel Widths="360,*" Spacing="12">
+                    <Border Classes="demo lane">
+                        <StackPanel x:Name="StartStrip" Orientation="Horizontal" Spacing="6" />
+                    </Border>
+                    <showcase:CodePanel x:Name="StartValues" Classes="compact" />
+                </showcase:SplitPanel>
 
-        <StackPanel Spacing="4">
-            <showcase:CodePanel x:Name="StartCode" />
-            <Border Classes="demo lane">
-                <StackPanel x:Name="StartStrip" Orientation="Horizontal" Spacing="6" />
-            </Border>
-        </StackPanel>
+                <showcase:SplitPanel Widths="360,*" Spacing="12">
+                    <Border Classes="demo lane">
+                        <StackPanel x:Name="TotalStrip" Orientation="Horizontal" Spacing="6" />
+                    </Border>
+                    <showcase:CodePanel x:Name="TotalValues" Classes="compact" />
+                </showcase:SplitPanel>
+            </StackPanel>
+            <showcase:SampleSection.Code>
+                <StackPanel Spacing="10">
+                    <showcase:CodePanel x:Name="TimeCode" />
+                    <showcase:CodePanel x:Name="StartCode" />
+                    <showcase:CodePanel x:Name="TotalCode" />
+                </StackPanel>
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
 
-        <StackPanel Spacing="4">
-            <showcase:CodePanel x:Name="TotalCode" />
-            <Border Classes="demo lane">
-                <StackPanel x:Name="TotalStrip" Orientation="Horizontal" Spacing="6" />
-            </Border>
-        </StackPanel>
+        <showcase:SampleSection Header="Shaping the spread"
+                                Summary="An ease, seeded jitter and a modifier bend the even steps">
+            <StackPanel Spacing="12">
+                <showcase:SplitPanel Widths="360,*" Spacing="12">
+                    <Border Classes="demo lane">
+                        <StackPanel x:Name="EaseStrip" Orientation="Horizontal" Spacing="6" />
+                    </Border>
+                    <showcase:CodePanel x:Name="EaseValues" Classes="compact" />
+                </showcase:SplitPanel>
 
-        <StackPanel Spacing="4">
-            <showcase:CodePanel x:Name="JitterCode" />
-            <Border Classes="demo lane">
-                <StackPanel x:Name="JitterStrip" Orientation="Horizontal" Spacing="6" />
-            </Border>
-        </StackPanel>
+                <showcase:SplitPanel Widths="360,*" Spacing="12">
+                    <Border Classes="demo lane">
+                        <StackPanel x:Name="JitterStrip" Orientation="Horizontal" Spacing="6" />
+                    </Border>
+                    <showcase:CodePanel x:Name="JitterValues" Classes="compact" />
+                </showcase:SplitPanel>
 
-        <StackPanel Spacing="4">
-            <showcase:CodePanel x:Name="ModifierCode" />
-            <Border Classes="demo lane">
-                <StackPanel x:Name="ModifierStrip" Orientation="Horizontal" Spacing="6" />
-            </Border>
-        </StackPanel>
+                <showcase:SplitPanel Widths="570,*" Spacing="12" Breakpoint="1000">
+                    <Border Classes="demo lane">
+                        <StackPanel x:Name="ModifierStrip" Orientation="Horizontal" Spacing="6" />
+                    </Border>
+                    <showcase:CodePanel x:Name="ModifierValues" Classes="compact" />
+                </showcase:SplitPanel>
+            </StackPanel>
+            <showcase:SampleSection.Code>
+                <StackPanel Spacing="10">
+                    <showcase:CodePanel x:Name="EaseCode" />
+                    <showcase:CodePanel x:Name="JitterCode" />
+                    <showcase:CodePanel x:Name="ModifierCode" />
+                </StackPanel>
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
 
-        <StackPanel Spacing="4">
-            <TextBlock Classes="caption" Text="One timeline child per target" />
-            <showcase:CodePanel x:Name="TimelineCode" />
+        <showcase:SampleSection Header="Timeline"
+                                Summary="One timeline child per target, placed by a staggered position">
             <Border Classes="demo lane">
                 <StackPanel x:Name="TimelineStrip" Orientation="Horizontal" Spacing="6" />
             </Border>
-        </StackPanel>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel x:Name="TimelineCode" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
 
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="The first grid names its own Grid = [7, 4]; the second measures the tiles where they were laid out through PrestoAvalonia.Stagger(…), which sets AutoGrid = true. The measured grid scales its distances by the smallest one it finds, so the two ripple identically whenever the origin sits on a tile — From = Center over an even number of rows lands between two and halves the step. From = Random shuffles each grid separately. Click anywhere in the measured grid to ripple out from that spot, a StaggerFrom.Point; the first grid has cells but no positions, so it stays on the origin From last named." />
+        <showcase:SampleSection Header="Grid" IsCodeOpen="True"
+                                Summary="Pick where the wave starts, or click a tile of the measured grid"
+                                Notes="The first grid names its own Grid = [7, 4]; the second is measured where its tiles were laid out, through PrestoAvalonia.Stagger(…) with AutoGrid. Clicking anywhere in the measured grid ripples out from that spot, a StaggerFrom.Point.">
+            <StackPanel Spacing="12">
+                <WrapPanel ItemSpacing="16" LineSpacing="8">
+                    <StackPanel Spacing="2">
+                        <TextBlock Classes="caption" Text="From" />
+                        <ComboBox x:Name="FromBox" Width="150" SelectedIndex="0" PlaceholderText="Clicked point" SelectionChanged="FromChanged">
+                            <ComboBoxItem>First</ComboBoxItem>
+                            <ComboBoxItem>Center</ComboBoxItem>
+                            <ComboBoxItem>Last</ComboBoxItem>
+                            <ComboBoxItem>Index 10</ComboBoxItem>
+                            <ComboBoxItem>Random</ComboBoxItem>
+                            <ComboBoxItem>At(1, 0)</ComboBoxItem>
+                        </ComboBox>
+                    </StackPanel>
 
-        <WrapPanel ItemSpacing="16" LineSpacing="8">
-            <StackPanel Spacing="2">
-                <TextBlock Classes="caption" Text="From" />
-                <ComboBox x:Name="FromBox" Width="150" SelectedIndex="0" PlaceholderText="Clicked point" SelectionChanged="FromChanged">
-                    <ComboBoxItem>First</ComboBoxItem>
-                    <ComboBoxItem>Center</ComboBoxItem>
-                    <ComboBoxItem>Last</ComboBoxItem>
-                    <ComboBoxItem>Index 10</ComboBoxItem>
-                    <ComboBoxItem>Random</ComboBoxItem>
-                    <ComboBoxItem>At(1, 0)</ComboBoxItem>
-                </ComboBox>
+                    <StackPanel Spacing="2">
+                        <TextBlock Classes="caption" Text="Axis" />
+                        <ComboBox x:Name="AxisBox" Width="130" SelectedIndex="0" SelectionChanged="GridOptionChanged">
+                            <ComboBoxItem>Distance</ComboBoxItem>
+                            <ComboBoxItem>X</ComboBoxItem>
+                            <ComboBoxItem>Y</ComboBoxItem>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <CheckBox x:Name="ReversedCheck" Content="Reversed" VerticalAlignment="Bottom" IsCheckedChanged="GridOptionChanged" />
+                </WrapPanel>
+
+                <showcase:SplitPanel Widths="252,252" Spacing="24">
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="caption" Text="Named grid" />
+                        <UniformGrid x:Name="ExplicitTiles" Columns="7" Rows="4" Width="252" Height="144" HorizontalAlignment="Left" />
+                    </StackPanel>
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="caption" Text="Measured grid" />
+                        <UniformGrid x:Name="AutoTiles" Columns="7" Rows="4" Width="252" Height="144" HorizontalAlignment="Left"
+                                     Background="Transparent" Tapped="AutoTilesTapped" />
+                    </StackPanel>
+                </showcase:SplitPanel>
             </StackPanel>
-
-            <StackPanel Spacing="2">
-                <TextBlock Classes="caption" Text="Axis" />
-                <ComboBox x:Name="AxisBox" Width="130" SelectedIndex="0" SelectionChanged="GridOptionChanged">
-                    <ComboBoxItem>Distance</ComboBoxItem>
-                    <ComboBoxItem>X</ComboBoxItem>
-                    <ComboBoxItem>Y</ComboBoxItem>
-                </ComboBox>
-            </StackPanel>
-
-            <CheckBox x:Name="ReversedCheck" Content="Reversed" VerticalAlignment="Bottom" IsCheckedChanged="GridOptionChanged" />
-        </WrapPanel>
-
-        <Grid ColumnDefinitions="*,252" ColumnSpacing="16">
-            <showcase:CodePanel x:Name="ExplicitCode" VerticalAlignment="Top" />
-            <UniformGrid Grid.Column="1" x:Name="ExplicitTiles" Columns="7" Rows="4" Width="252" Height="144" VerticalAlignment="Top" />
-        </Grid>
-
-        <Grid ColumnDefinitions="*,252" ColumnSpacing="16">
-            <showcase:CodePanel x:Name="AutoCode" VerticalAlignment="Top" />
-            <UniformGrid Grid.Column="1" x:Name="AutoTiles" Columns="7" Rows="4" Width="252" Height="144" VerticalAlignment="Top"
-                         Background="Transparent" Tapped="AutoTilesTapped" />
-        </Grid>
+            <showcase:SampleSection.Code>
+                <StackPanel Spacing="10">
+                    <showcase:CodePanel x:Name="ExplicitCode" />
+                    <showcase:CodePanel x:Name="AutoCode" />
+                </StackPanel>
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
     </StackPanel>
 </showcase:ShowcasePage>

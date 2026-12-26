@@ -74,8 +74,10 @@ public sealed class CorrectedLayoutTransitionTests : CompositorTestBase
         Tick();
         Assert.Same(transition, CompositorRegistry.Holder(avatar, CompositorTrackKind.Scale));
 
-        if (revert) transition.Revert();
-        else transition.Cancel();
+        if (revert)
+            transition.Revert();
+        else
+            transition.Cancel();
         Tick();
 
         AssertReleased(avatar);

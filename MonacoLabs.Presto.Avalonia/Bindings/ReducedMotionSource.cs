@@ -21,13 +21,15 @@ internal sealed class ReducedMotionSource : INotifyPropertyChanged
     {
         add
         {
-            if (_propertyChanged is null) Presto.Engine.ReducedMotionChanged += OnReducedMotionChanged;
+            if (_propertyChanged is null)
+                Presto.Engine.ReducedMotionChanged += OnReducedMotionChanged;
             _propertyChanged += value;
         }
         remove
         {
             _propertyChanged -= value;
-            if (_propertyChanged is null) Presto.Engine.ReducedMotionChanged -= OnReducedMotionChanged;
+            if (_propertyChanged is null)
+                Presto.Engine.ReducedMotionChanged -= OnReducedMotionChanged;
         }
     }
 

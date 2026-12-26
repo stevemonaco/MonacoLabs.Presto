@@ -1,0 +1,22 @@
+// Assets/Shaders/ripple.sksl: one ring wave travelling out from the center as progress runs, bending and lighting the photo as it passes, calm at both ends.
+uniform shader content;
+uniform float2 size;
+uniform float time;
+uniform float progress;
+uniform float amplitude;
+uniform float wavelength;
+
+half4 main(float2 p) {
+    float2 d = p - size * 0.5;
+    float dist = length(d);
+    float front = progress * length(size) * 0.5;
+    float behind = dist - front;
+    float w = max(wavelength, 1.0);
+    float envelope = exp(-behind * behind / (w * w * 2.0)) * sin(3.14159265 * progress);
+    float phase = behind / w * 6.2831853 - time * 4.0;
+    float wave = sin(phase) * envelope;
+    float2 along = dist > 0.0 ? d / dist : float2(0.0);
+    half4 color = content.eval(p - along * amplitude * wave);
+    half light = half(0.18 * cos(phase) * envelope);
+    return half4(clamp(color.rgb + light * color.a, 0.0, color.a), color.a);
+}

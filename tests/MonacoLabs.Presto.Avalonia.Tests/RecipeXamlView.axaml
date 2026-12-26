@@ -40,6 +40,7 @@
     <Border x:Name="Twin" Height="20" presto:Presence.Enter="{presto:Fade}" />
     <Border x:Name="OtherTwin" Height="20" presto:Presence.Enter="{presto:Fade}" />
     <Border x:Name="Reflowed" Height="20" presto:Presence.Enter="{presto:Reflow 320, Ease=outQuint}" />
+    <Border x:Name="Arced" Height="20" presto:Connected.Motion="{presto:ArcFlight 620, Arc=inOutQuad}" />
     <Border x:Name="Tuned" Height="20" presto:Presence.Enter="{presto:Pop Ease=outBack, Stagger=60}" />
     <Border x:Name="FromCenter" Height="20" presto:Presence.Enter="{presto:Fade Stagger=30, StaggerFrom=Center}" />
     <Border x:Name="FromLastCell" Height="20" presto:Presence.Enter="{presto:Slide Stagger=25, StaggerFrom=Last, Grid='7,5', Delay=40}" />
@@ -68,11 +69,12 @@
         </Flyout>
       </Button.Flyout>
     </Button>
-    <TransitioningContentControl x:Name="FadePage" PageTransition="{presto:PageFade Duration=300}" />
-    <TransitioningContentControl x:Name="FadeThroughPage" PageTransition="{presto:PageFadeThrough Duration=300}" />
-    <TransitioningContentControl x:Name="AxisPage" PageTransition="{presto:PageSharedAxis Axis=Y, Distance=40}" />
-    <TransitioningContentControl x:Name="SlidePage" PageTransition="{presto:PageSlide Edge=Top}" />
-    <TransitioningContentControl x:Name="PushPage" PageTransition="{presto:PagePush Edge=Left}" />
+    <TransitioningContentControl x:Name="FadePage" PageTransition="{presto:PageFade Duration=300, Ease=outQuad}" />
+    <TransitioningContentControl x:Name="FadeThroughPage" PageTransition="{presto:PageFadeThrough Duration=300, Ease=outQuad}" />
+    <TransitioningContentControl x:Name="AxisPage" PageTransition="{presto:PageSharedAxis Axis=Y, Distance=40, Duration=300, Ease=outQuad}" />
+    <TransitioningContentControl x:Name="SlidePage" PageTransition="{presto:PageSlide Edge=Top, Duration=300, Ease=outQuad}" />
+    <TransitioningContentControl x:Name="PushPage" PageTransition="{presto:PagePush Edge=Left, Duration=300, Ease=outQuad}" />
+    <TransitioningContentControl x:Name="CoverPage" PageTransition="{presto:PageCover Edge=Top, Duration=300, Ease=outQuad}" />
     <TransitioningContentControl x:Name="CustomPage">
       <TransitioningContentControl.PageTransition>
         <presto:PrestoPageTransition Enter="{presto:Fade}" Exit="{presto:Fade}" BackExit="{presto:Slide Edge=Left}" />

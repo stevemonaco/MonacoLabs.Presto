@@ -48,7 +48,8 @@ public abstract class PropertyBuilder<TSelf> where TSelf : PropertyBuilder<TSelf
 
     private protected TSelf CopyPropertiesTo(TSelf copy)
     {
-        foreach (var (name, value) in Properties) copy.Properties[name] = value;
+        foreach (var (name, value) in Properties)
+            copy.Properties[name] = value;
         return copy;
     }
 }

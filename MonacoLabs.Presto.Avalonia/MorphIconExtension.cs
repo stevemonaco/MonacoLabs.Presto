@@ -35,7 +35,8 @@ public sealed class MorphIconExtension : MarkupExtension
             Geometry? icon;
             if (value is false)
             {
-                if (!_own.TryGetValue(path, out icon)) return;
+                if (!_own.TryGetValue(path, out icon))
+                    return;
                 _own.Remove(path);
             }
             else if (value is Geometry given)
@@ -45,12 +46,15 @@ public sealed class MorphIconExtension : MarkupExtension
             else
             {
                 // A first value only says where a watch starts, which a momentary or unconditional icon has no state for.
-                if (first && (value is not true || hold != null)) return;
+                if (first && (value is not true || hold != null))
+                    return;
                 icon = to ?? throw new InvalidOperationException("{presto:MorphIcon} needs To, unless the value it is given is a Geometry.");
-                if (value is true && hold == null && path.Data is { } own) _own.TryAdd(path, own);
+                if (value is true && hold == null && path.Data is { } own)
+                    _own.TryAdd(path, own);
             }
             var morph = Recipes.MorphIcon(path, icon, hold, fit);
-            if (first) morph.Complete();
+            if (first)
+                morph.Complete();
         }
     }
 }

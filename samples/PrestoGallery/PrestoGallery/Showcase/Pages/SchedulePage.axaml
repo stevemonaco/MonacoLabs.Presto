@@ -1,0 +1,116 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+                       mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="760"
+                       x:Class="PrestoGallery.Showcase.Pages.SchedulePage" FillsViewport="True">
+    <showcase:ShowcasePage.Styles>
+        <Style Selector="Border.stage">
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="12" />
+        </Style>
+        <Style Selector="showcase|ScheduleBlock">
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="showcase|ScheduleBlock:focus-visible">
+            <Setter Property="BoxShadow" Value="0 0 0 2 White" />
+        </Style>
+        <Style Selector="showcase|ScheduleBlock TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
+        </Style>
+        <Style Selector="showcase|ScheduleBlock TextBlock.title">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="showcase|ScheduleBlock TextBlock.time">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Opacity" Value=".8" />
+        </Style>
+        <Style Selector="Button.day">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Height" Value="44" />
+        </Style>
+        <Style Selector="Button.day TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.InkDim}" />
+        </Style>
+        <Style Selector="Button.day TextBlock.number">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
+        </Style>
+        <Style Selector="Button.day.today TextBlock">
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.AccentBright}" />
+        </Style>
+        <Style Selector="Button.step">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="Button.step Path">
+            <Setter Property="Stroke" Value="{x:Static showcase:Palette.Ink}" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+        <Style Selector="StackPanel.tools > Button">
+            <Setter Property="Height" Value="40" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </showcase:ShowcasePage.Styles>
+
+    <Grid RowDefinitions="*,Auto" RowSpacing="12">
+        <Border Classes="stage">
+            <Panel>
+                <VisualLayerManager EnableOverlayLayer="True">
+                    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
+                        <WrapPanel ItemSpacing="12" LineSpacing="8">
+                            <StackPanel Classes="tools" Orientation="Horizontal" Spacing="6">
+                                <Button x:Name="TodayButton" Content="Today" Click="GoToToday" />
+                                <Button x:Name="Previous" Classes="step" AutomationProperties.Name="Previous" Click="PageBack">
+                                    <Path Data="M 5,0 L 0,5 L 5,10" />
+                                </Button>
+                                <Button x:Name="Next" Classes="step" AutomationProperties.Name="Next" Click="PageForward">
+                                    <Path Data="M 0,0 L 5,5 L 0,10" />
+                                </Button>
+                                <Button x:Name="ViewSwitch" Content="Day" Click="SwitchView" />
+                            </StackPanel>
+                            <TextBlock x:Name="Heading" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Foreground="{x:Static showcase:Palette.Ink}" />
+                        </WrapPanel>
+                        <Border x:Name="DayHost" Grid.Row="1" Margin="48,0,0,0" />
+                        <ScrollViewer x:Name="Scroller" Grid.Row="2">
+                            <Panel>
+                                <showcase:ScheduleGrid Columns="{Binding #Hours.Columns}" IsHitTestVisible="False" />
+                                <showcase:SchedulePanel x:Name="Hours" Background="Transparent" Tapped="CreateAt" presto:Drop.Group="schedule">
+                                    <Panel x:Name="NowLine" ZIndex="2" Height="10" IsHitTestVisible="False">
+                                        <Border Height="2" Background="{x:Static showcase:Palette.Coral}" />
+                                        <Ellipse x:Name="NowDot" Width="10" Height="10" HorizontalAlignment="Left" Fill="{x:Static showcase:Palette.Coral}" />
+            
+                            </Panel>
+                            </showcase:SchedulePanel>
+                            </Panel>
+                        </ScrollViewer>
+                    </Grid>
+                </VisualLayerManager>
+                <presto:Modal x:Name="Details" Margin="-12" Scrim="#A60B0E14" BackdropBlur="6">
+                    <Border MaxWidth="340" Margin="16" Padding="16" CornerRadius="14" BorderThickness="1" VerticalAlignment="Center"
+                            Background="{x:Static showcase:Palette.SurfaceHigh}" BorderBrush="{x:Static showcase:Palette.Border}">
+                        <StackPanel Spacing="12">
+                            <TextBox x:Name="TitleBox" AutomationProperties.Name="Title" presto:Modal.IsInitialFocus="True" TextChanged="Rename" />
+                            <TextBlock x:Name="WhenText" TextWrapping="Wrap" Foreground="{x:Static showcase:Palette.InkDim}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                                <Button x:Name="DeleteButton" Content="Delete" Click="DeleteOpened" />
+                                <Button x:Name="DoneButton" Content="Done" IsDefault="True" Click="CloseDetails" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </presto:Modal>
+            </Panel>
+        </Border>
+        <showcase:CodePanel x:Name="HowCode" Grid.Row="1" Header="How it's built" IsExpanded="False" MaxHeight="280" />
+    </Grid>
+</showcase:ShowcasePage>

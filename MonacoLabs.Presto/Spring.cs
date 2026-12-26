@@ -8,7 +8,7 @@ namespace MonacoLabs.Presto;
 /// </summary>
 public sealed class Spring
 {
-    private const double MaxSpringParamValue = Constants.K * 10;
+    internal const double MaxSpringParamValue = Constants.K * 10;
     private const double TimeStep = .02;
     internal const double RestThreshold = .0005;
 
@@ -52,8 +52,10 @@ public sealed class Spring
         _damping = Helpers.Clamp(damping ?? 10, Constants.MinValue, MaxSpringParamValue);
         _velocity = Helpers.Clamp(velocity ?? 0, -MaxSpringParamValue, MaxSpringParamValue);
         OnComplete = onComplete;
-        if (bounce != null || duration != null) CalculateSDFromBD();
-        else CalculateBDFromSD();
+        if (bounce != null || duration != null)
+            CalculateSDFromBD();
+        else
+            CalculateBDFromSD();
         Compute();
         PureEase = t => t == 0 || t == 1 ? t : Solve(t * SolverDuration);
         Ease = t =>

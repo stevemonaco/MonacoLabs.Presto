@@ -11,6 +11,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Rendering.Composition;
 using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Rendering;
+using MonacoLabs.Presto.Shaders;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -38,8 +40,14 @@ public sealed class DistortTests : CompositorTestBase
     {
         var count = 0;
         for (var y = (int)box.Y; y < box.Bottom; y++)
+        {
             foreach (var pixel in Row(visual, y)[(int)box.X..(int)box.Right])
-                if (pixel == Colors.Red) count++;
+            {
+                if (pixel == Colors.Red)
+                    count++;
+            }
+        }
+
         return count;
     }
 
@@ -130,7 +138,8 @@ public sealed class DistortTests : CompositorTestBase
         Tick();
         var checks = distort.Checks;
 
-        for (var i = 0; i < 5; i++) Tick();
+        for (var i = 0; i < 5; i++)
+            Tick();
 
         Assert.Equal(checks, distort.Checks);
         Assert.Equal(1, distort.Snapshots);
@@ -195,6 +204,164 @@ public sealed class DistortTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AShaderEffectTakesTheSnapshotAndFiltersIt()
+    {
+        var (distort, _) = ShowDistort(d => d.ShaderEffect = new ShaderEffect(ShaderProgram.ColorFilter(ShaderProgramTests.Invert)));
+
+        Assert.Equal(1, distort.Snapshots);
+        Assert.Equal(Bar, Extent(distort, Colors.Cyan));
+    }
+
+    [AvaloniaFact]
+    public void AShaderMaskHidesTheLeftHalfOfTheControl()
+    {
+        var (distort, _) = ShowDistort(d => d.ShaderEffect = new ShaderEffect(ShaderProgram.Shader(FilteredImageTests.RightHalf)));
+
+        Assert.Equal(new Rect(40, 20, 20, 20), Extent(distort, Colors.Red));
+    }
+
+    [AvaloniaFact]
+    public void AChangedUniformRedrawsTheSnapshotWithoutRetakingIt()
+    {
+        var effect = new ShaderEffect(ShaderProgram.ColorFilter(FilteredImageTests.Inverting));
+        var (distort, _) = ShowDistort(d => d.ShaderEffect = effect);
+        Assert.Equal(Bar, Extent(distort, Colors.Red));
+
+        effect["amount"] = 1;
+        Tick();
+
+        Assert.Equal(Bar, Extent(distort, Colors.Cyan));
+        Assert.Equal(1, distort.Snapshots);
+    }
+
+    [AvaloniaFact]
+    public void ClearingTheShaderEffectDrawsTheChildLiveAgain()
+    {
+        var identity = Capture(ShowDistort().Distort);
+        var (distort, _) = ShowDistort(d => d.ShaderEffect = new ShaderEffect(ShaderProgram.ColorFilter(ShaderProgramTests.Invert)));
+
+        distort.ShaderEffect = null;
+        Tick();
+
+        Assert.Null(distort.SnapshotSize);
+        Assert.Equal(identity, Capture(distort));
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionAShaderEffectStillAppliesWithoutTheDistortions()
+    {
+        Presto.Defaults.ReducedMotion = true;
+
+        var (distort, _) = ShowDistort(d =>
+        {
+            (d.Turbulence, d.Goo, d.Glitch) = (8, 16, 6);
+            d.ShaderEffect = new ShaderEffect(ShaderProgram.ColorFilter(ShaderProgramTests.Invert));
+        });
+
+        Assert.NotNull(distort.SnapshotSize);
+        Assert.Equal(Bar, Extent(distort, Colors.Cyan));
+    }
+
+    private static ShaderEffect Shifted(double dx = 10, ShaderTileMode mode = ShaderTileMode.Clamp) =>
+        new(ShaderProgram.Shader("uniform shader content; uniform float dx; half4 main(float2 p) { return content.eval(p - float2(dx, 0)); }"))
+        {
+            ["dx"] = dx, TileMode = mode,
+        };
+
+    // The bar gets a 10 DIP blue left edge, so its snapshot is blue then red.
+    private static (Distort Distort, Border Bar) ShowEdgedDistort(ShaderEffect effect, Action<Distort>? set = null) => ShowDistort(d =>
+    {
+        ((Border)d.Child!).BorderBrush = Brushes.Blue;
+        ((Border)d.Child!).BorderThickness = new Thickness(10, 0, 0, 0);
+        d.ShaderEffect = effect;
+        set?.Invoke(d);
+    });
+
+    [AvaloniaTheory]
+    [InlineData(ShaderTileMode.Clamp, 0, 0, 40, 60, 40, 0, 40, 60)]
+    [InlineData(ShaderTileMode.Decal, 30, 20, 10, 20, 40, 20, 30, 20)]
+    public void ASourceEffectSamplesTheSnapshotPastItsEdgeByTheTileMode(ShaderTileMode mode, int bx, int by, int bw, int bh, int rx, int ry,
+        int rw, int rh)
+    {
+        var (distort, _) = ShowEdgedDistort(Shifted(mode: mode));
+
+        Assert.Equal(new Rect(bx, by, bw, bh), Extent(distort, Colors.Blue));
+        Assert.Equal(new Rect(rx, ry, rw, rh), Extent(distort, Colors.Red));
+    }
+
+    [AvaloniaFact]
+    public void AnAnimatedSourceUniformCopiesTheSnapshotOnceWithoutRetakingIt()
+    {
+        var effect = Shifted(0, ShaderTileMode.Decal);
+        var (distort, _) = ShowDistort(d => d.ShaderEffect = effect);
+        Assert.Equal(Bar, Extent(distort, Colors.Red));
+
+        Presto.Animate(effect, new() { ["dx"] = 10, Duration = 100, Ease = "linear" });
+        for (var i = 0; i < 8; i++)
+        {
+            Frames.Advance(16);
+            Tick();
+        }
+
+        Assert.Equal(Bar.Translate(new Vector(10, 0)), Extent(distort, Colors.Red));
+        Assert.Equal(1, distort.Snapshots);
+        Assert.Equal(1, distort.SnapshotSource!.Copies);
+    }
+
+    [AvaloniaFact]
+    public void AChildRedrawRetakesTheSnapshotWithOneNewCopyAndReleasesTheOld()
+    {
+        var (distort, bar) = ShowDistort(d => d.ShaderEffect = Shifted(mode: ShaderTileMode.Decal));
+        var first = distort.SnapshotSource!;
+        Assert.Equal(1, first.Copies);
+
+        bar.Background = new SolidColorBrush(Colors.Blue);
+        Tick();
+        Tick();
+
+        var second = distort.SnapshotSource!;
+        Assert.Equal(2, distort.Snapshots);
+        Assert.NotSame(first, second);
+        Assert.Equal(1, second.Copies);
+        Assert.Null(first.Copy);
+        Assert.Equal(Bar.Translate(new Vector(10, 0)), Extent(distort, Colors.Blue));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheCopyIsReleasedWithTheSnapshot(bool detach)
+    {
+        var (distort, _) = ShowDistort(d => d.ShaderEffect = Shifted());
+        var source = distort.SnapshotSource!;
+        Assert.NotNull(source.Copy);
+
+        if (detach)
+            WindowOf(distort).Content = null;
+        else
+            distort.ShaderEffect = null;
+        Tick();
+
+        Assert.Null(distort.SnapshotSource);
+        Assert.Null(source.Copy);
+    }
+
+    [AvaloniaFact]
+    public void UnderReducedMotionASourceEffectSamplesTheUndistortedSnapshot()
+    {
+        static Distort Turbulent() =>
+            ShowEdgedDistort(Shifted(0, ShaderTileMode.Decal), d => (d.Turbulence, d.TurbulenceScale) = (8, 6)).Distort;
+        var distorted = Capture(Turbulent());
+        Presto.Defaults.ReducedMotion = true;
+
+        var distort = Turbulent();
+
+        Assert.NotEqual(distorted, Capture(distort));
+        Assert.Equal(new Rect(20, 20, 10, 20), Extent(distort, Colors.Blue));
+        Assert.Equal(new Rect(30, 20, 30, 20), Extent(distort, Colors.Red));
+    }
+
+    [AvaloniaFact]
     public void TheHiddenChildKeepsItsLayoutAndItsOwnValues()
     {
         var (distort, bar) = ShowDistort();
@@ -248,8 +415,11 @@ public sealed class DistortTests : CompositorTestBase
         using var bitmap = new WriteableBitmap(new PixelSize(10, 10), new Vector(96, 96));
         var owner = new Owner();
 
-        using (var operation = new DistortDrawOperation(bitmap, new Rect(0, 0, 10, 10), new Rect(0, 0, 30, 30), (8, 32, 0, 16, 6), owner))
+        using (var operation = new DistortDrawOperation(bitmap, new Rect(0, 0, 10, 10), new Rect(0, 0, 30, 30), (8, 32, 0, 16, 6), null, owner,
+            new SourceImage(bitmap)))
+        {
             operation.Render(context);
+        }
 
         Assert.Equal(["GetFeature", "DrawBitmap"], drawn.Where(name => name is "GetFeature" or "DrawBitmap"));
         Assert.True(owner.Disposed);
@@ -265,21 +435,25 @@ public sealed class DistortTests : CompositorTestBase
         public void Dispose() => Disposed = true;
     }
 
-    /// <summary>A drawing context with no features, so no Skia lease, that records the calls it gets.</summary>
+    /// <summary>A drawing context with no features, so no Skia lease, that records the calls it gets, and the arguments of those that draw.</summary>
     public class NoLease : DispatchProxy
     {
         private List<string> _calls = [];
+        private List<object?[]>? _drawn;
 
-        public static ImmediateDrawingContext Create(List<string> calls)
+        public static ImmediateDrawingContext Create(List<string> calls, List<object?[]>? drawn = null)
         {
             var proxy = Create<IDrawingContextImpl, NoLease>();
-            ((NoLease)(object)proxy)._calls = calls;
+            var recorder = (NoLease)(object)proxy;
+            (recorder._calls, recorder._drawn) = (calls, drawn);
             return NewContext(proxy, ownsImpl: false);
         }
 
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
             _calls.Add(method!.Name);
+            if (method.Name.StartsWith("Draw", StringComparison.Ordinal))
+                _drawn?.Add(args!);
             return method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null;
         }
     }
@@ -324,7 +498,11 @@ public sealed class DistortTests : CompositorTestBase
             var row = Row(visual, y);
             var edges = 0;
             for (var x = 1; x < 80; x++)
-                if (IsRed(row[x]) != IsRed(row[x - 1])) edges++;
+            {
+                if (IsRed(row[x]) != IsRed(row[x - 1]))
+                    edges++;
+            }
+
             most = Math.Max(most, edges);
         }
         return most;
@@ -338,8 +516,10 @@ public sealed class DistortTests : CompositorTestBase
         for (var y = 0; y < 60; y++)
         {
             var left = Array.FindIndex(Row(visual, y)[..80], IsRed);
-            if (left < 0) continue;
-            if (last is { } previous) largest = Math.Max(largest, Math.Abs(left - previous));
+            if (left < 0)
+                continue;
+            if (last is { } previous)
+                largest = Math.Max(largest, Math.Abs(left - previous));
             last = left;
         }
         return largest;

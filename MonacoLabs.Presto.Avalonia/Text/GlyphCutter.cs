@@ -29,7 +29,8 @@ internal static class GlyphCutter
 
             for (var i = 0; i < clusters.Count; i++)
             {
-                if (IsSpace(i)) continue;
+                if (IsSpace(i))
+                    continue;
                 var start = clusters[i].Start;
                 var slot = clusters[i].Slot;
                 var wordStart = glyphs.Count;
@@ -71,12 +72,14 @@ internal static class GlyphCutter
                 {
                     var cluster = glyphs.GlyphInfos[i].GlyphCluster;
                     var (from, width) = (i, 0d);
-                    for (; i < glyphs.GlyphInfos.Count && glyphs.GlyphInfos[i].GlyphCluster == cluster; i++) width += glyphs.GlyphInfos[i].GlyphAdvance;
+                    for (; i < glyphs.GlyphInfos.Count && glyphs.GlyphInfos[i].GlyphCluster == cluster; i++)
+                        width += glyphs.GlyphInfos[i].GlyphAdvance;
                     clusters.Add(new Cluster(start + cluster, new Rect(left + x, origin.Y, width, line.Height), glyphs, from, i, x, runOrigin));
                     x += width;
                 }
             }
-            if (run is DrawableTextRun drawable) left += drawable.Size.Width;
+            if (run is DrawableTextRun drawable)
+                left += drawable.Size.Width;
         }
     }
 
@@ -85,7 +88,8 @@ internal static class GlyphCutter
         public GlyphDrawing Draw()
         {
             var infos = new GlyphInfo[To - From];
-            for (var i = 0; i < infos.Length; i++) infos[i] = Glyphs.GlyphInfos[From + i];
+            for (var i = 0; i < infos.Length; i++)
+                infos[i] = Glyphs.GlyphInfos[From + i];
             var run = new GlyphRun(Glyphs.GlyphTypeface, Glyphs.FontRenderingEmSize, default, infos,
                 Glyphs.BaselineOrigin + new Point(X, 0), Glyphs.BiDiLevel);
             return new GlyphDrawing(run, run.TryCreateImmutableGlyphRunReference()!, Origin, run.InkBounds, Glyphs.InkBounds);

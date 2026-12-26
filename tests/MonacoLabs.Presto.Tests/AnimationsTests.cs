@@ -57,7 +57,8 @@ public sealed class AnimationsTests : EngineTestBase
             Autoplay = false,
         });
 
-        foreach (var target in targets) Assert.Equal("0px", target.TranslateX);
+        foreach (var target in targets)
+            Assert.Equal("0px", target.TranslateX);
 
         var completed = false;
         Presto.CreateTimer(new()
@@ -69,7 +70,8 @@ public sealed class AnimationsTests : EngineTestBase
         RunUntil(() => completed);
         animation.Pause();
 
-        foreach (var target in targets) Assert.Equal("270px", target.TranslateX);
+        foreach (var target in targets)
+            Assert.Equal("270px", target.TranslateX);
     }
 
     [Fact]
@@ -87,11 +89,13 @@ public sealed class AnimationsTests : EngineTestBase
         });
 
         animation.Seek(0);
-        foreach (var target in targets) Assert.Equal("270px", target.TranslateX);
+        foreach (var target in targets)
+            Assert.Equal("270px", target.TranslateX);
 
         RunUntil(() => completed);
 
-        foreach (var target in targets) Assert.Equal("0px", target.TranslateX);
+        foreach (var target in targets)
+            Assert.Equal("0px", target.TranslateX);
     }
 
     [Fact]
@@ -260,5 +264,47 @@ public sealed class AnimationsTests : EngineTestBase
         animation.Refresh();
 
         Assert.Equal(20, target.X);
+    }
+
+    [Fact]
+    public void RefreshingAZeroDurationTimelineChildLeavesItToTheTimeline()
+    {
+        var target = new StyleTarget();
+        var value = 10;
+        var timeline = Presto.CreateTimeline(new() { Autoplay = false })
+            .Add(target, new() { ["X"] = new FunctionValue((_, _, _) => value), Duration = 0, Delay = 50 })
+            .Add(new TimerParams { Duration = 100 });
+        var child = (Animation)TestHelpers.GetChildAtIndex(timeline, 0)!;
+
+        value = 20;
+        child.Refresh();
+        Assert.False(child._running);
+        Assert.Equal(0, target.X);
+
+        timeline.Seek(100);
+        Assert.Equal(20, target.X);
+
+        value = 30;
+        child.Refresh();
+        Assert.Equal(30, target.X);
+
+        timeline.Remove(target);
+        Assert.Equal(1, TestHelpers.GetChildLength(timeline));
+    }
+
+    [Fact]
+    public void RefreshingAZeroDurationTimelineChildDoesNotOverwriteALaterSibling()
+    {
+        var target = new StyleTarget();
+        var value = 10;
+        var timeline = Presto.CreateTimeline(new() { Autoplay = false })
+            .Add(target, new() { ["X"] = new FunctionValue((_, _, _) => value), Duration = 0 })
+            .Add(target, new() { ["X"] = 100, Duration = 100, Ease = "linear" });
+        timeline.Seek(100);
+
+        value = 20;
+        ((Animation)TestHelpers.GetChildAtIndex(timeline, 0)!).Refresh();
+
+        Assert.Equal(100, target.X);
     }
 }

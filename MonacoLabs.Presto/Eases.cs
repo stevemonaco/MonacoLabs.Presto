@@ -157,7 +157,8 @@ public static partial class Eases
 
     static Eases()
     {
-        foreach (var (name, ease) in Fixed) s_names.AddOrUpdate(ease, name);
+        foreach (var (name, ease) in Fixed)
+            s_names.AddOrUpdate(ease, name);
         s_names.AddOrUpdate(Default, "out(2)");
     }
 
@@ -170,20 +171,24 @@ public static partial class Eases
     /// <summary>Names <paramref name="ease"/> unless a factory already did.</summary>
     internal static void NameIfUnnamed(Ease ease, string name)
     {
-        if (ease != None) s_names.GetValue(ease, _ => name);
+        if (ease != None)
+            s_names.GetValue(ease, _ => name);
     }
 
     private static Ease Name(Ease ease, string name)
     {
-        if (ease != None) s_names.AddOrUpdate(ease, name);
+        if (ease != None)
+            s_names.AddOrUpdate(ease, name);
         return ease;
     }
 
     private static Ease Named(Ease ease, string name, params ReadOnlySpan<double> args)
     {
-        if (!PrestoDiagnostics.Active) return ease;
+        if (!PrestoDiagnostics.Active)
+            return ease;
         var formatted = new string[args.Length];
-        for (var i = 0; i < args.Length; i++) formatted[i] = JsNumber.Format(args[i]);
+        for (var i = 0; i < args.Length; i++)
+            formatted[i] = JsNumber.Format(args[i]);
         return Name(ease, $"{name}({string.Join(", ", formatted)})");
     }
     /// <summary>Back ease-in; <paramref name="overshoot"/> controls how far it pulls back before moving forward.</summary>
@@ -236,11 +241,14 @@ public static partial class Eases
 
     private static double Bounce(double t)
     {
-        if (t <= 0) return 0;
-        if (t >= 1) return 1;
+        if (t <= 0)
+            return 0;
+        if (t >= 1)
+            return 1;
         double pow2;
         var b = 4;
-        while (t < ((pow2 = Math.Pow(2, --b)) - 1) / 11) { }
+        while (t < ((pow2 = Math.Pow(2, --b)) - 1) / 11)
+        { }
         return 1 / Math.Pow(4, 3 - b) - 7.5625 * Math.Pow((pow2 * 3 - 2) / 22 - t, 2);
     }
 

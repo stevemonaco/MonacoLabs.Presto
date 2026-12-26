@@ -32,7 +32,8 @@ public partial class ConnectedNavPage : ShowcasePage
         InitializeComponent();
         _cards = [.. Datasets.Places.Select(BuildCard)];
         var grid = new UniformGrid { Columns = 4 };
-        foreach (var card in _cards) grid.Children.Add(card.Root);
+        foreach (var card in _cards)
+            grid.Children.Add(card.Root);
         // The header scrolls with the cards so the list's viewport covers the whole stage: a photo flying home is clipped to it.
         _gallery = new ScrollViewer
         {
@@ -55,26 +56,25 @@ public partial class ConnectedNavPage : ShowcasePage
             },
         };
         Host.Child = _gallery;
-        HowCode.Code = $"// PhotoFlight.cs\n{Snippets.ConnectedXamlArc}\n\n{Snippets.ConnectedNavOpen}";
+        HowCode.Code = Snippets.ConnectedNavOpen;
     }
-
-    private double Pace => SlowMotion.IsChecked == true ? 4 : 1;
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Key != Key.Escape || _open == null) return;
+        if (e.Key != Key.Escape || _open == null)
+            return;
         Close();
         e.Handled = true;
     }
 
     private void Open(int index)
     {
-        if (_open != null) return;
+        if (_open != null)
+            return;
         _open = index;
         var card = _cards[index];
         var detail = _detail = BuildDetail(index);
-        var pace = Pace;
 
         #region snippet ConnectedNavOpen
         // The gallery only records where its pieces are, keyed, and the detail view claims them: neither needs the other's controls.
@@ -84,12 +84,12 @@ public partial class ConnectedNavPage : ShowcasePage
 
         Scope.Execute(_ =>
         {
-            PrestoAvalonia.AnimateSharedElement(PhotoKey, detail.Hero, PhotoFlight.Arc.Duration(HeroDuration * pace));
-            PrestoAvalonia.AnimateSharedElement(CityKey, detail.City, TitleDuration * pace, Eases.OutExpo);
+            PrestoAvalonia.AnimateSharedElement(PhotoKey, detail.Hero, Recipes.ArcFlight(HeroDuration));
+            PrestoAvalonia.AnimateSharedElement(CityKey, detail.City, TitleDuration, Eases.OutExpo);
 
             _cascade?.Revert();
             _cascade = PrestoAvalonia.AnimateOnCompositor(detail.Coordinated,
-                Recipes.FadeUp(distance: 28, duration: 480 * pace, ease: Eases.OutQuart).Delay(Presto.Stagger(45 * pace, new StaggerParams { Start = 200 * pace })));
+                Recipes.FadeUp(distance: 28, duration: 480, ease: Eases.OutQuart).Delay(Presto.Stagger(45, new StaggerParams { Start = 200 })));
         });
         #endregion
         Jam();
@@ -98,10 +98,10 @@ public partial class ConnectedNavPage : ShowcasePage
 
     private void Close()
     {
-        if (_open is not { } index || _detail is not { } detail) return;
+        if (_open is not { } index || _detail is not { } detail)
+            return;
         _open = null;
         var card = _cards[index];
-        var pace = Pace;
 
         PrestoAvalonia.PrepareSharedElement(PhotoKey, detail.Hero);
         PrestoAvalonia.PrepareSharedElement(CityKey, detail.City);
@@ -109,15 +109,15 @@ public partial class ConnectedNavPage : ShowcasePage
 
         Scope.Execute(_ =>
         {
-            PrestoAvalonia.AnimateSharedElement(PhotoKey, card.Photo, PhotoFlight.Arc.Duration(HeroDuration * pace));
-            PrestoAvalonia.AnimateSharedElement(CityKey, card.City, TitleDuration * pace, Eases.OutExpo);
+            PrestoAvalonia.AnimateSharedElement(PhotoKey, card.Photo, Recipes.ArcFlight(HeroDuration));
+            PrestoAvalonia.AnimateSharedElement(CityKey, card.City, TitleDuration, Eases.OutExpo);
 
             _cascade?.Revert();
-            var arrive = Recipes.ScaleIn(scale: .9, duration: 420 * pace, delay: 120 * pace, ease: Eases.OutQuart);
+            var arrive = Recipes.ScaleIn(scale: .9, duration: 420, delay: 120, ease: Eases.OutQuart);
             // Apart from the cards: it stands beside their origin, so a stagger over it too would take that gap for a step.
             PrestoAvalonia.AnimateOnCompositor(card.Country, arrive);
             _cascade = PrestoAvalonia.AnimateOnCompositor(_cards.Where(other => other != card).Select(other => other.Root),
-                arrive.Delay(PrestoAvalonia.Stagger(70 * pace, new() { Start = 120 * pace, From = StaggerFrom.Target(card.Root) })));
+                arrive.Delay(PrestoAvalonia.Stagger(70, new() { Start = 120, From = StaggerFrom.Target(card.Root) })));
         });
         Jam();
     }
@@ -125,7 +125,8 @@ public partial class ConnectedNavPage : ShowcasePage
     // Posted below Render priority, so the flight is committed to the compositor before the dispatcher stops answering.
     private void Jam()
     {
-        if (JamUi.IsChecked == true) UiThread.Freeze(TimeSpan.FromMilliseconds(1500));
+        if (JamUi.IsChecked == true)
+            UiThread.Freeze(TimeSpan.FromMilliseconds(1500));
     }
 
     private Card BuildCard(Datasets.Place place, int index)
@@ -157,7 +158,8 @@ public partial class ConnectedNavPage : ShowcasePage
         ];
 
         var text = new StackPanel { Children = { city } };
-        foreach (var control in coordinated) text.Children.Add(control);
+        foreach (var control in coordinated)
+            text.Children.Add(control);
         var root = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("330,*"),

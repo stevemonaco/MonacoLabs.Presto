@@ -1,0 +1,23 @@
+// Assets/Shaders/heat-haze.sksl: hot air shimmers up from the bottom of the content, and a water ring spreading from ringCenter bends it as it passes.
+uniform shader content;
+uniform float2 size;
+uniform float time;
+uniform float2 ringCenter;
+uniform float ringRadius;
+uniform float ringStrength;
+
+half4 main(float2 p) {
+    // Strongest low down, over the plate, and gone by the top; the phase climbs with time, so the waves rise.
+    float heat = smoothstep(0.0, 0.9, p.y / size.y);
+    float climb = p.y + time * 45.0;
+    float2 offset = 3.5 * heat * float2(sin(climb * 0.11 + sin(p.x * 0.05 + time)), 0.5 * sin(climb * 0.07 + p.x * 0.03));
+
+    float2 d = p - ringCenter;
+    float dist = length(d);
+    float k = (dist - ringRadius) / 12.0;
+    float ring = ringStrength * k * exp(-k * k);
+    offset += (dist > 0.0 ? d / dist : float2(0.0)) * 14.0 * ring;
+
+    half4 color = content.eval(p + offset);
+    return half4(color.rgb + half(0.25 * abs(ring)) * color.a, color.a);
+}

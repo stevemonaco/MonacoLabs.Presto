@@ -88,8 +88,10 @@ public sealed class ParticleCanvasTests : CompositorTestBase
         var effect = canvas.Emit(Stream, Origin);
         TickFor(100);
 
-        if (complete) effect.Complete();
-        else effect.Cancel();
+        if (complete)
+            effect.Complete();
+        else
+            effect.Cancel();
 
         Assert.True(effect.Then().IsCompleted);
         Tick();
@@ -153,7 +155,8 @@ public sealed class ParticleCanvasTests : CompositorTestBase
         var (panel, canvas) = ShowScene(scene);
         var effect = canvas.Emit(Still, Origin);
         Tick();
-        if (paused) effect.Pause();
+        if (paused)
+            effect.Pause();
 
         panel.Children.Remove(canvas);
         Assert.True(effect.Then().IsCompleted);
@@ -194,17 +197,21 @@ public sealed class ParticleCanvasTests : CompositorTestBase
     public void ReplacingTheSceneCompletesItsEffects(bool attached)
     {
         var canvas = new CompositorCanvas { Scene = new ParticleScene(), Width = 64, Height = 64 };
-        if (attached) Show(canvas);
+        if (attached)
+            Show(canvas);
         var effect = canvas.Emit(Still, Origin);
-        if (attached) Tick();
+        if (attached)
+            Tick();
         Assert.False(effect.Then().IsCompleted);
 
         var next = new ParticleScene();
         canvas.Scene = next;
 
         Assert.True(effect.Then().IsCompleted);
-        if (attached) Tick();
-        else Show(canvas);
+        if (attached)
+            Tick();
+        else
+            Show(canvas);
         Assert.Equal(0, next.Live);
     }
 
@@ -242,7 +249,8 @@ public sealed class ParticleCanvasTests : CompositorTestBase
         {
             canvas.Emit([]);
             Assert.Equal(0, scope.RevertibleCount);
-            for (var i = 0; i < 31; i++) canvas.Emit(Still, Origin).Cancel();
+            for (var i = 0; i < 31; i++)
+                canvas.Emit(Still, Origin).Cancel();
             canvas.Emit(Still, Origin);
         });
 
@@ -308,6 +316,58 @@ public sealed class ParticleCanvasTests : CompositorTestBase
         Tick(Frame);
 
         Assert.Equal(32, effect.Systems[0].X);
+    }
+
+    [AvaloniaFact]
+    public void AnEffectEmittedInStepWithAnotherRidesItsPathClockPlusItsOffset()
+    {
+        var (_, canvas) = ShowScene(new ParticleScene());
+        var lap = new EmitterPath(MotionPath.Through([(0, 0), (100, 0)]), 1000) { Loop = true };
+        var lead = canvas.Emit([(Still, Origin), (Still with { Along = lap }, Origin)]);
+        TickFor(300);
+
+        var rider = canvas.Emit([(Still, Origin), (Still with { Along = lap with { Offset = 250 } }, Origin)], lead);
+        TickFor(900);
+
+        var leadTime = lead.Systems[1].PathTime;
+        Assert.InRange(leadTime, 1100, 1300);
+        Assert.Equal(leadTime + 250, rider.Systems[1].PathTime, 9);
+        Assert.Equal((leadTime + 250) % 1000 / 10, rider.Systems[1].X, 2);
+        Assert.InRange(rider.Systems[0].PathTime, 800, 1000);
+    }
+
+    [AvaloniaFact]
+    public void InStepWithACompleteEffectOrOneOffAPathStartsAtTheOffset()
+    {
+        var (_, canvas) = ShowScene(new ParticleScene());
+        var riding = Still with { Along = new(MotionPath.Through([(0, 0), (100, 0)]), 1000) { Loop = true, Offset = 250 } };
+        var offPath = canvas.Emit(Still, Origin);
+        var complete = canvas.Emit(riding, Origin);
+        TickFor(300);
+        complete.Cancel();
+
+        var plain = canvas.Emit(riding, Origin);
+        var besideOffPath = canvas.Emit(riding, Origin, offPath);
+        var besideComplete = canvas.Emit(riding, Origin, complete);
+        TickFor(100);
+
+        Assert.InRange(plain.Systems[0].PathTime, 300, 400);
+        Assert.Equal(plain.Systems[0].PathTime, besideOffPath.Systems[0].PathTime);
+        Assert.Equal(plain.Systems[0].PathTime, besideComplete.Systems[0].PathTime);
+    }
+
+    [AvaloniaFact]
+    public void InStepWithAnEffectOfAnotherCanvasThrows()
+    {
+        var scene = new ParticleScene();
+        var (_, canvas) = ShowScene(scene);
+        var elsewhere = new CompositorCanvas().Emit(Still, Origin);
+
+        Assert.Throws<ArgumentException>(() => canvas.Emit(Still, Origin, elsewhere));
+        Assert.Throws<ArgumentException>(() => canvas.Emit([(Still, Origin)], elsewhere));
+        Tick();
+
+        Assert.Equal(0, scene.SystemCount);
     }
 
     private sealed class OtherScene : CompositorScene

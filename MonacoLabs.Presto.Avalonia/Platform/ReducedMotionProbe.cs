@@ -21,13 +21,15 @@ internal static partial class ReducedMotionProbe
                 const uint getClientAreaAnimation = 0x1042;
                 return SystemParametersInfo(getClientAreaAnimation, 0, out var animate, 0) ? !animate : null;
             }
-            if (OperatingSystem.IsIOS()) return UIAccessibilityIsReduceMotionEnabled();
+            if (OperatingSystem.IsIOS())
+                return UIAccessibilityIsReduceMotionEnabled();
             if (OperatingSystem.IsMacOS())
             {
                 var workspace = Send(GetClass("NSWorkspace"), Selector("sharedWorkspace"));
                 return workspace == 0 ? null : SendBool(workspace, Selector("accessibilityDisplayShouldReduceMotion"));
             }
-            if (OperatingSystem.IsBrowser()) return BrowserMatches();
+            if (OperatingSystem.IsBrowser())
+                return BrowserMatches();
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or JSException)
         {
@@ -38,7 +40,8 @@ internal static partial class ReducedMotionProbe
     /// <summary>Calls <paramref name="changed"/> whenever the platform reports a change itself; only the browser does.</summary>
     public static void Listen(Action changed)
     {
-        if (!OperatingSystem.IsBrowser()) return;
+        if (!OperatingSystem.IsBrowser())
+            return;
         try
         {
             ReflectSet(s_browserQuery ??= MatchMedia(BrowserQuery), "onchange", changed);

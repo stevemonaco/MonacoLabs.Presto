@@ -7,7 +7,8 @@ internal sealed class ParticleTrack<T>
 
     public ParticleTrack(ReadOnlySpan<ParticleStop<T>> stops)
     {
-        if (stops.IsEmpty) throw new ArgumentException("At least one stop is needed.", nameof(stops));
+        if (stops.IsEmpty)
+            throw new ArgumentException("At least one stop is needed.", nameof(stops));
         Stops = stops.ToArray();
         _eases = new Ease[stops.Length];
         var previous = 0.0;
@@ -28,9 +29,11 @@ internal sealed class ParticleTrack<T>
     {
         var last = Stops.Length - 1;
         var next = 0;
-        while (next <= last && age >= Stops[next].Age) next++;
+        while (next <= last && age >= Stops[next].Age)
+            next++;
         // The last stop's exact age ends its segment, eased, unless that segment is a step.
-        if (next > last && last > 0 && age == Stops[last].Age && Stops[last - 1].Age < age) next = last;
+        if (next > last && last > 0 && age == Stops[last].Age && Stops[last - 1].Age < age)
+            next = last;
         ref readonly var a = ref Stops[Math.Max(next - 1, 0)];
         ref readonly var b = ref Stops[Math.Min(next, last)];
         from = a.Value;
@@ -43,7 +46,8 @@ internal sealed class ParticleTrack<T>
     public override int GetHashCode()
     {
         var hash = new HashCode();
-        foreach (var stop in Stops) hash.Add(stop);
+        foreach (var stop in Stops)
+            hash.Add(stop);
         return hash.ToHashCode();
     }
 }

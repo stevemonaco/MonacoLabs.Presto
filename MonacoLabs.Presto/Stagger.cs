@@ -77,8 +77,10 @@ public sealed class Stagger
     {
         var total = _parameters.Total ?? targets.Count;
         var from = _parameters.From;
-        if (from.IsCenter) _fromIndex = (total - 1) / 2d;
-        else if (from.IsLast) _fromIndex = total - 1;
+        if (from.IsCenter)
+            _fromIndex = (total - 1) / 2d;
+        else if (from.IsLast)
+            _fromIndex = total - 1;
 
         var customIndex =
             _parameters.Use is { } use ? use(target, index, total) :
@@ -87,7 +89,8 @@ public sealed class Stagger
         var staggerIndex = customIndex >= 0 && customIndex < total ? (int)customIndex : index;
 
         // Deviation: upstream keeps the first count it sees, which reads past the cache once a shared stagger meets a larger group.
-        if (_values.Length != total || (DependsOnTargets && _measuredTargets?.Target != targets)) BuildValues(targets, total);
+        if (_values.Length != total || (DependsOnTargets && _measuredTargets?.Target != targets))
+            BuildValues(targets, total);
 
         // A Total below the target count leaves the trailing targets without a value, which upstream reads as undefined.
         var value = staggerIndex < _values.Length ? _values[staggerIndex] : double.NaN;
@@ -99,17 +102,20 @@ public sealed class Stagger
             var progress = _maxValue == 0 ? 0 : value / _maxValue;
             output += _jitterSamples[staggerIndex] * (_jitterStart + ((_jitterEnd - _jitterStart) * progress));
         }
-        if (_parameters.Modifier is { } modifier) output = modifier(output);
+        if (_parameters.Modifier is { } modifier)
+            output = modifier(output);
         return _unit is { } unit ? JsNumber.Format(output) + unit : output;
     }
 
     private void BuildValues(IReadOnlyList<object> targets, int total)
     {
         var values = new double[total];
-        if (_parameters.From.Marks is { } marks) _fromIndex = LastMarked(targets, marks);
+        if (_parameters.From.Marks is { } marks)
+            _fromIndex = LastMarked(targets, marks);
         if (_parameters.AutoGrid)
         {
-            if (!TryFillFromPositions(values, targets, total)) Fill1D(values);
+            if (!TryFillFromPositions(values, targets, total))
+                Fill1D(values);
         }
         else if (_parameters.Grid is { } grid)
         {
@@ -123,7 +129,8 @@ public sealed class Stagger
         _maxValue = values[0];
         for (var i = 1; i < total; i++)
         {
-            if (values[i] > _maxValue) _maxValue = values[i];
+            if (values[i] > _maxValue)
+                _maxValue = values[i];
         }
 
         if (_ease != null || _parameters.Reversed)
@@ -138,27 +145,32 @@ public sealed class Stagger
         if (_parameters.Jitter != null)
         {
             _jitterSamples = new double[total];
-            for (var i = 0; i < total; i++) _jitterSamples[i] = _random(-1, 1, 4);
+            for (var i = 0; i < total; i++)
+                _jitterSamples[i] = _random(-1, 1, 4);
         }
 
-        if (_parameters.From.IsRandom) Utils.Shuffle(values, _random);
+        if (_parameters.From.IsRandom)
+            Utils.Shuffle(values, _random);
         _values = values;
         _originAt = null;
-        if (DependsOnTargets) _measuredTargets = new WeakReference(targets);
+        if (DependsOnTargets)
+            _measuredTargets = new WeakReference(targets);
     }
 
     private static int LastMarked(IReadOnlyList<object> targets, Func<object, bool> marks)
     {
         for (var i = targets.Count - 1; i > 0; i--)
         {
-            if (marks(targets[i])) return i;
+            if (marks(targets[i]))
+                return i;
         }
         return 0;
     }
 
     private void Fill1D(double[] values)
     {
-        for (var i = 0; i < values.Length; i++) values[i] = Math.Abs(_fromIndex - i);
+        for (var i = 0; i < values.Length; i++)
+            values[i] = Math.Abs(_fromIndex - i);
     }
 
     private void FillGrid(double[] values, int[] grid)
@@ -209,8 +221,10 @@ public sealed class Stagger
         double maxX = double.NegativeInfinity, maxY = double.NegativeInfinity, maxZ = double.NegativeInfinity;
         for (var i = 0; i < total; i++)
         {
-            if (i >= targets.Count) return false;
-            if (Coordinates(targets[i]) is not { } coordinates) return false;
+            if (i >= targets.Count)
+                return false;
+            if (Coordinates(targets[i]) is not { } coordinates)
+                return false;
             var x = coordinates[0];
             var y = coordinates[1];
             var z = 0d;
@@ -267,7 +281,8 @@ public sealed class Stagger
         for (var i = 0; i < total; i++)
         {
             values[i] = Distance(fromX - xs[i], fromY - ys[i], fromZ - zs[i], has3D);
-            if (Math.Abs(values[i]) < Math.Abs(values[nearest])) nearest = i;
+            if (Math.Abs(values[i]) < Math.Abs(values[nearest]))
+                nearest = i;
         }
 
         var step = double.PositiveInfinity;
@@ -275,10 +290,12 @@ public sealed class Stagger
         {
             // A free origin can sit right beside a target, so its step is the gap from that target to the next one instead.
             var distance = Math.Abs(origin != null ? Distance(xs[nearest] - xs[i], ys[nearest] - ys[i], zs[nearest] - zs[i], has3D) : values[i]);
-            if (distance > 0 && distance < step) step = distance;
+            if (distance > 0 && distance < step)
+                step = distance;
         }
         // With every target in one place the step stays infinite, which turns the distances into 0.
-        for (var i = 0; i < total; i++) values[i] /= step;
+        for (var i = 0; i < total; i++)
+            values[i] /= step;
         return true;
     }
 
@@ -296,16 +313,19 @@ public sealed class Stagger
 
     private TimelinePosition StartPosition(Timeline timeline)
     {
-        if (!_hasStart) return timeline.IterationDuration;
+        if (!_hasStart)
+            return timeline.IterationDuration;
         return _start.Raw is string label ? label : JsNumber.ToNumber(_start.Raw, double.NaN);
     }
 
     private double[]? Coordinates(object target)
     {
-        if (_parameters.Coordinates?.Invoke(target) is { Length: >= 2 } measured) return measured;
+        if (_parameters.Coordinates?.Invoke(target) is { Length: >= 2 } measured)
+            return measured;
         var x = Coordinate(target, "X");
         var y = Coordinate(target, "Y");
-        if (double.IsNaN(x) || double.IsNaN(y)) return null;
+        if (double.IsNaN(x) || double.IsNaN(y))
+            return null;
         var z = Coordinate(target, "Z");
         return double.IsNaN(z) ? [x, y] : [x, y, z];
     }

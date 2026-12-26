@@ -17,11 +17,13 @@ internal static class EasePathParser
         while (true)
         {
             SkipSeparators(pathData, ref i);
-            if (i >= pathData.Length) break;
+            if (i >= pathData.Length)
+                break;
             if (char.IsLetter(pathData[i]))
             {
                 command = pathData[i++];
-                if ("MmLlHhVvCc".IndexOf(command) < 0) throw new FormatException($"Unsupported path command '{command}'.");
+                if ("MmLlHhVvCc".IndexOf(command) < 0)
+                    throw new FormatException($"Unsupported path command '{command}'.");
             }
             else if (command == '\0')
             {
@@ -38,7 +40,8 @@ internal static class EasePathParser
                     y = oy + ReadNumber(pathData, ref i);
                     Add(xs, ys, x, y);
                     // Pairs after a moveto are implicit linetos.
-                    if (command is 'M' or 'm') command = relative ? 'l' : 'L';
+                    if (command is 'M' or 'm')
+                        command = relative ? 'l' : 'L';
                     break;
                 case 'H':
                     x = ox + ReadNumber(pathData, ref i);
@@ -52,7 +55,8 @@ internal static class EasePathParser
                     double x1 = ox + ReadNumber(pathData, ref i), y1 = oy + ReadNumber(pathData, ref i);
                     double x2 = ox + ReadNumber(pathData, ref i), y2 = oy + ReadNumber(pathData, ref i);
                     double x3 = ox + ReadNumber(pathData, ref i), y3 = oy + ReadNumber(pathData, ref i);
-                    if (xs.Count == 0) Add(xs, ys, x, y);
+                    if (xs.Count == 0)
+                        Add(xs, ys, x, y);
                     for (var s = 1; s <= CurveSegments; s++)
                     {
                         var t = (double)s / CurveSegments;
@@ -71,7 +75,8 @@ internal static class EasePathParser
     {
         if (xs.Count > 0 && x < xs[^1])
         {
-            if (x < xs[^1] - 1e-9) throw new ArgumentException("Ease path x must not decrease along the path.", "pathData");
+            if (x < xs[^1] - 1e-9)
+                throw new ArgumentException("Ease path x must not decrease along the path.", "pathData");
             x = xs[^1];
         }
         xs.Add(x);
@@ -80,14 +85,16 @@ internal static class EasePathParser
 
     private static void SkipSeparators(string s, ref int i)
     {
-        while (i < s.Length && (s[i] == ',' || char.IsWhiteSpace(s[i]))) i++;
+        while (i < s.Length && (s[i] == ',' || char.IsWhiteSpace(s[i])))
+            i++;
     }
 
     private static double ReadNumber(string s, ref int i)
     {
         SkipSeparators(s, ref i);
         var start = i;
-        if (i < s.Length && s[i] is '+' or '-') i++;
+        if (i < s.Length && s[i] is '+' or '-')
+            i++;
         var dot = false;
         while (i < s.Length && (char.IsAsciiDigit(s[i]) || (s[i] == '.' && !dot)))
         {
@@ -97,7 +104,8 @@ internal static class EasePathParser
         if (i < s.Length && s[i] is 'e' or 'E' && i + 1 < s.Length && (char.IsAsciiDigit(s[i + 1]) || s[i + 1] is '+' or '-'))
         {
             i += 2;
-            while (i < s.Length && char.IsAsciiDigit(s[i])) i++;
+            while (i < s.Length && char.IsAsciiDigit(s[i]))
+                i++;
         }
         return double.TryParse(s.AsSpan(start, i - start), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
             ? value

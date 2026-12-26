@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using MonacoLabs.Presto.Shaders;
+
 namespace MonacoLabs.Presto.Rendering;
 
 /// <summary>One stage of a <see cref="FilterChain"/>. Lengths are in DIPs at any render scaling, angles in degrees.</summary>
@@ -35,4 +38,15 @@ internal abstract record FilterElement
 
     /// <summary>Moves red <paramref name="Shift"/> left and blue as far right of green, and adds the three back together.</summary>
     public sealed record ChannelOffset(float Shift) : FilterElement;
+
+    /// <summary>
+    /// Draws through <paramref name="Value"/> with the uniform values of <see cref="ShaderEffect.Snapshot"/>: a color filter program maps each
+    /// pixel, a shader program masks by its alpha, its <c>p</c> measured from the bounds' top left and a declared <c>float2 size</c> set to the bounds' size.
+    /// A source program's children are sampled past their edges by <paramref name="TileMode"/>.
+    /// </summary>
+    public sealed record Program(ShaderProgram Value, ImmutableArray<float> Uniforms, ShaderTileMode TileMode = ShaderTileMode.Clamp) : FilterElement
+    {
+        /// <summary>A host's element for <paramref name="effect"/> as its values stand now.</summary>
+        public static Program Of(ShaderEffect effect) => new(effect.Program, effect.Snapshot, effect.TileMode);
+    }
 }

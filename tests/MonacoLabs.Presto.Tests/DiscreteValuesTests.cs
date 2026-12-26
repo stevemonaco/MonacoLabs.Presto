@@ -135,6 +135,10 @@ public sealed class DiscreteValuesTests : EngineTestBase
         Assert.Throws<ArgumentException>(() => Presto.Animate(new Toggle(), new() { ["On"] = TweenValue.Of(true), Composition = Composition.Additive }));
 
     [Fact]
+    public void OffsetThrows() =>
+        Assert.Throws<ArgumentException>(() => Presto.Animate(new Toggle(), new() { ["On"] = TweenValue.Of(true), Composition = Composition.Offset }));
+
+    [Fact]
     public void AnAnimatableRetargetSnaps()
     {
         var target = new Toggle();

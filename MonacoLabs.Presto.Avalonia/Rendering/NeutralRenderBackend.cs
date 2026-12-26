@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Media;
@@ -5,6 +6,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Platform;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Shaders;
 
 namespace MonacoLabs.Presto.Rendering;
 
@@ -21,6 +23,12 @@ internal sealed class NeutralRenderBackend(ImmediateDrawingContext? context) : I
 
     public void PushFilterLayer(Rect bounds, IDisposable filter) => throw new NotSupportedException();
 
+    public IDisposable Compile(FilterElement.Program program, IReadOnlyList<SourceChild> children, Rect bounds) => throw new NotSupportedException();
+
+    public void FillSource(Rect bounds, IDisposable source) => throw new NotSupportedException();
+
+    public void WarmUp(IReadOnlyList<FilterChain> chains) => throw new NotSupportedException();
+
     public void PushBlend(Blend blend) => PushRenderOptions(Impl, new RenderOptions
     {
         BitmapBlendingMode = blend switch
@@ -36,12 +44,20 @@ internal sealed class NeutralRenderBackend(ImmediateDrawingContext? context) : I
 
     public void Fill(ReadOnlySpan<RoundedFill> fills, Blend blend) => throw new NotSupportedException();
 
+    public void Stroke(ReadOnlySpan<ScenePoint> points, ReadOnlySpan<SceneLine> lines, Blend blend) => throw new NotSupportedException();
+
+    public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, Blend blend) => throw new NotSupportedException();
+
+    public void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, IGeometryImpl shape, Blend blend) => throw new NotSupportedException();
+
+    public void FillBackdrop(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, double blur, ShaderTileMode tileMode) => throw new NotSupportedException();
+
     public OutlineSegment[] ReadOutline(TextLayout layout, int start, int length) => throw new NotSupportedException();
 
     public OutlineSegment[]? ReadOutline(Geometry geometry) => throw new NotSupportedException();
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_PlatformImpl")]
-    private static extern IDrawingContextImpl PlatformImpl(ImmediateDrawingContext context);
+    internal static extern IDrawingContextImpl PlatformImpl(ImmediateDrawingContext context);
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "PushRenderOptions")]
     private static extern void PushRenderOptions(IDrawingContextImpl impl, RenderOptions options);

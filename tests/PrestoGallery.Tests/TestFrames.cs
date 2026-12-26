@@ -28,7 +28,8 @@ internal static class TestFrames
         Presto.Engine.FrameSource = Source;
         CompositorClock.Install();
         HeadlessDrawing.Suspend();
-        if (ReferenceEquals(s_session, Application.Current)) return;
+        if (ReferenceEquals(s_session, Application.Current))
+            return;
         s_session = Application.Current;
         // A loop an earlier test's page left running would keep the engine busy, and so every Settle at its cap.
         DropChildren(Presto.Engine);
@@ -46,7 +47,8 @@ internal static class TestFrames
     /// <summary>Advances <paramref name="frames"/> 60 fps frames.</summary>
     public static void Tick(int frames)
     {
-        for (var i = 0; i < frames; i++) Tick();
+        for (var i = 0; i < frames; i++)
+            Tick();
     }
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "DropChildren")]

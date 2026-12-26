@@ -25,8 +25,13 @@ public partial class XamlPage : ShowcasePage
 
     private void Replay(object? sender, RoutedEventArgs e)
     {
-        var panels = Demos.Children.ToList();
-        Demos.Children.Clear();
-        Demos.Children.AddRange(panels);
+        // Detaching a section resets the inherited ShowAllCode, and with it whether its code is open.
+        foreach (var section in Demos.Children.OfType<SampleSection>().ToList())
+        {
+            var isCodeOpen = section.IsCodeOpen;
+            Demos.Children.Remove(section);
+            Demos.Children.Add(section);
+            section.IsCodeOpen = isCodeOpen;
+        }
     }
 }

@@ -96,10 +96,14 @@ public sealed class Flip : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == FrontProperty) _front.Child = Front;
-        else if (change.Property == BackProperty) _back.Child = Back;
-        else if (change.Property == OrientationProperty) Reorient(change.GetOldValue<Orientation>());
-        else if (change.Property == IsFlippedProperty) Turn();
+        if (change.Property == FrontProperty)
+            _front.Child = Front;
+        else if (change.Property == BackProperty)
+            _back.Child = Back;
+        else if (change.Property == OrientationProperty)
+            Reorient(change.GetOldValue<Orientation>());
+        else if (change.Property == IsFlippedProperty)
+            Turn();
         else if (change.Property == MotionProperty && Motion is { } motion)
             LayoutMotion.Timing(motion, "The card turns to its own angles, so Flip.Motion takes only timing and an ease.");
     }
@@ -130,7 +134,8 @@ public sealed class Flip : Control
     private void Reorient(Orientation old)
     {
         _back.RenderTransform = Orientation == Orientation.Horizontal ? new ScaleTransform(-1, 1) : new ScaleTransform(1, -1);
-        if (!IsFlipped && _turn is not { Completed: false }) return;
+        if (!IsFlipped && _turn is not { Completed: false })
+            return;
         _turn?.Cancel();
         Presto.Set(_card, new AnimationParams { [Axis(old)] = 0, [Rotation] = IsFlipped ? 180 : 0 });
         ShowFacing();

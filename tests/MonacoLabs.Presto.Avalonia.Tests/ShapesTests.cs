@@ -119,8 +119,10 @@ public sealed class ShapesTests : BridgeTestBase
                 var end = DrawAccessor.End(path);
                 undershot |= end < 0;
                 overshot |= end > 1;
-                if (end <= 0) Assert.Equal(0, dash);
-                if (end >= 1) Assert.Equal(length / thickness, dash, 9);
+                if (end <= 0)
+                    Assert.Equal(0, dash);
+                if (end >= 1)
+                    Assert.Equal(length / thickness, dash, 9);
             }
         }
         Assert.True(undershot && overshot, "the eases never left 0..1");
@@ -549,7 +551,8 @@ public sealed class ShapesTests : BridgeTestBase
 
         Assert.Null(path.StrokeDashArray);
         Assert.Equal(0, path.StrokeDashOffset);
-        if (thickness > 0) return;
+        if (thickness > 0)
+            return;
         path.StrokeThickness = 2;
         Assert.Equal(-.25 * path.RenderedGeometry!.ContourLength / 2, path.StrokeDashOffset, 3);
         Assert.Equal(.25 * path.RenderedGeometry.ContourLength / 2, path.StrokeDashArray![0], 3);

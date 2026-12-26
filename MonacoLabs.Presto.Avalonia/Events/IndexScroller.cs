@@ -55,7 +55,8 @@ internal sealed class IndexScroller
         var from = Offset;
         var to = Requested();
         var properties = new OrderedDictionary<string, TweenValue>(p.Properties);
-        if (to != from) properties[_horizontal ? "ScrollX" : "ScrollY"] = ScrollMotion.Tween(_scroller, _horizontal, from, Requested);
+        if (to != from)
+            properties[_horizontal ? "ScrollX" : "ScrollY"] = ScrollMotion.Tween(_scroller, _horizontal, from, Requested);
         var animation = Presto.Animate(_scroller, ScrollMotion.Apply(
             p with
             {
@@ -67,7 +68,8 @@ internal sealed class IndexScroller
                 },
             },
             Math.Abs(to - from) / Viewport));
-        if (to == from) animation.Complete();
+        if (to == from)
+            animation.Complete();
         return animation;
     }
 
@@ -77,7 +79,8 @@ internal sealed class IndexScroller
         {
             _list.UpdateLayout();
             var to = Requested();
-            if (to == Offset) return;
+            if (to == Offset)
+                return;
             Write(to);
         }
     }
@@ -101,8 +104,10 @@ internal sealed class IndexScroller
             start = (_list.ContainerFromIndex(anchor) is { } realized ? ScrollWriter.Along(ScrollGeometry.Slot(realized, _scroller).TopLeft, _horizontal) : 0) + (index - anchor) * size;
             end = start + size;
         }
-        if (index == 0) start = 0;
-        if (index == _list.ItemCount - 1) end = Extent;
+        if (index == 0)
+            start = 0;
+        if (index == _list.ItemCount - 1)
+            end = Extent;
         return Aligned(start, end, _alignment);
     }
 
@@ -117,14 +122,19 @@ internal sealed class IndexScroller
         // The panel takes the mean of the realized containers for every unrealized item.
         var total = 0d;
         for (var i = _panel.FirstRealizedIndex; i <= _panel.LastRealizedIndex; i++)
-            if (_list.ContainerFromIndex(i) is { } container) total += ScrollWriter.Along(container.Bounds.Size, _horizontal);
+        {
+            if (_list.ContainerFromIndex(i) is { } container)
+                total += ScrollWriter.Along(container.Bounds.Size, _horizontal);
+        }
+
         return _panel.FirstRealizedIndex < 0 ? Extent / _list.ItemCount : total / (_panel.LastRealizedIndex - _panel.FirstRealizedIndex + 1);
     }
 
     private int Index()
     {
         // Re-found when inserts or removals before the item have moved it.
-        if (_index < _list.ItemCount && Equals(_list.Items[_index], _item)) return _index;
+        if (_index < _list.ItemCount && Equals(_list.Items[_index], _item))
+            return _index;
         var found = _list.Items.IndexOf(_item);
         return found >= 0 ? _index = found : _index;
     }

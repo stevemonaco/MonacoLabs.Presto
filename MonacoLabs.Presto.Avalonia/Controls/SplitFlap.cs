@@ -203,14 +203,16 @@ public sealed class SplitFlap : Control
         }
         else if (property == CellBackgroundProperty || property == CornerRadiusProperty)
         {
-            foreach (var cell in _cells) Paint(cell);
+            foreach (var cell in _cells)
+                Paint(cell);
         }
     }
 
     /// <inheritdoc/>
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (!_sized) SizeCells();
+        if (!_sized)
+            SizeCells();
         return base.MeasureOverride(availableSize);
     }
 
@@ -219,7 +221,8 @@ public sealed class SplitFlap : Control
     {
         base.OnDetachedFromVisualTree(e);
         _timer?.Pause();
-        foreach (var cell in _cells) Rest(cell, cell.Target);
+        foreach (var cell in _cells)
+            Rest(cell, cell.Target);
     }
 
     private void IndexCharset()
@@ -231,9 +234,11 @@ public sealed class SplitFlap : Control
         for (var i = 0; i < charset.Length; i++)
         {
             var c = charset[i];
-            if (!_index.TryAdd(c, _glyphs.Count)) continue;
+            if (!_index.TryAdd(c, _glyphs.Count))
+                continue;
             _glyphs.Add(c.ToString());
-            if (char.IsLower(c)) _upper = false;
+            if (char.IsLower(c))
+                _upper = false;
         }
     }
 
@@ -250,8 +255,10 @@ public sealed class SplitFlap : Control
         Grow(Cells > 0 ? Cells : text.Length);
         var reduced = Engine.Current.Defaults.ReducedMotion;
         var instant = reduced || VisualRoot == null;
-        if (instant) _timer?.Pause();
-        else if ((_timer ??= Presto.CreateTimer(new TimerParams { Autoplay = false, OnUpdate = Advance })).Paused) _timer.Restart();
+        if (instant)
+            _timer?.Pause();
+        else if ((_timer ??= Presto.CreateTimer(new TimerParams { Autoplay = false, OnUpdate = Advance })).Paused)
+            _timer.Restart();
         var now = _timer?.CurrentTime ?? 0;
         List<Control>? changed = null;
         for (var i = 0; i < _cells.Length; i++)
@@ -260,7 +267,8 @@ public sealed class SplitFlap : Control
             cell.Target = Glyph(i < text.Length ? text[i] : ' ');
             if (instant)
             {
-                if (cell.Shown != cell.Target) (changed ??= []).Add(cell.Root);
+                if (cell.Shown != cell.Target)
+                    (changed ??= []).Add(cell.Root);
                 Rest(cell, cell.Target);
             }
             else if (!cell.Moving && cell.Shown != cell.Target)
@@ -282,21 +290,25 @@ public sealed class SplitFlap : Control
         var moving = false;
         foreach (var cell in _cells)
         {
-            if (cell.Moving) Advance(cell, now, duration);
+            if (cell.Moving)
+                Advance(cell, now, duration);
             moving |= cell.Moving;
         }
-        if (!moving) timer.Pause();
+        if (!moving)
+            timer.Pause();
     }
 
     private void Advance(Cell cell, double now, double duration)
     {
-        if (now < cell.Start) return;
+        if (now < cell.Start)
+            return;
         if (!(duration > 0) || (!cell.Flipping && cell.Shown == cell.Target))
         {
             Rest(cell, cell.Target);
             return;
         }
-        if (!cell.Flipping) Begin(cell);
+        if (!cell.Flipping)
+            Begin(cell);
         var progress = (now - cell.Start) / duration;
         while (progress >= 1)
         {
@@ -313,8 +325,10 @@ public sealed class SplitFlap : Control
         var folding = progress < .5;
         cell.TopFlap.IsVisible = folding;
         cell.BottomFlap.IsVisible = !folding;
-        if (folding) cell.TopFold.AngleX = -90 * Eases.InQuad(progress * 2);
-        else cell.BottomFold.AngleX = 90 * (1 - Eases.OutQuad((progress - .5) * 2));
+        if (folding)
+            cell.TopFold.AngleX = -90 * Eases.InQuad(progress * 2);
+        else
+            cell.BottomFold.AngleX = 90 * (1 - Eases.OutQuad((progress - .5) * 2));
     }
 
     private void Begin(Cell cell)
@@ -340,7 +354,8 @@ public sealed class SplitFlap : Control
 
     private void Grow(int count)
     {
-        if (count == _cells.Length) return;
+        if (count == _cells.Length)
+            return;
         var cells = new Cell[count];
         Array.Copy(_cells, cells, Math.Min(count, _cells.Length));
         for (var i = _cells.Length; i < count; i++)
@@ -349,7 +364,8 @@ public sealed class SplitFlap : Control
             _row.Children.Add(cells[i].Root);
             Paint(cells[i]);
         }
-        for (var i = count; i < _cells.Length; i++) _row.Children.Remove(_cells[i].Root);
+        for (var i = count; i < _cells.Length; i++)
+            _row.Children.Remove(_cells[i].Root);
         _cells = cells;
         InvalidateCells();
     }

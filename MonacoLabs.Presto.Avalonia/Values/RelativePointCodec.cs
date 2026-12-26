@@ -14,7 +14,8 @@ internal sealed class RelativePointCodec : IValueCodec
 
     public bool TryDecode(object value, DecomposedValue into)
     {
-        if (value is not RelativePoint point) return false;
+        if (value is not RelativePoint point)
+            return false;
         var unit = point.Unit == RelativeUnit.Absolute ? AbsoluteUnit : "";
         into.Kind = ValueKind.Complex;
         into.Numbers = [point.Point.X, point.Point.Y];

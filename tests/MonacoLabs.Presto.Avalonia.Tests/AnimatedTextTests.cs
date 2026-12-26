@@ -233,9 +233,12 @@ public sealed class AnimatedTextTests : CompositorTestBase
         var before = timer;
         var time = timer.CurrentTime;
 
-        if (change == "text") text.Text = "Another one";
-        else if (change == "width") ((StackPanel)text.Parent!).Width = 180;
-        else (text.FontSize, text.FontWeight, text.LetterSpacing) = (17, FontWeight.Bold, 1);
+        if (change == "text")
+            text.Text = "Another one";
+        else if (change == "width")
+            ((StackPanel)text.Parent!).Width = 180;
+        else
+            (text.FontSize, text.FontWeight, text.LetterSpacing) = (17, FontWeight.Bold, 1);
         Tick();
 
         Assert.Equal(2, seen.Count);
@@ -478,7 +481,8 @@ public sealed class AnimatedTextTests : CompositorTestBase
         var black = Capture(text);
 
         AnimationParams red = new() { ["Foreground"] = "#ff0000", Duration = 100 };
-        foreach (var control in (Control[])[block, text]) Assert.True(PrestoAvalonia.Animate(TopLevel.GetTopLevel(control), red, AnimationThread.PreferCompositor).OnCompositor);
+        foreach (var control in (Control[])[block, text])
+            Assert.True(PrestoAvalonia.Animate(TopLevel.GetTopLevel(control), red, AnimationThread.PreferCompositor).OnCompositor);
         Run(3);
         Assert.NotEqual(black, Capture(block));
         Assert.Equal(black, Capture(text));
@@ -566,8 +570,10 @@ public sealed class AnimatedTextTests : CompositorTestBase
         Assert.All(text.Glyphs.Concat(text.Words).Concat(text.Lines), piece => Assert.Null(piece.Visual));
         Assert.DoesNotContain(Capture(panel), channel => channel != 255);
 
-        if (otherWindow) Shown(text);
-        else panel.Children.Add(text);
+        if (otherWindow)
+            Shown(text);
+        else
+            panel.Children.Add(text);
         Tick();
 
         Assert.Same(glyphs, text.Glyphs);

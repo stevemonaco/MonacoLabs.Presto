@@ -3,7 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Platform;
 using Avalonia.Styling;
-using Avalonia.Themes.Fluent;
+using PrestoGallery.Styles;
 
 namespace PrestoGallery.Tests;
 
@@ -29,7 +29,7 @@ internal sealed class TestApp : Application
     public override void Initialize()
     {
         RequestedThemeVariant = ThemeVariant.Dark;
-        Styles.Add(new FluentTheme());
+        Styles.Add(new GalleryTheme());
         Styles.Add(new StyleInclude(new Uri("avares://PrestoGallery/"))
         {
             Source = new Uri("avares://PrestoGallery/Styles/Showcase.axaml"),

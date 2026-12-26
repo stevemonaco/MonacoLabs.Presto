@@ -43,7 +43,8 @@ public sealed class MotionObjectValue
             var (from, to) = (new DecomposedValue(), new DecomposedValue());
             ValueParser.Decompose(outputs[i], from, _codec);
             ValueParser.Decompose(outputs[i + 1], to, _codec);
-            if (_codec is IReconcilingValueCodec reconciling) reconciling.Reconcile(from, to);
+            if (_codec is IReconcilingValueCodec reconciling)
+                reconciling.Reconcile(from, to);
             if (from.Kind != to.Kind || from.Unit != to.Unit || from.Numbers?.Length != to.Numbers?.Length
                 || !from.Strings.AsSpan().SequenceEqual(to.Strings))
             {
@@ -70,7 +71,8 @@ public sealed class MotionObjectValue
         get
         {
             var segment = Locate(out var progress);
-            if (segment != _segment || progress != _progress) Encode(segment, progress);
+            if (segment != _segment || progress != _progress)
+                Encode(segment, progress);
             return _value!;
         }
     }
@@ -80,7 +82,8 @@ public sealed class MotionObjectValue
     {
         add
         {
-            if (value == null) return;
+            if (value == null)
+                return;
             if (_changed == null)
             {
                 _source.Changed += _sourceChanged;
@@ -90,9 +93,11 @@ public sealed class MotionObjectValue
         }
         remove
         {
-            if (_changed == null) return;
+            if (_changed == null)
+                return;
             _changed -= value;
-            if (_changed == null) _source.Changed -= _sourceChanged;
+            if (_changed == null)
+                _source.Changed -= _sourceChanged;
         }
     }
 
@@ -102,7 +107,8 @@ public sealed class MotionObjectValue
     {
         (_segment, _progress) = (segment, progress);
         var tween = _segments[segment];
-        for (var i = 0; i < tween._numbers.Length; i++) tween._numbers[i] = Helpers.Lerp(tween._fromNumbers[i], tween._toNumbers[i], progress);
+        for (var i = 0; i < tween._numbers.Length; i++)
+            tween._numbers[i] = Helpers.Lerp(tween._fromNumbers[i], tween._toNumbers[i], progress);
         tween._number = Helpers.Lerp(tween._fromNumber, tween._toNumber, progress);
         tween._currentTime = progress;
         _value = _codec != null ? _codec.Encode(tween._number, tween) : tween.ComposeValue(tween._number);
@@ -111,7 +117,8 @@ public sealed class MotionObjectValue
     private void OnSourceChanged(MotionValue source)
     {
         var segment = Locate(out var progress);
-        if (segment == _flushedSegment && progress == _flushedProgress) return;
+        if (segment == _flushedSegment && progress == _flushedProgress)
+            return;
         (_flushedSegment, _flushedProgress) = (segment, progress);
         _changed!(this);
     }
@@ -121,8 +128,10 @@ public sealed class MotionObjectValue
         IValueCodec? shared = null;
         foreach (var output in outputs)
         {
-            if (output is null or string || FindCodec(output.GetType()) is not { } codec) continue;
-            if (shared != null && codec != shared) throw new ArgumentException("Every output must be the same kind of value.", nameof(outputs));
+            if (output is null or string || FindCodec(output.GetType()) is not { } codec)
+                continue;
+            if (shared != null && codec != shared)
+                throw new ArgumentException("Every output must be the same kind of value.", nameof(outputs));
             shared = codec;
         }
         return shared;
@@ -132,11 +141,13 @@ public sealed class MotionObjectValue
     {
         for (var t = type; t != null; t = t.BaseType)
         {
-            if (Presto.Codecs.TryGetValue(t, out var codec)) return codec;
+            if (Presto.Codecs.TryGetValue(t, out var codec))
+                return codec;
         }
         foreach (var (key, codec) in Presto.Codecs)
         {
-            if (key.IsInterface && key.IsAssignableFrom(type)) return codec;
+            if (key.IsInterface && key.IsAssignableFrom(type))
+                return codec;
         }
         return null;
     }

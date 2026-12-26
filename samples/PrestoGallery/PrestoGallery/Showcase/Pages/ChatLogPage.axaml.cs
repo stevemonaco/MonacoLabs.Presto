@@ -27,17 +27,20 @@ public partial class ChatLogPage : ShowcasePage
 
     protected override void OnAttached()
     {
-        AfterFirstArrange(Log, () => ((ScrollViewer)Log.Scroll!).ScrollToEnd());
+        PrestoAvalonia.AfterArrange(Log, () => ((ScrollViewer)Log.Scroll!).ScrollToEnd());
         Presto.CreateTimer(new TimerParams { Duration = MessageInterval, Loop = true, OnLoop = _ => ViewModel.Receive() });
     }
 
     private void LogScrolled(object? sender, ScrollChangedEventArgs e)
     {
         var scroll = (ScrollViewer)Log.Scroll!;
-        if (scroll.Offset.Y >= scroll.ScrollBarMaximum.Y - EndTolerance) ViewModel.Behind = false;
-        else if (e.OffsetDelta.Y < 0) ViewModel.Behind = true;
+        if (scroll.Offset.Y >= scroll.ScrollBarMaximum.Y - EndTolerance)
+            ViewModel.Behind = false;
+        else if (e.OffsetDelta.Y < 0)
+            ViewModel.Behind = true;
         // ScrollToIndex follows the item it was given, so a message landing mid-jump needs a new target.
-        if (_jump is { Completed: false, Canceled: false } && _jumpIndex != ViewModel.Messages.Count - 1) JumpToNewest();
+        if (_jump is { Completed: false, Canceled: false } && _jumpIndex != ViewModel.Messages.Count - 1)
+            JumpToNewest();
     }
 
     private void JumpToNewest(object? sender, RoutedEventArgs e) => JumpToNewest();
@@ -50,7 +53,8 @@ public partial class ChatLogPage : ShowcasePage
 
     private void SendClicked(object? sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(Draft.Text)) return;
+        if (string.IsNullOrWhiteSpace(Draft.Text))
+            return;
         ViewModel.Send(Draft.Text);
         Draft.Text = "";
     }

@@ -6,7 +6,7 @@ using PrestoGallery.Showcase;
 namespace PrestoGallery.Pages;
 
 /// <summary>
-/// Derived values: one pointer <see cref="MotionValue"/> mapped, sprung and differentiated into five properties of a card,
+/// Motion values: one pointer <see cref="MotionValue"/> mapped, sprung and differentiated into five properties of a card,
 /// and a header whose opacity <see cref="DerivedValuesViewModel"/> derives.
 /// </summary>
 public partial class DerivedValuesPage : ShowcasePage

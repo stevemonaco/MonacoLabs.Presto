@@ -1,19 +1,21 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Core;
+using MonacoLabs.Presto.Diagnostics;
 using MonacoLabs.Presto.Events;
 using MonacoLabs.Presto.Transforms;
-using MonacoLabs.Presto.Diagnostics;
 
 namespace MonacoLabs.Presto;
 
 /// <summary>
 /// GSAP ScrollSmoother-style scrolling: <see cref="SpeedProperty"/> parallax on an element inside a <see cref="ScrollViewer"/>,
-/// <see cref="SmoothProperty"/> wheel easing on the scroller itself, and <see cref="CueForProperty"/> and <see cref="FadeEdgesProperty"/> edge cues.
+/// <see cref="SmoothProperty"/> wheel easing on the scroller itself, <see cref="CueForProperty"/> and <see cref="FadeEdgesProperty"/> edge cues,
+/// and <see cref="ProgressForProperty"/> progress bars.
 /// </summary>
 /// <remarks>
 /// The parallax offset, <c>(1 − speed) × max(0, scroll − entry)</c>, drives the <c>"Y"</c> shorthand, or <c>"X"</c> when the scroller
@@ -94,6 +96,19 @@ public static class Scroll
     private static readonly AttachedProperty<ScrollCue?> FadeProperty =
         AvaloniaProperty.RegisterAttached<Control, ScrollCue?>("Fade", typeof(Scroll));
 
+    /// <summary>The scroller, or the control templating one, whose progress this element shows.</summary>
+    /// <remarks>
+    /// The progress, offset ÷ (extent − viewport) clamped to 0..1 on the scroller's axis, is written in the scroller's own notifications:
+    /// a <see cref="RangeBase"/> gets it as its <see cref="RangeBase.Value"/> across its range with <c>SetCurrentValue</c>, and any other
+    /// element as the base layer of its <c>"ScaleX"</c> shorthand, as <see cref="Follow.ScaleXProperty"/> writes it. Clearing this or
+    /// detaching the element restores what was written over.
+    /// </remarks>
+    public static readonly AttachedProperty<Control?> ProgressForProperty =
+        AvaloniaProperty.RegisterAttached<Visual, Control?>("ProgressFor", typeof(Scroll));
+
+    private static readonly AttachedProperty<ScrollCue?> ProgressProperty =
+        AvaloniaProperty.RegisterAttached<Visual, ScrollCue?>("Progress", typeof(Scroll));
+
     static Scroll()
     {
         SpeedProperty.Changed.AddClassHandler<Control>(HandleSpeedChanged);
@@ -103,6 +118,9 @@ public static class Scroll
         CueEdgeProperty.Changed.AddClassHandler<Visual>(static (element, _) => element.GetValue(CueProperty)?.Update());
         CueRampProperty.Changed.AddClassHandler<Control>(HandleCueRampChanged);
         FadeEdgesProperty.Changed.AddClassHandler<Control>(HandleFadeEdgesChanged);
+        ProgressForProperty.Changed.AddClassHandler<Visual>(HandleProgressForChanged);
+        RangeBase.MinimumProperty.Changed.AddClassHandler<RangeBase>(static (range, _) => range.GetValue(ProgressProperty)?.Update());
+        RangeBase.MaximumProperty.Changed.AddClassHandler<RangeBase>(static (range, _) => range.GetValue(ProgressProperty)?.Update());
     }
 
     /// <summary>Gets how fast <paramref name="control"/> moves relative to the scrolled content.</summary>
@@ -119,8 +137,12 @@ public static class Scroll
 
     private static void HandleSmoothChanged(ScrollViewer scroller, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
-        if (e.NewValue is true) scroller.SetValue(SmootherProperty, new Smoother(scroller));
+        if (Design.IsDesignMode)
+            return;
+        if (e.NewValue is true)
+        {
+            scroller.SetValue(SmootherProperty, new Smoother(scroller));
+        }
         else
         {
             scroller.GetValue(SmootherProperty)?.Release();
@@ -138,8 +160,12 @@ public static class Scroll
 
     private static void HandleStickToEndChanged(ScrollViewer scroller, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
-        if (e.NewValue is true) scroller.SetValue(EndFollowerProperty, new EndFollower(scroller));
+        if (Design.IsDesignMode)
+            return;
+        if (e.NewValue is true)
+        {
+            scroller.SetValue(EndFollowerProperty, new EndFollower(scroller));
+        }
         else
         {
             scroller.GetValue(EndFollowerProperty)?.Release();
@@ -167,15 +193,19 @@ public static class Scroll
 
     private static void HandleCueForChanged(Visual element, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         element.GetValue(CueProperty)?.Release();
-        if (e.NewValue is Control target) element.SetValue(CueProperty, new ScrollCue(element, target));
-        else element.ClearValue(CueProperty);
+        if (e.NewValue is Control target)
+            element.SetValue(CueProperty, new ScrollCue(element, target));
+        else
+            element.ClearValue(CueProperty);
     }
 
     private static void HandleCueRampChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (ScrollCue.ScrollerOf(control) is { } scroller && ScrollContainer.Containers.TryGetValue(scroller, out var container)) container.UpdateCues();
+        if (ScrollCue.ScrollerOf(control) is { } scroller && ScrollContainer.Containers.TryGetValue(scroller, out var container))
+            container.UpdateCues();
     }
 
     /// <summary>Gets how far each end of <paramref name="control"/>'s scroller fades out while content lies past it.</summary>
@@ -186,12 +216,15 @@ public static class Scroll
 
     private static void HandleFadeEdgesChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         var fade = control.GetValue(FadeProperty);
         if (e.NewValue is > 0d)
         {
-            if (fade != null) fade.Update();
-            else control.SetValue(FadeProperty, new ScrollCue(control, control, fade: true));
+            if (fade != null)
+                fade.Update();
+            else
+                control.SetValue(FadeProperty, new ScrollCue(control, control, ScrollCue.CueKind.Fade));
         }
         else
         {
@@ -200,9 +233,39 @@ public static class Scroll
         }
     }
 
+    /// <summary>Gets the scroller, or the control templating one, whose progress <paramref name="element"/> shows.</summary>
+    public static Control? GetProgressFor(Visual element) => element.GetValue(ProgressForProperty);
+
+    /// <summary>Sets the scroller, or the control templating one, whose progress <paramref name="element"/> shows.</summary>
+    /// <exception cref="InvalidOperationException"><see cref="Follow.ScaleXProperty"/> is set on <paramref name="element"/>.</exception>
+    public static void SetProgressFor(Visual element, Control? value) => element.SetValue(ProgressForProperty, value);
+
+    internal static void ThrowIfProgress(Visual visual)
+    {
+        if (visual.GetValue(ProgressProperty) != null)
+            throw ProgressConflict();
+    }
+
+    private static InvalidOperationException ProgressConflict() =>
+        new("Scroll.ProgressFor and Follow.ScaleX both write this element. Put one of them on a wrapper around it.");
+
+    private static void HandleProgressForChanged(Visual element, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (Design.IsDesignMode)
+            return;
+        element.GetValue(ProgressProperty)?.Release();
+        element.ClearValue(ProgressProperty);
+        if (e.NewValue is not Control target)
+            return;
+        if (Follow.GetScaleX(element) != null)
+            throw ProgressConflict();
+        element.SetValue(ProgressProperty, new ScrollCue(element, target, ScrollCue.CueKind.Progress));
+    }
+
     private static void HandleSpeedChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         var layer = control.GetValue(SpeedLayerProperty);
         if (e.NewValue is 1d)
         {
@@ -227,7 +290,8 @@ public static class Scroll
             _control = control;
             control.AttachedToVisualTree += HandleAttached;
             control.DetachedFromVisualTree += HandleDetached;
-            if (control.IsAttachedToVisualTree()) HandleAttached(null, null);
+            if (control.IsAttachedToVisualTree())
+                HandleAttached(null, null);
         }
 
         public void Release()
@@ -242,11 +306,13 @@ public static class Scroll
             var scroller = _container!.Scroller;
             var horizontal = ScrollGeometry.IsHorizontal(scroller);
             var shorthand = horizontal ? TransformShorthand.X : TransformShorthand.Y;
-            if (shorthand != _shorthand) RenderTransformComposer.Revert(_control, _shorthand);
+            if (shorthand != _shorthand)
+                RenderTransformComposer.Revert(_control, _shorthand);
             _shorthand = shorthand;
             // TranslatePoint includes the render transform, so the parallax is lifted while measuring.
             RenderTransformComposer.Set(_control, shorthand, 0);
-            if (_container == null) return;
+            if (_container == null)
+                return;
             var origin = _control.TranslatePoint(default, scroller) ?? default;
             var offset = scroller.Offset;
             // An element already in view at the top enters at a scroll of 0, so it starts at its layout position.
@@ -266,7 +332,8 @@ public static class Scroll
 
         private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs? e)
         {
-            if (_control.FindAncestorOfType<ScrollViewer>() is not { } scroller) return;
+            if (_control.FindAncestorOfType<ScrollViewer>() is not { } scroller)
+                return;
             _container = ScrollContainer.Register(scroller, this);
             _control.PropertyChanged += HandlePropertyChanged;
             Measure();
@@ -274,7 +341,8 @@ public static class Scroll
 
         private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs? e)
         {
-            if (_container == null) return;
+            if (_container == null)
+                return;
             _control.PropertyChanged -= HandlePropertyChanged;
             RenderTransformComposer.Revert(_control, _shorthand);
             _container.Remove(this);
@@ -283,7 +351,8 @@ public static class Scroll
 
         private void HandlePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property == Visual.BoundsProperty) Measure();
+            if (e.Property == Visual.BoundsProperty)
+                Measure();
         }
     }
 
@@ -320,16 +389,21 @@ public static class Scroll
 
         private void HandleWheel(object? sender, PointerWheelEventArgs e)
         {
-            if (Engine.Current.Defaults.ReducedMotion) return;
+            if (Engine.Current.Defaults.ReducedMotion)
+                return;
             // Ctrl/Cmd+wheel is the zoom gesture; on the tunnel pass this would take it from zoomable content inside.
-            if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0) return;
-            if (!IsNotch(e)) return;
+            if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
+                return;
+            if (!IsNotch(e))
+                return;
             var delta = e.Delta;
             // Mirrors ScrollContentPresenter: Shift turns a vertical wheel horizontal.
-            if (e.KeyModifiers == KeyModifiers.Shift && delta.X == 0) delta = new Vector(delta.Y, 0);
+            if (e.KeyModifiers == KeyModifiers.Shift && delta.X == 0)
+                delta = new Vector(delta.Y, 0);
             for (var visual = e.Source as Visual; visual != null && visual != _scroller; visual = visual.GetVisualParent())
             {
-                if (visual is ScrollViewer inner && WouldMove(inner, delta)) return;
+                if (visual is ScrollViewer inner && WouldMove(inner, delta))
+                    return;
             }
             var max = _scroller.ScrollBarMaximum;
             var from = _to ?? _scroller.Offset;
@@ -362,8 +436,10 @@ public static class Scroll
         private static bool WouldMove(ScrollViewer scroller, Vector delta)
         {
             var max = scroller.ScrollBarMaximum;
-            if (max.X <= 0 && max.Y <= 0) return false;
-            if (!scroller.IsScrollChainingEnabled) return true;
+            if (max.X <= 0 && max.Y <= 0)
+                return false;
+            if (!scroller.IsScrollChainingEnabled)
+                return true;
             var offset = scroller.Offset;
             return Moves(offset.X, max.X, delta.X) || Moves(offset.Y, max.Y, delta.Y);
 
@@ -372,7 +448,8 @@ public static class Scroll
 
         private void HandlePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property != ScrollViewer.OffsetProperty || _to == null || _writer.Wrote(this, _scroller.Offset)) return;
+            if (e.Property != ScrollViewer.OffsetProperty || _to == null || _writer.Wrote(this, _scroller.Offset))
+                return;
             _ease.Cancel();
             _to = null;
         }
@@ -400,7 +477,8 @@ public static class Scroll
         public void Release()
         {
             _scroller.PropertyChanged -= HandlePropertyChanged;
-            if (Easing) _ease!.Revert();
+            if (Easing)
+                _ease!.Revert();
         }
 
         private bool AtEnd() => ScrollWriter.Along(_scroller.Offset, Horizontal) >= ScrollWriter.Max(_scroller, Horizontal) - EndTolerance;
@@ -410,8 +488,10 @@ public static class Scroll
         {
             if (e.Property == ScrollViewer.OffsetProperty)
             {
-                if (AtEnd()) Armed = true;
-                else if (!Easing || !ScrollWriter.Of(_scroller).TweenWrote(Horizontal, ScrollWriter.Along(_scroller.Offset, Horizontal))) Armed = false;
+                if (AtEnd())
+                    Armed = true;
+                else if (!Easing || !ScrollWriter.Of(_scroller).TweenWrote(Horizontal, ScrollWriter.Along(_scroller.Offset, Horizontal)))
+                    Armed = false;
             }
             // A running ease aims at the end every frame, so further growth only retargets it.
             else if (e.Property == ScrollViewer.ScrollBarMaximumProperty && Armed && !Easing && !AtEnd())

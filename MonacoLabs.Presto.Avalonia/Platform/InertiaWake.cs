@@ -32,7 +32,8 @@ internal static class InertiaWake
     private static void Start(int id)
     {
         // The event bubbles, so every ancestor on the route reports the same gesture.
-        if (!s_coasting.Add(id)) return;
+        if (!s_coasting.Add(id))
+            return;
         s_startedAt = Environment.TickCount64;
         // Above Input, so the timer itself is not held back by the idle check it works around.
         s_timer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Default, static (_, _) => Wake());
@@ -40,7 +41,8 @@ internal static class InertiaWake
 
     private static void End(int id)
     {
-        if (s_coasting.Remove(id) && s_coasting.Count == 0) Stop();
+        if (s_coasting.Remove(id) && s_coasting.Count == 0)
+            Stop();
     }
 
     private static void Wake()

@@ -39,7 +39,8 @@ public sealed class TransformsTests : BridgeTestBase
         var box = Box();
         box.Margin = new Thickness(20);
         var origin = new RelativePoint(x, y, RelativeUnit.Relative);
-        if (x == 0) box.RenderTransformOrigin = origin;
+        if (x == 0)
+            box.RenderTransformOrigin = origin;
         var window = Show(box);
         var pivot = new Point(50 * x, 50 * y);
         var before = box.TranslatePoint(pivot, window)!.Value;
@@ -228,12 +229,15 @@ public sealed class TransformsTests : BridgeTestBase
             return drawn;
         }
 
-        for (var i = 0; i < 10; i++) Frame();
+        for (var i = 0; i < 10; i++)
+            Frame();
         var point = button.TranslatePoint(new Point(40, 15), window)!.Value;
         window.MouseDown(point, MouseButton.Left);
-        for (var i = 0; i < 5; i++) Assert.Equal(0.98, Frame().M11, 3);
+        for (var i = 0; i < 5; i++)
+            Assert.Equal(0.98, Frame().M11, 3);
         window.MouseUp(point, MouseButton.Left);
-        for (var i = 0; i < 5; i++) Assert.Equal(1, Frame().M11, 3);
+        for (var i = 0; i < 5; i++)
+            Assert.Equal(1, Frame().M11, 3);
 
         animation.Revert();
 

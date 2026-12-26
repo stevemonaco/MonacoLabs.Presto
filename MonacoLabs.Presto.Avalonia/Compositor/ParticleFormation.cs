@@ -96,7 +96,8 @@ public sealed class ParticleFormation
         var active = 0;
         for (var i = 0; i < Count; i++)
         {
-            if (!_dots[i].Leaving) active++;
+            if (!_dots[i].Leaving)
+                active++;
         }
         var used = Math.Min(points.Count, active + Math.Max(0, _scene.MaxLive - _scene.Live));
         for (var q = 0; q < used; q++)
@@ -113,12 +114,17 @@ public sealed class ParticleFormation
         }
         for (var i = 0; i < taken.Length; i++)
         {
-            if (!taken[i] && !_dots[i].Leaving) _dots[i].FadeRate = -1 / FadeTime;
+            if (!taken[i] && !_dots[i].Leaving)
+                _dots[i].FadeRate = -1 / FadeTime;
         }
-        if (Count + spawns.Count > _dots.Length) Array.Resize(ref _dots, Count + spawns.Count);
-        foreach (var p in spawns) _dots[Count++] = new Dot(points[p], points[p], 0, 1 / FadeTime, Count);
-        if (transition == FormationTransition.Sweep) Sweep();
-        else if (transition == FormationTransition.Burst) Burst();
+        if (Count + spawns.Count > _dots.Length)
+            Array.Resize(ref _dots, Count + spawns.Count);
+        foreach (var p in spawns)
+            _dots[Count++] = new Dot(points[p], points[p], 0, 1 / FadeTime, Count);
+        if (transition == FormationTransition.Sweep)
+            Sweep();
+        else if (transition == FormationTransition.Burst)
+            Burst();
     }
 
     private static int Spread(int i, int count, int total) => (int)((long)i * total / count);
@@ -128,7 +134,8 @@ public sealed class ParticleFormation
         var order = new List<int>();
         for (var i = 0; i < Count; i++)
         {
-            if (!_dots[i].Leaving) order.Add(i);
+            if (!_dots[i].Leaving)
+                order.Add(i);
         }
         var random = Utils.CreateSeededRandom(0);
         for (var i = order.Count - 1; i > 0; i--)
@@ -143,15 +150,18 @@ public sealed class ParticleFormation
     private void Sweep()
     {
         var (left, right) = (double.MaxValue, double.MinValue);
-        for (var i = 0; i < Count; i++) (left, right) = (Math.Min(left, _dots[i].X), Math.Max(right, _dots[i].X));
+        for (var i = 0; i < Count; i++)
+            (left, right) = (Math.Min(left, _dots[i].X), Math.Max(right, _dots[i].X));
         var width = Math.Max(right - left, 1);
-        for (var i = 0; i < Count; i++) _dots[i].Hold = (_dots[i].X - left) / width * SweepShare * _duration;
+        for (var i = 0; i < Count; i++)
+            _dots[i].Hold = (_dots[i].X - left) / width * SweepShare * _duration;
     }
 
     // An undamped spring thrown at speed v swings out v / sqrt(stiffness), so each particle flies out about BurstReach of the size.
     private void Burst()
     {
-        if (Count == 0) return;
+        if (Count == 0)
+            return;
         double cx = 0, cy = 0, left = double.MaxValue, top = double.MaxValue, right = double.MinValue, bottom = double.MinValue;
         for (var i = 0; i < Count; i++)
         {
@@ -181,7 +191,8 @@ public sealed class ParticleFormation
     {
         _pace = duration / length;
         double left = double.MaxValue, right = double.MinValue;
-        for (var i = 0; i < Count; i++) (left, right) = (Math.Min(left, _dots[i].X), Math.Max(right, _dots[i].X));
+        for (var i = 0; i < Count; i++)
+            (left, right) = (Math.Min(left, _dots[i].X), Math.Max(right, _dots[i].X));
         var width = Math.Max(right - left, 1);
         _releaseFade = -2 / duration;
         for (var i = 0; i < Count; i++)
@@ -202,7 +213,8 @@ public sealed class ParticleFormation
         _deadline = time;
         for (var i = 0; i < Count; i++)
         {
-            if (_dots[i].FadeRate > 0) _dots[i].FadeRate = 1 / Math.Min(FadeTime, time);
+            if (_dots[i].FadeRate > 0)
+                _dots[i].FadeRate = 1 / Math.Min(FadeTime, time);
         }
     }
 
@@ -222,15 +234,19 @@ public sealed class ParticleFormation
     /// <summary>Advances the particles by <paramref name="dt"/> ms; returns the settled callback on the step every particle has come to rest, or that reaches the <see cref="SettleBy"/> time, which also starts them fading out.</summary>
     internal Action? Step(double dt)
     {
-        if (Paused) return null;
-        for (var remaining = Math.Min(dt, 100) * _pace; remaining > 0; remaining -= MaxStep) Advance(Math.Min(remaining, MaxStep));
+        if (Paused)
+            return null;
+        for (var remaining = Math.Min(dt, 100) * _pace; remaining > 0; remaining -= MaxStep)
+            Advance(Math.Min(remaining, MaxStep));
         var timed = double.IsFinite(_deadline);
-        if (_settled is not { } settled || (timed ? _time < _deadline : !Settled())) return null;
+        if (_settled is not { } settled || (timed ? _time < _deadline : !Settled()))
+            return null;
         _settled = null;
         for (var i = 0; i < Count; i++)
         {
             ref var dot = ref _dots[i];
-            if (timed) (dot.X, dot.Y, dot.VelocityX, dot.VelocityY) = (dot.TargetX, dot.TargetY, 0, 0);
+            if (timed)
+                (dot.X, dot.Y, dot.VelocityX, dot.VelocityY) = (dot.TargetX, dot.TargetY, 0, 0);
             dot.FadeRate = -1 / FadeTime;
         }
         return settled;
@@ -246,8 +262,10 @@ public sealed class ParticleFormation
         {
             ref var dot = ref _dots[i];
             var held = dot.Hold > 0;
-            if (held) dot.Hold -= dt;
-            else dot.Opacity = Math.Clamp(dot.Opacity + dot.FadeRate * dt, 0, 1);
+            if (held)
+                dot.Hold -= dt;
+            else
+                dot.Opacity = Math.Clamp(dot.Opacity + dot.FadeRate * dt, 0, 1);
             if (dot.Opacity <= 0 && dot.Leaving)
             {
                 dot = _dots[--Count];
@@ -257,7 +275,7 @@ public sealed class ParticleFormation
             if (dot.Release <= 0)
             {
                 dot.FadeRate = _releaseFade;
-                ax =Turbulence * Math.Sin(dot.Y / 20 + _time / 300 + dot.Phase);
+                ax = Turbulence * Math.Sin(dot.Y / 20 + _time / 300 + dot.Phase);
                 ay = Turbulence * Math.Cos(dot.X / 20 + _time / 300 + dot.Phase);
             }
             else
@@ -290,7 +308,8 @@ public sealed class ParticleFormation
         for (var i = 0; i < Count; i++)
         {
             ref readonly var dot = ref _dots[i];
-            if (dot.Opacity < 1 || Math.Abs(dot.X - dot.TargetX) + Math.Abs(dot.Y - dot.TargetY) > 0.5 || Math.Abs(dot.VelocityX) + Math.Abs(dot.VelocityY) > 0.02) return false;
+            if (dot.Opacity < 1 || Math.Abs(dot.X - dot.TargetX) + Math.Abs(dot.Y - dot.TargetY) > 0.5 || Math.Abs(dot.VelocityX) + Math.Abs(dot.VelocityY) > 0.02)
+                return false;
         }
         return true;
     }
@@ -310,7 +329,8 @@ public sealed class ParticleFormation
             double left = double.MaxValue, top = double.MaxValue, right = double.MinValue, bottom = double.MinValue;
             for (var i = 0; i < dots.Length; i++)
             {
-                if (dots[i].Leaving) continue;
+                if (dots[i].Leaving)
+                    continue;
                 (left, top, right, bottom) = (Math.Min(left, dots[i].X), Math.Min(top, dots[i].Y), Math.Max(right, dots[i].X), Math.Max(bottom, dots[i].Y));
                 _slots[i] = _left.Count;
                 _left.Add(i);
@@ -320,7 +340,8 @@ public sealed class ParticleFormation
             foreach (var i in _left)
             {
                 var key = CellOf(dots[i].X, dots[i].Y);
-                if (!_cells.TryGetValue(key, out var cell)) _cells[key] = cell = [];
+                if (!_cells.TryGetValue(key, out var cell))
+                    _cells[key] = cell = [];
                 cell.Add(i);
                 (_minX, _minY, _maxX, _maxY) = (Math.Min(_minX, key.Item1), Math.Min(_minY, key.Item2), Math.Max(_maxX, key.Item1), Math.Max(_maxY, key.Item2));
             }
@@ -328,7 +349,8 @@ public sealed class ParticleFormation
 
         public int TakeNearest(Dot[] dots, Point point)
         {
-            if (_left.Count == 0) return -1;
+            if (_left.Count == 0)
+                return -1;
             var (cx, cy) = CellOf(point.X, point.Y);
             var rings = Math.Max(Math.Max(cx - _minX, _maxX - cx), Math.Max(cy - _minY, _maxY - cy));
             var (nearest, best) = (-1, double.MaxValue);
@@ -336,13 +358,15 @@ public sealed class ParticleFormation
             {
                 if ((2 * ring + 1) * (2 * ring + 1) > _left.Count)
                 {
-                    foreach (var i in _left) Consider(i);
+                    foreach (var i in _left)
+                        Consider(i);
                     break;
                 }
                 for (var x = cx - ring; x <= cx + ring; x++)
                 {
                     Scan(x, cy - ring);
-                    if (ring > 0) Scan(x, cy + ring);
+                    if (ring > 0)
+                        Scan(x, cy + ring);
                 }
                 for (var y = cy - ring + 1; y < cy + ring; y++)
                 {
@@ -350,21 +374,26 @@ public sealed class ParticleFormation
                     Scan(cx + ring, y);
                 }
                 // Every particle in a farther ring is more than ring cells away on some axis.
-                if (nearest >= 0 && best < ring * _cell * (ring * _cell)) break;
+                if (nearest >= 0 && best < ring * _cell * (ring * _cell))
+                    break;
             }
-            if (nearest >= 0) Take(dots, nearest);
+            if (nearest >= 0)
+                Take(dots, nearest);
             return nearest;
 
             void Scan(int x, int y)
             {
-                if (!_cells.TryGetValue((x, y), out var cell)) return;
-                foreach (var i in cell) Consider(i);
+                if (!_cells.TryGetValue((x, y), out var cell))
+                    return;
+                foreach (var i in cell)
+                    Consider(i);
             }
 
             void Consider(int i)
             {
                 var distance = (dots[i].X - point.X) * (dots[i].X - point.X) + (dots[i].Y - point.Y) * (dots[i].Y - point.Y);
-                if (distance < best || (distance == best && i < nearest)) (nearest, best) = (i, distance);
+                if (distance < best || (distance == best && i < nearest))
+                    (nearest, best) = (i, distance);
             }
         }
 

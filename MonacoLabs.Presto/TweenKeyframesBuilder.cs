@@ -43,8 +43,10 @@ public sealed class TweenKeyframesBuilder
     public TweenKeyframesBuilder Color(TweenValue from, TweenValue to, ColorSpace space = ColorSpace.Oklab, HueInterpolation hue = HueInterpolation.Shorter,
                                       TweenValue? duration = null, TweenValue? delay = null, EaseValue? ease = null, int? segments = null)
     {
-        if (segments < 1) throw new ArgumentOutOfRangeException(nameof(segments), segments, "A color tween needs at least one segment.");
-        if (duration?.Raw is Stagger) throw new ArgumentException("A Stagger duration cannot be split into color segments; pass a FunctionValue.", nameof(duration));
+        if (segments < 1)
+            throw new ArgumentOutOfRangeException(nameof(segments), segments, "A color tween needs at least one segment.");
+        if (duration?.Raw is Stagger)
+            throw new ArgumentException("A Stagger duration cannot be split into color segments; pass a FunctionValue.", nameof(duration));
         var color = new ColorTween(from, to, from.Raw is FunctionValue ? null : ParseColor(from, nameof(from)), to.Raw is FunctionValue ? null : ParseColor(to, nameof(to)),
                                    space, hue, duration, delay, ease, segments);
         _frames.Add(TweenValue.Of(color));
@@ -65,12 +67,15 @@ public sealed class TweenKeyframesBuilder
     /// <summary>Expands each <see cref="Color(TweenValue, TweenValue, ColorSpace, HueInterpolation, TweenValue?, TweenValue?, EaseValue?, int?)"/> call, taking an unset ease or duration from <paramref name="defaults"/>; returns <paramref name="frames"/> itself when there is none.</summary>
     internal static TweenValue[] Expand(TweenValue[] frames, PrestoDefaults defaults)
     {
-        if (!Array.Exists(frames, static f => f.Raw is ColorTween)) return frames;
+        if (!Array.Exists(frames, static f => f.Raw is ColorTween))
+            return frames;
         var expanded = new List<TweenValue>();
         foreach (var frame in frames)
         {
-            if (frame.Raw is ColorTween color) Expand(color, expanded, color.Ease ?? defaults.Ease, color.Duration ?? defaults.Duration);
-            else expanded.Add(frame);
+            if (frame.Raw is ColorTween color)
+                Expand(color, expanded, color.Ease ?? defaults.Ease, color.Duration ?? defaults.Duration);
+            else
+                expanded.Add(frame);
         }
         return expanded.ToArray();
     }
@@ -103,7 +108,8 @@ public sealed class TweenKeyframesBuilder
         // Every frame resolves the same target in turn, so one cached target keeps random per-target values consistent.
         void Resolve(object target, int index, int count)
         {
-            if (ReferenceEquals(target, lastTarget) && index == lastIndex) return;
+            if (ReferenceEquals(target, lastTarget) && index == lastIndex)
+                return;
             (lastTarget, lastIndex) = (target, index);
             ra = fromColor ?? ParseColor(((FunctionValue)from.Raw!)(target, index, count), nameof(from));
             rb = toColor ?? ParseColor(((FunctionValue)to.Raw!)(target, index, count), nameof(to));
@@ -161,7 +167,8 @@ public sealed class TweenKeyframesBuilder
     private static double[] UniformTimes(int n)
     {
         var times = new double[n + 1];
-        for (var i = 0; i <= n; i++) times[i] = (double)i / n;
+        for (var i = 0; i <= n; i++)
+            times[i] = (double)i / n;
         return times;
     }
 
@@ -175,9 +182,11 @@ public sealed class TweenKeyframesBuilder
             var worst = 0;
             for (var i = 1; i < errors.Count; i++)
             {
-                if (errors[i] > errors[worst]) worst = i;
+                if (errors[i] > errors[worst])
+                    worst = i;
             }
-            if (errors[worst] <= PathTolerance) break;
+            if (errors[worst] <= PathTolerance)
+                break;
             var (t0, t1) = (times[worst], times[worst + 1]);
             var mid = (t0 + t1) / 2;
             times.Insert(worst + 1, mid);

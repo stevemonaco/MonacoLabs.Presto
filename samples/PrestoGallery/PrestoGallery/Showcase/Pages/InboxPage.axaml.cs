@@ -41,8 +41,10 @@ public partial class InboxPage : ShowcasePage
 
     private void BusyChanged(object? sender, RoutedEventArgs e)
     {
-        if (Busy.IsChecked == true) _stalls?.Restart();
-        else _stalls?.Pause();
+        if (Busy.IsChecked == true)
+            _stalls?.Restart();
+        else
+            _stalls?.Pause();
     }
 
     #region snippet InboxCarry

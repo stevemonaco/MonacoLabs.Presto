@@ -118,7 +118,8 @@ public sealed class AnimationBuilder : PropertyBuilder<AnimationBuilder>
     /// </summary>
     public AnimationParams ToParams()
     {
-        if (_reduced == null) return Snapshot(false);
+        if (_reduced == null)
+            return Snapshot(false);
         var reduced = new AnimationBuilder { _settings = _settings };
         _reduced(reduced);
         return Snapshot(false) with { WhenReduced = reduced.Snapshot(true) };

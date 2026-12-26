@@ -63,7 +63,8 @@ public partial class DashboardPage : ShowcasePage
     {
         var total = weights.Sum();
         var spans = new double[weights.Count + 1];
-        for (var i = 0; i < weights.Count; i++) spans[i + 1] = spans[i] + (weights[i] / total);
+        for (var i = 0; i < weights.Count; i++)
+            spans[i + 1] = spans[i] + (weights[i] / total);
         return spans;
     }
 
@@ -155,7 +156,8 @@ public partial class DashboardPage : ShowcasePage
     private Timeline Reveal()
     {
         var timeline = Presto.CreateTimeline();
-        for (var i = 0; i < _counters.Length; i++) timeline.Add(_counters[i], CounterTo(i, 1600), 0);
+        for (var i = 0; i < _counters.Length; i++)
+            timeline.Add(_counters[i], CounterTo(i, 1600), 0);
         return timeline
             .Add(_bars, BarsTo(1100), 0)
             .Add(_arcs, ArcsTo(1200), 0)
@@ -234,7 +236,8 @@ public partial class DashboardPage : ShowcasePage
         Scope.Execute(_ =>
         {
             // One animation per counter: a TextModifier belongs to the tween, not the target (SAMPLES-PLAN §8).
-            for (var i = 0; i < _counters.Length; i++) Presto.Animate(_counters[i], CounterTo(i, PushDuration));
+            for (var i = 0; i < _counters.Length; i++)
+                Presto.Animate(_counters[i], CounterTo(i, PushDuration));
             Presto.Animate(_bars, BarsTo(PushDuration));
             Presto.Animate(_arcs, ArcsTo(PushDuration));
             Presto.Animate(Spark, SparkTo());
@@ -250,7 +253,11 @@ public partial class DashboardPage : ShowcasePage
 
     private void LiveChanged(object? sender, RoutedEventArgs e)
     {
-        if (Feed is not { } feed) return;
-        if (Live.IsChecked == true) feed.Play(); else feed.Pause();
+        if (Feed is not { } feed)
+            return;
+        if (Live.IsChecked == true)
+            feed.Play();
+        else
+            feed.Pause();
     }
 }

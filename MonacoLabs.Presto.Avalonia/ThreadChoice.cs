@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Logging;
 using Avalonia.Media;
+using MonacoLabs.Presto.Effects;
 using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Transforms;
 
@@ -27,8 +28,10 @@ internal static class ThreadChoice
     /// <summary>The same for an exit on <paramref name="ghost"/>, with the <paramref name="thread"/> read from <paramref name="element"/> as it left, which the fallback note names.</summary>
     public static bool IsCompositor(AnimationThread thread, Visual element, Visual ghost, AnimationBuilder builder, AnimationParams parameters, string origin)
     {
-        if (thread != AnimationThread.PreferCompositor) return thread == AnimationThread.Compositor;
-        if (PrestoAvalonia.FallbackReason(ghost, parameters) is not { } reason) return true;
+        if (thread != AnimationThread.PreferCompositor)
+            return thread == AnimationThread.Compositor;
+        if (PrestoAvalonia.FallbackReason(ghost, parameters) is not { } reason)
+            return true;
         NoteFallback(element, builder, origin, reason);
         return false;
     }
@@ -54,25 +57,30 @@ internal static class ThreadChoice
 
     /// <summary>
     /// Whether two animations of <paramref name="target"/>, given by the properties they move, combine and so have to share a thread: both
-    /// move a transform, or both animate its opacity or the same brush property.
+    /// move a transform, or both animate its opacity, its scrim or the same brush property.
     /// </summary>
     public static bool Combine(Visual target, IEnumerable<string> first, IEnumerable<string> second)
     {
         foreach (var name in first)
         {
-            if (Combined(target, name) is not { } property) continue;
+            if (Combined(target, name) is not { } property)
+                continue;
             foreach (var other in second)
             {
-                if (Combined(target, other) == property) return true;
+                if (Equals(Combined(target, other), property))
+                    return true;
             }
         }
         return false;
     }
 
-    /// <summary>The property an animation of <paramref name="name"/> writes that another can combine with, the render transform for every transform shorthand, or null.</summary>
-    public static AvaloniaProperty? Combined(Visual target, string name)
+    /// <summary>What an animation of <paramref name="name"/> writes that another can combine with, the render transform for every transform shorthand and the name for the scrim, or null.</summary>
+    public static object? Combined(Visual target, string name)
     {
-        if (TransformShorthands.Parse(name) != null) return Visual.RenderTransformProperty;
+        if (TransformShorthands.Parse(name) != null)
+            return Visual.RenderTransformProperty;
+        if (name == EffectShorthands.Scrim)
+            return name;
         var property = AvaloniaObjectTargetAdapter.ResolveProperty(target.GetType(), name);
         return property == Visual.OpacityProperty || property?.PropertyType == typeof(IBrush) ? property : null;
     }
@@ -81,7 +89,8 @@ internal static class ThreadChoice
     [Conditional("DEBUG")]
     public static void NoteFallback(Visual target, AnimationBuilder builder, string origin, string? reason)
     {
-        if (reason is null || !s_noted.GetValue(builder, static _ => []).Add(reason)) return;
+        if (reason is null || !s_noted.GetValue(builder, static _ => []).Add(reason))
+            return;
         Logger.TryGet(LogEventLevel.Warning, LogArea.Animations)?.Log(
             target,
             "Presto plays an animation of this {Type} ({Origin}) on the UI thread although its Thread prefers the compositor, which has no counterpart for {Reason}.",

@@ -202,8 +202,10 @@ public sealed class SkeletonTests : CompositorTestBase
         Tick();
         Run(5);
 
-        if (detach) host.Children.Remove(span);
-        else Skeleton.SetIsActive(span, false);
+        if (detach)
+            host.Children.Remove(span);
+        else
+            Skeleton.SetIsActive(span, false);
 
         Assert.All(bones, bone => Assert.Same(Brushes.Red, bone.Background));
         Assert.All(bones, bone => Assert.Empty(Holders(bone)));
@@ -211,8 +213,10 @@ public sealed class SkeletonTests : CompositorTestBase
         Run(2);
         Assert.Null(Presto.Engine._head);
 
-        if (detach) host.Children.Add(span);
-        else Skeleton.SetIsActive(span, true);
+        if (detach)
+            host.Children.Add(span);
+        else
+            Skeleton.SetIsActive(span, true);
         Tick();
         AssertBandCrosses(span, 0, bones);
     }
@@ -230,8 +234,10 @@ public sealed class SkeletonTests : CompositorTestBase
         var animation = AnimationOf(staying);
         var time = animation.CurrentTime;
 
-        if (remove) span.Children.Remove(leaving);
-        else Skeleton.SetIsBone(leaving, false);
+        if (remove)
+            span.Children.Remove(leaving);
+        else
+            Skeleton.SetIsBone(leaving, false);
 
         Assert.Same(Brushes.Red, leaving.Background);
         Assert.Empty(Holders(leaving));

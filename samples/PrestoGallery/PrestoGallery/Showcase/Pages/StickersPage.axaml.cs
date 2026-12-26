@@ -86,7 +86,8 @@ public partial class StickersPage : ShowcasePage
 
     private void Finish()
     {
-        if (_earning != null) _playing = Land(_earning);
+        if (_earning != null)
+            _playing = Land(_earning);
         // A grand sticker rests with its icon changed, as if it had played out.
         _playing?.Morph();
         _playing?.Finish();
@@ -98,7 +99,8 @@ public partial class StickersPage : ShowcasePage
         Finish();
         foreach (var place in Places.Children.Cast<Button>())
         {
-            if (Earned(place) is { } sticker) ((Panel)place.Content!).Children.Remove(sticker);
+            if (Earned(place) is { } sticker)
+                ((Panel)place.Content!).Children.Remove(sticker);
         }
         NamePlaces();
     }

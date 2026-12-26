@@ -6,8 +6,8 @@ using Avalonia.Data;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Diagnostics;
+using MonacoLabs.Presto.Targets;
 
 namespace MonacoLabs.Presto;
 
@@ -47,7 +47,8 @@ internal sealed class PopoverRun : IHideExit
         _owner = owner;
         _presenter = presenter;
         _popup = popup;
-        if (owner is PopupFlyoutBase flyout) flyout.Closing += HandleClosing;
+        if (owner is PopupFlyoutBase flyout)
+            flyout.Closing += HandleClosing;
         if (owner is ContextMenu menu)
         {
             menu.Closing += HandleClosing;
@@ -61,7 +62,8 @@ internal sealed class PopoverRun : IHideExit
             _hold.Push(true);
             _stopPolling = StartPolling(Poll);
         }
-        if (presenter is ToolTip || _hold is not null) presenter.LayoutUpdated += RecordPosition;
+        if (presenter is ToolTip || _hold is not null)
+            presenter.LayoutUpdated += RecordPosition;
         _transitions = ThemeTransitions.Lift(presenter, presenter.Transitions, Visual.OpacityProperty);
     }
 
@@ -69,14 +71,17 @@ internal sealed class PopoverRun : IHideExit
 
     public void Open()
     {
-        if (Presence.SurfaceHost(_presenter, Presence.EnterOnShowProperty) is not null) Presence.EnterOnOpen(_presenter);
-        if (Popover.Builder(Popover.OpenProperty, _owner, _presenter) is { } open) _open = Play(open.Resolve());
+        if (Presence.SurfaceHost(_presenter, Presence.EnterOnShowProperty) is not null)
+            Presence.EnterOnOpen(_presenter);
+        if (Popover.Builder(Popover.OpenProperty, _owner, _presenter) is { } open)
+            _open = Play(open.Resolve());
     }
 
     public void End()
     {
         Presence.CancelRevealed(_presenter);
-        if (_owner is PopupFlyoutBase flyout) flyout.Closing -= HandleClosing;
+        if (_owner is PopupFlyoutBase flyout)
+            flyout.Closing -= HandleClosing;
         if (_owner is ContextMenu menu)
         {
             menu.Closing -= HandleClosing;
@@ -85,18 +90,24 @@ internal sealed class PopoverRun : IHideExit
         _presenter.LayoutUpdated -= RecordPosition;
         // Light dismiss and a detach close past IsOpen, overriding the hold's value and leaving the base true underneath.
         var bypassed = _hold is not null && !_popup.IsOpen && _popup.GetBaseValue(Popup.IsOpenProperty).GetValueOrDefault();
-        if (_presenter is ToolTip || bypassed) Ghost();
+        if (_presenter is ToolTip || bypassed)
+            Ghost();
         _batch?.Release();
         _open?.Revert();
         _transitions?.Dispose();
         _stopPolling?.Invoke();
         _hold?.Dispose();
-        if (bypassed) _popup.ClearValue(Popup.IsOpenProperty);
+        if (bypassed)
+            _popup.ClearValue(Popup.IsOpenProperty);
         // Posted, since a template binding has yet to write the close back and would reopen the popup.
-        if (_overwritten) Dispatcher.UIThread.Post(() =>
+        if (_overwritten)
         {
-            if (!_popup.IsOpen) _popup.ClearValue(Popup.IsOpenProperty);
+            Dispatcher.UIThread.Post(() =>
+        {
+            if (!_popup.IsOpen)
+                _popup.ClearValue(Popup.IsOpenProperty);
         });
+        }
     }
 
     /// <summary>Closes a <see cref="Popup"/> owner, taking back the value written under its hold once closed, as that would shadow a template binding.</summary>
@@ -117,20 +128,27 @@ internal sealed class PopoverRun : IHideExit
         // A detaching target still reads as attached inside its detach handlers, so the cut is found through its parents.
         // A presenter already detached, as a native popup is when its window closes first, has nothing left to animate.
         if (_releasing || e.Cancel || _popup.PlacementTarget?.FindAncestorOfType<TopLevel>(includeSelf: true) is null ||
-            !_presenter.IsAttachedToVisualTree()) return;
+            !_presenter.IsAttachedToVisualTree())
+        {
+            return;
+        }
+
         e.Cancel = Closing || PlayClose();
     }
 
     private void Poll()
     {
         var open = _popup.GetBaseValue(Popup.IsOpenProperty).GetValueOrDefault();
-        if (open && Closing) _batch!.PlayBack();
-        else if (!open && !Closing && !PlayClose()) CloseNow();
+        if (open && Closing)
+            _batch!.PlayBack();
+        else if (!open && !Closing && !PlayClose())
+            CloseNow();
     }
 
     private bool PlayClose()
     {
-        if (Presto.Defaults.ReducedMotion) return false;
+        if (Presto.Defaults.ReducedMotion)
+            return false;
         if (_batch is not null)
         {
             _batch.PlayForward();
@@ -138,20 +156,24 @@ internal sealed class PopoverRun : IHideExit
         }
         var content = Presence.SurfaceHost(_presenter, Presence.ExitOnHideProperty);
         _closeBuilder = Popover.Builder(Popover.CloseProperty, _owner, _presenter);
-        if (content is null && _closeBuilder is null) return false;
+        if (content is null && _closeBuilder is null)
+            return false;
         HideBatch batch = null!;
         batch = new HideBatch(content is null ? null : _presenter, Presence.GetHideOrder(content ?? _presenter), AnimationThread.UIThread, _closeBuilder is null ? null : this, () => EndClose(batch));
         batch.Start();
         // An instant close, as PrestoDefaults.ReduceAll makes every one, has nothing to wait for.
-        if (batch.IsReleased) return false;
+        if (batch.IsReleased)
+            return false;
         _batch = batch;
         return true;
     }
 
     private void EndClose(HideBatch batch)
     {
-        if (_batch == batch && !batch.Back) CloseNow();
-        if (batch.IsReleased) return;
+        if (_batch == batch && !batch.Back)
+            CloseNow();
+        if (batch.IsReleased)
+            return;
         _batch = null;
         batch.Release();
     }
@@ -188,7 +210,8 @@ internal sealed class PopoverRun : IHideExit
 
     private void HandleOpening(object? sender, CancelEventArgs e)
     {
-        if (!Closing) return;
+        if (!Closing)
+            return;
         _batch!.PlayBack();
         // Escape and ContextMenu.Close leave IsOpen false under the canceled close, where a later close would write nothing.
         _popup.SetCurrentValue(Popup.IsOpenProperty, true);
@@ -217,7 +240,10 @@ internal sealed class PopoverRun : IHideExit
     {
         // A popup leaving the logical tree, as it does with its anchor, closes at once.
         if (!((ILogical)_popup).IsAttachedToLogicalTree || Popover.Builder(Popover.CloseProperty, _owner, _presenter) is not { } close ||
-            Presto.Defaults.ReducedMotion || _drawnAt is not { } position || TopLevel.GetTopLevel(_popup.PlacementTarget ?? _popup) is not { } top) return;
+            Presto.Defaults.ReducedMotion || _drawnAt is not { } position || TopLevel.GetTopLevel(_popup.PlacementTarget ?? _popup) is not { } top)
+        {
+            return;
+        }
         // Losing :open has dropped the Fluent tooltip's opacity to 0.
         using var opaque = _presenter is ToolTip ? _presenter.SetValue(Visual.OpacityProperty, 1d, BindingPriority.Animation) : null;
         Presence.Ghost(_presenter, top, position, close, AnimationThread.UIThread);

@@ -29,7 +29,8 @@ internal static class CompositorClock
 
     public static void Advance(double ms)
     {
-        if (s_clock is null) throw new InvalidOperationException("CompositorClock.Install() has not run in this test.");
+        if (s_clock is null)
+            throw new InvalidOperationException("CompositorClock.Install() has not run in this test.");
         Elapsed(s_clock) += (long)Math.Round(ms * Stopwatch.Frequency / 1000);
     }
 

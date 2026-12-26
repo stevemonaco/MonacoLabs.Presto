@@ -9,7 +9,8 @@ public partial class MarqueePage : ShowcasePage
 
     private void LogoClicked(object? sender, RoutedEventArgs e)
     {
-        if (e.Source is Button { DataContext: Datasets.Album album }) Picked.Text = $"Picked {album.Artist}";
+        if (e.Source is Button { DataContext: Datasets.Album album })
+            Picked.Text = $"Picked {album.Artist}";
     }
 
     private void LongTitleChanged(object? sender, RoutedEventArgs e) =>

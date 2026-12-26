@@ -77,7 +77,8 @@ public sealed class AvaloniaFrameSource : IFrameSource
         get => _paced;
         set
         {
-            if (value && !_paced) _pacer.Restart();
+            if (value && !_paced)
+                _pacer.Restart();
             _paced = value;
         }
     }
@@ -93,8 +94,10 @@ public sealed class AvaloniaFrameSource : IFrameSource
     /// <summary>Remembers a visual the bridge animates, so a <see cref="TopLevel"/> is reachable even when the lifetime exposes no window.</summary>
     internal static void Seed(Visual visual)
     {
-        if (s_animated is { } animated) animated.SetTarget(visual);
-        else s_animated = new WeakReference<Visual>(visual);
+        if (s_animated is { } animated)
+            animated.SetTarget(visual);
+        else
+            s_animated = new WeakReference<Visual>(visual);
     }
 
     /// <summary>Drops the remembered visual and top level, so only the lifetime can supply a <see cref="TopLevel"/>.</summary>
@@ -107,7 +110,8 @@ public sealed class AvaloniaFrameSource : IFrameSource
     /// <inheritdoc/>
     public void Start(Action onFrame)
     {
-        if (_onFrame is not null) return;
+        if (_onFrame is not null)
+            return;
         _onFrame = onFrame;
         _pacer.Restart();
         Pump();
@@ -128,7 +132,8 @@ public sealed class AvaloniaFrameSource : IFrameSource
     private void Pump(TopLevel? exclude = null)
     {
         // A request Stop() left queued still calls back and resumes the chain, so a restart must not add a second one.
-        if (_requested) return;
+        if (_requested)
+            return;
         if (_stoppedTopLevel is { } stopped)
         {
             _stoppedTopLevel = null;
@@ -159,7 +164,8 @@ public sealed class AvaloniaFrameSource : IFrameSource
 
     private void RequestedFrame(int generation)
     {
-        if (generation != _requestGeneration) return;
+        if (generation != _requestGeneration)
+            return;
         _requested = false;
         _stoppedTopLevel = null;
         if (_onFrame is not { } onFrame)
@@ -181,8 +187,10 @@ public sealed class AvaloniaFrameSource : IFrameSource
             // Re-request only while still started, so a Stop() from inside the callback retires the pump.
             if (_onFrame is not null)
             {
-                if (completed) Pump();
-                else Rebuild();
+                if (completed)
+                    Pump();
+                else
+                    Rebuild();
             }
             else
             {
@@ -193,7 +201,8 @@ public sealed class AvaloniaFrameSource : IFrameSource
 
     private void FallbackFrame()
     {
-        if (_onFrame is not { } onFrame) return;
+        if (_onFrame is not { } onFrame)
+            return;
         BeginFrame(Wall);
         var completed = false;
         try
@@ -204,7 +213,10 @@ public sealed class AvaloniaFrameSource : IFrameSource
         finally
         {
             _inFrame = false;
-            if (!completed) Rebuild();
+            if (!completed)
+            {
+                Rebuild();
+            }
             else if (_onFrame is not null && FindTopLevel() is not null)
             {
                 // A top level that appeared since the last frame takes the pump back off the timer.
@@ -233,13 +245,15 @@ public sealed class AvaloniaFrameSource : IFrameSource
         _timer = null;
         Dispatcher.UIThread.Post(() =>
         {
-            if (_onFrame is not null) Pump();
+            if (_onFrame is not null)
+                Pump();
         }, DispatcherPriority.Render);
     }
 
     private void Track(TopLevel topLevel)
     {
-        if (ReferenceEquals(_trackedTopLevel, topLevel)) return;
+        if (ReferenceEquals(_trackedTopLevel, topLevel))
+            return;
         Untrack();
         _trackedTopLevel = topLevel;
         topLevel.Closed += _requestedClosed;
@@ -248,7 +262,8 @@ public sealed class AvaloniaFrameSource : IFrameSource
 
     private void Untrack()
     {
-        if (_trackedTopLevel is not { } topLevel) return;
+        if (_trackedTopLevel is not { } topLevel)
+            return;
         _trackedTopLevel = null;
         topLevel.Closed -= _requestedClosed;
         topLevel.DetachedFromVisualTree -= _requestedDetached;
@@ -256,15 +271,18 @@ public sealed class AvaloniaFrameSource : IFrameSource
 
     private void HandleRequestedTopLevelGone(object? sender, EventArgs e)
     {
-        if (_trackedTopLevel is not { } gone || !ReferenceEquals(sender, gone)) return;
+        if (_trackedTopLevel is not { } gone || !ReferenceEquals(sender, gone))
+            return;
         var wasRequested = _requested;
         _requested = false;
         Untrack();
         if (s_lastTopLevel is { } last && last.TryGetTarget(out var remembered) && ReferenceEquals(remembered, gone))
             s_lastTopLevel = null;
-        if (!wasRequested) return;
+        if (!wasRequested)
+            return;
         _requestedFrame = NextRequestFrame();
-        if (_onFrame is not null) Pump(exclude: gone);
+        if (_onFrame is not null)
+            Pump(exclude: gone);
     }
 
     internal static TopLevel? FindTopLevel(TopLevel? exclude = null)
@@ -274,7 +292,10 @@ public sealed class AvaloniaFrameSource : IFrameSource
         if (Application.Current?.ApplicationLifetime is ISingleViewApplicationLifetime singleView
             && TopLevel.GetTopLevel(singleView.MainView) is { } singleTop
             && IsLive(singleTop, exclude))
+        {
             return singleTop;
+        }
+
         return AnimatedTopLevel(exclude);
     }
 
@@ -283,14 +304,17 @@ public sealed class AvaloniaFrameSource : IFrameSource
         Window? fallback = null;
         if (IsLive(main, exclude))
         {
-            if (main.WindowState != WindowState.Minimized) return main;
+            if (main.WindowState != WindowState.Minimized)
+                return main;
             fallback = main;
         }
         for (var i = 0; i < windows.Count; i++)
         {
             var window = windows[i];
-            if (!IsLive(window, exclude)) continue;
-            if (window.WindowState != WindowState.Minimized) return window;
+            if (!IsLive(window, exclude))
+                continue;
+            if (window.WindowState != WindowState.Minimized)
+                return window;
             fallback ??= window;
         }
         return fallback;
@@ -303,13 +327,16 @@ public sealed class AvaloniaFrameSource : IFrameSource
         if (s_animated is { } animated && animated.TryGetTarget(out var visual)
             && TopLevel.GetTopLevel(visual) is { } topLevel && IsLive(topLevel, exclude))
         {
-            if (s_lastTopLevel is { } last) last.SetTarget(topLevel);
-            else s_lastTopLevel = new WeakReference<TopLevel>(topLevel);
+            if (s_lastTopLevel is { } last)
+                last.SetTarget(topLevel);
+            else
+                s_lastTopLevel = new WeakReference<TopLevel>(topLevel);
             return topLevel;
         }
         if (s_lastTopLevel is { } remembered)
         {
-            if (remembered.TryGetTarget(out var found) && IsLive(found, exclude)) return found;
+            if (remembered.TryGetTarget(out var found) && IsLive(found, exclude))
+                return found;
             s_lastTopLevel = null;
         }
         return null;

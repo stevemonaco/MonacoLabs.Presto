@@ -26,7 +26,8 @@ public sealed class MarqueeTests : CompositorTestBase
     public void TheContentIsMeasuredUnconstrainedAlongTheAxis()
     {
         var row = new WrapPanel();
-        for (var i = 0; i < 10; i++) row.Children.Add(new Border { Width = 50, Height = 20 });
+        for (var i = 0; i < 10; i++)
+            row.Children.Add(new Border { Width = 50, Height = 20 });
         Stage(new Marquee { Content = row });
 
         Assert.Equal(new Size(500, 20), row.DesiredSize);
@@ -278,7 +279,8 @@ public sealed class MarqueeTests : CompositorTestBase
         Tick();
         Assert.Equal(before + 1000, Offset(marquee), 3);
         var velocities = new List<double>();
-        for (var i = 0; i < 40; i++) velocities.Add(Velocity(marquee));
+        for (var i = 0; i < 40; i++)
+            velocities.Add(Velocity(marquee));
 
         Assert.True(velocities[0] < 0);
         Assert.Contains(velocities, v => Math.Abs(v) < 10);
@@ -319,16 +321,26 @@ public sealed class MarqueeTests : CompositorTestBase
 
         switch (hold)
         {
-            case "hover": window.MouseMove(Center(button, window)); break;
-            case "tab": button.Focus(NavigationMethod.Tab); break;
-            case "pointer": button.Focus(NavigationMethod.Pointer); break;
-            default: button.Focus(); break;
+            case "hover":
+                window.MouseMove(Center(button, window));
+                break;
+            case "tab":
+                button.Focus(NavigationMethod.Tab);
+                break;
+            case "pointer":
+                button.Focus(NavigationMethod.Pointer);
+                break;
+            default:
+                button.Focus();
+                break;
         }
         Frames.Advance(1000, 16);
 
         Assert.False(marquee.IsPaused);
-        if (pauses) Assert.Equal(0, Velocity(marquee));
-        else Assert.Equal(60, Velocity(marquee), 3);
+        if (pauses)
+            Assert.Equal(0, Velocity(marquee));
+        else
+            Assert.Equal(60, Velocity(marquee), 3);
     }
 
     [AvaloniaFact]
@@ -428,8 +440,10 @@ public sealed class MarqueeTests : CompositorTestBase
 
         void Show(bool shown)
         {
-            if (hidden) scroller.IsVisible = shown;
-            else scroller.Offset = new Vector(0, shown ? 0 : 500);
+            if (hidden)
+                scroller.IsVisible = shown;
+            else
+                scroller.Offset = new Vector(0, shown ? 0 : 500);
             Tick();
         }
     }
@@ -520,12 +534,16 @@ public sealed class MarqueeTests : CompositorTestBase
         Frames.Advance(500, 16);
         var before = Offset(marquee);
 
-        if (hold == "hidden") Presto.Engine.Hidden = true;
-        else Presto.Engine.Freeze();
+        if (hold == "hidden")
+            Presto.Engine.Hidden = true;
+        else
+            Presto.Engine.Freeze();
         Frames.Advance(1000, 16);
         Assert.Equal(before, Offset(marquee));
-        if (hold == "hidden") Presto.Engine.Hidden = false;
-        else Presto.Engine.Thaw();
+        if (hold == "hidden")
+            Presto.Engine.Hidden = false;
+        else
+            Presto.Engine.Thaw();
         Frames.Advance(500, 16);
 
         Assert.Equal(before - 30, Offset(marquee), 3);
@@ -608,13 +626,15 @@ public sealed class MarqueeTests : CompositorTestBase
         var removed = new List<WeakReference>();
         var beforeNarrow = Instances(marquee);
         Assert.True(beforeNarrow.Count > 3);
-        foreach (var copy in beforeNarrow.Skip(3)) removed.Add(new WeakReference(Assert.IsType<ContentPresenter>(copy)));
+        foreach (var copy in beforeNarrow.Skip(3))
+            removed.Add(new WeakReference(Assert.IsType<ContentPresenter>(copy)));
 
         window.Width = 100;
         Tick();
         var afterNarrow = Instances(marquee);
         Assert.Equal(3, afterNarrow.Count);
-        foreach (var copy in afterNarrow.Skip(1)) removed.Add(new WeakReference(Assert.IsType<ContentPresenter>(copy)));
+        foreach (var copy in afterNarrow.Skip(1))
+            removed.Add(new WeakReference(Assert.IsType<ContentPresenter>(copy)));
 
         marquee.Content = Bar(50);
         Tick();
@@ -646,8 +666,10 @@ public sealed class MarqueeTests : CompositorTestBase
 
     private static void SetReducedMotion(bool all, bool value)
     {
-        if (all) Presto.Defaults.ReduceAll = value;
-        else Presto.Defaults.ReducedMotion = value;
+        if (all)
+            Presto.Defaults.ReduceAll = value;
+        else
+            Presto.Defaults.ReducedMotion = value;
     }
 
     private static double Offset(Marquee marquee, TransformShorthand axis = TransformShorthand.X) =>

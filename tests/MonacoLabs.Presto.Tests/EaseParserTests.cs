@@ -67,7 +67,8 @@ public sealed class EaseParserTests
         Ease[] built = [Eases.Steps(4), Eases.Steps(4, true), Eases.CubicBezier(.17, .67, .83, .67)];
         for (var i = 0; i < parsed.Length; i++)
         {
-            for (var t = 0.0; t <= 1; t += .05) Assert.Equal(built[i](t), parsed[i](t), 12);
+            for (var t = 0.0; t <= 1; t += .05)
+                Assert.Equal(built[i](t), parsed[i](t), 12);
         }
         Assert.True(EaseParser.TryParse("Steps(3)", out var pascal));
         Assert.Equal(Eases.Steps(3)(.5), pascal(.5));
@@ -116,7 +117,8 @@ public sealed class EaseParserTests
     public void TheCacheIsClearedWhenFullAndReparsesAfterwards()
     {
         var first = EaseParser.Parse("out(1.001)");
-        for (var i = 0; i < 300; i++) EaseParser.Parse(string.Create(CultureInfo.InvariantCulture, $"out({2 + (i / 1000d)})"));
+        for (var i = 0; i < 300; i++)
+            EaseParser.Parse(string.Create(CultureInfo.InvariantCulture, $"out({2 + (i / 1000d)})"));
 
         Assert.InRange(EaseParser.CachedCount, 1, EaseParser.CacheLimit);
         AssertSameSamples(first, EaseParser.Parse("out(1.001)"));
@@ -141,19 +143,22 @@ public sealed class EaseParserTests
     public void ConcurrentCallersAllGetTheParsedEase()
     {
         var strings = new string[64];
-        for (var i = 0; i < strings.Length; i++) strings[i] = string.Create(CultureInfo.InvariantCulture, $"inOut({7 + i / 1000d})");
+        for (var i = 0; i < strings.Length; i++)
+            strings[i] = string.Create(CultureInfo.InvariantCulture, $"inOut({7 + i / 1000d})");
         var results = new Ease[16, strings.Length];
 
         Parallel.For(0, 16, worker =>
         {
-            for (var i = 0; i < strings.Length; i++) results[worker, i] = EaseParser.Parse(strings[i]);
+            for (var i = 0; i < strings.Length; i++)
+                results[worker, i] = EaseParser.Parse(strings[i]);
         });
 
         for (var i = 0; i < strings.Length; i++)
         {
             var cached = EaseParser.Parse(strings[i]);
             AssertSameSamples(Eases.InOut(7 + i / 1000d), cached);
-            for (var worker = 0; worker < 16; worker++) AssertSameSamples(cached, results[worker, i]);
+            for (var worker = 0; worker < 16; worker++)
+                AssertSameSamples(cached, results[worker, i]);
         }
     }
 

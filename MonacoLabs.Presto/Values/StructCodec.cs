@@ -14,7 +14,8 @@ public sealed class StructCodec<T>(Func<T, double[]> decompose, Func<double[], T
     /// <summary>Decomposes a <typeparamref name="T"/> into its channels; any other value is not claimed.</summary>
     public bool TryDecode(object value, DecomposedValue into)
     {
-        if (value is not T typed) return false;
+        if (value is not T typed)
+            return false;
         ValueParser.Decompose(decompose(typed), into);
         return true;
     }

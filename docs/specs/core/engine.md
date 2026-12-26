@@ -82,8 +82,8 @@ The engine is the root clock: it owns the linked list of running root timers and
   - Tests: `ParametersTests.EngineFpsThrottlesUpdates`, `ClockTests.RequestTickReturnsNoneWhenFrameArrivesTooEarly`, `ClockTests.RequestTickReturnsAutoWithinTolerance`
 - **CORE-ENGINE-011** — When a tick is accepted, the engine shall align its last tick time down to its frame grid and set `DeltaTime` to the time since its previous tick.
   - Tests: `ClockTests.RequestTickAlignsLastTickTimeToFrameGrid`, `ClockTests.ComputeDeltaTimeSetsDeltaTimeAndAdvancesLastTime`
-- **CORE-ENGINE-012** — On each tick, the engine shall tick every unpaused child in list order at `(Now − child start time) × child speed × engine speed`.
-  - Tests: `ParametersTests.PlaybackRateOnTimer`, `ParametersTests.EngineSpeedDoublesTimerPlayback`
+- **CORE-ENGINE-012** — On each tick, the engine shall tick every unpaused child in list order at `(Now − child start time) × child speed × engine speed`, or for a timeline at the time of the first pause point that span would cross (CORE-TIMELINE-062).
+  - Tests: `ParametersTests.PlaybackRateOnTimer`, `ParametersTests.EngineSpeedDoublesTimerPlayback`, `TimelinePlayheadTests.APlayedFrameStopsExactlyOnAPausePoint`
 - **CORE-ENGINE-013** — The engine's child list shall be ordered by ascending `Priority`, a timer of equal priority going after those already linked.
   - Tests: `HelpersTests.AddChildInsertsByPriorityWhenSorted`
 - **CORE-ENGINE-014** — When a child's `Fps` is below the engine's, the engine shall tick that child only on its own frame grid.

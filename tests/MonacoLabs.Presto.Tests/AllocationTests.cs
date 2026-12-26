@@ -31,7 +31,8 @@ public sealed class AllocationTests : EngineTestBase
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;
         var targets = new TestObject[10];
-        for (var i = 0; i < targets.Length; i++) targets[i] = new TestObject();
+        for (var i = 0; i < targets.Length; i++)
+            targets[i] = new TestObject();
         Presto.Animate(targets, new() { ["PlainValue"] = 100, Delay = Presto.Stagger(10), Duration = 400, Loop = true, Alternate = true });
 
         var bytes = BytesPerTick();
@@ -63,6 +64,51 @@ public sealed class AllocationTests : EngineTestBase
         finally
         {
             Presto.Codecs.Remove(typeof(Pair));
+        }
+    }
+
+    [Fact]
+    public void OffsetNumberColorAndComplexTweensTickWithoutAllocating()
+    {
+        Presto.Codecs[typeof(Pair)] = new PairCodec();
+        try
+        {
+            var number = new TestObject();
+            var color = new ColorTarget();
+            var complex = new PairTarget();
+            Presto.Animate(number, new() { ["PlainValue"] = 400, Duration = 400, Loop = true, Alternate = true, Composition = Composition.Additive });
+            Presto.Animate(number, new() { ["PlainValue"] = 30, Duration = 300, Loop = true, Alternate = true, Composition = Composition.Offset });
+            Presto.Animate(color, new() { ["Background"] = "rgba(40,20,10,0)", Duration = 300, Loop = true, Alternate = true, Composition = Composition.Offset });
+            Presto.Animate(complex, new() { ["Size"] = TweenValue.Of(new Pair { X = 30, Y = 50 }), Duration = 300, Loop = true, Alternate = true, Composition = Composition.Offset });
+
+            var bytes = BytesPerTick();
+
+            Assert.NotEqual(0, complex.Size.X);
+            Assert.True(bytes <= 0, $"{bytes:0.##} bytes per tick");
+        }
+        finally
+        {
+            Presto.Codecs.Remove(typeof(Pair));
+        }
+    }
+
+    [Fact]
+    public void AnOffsetReshapedByItsCodecTicksWithoutAllocating()
+    {
+        Presto.Codecs[typeof(Strip)] = new StripCodec();
+        try
+        {
+            var target = new StripTarget { Lights = new Strip(3, 10, 20, 30) };
+            Presto.Animate(target, new() { ["Lights"] = TweenValue.Of(new Strip(9, 5)), Duration = 300, Loop = true, Alternate = true, Composition = Composition.Offset });
+
+            var bytes = BytesPerTick();
+
+            Assert.Equal(3, target.Lights.Slots.Length);
+            Assert.True(bytes <= 0, $"{bytes:0.##} bytes per tick");
+        }
+        finally
+        {
+            Presto.Codecs.Remove(typeof(Strip));
         }
     }
 
@@ -145,7 +191,7 @@ public sealed class AllocationTests : EngineTestBase
         {
             parameters = parameters with
             {
-                Along = new(MotionPath.Through([(0, 0), (300, 100), (500, 0)]), 10000, "inOutQuad", AlignAngle: true),
+                Along = new(MotionPath.Through([(0, 0), (300, 100), (500, 0)]), 1000, "inOutQuad", AlignAngle: true) { Loop = true, Offset = 250 },
                 Attached = attached,
                 InheritVelocity = attached ? 0 : .5,
             };
@@ -155,13 +201,16 @@ public sealed class AllocationTests : EngineTestBase
             {
                 Size = ParticleCurve.Through((0, 2), (.25, 9, "outQuad"), (1, 3)),
                 ColorOverLife = new((0, new(255, 240, 200)), (.4, new(240, 90, 30), "outQuad"), (1, new(60, 60, 60, 0))),
+                SpinOverLife = ParticleCurve.Through((0, 1), (.5, .2, "outQuad"), (1, -1)),
             }
             : parameters with { Size = new(4, 8, "outQuad"), ColorMix = new(0, 1), EndColor = new(0, 0, 0) });
         system.Start();
-        for (var i = 0; i < 10; i++) system.Step(16);
+        for (var i = 0; i < 10; i++)
+            system.Step(16);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 200; i++) system.Step(16);
+        for (var i = 0; i < 200; i++)
+            system.Step(16);
         var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.True(system.Live > 400, $"{system.Live} live");
@@ -241,6 +290,21 @@ public sealed class AllocationTests : EngineTestBase
     }
 
     [Fact]
+    public void ReadingAPlainValueAsAPossibleFunctionAllocatesNothing()
+    {
+        TweenValue value = 100;
+        var target = new TestObject();
+        object[] targets = [target];
+        Animation.GetFunctionValue(value, target, 0, targets, null);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Animation.GetFunctionValue(value, target, 0, targets, null);
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, bytes);
+    }
+
+    [Fact]
     public void CancelWithoutAPendingThenOrCancelAllocatesNothing()
     {
         Presto.CreateTimer(new() { Duration = 100 }).Cancel();
@@ -298,7 +362,7 @@ public sealed class AllocationTests : EngineTestBase
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void TimelineTicksWithinItsLoopBoundaryBudget(bool diagnostics)
+    public void TimelineTicksWithoutAllocatingAcrossItsLoopBoundary(bool diagnostics)
     {
         Presto.Engine.Diagnostics.Enabled = diagnostics;
         var targets = new[] { new TestObject(), new TestObject(), new TestObject() };
@@ -309,8 +373,60 @@ public sealed class AllocationTests : EngineTestBase
 
         var bytes = BytesPerTick();
 
-        // measured .72: each loop boundary re-renders its children internally, and an internal render composes Tween._value.
-        Assert.True(bytes <= 2, $"{bytes:0.##} bytes per tick");
+        Assert.True(bytes <= 0, $"{bytes:0.##} bytes per tick");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AddingATimelineChildAllocatesTheSameHoweverManyCameBefore(bool colors)
+    {
+        BytesPerChild(200);
+        var few = BytesPerChild(20);
+        var many = BytesPerChild(200);
+
+        // measured 2.8 times for numbers and 4 for colors when every internal render composed the chained value.
+        Assert.True(many <= few * 1.1, $"{many:0} bytes per child of 200, {few:0} of 20");
+
+        double BytesPerChild(int count)
+        {
+            var targets = new object[count];
+            for (var i = 0; i < count; i++)
+                targets[i] = colors ? new ColorTarget() : new TestObject();
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var timeline = Presto.CreateTimeline(new() { Autoplay = false });
+            foreach (var target in targets)
+                timeline.Add(target, colors ? new() { ["Background"] = "rgba(40,20,10,1)", Duration = 100 } : new() { ["PlainValue"] = 100, Duration = 100 });
+            return (GC.GetAllocatedBytesForCurrentThread() - before) / (double)count;
+        }
+    }
+
+    [Fact]
+    public void StoppingAtPausePointsAndTheStartPassAllocateNothing()
+    {
+        var stops = 0;
+        foreach (var playbackEase in new EaseValue?[] { null, Eases.InOutQuad })
+        {
+            Presto.CreateTimeline(new() { Loop = true, PlaybackEase = playbackEase })
+                .Add(new TimerParams { Duration = 400 }, 0)
+                .AddPause(100, t => { stops++; t.Resume(); })
+                .AddPause(300, t => t.Resume());
+        }
+        var targets = new[] { new TestObject(), new TestObject() };
+        Timeline Unplayed() => Presto.CreateTimeline(new() { Autoplay = false })
+            .Add(targets[0], new() { ["PlainValue"] = 100, Duration = 200 })
+            .Add(targets[1], new() { ["PlainValue"] = 50, Duration = 200 }, "-=100");
+        Unplayed().LeaveStart();
+        var unplayed = Unplayed();
+
+        var bytes = BytesPerTick();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        unplayed.LeaveStart();
+        var startPassBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(stops >= 10, $"the timelines stopped {stops} times");
+        Assert.True(bytes <= 0, $"{bytes:0.##} bytes per tick");
+        Assert.Equal(0, startPassBytes);
     }
 
     [Theory]
@@ -364,7 +480,8 @@ public sealed class AllocationTests : EngineTestBase
 
         public bool TryDecode(object value, DecomposedValue into)
         {
-            if (value is not Pair pair) return false;
+            if (value is not Pair pair)
+                return false;
             ValueParser.Decompose(new[] { pair.X, pair.Y }, into);
             return true;
         }

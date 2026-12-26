@@ -9,8 +9,9 @@ using PrestoGallery.ViewModels;
 namespace PrestoGallery;
 
 /// <summary>Command-line options that open the gallery in a known state, so manual and automated checks start from the same place.</summary>
+/// <param name="SoftwareRendering">Set by the Browser head when the page has no WebGL, never parsed: the Title sequence then plays without its shaders.</param>
 public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? Motion = null, int? Width = null, int? Height = null, bool? FramePacing = null,
-    bool CompositionSwapChain = false)
+    bool CompositionSwapChain = false, bool WarmUp = false, bool SoftwareRendering = false)
 {
     public static string Usage =>
         """
@@ -22,6 +23,9 @@ public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? M
           --swapchain composition|default
                                        On Windows, render through a composition swap chain (independent flips) or
                                        leave Avalonia's default, for frame-delivery A/B checks.
+          --warm-up on|off             Warm the built-in filters, the Image effects grade program and the Lantern lake
+                                       water in the first window's render pass (off by default), for first-frame A/B
+                                       checks.
           --list-pages                 Print every page's slug and title, then exit.
         """;
 
@@ -40,7 +44,7 @@ public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? M
                 listPages = true;
                 continue;
             }
-            if (name is not ("--page" or "--motion" or "--size" or "--frame-pacing" or "--swapchain"))
+            if (name is not ("--page" or "--motion" or "--size" or "--frame-pacing" or "--swapchain" or "--warm-up"))
             {
                 error = $"Unknown argument '{args[i]}'.";
                 return false;
@@ -85,6 +89,14 @@ public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? M
                     }
                     options = options with { CompositionSwapChain = value == "composition" };
                     break;
+                case "--warm-up":
+                    if (value is not ("on" or "off"))
+                    {
+                        error = $"--warm-up must be on or off, not '{value}'.";
+                        return false;
+                    }
+                    options = options with { WarmUp = value == "on" };
+                    break;
                 default:
                     if (value.Split('x', 'X') is not [var w, var h]
                         || !int.TryParse(w, NumberStyles.None, CultureInfo.InvariantCulture, out var width)
@@ -107,14 +119,16 @@ public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? M
     private static GalleryPage? FindPage(string key) =>
         MainViewModel.Catalog.SelectMany(section => section.Pages).FirstOrDefault(page => Slug(page.Title) == Slug(key));
 
-    /// <summary>Lower-case letters and digits, with every other run of characters as one hyphen: "Connected XAML" is "connected-xaml".</summary>
+    /// <summary>Lower-case letters and digits, with every other run of characters as one hyphen: "Connected in XAML" is "connected-in-xaml".</summary>
     public static string Slug(string text)
     {
         var slug = new StringBuilder(text.Length);
         foreach (var c in text.Trim())
         {
-            if (char.IsLetterOrDigit(c)) slug.Append(char.ToLowerInvariant(c));
-            else if (slug.Length > 0 && slug[^1] != '-') slug.Append('-');
+            if (char.IsLetterOrDigit(c))
+                slug.Append(char.ToLowerInvariant(c));
+            else if (slug.Length > 0 && slug[^1] != '-')
+                slug.Append('-');
         }
         return slug.ToString().TrimEnd('-');
     }

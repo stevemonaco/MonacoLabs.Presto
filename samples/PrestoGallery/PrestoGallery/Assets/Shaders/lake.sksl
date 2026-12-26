@@ -1,0 +1,172 @@
+// Assets/Shaders/lake.sksl: a night lake in perspective. Stars, a moon and a treeline over the far shore, mist on the water
+// line, waves that broaden toward the viewer, the sky and trees mirrored in the far water, a glitter path under the moon and
+// a warm wash at washAt. Taps send rings out across it and gusts ruffle it.
+uniform float2 size;
+uniform float time;
+uniform float2 washAt;
+uniform float washSpread;
+// Four ripple slots, each a tap and the ms since it, idle at 0 and from rippleLife on; arrays are not uniforms (BRIDGE-SHADERS-005).
+uniform float2 ripple0;
+uniform float2 ripple1;
+uniform float2 ripple2;
+uniform float2 ripple3;
+uniform float age0;
+uniform float age1;
+uniform float age2;
+uniform float age3;
+// Two gust slots, each the ms since its front left the west shore, idle at 0 and from gustSweep + gustRise + gustFall on.
+uniform float gust0;
+uniform float gust1;
+// 1 under reduced motion: a tap glows where it lands and no ring travels.
+uniform float still;
+layout(color) uniform half4 night;
+layout(color) uniform half4 deep;
+layout(color) uniform half4 dim;
+layout(color) uniform half4 pale;
+layout(color) uniform half4 warm;
+
+// In DIPs, with the eye 1 unit above the water: the far shore's line, the horizon behind the trees and the focal length.
+const float shoreY = 70.0;
+const float horizonY = 58.0;
+const float focal = 400.0;
+const float shoreZ = 33.3333;
+const float2 moon = float2(712.0, 27.0);
+// The page's WaveSpeed, RippleReach, GustSweep and the two steps of its swell.
+const float waveSpeed = 0.6;
+const float rippleReach = 260.0;
+const float rippleLife = 700.0;
+const float gustSweep = 700.0;
+const float gustRise = 360.0;
+const float gustFall = 900.0;
+
+// Without sin, whose 43758x gain turns rounding at a cell's two edges into a step.
+float hash1(float n) {
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    return fract(n * (n + n));
+}
+
+float noise(float x) {
+    float i = floor(x);
+    float f = fract(x);
+    return mix(hash1(i), hash1(i + 1.0), f * f * (3.0 - 2.0 * f));
+}
+
+float treeTop(float x) {
+    float hills = 16.0 * noise(x * 0.006 + 3.0) + 6.0 * noise(x * 0.035);
+    return shoreY - 6.0 - hills - 3.0 * noise(x * 0.21) - 9.0 * pow(noise(x * 0.12), 6.0);
+}
+
+float3 trees() { return mix(float3(night.rgb), float3(deep.rgb), 0.12) * 0.8; }
+
+// The sky toward screen point q, which a reflection may put above the stage.
+float3 sky(float2 q) {
+    float e = (horizonY - q.y) / focal;
+    float3 low = mix(float3(deep.rgb), float3(dim.rgb), 0.45);
+    float3 high = mix(float3(night.rgb), float3(deep.rgb), 0.3);
+    float d = length(q - moon);
+    return mix(low, high, smoothstep(0.0, 0.17, e)) + float3(pale.rgb) * (0.2 * exp(-d / 24.0) + 0.09 * exp(-d / 120.0));
+}
+
+// One wave's slope, faded out where a pixel spans too much of its length to draw it.
+float2 wave(float2 w, float2 dir, float k, float slope, float speed, float footprint) {
+    float fade = 1.0 - smoothstep(0.7, 2.2, k * footprint);
+    return dir * (slope * fade * cos(dot(w, dir) * k + time * speed));
+}
+
+// The surface's slope (dheight/dx, dheight/dz) at world point w, three octaves of two waves each.
+float2 waves(float2 w, float footprint) {
+    w += float2(0.07 * sin(w.y * 3.1 + time * 0.3) + 0.03 * sin(w.y * 7.7 - time * 0.5), 0.04 * sin(w.x * 2.6 - time * 0.25));
+    float2 g = wave(w, float2(0.42, 0.91), 8.0, 0.08, 1.4, footprint);
+    g += wave(w, float2(-0.5, 0.87), 10.0, 0.07, 1.6, footprint);
+    g += wave(w, float2(0.17, 0.98), 21.0, 0.065, 2.5, footprint);
+    g += wave(w, float2(-0.64, 0.77), 26.0, 0.055, 2.8, footprint);
+    g += wave(w, float2(0.57, 0.82), 53.0, 0.05, 4.1, footprint);
+    g += wave(w, float2(-0.26, 0.97), 66.0, 0.045, 4.5, footprint);
+    return g;
+}
+
+// A ripple's slope across the screen (xy) and the light on its crests (z) at p: rings behind a front that travels at
+// waveSpeed, so it meets each lantern as the lantern lifts.
+float3 ripple(float2 p, float2 at, float age) {
+    if (age <= 0.0 || age >= rippleLife) return float3(0.0);
+    float2 away = p - at;
+    float d = length(away);
+    float fade = 1.0 - age / rippleLife;
+    if (still > 0.5) return float3(0.0, 0.0, 0.6 * fade * exp(-d * d / 1200.0));
+    float x = d - age * waveSpeed;
+    if (x > 0.0 || x < -110.0) return float3(0.0);
+    // Fainter toward the far shore, where the fresnel would blow a full-strength ring up into a dark arch.
+    float a = sqrt(fade) * (1.0 - smoothstep(0.6 * rippleReach, 1.15 * rippleReach, d)) * smoothstep(shoreY, shoreY + 120.0, p.y);
+    float rings = (1.0 - smoothstep(-5.0, 0.0, x)) * exp(x / 45.0);
+    return float3(away / max(d, 1.0) * (-0.45 * cos(x * 0.21) * rings * a), a * pow(max(-sin(x * 0.21) * rings, 0.0), 3.0));
+}
+
+// How ruffled a gust leaves p: rising as its ragged front passes, as the lanterns lean, and calming behind it as they right.
+float ruffle(float2 p, float gust) {
+    if (gust <= 0.0) return 0.0;
+    float passed = gust - p.x / size.x * gustSweep - 140.0 * noise(p.y * 0.03 + 5.0);
+    // Thinning toward the far shore, where widened glitter would smear into a bright bar.
+    float clump = (0.45 + 0.55 * noise(p.y * 0.045 + 3.0 * noise(p.x * 0.01 + 9.0))) * smoothstep(shoreY, shoreY + 90.0, p.y);
+    return smoothstep(0.0, gustRise, passed) * (1.0 - smoothstep(gustRise, gustRise + gustFall, passed)) * clump;
+}
+
+float3 water(float2 p) {
+    float below = p.y - horizonY;
+    float z = focal / below;
+    float2 w = float2((p.x - size.x * 0.5) / below, z);
+    float footprint = z * z / focal;
+    float3 rings = ripple(p, ripple0, age0) + ripple(p, ripple1, age1) + ripple(p, ripple2, age2) + ripple(p, ripple3, age3);
+    float ruff = min(ruffle(p, gust0) + ruffle(p, gust1), 1.0);
+    float2 chop = wave(w, float2(0.8, 0.6), 95.0, 0.1, 8.0, footprint) + wave(w, float2(-0.71, 0.7), 120.0, 0.09, 9.5, footprint);
+    // Screen y grows toward the viewer, world z away from it.
+    float2 g = waves(w, footprint) * (1.0 + 1.5 * ruff) + ruff * chop + float2(rings.x, -rings.y);
+    float3 n = normalize(float3(-g.x, 1.0, -g.y));
+    float3 v = normalize(float3(w.x, -1.0, z));
+    float3 r = reflect(v, n);
+    float rz = max(r.z, 0.001);
+    float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(-v, n), 0.0), 5.0);
+
+    // The trees stand at the shore, so a reflected ray meets them while it is still lower than they are there.
+    float reach = (shoreZ - z) / rz;
+    float shoreX = size.x * 0.5 + focal * (w.x + r.x * reach) / shoreZ;
+    float3 mirrored = r.y * reach * (shoreY - horizonY) < shoreY - treeTop(shoreX)
+        ? trees()
+        : sky(float2(size.x * 0.5 + focal * r.x / rz, horizonY - focal * r.y / rz));
+
+    float near = clamp((p.y - shoreY) / (size.y - shoreY), 0.0, 1.0);
+    float facing = clamp(0.5 - 3.0 * g.y + 0.8 * g.x, 0.0, 1.3);
+    float3 body = mix(float3(night.rgb), float3(deep.rgb), mix(0.5, 0.25, near)) * (0.55 + 0.75 * facing);
+    float3 c = mix(body, mirrored, fresnel) * (1.0 - 0.45 * ruff);
+
+    // Aimed higher than the moon stands, so the glitter path reaches the near water as it does under a higher moon.
+    float3 toMoon = normalize(float3((moon.x - size.x * 0.5) / focal, 0.2, 1.0));
+    float glint = max(dot(r, toMoon), 0.0);
+    float spark = pow(glint, mix(1800.0, 700.0, ruff)) * 5.0 + pow(glint, mix(160.0, 90.0, ruff)) * (0.35 + 0.6 * ruff);
+    c += mix(float3(pale.rgb), float3(1.0), 0.5) * (spark * (0.25 + fresnel) + 0.5 * rings.z);
+
+    float2 d = (p - washAt) / (max(washSpread, 1.0) * float2(1.15, 0.62));
+    c += float3(warm.rgb) * exp(-dot(d, d)) * (0.12 + 0.16 * facing + 0.6 * spark);
+    return c;
+}
+
+float3 above(float2 p) {
+    if (p.y > treeTop(p.x)) return trees();
+    float3 c = sky(p);
+    float2 cell = floor(p / 13.0);
+    float n = cell.x + cell.y * 157.0;
+    float lit = hash1(n);
+    float2 at = (cell + 0.2 + 0.6 * float2(hash1(n + 7.1), hash1(n + 3.7))) * 13.0;
+    float twinkle = 0.55 + 0.45 * sin(time * (0.8 + 2.5 * lit) + lit * 40.0);
+    float fade = (1.0 - smoothstep(12.0, horizonY, p.y)) * smoothstep(30.0, 70.0, length(p - moon));
+    c += float3(pale.rgb) * step(0.88, lit) * exp(-dot(p - at, p - at) / 0.9) * twinkle * fade;
+    float disc = 1.0 - smoothstep(9.0, 10.5, length(p - moon));
+    return mix(c, mix(float3(pale.rgb), float3(1.0), 0.6) * (0.92 + 0.08 * noise(p.x * 0.4 + p.y)), disc);
+}
+
+half4 main(float2 p) {
+    float3 c = p.y < shoreY ? above(p) : water(p);
+    float mist = exp(-pow((p.y - shoreY - 1.0) / 13.0, 2.0)) * (0.55 + 0.45 * noise(p.x * 0.01 + time * 0.08));
+    c = mix(c, mix(float3(dim.rgb), float3(pale.rgb), 0.25), 0.38 * mist);
+    return half4(half3(c), 1.0);
+}

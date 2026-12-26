@@ -118,7 +118,8 @@ public sealed class SpringTests : EngineTestBase
         var spring = Eases.Spring(onComplete: calls.Add);
         var threshold = spring.Duration / spring.SettlingDuration;
 
-        for (var t = 0.0; t <= 1; t += .05) spring.Ease(t);
+        for (var t = 0.0; t <= 1; t += .05)
+            spring.Ease(t);
 
         Assert.Single(calls);
         Assert.Null(calls[0]);
@@ -261,7 +262,8 @@ public sealed class SpringTests : EngineTestBase
         var calls = 0;
         var spring = Eases.Spring(onComplete: _ => calls++);
 
-        for (var t = 0.0; t <= 1; t += .05) spring.PureEase(t);
+        for (var t = 0.0; t <= 1; t += .05)
+            spring.PureEase(t);
         Assert.False(spring.Completed);
 
         spring.Ease(1);

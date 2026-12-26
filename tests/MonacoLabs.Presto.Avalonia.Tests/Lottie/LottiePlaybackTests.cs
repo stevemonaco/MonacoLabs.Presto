@@ -40,9 +40,12 @@ public sealed class LottiePlaybackTests : CompositorTestBase
 
         foreach (var step in order.Split(' '))
         {
-            if (step == "Playback") view.Playback = Looping with { Thread = thread };
-            else if (step == "Composition") view.Composition = LottieSegmentTests.Composition();
-            else LottieViewTests.Place(view);
+            if (step == "Playback")
+                view.Playback = Looping with { Thread = thread };
+            else if (step == "Composition")
+                view.Composition = LottieSegmentTests.Composition();
+            else
+                LottieViewTests.Place(view);
         }
         Run(50);
 
@@ -141,8 +144,10 @@ public sealed class LottiePlaybackTests : CompositorTestBase
         Run(50);
         var reached = Drawn(view);
 
-        if (detach) WindowOf(view).Content = null;
-        else view.Playback = null;
+        if (detach)
+            WindowOf(view).Content = null;
+        else
+            view.Playback = null;
         Run(10);
 
         Assert.InRange(reached, 7, 9);
@@ -227,9 +232,12 @@ public sealed class LottiePlaybackTests : CompositorTestBase
         var view = Shown(Looping with { Thread = thread });
         void Hide(bool hide)
         {
-            if (hidden == "View") view.IsVisible = !hide;
-            else if (hidden == "Ancestor") view.GetVisualParent()!.IsVisible = !hide;
-            else Presto.Engine.Hidden = hide;
+            if (hidden == "View")
+                view.IsVisible = !hide;
+            else if (hidden == "Ancestor")
+                view.GetVisualParent()!.IsVisible = !hide;
+            else
+                Presto.Engine.Hidden = hide;
         }
         Run(50);
 
@@ -325,9 +333,12 @@ public sealed class LottiePlaybackTests : CompositorTestBase
         var view = Shown(Once with { Segment = "intro", Speed = 4, Thread = thread });
         Run(10);
 
-        if (cut == "Stop") view.Playback = null;
-        else if (cut == "Replace") view.Playback = Looping with { Thread = thread };
-        else WindowOf(view).Content = null;
+        if (cut == "Stop")
+            view.Playback = null;
+        else if (cut == "Replace")
+            view.Playback = Looping with { Thread = thread };
+        else
+            WindowOf(view).Content = null;
         Run(50);
 
         Assert.Equal(0, _completed);
@@ -346,7 +357,8 @@ public sealed class LottiePlaybackTests : CompositorTestBase
         LottieViewTests.Place(view);
 
         view.Playback = Once with { Segment = "intro", Speed = 4, Thread = thread };
-        for (var i = 0; i < 100 && view.Frame < 20; i++) Run(1);
+        for (var i = 0; i < 100 && view.Frame < 20; i++)
+            Run(1);
         Run(50);
 
         Assert.Equal(frame, Drawn(view), tolerance: 0.3);
@@ -425,9 +437,12 @@ public sealed class LottiePlaybackTests : CompositorTestBase
         view.IsVisible = then != "Show";
 
         var animation = view.Play("idle");
-        if (then == "Stop") view.Playback = null;
-        else if (then == "Show") view.IsVisible = true;
-        else Presto.Defaults.ReducedMotion = true;
+        if (then == "Stop")
+            view.Playback = null;
+        else if (then == "Show")
+            view.IsVisible = true;
+        else
+            Presto.Defaults.ReducedMotion = true;
         Run(50);
 
         Assert.Same(animation, Assert.Single(Presto.GetAnimations(view)));

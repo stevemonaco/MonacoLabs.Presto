@@ -37,7 +37,8 @@ public abstract class CardArt : Control
         {
             var at = new Point(area.X + (random.NextDouble() * area.Width), area.Y + (random.NextDouble() * area.Height));
             var (size, light) = (.35 + (random.NextDouble() * .9), 60 + random.Next(170));
-            if (keep?.Invoke(at) == false) continue;
+            if (keep?.Invoke(at) == false)
+                continue;
             context.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)light, 0xEC, 0xF2, 0xFF)), null, at, size, size);
         }
     }

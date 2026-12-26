@@ -223,7 +223,8 @@ public sealed class PopoverFlyoutTests : CompositorTestBase
         {
             Setters = { new Setter(Popover.OpenProperty, ScaleIn), new Setter(Popover.CloseProperty, FadeOut) },
         });
-        if (onFlyout) Popover.SetOpen(stage.Owner, Recipes.FadeLeft(duration: 200, ease: "linear"));
+        if (onFlyout)
+            Popover.SetOpen(stage.Owner, Recipes.FadeLeft(duration: 200, ease: "linear"));
 
         stage.Open();
         var presenter = stage.Presenter();
@@ -275,7 +276,8 @@ public sealed class PopoverFlyoutTests : CompositorTestBase
         var fade = new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(150) };
         var width = new DoubleTransition { Property = Layoutable.WidthProperty, Duration = TimeSpan.FromMilliseconds(150) };
         stage.Window.Styles.Add(new Style(x => x.OfType<FlyoutPresenter>()) { Setters = { new Setter(Avalonia.Animation.Animatable.TransitionsProperty, new Transitions { fade, width }) } });
-        if (set) Popover.SetOpen(stage.Owner, ScaleIn);
+        if (set)
+            Popover.SetOpen(stage.Owner, ScaleIn);
         var flyout = (PopupFlyoutBase)stage.Owner;
         var closings = 0;
         flyout.Closing += (_, _) => closings++;

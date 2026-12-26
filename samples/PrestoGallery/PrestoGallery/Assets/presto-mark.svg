@@ -1,13 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <defs>
-    <linearGradient id="badge" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#2B579F"/>
+    <linearGradient id="badge" x1="0.1" y1="1" x2="0.9" y2="0">
+      <stop offset="0" stop-color="#1E3F8A"/>
+      <stop offset="0.55" stop-color="#2F66D0"/>
       <stop offset="1" stop-color="#4C8DFF"/>
     </linearGradient>
+    <linearGradient id="streak" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#82B4FF" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#2DD4BF"/>
+    </linearGradient>
+    <filter id="drop" x="-15%" y="-15%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#0B1633" flood-opacity="0.35"/>
+    </filter>
   </defs>
-  <rect width="128" height="128" rx="30" fill="url(#badge)"/>
-  <g transform="translate(64 64) skewX(-12) translate(-58 -64)" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M20 46 H36 M26 62 H36" stroke="#C3DBFF" stroke-opacity="0.75" stroke-width="8"/>
-    <path d="M52 98 V30 H72 A21 21 0 0 1 72 72 H52" stroke="#FFFFFF" stroke-width="14"/>
+  <rect x="2" y="2" width="124" height="124" rx="29" fill="url(#badge)" stroke="#82B4FF" stroke-opacity="0.28" stroke-width="1.5"/>
+  <g filter="url(#drop)">
+    <polygon points="18,46 66,46 64,54 18,48.5" fill="url(#streak)"/>
+    <polygon points="15,61 42,61 40,67.5 15,63" fill="url(#streak)"/>
+    <path d="M53.5,28 H78 C95.5,28 103.5,38.5 100.5,54 C97.5,69.5 85.5,79 67.5,79 H54 L49.5,99 H34 L41.5,64.5 H66.5 C75,64.5 80.5,60 82,53 C83.5,46 79.5,42 71.5,42 H50.5 Z" fill="#FFFFFF"/>
   </g>
 </svg>

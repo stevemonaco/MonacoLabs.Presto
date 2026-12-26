@@ -18,7 +18,8 @@ public sealed class SliderSync
         _slider = slider;
         slider.ValueChanged += (_, e) =>
         {
-            if (_showing || timer() is not { } target) return;
+            if (_showing || timer() is not { } target)
+                return;
             target.Progress = e.NewValue;
             seeked();
         };

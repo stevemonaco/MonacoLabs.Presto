@@ -44,9 +44,10 @@ public static class Reveals
     /// <exception cref="InvalidOperationException"><paramref name="surface"/> is not in a window with an overlay layer.</exception>
     public static Animation ThemeReveal(Visual surface, Action change, Visual? from = null, double? duration = null, EaseValue? ease = null)
     {
-        var layer = OverlayLayer.GetOverlayLayer(surface) ?? throw new InvalidOperationException("The surface is not in a window with an overlay layer.");
+        var layer = OverlayLayers.Of(surface) ?? throw new InvalidOperationException("The surface is not in a window with an overlay layer.");
         var before = Snapshot(surface);
-        if (s_running.TryGetValue(surface, out var running)) running();
+        if (s_running.TryGetValue(surface, out var running))
+            running();
         change();
         (surface as Layoutable)?.UpdateLayout();
         var after = Snapshot(surface);
@@ -70,11 +71,13 @@ public static class Reveals
         Action remove = null!;
         remove = () =>
         {
-            if (!layer.Children.Remove(pictures)) return;
+            if (!layer.Children.Remove(pictures))
+                return;
             reveal.Revert();
             before.Dispose();
             after.Dispose();
-            if (s_running.TryGetValue(surface, out var current) && current == remove) s_running.Remove(surface);
+            if (s_running.TryGetValue(surface, out var current) && current == remove)
+                s_running.Remove(surface);
         };
         s_running.AddOrUpdate(surface, remove);
         _ = reveal.ThenOrCancel().ContinueWith(_ => remove(), TaskScheduler.FromCurrentSynchronizationContext());

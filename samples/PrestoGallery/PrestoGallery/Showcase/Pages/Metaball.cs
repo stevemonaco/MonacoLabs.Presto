@@ -16,7 +16,8 @@ public static class Metaball
     public static Point[]? Neck(Point c1, double r1, Point c2, double r2, double reach)
     {
         var d = Point.Distance(c1, c2);
-        if (d > r1 + r2 + reach || d <= Math.Abs(r1 - r2)) return null;
+        if (d > r1 + r2 + reach || d <= Math.Abs(r1 - r2))
+            return null;
 
         var (u1, u2) = d < r1 + r2
             ? (Math.Acos(((r1 * r1) + (d * d) - (r2 * r2)) / (2 * r1 * d)), Math.Acos(((r2 * r2) + (d * d) - (r1 * r1)) / (2 * r2 * d)))

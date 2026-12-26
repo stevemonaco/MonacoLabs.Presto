@@ -170,7 +170,8 @@ public sealed class FollowBindingPlumbingTests : BridgeTestBase
         Assert.All(before, row => Assert.Contains($"{ProbeExtension.NameOf(row)}:Companion=", log));
         for (var i = 0; i < log.Count; i++)
         {
-            if (log[i].Contains(":Companion=")) Assert.Equal(log[i][..log[i].IndexOf(':')] + ":DataContextChanged", log[i - 1]);
+            if (log[i].Contains(":Companion="))
+                Assert.Equal(log[i][..log[i].IndexOf(':')] + ":DataContextChanged", log[i - 1]);
         }
     }
 

@@ -49,11 +49,13 @@ public static class GlyphShards
         for (var i = 0; i < source.Length; i++)
         {
             var (before, at, after) = (source[(i + source.Length - 1) % source.Length], source[i], source[(i + 1) % source.Length]);
-            if (Math.Abs(Cross(before, at, after)) < 1e-6 && Vector.Dot(at - before, after - at) > 0) continue;
+            if (Math.Abs(Cross(before, at, after)) < 1e-6 && Vector.Dot(at - before, after - at) > 0)
+                continue;
             ring.Add(points.Count);
             points.Add(at);
         }
-        if (contour.SignedArea > 0 != positive) ring.Reverse();
+        if (contour.SignedArea > 0 != positive)
+            ring.Reverse();
         return ring;
     }
 
@@ -63,13 +65,15 @@ public static class GlyphShards
         var m = 0;
         for (var i = 1; i < hole.Count; i++)
         {
-            if (points[hole[i]].X > points[hole[m]].X) m = i;
+            if (points[hole[i]].X > points[hole[m]].X)
+                m = i;
         }
         var from = points[hole[m]];
         var order = Enumerable.Range(0, ring.Count).OrderBy(k => ((Vector)(points[ring[k]] - from)).SquaredLength).ToList();
         var at = order.FirstOrDefault(k => Opens(ring, k, from, points) && !Crosses(ring[k], hole[m], points, [ring, hole, .. others]), order[0]);
         var bridge = new List<int>(hole.Count + 2);
-        for (var i = 0; i <= hole.Count; i++) bridge.Add(hole[(m + i) % hole.Count]);
+        for (var i = 0; i <= hole.Count; i++)
+            bridge.Add(hole[(m + i) % hole.Count]);
         bridge.Add(ring[at]);
         ring.InsertRange(at + 1, bridge);
     }
@@ -90,9 +94,11 @@ public static class GlyphShards
             for (var i = 0; i < ring.Count; i++)
             {
                 var (c, d) = (ring[i], ring[(i + 1) % ring.Count]);
-                if (c == a || c == b || d == a || d == b) continue;
+                if (c == a || c == b || d == a || d == b)
+                    continue;
                 var (r, s) = (points[c], points[d]);
-                if (Cross(p, q, r) * Cross(p, q, s) < 0 && Cross(r, s, p) * Cross(r, s, q) < 0) return true;
+                if (Cross(p, q, r) * Cross(p, q, s) < 0 && Cross(r, s, p) * Cross(r, s, q) < 0)
+                    return true;
             }
         }
         return false;
@@ -102,10 +108,12 @@ public static class GlyphShards
     private static void Clip(List<int> ring, List<Point> points, List<(int, int, int)> triangles)
     {
         var n = ring.Count;
-        if (n < 3) return;
+        if (n < 3)
+            return;
         var prev = new int[n];
         var next = new int[n];
-        for (var i = 0; i < n; i++) (prev[i], next[i]) = ((i + n - 1) % n, (i + 1) % n);
+        for (var i = 0; i < n; i++)
+            (prev[i], next[i]) = ((i + n - 1) % n, (i + 1) % n);
         var (at, left, misses) = (0, n, 0);
         while (left > 3)
         {
@@ -125,12 +133,15 @@ public static class GlyphShards
         bool IsEar(int a, int b, int c)
         {
             var (pa, pb, pc) = (points[ring[a]], points[ring[b]], points[ring[c]]);
-            if (Cross(pa, pb, pc) < 0) return false;
+            if (Cross(pa, pb, pc) < 0)
+                return false;
             for (var p = next[c]; p != a; p = next[p])
             {
                 var pp = points[ring[p]];
-                if (pp == pa || pp == pb || pp == pc || Cross(points[ring[prev[p]]], pp, points[ring[next[p]]]) >= 0) continue;
-                if (Cross(pa, pb, pp) >= 0 && Cross(pb, pc, pp) >= 0 && Cross(pc, pa, pp) >= 0) return false;
+                if (pp == pa || pp == pb || pp == pc || Cross(points[ring[prev[p]]], pp, points[ring[next[p]]]) >= 0)
+                    continue;
+                if (Cross(pa, pb, pp) >= 0 && Cross(pb, pc, pp) >= 0 && Cross(pc, pa, pp) >= 0)
+                    return false;
             }
             return true;
         }
@@ -152,7 +163,8 @@ public static class GlyphShards
             foreach (var (u, v) in new[] { (a, b), (b, c), (c, a) })
             {
                 var key = u < v ? (u, v) : (v, u);
-                if (edges.TryAdd(key, t)) continue;
+                if (edges.TryAdd(key, t))
+                    continue;
                 neighbors[t].Add(edges[key]);
                 neighbors[edges[key]].Add(t);
             }
@@ -164,9 +176,11 @@ public static class GlyphShards
             var smallest = -1;
             for (var r = 0; r < members.Length; r++)
             {
-                if (members[r] != null && neighbors[r].Count > 0 && (smallest < 0 || areas[r] < areas[smallest])) smallest = r;
+                if (members[r] != null && neighbors[r].Count > 0 && (smallest < 0 || areas[r] < areas[smallest]))
+                    smallest = r;
             }
-            if (smallest < 0) break;
+            if (smallest < 0)
+                break;
             var options = neighbors[smallest].Order().ToArray();
             var into = options[(int)random(0, options.Length - 1)];
             members[into]!.AddRange(members[smallest]!);
@@ -174,7 +188,8 @@ public static class GlyphShards
             foreach (var r in neighbors[smallest])
             {
                 neighbors[r].Remove(smallest);
-                if (r == into) continue;
+                if (r == into)
+                    continue;
                 neighbors[r].Add(into);
                 neighbors[into].Add(r);
             }
@@ -195,8 +210,10 @@ public static class GlyphShards
         var outgoing = new Dictionary<int, Queue<int>>();
         foreach (var (u, v) in edges)
         {
-            if (edges.Contains((v, u))) continue;
-            if (!outgoing.TryGetValue(u, out var targets)) outgoing[u] = targets = new();
+            if (edges.Contains((v, u)))
+                continue;
+            if (!outgoing.TryGetValue(u, out var targets))
+                outgoing[u] = targets = new();
             targets.Enqueue(v);
         }
 
@@ -208,7 +225,8 @@ public static class GlyphShards
             {
                 context.BeginFigure(points[start], true);
                 var at = start;
-                while (outgoing.TryGetValue(at, out var targets) && targets.TryDequeue(out at) && at != start) context.LineTo(points[at]);
+                while (outgoing.TryGetValue(at, out var targets) && targets.TryDequeue(out at) && at != start)
+                    context.LineTo(points[at]);
                 context.EndFigure(true);
             }
         }

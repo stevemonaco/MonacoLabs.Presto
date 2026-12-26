@@ -1,0 +1,25 @@
+// Assets/Shaders/lake-bands.sksl: the lake's wave troughs as dark bands, multiplied over the lanterns' reflections to break
+// them up. The bands crowd together toward the far shore and fade out where a pixel spans a whole band. Everything else is
+// white, which leaves what is under it alone.
+uniform float2 size;
+uniform float time;
+
+// lake.sksl's shore line and horizon.
+const float shoreY = 70.0;
+const float horizonY = 58.0;
+
+// A band's darkness at phase x and its count k per unit of s: 0 on a crest, 1 down in a trough, 0 once it aliases.
+float trough(float x, float k, float s) {
+    float fade = 1.0 - smoothstep(0.8, 1.6, k * 0.5 / s);
+    return fade * smoothstep(0.45, 0.95, sin(x));
+}
+
+half4 main(float2 p) {
+    if (p.y < shoreY) return half4(1.0);
+    float below = p.y - horizonY;
+    float s = sqrt(below);
+    float x = (p.x - size.x * 0.5) / below;
+    float a = trough(s * 12.0 + 0.9 * sin(x * 2.1 + s * 0.7 + time * 0.5) + time * 1.6, 12.0, s);
+    float b = trough(s * 20.0 - 0.6 * sin(x * 3.7 - time * 0.8) + time * 2.3, 20.0, s);
+    return half4(half3(1.0 - 0.55 * max(a, 0.8 * b)), 1.0);
+}

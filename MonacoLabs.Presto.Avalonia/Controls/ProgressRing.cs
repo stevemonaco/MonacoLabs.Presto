@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
@@ -6,7 +7,6 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Rendering;
 using Avalonia.VisualTree;
-using System.Windows.Input;
 using MonacoLabs.Presto.Shapes;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -156,32 +156,51 @@ public sealed class ProgressRing : Control, ICustomHitTest
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ValueProperty) Draw();
-        else if (change.Property == SegmentsProperty || change.Property == FillProperty || change.Property == TrackProperty) Build();
-        else if (change.Property == GapProperty) Reshape();
-        else if (change.Property == ThicknessProperty)
+        if (change.Property == ValueProperty)
         {
-            foreach (var child in VisualChildren) ((Path)child).StrokeThickness = Thickness;
+            Draw();
+        }
+        else if (change.Property == SegmentsProperty || change.Property == FillProperty || change.Property == TrackProperty)
+        {
+            Build();
+        }
+        else if (change.Property == GapProperty)
+        {
             Reshape();
         }
-        else if (change.Property == HoldDurationProperty) Focusable = HoldDuration > 0;
+        else if (change.Property == ThicknessProperty)
+        {
+            foreach (var child in VisualChildren)
+                ((Path)child).StrokeThickness = Thickness;
+            Reshape();
+        }
+        else if (change.Property == HoldDurationProperty)
+        {
+            Focusable = HoldDuration > 0;
+        }
         else if (change.Property == CommandProperty)
         {
             if (this.IsAttachedToVisualTree())
             {
-                if (change.GetOldValue<ICommand?>() is { } old) old.CanExecuteChanged -= OnCanExecuteChanged;
-                if (change.GetNewValue<ICommand?>() is { } command) command.CanExecuteChanged += OnCanExecuteChanged;
+                if (change.GetOldValue<ICommand?>() is { } old)
+                    old.CanExecuteChanged -= OnCanExecuteChanged;
+                if (change.GetNewValue<ICommand?>() is { } command)
+                    command.CanExecuteChanged += OnCanExecuteChanged;
             }
             QueryCanExecute();
         }
-        else if (change.Property == CommandParameterProperty) QueryCanExecute();
+        else if (change.Property == CommandParameterProperty)
+        {
+            QueryCanExecute();
+        }
     }
 
     /// <inheritdoc/>
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (Command is { } command) command.CanExecuteChanged += OnCanExecuteChanged;
+        if (Command is { } command)
+            command.CanExecuteChanged += OnCanExecuteChanged;
         QueryCanExecute();
     }
 
@@ -189,13 +208,15 @@ public sealed class ProgressRing : Control, ICustomHitTest
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        if (Command is { } command) command.CanExecuteChanged -= OnCanExecuteChanged;
+        if (Command is { } command)
+            command.CanExecuteChanged -= OnCanExecuteChanged;
     }
 
     /// <inheritdoc/>
     protected override Size MeasureOverride(Size availableSize)
     {
-        foreach (var child in VisualChildren) ((Control)child).Measure(availableSize);
+        foreach (var child in VisualChildren)
+            ((Control)child).Measure(availableSize);
         return default;
     }
 
@@ -207,7 +228,8 @@ public sealed class ProgressRing : Control, ICustomHitTest
             _built = finalSize;
             ShapeArcs();
         }
-        foreach (var child in VisualChildren) ((Control)child).Arrange(new Rect(finalSize));
+        foreach (var child in VisualChildren)
+            ((Control)child).Arrange(new Rect(finalSize));
         return finalSize;
     }
 
@@ -218,7 +240,8 @@ public sealed class ProgressRing : Control, ICustomHitTest
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (HoldDuration <= 0 || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (HoldDuration <= 0 || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
         e.Pointer.Capture(this);
         e.Handled = true;
         Hold();
@@ -235,16 +258,19 @@ public sealed class ProgressRing : Control, ICustomHitTest
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (HoldDuration <= 0 || e.Key is not (Key.Space or Key.Enter)) return;
+        if (HoldDuration <= 0 || e.Key is not (Key.Space or Key.Enter))
+            return;
         e.Handled = true;
-        if (_hold is null) Hold();
+        if (_hold is null)
+            Hold();
     }
 
     /// <inheritdoc/>
     protected override void OnKeyUp(KeyEventArgs e)
     {
         base.OnKeyUp(e);
-        if (e.Key is Key.Space or Key.Enter) LetGo();
+        if (e.Key is Key.Space or Key.Enter)
+            LetGo();
     }
 
     private void OnCanExecuteChanged(object? sender, EventArgs e) => QueryCanExecute();
@@ -252,7 +278,8 @@ public sealed class ProgressRing : Control, ICustomHitTest
     private void QueryCanExecute()
     {
         var canExecute = Command?.CanExecute(CommandParameter) ?? true;
-        if (canExecute == _canExecute) return;
+        if (canExecute == _canExecute)
+            return;
         _canExecute = canExecute;
         UpdateIsEffectivelyEnabled();
     }
@@ -261,8 +288,10 @@ public sealed class ProgressRing : Control, ICustomHitTest
     {
         VisualChildren.Clear();
         _fills = new Path[Segments];
-        for (var i = 0; i < Segments; i++) VisualChildren.Add(Arc(Track));
-        for (var i = 0; i < Segments; i++) VisualChildren.Add(_fills[i] = Arc(Fill));
+        for (var i = 0; i < Segments; i++)
+            VisualChildren.Add(Arc(Track));
+        for (var i = 0; i < Segments; i++)
+            VisualChildren.Add(_fills[i] = Arc(Fill));
         Reshape();
     }
 
@@ -294,7 +323,8 @@ public sealed class ProgressRing : Control, ICustomHitTest
     private void Draw()
     {
         var count = _fills.Length;
-        for (var i = 0; i < count; i++) DrawAccessor.Apply(_fills[i], 0, Math.Clamp((Value * count) - i, 0, 1));
+        for (var i = 0; i < count; i++)
+            DrawAccessor.Apply(_fills[i], 0, Math.Clamp((Value * count) - i, 0, 1));
     }
 
     private static StreamGeometry ArcGeometry(Point center, double radius, double from, double to)
@@ -327,14 +357,17 @@ public sealed class ProgressRing : Control, ICustomHitTest
     private void Confirm()
     {
         Confirmed?.Invoke(this, EventArgs.Empty);
-        if (Command is { } command && command.CanExecute(CommandParameter)) command.Execute(CommandParameter);
+        if (Command is { } command && command.CanExecute(CommandParameter))
+            command.Execute(CommandParameter);
     }
 
     private void LetGo()
     {
-        if (_hold is null) return;
+        if (_hold is null)
+            return;
         _hold.Pause();
-        if (!_hold.Completed) HoldCanceled?.Invoke(this, EventArgs.Empty);
+        if (!_hold.Completed)
+            HoldCanceled?.Invoke(this, EventArgs.Empty);
         _hold = null;
         this.Animate(new AvaloniaAnimationParams
         {

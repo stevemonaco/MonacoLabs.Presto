@@ -4,8 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using MonacoLabs.Presto;
-using static MonacoLabs.Presto.PrestoKeys;
 using PrestoGallery.Builder;
+using static MonacoLabs.Presto.PrestoKeys;
 
 namespace PrestoGallery.Showcase.Pages;
 
@@ -41,7 +41,8 @@ public partial class MicroInteractionsPage : ShowcasePage
     #region snippet MicroInteractionsSubmit
     private void SubmitClicked(object? sender, RoutedEventArgs e)
     {
-        if (SubmitButton.GetState(Submit) != SubmitState.Idle) return;
+        if (SubmitButton.GetState(Submit) != SubmitState.Idle)
+            return;
         // Task.Delay stands in for the request.
         _ = SubmitButton.Run(Submit, Task.Delay(1100));
     }
@@ -50,7 +51,8 @@ public partial class MicroInteractionsPage : ShowcasePage
     #region snippet MicroInteractionsSave
     private void SaveClicked(object? sender, RoutedEventArgs e)
     {
-        if (!_saving) _ = SaveAsync();
+        if (!_saving)
+            _ = SaveAsync();
     }
 
     // Inter has ✓, so the label's outlines morph into it; under reduced motion MorphGlyphs crossfades.
@@ -80,7 +82,8 @@ public partial class MicroInteractionsPage : ShowcasePage
                 Duration = 400,
                 Ease = Eases.OutQuad,
             });
-            if (_liked) Recipes.Burst(Heart, color: Palette.Coral.Color, reduced: Recipes.Fade());
+            if (_liked)
+                Recipes.Burst(Heart, color: Palette.Coral.Color, reduced: Recipes.Fade());
         });
     }
     #endregion
@@ -94,7 +97,8 @@ public partial class MicroInteractionsPage : ShowcasePage
         Email.Classes.Set("invalid", !valid);
         Hint.Classes.Set("error", !valid);
         Hint.Text = valid ? $"Subscribed {text}." : "That doesn't look like an email address.";
-        if (!valid) Scope.Execute(_ => Email.Animate(Recipes.Shake()));
+        if (!valid)
+            Scope.Execute(_ => Email.Animate(Recipes.Shake()));
     }
     #endregion
 

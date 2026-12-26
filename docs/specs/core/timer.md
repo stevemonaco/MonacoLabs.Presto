@@ -87,8 +87,8 @@ depends:
   - Tests: `TimingsTests.AnimationIterationCurrentTimeShouldBeNegativeWhenADelayIsDefined`, `TimingsTests.GetAndSetCurrentTimeOnALoopedTimerWithPreDefinedIterations`, `EngineTests.DefaultPrecisionShouldBe4`
 - **CORE-TIMER-013** — Setting `CurrentTime` shall seek there and leave the timer playing or paused as it was.
   - Tests: `TimingsTests.GetAndSetCurrentTimeOnALoopedTimerWithPreDefinedIterations`
-- **CORE-TIMER-014** — `Progress` shall be `CurrentTime / Duration` rounded to 10 decimals and clamped to `[0, 1]`, and setting it shall seek to `Duration × value`.
-  - Tests: `ControlsTests.SeekATimer`
+- **CORE-TIMER-014** — `Progress` shall be `CurrentTime / Duration` rounded to 10 decimals and clamped to `[0, 1]`, and 0 on an empty timeline, whose `Duration` is 0; setting it shall seek to `Duration × value`.
+  - Tests: `ControlsTests.SeekATimer`, `ControlsTests.AnEmptyTimelinesProgressIsZero`
 - **CORE-TIMER-015** — `IterationProgress` and `IterationCurrentTime` shall report the position inside the current iteration, and setting either shall seek within the current iteration, measured as `(IterationDuration + LoopDelay) × CurrentIteration` plus the value.
   - Tests: `TimingsTests.GetAndSetIterationProgressOnNonLoopedTimer`, `TimingsTests.GetAndSetIterationProgressOnALoopedTimerWithPreDefinedIterations`, `TimingsTests.GetAndSetIterationCurrentTimeOnALoopedTimerWithPreDefinedIterations`, `TimingsTests.IterationSettersStepOverTheLoopDelay`
 - **CORE-TIMER-016** — Setting `CurrentIteration` shall clamp it to `[0, IterationCount − 1]` and seek to `(IterationDuration + LoopDelay) ×` that index, the iteration's start.
@@ -103,6 +103,8 @@ depends:
   - Tests: `DirectionsTests.BackwardsCombinesReversedAlternationAndTheParentsDirection`
 - **CORE-TIMER-021** — `ProgressValue` shall be a `MotionValue` on the timer's engine, created on first read and assigned `Progress` on every render.
   - Tests: `MotionValueDynamicsTests.ProgressValueTracksAPlayingTimer`
+- **CORE-TIMER-078** — A new timer's `DeltaTime` shall be 0 at its first update, however long its engine has run, and at each later one the time its playhead moved in the frame before.
+  - Tests: `TimingsTests.DeltaTimeStartsAtZeroHoweverLongTheEngineHasRun`
 
 ### Iterations and direction
 
@@ -150,6 +152,8 @@ depends:
   - Tests: `CallbacksTests.OnPauseOnTimer`
 - **CORE-TIMER-037** — When `Resume` is called on a paused timer with a duration, a delay or children, it shall clear `Paused`, link into its engine's child list if not linked, rebase its start time to carry on from `CurrentTime` backdated by 12 ms, and wake the engine.
   - Tests: `EngineTimeTests.ATimerCreatedWhileFrozenStartsFromFrozenTime`, `EnginesTests.ResumingAfterTheBlockEndsReRegistersWithTheEngineTheTimerWasCreatedUnder`, `IntrospectionTests.TimerGettersMatchTheParameters`
+- **CORE-TIMER-077** — When `Resume` is called on a timeline's child, directly or through `Play`, `Restart` or `Reverse`, the child shall stay paused and out of the engine's child list, so only its timeline plays it (see "Only its timeline plays a child").
+  - Tests: `TimelinesTests.PlayingAChildLeavesItToItsTimeline`
 - **CORE-TIMER-038** — When `Resume` is called on a paused zero-duration timer without a delay or children, it shall render to its end synchronously, without linking into the engine; with a delay it plays through CORE-TIMER-037 and lands when the delay ends.
   - Tests: `CallbacksTests.AllCallbacksButOnLoopTriggerOnZeroDurationAnimation`, `ParametersTests.ZeroDurationAnimation`, `ParametersTests.ZeroDurationAnimationWaitsOutItsDelay`
 - **CORE-TIMER-075** — When a zero-duration timer completes synchronously inside `Resume` (including `Presto.Set`), it shall run its engine's additive pass, so an additive tween's value is written, then detach its tweens from composition siblings, mark itself `Canceled` without firing `OnPause`, and report completion to its engine's diagnostics (see "Zero-duration `Resume()` detaches tweens immediately").
@@ -188,8 +192,8 @@ depends:
   - Tests: `ControlsTests.StretchATimer`, `ControlsTests.StretchALoopedTimer`, `SecondsTests.StretchALoopedTimerWithZeroLoops`, `SecondsTests.StretchALoopedTimer`
 - **CORE-TIMER-054** — When `Stretch` is given 0 or less, the timer shall become a setter with `Duration` and `IterationDuration` of 1e-11.
   - Tests: `ControlsTests.StretchATimer`, `SecondsTests.StretchALoopedTimerWithZeroLoops`
-- **CORE-TIMER-055** — `Stretch` shall scale a timeline child's `Offset` and leave a root timer's `Offset` unchanged (see "Stretch keeps a root timer's offset").
-  - Tests: `AnimatablesTests.RetargetingAZeroDurationPropertyLongAfterTheEngineStartedStillEases`
+- **CORE-TIMER-055** — `Stretch` shall scale a timeline child's `Offset`, by its timeline's factor even when the child's stretched duration rounds to its current one (CORE-TIMELINE-035), and leave a root timer's `Offset` unchanged, a timeline's included (see "Stretch keeps a root timer's offset").
+  - Tests: `AnimatablesTests.RetargetingAZeroDurationPropertyLongAfterTheEngineStartedStillEases`, `ControlsTests.StretchATimelineInSmallStepsScalesASetterChildsOffset`, `ControlsTests.StretchATimelineCreatedAfterTheEngineStartedKeepsItsChildrensTweensInStep`
 - **CORE-TIMER-056** — `Scrub(progress)` shall pause the timer, seek it to `progress × Duration`, and seek again whenever the value changes, until `Scrub(null)`, `Cancel` or `Revert`.
   - Tests: `MotionValueDynamicsTests.AScrubbedAnimationSeeksToValueTimesDuration`, `MotionValueDynamicsTests.AScrubbedTimelineSeeksToValueTimesDuration`, `MotionValueDynamicsTests.ScrubNullAndRevertEndTheScrub`
 - **CORE-TIMER-057** — When a timer completes on its own, the engine shall unlink it on its next tick and mark it canceled, without firing `OnPause`.
@@ -226,7 +230,7 @@ depends:
 
 ## Invariants
 
-- `Duration` is always finite and at least 1e-11; `IterationDuration` is +Infinity only for a timer created with a null duration.
+- `Duration` is always finite and at least 1e-11, except for an empty timeline's, which is 0; `IterationDuration` is +Infinity only for a timer created with a null duration.
 - `CurrentTime` stays within `[−Delay, Duration]`, `Progress` and `IterationProgress` within `[0, 1]`.
 - `Completed` implies `Paused` until the timer is seeked, reset or resumed.
 - A canceled timer is never linked into its engine.
@@ -255,9 +259,10 @@ depends:
 
 ## Provenance
 
+- A root timer's first `DeltaTime` is 0, where upstream measures it from the engine's clock (see "`DeltaTime` is measured on the timer's own playhead from the start").
 - The iteration setters include `LoopDelay` in their step, where upstream leaves it out (see "The iteration setters step over the loop delay").
 - `Autoplay` takes no scroll observer; `ScrollObserver.Link` stands in for `autoplay: onScroll()` (see "`Autoplay` is a `bool?`; a scroll observer links the timer instead").
-- `Stretch` leaves a root timer's offset unchanged: scaling the creation-time offset lost precision when stretching a setter (see "Stretch keeps a root timer's offset").
+- `Stretch` leaves a root timer's offset unchanged, a timeline's included: scaling the creation-time offset lost precision when stretching a setter (see "Stretch keeps a root timer's offset").
 - A repeat `Cancel` leaves composition alone: upstream's double removal corrupted the sibling lists (see CORE-COMPOSITION, "Sibling removal is idempotent").
 - A zero-duration timer with a delay waits it out on `Resume`, where upstream renders it once inside the delay and never links it into the engine (see CORE-ANIMATION, "A zero-duration animation honors its delay").
 - A zero-duration timer that completes synchronously in `Resume` detaches its tweens and marks itself canceled, where upstream leaves it uncanceled with its tweens still in sibling lookups (see "Zero-duration `Resume()` detaches tweens immediately").
@@ -270,16 +275,18 @@ depends:
 
 ## Decisions
 
+- **`DeltaTime` is measured on the timer's own playhead from the start.** Reason: upstream takes the first one from the engine's clock, so a root timer made after its engine had run for a while began with a large negative delta, and whatever stepped by it jumped. That it trails by a frame is upstream's and stays. Rejected: every caller clamping its first delta.
 - **The iteration setters step over the loop delay.** `CurrentIteration`, `IterationCurrentTime` and `IterationProgress` seek in steps of `IterationDuration + LoopDelay`, the period the renderer counts iterations by. Reason: upstream steps by `IterationDuration` alone, so with a loop delay `CurrentIteration = 2` landed inside an earlier iteration; without one the result is unchanged. Rejected: upstream's step.
 - **`Autoplay` is a `bool?`; a scroll observer links the timer instead.** Upstream's `autoplay: onScroll(...)` is `ScrollObserver.Link(timer)` (BRIDGE-SCROLLOBSERVER), which pauses the timer and ties their lifetimes the same way. Reason: the observer is a bridge type the core cannot name, and `Link` gives the same behavior without a core driver interface and an `Autoplay` union across `TimerParams`, `DefaultsParams` and `PrestoDefaults` that only scroll would use. Rejected: an `ITimerDriver` interface with `Autoplay` accepting a driver.
 - **`tick()` is ported structurally, first.** `Renderer.Tick` keeps the structure of upstream `render.js` `tick()`, and was ported and tested (timings, controls, callbacks, directions) before tweens existed. Reason: it is the subtlest, highest-value part of the timing model, and a structural port lets the upstream suites be ported one-to-one.
 - **`LoopCount` converts from `int` and `bool`.** `Loop = true` is infinite, `false` is 0. Reason: one property then holds both a count and "forever", and `Loop = true` reads as looping without a sentinel number.
-- **Stretch keeps a root timer's offset.** For a root timer `Stretch` leaves the offset alone and rebuilds the tweens' absolute times from scaled local times; timeline children keep upstream's arithmetic. Reason: multiplying the creation-time offset by ~10¹⁴ when stretching from a setter's 1e-11 duration lost precision, so Draggable release tweens started late or never; upstream has the same arithmetic.
+- **Stretch keeps a root timer's offset.** For a root timer, a timeline included, `Stretch` leaves the offset alone, and every stretched animation rebuilds its tweens' absolute times from scaled local times plus the offsets that stayed: its own when it is a root, its timeline's when it is a child, whose own offset still scales as upstream's does. Reason: multiplying the creation-time offset by ~10¹⁴ when stretching from a setter's 1e-11 duration lost precision, so Draggable release tweens started late or never; upstream has the same arithmetic. Scaling a child's absolute times instead, as upstream does, scaled the timeline's unscaled offset with them, so a timeline made long after the engine started moved its tweens' composition times away from its playhead, and a stretched Kinetic poem left earlier phrases on screen.
 - **Unset timer parameters are the plain choices.** With nothing set a timer starts at once, plays one iteration forwards at rate 1 with no delays or alternation, renders at up to 240 fps and has priority 1 (CORE-TIMER-059 to 067). Reason: `Presto.CreateTimer` or `Presto.Animate` with only a duration then does what the call reads as; 240 fps is above common display refresh rates, so the default cap never drops a frame the display could show; priority 1 leaves 0 for a timer that must tick before the default ones.
 - **Introspection is read-only and allocation-free.** The introspection surface is public getters only; `Children` and `Tweens` are struct enumerators over the linked lists; `IsAlternating` names the flag because `Alternate` is the method; `TweenSnapshot` methods allocate and are for tools only. Reason: inspection must not allocate on enumeration nor add mutation surface.
 - **Sibling removal is idempotent.** See CORE-COMPOSITION.
 - **`Complete()` does not fire `OnPause`.** `Complete` pauses the timer silently before seeking to the end, so neither the seek nor the cancel that follows fires `OnPause`; a plain `Pause` or `Cancel` still does. Reason: a completion is not a pause, and a handler that resumes or saves state on pause would misfire. Rejected: upstream's order (`OnComplete`, then `OnPause`).
 - **`Presto.Delay` is the idiomatic wait; awaiting a timer stays supported.** `Then` and `GetAwaiter` still complete when the timer does, but a hold between animations is written `await Presto.Delay(ms)` (CORE-PRESTO). Reason: `Task.Delay` ignores engine time, so a hold would desync under DevTools dilation and never complete in headless tests driven by `Frames.Advance`, and a named wait says what it is. Rejected: keeping `await Presto.CreateTimer(...)` as the documented wait, which reads as a workaround.
+- **Only its timeline plays a child.** `Resume` does nothing on a child; `Restart` still resets it, and `Play` and `Reverse` still turn it round, for the timeline to render. Reason: the engine's child list and a timeline's share one pair of links, so upstream's `resume()` on a child cut its later siblings out of the timeline for good, and a later `Remove` could overflow the stack; a child reaches user code through its own callbacks and `Children`. Rejected: throwing, since code written for a root timer's callback is reused on children; playing the child on its own, which would leave two clocks writing it.
 - **Zero-duration `Resume()` detaches tweens immediately.** When a zero-duration, zero-delay childless timer completes synchronously inside `Resume()`, it runs the engine's additive pass, calls `Announce()`, detaches its tweens from composition siblings (marking itself `Canceled`), and reports completion to `EngineDiagnostics` for root timers, without linking into the engine or waking the frame pump. Reason: because the fast-path never links into the engine's child list, `Engine.Update()` never ran its completion cleanup, leaving zero-duration `Replace` tweens in sibling lookups, omitting them from `RecentlyEnded`, and leaving `Canceled` false for hosts that drop ended timers. Rejected: linking zero-duration timers into the engine to prune on the next frame (would flip `IsScheduled` true and wake the frame pump unnecessarily). The additive pass runs before the detach because an additive tween writes only through that pass and detaching takes the tween out of it, so without it an additive `Set` left its target untouched.
 
 ## Non-goals

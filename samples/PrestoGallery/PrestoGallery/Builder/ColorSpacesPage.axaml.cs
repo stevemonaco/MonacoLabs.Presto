@@ -137,7 +137,8 @@ public partial class ColorSpacesPage : ShowcasePage
     private static LinearGradientBrush Gradient(Color[] colors)
     {
         var brush = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative) };
-        for (var i = 0; i < colors.Length; i++) brush.GradientStops.Add(new GradientStop(colors[i], (double)i / (colors.Length - 1)));
+        for (var i = 0; i < colors.Length; i++)
+            brush.GradientStops.Add(new GradientStop(colors[i], (double)i / (colors.Length - 1)));
         return brush;
     }
 
@@ -159,7 +160,8 @@ public partial class ColorSpacesPage : ShowcasePage
             canvas.Children.Add(label);
         }
         var points = new List<Point>(path.Length);
-        for (var i = 0; i < path.Length; i++) points.Add(new Point(TrackWidth * i / (path.Length - 1), PlotY(path[i].ToPresto().ToOklch().L)));
+        for (var i = 0; i < path.Length; i++)
+            points.Add(new Point(TrackWidth * i / (path.Length - 1), PlotY(path[i].ToPresto().ToOklch().L)));
         canvas.Children.Add(new Polyline { Points = points, Stroke = Palette.Ink, StrokeThickness = 2 });
         var head = new Rectangle { Width = 2, Height = PlotTop + PlotHeight, Fill = Brushes.White };
         var dot = new Ellipse { Width = 10, Height = 10, Fill = Brushes.White, Stroke = Palette.Background, StrokeThickness = 2 };
@@ -173,7 +175,8 @@ public partial class ColorSpacesPage : ShowcasePage
 
     private static double Read(Border glow, TextBlock readout)
     {
-        if (glow.Background is not ISolidColorBrush { Color: var color }) return 0;
+        if (glow.Background is not ISolidColorBrush { Color: var color })
+            return 0;
         var luminance = 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
         var lightness = color.ToPresto().ToOklch().L;
         readout.Text = $"L {lightness:0.00}   {1.05 / (luminance + 0.05):0.0}:1 vs white";

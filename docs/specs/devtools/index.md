@@ -6,5 +6,5 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 
 | Spec | Id | Owns |
 |---|---|---|
-| [Presto DevTools overlay](overlay.md) | DEVTOOLS-OVERLAY | `PrestoDevTools` |
+| [Presto DevTools overlay](overlay.md) | DEVTOOLS-OVERLAY | `PrestoDevTools`, `DevToolsMode` |
 

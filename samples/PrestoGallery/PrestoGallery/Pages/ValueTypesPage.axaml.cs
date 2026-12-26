@@ -7,6 +7,7 @@ using Avalonia.Media;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Values;
 using PrestoGallery.Showcase;
+using static PrestoGallery.Showcase.Snippet;
 
 namespace PrestoGallery.Pages;
 
@@ -22,23 +23,23 @@ public partial class ValueTypesPage : ShowcasePage
 
     protected override void OnAttached()
     {
-        NumberCode.Code = Snippet.Of(NumberButton.Animate(new()
+        Print(NumberCode, NumberValues, Snippet.Of(NumberButton.Animate(new()
         {
             ["X"] = 220,
             Duration = 1400,
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        TurnCode.Code = Snippet.Of(TurnButton.Animate(new()
+        })).Code);
+        Print(TurnCode, TurnValues, Snippet.Of(TurnButton.Animate(new()
         {
             ["Rotate"] = "1turn",
             Duration = 1400,
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        RelativeCode.Code = Snippet.Of(RelativeButton.Animate(new()
+        })).Code);
+        Print(RelativeCode, RelativeValues, Snippet.Of(RelativeButton.Animate(new()
         {
             ["X"] = "+=140",
             ["Scale"] = "*=1.5",
@@ -46,8 +47,8 @@ public partial class ValueTypesPage : ShowcasePage
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        FromToCode.Code = Snippet.Of(FromToButton.Animate(new()
+        })).Code);
+        Print(FromToCode, FromToValues, Snippet.Of(FromToButton.Animate(new()
         {
             ["X"] = new double[] { 0, 220 },
             ["Opacity"] = new double[] { .2, 1 },
@@ -55,41 +56,41 @@ public partial class ValueTypesPage : ShowcasePage
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        PercentCode.Code = Snippet.Of(PercentBar.Animate(new()
+        })).Code);
+        Print(PercentCode, PercentValues, Snippet.Of(PercentBar.Animate(new()
         {
             ["Value"] = "75%",
             Duration = 1400,
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
+        })).Code);
 
-        HexCode.Code = Snippet.Of(HexButton.Animate(new()
+        Print(HexCode, HexValues, Snippet.Of(HexButton.Animate(new()
         {
             ["Background"] = "#f5c542",
             Duration = 1400,
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        RgbCode.Code = Snippet.Of(RgbButton.Animate(new()
+        })).Code);
+        Print(RgbCode, RgbValues, Snippet.Of(RgbButton.Animate(new()
         {
             ["Background"] = "rgb(74, 222, 128)",
             Duration = 1400,
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        HslCode.Code = Snippet.Of(HslButton.Animate(new()
+        })).Code);
+        Print(HslCode, HslValues, Snippet.Of(HslButton.Animate(new()
         {
             ["Background"] = "hsl(280, 70%, 60%)",
             Duration = 1400,
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        GradientCode.Code = Snippet.Of(GradientCard.Animate(new()
+        })).Code);
+        Print(GradientCode, GradientValues, Snippet.Of(GradientCard.Animate(new()
         {
             ["Background"] = TweenValue.Of(new LinearGradientBrush
             {
@@ -106,8 +107,8 @@ public partial class ValueTypesPage : ShowcasePage
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        ElevationCode.Code = Snippet.Of(ElevationCard.Animate(new()
+        })).Code);
+        Print(ElevationCode, ElevationValues, Snippet.Of(ElevationCard.Animate(new()
         {
             ["BoxShadow"] = "0 14 28 2 #804c8dff",
             ["Y"] = -6,
@@ -115,8 +116,8 @@ public partial class ValueTypesPage : ShowcasePage
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        GlowCode.Code = Snippet.Of(GlowCard.Animate(new()
+        })).Code);
+        Print(GlowCode, GlowValues, Snippet.Of(GlowCard.Animate(new()
         {
             ["ShadowY"] = 12,
             ["ShadowBlur"] = 24,
@@ -125,17 +126,17 @@ public partial class ValueTypesPage : ShowcasePage
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        AvatarCode.Code = Snippet.Of(((SolidColorBrush)Avatar.Background!).Animate(new()
+        })).Code);
+        Print(AvatarCode, AvatarValues, Snippet.Of(((SolidColorBrush)Avatar.Background!).Animate(new()
         {
             [SolidColorBrush.ColorProperty] = TweenValue.Of(Colors.OrangeRed),
             Duration = 1400,
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
+        })).Code);
 
-        ProfileCode.Code = Snippet.Of(ProfileCard.Animate(new()
+        Print(ProfileCode, ProfileValues, Snippet.Of(ProfileCard.Animate(new()
         {
             ["BorderThickness"] = TweenValue.Of(new Thickness(10)),
             ["CornerRadius"] = TweenValue.Of(new CornerRadius(30)),
@@ -143,15 +144,15 @@ public partial class ValueTypesPage : ShowcasePage
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        PointCode.Code = Snippet.Of(PointLine.Animate(new()
+        })).Code);
+        Print(PointCode, PointValues, Snippet.Of(PointLine.Animate(new()
         {
             ["EndPoint"] = TweenValue.Of(new Point(240, 44)),
             Duration = 1400,
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
+        })).Code);
 
         #region snippet ValueTypesArc
         var arc = (ArcSegment)((PathGeometry)ArcPath.Data!).Figures![0].Segments![0];
@@ -164,6 +165,7 @@ public partial class ValueTypesPage : ShowcasePage
             Alternate = true,
         });
         #endregion
+        ArcValues.Code = Snippet.Values(Snippets.ValueTypesArc);
 
         #region snippet ValueTypesRect
         var rectangle = (RectangleGeometry)RectPath.Data!;
@@ -176,17 +178,18 @@ public partial class ValueTypesPage : ShowcasePage
             Alternate = true,
         });
         #endregion
+        RectValues.Code = Snippet.Values(Snippets.ValueTypesRect);
 
-        OffsetCode.Code = Snippet.Of(OffsetScroller.Animate(new()
+        Print(OffsetCode, OffsetValues, Snippet.Of(OffsetScroller.Animate(new()
         {
             ["Offset"] = TweenValue.Of(new Vector(200, 0)),
             Duration = 1400,
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
+        })).Code);
 
-        DotsCode.Code = Snippet.Of(Presto.Animate(DotsPanel.Children, new()
+        Print(DotsCode, DotsValues, Snippet.Of(Presto.Animate(DotsPanel.Children, new()
         {
             ["Y"] = new FunctionValue((t, i, n) => -10 - i * 6),
             Delay = new FunctionValue((t, i, n) => i * 80),
@@ -194,9 +197,9 @@ public partial class ValueTypesPage : ShowcasePage
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
+        })).Code);
 
-        HitTestCode.Code = Snippet.Of(HitTestButton.Animate(new()
+        Print(HitTestCode, HitTestValues, Snippet.Of(HitTestButton.Animate(new()
         {
             ["X"] = 200,
             ["IsHitTestVisible"] = TweenValue.Of(false),
@@ -204,23 +207,23 @@ public partial class ValueTypesPage : ShowcasePage
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        WeightCode.Code = Snippet.Of(WeightButton.Animate(new()
+        })).Code);
+        Print(WeightCode, WeightValues, Snippet.Of(WeightButton.Animate(new()
         {
             ["FontWeight"] = TweenValue.Of(FontWeight.Black),
             Duration = 1400,
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        AlignmentCode.Code = Snippet.Of(AlignmentButton.Animate(new()
+        })).Code);
+        Print(AlignmentCode, AlignmentValues, Snippet.Of(AlignmentButton.Animate(new()
         {
             ["HorizontalAlignment"] = TweenValue.Of(HorizontalAlignment.Right),
             Duration = 1400,
             Ease = Eases.InOutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
+        })).Code);
     }
 
     private void HitTestClicked(object? sender, RoutedEventArgs e) => HitTestButton.Content = $"Clicks: {++_clicks}";

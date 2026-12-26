@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 using MonacoLabs.Presto;
+using MonacoLabs.Presto.Shaders;
 using static MonacoLabs.Presto.PrestoKeys;
 
 namespace PrestoGallery.Showcase.Pages;
@@ -27,6 +29,11 @@ public partial class LiquidPage : ShowcasePage
     ];
 
     private static readonly double[] FanAngles = [-135, -90, -45];
+
+    #region snippet LiquidHazeProgram
+    private static readonly ShaderProgram HeatHaze = ShaderProgram.Load(new("avares://PrestoGallery/Assets/Shaders/heat-haze.sksl"));
+    private readonly ShaderEffect _haze = new(HeatHaze);
+    #endregion
 
     private readonly Edges _edges;
     private readonly ScaleTransform _squash = new();
@@ -63,16 +70,24 @@ public partial class LiquidPage : ShowcasePage
         _children = [.. FanAngles.Select(_ => new Blob { X = home.X, Y = home.Y, R = ChildRadius })];
         Toggle.Click += (_, _) => Scope.Execute(_ => ToggleFan());
         Redraw();
-        HowCode.Code = $"{Snippets.LiquidPill}\n\n{Snippets.LiquidEdge}\n\n{Snippets.LiquidMetaball}";
+        Haze.ShaderEffect = _haze;
+        HazeSource.Code = HeatHaze.Source;
+        HowCode.Code = $"{Snippets.LiquidPill}\n\n{Snippets.LiquidEdge}\n\n{Snippets.LiquidMetaball}\n\n{Snippets.LiquidHazeProgram}\n\n{Snippets.LiquidHaze}\n\n{Snippets.LiquidRing}";
     }
 
     protected override void OnAttached()
     {
+        #region snippet LiquidHaze
+        Presto.Animate(_haze, b => b.Property("time", from: 0, to: 60).Duration(60_000).Ease(Eases.None).Loop()
+            .WhenReduced(still => still.Property("time", 0).Duration(0).Loop(false)));
+        #endregion
+
         for (var i = 0; i < _labels.Length; i++)
         {
-            if (i != _selected) PrestoAvalonia.Set(_labels[i], new AvaloniaAnimationParams { [Y] = LabelDrop, ["Opacity"] = 0 });
+            if (i != _selected)
+                PrestoAvalonia.Set(_labels[i], new AvaloniaAnimationParams { [Y] = LabelDrop, ["Opacity"] = 0 });
         }
-        AfterFirstArrange(Tabs, () =>
+        PrestoAvalonia.AfterArrange(Tabs, () =>
         {
             var slot = Slot(_selected);
             (_edges.Left, _edges.Right) = (slot.Left, slot.Right);
@@ -90,7 +105,8 @@ public partial class LiquidPage : ShowcasePage
 
     private void Select(int tab)
     {
-        if (tab == _selected) return;
+        if (tab == _selected)
+            return;
         var old = _selected;
         _selected = tab;
         var slot = Slot(tab);
@@ -127,6 +143,15 @@ public partial class LiquidPage : ShowcasePage
             _labels[old].Animate(new() { [Y] = LabelDrop, ["Opacity"] = 0, Duration = 200, Ease = Eases.OutQuad });
         });
     }
+
+    private void DropRing(object? sender, PointerPressedEventArgs e) => Scope.Execute(_ =>
+    {
+        #region snippet LiquidRing
+        _haze.Set("ringCenter", e.GetPosition(Haze));
+        Presto.Animate(_haze, b => b.Property("ringRadius", from: 0, to: 240).Property("ringStrength", from: 1, to: 0).Duration(1400).Ease(Eases.OutQuad)
+            .WhenReduced(brief => brief.Property("ringRadius", from: 36, to: 36).Property("ringStrength", from: .6, to: 0).Duration(300)));
+        #endregion
+    });
 
     #region snippet LiquidEdge
     private static TweenParams Edge(double to, bool leads) => leads
@@ -168,7 +193,8 @@ public partial class LiquidPage : ShowcasePage
             foreach (var child in _children)
             {
                 Circle(context, child);
-                if (Metaball.Neck(new(_parent.X, _parent.Y), _parent.R, new(child.X, child.Y), child.R, Reach) is not { } neck) continue;
+                if (Metaball.Neck(new(_parent.X, _parent.Y), _parent.R, new(child.X, child.Y), child.R, Reach) is not { } neck)
+                    continue;
                 context.BeginFigure(neck[0], true);
                 context.CubicBezierTo(neck[1], neck[2], neck[3]);
                 context.LineTo(neck[4]);

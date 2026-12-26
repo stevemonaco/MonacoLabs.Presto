@@ -69,7 +69,8 @@ public sealed class TextSplitter : IRevertible, IReleasable
 
     internal TextSplitter(TextBlock host, SplitTextParams parameters)
     {
-        if (parameters is { Outlines: true, Chars: null }) throw new ArgumentException("Outlines requires Chars.", nameof(parameters));
+        if (parameters is { Outlines: true, Chars: null })
+            throw new ArgumentException("Outlines requires Chars.", nameof(parameters));
         Engine.Current.CurrentScope?.Register(this);
         _host = host;
         _parameters = parameters;
@@ -82,14 +83,16 @@ public sealed class TextSplitter : IRevertible, IReleasable
             Autoplay = false,
             OnComplete = _ =>
             {
-                if (_host.Bounds.Width != _width) Split();
+                if (_host.Bounds.Width != _width)
+                    Split();
             },
         });
 
         host.SizeChanged += HandleSizeChanged;
         host.PropertyChanged += HandleHostChanged;
         host.AttachedToVisualTree += HandleAttached;
-        if (host.Bounds.Width > 0) Split();
+        if (host.Bounds.Width > 0)
+            Split();
     }
 
     /// <summary>
@@ -189,7 +192,8 @@ public sealed class TextSplitter : IRevertible, IReleasable
     internal Rect UncheckedSlotOf(Control piece)
     {
         var offset = default(Point);
-        for (Visual visual = piece; visual != _root; visual = visual.GetVisualParent()!) offset += visual.Bounds.Position;
+        for (Visual visual = piece; visual != _root; visual = visual.GetVisualParent()!)
+            offset += visual.Bounds.Position;
         return new Rect(offset + _root!.Bounds.Position, piece.Bounds.Size);
     }
 
@@ -254,9 +258,11 @@ public sealed class TextSplitter : IRevertible, IReleasable
         _chars.Clear();
         _host.Inlines = null;
         // A splitter reverted before must not write over a text set since.
-        if (_ready) _host.SetCurrentValue(TextBlock.TextProperty, _text);
+        if (_ready)
+            _host.SetCurrentValue(TextBlock.TextProperty, _text);
         _host.ClearValue(AutomationProperties.NameProperty);
-        if (Of(_host) == this) _host.ClearValue(SplitProperty);
+        if (Of(_host) == this)
+            _host.ClearValue(SplitProperty);
         _unclip?.Dispose();
         _unclip = null;
         _lineHeightCover?.Dispose();
@@ -273,16 +279,23 @@ public sealed class TextSplitter : IRevertible, IReleasable
 
     private void HandleSizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        if (e.NewSize.Width == _width) return;
-        if (_ready) _resize.Restart(); else Split();
+        if (e.NewSize.Width == _width)
+            return;
+        if (_ready)
+            _resize.Restart();
+        else
+            Split();
     }
 
     private void HandleHostChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Array.IndexOf(Typography, e.Property) >= 0) CheckTypographySoon();
-        if (e.Property != TextBlock.TextProperty || _writing) return;
+        if (Array.IndexOf(Typography, e.Property) >= 0)
+            CheckTypographySoon();
+        if (e.Property != TextBlock.TextProperty || _writing)
+            return;
         _text = _host.Text ?? "";
-        if (_ready) Split();
+        if (_ready)
+            Split();
     }
 
     private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e) => CheckTypographySoon();
@@ -290,12 +303,14 @@ public sealed class TextSplitter : IRevertible, IReleasable
     // Deferred because a block moved out of the tree and back loses its inherited and style values and regains them.
     private void CheckTypographySoon()
     {
-        if (!_ready || _typographyCheck) return;
+        if (!_ready || _typographyCheck)
+            return;
         _typographyCheck = true;
         Dispatcher.UIThread.Post(() =>
         {
             _typographyCheck = false;
-            if (_ready && _host.IsAttachedToVisualTree() && TypographyChanged()) Split();
+            if (_ready && _host.IsAttachedToVisualTree() && TypographyChanged())
+                Split();
         });
     }
 
@@ -303,7 +318,8 @@ public sealed class TextSplitter : IRevertible, IReleasable
     {
         for (var i = 0; i < Typography.Length; i++)
         {
-            if (!Equals(_host.GetValue(Typography[i]), _typography[i])) return true;
+            if (!Equals(_host.GetValue(Typography[i]), _typography[i]))
+                return true;
         }
         return false;
     }
@@ -319,7 +335,8 @@ public sealed class TextSplitter : IRevertible, IReleasable
         _width = _host.Bounds.Width;
         _layouts = new TextPieceLayouts();
         _widths.Clear();
-        for (var i = 0; i < Typography.Length; i++) _typography[i] = _host.GetValue(Typography[i]);
+        for (var i = 0; i < Typography.Length; i++)
+            _typography[i] = _host.GetValue(Typography[i]);
         // The host's line height would be forced on the one line holding every row, so the text pieces take it instead.
         _lineHeightCover?.Dispose();
         _hostLineHeight = _host.LineHeight;
@@ -384,7 +401,8 @@ public sealed class TextSplitter : IRevertible, IReleasable
         {
             var start = line.FirstTextSourceIndex;
             // The last line's Length counts the layout's paragraph terminator, which is not part of the text.
-            if (start < _text.Length) lines.Add(_text.Substring(start, Math.Min(line.Length, _text.Length - start)));
+            if (start < _text.Length)
+                lines.Add(_text.Substring(start, Math.Min(line.Length, _text.Length - start)));
         }
         return lines;
     }
@@ -394,7 +412,8 @@ public sealed class TextSplitter : IRevertible, IReleasable
     // The measuring copy is outside the tree, so it inherits nothing from the host.
     private TextBlock MatchTypography(TextBlock block)
     {
-        for (var i = 0; i < Typography.Length; i++) block.SetValue(Typography[i], _typography[i]);
+        for (var i = 0; i < Typography.Length; i++)
+            block.SetValue(Typography[i], _typography[i]);
         return block;
     }
 
@@ -413,7 +432,8 @@ public sealed class TextSplitter : IRevertible, IReleasable
             var token = tokens[i];
             if (char.IsWhiteSpace(token[0]))
             {
-                if (!_parameters.IncludeSpaces) row.Children.Add(Piece(token));
+                if (!_parameters.IncludeSpaces)
+                    row.Children.Add(Piece(token));
                 continue;
             }
             // The line is trimmed, so anything after a word is the space before the next one.
@@ -448,16 +468,19 @@ public sealed class TextSplitter : IRevertible, IReleasable
         piece.SetValue(LineIndexProperty, line);
         piece.SetValue(IndexInLineProperty, pieces.Count > 0 && GetLineIndex(pieces[^1]) == line ? pieces[^1].GetValue(IndexInLineProperty) + 1 : 0);
         piece.SetValue(OwnerProperty, this);
-        if (parameters.Class is { } className) piece.Classes.Add(className);
+        if (parameters.Class is { } className)
+            piece.Classes.Add(className);
         pieces.Add(piece);
         return parameters.Wrap ? new Border { ClipToBounds = true, Child = piece } : piece;
     }
 
     private Control CharPiece(string text)
     {
-        if (!_parameters.Outlines) return Piece(text);
+        if (!_parameters.Outlines)
+            return Piece(text);
         var piece = new Path { Fill = _host.Foreground };
-        if (!Draw(piece, text, _host.FontVariations)) return Piece(text);
+        if (!Draw(piece, text, _host.FontVariations))
+            return Piece(text);
         piece.SetValue(GraphemeProperty, text);
         AutomationProperties.SetAccessibilityView(piece, AccessibilityView.Raw);
         _row.Add((piece, text));
@@ -469,7 +492,8 @@ public sealed class TextSplitter : IRevertible, IReleasable
     {
         var outline = GlyphOutlines.Path(text, new Typeface(_host.FontFamily, _host.FontStyle, _host.FontWeight, _host.FontStretch, variations),
             _host.FontSize, _host.LetterSpacing, _host.FontFeatures);
-        if (outline.Length == 0) return false;
+        if (outline.Length == 0)
+            return false;
 
         var slot = Copy(text);
         slot.FontVariations = variations;
@@ -485,7 +509,8 @@ public sealed class TextSplitter : IRevertible, IReleasable
     {
         // The block's line height is covered while split; the rest of its typography is inherited.
         var piece = new TextPiece(text, _layouts);
-        if (!double.IsNaN(_hostLineHeight)) piece.SetValue(TextBlock.LineHeightProperty, _hostLineHeight);
+        if (!double.IsNaN(_hostLineHeight))
+            piece.SetValue(TextBlock.LineHeightProperty, _hostLineHeight);
         AutomationProperties.SetAccessibilityView(piece, AccessibilityView.Raw);
         _row.Add((piece, text));
         return piece;
@@ -497,17 +522,25 @@ public sealed class TextSplitter : IRevertible, IReleasable
     /// </summary>
     private void Kern()
     {
-        if (_row.Count < 2) return;
+        if (_row.Count < 2)
+            return;
         var starts = new int[_row.Count + 1];
-        for (var i = 0; i < _row.Count; i++) starts[i + 1] = starts[i] + _row[i].Text.Length;
+        for (var i = 0; i < _row.Count; i++)
+            starts[i + 1] = starts[i] + _row[i].Text.Length;
         var text = string.Concat(_row.Select(piece => piece.Text));
 
         var own = new double[_row.Count];
         for (var i = 0; i < _row.Count; i++)
         {
             var (piece, pieceText) = _row[i];
-            if (piece is Path path) own[i] = path.Width;
-            else if (_widths.TryGetValue(pieceText, out var width)) own[i] = width;
+            if (piece is Path path)
+            {
+                own[i] = path.Width;
+            }
+            else if (_widths.TryGetValue(pieceText, out var width))
+            {
+                own[i] = width;
+            }
             else
             {
                 using var layout = TextPieceLayouts.Create(ShapingKey(pieceText));
@@ -520,22 +553,29 @@ public sealed class TextSplitter : IRevertible, IReleasable
         var first = 0;
         for (var c = 0; c < text.Length; c++)
         {
-            if (!clusterStarts[c]) continue;
+            if (!clusterStarts[c])
+                continue;
             var end = c + 1;
-            while (end < text.Length && !clusterStarts[end]) end++;
-            while (starts[first + 1] <= c) first++;
+            while (end < text.Length && !clusterStarts[end])
+                end++;
+            while (starts[first + 1] <= c)
+                first++;
             var last = first;
-            while (starts[last + 1] < end) last++;
+            while (starts[last + 1] < end)
+                last++;
             // A cluster shaped across pieces (a ligature) is shared among them by their own widths.
             var weight = 0d;
-            for (var i = first; i <= last; i++) weight += own[i];
-            for (var i = first; i <= last; i++) shares[i] += advances[c] * (weight > 0 ? own[i] / weight : 1d / (last - first + 1));
+            for (var i = first; i <= last; i++)
+                weight += own[i];
+            for (var i = first; i <= last; i++)
+                shares[i] += advances[c] * (weight > 0 ? own[i] / weight : 1d / (last - first + 1));
         }
 
         for (var i = 0; i < _row.Count; i++)
         {
             var kerning = shares[i] - own[i];
-            if (Math.Abs(kerning) > 1e-6) _row[i].Piece.Margin = new Thickness(0, 0, kerning, 0);
+            if (Math.Abs(kerning) > 1e-6)
+                _row[i].Piece.Margin = new Thickness(0, 0, kerning, 0);
         }
     }
 
@@ -557,11 +597,13 @@ public sealed class TextSplitter : IRevertible, IReleasable
                 {
                     // A run's clusters count from its first character, its lowest cluster in either direction.
                     var origin = int.MaxValue;
-                    foreach (var glyph in shaped.ShapedBuffer) origin = Math.Min(origin, glyph.GlyphCluster);
+                    foreach (var glyph in shaped.ShapedBuffer)
+                        origin = Math.Min(origin, glyph.GlyphCluster);
                     foreach (var glyph in shaped.ShapedBuffer)
                     {
                         var index = offset + glyph.GlyphCluster - origin;
-                        if (index >= text.Length) continue;
+                        if (index >= text.Length)
+                            continue;
                         advances[index] += glyph.GlyphAdvance;
                         clusterStarts[index] = true;
                     }
@@ -584,7 +626,8 @@ public sealed class TextSplitter : IRevertible, IReleasable
         {
             var whitespace = char.IsWhiteSpace(text[start]);
             var end = start + 1;
-            while (end < text.Length && char.IsWhiteSpace(text[end]) == whitespace) end++;
+            while (end < text.Length && char.IsWhiteSpace(text[end]) == whitespace)
+                end++;
             tokens.Add(text[start..end]);
             start = end;
         }
@@ -603,7 +646,8 @@ public sealed class TextSplitter : IRevertible, IReleasable
             if (!char.IsWhiteSpace(token[0]))
             {
                 var enumerator = StringInfo.GetTextElementEnumerator(token);
-                while (enumerator.MoveNext()) yield return (start + enumerator.ElementIndex, ((string)enumerator.Current).Length);
+                while (enumerator.MoveNext())
+                    yield return (start + enumerator.ElementIndex, ((string)enumerator.Current).Length);
             }
             start += token.Length;
         }

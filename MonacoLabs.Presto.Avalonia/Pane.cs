@@ -38,7 +38,8 @@ public static class Pane
     {
         PrestoAvalonia.EnsureInitialized();
         var state = s_states.GetValue(column, static c => new State { MinWidth = c.MinWidth });
-        if (!state.Collapsed && state.Run is not { Completed: false, Canceled: false }) state.Expanded = column.ActualWidth;
+        if (!state.Collapsed && state.Run is not { Completed: false, Canceled: false })
+            state.Expanded = column.ActualWidth;
         state.Collapsed = collapse;
         column.MinWidth = 0;
         var width = collapse ? 0 : state.Expanded;
@@ -59,7 +60,8 @@ public static class Pane
                 // Handed back as a local value, so the animation's hold no longer masks a splitter's writes.
                 column.Width = new GridLength(width);
                 animation.Revert();
-                if (!collapse) column.MinWidth = state.MinWidth;
+                if (!collapse)
+                    column.MinWidth = state.MinWidth;
             },
         });
     }

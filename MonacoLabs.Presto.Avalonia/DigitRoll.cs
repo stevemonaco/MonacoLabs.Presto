@@ -62,7 +62,8 @@ public sealed class DigitRoll
         {
             var (leaving, entering) = pairs[c];
             _columns[c] = new DigitColumn(leaving, entering, leaving == entering ? 1 : 0, direction);
-            if (leaving != entering) cells.Add(new Cell(this, c));
+            if (leaving != entering)
+                cells.Add(new Cell(this, c));
         }
         _changed = true;
         return cells;
@@ -80,7 +81,8 @@ public sealed class DigitRoll
 
     internal void Raise()
     {
-        if (!_changed) return;
+        if (!_changed)
+            return;
         _changed = false;
         Changed?.Invoke(this);
     }
@@ -103,7 +105,8 @@ public sealed class DigitRoll
             set
             {
                 var column = _columns[index];
-                if (column.Progress == value) return;
+                if (column.Progress == value)
+                    return;
                 _columns[index] = new DigitColumn(column.Leaving, column.Entering, value, column.Direction);
                 roll._changed = true;
             }

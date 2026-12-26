@@ -11,7 +11,7 @@ public sealed record EmitterParams
     /// <summary>Particles spawned at once when started.</summary>
     public int Burst { get; init; }
 
-    /// <summary>Milliseconds of continuous emission; when unset, as long as <see cref="Along"/>, or infinite without it.</summary>
+    /// <summary>Milliseconds of continuous emission; when unset, until <see cref="Along"/>'s last lap ends, or infinite without it.</summary>
     public double Duration { get; init; }
 
     /// <summary>Milliseconds each particle lives, drawn per particle.</summary>
@@ -34,6 +34,9 @@ public sealed record EmitterParams
 
     /// <summary>Rotation rate in degrees per ms, drawn per particle.</summary>
     public (double Min, double Max) Spin { get; init; }
+
+    /// <summary>Scales each particle's <see cref="Spin"/> over life, so <c>new(1, 0)</c> spins down to a stop; unset keeps the rate.</summary>
+    public ParticleCurve? SpinOverLife { get; init; }
 
     /// <summary>Size over life.</summary>
     public ParticleCurve Size { get; init; } = new(6, 6);
@@ -65,7 +68,7 @@ public sealed record EmitterParams
     /// <summary>The spawn area centered on the origin; zero spawns at the origin itself.</summary>
     public (double Width, double Height) Area { get; init; }
 
-    /// <summary>A path the origin rides from <see cref="ParticleSystem.Start"/> on, in place of <see cref="ParticleSystem.X"/> and <see cref="ParticleSystem.Y"/> set from outside.</summary>
+    /// <summary>A path the origin rides from <see cref="ParticleSystem.Start()"/> on, in place of <see cref="ParticleSystem.X"/> and <see cref="ParticleSystem.Y"/> set from outside.</summary>
     public EmitterPath? Along { get; init; }
 
     /// <summary>Moves live particles with the origin, on top of their own motion.</summary>

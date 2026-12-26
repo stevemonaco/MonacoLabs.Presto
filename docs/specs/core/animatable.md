@@ -50,6 +50,10 @@ An `Animatable` holds one paused `Animation` per declared property and retargets
   - Tests: `AnimatablesTests.GetAndAnimateAnimatableValues`, `AnimatablesTests.StaggersAnimatableDurationsPerTarget`
 - **CORE-ANIMATABLE-002** — Each property animation shall start and end on the target's current value, so creating an animatable moves nothing.
   - Tests: `AnimatablesTests.GetAndAnimateAnimatableValues`, `AnimatablesTests.GetAndAnimateAnimatableComplexValues`
+- **CORE-ANIMATABLE-064** — Until a property is first retargeted, its `Replace` animation shall be canceled and outside the sibling lists of CORE-COMPOSITION, so an animation already running on the property plays on; the first retarget shall take the property over from it.
+  - Tests: `AnimatablesTests.AnIdleAnimatableLeavesARunningAnimationOfItsPropertyAlone`, `AnimatablesTests.TheFirstSetTakesThePropertyFromARunningAnimation`
+- **CORE-ANIMATABLE-065** — `Revert` shall restore the value a property held just before its first retarget, and leave a property never retargeted alone.
+  - Tests: `AnimatablesTests.RevertRestoresTheValueThePropertyHadBeforeTheFirstSet`, `AnimatablesTests.AnIdleAnimatableLeavesARunningAnimationOfItsPropertyAlone`
 - **CORE-ANIMATABLE-003** — When a property declares a `Unit`, the animatable shall convert the target's current value into that unit and animate and write it in that unit.
   - Tests: `AnimatablesTests.DefinesCustomUnitsForAnimatableValues`
 - **CORE-ANIMATABLE-004** — A bare number assigned to a property shall be that property's duration.
@@ -60,6 +64,8 @@ An `Animatable` holds one paused `Animation` per declared property and retargets
   - Tests: `AnimatablesTests.StaggersAnimatableDurationsPerTarget`
 - **CORE-ANIMATABLE-007** — The property animations shall compose by `Composition.Replace` unless the property sets its own `Composition`.
   - Tests: `AnimatablesTests.PropertyAnimationsReplaceUnlessThePropertySetsAComposition`
+- **CORE-ANIMATABLE-063** — When a property is given `Composition.Offset`, the animatable shall throw `ArgumentException` before building anything (see "An animatable property cannot be an `Offset`").
+  - Tests: `AnimatablesTests.AnOffsetPropertyThrows`
 - **CORE-ANIMATABLE-008** — `PlaybackRate` and `FrameRate` shall be passed to every property animation.
   - Tests: `AnimatablesTests.PlaybackRateAndFrameRateReachEveryPropertyAnimation`
 - **CORE-ANIMATABLE-009** — When the animatable is created inside a scope, it shall register with the current scope, so reverting the scope reverts it.
@@ -234,6 +240,7 @@ An `Animatable` holds one paused `Animation` per declared property and retargets
 
 ## Decisions
 
+- **An idle animatable owns nothing.** Its `Replace` animations are created canceled, the state they return to after every retarget completes, and join their siblings on the first `Set` or `Fling`. Reason: an animatable that is only waiting to be used, as a draggable's is until it is grabbed, stopped an entrance of its target where it stood. An `Additive` property still composes at creation, as its retargets are sums over that base. Rejected: `ImmediateRender` false, which leaves and joins the sibling lists again on every retarget.
 - **An animatable honors `ReduceAll` on every retarget.** Its animations are built uncollapsed, and while the flag is set a retarget aims and stretches as usual, then seeks to the end instead of resuming. Reason: `ReduceAll` promises no motion and retargets are the motion; seeking keeps the durations, staggers and saved fling state as they would be, so nothing leaks once the flag clears, and an animatable created under the flag eases normally after it. Rejected: honoring it only at creation, where a `Set` with a duration, a momentum retarget or a `Fling` still animated and the callbacks completed on their first frame; collapsing each retarget through a zero-duration stretch, which loses per-target durations and needs the real one saved and restored.
 - **`Revert` skips property animations already reverted.** Reason: the property animations register with the scope after the animatable, so a scope reverts them first; reverting them again rendered their start once more, which in the bridge started the transform shorthands again beside a layout move and logged BRIDGE-THREAD-049 for every draggable the scope reverted. Rejected: keeping the property animations out of the scope, which would change what a scope reaches.
 - **Spring momentum on retarget is opt-in.** `PreserveVelocity` (`bool?` on the params and the property, the property winning, default false) hands the current velocity to a fresh `Spring` with the same mass, stiffness and damping when a spring-eased property is retargeted, in the scalar and the channel `Set` alike; earlier only the scalar `Set` carried it, extended because colors, thicknesses and points keep momentum too. Reason: momentum carried across a retarget is what makes a spring feel physical (Framer Motion, React Spring, Compose); opt-in because it changes what a spring-eased animatable does, and because Draggable drives its release springs through an `Animatable` and sets their velocity itself. Rejected: upstream's reset, where a spring always starts at rest, as the only behavior.
@@ -245,8 +252,9 @@ An `Animatable` holds one paused `Animation` per declared property and retargets
 - **Out-and-back bounces fold into one ease.** When a fling's inertia becomes a degenerate bounce, `Fling` folds its two parts, out to the spring's first peak and back to the bound, into one ease. Reason: an animatable has one tween per target.
 - **A degenerate bounce goes out and back.** See CORE-INERTIA.
 - **`ValueOf` caches one value per property.** Repeated calls return the same `MotionValue` and add no subscriptions. Reason: no new API and no lifetime trap. Rejected: weak subscriptions (`ValueOf("X").Bind(...)` with no stored reference stops after a GC) and a disposable handle (API and burden on every caller).
+- **An animatable property cannot be an `Offset`.** Reason: an animatable property is retargeted to where it should be, and an amount (CORE-COMPOSITION, "A delta is a composition mode, `Offset`") says nothing about where that is.
 - **Property keys are canonicalized, not keyed on accessors.** See CORE-TARGETS.
-- **Discrete values reject relative values and `Additive`.** See CORE-TARGETS.
+- **Discrete values reject relative values, `Additive` and `Offset`.** See CORE-TARGETS.
 - **The builder is the documented, typed spelling; the indexer stays beside it.** See CORE-BUILDER.
 - **Stretch keeps a root timer's offset.** See CORE-TIMER.
 - **Colors interpolate with premultiplied alpha.** See CORE-COLORS.

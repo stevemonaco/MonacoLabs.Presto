@@ -200,6 +200,33 @@ public sealed class ValuesTests : EngineTestBase
     [InlineData(double.NegativeInfinity, "-Infinity")]
     public void JsNumberFormatMatchesJavaScript(double value, string expected) => Assert.Equal(expected, JsNumber.Format(value));
 
+    [Theory]
+    [InlineData("0 0 5px rgba(10,20,30,0.5)", "0 0 5px rgba(10,20,30,0.00002)")]
+    [InlineData("0 1", "0 2000000000000000")]
+    public void AComplexValueIsWrittenWithoutExponents(string from, string to)
+    {
+        var target = new Dictionary<string, object?> { ["Value"] = from };
+
+        Presto.Animate(target, new() { ["Value"] = to, Duration = 100, Autoplay = false }).Seek(100);
+
+        Assert.Equal(to, target["Value"]);
+    }
+
+    [Theory]
+    [InlineData(2e-5, "0.00002")]
+    [InlineData(-4.2e-7, "-0.00000042")]
+    [InlineData(1e-21, "0.000000000000000000001")]
+    [InlineData(2e-100, "2e-100")]
+    [InlineData(0, "0")]
+    [InlineData(.0001, "0.0001")]
+    [InlineData(123456789012345, "123456789012345")]
+    [InlineData(9007199254740991, "9007199254740991")]
+    [InlineData(-1e20, "-100000000000000000000")]
+    [InlineData(-1e21, "-1e+21")]
+    [InlineData(double.NaN, "NaN")]
+    [InlineData(double.PositiveInfinity, "Infinity")]
+    public void JsNumberFormatPlainWritesNoExponentForOrdinaryMagnitudes(double value, string expected) => Assert.Equal(expected, JsNumber.FormatPlain(value));
+
     [Fact]
     public void JsNumberFormatsNegativeZeroAsZero() => Assert.Equal("0", JsNumber.Format(double.NegativeZero));
 
@@ -243,7 +270,8 @@ public sealed class ValuesTests : EngineTestBase
         });
 
         Assert.Equal(8, TestHelpers.GetTweenCount(animation));
-        for (var i = 0; i < 8; i++) Assert.Equal(ValueKind.Number, TestHelpers.GetTweenAtIndex(animation, i)!._valueType);
+        for (var i = 0; i < 8; i++)
+            Assert.Equal(ValueKind.Number, TestHelpers.GetTweenAtIndex(animation, i)!._valueType);
     }
 
     [Fact]
@@ -416,7 +444,8 @@ public sealed class ValuesTests : EngineTestBase
             ["FuncString"] = "1337",
         };
         var expected = new Dictionary<string, double>();
-        foreach (var (property, value) in target) expected[property] = (value is string text ? JsNumber.ToNumber(text) : (double)value!) + 42;
+        foreach (var (property, value) in target)
+            expected[property] = (value is string text ? JsNumber.ToNumber(text) : (double)value!) + 42;
 
         var animation = Presto.Animate(target, new()
         {
@@ -434,7 +463,8 @@ public sealed class ValuesTests : EngineTestBase
         RunUntil(() => animation.Completed);
 
         Assert.True(animation.Completed);
-        foreach (var (property, value) in expected) Assert.Equal(value, target[property]);
+        foreach (var (property, value) in expected)
+            Assert.Equal(value, target[property]);
     }
 
     [Fact]
@@ -485,7 +515,8 @@ public sealed class ValuesTests : EngineTestBase
         RunUntil(() => animation.Completed);
 
         Assert.True(animation.Completed);
-        foreach (var (property, value) in to) Assert.Equal(value, target[property]);
+        foreach (var (property, value) in to)
+            Assert.Equal(value, target[property]);
     }
 
     [Fact]

@@ -63,7 +63,8 @@ public partial class MorphLabPage : ShowcasePage
         var ease = (string)EaseBox.SelectedItem!;
         var precision = PrecisionSlider.Value;
         var points = 0;
-        for (var i = 1; i <= Shapes.Length; i++) points = Math.Max(points, PrestoAvalonia.MorphPointCount(Shapes[i - 1], Shapes[i % Shapes.Length], precision));
+        for (var i = 1; i <= Shapes.Length; i++)
+            points = Math.Max(points, PrestoAvalonia.MorphPointCount(Shapes[i - 1], Shapes[i % Shapes.Length], precision));
         PrecisionText.Text = string.Create(CultureInfo.InvariantCulture, $"Precision {precision:0.000} per unit of contour · up to {points} sample points");
         _loop = Scope.Execute(_ =>
         {
@@ -131,6 +132,7 @@ public partial class MorphLabPage : ShowcasePage
 
     private void Rebuild(object? sender, RoutedEventArgs e)
     {
-        if (IsLoaded) RebuildLoop();
+        if (IsLoaded)
+            RebuildLoop();
     }
 }

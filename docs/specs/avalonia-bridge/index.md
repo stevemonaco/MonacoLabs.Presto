@@ -6,7 +6,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 
 | Spec | Id | Owns |
 |---|---|---|
-| [Bridge initialization, frame source and hidden signal](initialization.md) | BRIDGE-INIT | `AppBuilderExtensions`, `AvaloniaFrameSource` |
+| [Bridge initialization, frame source and hidden signal](initialization.md) | BRIDGE-INIT | `AppBuilderExtensions`, `AvaloniaFrameSource`, `PrestoOptions` |
 | [Avalonia property resolution and writes](property-resolution.md) | BRIDGE-TARGETS | `AvaloniaObjectTargetAdapter`, `AvaloniaAnimationParams`, `AvaloniaAnimatableParams` |
 | [Transform shorthands](transforms.md) | BRIDGE-TRANSFORMS | — |
 | [Avalonia value codecs](value-codecs.md) | BRIDGE-CODECS | `ColorExtensions` |
@@ -19,7 +19,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | Spec | Id | Owns |
 |---|---|---|
 | [Animation thread and compositor animations](animation-thread.md) | BRIDGE-THREAD | `AnimationThread`, `ThreadedAnimation`, `CompositorAnimation`, `CompositorAnimationParams` |
-| [Compositor scenes](compositor-scenes.md) | BRIDGE-SCENES | `CompositorCanvas`, `CompositorScene`, `PushedBlend`, `SceneText` |
+| [Compositor scenes](compositor-scenes.md) | BRIDGE-SCENES | `CompositorCanvas`, `CompositorScene`, `PushedBlend`, `SceneDot`, `SceneLine`, `ScenePoint`, `SceneText` |
 
 ## Layout
 
@@ -71,6 +71,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | Spec | Id | Owns |
 |---|---|---|
 | [Shapes (drawable, motion path, morph)](shapes.md) | BRIDGE-SHAPES | — |
+| [Connectors](connectors.md) | BRIDGE-CONNECTOR | `Connector`, `ConnectorSide`, `ConnectorShape`, `ConnectorFlow` |
 | [Text splitting](text.md) | BRIDGE-TEXT | `TextSplitter`, `SplitTextParams`, `SplitPieceParams` |
 | [Animated text](animated-text.md) | BRIDGE-ANIMATEDTEXT | `AnimatedText`, `GlyphPiece` |
 | [Text reveals and text exits](text-reveal.md) | BRIDGE-TEXTREVEAL | `TextReveal`, `TextRevealExtension`, `TextPieces` |
@@ -85,7 +86,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | [Recipes](recipes.md) | BRIDGE-RECIPES | `Recipes`, `Attention`, `Entrances`, `Exits`, `Interactions`, `Layouts`, `Loading`, `Loops`, `Pages`, `Popovers`, `Reveals`, `TextReveals`, `Edge`, `FadeDirection`, `MorphGlyphsExtension`, `MorphIconExtension`, `DigitRoll`, `DigitColumn` |
 | [Skeletons](skeleton.md) | BRIDGE-SKELETON | `Skeleton` |
 | [Media recipes (draws, particles, sprites, tints)](recipes-media.md) | BRIDGE-RECIPES-MEDIA | `Draws`, `Particles`, `Sprites`, `Tints` |
-| [Recipe markup extensions](markup-extensions.md) | BRIDGE-MARKUP | `RecipeExtension`, `BlurExtension`, `CharCascadeExtension`, `DepthExtension`, `FadeExtension`, `FoldExtension`, `GlowExtension`, `LiftExtension`, `LineMaskExtension`, `LineRiseExtension`, `LineWipeExtension`, `PageBloomExtension`, `PageFadeExtension`, `PageFadeThroughExtension`, `PagePushExtension`, `PageSharedAxisExtension`, `PageSlideExtension`, `PlayFramesExtension`, `PopExtension`, `PopoverExtension`, `PressInExtension`, `RecolorExtension`, `ReflowExtension`, `ScaleExtension`, `ScatterExtension`, `ShakeExtension`, `SheenExtension`, `ShimmerExtension`, `SlideExtension`, `WordBlurExtension`, `WordFadeExtension` |
+| [Recipe markup extensions](markup-extensions.md) | BRIDGE-MARKUP | `RecipeExtension`, `BlurExtension`, `CharCascadeExtension`, `DepthExtension`, `FadeExtension`, `FoldExtension`, `GlowExtension`, `LiftExtension`, `LineMaskExtension`, `LineRiseExtension`, `LineWipeExtension`, `PageBloomExtension`, `PageCoverExtension`, `PageFadeExtension`, `PageFadeThroughExtension`, `PagePushExtension`, `PageSharedAxisExtension`, `PageSlideExtension`, `PlayFramesExtension`, `PopExtension`, `PopoverExtension`, `PressInExtension`, `RecolorExtension`, `ReflowExtension`, `ScaleExtension`, `ScatterExtension`, `ShakeExtension`, `SheenExtension`, `ShimmerExtension`, `SlideExtension`, `WordBlurExtension`, `WordFadeExtension` |
 | [Motion tokens](motion-tokens.md) | BRIDGE-TOKENS | `MotionTokens` |
 | [Reduced motion in the bridge](reduced-motion.md) | BRIDGE-REDUCED | `ReducedMotionExtension` |
 
@@ -99,6 +100,7 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | [Sprite sheets and image sequences](sprite-frames.md) | BRIDGE-FRAMES | `SpriteSheet`, `ImageSequence` |
 | [Particle drawing and particle effects](particles.md) | BRIDGE-PARTICLES | `ParticleScene`, `ParticleFormation`, `ParticleShape`, `Blend`, `ParticleEffect`, `CompositorCanvasExtensions`, `ProjectileParams`, `ProjectileHead`, `TimelineExtensions`, `BurstExtension` |
 | [Press ripple](press-ripple.md) | BRIDGE-RIPPLE | `Ripple` |
+| [Shaders (SkSL programs and effects)](shaders.md) | BRIDGE-SHADERS | `ShaderProgram`, `ShaderProgramKind`, `ShaderUniform`, `ShaderUniformType`, `ShaderEffect`, `ShaderAnimation`, `ShaderCanvas` |
 
 ## Controls
 
@@ -117,4 +119,6 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 | [Split-flap display](split-flap.md) | BRIDGE-SPLITFLAP | `SplitFlap` |
 | [Progress ring and submit button](progress-and-submit.md) | BRIDGE-SUBMIT | `ProgressRing`, `SubmitButton`, `SubmitState` |
 | [Marquee](marquee.md) | BRIDGE-MARQUEE | `Marquee`, `MarqueeDirection`, `MarqueeMode` |
+| [Morph surface](morph-surface.md) | BRIDGE-MORPH | `MorphSurface` |
+| [Glass](glass.md) | BRIDGE-GLASS | `Glass`, `GlassGroup` |
 

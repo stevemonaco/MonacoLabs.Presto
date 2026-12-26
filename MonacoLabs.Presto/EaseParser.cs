@@ -78,9 +78,11 @@ public static class EaseParser
     {
         ArgumentNullException.ThrowIfNull(ease);
         var key = ease.Trim();
-        if (_cache.TryGetValue(key, out var cached)) return cached;
+        if (_cache.TryGetValue(key, out var cached))
+            return cached;
         var created = Create(key);
-        if (_cache.Count >= CacheLimit) _cache.Clear();
+        if (_cache.Count >= CacheLimit)
+            _cache.Clear();
         return _cache.GetOrAdd(key, created);
     }
 
@@ -104,15 +106,18 @@ public static class EaseParser
     // Strings parsed while diagnostics were inactive got no name from their factory; the cache key is that name.
     internal static void NameCached()
     {
-        foreach (var (text, ease) in _cache) Eases.NameIfUnnamed(ease, text);
+        foreach (var (text, ease) in _cache)
+            Eases.NameIfUnnamed(ease, text);
     }
 
     private static Ease Create(string input)
     {
-        if (input.Length == 0) return Eases.None;
+        if (input.Length == 0)
+            return Eases.None;
         var open = input.IndexOf('(');
         var name = open < 0 ? input : input[..open].TrimEnd();
-        if (name.Length > 0 && char.IsUpper(name[0])) name = char.ToLowerInvariant(name[0]) + name[1..];
+        if (name.Length > 0 && char.IsUpper(name[0]))
+            name = char.ToLowerInvariant(name[0]) + name[1..];
         var args = open < 0 ? EaseArgs.Empty : ParseArgs(input, open);
 
         if (open >= 0 && name is "irregular" or "linear")
@@ -131,7 +136,8 @@ public static class EaseParser
 
     private static EaseArgs ParseArgs(string input, int open)
     {
-        if (input[^1] != ')') throw new FormatException($"Unbalanced parentheses in ease \"{input}\".");
+        if (input[^1] != ')')
+            throw new FormatException($"Unbalanced parentheses in ease \"{input}\".");
         var list = input[(open + 1)..^1].Trim();
         return list.Length == 0 ? EaseArgs.Empty : new(list, list.Split(',', StringSplitOptions.TrimEntries));
     }

@@ -28,13 +28,16 @@ internal sealed class BackdropComposer
             s_composers.Add(visual, composer);
         }
         composer._blur.Radius = radius;
-        if (radius <= 0) composer.Hide();
-        else composer._written ??= visual.SetValue(Visual.BackdropEffectProperty, composer._blur, BindingPriority.Animation);
+        if (radius <= 0)
+            composer.Hide();
+        else
+            composer._written ??= visual.SetValue(Visual.BackdropEffectProperty, composer._blur, BindingPriority.Animation);
     }
 
     public static void Revert(Visual visual)
     {
-        if (!s_composers.TryGetValue(visual, out var composer)) return;
+        if (!s_composers.TryGetValue(visual, out var composer))
+            return;
         composer.Hide();
         s_composers.Remove(visual);
     }

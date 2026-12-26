@@ -20,103 +20,119 @@
         </Style>
     </showcase:ShowcasePage.Styles>
 
-    <StackPanel Spacing="12">
-        <showcase:CodePanel Code="{x:Static showcase:Snippets.TextSplit}" />
-
-        <Border Classes="stage" MinHeight="0">
-            <TextBlock x:Name="Headline" TextWrapping="Wrap" FontSize="30"
-                       Text="Presto splits this headline into lines and characters, then staggers every one of them into place." />
-        </Border>
-
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Each line is wrapped in a clipping container, so the characters rise into it from below. Resize the window: the splitter re-measures where the text wraps, rebuilds the pieces and runs the effect again over the new ones." />
-
-        <Button Content="Refresh" Click="OnRefresh" HorizontalAlignment="Left" />
-
-        <showcase:CodePanel x:Name="ScrambleCode" Code="{x:Static showcase:Snippets.TextScramble}" />
-
-        <Border Classes="stage" MinHeight="0">
-            <TextBlock x:Name="Transmission" FontSize="26" FontFamily="Consolas, Menlo, Courier New" TextWrapping="Wrap"
-                       Text="Decoding the transmission" />
-        </Border>
-
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Scramble settles back on the text the block started with, wherever it is now; Change text scrambles to a different one." />
-
-        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
-            <Button Content="Scramble" Click="OnScramble" />
-            <Button Content="Change text" Click="OnChangeText" />
-        </StackPanel>
-
-        <TextBlock Classes="caption" Text="Text reveals" Margin="0,12,0,0" />
-
-        <Border x:Name="RevealHost">
+    <StackPanel Spacing="40">
+        <showcase:SampleSection Header="Split and stagger"
+                                Summary="Resize the window, or press Refresh, to split the headline again"
+                                Notes="Each line is wrapped in a clipping container, so the characters rise into it from below. On a resize the splitter re-measures where the text wraps, rebuilds the pieces and runs the effect again over the new ones.">
             <StackPanel Spacing="12">
-                <StackPanel Spacing="6">
-                    <Border Classes="stage compact" Padding="16">
-                        <!-- snippet: TextLineRise -->
-                        <TextBlock Classes="paragraph" Text="{StaticResource Paragraph}"
-                                   presto:Animate.OnAttached="{presto:LineRise}" />
-                        <!-- /snippet -->
-                    </Border>
-                    <showcase:CodePanel x:Name="LineRiseCode" Language="Xaml" Code="{x:Static showcase:Snippets.TextLineRise}" />
-                </StackPanel>
+                <Border Classes="stage" MinHeight="0">
+                    <TextBlock x:Name="Headline" TextWrapping="Wrap" FontSize="30"
+                               Text="Presto splits this headline into lines and characters, then staggers every one of them into place." />
+                </Border>
+                <Button Content="Refresh" Click="OnRefresh" HorizontalAlignment="Left" />
+            </StackPanel>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel Code="{x:Static showcase:Snippets.TextSplit}" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
 
-                <StackPanel Spacing="6">
-                    <Border Classes="stage compact" Padding="16">
-                        <!-- snippet: TextLineMask -->
-                        <TextBlock Classes="paragraph" Text="{StaticResource Paragraph}"
-                                   presto:Animate.OnAttached="{presto:LineMask}" />
-                        <!-- /snippet -->
-                    </Border>
-                    <showcase:CodePanel Language="Xaml" Code="{x:Static showcase:Snippets.TextLineMask}" />
-                </StackPanel>
-
-                <StackPanel Spacing="6">
-                    <Border Classes="stage compact" Padding="16">
-                        <!-- snippet: TextLineWipe -->
-                        <TextBlock Classes="paragraph" Text="{StaticResource Paragraph}"
-                                   presto:Animate.OnAttached="{presto:LineWipe}" />
-                        <!-- /snippet -->
-                    </Border>
-                    <showcase:CodePanel Language="Xaml" Code="{x:Static showcase:Snippets.TextLineWipe}" />
-                </StackPanel>
-
-                <StackPanel Spacing="6">
-                    <Border Classes="stage compact" Padding="16">
-                        <!-- snippet: TextWordFade -->
-                        <TextBlock Classes="paragraph" Text="{StaticResource Paragraph}"
-                                   presto:Animate.OnAttached="{presto:WordFade}" />
-                        <!-- /snippet -->
-                    </Border>
-                    <showcase:CodePanel Language="Xaml" Code="{x:Static showcase:Snippets.TextWordFade}" />
-                </StackPanel>
-
-                <StackPanel Spacing="6">
-                    <Border Classes="stage compact" Padding="16">
-                        <!-- snippet: TextWordBlur -->
-                        <TextBlock Classes="paragraph" Text="{StaticResource Paragraph}"
-                                   presto:Animate.OnAttached="{presto:WordBlur}" />
-                        <!-- /snippet -->
-                    </Border>
-                    <showcase:CodePanel Language="Xaml" Code="{x:Static showcase:Snippets.TextWordBlur}" />
-                </StackPanel>
-
-                <StackPanel Spacing="6">
-                    <Border Classes="stage compact" Padding="16">
-                        <!-- snippet: TextCharCascade -->
-                        <TextBlock Classes="paragraph" Text="{StaticResource Paragraph}"
-                                   presto:Animate.OnAttached="{presto:CharCascade}" />
-                        <!-- /snippet -->
-                    </Border>
-                    <showcase:CodePanel Language="Xaml" Code="{x:Static showcase:Snippets.TextCharCascade}" />
+        <showcase:SampleSection Header="Scramble"
+                                Summary="Scramble the text in place, or into a different one"
+                                Notes="Scramble settles back on the text the block started with, wherever it is now; Change text scrambles to a different one.">
+            <StackPanel Spacing="12">
+                <Border Classes="stage" MinHeight="0">
+                    <TextBlock x:Name="Transmission" FontSize="26" FontFamily="Consolas, Menlo, Courier New" TextWrapping="Wrap"
+                               Text="Decoding the transmission" />
+                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
+                    <Button Content="Scramble" Click="OnScramble" />
+                    <Button Content="Change text" Click="OnChangeText" />
                 </StackPanel>
             </StackPanel>
-        </Border>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel x:Name="ScrambleCode" Code="{x:Static showcase:Snippets.TextScramble}" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
 
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Each extension sets the TextReveal.Pieces it needs (and Mask for LineMask), so the block is split into those pieces, held hidden until they start, re-split on resize and rejoined when the reveal ends. Replay detaches the cards and attaches them again." />
+        <showcase:SampleSection Header="Text reveals"
+                                Summary="One paragraph under each XAML reveal; Replay runs them all again"
+                                Notes="Each extension sets the TextReveal.Pieces it needs (and Mask for LineMask): the block is split, held hidden until its reveal starts, re-split on resize and rejoined at the end.">
+            <StackPanel Spacing="12">
+                <Border x:Name="RevealHost">
+                    <StackPanel Spacing="12">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="caption" Text="LineRise" />
+                            <Border Classes="stage compact" Padding="16">
+                                <!-- snippet: TextLineRise -->
+                                <TextBlock Classes="paragraph" Text="{StaticResource Paragraph}"
+                                           presto:Animate.OnAttached="{presto:LineRise}" />
+                                <!-- /snippet -->
+                            </Border>
+                        </StackPanel>
 
-        <Button Content="Replay" Click="OnReplay" HorizontalAlignment="Left" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="caption" Text="LineMask" />
+                            <Border Classes="stage compact" Padding="16">
+                                <!-- snippet: TextLineMask -->
+                                <TextBlock Classes="paragraph" Text="{StaticResource Paragraph}"
+                                           presto:Animate.OnAttached="{presto:LineMask}" />
+                                <!-- /snippet -->
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="caption" Text="LineWipe" />
+                            <Border Classes="stage compact" Padding="16">
+                                <!-- snippet: TextLineWipe -->
+                                <TextBlock Classes="paragraph" Text="{StaticResource Paragraph}"
+                                           presto:Animate.OnAttached="{presto:LineWipe}" />
+                                <!-- /snippet -->
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="caption" Text="WordFade" />
+                            <Border Classes="stage compact" Padding="16">
+                                <!-- snippet: TextWordFade -->
+                                <TextBlock Classes="paragraph" Text="{StaticResource Paragraph}"
+                                           presto:Animate.OnAttached="{presto:WordFade}" />
+                                <!-- /snippet -->
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="caption" Text="WordBlur" />
+                            <Border Classes="stage compact" Padding="16">
+                                <!-- snippet: TextWordBlur -->
+                                <TextBlock Classes="paragraph" Text="{StaticResource Paragraph}"
+                                           presto:Animate.OnAttached="{presto:WordBlur}" />
+                                <!-- /snippet -->
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="caption" Text="CharCascade" />
+                            <Border Classes="stage compact" Padding="16">
+                                <!-- snippet: TextCharCascade -->
+                                <TextBlock Classes="paragraph" Text="{StaticResource Paragraph}"
+                                           presto:Animate.OnAttached="{presto:CharCascade}" />
+                                <!-- /snippet -->
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <Button Content="Replay" Click="OnReplay" HorizontalAlignment="Left" />
+            </StackPanel>
+            <showcase:SampleSection.Code>
+                <StackPanel Spacing="10">
+                    <showcase:CodePanel x:Name="LineRiseCode" Language="Xaml" Code="{x:Static showcase:Snippets.TextLineRise}" />
+                    <showcase:CodePanel Language="Xaml" Code="{x:Static showcase:Snippets.TextLineMask}" />
+                    <showcase:CodePanel Language="Xaml" Code="{x:Static showcase:Snippets.TextLineWipe}" />
+                    <showcase:CodePanel Language="Xaml" Code="{x:Static showcase:Snippets.TextWordFade}" />
+                    <showcase:CodePanel Language="Xaml" Code="{x:Static showcase:Snippets.TextWordBlur}" />
+                    <showcase:CodePanel Language="Xaml" Code="{x:Static showcase:Snippets.TextCharCascade}" />
+                </StackPanel>
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
     </StackPanel>
 </showcase:ShowcasePage>

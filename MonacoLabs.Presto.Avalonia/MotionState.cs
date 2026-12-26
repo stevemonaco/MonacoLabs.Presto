@@ -21,8 +21,10 @@ public sealed class MotionState
     /// <exception cref="NotSupportedException"><see cref="Motion"/> has a relative or from-only value, or <see cref="Leave"/> has any value.</exception>
     internal void Validate()
     {
-        if (Motion != null) ValidateMotion(Motion.Resolve());
-        if (Leave != null) ValidateLeave(Leave.Resolve());
+        if (Motion != null)
+            ValidateMotion(Motion.Resolve());
+        if (Leave != null)
+            ValidateLeave(Leave.Resolve());
     }
 
     private void ValidateMotion(AnimationParams p)
@@ -34,14 +36,22 @@ public sealed class MotionState
             RejectRelative(name, value);
         }
         if (p.Keyframes?.DurationBased is { } frames)
-            foreach (var frame in frames) RejectRelative(frame.Properties);
+        {
+            foreach (var frame in frames)
+                RejectRelative(frame.Properties);
+        }
+
         if (p.Keyframes?.PercentageBased is { } offsets)
-            foreach (var frame in offsets.Values) RejectRelative(frame.Properties);
+        {
+            foreach (var frame in offsets.Values)
+                RejectRelative(frame.Properties);
+        }
     }
 
     private void RejectRelative(OrderedDictionary<string, TweenValue> properties)
     {
-        foreach (var (name, value) in properties) RejectRelative(name, value);
+        foreach (var (name, value) in properties)
+            RejectRelative(name, value);
     }
 
     private void RejectRelative(string name, TweenValue value)
@@ -51,11 +61,14 @@ public sealed class MotionState
             case string { Length: > 1 } text when text[1] == '=' && text[0] is '+' or '-' or '*':
                 throw new NotSupportedException($"A state re-enters, so a relative {name} of \"{text}\" in \"{When}\" would drift each time; give an absolute value.");
             case TweenParams tween:
-                if (tween.From is { } from) RejectRelative(name, from);
-                if (tween.To is { } to) RejectRelative(name, to);
+                if (tween.From is { } from)
+                    RejectRelative(name, from);
+                if (tween.To is { } to)
+                    RejectRelative(name, to);
                 break;
             case TweenValue[] items:
-                foreach (var item in items) RejectRelative(name, item);
+                foreach (var item in items)
+                    RejectRelative(name, item);
                 break;
         }
     }

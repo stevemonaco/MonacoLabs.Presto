@@ -69,7 +69,8 @@ public sealed class TextPieceTests : BridgeTestBase
         var size = new PixelSize((int)Math.Ceiling(block.DesiredSize.Width) + 4, (int)Math.Ceiling(block.DesiredSize.Height) + 4);
         var drawn = Rendered(piece, size);
         Assert.Equal(Rendered(block, size), drawn);
-        if (!string.IsNullOrWhiteSpace(text)) Assert.Contains(drawn, channel => channel != 0);
+        if (!string.IsNullOrWhiteSpace(text))
+            Assert.Contains(drawn, channel => channel != 0);
     }
 
     [AvaloniaFact]
@@ -92,7 +93,8 @@ public sealed class TextPieceTests : BridgeTestBase
     {
         var layouts = new TextPieceLayouts();
         TextPiece[] pieces = [new("a", layouts) { FontSize = 20 }, new("a", layouts) { FontSize = 20 }, new("b", layouts) { FontSize = 20 }];
-        foreach (var piece in pieces) piece.Measure(Size.Infinity);
+        foreach (var piece in pieces)
+            piece.Measure(Size.Infinity);
         Assert.Equal(2, layouts.Count);
 
         for (var size = 21; size < 60; size++)

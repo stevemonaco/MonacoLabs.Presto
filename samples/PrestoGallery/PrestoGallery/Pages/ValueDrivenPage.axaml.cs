@@ -4,12 +4,16 @@ using PrestoGallery.Showcase;
 namespace PrestoGallery.Pages;
 
 /// <summary>
-/// Value-driven animation: a bar, swatch, card and list rows bound through <c>{presto:Follow}</c> and a gauge through
-/// <c>presto:Follow.Rotate</c>, all following <see cref="ValueDrivenViewModel"/> with no animation code.
+/// Follow bindings: a thermostat whose dial glow, power bar and badge are bound through <c>{presto:Follow}</c> and whose needle
+/// through <c>presto:Follow.Rotate</c>, plus a virtualized list of rows, all following <see cref="ValueDrivenViewModel"/> with no animation code.
 /// </summary>
 public partial class ValueDrivenPage : ShowcasePage
 {
-    public ValueDrivenPage() => InitializeComponent();
+    public ValueDrivenPage()
+    {
+        InitializeComponent();
+        SceneCode.Xaml = string.Join("\n\n", Snippets.ValueDrivenGlow, Snippets.ValueDrivenNeedle, Snippets.ValueDrivenBadge, Snippets.ValueDrivenBar);
+    }
 
     protected override void OnAttached()
     {

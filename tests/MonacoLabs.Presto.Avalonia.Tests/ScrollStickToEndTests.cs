@@ -87,8 +87,10 @@ public sealed class ScrollStickToEndTests : BridgeTestBase
         Append(items, 1);
         Run(500);
 
-        if (by == "wheel") Wheel(scroller, -10);
-        else ToEnd(scroller);
+        if (by == "wheel")
+            Wheel(scroller, -10);
+        else
+            ToEnd(scroller);
         Append(items, 3);
         Run(1000);
 
@@ -215,7 +217,8 @@ public sealed class ScrollStickToEndTests : BridgeTestBase
 
     private static void Append(ObservableCollection<int> items, int count)
     {
-        for (var i = 0; i < count; i++) items.Add(items.Count);
+        for (var i = 0; i < count; i++)
+            items.Add(items.Count);
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -240,7 +243,8 @@ public sealed class ScrollStickToEndTests : BridgeTestBase
         var offsets = new List<double>();
         scroller.PropertyChanged += (_, e) =>
         {
-            if (e.Property == ScrollViewer.OffsetProperty) offsets.Add(scroller.Offset.Y);
+            if (e.Property == ScrollViewer.OffsetProperty)
+                offsets.Add(scroller.Offset.Y);
         };
         return offsets;
     }

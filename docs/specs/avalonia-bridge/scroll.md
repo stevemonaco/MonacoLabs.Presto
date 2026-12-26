@@ -33,6 +33,7 @@ tests:
   - ScrollToIndexTests
   - ScrollStickToEndTests
   - ScrollEdgeCueTests
+  - ScrollProgressTests
   - PropertyNamingTests
   - BridgeAllocationTests
   - ScrollStoryPageTests
@@ -44,6 +45,7 @@ depends:
   - BRIDGE-TOKENS
   - BRIDGE-REVEAL
   - BRIDGE-REDUCED
+  - BRIDGE-FOLLOW
   - CORE-ANIMATION
   - CORE-COMPOSITION
   - CORE-REDUCED
@@ -53,7 +55,7 @@ depends:
 
 ## Purpose
 
-Everything that moves a `ScrollViewer`'s content apart from observing it: `Scroll.Speed` parallax, `Scroll.Smooth` wheel easing, the `"ScrollX"`/`"ScrollY"` tween shorthands, `PrestoAvalonia.ScrollTo`/`ScrollIntoView`/`ScrollToIndex`, `Scroll.StickToEnd`, and the edge cues that show content lies past an edge: `Scroll.CueFor` shadows and the `Scroll.FadeEdges` mask. All offset writes use `SetCurrentValue` through one per-scroller `ScrollWriter`, so user input keeps working and each writer can tell its own writes from everyone else's. Parallax and the edge cues share the `ScrollContainer` of BRIDGE-SCROLLOBSERVER. Also specifies `PrestoAvalonia.ScrollTo`, `ScrollIntoView` and `ScrollToIndex`, `PropertyBuilderExtensions.ScrollX` and `ScrollY`, and `{presto:ScrollToItem}`, a `CueAction` (BRIDGE-ATTACH) that scrolls the list it sits on to a raised item.
+Everything that moves a `ScrollViewer`'s content apart from observing it: `Scroll.Speed` parallax, `Scroll.Smooth` wheel easing, the `"ScrollX"`/`"ScrollY"` tween shorthands, `PrestoAvalonia.ScrollTo`/`ScrollIntoView`/`ScrollToIndex`, `Scroll.StickToEnd`, and the edge cues that show content lies past an edge: `Scroll.CueFor` shadows and the `Scroll.FadeEdges` mask, and `Scroll.ProgressFor`, which shows a scroller's progress on a bar. All offset writes use `SetCurrentValue` through one per-scroller `ScrollWriter`, so user input keeps working and each writer can tell its own writes from everyone else's. Parallax, the edge cues and progress bars share the `ScrollContainer` of BRIDGE-SCROLLOBSERVER. Also specifies `PrestoAvalonia.ScrollTo`, `ScrollIntoView` and `ScrollToIndex`, `PropertyBuilderExtensions.ScrollX` and `ScrollY`, and `{presto:ScrollToItem}`, a `CueAction` (BRIDGE-ATTACH) that scrolls the list it sits on to a raised item.
 
 ## Requirements
 
@@ -217,7 +219,7 @@ Everything that moves a `ScrollViewer`'s content apart from observing it: `Scrol
   - Tests: `ScrollStickToEndTests.TurningItOffMidEaseStopsWhereItIsAndFollowsNoMore`
 - **BRIDGE-SCROLL-064** — Under `ReducedMotion` the follow shall jump to the new end and let the engine idle.
   - Tests: `ScrollStickToEndTests.ReducedMotionJumpsToTheNewEndAndTheEngineIdles`
-- **BRIDGE-SCROLL-065** — In design mode, `Speed`, `StickToEnd`, `CueFor` and `FadeEdges` shall do nothing.
+- **BRIDGE-SCROLL-065** — In design mode, `Speed`, `StickToEnd`, `CueFor`, `FadeEdges` and `ProgressFor` shall do nothing.
   - Tests: manual — open a view using them in the XAML previewer; nothing moves and no container is created.
 
 ### Edge cues (`Scroll.CueFor`, `Scroll.FadeEdges`)
@@ -234,8 +236,8 @@ Everything that moves a `ScrollViewer`'s content apart from observing it: `Scrol
   - Tests: `ScrollEdgeCueTests.ClearingCueForRestoresTheLocalOpacityAndReleasesTheContainer`, `ScrollEdgeCueTests.DetachingClearsTheOpacityAndReleasesTheContainer`, `ScrollEdgeCueTests.TheCueCanBeSetInXamlAndStyles`
 - **BRIDGE-SCROLL-077** — A cue shall apply the same while `ReducedMotion` is set.
   - Tests: `ScrollEdgeCueTests.UnderReducedMotionTheCueStillFollows`
-- **BRIDGE-SCROLL-078** — `FadeEdges`, `CueFor`, `CueEdge` and `CueRamp` shall be settable from XAML and from styles.
-  - Tests: `ScrollEdgeCueTests.TheCueCanBeSetInXamlAndStyles`
+- **BRIDGE-SCROLL-078** — `FadeEdges`, `CueFor`, `CueEdge`, `CueRamp` and `ProgressFor` shall be settable from XAML and from styles.
+  - Tests: `ScrollEdgeCueTests.TheCueCanBeSetInXamlAndStyles`, `ScrollProgressTests.TheBarCanBeSetInXamlAndStyles`
 - **BRIDGE-SCROLL-080** — While `FadeEdges` is above 0 on a `ScrollViewer` or a control templating one, the bridge shall set the control's `OpacityMask` to a linear gradient along the scroll axis (vertical, or horizontal when only that scrolls) whose ends ramp from transparent to opaque over `FadeEdges` DIPs, capped at half the control's length on that axis.
   - Tests: `ScrollEdgeCueTests.TheMaskRunsDownAVerticalScrollerAndAcrossOneThatOnlyScrollsSideways`, `ScrollEdgeCueTests.EachEndOfTheMaskFadesByTheDistancePastIt`, `ScrollEdgeCueTests.AListBoxMaskFollowsItsTemplatedScroller`, `ScrollEdgeCueTests.TheFadeIsCappedAtHalfTheLengthAndFollowsItsChanges`
 - **BRIDGE-SCROLL-081** — Each end's transparency shall be `clamp(distance past that end ÷ CueRamp, 0, 1)`, so an end with nothing past it is fully opaque.
@@ -244,6 +246,25 @@ Everything that moves a `ScrollViewer`'s content apart from observing it: `Scrol
   - Tests: `ScrollEdgeCueTests.TheFadeIsCappedAtHalfTheLengthAndFollowsItsChanges`, `ScrollEdgeCueTests.AMaskMutatedInPlaceRendersWithoutAScroll`
 - **BRIDGE-SCROLL-083** — When `FadeEdges` returns to 0 or the control detaches, the bridge shall clear the control's `OpacityMask` and release the scroller's container.
   - Tests: `ScrollEdgeCueTests.TheMaskReplacesTheControlsOwnAndReturningToZeroClearsItAndReleasesTheContainer`, `ScrollEdgeCueTests.DetachingClearsTheMaskAndReleasesTheContainer`
+
+### Progress (`Scroll.ProgressFor`)
+
+- **BRIDGE-SCROLL-089** — While `ProgressFor` is set on an element attached to the visual tree, the bridge shall write the named scroller's progress on its axis (vertical, or horizontal when only that scrolls), offset ÷ (extent − viewport) clamped to 0–1 and 0 when nothing scrolls (BRIDGE-FOLLOW-047): to a `RangeBase`'s `Value` with `SetCurrentValue` as `Minimum + p × (Maximum − Minimum)`, and to any other element's `"ScaleX"` shorthand as the base layer `Follow.ScaleX` writes.
+  - Tests: `ScrollProgressTests.AProgressBarsValueSpansItsRangeAndFollowsARangeChangeAtOnce`, `ScrollProgressTests.AnotherElementsScaleXFollowsTheProgressWithoutAFrame`, `ScrollProgressTests.AScrollerThatOnlyScrollsSidewaysGivesItsHorizontalProgress`
+- **BRIDGE-SCROLL-090** — `ProgressFor` shall find its scroller as `CueFor` does (BRIDGE-SCROLL-073).
+  - Tests: `ScrollProgressTests.AListBoxBarFollowsItsTemplatedScroller`
+- **BRIDGE-SCROLL-091** — The progress shall be written inside the scroller's offset, extent and viewport notifications, never trailing the content by a frame, and again at once when a `RangeBase`'s `Minimum` or `Maximum` changes.
+  - Tests: `ScrollProgressTests.AnotherElementsScaleXFollowsTheProgressWithoutAFrame`, `ScrollProgressTests.AnExtentChangeRewritesTheProgressAtOnce`, `ScrollProgressTests.AProgressBarsValueSpansItsRangeAndFollowsARangeChangeAtOnce`
+- **BRIDGE-SCROLL-092** — An animation of the element's `"ScaleX"` shall override the written progress while it holds it, and reverting it shall show the latest progress.
+  - Tests: `ScrollProgressTests.AScaleXAnimationOverridesTheProgressAndHandsBackTheLatestOne`
+- **BRIDGE-SCROLL-093** — When `ProgressFor` is cleared or changed, or the element detaches, the bridge shall restore the `Value` the element had locally, else clear it, or drop the `"ScaleX"` base layer, and release the scroller's container.
+  - Tests: `ScrollProgressTests.ClearingOrChangingProgressForRestoresTheLocalValueAndReleasesTheContainer`, `ScrollProgressTests.DetachingDropsTheScaleXAndReleasesTheContainer`
+- **BRIDGE-SCROLL-094** — The progress shall apply the same while `ReducedMotion` is set.
+  - Tests: `ScrollProgressTests.UnderReducedMotionTheProgressStillFollows`
+- **BRIDGE-SCROLL-095** — Setting `ProgressFor` on an element with `Follow.ScaleX` set, or `Follow.ScaleX` on an element with `ProgressFor` set (BRIDGE-FOLLOW-081), shall throw `InvalidOperationException` naming both. The property that threw shall hold the value that was set and have no effect, while the first keeps writing.
+  - Tests: `ScrollProgressTests.ProgressForAndFollowScaleXOnOneElementThrowWhicheverComesSecond`
+- **BRIDGE-SCROLL-096** — A progress write on a non-range element shall allocate nothing per notification beyond the property change it raises.
+  - Tests: `BridgeAllocationTests.AScrollProgressBarAddsOnlyItsPropertyChangeToAnOffsetWrite`
 
 ### Defaults
 
@@ -279,7 +300,7 @@ Everything that moves a `ScrollViewer`'s content apart from observing it: `Scrol
 ## Threading and lifetime
 
 - UI thread only. Parallax and the shorthands' input detection run in the scroller's `Offset` notification; eases run on the engine.
-- A parallax control holds the scroller's `ScrollContainer` until it detaches or its speed returns to 1. `Smooth` and `StickToEnd` hold handlers on the scroller until set back to false. An edge cue holds the container while its element is attached and `CueFor` is set, and a mask while its control is attached and `FadeEdges` is above 0.
+- A parallax control holds the scroller's `ScrollContainer` until it detaches or its speed returns to 1. `Smooth` and `StickToEnd` hold handlers on the scroller until set back to false. An edge cue holds the container while its element is attached and `CueFor` is set, a progress bar while its element is attached and `ProgressFor` is set, and a mask while its control is attached and `FadeEdges` is above 0.
 - `StickToEnd` calls `PrestoAvalonia.EnsureInitialized` when set.
 
 ## Reduced motion
@@ -287,13 +308,13 @@ Everything that moves a `ScrollViewer`'s content apart from observing it: `Scrol
 - Parallax keeps every element at its layout position while the flag is set, read per offset notification.
 - `ScrollTo`, `ScrollIntoView`, `ScrollToIndex` and `StickToEnd` land on the first frame, reading the flag at the call; a builder's `WhenReduced` form plays instead.
 - `Smooth` leaves each notch its native step while the flag is set, read per notch (BRIDGE-SCROLL-071).
-- Edge cues follow the scroll position and apply unchanged (BRIDGE-SCROLL-077).
+- Edge cues follow the scroll position and apply unchanged (BRIDGE-SCROLL-077), and so does `ProgressFor` (BRIDGE-SCROLL-094).
 
 ## Allocation
 
 - A `"ScrollY"` tween ticks within the allocation budget (`BridgeAllocationTests.AScrollYTweenTicksWithinBudget`). Parallax updates allocate nothing per notification.
-- Parallax, edge cues and masks are written inside the offset notification and start no timer: a scroller watched only by them, or by a `ScrollValue`, does not open its container's wake window when it scrolls (BRIDGE-SCROLLOBSERVER-024).
-- An edge-cue update allocates nothing per notification beyond the property changes it raises (`BridgeAllocationTests.EdgeCuesAddOnlyTheirPropertyChangesToAnOffsetWrite`).
+- Parallax, edge cues, masks and `ProgressFor` bars are written inside the offset notification and start no timer: a scroller watched only by them, or by a `ScrollValue`, does not open its container's wake window when it scrolls (BRIDGE-SCROLLOBSERVER-024).
+- An edge-cue update allocates nothing per notification beyond the property changes it raises (`BridgeAllocationTests.EdgeCuesAddOnlyTheirPropertyChangesToAnOffsetWrite`), nor does a `ProgressFor` bar (`BridgeAllocationTests.AScrollProgressBarAddsOnlyItsPropertyChangeToAnOffsetWrite`).
 
 ## Provenance
 
@@ -321,6 +342,11 @@ Everything that moves a `ScrollViewer`'s content apart from observing it: `Scrol
 - **One mask axis, picked as `StickToEnd` and parallax pick it.** Reason: a control has one `OpacityMask`, and a single linear gradient cannot fade two axes; the "vertical, or horizontal when only that scrolls" rule is already in BRIDGE-SCROLL-003 and -058. Rejected: a radial or composed mask for both axes (no use case; a two-axis scroller can take shadow cues on all four edges).
 - **The mask lives on the scroller or templating control, and replaces any `OpacityMask` there.** Reason: on the control it stays put while the content scrolls, and its relative stops change only with the control's length, `FadeEdges` or the distance past each end. Accepted: a visible scrollbar inside the control fades with it, so the mask suits scrollers whose bars are hidden.
 - **The mask is one brush with four stops, changed in place, and the scroller's presenter is invalidated after each change.** Reason: a new brush per notification would allocate on every scroll; the renderer repaints a mask changed in place only where something under it is invalidated, and the scroller itself draws nothing, so invalidating the control left the old mask on screen until the next scroll. Rejected: invalidating the control (its render is empty); re-setting `OpacityMask` (two property changes per notification).
+- **`Scroll.ProgressFor` pushes into an element, named like `CueFor`.** Reason: a progress bar is an element that reads a scroller, which is what `CueFor` already expresses; it needs no code-behind and no motion value, and costs nothing on scrollers nobody watches. `PrestoAvalonia.ScrollValue(scroller, progress: true)` stays the code spelling. Rejected: a read-only `Scroll.Progress` attached `double` on the scroller for bindings to read (computed for every scroller or a second opt-in, and a `Border`'s `ScaleX` is not a property a binding can reach); a new `MotionValue` (`ScrollValue(progress: true)` already is one); the name `Scroll.Progress` (reads as the value rather than the element that shows it).
+- **A `RangeBase` gets its `Value`, and anything else gets its `ScaleX`.** The app sets `RenderTransformOrigin`, since a bar growing from its center is a design too. Reason: `ProgressBar` is the control an app reaches for first and has its own track and theme, while a plain `Border` scaled along X is what the gallery and most designs draw. Rejected: a `Width` write (runs layout on every scroll); choosing `ScaleY` from the element's shape (a guess; a vertical bar is a vertical `ProgressBar`).
+- **`ProgressFor` writes on the UI thread, in the scroller's notifications.** Reason: Avalonia scrolls on the UI thread; the offset is a UI-thread property and the content moves at the next layout, so a bar written in the same notification moves in the same frame, and while the UI thread is blocked the content cannot scroll, so a render-thread bar would gain nothing. Rejected: a compositor-driven bar, such as an expression animation over the presenter's offset (a second clock for no gain).
+- **`ProgressFor` follows the scroll position under reduced motion.** Reason: as for edge cues, it is a reading of where the content is that moves only as fast as the user scrolls ("Edge cues follow scroll position, not time").
+- **`ProgressFor` and `Follow.ScaleX` on one element throw.** Setting the second throws `InvalidOperationException` naming both, a `RangeBase` included so the rule has no exception to learn. Reason: on any other element both write `ScaleX`'s base layer, so one would silently overwrite the other; this matches `Follow.X` on a `Parallax.Depth` element (BRIDGE-PARALLAX-022). Rejected: letting the later write win.
 - **Pin, spacing and snap follow GSAP ScrollTrigger, layered on the ported observer.** See BRIDGE-SCROLLOBSERVER.
 - **The signal is an event on `Engine`, not on `PrestoDefaults`.** See CORE-REDUCED.
 - **`Smooth` leaves Ctrl/Cmd+wheel to the content.** Its handler runs on the tunnel pass, before anything inside the scroller, so it must pass on what content inside should take: without this a zoomable child (a `Transformable` photo) inside a smoothed page scroller could never zoom, and the same holds for an inner scroller (Smooth yields to any inner scroller that would move). Reason: Ctrl/Cmd+wheel is the platform zoom gesture, never a scroll. Rejected: handling the wheel on the bubble pass (the scroller's own presenter handles it first, so nothing would be smoothed).

@@ -40,7 +40,8 @@ internal sealed class MaskComposer
 
     public static object Get(Visual visual, MaskShorthand shorthand)
     {
-        if (!s_composers.TryGetValue(visual, out var composer) || !composer.Animates(shorthand)) return Identity(shorthand);
+        if (!s_composers.TryGetValue(visual, out var composer) || !composer.Animates(shorthand))
+            return Identity(shorthand);
         return shorthand switch
         {
             MaskShorthand.MaskSweep => composer._progress,
@@ -62,7 +63,8 @@ internal sealed class MaskComposer
     /// <summary>Releases one shorthand back to its identity; the last of them takes the whole mask with it.</summary>
     public static void Revert(Visual visual, MaskShorthand shorthand)
     {
-        if (!s_composers.TryGetValue(visual, out var composer) || !composer.Animates(shorthand)) return;
+        if (!s_composers.TryGetValue(visual, out var composer) || !composer.Animates(shorthand))
+            return;
 
         composer._animated &= ~(1 << (int)shorthand);
         if (composer._animated != 0)

@@ -21,7 +21,8 @@ public sealed class PlayLottieExtension : RecipeExtension
     protected override AnimationBuilder Build(bool exit, EaseValue? ease)
     {
         var builder = LottieRecipes.PlayLottie(Segment, Loop, Reverse, Speed, Delay);
-        if (Duration is { } duration) builder.Duration(duration);
+        if (Duration is { } duration)
+            builder.Duration(duration);
         return ease is { } value ? builder.Ease(value) : builder;
     }
 }

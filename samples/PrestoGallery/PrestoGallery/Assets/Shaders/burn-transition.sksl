@@ -1,0 +1,37 @@
+// Assets/Shaders/burn-transition.sksl: a ragged ember front rises from the bottom edge and burns the old photo away, uncovering the new one, or transparency when there is none.
+uniform shader from;
+uniform shader to;
+uniform float progress;
+uniform float2 size;
+layout(color) uniform half4 ember;
+
+float hash(float2 cell) {
+    float3 h = fract(cell.xyx * float3(0.1373, 0.1179, 0.1491));
+    h += dot(h, h.yzx + 19.19);
+    return fract((h.x + h.y) * h.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + float2(1, 0)), u.x),
+               mix(hash(i + float2(0, 1)), hash(i + float2(1, 1)), u.x), u.y);
+}
+
+half4 main(float2 p) {
+    float2 uv = p / min(size.x, size.y) * 5.0;
+    float n = 0.6 * noise(uv) + 0.3 * noise(uv * 2.1 + 7.0) + 0.1 * noise(uv * 4.3 + 3.0);
+    float band = 0.1;
+    float ragged = 0.3;
+    // The front's mean height, a fraction of size.y above the bottom edge, runs -0.25..1.25, so the ends show one photo each.
+    float front = mix(-band - 0.5 * ragged, 1.0 + band + 0.5 * ragged, progress);
+    float d = 1.0 - p.y / size.y + ragged * (n - 0.5) - front;
+    float alive = smoothstep(0.0, 0.015, d);
+    float heat = 1.0 - smoothstep(0.0, band, d);
+    half4 old = from.eval(p);
+    half3 rgb = old.rgb * half(1.0 - 0.75 * heat) + ember.rgb * half(1.6 * heat * heat) * old.a;
+    half a = old.a * half(alive);
+    half4 burning = half4(min(rgb * half(alive), a), a);
+    return burning + to.eval(p) * (1.0 - burning.a);
+}

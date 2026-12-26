@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using PrestoGallery.Pages;
 using PrestoGallery.Showcase;
@@ -41,6 +42,22 @@ public sealed class ReferencePageCodeTests
     }
 
     [AvaloniaFact]
+    public void TheMorphCodeAsksForAPressBeforeTheFirstOne()
+    {
+        var page = new ShapesPage();
+        var window = SceneHarness.Show(page, 900, 1600);
+        SceneHarness.FoldSections(page, open: true);
+
+        foreach (var name in new[] { "MorphCode", "MorphBuilderCode" })
+        {
+            var panel = page.GetControl<CodePanel>(name);
+            Assert.Equal("// Press Morph", panel.Code);
+            Assert.True(panel.IsEffectivelyVisible, name);
+        }
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
     public void PressingMorphTwiceLeavesOneAnimationOnThePath()
     {
         var page = new ShapesPage();
@@ -66,28 +83,39 @@ public sealed class ReferencePageCodeTests
     }
 
     [AvaloniaFact]
-    public void ValueTypesPrintsEverySpecimensCallWithItsLoopingSettings()
+    public void ValueTypesPrintsOnlyTheValuesBesideASpecimenAndTheWholeCallInTheSectionsCode()
     {
         var page = new ValueTypesPage();
         var window = SceneHarness.Show(page, 900, 2400);
 
-        Assert.All(page.GetLogicalDescendants().OfType<CodePanel>(), panel => Assert.False(string.IsNullOrWhiteSpace(panel.Code), panel.Name));
-        var gradient = page.GetControl<CodePanel>("GradientCode").Code;
-        Assert.Contains("new LinearGradientBrush", gradient);
-        Assert.Contains("GradientStops", gradient);
-        Assert.Contains("Duration = 1400", page.GetControl<CodePanel>("NumberCode").Code);
+        Assert.Equal("[\"X\"] = 220,", page.GetControl<CodePanel>("NumberValues").Code);
+        var panels = page.GetLogicalDescendants().OfType<CodePanel>().ToLookup(panel => panel.Classes.Contains("compact"));
+        Assert.Equal(panels[false].Count(), panels[true].Count());
+        Assert.All(panels[true], panel => Assert.False(string.IsNullOrWhiteSpace(panel.Code), panel.Name));
+        Assert.All(panels[true], panel => Assert.DoesNotMatch(@"\b(Duration|Ease|Loop|Alternate)\b", panel.Code));
+        Assert.All(panels[false], panel => Assert.Matches(@"(?s)Animate\(.*Duration.*Ease.*Loop.*Alternate", panel.Code));
+        Assert.Contains("GradientStops", page.GetControl<CodePanel>("GradientCode").Code);
         SceneHarness.Close(window);
     }
 
     [AvaloniaFact]
-    public void StaggerPrintsTheTimeStripsWholeCall()
+    public void StaggerPrintsOnlyTheValuesBesideAStripAndTheWholeCallInTheSectionsCode()
     {
         var page = new StaggerPage();
         var window = SceneHarness.Show(page, 900, 1600);
 
-        var code = page.GetControl<CodePanel>("TimeCode").Code;
-        Assert.Contains("Presto.Stagger(60)", code);
-        Assert.Contains("Duration = 450", code);
+        Assert.Equal("[\"Y\"] = -14,\nDelay = Presto.Stagger(60),", page.GetControl<CodePanel>("TimeValues").Code);
+        var timeCode = page.GetControl<CodePanel>("TimeCode").Code;
+        Assert.Contains("Presto.Stagger(60)", timeCode);
+        Assert.Contains("Duration = 450", timeCode);
+        foreach (var strip in new[] { "Value", "Range", "Time", "Start", "Total", "Ease", "Jitter", "Modifier" })
+        {
+            var values = page.GetControl<CodePanel>($"{strip}Values");
+            Assert.Contains("compact", values.Classes);
+            Assert.Contains("Presto.Stagger(", values.Code);
+            Assert.DoesNotMatch(@"(?m)^(Duration|Ease|Loop|Alternate)\b", values.Code);
+            Assert.Matches(@"(?s)Animate\(.*Duration.*Ease.*Loop.*Alternate", page.GetControl<CodePanel>($"{strip}Code").Code);
+        }
         SceneHarness.Close(window);
     }
 
@@ -262,6 +290,7 @@ public sealed class ReferencePageCodeTests
         Assert.Contains("Trigger = Handle", page.GetControl<CodePanel>("RailCode").Code);
         Assert.Contains("Y = new DraggableAxisParams { Enabled = false }", page.GetControl<CodePanel>("TouchRailCode").Code);
         Assert.Contains("TouchHold = 350", page.GetControl<CodePanel>("HoldCode").Code);
+        Assert.Contains("DirectionLock = true", page.GetControl<CodePanel>("LockCode").Code);
         Assert.Contains("Carry = new()", page.GetControl<CodePanel>("CarryCode").Code);
         Assert.EndsWith(Snippets.DraggableCarryMove, page.GetControl<CodePanel>("CarryCode").Code);
         Assert.Contains("ReleaseStiffness = 40", spring.Code);
@@ -300,21 +329,40 @@ public sealed class ReferencePageCodeTests
     }
 
     [AvaloniaFact]
-    public void PageTransitionsPrintsTheSelectedEdgeWithTheRecipeCall()
+    public void PageTransitionsPrintsTheMarkupOfTheHostThatLastNavigated()
     {
         var page = new PageTransitionsPage();
-        var window = SceneHarness.Show(page, 900, 1200);
+        var window = SceneHarness.Show(page, 900, 1600, frames: 5);
+        var stack = page.GetControl<NavigationPage>("Stack");
+        var tabs = page.GetControl<TabbedPage>("Tabs");
+        var code = page.GetControl<CodePanel>("HostCode");
+        void Land() => Assert.True(SceneHarness.Pump(() => !stack.IsNavigating, 200).Result);
 
-        page.GetControl<ComboBox>("RecipePicker").SelectedIndex = 3;
-        page.GetControl<ComboBox>("OptionPicker").SelectedItem = Edge.Left;
+        Assert.StartsWith("<TabbedPage", code.Code);
+        Assert.Contains("PageTransition=\"{presto:PageFadeThrough}\"", code.Code);
 
-        var code = page.GetControl<CodeTabs>("HostCode");
-        Assert.Contains("Recipes.PageSlide(", code.CSharp);
-        Assert.Contains("Edge.Left", code.CSharp);
-        Assert.Contains("PageTransition=\"{presto:PageSlide Edge=Left}\"", code.Xaml);
+        page.GetControl<ComboBox>("PushPicker").SelectedIndex = 1;
+        Assert.StartsWith("<TabbedPage", code.Code);
+        SceneHarness.Click(window, stack.GetVisualDescendants().OfType<Button>().First(row => row.DataContext is Datasets.Place));
+        Assert.StartsWith("<NavigationPage", code.Code);
+        Assert.Contains("PageTransition=\"{presto:PageSharedAxis Axis=X}\"", code.Code);
+        Assert.Contains("ModalTransition=\"{presto:PageCover}\"", code.Code);
+        Land();
 
-        page.GetControl<ComboBox>("RecipePicker").SelectedIndex = 5;
-        Assert.Null(code.Xaml);
+        page.GetControl<ComboBox>("ModalPicker").SelectedIndex = 2;
+        Assert.Contains("ModalTransition=\"{presto:PageCover Edge=Top}\"", code.Code);
+
+        stack.GetVisualDescendants().OfType<Carousel>().Single().Next();
+        Assert.StartsWith("<Carousel", code.Code);
+        Assert.Contains("PageTransition=\"{presto:PageSlide Edge=Right}\"", code.Code);
+
+        _ = stack.PopAsync();
+        Assert.StartsWith("<NavigationPage", code.Code);
+        Land();
+        page.GetControl<ComboBox>("TabsPicker").SelectedIndex = 2;
+        tabs.SelectedIndex = 1;
+        Assert.StartsWith("<TabbedPage", code.Code);
+        Assert.Contains("PageTransition=\"{presto:PageSharedAxis Axis=Y}\"", code.Code);
         SceneHarness.Close(window);
     }
 

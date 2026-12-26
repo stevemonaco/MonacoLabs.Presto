@@ -1,0 +1,32 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       xmlns:pages="clr-namespace:PrestoGallery.Showcase.Pages"
+                       mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="760"
+                       x:Class="PrestoGallery.Showcase.Pages.CanvasPage" FillsViewport="True">
+    <UserControl.Styles>
+        <Style Selector="showcase|ClippingBorder.stage:focus-visible">
+            <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.Accent}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+        <TextBlock Classes="caption"
+                   Text="Click or tap a cluster or a card to fly to it. The arrow keys go to the card beside it and Escape shows everything. Drag the board or the map in its corner, pinch or turn the wheel at any time, also in mid-flight." />
+        <Panel Grid.Row="1" KeyDown="StageKeyDown">
+            <showcase:ClippingBorder x:Name="Stage" Classes="stage" Padding="0" Focusable="True" AutomationProperties.Name="Board of cards"
+                                     Tapped="StageTapped" PointerWheelChanged="StageZoomed" PointerTouchPadGestureMagnify="StageZoomed" SizeChanged="StageSizeChanged">
+                <!-- A Canvas, so the board's size does not stretch the stage. -->
+                <Canvas>
+                    <pages:CanvasBoard x:Name="Board" Classes="bleed" IsHitTestVisible="False" />
+                </Canvas>
+            </showcase:ClippingBorder>
+            <!-- Beside the stage and not inside it, so a press on them is never a pan or a tap on the board. -->
+            <Button x:Name="TourButton" Classes="accent" Content="Play the tour" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top" Click="TourClicked" />
+            <pages:CanvasMinimap x:Name="Minimap" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Top" Dragged="MinimapDragged" />
+        </Panel>
+        <showcase:CodePanel Grid.Row="2" x:Name="HowCode" Header="How it's built" IsExpanded="False" MaxHeight="280" />
+    </Grid>
+</showcase:ShowcasePage>

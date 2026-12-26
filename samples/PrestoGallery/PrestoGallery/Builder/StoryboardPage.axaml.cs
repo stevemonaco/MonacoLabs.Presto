@@ -73,18 +73,18 @@ public partial class StoryboardPage : ShowcasePage
             .ScaleY(k => k.To(1, 140, ease: Eases.OutQuad).To(.25, 700, ease: Eases.InOutQuad));
 
         Timeline = Presto.CreateTimeline(new()
+        {
+            PlaybackEase = playbackEase,
+            FrameRate = fps,
+            PlaybackRate = rate,
+            Loop = true,
+            Autoplay = false,
+            OnRender = _ =>
             {
-                PlaybackEase = playbackEase,
-                FrameRate = fps,
-                PlaybackRate = rate,
-                Loop = true,
-                Autoplay = false,
-                OnRender = _ =>
-                {
-                    _cometX.Set(Get(Comet, "X"));
-                    _cometY.Set(Get(Comet, "Y"));
-                },
-            })
+                _cometX.Set(Get(Comet, "X"));
+                _cometY.Set(Get(Comet, "Y"));
+            },
+        })
             .Set(Bars.Children, b => b.ScaleY(.25), 0)
             .Add(Hopper, b => b
                 .X(k => k.To(250, beat).To(440, beat).To(440, beat / 2).To(0, 1.5 * beat))
@@ -112,7 +112,8 @@ public partial class StoryboardPage : ShowcasePage
         Timeline.OnLoop = _ => LoopsText.Text = (++Loops).ToString(CultureInfo.InvariantCulture);
 
         Timeline.Seek(time);
-        if (playing) Timeline.Play();
+        if (playing)
+            Timeline.Play();
         PlayButton.Content = playing ? "Pause" : "Play";
     }
 
@@ -129,8 +130,10 @@ public partial class StoryboardPage : ShowcasePage
         _syncingScrub = false;
 
         _updates++;
-        if (!_updateWindow.IsRunning) _updateWindow.Start();
-        if (_updateWindow.ElapsedMilliseconds < 1000) return;
+        if (!_updateWindow.IsRunning)
+            _updateWindow.Start();
+        if (_updateWindow.ElapsedMilliseconds < 1000)
+            return;
         UpdatesText.Text = _updates.ToString(CultureInfo.InvariantCulture);
         _updates = 0;
         _updateWindow.Restart();
@@ -138,9 +141,12 @@ public partial class StoryboardPage : ShowcasePage
 
     private void TogglePlay(object? sender, RoutedEventArgs e)
     {
-        if (Timeline is not { } timeline) return;
-        if (timeline.Paused) timeline.Play();
-        else timeline.Pause();
+        if (Timeline is not { } timeline)
+            return;
+        if (timeline.Paused)
+            timeline.Play();
+        else
+            timeline.Pause();
         PlayButton.Content = timeline.Paused ? "Play" : "Pause";
     }
 
@@ -152,7 +158,8 @@ public partial class StoryboardPage : ShowcasePage
 
     private void Scrub(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_syncingScrub || Timeline is not { } timeline) return;
+        if (_syncingScrub || Timeline is not { } timeline)
+            return;
         timeline.Pause();
         timeline.IterationProgress = e.NewValue;
         PlayButton.Content = "Play";
@@ -160,11 +167,13 @@ public partial class StoryboardPage : ShowcasePage
 
     private void SettingChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (this.IsAttachedToVisualTree()) Build();
+        if (this.IsAttachedToVisualTree())
+            Build();
     }
 
     private void RateChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (this.IsAttachedToVisualTree()) Build();
+        if (this.IsAttachedToVisualTree())
+            Build();
     }
 }

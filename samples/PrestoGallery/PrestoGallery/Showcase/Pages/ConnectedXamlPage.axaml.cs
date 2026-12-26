@@ -6,9 +6,5 @@ namespace PrestoGallery.Showcase.Pages;
 /// </summary>
 public partial class ConnectedXamlPage : ShowcasePage
 {
-    public ConnectedXamlPage()
-    {
-        InitializeComponent();
-        ArcCode.Code = $"// PhotoFlight.cs\n{Snippets.ConnectedXamlArc}";
-    }
+    public ConnectedXamlPage() => InitializeComponent();
 }

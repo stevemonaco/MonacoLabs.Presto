@@ -151,7 +151,8 @@ public sealed class GlyphOutlineTests : BridgeTestBase
     private static OutlineSegment[] Square(float from, float to, bool clockwise)
     {
         var (start, next, last) = (new Vector2(from, from), new Vector2(to, from), new Vector2(from, to));
-        if (!clockwise) (next, last) = (last, next);
+        if (!clockwise)
+            (next, last) = (last, next);
         return
         [
             new(OutlineVerb.Move, [start]), new(OutlineVerb.Line, [start, next]), new(OutlineVerb.Line, [next, new(to, to)]),
@@ -234,7 +235,8 @@ public sealed class GlyphOutlineTests : BridgeTestBase
         {
             for (var x = 0; x < size.Width; x++)
             {
-                if (pixels[((y * size.Width) + x) * 4 + 3] < 128) continue;
+                if (pixels[((y * size.Width) + x) * 4 + 3] < 128)
+                    continue;
                 (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x + 1), Math.Max(bottom, y + 1));
             }
         }

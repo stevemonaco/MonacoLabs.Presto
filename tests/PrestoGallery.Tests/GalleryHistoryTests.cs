@@ -36,7 +36,7 @@ public sealed class GalleryHistoryTests
         gallery.GoBack();
         Assert.Same(opened[10], gallery.SelectedPage);
         Assert.Same(last, gallery.CurrentPage);
-        Assert.IsType<PlaybackSettingsPage>(gallery.CurrentPage);
+        Assert.IsType<AnimationBasicsPage>(gallery.CurrentPage);
 
         gallery.SelectedPage = NavScene.Pages[2];
         Assert.False(gallery.IsBack);
@@ -72,13 +72,13 @@ public sealed class GalleryHistoryTests
     public void AltLeftFromTheNavOrThePageAndTheMouseBackButtonGoBackReversed() => With((window, gallery, nav) =>
     {
         var host = window.GetLogicalDescendants().OfType<TransitioningContentControl>().Single(control => control.Name == "PageHost");
-        SceneHarness.Click(window, Container(nav, Page("Callbacks")));
         SceneHarness.Click(window, Container(nav, Page("Keyframes")));
+        SceneHarness.Click(window, Container(nav, Page("Stagger")));
         Assert.True(nav.IsKeyboardFocusWithin);
 
         window.KeyPress(Key.Left, RawInputModifiers.Alt, PhysicalKey.ArrowLeft, null);
         TestFrames.Tick();
-        Assert.Same(Page("Callbacks"), gallery.SelectedPage);
+        Assert.Same(Page("Keyframes"), gallery.SelectedPage);
         Assert.True(host.IsTransitionReversed);
 
         gallery.SelectedPage = Page("Springs");
@@ -87,7 +87,7 @@ public sealed class GalleryHistoryTests
         Assert.True(gallery.CurrentPage!.GetLogicalDescendants().OfType<Button>().First().Focus());
         window.KeyPress(Key.Left, RawInputModifiers.Alt, PhysicalKey.ArrowLeft, null);
         TestFrames.Tick();
-        Assert.Same(Page("Callbacks"), gallery.SelectedPage);
+        Assert.Same(Page("Keyframes"), gallery.SelectedPage);
         Assert.True(host.IsTransitionReversed);
 
         gallery.SelectedPage = Page("Springs");
@@ -96,7 +96,7 @@ public sealed class GalleryHistoryTests
         window.MouseDown(SceneHarness.Center(title, window), MouseButton.XButton1);
         window.MouseUp(SceneHarness.Center(title, window), MouseButton.XButton1);
         TestFrames.Tick();
-        Assert.Same(Page("Callbacks"), gallery.SelectedPage);
+        Assert.Same(Page("Keyframes"), gallery.SelectedPage);
         Assert.True(host.IsTransitionReversed);
     });
 

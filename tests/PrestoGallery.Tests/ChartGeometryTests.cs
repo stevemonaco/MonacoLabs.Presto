@@ -34,6 +34,7 @@ public sealed class ChartGeometryTests
         var sweeps = ChartGeometry.Sweeps([.. Datasets.ChartPoints[0].Select(point => point.Value)]);
 
         Assert.Equal(360, sweeps.Sum(s => s.Sweep), 9);
-        for (var i = 1; i < sweeps.Length; i++) Assert.Equal(sweeps[i - 1].Start + sweeps[i - 1].Sweep, sweeps[i].Start, 9);
+        for (var i = 1; i < sweeps.Length; i++)
+            Assert.Equal(sweeps[i - 1].Start + sweeps[i - 1].Sweep, sweeps[i].Start, 9);
     }
 }

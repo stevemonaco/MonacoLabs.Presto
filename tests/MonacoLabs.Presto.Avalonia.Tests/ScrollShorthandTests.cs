@@ -56,8 +56,10 @@ public sealed class ScrollShorthandTests : BridgeTestBase
         var animation = Presto.Animate(scroller, new AvaloniaAnimationParams { ["ScrollY"] = 700, ["Opacity"] = .5, Duration = 400 });
         Frames.Advance(160, 16);
 
-        if (input == "wheel") window.MouseWheel(Inside, new Vector(0, -1));
-        else ScrollStage.DragThumb(window, scroller, 10);
+        if (input == "wheel")
+            window.MouseWheel(Inside, new Vector(0, -1));
+        else
+            ScrollStage.DragThumb(window, scroller, 10);
         Dispatcher.UIThread.RunJobs();
         var left = scroller.Offset.Y;
         Frames.Advance(400, 16);

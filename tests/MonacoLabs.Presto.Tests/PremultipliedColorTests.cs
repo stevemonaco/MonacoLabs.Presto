@@ -71,7 +71,8 @@ public sealed class PremultipliedColorTests : EngineTestBase
         {
             animation.Seek(time);
             var progress = Progress(tween);
-            for (var i = 0; i < 3; i++) Assert.Equal(Straight(tween._fromNumbers[i], tween._toNumbers[i], progress), tween._numbers[i]);
+            for (var i = 0; i < 3; i++)
+                Assert.Equal(Straight(tween._fromNumbers[i], tween._toNumbers[i], progress), tween._numbers[i]);
         }
     }
 
@@ -110,7 +111,19 @@ public sealed class PremultipliedColorTests : EngineTestBase
 
         animation.Seek(40);
         var progress = Progress(tween);
-        for (var i = 0; i < 3; i++) Assert.Equal(Straight(tween._fromNumbers[i], tween._toNumbers[i], progress), tween._numbers[i]);
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(Straight(tween._fromNumbers[i], tween._toNumbers[i], progress), tween._numbers[i]);
+    }
+
+    [Fact]
+    public void OffsetColorTweensKeepTheStraightBlend()
+    {
+        var (animation, tween) = Fade("rgba(45, 212, 191, .2)", Gray, composition: Composition.Offset);
+
+        animation.Seek(40);
+        var progress = Progress(tween);
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(Straight(tween._fromNumbers[i], tween._toNumbers[i], progress), tween._numbers[i]);
     }
 
     [Fact]
@@ -158,11 +171,14 @@ public sealed class PremultipliedColorTests : EngineTestBase
     private static double Channel(Tween tween, int i, double time)
     {
         var ease = tween._channelEases?[i] ?? tween._ease;
-        if (ease.Target is Spring spring && ease == spring.Ease) ease = spring.PureEase;
+        if (ease.Target is Spring spring && ease == spring.Ease)
+            ease = spring.PureEase;
         var progress = ease(time);
         var (from, to, fromAlpha, toAlpha) = (tween._fromNumbers[i], tween._toNumbers[i], tween._fromNumbers[3], tween._toNumbers[3]);
-        if (i == 3) return from + (to - from) * progress;
-        if (fromAlpha == toAlpha) return Straight(from, to, progress);
+        if (i == 3)
+            return from + (to - from) * progress;
+        if (fromAlpha == toAlpha)
+            return Straight(from, to, progress);
         var alpha = fromAlpha + (toAlpha - fromAlpha) * progress;
         return Math.Sqrt((fromAlpha * from * from * (1 - progress) + toAlpha * to * to * progress) / alpha);
     }

@@ -103,6 +103,28 @@ public sealed class StatsViewTests : TempoTestBase
         await vm.FlushAsync();
     }
 
+    [AvaloniaFact]
+    public async Task ReplacedBarsCollapseInDayOrder()
+    {
+        var (window, vm) = await ShowAsync(reduced: false);
+        var today = Time.GetUtcNow();
+        foreach (var (daysAgo, minutes) in new[] { (6, 10), (5, 60), (4, 25), (3, 5), (2, 45), (1, 15), (0, 30) })
+            vm.Sessions.Add(new SessionRecord(null, FocusMode.Focus, today.AddDays(-daysAgo), TimeSpan.FromMinutes(minutes), true));
+        vm.CurrentView = AppView.Stats;
+        TestFrames.Tick(80);
+        var days = vm.Stats.Days;
+
+        vm.Sessions.Add(new SessionRecord(null, FocusMode.Focus, today, TimeSpan.FromMinutes(5), true));
+        TestFrames.Tick();
+
+        var ghosts = PagesOverlay(window).GetVisualDescendants().OfType<Image>().ToDictionary(g => g.DataContext!);
+        var delays = days.Select(day => Assert.Single(MonacoLabs.Presto.Presto.GetAnimations(ghosts[day])).Delay).ToList();
+        Assert.Equal(delays.Order(), delays);
+        Assert.Equal(7, delays.Distinct().Count());
+        window.Close();
+        await vm.FlushAsync();
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

@@ -36,8 +36,10 @@ internal sealed class PieceTargets : IRevertible, IReleasable
                 },
             };
         }
-        if (text is AnimatedText glyphs) PlayOnGlyphs(glyphs, pieces, mask, builder, parameters, thread, origin, ended);
-        else PlayOnSplit((TextBlock)text, pieces, mask, parameters, ended);
+        if (text is AnimatedText glyphs)
+            PlayOnGlyphs(glyphs, pieces, mask, builder, parameters, thread, origin, ended);
+        else
+            PlayOnSplit((TextBlock)text, pieces, mask, parameters, ended);
     }
 
     /// <summary>The animation over the current pieces, an Animation or a <see cref="CompositorAnimation"/>, rebuilt each time they are replaced; null once reverted.</summary>
@@ -50,8 +52,10 @@ internal sealed class PieceTargets : IRevertible, IReleasable
         set
         {
             field = value;
-            if (value) _animation?.Pause();
-            else _animation?.Resume();
+            if (value)
+                _animation?.Pause();
+            else
+                _animation?.Resume();
         }
     }
 
@@ -105,7 +109,8 @@ internal sealed class PieceTargets : IRevertible, IReleasable
             };
             // With nothing to play on, only a UI-thread animation completes.
             var animation = PrestoAvalonia.Animate(targets, parameters, targets.Count == 0 ? AnimationThread.UIThread : thread);
-            if (thread == AnimationThread.PreferCompositor) ThreadChoice.NoteFallback(text, builder, origin, PrestoAvalonia.FallbackReason(targets, parameters));
+            if (thread == AnimationThread.PreferCompositor)
+                ThreadChoice.NoteFallback(text, builder, origin, PrestoAvalonia.FallbackReason(targets, parameters));
             return Started(animation, ended);
         });
         Func<AnimatedText, Action?> effect = text =>
@@ -114,7 +119,8 @@ internal sealed class PieceTargets : IRevertible, IReleasable
             _animation = null;
             var animation = build(text);
             // ReduceAll completes a one-shot inside its creation, before there is an animation to revert.
-            if (_end is null) animation.Revert();
+            if (_end is null)
+                animation.Revert();
             return null;
         };
         _end = () =>
@@ -136,13 +142,16 @@ internal sealed class PieceTargets : IRevertible, IReleasable
         // A new split reverts the animation it replaces before this one exists.
         animation.UIThread?._onRevert += _ =>
         {
-            if (_animation == animation) _animation = null;
+            if (_animation == animation)
+                _animation = null;
         };
         _animation = animation;
-        if (Paused) animation.Pause();
+        if (Paused)
+            animation.Pause();
         _hold?.Dispose();
         _hold = null;
-        if (ended is not null) animation.WhenEnded(() => { if (_animation == animation) ended(); });
+        if (ended is not null)
+            animation.WhenEnded(() => { if (_animation == animation) ended(); });
         return animation;
     }
 }

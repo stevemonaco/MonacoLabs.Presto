@@ -67,8 +67,10 @@ internal static class Ornament
         var started = false;
         foreach (var point in points)
         {
-            if (started) context.LineTo(point);
-            else context.BeginFigure(point, true);
+            if (started)
+                context.LineTo(point);
+            else
+                context.BeginFigure(point, true);
             started = true;
         }
         context.EndFigure(true);

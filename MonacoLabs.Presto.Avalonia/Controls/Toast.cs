@@ -43,14 +43,16 @@ public sealed class Toast
 
     internal void Detach()
     {
-        if (_container is not { } container) return;
+        if (_container is not { } container)
+            return;
         container.Loaded -= HandleLoaded;
         container.PropertyChanged -= HandlePropertyChanged;
     }
 
     private void HandleLoaded(object? sender, RoutedEventArgs e)
     {
-        if (_countdown is not null) return;
+        if (_countdown is not null)
+            return;
         var bar = _container!.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => ToastHost.GetCountdown(control) is not null);
         if (bar is null)
         {
@@ -72,13 +74,16 @@ public sealed class Toast
 
     private void HandlePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == InputElement.IsPointerOverProperty || e.Property == InputElement.IsKeyboardFocusWithinProperty) Hold();
+        if (e.Property == InputElement.IsPointerOverProperty || e.Property == InputElement.IsKeyboardFocusWithinProperty)
+            Hold();
     }
 
     private void Hold()
     {
-        if (_container is { IsPointerOver: true } or { IsKeyboardFocusWithin: true }) _countdown?.Pause();
-        else _countdown?.Resume();
+        if (_container is { IsPointerOver: true } or { IsKeyboardFocusWithin: true })
+            _countdown?.Pause();
+        else
+            _countdown?.Resume();
     }
 
     private sealed class Swiped(Toast toast) : ICommand

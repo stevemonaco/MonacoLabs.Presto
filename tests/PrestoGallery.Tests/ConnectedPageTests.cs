@@ -43,7 +43,8 @@ public sealed class ConnectedPageTests
         {
             for (var i = 0; i < cards.Length; i++)
             {
-                if (gone[i] == 0 && cards[i].Opacity == 0) gone[i] = tick;
+                if (gone[i] == 0 && cards[i].Opacity == 0)
+                    gone[i] = tick;
             }
             TestFrames.Tick();
         }
@@ -85,7 +86,8 @@ public sealed class ConnectedPageTests
             var shell = (Border)cards[i].Children[0];
             shell.Background = shell.BorderBrush = tint;
             // Glyphs are antialiased a channel at a time, so text over one tint can land on another card's exact color.
-            foreach (var text in cards[i].GetLogicalDescendants().OfType<TextBlock>()) text.Foreground = tint;
+            foreach (var text in cards[i].GetLogicalDescendants().OfType<TextBlock>())
+                text.Foreground = tint;
         }
 
         for (var i = 0; i < 10; i++)

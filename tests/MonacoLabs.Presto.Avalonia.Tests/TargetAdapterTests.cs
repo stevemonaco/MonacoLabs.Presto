@@ -154,7 +154,8 @@ public sealed class TargetAdapterTests : BridgeTestBase
         var written = new List<double>();
         border.PropertyChanged += (_, e) =>
         {
-            if (e.Property == Visual.OpacityProperty) written.Add((double)e.NewValue!);
+            if (e.Property == Visual.OpacityProperty)
+                written.Add((double)e.NewValue!);
         };
 
         var animation = border.Animate(new() { ["Opacity"] = to, ["Canvas.Left"] = to, Duration = 100, Ease = Eases.OutBack(), Autoplay = false });
@@ -203,7 +204,8 @@ public sealed class TargetAdapterTests : BridgeTestBase
     public void APanelsChildrenFlattenIntoOneTargetPerControl()
     {
         var panel = new StackPanel();
-        for (var i = 0; i < 3; i++) panel.Children.Add(new Border { Opacity = 0 });
+        for (var i = 0; i < 3; i++)
+            panel.Children.Add(new Border { Opacity = 0 });
 
         var animation = Presto.Animate(panel.Children, new AvaloniaAnimationParams { ["Opacity"] = 1, Duration = 100, Autoplay = false });
         animation.Seek(animation.Duration);

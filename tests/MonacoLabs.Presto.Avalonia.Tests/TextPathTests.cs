@@ -133,7 +133,8 @@ public sealed class TextPathTests : BridgeTestBase
         var placements = 0;
         translate.PropertyChanged += (_, e) =>
         {
-            if (e.Property == TranslateTransform.YProperty) placements++;
+            if (e.Property == TranslateTransform.YProperty)
+                placements++;
         };
 
         path.Data = Geometry.Parse("M0,60 L400,60");
@@ -195,7 +196,8 @@ public sealed class TextPathTests : BridgeTestBase
         var placements = 0;
         translate.PropertyChanged += (_, e) =>
         {
-            if (e.Property == TranslateTransform.YProperty) placements++;
+            if (e.Property == TranslateTransform.YProperty)
+                placements++;
         };
 
         canvas.Children.Remove(block);

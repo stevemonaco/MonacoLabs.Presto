@@ -5,7 +5,6 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Rendering;
 using MonacoLabs.Presto;
 using PrestoGallery.Showcase;
 
@@ -63,12 +62,6 @@ public partial class EffectsPage : ShowcasePage
         ApplyShadow();
         Drift(ElementScene);
         Drift(BackdropScene);
-        var top = TopLevel.GetTopLevel(this);
-        Scope.Add(_ => () =>
-        {
-            if (top != null) top.RendererDiagnostics.DebugOverlays = RendererDebugOverlays.None;
-            TimingToggle.IsChecked = false;
-        });
     }
 
     private static void Populate(Canvas scene)
@@ -89,7 +82,8 @@ public partial class EffectsPage : ShowcasePage
     // Both scenes drift identically, so the two blurs are compared over the same motion; reduced, they hold still.
     private static void Drift(Canvas scene)
     {
-        if (Presto.Defaults.ReducedMotion) return;
+        if (Presto.Defaults.ReducedMotion)
+            return;
         Presto.Build()
             .X((_, i, _) => (i % 2 == 0 ? 1 : -1) * (36 + (i * 14)))
             .Y((_, i, _) => (i % 3 == 0 ? -1 : 1) * (20 + (i * 6)))
@@ -106,7 +100,8 @@ public partial class EffectsPage : ShowcasePage
 
     private void FrostChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_frosted) Frost(FrostSlider.Value, 160);
+        if (_frosted)
+            Frost(FrostSlider.Value, 160);
     }
 
     private void Frost(double radius, double duration) => Scope.Execute(_ =>
@@ -116,14 +111,6 @@ public partial class EffectsPage : ShowcasePage
         var (_, backdrop) = Snippet.Of(Glass.Animate(Presto.Build().BackdropBlur(radius).Duration(duration).Ease(Eases.OutQuad)));
         FrostCode.Code = $"{element};\n{backdrop};";
     });
-
-    private void TimingChanged(object? sender, RoutedEventArgs e)
-    {
-        if (TopLevel.GetTopLevel(this) is not { } top) return;
-        top.RendererDiagnostics.DebugOverlays = TimingToggle.IsChecked == true
-            ? RendererDebugOverlays.Fps | RendererDebugOverlays.RenderTimeGraph
-            : RendererDebugOverlays.None;
-    }
 
     private void BlurOutClicked(object? sender, RoutedEventArgs e) =>
         Show(BlurCode, Scope.Execute(_ => Snippet.Of(Presto.Build().Blur(12).Opacity(.4).Duration(600).Ease(Eases.OutQuad).Animate(BlurRow.Children))));
@@ -187,14 +174,19 @@ public partial class EffectsPage : ShowcasePage
 
     private void RemoveRow(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: string row }) Items.Remove(row);
+        if (sender is Control { DataContext: string row })
+            Items.Remove(row);
     }
 
     private void RefillClicked(object? sender, RoutedEventArgs e) => Refill();
 
     private void Refill()
     {
-        foreach (var chore in Chores) if (!Items.Contains(chore)) Items.Add(chore);
+        foreach (var chore in Chores)
+        {
+            if (!Items.Contains(chore))
+                Items.Add(chore);
+        }
     }
 
     private static Animation Show(CodePanel output, (Animation Value, string Code) run)

@@ -15,7 +15,8 @@ namespace MonacoLabs.Presto.DevTools;
 internal sealed class ScrubTrack : Control
 {
     private const double BarHeight = 10;
-    private const double GanttRow = 7;
+    private const double GanttRow = 14;
+    private const double GanttGap = 2;
     private const double LabelHeight = 12;
 
     private static readonly IBrush s_delay = new SolidColorBrush(Colors.Gray, 0.35);
@@ -29,6 +30,7 @@ internal sealed class ScrubTrack : Control
     private Timer? _root;
     private IBrush? _labelBrush;
     private int _drawn;
+    private int _children = -1;
     private Timer? _scrubbed;
     private (double Start, double End) _scrubWindow;
 
@@ -46,6 +48,9 @@ internal sealed class ScrubTrack : Control
     /// <summary>The label texts drawn so far, by label name, kept until the root or the foreground changes.</summary>
     internal Dictionary<string, FormattedText> LabelTexts { get; } = [];
 
+    /// <summary>The text on each child's bar, kept until the root, the foreground or the child's tweens change.</summary>
+    internal Dictionary<Timer, (int Shape, FormattedText Text)> BarTexts { get; } = [];
+
     /// <summary>Where <paramref name="timer"/>'s iteration starts in its root's iteration time.</summary>
     internal static double Origin(Timer timer) => timer.Parent is { } parent ? Origin(parent) + timer.Offset + timer.Delay : 0;
 
@@ -56,11 +61,21 @@ internal sealed class ScrubTrack : Control
         {
             _root = root;
             LabelTexts.Clear();
-            InvalidateMeasure();
+            BarTexts.Clear();
+            _children = -1;
         }
         Highlight = highlight;
+        var children = 0;
+        foreach (var _ in root.Children)
+            children++;
+        if (children != _children)
+        {
+            _children = children;
+            InvalidateMeasure();
+        }
         var drawn = Drawn(root);
-        if (drawn == _drawn) return false;
+        if (drawn == _drawn)
+            return false;
         _drawn = drawn;
         InvalidateVisual();
         return true;
@@ -68,15 +83,14 @@ internal sealed class ScrubTrack : Control
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var rows = 0;
-        if (_root != null) foreach (var _ in _root.Children) rows++;
-        return new Size(0, BarHeight + (rows * GanttRow) + LabelHeight + 4);
+        return new Size(0, BarHeight + (Math.Max(_children, 0) * GanttRow) + LabelHeight + 4);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (_root is not { } root || !_owner.BeginScrub()) return;
+        if (_root is not { } root || !_owner.BeginScrub())
+            return;
         _scrubbed = root;
         _scrubWindow = ScrubWindow(root);
         e.Pointer.Capture(this);
@@ -87,7 +101,8 @@ internal sealed class ScrubTrack : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (_scrubbed is not null) _owner.ScrubTo(TimeAt(e.GetPosition(this).X));
+        if (_scrubbed is not null)
+            _owner.ScrubTo(TimeAt(e.GetPosition(this).X));
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -99,14 +114,16 @@ internal sealed class ScrubTrack : Control
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
-        if (_scrubbed is null) return;
+        if (_scrubbed is null)
+            return;
         _scrubbed = null;
         _owner.EndScrub();
     }
 
     public override void Render(DrawingContext context)
     {
-        if (_root is not { } root || Bounds.Width <= 0) return;
+        if (_root is not { } root || Bounds.Width <= 0)
+            return;
         var (start, end) = Window(root);
         var scale = Bounds.Width / Math.Max(end - start, 1e-6);
         var height = Bounds.Height;
@@ -122,39 +139,57 @@ internal sealed class ScrubTrack : Control
             {
                 var iteration = i * cycle;
                 Span(s_iteration, iteration, iteration + root.IterationDuration, 0, BarHeight);
-                if (root.LoopDelay > 0) Span(s_delay, iteration + root.IterationDuration, iteration + cycle, 0, BarHeight);
+                if (root.LoopDelay > 0)
+                    Span(s_delay, iteration + root.IterationDuration, iteration + cycle, 0, BarHeight);
             }
         }
 
         var origin = root.CurrentIteration * cycle;
-        var top = BarHeight + 2;
+        var foreground = TextElement.GetForeground(this);
+        if (foreground != _labelBrush)
+        {
+            _labelBrush = foreground;
+            LabelTexts.Clear();
+            BarTexts.Clear();
+        }
+        var top = BarHeight + GanttGap;
         foreach (var child in root.Children)
         {
-            Span(s_child, origin + child.Offset, origin + child.Offset + ((child.Delay + child.Duration) / child.Speed), top, GanttRow - 2);
+            Span(s_child, origin + child.Offset, origin + child.Offset + ((child.Delay + child.Duration) / child.Speed), top, GanttRow - GanttGap);
+            var text = BarText(child, foreground);
+            // Starts on its bar, or ends at the track's edge where the bar is too near it.
+            context.DrawText(text, new Point(Math.Max(0, Math.Min(X(origin + child.Offset) + 4, Bounds.Width - text.Width - 2)), top + ((GanttRow - GanttGap - text.Height) / 2)));
             top += GanttRow;
         }
-        if (root is Timeline { Labels.Count: > 0 } timeline && TextElement.GetForeground(this) is { } foreground)
+        if (root is Timeline { Labels.Count: > 0 } timeline)
         {
-            if (foreground != _labelBrush)
-            {
-                _labelBrush = foreground;
-                LabelTexts.Clear();
-            }
             foreach (var (name, time) in timeline.Labels)
             {
                 var x = X(origin + time);
                 context.DrawLine(s_label, new Point(x, 0), new Point(x, height));
                 if (!LabelTexts.TryGetValue(name, out var text))
                 {
-                    LabelTexts[name] = text = new FormattedText(name, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 9, foreground);
+                    LabelTexts[name] = text = Format(name, 9, foreground);
                 }
                 context.DrawText(text, new Point(x + 2, height - LabelHeight));
             }
         }
-        if (Highlight is var (from, to)) context.DrawRectangle(null, s_highlight, new Rect(X(origin + from), 0, Math.Max(X(origin + to) - X(origin + from), 1), height));
+        if (Highlight is var (from, to))
+            context.DrawRectangle(null, s_highlight, new Rect(X(origin + from), 0, Math.Max(X(origin + to) - X(origin + from), 1), height));
         var playhead = X(root.CurrentTime);
         context.DrawLine(s_playhead, new Point(playhead, 0), new Point(playhead, height));
     }
+
+    private FormattedText BarText(Timer child, IBrush? foreground)
+    {
+        var shape = TickableRow.Shape(child);
+        if (!BarTexts.TryGetValue(child, out var bar) || bar.Shape != shape)
+            BarTexts[child] = bar = (shape, Format(TickableRow.Summary(child), 10, foreground));
+        return bar.Text;
+    }
+
+    private static FormattedText Format(string text, double size, IBrush? foreground) =>
+        new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, size, foreground);
 
     private int Drawn(Timer root)
     {
@@ -188,7 +223,8 @@ internal sealed class ScrubTrack : Control
 
     private static (double Start, double End) Window(Timer root)
     {
-        if (!double.IsPositiveInfinity(root.IterationCount)) return (-root.Delay, root.Duration);
+        if (!double.IsPositiveInfinity(root.IterationCount))
+            return (-root.Delay, root.Duration);
         var iteration = root.CurrentIteration * (root.IterationDuration + root.LoopDelay);
         return (root.CurrentIteration == 0 ? -root.Delay : iteration, iteration + root.IterationDuration);
     }
@@ -203,7 +239,8 @@ internal sealed class ScrubTrack : Control
     private double TimeAt(double x)
     {
         var (start, end) = _scrubWindow;
-        if (Bounds.Width <= 0) return start;
+        if (Bounds.Width <= 0)
+            return start;
         return start + (Math.Clamp(x / Bounds.Width, 0, 1) * (end - start));
     }
 }

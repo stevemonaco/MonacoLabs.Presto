@@ -11,8 +11,10 @@ internal static class Helpers
 
     public static double Round(double v, int decimals)
     {
-        if (decimals < 0) return v;
-        if (decimals == 0) return RoundHalfUp(v);
+        if (decimals < 0)
+            return v;
+        if (decimals == 0)
+            return RoundHalfUp(v);
         var p = decimals < s_powersOfTen.Length ? s_powersOfTen[decimals] : Math.Pow(10, decimals);
         return RoundHalfUp(v * p) / p;
     }
@@ -47,10 +49,18 @@ internal static class Helpers
     {
         var prev = child._prev;
         var next = child._next;
-        if (prev == null && parent._head != child) return;
-        if (parent._nextChild == child) parent._nextChild = parent._nextChildIsPrev ? prev : next;
-        if (prev != null) prev._next = next; else parent._head = next;
-        if (next != null) next._prev = prev; else parent._tail = prev;
+        if (prev == null && parent._head != child)
+            return;
+        if (parent._nextChild == child)
+            parent._nextChild = parent._nextChildIsPrev ? prev : next;
+        if (prev != null)
+            prev._next = next;
+        else
+            parent._head = next;
+        if (next != null)
+            next._prev = prev;
+        else
+            parent._tail = prev;
         child._prev = null;
         child._next = null;
     }
@@ -58,10 +68,17 @@ internal static class Helpers
     public static void AddChild(Clock parent, Timer child, Func<Timer, Timer, bool>? sortMethod = null)
     {
         var prev = parent._tail;
-        while (prev != null && sortMethod != null && sortMethod(prev, child)) prev = prev._prev;
+        while (prev != null && sortMethod != null && sortMethod(prev, child))
+            prev = prev._prev;
         var next = prev != null ? prev._next : parent._head;
-        if (prev != null) prev._next = child; else parent._head = child;
-        if (next != null) next._prev = child; else parent._tail = child;
+        if (prev != null)
+            prev._next = child;
+        else
+            parent._head = child;
+        if (next != null)
+            next._prev = child;
+        else
+            parent._tail = child;
         child._prev = prev;
         child._next = next;
     }

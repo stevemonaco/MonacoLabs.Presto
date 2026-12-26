@@ -19,11 +19,13 @@ internal sealed class VisibilityHold
 
     public static void Hold(Visual visual, object owner, bool visible)
     {
-        if (!s_holds.TryGetValue(visual, out var hold)) s_holds.Add(visual, hold = new VisibilityHold(visual));
+        if (!s_holds.TryGetValue(visual, out var hold))
+            s_holds.Add(visual, hold = new VisibilityHold(visual));
         var index = hold.IndexOf(owner);
         if (index >= 0)
         {
-            if (hold._owners[index].Visible == visible) return;
+            if (hold._owners[index].Visible == visible)
+                return;
             hold._owners.RemoveAt(index);
         }
         hold._owners.Add((owner, visible));
@@ -32,7 +34,8 @@ internal sealed class VisibilityHold
 
     public static void Release(Visual visual, object owner)
     {
-        if (!s_holds.TryGetValue(visual, out var hold) || hold.IndexOf(owner) is not (>= 0 and var index)) return;
+        if (!s_holds.TryGetValue(visual, out var hold) || hold.IndexOf(owner) is not (>= 0 and var index))
+            return;
         hold._owners.RemoveAt(index);
         if (hold._owners.Count > 0)
         {
@@ -47,7 +50,8 @@ internal sealed class VisibilityHold
     {
         for (var i = 0; i < _owners.Count; i++)
         {
-            if (ReferenceEquals(_owners[i].Owner, owner)) return i;
+            if (ReferenceEquals(_owners[i].Owner, owner))
+                return i;
         }
         return -1;
     }

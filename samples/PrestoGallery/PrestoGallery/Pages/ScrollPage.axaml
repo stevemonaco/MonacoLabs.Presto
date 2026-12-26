@@ -102,7 +102,7 @@
                     <StackPanel Spacing="6">
                         <TextBlock Text="Default thresholds" FontSize="18" />
                         <TextBlock Classes="caption" TextWrapping="Wrap"
-                                   Text="Presence.Reveal with no RevealThreshold: the card is held hidden until its top reaches the bottom of the viewport, an observer's default &quot;end start&quot; enter threshold, and then fades up once." />
+                                   Text="Presence.Reveal with no RevealThreshold: the card stays hidden until its top reaches the bottom of the viewport, then fades up once." />
                         <showcase:CodePanel Code="{x:Static showcase:Snippets.ScrollReveal}" />
                     </StackPanel>
                 </Border>

@@ -134,4 +134,36 @@ public sealed class TransformMathTests
         var radians = degrees * Math.PI / 180;
         return new Vector(v.X * Math.Cos(radians) - v.Y * Math.Sin(radians), v.X * Math.Sin(radians) + v.Y * Math.Cos(radians));
     }
+
+    [Fact]
+    public void ASoftClampStaysInTheRangeAndBendsIntoTheEdgeWithoutAKink()
+    {
+        var range = new Rect(-100, 0, 200, 0);
+        double At(double x) => TransformMath.Clamp(new Vector(x, 5), range, 20).X;
+
+        Assert.Equal(new Vector(100, 0), TransformMath.Clamp(new Vector(130, 5), range, 20));
+        Assert.Equal(50, At(50));
+        var slope = 1d;
+        for (var x = 60d; x <= 140; x++)
+        {
+            var next = At(x + 1) - At(x);
+            Assert.True(At(x) <= 100);
+            Assert.InRange(slope - next, -1e-9, .03);
+            slope = next;
+        }
+        Assert.Equal(0, slope);
+        Assert.Equal(-At(95), At(-95), 1e-9);
+    }
+
+    [Fact]
+    public void ContentAtAndTranslationToAreInverses()
+    {
+        var (layout, origin, t) = (new Point(12, 34), new Point(50, 25), new Vector(-17, 42));
+
+        var content = TransformMath.ContentAt(layout, origin, t, 1.7, 40, new Point(80, 60));
+        var back = TransformMath.TranslationTo(layout, origin, content, 1.7, 40, new Point(80, 60));
+
+        Assert.Equal(t.X, back.X, 1e-9);
+        Assert.Equal(t.Y, back.Y, 1e-9);
+    }
 }

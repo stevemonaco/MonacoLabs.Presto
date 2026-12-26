@@ -58,7 +58,8 @@ public static class PaperCuts
         var (shape, bezier) = (new StreamGeometry(), MotionPath.Through(points, closed: closed).BezierPoints);
         using var context = shape.Open();
         context.BeginFigure(At(0), true);
-        for (var i = 1; i < bezier.Count; i += 3) context.CubicBezierTo(At(i), At(i + 1), At(i + 2));
+        for (var i = 1; i < bezier.Count; i += 3)
+            context.CubicBezierTo(At(i), At(i + 1), At(i + 2));
         if (!closed)
         {
             context.LineTo(new Point(points[^1].X, Floor));
@@ -81,7 +82,8 @@ public static class PaperCuts
         {
             var along = i / (pairs + 1d);
             var size = length * .3 * (1 - (.55 * along));
-            foreach (var side in (int[])[-1, 1]) sprig = Joined(sprig, At(s_leaf, bend * along * along, -length * along, size * .8, size, side * (58 - (22 * along))));
+            foreach (var side in (int[])[-1, 1])
+                sprig = Joined(sprig, At(s_leaf, bend * along * along, -length * along, size * .8, size, side * (58 - (22 * along))));
         }
         return At(sprig, x, y, turn: turn);
     }

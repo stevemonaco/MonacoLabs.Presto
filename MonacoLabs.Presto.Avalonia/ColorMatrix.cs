@@ -40,7 +40,11 @@ internal struct ColorMatrix
         {
             var identity = Identity;
             for (var i = 0; i < Length; i++)
-                if (Math.Abs(this[i] - identity[i]) > 1e-6f) return false;
+            {
+                if (Math.Abs(this[i] - identity[i]) > 1e-6f)
+                    return false;
+            }
+
             return true;
         }
     }
@@ -54,7 +58,8 @@ internal struct ColorMatrix
             for (var column = 0; column < 5; column++)
             {
                 var sum = column == 4 ? next[row * 5 + 4] : 0f;
-                for (var k = 0; k < 4; k++) sum += next[row * 5 + k] * this[k * 5 + column];
+                for (var k = 0; k < 4; k++)
+                    sum += next[row * 5 + k] * this[k * 5 + column];
                 result[row * 5 + column] = sum;
             }
         }
@@ -148,7 +153,8 @@ internal struct ColorMatrix
     {
         var t = (float)Math.Clamp(amount, 0, 1);
         var result = Identity;
-        for (var i = 0; i < Length; i++) result[i] += (full[i] - result[i]) * t;
+        for (var i = 0; i < Length; i++)
+            result[i] += (full[i] - result[i]) * t;
         return result;
     }
 }

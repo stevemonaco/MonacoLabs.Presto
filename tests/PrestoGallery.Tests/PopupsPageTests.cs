@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Path = Avalonia.Controls.Shapes.Path;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -8,6 +7,7 @@ using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using PrestoGallery.Showcase;
 using PrestoGallery.Showcase.Pages;
+using Path = Avalonia.Controls.Shapes.Path;
 
 namespace PrestoGallery.Tests;
 
@@ -81,9 +81,12 @@ public sealed class PopupsPageTests
             var rows = presenter.GetVisualDescendants().OfType<MenuItem>().ToList();
             Assert.All(rows, row => Assert.Equal((1d, 0d), (row.Opacity, row.RenderTransform?.Value.M31 ?? 0)));
 
-            if (closing == "pick") SceneHarness.Click(window, rows[1]);
-            else if (closing == "Escape") window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-            else window.MouseDown(new Avalonia.Point(5, 895), MouseButton.Left);
+            if (closing == "pick")
+                SceneHarness.Click(window, rows[1]);
+            else if (closing == "Escape")
+                window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            else
+                window.MouseDown(new Avalonia.Point(5, 895), MouseButton.Left);
             TestFrames.Tick(4);
             Assert.True(flyout.IsOpen);
             Assert.Equal(1, presenter.Opacity);
@@ -92,7 +95,8 @@ public sealed class PopupsPageTests
             // The rows take 250 ms and the menu 140.
             TestFrames.Tick(22);
             Assert.False(flyout.IsOpen);
-            if (closing == "click away") window.MouseUp(new Avalonia.Point(5, 895), MouseButton.Left);
+            if (closing == "click away")
+                window.MouseUp(new Avalonia.Point(5, 895), MouseButton.Left);
         }
         SceneHarness.Close(window);
     }

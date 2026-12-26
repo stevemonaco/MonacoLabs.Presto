@@ -82,6 +82,7 @@ public partial class KeyframesPage : ShowcasePage
 
     private void Replay(object? sender, RoutedEventArgs e)
     {
-        foreach (var animation in _animations) animation.Restart();
+        foreach (var animation in _animations)
+            animation.Restart();
     }
 }

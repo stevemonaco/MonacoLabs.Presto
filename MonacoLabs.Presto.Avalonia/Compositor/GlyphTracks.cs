@@ -62,12 +62,15 @@ internal sealed class GlyphGroup(int index)
     /// <summary>Compiles the tracks unless they still fit the mirror's direction and speed.</summary>
     public void Compile()
     {
-        if (Tracks.Length > 0 && Reversed == Mirror._reversed && _speed == Mirror._speed) return;
+        if (Tracks.Length > 0 && Reversed == Mirror._reversed && _speed == Mirror._speed)
+            return;
         (Reversed, _speed) = (Mirror._reversed, Mirror._speed);
 
         var kinds = new HashSet<CompositorTrackKind>();
-        for (var tween = Mirror._headTween; tween != null; tween = tween._next) kinds.Add(CompositorProperty.KindOf(tween.Property)!.Value);
-        if ((_scratch!.Turned || kinds.Contains(CompositorTrackKind.Orientation)) && kinds.Remove(CompositorTrackKind.RotationAngle)) kinds.Add(CompositorTrackKind.Orientation);
+        for (var tween = Mirror._headTween; tween != null; tween = tween._next)
+            kinds.Add(CompositorProperty.KindOf(tween.Property)!.Value);
+        if ((_scratch!.Turned || kinds.Contains(CompositorTrackKind.Orientation)) && kinds.Remove(CompositorTrackKind.RotationAngle))
+            kinds.Add(CompositorTrackKind.Orientation);
         var brushes = new List<IImmutableBrush?>();
         Tracks = Array.ConvertAll(
             CompositorCompiler.Build(Mirror, address => _scratch.Read(address.Kind, brushes), [.. kinds.Select(kind => new TrackAddress(kind))]),
@@ -114,7 +117,8 @@ internal sealed class GlyphTracks : CompositorPart
         var groups = new Dictionary<GlyphPiece, GlyphGroup>(CompositorCompiler.DifferOnlyInDelay(parameters) ? GlyphPiece.StandAlike : null);
         for (var i = 0; i < targets.Count; i++)
         {
-            if (targets[i] is not GlyphPiece piece) continue;
+            if (targets[i] is not GlyphPiece piece)
+                continue;
             piece.Sync();
             ref var group = ref CollectionsMarshal.GetValueRefOrAddDefault(groups, piece, out _);
             group ??= new GlyphGroup(i);
@@ -123,7 +127,8 @@ internal sealed class GlyphTracks : CompositorPart
             _pieces.Add(new GlyphTrack(this, piece, group) { Lead = -delay });
         }
         _groups = [.. groups.Values];
-        foreach (var group in _groups) group.Prepare(targets, parameters);
+        foreach (var group in _groups)
+            group.Prepare(targets, parameters);
         // The mirror's delay leaves out what it has to, such as all of it under ReduceAll.
         foreach (var track in _pieces)
         {
@@ -146,7 +151,8 @@ internal sealed class GlyphTracks : CompositorPart
             Autoplay = false,
             HostLifetime = parameters.HostLifetime,
         });
-        foreach (var track in _pieces) track.Lead -= Clock.CurrentTime;
+        foreach (var track in _pieces)
+            track.Lead -= Clock.CurrentTime;
         // The clock calls nothing during its delay, which is the last piece's. After it, so the two are in step.
         _follow = new Timer(new() { OnUpdate = _ => Follow(), Priority = TimerParams.DefaultPriority + 1, HostLifetime = ThreadChoice.Own }, null, 0);
     }
@@ -166,8 +172,10 @@ internal sealed class GlyphTracks : CompositorPart
         var codec = Presto.Codecs[typeof(IBrush)];
         foreach (var (name, value) in properties)
         {
-            if (CompositorProperty.KindOf(name) != CompositorTrackKind.Foreground) continue;
-            if (!CompositorCompiler.Decodes(value.Raw, codec) || pieces.Any(piece => !CompositorCompiler.Decodes(((GlyphPiece)piece).Foreground, codec))) return name;
+            if (CompositorProperty.KindOf(name) != CompositorTrackKind.Foreground)
+                continue;
+            if (!CompositorCompiler.Decodes(value.Raw, codec) || pieces.Any(piece => !CompositorCompiler.Decodes(((GlyphPiece)piece).Foreground, codec)))
+                return name;
         }
         return null;
     }
@@ -178,10 +186,12 @@ internal sealed class GlyphTracks : CompositorPart
     /// </summary>
     public static bool JoinsUIThread(IReadOnlyList<object> targets, ICollection<string> members)
     {
-        if (!targets.Any(static target => target is GlyphPiece)) return false;
+        if (!targets.Any(static target => target is GlyphPiece))
+            return false;
         HashSet<object>? set = null;
         var combined = members.Select(CompositorProperty.KindOf).OfType<CompositorTrackKind>().Select(Combined).ToHashSet();
-        if (AnyTween(Engine.Current, tween => combined.Contains(Combined(CompositorProperty.KindOf(tween.Property)!.Value)) && (set ??= [.. targets]).Contains(tween.Target))) return true;
+        if (AnyTween(Engine.Current, tween => combined.Contains(Combined(CompositorProperty.KindOf(tween.Property)!.Value)) && (set ??= [.. targets]).Contains(tween.Target)))
+            return true;
 
         var transforms = Transforms(members);
         var covered = transforms.Sum(static shorthand => 1 << (int)shorthand);
@@ -190,8 +200,10 @@ internal sealed class GlyphTracks : CompositorPart
         {
             foreach (var slot in GlyphPiece.Slots)
             {
-                if (!combined.Contains(Combined(slot)) || (target as GlyphPiece)?.HolderOf(slot) is not { Tracks: { Clock.Completed: false } tracks } track) continue;
-                if (track.OnUIThread || (taken.Contains(slot) && tracks.Moves(slot, covered))) return true;
+                if (!combined.Contains(Combined(slot)) || (target as GlyphPiece)?.HolderOf(slot) is not { Tracks: { Clock.Completed: false } tracks } track)
+                    continue;
+                if (track.OnUIThread || (taken.Contains(slot) && tracks.Moves(slot, covered)))
+                    return true;
             }
         }
         return false;
@@ -199,10 +211,12 @@ internal sealed class GlyphTracks : CompositorPart
 
     public override void Start()
     {
-        if (!_started) Take();
+        if (!_started)
+            Take();
         _started = true;
         _waiting = !_pieces.Exists(track => track.Piece.Visual is not null);
-        if (_waiting) return;
+        if (_waiting)
+            return;
         _owner.Revive();
         Place(playing: true);
         Clock.Resume();
@@ -211,15 +225,18 @@ internal sealed class GlyphTracks : CompositorPart
     public override void Pause()
     {
         _waiting = false;
-        if (Clock.Paused) return;
+        if (Clock.Paused)
+            return;
         Clock.Pause();
         Place(playing: false);
     }
 
     public override void Resume()
     {
-        if (!Clock.Paused) return;
-        if (!_started || Running) Start();
+        if (!Clock.Paused)
+            return;
+        if (!_started || Running)
+            Start();
     }
 
     /// <remarks>Every piece moves by itself, as the targets of an animation of visuals do, and the clock follows the one that finishes last from there.</remarks>
@@ -237,7 +254,8 @@ internal sealed class GlyphTracks : CompositorPart
             mirror.Seek(at, muteCallbacks: true);
             move(mirror);
             track.Lead = mirror.CurrentTime;
-            if (Left(track, track.Lead) <= lastLeft) continue;
+            if (Left(track, track.Lead) <= lastLeft)
+                continue;
             (last, lastAt, lastLeft) = (track, at, Left(track, track.Lead));
         }
 
@@ -248,11 +266,15 @@ internal sealed class GlyphTracks : CompositorPart
         Clock.UpdateDuration();
         Clock.Seek(lastAt, muteCallbacks: true);
         move(Clock);
-        foreach (var track in _pieces) track.Lead -= Clock.CurrentTime;
-        foreach (var group in _groups) group.Compile();
+        foreach (var track in _pieces)
+            track.Lead -= Clock.CurrentTime;
+        foreach (var group in _groups)
+            group.Compile();
 
-        if (Running) Place(playing);
-        if (playing) Clock.Resume();
+        if (Running)
+            Place(playing);
+        if (playing)
+            Clock.Resume();
     }
 
     public override void Cancel()
@@ -262,7 +284,8 @@ internal sealed class GlyphTracks : CompositorPart
         {
             foreach (var slot in _slots)
             {
-                if (track.Piece.HolderOf(slot) == track) LetGo(track, slot);
+                if (track.Piece.HolderOf(slot) == track)
+                    LetGo(track, slot);
             }
         }
         Clock.Cancel();
@@ -275,8 +298,10 @@ internal sealed class GlyphTracks : CompositorPart
         {
             foreach (var slot in _slots)
             {
-                if (track.Piece.HolderOf(slot) == track) LetGo(track, slot);
-                if (_started && (track.Lost & (1 << (int)slot)) == 0 && track.Piece.HolderOf(slot) == null) track.Piece.Rest(track, slot);
+                if (track.Piece.HolderOf(slot) == track)
+                    LetGo(track, slot);
+                if (_started && (track.Lost & (1 << (int)slot)) == 0 && track.Piece.HolderOf(slot) == null)
+                    track.Piece.Rest(track, slot);
             }
             track.Lost = -1;
         }
@@ -300,7 +325,8 @@ internal sealed class GlyphTracks : CompositorPart
     {
         LetGo(track, slot);
         track.Lost |= 1 << (int)slot;
-        if (!_owner.Running) _owner.Cancel();
+        if (!_owner.Running)
+            _owner.Cancel();
     }
 
     /// <summary>Whether it moves a transform member of <paramref name="slot"/> that is not among <paramref name="others"/>, which are bits.</summary>
@@ -308,7 +334,8 @@ internal sealed class GlyphTracks : CompositorPart
     {
         foreach (var shorthand in _transforms)
         {
-            if (GlyphPiece.SlotOf(shorthand) == slot && (others & (1 << (int)shorthand)) == 0) return true;
+            if (GlyphPiece.SlotOf(shorthand) == slot && (others & (1 << (int)shorthand)) == 0)
+                return true;
         }
         return false;
     }
@@ -316,22 +343,27 @@ internal sealed class GlyphTracks : CompositorPart
     /// <summary>Has the UI thread draw the piece of <paramref name="track"/> from where it is now on, whole, so that it keeps step with an animation there.</summary>
     public void MoveToUIThread(GlyphTrack track)
     {
-        if (track.OnUIThread) return;
+        if (track.OnUIThread)
+            return;
         track.OnUIThread = true;
-        foreach (var slot in _slots) Place(track, slot);
+        foreach (var slot in _slots)
+            Place(track, slot);
     }
 
     /// <summary>The control of <paramref name="track"/>'s piece has given it a visual.</summary>
     public void Shown(GlyphTrack track, CompositorTrackKind slot)
     {
-        if (_waiting) Start();
-        else Place(track, slot);
+        if (_waiting)
+            Start();
+        else
+            Place(track, slot);
     }
 
     /// <summary>The control of some of the pieces has dropped their visuals. With none left to show, a loop stops its clock, which would otherwise keep them all alive.</summary>
     public void Hidden()
     {
-        if (Clock.Paused || !double.IsPositiveInfinity(Clock.IterationCount) || _pieces.Exists(track => track.Piece.Visual is not null)) return;
+        if (Clock.Paused || !double.IsPositiveInfinity(Clock.IterationCount) || _pieces.Exists(track => track.Piece.Visual is not null))
+            return;
         Clock.Pause();
         _waiting = true;
     }
@@ -356,11 +388,14 @@ internal sealed class GlyphTracks : CompositorPart
     {
         for (var child = parent._head; child != null; child = child._next)
         {
-            if (child.Completed || child.Canceled) continue;
-            if (child._head != null && AnyTween(child, matches)) return true;
+            if (child.Completed || child.Canceled)
+                continue;
+            if (child._head != null && AnyTween(child, matches))
+                return true;
             for (var tween = child._headTween; tween != null; tween = tween._next)
             {
-                if (tween is { Target: GlyphPiece, _isOverridden: false } && matches(tween)) return true;
+                if (tween is { Target: GlyphPiece, _isOverridden: false } && matches(tween))
+                    return true;
             }
         }
         return false;
@@ -379,11 +414,13 @@ internal sealed class GlyphTracks : CompositorPart
         }
 
         // A tween that went on writing would take the property straight back.
-        if (!AnyTween(Engine.Current, tween => ((GlyphPiece)tween.Target).HolderOf(GlyphPiece.SlotOf(CompositorProperty.KindOf(tween.Property)!.Value))?.Tracks == this)) return;
+        if (!AnyTween(Engine.Current, tween => ((GlyphPiece)tween.Target).HolderOf(GlyphPiece.SlotOf(CompositorProperty.KindOf(tween.Property)!.Value))?.Tracks == this))
+            return;
         var pieces = _pieces.ConvertAll(track => (object)track.Piece);
         foreach (var member in GlyphPiece.Members)
         {
-            if (_slots.Contains(GlyphPiece.SlotOf(CompositorProperty.KindOf(member)!.Value))) Composer.RemoveTargetsFromRenderable(pieces, Engine.Current, member);
+            if (_slots.Contains(GlyphPiece.SlotOf(CompositorProperty.KindOf(member)!.Value)))
+                Composer.RemoveTargetsFromRenderable(pieces, Engine.Current, member);
         }
     }
 
@@ -401,28 +438,35 @@ internal sealed class GlyphTracks : CompositorPart
         _batch = null;
         foreach (var track in _pieces)
         {
-            foreach (var slot in _slots) Place(track, slot);
+            foreach (var slot in _slots)
+                Place(track, slot);
         }
     }
 
     private void Place(GlyphTrack track, CompositorTrackKind slot)
     {
-        if (track.Piece.Visual is not { } visual || track.Piece.HolderOf(slot) != track) return;
+        if (track.Piece.Visual is not { } visual || track.Piece.HolderOf(slot) != track)
+            return;
         if (!_playing || track.OnUIThread)
         {
             track.Piece.Sync(slot);
             track.Piece.Stand(slot);
-            if (_playing) _follow.Resume();
+            if (_playing)
+                _follow.Resume();
             return;
         }
         Anchor(visual.Compositor);
         foreach (var shared in track.Group.Tracks)
         {
-            if (GlyphPiece.SlotOf(shared.Kind) != slot) continue;
-            if (slot is CompositorTrackKind.Skew or CompositorTrackKind.Foreground) track.Piece.Redraw();
-            else shared.Start(visual, DelayOf(track));
+            if (GlyphPiece.SlotOf(shared.Kind) != slot)
+                continue;
+            if (slot is CompositorTrackKind.Skew or CompositorTrackKind.Foreground)
+                track.Piece.Redraw();
+            else
+                shared.Start(visual, DelayOf(track));
             // The orientation carries the flat turn too.
-            if (shared.Kind == CompositorTrackKind.Orientation) visual.RotationAngle = 0;
+            if (shared.Kind == CompositorTrackKind.Orientation)
+                visual.RotationAngle = 0;
         }
     }
 
@@ -430,21 +474,25 @@ internal sealed class GlyphTracks : CompositorPart
     {
         foreach (var track in _pieces)
         {
-            if (!track.OnUIThread) continue;
+            if (!track.OnUIThread)
+                continue;
             foreach (var slot in _slots)
             {
-                if (track.Piece.HolderOf(slot) != track) continue;
+                if (track.Piece.HolderOf(slot) != track)
+                    continue;
                 track.Piece.Sync(slot);
                 track.Piece.Apply(slot);
             }
         }
-        if (Clock.Paused) _follow.Pause();
+        if (Clock.Paused)
+            _follow.Pause();
     }
 
     private void Anchor(AvaloniaCompositor compositor)
     {
         var batch = compositor.RequestCompositionBatchCommitAsync();
-        if (batch == _batch) return;
+        if (batch == _batch)
+            return;
         (_batch, _startedAt) = (batch, Clock.CurrentTime);
         CommitAnchor.AtNextCommit(compositor, Clock);
     }

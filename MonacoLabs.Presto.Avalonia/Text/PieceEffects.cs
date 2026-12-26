@@ -14,7 +14,8 @@ internal sealed class PieceEffects<T>(T owner)
     {
         var added = new Entry(key, effect);
         _effects.Add(added);
-        if (ready) added.Cleanup = effect(owner);
+        if (ready)
+            added.Cleanup = effect(owner);
     }
 
     /// <summary>Forgets the effect registered under <paramref name="key"/> without undoing it; it may be the one running.</summary>
@@ -25,7 +26,8 @@ internal sealed class PieceEffects<T>(T owner)
     {
         foreach (var added in _effects.ToArray())
         {
-            if (!added.Key.Equals(key)) continue;
+            if (!added.Key.Equals(key))
+                continue;
             _effects.Remove(added);
             Clean(added, reverting: true);
         }
@@ -36,13 +38,15 @@ internal sealed class PieceEffects<T>(T owner)
         foreach (var added in _effects.ToArray())
         {
             // An effect may remove a later one as it runs.
-            if (_effects.Contains(added)) added.Cleanup = added.Effect(owner);
+            if (_effects.Contains(added))
+                added.Cleanup = added.Effect(owner);
         }
     }
 
     public void Clean(bool reverting = false)
     {
-        foreach (var added in _effects.ToArray()) Clean(added, reverting);
+        foreach (var added in _effects.ToArray())
+            Clean(added, reverting);
     }
 
     private static void Clean(Entry added, bool reverting)

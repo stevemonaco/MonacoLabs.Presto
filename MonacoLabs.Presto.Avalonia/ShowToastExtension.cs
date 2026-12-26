@@ -24,7 +24,8 @@ public sealed class ShowToastExtension : MarkupExtension
         protected internal override void Invoke(Visual target, object? value, bool first)
         {
             var host = Require<ToastHost>(target, "{presto:ShowToast}");
-            if (first) return;
+            if (first)
+                return;
             host.Show(content ?? value ?? throw new InvalidOperationException("{presto:ShowToast} has nothing to show: set Content or raise a value."), duration);
         }
     }

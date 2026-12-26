@@ -47,7 +47,8 @@ public partial class TypographyPage : ShowcasePage
     public TypographyPage()
     {
         InitializeComponent();
-        foreach (var _ in TerminalScript) TerminalLines.Children.Add(new TextBlock { Classes = { "mono" } });
+        foreach (var _ in TerminalScript)
+            TerminalLines.Children.Add(new TextBlock { Classes = { "mono" } });
     }
 
     protected override void OnAttached()
@@ -162,7 +163,8 @@ public partial class TypographyPage : ShowcasePage
     private void ShowVariableWave()
     {
         var split = PrestoAvalonia.SplitText(VariableWord, new SplitTextParams { Words = null, Chars = new SplitPieceParams(), Outlines = true });
-        if (Presto.Defaults.ReducedMotion) return;
+        if (Presto.Defaults.ReducedMotion)
+            return;
         split.AddEffect(s => Presto.Animate(s.Chars, b => b
             .Property(TextElement.FontVariationsProperty, k => k
                 .To("wght=900, wdth=125", duration: 700, ease: Eases.InOutSine)
@@ -175,7 +177,8 @@ public partial class TypographyPage : ShowcasePage
 
     private void WordmarkModeChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (this.IsAttachedToVisualTree()) ShowWordmark();
+        if (this.IsAttachedToVisualTree())
+            ShowWordmark();
     }
 
     private Timeline BuildTerminal()

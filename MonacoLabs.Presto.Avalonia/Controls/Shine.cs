@@ -1,13 +1,19 @@
+using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Platform;
+using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Shaders;
 
 namespace MonacoLabs.Presto.Controls;
 
 /// <summary>
 /// A band of light laid over other content: a gradient of <see cref="Stops"/> filling <see cref="Data"/> or its own
 /// rounded bounds, which <see cref="Position"/> moves across. With its default stops it is a white glint; with rainbow stops
-/// and <see cref="SpreadMethod"/> set to repeat, it is a foil.
+/// and <see cref="SpreadMethod"/> set to repeat, it is a foil. A <see cref="ShaderEffect"/> replaces the band with a program, and
+/// <see cref="Blend"/> combines it with the content beneath.
 /// </summary>
 /// <remarks>
 /// Bind <see cref="Position"/> to a <see cref="MotionValue"/> with
@@ -55,13 +61,25 @@ public sealed class Shine : Control
     public static readonly StyledProperty<double> RestOpacityProperty =
         AvaloniaProperty.Register<Shine, double>(nameof(RestOpacity), coerce: (_, value) => Math.Clamp(value, 0, 1));
 
+    /// <summary>How the shine combines with what is under it; <see cref="Blend.Normal"/>, the default, is plain alpha, as is any blend on a renderer that cannot blend.</summary>
+    public static readonly StyledProperty<Blend> BlendProperty =
+        AvaloniaProperty.Register<Shine, Blend>(nameof(Blend));
+
+    /// <summary>
+    /// A <see cref="ShaderProgramKind.Shader"/> program drawn in place of the gradient band, its <c>p</c> in DIPs from the filled shape's
+    /// top left. A declared <c>float position</c> is <see cref="Position"/>, <c>float2 tilt</c> the relative lean of <see cref="TiltOf"/>
+    /// ((0, 0) without it) and <c>float2 size</c> the shine's size. Where shaders are unsupported the gradient band draws instead.
+    /// </summary>
+    public static readonly StyledProperty<ShaderEffect?> ShaderEffectProperty =
+        AvaloniaProperty.Register<Shine, ShaderEffect?>(nameof(ShaderEffect), coerce: ShaderCanvas.CoerceShaderEffect);
+
     private readonly LinearGradientBrush _brush = new();
     private Control? _followed;
 
     static Shine()
     {
         IsHitTestVisibleProperty.OverrideDefaultValue<Shine>(false);
-        AffectsRender<Shine>(DataProperty, CornerRadiusProperty);
+        AffectsRender<Shine>(StopsProperty, SpreadMethodProperty, DataProperty, CornerRadiusProperty, BlendProperty, ShaderEffectProperty);
     }
 
     /// <summary>Creates a glint at rest in the center.</summary>
@@ -130,22 +148,73 @@ public sealed class Shine : Control
         set => SetValue(RestOpacityProperty, value);
     }
 
+    /// <inheritdoc cref="BlendProperty"/>
+    public Blend Blend
+    {
+        get => GetValue(BlendProperty);
+        set => SetValue(BlendProperty, value);
+    }
+
+    /// <inheritdoc cref="ShaderEffectProperty"/>
+    /// <exception cref="ArgumentException">Set to an effect whose program is not a <see cref="ShaderProgramKind.Shader"/>.</exception>
+    public ShaderEffect? ShaderEffect
+    {
+        get => GetValue(ShaderEffectProperty);
+        set => SetValue(ShaderEffectProperty, value);
+    }
+
+    private bool DrawsCustom => Blend != Blend.Normal || ShaderEffect is not null;
+
     /// <inheritdoc/>
     public override void Render(DrawingContext context)
     {
-        if (Data is { } data) context.DrawGeometry(_brush, null, data);
-        else context.DrawRectangle(_brush, null, new RoundedRect(new Rect(Bounds.Size), CornerRadius));
+        var shape = new RoundedRect(new Rect(Bounds.Size), CornerRadius);
+        if (DrawsCustom)
+        {
+            if (Snapshot(shape) is { } operation)
+                context.Custom(operation);
+        }
+        else if (Data is { } data)
+        {
+            context.DrawGeometry(_brush, null, data);
+        }
+        else
+        {
+            context.DrawRectangle(_brush, null, shape);
+        }
     }
+
+    /// <summary>What the render thread draws, or null for a <see cref="Data"/> with no figures.</summary>
+    internal ShineDrawOperation? Snapshot(RoundedRect shape)
+    {
+        var data = Data;
+        // A Geometry builds its platform geometry on first use and only on the UI thread, so it is built here.
+        var outline = data is null ? null : PlatformImpl(data);
+        if (data is not null && outline is null)
+            return null;
+        return new ShineDrawOperation(_brush.ToImmutable(), outline, shape, Blend, ShaderEffect?.Program,
+            ShaderEffect is { } effect ? UniformsOf(effect) : default);
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_PlatformImpl")]
+    private static extern IGeometryImpl? PlatformImpl(Geometry geometry);
 
     /// <inheritdoc/>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == PositionProperty || change.Property == BandProperty || change.Property == BoundsProperty) Place();
-        else if (change.Property == AngleProperty || change.Property == RestOpacityProperty) Lean();
-        else if (change.Property == StopsProperty) _brush.GradientStops = Stops ?? Glint();
-        else if (change.Property == SpreadMethodProperty) _brush.SpreadMethod = SpreadMethod;
-        else if (change.Property == TiltOfProperty && VisualRoot != null) Listen(TiltOf);
+        if (change.Property == PositionProperty || change.Property == BandProperty || change.Property == BoundsProperty)
+            Place();
+        else if (change.Property == AngleProperty || change.Property == RestOpacityProperty)
+            Lean();
+        else if (change.Property == StopsProperty)
+            _brush.GradientStops = Stops ?? Glint();
+        else if (change.Property == SpreadMethodProperty)
+            _brush.SpreadMethod = SpreadMethod;
+        else if (change.Property == TiltOfProperty && VisualRoot != null)
+            Listen(TiltOf);
+        else if (change.Property == ShaderEffectProperty && VisualRoot != null)
+            FilteredImage.Resubscribe(change.OldValue as ShaderEffect, change.NewValue as ShaderEffect, OnShaderChanged);
     }
 
     /// <inheritdoc/>
@@ -153,6 +222,7 @@ public sealed class Shine : Control
     {
         base.OnAttachedToVisualTree(e);
         Listen(TiltOf);
+        FilteredImage.Resubscribe(null, ShaderEffect, OnShaderChanged);
     }
 
     /// <inheritdoc/>
@@ -160,6 +230,24 @@ public sealed class Shine : Control
     {
         base.OnDetachedFromVisualTree(e);
         Listen(null);
+        FilteredImage.Resubscribe(ShaderEffect, null, OnShaderChanged);
+    }
+
+    private void OnShaderChanged(ShaderEffect effect) => InvalidateVisual();
+
+    // The custom drawing holds a snapshot of the brush, where the default drawing sees the brush change in place.
+    private void Redraw()
+    {
+        if (DrawsCustom)
+            InvalidateVisual();
+    }
+
+    private ImmutableArray<float> UniformsOf(ShaderEffect effect)
+    {
+        var tilt = _followed is null ? default : Tilt.RelativeLeanOf(_followed);
+        return effect.SnapshotWith(("position", ShaderUniformType.Float, (float)Position, 0),
+            ("tilt", ShaderUniformType.Float2, (float)tilt.X, (float)tilt.Y),
+            ("size", ShaderUniformType.Float2, (float)Bounds.Width, (float)Bounds.Height));
     }
 
     private static GradientStops Glint() =>
@@ -173,9 +261,11 @@ public sealed class Shine : Control
 
     private void Listen(Control? control)
     {
-        if (_followed != null) Tilt.Unlisten(_followed, Lean);
+        if (_followed != null)
+            Tilt.Unlisten(_followed, Lean);
         _followed = control;
-        if (control != null) Tilt.Listen(control, Lean);
+        if (control != null)
+            Tilt.Listen(control, Lean);
         Lean();
     }
 
@@ -207,5 +297,6 @@ public sealed class Shine : Control
 
         _brush.StartPoint = new RelativePoint(center - (direction * band / 2), RelativeUnit.Absolute);
         _brush.EndPoint = new RelativePoint(center + (direction * band / 2), RelativeUnit.Absolute);
+        Redraw();
     }
 }

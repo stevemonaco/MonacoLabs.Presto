@@ -1,0 +1,285 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       xmlns:pages="using:PrestoGallery.Showcase.Pages"
+                       mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="2200"
+                       x:Class="PrestoGallery.Showcase.Pages.GlassPage">
+    <showcase:ShowcasePage.Resources>
+        <ImageBrush x:Key="Steppe" Source="/Assets/Photos/mongolia.jpg" Stretch="UniformToFill" />
+        <ImageBrush x:Key="Sunset" Source="/Assets/Photos/margarita-sunset.jpg" Stretch="UniformToFill" />
+        <ImageBrush x:Key="Harbor" Source="/Assets/Photos/port-blanc.jpg" Stretch="UniformToFill" />
+        <DataTemplate x:Key="Photos">
+            <UniformGrid Columns="3" ColumnSpacing="8" RowSpacing="8">
+                <showcase:ClippingBorder><Image Source="{x:Static pages:GlassPage.HarborTile}" /></showcase:ClippingBorder>
+                <showcase:ClippingBorder><Image Source="{x:Static pages:GlassPage.SunsetTile}" /></showcase:ClippingBorder>
+                <showcase:ClippingBorder><Image Source="{x:Static pages:GlassPage.SteppeTile}" /></showcase:ClippingBorder>
+                <showcase:ClippingBorder><Image Source="{x:Static pages:GlassPage.SteppeTile}" /></showcase:ClippingBorder>
+                <showcase:ClippingBorder><Image Source="{x:Static pages:GlassPage.HarborTile}" /></showcase:ClippingBorder>
+                <showcase:ClippingBorder><Image Source="{x:Static pages:GlassPage.SunsetTile}" /></showcase:ClippingBorder>
+                <showcase:ClippingBorder><Image Source="{x:Static pages:GlassPage.SunsetTile}" /></showcase:ClippingBorder>
+                <showcase:ClippingBorder><Image Source="{x:Static pages:GlassPage.SteppeTile}" /></showcase:ClippingBorder>
+                <showcase:ClippingBorder><Image Source="{x:Static pages:GlassPage.HarborTile}" /></showcase:ClippingBorder>
+            </UniformGrid>
+        </DataTemplate>
+    </showcase:ShowcasePage.Resources>
+
+    <showcase:ShowcasePage.Styles>
+        <Style Selector="Border.stage">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="presto|Marquee#Wall Border">
+            <Setter Property="Height" Value="150" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <!-- Images rather than brushes: a brush is drawn without smoothing, so a slow photo in one steps by whole pixels. -->
+        <Style Selector="presto|Marquee#Wall Image">
+            <Setter Property="Stretch" Value="UniformToFill" />
+        </Style>
+        <Style Selector="presto|Glass TextBlock">
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
+        </Style>
+        <Style Selector="presto|Glass PathIcon">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
+        </Style>
+        <Style Selector="presto|Glass Button">
+            <Setter Property="Width" Value="48" />
+            <Setter Property="Height" Value="48" />
+            <Setter Property="CornerRadius" Value="24" />
+        </Style>
+        <Style Selector="presto|Glass Button.tab">
+            <Setter Property="Width" Value="72" />
+            <Setter Property="Height" Value="52" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="presto|Glass Button#More">
+            <Setter Property="Width" Value="60" />
+            <Setter Property="Height" Value="60" />
+            <Setter Property="CornerRadius" Value="30" />
+        </Style>
+        <Style Selector="presto|Glass.drop">
+            <Setter Property="Width" Value="48" />
+            <Setter Property="Height" Value="48" />
+            <Setter Property="CornerRadius" Value="24" />
+        </Style>
+    </showcase:ShowcasePage.Styles>
+
+    <StackPanel Spacing="40">
+        <showcase:SampleSection UsesSksl="True" Header="Player bar"
+                                Summary="A bar of glass over a wall of photos that keeps scrolling; its button stops the wall"
+                                Notes="The glass bends whatever is drawn behind it, live. The tint is a dark one, strong enough for light text over any photo. Under reduced motion the wall stands until you press play. Without shaders: a frosted panel, which blurs the wall and bends nothing, or the tint alone where a backdrop cannot be blurred.">
+            <showcase:ClippingBorder Classes="stage" Height="360">
+                <Panel>
+                    <presto:Marquee x:Name="Wall" Direction="Up" Speed="40" Gap="8" PauseOnHover="False" Content="Photos" ContentTemplate="{StaticResource Photos}"
+                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <!-- snippet: GlassPlayer -->
+                    <presto:Glass x:Name="Player" CornerRadius="28" Frost="6" Tint="{x:Static pages:GlassPage.Smoke}"
+                                  MaxWidth="420" Margin="16" VerticalAlignment="Bottom">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Margin="14">
+                            <Border Width="48" Height="48" CornerRadius="14" Background="{x:Static pages:GlassPage.Cover}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Glasswork" FontSize="16" FontWeight="SemiBold" />
+                                <TextBlock Text="The Lens Grinders" FontSize="13" />
+                            </StackPanel>
+                            <Button x:Name="PlayButton" Grid.Column="2" Classes="bare" AutomationProperties.Name="Play or pause" Click="PlayClicked">
+                                <Panel>
+                                    <PathIcon Data="{StaticResource PauseIcon}" IsVisible="{Binding !#Wall.IsPaused}" />
+                                    <PathIcon Data="{StaticResource PlayIcon}" IsVisible="{Binding #Wall.IsPaused}" />
+                                </Panel>
+                            </Button>
+                        </Grid>
+                    </presto:Glass>
+                    <!-- /snippet -->
+                </Panel>
+            </showcase:ClippingBorder>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel Language="Xaml" Code="{x:Static showcase:Snippets.GlassPlayer}" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
+
+        <showcase:SampleSection UsesSksl="True" Header="Lens"
+                                Summary="Drag the lens across the text"
+                                Notes="A bevel as wide as the radius leaves no flat middle, so the whole disc bends light. Without shaders: a clear disc with nothing bent, as it has neither tint nor frost.">
+            <showcase:ClippingBorder Classes="stage">
+                <Panel x:Name="Table">
+                    <TextBlock Margin="24" MaxWidth="560" FontFamily="{StaticResource SerifDisplayFont}" FontSize="20" LineHeight="32" TextWrapping="Wrap"
+                               Foreground="{x:Static showcase:Palette.Ink}">
+                        A lens does nothing to the page. It takes the light that was on its way to you and turns it a little, more at the rim
+                        than in the middle, and the letters seem to lean and swell. Slide it along a line and every word takes its turn at
+                        being the largest one. Lift it, and the page is as it was.
+                    </TextBlock>
+                    <!-- snippet: GlassLens -->
+                    <presto:Glass x:Name="Lens" Width="132" Height="132" CornerRadius="66" Thickness="30" Bevel="66" Dispersion="0.05"
+                                  Frost="0" Tint="Transparent" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <!-- /snippet -->
+                </Panel>
+            </showcase:ClippingBorder>
+            <showcase:SampleSection.Code>
+                <showcase:CodeTabs x:Name="LensCode" SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.GlassLens}" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
+
+        <showcase:SampleSection UsesSksl="True" Header="Toolbar"
+                                Summary="Pick a place and a lens slides over the bar; press the round button and it sheds three drops"
+                                Notes="The bar, the button and its drops are panels of one GlassGroup: at 12 DIPs apart or less they touch, and past 24 they no longer pull at each other, so a drop stretches a neck and lets go as it rises. The page only moves them. The lens is a second Glass over the bar, and bends the bar's own labels. Without shaders: each is a frosted panel of its own, and nothing merges or bends.">
+            <showcase:ClippingBorder Classes="stage" Height="400">
+                <Panel>
+                    <Panel x:Name="Places">
+                        <Border Background="{StaticResource Harbor}" />
+                        <Border Background="{StaticResource Sunset}" Opacity="0" />
+                        <Border Background="{StaticResource Steppe}" Opacity="0" />
+                    </Panel>
+                    <!-- snippet: GlassToolbar -->
+                    <presto:GlassGroup x:Name="Dock" MergeDistance="24">
+                        <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,24">
+                            <presto:Glass x:Name="Bar" CornerRadius="30" Height="60" Tint="{x:Static pages:GlassPage.Smoke}">
+                                <StackPanel x:Name="Tabs" Orientation="Horizontal" Margin="4">
+                                    <Button Classes="bare tab" Content="Harbor" Click="TabClicked" />
+                                    <Button Classes="bare tab" Content="Sunset" Click="TabClicked" />
+                                    <Button Classes="bare tab" Content="Steppe" Click="TabClicked" />
+                                </StackPanel>
+                            </presto:Glass>
+                            <Panel Width="60" Height="60">
+                                <Panel x:Name="Drops">
+                                    <presto:Glass Classes="drop" Tint="{x:Static pages:GlassPage.Smoke}">
+                                        <Button Classes="bare" AutomationProperties.Name="Like" Click="DropClicked">
+                                            <PathIcon Data="{StaticResource HeartIcon}" />
+                                        </Button>
+                                    </presto:Glass>
+                                    <presto:Glass Classes="drop" Tint="{x:Static pages:GlassPage.Smoke}">
+                                        <Button Classes="bare" AutomationProperties.Name="Rate" Click="DropClicked">
+                                            <PathIcon Data="{StaticResource StarIcon}" />
+                                        </Button>
+                                    </presto:Glass>
+                                    <presto:Glass Classes="drop" Tint="{x:Static pages:GlassPage.Smoke}">
+                                        <Button Classes="bare" AutomationProperties.Name="Archive" Click="DropClicked">
+                                            <PathIcon Data="{StaticResource ArchiveIcon}" />
+                                        </Button>
+                                    </presto:Glass>
+                                </Panel>
+                                <presto:Glass CornerRadius="30" Tint="{x:Static pages:GlassPage.Smoke}">
+                                    <Button x:Name="More" Classes="bare" AutomationProperties.Name="More" Click="MoreClicked">
+                                        <Path x:Name="Plus" Data="M8,1 V15 M1,8 H15" Width="18" Height="18" Stretch="Uniform" StrokeLineCap="Round"
+                                              Stroke="{x:Static showcase:Palette.Ink}" StrokeThickness="2.5" />
+                                    </Button>
+                                </presto:Glass>
+                            </Panel>
+                        </StackPanel>
+                    </presto:GlassGroup>
+
+                    <Panel Width="298" Height="68" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,20" IsHitTestVisible="False">
+                        <presto:Glass x:Name="Picker" Width="84" Margin="-2,0" HorizontalAlignment="Left" CornerRadius="34"
+                                      Thickness="18" Bevel="20" Dispersion="0.35" Frost="0" Rim="1" Tint="#1EFFFFFF" />
+                    </Panel>
+                    <!-- /snippet -->
+                </Panel>
+            </showcase:ClippingBorder>
+            <showcase:SampleSection.Code>
+                <showcase:CodeTabs x:Name="ToolbarCode" SelectedLanguage="CSharp" Xaml="{x:Static showcase:Snippets.GlassToolbar}" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
+
+        <showcase:SampleSection UsesSksl="True" Header="Every property" IsCodeOpen="True"
+                                Summary="Drag the pane about, pull an edge to resize it, or play a look; the code prints the glass on screen"
+                                Notes="Each is a plain number or color, so it animates by name like any property; the looks ease the sliders. Without shaders: only the tint, the corners and, where a backdrop can be blurred, the frost show.">
+            <StackPanel Spacing="14">
+                <showcase:ClippingBorder Classes="stage" Height="460">
+                    <Panel x:Name="Bench" Background="{StaticResource Harbor}">
+                        <TextBlock Text="Bend the light" FontFamily="{StaticResource SerifDisplayFont}" FontSize="104" LineHeight="116" TextWrapping="Wrap"
+                                   TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#E8FFFFFF" />
+                        <presto:Glass x:Name="Tuned" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      MaxWidth="{Binding #Bench.Bounds.Width}" MaxHeight="{Binding #Bench.Bounds.Height}"
+                                      Width="{Binding #WidthSlider.Value}" Height="{Binding #HeightSlider.Value}"
+                                      Thickness="{Binding #ThicknessSlider.Value}" Bevel="{Binding #BevelSlider.Value}"
+                                      Dispersion="{Binding #DispersionSlider.Value}" Frost="{Binding #FrostSlider.Value}"
+                                      Tint="{Binding #TintSlider.Value, Converter={x:Static pages:GlassPage.SmokeAt}}"
+                                      Rim="{Binding #RimSlider.Value}" LightAngle="{Binding #LightAngleSlider.Value}"
+                                      CornerRadius="{Binding #CornerSlider.Value, Converter={x:Static pages:GlassPage.Rounded}}" />
+                    </Panel>
+                </showcase:ClippingBorder>
+                <WrapPanel x:Name="Looks" ItemSpacing="8" LineSpacing="8">
+                    <Button Content="Slab" Click="LookClicked" />
+                    <Button Content="Frosted" Click="LookClicked" />
+                    <Button Content="Prism" Click="LookClicked" />
+                    <Button Content="Bubble" Click="LookClicked" />
+                    <Button Content="Smoked" Click="LookClicked" />
+                </WrapPanel>
+                <WrapPanel ItemWidth="200" ItemSpacing="24">
+                    <StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding #WidthSlider.Value, StringFormat='Width {0:0}'}" />
+                        <Slider x:Name="WidthSlider" Minimum="120" Maximum="900" Value="460" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding #HeightSlider.Value, StringFormat='Height {0:0}'}" />
+                        <Slider x:Name="HeightSlider" Minimum="80" Maximum="440" Value="260" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding #CornerSlider.Value, StringFormat='CornerRadius {0:0}'}" />
+                        <Slider x:Name="CornerSlider" Minimum="0" Maximum="220" Value="48" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding #ThicknessSlider.Value, StringFormat='Thickness {0:0}'}" />
+                        <Slider x:Name="ThicknessSlider" Minimum="0" Maximum="120" Value="44" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding #BevelSlider.Value, StringFormat='Bevel {0:0}'}" />
+                        <Slider x:Name="BevelSlider" Minimum="0" Maximum="160" Value="40" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding #DispersionSlider.Value, StringFormat='Dispersion {0:0.00}'}" />
+                        <Slider x:Name="DispersionSlider" Minimum="0" Maximum="1" Value="0.25" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding #FrostSlider.Value, StringFormat='Frost {0:0}'}" />
+                        <Slider x:Name="FrostSlider" Minimum="0" Maximum="24" Value="0" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding #TintSlider.Value, StringFormat='Tint {0:0%}'}" />
+                        <Slider x:Name="TintSlider" Minimum="0" Maximum="1" Value="0.12" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding #RimSlider.Value, StringFormat='Rim {0:0.00}'}" />
+                        <Slider x:Name="RimSlider" Minimum="0" Maximum="1" Value="0.8" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding #LightAngleSlider.Value, StringFormat='LightAngle {0:0}°'}" />
+                        <Slider x:Name="LightAngleSlider" Minimum="0" Maximum="360" Value="225" />
+                    </StackPanel>
+                </WrapPanel>
+            </StackPanel>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel x:Name="TunedCode" Language="Xaml" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
+
+        <showcase:SampleSection UsesSksl="True" Header="Your own program"
+                                Summary="One pane, three programs of the gallery's own; the slider sets a uniform of each"
+                                Notes="ShaderEffect replaces the built-in look with an SkSL program whose content is the live backdrop, blurred by Frost; the corners stay. Rain and Water animate the program's time by name, and stand still under reduced motion. Without shaders: a frosted panel, as for any Glass.">
+            <StackPanel Spacing="14">
+                <showcase:ClippingBorder Classes="stage" Height="440">
+                    <Panel Background="{StaticResource Sunset}">
+                        <presto:Glass x:Name="Pane" CornerRadius="24" Margin="36" Frost="0" />
+                    </Panel>
+                </showcase:ClippingBorder>
+                <WrapPanel x:Name="Programs" ItemSpacing="8" LineSpacing="8" ItemsAlignment="Center">
+                    <Button Content="Rain" Click="ProgramClicked" />
+                    <Button Content="Water" Click="ProgramClicked" />
+                    <Button Content="Fluted" Click="ProgramClicked" />
+                    <TextBlock x:Name="KnobText" Classes="caption" Width="76" TextAlignment="Right" VerticalAlignment="Center" />
+                    <Slider x:Name="Knob" Width="200" VerticalAlignment="Center" ValueChanged="KnobChanged" />
+                </WrapPanel>
+            </StackPanel>
+            <showcase:SampleSection.Code>
+                <StackPanel Spacing="10">
+                    <showcase:CodePanel Code="{x:Static showcase:Snippets.GlassProgram}" />
+                    <showcase:CodePanel x:Name="ProgramSource" IsExpanded="False" />
+                </StackPanel>
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
+    </StackPanel>
+</showcase:ShowcasePage>

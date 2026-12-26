@@ -75,11 +75,15 @@ public static class Magnetic
 
     private static void HandleEnabledChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
-        if (e.NewValue is true) Parallax.ThrowIfLayer(control, "Magnetic.Enabled");
+        if (Design.IsDesignMode)
+            return;
+        if (e.NewValue is true)
+            Parallax.ThrowIfLayer(control, "Magnetic.Enabled");
         control.GetValue(TrackerProperty)?.Release();
-        if (e.NewValue is true) control.SetValue(TrackerProperty, new Tracker(control));
-        else control.ClearValue(TrackerProperty);
+        if (e.NewValue is true)
+            control.SetValue(TrackerProperty, new Tracker(control));
+        else
+            control.ClearValue(TrackerProperty);
     }
 
     private sealed class Tracker
@@ -92,7 +96,8 @@ public static class Magnetic
             _control = control;
             control.AttachedToVisualTree += HandleAttached;
             control.DetachedFromVisualTree += HandleDetached;
-            if (control.IsAttachedToVisualTree()) HandleAttached(null, null);
+            if (control.IsAttachedToVisualTree())
+                HandleAttached(null, null);
         }
 
         public void Release()
@@ -106,7 +111,8 @@ public static class Magnetic
         // The new graph is built first so the shared pointer tracker, and the pointer it holds, outlive the old one.
         public void Rebuild()
         {
-            if (_scope is not { } old) return;
+            if (_scope is not { } old)
+                return;
             HandleAttached(null, null);
             old.Revert();
         }
@@ -125,7 +131,8 @@ public static class Magnetic
 
         private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs? e)
         {
-            if (_scope is null) return;
+            if (_scope is null)
+                return;
             _scope.Revert();
             _scope = null;
             _control.ClearValue(Follow.XProperty);

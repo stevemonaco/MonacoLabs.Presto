@@ -28,7 +28,8 @@ public sealed class MotionPathTests : EngineTestBase
     {
         var path = MotionPath.Through(Zigzag, curviness, closed);
 
-        for (var i = 0; i < Zigzag.Length; i++) Assert.Equal(Zigzag[i], path.BezierPoints[i * 3]);
+        for (var i = 0; i < Zigzag.Length; i++)
+            Assert.Equal(Zigzag[i], path.BezierPoints[i * 3]);
     }
 
     [Fact]
@@ -36,7 +37,8 @@ public sealed class MotionPathTests : EngineTestBase
     {
         var path = MotionPath.Through(Zigzag, 0);
         var length = 0d;
-        for (var i = 1; i < Zigzag.Length; i++) length += Distance(Zigzag[i - 1], Zigzag[i]);
+        for (var i = 1; i < Zigzag.Length; i++)
+            length += Distance(Zigzag[i - 1], Zigzag[i]);
 
         Assert.Equal(length, path.Length, 1e-9);
         var midpoint = PointAt(path, Distance(Zigzag[0], Zigzag[1]) / 2);

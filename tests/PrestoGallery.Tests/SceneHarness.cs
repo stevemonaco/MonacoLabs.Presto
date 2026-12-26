@@ -45,7 +45,8 @@ internal static class SceneHarness
     {
         if (content is not UserControl || content.GetType().Namespace is not ("PrestoGallery.Pages" or "PrestoGallery.Builder" or "PrestoGallery.Showcase.Pages"))
             return content;
-        if (content is ShowcasePage { FillsViewport: true }) return content;
+        if (content is ShowcasePage { FillsViewport: true })
+            return content;
         content.MinHeight = height;
         return new ScrollViewer { Content = content, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     }
@@ -59,12 +60,29 @@ internal static class SceneHarness
         window.Close();
     }
 
-    /// <summary>Clicks the center of <paramref name="target"/> with real pointer input and ticks the frame it schedules.</summary>
-    public static void Click(Window window, Visual target)
+    /// <summary>Opens or closes the notes and code of every sample section of <paramref name="page"/> and lays them out; false when it has none.</summary>
+    public static bool FoldSections(Visual page, bool open)
     {
-        var center = Center(target, window);
-        window.MouseDown(center, MouseButton.Left);
-        window.MouseUp(center, MouseButton.Left);
+        var sections = page.GetLogicalDescendants().OfType<SampleSection>().ToList();
+        if (sections.Count == 0)
+            return false;
+        foreach (var section in sections)
+        {
+            section.IsNotesOpen = open;
+            section.IsCodeOpen = open;
+        }
+        TestFrames.Tick(2);
+        return true;
+    }
+
+    /// <summary>Clicks the center of <paramref name="target"/> with real pointer input and ticks the frame it schedules.</summary>
+    public static void Click(Window window, Visual target) => Click(window, Center(target, window));
+
+    /// <summary>Clicks <paramref name="at"/>, in <paramref name="window"/>'s coordinates, with real pointer input and ticks the frame it schedules.</summary>
+    public static void Click(Window window, Point at)
+    {
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
         TestFrames.Tick();
     }
 
@@ -75,24 +93,30 @@ internal static class SceneHarness
     public static void Drag(Window window, Point grab, Vector by, bool touch = false, int rest = 0)
     {
         var finger = touch ? window.TouchBegin(grab) : null;
-        if (finger is null) window.MouseDown(grab, MouseButton.Left);
+        if (finger is null)
+            window.MouseDown(grab, MouseButton.Left);
         TestFrames.Tick(rest);
         for (var i = 1; i <= 18; i++)
         {
             var at = grab + (by * Math.Min(i, 10) / 10);
-            if (finger is null) window.MouseMove(at);
-            else window.TouchMove(finger, at);
+            if (finger is null)
+                window.MouseMove(at);
+            else
+                window.TouchMove(finger, at);
             TestFrames.Tick();
         }
-        if (finger is null) window.MouseUp(grab + by, MouseButton.Left);
-        else window.TouchEnd(finger, grab + by);
+        if (finger is null)
+            window.MouseUp(grab + by, MouseButton.Left);
+        else
+            window.TouchEnd(finger, grab + by);
         TestFrames.Tick();
     }
 
     /// <summary>Ticks until <paramref name="until"/> holds or <paramref name="rounds"/> run out; it never waits, as each tick moves both clocks.</summary>
     public static Task<bool> Pump(Func<bool> until, int rounds = 60)
     {
-        for (var i = 0; i < rounds && !until(); i++) TestFrames.Tick();
+        for (var i = 0; i < rounds && !until(); i++)
+            TestFrames.Tick();
         return Task.FromResult(until());
     }
 
@@ -122,6 +146,16 @@ internal static class SceneHarness
     }
 
     private static bool Idle() => !Presto.Engine.IsRunning && !CompositorClock.IsAnimating();
+
+    /// <summary>Renders <paramref name="frames"/> frames on the compositor's clock alone, as while the UI thread is blocked and the main engine never ticks.</summary>
+    public static void AdvanceCompositorOnly(int frames)
+    {
+        for (var i = 0; i < frames; i++)
+        {
+            CompositorClock.Advance(16);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+    }
 
     /// <summary>Ticks until <paramref name="card"/> is drawn in the slot layout has given it, which is both its entry and its reflow finishing.</summary>
     public static Task<bool> Settles(Visual page, Window window, Border card) =>
@@ -163,13 +197,30 @@ internal static class SceneHarness
     public static (byte[] Pixels, int Stride) Capture(Visual visual)
     {
         var window = TopLevel.GetTopLevel(visual)!;
-        if (HeadlessDrawing.Resume()) AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        if (HeadlessDrawing.Resume())
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         using var frame = window.GetLastRenderedFrame() ?? throw new InvalidOperationException("The window has not rendered yet.");
         using var locked = frame.Lock();
         var pixels = new byte[locked.RowBytes * locked.Size.Height];
         Marshal.Copy(locked.Address, pixels, 0, pixels.Length);
-        for (var i = 0; i < pixels.Length; i += 4) (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
+        for (var i = 0; i < pixels.Length; i += 4)
+            (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
         return (pixels, locked.RowBytes);
+    }
+
+    /// <summary>The RGBA pixels of the last frame inside <paramref name="control"/>'s slot, row after row.</summary>
+    public static byte[] Pixels(Control control, Window window)
+    {
+        var slot = Slot(control, window);
+        Assert.True(slot.Bottom <= window.Height, $"{control.Name} lies below the window");
+        return Crop(Capture(window), slot);
+    }
+
+    /// <summary>The pixels of a <see cref="Capture"/> inside <paramref name="box"/>, row after row.</summary>
+    public static byte[] Crop((byte[] Pixels, int Stride) frame, Rect box)
+    {
+        var (left, width) = ((int)box.X * 4, (int)box.Width * 4);
+        return [.. Enumerable.Range((int)box.Y, (int)box.Height).SelectMany(row => frame.Pixels.AsSpan((row * frame.Stride) + left, width).ToArray())];
     }
 
     /// <summary>The box <paramref name="color"/> fills in the last frame, in the window's coordinates, or null when nothing holds it.</summary>
@@ -182,7 +233,8 @@ internal static class SceneHarness
             for (var x = 0; (x * 4) + 3 < stride; x++)
             {
                 var i = (y * stride) + (x * 4);
-                if (pixels[i] != color.R || pixels[i + 1] != color.G || pixels[i + 2] != color.B) continue;
+                if (pixels[i] != color.R || pixels[i + 1] != color.G || pixels[i + 2] != color.B)
+                    continue;
                 left = Math.Min(left, x);
                 top = Math.Min(top, y);
                 right = Math.Max(right, x + 1);
@@ -200,7 +252,8 @@ internal static class SceneHarness
     {
         var brush = new ImmutableSolidColorBrush(color);
         card.Background = brush;
-        foreach (var text in card.GetLogicalDescendants().OfType<TextBlock>()) text.Foreground = brush;
+        foreach (var text in card.GetLogicalDescendants().OfType<TextBlock>())
+            text.Foreground = brush;
     }
 
     /// <summary>The color <see cref="Flood"/> painted <paramref name="card"/> with.</summary>
@@ -251,7 +304,8 @@ internal static class SceneHarness
             for (var x = (int)clipped.X; x < (int)Math.Ceiling(clipped.Right); x++)
             {
                 var i = (y * stride) + (x * 4);
-                if (pixels[i] != background.R || pixels[i + 1] != background.G || pixels[i + 2] != background.B) count++;
+                if (pixels[i] != background.R || pixels[i + 1] != background.G || pixels[i + 2] != background.B)
+                    count++;
             }
         }
         return count;

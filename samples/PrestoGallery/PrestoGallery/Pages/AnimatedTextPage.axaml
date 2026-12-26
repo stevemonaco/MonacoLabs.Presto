@@ -15,13 +15,12 @@
             <WrapPanel ItemSpacing="14" LineSpacing="8">
                 <ToggleSwitch x:Name="RenderThread" OnContent="AnimatedText on the render thread" OffContent="AnimatedText on the UI thread"
                               IsChecked="True" IsCheckedChanged="RenderThreadChanged" />
-                <Button Classes="accent" Content="Freeze UI thread for 2 s" Click="Freeze" />
                 <showcase:FpsMeter VerticalAlignment="Center" />
             </WrapPanel>
         </Border>
 
         <TextBlock Classes="caption"
-                   Text="One side plays at a time, and its readout says how long the UI thread works on each frame: from the animation tick through layout and drawing to the commit that hands the frame over, averaged over 60 frames. What the render thread then spends on it is not counted." />
+                   Text="One side plays at a time. Its readout is the time the UI thread works on each frame, from the animation tick through layout and drawing to the commit, averaged over 60 frames." />
 
         <showcase:SplitPanel Spacing="16" Breakpoint="640">
             <StackPanel Spacing="8">

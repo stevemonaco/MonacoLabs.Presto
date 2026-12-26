@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
 using MonacoLabs.Presto.Core;
+using MonacoLabs.Presto.Targets;
+using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -32,7 +34,8 @@ public sealed class CompositionTests : EngineTestBase
             _absoluteEndTime = start + duration,
         };
         TweenList.AddChild(parent, tween);
-        if (composition != Composition.Overlap) Composer.ComposeTween(tween, Composer.GetTweenSiblings(target, property, Presto.Engine));
+        if (composition != Composition.Overlap)
+            Composer.ComposeTween(tween, Composer.GetTweenSiblings(target, property, Presto.Engine));
         return tween;
     }
 
@@ -112,7 +115,8 @@ public sealed class CompositionTests : EngineTestBase
         var overlapped = 0;
         TweenList.ForEachChildren(animation, tween =>
         {
-            if (tween._isOverlapped) overlapped++;
+            if (tween._isOverlapped)
+                overlapped++;
         });
         Assert.Equal(1, overlapped);
         Assert.False(animation._canceled);
@@ -483,7 +487,8 @@ public sealed class CompositionTests : EngineTestBase
     {
         for (var tween = Presto.Engine.Additive.Animation!._headTween; tween != null; tween = tween._next)
         {
-            if (tween == lookupTween) return true;
+            if (tween == lookupTween)
+                return true;
         }
         return false;
     }
@@ -561,14 +566,20 @@ public sealed class CompositionTests : EngineTestBase
         Assert.True(additive.Parked.TryGetValue(target, out var properties));
         var siblings = properties["X"];
 
-        if (revert) first.Revert(); else first.Cancel();
+        if (revert)
+            first.Revert();
+        else
+            first.Cancel();
 
         Assert.True(additive.Parked.TryGetValue(target, out _));
         Assert.Same(second._headTween, siblings._tail);
         Assert.Same(siblings._head, second._headTween!._prevAdd);
         TweenList.CheckIntact(siblings);
 
-        if (revert) second.Revert(); else second.Cancel();
+        if (revert)
+            second.Revert();
+        else
+            second.Cancel();
 
         Assert.False(additive.Parked.TryGetValue(target, out _));
         Assert.False(additive.Lookups.ContainsKey(target));
@@ -606,6 +617,358 @@ public sealed class CompositionTests : EngineTestBase
         Assert.False(additive.Parked.TryGetValue(target, out _));
     }
 
+    private static Animation PausedOffset(StyleTarget target, TweenValue amount, double duration = 100) =>
+        Presto.Animate(target, new() { ["X"] = amount, Duration = duration, Ease = "linear", Composition = Composition.Offset, Autoplay = false });
+
+    private static Tween AdditiveLookup(object target, string property = "X") => Composer.GetTweenSiblings(target, property, Presto.Engine.Additive)._head!;
+
+    [Fact]
+    public void AnOffsetAddsItsAmountWithoutMovingTheBase()
+    {
+        var target = new StyleTarget();
+        var move = Presto.Animate(target, new() { ["X"] = 100, Duration = 200, Ease = "linear", Composition = Composition.Additive, Autoplay = false });
+        var offset = PausedOffset(target, -20);
+        var lookupTween = AdditiveLookup(target);
+
+        Assert.Equal(100, lookupTween._fromNumber);
+        Assert.Equal(0, offset._headTween!._fromNumber);
+        Assert.Equal(-20, offset._headTween._toNumber);
+
+        move.Seek(100);
+        offset.Seek(50);
+
+        Assert.Equal(40, target.X, 6);
+        Assert.Equal(100, lookupTween._fromNumber);
+    }
+
+    [Fact]
+    public void AnOffsetKeyframeHopLandsWhereItStarted()
+    {
+        var target = new StyleTarget { X = 30 };
+        var hop = PausedOffset(target, new TweenParams[] { new() { To = -24 }, new() { To = 0 } }, duration: 200);
+
+        hop.Seek(50);
+        Assert.Equal(18, target.X, 6);
+        hop.Seek(100);
+        Assert.Equal(6, target.X, 6);
+        hop.Seek(150);
+        Assert.Equal(18, target.X, 6);
+        hop.Seek(200);
+        Assert.Equal(30, target.X, 6);
+
+        var shaken = new StyleTarget { X = 30 };
+        var shake = PausedOffset(shaken, new TweenParams[] { new() { To = 8 }, new() { To = -8 }, new() { To = "+=8" } }, duration: 300);
+        shake.Seek(200);
+        Assert.Equal(22, shaken.X, 6);
+        shake.Seek(300);
+        Assert.Equal(30, shaken.X, 6);
+    }
+
+    [Fact]
+    public void ARetargetDuringAnOffsetEndsWithTheAmountOnTop()
+    {
+        var target = new StyleTarget();
+        Presto.Animate(target, new() { ["X"] = 100, Duration = 200, Ease = "linear", Composition = Composition.Additive });
+        Presto.Animate(target, new() { ["X"] = -14, Duration = 400, Ease = "linear", Composition = Composition.Offset });
+        Frames.Advance(100, 16);
+
+        Presto.Animate(target, new() { ["X"] = 200, Duration = 200, Ease = "linear", Composition = Composition.Additive });
+        RunUntil(() => Presto.Engine._head == null);
+
+        Assert.Equal(186, target.X, 6);
+    }
+
+    [Fact]
+    public void AnOffsetAloneTakesThePropertysValueAsItsBase()
+    {
+        var target = new StyleTarget { X = 50 };
+        var offset = PausedOffset(target, 10);
+
+        Assert.Equal(50, AdditiveLookup(target)._fromNumber);
+        offset.Seek(50);
+        Assert.Equal(55, target.X, 6);
+    }
+
+    [Fact]
+    public void ACompletedOffsetLeavesItsAmountInTheBase()
+    {
+        var target = new StyleTarget();
+        Presto.Animate(target, new() { ["X"] = 100, Duration = 1000, Ease = "linear", Composition = Composition.Additive });
+        var offset = Presto.Animate(target, new() { ["X"] = 10, Duration = 100, Composition = Composition.Offset });
+        var lookupTween = AdditiveLookup(target);
+
+        Frames.Advance(200, 16);
+
+        Assert.True(offset.Canceled);
+        Assert.Equal(110, lookupTween._fromNumber);
+        RunUntil(() => Presto.Engine._head == null);
+        Assert.Equal(110, target.X, 6);
+    }
+
+    [Fact]
+    public void ACanceledOffsetStaysWhereItStands()
+    {
+        var target = new StyleTarget();
+        var move = Presto.Animate(target, new() { ["X"] = 100, Duration = 1000, Ease = "linear", Composition = Composition.Additive, Autoplay = false });
+        var offset = PausedOffset(target, 20);
+        move.Seek(500);
+        offset.Seek(50);
+
+        offset.Cancel();
+        Presto.Engine.Additive.Update();
+
+        Assert.Equal(60, target.X, 6);
+        move.Seek(1000);
+        Assert.Equal(110, target.X, 6);
+    }
+
+    [Fact]
+    public void SeekingACompletedOffsetBackDoesNotCountItTwice()
+    {
+        var target = new StyleTarget();
+        Presto.Animate(target, new() { ["X"] = 100, Duration = 1000, Ease = "linear", Composition = Composition.Additive, Autoplay = false });
+        var offset = PausedOffset(target, 20);
+        var lookupTween = AdditiveLookup(target);
+        offset.Complete();
+        Assert.Equal(120, lookupTween._fromNumber);
+
+        offset.Seek(50);
+
+        Assert.Equal(100, lookupTween._fromNumber);
+        Assert.Equal(10, target.X, 6);
+    }
+
+    [Fact]
+    public void RevertingAnOffsetLeavesNoAmount()
+    {
+        var target = new StyleTarget { X = 30 };
+        var move = Presto.Animate(target, new() { ["X"] = 100, Duration = 1000, Ease = "linear", Composition = Composition.Additive, Autoplay = false });
+        var offset = PausedOffset(target, 20);
+        var lone = new StyleTarget { X = 30 };
+        var loneOffset = PausedOffset(lone, 20);
+        offset.Seek(50);
+        loneOffset.Seek(50);
+
+        offset.Revert();
+        loneOffset.Revert();
+
+        Assert.Equal(100, AdditiveLookup(target)._fromNumber);
+        move.Seek(500);
+        Assert.Equal(65, target.X, 6);
+        Assert.Equal(30, lone.X);
+    }
+
+    [Theory]
+    [InlineData("BackgroundColor", "rgb(100,100,100)", "rgba(50,20,10,0)", new double[] { 150, 120, 110, 1 })]
+    [InlineData("TranslateX", "10px 20px", "5px -5px", new double[] { 15, 15 })]
+    public void OffsetColorAndComplexAmountsAddChannelByChannel(string property, string from, string amount, double[] expected)
+    {
+        var target = new StyleTarget();
+        Presto.Set(target, new() { [property] = from });
+        var offset = Presto.Animate(target, new() { [property] = amount, Duration = 100, Ease = "linear", Composition = Composition.Offset, Autoplay = false });
+        var tween = offset._headTween!;
+        var lookupTween = AdditiveLookup(target, tween.Property);
+
+        Assert.All(tween._fromNumbers, number => Assert.Equal(0, number));
+        offset.Seek(50);
+        for (var i = 0; i < expected.Length; i++)
+            Assert.Equal(lookupTween._fromNumbers[i] + tween._numbers[i], lookupTween._toNumbers[i]);
+        offset.Seek(100);
+        Assert.Equal(expected, lookupTween._toNumbers);
+    }
+
+    [Fact]
+    public void AnOffsetOverridesTheReplaceSiblingsAtOrAfterItsStart()
+    {
+        var target = CreateTarget();
+        var firstAnimation = CreateAnimation();
+        var first = AddTween(firstAnimation, target, "x", 0, 1000);
+        AddTween(firstAnimation, target, "y", 0, 1000);
+        var later = AddTween(CreateAnimation(), target, "x", 500, 200);
+
+        Presto.Animate(target, new() { ["x"] = 10, Duration = 100, Delay = 100, Composition = Composition.Offset, Autoplay = false });
+
+        Assert.True(later._isOverridden);
+        Assert.False(first._isOverridden);
+    }
+
+    [Fact]
+    public void ParkingAPausedOffsetAnimationTakesItsTargetOutOfTheRenderedLookups()
+    {
+        var target = new StyleTarget();
+        var animation = PausedOffset(target, 100, duration: 200);
+        animation.Seek(100);
+        var additive = Presto.Engine.Additive;
+        var lookupTween = AdditiveLookup(target);
+
+        additive.Park(animation);
+
+        Assert.False(additive.Lookups.ContainsKey(target));
+        Assert.True(additive.Parked.TryGetValue(target, out _));
+        Assert.False(InAdditiveAnimation(lookupTween));
+
+        additive.Unpark(animation);
+
+        Assert.True(additive.Lookups.ContainsKey(target));
+        Assert.True(InAdditiveAnimation(lookupTween));
+    }
+
+    private static TweenValue Lights(double mode, params double[] slots) => TweenValue.Of(new Strip(mode, slots));
+
+    private static double[] Channels(StripTarget target) => [target.Lights.Mode, .. target.Lights.Slots];
+
+    private static Animation PausedStrip(StripTarget target, TweenValue lights, Composition composition, double duration = 100) =>
+        Presto.Animate(target, new() { ["Lights"] = lights, Duration = duration, Ease = "linear", Composition = composition, Autoplay = false });
+
+    private static void WithStripCodec(Action test, IValueCodec? codec = null)
+    {
+        Presto.Codecs[typeof(Strip)] = codec ?? new StripCodec();
+        try
+        {
+            test();
+        }
+        finally
+        {
+            Presto.Codecs.Remove(typeof(Strip));
+        }
+    }
+
+    [Fact]
+    public void AReshapedOffsetAddsItsAmountToEverySlotAndKeepsTheBasesMode() => WithStripCodec(() =>
+    {
+        var target = new StripTarget { Lights = new Strip(3, 10, 20, 30) };
+        var glow = PausedStrip(target, Lights(9, 5), Composition.Offset);
+        var lookupTween = AdditiveLookup(target, glow._headTween!.Property);
+
+        glow.Seek(50);
+        Assert.Equal([3, 12.5, 22.5, 32.5], Channels(target));
+        glow.Seek(100);
+        Assert.Equal([3, 15, 25, 35], Channels(target));
+        Assert.Equal(ValueKind.Complex, lookupTween._valueType);
+        Assert.Equal(5, lookupTween._strings.Length);
+        Assert.Equal([0, 5, 5, 5], glow._headTween._toNumbers);
+    });
+
+    [Fact]
+    public void AReshapedOffsetKeyframeEndingAtZeroReturnsExactlyToTheBase() => WithStripCodec(() =>
+    {
+        var target = new StripTarget { Lights = new Strip(3, 10, 20, 30) };
+        var pulse = PausedStrip(target, new TweenParams[] { new() { To = Lights(9, 6) }, new() { To = Lights(9, 2) }, new() { To = Lights(9, 0) } }, Composition.Offset, duration: 300);
+
+        pulse.Seek(100);
+        Assert.Equal([3, 16, 26, 36], Channels(target));
+        pulse.Seek(200);
+        Assert.Equal([3, 12, 22, 32], Channels(target));
+        pulse.Seek(300);
+        Assert.Equal([3, 10, 20, 30], Channels(target));
+    });
+
+    [Fact]
+    public void AnAdditiveTweenSumsIntoAGroupADifferentlyShapedOffsetCreated() => WithStripCodec(() =>
+    {
+        var target = new StripTarget { Lights = new Strip(3, 10, 20, 30) };
+        var glow = PausedStrip(target, Lights(9, 5), Composition.Offset);
+        var move = PausedStrip(target, new TweenValue[] { Lights(3, 0), Lights(3, 100) }, Composition.Additive);
+
+        glow.Seek(100);
+        Assert.Equal([3, 15, 25, 35], Channels(target));
+        move.Seek(100);
+        Assert.Equal([3, 105, 105, 105], Channels(target));
+    });
+
+    [Fact]
+    public void AnAmountWithMoreSlotsGrowsTheBaseAndTheLiveSiblingsFollow() => WithStripCodec(() =>
+    {
+        var target = new StripTarget { Lights = new Strip(3, 10) };
+        var glow = PausedStrip(target, Lights(9, 4), Composition.Offset);
+        glow.Seek(50);
+        Assert.Equal([3, 12], Channels(target));
+
+        var sparkle = PausedStrip(target, Lights(7, 1, 2, 3), Composition.Offset);
+        var lookupTween = AdditiveLookup(target, glow._headTween!.Property);
+        Presto.Engine.Additive.Update();
+
+        Assert.Equal([3, 10, 10, 10], lookupTween._fromNumbers);
+        Assert.Equal(4, lookupTween._toNumbers.Length);
+        Assert.Equal([0, 4, 4, 4], glow._headTween._toNumbers);
+        Assert.Equal([0, 4, 4, 4], glow._headTween._ownToNumbers!);
+        Assert.Equal([3, 12, 12, 12], Channels(target));
+        sparkle.Seek(100);
+        Assert.Equal([3, 13, 14, 15], Channels(target));
+        glow.Seek(100);
+        Assert.Equal([3, 15, 16, 17], Channels(target));
+    });
+
+    [Fact]
+    public void SeekingBackAnOffsetWhoseBaseGrewSinceItLeftTakesItsAmountFromEverySlotOnce() => WithStripCodec(() =>
+    {
+        var target = new StripTarget { Lights = new Strip(3, 10) };
+        PausedStrip(target, Lights(9, 0), Composition.Offset, duration: 1000);
+        var glow = PausedStrip(target, Lights(9, 4), Composition.Offset);
+        var lookupTween = AdditiveLookup(target, glow._headTween!.Property);
+
+        glow.Complete();
+        PausedStrip(target, Lights(7, 1, 2, 3), Composition.Offset);
+        Assert.Equal([3, 14, 14, 14], lookupTween._fromNumbers);
+
+        glow.Seek(50);
+        Assert.Equal([3, 10, 10, 10], lookupTween._fromNumbers);
+        Assert.Equal([3, 12, 12, 12], Channels(target));
+    });
+
+    [Fact]
+    public void ARetargetDuringAReshapedOffsetEndsWithTheAmountOnTop() => WithStripCodec(() =>
+    {
+        var target = new StripTarget { Lights = new Strip(3, 10, 20, 30) };
+        Presto.Animate(target, new() { ["Lights"] = Lights(9, 5), Duration = 400, Ease = "linear", Composition = Composition.Offset });
+        Frames.Advance(100, 16);
+
+        Presto.Animate(target, new() { ["Lights"] = Lights(3, 100, 200, 300), Duration = 200, Ease = "linear", Composition = Composition.Additive });
+        RunUntil(() => Presto.Engine._head == null);
+
+        Assert.Equal([3, 105, 205, 305], Channels(target));
+    });
+
+    [Fact]
+    public void CompletingSeekingBackAndCancelingAReshapedOffsetKeepItsAmountOnce() => WithStripCodec(() =>
+    {
+        var target = new StripTarget { Lights = new Strip(3, 10, 20, 30) };
+        var move = PausedStrip(target, Lights(3, 100, 200, 300), Composition.Additive, duration: 1000);
+        var glow = PausedStrip(target, Lights(9, 20), Composition.Offset);
+        var lookupTween = AdditiveLookup(target, glow._headTween!.Property);
+
+        glow.Complete();
+        Assert.Equal([3, 120, 220, 320], lookupTween._fromNumbers);
+
+        glow.Seek(50);
+        Assert.Equal([3, 100, 200, 300], lookupTween._fromNumbers);
+        Assert.Equal([3, 20, 30, 40], Channels(target));
+
+        glow.Cancel();
+        Presto.Engine.Additive.Update();
+        Assert.Equal([3, 20, 30, 40], Channels(target));
+        move.Seek(1000);
+        Assert.Equal([3, 110, 210, 310], Channels(target));
+    });
+
+    [Fact]
+    public void WithoutTheReshapeHookAnAmountAddsToTheBasesFirstChannelsAndIsCutToItsLength()
+    {
+        WithStripCodec(() =>
+        {
+            var target = new StripTarget { Lights = new Strip(3, 10, 20, 30) };
+            PausedStrip(target, Lights(9, 5), Composition.Offset).Seek(100);
+            Assert.Equal([12, 15, 20, 30], Channels(target));
+        }, new PlainStripCodec());
+
+        WithStripCodec(() =>
+        {
+            var target = new StripTarget { Lights = new Strip(3, 10) };
+            PausedStrip(target, Lights(9, 1, 2, 3), Composition.Offset).Seek(100);
+            Assert.Equal([12, 11], Channels(target));
+        }, new PlainStripCodec());
+    }
+
     [Fact]
     public async Task AParkedTargetIsCollectableOnceNothingHoldsItsAnimation()
     {
@@ -630,5 +993,14 @@ public sealed class CompositionTests : EngineTestBase
         animation.Pause();
         Presto.Engine.Additive.Park(animation);
         return new WeakReference(target);
+    }
+
+    private sealed class PlainStripCodec : IValueCodec
+    {
+        private readonly StripCodec _codec = new();
+
+        public bool TryDecode(object value, DecomposedValue into) => _codec.TryDecode(value, into);
+
+        public object Encode(double number, Tween tween) => _codec.Encode(number, tween);
     }
 }

@@ -2,9 +2,10 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Headless.XUnit;
 using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -146,20 +147,29 @@ public sealed class ReferencePagesTests
     {
         var page = new LayoutPage();
         var window = SceneHarness.Show(page, 900, 1200);
-        page.GetControl<ToggleSwitch>("Slow").IsChecked = true;
         var card = page.GetControl<Border>("AvatarCard");
-        var cardColor = ((ISolidColorBrush)card.Background!).Color;
+        var cardColor = SceneHarness.Tint(0);
+        SceneHarness.Flood(card, cardColor);
         var avatarColor = ((ISolidColorBrush)page.GetControl<Avalonia.Controls.Shapes.Ellipse>("Avatar").Fill!).Color;
         TestFrames.Tick();
         var avatar = SceneHarness.Extent(page, avatarColor)!.Value;
 
-        SceneHarness.Click(window, Button(page, "Grow panel"));
+        // Slowed as the settings card slows the gallery, so the growth lasts long enough to be caught mid-flight.
+        Presto.Engine.Speed = 0.1;
+        try
+        {
+            SceneHarness.Click(window, Button(page, "Grow panel"));
 
-        Assert.True(await SceneHarness.Pump(() => SceneHarness.Extent(page, cardColor) is { Width: > 170 and < 220 }), "the card never drew mid-flight");
-        var midFlight = SceneHarness.Extent(page, avatarColor)!.Value;
-        Assert.InRange(midFlight.Width, avatar.Width - 1, avatar.Width + 1);
-        Assert.InRange(midFlight.Height, avatar.Height - 1, avatar.Height + 1);
-        SceneHarness.Close(window);
+            Assert.True(await SceneHarness.Pump(() => SceneHarness.Extent(page, cardColor) is { Width: > 170 and < 220 }), "the card never drew mid-flight");
+            var midFlight = SceneHarness.Extent(page, avatarColor)!.Value;
+            Assert.InRange(midFlight.Width, avatar.Width - 1, avatar.Width + 1);
+            Assert.InRange(midFlight.Height, avatar.Height - 1, avatar.Height + 1);
+        }
+        finally
+        {
+            Presto.Engine.Speed = 1;
+            SceneHarness.Close(window);
+        }
     }
 
     [AvaloniaFact]
@@ -173,6 +183,8 @@ public sealed class ReferencePagesTests
         SceneHarness.Click(window, Button(page, "Remove row"));
         TestFrames.Tick(40);
         SceneHarness.Click(window, Button(page, "Navigate"));
+        Button(page, "Swap").BringIntoView();
+        TestFrames.Tick();
         SceneHarness.Click(window, Button(page, "Swap"));
         TestFrames.Tick(40);
 
@@ -221,7 +233,8 @@ public sealed class ReferencePagesTests
         Assert.Single(SceneHarness.Ghosts(wizard));
         Assert.Equal(0, incoming.Opacity);
 
-        for (var frame = 0; frame < 120 && SceneHarness.Ghosts(wizard).Any(); frame++) TestFrames.Tick();
+        for (var frame = 0; frame < 120 && SceneHarness.Ghosts(wizard).Any(); frame++)
+            TestFrames.Tick();
         Assert.Empty(SceneHarness.Ghosts(wizard));
         TestFrames.Tick(60);
 
@@ -272,13 +285,15 @@ public sealed class ReferencePagesTests
         var opacityWhileLeaving = 0.0;
         for (var frame = 0; frame < 120 && SceneHarness.Ghosts(page).Any(); frame++)
         {
-            if (mode == PresenceMode.Wait) Assert.Equal(0, empty.Opacity);
+            if (mode == PresenceMode.Wait)
+                Assert.Equal(0, empty.Opacity);
             opacityWhileLeaving = Math.Max(opacityWhileLeaving, empty.Opacity);
             TestFrames.Tick();
         }
 
         Assert.Empty(SceneHarness.Ghosts(page));
-        if (mode == PresenceMode.Sync) Assert.True(opacityWhileLeaving > 0, "the empty line waited for the ghosts under Sync");
+        if (mode == PresenceMode.Sync)
+            Assert.True(opacityWhileLeaving > 0, "the empty line waited for the ghosts under Sync");
         TestFrames.Tick(60);
         Assert.Equal(1, empty.Opacity, 6);
         SceneHarness.Close(window);
@@ -306,7 +321,8 @@ public sealed class ReferencePagesTests
         string[] rows = ["Reply to Grace", "Review the pull request", "Book the venue", "Pay the invoice"];
         Assert.Equal(delays, rows.Select(row => ghosts[row]));
 
-        for (var frame = 0; frame < 120 && SceneHarness.Ghosts(page).Any(); frame++) TestFrames.Tick();
+        for (var frame = 0; frame < 120 && SceneHarness.Ghosts(page).Any(); frame++)
+            TestFrames.Tick();
         var logged = LoggedExits(page);
         Assert.Equal(rows.Order(), logged.Order());
         Assert.Equal(logged.OrderBy(row => ghosts[row]), logged);
@@ -329,7 +345,8 @@ public sealed class ReferencePagesTests
         Dispatcher.UIThread.RunJobs();
         Assert.Equal([0.0, 40, 80], new[] { 1, 3, 5 }.Select(row => SceneHarness.GhostDelays<string>(page)[$"Archived task #{row}"]));
 
-        for (var frame = 0; frame < 120 && SceneHarness.Ghosts(page).Any(); frame++) TestFrames.Tick();
+        for (var frame = 0; frame < 120 && SceneHarness.Ghosts(page).Any(); frame++)
+            TestFrames.Tick();
         Assert.Equal(["Archived task #1", "Archived task #3", "Archived task #5"], LoggedExits(page));
         SceneHarness.Close(window);
     }
@@ -607,13 +624,16 @@ public sealed class ReferencePagesTests
         for (var frame = 1; frame <= 60; frame++)
         {
             TestFrames.Tick();
-            if (panelOpen == 0 && panel.Opacity == 1) panelOpen = frame;
-            for (var i = 0; i < items.Count; i++) begins[i] ??= items[i].Opacity > 0 ? frame : null;
+            if (panelOpen == 0 && panel.Opacity == 1)
+                panelOpen = frame;
+            for (var i = 0; i < items.Count; i++)
+                begins[i] ??= items[i].Opacity > 0 ? frame : null;
         }
 
         Assert.Equal(5, items.Count);
         Assert.All(begins, begin => Assert.True(begin > panelOpen, "an item began before the panel unfolded"));
-        for (var i = 1; i < items.Count; i++) Assert.True(begins[i] > begins[i - 1], $"item {i} began at frame {begins[i]}, item {i - 1} at {begins[i - 1]}");
+        for (var i = 1; i < items.Count; i++)
+            Assert.True(begins[i] > begins[i - 1], $"item {i} began at frame {begins[i]}, item {i - 1} at {begins[i - 1]}");
         Assert.All(items, item => Assert.Equal(1, item.Opacity, 6));
         Assert.All(items, item => Assert.Equal(0, (double)PrestoAvalonia.Get(item, "Y")!, 6));
 
@@ -709,7 +729,8 @@ public sealed class ReferencePagesTests
     {
         var page = new EffectsPage();
         var window = SceneHarness.Show(page, 1100, 3000);
-        foreach (var content in new[] { "Blur out", "Frost", "Raise", "Flip", "Inset", "Circle", "Sweep" }) SceneHarness.Click(window, Button(page, content));
+        foreach (var content in new[] { "Blur out", "Frost", "Raise", "Flip", "Inset", "Circle", "Sweep" })
+            SceneHarness.Click(window, Button(page, content));
         page.GetControl<Slider>("ShadowXSlider").Value = -20;
         var remove = Button(page, "✕");
         // The stages above push the rows down, and a row takes clicks only once it is drawn in its new slot.
@@ -789,6 +810,16 @@ public sealed class ReferencePagesTests
         Assert.Contains("ImageTransitionKind.Wipe", code.Code);
         Assert.Contains("Angle = 45", code.Code);
         Assert.Equal(45, slideshow.SourceTransition.Angle);
+        Assert.Null(slideshow.SourceTransition.Effect);
+
+        page.GetControl<ComboBox>("KindBox").SelectedItem = ImageTransitionKind.Shader;
+        Assert.NotNull(slideshow.SourceTransition.Effect);
+        Assert.Contains("ImageTransitionKind.Shader", code.Code);
+        Assert.Contains("Effect = new ShaderEffect(RadialWipe)", code.Code);
+        Assert.Contains("radial-wipe.sksl", code.Code);
+        Assert.DoesNotContain("XAML", code.Code);
+        Assert.True(page.GetControl<CodePanel>("SlideshowSource").IsVisible);
+        SceneHarness.Click(window, Button(page, "Next"));
         SceneHarness.Close(window);
     }
 
@@ -796,7 +827,7 @@ public sealed class ReferencePagesTests
     public async Task TheDissolveCardPixelatesOutAndDissolvesBackIn()
     {
         var page = new ImageEffectsPage();
-        var window = SceneHarness.Show(page, 1100, 3000);
+        var window = SceneHarness.Show(page, 1100, 3400);
         var card = page.GetControl<FilteredImage>("Card");
         var frame = page.GetControl<Border>("CardFrame");
         var button = page.GetControl<Button>("CardButton");
@@ -1030,6 +1061,7 @@ public sealed class ReferencePagesTests
             var flying = Flying(canvas);
             Assert.Same(second, flying[0]);
             Assert.Equal([0, share], flying.Select(system => system.Params.InheritVelocity));
+            Assert.Equal(second.PathTime + QuarterLap, flying[1].PathTime, 6);
             var at = At(flying[1]);
             Assert.InRange(Point.Distance(before, at), 0, 25);
             before = at;
@@ -1038,6 +1070,7 @@ public sealed class ReferencePagesTests
         var laps = Flying(canvas);
         TestFrames.Tick(300);
         Assert.Equal(laps, Flying(canvas));
+        Assert.True(second.PathTime > 4 * QuarterLap, "the first sparkler flew less than a lap");
         SceneHarness.Close(window);
         TestFrames.Tick(2);
         Assert.All(laps, system => Assert.True(system.IsFinished, "a sparkler outlived the page"));
@@ -1101,7 +1134,8 @@ public sealed class ReferencePagesTests
         {
             var flying = Flying(canvas);
             Assert.Equal(2, flying.Count);
-            Assert.All(flying, system => Assert.NotNull(system.Params.Along));
+            Assert.All(flying, system => Assert.True(system.Params.Along?.Loop.IsInfinite, "a sparkler does not lap"));
+            Assert.Equal(flying[0].PathTime + QuarterLap, flying[1].PathTime, 6);
         }
 
         void AssertHeldAt(Point at)
@@ -1110,6 +1144,86 @@ public sealed class ReferencePagesTests
             Assert.Null(held.Params.Along);
             Assert.Equal(point.X, held.X, 3);
             Assert.Equal(point.Y, held.Y, 3);
+        }
+    }
+
+    [AvaloniaFact]
+    public void TurningReducedMotionOnWithTheParticlesPageOpenSwapsEveryEffectForItsStillAndOffBringsThemBack()
+    {
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1600, frames: 3);
+        string[] canvases = ["Fire", "Blended", "Comet", "Sparklers", "BoardParticles", "BehindSheet"];
+        string[] stills = ["FireStill", "BlendedStill", "CometStill", "SparklerStill"];
+        var card = page.GetControl<Border>("Card");
+        AssertFull();
+        var running = canvases.SelectMany(name => Flying(page.GetControl<CompositorCanvas>(name))).ToList();
+        var reduced = ReducedMotion.On();
+        try
+        {
+            TestFrames.Tick(3);
+            Assert.All(running, system => Assert.True(system.IsFinished, "an effect ran on under reduced motion"));
+            Assert.All(canvases, name => Assert.Empty(Flying(page.GetControl<CompositorCanvas>(name))));
+            Assert.Empty(SceneHarness.ParticleOverlays(page).SelectMany(Flying));
+            Assert.All(stills, name => Assert.NotEmpty(page.GetControl<Canvas>(name).Children));
+            Assert.False(page.GetControl<ComboBox>("BlendBox").IsVisible);
+            Assert.False(page.GetControl<Slider>("InheritSlider").IsEffectivelyVisible);
+            Assert.NotEmpty(Presto.GetAnimations(page.GetControl<Border>("OverSheet")));
+            TestFrames.Tick(60);
+            Assert.Equal(0, SceneHarness.At(card));
+        }
+        finally
+        {
+            reduced.Dispose();
+        }
+
+        TestFrames.Tick(3);
+        AssertFull();
+        SceneHarness.Close(window);
+
+        void AssertFull()
+        {
+            Assert.All(canvases, name => Assert.NotEmpty(Flying(page.GetControl<CompositorCanvas>(name))));
+            Assert.NotEmpty(SceneHarness.ParticleOverlays(page).SelectMany(Flying));
+            Assert.All(stills, name => Assert.Empty(page.GetControl<Canvas>(name).Children));
+            Assert.True(page.GetControl<ComboBox>("BlendBox").IsVisible);
+            Assert.True(page.GetControl<Slider>("InheritSlider").IsEffectivelyVisible);
+            var x = SceneHarness.At(card);
+            TestFrames.Tick(10);
+            Assert.NotEqual(x, SceneHarness.At(card));
+        }
+    }
+
+    [AvaloniaFact]
+    public void TheParticlePlaygroundsSpinPickerSetsSpinOverLifeAndPrintsIt()
+    {
+        var page = new ParticlesPage();
+        var window = SceneHarness.Show(page, 1100, 1000);
+        var picker = page.GetControl<ComboBox>("SpinBox");
+        var code = page.GetControl<CodePanel>("Code");
+        Assert.DoesNotContain("SpinOverLife", code.Code);
+
+        picker.SelectedIndex = 1;
+        Assert.Contains("SpinOverLife = new(1, 0, Eases.OutQuad),", code.Code);
+        var settles = Emitted();
+        Assert.Equal((1, 0, 0.25), (settles.From, settles.To, settles.At(0.5)));
+
+        picker.SelectedIndex = 2;
+        Assert.Contains("SpinOverLife = new(1, -1),", code.Code);
+        var reverses = Emitted();
+        Assert.Equal((1, -1, 0), (reverses.From, reverses.To, reverses.At(0.5)));
+
+        picker.SelectedIndex = 0;
+        Assert.DoesNotContain("SpinOverLife", code.Code);
+        SceneHarness.Click(window, Button(page, "Emit"));
+        TestFrames.Tick(2);
+        Assert.Null(SceneHarness.ParticleSystems(page.GetControl<CompositorCanvas>("Particles"))[^1].Params.SpinOverLife);
+        SceneHarness.Close(window);
+
+        ParticleCurve Emitted()
+        {
+            SceneHarness.Click(window, Button(page, "Emit"));
+            TestFrames.Tick(2);
+            return SceneHarness.ParticleSystems(page.GetControl<CompositorCanvas>("Particles"))[^1].Params.SpinOverLife!;
         }
     }
 
@@ -1220,6 +1334,9 @@ public sealed class ReferencePagesTests
         Assert.Single(SceneHarness.ParticleSystems(page.GetControl<CompositorCanvas>("BehindSheet"))),
     ];
 
+    // The amber sparkler's Offset: a quarter of the page's 3 600 ms lap.
+    private const double QuarterLap = 900;
+
     // The systems still emitting; a stopped one lets its last sparks finish.
     private static List<ParticleSystem> Flying(CompositorCanvas canvas) =>
         [.. SceneHarness.ParticleSystems(canvas).Where(system => EmittingOf(system))];
@@ -1232,25 +1349,33 @@ public sealed class ReferencePagesTests
         [.. SceneHarness.ParticleSystems(canvas).Where(system => system.Params.Burst > 0)];
 
     [AvaloniaFact]
-    public void TheValueDrivenBarEasesToANewLevelAndSnapsUnderReducedMotion()
+    public void TheFollowBindingsSceneEasesToANewTargetAndSnapsUnderReducedMotion()
     {
         var page = new ValueDrivenPage();
         var window = SceneHarness.Show(page, 1100, 1600);
         var bar = page.GetControl<Border>("Bar");
+        var badge = page.GetControl<Border>("Badge");
+        var needle = page.GetControl<Panel>("Needle");
         var model = (ValueDrivenViewModel)page.DataContext!;
-        Assert.Equal(120, bar.Width);
+        Assert.Equal(121, bar.Width, 6);
+        Assert.Equal(13.5, SceneHarness.At(needle, "Rotate"), 6);
 
-        model.Level = 90;
+        model.Target = 28;
         TestFrames.Tick(4);
-        Assert.InRange(bar.Width, 121, 269);
-        TestFrames.Tick(120);
-        Assert.Equal(270, bar.Width, 6);
+        Assert.InRange(bar.Width, 122, 197);
+        Assert.InRange(badge.Margin.Left, 122, 197);
+        Assert.InRange(SceneHarness.At(needle, "Rotate"), 14, 107);
+        TestFrames.Tick(180);
+        Assert.Equal(198, bar.Width, 3);
+        Assert.Equal(198, badge.Margin.Left, 3);
+        Assert.Equal(108, SceneHarness.At(needle, "Rotate"), 3);
 
         Presto.Defaults.ReducedMotion = true;
         try
         {
-            model.Level = 10;
-            Assert.Equal(30, bar.Width);
+            model.Target = 12;
+            Assert.Equal(22, bar.Width, 6);
+            Assert.Equal(22, badge.Margin.Left, 6);
         }
         finally
         {
@@ -1260,14 +1385,19 @@ public sealed class ReferencePagesTests
     }
 
     [AvaloniaFact]
-    public void TheValueDrivenStagesPrintTheirMarkup()
+    public void TheFollowBindingsStagesPrintTheirMarkupAndModel()
     {
         var page = new ValueDrivenPage();
-        Assert.Equal(Snippets.ValueDrivenBar, page.GetControl<CodePanel>("BarCode").Code);
-        Assert.Equal(Snippets.ValueDrivenGauge, page.GetControl<CodeTabs>("GaugeCode").Xaml);
-        Assert.Equal(Snippets.ValueDrivenSwatch, page.GetControl<CodePanel>("SwatchCode").Code);
-        Assert.Equal(Snippets.ValueDrivenCard, page.GetControl<CodePanel>("CardCode").Code);
+        var scene = page.GetControl<CodeTabs>("SceneCode");
+        Assert.All(
+            [Snippets.ValueDrivenGlow, Snippets.ValueDrivenNeedle, Snippets.ValueDrivenBadge, Snippets.ValueDrivenBar],
+            snippet => Assert.Contains(snippet, scene.Xaml));
+        Assert.Contains(Snippets.ValueDrivenModel, scene.CSharp);
+        Assert.Contains("Timing => Presto.Build().Ease(Springs.Gentle);", scene.CSharp);
         Assert.Equal(Snippets.ValueDrivenRow, page.GetControl<CodePanel>("RowCode").Code);
+
+        ((ValueDrivenViewModel)page.DataContext!).TimingIndex = 2;
+        Assert.Contains("Timing => Presto.Build().Ease(Springs.Bouncy);", scene.CSharp);
     }
 
     private static List<string> Log(ItemsControl moments) =>
@@ -1591,11 +1721,165 @@ public sealed class ReferencePagesTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void ThePageTransitionsAppPlaysThePickedRecipeForEachKindOfNavigation()
+    {
+        var page = new PageTransitionsPage();
+        var window = SceneHarness.Show(page, 900, 1600, frames: 5);
+        var stack = page.GetControl<NavigationPage>("Stack");
+        var tabs = page.GetControl<TabbedPage>("Tabs");
+        var navigationBar = NavScene.Part<Border>(stack, "PART_NavigationBar");
+        var tabStrip = NavScene.Part<Border>(stack, "PART_TabStrip");
+        // Held to the UI thread, where a test can read how far a page has moved.
+        void Pick(string kind, int index)
+        {
+            page.GetControl<ComboBox>($"{kind}Picker").SelectedIndex = index;
+            foreach (var transition in new[] { tabs.PageTransition, stack.PageTransition, stack.ModalTransition })
+                ((PrestoPageTransition)transition!).Thread = AnimationThread.UIThread;
+        }
+        void Land()
+        {
+            TestFrames.Tick(40);
+            Assert.False(stack.IsNavigating);
+        }
+
+        Pick("Tabs", 0);
+        tabs.SelectedIndex = 1;
+        TestFrames.Tick(12);
+        var tab = Host(tabs.SelectedPage!);
+        Assert.InRange(SceneHarness.At(tab, "Scale"), .921, .999);
+        Assert.False(tab.IsVisualAncestorOf(tabStrip) || tab.IsVisualAncestorOf(navigationBar));
+        Land();
+
+        Pick("Tabs", 1);
+        tabs.SelectedIndex = 2;
+        TestFrames.Tick(4);
+        Assert.True(SceneHarness.At(Host(tabs.SelectedPage!)) > 0);
+        Land();
+        tabs.SelectedIndex = 0;
+        TestFrames.Tick(4);
+        Assert.True(SceneHarness.At(Host(tabs.SelectedPage!)) < 0);
+        Land();
+
+        var list = Host(tabs);
+        SceneHarness.Click(window, PlaceRow(stack));
+        TestFrames.Tick(4);
+        var detail = Host(stack.CurrentPage!);
+        Assert.InRange(SceneHarness.At(detail), 1, stack.Bounds.Width - 1);
+        Assert.InRange(SceneHarness.At(list), -stack.Bounds.Width / 3, -1);
+        Assert.False(detail.IsVisualAncestorOf(navigationBar) || list.IsVisualAncestorOf(navigationBar));
+        Land();
+        Assert.Equal(0, SceneHarness.At(detail));
+
+        var strip = stack.GetVisualDescendants().OfType<Carousel>().Single();
+        var grab = SceneHarness.Center(strip, window);
+        window.MouseDown(grab, MouseButton.Left);
+        for (var i = 1; i <= 10; i++)
+        {
+            window.MouseMove(grab - new Vector(i * 12, 0));
+            TestFrames.Tick();
+        }
+        Assert.Equal(0, strip.SelectedIndex);
+        Assert.InRange(SceneHarness.At(strip.ContainerFromIndex(0)!), -120, -100);
+        window.MouseUp(grab - new Vector(120, 0), MouseButton.Left);
+        // The carousel settles a released drag on Avalonia's own clock, which test frames do not advance.
+        Assert.True(SceneHarness.WaitFor(() => strip.SelectedIndex == 1));
+        Land();
+
+        SceneHarness.Click(window, NavScene.Part<Button>(stack, "PART_BackButton"));
+        TestFrames.Tick(4);
+        Assert.InRange(SceneHarness.At(detail), 1, stack.Bounds.Width - 1);
+        Assert.InRange(SceneHarness.At(list), -stack.Bounds.Width / 3, -1);
+        Land();
+
+        Pick("Push", 2);
+        SceneHarness.Click(window, PlaceRow(stack));
+        TestFrames.Tick(4);
+        Assert.Equal(0, SceneHarness.At(Host(stack.CurrentPage!)));
+        Assert.InRange(SceneHarness.At(Host(stack.CurrentPage!), "Scale"), .5, .999);
+        Land();
+        SceneHarness.Click(window, NavScene.Part<Button>(stack, "PART_BackButton"));
+        Land();
+
+        SceneHarness.Click(window, Labelled(stack, "New note"));
+        TestFrames.Tick(4);
+        var modal = NavScene.Part<ContentPresenter>(stack, "PART_ModalPresenter");
+        Assert.InRange(SceneHarness.At(modal, "Y"), 1, stack.Bounds.Height - 1);
+        Assert.True(modal.IsVisualAncestorOf(Labelled(stack, "Cancel")));
+        Land();
+        Assert.Equal(0, SceneHarness.At(modal, "Y"));
+        SceneHarness.Click(window, Labelled(stack, "Cancel"));
+        TestFrames.Tick(4);
+        Assert.InRange(SceneHarness.At(modal, "Y"), 1, stack.Bounds.Height - 1);
+        Land();
+
+        Pick("Modal", 1);
+        SceneHarness.Click(window, Labelled(stack, "New note"));
+        TestFrames.Tick(4);
+        Assert.InRange(SceneHarness.At(modal), 1, stack.Bounds.Width - 1);
+        Assert.Equal(0, SceneHarness.At(modal, "Y"));
+        Land();
+        SceneHarness.Close(window);
+
+        static Control Host(Page shown) => (Control)shown.GetVisualParent()!;
+        static Button PlaceRow(Visual root) => root.GetVisualDescendants().OfType<Button>().First(row => row.DataContext is Datasets.Place);
+        static Button Labelled(Visual root, string content) => root.GetVisualDescendants().OfType<Button>().First(button => Equals(button.Content, content));
+    }
+
+    [AvaloniaFact]
+    public void ThePageTransitionsGridPlaysEveryRecipeAndStopsLoopingUnderReducedMotion()
+    {
+        var page = new PageTransitionsPage();
+        var window = SceneHarness.Show(page, 900, 1600);
+        var tiles = page.GetControl<Panel>("Tiles").Children.OfType<PageTransitionsTile>().ToArray();
+        bool OnList(PageTransitionsTile tile) => tile.GetControl<Border>("First").IsVisible;
+        bool OnDetail(PageTransitionsTile tile) => tile.GetControl<Border>("Second").IsVisible;
+
+        Assert.Equal(
+            ["PageFadeThrough", "PageSharedAxis X", "PageSharedAxis Y", "PageSharedAxis Z", "PagePush", "PageCover", "PageSlide", "PageFade", "PageBloom"],
+            tiles.Select(tile => tile.GetControl<TextBlock>("Heading").Text));
+        Assert.All(tiles, tile => Assert.False(string.IsNullOrEmpty(tile.GetControl<TextBlock>("Use").Text)));
+        TestFrames.Tick(3);
+        Assert.All(tiles, tile => Assert.True(OnList(tile) && OnDetail(tile)));
+        TestFrames.Tick(70);
+        Assert.All(tiles, tile => Assert.True(!OnList(tile) && OnDetail(tile)));
+        TestFrames.Tick(100);
+        Assert.All(tiles, tile => Assert.True(OnList(tile) && !OnDetail(tile)));
+
+        using var reduced = ReducedMotion.On();
+        TestFrames.Tick(40);
+        Assert.All(tiles, tile => Assert.True(!OnList(tile) && OnDetail(tile)));
+        TestFrames.Tick(300);
+        Assert.All(tiles, tile => Assert.True(!OnList(tile) && OnDetail(tile)));
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void AReplayInsideAStepOfThePageTransitionsGridIsDroppedAndTheNextOneStepsBack()
+    {
+        using var reduced = ReducedMotion.On();
+        var page = new PageTransitionsPage();
+        var window = SceneHarness.Show(page, 900, 1600);
+        var tile = page.GetControl<Panel>("Tiles").Children.OfType<PageTransitionsTile>().First();
+        var (list, detail) = (tile.GetControl<Border>("First"), tile.GetControl<Border>("Second"));
+
+        SceneHarness.Click(window, Button(page, "Replay"));
+        Assert.True(list.IsVisible && detail.IsVisible);
+        TestFrames.Tick(40);
+        Assert.True(!list.IsVisible && detail.IsVisible);
+
+        SceneHarness.Click(window, Button(page, "Replay"));
+        TestFrames.Tick(40);
+        Assert.True(list.IsVisible && !detail.IsVisible);
+        SceneHarness.Close(window);
+    }
+
     private static void Smoke(UserControl page, string targetName, bool play = false)
     {
         var window = SceneHarness.Show(page, 900, 900);
         var target = page.GetControl<Control>(targetName);
-        if (play) SceneHarness.Click(window, Button(page, "Play"));
+        if (play)
+            SceneHarness.Click(window, Button(page, "Play"));
         TestFrames.Tick(60);
         Assert.False(target.RenderTransform!.Value.IsIdentity, $"{targetName} never moved");
 

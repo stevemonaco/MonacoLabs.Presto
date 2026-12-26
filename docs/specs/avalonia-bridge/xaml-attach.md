@@ -19,6 +19,7 @@ tests:
   - BuilderPagesTests
   - BuilderRecipePagesTests
   - ActivityFeedPageTests
+  - TasksViewTests
 upstream: []
 depends:
   - BRIDGE-INIT
@@ -39,7 +40,7 @@ depends:
 
 ## Purpose
 
-`Animate` is the static class of attached properties that play an `AnimationBuilder` on a visual from XAML or code without code-behind: `OnAttached` (the "while attached" trigger for loops and timers tied to being on screen), `OnTapped`, `OnChanged` with its `Watch` value, and `OnCue` with its `Cue` (a view-model cue, CORE-CUE). Each builder property is typed `AnimationBuilder?`, so `x:Static`, a markup extension or a binding can supply it. `DoOnChanged` and `DoOnCue` invoke a `CueAction` instead, for effects that are not builders (a burst, a toast, a scroll, a glyph morph); the bridge's actions are markup extensions specified by the features they drive. The class also hosts the declarative layout members (`Layout`, `LayoutMode`, `ItemLayout`), specified by BRIDGE-DECLLAYOUT, and `ContentSize`, specified by BRIDGE-CONTENTSIZE. Classified entrances and exits belong to `Presence` (BRIDGE-PRESENCE), not to these triggers.
+`Animate` is the static class of attached properties that play an `AnimationBuilder` on a visual from XAML or code without code-behind: `OnAttached` (the "while attached" trigger for loops and timers tied to being on screen), `OnTapped`, `OnChanged` with its `Watch` value (and the `WatchFrom` baseline an entering element's first value plays against), and `OnCue` with its `Cue` (a view-model cue, CORE-CUE). Each builder property is typed `AnimationBuilder?`, so `x:Static`, a markup extension or a binding can supply it. `DoOnChanged` and `DoOnCue` invoke a `CueAction` instead, for effects that are not builders (a burst, a toast, a scroll, a glyph morph); the bridge's actions are markup extensions specified by the features they drive. The class also hosts the declarative layout members (`Layout`, `LayoutMode`, `ItemLayout`), specified by BRIDGE-DECLLAYOUT, and `ContentSize`, specified by BRIDGE-CONTENTSIZE. Classified entrances and exits belong to `Presence` (BRIDGE-PRESENCE), not to these triggers.
 
 ## Requirements
 
@@ -93,7 +94,7 @@ depends:
 
 ### OnChanged and Watch
 
-- **BRIDGE-ATTACH-015** — When `OnChanged` is set before `Watch` has a value, `Animate` shall treat the first `Watch` value (such as a binding's initial value) as seen and play nothing for it.
+- **BRIDGE-ATTACH-015** — When `OnChanged` is set before `Watch` has a value, `Animate` shall treat the first `Watch` value (such as a binding's initial value) as seen and play nothing for it, unless `WatchFrom` makes it play (-053).
   - Tests: `AnimateAttachedTests.OnChangedSkipsTheInitialBindingAndPlaysOnEachLaterChange`, `BuilderRecipePagesTests.CounterTilesBumpOnEachRefreshButNotTheFirstFill`
 - **BRIDGE-ATTACH-016** (inherited) — When `OnChanged` is set after `Watch` already has a value, `Animate` shall play on the next `Watch` change.
   - Tests: `AnimateAttachedTests.OnChangedSetAfterTheFirstValuePlaysOnTheNextChange`
@@ -113,6 +114,17 @@ depends:
   - Tests: `AnimateAttachedTests.DoOnChangedCatchesUpOnAValueThatChangedWhileDetached`
 - **BRIDGE-ATTACH-045** — A `Watch` change made while the visual's `DataContext` is null after it had one, and the next change once it is back, shall invoke `DoOnChanged` with `first` true.
   - Tests: `AnimateAttachedTests.ADataContextDropAndRestoreInvokesDoOnChangedAsFirst`
+
+### WatchFrom
+
+- **BRIDGE-ATTACH-053** — When `WatchFrom` is set and `OnChanged` is set, and the visual's first attach classifies as an `Enter` (BRIDGE-PRESENCE-006, -010), `Animate` shall play `OnChanged` once if the `Watch` value at that attach, or its first value later in the same layout pass, differs from `WatchFrom`. It shall play as for a change (-017, -018).
+  - Tests: `AnimateAttachedTests.WatchFromPlaysAnEnteringRowsFirstValueWhenItDiffers`, `TasksViewTests.ASessionPastTheEstimateAddsADotThatPops`
+- **BRIDGE-ATTACH-054** — An attach that classifies as `Initial`, a realization or a move, and every attach after the first, shall leave the first value seen as -015 says, whatever `WatchFrom` is.
+  - Tests: `AnimateAttachedTests.WatchFromLeavesTheFirstValueOfTheInitialLoadAndOfARealizedRowSeen`, `TasksViewTests.TheDotsShownWithTheListDoNotPop`
+- **BRIDGE-ATTACH-055** — `WatchFrom` and the `Watch` value shall match when they are equal. A string `WatchFrom` shall also match a non-string value whose invariant-culture text equals it, ignoring case.
+  - Tests: `AnimateAttachedTests.AStringWatchFromMatchesABoolByItsText`
+- **BRIDGE-ATTACH-056** — An explicit null `WatchFrom` shall be a baseline of null. Cleared, it shall make nothing play.
+  - Tests: `AnimateAttachedTests.WatchFromPlaysAnEnteringRowsFirstValueWhenItDiffers`
 
 ### Cue
 
@@ -165,7 +177,7 @@ depends:
 
 ### Defaults
 
-- **BRIDGE-ATTACH-031** (inherited) — When `OnAttached`, `OnTapped`, `OnChanged`, `Watch`, `Cue`, `OnCue`, `DoOnCue` or `DoOnChanged` is not set, it shall be null, so the visual has no trigger and nothing plays or is invoked.
+- **BRIDGE-ATTACH-031** (inherited) — When `OnAttached`, `OnTapped`, `OnChanged`, `Watch`, `Cue`, `OnCue`, `DoOnCue` or `DoOnChanged` is not set, it shall be null, so the visual has no trigger and nothing plays or is invoked. `WatchFrom` shall be unset by default.
   - Tests: `AnimateAttachedTests.NoTriggerIsSetByDefaultSoNothingPlays`
 
 ## Invariants
@@ -181,11 +193,13 @@ depends:
 - A builder that is invalid for its target throws from `Presto.Animate` at play time (attach, tap or change), not when the property is set.
 - `Watch` values are compared by Avalonia's property system: a value equal to the current one raises no change and plays nothing.
 - A looping `OnTapped`/`OnChanged` builder never completes, so it is reverted only by the next trigger, a detach or `null`.
+- `OnChanged` set on a detached visual that was attached before takes its next attach as the first one `WatchFrom` reads (-053); one set on an attached visual has no first attach left.
 
 ## Threading and lifetime
 
 - UI thread only, like the rest of the bridge. Animations run on the current engine (CORE-SCOPE).
 - The trigger object lives in a private attached property on the visual and holds the visual's events; it is released when the property becomes `null`. A visual that is collected takes its trigger with it.
+- An `OnChanged` trigger made on a detached visual listens for its first attach, and stops at it.
 - Each `OnAttached` trigger adds one `IsEffectivelyVisibleChanged` handler to its visual, removed with the trigger; following visibility costs nothing per frame. One whose builder names a property also listens to the visual's `PropertyChanged` while its animation lives.
 - Cues are raised on the UI thread, like the rest of the core (CORE-CUE); `Animate` does not marshal a raise from another thread. The cue listener lives in a private attached property and holds the cue subscription only while the visual is attached.
 
@@ -227,6 +241,9 @@ depends:
 - **An action acts on the element it sits on.** Reason: markup extension settings cannot hold element bindings and `#name` lookup does not cross a `UserControl`, so the cue goes on the element the effect needs. An action on the wrong target type throws `InvalidOperationException` when invoked, as `OnTapped` does (-014).
 - **Builders and actions take separate properties (`OnCue`/`DoOnCue`, `OnChanged`/`DoOnChanged`).** Reason: one element can pulse on a watched value and burst on a cue, which a shared action slot fed by both would confuse; typed properties keep `OnChanged` an `AnimationBuilder?`, so existing bindings are unaffected. Rejected: retyping `OnChanged` to `object?`.
 - **`DoOnChanged` runs on the first value; `OnChanged` still does not.** Reason: an action that owns the property it writes, as a morph owns `Text`, must set the initial value, and actions that only make a moment skip it through `first`. Rejected: changing -015, which pulsing counters rely on.
+- **An entering element plays its first value through a baseline, `WatchFrom`.** Unset is off, while an explicit `{x:Null}` is a baseline of null. Reason: "first value" mixes two cases, a value the view loaded with and a value an element arrived with into a live view; only Presence's classification tells them apart, and only the app knows what an arriving value changed from, so a dot added unfilled does not pop. Rejected: a `bool` that plays every entering element's first value, which pops a dot added empty; comparing with the type's default value, which is magic for `object`-typed values; changing -015, which counters rely on.
+- **A string baseline matches by invariant text.** Reason: XAML gives an `object` property a string, and `WatchFrom="False"` is what anyone writes. Rejected: requiring `{x:False}` or `{x:Static}`, which reads as a trap; matching through a type converter, which needs reflection.
+- **`WatchFrom` takes Presence's classification, not a rule of its own.** At the first attach `Animate` has the owning list watched (`ItemChanges.For`) and calls Presence's internal classifier, as Presence does. Reason: one rule for "arrived on its own" across the bridge (BRIDGE-PRESENCE Purpose); without the list watch, a virtualized list's first realizations would count as entering.
 - **`DoOnChanged` treats a change while the `DataContext` is dropped, and the change that restores it, as a rebind.** Both pass `first` true, so an action that owns its property sets it at once. Reason: a surface move drops and restores the `DataContext` while loaded, which a `Watch` would otherwise see as a change to the default and back. A drop counts only once the visual has had a `DataContext`, read at each change, so a `Watch` set from code on a visual that never has one keeps `first` false after its first value. Rejected: treating every change under a null `DataContext` as a rebind, which made every code-set value first.
 - **Persistent motion follows a flag change; finite motion finishes in its form.** See BRIDGE-REDUCED.
 - **The triggers read their thread from `PrestoAvalonia.Thread`.** See "XAML reads the thread from an inherited property" in BRIDGE-THREAD.

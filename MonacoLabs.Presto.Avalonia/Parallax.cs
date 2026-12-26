@@ -115,7 +115,8 @@ public static class Parallax
 
     internal static void ThrowIfLayer(Visual visual, string property)
     {
-        if (visual.GetValue(LayerProperty) != null) throw Conflict(property);
+        if (visual.GetValue(LayerProperty) != null)
+            throw Conflict(property);
     }
 
     internal static double DepthOf(object target) =>
@@ -139,7 +140,8 @@ public static class Parallax
 
     private static void HandleSceneChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         var host = control.GetValue(HostProperty);
         if (e.NewValue is not ParallaxScene scene)
         {
@@ -156,7 +158,8 @@ public static class Parallax
             control.SetValue(HostProperty, new Host(control, scene));
             if (control.IsAttachedToVisualTree())
             {
-                foreach (var visual in control.GetVisualDescendants()) visual.GetValue(LayerProperty)?.Join();
+                foreach (var visual in control.GetVisualDescendants())
+                    visual.GetValue(LayerProperty)?.Join();
             }
         }
         control.GetValue(MovedProperty)?.Invoke();
@@ -164,7 +167,8 @@ public static class Parallax
 
     private static void HandleDepthChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Design.IsDesignMode) return;
+        if (Design.IsDesignMode)
+            return;
         var layer = control.GetValue(LayerProperty);
         if (e.NewValue is 0d)
         {
@@ -177,9 +181,12 @@ public static class Parallax
         }
         else
         {
-            if (Magnetic.GetEnabled(control)) throw Conflict("Magnetic.Enabled");
-            if (Follow.GetX(control) != null) throw Conflict("Follow.X");
-            if (Follow.GetY(control) != null) throw Conflict("Follow.Y");
+            if (Magnetic.GetEnabled(control))
+                throw Conflict("Magnetic.Enabled");
+            if (Follow.GetX(control) != null)
+                throw Conflict("Follow.X");
+            if (Follow.GetY(control) != null)
+                throw Conflict("Follow.Y");
             control.SetValue(LayerProperty, new Layer(control));
         }
     }
@@ -211,7 +218,8 @@ public static class Parallax
             Scene = scene;
             control.AttachedToVisualTree += HandleAttached;
             control.DetachedFromVisualTree += HandleDetached;
-            if (control.IsAttachedToVisualTree()) HandleAttached(null, null);
+            if (control.IsAttachedToVisualTree())
+                HandleAttached(null, null);
         }
 
         public List<Layer> Layers { get; } = [];
@@ -237,7 +245,8 @@ public static class Parallax
             get;
             set
             {
-                if (value == field) return;
+                if (value == field)
+                    return;
                 if (field != 0)
                 {
                     _x.Drift *= value / field;
@@ -253,12 +262,14 @@ public static class Parallax
             _control.AttachedToVisualTree -= HandleAttached;
             _control.DetachedFromVisualTree -= HandleDetached;
             HandleDetached(null, null);
-            foreach (var layer in Layers.ToArray()) layer.Join();
+            foreach (var layer in Layers.ToArray())
+                layer.Join();
         }
 
         public void ListenToShift()
         {
-            if (_engine == null) return;
+            if (_engine == null)
+                return;
             _x.Shift = Source(GetShiftX(_control));
             _y.Shift = Source(GetShiftY(_control));
             Update();
@@ -296,7 +307,8 @@ public static class Parallax
         /// <summary>The distance from the viewport's center to the host's over half the sum of their sizes; 0 off the scroller's axis.</summary>
         public double ReadScroll(bool horizontal)
         {
-            if (Container?.Scroller is not { } scroller || ScrollGeometry.IsHorizontal(scroller) != horizontal) return 0;
+            if (Container?.Scroller is not { } scroller || ScrollGeometry.IsHorizontal(scroller) != horizontal)
+                return 0;
             var (center, size, viewport) = horizontal
                 ? (_slot.Center.X - scroller.Offset.X, _slot.Width, scroller.Viewport.Width)
                 : (_slot.Center.Y - scroller.Offset.Y, _slot.Height, scroller.Viewport.Height);
@@ -307,7 +319,8 @@ public static class Parallax
         // The new values are made before the old ones stop, so the shared tracker, and the pointer it holds, outlive them.
         private void TrackPointer()
         {
-            if (_engine == null) return;
+            if (_engine == null)
+                return;
             var old = _pointer;
             _pointer = new Scope();
             _pointer.Execute(_ =>
@@ -344,10 +357,14 @@ public static class Parallax
                     _y.FollowPointer(_runs);
                 });
             }
-            if (reduced) StopDrift();
-            if (Scene.Drift != 0 || _drift == null) DriftAmount = Scene.Drift;
-            if (!runs) _drift?.Pause();
-            else if (DriftAmount != 0) (_drift ??= CreateDrift()).Resume();
+            if (reduced)
+                StopDrift();
+            if (Scene.Drift != 0 || _drift == null)
+                DriftAmount = Scene.Drift;
+            if (!runs)
+                _drift?.Pause();
+            else if (DriftAmount != 0)
+                (_drift ??= CreateDrift()).Resume();
         }
 
         private Timer CreateDrift()
@@ -389,12 +406,14 @@ public static class Parallax
 
         private void CoverLayers()
         {
-            foreach (var layer in Layers) layer.Cover();
+            foreach (var layer in Layers)
+                layer.Cover();
         }
 
         private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs? e)
         {
-            if (_engine != null) return;
+            if (_engine != null)
+                return;
             _engine = ReducedMotionFollowers.Add(Refresh);
             Animate.AddVisibilityHandler(_control, HandleVisibilityChanged);
             if (_control.FindAncestorOfType<ScrollViewer>() is { } scroller)
@@ -409,7 +428,8 @@ public static class Parallax
 
         private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs? e)
         {
-            if (_engine == null) return;
+            if (_engine == null)
+                return;
             ReducedMotionFollowers.Remove(_engine, Refresh);
             _engine = null;
             Animate.RemoveVisibilityHandler(_control, HandleVisibilityChanged);
@@ -463,14 +483,17 @@ public static class Parallax
 
         public void Update()
         {
-            if (!host.Seen) return;
+            if (!host.Seen)
+                return;
             var scene = host.Scene;
             var offset = Engine.Current.Defaults.ReducedMotion
                 ? 0
                 : (scene.Pointer * Read(Pointer)) + (scene.Scroll * host.ReadScroll(shorthand == TransformShorthand.X)) + (scene.Shift * Read(Shift)) + Drift;
-            if (offset == Offset) return;
+            if (offset == Offset)
+                return;
             Offset = offset;
-            for (var i = 0; i < host.Layers.Count; i++) Move(host.Layers[i]);
+            for (var i = 0; i < host.Layers.Count; i++)
+                Move(host.Layers[i]);
             host.NotifyMoved();
         }
 
@@ -485,9 +508,11 @@ public static class Parallax
 
         private void Listen(ref MotionValue? input, MotionValue? value)
         {
-            if (input != null) input.Changed -= HandleChanged;
+            if (input != null)
+                input.Changed -= HandleChanged;
             input = value;
-            if (value != null) value.Changed += HandleChanged;
+            if (value != null)
+                value.Changed += HandleChanged;
         }
 
         private void HandleChanged(MotionValue input) => Update();
@@ -504,7 +529,8 @@ public static class Parallax
             Control = control;
             control.AttachedToVisualTree += HandleAttached;
             control.SizeChanged += HandleSizeChanged;
-            if (control.IsAttachedToVisualTree()) HandleAttached(null, null);
+            if (control.IsAttachedToVisualTree())
+                HandleAttached(null, null);
         }
 
         public Control Control { get; }
@@ -523,16 +549,20 @@ public static class Parallax
         public void Join()
         {
             Leave();
-            for (var parent = Control.GetVisualParent(); parent != null && _host == null; parent = parent.GetVisualParent()) _host = parent.GetValue(HostProperty);
+            for (var parent = Control.GetVisualParent(); parent != null && _host == null; parent = parent.GetVisualParent())
+                _host = parent.GetValue(HostProperty);
             _host?.Layers.Add(this);
             Move();
         }
 
         public void Move()
         {
-            if (_host != null) _host.Move(this);
-            else if (Settle != 0) RenderTransformComposer.Follow(Control, TransformShorthand.Y, Settle);
-            else RenderTransformComposer.Unfollow(Control, TransformShorthand.Y);
+            if (_host != null)
+                _host.Move(this);
+            else if (Settle != 0)
+                RenderTransformComposer.Follow(Control, TransformShorthand.Y, Settle);
+            else
+                RenderTransformComposer.Unfollow(Control, TransformShorthand.Y);
             Cover();
         }
 
@@ -545,8 +575,10 @@ public static class Parallax
                 var size = Control.Bounds.Size;
                 scale *= Math.Max(Factor(_host.Reach(true), size.Width), Factor(_host.Reach(false) + Math.Abs(Control.GetValue(SettleYProperty)), size.Height));
             }
-            if (scale != 1) RenderTransformComposer.Follow(Control, TransformShorthand.Scale, scale);
-            else if (_scaled) RenderTransformComposer.Unfollow(Control, TransformShorthand.Scale);
+            if (scale != 1)
+                RenderTransformComposer.Follow(Control, TransformShorthand.Scale, scale);
+            else if (_scaled)
+                RenderTransformComposer.Unfollow(Control, TransformShorthand.Scale);
             _scaled = scale != 1;
 
             double Factor(double reach, double size) => size > 0 ? 1 + (2 * depth * reach / size) : 1;
@@ -555,7 +587,8 @@ public static class Parallax
         [Conditional("DEBUG")]
         public void WarnIfSpeedHidesScroll()
         {
-            if (_warned || _host is not { Container: not null, Scene.Scroll: not 0 } || Scroll.GetSpeed(Control) == 1) return;
+            if (_warned || _host is not { Container: not null, Scene.Scroll: not 0 } || Scroll.GetSpeed(Control) == 1)
+                return;
             _warned = true;
             Logger.TryGet(LogEventLevel.Warning, LogArea.Animations)?.Log(
                 Control,

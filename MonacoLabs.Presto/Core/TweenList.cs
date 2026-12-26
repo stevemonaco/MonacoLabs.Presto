@@ -32,12 +32,20 @@ internal static class TweenList
     private static void AddChild(ref Tween? head, ref Tween? tail, Tween child, TweenLink link, Func<Tween, Tween, bool>? sortMethod)
     {
         // Checked only before a walk: a whole-list check on every unsorted insert or removal made a 20 000-tween Debug build quadratic.
-        if (sortMethod != null) AssertIntact(head, tail, link);
+        if (sortMethod != null)
+            AssertIntact(head, tail, link);
         var prev = tail;
-        while (prev != null && sortMethod != null && sortMethod(prev, child)) prev = Prev(prev, link);
+        while (prev != null && sortMethod != null && sortMethod(prev, child))
+            prev = Prev(prev, link);
         var next = prev != null ? Next(prev, link) : head;
-        if (prev != null) Next(prev, link) = child; else head = child;
-        if (next != null) Prev(next, link) = child; else tail = child;
+        if (prev != null)
+            Next(prev, link) = child;
+        else
+            head = child;
+        if (next != null)
+            Prev(next, link) = child;
+        else
+            tail = child;
         Prev(child, link) = prev;
         Next(child, link) = next;
     }
@@ -47,9 +55,16 @@ internal static class TweenList
     {
         var prev = Prev(child, link);
         var next = Next(child, link);
-        if ((prev == null && head != child) || (next == null && tail != child)) return;
-        if (prev != null) Next(prev, link) = next; else head = next;
-        if (next != null) Prev(next, link) = prev; else tail = prev;
+        if ((prev == null && head != child) || (next == null && tail != child))
+            return;
+        if (prev != null)
+            Next(prev, link) = next;
+        else
+            head = next;
+        if (next != null)
+            Prev(next, link) = prev;
+        else
+            tail = prev;
         Prev(child, link) = null;
         Next(child, link) = null;
     }
@@ -67,29 +82,38 @@ internal static class TweenList
     // Throws rather than Debug.Fail so a corrupted list fails the test instead of hanging a walk or killing the test host.
     private static void CheckIntact(Tween? head, Tween? tail, TweenLink link)
     {
-        if ((head == null) != (tail == null)) throw new InvalidOperationException($"Tween list ({link}) has only one end set.");
-        if (head == null) return;
-        if (Prev(head, link) != null) throw new InvalidOperationException($"Tween list ({link}) head is linked past the list.");
+        if ((head == null) != (tail == null))
+            throw new InvalidOperationException($"Tween list ({link}) has only one end set.");
+        if (head == null)
+            return;
+        if (Prev(head, link) != null)
+            throw new InvalidOperationException($"Tween list ({link}) head is linked past the list.");
         var slow = head;
         var fast = head;
         while (Next(fast, link) is { } step)
         {
             fast = step;
-            if (Next(fast, link) is not { } secondStep) break;
+            if (Next(fast, link) is not { } secondStep)
+                break;
             fast = secondStep;
             slow = Next(slow, link)!;
-            if (slow == fast) throw new InvalidOperationException($"Tween list ({link}) has a cycle.");
+            if (slow == fast)
+                throw new InvalidOperationException($"Tween list ({link}) has a cycle.");
         }
-        if (fast != tail) throw new InvalidOperationException($"Tween list ({link}) does not end at its tail.");
+        if (fast != tail)
+            throw new InvalidOperationException($"Tween list ({link}) does not end at its tail.");
     }
 
     private static ref Tween? Prev(Tween tween, TweenLink link)
     {
         switch (link)
         {
-            case TweenLink.Replace: return ref tween._prevRep;
-            case TweenLink.Additive: return ref tween._prevAdd;
-            default: return ref tween._prev;
+            case TweenLink.Replace:
+                return ref tween._prevRep;
+            case TweenLink.Additive:
+                return ref tween._prevAdd;
+            default:
+                return ref tween._prev;
         }
     }
 
@@ -97,9 +121,12 @@ internal static class TweenList
     {
         switch (link)
         {
-            case TweenLink.Replace: return ref tween._nextRep;
-            case TweenLink.Additive: return ref tween._nextAdd;
-            default: return ref tween._next;
+            case TweenLink.Replace:
+                return ref tween._nextRep;
+            case TweenLink.Additive:
+                return ref tween._nextAdd;
+            default:
+                return ref tween._next;
         }
     }
 }

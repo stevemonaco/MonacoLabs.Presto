@@ -88,10 +88,14 @@ public sealed class PopoverContentExitTests : CompositorTestBase
         Run(6);
 
         var (own, content) = (stage.Presenter().Opacity, stage.Rows[0].Opacity);
-        if (order == MotionOrder.AfterChildren) Assert.Equal(1, own);
-        else Assert.InRange(own, .2, .8);
-        if (order == MotionOrder.BeforeChildren) Assert.Equal(1, content);
-        else Assert.InRange(content, .2, .8);
+        if (order == MotionOrder.AfterChildren)
+            Assert.Equal(1, own);
+        else
+            Assert.InRange(own, .2, .8);
+        if (order == MotionOrder.BeforeChildren)
+            Assert.Equal(1, content);
+        else
+            Assert.InRange(content, .2, .8);
 
         Run(10);
         Assert.Equal(order != MotionOrder.Together, stage.IsOpen());
@@ -106,7 +110,8 @@ public sealed class PopoverContentExitTests : CompositorTestBase
         var stage = Stage(owner, Fade, Fade, order);
         var entered = 0;
         Presence.SetEnterOnShow(stage.Host, true);
-        foreach (var row in stage.Rows) Presence.SetEnter(row, Presto.Build().X(from: 0).Duration(16).OnBegin(_ => entered++));
+        foreach (var row in stage.Rows)
+            Presence.SetEnter(row, Presto.Build().X(from: 0).Duration(16).OnBegin(_ => entered++));
         stage.Open();
         Run(5);
         Assert.Equal(2, entered);
@@ -115,8 +120,10 @@ public sealed class PopoverContentExitTests : CompositorTestBase
         var (own, content) = (stage.Presenter().Opacity, stage.Rows[0].Opacity);
         Assert.InRange(own, .2, .8);
 
-        if (stage.Owner is ContextMenu) stage.Anchor.RaiseEvent(new ContextRequestedEventArgs());
-        else stage.Open();
+        if (stage.Owner is ContextMenu)
+            stage.Anchor.RaiseEvent(new ContextRequestedEventArgs());
+        else
+            stage.Open();
         Run(4);
 
         Assert.InRange(stage.Presenter().Opacity, own + .15, own + .45);
@@ -196,7 +203,8 @@ public sealed class PopoverContentExitTests : CompositorTestBase
         Tick();
 
         stage.Close();
-        if (stage.Owner is Popup) Frames.Advance(Frame);
+        if (stage.Owner is Popup)
+            Frames.Advance(Frame);
 
         AssertClosed(stage);
     }
@@ -233,7 +241,8 @@ public sealed class PopoverContentExitTests : CompositorTestBase
         var root = (Control)tip.Content!;
         Presence.SetExitOnHide(root, true);
         Presence.SetExit(root, Fade);
-        if (withClose) Popover.SetClose(tip, Fade);
+        if (withClose)
+            Popover.SetClose(tip, Fade);
         ToolTip.SetIsOpen(anchor, true);
         Tick();
 
@@ -343,7 +352,8 @@ public sealed class PopoverContentExitTests : CompositorTestBase
 
     private static void AssertAtRest(Staged stage)
     {
-        foreach (var control in stage.Rows.Prepend(stage.Presenter())) Assert.Equal(1, control.Opacity);
+        foreach (var control in stage.Rows.Prepend(stage.Presenter()))
+            Assert.Equal(1, control.Opacity);
         Assert.Empty(Ghosts(stage.Window));
     }
 
@@ -351,7 +361,8 @@ public sealed class PopoverContentExitTests : CompositorTestBase
     {
         Assert.False(stage.IsOpen());
         AssertAtRest(stage);
-        foreach (var control in stage.Rows.Prepend(stage.Presenter())) Assert.Empty(Presto.GetAnimations(control));
+        foreach (var control in stage.Rows.Prepend(stage.Presenter()))
+            Assert.Empty(Presto.GetAnimations(control));
         Tick();
         Assert.Null(Extent(stage.Window, Colors.Lime));
         Frames.Advance(Frame);
@@ -389,14 +400,16 @@ public sealed class PopoverContentExitTests : CompositorTestBase
         if (owner == "context")
         {
             var menu = new ContextMenu();
-            foreach (var row in rows) menu.Items.Add(row);
+            foreach (var row in rows)
+                menu.Items.Add(row);
             anchor.ContextMenu = menu;
             return Staged(menu, menu, () => menu.Open(anchor), menu.Close, () => menu.IsOpen, () => menu);
         }
         if (owner == "menu style")
         {
             var menu = new MenuFlyout();
-            foreach (var row in rows) menu.Items.Add(row);
+            foreach (var row in rows)
+                menu.Items.Add(row);
             return Staged(menu, window, () => menu.ShowAt(anchor), menu.Hide, () => menu.IsOpen, () => menu.Popup.Child!);
         }
         var root = rows[0];
@@ -419,13 +432,16 @@ public sealed class PopoverContentExitTests : CompositorTestBase
         {
             Popover.SetClose(popover, close);
             Set(Presence.ExitOnHideProperty, true);
-            if (order is { } set) Presence.SetHideOrder(host, set);
+            if (order is { } set)
+                Presence.SetHideOrder(host, set);
             return new(window, anchor, popover, host, rows, Set, open, hide, isOpen, presenter);
 
             void Set(AvaloniaProperty<bool> property, bool value)
             {
-                if (host == window) window.Styles.Add(new Style(x => owner == "menu style" ? x.OfType<MenuFlyoutPresenter>() : x.OfType<FlyoutPresenter>()) { Setters = { new Setter(property, value) } });
-                else host.SetValue(property, value);
+                if (host == window)
+                    window.Styles.Add(new Style(x => owner == "menu style" ? x.OfType<MenuFlyoutPresenter>() : x.OfType<FlyoutPresenter>()) { Setters = { new Setter(property, value) } });
+                else
+                    host.SetValue(property, value);
             }
         }
     }

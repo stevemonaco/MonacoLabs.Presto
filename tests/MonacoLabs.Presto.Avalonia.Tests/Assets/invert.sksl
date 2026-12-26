@@ -1,0 +1,6 @@
+// Inverts each pixel's color. A main(float2 p) in a comment must not change the kind.
+half4 main(
+    half4 color /* premultiplied */)
+{
+    return half4(color.a - color.rgb, color.a);
+}

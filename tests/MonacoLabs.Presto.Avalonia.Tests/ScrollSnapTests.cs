@@ -49,8 +49,10 @@ public sealed class ScrollSnapTests : BridgeTestBase
     [InlineData(true)]
     public void AReducedSnapJumpsToItsStepOnceSettledAndLetsTheEngineIdle(bool reduceAll)
     {
-        if (reduceAll) Presto.Defaults.ReduceAll = true;
-        else Presto.Defaults.ReducedMotion = true;
+        if (reduceAll)
+            Presto.Defaults.ReduceAll = true;
+        else
+            Presto.Defaults.ReducedMotion = true;
         var (_, scroller, target, _) = ScrollStage.Show();
         Observe(new ScrollObserverParams { Target = target, Snap = .25 });
 

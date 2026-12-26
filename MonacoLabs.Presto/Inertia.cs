@@ -27,7 +27,8 @@ public sealed record Inertia
         get;
         init
         {
-            if (!double.IsFinite(value) || value <= 0) throw new ArgumentOutOfRangeException(nameof(value), value, "TimeConstant must be positive and finite.");
+            if (!double.IsFinite(value) || value <= 0)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "TimeConstant must be positive and finite.");
             field = value;
         }
     } = 350;
@@ -39,7 +40,8 @@ public sealed record Inertia
         get;
         init
         {
-            if (!double.IsFinite(value) || value <= 0) throw new ArgumentOutOfRangeException(nameof(value), value, "RestDelta must be positive and finite.");
+            if (!double.IsFinite(value) || value <= 0)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "RestDelta must be positive and finite.");
             field = value;
         }
     } = 0.5;

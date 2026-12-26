@@ -99,6 +99,7 @@ public sealed class SystemReducedMotionTests : BridgeTestBase, IDisposable
     {
         var reading = ReducedMotionProbe.Read();
 
-        if (OperatingSystem.IsWindows()) Assert.NotNull(reading);
+        if (OperatingSystem.IsWindows())
+            Assert.NotNull(reading);
     }
 }

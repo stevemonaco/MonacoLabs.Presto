@@ -25,7 +25,8 @@ public sealed class ChartMorphPageTests
         var donut = new Rect((plot.Width / 2) - radius, (plot.Height / 2) - radius, 2 * radius, 2 * radius).Inflate(.5);
         var points = plot.Children.OfType<Path>().Where(path => path.Name == null).ToList();
         Assert.Equal(8, points.Count);
-        foreach (var point in points) Assert.True(donut.Contains(point.Data!.Bounds), $"{point.Data.Bounds} outside {donut}");
+        foreach (var point in points)
+            Assert.True(donut.Contains(point.Data!.Bounds), $"{point.Data.Bounds} outside {donut}");
         SceneHarness.Close(window);
     }
 

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -33,7 +34,8 @@ public sealed class PresenceExitBatchTests : BridgeTestBase
                 return row;
             }),
         };
-        if (panel is not null) list.ItemsPanel = panel;
+        if (panel is not null)
+            list.ItemsPanel = panel;
         return list;
     }
 
@@ -54,11 +56,13 @@ public sealed class PresenceExitBatchTests : BridgeTestBase
         var items = new ObservableCollection<string>(Five);
         var window = Show(List(items, FadeOut(Presto.Stagger(50))), thread);
 
-        for (var i = items.Count - 1; i >= 0; i--) items.RemoveAt(i);
+        for (var i = items.Count - 1; i >= 0; i--)
+            items.RemoveAt(i);
         Dispatcher.UIThread.RunJobs();
 
         var delays = Delays(window, thread);
-        for (var i = 0; i < Five.Length; i++) Assert.Equal(50 * i, delays[Five[i]]);
+        for (var i = 0; i < Five.Length; i++)
+            Assert.Equal(50 * i, delays[Five[i]]);
     }
 
     [AvaloniaTheory]
@@ -90,7 +94,71 @@ public sealed class PresenceExitBatchTests : BridgeTestBase
         Dispatcher.UIThread.RunJobs();
 
         var delays = Delays(window, thread);
-        for (var i = 0; i < 9; i++) Assert.Equal(50 * Math.Sqrt(((i % 3) * (i % 3)) + ((i / 3) * (i / 3))), delays[$"{i}"], tolerance: 0.5);
+        for (var i = 0; i < 9; i++)
+            Assert.Equal(50 * Math.Sqrt(((i % 3) * (i % 3)) + ((i / 3) * (i / 3))), delays[$"{i}"], tolerance: 0.5);
+    }
+
+    /// <summary>A canvas of 20-wide cells named by their <c>(x, top, height)</c>, in that order, which leave together.</summary>
+    private static (Window Window, Canvas Canvas) ShowCanvas(AnimationThread thread, params (string Name, double X, double Top, double Height)[] cells)
+    {
+        var canvas = new Canvas { Width = 200, Height = 200 };
+        var exit = FadeOut(Presto.Stagger(50));
+        foreach (var (name, x, top, height) in cells)
+        {
+            var cell = new Border { Width = 20, Height = height, Background = Brushes.Red, DataContext = name };
+            Canvas.SetLeft(cell, x);
+            Canvas.SetTop(cell, top);
+            Presence.SetExit(cell, exit);
+            canvas.Children.Add(cell);
+        }
+        return (Show(canvas, thread), canvas);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void BarsOfDifferentHeightsOnOneBaselineLeaveLeftToRight(AnimationThread thread)
+    {
+        var (window, canvas) = ShowCanvas(thread, ("a", 0, 60, 40), ("b", 30, 20, 80), ("empty", 60, 100, 0), ("c", 90, 80, 20), ("d", 120, 40, 60));
+
+        canvas.Children.Clear();
+        Dispatcher.UIThread.RunJobs();
+
+        var delays = Delays(window, thread);
+        Assert.False(delays.ContainsKey("empty"));
+        Assert.Equal([0, 50, 100, 150], new[] { delays["a"], delays["b"], delays["c"], delays["d"] });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void TopAlignedCardsOfDifferentHeightsLeaveLeftToRight(AnimationThread thread)
+    {
+        var (window, canvas) = ShowCanvas(thread, ("c", 100, 0, 40), ("a", 0, 0, 60), ("e", 50, 70, 30), ("b", 50, 0, 20), ("d", 0, 70, 20));
+
+        canvas.Children.Clear();
+        Dispatcher.UIThread.RunJobs();
+
+        var delays = Delays(window, thread);
+        Assert.Equal([0, 50, 100, 150, 200], new[] { delays["a"], delays["b"], delays["c"], delays["d"], delays["e"] });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ARightToLeftLineLeavesRightToLeft(AnimationThread thread)
+    {
+        var (window, canvas) = ShowCanvas(thread, ("a", 0, 80, 20), ("b", 30, 40, 60), ("c", 60, 60, 40));
+        canvas.FlowDirection = FlowDirection.RightToLeft;
+        Dispatcher.UIThread.RunJobs();
+        var drawnAt = canvas.Children.ToDictionary(cell => cell.DataContext!, cell => cell.TranslatePoint(default, window)!.Value.X);
+
+        canvas.Children.Clear();
+        Dispatcher.UIThread.RunJobs();
+
+        var delays = Delays(window, thread);
+        Assert.True(drawnAt["a"] > drawnAt["b"] && drawnAt["b"] > drawnAt["c"]);
+        Assert.Equal([0, 50, 100], new[] { delays["a"], delays["b"], delays["c"] });
     }
 
     /// <summary>Six 20x20 cells, three to a row, that leave with the stagger <paramref name="stagger"/> gives for them.</summary>
@@ -98,7 +166,8 @@ public sealed class PresenceExitBatchTests : BridgeTestBase
     {
         Border[] cells = [.. Enumerable.Range(0, 6).Select(i => new Border { Width = 20, Height = 20, Background = Brushes.Red, DataContext = $"{i}", Child = new Border() })];
         var exit = FadeOut(stagger(cells));
-        foreach (var cell in cells) Presence.SetExit(cell, exit);
+        foreach (var cell in cells)
+            Presence.SetExit(cell, exit);
         var panel = new WrapPanel { Width = 60 };
         panel.Children.AddRange(cells);
         return (Show(panel, thread), cells);
@@ -171,9 +240,11 @@ public sealed class PresenceExitBatchTests : BridgeTestBase
         list.ItemTemplate = List(items, FadeOut(0)).ItemTemplate;
         var window = Show(list, thread);
         var exit = FadeOut(PrestoAvalonia.Stagger(50, new() { From = StaggerFrom.Target(list.ContainerFromItem("b")!) }));
-        foreach (var row in list.GetVisualDescendants().OfType<Border>().Where(border => Presence.GetExit(border) is not null)) Presence.SetExit(row, exit);
+        foreach (var row in list.GetVisualDescendants().OfType<Border>().Where(border => Presence.GetExit(border) is not null))
+            Presence.SetExit(row, exit);
 
-        for (var i = items.Count - 1; i >= 0; i--) items.RemoveAt(i);
+        for (var i = items.Count - 1; i >= 0; i--)
+            items.RemoveAt(i);
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal([50, 0, 50, 100, 150], InOrder(Delays(window, thread)));

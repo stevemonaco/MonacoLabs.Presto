@@ -175,7 +175,8 @@ public sealed class MotionValueTests : EngineTestBase
         source.Changed += value =>
         {
             raised.Add(value.Value);
-            if (value.Value < 3) source.Set(value.Value + 1);
+            if (value.Value < 3)
+                source.Set(value.Value + 1);
         };
 
         source.Set(1);

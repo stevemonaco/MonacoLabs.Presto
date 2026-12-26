@@ -16,7 +16,8 @@ internal static class BlockGlyphs
     internal static Rect SlotOf(TextBlock block, (int Start, int Length) c)
     {
         Rect? slot = null;
-        foreach (var rect in block.TextLayout.HitTestTextRange(c.Start, c.Length)) slot = slot?.Union(rect) ?? rect;
+        foreach (var rect in block.TextLayout.HitTestTextRange(c.Start, c.Length))
+            slot = slot?.Union(rect) ?? rect;
         return (slot ?? default).Translate(new Vector(block.Padding.Left, block.Padding.Top));
     }
 
@@ -24,7 +25,8 @@ internal static class BlockGlyphs
     internal static Geometry? OutlineOf(TextBlock block, (int Start, int Length) c, Rect slot)
     {
         var outline = GlyphOutlines.Path(block.TextLayout, c.Start, c.Length);
-        if (outline.Length == 0) return null;
+        if (outline.Length == 0)
+            return null;
         var offset = new Vector2((float)(block.Padding.Left - slot.X), (float)(block.Padding.Top - slot.Y));
         return GlyphOutlines.Geometry(Array.ConvertAll(outline, segment => segment with { Points = Array.ConvertAll(segment.Points, point => point + offset) }));
     }
@@ -42,12 +44,14 @@ internal static class BlockGlyphs
         {
             if (hidden.Contains(index++))
             {
-                if (start > plain) inlines.Add(new Run(text[plain..start]));
+                if (start > plain)
+                    inlines.Add(new Run(text[plain..start]));
                 inlines.Add(new Run(text.Substring(start, length)) { Foreground = Brushes.Transparent });
                 plain = start + length;
             }
         }
-        if (plain < text.Length) inlines.Add(new Run(text[plain..]));
+        if (plain < text.Length)
+            inlines.Add(new Run(text[plain..]));
         block.SetCurrentValue(TextBlock.TextProperty, null);
         block.Inlines = inlines;
     }

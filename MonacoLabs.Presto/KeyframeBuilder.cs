@@ -29,7 +29,8 @@ public sealed class KeyframeBuilder : PropertyBuilder<KeyframeBuilder>
     internal Keyframe ToKeyframe()
     {
         var keyframe = new Keyframe { Duration = _duration, Delay = _delay, Ease = _ease, Composition = _composition, Modifier = _modifier };
-        foreach (var (name, value) in Properties) keyframe.Properties[name] = value;
+        foreach (var (name, value) in Properties)
+            keyframe.Properties[name] = value;
         return keyframe;
     }
 

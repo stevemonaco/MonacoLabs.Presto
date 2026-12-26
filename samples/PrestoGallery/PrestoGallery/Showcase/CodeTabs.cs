@@ -69,7 +69,8 @@ public sealed class CodeTabs : TemplatedControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == CSharpProperty || change.Property == XamlProperty || change.Property == SelectedLanguageProperty || change.Property == IsExpandedProperty) Show();
+        if (change.Property == CSharpProperty || change.Property == XamlProperty || change.Property == SelectedLanguageProperty || change.Property == IsExpandedProperty)
+            Show();
     }
 
     private void Select(CodeLanguage language)
@@ -80,7 +81,8 @@ public sealed class CodeTabs : TemplatedControl
 
     private void Show()
     {
-        if (_panel is null) return;
+        if (_panel is null)
+            return;
         var both = !string.IsNullOrEmpty(CSharp) && !string.IsNullOrEmpty(Xaml);
         var language = both ? SelectedLanguage : string.IsNullOrEmpty(CSharp) ? CodeLanguage.Xaml : CodeLanguage.CSharp;
         _panel.Language = language;

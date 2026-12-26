@@ -86,7 +86,8 @@ public sealed class HostHookTests : EngineTestBase
         Assert.Same(timeline, created[2]);
         Assert.All(created.Skip(3), child => Assert.Same(timeline, child.Parent));
         var children = new List<Timer>();
-        foreach (var child in timeline.Children) children.Add(child);
+        foreach (var child in timeline.Children)
+            children.Add(child);
         Assert.Equal(children, created.Skip(3));
     }
 

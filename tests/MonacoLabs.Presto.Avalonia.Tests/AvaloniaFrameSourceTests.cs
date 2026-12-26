@@ -48,7 +48,8 @@ public sealed class AvaloniaFrameSourceTests : BridgeTestBase
             await DeliverFrame(frames);
             afterFrame?.Invoke(frames);
         }
-        if (stop) source.Stop();
+        if (stop)
+            source.Stop();
         return frames;
     }
 
@@ -281,7 +282,8 @@ public sealed class AvaloniaFrameSourceTests : BridgeTestBase
         var frames = 0;
         source.Start(() =>
         {
-            if (++frames == 1) throw new InvalidOperationException("the first frame faults");
+            if (++frames == 1)
+                throw new InvalidOperationException("the first frame faults");
         });
 
         Assert.False(source.IsUsingFallbackTimer);
@@ -298,7 +300,8 @@ public sealed class AvaloniaFrameSourceTests : BridgeTestBase
         var frames = 0;
         source.Start(() =>
         {
-            if (++frames == 1) throw new InvalidOperationException("the first frame faults");
+            if (++frames == 1)
+                throw new InvalidOperationException("the first frame faults");
         });
 
         Assert.True(source.IsUsingFallbackTimer);

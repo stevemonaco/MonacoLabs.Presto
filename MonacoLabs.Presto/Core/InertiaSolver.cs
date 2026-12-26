@@ -15,7 +15,8 @@ internal static class InertiaSolver
     {
         var (power, tau, restDelta, min, max) = (settings.Power, settings.TimeConstant, settings.RestDelta, settings.Min, settings.Max);
         var (bounceStiffness, bounceDamping) = (settings.BounceStiffness, settings.BounceDamping);
-        if (min > max) throw new ArgumentOutOfRangeException(nameof(settings), $"Inertia.Min ({min}) must not exceed Inertia.Max ({max}).");
+        if (min > max)
+            throw new ArgumentOutOfRangeException(nameof(settings), $"Inertia.Min ({min}) must not exceed Inertia.Max ({max}).");
         var solverScale = Constants.K * Globals.TimeScale;
         if (from < min || from > max)
         {
@@ -38,7 +39,8 @@ internal static class InertiaSolver
         {
             var duration = Math.Clamp(tau * Math.Log(Math.Abs(travel) / restDelta), 0, MaxDurationMs * Globals.TimeScale);
             var norm = 1 - Math.Exp(-duration / tau);
-            if (!(norm > 0)) return new(target, Math.Max(duration, Constants.MinValue), Eases.None);
+            if (!(norm > 0))
+                return new(target, Math.Max(duration, Constants.MinValue), Eases.None);
             return new(target, duration, u => (1 - Math.Exp(-u * duration / tau)) / norm);
         }
 
@@ -46,16 +48,19 @@ internal static class InertiaSolver
         var crossingVelocity = (travel - distance) / tau;
         var solverVelocity = crossingVelocity * solverScale / distance;
         var rest = new Spring(stiffness: bounceStiffness, damping: bounceDamping);
-        if (distance == 0 || !double.IsFinite(solverVelocity)) return Rebound(bound, crossingVelocity * solverScale, rest, solverScale);
+        if (distance == 0 || !double.IsFinite(solverVelocity))
+            return Rebound(bound, crossingVelocity * solverScale, rest, solverScale);
 
         var crossing = -tau * Math.Log(1 - distance / travel);
         var thrown = new Spring(stiffness: bounceStiffness, damping: bounceDamping, velocity: solverVelocity);
         var total = crossing + thrown.SettlingDuration;
         return new(bound, total, u =>
         {
-            if (u >= 1) return 1;
+            if (u >= 1)
+                return 1;
             var t = u * total;
-            if (t < crossing) return travel * (1 - Math.Exp(-t / tau)) / distance;
+            if (t < crossing)
+                return travel * (1 - Math.Exp(-t / tau)) / distance;
             var s = (t - crossing) / solverScale;
             return 1 + thrown.Solve(s) - rest.Solve(s);
         });
@@ -85,7 +90,8 @@ internal static class InertiaSolver
         }
         peak = Math.Min(peak, MaxDurationMs / Constants.K);
         var reach = Impulse(peak);
-        if (!(reach > 0) || !double.IsFinite(reach)) return new(bound, Constants.MinValue, Eases.None);
+        if (!(reach > 0) || !double.IsFinite(reach))
+            return new(bound, Constants.MinValue, Eases.None);
         var back = new Plan(bound, rest.SettlingDuration, rest.PureEase);
         return new(bound + speed * reach, peak * solverScale, u => u >= 1 ? 1 : Impulse(u * peak) / reach, back);
     }

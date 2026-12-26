@@ -70,7 +70,7 @@
                             <TextBlock Classes="caption" Text="{Binding Status}" />
                         </StackPanel>
                     </StackPanel>
-                    <TextBox Text="{Binding Email}" Watermark="you@example.com" />
+                    <TextBox Text="{Binding Email}" PlaceholderText="you@example.com" />
                     <Button Classes="specimen" Content="Submit" Command="{Binding SubmitCommand}"
                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
                 </StackPanel>

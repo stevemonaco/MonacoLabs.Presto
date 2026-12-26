@@ -61,7 +61,8 @@ public sealed class TypographyPageTests
         window.MouseMove(new Point(1, 1));
         TestFrames.Tick(95);
 
-        foreach (var letter in letters) Assert.InRange(Y(letter), -0.5, 0.5);
+        foreach (var letter in letters)
+            Assert.InRange(Y(letter), -0.5, 0.5);
         SceneHarness.Close(window);
     }
 
@@ -123,13 +124,15 @@ public sealed class TypographyPageTests
         for (var frame = 0; frame < 40; frame++)
         {
             TestFrames.Tick();
-            foreach (var letter in letters) AssertUnclipped(letter);
+            foreach (var letter in letters)
+                AssertUnclipped(letter);
         }
 
         window.MouseMove(SceneHarness.Center(letters[0], window));
         TestFrames.Tick(20);
         Assert.True(Y(letters[0]) < -25, $"the pointed-at M only lifted to {Y(letters[0]):0.#}");
-        foreach (var letter in letters) AssertUnclipped(letter);
+        foreach (var letter in letters)
+            AssertUnclipped(letter);
         SceneHarness.Close(window);
     }
 
@@ -164,7 +167,8 @@ public sealed class TypographyPageTests
             }
 
             var word = (TextBlock)slot.Child!;
-            if (word == outgoing) continue;
+            if (word == outgoing)
+                continue;
             var pieces = Pieces(word);
             if (pieces.Length == 0)
             {
@@ -175,7 +179,8 @@ public sealed class TypographyPageTests
             foreach (var piece in pieces)
             {
                 Assert.InRange(piece.Opacity, -1e-6, 1 + 1e-6);
-                if (!arrived.Contains(piece)) arrived.Add(piece);
+                if (!arrived.Contains(piece))
+                    arrived.Add(piece);
                 if (last.TryGetValue(piece, out var before))
                 {
                     Assert.True(piece.Opacity >= before, $"frame {frame}: '{piece.Text}' went from {before:0.000} to {piece.Opacity:0.000} while arriving");
@@ -198,7 +203,8 @@ public sealed class TypographyPageTests
         var window = SceneHarness.Show(page, 1000, 1400, frames: 100);
         var slot = page.GetControl<Border>("Slot");
         var outgoing = slot.Child;
-        for (var frame = 0; frame < 160 && (GhostHosts(window).Length == 0 || slot.Child == outgoing); frame++) TestFrames.Tick();
+        for (var frame = 0; frame < 160 && (GhostHosts(window).Length == 0 || slot.Child == outgoing); frame++)
+            TestFrames.Tick();
         var incoming = (TextBlock)slot.Child!;
         TestFrames.Tick(3);
         Assert.NotEmpty(GhostHosts(window));

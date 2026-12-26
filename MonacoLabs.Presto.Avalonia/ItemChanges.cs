@@ -90,8 +90,10 @@ internal sealed class ItemChanges
         {
             target.LayoutUpdated -= Handle;
             target.DetachedFromVisualTree -= OnDetached;
-            if (posted) Dispatcher.UIThread.Post(action, DispatcherPriority.Background);
-            else action();
+            if (posted)
+                Dispatcher.UIThread.Post(action, DispatcherPriority.Background);
+            else
+                action();
         }
 
         void OnDetached(object? sender, VisualTreeAttachmentEventArgs e)
@@ -111,15 +113,19 @@ internal sealed class ItemChanges
         if (_anchor is { } anchor && !_correcting)
         {
             // The panel's own anchoring can already have compensated; any other scroll is the reader's, and correcting it would take it back.
-            if (Scroller?.Offset != _anchorOffset && !InPlace(anchor)) EndAnchor();
+            if (Scroller?.Offset != _anchorOffset && !InPlace(anchor))
+                EndAnchor();
             // The panel can re-estimate its start again after the first correction, so a second one is allowed.
-            else if (_corrections < 2) corrected = Correct(anchor);
+            else if (_corrections < 2)
+                corrected = Correct(anchor);
         }
         // A correction's own pass lays the rows out where they are drawn.
-        if (Held.Count > 0 && !_correcting && !corrected) RevealShown();
+        if (Held.Count > 0 && !_correcting && !corrected)
+            RevealShown();
 
         var offset = Scroller?.Offset ?? default;
-        if (offset == _offset) return;
+        if (offset == _offset)
+            return;
         _offset = offset;
         // A container's LayoutUpdated handler may run after this one in the same pass, so the scroll is kept until the pass ends.
         _scrolled = true;
@@ -128,27 +134,42 @@ internal sealed class ItemChanges
 
     private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (Presence.GetScrollAnchor(_owner) && _anchor is null && e.Action != NotifyCollectionChangedAction.Reset) RecordAnchor(e);
+        if (Presence.GetScrollAnchor(_owner) && _anchor is null && e.Action != NotifyCollectionChangedAction.Reset)
+            RecordAnchor(e);
         if (e.Action == NotifyCollectionChangedAction.Reset)
         {
             Reset = true;
             Seen.Clear();
         }
         var moved = e.Action == NotifyCollectionChangedAction.Move;
-        if (e.NewItems is { } added) foreach (var item in added) if (item is not null) (moved ? Moved : Added).Add(item);
+        if (e.NewItems is { } added)
+        {
+            foreach (var item in added)
+            {
+                if (item is not null)
+                    (moved ? Moved : Added).Add(item);
+            }
+        }
+
         if (e.OldItems is { } removed && !moved)
+        {
             foreach (var item in removed)
+            {
                 if (item is not null)
                 {
                     Removed.Add(item);
                     Seen.Remove(item);
                 }
+            }
+        }
+
         Clear();
     }
 
     private void RecordAnchor(NotifyCollectionChangedEventArgs e)
     {
-        if (Scroller is not { } scroll || scroll.Offset == default || Scroll.StuckToEnd(scroll) || LayoutTransition.MeasureOnScreen(scroll) is not { } viewport) return;
+        if (Scroller is not { } scroll || scroll.Offset == default || Scroll.StuckToEnd(scroll) || LayoutTransition.MeasureOnScreen(scroll) is not { } viewport)
+            return;
         // The panel hears of the change after this, so containers keep their old indices and slots while Items is already new.
         var first = int.MaxValue;
         Control? anchor = null;
@@ -157,9 +178,12 @@ internal sealed class ItemChanges
         foreach (var container in _owner.GetRealizedContainers())
         {
             var index = _owner.IndexFromContainer(container);
-            if (index < 0 || !container.IsVisible || LayoutTransition.MeasureOnScreen(container) is not { } slot) continue;
-            if (slot.Intersects(viewport) && container.DataContext is { } item && Seen.Contains(item)) _inView.Add(item);
-            if (index >= first || !viewport.Contains(slot.Position)) continue;
+            if (index < 0 || !container.IsVisible || LayoutTransition.MeasureOnScreen(container) is not { } slot)
+                continue;
+            if (slot.Intersects(viewport) && container.DataContext is { } item && Seen.Contains(item))
+                _inView.Add(item);
+            if (index >= first || !viewport.Contains(slot.Position))
+                continue;
             (first, anchor, at) = (index, container, slot.Position);
         }
 
@@ -191,13 +215,16 @@ internal sealed class ItemChanges
 
     private bool Correct(object anchor)
     {
-        if (Scroller is not { } scroll) return false;
+        if (Scroller is not { } scroll)
+            return false;
         _correcting = true;
         try
         {
             // Re-estimating after an insert before the realized range can leave the anchor unrealized; this nests layout passes.
-            if (_owner.ContainerFromItem(anchor) is null) _owner.ScrollIntoView(anchor);
-            if (_owner.ContainerFromItem(anchor) is not { } container || LayoutTransition.MeasureOnScreen(container) is not { } slot || slot.Position == _anchorAt) return false;
+            if (_owner.ContainerFromItem(anchor) is null)
+                _owner.ScrollIntoView(anchor);
+            if (_owner.ContainerFromItem(anchor) is not { } container || LayoutTransition.MeasureOnScreen(container) is not { } slot || slot.Position == _anchorAt)
+                return false;
             _corrections++;
             scroll.Offset += slot.Position - _anchorAt;
             return true;
@@ -211,23 +238,27 @@ internal sealed class ItemChanges
 
     private void RevealShown()
     {
-        if (Scroller is not { } scroll || LayoutTransition.MeasureOnScreen(scroll) is not { } viewport) return;
+        if (Scroller is not { } scroll || LayoutTransition.MeasureOnScreen(scroll) is not { } viewport)
+            return;
         var jumped = Jumped;
         for (var i = 0; i < Held.Count; i++)
         {
             var row = Held[i];
             var container = Presence.ItemContainerOf(row.GetVisualParent()) ?? row;
-            if (!jumped && (!container.IsEffectivelyVisible || LayoutTransition.MeasureOnScreen(container) is not { } slot || !slot.Intersects(viewport))) continue;
+            if (!jumped && (!container.IsEffectivelyVisible || LayoutTransition.MeasureOnScreen(container) is not { } slot || !slot.Intersects(viewport)))
+                continue;
             Held.RemoveAt(i--);
             Seen.Add(row.DataContext!);
-            if (!jumped) Presence.RevealHeld(row);
+            if (!jumped)
+                Presence.RevealHeld(row);
         }
         Presence.ResolveLaidOut();
     }
 
     private void Clear()
     {
-        if (_clearing) return;
+        if (_clearing)
+            return;
         _clearing = true;
         AfterLayout(_owner, () =>
         {

@@ -74,12 +74,15 @@ internal sealed class Follower : INotifyPropertyChanged, IDisposable
 
         if (_animatable == null || reduced != _reduced || _retimed)
         {
-            if (reduced != _reduced) (_timing, _reduced) = (FollowTiming.Resolve(_parameters, reduced), reduced);
+            if (reduced != _reduced)
+                (_timing, _reduced) = (FollowTiming.Resolve(_parameters, reduced), reduced);
             _retimed = false;
             Rebuild(_animatable == null ? from! : Value!);
         }
-        if (channels == null) _animatable!.Set(HolderProperty, System.Convert.ToDouble(value, CultureInfo.InvariantCulture));
-        else _animatable!.Set(HolderProperty, channels);
+        if (channels == null)
+            _animatable!.Set(HolderProperty, System.Convert.ToDouble(value, CultureInfo.InvariantCulture));
+        else
+            _animatable!.Set(HolderProperty, channels);
     }
 
     /// <summary>Takes the timing of <paramref name="parameters"/> from the next <see cref="Target"/> on.</summary>
@@ -93,14 +96,16 @@ internal sealed class Follower : INotifyPropertyChanged, IDisposable
     /// <summary>Lands on the latest value and stops ticking.</summary>
     public void Stop()
     {
-        if (_animatable != null) Land(_target);
+        if (_animatable != null)
+            Land(_target);
     }
 
     public void Dispose() => Halt();
 
     private object? Convert(object? value)
     {
-        if (value is BindingNotification || value == AvaloniaProperty.UnsetValue || _type.IsInstanceOfType(value)) return value;
+        if (value is BindingNotification || value == AvaloniaProperty.UnsetValue || _type.IsInstanceOfType(value))
+            return value;
         var to = Nullable.GetUnderlyingType(_type) ?? _type;
         if (value is not null && IsNumber(value.GetType()) && IsNumber(to))
         {
@@ -168,7 +173,8 @@ internal sealed class Follower : INotifyPropertyChanged, IDisposable
 
     private void OnRendered(object holder, object? value)
     {
-        if (holder == _holder) Show(value);
+        if (holder == _holder)
+            Show(value);
     }
 
     private static bool CanEase(object? from, object? to, out double[]? channels)
@@ -176,14 +182,20 @@ internal sealed class Follower : INotifyPropertyChanged, IDisposable
         channels = null;
         var type = ChannelType(to);
         // An unset Width reads as NaN, which would ease as auto width until it lands.
-        if (type == null || type != ChannelType(from) || (from is double d && !double.IsFinite(d))) return false;
-        if (to is double or float or int) return true;
+        if (type == null || type != ChannelType(from) || (from is double d && !double.IsFinite(d)))
+            return false;
+        if (to is double or float or int)
+            return true;
 
         var (start, end) = (new DecomposedValue(), new DecomposedValue());
         var codec = Presto.Codecs[type];
         if (!codec.TryDecode(from!, start) || !codec.TryDecode(to!, end)
             || start.Kind != end.Kind || start.Numbers is not { Length: > 0 } || end.Numbers?.Length != start.Numbers.Length
-            || !start.Strings.AsSpan().SequenceEqual(end.Strings)) return false;
+            || !start.Strings.AsSpan().SequenceEqual(end.Strings))
+        {
+            return false;
+        }
+
         channels = end.Numbers;
         return true;
     }

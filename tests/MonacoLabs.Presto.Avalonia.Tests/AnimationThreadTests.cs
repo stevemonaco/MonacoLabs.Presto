@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using MonacoLabs.Presto.Compositor;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -43,10 +44,10 @@ public sealed class AnimationThreadTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData("property", "'Width' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity and brush properties only.")]
+    [InlineData("property", "'Width' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity, Scrim and brush properties only.")]
     [InlineData("setting", "OnUpdate has no counterpart on the compositor.")]
     [InlineData("waiting recolor", "ImmediateRender has no counterpart on the compositor.")]
-    [InlineData("mask", "'OpacityMask' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity and brush properties only.")]
+    [InlineData("mask", "'OpacityMask' has no composition property. The compositor animates X, Y, Rotate, Scale, ScaleX, ScaleY, Opacity, Scrim and brush properties only.")]
     public void ForcingTheCompositorThrowsWhatAnimateOnCompositorThrows(string kind, string message)
     {
         var forced = Assert.Throws<NotSupportedException>(() => ShowBar().Animate(Builder(kind), AnimationThread.Compositor));
@@ -54,6 +55,20 @@ public sealed class AnimationThreadTests : CompositorTestBase
 
         Assert.Equal(message, forced.Message);
         Assert.Equal(direct.Message, forced.Message);
+    }
+
+    [AvaloniaFact]
+    public void ScrimHasACompositionCounterpart()
+    {
+        var dim = Presto.Build().Scrim(.4).X(20).Duration(100).Ease("linear");
+        var bar = ShowBar();
+
+        Assert.True(PrestoAvalonia.CanAnimateOnCompositor(dim, out var reason));
+        Assert.Null(reason);
+        Assert.True(bar.Animate(dim, AnimationThread.PreferCompositor).OnCompositor);
+        Assert.True(ShowBar().Animate(dim, AnimationThread.Compositor).OnCompositor);
+        Assert.NotNull(CompositorRegistry.Holder(bar, CompositorTrackKind.Scrim));
+        Assert.Null(PrestoAvalonia.FallbackReason(bar, dim.ToParams()));
     }
 
     [AvaloniaTheory]
@@ -136,6 +151,36 @@ public sealed class AnimationThreadTests : CompositorTestBase
     [AvaloniaTheory]
     [InlineData(AnimationThread.UIThread)]
     [InlineData(AnimationThread.Compositor)]
+    public async Task ThenOrCancelResolvesWithTheHandleOnEitherThread(AnimationThread thread)
+    {
+        var bar = ShowBar();
+        var animation = bar.Animate(Builder("x"), thread);
+        var task = animation.ThenOrCancel();
+
+        Run(10);
+
+        Assert.Same(animation, await task);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.Compositor)]
+    public async Task ThenOrCancelIsCanceledWhenTheLiveAnimationIsCanceled(AnimationThread thread)
+    {
+        var bar = ShowBar();
+        var animation = bar.Animate(Builder("x"), thread);
+        var task = animation.ThenOrCancel();
+        Run(2);
+
+        _ = animation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        Assert.True(animation.ThenOrCancel().IsCanceled);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.Compositor)]
     public void TheHandleDelegatesPlaybackToTheLiveAnimation(AnimationThread thread)
     {
         var bar = ShowBar();
@@ -190,7 +235,8 @@ public sealed class AnimationThreadTests : CompositorTestBase
     {
         var expected = ShowBar();
         var actual = ShowBar();
-        if (kind == "image") expected.Background = actual.Background = new ImageBrush();
+        if (kind == "image")
+            expected.Background = actual.Background = new ImageBrush();
         var property = kind == "mask" ? Visual.OpacityMaskProperty : Border.BackgroundProperty;
         var recolor = Recipes.Recolor(Colors.Blue, PrestoKeys.Of(property), duration: 100, ease: "linear");
 
@@ -213,7 +259,8 @@ public sealed class AnimationThreadTests : CompositorTestBase
     [InlineData("playback ease")]
     public void AnEaseThatEndsAnywhereDrawsAsOnTheUIThread(string kind)
     {
-        if (kind == "playback ease") Presto.Defaults.PlaybackEase = Eases.InQuad;
+        if (kind == "playback ease")
+            Presto.Defaults.PlaybackEase = Eases.InQuad;
         var parameters = new AnimationParams { ["X"] = 40, Duration = 320, Ease = Eases.Wiggle(2) };
         AssertPlaysAsTheUIThread(kind switch
         {
@@ -259,7 +306,8 @@ public sealed class AnimationThreadTests : CompositorTestBase
     public void AWaitingAnimationDrawsAsOnTheUIThread(string kind)
     {
         var parameters = new AnimationParams { ["X"] = TweenValue.FromTo(40, 20), ["Opacity"] = TweenValue.FromTo(.2, 1), Duration = 160, Delay = 160, Ease = "linear", ImmediateRender = false };
-        if (kind == "engine default") Presto.Defaults.ImmediateRender = false;
+        if (kind == "engine default")
+            Presto.Defaults.ImmediateRender = false;
         AssertPlaysAsTheUIThread(kind switch
         {
             "exact" => parameters,
@@ -277,9 +325,34 @@ public sealed class AnimationThreadTests : CompositorTestBase
         });
     }
 
+    [AvaloniaFact]
+    public void AWriteDuringTheDelayIsReadOnTheUIThreadAndNotOnTheCompositor()
+    {
+        var parameters = new AnimationParams { ["Opacity"] = .6, Duration = 160, Delay = 160, Ease = "linear", ImmediateRender = false };
+        List<CardFrame> Play(AnimationThread thread) => PlayCard(thread, 22, (card, frame) =>
+        {
+            if (frame == 0)
+            {
+                PrestoAvalonia.Animate(card, parameters, thread);
+                Commit(card);
+            }
+            if (frame == 4)
+                card.Opacity = .2;
+        });
+
+        var uiThread = Play(AnimationThread.UIThread);
+        var compositor = Play(AnimationThread.Compositor);
+
+        // 16 ms past the delay: from .2 the card is mostly white, from 1 mostly red.
+        AssertNear(Color.FromRgb(255, 194, 194), uiThread[10].Middle, 4);
+        AssertNear(Color.FromRgb(255, 10, 10), compositor[10].Middle, 4);
+        AssertNear(uiThread[^1].Middle, compositor[^1].Middle, 3);
+    }
+
     private void AssertPlaysAsTheUIThread(AnimationParams parameters) => AssertDrawsAsTheUIThread(52, (card, frame) =>
     {
-        if (frame != 0) return;
+        if (frame != 0)
+            return;
         PrestoAvalonia.Animate(card, parameters, PrestoAvalonia.GetThread(card));
         Commit(card);
     });

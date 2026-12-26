@@ -51,7 +51,8 @@ public sealed record ParticleShape : IDisposable
     /// </summary>
     public static ParticleShape Glow(double falloff = 1)
     {
-        if (!(falloff is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(falloff), falloff, "The falloff must be from 0 to 1.");
+        if (!(falloff is >= 0 and <= 1))
+            throw new ArgumentOutOfRangeException(nameof(falloff), falloff, "The falloff must be from 0 to 1.");
         return new(ShapeKind.Circle) { Falloff = falloff };
     }
 
@@ -74,7 +75,8 @@ public sealed record ParticleShape : IDisposable
         var bitmap = new RenderTargetBitmap(PixelSize.FromSize(size, 1));
         try
         {
-            using (var context = bitmap.CreateDrawingContext()) context.DrawGeometry(Brushes.White, null, geometry);
+            using (var context = bitmap.CreateDrawingContext())
+                context.DrawGeometry(Brushes.White, null, geometry);
         }
         catch
         {
@@ -88,7 +90,8 @@ public sealed record ParticleShape : IDisposable
     /// <remarks>Safe from any thread: it waits for a draw in flight, and the shape and its <c>with</c> copies draw nothing afterwards.</remarks>
     public void Dispose()
     {
-        if (_owned is not { } owned) return;
+        if (_owned is not { } owned)
+            return;
         lock (owned.Gate)
         {
             owned.Bitmap?.Dispose();
@@ -106,7 +109,8 @@ public sealed record ParticleShape : IDisposable
         }
         lock (owned.Gate)
         {
-            if (owned.Bitmap is { } bitmap) DrawImage(context, bitmap, size, opacity);
+            if (owned.Bitmap is { } bitmap)
+                DrawImage(context, bitmap, size, opacity);
         }
     }
 
@@ -114,7 +118,8 @@ public sealed record ParticleShape : IDisposable
     {
         var height = size * image.Size.Height / image.Size.Width;
         var bounds = new Rect(-size / 2, -height / 2, size, height);
-        using (context.PushOpacity(opacity, bounds)) context.DrawBitmap(image, bounds);
+        using (context.PushOpacity(opacity, bounds))
+            context.DrawBitmap(image, bounds);
     }
 
     /// <inheritdoc/>

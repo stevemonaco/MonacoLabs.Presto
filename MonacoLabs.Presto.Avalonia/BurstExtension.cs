@@ -32,7 +32,8 @@ public sealed class BurstExtension : MarkupExtension
         protected internal override void Invoke(Visual target, object? value, bool first)
         {
             var control = Require<Control>(target, "{presto:Burst}");
-            if (!first) Recipes.Burst(control, count, color, reduced, distance);
+            if (!first)
+                Recipes.Burst(control, count, color, reduced, distance);
         }
     }
 }

@@ -67,8 +67,8 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 
 ### Dragging
 
-- **BRIDGE-SWIPE-012** (inherited) — A press on the element, other than inside its action layers and while no press is armed on it, shall arm a drag by joining the pointer's gesture arena (BRIDGE-GESTURES); a mouse press shall arm it only with the left button.
-  - Tests: `SwipeTests.APartialRevealSnapsOpen`
+- **BRIDGE-SWIPE-012** — A press on the element, other than inside its action layers and while no press is armed on it, shall arm a drag by joining the pointer's gesture arena (BRIDGE-GESTURES), unless a `Draggable` or `Transformable` inside the element grabbed it (BRIDGE-GESTURES-014), which leaves the press alone and the element closed (a draggable that shares the row sets `TouchHold`; see BRIDGE-GESTURES, "The grab is reported to the arena"); a mouse press shall arm it only with the left button.
+  - Tests: `SwipeTests.APartialRevealSnapsOpen`, `SwipeTests.ASwipeLeavesAPressADraggableInsideTheRowGrabbed`, `SwipeTests.ASwipeLeavesAPressAZoomedInTransformableInsideTheRowTook`, `SwipeTests.OnceTheDraggableLetsGoTheNextPressSwipesTheRow`
 - ~~**BRIDGE-SWIPE-043**~~ — Removed with the gesture arena: a press another gesture takes is now reported lost (BRIDGE-SWIPE-045), so no armed press can outlive its pointer.
 - **BRIDGE-SWIPE-013** — The element shall join the pointer's arena with a horizontal crosswise gate (BRIDGE-GESTURES-011, a pen counting as a touch); when the gate drops out, the press shall be left to the ancestor scroller.
   - Tests: `SwipeTests.AVerticalDragScrollsTheParentAndNeverOpens`, `SwipeTests.ATouchWithinItsSlopOrNotClearlyHorizontalNeverOpens`, `SwipeTests.APenSwipesWithTouchsSlop`
@@ -103,9 +103,9 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 
 ### Committing
 
-- **BRIDGE-SWIPE-024** — When a drag is released with `|x|` past half the element's width on a side that commits (its command can execute, or `Dismiss` is set), the swipe shall commit by position alone, regardless of velocity.
-  - Tests: `SwipeTests.AFullSwipeCommitsAndRunsTheCommand`, `SwipeTests.EachSideRunsItsOwnCommandWithTheParameter`
-- **BRIDGE-SWIPE-046** — When the command a side would run has `CanExecute` false at a release past half the width and `Dismiss` is false, the release shall settle as one short of committing.
+- **BRIDGE-SWIPE-024** — When a drag is released with `|x|` past half the element's width on a side that commits (its command can execute, or `Dismiss` is set and the side has no command, neither its own nor `Command`), the swipe shall commit by position alone, regardless of velocity.
+  - Tests: `SwipeTests.AFullSwipeCommitsAndRunsTheCommand`, `SwipeTests.EachSideRunsItsOwnCommandWithTheParameter`, `SwipeTests.ADismissWithNoCommandStillSlidesTheRowOutAndHidesIt`
+- **BRIDGE-SWIPE-046** — When the command a side would run has `CanExecute` false at a release past half the width, the release shall settle as one short of committing, whether or not `Dismiss` is set.
   - Tests: `SwipeTests.ASideWhoseCommandCannotExecuteSpringsBackInsteadOfCommitting`
 - **BRIDGE-SWIPE-025** — A commit shall execute the side's own command (`LeadingCommand` for the leading side, `TrailingCommand` for the trailing) with `CommandParameter`, or, when that side has none, `Command` with `Edge.Right` for the leading side and `Edge.Left` for the trailing; only when its `CanExecute` of that parameter is true.
   - Tests: `SwipeTests.AFullSwipeCommitsAndRunsTheCommand`, `SwipeTests.EachSideRunsItsOwnCommandWithTheParameter`, `SwipeTests.ASideWithoutItsOwnCommandFallsBackToCommandWithTheEdge`, `SwipeTests.UnderReducedMotionAReleaseLandsAndADismissCommitsAtOnce`
@@ -181,9 +181,9 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 - A second pointer while one is armed or dragging is ignored.
 - The element must not clip to its bounds, or the strip outside it is clipped away.
 - A `Control` given as `Leading`/`Trailing` can only be hosted by one element; share actions through an `IDataTemplate`.
-- A side commits only with a command it can execute (its own, or `Command`) or with `Dismiss`; otherwise its drag stops at its actions' width plus rubber band.
+- A side commits only with a command it can execute (its own, or `Command`), or with `Dismiss` and no command at all; otherwise its drag stops at its actions' width plus rubber band.
 - The commands and their `CanExecute` are read on each drag move and release, not when the element becomes swipeable, so a command set or enabled mid-drag widens that side's range (BRIDGE-SWIPE-016) from the next move, and clearing or disabling it narrows it.
-- With `Dismiss` set, a side whose command cannot execute still slides the element out and hides it, running nothing.
+- With `Dismiss` set and no command on a side, a full swipe on it slides the element out and hides it, running nothing.
 - A virtualizing panel keeps the container that last had focus, usually the row just swiped, arranged outside the viewport instead of recycling it, so only BRIDGE-SWIPE-051 closes that one.
 
 ## Threading and lifetime
@@ -214,7 +214,7 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 - **The axis lock drops a vertical-first press.** The lock is the arena's crosswise gate (BRIDGE-GESTURES for the numbers); a press whose gate drops out is forgotten without capturing or handling it. Reason: a touch scroll then reaches the ancestor `ScrollViewer`. Rejected: closing an open row on any arena loss, which a vertical drop-out never did.
 - **One command per side, plus a shared parameter.** `LeadingCommand` and `TrailingCommand` get `CommandParameter`. Reason: a row's two sides usually do different things to the row's item, and the parameter lets a list-level command (delete) take the item without an event back from the item's view model. Rejected: passing a `SwipeCommit(edge, item)` record to `Command` (the view model then depends on a Presto type, and one command still has to switch on the edge); passing the `DataContext` implicitly (Avalonia's `Button` passes null without a `CommandParameter`, and an implicit parameter is surprising).
 - **`Command` stays as the fallback for a side with no command of its own, and keeps receiving the `Edge`.** Reason: "dismiss either way" is one command (`Toast`, the Gestures page), and the edge is what it needs. `CommandParameter` goes only to the side commands, so `Command`'s parameter never changes meaning. Rejected: dropping `Command` before the preview, which turns every either-way dismissal into two identical setters.
-- **A side commits only when its command can execute or `Dismiss` is set.** `CanExecute` is read at each drag move and release, as the command itself already is. Reason: per-side commands make "this side does nothing" common (a done task can only be deleted), and such a side should stop at its actions instead of dragging the full width to a commit that runs nothing.
+- **A side commits only when its command can execute, or with `Dismiss` and no command at all.** `CanExecute` is read at each drag move and release, as the command itself already is. Reason: per-side commands make "this side does nothing" common (a done task can only be deleted), and such a side should stop at its actions instead of dragging the full width to a commit that runs nothing. A dismiss that hides the row while its item stays in the view model also leaves the view and the model disagreeing, so `Dismiss` does not outrun a command that cannot execute. A side with no command keeps committing, since then hiding is the whole effect (BRIDGE-SWIPE-001). Rejected: an opt-in `Swipe.DismissRequiresCommand`, which leaves the broken case as the default; requiring a command for every dismiss, which breaks hide-only dismissal.
 - **Swipe claims `GestureOwners`.** A `Draggable` or `Transformable` on the same element throws. Reason: one live gesture per control (see BRIDGE-DRAGGABLE).
 - **One element is open per list.** A grab or open closes the list's other open element. Reason: not recorded.
 - **The accessible path is the context request.** `ContextRequested` (the menu key, Shift+F10, a right-click or a touch hold) cycles trailing, leading, closed. Reason: the actions must be reachable without swiping. Rejected: keyboard-only swiping.

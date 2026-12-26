@@ -29,7 +29,7 @@ public sealed class MotionStateTokensTests : BridgeTestBase
         Assert.Equal("Focus IsRunning", Motion.GetState(border));
         Assert.Equal("Focus IsRunning", Motion.GetState(view.FindControl<Border>("Reflected")!));
         Assert.Equal(0.4, border.Opacity, 6);
-        Assert.Equal(10,Get(border, "X"), 6);
+        Assert.Equal(10, Get(border, "X"), 6);
 
         model.IsRunning = false;
         Frames.Advance(200, 10);

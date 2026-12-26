@@ -9,14 +9,16 @@ public sealed class StaggerTests : EngineTestBase
     private static StyleTarget[] StyleTargets(int count)
     {
         var targets = new StyleTarget[count];
-        for (var i = 0; i < count; i++) targets[i] = new StyleTarget();
+        for (var i = 0; i < count; i++)
+            targets[i] = new StyleTarget();
         return targets;
     }
 
     private static TestObject[] PlainTargets(int count)
     {
         var targets = new TestObject[count];
-        for (var i = 0; i < count; i++) targets[i] = new TestObject();
+        for (var i = 0; i < count; i++)
+            targets[i] = new TestObject();
         return targets;
     }
 
@@ -25,7 +27,8 @@ public sealed class StaggerTests : EngineTestBase
         var targets = new GridTarget[15];
         for (var row = 0; row < 3; row++)
         {
-            for (var column = 0; column < 5; column++) targets[(row * 5) + column] = new GridTarget { X = column, Y = row, Val = value };
+            for (var column = 0; column < 5; column++)
+                targets[(row * 5) + column] = new GridTarget { X = column, Y = row, Val = value };
         }
         return targets;
     }
@@ -261,7 +264,8 @@ public sealed class StaggerTests : EngineTestBase
             Autoplay = false,
         });
 
-        for (var i = 0; i < 5; i++) Assert.Equal(TweenDelay(first, i), TweenDelay(second, i));
+        for (var i = 0; i < 5; i++)
+            Assert.Equal(TweenDelay(first, i), TweenDelay(second, i));
     }
 
     [Fact]
@@ -291,7 +295,8 @@ public sealed class StaggerTests : EngineTestBase
 
         // Every target advertises a distinct out of range index, so the delays must still be distinct.
         var delays = new HashSet<double>();
-        for (var i = 0; i < 5; i++) delays.Add(TweenDelay(animation, i));
+        for (var i = 0; i < 5; i++)
+            delays.Add(TweenDelay(animation, i));
         Assert.Equal(5, delays.Count);
     }
 
@@ -364,7 +369,8 @@ public sealed class StaggerTests : EngineTestBase
     public void AppliesStaggerToZeroDurationAnimations()
     {
         var targets = StyleTargets(15);
-        foreach (var target in targets) target.Opacity = 1;
+        foreach (var target in targets)
+            target.Opacity = 1;
         var animation = Presto.Animate(targets, new()
         {
             ["Opacity"] = 0,
@@ -375,7 +381,8 @@ public sealed class StaggerTests : EngineTestBase
 
         animation.Seek(animation.Duration);
 
-        foreach (var target in targets) Assert.Equal(0, target.Opacity);
+        foreach (var target in targets)
+            Assert.Equal(0, target.Opacity);
     }
 
     [Fact]
@@ -419,9 +426,12 @@ public sealed class StaggerTests : EngineTestBase
         Assert.Equal(10, TweenTo(animation, 26));
         Assert.Equal(20, TweenTo(animation, 28));
 
-        for (var i = 1; i < 10; i += 2) Assert.Equal(-10, TweenTo(animation, i));
-        for (var i = 11; i < 20; i += 2) Assert.Equal(0, TweenTo(animation, i));
-        for (var i = 21; i < 30; i += 2) Assert.Equal(10, TweenTo(animation, i));
+        for (var i = 1; i < 10; i += 2)
+            Assert.Equal(-10, TweenTo(animation, i));
+        for (var i = 11; i < 20; i += 2)
+            Assert.Equal(0, TweenTo(animation, i));
+        for (var i = 21; i < 30; i += 2)
+            Assert.Equal(10, TweenTo(animation, i));
     }
 
     [Fact]
@@ -550,7 +560,8 @@ public sealed class StaggerTests : EngineTestBase
     public void SwitchesAutoGridTo3DWhenTargetsExposeZ()
     {
         var targets = new CubeTarget[8];
-        for (var i = 0; i < 8; i++) targets[i] = new CubeTarget { X = i % 2, Y = (i / 2) % 2, Z = i / 4, Val = 1 };
+        for (var i = 0; i < 8; i++)
+            targets[i] = new CubeTarget { X = i % 2, Y = (i / 2) % 2, Z = i / 4, Val = 1 };
         var animation = Presto.Animate(targets, new()
         {
             ["Val"] = 0,
@@ -560,14 +571,16 @@ public sealed class StaggerTests : EngineTestBase
 
         // Every corner of a 2x2x2 cube is the same distance from its center.
         var corner = TweenDelay(animation, 0);
-        for (var i = 1; i < 8; i++) Assert.Equal(corner, TweenDelay(animation, i), 2);
+        for (var i = 1; i < 8; i++)
+            Assert.Equal(corner, TweenDelay(animation, i), 2);
     }
 
     [Fact]
     public void ComputesAutoGridAlongTheZAxis()
     {
         var targets = new CubeTarget[12];
-        for (var i = 0; i < 12; i++) targets[i] = new CubeTarget { X = i % 2, Y = (i / 2) % 2, Z = i / 4 };
+        for (var i = 0; i < 12; i++)
+            targets[i] = new CubeTarget { X = i % 2, Y = (i / 2) % 2, Z = i / 4 };
         var animation = Presto.Animate(targets, new()
         {
             ["Val"] = Presto.Stagger(10, new() { AutoGrid = true, From = StaggerFrom.Center, Axis = StaggerAxis.Z }),
@@ -594,7 +607,8 @@ public sealed class StaggerTests : EngineTestBase
 
         // The center of a 2x2x2 grid is the midpoint between all eight cells.
         var first = TweenDelay(animation, 0);
-        for (var i = 1; i < 8; i++) Assert.Equal(first, TweenDelay(animation, i), 2);
+        for (var i = 1; i < 8; i++)
+            Assert.Equal(first, TweenDelay(animation, i), 2);
     }
 
     [Fact]
@@ -668,7 +682,8 @@ public sealed class StaggerTests : EngineTestBase
             .Add(StyleTargets(4), new() { ["TranslateX"] = 50 }, stagger);
 
         AssertStaggeredChildren(first, 0);
-        for (var i = 0; i < 4; i++) Assert.Equal(500 + (i * 100), TestHelpers.OffsetOf(second, i + 1));
+        for (var i = 0; i < 4; i++)
+            Assert.Equal(500 + (i * 100), TestHelpers.OffsetOf(second, i + 1));
     }
 
     [Fact]
@@ -679,7 +694,8 @@ public sealed class StaggerTests : EngineTestBase
             .Add(StyleTargets(4), new() { ["TranslateX"] = 50 }, stagger)
             .Add(StyleTargets(4), new() { ["TranslateX"] = 50 }, stagger);
 
-        for (var i = 0; i < 4; i++) Assert.Equal(310 + (i * 100), TestHelpers.OffsetOf(tl, i + 4));
+        for (var i = 0; i < 4; i++)
+            Assert.Equal(310 + (i * 100), TestHelpers.OffsetOf(tl, i + 4));
     }
 
     private static void AssertAxisReverseMirrors(StaggerFrom from)
@@ -697,7 +713,8 @@ public sealed class StaggerTests : EngineTestBase
             Autoplay = false,
         });
 
-        for (var i = 0; i < 5; i++) Assert.Equal(TweenDelay(forward, i), TweenDelay(reverse, 4 - i));
+        for (var i = 0; i < 5; i++)
+            Assert.Equal(TweenDelay(forward, i), TweenDelay(reverse, 4 - i));
     }
 
     private static void AssertStaggeredChildren(Timeline tl, double start)
@@ -712,7 +729,8 @@ public sealed class StaggerTests : EngineTestBase
     private static void AssertCenteredGridDelays(Timer animation)
     {
         double[] expected = [22.4, 14.1, 10, 14.1, 22.4, 20, 10, 0, 10, 20, 22.4, 14.1, 10, 14.1, 22.4];
-        for (var i = 0; i < expected.Length; i++) Assert.Equal(expected[i], TweenDelay(animation, i), 2);
+        for (var i = 0; i < expected.Length; i++)
+            Assert.Equal(expected[i], TweenDelay(animation, i), 2);
     }
 
     [Fact]
@@ -728,7 +746,8 @@ public sealed class StaggerTests : EngineTestBase
         var expected = Utils.Shuffle(new double[] { 0, 10, 20, 30, 40, 50 }, Utils.CreateSeededRandom(7));
 
         var delays = new double[6];
-        for (var i = 0; i < 6; i++) delays[i] = TweenDelay(animation, i);
+        for (var i = 0; i < 6; i++)
+            delays[i] = TweenDelay(animation, i);
 
         Assert.Equal(expected, delays);
         Assert.NotEqual([0, 10, 20, 30, 40, 50], delays);
@@ -747,7 +766,8 @@ public sealed class StaggerTests : EngineTestBase
     private static GridTarget[] Cards(double left = 0)
     {
         var cards = new GridTarget[12];
-        for (var i = 0; i < 12; i++) cards[i] = new GridTarget { X = left + (i % 4 * 120), Y = i / 4 * 90 };
+        for (var i = 0; i < 12; i++)
+            cards[i] = new GridTarget { X = left + (i % 4 * 120), Y = i / 4 * 90 };
         return cards;
     }
 

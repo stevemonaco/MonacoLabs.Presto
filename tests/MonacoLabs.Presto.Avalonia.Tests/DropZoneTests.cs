@@ -96,7 +96,8 @@ public sealed class DropZoneTests : BridgeTestBase
             var zones = Zones(window);
             for (var i = 0; i < zones.Count; i++)
             {
-                if (DropZones.IsUsable(zones[i], "lanes")) usable.Add(zones[i]);
+                if (DropZones.IsUsable(zones[i], "lanes"))
+                    usable.Add(zones[i]);
             }
 
             Assert.Equal(4, zones.Count);
@@ -226,12 +227,14 @@ public sealed class DropZoneTests : BridgeTestBase
             OnDrop = d => dropped = d.Zone,
             OnZoneChange = d =>
             {
-                if (released) changesAfterRelease.Add(d.Zone);
+                if (released)
+                    changesAfterRelease.Add(d.Zone);
             },
         });
 
         window.MouseDown(new Point(25, 25), MouseButton.Left);
-        for (var x = 45; x <= 125; x += 20) DragTo(window, new Point(x, 25));
+        for (var x = 45; x <= 125; x += 20)
+            DragTo(window, new Point(x, 25));
         Assert.Same(zones[0], draggable.Zone);
         // 20 units per 20 ms frame throws the target 150 further, its center from 125 to 275.
         window.MouseUp(new Point(125, 25), MouseButton.Left);
@@ -305,7 +308,8 @@ public sealed class DropZoneTests : BridgeTestBase
         });
 
         window.MouseDown(new Point(25, 25), MouseButton.Left);
-        for (var x = 45; x <= 125; x += 20) DragTo(window, new Point(x, 25));
+        for (var x = 45; x <= 125; x += 20)
+            DragTo(window, new Point(x, 25));
         window.MouseUp(new Point(125, 25), MouseButton.Left);
         Frames.Advance(60, 20);
         var zone = draggable.Zone;
@@ -634,7 +638,8 @@ public sealed class DropZoneTests : BridgeTestBase
         DragTo(window, new Point(240, 150));
         Frames.Advance(100, 20);
         window.MouseUp(new Point(240, 150), MouseButton.Left);
-        for (var i = 0; i < 200 && released is null; i++) Frames.Advance(20);
+        for (var i = 0; i < 200 && released is null; i++)
+            Frames.Advance(20);
         window.UpdateLayout();
 
         Assert.Equal(new Rect(215, 125, 50, 50), released);

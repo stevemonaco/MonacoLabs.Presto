@@ -131,7 +131,7 @@
                 <Border Grid.Column="0" Height="4" CornerRadius="2" VerticalAlignment="Center"
                         Background="{x:Static showcase:Palette.Border}">
                     <Border x:Name="RailFill" CornerRadius="2" RenderTransformOrigin="0%,50%"
-                            Background="{x:Static showcase:Palette.Accent}" />
+                            presto:Scroll.ProgressFor="{Binding #Scroller}" Background="{x:Static showcase:Palette.Accent}" />
                 </Border>
                 <TextBlock Grid.Column="1" x:Name="RailText" Classes="mono" Margin="0" Text="0% · 0.000 px/ms · forward" />
                 <TextBlock Grid.Column="2" x:Name="CrossingText" Classes="caption" VerticalAlignment="Center" Text="no crossing yet" />

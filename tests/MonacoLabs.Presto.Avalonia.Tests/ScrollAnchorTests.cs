@@ -91,7 +91,8 @@ public sealed class ScrollAnchorTests : CompositorTestBase
 
         Assert.Equal(plain.Scroll!.Offset, anchored.Scroll!.Offset);
         Assert.Equal(Reading(plain), Reading(anchored));
-        if (offset == 0) Assert.Equal(("added", 0d), Reading(anchored));
+        if (offset == 0)
+            Assert.Equal(("added", 0d), Reading(anchored));
     }
 
     /// <summary>At 3010 the panel's own anchoring has already compensated when the list's anchor looks; at 3100 it has not.</summary>
@@ -110,8 +111,10 @@ public sealed class ScrollAnchorTests : CompositorTestBase
         var (item, y) = Reading(list);
         var before = list.GetRealizedContainers().Select(container => list.ItemFromContainer(container)).ToHashSet();
 
-        if (insert) items.Insert(1, "added");
-        else items.RemoveAt(items.IndexOf((string)item) - 1);
+        if (insert)
+            items.Insert(1, "added");
+        else
+            items.RemoveAt(items.IndexOf((string)item) - 1);
         Tick();
 
         Assert.Equal(y, YOf(list, item));
@@ -127,7 +130,8 @@ public sealed class ScrollAnchorTests : CompositorTestBase
         var rows = new Dictionary<string, Border>();
         var items = Rows(200);
         var list = Show(Feed(items, rows: rows, reveal: FadeIn, revealOnce: revealOnce));
-        for (var y = 100; y <= 3100; y += 100) Jump(list, y);
+        for (var y = 100; y <= 3100; y += 100)
+            Jump(list, y);
         Frames.Advance(300, 16);
 
         items.Insert(1, "added");
@@ -233,16 +237,36 @@ public sealed class ScrollAnchorTests : CompositorTestBase
     {
         switch (change)
         {
-            case "insert": items.Insert(1, "added"); break;
-            case "remove": items.RemoveAt(1); break;
-            case "batch": items.InsertRange(1, ["added", "added2", "added3", "added4", "added5"]); break;
-            case "replace": items[1] = "added"; break;
-            case "move": items.Move(1, reading + 20); break;
-            case "just above": items.Insert(reading, "added"); break;
-            case "inside": items.Insert(reading + 1, "added"); break;
-            case "reading row removed": items.RemoveAt(reading); break;
-            case "below": items.Insert(reading + 50, "added"); break;
-            case "reset": items.ResetWithInsert(1, "added"); break;
+            case "insert":
+                items.Insert(1, "added");
+                break;
+            case "remove":
+                items.RemoveAt(1);
+                break;
+            case "batch":
+                items.InsertRange(1, ["added", "added2", "added3", "added4", "added5"]);
+                break;
+            case "replace":
+                items[1] = "added";
+                break;
+            case "move":
+                items.Move(1, reading + 20);
+                break;
+            case "just above":
+                items.Insert(reading, "added");
+                break;
+            case "inside":
+                items.Insert(reading + 1, "added");
+                break;
+            case "reading row removed":
+                items.RemoveAt(reading);
+                break;
+            case "below":
+                items.Insert(reading + 50, "added");
+                break;
+            case "reset":
+                items.ResetWithInsert(1, "added");
+                break;
         }
     }
 
@@ -295,7 +319,8 @@ public sealed class ScrollAnchorTests : CompositorTestBase
                 Presence.SetReveal(row, reveal);
                 Presence.SetRevealOnce(row, revealOnce);
                 Presence.SetEnter(row, enter);
-                if (item is not null && rows is not null) rows[item] = row;
+                if (item is not null && rows is not null)
+                    rows[item] = row;
                 return row;
             }, supportsRecycling: false),
             Styles =
@@ -314,7 +339,8 @@ public sealed class ScrollAnchorTests : CompositorTestBase
     {
         public void InsertRange(int index, string[] added)
         {
-            for (var i = 0; i < added.Length; i++) Items.Insert(index + i, added[i]);
+            for (var i = 0; i < added.Length; i++)
+                Items.Insert(index + i, added[i]);
             OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, added, index));
         }
 

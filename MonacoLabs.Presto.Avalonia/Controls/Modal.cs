@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Metadata;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto.Effects;
 
 namespace MonacoLabs.Presto.Controls;
@@ -82,6 +83,13 @@ public sealed class Modal : Control
     public static readonly AttachedProperty<bool> IsOriginProperty =
         AvaloniaProperty.RegisterAttached<Modal, InputElement, bool>("IsOrigin");
 
+    /// <summary>
+    /// Makes the element, inside the content, take focus as the modal opens: the first such element in tree order that is
+    /// focusable, enabled and effectively visible, or else the content's panel.
+    /// </summary>
+    public static readonly AttachedProperty<bool> IsInitialFocusProperty =
+        AvaloniaProperty.RegisterAttached<Modal, InputElement, bool>("IsInitialFocus");
+
     private const double BackdropRadius = 6;
 
     private static Visual? s_pendingOrigin;
@@ -99,7 +107,8 @@ public sealed class Modal : Control
         Button.ClickEvent.AddClassHandler<Button>((button, _) => Pend(button));
         TappedEvent.AddClassHandler<InputElement>((element, _) =>
         {
-            if (element is not Button) Pend(element);
+            if (element is not Button)
+                Pend(element);
         });
     }
 
@@ -200,18 +209,33 @@ public sealed class Modal : Control
     /// <summary>Sets whether <paramref name="element"/>'s activation is the origin of a modal opening without one.</summary>
     public static void SetIsOrigin(InputElement element, bool value) => element.SetValue(IsOriginProperty, value);
 
+    /// <summary>Gets whether <paramref name="element"/> takes focus as the modal it is in opens.</summary>
+    public static bool GetIsInitialFocus(InputElement element) => element.GetValue(IsInitialFocusProperty);
+
+    /// <summary>Sets whether <paramref name="element"/> takes focus as the modal it is in opens.</summary>
+    public static void SetIsInitialFocus(InputElement element, bool value) => element.SetValue(IsInitialFocusProperty, value);
+
     /// <inheritdoc/>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IsOpenProperty) Toggle(IsOpen);
-        else if (change.Property == ContentProperty) _layers.Child = Content;
+        if (change.Property == IsOpenProperty)
+        {
+            Toggle(IsOpen);
+        }
+        else if (change.Property == ContentProperty)
+        {
+            _layers.Child = Content;
+        }
         else if (change.Property == BackdropProperty && IsOpen)
         {
             BlurBackdrop(change.GetOldValue<Control?>(), 0);
             BlurBackdrop(Backdrop, BackdropRadius);
         }
-        else if (change.Property == BackdropBlurProperty && IsOpen) BlurBehind(BackdropBlur);
+        else if (change.Property == BackdropBlurProperty && IsOpen)
+        {
+            BlurBehind(BackdropBlur);
+        }
     }
 
     /// <inheritdoc/>
@@ -234,18 +258,21 @@ public sealed class Modal : Control
 
     private static void Pend(InputElement element)
     {
-        if (!GetIsOrigin(element)) return;
+        if (!GetIsOrigin(element))
+            return;
         s_pendingOrigin = element;
         Dispatcher.UIThread.Post(() =>
         {
-            if (s_pendingOrigin == element) s_pendingOrigin = null;
+            if (s_pendingOrigin == element)
+                s_pendingOrigin = null;
         });
     }
 
     private Point? CenterOf(Visual from)
     {
         var center = new Point(from.Bounds.Width / 2, from.Bounds.Height / 2);
-        if (from.TranslatePoint(center, this) is { } at) return at;
+        if (from.TranslatePoint(center, this) is { } at)
+            return at;
         return TopLevel.GetTopLevel(from) is null || TopLevel.GetTopLevel(this) is null ? null : this.PointToClient(from.PointToScreen(center));
     }
 
@@ -258,9 +285,12 @@ public sealed class Modal : Control
     private void AskToDismiss(DismissReason reason)
     {
         // A press held while the modal closes still taps the scrim.
-        if (!IsOpen) return;
-        if (Dismissal.Allows(this, CanDismiss, Dismissing, reason)) Close();
-        else if (IsOpen) Animate.Refuse(Content, Refusal);
+        if (!IsOpen)
+            return;
+        if (Dismissal.Allows(this, CanDismiss, Dismissing, reason))
+            Close();
+        else if (IsOpen)
+            Animate.Refuse(Content, Refusal);
     }
 
     private void Toggle(bool open)
@@ -269,7 +299,8 @@ public sealed class Modal : Control
         if (open)
         {
             _opener = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
-            if (_origin is null && s_pendingOrigin is { } pending) _origin = CenterOf(pending);
+            if (_origin is null && s_pendingOrigin is { } pending)
+                _origin = CenterOf(pending);
             Presence.SetEnter(_scrim, Recipes.Fade());
             Presence.SetEnter(_panel, reduced || _origin is not { } at ? null : Recipes.CircularReveal(new RelativePoint(at, RelativeUnit.Absolute)));
         }
@@ -291,7 +322,7 @@ public sealed class Modal : Control
         BlurBehind(open ? BackdropBlur : 0);
         if (open)
         {
-            _panel.Focus();
+            FocusInitial();
             // Last, since a closing popup can move focus or run code that closes the modal again.
             OpenPopups.CloseFor(this, KeepFocus);
             KeepFocus();
@@ -305,7 +336,22 @@ public sealed class Modal : Control
     // A popup can hand focus to its target as it closes.
     private void KeepFocus()
     {
-        if (IsOpen && !_panel.IsKeyboardFocusWithin && _lastFocused?.Focus() != true) _panel.Focus();
+        if (IsOpen && !_panel.IsKeyboardFocusWithin && _lastFocused?.Focus() != true)
+            FocusInitial();
+    }
+
+    private void FocusInitial()
+    {
+        if (Content is { } content)
+        {
+            foreach (var visual in content.GetSelfAndVisualDescendants())
+            {
+                if (visual is InputElement element && GetIsInitialFocus(element) && element.Focus())
+                    return;
+            }
+        }
+
+        _panel.Focus();
     }
 
     private static void BlurBackdrop(Control? backdrop, double radius) =>
@@ -313,7 +359,8 @@ public sealed class Modal : Control
 
     private void BlurBehind(double radius)
     {
-        if (radius <= 0 && BackdropComposer.Get(_scrim) <= 0) return;
+        if (radius <= 0 && BackdropComposer.Get(_scrim) <= 0)
+            return;
         _scrim.Animate(b => b.BackdropBlur(radius).Duration(Recipes.Tokens.Medium).Ease(Recipes.Tokens.Ease));
     }
 

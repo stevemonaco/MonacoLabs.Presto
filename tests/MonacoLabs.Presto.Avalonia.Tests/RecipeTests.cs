@@ -103,6 +103,7 @@ public sealed class RecipeTests : CompositorTestBase
         ["PageSharedAxisZ"] = () => Recipes.PageSharedAxis(PageAxis.Z),
         ["PageSlide"] = () => Recipes.PageSlide(Edge.Bottom),
         ["PagePush"] = () => Recipes.PagePush(Edge.Right),
+        ["PageCover"] = () => Recipes.PageCover(),
     };
 
     public static TheoryData<string> PageNames => [.. Pages.Keys];
@@ -142,8 +143,10 @@ public sealed class RecipeTests : CompositorTestBase
         }
 
         var bar = ShowBar();
-        if (UIThreadOnly.Contains(name)) Assert.Throws<NotSupportedException>(() => bar.AnimateOnCompositor(build()));
-        else bar.AnimateOnCompositor(build()).Cancel();
+        if (UIThreadOnly.Contains(name))
+            Assert.Throws<NotSupportedException>(() => bar.AnimateOnCompositor(build()));
+        else
+            bar.AnimateOnCompositor(build()).Cancel();
     }
 
     [AvaloniaTheory]
@@ -200,6 +203,29 @@ public sealed class RecipeTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void EachPresetCarriesItsPageTokens()
+    {
+        Assert.Equal(350, MotionTokens.Standard.PageDuration);
+        Assert.Same(Eases.OutQuart, MotionTokens.Standard.PageEase.Raw);
+        Assert.Equal(500, MotionTokens.Expressive.PageDuration);
+        Assert.Same(Eases.OutQuint, MotionTokens.Expressive.PageEase.Raw);
+        Assert.Equal(150, MotionTokens.Reduced.PageDuration);
+        Assert.Same(Eases.None, MotionTokens.Reduced.PageEase.Raw);
+    }
+
+    [AvaloniaFact]
+    public void ATokenSetThatSetsNoPageTokensHasStandards()
+    {
+        var tokens = new MotionTokens(1, 2, 3, Eases.None, Eases.None, 0, 1, 0, 0);
+
+        Assert.Equal(MotionTokens.Standard.PageDuration, tokens.PageDuration);
+        Assert.Same(MotionTokens.Standard.PageEase.Raw, tokens.PageEase.Raw);
+        Assert.Equal(tokens, tokens with { PageDuration = MotionTokens.Standard.PageDuration });
+        Assert.NotEqual(tokens, tokens with { PageDuration = 200 });
+        Assert.NotEqual(tokens, tokens with { PageEase = Eases.OutQuint });
+    }
+
+    [AvaloniaFact]
     public void TokensWithoutAColorSpaceOrHueMixInOklabTheShorterWay()
     {
         var tokens = new MotionTokens(1, 2, 3, Eases.None, Eases.None, 0, 1, 0, 0);
@@ -248,6 +274,42 @@ public sealed class RecipeTests : CompositorTestBase
         Presto.Defaults.ReducedMotion = true;
 
         var reduced = Recipes.Reflow(delay: 100).Resolve();
+
+        Assert.Equal((TweenValue)0, reduced.Duration);
+        Assert.Equal((TweenValue)0, reduced.Delay);
+    }
+
+    [AvaloniaFact]
+    public void ArcFlightTakesItsTimingFromTheTokensAndEasesYApart()
+    {
+        Recipes.Tokens = MotionTokens.Standard with { Long = 999 };
+        try
+        {
+            var flight = LayoutMotion.From(Recipes.ArcFlight(delay: 40));
+            var retuned = LayoutMotion.From(Recipes.ArcFlight(300, ease: Eases.OutQuint, arc: Eases.InOutQuad));
+
+            Assert.Equal(999, flight.Duration);
+            Assert.Equal(40, flight.Delay);
+            Assert.Same(MotionTokens.Standard.Ease.Raw, flight.Ease?.Raw);
+            Assert.Same(Eases.InOutCubic, flight.EaseY?.Raw);
+            Assert.Null(flight.EaseX);
+            Assert.Null(flight.EaseScale);
+            Assert.Equal(300, retuned.Duration);
+            Assert.Same(Eases.OutQuint, retuned.Ease?.Raw);
+            Assert.Same(Eases.InOutQuad, retuned.EaseY?.Raw);
+        }
+        finally
+        {
+            Recipes.Tokens = MotionTokens.Standard;
+        }
+    }
+
+    [AvaloniaFact]
+    public void ReducedArcFlightMovesInstantly()
+    {
+        Presto.Defaults.ReducedMotion = true;
+
+        var reduced = Recipes.ArcFlight(delay: 100).Resolve();
 
         Assert.Equal((TweenValue)0, reduced.Duration);
         Assert.Equal((TweenValue)0, reduced.Delay);
@@ -374,6 +436,7 @@ public sealed class RecipeTests : CompositorTestBase
             Assert.All(animations, animation => Assert.All(Tweens(animation), tween => Assert.Same(ease, tween.Ease)));
             Assert.All(animations, animation => Assert.NotEmpty(Tweens(animation)));
             Assert.NotSame(ease, Tweens(Recipes.CharCascade().Autoplay(false).Animate(new TextBlock()))[0].Ease);
+            Assert.Same(ease, LayoutMotion.From(Recipes.ArcFlight()).Ease?.Raw);
         }
         finally
         {
@@ -384,7 +447,8 @@ public sealed class RecipeTests : CompositorTestBase
     private static List<Tween> Tweens(Animation animation)
     {
         var tweens = new List<Tween>();
-        for (var tween = animation._headTween; tween is not null; tween = tween._next) tweens.Add(tween);
+        for (var tween = animation._headTween; tween is not null; tween = tween._next)
+            tweens.Add(tween);
         return tweens;
     }
 
@@ -456,11 +520,13 @@ public sealed class RecipeTests : CompositorTestBase
 
         window.MouseMove(new Point(25, 25));
         Frames.Advance(400, 10);
-        for (var i = 0; i < properties.Length; i++) Assert.NotEqual(rest[i], PrestoAvalonia.Get(box, properties[i]));
+        for (var i = 0; i < properties.Length; i++)
+            Assert.NotEqual(rest[i], PrestoAvalonia.Get(box, properties[i]));
 
         window.MouseMove(new Point(150, 150));
         Frames.Advance(400, 10);
-        for (var i = 0; i < properties.Length; i++) Assert.Equal(rest[i], PrestoAvalonia.Get(box, properties[i]));
+        for (var i = 0; i < properties.Length; i++)
+            Assert.Equal(rest[i], PrestoAvalonia.Get(box, properties[i]));
         Assert.Empty(Presto.GetAnimations(box));
     }
 
@@ -526,9 +592,12 @@ public sealed class RecipeTests : CompositorTestBase
 
         Assert.Null(reduced.Keyframes);
         Assert.DoesNotContain(reduced.Properties.Keys, p => p is "X" or "Y" || p.StartsWith("Scale") || p.StartsWith("Rotate") || p.StartsWith("Skew"));
-        if (Loading.ContainsKey(name)) Assert.Equal(["Opacity"], reduced.Properties.Keys);
-        else Assert.False(reduced.Loop is { Value: not 0 });
-        if (Loops.ContainsKey(name)) Assert.Empty(reduced.Properties);
+        if (Loading.ContainsKey(name))
+            Assert.Equal(["Opacity"], reduced.Properties.Keys);
+        else
+            Assert.False(reduced.Loop is { Value: not 0 });
+        if (Loops.ContainsKey(name))
+            Assert.Empty(reduced.Properties);
     }
 
     [AvaloniaFact]
@@ -713,10 +782,179 @@ public sealed class RecipeTests : CompositorTestBase
     [MemberData(nameof(PageNames))]
     public void EveryPropertyOfAPageRecipeHasACompositionCounterpart(string name)
     {
-        var builders = PageBuilders(Pages[name]()).ToArray();
+        var transition = Pages[name]();
+        var builders = PageBuilders(transition).ToArray();
+        var (from, to) = ShowPages();
 
         Assert.True(builders.Length >= 2);
         Assert.All(builders.SelectMany(b => b.ToParams().Properties.Keys), p => Assert.NotNull(CompositorProperty.Find(p)));
+        transition.Thread = AnimationThread.Compositor;
+        _ = transition.Start(from, to, forward: true, CancellationToken.None);
+        _ = transition.Start(to, from, forward: false, CancellationToken.None);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(PageNames))]
+    public void PageRecipesReadThePageTokensWhenCalled(string name)
+    {
+        Ease ease = t => t * t;
+        var before = Pages[name]();
+        Recipes.Tokens = MotionTokens.Standard with { Short = 111, PageDuration = 777, PageEase = ease };
+        try
+        {
+            var after = Pages[name]();
+            var fade = name == "PageFade";
+
+            Assert.Equal(fade ? 111 : 777, Length(after), 6);
+            Assert.Same(fade ? Eases.None : ease, after.Enter!.ToParams().Ease?.Raw);
+            Assert.Equal(fade ? MotionTokens.Standard.Short : MotionTokens.Standard.PageDuration, Length(before), 6);
+        }
+        finally
+        {
+            Recipes.Tokens = MotionTokens.Standard;
+        }
+
+        static double Length(PrestoPageTransition transition) => PageBuilders(transition).Max(builder =>
+        {
+            var side = Presto.Animate(new Border(), builder.ToParams() with { Autoplay = false });
+            return side._delay + side.Duration;
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData("PageSharedAxisX", "X")]
+    [InlineData("PageSharedAxisY", "Y")]
+    [InlineData("PageSharedAxisZ", "Scale")]
+    [InlineData("PageSlide", "Y")]
+    [InlineData("PagePush", "X")]
+    [InlineData("PagePush", "Scrim")]
+    [InlineData("PageCover", "Y")]
+    [InlineData("PageCover", "Scrim")]
+    public void ADirectionalPageRecipeGoesBackMirroredOnTheSameEase(string name, string property)
+    {
+        var transition = Pages[name]();
+        var (host, _) = ShowPages();
+        var eased = MotionTokens.Standard.PageEase.Resolve(host, 0, 1, out _)(.5);
+        (double Start, double Middle, double End) Travel(AnimationBuilder side)
+        {
+            var animation = side.Clone().Autoplay(false).Animate(host);
+            var travel = (At(0), At(.5), At(1));
+            animation.Revert();
+            return travel;
+
+            double At(double progress)
+            {
+                animation.Seek(animation.Duration * progress);
+                return Value(host, property);
+            }
+        }
+
+        var (enter, exit) = (Travel(transition.Enter!), Travel(transition.Exit!));
+        var (backEnter, backExit) = (Travel(transition.BackEnter!), Travel(transition.BackExit!));
+
+        Assert.NotEqual(enter.Start, exit.End);
+        Assert.Equal(exit.End, backEnter.Start, 6);
+        Assert.Equal(enter.Start, backExit.End, 6);
+        foreach (var side in new[] { enter, exit, backEnter, backExit }.Where(side => side.Start != side.End))
+            Assert.Equal(eased, (side.Middle - side.Start) / (side.End - side.Start), 6);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("PageFade")]
+    [InlineData("PageFadeThrough")]
+    public void APageRecipeWithoutADirectionPlaysTheSamePairGoingBack(string name)
+    {
+        var transition = Pages[name]();
+
+        Assert.Same(transition.Enter, transition.BackEnter);
+        Assert.Same(transition.Exit, transition.BackExit);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("PageFadeThrough", true)]
+    [InlineData("PageFadeThrough", false)]
+    [InlineData("PageSharedAxisX", true)]
+    [InlineData("PageSharedAxisX", false)]
+    [InlineData("PageSharedAxisY", false)]
+    [InlineData("PageSharedAxisZ", false)]
+    public void NoPageRecipeShowsBothPagesAboveZeroOpacityAtOnce(string name, bool forward)
+    {
+        foreach (var thread in new[] { AnimationThread.UIThread, AnimationThread.Compositor })
+        {
+            var transition = Pages[name]();
+            transition.Thread = thread;
+            var (from, to) = ShowPages();
+            var done = transition.Start(from, to, forward, CancellationToken.None);
+            var (left, arrived) = (false, false);
+
+            for (var time = 0d; time < MotionTokens.Standard.PageDuration - 10; time += 10)
+            {
+                var (outgoing, incoming) = (OpacityOf(from), OpacityOf(to));
+                Assert.True(outgoing == 0 || incoming == 0, $"{thread}: both pages showed at {time} ms, at {outgoing} and {incoming}");
+                left |= outgoing is > 0 and < 1;
+                arrived |= incoming is > 0 and < 1;
+                Frames.Advance(10);
+            }
+
+            Assert.True(left && arrived, $"{thread}: a page did not fade");
+            Settle(() => done.IsCompleted);
+        }
+    }
+
+    [AvaloniaFact]
+    public void APagePushScrimsTheCoveredPageInsteadOfFadingIt()
+    {
+        var push = Recipes.PagePush(Edge.Right, ease: Eases.None);
+        push.Thread = AnimationThread.UIThread;
+        var (covered, pushed) = ShowPages();
+
+        var forward = push.Start(covered, pushed, forward: true, CancellationToken.None);
+        Frames.Advance(MotionTokens.Standard.PageDuration / 2, 16);
+
+        Assert.Equal(["X", "Scrim"], push.Exit!.ToParams().Properties.Keys);
+        Assert.InRange(Value(pushed, "X"), 100, 200);
+        Assert.InRange(Value(covered, "X"), -65, -35);
+        Assert.InRange(Value(covered, "Scrim"), .07, .13);
+        Assert.Equal(1, covered.Opacity);
+        Settle(() => forward.IsCompleted);
+        Assert.Equal(0, Value(covered, "Scrim"));
+
+        _ = push.Start(pushed, covered, forward: false, CancellationToken.None);
+
+        Assert.Equal(-100, Value(covered, "X"), 6);
+        Assert.Equal(.2, Value(covered, "Scrim"), 6);
+        Assert.True(pushed.ZIndex > covered.ZIndex);
+        Frames.Advance(MotionTokens.Standard.PageDuration / 2, 16);
+        Assert.InRange(Value(pushed, "X"), 100, 200);
+        Assert.InRange(Value(covered, "X"), -65, -35);
+        Assert.InRange(Value(covered, "Scrim"), .07, .13);
+    }
+
+    [AvaloniaFact]
+    public void APageCoverLeavesTheCoveredPageInPlace()
+    {
+        var cover = Recipes.PageCover(ease: Eases.None);
+        cover.Thread = AnimationThread.UIThread;
+        var (covered, modal) = ShowPages();
+
+        var forward = cover.Start(covered, modal, forward: true, CancellationToken.None);
+        Frames.Advance(MotionTokens.Standard.PageDuration / 2, 16);
+
+        Assert.Equal(["Scrim"], cover.Exit!.ToParams().Properties.Keys);
+        Assert.Equal(["Scrim"], cover.BackEnter!.ToParams().Properties.Keys);
+        Assert.InRange(Value(modal, "Y"), 60, 140);
+        Assert.Null(covered.RenderTransform);
+        Assert.InRange(Value(covered, "Scrim"), .12, .2);
+        Settle(() => forward.IsCompleted);
+
+        _ = cover.Start(modal, covered, forward: false, CancellationToken.None);
+
+        Assert.Equal(.32, Value(covered, "Scrim"), 6);
+        Assert.True(modal.ZIndex > covered.ZIndex);
+        Frames.Advance(MotionTokens.Standard.PageDuration / 2, 16);
+        Assert.InRange(Value(modal, "Y"), 60, 140);
+        Assert.Null(covered.RenderTransform);
+        Assert.InRange(Value(covered, "Scrim"), .12, .2);
     }
 
     [AvaloniaTheory]
@@ -726,17 +964,17 @@ public sealed class RecipeTests : CompositorTestBase
         var transition = Pages[name]();
         Presto.Defaults.ReducedMotion = true;
 
-        var enter = transition.Enter!.Resolve();
-        var exit = transition.Exit!.Resolve();
-
         foreach (var reduced in PageBuilders(transition).Select(b => b.Resolve()))
         {
             Assert.Equal(["Opacity"], reduced.Properties.Keys);
             Assert.Equal((TweenValue)MotionTokens.Standard.Short, reduced.Duration);
             Assert.Equal((TweenValue)0, reduced.Delay);
+            Assert.Same(MotionTokens.Standard.Ease.Raw, reduced.Ease?.Raw);
         }
-        Assert.Equal(0d, Assert.IsType<TweenParams>(enter.Properties["Opacity"].Raw).From?.Raw);
-        Assert.Equal(0d, exit.Properties["Opacity"].Raw);
+        foreach (var enter in new[] { transition.Enter, transition.BackEnter }.OfType<AnimationBuilder>())
+            Assert.Equal(0d, Assert.IsType<TweenParams>(enter.Resolve().Properties["Opacity"].Raw).From?.Raw);
+        foreach (var exit in new[] { transition.Exit, transition.BackExit }.OfType<AnimationBuilder>())
+            Assert.Equal(0d, exit.Resolve().Properties["Opacity"].Raw);
     }
 
     [AvaloniaFact]
@@ -751,7 +989,7 @@ public sealed class RecipeTests : CompositorTestBase
         var done = transition.Start(from, to, forward: true, CancellationToken.None);
 
         Assert.Equal(300, Value(to, "X"), 6);
-        Frames.Advance(MotionTokens.Standard.Medium / 2, 16);
+        Frames.Advance(MotionTokens.Standard.PageDuration / 2, 16);
         Assert.InRange(Value(from, "X"), -299, -1);
         RunUntil(() => done.IsCompleted);
         Assert.Equal(0, Value(to, "X"), 6);
@@ -1145,12 +1383,21 @@ public sealed class RecipeTests : CompositorTestBase
     private static FilteredImage Photo()
     {
         var bitmap = new RenderTargetBitmap(new PixelSize(10, 10));
-        using (var context = bitmap.CreateDrawingContext()) context.FillRectangle(Brushes.Red, new Rect(0, 0, 10, 10));
+        using (var context = bitmap.CreateDrawingContext())
+            context.FillRectangle(Brushes.Red, new Rect(0, 0, 10, 10));
         return new FilteredImage
         {
             Source = bitmap, Width = 50, Height = 50, Stretch = Stretch.Fill,
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
         };
+    }
+
+    private static (Border From, Border To) ShowPages()
+    {
+        Border from = new(), to = new();
+        Show(new Grid { Width = 300, Height = 200, Children = { from, to } });
+        Tick();
+        return (from, to);
     }
 
     private static IEnumerable<AnimationBuilder> PageBuilders(PrestoPageTransition transition) =>

@@ -29,7 +29,8 @@ public sealed class ManualFrameSource : IFrameSource
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(step);
         var target = Now + ms;
-        while (Now + step < target) Advance(step);
+        while (Now + step < target)
+            Advance(step);
         Advance(target - Now);
     }
 }

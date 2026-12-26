@@ -44,7 +44,8 @@ internal readonly record struct LayoutMotion(
             p.OnComplete != null ? nameof(p.OnComplete) :
             p.OnRender != null ? nameof(p.OnRender) :
             null;
-        if (unsupported != null) throw new NotSupportedException($"{unsupported} has no counterpart on a layout transition; await Then() for completion.");
+        if (unsupported != null)
+            throw new NotSupportedException($"{unsupported} has no counterpart on a layout transition; await Then() for completion.");
 
         EaseValue? easeX = null, easeY = null, easeScale = null;
         foreach (var (name, value) in p.Properties)
@@ -52,9 +53,15 @@ internal readonly record struct LayoutMotion(
             var ease = AxisEase(name, value);
             switch (name)
             {
-                case "X": easeX = ease; break;
-                case "Y": easeY = ease; break;
-                default: easeScale = ease; break;
+                case "X":
+                    easeX = ease;
+                    break;
+                case "Y":
+                    easeY = ease;
+                    break;
+                default:
+                    easeScale = ease;
+                    break;
             }
         }
 
@@ -73,7 +80,8 @@ internal readonly record struct LayoutMotion(
     /// <exception cref="NotSupportedException">The builder animates a property, with <paramref name="why"/> as the message, or sets anything else a layout transition cannot honor.</exception>
     public static LayoutMotion Timing(AnimationBuilder builder, string why)
     {
-        if (builder.Resolve().Properties.Count > 0) throw new NotSupportedException(why);
+        if (builder.Resolve().Properties.Count > 0)
+            throw new NotSupportedException(why);
         return From(builder);
     }
 
@@ -83,7 +91,10 @@ internal readonly record struct LayoutMotion(
             throw new NotSupportedException($"A layout transition moves only X, Y and Scale, so \"{name}\" cannot ride along; animate it separately.");
         if (value.Raw is not TweenParams tween || tween.To != null || tween.From != null || tween.Duration != null
             || tween.Delay != null || tween.Composition != null || tween.Modifier != null || tween.TextModifier != null)
+        {
             throw new NotSupportedException($"Layout decides where {name} goes, so give it only an ease: .{name}(ease: …).");
+        }
+
         return tween.Ease;
     }
 

@@ -20,14 +20,21 @@ internal static class FollowTiming
             p.Bounce != null && p.Ease != null ? "Bounce builds a spring, so Ease cannot be set with it." :
             p.Ease?.Raw is Spring && p.Duration != null ? "A spring ease sets its own duration; give Bounce and Duration, or Spring=\"bounce,duration\", instead." :
             null;
-        if (conflict != null) throw new ArgumentException(conflict, nameof(p));
+        if (conflict != null)
+            throw new ArgumentException(conflict, nameof(p));
 
-        if (reduced) return From(p.WhenReduced!);
-        if (p.Builder is { } builder) return From(builder);
-        if (p.Spring is { } spring) return Of(ParseSpring(spring), null);
-        if (p.Bounce is { } bounce) return Of(new Spring(bounce: bounce, duration: p.Duration ?? BounceDuration * Globals.TimeScale), null);
-        if (p.Duration != null || p.Ease != null) return Of(p.Ease, p.Duration);
-        if (p.Token is { } token) return Of(token.Ease, token.Medium);
+        if (reduced)
+            return From(p.WhenReduced!);
+        if (p.Builder is { } builder)
+            return From(builder);
+        if (p.Spring is { } spring)
+            return Of(ParseSpring(spring), null);
+        if (p.Bounce is { } bounce)
+            return Of(new Spring(bounce: bounce, duration: p.Duration ?? BounceDuration * Globals.TimeScale), null);
+        if (p.Duration != null || p.Ease != null)
+            return Of(p.Ease, p.Duration);
+        if (p.Token is { } token)
+            return Of(token.Ease, token.Medium);
         return Of(Springs.Gentle, null);
     }
 
@@ -37,10 +44,14 @@ internal static class FollowTiming
     {
         switch (text.Trim().ToLowerInvariant())
         {
-            case "gentle": return Springs.Gentle;
-            case "snappy": return Springs.Snappy;
-            case "bouncy": return Springs.Bouncy;
-            case "stiff": return Springs.Stiff;
+            case "gentle":
+                return Springs.Gentle;
+            case "snappy":
+                return Springs.Snappy;
+            case "bouncy":
+                return Springs.Bouncy;
+            case "stiff":
+                return Springs.Stiff;
         }
         var parts = text.Split(',');
         if (parts.Length == 2

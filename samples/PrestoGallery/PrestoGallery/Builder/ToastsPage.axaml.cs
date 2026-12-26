@@ -18,7 +18,8 @@ public partial class ToastsPage : ShowcasePage
 
     protected override void OnAttached()
     {
-        if (ToastList.Items.Count == 0) Notify();
+        if (ToastList.Items.Count == 0)
+            Notify();
     }
 
     #region snippet ToastsShow

@@ -375,7 +375,8 @@ public sealed class UtilsTargetsTests : EngineTestBase
     public void TheFirstAdapterThatNamesAPropertyCanonicalizesIt()
     {
         ITargetAdapter[] adapters = [new RenamingAdapter(null), new RenamingAdapter("PlainValue"), new RenamingAdapter("ValueWithUnit")];
-        foreach (var adapter in adapters) Presto.Adapters.Add(adapter);
+        foreach (var adapter in adapters)
+            Presto.Adapters.Add(adapter);
         try
         {
             var target = new TestObject();
@@ -385,7 +386,8 @@ public sealed class UtilsTargetsTests : EngineTestBase
         }
         finally
         {
-            foreach (var adapter in adapters) Presto.Adapters.Remove(adapter);
+            foreach (var adapter in adapters)
+                Presto.Adapters.Remove(adapter);
         }
     }
 

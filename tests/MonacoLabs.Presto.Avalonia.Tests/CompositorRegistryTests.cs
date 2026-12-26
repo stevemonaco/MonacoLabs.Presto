@@ -65,22 +65,30 @@ public sealed class CompositorRegistryTests : CompositorTestBase
 
         switch (how)
         {
-            case "complete": break;
-            case "cancel": _ = animation.Cancel(); break;
-            case "revert": _ = animation.Revert(); break;
+            case "complete":
+                break;
+            case "cancel":
+                _ = animation.Cancel();
+                break;
+            case "revert":
+                _ = animation.Revert();
+                break;
             case "takeover":
                 _ = bar.AnimateOnCompositor(new() { ["X"] = 0, Duration = 200 });
                 Assert.Empty(log);
                 _ = bar.AnimateOnCompositor(new() { ["Background"] = "#00ff00", Duration = 200 });
                 break;
-            default: Presto.Remove(bar); break;
+            default:
+                Presto.Remove(bar);
+                break;
         }
         Frames.Advance(200);
         _ = animation.Cancel();
 
         Assert.Equal(how == "complete" ? ["complete", "end"] : ["end"], log);
         Assert.Equal(how == "complete", then.IsCompleted);
-        if (how == "complete") Assert.Same(animation, await then);
+        if (how == "complete")
+            Assert.Same(animation, await then);
     }
 
     [AvaloniaFact]

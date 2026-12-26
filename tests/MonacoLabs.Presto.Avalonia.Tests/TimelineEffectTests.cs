@@ -69,6 +69,20 @@ public sealed class TimelineEffectTests : CompositorTestBase
         Assert.Single(_effects);
     }
 
+    [AvaloniaFact]
+    public void APausePointAtThePositionStartsTheEffectOnResume()
+    {
+        var timeline = Show(disintegrate: false).AddPause(Start).Add(new TimerParams { Duration = 500 }, 0);
+        Play(300);
+        Assert.True(timeline.Paused);
+        Assert.Empty(_effects);
+
+        timeline.Resume();
+        Play(20);
+
+        Assert.Single(_effects);
+    }
+
     [AvaloniaTheory]
     [InlineData(true, false)]
     [InlineData(true, true)]
@@ -94,7 +108,8 @@ public sealed class TimelineEffectTests : CompositorTestBase
     public void SeekingPastThePositionShowsTheEndState(bool started, bool mute, bool backwards)
     {
         var timeline = Show(disintegrate: false).Add(new TimerParams { Duration = 500 }, 0);
-        if (started) Play(backwards ? 300 : Start + 50);
+        if (started)
+            Play(backwards ? 300 : Start + 50);
 
         timeline.Seek(250, mute);
 
@@ -231,12 +246,15 @@ public sealed class TimelineEffectTests : CompositorTestBase
         Show(null);
         Timeline timeline = null!;
         var scope = Presto.CreateScope().Add(_ => timeline = Presto.CreateTimeline().AddEffect(() => Create(false), Start));
-        if (!ended) timeline.Add(new TimerParams { Duration = 500 }, 0);
+        if (!ended)
+            timeline.Add(new TimerParams { Duration = 500 }, 0);
         Play(Start + 50);
         Assert.Equal(ended, timeline.Completed);
 
-        if (scoped) scope.Revert();
-        else timeline.Revert();
+        if (scoped)
+            scope.Revert();
+        else
+            timeline.Revert();
 
         Assert.Equal(Before, _block.Opacity);
         Assert.False(_block.IsAnimating(Visual.OpacityProperty));
@@ -265,8 +283,14 @@ public sealed class TimelineEffectTests : CompositorTestBase
         Assert.Equal(2, _effects.Count);
         Assert.Equal(1, _block.Opacity);
 
-        if (undo == "Seek") timeline.Seek(0);
-        else if (undo == "Revert") timeline.Revert();
+        if (undo == "Seek")
+        {
+            timeline.Seek(0);
+        }
+        else if (undo == "Revert")
+        {
+            timeline.Revert();
+        }
         else
         {
             timeline.Resume();
@@ -286,7 +310,8 @@ public sealed class TimelineEffectTests : CompositorTestBase
     {
         var timeline = Show(disintegrate: false).Add(new TimerParams { Duration = 500 }, 0);
         Play(Start + 50);
-        if (paused) timeline.Pause();
+        if (paused)
+            timeline.Pause();
 
         timeline.Cancel();
 

@@ -5,7 +5,7 @@
                        xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
                        xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
                        mc:Ignorable="d" d:DesignWidth="712" d:DesignHeight="440"
-                       x:Class="PrestoGallery.Showcase.Pages.PhotoViewerPage" FillsViewport="True">
+                       x:Class="PrestoGallery.Showcase.Pages.PhotoViewerPage" FillsViewport="True" KeyDown="PageKeyDown">
     <DockPanel>
         <WrapPanel ItemSpacing="16" LineSpacing="4" DockPanel.Dock="Top" Margin="0,0,0,10">
             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -21,10 +21,17 @@
                 <TextBlock Width="60" x:Name="VelocityText" Classes="mono" Text="0.00" VerticalAlignment="Center" />
             </StackPanel>
             <Button x:Name="ResetButton" Classes="specimen" Content="Reset" Click="ResetClicked" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Classes="eyebrow showcase" Text="TRANSITION" VerticalAlignment="Center" />
+                <ComboBox x:Name="TransitionPicker" Width="150" SelectionChanged="TransitionPicked" />
+            </StackPanel>
+            <Button x:Name="DeleteButton" Classes="specimen" Content="Delete" Click="DeleteClicked" />
         </WrapPanel>
+        <TextBlock DockPanel.Dock="Top" Classes="caption" TextWrapping="Wrap" Margin="0,0,0,10"
+                   Text="A shader transition swaps the photo itself: tap beside it for the next one, and Ripple spreads from the tap. Delete burns the photo away. Without shaders, both crossfade." />
 
-        <showcase:CodePanel DockPanel.Dock="Bottom" Header="How it's built" IsExpanded="False" MaxHeight="280" Margin="0,12,0,0"
-                            Code="{x:Static showcase:Snippets.PhotoViewerTransformable}" />
+        <showcase:CodePanel DockPanel.Dock="Bottom" x:Name="HowCode" Header="How it's built" IsExpanded="False" MaxHeight="280" Margin="0,12,0,0" />
+        <showcase:CodePanel DockPanel.Dock="Bottom" x:Name="TransitionSource" IsExpanded="False" IsVisible="False" MaxHeight="280" Margin="0,8,0,0" />
 
         <ListBox DockPanel.Dock="Bottom" x:Name="Filmstrip" Margin="0,10,0,0" HorizontalAlignment="Center"
                  Background="Transparent" SelectedIndex="{Binding #Photos.SelectedIndex, Mode=TwoWay}">
@@ -35,10 +42,12 @@
             </ListBox.ItemsPanel>
         </ListBox>
 
-        <Panel>
+        <Panel x:Name="Stage" Tapped="StageTapped">
             <presto:FilteredImage x:Name="Backdrop" Stretch="UniformToFill" Brightness="0.35" SourceTransition="Dissolve 700" />
             <Carousel x:Name="Photos" ClipToBounds="True" IsSwipeEnabled="True" SelectionChanged="PhotoChanged"
                       PageTransition="{presto:PageSlide Edge=Right}" />
+            <presto:FilteredImage x:Name="Swap" IsHitTestVisible="False" />
+            <presto:CompositorCanvas x:Name="Embers" IsHitTestVisible="False" />
         </Panel>
     </DockPanel>
 </showcase:ShowcasePage>

@@ -1,8 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using MonacoLabs.Presto;
-using static MonacoLabs.Presto.PrestoKeys;
 using MonacoLabs.Presto.DevTools;
+using static MonacoLabs.Presto.PrestoKeys;
 
 namespace PrestoGallery.Showcase.Pages;
 
@@ -51,7 +51,7 @@ public partial class DevToolsPage : ShowcasePage
         #endregion
     }
 
-    // The registry only discovers paused and unplayed timers created while it is on, so rebuild them under it.
+    // Release builds record nothing until it opens, so rebuild the paused and unplayed timers under it.
     private void ToggleInspector(object? sender, RoutedEventArgs e)
     {
         PrestoDevTools.Toggle(TopLevel.GetTopLevel(this)!);

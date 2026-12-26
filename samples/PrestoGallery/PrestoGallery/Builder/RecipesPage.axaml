@@ -7,8 +7,8 @@
                        x:Class="PrestoGallery.Builder.RecipesPage">
     <StackPanel Spacing="16">
         <TextBlock Classes="caption" Text="One recipe, any target: click a button" />
-        <Border Classes="stage">
-            <WrapPanel x:Name="Row" ItemSpacing="12" LineSpacing="12" HorizontalAlignment="Center">
+        <Border Classes="stage short">
+            <WrapPanel x:Name="Row" ItemSpacing="12" LineSpacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Button Classes="specimen" Padding="16,10" Content="One" Click="PlayOne" />
                 <Button Classes="specimen" Padding="16,10" Content="Two" Click="PlayOne" />
                 <Button Classes="specimen" Padding="16,10" Content="Three" Click="PlayOne" />
@@ -17,7 +17,11 @@
             </WrapPanel>
         </Border>
 
-        <Slider x:Name="DurationSlider" Minimum="200" Maximum="2000" Value="600" TickFrequency="50" IsSnapToTickEnabled="True" ValueChanged="DurationChanged" />
+        <WrapPanel ItemSpacing="12" LineSpacing="4">
+            <TextBlock Classes="caption" VerticalAlignment="Center" MinWidth="110"
+                       Text="{Binding #DurationSlider.Value, StringFormat='Duration {0:0} ms'}" />
+            <Slider x:Name="DurationSlider" Width="280" Minimum="200" Maximum="2000" Value="600" TickFrequency="50" IsSnapToTickEnabled="True" ValueChanged="DurationChanged" />
+        </WrapPanel>
 
         <showcase:CodePanel x:Name="RecipeCode" />
 

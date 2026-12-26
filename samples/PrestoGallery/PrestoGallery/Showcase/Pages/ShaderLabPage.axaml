@@ -1,0 +1,58 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="900"
+                       x:Class="PrestoGallery.Showcase.Pages.ShaderLabPage">
+    <showcase:ShowcasePage.Styles>
+        <Style Selector="Border.stage">
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="12" />
+        </Style>
+        <Style Selector="Border.error">
+            <Setter Property="Background" Value="{x:Static showcase:Palette.SurfaceHigh}" />
+            <Setter Property="BorderBrush" Value="{x:Static showcase:Palette.Coral}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,8" />
+        </Style>
+    </showcase:ShowcasePage.Styles>
+
+    <StackPanel Spacing="12">
+        <showcase:SplitPanel Widths="*,Auto" Breakpoint="760">
+            <StackPanel Spacing="8">
+                <WrapPanel ItemSpacing="8" LineSpacing="6">
+                    <ComboBox x:Name="PresetBox" Width="180" />
+                    <Button Classes="accent" Content="Copy as C#" Click="CopyClicked" />
+                </WrapPanel>
+                <TextBox x:Name="Editor" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
+                         FontFamily="Consolas,Menlo,monospace" FontSize="12" Height="360"
+                         TextChanged="EditorChanged" />
+                <Border x:Name="ErrorBox" Classes="error" IsVisible="False">
+                    <SelectableTextBlock x:Name="ErrorText" FontFamily="Consolas,Menlo,monospace" FontSize="12"
+                                         TextWrapping="Wrap" Foreground="{x:Static showcase:Palette.Coral}" />
+                </Border>
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <Border Classes="stage">
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
+                        <Panel x:Name="Preview" Width="320" Height="240" ClipToBounds="True">
+                            <presto:ShaderCanvas x:Name="Canvas" Background="{x:Static showcase:Palette.AccentDeep}" />
+                            <presto:FilteredImage x:Name="Photo" Source="/Assets/Photos/port-blanc.jpg" Stretch="UniformToFill" />
+                        </Panel>
+                    </Viewbox>
+                </Border>
+                <TextBlock Classes="caption" MaxWidth="344" HorizontalAlignment="Left"
+                           Text="Without shaders: the canvas fills with its Background and the photo draws unfiltered." />
+                <WrapPanel x:Name="Uniforms" MaxWidth="344" HorizontalAlignment="Left" ItemSpacing="16" LineSpacing="8" />
+            </StackPanel>
+        </showcase:SplitPanel>
+
+        <showcase:TransportBar x:Name="Bar" IsVisible="False" />
+        <showcase:CodePanel x:Name="CopiedCode" IsVisible="False" />
+        <showcase:CodePanel x:Name="HowCode" Header="How it's built" IsExpanded="False" />
+    </StackPanel>
+</showcase:ShowcasePage>

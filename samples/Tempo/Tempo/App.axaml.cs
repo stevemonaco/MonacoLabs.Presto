@@ -6,6 +6,7 @@ using Tempo.Model;
 using Tempo.ViewModels;
 using Tempo.Views;
 #if DEBUG
+using MonacoLabs.Presto;
 using MonacoLabs.Presto.DevTools;
 #endif
 
@@ -19,6 +20,9 @@ public partial class App : Application
     /// <summary>Set by a head before the app starts; null keeps the data in a <see cref="FileTempoStorage"/>.</summary>
     public static ITempoStorage? Storage { get; set; }
 
+    /// <summary>The options every head starts Skia with. What overflows the GPU cache, 29 MB by default, is uploaded again every frame.</summary>
+    public static SkiaOptions Skia { get; } = new() { MaxGpuResourceSizeBytes = 256 * 1024 * 1024 };
+
     private static Task<MainViewModel>? _load;
 
     public override void Initialize()
@@ -26,6 +30,7 @@ public partial class App : Application
         AvaloniaXamlLoader.Load(this);
 #if DEBUG
         this.AttachDeveloperTools();
+        Presto.Engine.Diagnostics.Enabled = true;
         Control.LoadedEvent.AddClassHandler<TopLevel>((top, _) => PrestoDevTools.Attach(top));
 #endif
     }
@@ -33,13 +38,16 @@ public partial class App : Application
     public override async void OnFrameworkInitializationCompleted()
     {
         base.OnFrameworkInitializationCompleted();
-        var load = _load = MainViewModel.LoadAsync(new TempoStore(Storage ?? new FileTempoStorage()),TimeProvider.System, new DispatcherTickSource());
+        var load = _load = MainViewModel.LoadAsync(new TempoStore(Storage ?? new FileTempoStorage()), TimeProvider.System, new DispatcherTickSource());
         if (this.TryGetFeature<IActivatableLifetime>() is { } activatable)
+        {
             activatable.Deactivated += async (_, e) =>
             {
                 if (e.Kind == ActivationKind.Background)
                     await FlushAsync();
             };
+        }
+
         switch (ApplicationLifetime)
         {
             case IClassicDesktopStyleApplicationLifetime desktop:

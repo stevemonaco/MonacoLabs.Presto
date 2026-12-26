@@ -1,8 +1,10 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using MonacoLabs.Presto.Rendering;
+using MonacoLabs.Presto.Shaders;
 
 namespace MonacoLabs.Presto.Compositor;
 
@@ -24,6 +26,7 @@ public abstract class CompositorScene
     internal const int BrushCacheLimit = 1024;
 
     private readonly Dictionary<(uint Color, byte Alpha, double Falloff), IImmutableBrush> _brushes = [];
+    private protected readonly List<RoundedFill> _fills = [];
 
     private CompositorSceneHandler? _handler;
 
@@ -32,6 +35,12 @@ public abstract class CompositorScene
 
     /// <summary>The scope everything created in <see cref="OnAttached"/> registers with; the canvas reverts it on detach.</summary>
     public Scope Scope { get; private set; } = null!;
+
+    /// <summary>
+    /// Whether the renderer can draw a <see cref="Blend"/> other than <see cref="Blend.Normal"/>; where it cannot, everything
+    /// draws as normal. True until something with another blend has drawn and found otherwise; read it on the render thread.
+    /// </summary>
+    public bool SupportsBlending { get; private protected set; } = true;
 
     /// <summary>The compositor's clock in milliseconds, which is also the scene engine's time.</summary>
     protected double Now => Handler.Now;
@@ -85,8 +94,10 @@ public abstract class CompositorScene
     private protected IImmutableBrush Brush(Color color, double opacity, double falloff)
     {
         var key = (color.ToUInt32(), Alpha: Quantize(opacity), falloff);
-        if (_brushes.TryGetValue(key, out var brush)) return brush;
-        if (_brushes.Count >= BrushCacheLimit) _brushes.Clear();
+        if (_brushes.TryGetValue(key, out var brush))
+            return brush;
+        if (_brushes.Count >= BrushCacheLimit)
+            _brushes.Clear();
         return _brushes[key] = falloff > 0
             ? new ImmutableRadialGradientBrush(
                 [new(1 - falloff, color), new(1, new Color(0, color.R, color.G, color.B))], key.Alpha / 255d,
@@ -99,10 +110,107 @@ public abstract class CompositorScene
     /// as <see cref="Blend.Normal"/> on a renderer that cannot blend.
     /// </summary>
     /// <remarks>Drawings inside one push cover each other as usual; for each to blend with the ones before it, give each its own push.</remarks>
-    protected PushedBlend PushBlend(ImmediateDrawingContext context, Blend blend) =>
-        blend != Blend.Normal && RenderBackends.For(context) is var backend && backend.Supports(RenderFeature.Blending)
-            ? new PushedBlend(backend, blend)
-            : default;
+    protected PushedBlend PushBlend(ImmediateDrawingContext context, Blend blend)
+    {
+        if (blend == Blend.Normal)
+            return default;
+        var backend = RenderBackends.For(context);
+        SupportsBlending = backend.Supports(RenderFeature.Blending);
+        return SupportsBlending ? new PushedBlend(backend, blend) : default;
+    }
+
+    /// <summary>
+    /// Draws <paramref name="dots"/> in order, each combined by <paramref name="blend"/> with what is under it, the dots before it
+    /// included; as <see cref="Blend.Normal"/> on a renderer that cannot blend.
+    /// </summary>
+    /// <remarks>Made for thousands of dots a frame: keep them in an array of the scene's own and pass a span over it.</remarks>
+    protected void FillDots(ImmediateDrawingContext context, ReadOnlySpan<SceneDot> dots, Blend blend = Blend.Normal)
+    {
+        if (dots.IsEmpty)
+            return;
+        var backend = RenderBackends.For(context);
+        var batched = backend.Supports(RenderFeature.Blending);
+        if (blend != Blend.Normal)
+            SupportsBlending = batched;
+        _fills.Clear();
+        foreach (ref readonly var dot in dots)
+        {
+            var radius = dot.Radius;
+            if (radius <= 0)
+                continue;
+            if (batched)
+                _fills.Add(new(Matrix.Identity, new Rect(dot.Center, default(Size)).Inflate(radius), radius, dot.Color, Math.Clamp(dot.Opacity, 0, 1), 0));
+            else
+                context.DrawEllipse(Brush(dot.Color, dot.Opacity), null, dot.Center, radius, radius);
+        }
+        if (batched)
+            backend.Fill(CollectionsMarshal.AsSpan(_fills), blend);
+    }
+
+    /// <summary>
+    /// Draws <paramref name="lines"/> through their ranges of <paramref name="points"/> in order, each combined by
+    /// <paramref name="blend"/> with what is under it, the lines before it included; as <see cref="Blend.Normal"/>, in segments of one
+    /// width and opacity, on a renderer that cannot vary them.
+    /// </summary>
+    /// <remarks>
+    /// Made for hundreds of lines a frame: keep both in arrays of the scene's own and pass spans over them. A translucent line covers
+    /// itself again where it crosses itself.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">A line's range is not inside <paramref name="points"/>; nothing is drawn.</exception>
+    protected void StrokeLines(ImmediateDrawingContext context, ReadOnlySpan<ScenePoint> points, ReadOnlySpan<SceneLine> lines, Blend blend = Blend.Normal)
+    {
+        if (lines.IsEmpty)
+            return;
+        // Slicing throws for a range outside the points.
+        foreach (ref readonly var line in lines)
+            points.Slice(line.Start, line.Count);
+        var backend = RenderBackends.For(context);
+        var batched = backend.Supports(RenderFeature.Blending);
+        if (blend != Blend.Normal)
+            SupportsBlending = batched;
+        if (batched)
+        {
+            backend.Stroke(points, lines, blend);
+            return;
+        }
+        StrokeSegments(context, points, lines, Brush);
+    }
+
+    /// <summary>What <see cref="StrokeLines"/> draws on a renderer that cannot vary a line's width or opacity.</summary>
+    internal static void StrokeSegments(ImmediateDrawingContext context, ReadOnlySpan<ScenePoint> points, ReadOnlySpan<SceneLine> lines, Func<Color, double, IImmutableBrush> brush)
+    {
+        foreach (ref readonly var line in lines)
+        {
+            for (var i = line.Start + 1; i < line.Start + line.Count; i++)
+            {
+                var (from, to) = (points[i - 1], points[i]);
+                var width = (from.Width + to.Width) / 2;
+                if (width > 0)
+                    context.DrawLine(new ImmutablePen(brush(line.Color, (from.Opacity + to.Opacity) / 2), width), from.Position, to.Position);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Fills <paramref name="rect"/> through <paramref name="effect"/>'s program at the values it holds now, its <c>p</c> in DIPs from
+    /// the rect's top left, combined by <paramref name="blend"/> with what is under it.
+    /// </summary>
+    /// <remarks>A scene sets and animates the effect from its own code, on the render thread.</remarks>
+    /// <returns>False, having drawn nothing, where the renderer cannot draw shaders or the program is uncompiled or declares a child shader.</returns>
+    /// <exception cref="ArgumentException">The program is not a <see cref="ShaderProgramKind.Shader"/>.</exception>
+    protected bool FillShader(ImmediateDrawingContext context, ShaderEffect effect, Rect rect, Blend blend = Blend.Normal)
+    {
+        var program = effect.Program;
+        if (program.Kind != ShaderProgramKind.Shader)
+            throw new ArgumentException($"A {program.Kind} program cannot fill.", nameof(effect));
+        if (!program.IsCompiled || program.Children.Count > 0)
+            return false;
+        var backend = RenderBackends.For(context);
+        if (!backend.Supports(RenderFeature.Shaders))
+            return false;
+        backend.FillProgram(program, effect.Snapshot, new RoundedRect(rect), blend);
+        return true;
+    }
 
     internal int CachedBrushCount => _brushes.Count;
 

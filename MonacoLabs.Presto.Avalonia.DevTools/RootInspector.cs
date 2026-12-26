@@ -16,7 +16,7 @@ namespace MonacoLabs.Presto.DevTools;
 internal sealed class RootInspector : DockPanel
 {
     private readonly StackPanel _controls;
-    private readonly TextBlock _time = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _time = new() { FontSize = 12, MinWidth = 130, VerticalAlignment = VerticalAlignment.Center };
     private readonly ConditionalWeakTable<Timer, StrongBox<double>> _speeds = new();
     private (double Time, double Duration, double Count) _shownTime;
     private Timer? _revived;
@@ -34,29 +34,40 @@ internal sealed class RootInspector : DockPanel
         Revive.Click += (_, _) => ConfirmRevive();
         ConfirmRevert.Click += (_, _) =>
         {
-            if (Root is not { } root) return;
+            if (Root is not { } root)
+                return;
             root.Revert();
             Revert.Flyout?.Hide();
         };
         Revert.Flyout = new Flyout { Content = ConfirmRevert };
         Seek.KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Enter && Root is { } root && TryParse(Seek, out var time)) root.Seek(time);
+            if (e.Key == Key.Enter && Root is { } root && TryParse(Seek, out var time))
+                root.Seek(time);
         };
         Speed.KeyDown += (_, e) =>
         {
-            if (e.Key != Key.Enter || Root is not { } root || !TryParse(Speed, out var speed) || speed <= 0) return;
+            if (e.Key != Key.Enter || Root is not { } root || !TryParse(Speed, out var speed) || speed <= 0)
+                return;
             _speeds.TryAdd(root, new StrongBox<double>(root.Speed));
             root.Speed = speed;
         };
 
+        ToolTip.SetTip(Track, "Drag to scrub.\nRed line: now\nTop bar: its loops, with delays in gray\nBars below: the animations inside a timeline\nGold frame: what is selected in the list");
+        ToolTip.SetTip(Speed, "Speed; Enter sets it");
+        ToolTip.SetTip(Seek, "Time to seek to; Enter seeks");
         _controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { Play, Pause, Reverse, Restart, Seek, Speed, Revert } };
         var header = new WrapPanel { Margin = new Thickness(6, 2), Children = { _time, CreatedAt, _controls, Revive, Warning } };
         _time.Margin = new Thickness(0, 0, 8, 0);
         SetDock(header, Dock.Top);
-        SetDock(Track, Dock.Top);
+        var track = new ScrollViewer { Content = Track, MaxHeight = 150 };
+        SetDock(track, Dock.Top);
         Children.Add(header);
-        Children.Add(Track);
+        Children.Add(track);
+        var titles = TweenTable.Header();
+        titles.Margin = new Thickness(6, 4, 6, 0);
+        SetDock(titles, Dock.Top);
+        Children.Add(titles);
         Children.Add(new ScrollViewer { Content = Tweens, Margin = new Thickness(6, 2) });
     }
 
@@ -66,27 +77,27 @@ internal sealed class RootInspector : DockPanel
 
     internal TweenTable Tweens { get; } = new();
 
-    internal Button Play { get; } = DevToolsOverlay.Compact(new Button { Content = "Play" });
+    internal Button Play { get; } = DevToolsUi.Icon(new Button(), DevToolsUi.PlayIcon, "Play");
 
-    internal Button Pause { get; } = DevToolsOverlay.Compact(new Button { Content = "Pause" });
+    internal Button Pause { get; } = DevToolsUi.Icon(new Button(), DevToolsUi.PauseIcon, "Pause");
 
-    internal Button Reverse { get; } = DevToolsOverlay.Compact(new Button { Content = "Reverse" });
+    internal Button Reverse { get; } = DevToolsUi.Icon(new Button(), DevToolsUi.ReverseIcon, "Reverse");
 
-    internal Button Restart { get; } = DevToolsOverlay.Compact(new Button { Content = "Restart" });
+    internal Button Restart { get; } = DevToolsUi.Icon(new Button(), DevToolsUi.RestartIcon, "Restart");
 
-    internal TextBox Seek { get; } = new() { PlaceholderText = "seek ms", Width = 70, FontSize = 12, MinHeight = 0, Padding = new Thickness(4, 1) };
+    internal TextBox Seek { get; } = DevToolsUi.Box(new TextBox { PlaceholderText = "seek ms", Width = 70, VerticalContentAlignment = VerticalAlignment.Center });
 
-    internal TextBox Speed { get; } = new() { Width = 50, FontSize = 12, MinHeight = 0, Padding = new Thickness(4, 1) };
+    internal TextBox Speed { get; } = DevToolsUi.Box(new TextBox { Width = 50, VerticalContentAlignment = VerticalAlignment.Center });
 
-    internal Button Revert { get; } = DevToolsOverlay.Compact(new Button { Content = "Revert…" });
+    internal Button Revert { get; } = DevToolsUi.Flat(new Button { Content = "Revert…" });
 
-    internal Button ConfirmRevert { get; } = DevToolsOverlay.Compact(new Button { Content = "Revert to the start values" });
+    internal Button ConfirmRevert { get; } = DevToolsUi.Flat(new Button { Content = "Revert to the start values" });
 
     /// <summary>Shown while the root has completed or been canceled; scrubbing it revives it and can override newer animations.</summary>
-    internal Button Revive { get; } = DevToolsOverlay.Compact(new Button { Content = "Revive" });
+    internal Button Revive { get; } = DevToolsUi.Flat(new Button { Content = "Revive" });
 
     /// <summary>The first app frame of the root's <see cref="Timer.CreationTrace"/>, with the whole trace as its tooltip; hidden without a trace.</summary>
-    internal TextBlock CreatedAt { get; } = DevToolsOverlay.Cell(0.7);
+    internal TextBlock CreatedAt { get; } = DevToolsUi.Cell(0.7);
 
     internal TextBlock Warning { get; } = new() { FontSize = 12, Foreground = Brushes.OrangeRed, IsVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0) };
 
@@ -94,7 +105,8 @@ internal sealed class RootInspector : DockPanel
 
     internal static Timer RootOf(Timer timer)
     {
-        while (timer.Parent is { } parent) timer = parent;
+        while (timer.Parent is { } parent)
+            timer = parent;
         return timer;
     }
 
@@ -109,21 +121,24 @@ internal sealed class RootInspector : DockPanel
             _warned = false;
             Warning.IsVisible = false;
             Revive.Content = "Revive";
-            if (root != null) Speed.Text = root.Speed.ToString(CultureInfo.InvariantCulture);
+            if (root != null)
+                Speed.Text = root.Speed.ToString(CultureInfo.InvariantCulture);
             CreatedAt.Text = root?.CreationTrace is { } trace ? AppFrame(trace) : null;
             CreatedAt.IsVisible = CreatedAt.Text != null;
             ToolTip.SetTip(CreatedAt, root?.CreationTrace?.ToString());
         }
         IsVisible = root != null;
-        if (root is null) return;
+        if (root is null)
+            return;
         var blocked = Blocked;
         _controls.IsEnabled = !blocked;
         Revive.IsVisible = blocked;
         if (_shownTime != (root.CurrentTime, root.Duration, root.IterationCount))
         {
             _shownTime = (root.CurrentTime, root.Duration, root.IterationCount);
-            var duration = double.IsPositiveInfinity(root.IterationCount) ? "∞" : root.Duration.ToString("0", CultureInfo.InvariantCulture);
-            _time.Text = $"#{root.Id}  {root.CurrentTime:0} / {duration} ms";
+            _time.Text = double.IsPositiveInfinity(root.IterationCount)
+                ? $"{TickableRow.NameOf(root)}  {root.IterationCurrentTime:0} / {root.IterationDuration:0} ms · loop {root.CurrentIteration + 1}"
+                : $"{TickableRow.NameOf(root)}  {root.CurrentTime:0} / {root.Duration:0} ms";
         }
         Track.Update(root, tween != null ? Span(ScrubTrack.Origin(tween.Parent) + tween.StartTime, tween.Duration)
             : selected != root ? Span(ScrubTrack.Origin(selected!.Parent!) + selected.Offset, (selected.Delay + selected.Duration) / selected.Speed)
@@ -134,7 +149,8 @@ internal sealed class RootInspector : DockPanel
     /// <summary>Pauses the root for scrubbing, remembering whether to resume it; false while the root is ended and not revived.</summary>
     internal bool BeginScrub()
     {
-        if (Root is not { } root || Blocked) return false;
+        if (Root is not { } root || Blocked)
+            return false;
         _scrubbedRoot = root;
         _resumeAfterScrub = !root.Paused;
         root.Pause();
@@ -145,12 +161,14 @@ internal sealed class RootInspector : DockPanel
 
     internal void RestoreSpeeds()
     {
-        foreach (var (root, speed) in _speeds) root.Speed = speed.Value;
+        foreach (var (root, speed) in _speeds)
+            root.Speed = speed.Value;
     }
 
     internal void EndScrub()
     {
-        if (_resumeAfterScrub) _scrubbedRoot?.Resume();
+        if (_resumeAfterScrub)
+            _scrubbedRoot?.Resume();
         _scrubbedRoot = null;
         _resumeAfterScrub = false;
     }
@@ -159,7 +177,8 @@ internal sealed class RootInspector : DockPanel
 
     private void ConfirmRevive()
     {
-        if (Root is not { } root) return;
+        if (Root is not { } root)
+            return;
         if (!_warned && Conflicts(root) is { Length: > 0 } conflicts)
         {
             _warned = true;
@@ -180,7 +199,8 @@ internal sealed class RootInspector : DockPanel
     {
         foreach (var frame in trace.GetFrames())
         {
-            if (DiagnosticMethodInfo.Create(frame) is not { DeclaringTypeName: { } type } method || IsPresto(type)) continue;
+            if (DiagnosticMethodInfo.Create(frame) is not { DeclaringTypeName: { } type } method || IsPresto(type))
+                continue;
             var line = frame.GetFileLineNumber();
             var file = Path.GetFileName(frame.GetFileName());
             return $"created at {type[(type.LastIndexOfAny(['.', '+']) + 1)..]}.{method.Name}" + (file is null ? "" : $" ({file}:{line})");

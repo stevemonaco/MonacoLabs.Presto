@@ -35,7 +35,8 @@ public sealed class AccordionTests : CompositorTestBase
 
         Assert.True(heights[^1] >= closed + 60, $"the expander ended {heights[^1]} high from {closed}");
         Assert.Contains(heights, height => height > closed + 1 && height < heights[^1] - 1);
-        for (var i = 1; i < heights.Count; i++) Assert.True(heights[i] >= heights[i - 1] - .01, $"Frame {i} shrank from {heights[i - 1]} to {heights[i]}.");
+        for (var i = 1; i < heights.Count; i++)
+            Assert.True(heights[i] >= heights[i - 1] - .01, $"Frame {i} shrank from {heights[i - 1]} to {heights[i]}.");
     }
 
     [AvaloniaFact]
@@ -302,6 +303,23 @@ public sealed class AccordionTests : CompositorTestBase
 
         host.Children.Add(expander);
         Tick();
+        Assert.Equal(90, Rotation(chevron), 0.5);
+    }
+
+    [AvaloniaFact]
+    public void ARelinkedChevronIsNotPulledBackByATurnFromItsLastLink()
+    {
+        var expander = new Expander { Header = "h", Content = new Border { Height = 60 }, IsExpanded = true };
+        ShowWhite(expander);
+        var chevron = Chevron(expander);
+        Accordion.SetChevron(chevron, 90);
+
+        expander.IsExpanded = false;
+        Accordion.SetChevron(chevron, null);
+        expander.IsExpanded = true;
+        Accordion.SetChevron(chevron, 90);
+        Run(40);
+
         Assert.Equal(90, Rotation(chevron), 0.5);
     }
 

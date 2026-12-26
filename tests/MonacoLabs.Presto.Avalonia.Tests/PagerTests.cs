@@ -181,7 +181,8 @@ public sealed class PagerTests : CompositorTestBase
         for (var frame = 0; frame < 120; frame++)
         {
             Frames.Advance(16);
-            if (!strip.IsArrangeValid) rearranged++;
+            if (!strip.IsArrangeValid)
+                rearranged++;
             Tick();
             var page = pager.Position.Value;
             for (var i = 0; i < 3; i++)
@@ -273,9 +274,12 @@ public sealed class PagerTests : CompositorTestBase
         Frames.Advance(600, 20);
         Assert.Equal(1, pager.SelectedIndex);
 
-        if (hold == "hover") window.MouseMove(Center(pager, window));
-        else if (hold == "drag") new Touch(window).Press(1, new Point(100, 100));
-        else pager.Focus(NavigationMethod.Tab);
+        if (hold == "hover")
+            window.MouseMove(Center(pager, window));
+        else if (hold == "drag")
+            new Touch(window).Press(1, new Point(100, 100));
+        else
+            pager.Focus(NavigationMethod.Tab);
         Frames.Advance(3000, 20);
 
         Assert.Equal(1, pager.SelectedIndex);
@@ -602,16 +606,21 @@ public sealed class PagerTests : CompositorTestBase
     {
         var (_, pager) = Stage();
         var panel = (Panel)pager.Parent!;
-        if (how == "detached") panel.Children.Remove(pager);
-        else pager.Width = 0;
+        if (how == "detached")
+            panel.Children.Remove(pager);
+        else
+            pager.Width = 0;
         Tick();
 
         pager.SelectedIndex = 2;
         Frames.Advance(3000, 20);
-        if (how == "zero wide") Assert.Equal(0, StripX(pager), 1);
+        if (how == "zero wide")
+            Assert.Equal(0, StripX(pager), 1);
 
-        if (how == "detached") panel.Children.Add(pager);
-        else pager.Width = double.NaN;
+        if (how == "detached")
+            panel.Children.Add(pager);
+        else
+            pager.Width = double.NaN;
         Tick();
 
         Assert.Equal(-400, StripX(pager), 1);
@@ -685,7 +694,8 @@ public sealed class PagerTests : CompositorTestBase
         ((Panel)pager.Parent!).Children.Remove(pager);
         Frames.Advance(3000, 20);
 
-        for (var timer = Presto.Engine._head; timer != null; timer = timer._next) Assert.True(timer.Paused || timer.Canceled);
+        for (var timer = Presto.Engine._head; timer != null; timer = timer._next)
+            Assert.True(timer.Paused || timer.Canceled);
         Assert.Equal(progress, pager.AutoplayProgress.Value);
         Assert.Equal(2, pager.SelectedIndex);
         PrestoAvalonia.CreateDraggable(strip).Revert();

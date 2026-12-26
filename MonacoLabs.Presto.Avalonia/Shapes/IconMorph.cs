@@ -59,11 +59,13 @@ internal sealed class IconMorph : IMemberTarget
 
         var size = Math.Max(Math.Max(_box.Width, _box.Height), 1e-3);
         var (segment, precision) = (size / SegmentsPerBox, PointsPerBox / size);
-        if (GlyphContours.From(_from, segment)?.Contours is not { } a || GlyphContours.From(_to, segment)?.Contours is not { } b) return;
+        if (GlyphContours.From(_from, segment)?.Contours is not { } a || GlyphContours.From(_to, segment)?.Contours is not { } b)
+            return;
         _closed = path.Fill != null || a.Length > 1 || b.Length > 1;
         if (!_closed)
         {
-            if (_from.ContourLength > 0 && _to.ContourLength > 0) _pairs = [Polylines(_from, _to, precision)];
+            if (_from.ContourLength > 0 && _to.ContourLength > 0)
+                _pairs = [Polylines(_from, _to, precision)];
             return;
         }
         if (path.Fill == null)
@@ -73,7 +75,8 @@ internal sealed class IconMorph : IMemberTarget
             a = GlyphContours.From(_from.GetWidenedGeometry(pen), segment)?.Contours ?? a;
             b = GlyphContours.From(_to.GetWidenedGeometry(pen), segment)?.Contours ?? b;
         }
-        if (a.Length > 0 && b.Length > 0) _pairs = ContourMorph.Pairs(a, b, precision);
+        if (a.Length > 0 && b.Length > 0)
+            _pairs = ContourMorph.Pairs(a, b, precision);
     }
 
     public double Progress
@@ -104,7 +107,8 @@ internal sealed class IconMorph : IMemberTarget
         {
             running?._animation!.Complete();
             var landed = Landings.TryGetValue(path, out var last) && ReferenceEquals(last.Shown, path.Data) ? last : null;
-            if (path.Data is not { } from) path.SetCurrentValue(Path.DataProperty, from = to);
+            if (path.Data is not { } from)
+                path.SetCurrentValue(Path.DataProperty, from = to);
             morph = new IconMorph(path, from, to, fit, landed);
             Running.AddOrUpdate(path, morph);
             path.DetachedFromVisualTree += morph.HandleDetached;
@@ -114,19 +118,23 @@ internal sealed class IconMorph : IMemberTarget
 
     private Animation Run(double end, double? hold, double duration, EaseValue ease)
     {
-        if (Engine.Current.Defaults.ReducedMotion) duration = 0;
+        if (Engine.Current.Defaults.ReducedMotion)
+            duration = 0;
         var there = duration * Math.Abs(end - _progress);
         var parameters = Presto.Build()
             .Property(nameof(Progress), k =>
             {
                 k.To(end, duration: there, ease: ease);
-                if (hold is { } held) k.To(1 - end, duration: duration, delay: held, ease: ease);
+                if (hold is { } held)
+                    k.To(1 - end, duration: duration, delay: held, ease: ease);
             })
             .Autoplay(true)
             .OnComplete(_ => Finish())
             .ToParams();
         // Its reduced form already, so ReduceAll does not cut the hold.
-        _animation = Presto.Animate(this, parameters with { IsReducedMotion = true });        if (!_path.IsAttachedToVisualTree()) _animation.Complete();
+        _animation = Presto.Animate(this, parameters with { IsReducedMotion = true });
+        if (!_path.IsAttachedToVisualTree())
+            _animation.Complete();
         return _animation;
     }
 
@@ -142,7 +150,10 @@ internal sealed class IconMorph : IMemberTarget
                 _fill ??= _path.SetValue(Avalonia.Controls.Shapes.Shape.FillProperty, _ink, Avalonia.Data.BindingPriority.Animation);
                 _stroke ??= _path.SetValue(Avalonia.Controls.Shapes.Shape.StrokeProperty, null, Avalonia.Data.BindingPriority.Animation);
             }
-            else ReleasePaint();
+            else
+            {
+                ReleasePaint();
+            }
         }
         _data ??= new AnimatedValue<Geometry?>(_path, Path.DataProperty);
         _data.Push(between ? Between(_progress) : _progress < .5 ? _from : _to);
@@ -152,14 +163,17 @@ internal sealed class IconMorph : IMemberTarget
     {
         var geometry = new StreamGeometry();
         using var context = geometry.Open();
-        if (_closed) context.SetFillRule(FillRule.NonZero);
+        if (_closed)
+            context.SetFillRule(FillRule.NonZero);
         foreach (var (from, to) in _pairs!)
         {
             for (var i = 0; i < from.Length; i++)
             {
                 var point = from[i] + ((to[i] - from[i]) * progress);
-                if (i == 0) context.BeginFigure(point, true);
-                else context.LineTo(point);
+                if (i == 0)
+                    context.BeginFigure(point, true);
+                else
+                    context.LineTo(point);
             }
             context.EndFigure(_closed);
         }
@@ -169,13 +183,15 @@ internal sealed class IconMorph : IMemberTarget
     private void Finish()
     {
         _path.DetachedFromVisualTree -= HandleDetached;
-        if (Running.TryGetValue(_path, out var running) && running == this) Running.Remove(_path);
+        if (Running.TryGetValue(_path, out var running) && running == this)
+            Running.Remove(_path);
         ReleasePaint();
         // Released first: a current value set over the hold would keep a binding's later values out.
         _data?.Dispose();
         _data = null;
         // Data set by the app meanwhile wins over the icon morphed to.
-        if (_progress <= .5 || !ReferenceEquals(_path.Data, _from)) return;
+        if (_progress <= .5 || !ReferenceEquals(_path.Data, _from))
+            return;
         _path.SetCurrentValue(Path.DataProperty, _to);
         Landings.AddOrUpdate(_path, new Landed(_to, _box, _first));
     }
@@ -190,7 +206,8 @@ internal sealed class IconMorph : IMemberTarget
     private static Geometry Fit(Geometry geometry, Rect box)
     {
         var bounds = geometry.Bounds;
-        if (bounds.Width <= 0 || bounds.Height <= 0 || box.Width <= 0 || box.Height <= 0) return geometry;
+        if (bounds.Width <= 0 || bounds.Height <= 0 || box.Width <= 0 || box.Height <= 0)
+            return geometry;
         var scale = Math.Min(box.Width / bounds.Width, box.Height / bounds.Height);
         var fitted = geometry.Clone();
         fitted.Transform = new MatrixTransform((geometry.Transform?.Value ?? Matrix.Identity)
@@ -206,7 +223,8 @@ internal sealed class IconMorph : IMemberTarget
         static Point[] Sample(Geometry geometry, int count)
         {
             var (points, length) = (new Point[count], geometry.ContourLength);
-            for (var i = 0; i < count; i++) geometry.TryGetPointAtDistance(length * i / (count - 1), out points[i]);
+            for (var i = 0; i < count; i++)
+                geometry.TryGetPointAtDistance(length * i / (count - 1), out points[i]);
             return points;
         }
     }

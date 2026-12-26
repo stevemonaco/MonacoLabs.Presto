@@ -16,7 +16,8 @@ public sealed class StickerKind
     {
         (Name, Color, Strength, Stroke) = (name, color, strength, Geometry.Parse(stroke));
         Outline = new CombinedGeometry(GeometryCombineMode.Union, Stroke, Ornament.Line(Stroke, Pen));
-        if (cut != null) Outline = new CombinedGeometry(GeometryCombineMode.Exclude, Outline, Ornament.Line(Geometry.Parse(cut), 2.6));
+        if (cut != null)
+            Outline = new CombinedGeometry(GeometryCombineMode.Exclude, Outline, Ornament.Line(Geometry.Parse(cut), 2.6));
     }
 
     /// <summary>The six stickers, in the order the sheet shows them.</summary>

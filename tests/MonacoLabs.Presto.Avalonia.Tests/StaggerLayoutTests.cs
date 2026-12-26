@@ -12,8 +12,10 @@ public sealed class StaggerLayoutTests : BridgeTestBase
     private static Border[] LayOutGrid(int columns, int rows, double size)
     {
         var grid = new Grid();
-        for (var column = 0; column < columns; column++) grid.ColumnDefinitions.Add(new ColumnDefinition(size, GridUnitType.Pixel));
-        for (var row = 0; row < rows; row++) grid.RowDefinitions.Add(new RowDefinition(size, GridUnitType.Pixel));
+        for (var column = 0; column < columns; column++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition(size, GridUnitType.Pixel));
+        for (var row = 0; row < rows; row++)
+            grid.RowDefinitions.Add(new RowDefinition(size, GridUnitType.Pixel));
 
         var cells = new Border[columns * rows];
         for (var i = 0; i < cells.Length; i++)
@@ -69,7 +71,8 @@ public sealed class StaggerLayoutTests : BridgeTestBase
             Autoplay = false,
         });
 
-        for (var i = 0; i < cells.Length; i++) Assert.Equal(0, Delay(animation, i));
+        for (var i = 0; i < cells.Length; i++)
+            Assert.Equal(0, Delay(animation, i));
     }
 
     private static double[] Delays(StaggerFrom from, params Border[] targets) =>

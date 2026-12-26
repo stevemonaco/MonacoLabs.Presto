@@ -12,6 +12,7 @@ types: []
 tests:
   - GestureArenaTests
   - DraggableCarryTests
+  - SwipeTests
 upstream: []
 depends:
   - BRIDGE-DRAGGABLE
@@ -21,13 +22,13 @@ depends:
 
 ## Purpose
 
-An internal gesture arena, one per pressed pointer, modelled on Flutter's and running on Avalonia's pointer capture. Each Presto gesture whose press rules pass joins the pointer's arena with a gate (an axis, a slop and dominance ratio for a mouse and for touch or a pen, an optional `Accepts(travel)` check, an optional touch or pen hold), and the arena decides which one gets the press and tells every other one it lost. Its members are Swipe, Reorder, Sheet, PullToRefresh and, for a contested touch or any press of a carry, `Draggable` (BRIDGE-DRAGGABLE), which also share the drag thresholds it holds.
+An internal gesture arena, one per pressed pointer, modelled on Flutter's and running on Avalonia's pointer capture. Each Presto gesture whose press rules pass joins the pointer's arena with a gate (an axis, a slop and dominance ratio for a mouse and for touch or a pen, an optional `Accepts(travel)` check, an optional touch or pen hold), and the arena decides which one gets the press and tells every other one it lost. Its members are Swipe, Reorder, Sheet, PullToRefresh and, for a contested touch or any press of a carry, `Draggable` (BRIDGE-DRAGGABLE), which also share the drag thresholds it holds. A `Draggable` that grabs on the press and a `Transformable` that captures on its grab stay outside it but report the pointer as grabbed, which closes the press to every member.
 
 ## Requirements
 
 ### Opening and deciding
 
-- **BRIDGE-GESTURES-001** — When a gesture joins on a press, the pointer's arena shall open if it is not open, and stay open until a member wins, every member has dropped out or left, the pointer is released, or another element captures it.
+- **BRIDGE-GESTURES-001** — When a gesture joins on a press, the pointer's arena shall open if it is not open, unless the pointer is grabbed (BRIDGE-GESTURES-014), and stay open until a member wins, every member has dropped out or left, the pointer is released, or another element captures it.
   - Tests: `GestureArenaTests.AClosedArenaHearsNoLaterMoveOrRelease`, `GestureArenaTests.AMoveInADirectionTheGateDoesNotTakeDropsItsMemberForTheRestOfThePress`
 - **BRIDGE-GESTURES-002** — While open, on each pointer move, the arena shall evaluate every pending gate against the travel since the press, before any member's or scroller's handler sees the move.
   - Tests: `GestureArenaTests.AScrollRecognizerCaptureTellsThePendingMemberItLost`, `GestureArenaTests.WhenTwoGatesPassOnOneMoveTheDeeperElementWinsThoughItJoinedLast`
@@ -56,6 +57,8 @@ An internal gesture arena, one per pressed pointer, modelled on Flutter's and ru
 
 - **BRIDGE-GESTURES-013** — When a member leaves an open arena, the arena shall drop it without telling it anything, stop its hold, and close if no member is left. Leaving a closed arena shall do nothing.
   - Tests: `GestureArenaTests.AMemberThatLeavesIsToldNothingAndTheLastOneOutStopsItsHold`, `DraggableTests.EndingAPendingTouchLeavesNothingBehindAndALaterOneWorks`
+- **BRIDGE-GESTURES-014** — When a `Draggable` or `Transformable` reports a pointer it grabbed on its press outside the arena, an arena open on that pointer shall close and tell every pending member it lost, and until that gesture lets go of the pointer or the pointer is released, a join on it shall be refused and open no arena, and the refused member shall arm nothing.
+  - Tests: `GestureArenaTests.AGrabOutsideTheArenaTellsItsPendingMembersTheyLost`, `GestureArenaTests.AJoinOnAGrabbedPointerOpensNoArenaUntilTheGrabLetsGo`, `SwipeTests.ASwipeLeavesAPressADraggableInsideTheRowGrabbed`, `SwipeTests.ASwipeLeavesAPressAZoomedInTransformableInsideTheRowTook`, `SwipeTests.OnceTheDraggableLetsGoTheNextPressSwipesTheRow`
 
 ### Gates
 
@@ -66,7 +69,7 @@ An internal gesture arena, one per pressed pointer, modelled on Flutter's and ru
 
 ## Invariants
 
-- A pointer has at most one open arena, and an open arena has its move, release and capture-loss handlers attached; a closed one has none.
+- A pointer has at most one open arena, and none while it is grabbed; an open arena has its move, release and capture-loss handlers attached; a closed one has none.
 - A member is told exactly one of won, lost or ended without a claim per press, or nothing once it has left.
 
 ## Edge cases
@@ -77,7 +80,7 @@ An internal gesture arena, one per pressed pointer, modelled on Flutter's and ru
 
 ## Threading and lifetime
 
-- UI thread only, like every pointer handler. The hold timer is a Presto timer on the current engine with the diagnostics origin `"Gestures"`. An arena lives from the first join on a press until it closes; nothing outlives the press.
+- UI thread only, like every pointer handler. The hold timer is a Presto timer on the current engine with the diagnostics origin `"Gestures"`. An arena lives from the first join on a press until it closes, and a grab record from the report until the gesture lets go or the pointer is released; nothing outlives the press.
 
 ## Reduced motion
 
@@ -85,7 +88,7 @@ An internal gesture arena, one per pressed pointer, modelled on Flutter's and ru
 
 ## Allocation
 
-- Each move evaluates the pending gates in a loop over the members, without LINQ or allocation; a press allocates the arena and one entry per member (`BridgeAllocationTests.APendingTouchOnADraggableAllocatesItsArenaAndNothingPerMove`).
+- Each move evaluates the pending gates in a loop over the members, without LINQ or allocation; a press allocates the arena and one entry per member (`BridgeAllocationTests.APendingTouchOnADraggableAllocatesItsArenaAndNothingPerMove`). A grab report adds one dictionary entry and a cached release handler on the `TopLevel`.
 
 ## Provenance
 
@@ -102,8 +105,9 @@ An internal gesture arena, one per pressed pointer, modelled on Flutter's and ru
 - **An outside capture is heard through `PointerCaptureLost` on the pressed element.** `PointerCaptureChanging`, its event field and its args are internal in Avalonia 12.1.3. `PointerCaptureLost` is raised on the element that held the capture and each ancestor up to the one it shares with the new capturer, so the arena listens on the element the pointer is implicitly captured to, and closes before capturing for a winner so its own capture is not taken for an outside one. Rejected: listening on the `TopLevel`, which a capture moved to another element in the window never reaches.
 - **The pointer is captured before the winner is told.** Reason: a winner can end its gesture while being told (a `Draggable` whose `OnGrab` calls `Disable`), and then lets go of the capture itself; a capture made afterwards would hold the pointer for a gesture that is over. Nor can a winner that is not dragging yet take that capture for a loss. Rejected: capturing last, as before `Draggable` joined, when no winner ran app code.
 - **A winner is told the position and whether it was held.** Reason: the arena decides in the tunnel, before the winner's own handler sees the move, and a hold wins with no move at all, so only the arena has the position a drag starts from. Rejected: every member tracking its pointer while pending.
+- **The grab is reported to the arena, not inferred from the capture.** Reason: `IPointer.Captured` cannot tell a draggable's capture from a `Button`'s or from the implicit one on the pressed element, and an arena opened after the grab watches the capturing element itself, so it never hears a capture change. A grab on the press closes the press to every other Presto gesture whatever their axes: by then `OnGrab` has run and the `Lift` played, and a gesture taking the press afterwards gives a release and a throw for a drag that never happened. The record also ends at the pointer's release on the `TopLevel`, so a gesture that never lets go (a `Reset` mid-drag) cannot refuse every later press of the one mouse pointer. Rejected: each member checking `Captured` against a registry of triggers; refusing any press captured inside the element, which would stop a row swiping from a `Button` in it; letting a crosswise gesture take a press from a draggable that does not drag its axis.
 - **The arena stays internal.** Reason: its members are Presto's own gestures, and no sample needs a custom gesture yet. Its gate shape should survive the four gestures that are ported before it is published. Rejected: a public `GestureArena` or attached gate properties now.
-- **`Transformable` stays out.** Reason: it needs the first touch before it knows whether a second is coming, which the arena's one-pointer model does not cover. It captures on the press, as a `Draggable` does for a mouse or an uncontested touch, so the arena sees an outside capture and every other member loses.
+- **`Transformable` stays out.** Reason: it needs the first touch before it knows whether a second is coming, which the arena's one-pointer model does not cover. It captures on the press, as a `Draggable` does for a mouse or an uncontested touch, and reports each pointer it captures as grabbed (BRIDGE-GESTURES-014), so a swipe row around a zoomed-in photo leaves its one-finger pan alone.
 
 ## Non-goals
 

@@ -78,12 +78,11 @@ public partial class LottiePage : ShowcasePage
             """;
     }
 
-    private void Freeze(object? sender, RoutedEventArgs e) => UiThread.Freeze(TimeSpan.FromSeconds(2));
-
     #region snippet LottiePick
     private void FilePicked(object? sender, SelectionChangedEventArgs e)
     {
-        if (FilePicker.SelectedItem is not string file) return;
+        if (FilePicker.SelectedItem is not string file)
+            return;
         Picked.Composition = LottieComposition.Load(new Uri($"avares://PrestoGallery/Assets/Lottie/{file}"));
         FileError.Text = null;
     }
@@ -92,7 +91,8 @@ public partial class LottiePage : ShowcasePage
     private async void OpenFile(object? sender, RoutedEventArgs e)
     {
         var files = await TopLevel.GetTopLevel(this)!.StorageProvider.OpenFilePickerAsync(new() { FileTypeFilter = [LottieFiles] });
-        if (files is [var file]) await Open(file.OpenReadAsync);
+        if (files is [var file])
+            await Open(file.OpenReadAsync);
     }
 
     #region snippet LottieOpen
@@ -119,6 +119,16 @@ public partial class LottiePage : ShowcasePage
 
     private void PlaybackChanged(object? sender, RoutedEventArgs e)
     {
-        if (_run is not null) Run();
+        if (_run is not null)
+            Run();
+    }
+
+    private void PlayerPicked(object? sender, SelectionChangedEventArgs e)
+    {
+        if (Player is null || PlayerPicker.SelectedItem is not string file)
+            return;
+        Player.Composition = LottieComposition.Load(new Uri($"avares://PrestoGallery/Assets/Lottie/{file}"));
+        if (_run is not null)
+            Run();
     }
 }

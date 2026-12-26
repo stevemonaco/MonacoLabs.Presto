@@ -83,7 +83,8 @@ public partial class MorphClockPage : ShowcasePage
     #region snippet MorphClockButtons
     private void Submit(object? sender, RoutedEventArgs e)
     {
-        if (_submit == SubmitState.Idle) _ = Send();
+        if (_submit == SubmitState.Idle)
+            _ = Send();
     }
 
     private async Task Send()

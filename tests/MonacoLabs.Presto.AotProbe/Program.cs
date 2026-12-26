@@ -43,10 +43,20 @@ internal static partial class Program
         Case("draggable", Draggable);
         Case("draggable-auto-scroll", DraggableAutoScroll);
         Case("content-size", ContentSize);
+        Case("morph-surface", MorphSurface);
         Case("selection-glide", SelectionGlide);
         Case("follow-channels", FollowChannels);
         Case("distort-redraw", DistortRedraw);
         Case("neutral-blend", NeutralBlend);
+        Case("scene-batches", SceneBatches);
+        Case("camera-flight", CameraFlight);
+        Case("connector", ConnectorLine);
+        Case("glass", GlassPanels);
+        Case("shader-uniforms", ShaderUniforms);
+        Case("shader-canvas", ShaderCanvasAnimate);
+        Case("shader-source", ShaderSource);
+        Case("shader-transition", ShaderTransition);
+        Case("render-warm-up", RenderWarmUpArm);
         Case("glyph-shards", GlyphShardsOf);
         Case("glyph-morph", GlyphMorph);
         Case("reorder-move", ReorderMove);
@@ -81,7 +91,8 @@ internal static partial class Program
 
     private static void Check(bool ok, string message)
     {
-        if (!ok) throw new InvalidOperationException(message);
+        if (!ok)
+            throw new InvalidOperationException(message);
     }
 
     private static void Render()
@@ -113,7 +124,8 @@ internal static partial class Program
         var count = 0;
         for (var i = 0; i + 3 < pixels.Length; i += 4)
         {
-            if (pixels[i] == color.R && pixels[i + 1] == color.G && pixels[i + 2] == color.B) count++;
+            if (pixels[i] == color.R && pixels[i + 1] == color.G && pixels[i + 2] == color.B)
+                count++;
         }
         return count;
     }

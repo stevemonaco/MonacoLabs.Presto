@@ -1,0 +1,36 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="760"
+                       x:Class="PrestoGallery.Showcase.Pages.CubePage" FollowsReducedMotion="True">
+    <Grid RowDefinitions="*,Auto,Auto" RowSpacing="12">
+        <Border Grid.Row="0" x:Name="Pad" Classes="stage" Padding="0" MinHeight="420" Cursor="SizeAll"
+                PointerPressed="Pressed" PointerMoved="Moved" PointerReleased="Released" PointerCaptureLost="CaptureLost">
+            <presto:CompositorCanvas x:Name="Stage" IsHitTestVisible="False" />
+        </Border>
+
+        <Border Grid.Row="1" Classes="rail showcase">
+            <WrapPanel ItemSpacing="14" LineSpacing="8">
+                <RadioButton x:Name="WireLook" GroupName="cube-look" Content="Wireframe" IsCheckedChanged="PickLook" />
+                <RadioButton x:Name="LineLook" GroupName="cube-look" Content="Hidden line" IsCheckedChanged="PickLook" />
+                <RadioButton x:Name="SolidLook" GroupName="cube-look" Content="Solid" IsChecked="True" IsCheckedChanged="PickLook" />
+                <RadioButton x:Name="PictureLook" GroupName="cube-look" Content="Pictures" IsCheckedChanged="PickLook" />
+                <RadioButton x:Name="GlassLook" GroupName="cube-look" Content="Glass" IsCheckedChanged="PickLook" />
+                <Button x:Name="BuildButton" Classes="accent" Content="Build" Click="Build" />
+                <ToggleButton x:Name="ExplodeToggle" Content="Explode" IsCheckedChanged="ExplodeChanged" />
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Classes="caption" Margin="0" VerticalAlignment="Center" Text="Perspective" />
+                    <Slider x:Name="PerspectiveSlider" Width="150" Minimum="0.1" Maximum="0.66" Value="0.3" VerticalAlignment="Center"
+                            ValueChanged="PerspectiveChanged" />
+                </StackPanel>
+                <TextBlock Classes="caption" Margin="0" VerticalAlignment="Center"
+                           Text="Drag to turn, throw to spin. Ctrl+U freezes the UI thread; the cube keeps turning." />
+            </WrapPanel>
+        </Border>
+
+        <showcase:CodePanel Grid.Row="2" x:Name="HowCode" Header="How it's built" IsExpanded="False" MaxHeight="280" />
+    </Grid>
+</showcase:ShowcasePage>

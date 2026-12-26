@@ -33,7 +33,8 @@ public sealed class ThreadMoveTests : CompositorTestBase
                 animation = PrestoAvalonia.GetThread(card) == AnimationThread.UIThread
                     ? new(new Animation(card, parameters, null, 0, index: 2, allTargets: all).Init() as Animation, null)
                     : new(null, PrestoAvalonia.RunOnCompositor(card, parameters, 2, all, Presto.Build(), null));
-                if (moveAt > 0) Commit(card);
+                if (moveAt > 0)
+                    Commit(card);
             }
             if (frame == moveAt && animation!.Compositor is { } compositor)
             {
@@ -90,12 +91,14 @@ public sealed class ThreadMoveTests : CompositorTestBase
                 var mirror = MirrorOf(card);
                 from = [mirror.X, mirror.Y, mirror.Rotate];
             }
-            if (frame == 10) Assert.Single(Holders(card)).MoveToUIThread();
+            if (frame == 10)
+                Assert.Single(Holders(card)).MoveToUIThread();
         });
 
         AssertDrawnAlike(PlayCard(AnimationThread.UIThread, 30, (card, frame) =>
         {
-            if (frame > 0) return;
+            if (frame > 0)
+                return;
             Presto.Animate(card, Recipes.Gather(duration: 320, ease: "linear").X(from: from![0]).Y(from: from[1]).Rotate(from: from[2]).Resolve());
             Commit(card);
         }), moved);
@@ -120,21 +123,54 @@ public sealed class ThreadMoveTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(10)]
+    [InlineData(26)]
+    public void AScrimMovesUnseen(int moveAt) =>
+        AssertMovesUnseen(new() { ["Scrim"] = TweenValue.FromTo(.1, .9), Duration = 320, Ease = "linear" }, moveAt, frames: 30);
+
+    [AvaloniaFact]
+    public void AMovedScrimLoopReturnsToTheCompositorOnOneOverlay()
+    {
+        var bar = ShowBar();
+        var loop = Start(bar, new() { ["Scrim"] = TweenValue.FromTo(.2, .8), Duration = 160, Loop = true, Alternate = true, Ease = "linear" });
+        Play(80);
+
+        loop.MoveToUIThread();
+        Play(40);
+        Assert.Null(CompositorRegistry.Holder(bar, CompositorTrackKind.Scrim));
+        Assert.InRange(Center(bar).R, 45, 210);
+
+        loop.MoveToCompositor();
+        Play(40);
+
+        Assert.Same(loop, CompositorRegistry.Holder(bar, CompositorTrackKind.Scrim));
+        Assert.Empty(Presto.GetAnimations(bar));
+        Assert.InRange(Center(bar).R, 45, 210);
+        var drawn = Center(bar).R;
+        Assert.True(Pump(() => Math.Abs(Center(bar).R - drawn) > 20), "the scrim stopped when it returned to the compositor");
+    }
+
+    [AvaloniaTheory]
     [InlineData(6)]
     [InlineData(12)]
     public void PauseResumeAndReverseWorkAsBeforeAroundTheMove(int moveAt) =>
         AssertMovesUnseen(Slide(), moveAt, act: (animation, frame) =>
         {
-            if (frame == 10) animation.Pause();
-            if (frame == 14) animation.Play();
-            if (frame == 18) Reverse(animation);
+            if (frame == 10)
+                animation.Pause();
+            if (frame == 14)
+                animation.Play();
+            if (frame == 18)
+                Reverse(animation);
         });
 
     [AvaloniaFact]
     public void AnAnimationMovedAfterItCompletedStillReverses() =>
         AssertMovesUnseen(Slide(), moveAt: 24, frames: 60, (animation, frame) =>
         {
-            if (frame == 28) Reverse(animation);
+            if (frame == 28)
+                Reverse(animation);
         });
 
     private static void Reverse(ThreadedAnimation animation)
@@ -183,8 +219,13 @@ public sealed class ThreadMoveTests : CompositorTestBase
             Assert.Equal((20, 1, .4, Colors.Blue), (X(bar), MirrorOf(bar).Scale, bar.Opacity, ((ISolidColorBrush)bar.Background!).Color));
             Assert.Null(Composer.GetTweenSiblings(bar, "X", Presto.Engine)._head);
         }
-        else Assert.Same(bar, Assert.Single(Presto.GetAnimations(bar)).Targets[0]);
-        if (when == "canceled") animation.Cancel();
+        else
+        {
+            Assert.Same(bar, Assert.Single(Presto.GetAnimations(bar)).Targets[0]);
+        }
+
+        if (when == "canceled")
+            animation.Cancel();
         animation.Revert();
         Tick();
 
@@ -267,6 +308,21 @@ public sealed class ThreadMoveTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public async Task AMovedAnimationReplacedOnTheUIThreadCancelsItsThenOrCancel()
+    {
+        var bar = ShowBar();
+        var animation = Start(bar, Slide());
+        var task = animation.ThenOrCancel();
+        Play(80);
+        animation.MoveToUIThread();
+
+        _ = Presto.Animate(bar, Slide() with { Composition = Composition.Replace });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        Assert.False(animation.Then().IsCompleted);
+    }
+
+    [AvaloniaFact]
     public void RemovingTheControlsAnimationsEndsAMovedOne()
     {
         var bar = ShowBar();
@@ -290,9 +346,12 @@ public sealed class ThreadMoveTests : CompositorTestBase
         var loop = new AnimationParams { ["Y"] = 40, ["Background"] = TweenValue.Of(Brushes.Blue), Duration = 160, Loop = true, Alternate = true, Ease = "linear" };
         AssertMovesUnseen(loop, moveAt: 7, frames: 50, (animation, frame) =>
         {
-            if (frame != 22) return;
-            if (paused) animation.Pause();
-            if (animation.Compositor is not { } compositor) return;
+            if (frame != 22)
+                return;
+            if (paused)
+                animation.Pause();
+            if (animation.Compositor is not { } compositor)
+                return;
             compositor.MoveToCompositor();
             Assert.Equal(paused, compositor.Paused);
         });
@@ -320,6 +379,8 @@ public sealed class ThreadMoveTests : CompositorTestBase
     [InlineData("Rotate", "SkewX", true)]
     [InlineData("RotateX", "Y", true)]
     [InlineData("Opacity", "Visual.Opacity", true)]
+    [InlineData("Scrim", "Scrim", true)]
+    [InlineData("Scrim", "Opacity", false)]
     [InlineData("Background", "Border.Background", true)]
     [InlineData("Background", "BorderBrush", false)]
     [InlineData("Opacity", "Scale", false)]
@@ -328,7 +389,7 @@ public sealed class ThreadMoveTests : CompositorTestBase
     [InlineData("Blur", "Blur", false)]
     [InlineData("ClipInset", "Scale", false)]
     [InlineData("Width", "Width", false)]
-    public void AnimationsCombineWhenBothMoveATransformOrWriteOneOpacityOrBrush(string first, string second, bool combine)
+    public void AnimationsCombineWhenBothMoveATransformOrWriteOneOpacityScrimOrBrush(string first, string second, bool combine)
     {
         var border = new Border();
         string[] other = ["Height", second];

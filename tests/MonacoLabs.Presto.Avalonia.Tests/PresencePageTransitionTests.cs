@@ -88,8 +88,10 @@ public sealed class PresencePageTransitionTests : CompositorTestBase
         var panel = new StackPanel { Children = { item } };
         Show(new Border { Child = panel });
         Tick();
-        if (hidden) panel.IsVisible = false;
-        else ((Border)panel.GetVisualParent()!).Opacity = 0;
+        if (hidden)
+            panel.IsVisible = false;
+        else
+            ((Border)panel.GetVisualParent()!).Opacity = 0;
 
         panel.Children.Remove(item);
         Tick();

@@ -16,7 +16,7 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
     [GeneratedRegex(@"^rgb\(\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
     private static partial Regex RgbExec();
 
-    [GeneratedRegex(@"^rgba\(\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(-?\d*\.?\d+%?)\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^rgba\(\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(-?\d*\.?\d+(?:e[-+]?\d+)?%?)\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
     private static partial Regex RgbaExec();
 
     [GeneratedRegex(@"^hsl\(\s*(-?\d+|-?\d*\.\d+)\s*,\s*(-?\d+|-?\d*\.\d+)%\s*,\s*(-?\d+|-?\d*\.\d+)%\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
@@ -36,13 +36,15 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
     public static bool TryParse(string s, out PrestoColor color)
     {
         s = s.Trim();
-        if (s.StartsWith("rgb", StringComparison.OrdinalIgnoreCase)) return TryParseRgb(s, out color);
+        if (s.StartsWith("rgb", StringComparison.OrdinalIgnoreCase))
+            return TryParseRgb(s, out color);
         if (IsHex(s))
         {
             color = ParseHex(s);
             return true;
         }
-        if (s.StartsWith("hsl", StringComparison.OrdinalIgnoreCase)) return TryParseHsl(s, out color);
+        if (s.StartsWith("hsl", StringComparison.OrdinalIgnoreCase))
+            return TryParseHsl(s, out color);
         color = default;
         return false;
     }
@@ -53,9 +55,9 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
     /// <summary>The four channels in the order a color tween interpolates them.</summary>
     public double[] ToChannels() => [R, G, B, A];
 
-    /// <summary>The <c>rgba(r,g,b,a)</c> string upstream writes to non-DOM targets: channels rounded, alpha as is, no spaces.</summary>
+    /// <summary>The <c>rgba(r,g,b,a)</c> string upstream writes to non-DOM targets: channels rounded, alpha as is and never with an exponent, no spaces.</summary>
     public static string FormatRgba(ReadOnlySpan<double> channels) =>
-        $"rgba({JsNumber.Format(Helpers.Round(channels[0], 0))},{JsNumber.Format(Helpers.Round(channels[1], 0))},{JsNumber.Format(Helpers.Round(channels[2], 0))},{JsNumber.Format(channels[3])})";
+        $"rgba({JsNumber.Format(Helpers.Round(channels[0], 0))},{JsNumber.Format(Helpers.Round(channels[1], 0))},{JsNumber.Format(Helpers.Round(channels[2], 0))},{JsNumber.FormatPlain(channels[3])})";
 
     /// <summary>The color in the <see cref="FormatRgba"/> form, which is also what a color tween writes.</summary>
     public override string ToString() => FormatRgba([R, G, B, A]);
@@ -97,8 +99,10 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
     /// <remarks>Unlike CSS, equal chromatic hues under <see cref="HueInterpolation.Increasing"/> or <see cref="HueInterpolation.Decreasing"/> make a full turn.</remarks>
     public static PrestoColor Mix(PrestoColor from, PrestoColor to, double t, ColorSpace space = ColorSpace.Oklab, HueInterpolation hue = HueInterpolation.Shorter)
     {
-        if (t == 0) return from;
-        if (t == 1) return to;
+        if (t == 0)
+            return from;
+        if (t == 1)
+            return to;
         var alpha = from.A + (to.A - from.A) * t;
         var clampedAlpha = Helpers.Clamp(alpha, 0, 1);
         switch (space)
@@ -178,7 +182,8 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
 
     private static PrestoColor FromSrgb(double r, double g, double b, double alpha)
     {
-        if (ColorConversions.IsInGamut(r, g, b)) return new(Helpers.Clamp(r, 0, 1) * 255, Helpers.Clamp(g, 0, 1) * 255, Helpers.Clamp(b, 0, 1) * 255, alpha);
+        if (ColorConversions.IsInGamut(r, g, b))
+            return new(Helpers.Clamp(r, 0, 1) * 255, Helpers.Clamp(g, 0, 1) * 255, Helpers.Clamp(b, 0, 1) * 255, alpha);
         ColorConversions.SrgbToOklab(r, g, b, out var l, out var oa, out var ob);
         return FromOklab(l, oa, ob, alpha);
     }
@@ -186,7 +191,8 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
     private static bool TryParseRgb(string s, out PrestoColor color)
     {
         var m = RgbExec().Match(s);
-        if (!m.Success) m = RgbaExec().Match(s);
+        if (!m.Success)
+            m = RgbaExec().Match(s);
         if (!m.Success)
         {
             color = default;
@@ -209,7 +215,8 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
     private static bool TryParseHsl(string s, out PrestoColor color)
     {
         var m = HslExec().Match(s);
-        if (!m.Success) m = HslaExec().Match(s);
+        if (!m.Success)
+            m = HslaExec().Match(s);
         if (!m.Success)
         {
             color = default;
@@ -237,8 +244,10 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
 
     private static double Hue2Rgb(double p, double q, double t)
     {
-        if (t < 0) t += 1;
-        if (t > 1) t -= 1;
+        if (t < 0)
+            t += 1;
+        if (t > 1)
+            t -= 1;
         return t < 1.0 / 6 ? p + (q - p) * 6 * t :
                t < .5 ? q :
                t < 2.0 / 3 ? p + (q - p) * (2.0 / 3 - t) * 6 :

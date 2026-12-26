@@ -30,7 +30,8 @@ public sealed class SceneText : IDisposable
         Height = typeface.Metrics.LineSpacing * fontSize / typeface.Metrics.DesignEmHeight;
         for (var c = First; c <= Last; c++)
         {
-            if (!typeface.CharacterToGlyphMap.TryGetGlyph(c, out var glyph)) continue;
+            if (!typeface.CharacterToGlyphMap.TryGetGlyph(c, out var glyph))
+                continue;
             using var run = new GlyphRun(typeface, fontSize, c.ToString().AsMemory(), new[] { glyph });
             _runs[c - First] = run.TryCreateImmutableGlyphRunReference();
             _advances[c - First] = run.Metrics.WidthIncludingTrailingWhitespace;
@@ -46,7 +47,11 @@ public sealed class SceneText : IDisposable
         {
             var count = 0;
             foreach (var run in _runs)
-                if (run is not null) count++;
+            {
+                if (run is not null)
+                    count++;
+            }
+
             return count;
         }
     }
@@ -68,7 +73,8 @@ public sealed class SceneText : IDisposable
     public double Measure(string text)
     {
         var width = 0d;
-        foreach (var c in text) width += AdvanceOf(c);
+        foreach (var c in text)
+            width += AdvanceOf(c);
         return width;
     }
 
@@ -82,10 +88,12 @@ public sealed class SceneText : IDisposable
             foreach (var c in text)
             {
                 var index = c - First;
-                if ((uint)index >= (uint)_runs.Length) continue;
+                if ((uint)index >= (uint)_runs.Length)
+                    continue;
                 if (_runs[index] is { } run)
                 {
-                    using (context.PushPreTransform(Matrix.CreateTranslation(x, origin.Y))) context.DrawGlyphRun(foreground, run);
+                    using (context.PushPreTransform(Matrix.CreateTranslation(x, origin.Y)))
+                        context.DrawGlyphRun(foreground, run);
                 }
                 x += _advances[index];
             }

@@ -39,7 +39,8 @@ internal sealed record GestureGate(Orientation? Axis, (double Slop, double Domin
     {
         var (slop, dominance) = touch ? Touch : (MouseSlop, 1);
         var (x, y) = (Math.Abs(travel.X), Math.Abs(travel.Y));
-        if (x <= slop && y <= slop) return null;
+        if (x <= slop && y <= slop)
+            return null;
         var (along, across) = Axis == Orientation.Vertical ? (y, x) : (x, y);
         return (Axis is null || along > across * dominance) && Accepts?.Invoke(travel) != false;
     }

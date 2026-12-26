@@ -405,7 +405,8 @@ public sealed class TimelineCallbacksTests : EngineTestBase
         tl._tail._onPlayhead = (time, _) => log.Add(double.IsNegativeInfinity(time) ? "second undone" : "second");
         RunUntil(() =>
         {
-            if (tl._currentIteration > 0) return true;
+            if (tl._currentIteration > 0)
+                return true;
             log.Clear();
             return false;
         });

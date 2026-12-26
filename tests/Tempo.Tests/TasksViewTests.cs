@@ -3,12 +3,14 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto;
 using MonacoLabs.Presto.Controls;
 using Tempo.Model;
 using Tempo.ViewModels;
@@ -403,7 +405,10 @@ public sealed class TasksViewTests : TempoTestBase
 
         var ghosts = Ghosts(window).ToDictionary(g => g.DataContext!);
         var exits = order.Select(task => Assert.Single(MonacoLabs.Presto.Presto.GetAnimations(ghosts[task]))).ToList();
-        if (reduced) Assert.All(exits, exit => Assert.Equal(0, exit.Delay));
+        if (reduced)
+        {
+            Assert.All(exits, exit => Assert.Equal(0, exit.Delay));
+        }
         else
         {
             while (exits[0].CurrentTime < 150)
@@ -448,6 +453,44 @@ public sealed class TasksViewTests : TempoTestBase
         window.Close();
         await vm.FlushAsync();
     }
+
+    [AvaloniaFact]
+    public async Task ASessionPastTheEstimateAddsADotThatPops()
+    {
+        var (window, vm) = await ShowSeededAsync(reduced: false, new Size(1100, 700));
+        var task = vm.VisibleTasks.First(t => t.CompletedSessions > 0 && t.CompletedSessions < t.Estimate);
+        task.CompletedSessions = task.Estimate;
+        TestFrames.Tick(30);
+        var shown = Dots(window, task);
+        Assert.All(shown, dot => Assert.Empty(Presto.GetAnimations(dot)));
+
+        task.CompletedSessions++;
+        TestFrames.Tick();
+
+        var dots = Dots(window, task);
+        Assert.Equal(shown.Count + 1, dots.Count);
+        Assert.False(Assert.Single(Presto.GetAnimations(dots[^1])).Completed);
+        Assert.All(shown, dot => Assert.Empty(Presto.GetAnimations(dot)));
+        TestFrames.Tick(30);
+        Assert.Empty(Presto.GetAnimations(dots[^1]));
+        window.Close();
+        await vm.FlushAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task TheDotsShownWithTheListDoNotPop()
+    {
+        var (window, vm) = await ShowSeededAsync(reduced: false, new Size(1100, 700));
+        var dots = Find<ListBox>(window, "TaskList").GetVisualDescendants().OfType<Ellipse>().Where(e => e.Classes.Contains("dot")).ToList();
+
+        Assert.Contains(dots, dot => dot.Classes.Contains("filled"));
+        Assert.All(dots, dot => Assert.Empty(Presto.GetAnimations(dot)));
+        window.Close();
+        await vm.FlushAsync();
+    }
+
+    private static List<Ellipse> Dots(Window window, TaskItemViewModel task) =>
+        Rows(window).Single(row => row.DataContext == task).GetVisualDescendants().OfType<Ellipse>().Where(e => e.Classes.Contains("dot")).ToList();
 
     private static Border Pill(ListBox chips) => chips.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("segment-pill"));
 

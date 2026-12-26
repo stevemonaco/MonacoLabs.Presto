@@ -1,0 +1,14 @@
+// Assets/Shaders/lens.sksl: a round magnifier at center, twice the size at its middle and none at its rim, which catches the light.
+uniform shader content;
+uniform float2 center;
+uniform float radius;
+
+half4 main(float2 p) {
+    float2 d = p - center;
+    float r = length(d) / radius;
+    if (r >= 1.0) {
+        return content.eval(p);
+    }
+    half4 color = content.eval(center + d * mix(0.5, 1.0, r * r));
+    return mix(color, half4(1.0), half(0.35 * smoothstep(0.85, 1.0, r)));
+}

@@ -132,8 +132,10 @@ public sealed class ColorConversionTests
         var to = PrestoColor.FromOklch(.7, .1, 10);
 
         AssertHue(halfway, PrestoColor.Mix(from, to, .5, ColorSpace.Oklch, mode));
-        if (mode == HueInterpolation.Increasing) AssertHue(355, PrestoColor.Mix(from, to, .25, ColorSpace.Oklch, mode));
-        if (mode == HueInterpolation.Decreasing) AssertHue(265, PrestoColor.Mix(from, to, .25, ColorSpace.Oklch, mode));
+        if (mode == HueInterpolation.Increasing)
+            AssertHue(355, PrestoColor.Mix(from, to, .25, ColorSpace.Oklch, mode));
+        if (mode == HueInterpolation.Decreasing)
+            AssertHue(265, PrestoColor.Mix(from, to, .25, ColorSpace.Oklch, mode));
     }
 
     [Theory]

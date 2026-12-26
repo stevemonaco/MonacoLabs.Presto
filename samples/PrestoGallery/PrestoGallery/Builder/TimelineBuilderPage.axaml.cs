@@ -52,12 +52,11 @@ public partial class TimelineBuilderPage : ShowcasePage
 
     private void Scrub(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_syncingScrub || Timeline is not { } timeline) return;
+        if (_syncingScrub || Timeline is not { } timeline)
+            return;
         timeline.Pause();
         timeline.IterationProgress = e.NewValue;
     }
 
     private void Play(object? sender, RoutedEventArgs e) => Timeline?.Play();
-
-    private void Freeze(object? sender, RoutedEventArgs e) => UiThread.Freeze(TimeSpan.FromSeconds(2));
 }

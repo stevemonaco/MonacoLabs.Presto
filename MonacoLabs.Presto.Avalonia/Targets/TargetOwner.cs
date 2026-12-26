@@ -18,6 +18,7 @@ internal static class TargetOwner
 
     public static void Record(object owned, object owner)
     {
-        if (owner is Visual visual) s_owners.AddOrUpdate(owned, new WeakReference<Visual>(visual));
+        if (owner is Visual visual)
+            s_owners.AddOrUpdate(owned, new WeakReference<Visual>(visual));
     }
 }

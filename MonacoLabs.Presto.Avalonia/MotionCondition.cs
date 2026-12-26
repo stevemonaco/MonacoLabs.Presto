@@ -27,7 +27,8 @@ internal sealed class MotionCondition
     /// <exception cref="ArgumentException"><paramref name="when"/> is empty or has selector parts beyond the element's own tokens.</exception>
     public static MotionCondition Parse(string when)
     {
-        if (when.Length == 0) throw NotACondition(when);
+        if (when.Length == 0)
+            throw NotACondition(when);
         var classes = new List<string>();
         string? state = null;
         var pressed = false;
@@ -35,15 +36,22 @@ internal sealed class MotionCondition
         var start = 0;
         for (var i = 1; i <= when.Length; i++)
         {
-            if (i < when.Length && when[i] is not ('.' or ':')) continue;
+            if (i < when.Length && when[i] is not ('.' or ':'))
+                continue;
             var token = when[start..i];
             var name = token[0] is '.' or ':' ? token[1..] : token;
-            if (name.Length == 0 || !IsName(name)) throw NotACondition(when);
-            if (token == ":pressed") pressed = true;
-            else if (token == ":pointerover") hovered = true;
-            else if (token[0] == '.') classes.Add(name);
-            else if (token[0] == ':') classes.Add(token);
-            else state = token;
+            if (name.Length == 0 || !IsName(name))
+                throw NotACondition(when);
+            if (token == ":pressed")
+                pressed = true;
+            else if (token == ":pointerover")
+                hovered = true;
+            else if (token[0] == '.')
+                classes.Add(name);
+            else if (token[0] == ':')
+                classes.Add(token);
+            else
+                state = token;
             start = i;
         }
         return new MotionCondition(classes.ToArray(), state, pressed, hovered);
@@ -52,12 +60,16 @@ internal sealed class MotionCondition
     /// <summary>Whether every token holds, given the element's <paramref name="classes"/> (pseudo-classes included), its <c>Motion.State</c> <paramref name="states"/> and its synthesized press and hover.</summary>
     public bool Matches(ICollection<string> classes, ICollection<string> states, bool pressed = false, bool hovered = false)
     {
-        if (State != null && !states.Contains(State)) return false;
-        if (Pressed && !pressed) return false;
-        if (Hovered && !hovered) return false;
+        if (State != null && !states.Contains(State))
+            return false;
+        if (Pressed && !pressed)
+            return false;
+        if (Hovered && !hovered)
+            return false;
         foreach (var token in Classes)
         {
-            if (!classes.Contains(token)) return false;
+            if (!classes.Contains(token))
+                return false;
         }
         return true;
     }
@@ -66,7 +78,8 @@ internal sealed class MotionCondition
     {
         foreach (var c in name)
         {
-            if (!char.IsLetterOrDigit(c) && c is not ('-' or '_')) return false;
+            if (!char.IsLetterOrDigit(c) && c is not ('-' or '_'))
+                return false;
         }
         return true;
     }
