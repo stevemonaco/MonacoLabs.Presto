@@ -94,6 +94,7 @@ Found while running the checks above by hand on the Win32 Desktop heads and an A
 - [BRIDGE-SHADERS] `Repeat` and `Mirror` tile modes for source effects beside `Clamp` and `Decal`; add when a sample asks.
 - [BRIDGE-IMAGE] Built-in `ImageTransitionKind`s from the Photo viewer's in-sample transitions (`Assets/Shaders/`: burn, swirl, directional warp, ripple from a point, glitch). None has been judged on Browser or Android yet; a kind that reads well on all three is a change proposal of its own.
 - [CORE-COLORS] An `oklch()` / `lab()` string syntax and named colors; colors inside gradients and shadows blend as plain numbers rather than in the chosen space.
+- [BRIDGE-DRAGGABLE] A draggable created before its target's first layout is clamped into its `Container` from (0, 0), so with `ContainerPadding` it starts moved by that much and stays so; `SchedulePage` creates its draggables in `PrestoAvalonia.AfterArrange`. Creating one also writes X and Y, which stops an entrance animating them (`FadeLeft`, `Fold`) where it stands. Done when creation waits for the target's first slot and writes an axis only when the clamp changes it.
 
 ## Sample gallery
 

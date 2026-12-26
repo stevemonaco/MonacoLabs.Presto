@@ -102,6 +102,31 @@ public static class Datasets
     /// <summary>Rounds of sparkline readings, as percentages of the plot, walking rather than jumping so the stroke reads as a series.</summary>
     public static readonly IReadOnlyList<IReadOnlyList<double>> Sparklines = BuildWalks(6042, 28, 22, 92);
 
+    /// <summary>A week of appointments with a few overlaps, the same one on every run.</summary>
+    public static readonly IReadOnlyList<Appointment> Schedule =
+        [new("Standup", DayOfWeek.Monday, 540, 30, 0),
+         new("Planning", DayOfWeek.Monday, 600, 90, 1),
+         new("Lunch", DayOfWeek.Monday, 735, 60, 5),
+         new("Standup", DayOfWeek.Tuesday, 540, 30, 0),
+         new("Design review", DayOfWeek.Tuesday, 600, 90, 4),
+         new("Interview", DayOfWeek.Tuesday, 630, 60, 3),
+         new("Focus time", DayOfWeek.Tuesday, 810, 150, 1),
+         new("Standup", DayOfWeek.Wednesday, 540, 30, 0),
+         new("Focus time", DayOfWeek.Wednesday, 570, 150, 1),
+         new("Call the printer", DayOfWeek.Wednesday, 660, 45, 2),
+         new("Team lunch", DayOfWeek.Wednesday, 735, 75, 5),
+         new("Roadmap", DayOfWeek.Wednesday, 870, 90, 4),
+         new("Standup", DayOfWeek.Thursday, 540, 30, 0),
+         new("Customer call", DayOfWeek.Thursday, 600, 60, 2),
+         new("Workshop", DayOfWeek.Thursday, 780, 180, 4),
+         new("Budget", DayOfWeek.Thursday, 810, 60, 6),
+         new("Office hours", DayOfWeek.Thursday, 870, 60, 3),
+         new("Standup", DayOfWeek.Friday, 540, 30, 0),
+         new("Demo", DayOfWeek.Friday, 660, 60, 3),
+         new("Retro", DayOfWeek.Friday, 900, 60, 6),
+         new("Climbing", DayOfWeek.Saturday, 630, 120, 5),
+         new("Brunch", DayOfWeek.Sunday, 660, 90, 2)];
+
     /// <summary>One record. <paramref name="Accent"/> indexes <see cref="Palette.AccentRamp"/>.</summary>
     public sealed record Card(int Id, string Title, string Category, int Value, int Accent, string Owner);
 
@@ -110,6 +135,9 @@ public static class Datasets
 
     /// <summary>One album. <paramref name="Hue"/> is in degrees, for the art tile's gradient and the detail view's tint.</summary>
     public sealed record Album(string Title, string Artist, int Year, double Hue, IReadOnlyList<Track> Tracks);
+
+    /// <summary>One appointment: its day, its start and length in minutes, and an index into <see cref="Palette.Categorical"/>.</summary>
+    public sealed record Appointment(string Title, DayOfWeek Day, int Start, int Minutes, int Hue);
 
     public sealed record Track(string Title, TimeSpan Length);
 
