@@ -81,7 +81,7 @@
         </showcase:SampleSection>
 
         <showcase:SampleSection Header="Immediate render"
-                                Summary="Press Flash: both play the same animation after a one-second delay">
+                                Summary="Press Flash: both circles play the same animation after a one-second delay">
             <StackPanel Spacing="12">
                 <WrapPanel ItemSpacing="12" LineSpacing="8">
                     <StackPanel Spacing="4" Width="160">

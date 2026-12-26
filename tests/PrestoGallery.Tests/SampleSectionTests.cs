@@ -367,6 +367,17 @@ public sealed class SampleSectionTests
     }
 
     [AvaloniaFact]
+    public void APageHasEitherADescriptionOrSectionsAndKeywords()
+    {
+        Assert.All(NavScene.Pages, page =>
+        {
+            var sectioned = page.Create().GetLogicalDescendants().OfType<SampleSection>().Any();
+            Assert.Equal(sectioned, page.Description.Length == 0);
+            Assert.Equal(sectioned, page.Keywords.Length > 0);
+        });
+    }
+
+    [AvaloniaFact]
     public void TheNameCheckReportsBlankAndRepeatedNames()
     {
         var page = new StackPanel { Children = { Section("Filters"), Section("Filters"), Section("Hue cycle"), Section(" ") } };

@@ -63,6 +63,7 @@ public sealed partial class NavSection : ObservableObject
     private static bool Matches(GalleryPage page, string query) =>
         page.Title.Contains(query, StringComparison.OrdinalIgnoreCase)
         || page.Description.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || page.Keywords.Contains(query, StringComparison.OrdinalIgnoreCase)
         || page.Tags.Any(tag => tag.StartsWith(query, StringComparison.OrdinalIgnoreCase));
 
     internal static void Sync<T>(ObservableCollection<T> visible, IEnumerable<T> catalog, Func<T, bool> show)

@@ -29,60 +29,60 @@ public partial class MainViewModel : ObservableObject
                 () => new ControlsPage()) { Twin = "Storyboard" },
             new("Animation basics", "Presto.Animate: transform shorthands, opacity and a background color on one Button, eased and alternating on a loop.",
                 () => new AnimationBasicsPage()) { Twin = "Builder basics" },
-            new("Value types", "Every value the tween parser accepts: numbers, unit strings, relative values, from-to arrays, colors, Avalonia structs, a typed AvaloniaProperty, function values and discrete values.",
-                () => new ValueTypesPage()) { Twin = "Properties and keyframes" },
-            new("Keyframes", "Duration-based and percentage-based keyframes with per-frame duration, delay and ease, and a playback ease over the whole sequence.",
-                () => new KeyframesPage()) { Twin = "Properties and keyframes" },
-            new("Timeline", "Presto.CreateTimeline: children at absolute, relative, previous-child and label positions, a positioned timer, .Call, .Sync and a scrub slider.",
-                () => new TimelinePage()) { Twin = "Timeline and compositor" },
-            new("Stagger", "Presto.Stagger: value and time staggers, ranges, start, total, eases, jitter, modifiers and grids, plus a stagger that positions timeline children.",
-                () => new StaggerPage()) { Twin = "Ripple grid" },
+            new("Value types", () => new ValueTypesPage())
+                { Twin = "Properties and keyframes", Keywords = "numbers, unit strings, relative values, from-to arrays, colors, Avalonia structs, AvaloniaProperty, FunctionValue, discrete values" },
+            new("Keyframes", () => new KeyframesPage())
+                { Twin = "Properties and keyframes", Keywords = "duration-based and percentage keyframes, PlaybackEase" },
+            new("Timeline", () => new TimelinePage())
+                { Twin = "Timeline and compositor", Keywords = "Presto.CreateTimeline, positions, labels, positioned timer, .Call, .Sync, scrub" },
+            new("Stagger", () => new StaggerPage())
+                { Twin = "Ripple grid", Keywords = "Presto.Stagger, ranges, start, total, ease, jitter, modifier, grid, timeline positions" },
             new("Eases", "Every ease plotted from its delegate beside a dot moving through it: power, back, elastic, bezier, steps, linear stops, springs, SVG paths, wiggle, rough and the string parser.",
                 () => new EasesPage()) { Twin = "Playground" },
-            new("Springs", "Springs set physically or by bounce and perceived duration: the three damping regimes, velocity carried through a retarget, a thrown puck, presets in real UI and a chain trailing the pointer.",
-                () => new SpringsPage()),
-            new("Animatable", "Presto.CreateAnimatable: dots that follow the pointer, each property registered with its own duration, and a ball tossed on a Projectile arc.",
-                () => new AnimatablePage()) { Twin = "Reusable builders" },
-            new("Effect shorthands", "The effect shorthands on real controls: Blur, DropShadow beside BoxShadow, a Flip card, a pointer tilt, and ClipInset, ClipCircle and MaskSweep reveals, each printing the code it ran.",
-                () => new EffectsPage()),
-            new("Compositor", "The same rings and comet as a CompositorScene on the render thread and as Ellipses on the UI thread, beside controls whose animations were compiled onto the compositor. Freeze the UI thread from Settings to see which keep moving.",
-                () => new CompositorPage()),
-            new("Layout", "AnimateLayout and AnimateSharedElement play grid moves as FLIP on the render thread; Animate.ContentSize eases real layout size as content opens or swaps.",
-                () => new LayoutPage()),
-            new("Lifecycle", "Presence.Initial, Enter and Exit across three views, a crossfading ContentControl and a Wait-mode wizard, with batch exits, Animate.ItemGroup transfers and Presence.ExitOnHide. The log shows what Presence classified.",
-                () => new LifecyclePage()),
-            new("Visibility", "Show and hide through a bound IsVisible: Presence.Enter and Exit under the Hold and Ghost hide modes, and an Expander whose rows re-enter through Presence.EnterOnShow.",
-                () => new VisibilityPage()),
-            new("Page transitions", "The page recipes in a small app of Avalonia's page hosts: a TabbedPage, a NavigationPage push and a modal each play a picked PrestoPageTransition recipe and a Carousel follows a drag. Below it, every recipe loops side by side.",
-                () => new PageTransitionsPage()),
-            new("States", "Motion.Hover, Press and Focus on real controls, plus Motion.State and Motion.States for bound, composed and layered states: a checklist, a status chip and an unfolding menu.",
-                () => new StatesPage()),
-            new("Follow bindings", "{presto:Follow} and Follow: a thermostat whose needle, glow, power bar and badge are bound to one target temperature, each easing or springing to every new value with no animation code, and a virtualized list whose rows do the same.",
-                () => new ValueDrivenPage()),
+            new("Springs", () => new SpringsPage())
+                { Keywords = "Eases.Spring, bounce, perceived duration, damping, velocity, retarget, throw, chain, pointer" },
+            new("Animatable", () => new AnimatablePage())
+                { Twin = "Reusable builders", Keywords = "Presto.CreateAnimatable, pointer follower, Projectile, velocity" },
+            new("Effect shorthands", () => new EffectsPage())
+                { Keywords = "Blur, BackdropBlur, DropShadow, BoxShadow, Flip, Tilt, ClipInset, ClipCircle, MaskSweep, reveals" },
+            new("Compositor", () => new CompositorPage())
+                { Keywords = "CompositorScene, AnimateOnCompositor, render thread, UI-thread freeze, brushes" },
+            new("Layout", () => new LayoutPage())
+                { Keywords = "AnimateLayout, AnimateSharedElement, Animate.Layout, Animate.ContentSize, FLIP, FlexPanel, WrapPanel" },
+            new("Lifecycle", () => new LifecyclePage())
+                { Keywords = "Presence.Initial, Presence.Enter, Presence.Exit, Presence.ExitOnHide, Animate.ItemGroup, ContentControl, wizard, transfer" },
+            new("Visibility", () => new VisibilityPage())
+                { Keywords = "IsVisible, Presence.Enter, Presence.Exit, Presence.EnterOnShow, Hold and Ghost hide modes, Expander" },
+            new("Page transitions", () => new PageTransitionsPage())
+                { Keywords = "PrestoPageTransition, NavigationPage, TabbedPage, Carousel, modal, push, tabs, drag" },
+            new("States", () => new StatesPage())
+                { Keywords = "Motion.Hover, Motion.Press, Motion.Focus, Motion.State, Motion.States, checklist, status chip, menu" },
+            new("Follow bindings", () => new ValueDrivenPage())
+                { Keywords = "{presto:Follow}, thermostat, virtualized list, bound values, springs" },
             new("Motion values", "One MotionValue, five properties: a PointerValue mapped, sprung and bound onto a card's position, tilt, opacity, color and blur.",
                 () => new DerivedValuesPage()),
-            new("Draggable", "PrestoAvalonia.CreateDraggable: a spring-released card bounded by its container, a grid-snapped card, an x-only rail with a handle, sliders in a scrolling list and TouchHold.",
-                () => new DraggablePage()) { Twin = "Reorder" },
+            new("Draggable", () => new DraggablePage())
+                { Twin = "Reorder", Keywords = "PrestoAvalonia.CreateDraggable, snap, bounds, handle, rail, release spring, TouchHold, touch, list to list" },
             new("Scroll", "PrestoAvalonia.OnScroll: a reveal the observer plays, named thresholds and a timeline scrubbed in sync mode, plus ScrollTo, ScrollIntoView, Scroll.CueFor and Scroll.FadeEdges.",
                 () => new ScrollPage()) { Twin = "Recipe gallery" },
-            new("Shapes", "PrestoAvalonia.CreateDrawable and CreateMotionPath: a stroke drawn through \"Draw\", a control riding a path's contour, and another on a Catmull-Rom spline.",
-                () => new ShapesPage()) { Twin = "Submit flow" },
-            new("Text", "PrestoAvalonia.SplitText: a headline split into lines and characters, with a staggered effect that re-runs when the width changes.",
-                () => new TextPage()) { Twin = "Recipe gallery" },
+            new("Shapes", () => new ShapesPage())
+                { Twin = "Submit flow", Keywords = "PrestoAvalonia.CreateDrawable, CreateMotionPath, Draw, MorphTo, stroke, Catmull-Rom spline" },
+            new("Text", () => new TextPage())
+                { Twin = "Recipe gallery", Keywords = "PrestoAvalonia.SplitText, lines, words, characters, scramble, reveals" },
             new("Animated text", "AnimatedText puts every glyph on a composition visual of its own; beside it, a TextBlock split by TextSplitter plays the same builders over the same 2,000 characters, so the UI-thread frame times compare.",
                 () => new AnimatedTextPage()),
-            new("Image effects", "CSS color filters on FilteredImage: live sliders, hover colorize, a develop-in, an animated duotone and a hue cycle, plus SourceTransition between photos (Crossfade, Dissolve, Pixelate, Ripple or Wipe).",
-                () => new ImageEffectsPage()),
-            new("Shaders", "SkSL programs, one feature per card: a ColorFilter and a Shader on a FilteredImage, an animated source effect, a ShaderCanvas on the render thread, a pointer lens through Distort and a shader image transition.",
-                () => new ShadersPage()),
-            new("Frames", "Frame-by-frame playback from a SpriteSheet and an ImageSequence: fps, direction and a two-way scrub, {presto:PlayFrames} from XAML, and a sequence on a timeline.",
-                () => new FramesPage()),
-            new("Particles", "ParticleScene emitters simulated and drawn on the render thread: a playground that prints its EmitterParams, Recipes.Burst and Sparkles, curves and color ramps for flame and smoke, blend modes, and emitters riding an EmitterPath.",
-                () => new ParticlesPage()),
-            new("Ripple", "Ripple: Material press ink on any Control, drawn on the render thread, with StateLayer hover tints and ripples from the keyboard.",
-                () => new RipplePage()),
-            new("Lottie", "Lottie and dotLottie files played by LottieView through Skottie: {presto:LottiePlayback} from XAML on either thread, markers, segments, one-shots, and a Frame you can tween or scrub.",
-                () => new LottiePage())),
+            new("Image effects", () => new ImageEffectsPage())
+                { Keywords = "FilteredImage, color filters, SourceTransition, Crossfade, Dissolve, Pixelate, Ripple, Wipe, duotone, hue, sepia, slideshow" },
+            new("Shaders", () => new ShadersPage())
+                { Keywords = "SkSL, ShaderProgram, ColorFilter, FilteredImage, ShaderCanvas, Distort, uniforms, lens, image transition" },
+            new("Frames", () => new FramesPage())
+                { Keywords = "SpriteSheet, ImageSequence, {presto:PlayFrames}, fps, scrub" },
+            new("Particles", () => new ParticlesPage())
+                { Keywords = "ParticleScene, EmitterParams, EmitterPath, Recipes.Burst, Recipes.Sparkles, flame, smoke, blend modes, render thread" },
+            new("Ripple", () => new RipplePage())
+                { Keywords = "Material press ink, StateLayer, hover tint, keyboard, render thread" },
+            new("Lottie", () => new LottiePage())
+                { Keywords = "LottieView, {presto:LottiePlayback}, Skottie, dotLottie, markers, segments, Frame, scrub" }),
         .. Kind("Demo",
             new GalleryPage("Title sequence", "One scrubbable timeline combining Parallax, FilteredImage grading, a Screen-blended SkSL shader, render-thread particles, WriteIn, shape morphing, variable-font outlines, diffraction Shine, and BackdropBlur cards.",
                 () => new TitleSequencePage()),
@@ -178,25 +178,25 @@ public partial class MainViewModel : ObservableObject
                 () => new AdaptiveSheetPage()),
             new GalleryPage("Stress bench", "Up to 20,000 squares animated three ways: Presto on the UI thread, a compositor animation per visual, or one compositor scene, with frame times, fps and gen-0 counts to compare.",
                 () => new StressBenchPage()),
-            new GalleryPage("DevTools", "Four kinds of motion left running for the Presto inspector: a looping, alternating timeline with a label, a staggered equalizer, an Animatable spring retargeted every 1.4 s and an animation created with Autoplay off. Press Ctrl+Shift+F12 in a debug build, or Toggle inspector, to open the overlay over the window: freeze, step one frame or slow everything to 0.25×, select the timeline to scrub it and read its Gantt and tweens, hover a row to outline what it moves, use pick mode on a shape to find its animations, and watch the spring on the Springs page. Closing the overlay puts the engine back to normal speed.",
+            new GalleryPage("DevTools", "Four kinds of motion left running for the Presto inspector: a looping, alternating timeline with a label, a staggered equalizer, an Animatable spring retargeted every 1.4 s and an animation created with Autoplay off.",
                 () => new DevToolsPage())),
         .. Kind("Builder",
             new GalleryPage("Builder basics", "The Animation basics like-button with the fluent builder: Presto.Build() chains the shorthands, opacity, a brush and the playback settings, and the printed code is the call that ran.",
                 () => new BuilderBasicsPage()),
-            new GalleryPage("Properties and keyframes", "Builder stages with their code: per-property from, to, ease, duration and delay; per-property and animation-level keyframes; and typed values for any AvaloniaProperty.",
-                () => new PropertiesPage()),
+            new GalleryPage("Properties and keyframes", () => new PropertiesPage())
+                { Keywords = "Presto.Build, per-property from, to, ease, duration, delay, typed values, AvaloniaProperty" },
             new GalleryPage("Reusable builders", "A builder is a reusable recipe: one static Pop plays on whichever button you click or across the row with a stagger, and every Animate snapshots it.",
                 () => new RecipesPage()),
-            new GalleryPage("Timeline and compositor", "One fadeUp builder added to a timeline at several positions, with a scrub slider, above a gear spun on the render thread by AnimateOnCompositor(builder).",
-                () => new TimelineBuilderPage()),
-            new GalleryPage("XAML", "Builders attached from markup: an x:Static builder, the {presto:Fade} extension on Presence.Arrive, a binding on Animate.OnAttached, and view-model cues picked up by Animate.Cue.",
-                () => new XamlPage()),
+            new GalleryPage("Timeline and compositor", () => new TimelineBuilderPage())
+                { Keywords = "CreateTimeline, AnimateOnCompositor, shared builder, scrub, render thread" },
+            new GalleryPage("XAML", () => new XamlPage())
+                { Keywords = "x:Static builder, {presto:Fade}, Presence.Arrive, Animate.OnAttached, Animate.Cue, view-model cues" },
             new GalleryPage("Reorder", "Two drag-to-reorder lists set up in XAML with Reorder.Enabled and Animate.ItemLayout=\"{presto:Reflow}\"; Alt+Up/Down moves the focused row and Escape cancels a drag.",
                 () => new ReorderPage()),
-            new GalleryPage("Motion tokens", "Recipes read a design system's tokens: FadeUp, SlideIn and PopIn take their durations, eases and distances from Recipes.Tokens, so the same calls play side by side under the Standard, Expressive and Reduced presets, and one Recolor blends through each color space the tokens can name. Reduced motion in Settings plays each recipe's reduced form.",
-                () => new MotionTokensPage()),
-            new GalleryPage("Color spaces", "Color tweens along CSS Color 4 paths with k.Color(from, to, space, hue): RGB against OKLCH hue cycles, and a status pill recolored in the space you pick.",
-                () => new ColorSpacesPage()),
+            new GalleryPage("Motion tokens", () => new MotionTokensPage())
+                { Keywords = "Recipes.Tokens, FadeUp, SlideIn, PopIn, Recolor, Standard, Expressive and Reduced presets, color space" },
+            new GalleryPage("Color spaces", () => new ColorSpacesPage())
+                { Keywords = "k.Color, RGB, OKLCH, OKLab, hue, CSS Color 4, status pill" },
             new GalleryPage("Recipe gallery", "Every library recipe on its own tile with the one-line call that plays it: entrances, exits, attention, loops, loaders, interactions and text. The XAML tab builds a stage from the markup extensions.",
                 () => new RecipeGalleryPage()),
             new GalleryPage("Playground", "Every control edits one step of a builder chain over six squares, and the code beneath is the C# for exactly that chain, ready to paste.",
@@ -207,8 +207,8 @@ public partial class MainViewModel : ObservableObject
                 () => new RippleGridPage()),
             new GalleryPage("Submit flow", "A submit button driven by small recipes awaited in turn: collapse, spin, then a tick with Recipes.Pulse and Confetti, or a cross with Recipes.Shake.",
                 () => new SubmitFlowPage()),
-            new GalleryPage("Counters", "Stat tiles counted by Text tweens with a textModifier each, an odometer rolled by one Y tween with a per-strip function value, and Recipes.RollDigits.",
-                () => new CountersPage()),
+            new GalleryPage("Counters", () => new CountersPage())
+                { Keywords = "Text tween, textModifier, odometer, Recipes.RollDigits, numbers" },
             new GalleryPage("Toast stack", "A ToastHost whose item template attaches {presto:Slide} on Presence.Arrive and Exit, a ToastHost.Countdown bar and {presto:Reflow}, all from XAML; the page only calls Show.",
                 () => new ToastsPage()),
             new GalleryPage("Form states", "A sign-up form as a state machine: the card and badge bind Motion.State to the view model and list a MotionState per value in XAML.",

@@ -146,7 +146,7 @@
         </showcase:SampleSection>
 
         <showcase:SampleSection Header="Flex and wrap panels"
-                                Summary="Change how the lines are filled, and the tags and tiles glide to their new places">
+                                Summary="Change how the lines are filled, and AnimateLayout glides the tags and tiles to their new places">
             <StackPanel Spacing="12">
                 <Border Classes="stage">
                     <StackPanel Spacing="20" VerticalAlignment="Center">

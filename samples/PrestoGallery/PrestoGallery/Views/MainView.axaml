@@ -35,6 +35,9 @@
         <Style Selector="Grid#PageColumn.compact StackPanel#Details:not(.open)">
             <Setter Property="IsVisible" Value="False" />
         </Style>
+        <Style Selector="StackPanel#Details.empty, ToggleButton#About.empty">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
     </UserControl.Styles>
 
     <Panel>
@@ -86,8 +89,10 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <StackPanel x:Name="Details" Spacing="4" Classes.open="{Binding #About.IsChecked}">
-                                        <TextBlock Text="{Binding SelectedPage.Description}" Classes="caption" TextWrapping="Wrap" />
+                                    <StackPanel x:Name="Details" Spacing="4" Classes.open="{Binding #About.IsChecked}"
+                                                Classes.empty="{Binding !SelectedPage.HasDetails}">
+                                        <TextBlock Text="{Binding SelectedPage.Description}" Classes="caption" TextWrapping="Wrap"
+                                                   IsVisible="{Binding SelectedPage.Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
                                         <StackPanel x:Name="TwinLine" Spacing="4"
                                                     IsVisible="{Binding SelectedPage.Twin, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
                                             <TextBlock Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap"
@@ -103,7 +108,7 @@
                                         ToolTip.Tip="Settings (Ctrl+,)" AutomationProperties.Name="Settings">
                                     <PathIcon Data="{StaticResource GearIcon}" />
                                 </Button>
-                                <ToggleButton x:Name="About" Grid.Column="4" Classes="compactOnly" Content="About"
+                                <ToggleButton x:Name="About" Grid.Column="4" Classes="compactOnly" Classes.empty="{Binding !SelectedPage.HasDetails}" Content="About"
                                               Margin="8,0,0,0" VerticalAlignment="Top" />
                             </Grid>
                             <TransitioningContentControl x:Name="PageHost" Grid.Row="1" ClipToBounds="True" Content="{Binding CurrentPage}"

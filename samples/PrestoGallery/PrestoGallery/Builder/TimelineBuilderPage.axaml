@@ -7,7 +7,7 @@
                        x:Class="PrestoGallery.Builder.TimelineBuilderPage">
     <StackPanel Spacing="40">
         <showcase:SampleSection Header="Timeline"
-                                Summary="Play or scrub a timeline assembled from one shared builder and one lambda">
+                                Summary="Three squares share one builder and the fourth has its own; press Play, or drag the slider to scrub">
             <StackPanel Spacing="12">
                 <Border Classes="stage">
                     <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
@@ -29,7 +29,7 @@
         </showcase:SampleSection>
 
         <showcase:SampleSection Header="On the compositor"
-                                Summary="Freeze the UI thread from Settings and the gear keeps turning">
+                                Summary="A builder played on the render thread: freeze the UI thread from Settings and the gear keeps turning">
             <Border Classes="stage">
                 <PathIcon x:Name="Gear" Data="{StaticResource GearIcon}" Width="56" Height="56"
                           Foreground="{x:Static showcase:Palette.AccentBright}" HorizontalAlignment="Center" />

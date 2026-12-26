@@ -22,6 +22,7 @@ public sealed class NavSearchTests
 
         var expected = gallery.Sections.SelectMany(section => section.Pages).Where(page =>
             page.Title.Contains("drag", StringComparison.OrdinalIgnoreCase) || page.Description.Contains("drag", StringComparison.OrdinalIgnoreCase)
+            || page.Keywords.Contains("drag", StringComparison.OrdinalIgnoreCase)
             || page.Tags.Any(tag => tag.StartsWith("drag", StringComparison.OrdinalIgnoreCase)));
         Assert.Equal(expected, gallery.VisibleSections.SelectMany(section => section.Pages));
         Assert.All(gallery.VisibleSections, section => Assert.NotEmpty(section.Pages));
@@ -33,7 +34,7 @@ public sealed class NavSearchTests
     [AvaloniaTheory]
     [InlineData("maskSWEEP", "Effect shorthands")]
     [InlineData("Scroll.Speed", "Scroll story")]
-    public void ATermOnlyInADescriptionFindsItsPage(string term, string title)
+    public void ATermOnlyInADescriptionOrKeywordsFindsItsPage(string term, string title)
     {
         var gallery = new MainViewModel();
         gallery.SearchText = term;
@@ -188,7 +189,7 @@ public sealed class NavSearchTests
         Assert.Same(gallery.VisibleSections[0].Pages[0], gallery.SelectedPage);
         Assert.NotSame(page, gallery.CurrentPage);
         Assert.Same(gallery.SelectedPage, nav.SelectedItem);
-        Assert.Contains("chart", gallery.SelectedPage!.Title + gallery.SelectedPage.Description, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("chart", gallery.SelectedPage!.Title + gallery.SelectedPage.Description + gallery.SelectedPage.Keywords, StringComparison.OrdinalIgnoreCase);
     });
 
     [AvaloniaFact]

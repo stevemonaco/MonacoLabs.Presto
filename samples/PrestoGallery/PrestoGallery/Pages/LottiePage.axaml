@@ -103,7 +103,7 @@
         </showcase:SampleSection>
 
         <showcase:SampleSection Header="One-shot"
-                                Summary="The on marker once at half speed; Replay plays it again"
+                                Summary="Plays the segment marked &quot;on&quot; once at half speed; press Replay to see it again"
                                 Notes="PlaybackCompleted counts each end, and RestartPlayback plays the segment again.">
             <Border Classes="stage" MinHeight="0">
                 <WrapPanel ItemSpacing="24" LineSpacing="6">

@@ -100,6 +100,18 @@ public sealed class CompactShellTests
         Assert.True(twin.IsEffectivelyVisible);
     });
 
+    [AvaloniaTheory]
+    [InlineData("Eases", true)]
+    [InlineData("Timeline", true)]
+    [InlineData("Springs", false)]
+    public void AboutShowsOnlyForAPageWithADescriptionOrATwin(string title, bool shows) => Compact((window, gallery, _) =>
+    {
+        gallery.OpenFromNav(Page(title));
+        TestFrames.Tick();
+
+        Assert.Equal(shows, Named<ToggleButton>(window, "About").IsEffectivelyVisible);
+    });
+
     [AvaloniaFact]
     public void OpeningAnotherPageClosesAbout() => Compact((window, gallery, _) =>
     {

@@ -8,7 +8,7 @@
                        x:Class="PrestoGallery.Pages.FramesPage">
     <StackPanel Spacing="40">
         <showcase:SampleSection Header="Sprite sheet"
-                                Summary="Scrub the runner, or change its rate, direction and hue; the drone loops from XAML alone">
+                                Summary="Scrub the runner, or change its rate, direction and hue; the drone loops through {presto:PlayFrames} in XAML">
             <showcase:SplitPanel Widths="*,260,*" Spacing="16" Breakpoint="640">
                 <Border Height="280" CornerRadius="10" BorderThickness="1"
                         Background="{x:Static showcase:Palette.Background}" BorderBrush="{x:Static showcase:Palette.Border}">
@@ -34,7 +34,7 @@
         </showcase:SampleSection>
 
         <showcase:SampleSection Header="Image sequence"
-                                Summary="One image file per frame, played, paused and restarted">
+                                Summary="One image file per frame: play it, pause it, or restart it from the first">
             <Grid ColumnDefinitions="*,260" ColumnSpacing="16">
                 <Border Height="280" CornerRadius="10" BorderThickness="1"
                         Background="{x:Static showcase:Palette.Background}" BorderBrush="{x:Static showcase:Palette.Border}">
