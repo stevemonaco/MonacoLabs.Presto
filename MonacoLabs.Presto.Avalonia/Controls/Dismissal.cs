@@ -31,9 +31,7 @@ internal static class Dismissal
     internal static VisualLayerManager CreateLayers()
     {
         var layers = new VisualLayerManager { EnableOverlayLayer = true };
-        // Avalonia's overlay layer desires all the space it is offered, which throws in a host that measures with infinity.
-        var overlay = OverlayLayer.GetOverlayLayer(layers)!;
-        overlay.MaxWidth = overlay.MaxHeight = short.MaxValue;
+        OverlayLayers.Of(layers);
         return layers;
     }
 

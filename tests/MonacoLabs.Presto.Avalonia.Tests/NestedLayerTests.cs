@@ -40,6 +40,32 @@ public sealed class NestedLayerTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData("ghost")]
+    [InlineData("morph")]
+    [InlineData("shatter")]
+    public void ALayerInAScrollerTakesWhatIsDrawnInIt(string drawn)
+    {
+        var leaving = Leaving();
+        var block = new TextBlock { Text = "ab", FontFamily = Inter, FontSize = 24, Foreground = Brushes.Black };
+        var panel = new StackPanel { Children = { leaving, block } };
+        var manager = new VisualLayerManager { EnableOverlayLayer = true, Child = panel };
+        var window = Show(new ScrollViewer { Content = manager });
+
+        if (drawn == "ghost")
+            panel.Children.Remove(leaving);
+        else if (drawn == "morph")
+            Recipes.MorphText(block, "cd");
+        else
+            Recipes.Shatter(block);
+        manager.InvalidateMeasure();
+        Tick();
+
+        Assert.NotEmpty(OverlayLayer.GetOverlayLayer(panel)!.Children);
+        Assert.True(manager.Bounds.Height is > 0 and <= 200);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
     [InlineData("flyout")]
     [InlineData("menu")]
     [InlineData("context")]

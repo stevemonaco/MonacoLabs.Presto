@@ -1783,13 +1783,11 @@ A modal's `Backdrop` should be the wrapper, as here, so that the ghosts blur wit
 recipes](#confetti-sparkles-and-bursts) stay on the window's overlay, above the sheet, unless given `into`. They end
 when the control they came from is hidden or removed.
 
-Two limits come from Avalonia:
+One limit comes from Avalonia:
 
 - A flyout, menu flyout or drop-down opened inside the wrapper closes on a press outside it only if that press can reach the
   wrapper's layers. A clip above the wrapper, or a control drawn after it, keeps the press away and the popup stays open.
   The same goes for one opened in a sheet or a modal: a press outside a sheet's bounds does not close it.
-- The wrapper has to be measured with a finite size. Directly in a `ScrollViewer`, a `Viewbox` or an auto-sized panel, give
-  it a `Width` and `Height`, or layout throws once a ghost is drawn. Around the `ScrollViewer` it needs neither.
 
 ### Controls and behaviors
 

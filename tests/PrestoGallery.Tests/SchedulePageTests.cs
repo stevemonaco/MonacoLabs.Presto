@@ -9,6 +9,8 @@ using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Tests;
 using PrestoGallery.Showcase;
 using PrestoGallery.Showcase.Pages;
+using PrestoGallery.ViewModels;
+using PrestoGallery.Views;
 
 namespace PrestoGallery.Tests;
 
@@ -382,6 +384,25 @@ public sealed class SchedulePageTests
         SceneHarness.Drag(window, Grab(block, window), new Vector(0, Hour));
         await SceneHarness.Settle();
         Assert.Equal(720, block.Item.Start);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public async Task LeavingForAPageAsTallAsItsContentAfterPagingDoesNotBreakTheLayout()
+    {
+        TestFrames.Install();
+        var gallery = new MainViewModel();
+        var pages = gallery.Sections.SelectMany(section => section.Pages).ToList();
+        var window = SceneHarness.Show(new MainView { DataContext = gallery }, 1400, 900);
+        gallery.SelectedPage = pages.First(page => page.Title == "Schedule");
+        await SceneHarness.Settle();
+        SceneHarness.Click(window, Assert.IsType<SchedulePage>(gallery.CurrentPage).GetControl<Button>("Next"));
+        TestFrames.Tick();
+
+        gallery.SelectedPage = pages.First(page => page.Title == "Color spaces");
+        await SceneHarness.Settle();
+
+        Assert.IsType<PrestoGallery.Builder.ColorSpacesPage>(gallery.CurrentPage);
         SceneHarness.Close(window);
     }
 

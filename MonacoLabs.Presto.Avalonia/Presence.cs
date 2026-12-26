@@ -1866,7 +1866,7 @@ public static class Presence
         public static ExitGhost? Place(Control element, Visual anchor, Point position, AnimationBuilder exit, Action? dismissed, AnimationThread? thread = null)
         {
             var size = element.Bounds.Size;
-            if (size.Width <= 0 || size.Height <= 0 || TopLevel.GetTopLevel(anchor) is not { } top || OverlayLayer.GetOverlayLayer(anchor) is not { } overlay)
+            if (size.Width <= 0 || size.Height <= 0 || TopLevel.GetTopLevel(anchor) is not { } top || OverlayLayers.Of(anchor) is not { } overlay)
                 return null;
             // The layer fills its manager from the corner, and unlike it the manager is laid out by now.
             var layer = overlay.FindAncestorOfType<VisualLayerManager>()!;

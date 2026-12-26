@@ -66,6 +66,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - Creating, refreshing, reverting or clicking a `Draggable` no longer stops an entrance or another animation of its target's X or Y where it stands; a drag takes over from where the target is drawn, also when something else has moved it since.
 - A `Draggable` with a `Container` created before its target's first layout waits for it before clamping, instead of shifting the target by the `ContainerPadding`.
 - An `Animatable` leaves a running animation of its property alone until its first `Set` or `Fling`, and `Revert` restores the value from just before it.
+- An app's own `VisualLayerManager` with an overlay layer no longer throws "Invalid size returned for Measure" when it is measured with infinite space, as in a `ScrollViewer`, after an exit ghost, `MorphText` or `Shatter` has drawn in it.
 - A `Presence` exit ghost no longer jumps when a panel above it starts to slide, scale or rotate as its element leaves.
 - An animation made before the engine's diagnostics were enabled is registered when it plays; it used to be missing from DevTools while it ran and then appear as ended.
 - A `Swipe` row, a `Sheet`, a `PullToRefresh` or a `Reorder` list no longer takes a press that a `Draggable` or a `Transformable` inside it grabbed, which ended that drag as if it had been let go.

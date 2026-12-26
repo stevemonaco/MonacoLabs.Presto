@@ -7,6 +7,7 @@ namespaces:
 sources:
   - MonacoLabs.Presto.Avalonia/Presence.cs
   - MonacoLabs.Presto.Avalonia/GhostPath.cs
+  - MonacoLabs.Presto.Avalonia/OverlayLayers.cs
   - MonacoLabs.Presto.Avalonia/VisualSnapshot.cs
   - MonacoLabs.Presto.Avalonia/Text/PieceGhosts.cs
   - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
@@ -27,6 +28,7 @@ tests:
   - AnimationBuilderBridgeTests
   - ReorderContainerTests
   - ActivityFeedPageTests
+  - SchedulePageTests
   - BuilderRecipePagesTests
   - PresenceVisibilityTests
   - ScopePruningTests
@@ -90,6 +92,8 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 
 - **BRIDGE-PRESENCE-EXIT-011** — The ghost shall be an `Image` of the element in a non-hit-testable host added to the `OverlayLayer` nearest the attachment point (that of the nearest `VisualLayerManager` with one, else the top level's), and the exit shall animate the ghost, never the element.
   - Tests: `NestedLayerTests.AGhostAndAMorphStandInTheNestedLayersUnderASiblingDrawnAfter`, `PresenceTests.TheExitPlaysOnTheGhost`, `PresenceTests.ABlurExitBlursTheGhostAndLeavesTheElementUntouched`
+- **BRIDGE-PRESENCE-EXIT-061** — An overlay layer that a ghost, a text morph, a shatter or a reveal is drawn in shall get a finite maximum size, unless the app set one, so a `VisualLayerManager` measured with infinite space afterwards does not throw in layout.
+  - Tests: `NestedLayerTests.ALayerInAScrollerTakesWhatIsDrawnInIt`, `SchedulePageTests.LeavingForAPageAsTallAsItsContentAfterPagingDoesNotBreakTheLayout`
 - **BRIDGE-PRESENCE-EXIT-012** — The ghost shall stand where the element was drawn in its former parent: a removed panel child's slot, a removed item's row, replaced content's box beside the new content.
   - Tests: `PresenceTests.ARemovedPanelChildLeavesAGhostInItsSlotUntilItsExitEnds`, `PresenceTests.AnItemRemovedFromItsCollectionLeavesAGhost`, `PresenceTests.ReplacedContentLeavesAGhostBesideTheNewContent`, `ActivityFeedPageTests.DismissingARowRemovesItsEventAndCollapsesAGhost`
 - **BRIDGE-PRESENCE-EXIT-013** — While the element's item container sits in a `VirtualizingPanel`, `Presence` shall record where the element is drawn after every layout pass and place its ghost there, since the panel moves the container before the content detaches. A layer slid since that pass carries the recorded place with it.
@@ -244,6 +248,7 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 - **Ghosts of virtualized rows use the last drawn slot.** Content of a container in a `VirtualizingPanel` records where it is drawn after each layout pass and its ghost uses that slot, clipped only by what is outside the item container. Reason: a virtualizing panel moves a removed item's container before the content detaches, and the recycled container clipped the ghost to itself.
 - **Ghosts are re-placed on every layout pass.** A ghost's host is re-placed and its clip recomputed on each layout pass while it lives. Reason: placing it once at the exit's start left ghosts shifted and outside their card after a scroll mid-exit. Rejected: hosting ghosts in a layer inside the nearest clipping ancestor (reason not recorded).
 - **A ghost follows layout, not the render transforms under its layer.** The transforms between the attachment point and the layer are kept as they were when the exit started (BRIDGE-PRESENCE-EXIT-060). Reason: a panel that slides its new content in moves to its start in the turn the old content leaves, and the ghost jumped there on its first layout pass, then stood still while the panel slid, since a render transform brings no layout pass. Rejected: following the transform on every frame, which draws the leaving content sliding in with the arriving.
+- **Presto caps every overlay layer it draws in.** Reason: Avalonia's `OverlayLayer` desires all the space it is offered, so a `VisualLayerManager` in a scroller worked until the first ghost created its layer, then threw in the next measure with infinite space, often long after and on another page. Rejected: asking the app for a `Width` and `Height`, as the guide did, which our own Schedule page missed.
 - **Exit builders animate only what an `Image` has.** An exit animates transform shorthands, `Opacity`, effects and other `Image` properties; a property only the original control has (such as `Background`) throws as on any other target, as the docs on `Exit` say. Reason: a consequence of the ghost being an `Image`.
 - **A ghost's clip is not inflated for blur.** Effect shorthands apply to the ghost directly. Reason: the clip box is the set of ancestor clips that would have cut the live element's blur too.
 - **`AnimateExit` ghosts only what is drawn.** A control hidden or at opacity 0, itself or through an ancestor, gets no ghost and `null`, by the same on-screen test a departure uses. Reason: a snapshot of an undrawn control would pop into view as it exits; before, `AnimateExit` ghosted it anyway, unlike a departure.

@@ -44,7 +44,7 @@ public static class Reveals
     /// <exception cref="InvalidOperationException"><paramref name="surface"/> is not in a window with an overlay layer.</exception>
     public static Animation ThemeReveal(Visual surface, Action change, Visual? from = null, double? duration = null, EaseValue? ease = null)
     {
-        var layer = OverlayLayer.GetOverlayLayer(surface) ?? throw new InvalidOperationException("The surface is not in a window with an overlay layer.");
+        var layer = OverlayLayers.Of(surface) ?? throw new InvalidOperationException("The surface is not in a window with an overlay layer.");
         var before = Snapshot(surface);
         if (s_running.TryGetValue(surface, out var running))
             running();

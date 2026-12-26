@@ -584,7 +584,7 @@ public static partial class Recipes
         }
         var partners = TextSplitter.CharsOf(text).Select(g => unpaired.TryGetValue(g, out var queue) && queue.TryDequeue(out var i) ? i : -1).ToArray();
         var leftovers = unpaired.Values.SelectMany(queue => queue).ToList();
-        var (host, ghosts) = Ghosts(textBlock, before, leftovers, OverlayLayer.GetOverlayLayer(textBlock));
+        var (host, ghosts) = Ghosts(textBlock, before, leftovers, OverlayLayers.Of(textBlock));
         before.Revert();
 
         var outlines = new Dictionary<int, Geometry>();

@@ -255,7 +255,7 @@ public static partial class Recipes
         CompleteTextMorph(textBlock);
         var tokens = Tokens;
         using var origin = PrestoDiagnostics.Origin("Recipe");
-        Canvas? layer = hold ? AdornerLayer.GetAdornerLayer(textBlock) : OverlayLayer.GetOverlayLayer(textBlock);
+        Canvas? layer = hold ? AdornerLayer.GetAdornerLayer(textBlock) : OverlayLayers.Of(textBlock);
         if (Engine.Current.Defaults.ReducedMotion || IsDetached(textBlock) || layer is null)
         {
             return CompleteIfDetached(textBlock, TrackMorph(textBlock, HideTimeline(textBlock, tokens.Short, tokens.Ease, hold), hold: hold));
