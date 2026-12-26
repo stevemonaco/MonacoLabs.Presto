@@ -6,6 +6,10 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ## [Unreleased]
 
+## [0.7.0-preview.1] - 2026-12-26
+
+SkSL shaders with `ShaderCanvas`, `ShaderEffect` and image transitions of your own, `Glass` panels that bend the live content behind them, `MorphSurface`, `Connector` lines between controls, camera flights for `Transformable`, timeline control with `TweenTo`, `AddPause` and spans in `Sync`, `Composition.Offset`, retimed page transitions with `PageCover` and a `Scrim`, and DevTools in a window of its own.
+
 ### Added
 
 - SkSL shaders: `ShaderProgram` (`Shader`, `ColorFilter` and `Blender` programs, or `Load` from an `avares://` `.sksl` asset), compiled when built and throwing `FormatException` with Skia's errors, and `ShaderEffect`, whose uniforms are set and animated by name. `FilteredImage.ShaderEffect` and `Distort.ShaderEffect` apply one after their built-in filters, as a color filter or an alpha mask.
