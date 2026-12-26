@@ -5,23 +5,27 @@
                        xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
                        mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="1100"
                        x:Class="PrestoGallery.Builder.MotionTokensPage">
-    <StackPanel Spacing="16">
-        <WrapPanel ItemSpacing="12" LineSpacing="8">
-            <Button Content="Replay" Click="Replay" />
-            <TextBlock Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap"
-                       Text="The same three recipe calls in every column: only Recipes.Tokens differs" />
-        </WrapPanel>
+    <StackPanel Spacing="40">
+        <Button Content="Replay" Click="Replay" HorizontalAlignment="Left" />
 
-        <Border Classes="stage" MinHeight="0">
-            <showcase:SplitPanel x:Name="Scenes" Widths="*,*,*" Spacing="20" Breakpoint="720" />
-        </Border>
-        <showcase:CodePanel x:Name="PlayCode" />
+        <showcase:SampleSection Header="Recipes under three presets"
+                                Summary="The same three recipe calls in every column: only Recipes.Tokens differs">
+            <Border Classes="stage" MinHeight="0">
+                <showcase:SplitPanel x:Name="Scenes" Widths="*,*,*" Spacing="20" Breakpoint="720" />
+            </Border>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel x:Name="PlayCode" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
 
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="One Recipes.Recolor call on every row: only the tokens' ColorSpace and Hue differ" />
-        <Border Classes="stage" MinHeight="0">
-            <StackPanel x:Name="Blends" Spacing="12" />
-        </Border>
-        <showcase:CodePanel x:Name="RecolorCode" />
+        <showcase:SampleSection Header="One recolor, five color spaces"
+                                Summary="The same Recipes.Recolor call on every row: only the tokens' ColorSpace and Hue differ">
+            <Border Classes="stage" MinHeight="0">
+                <StackPanel x:Name="Blends" Spacing="12" />
+            </Border>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel x:Name="RecolorCode" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
     </StackPanel>
 </showcase:ShowcasePage>

@@ -42,6 +42,22 @@ public sealed class ReferencePageCodeTests
     }
 
     [AvaloniaFact]
+    public void TheMorphCodeAsksForAPressBeforeTheFirstOne()
+    {
+        var page = new ShapesPage();
+        var window = SceneHarness.Show(page, 900, 1600);
+        SceneHarness.FoldSections(page, open: true);
+
+        foreach (var name in new[] { "MorphCode", "MorphBuilderCode" })
+        {
+            var panel = page.GetControl<CodePanel>(name);
+            Assert.Equal("// Press Morph", panel.Code);
+            Assert.True(panel.IsEffectivelyVisible, name);
+        }
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
     public void PressingMorphTwiceLeavesOneAnimationOnThePath()
     {
         var page = new ShapesPage();
@@ -83,14 +99,23 @@ public sealed class ReferencePageCodeTests
     }
 
     [AvaloniaFact]
-    public void StaggerPrintsTheTimeStripsWholeCall()
+    public void StaggerPrintsOnlyTheValuesBesideAStripAndTheWholeCallInTheSectionsCode()
     {
         var page = new StaggerPage();
         var window = SceneHarness.Show(page, 900, 1600);
 
-        var code = page.GetControl<CodePanel>("TimeCode").Code;
-        Assert.Contains("Presto.Stagger(60)", code);
-        Assert.Contains("Duration = 450", code);
+        Assert.Equal("[\"Y\"] = -14,\nDelay = Presto.Stagger(60),", page.GetControl<CodePanel>("TimeValues").Code);
+        var timeCode = page.GetControl<CodePanel>("TimeCode").Code;
+        Assert.Contains("Presto.Stagger(60)", timeCode);
+        Assert.Contains("Duration = 450", timeCode);
+        foreach (var strip in new[] { "Value", "Range", "Time", "Start", "Total", "Ease", "Jitter", "Modifier" })
+        {
+            var values = page.GetControl<CodePanel>($"{strip}Values");
+            Assert.Contains("compact", values.Classes);
+            Assert.Contains("Presto.Stagger(", values.Code);
+            Assert.DoesNotMatch(@"(?m)^(Duration|Ease|Loop|Alternate)\b", values.Code);
+            Assert.Matches(@"(?s)Animate\(.*Duration.*Ease.*Loop.*Alternate", page.GetControl<CodePanel>($"{strip}Code").Code);
+        }
         SceneHarness.Close(window);
     }
 

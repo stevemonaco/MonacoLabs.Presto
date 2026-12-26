@@ -40,98 +40,102 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <Style Selector="TextBlock.section">
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
-        </Style>
     </showcase:ShowcasePage.Styles>
 
-    <StackPanel Spacing="12">
-        <WrapPanel ItemSpacing="12" LineSpacing="8">
-            <Slider Width="240" Minimum="10" Maximum="30" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding Target}" />
-            <Button Content="−" Command="{Binding LowerCommand}" VerticalAlignment="Center" />
-            <Button Content="+" Command="{Binding RaiseCommand}" VerticalAlignment="Center" />
-            <Button Content="Random" Command="{Binding RandomizeCommand}" VerticalAlignment="Center" />
-            <TextBlock Classes="caption" Text="Needle timing" VerticalAlignment="Center" Margin="12,0,0,0" />
-            <ComboBox Width="170" VerticalAlignment="Center" ItemsSource="{Binding Timings}" SelectedIndex="{Binding TimingIndex}" />
-        </WrapPanel>
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="One number, the target temperature, is bound four times: Follow moves each property to every new value, with no animation code" />
+    <StackPanel Spacing="40">
+        <showcase:SampleSection Header="Thermostat"
+                                Summary="Change the target: the glow, needle, bar and badge follow it with no animation code"
+                                Notes="One number, the target temperature, is bound four times, and Follow moves each property to every new value.">
+            <StackPanel Spacing="12">
+                <WrapPanel ItemSpacing="12" LineSpacing="8">
+                    <Slider Width="240" Minimum="10" Maximum="30" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding Target}" />
+                    <Button Content="−" Command="{Binding LowerCommand}" VerticalAlignment="Center" />
+                    <Button Content="+" Command="{Binding RaiseCommand}" VerticalAlignment="Center" />
+                    <Button Content="Random" Command="{Binding RandomizeCommand}" VerticalAlignment="Center" />
+                    <TextBlock Classes="caption" Text="Needle timing" VerticalAlignment="Center" Margin="12,0,0,0" />
+                    <ComboBox Width="170" VerticalAlignment="Center" ItemsSource="{Binding Timings}" SelectedIndex="{Binding TimingIndex}" />
+                </WrapPanel>
 
-        <Border Classes="stage">
-            <WrapPanel HorizontalAlignment="Center" VerticalAlignment="Center" ItemSpacing="40" LineSpacing="24">
-                <Panel Width="220" Height="220">
-                    <!-- snippet: ValueDrivenGlow -->
-                    <Border x:Name="Dial" Classes="dial"
-                            Background="{presto:Follow {Binding Glow}}" />
-                    <!-- /snippet -->
-                    <Arc Margin="9" StartAngle="135" SweepAngle="270" StrokeThickness="8" StrokeDashArray="0.3,1.5"
-                         Stroke="{x:Static showcase:Palette.Background}" Opacity=".4" />
-                    <Ellipse Margin="26" Fill="{x:Static showcase:Palette.Background}" />
-                    <!-- snippet: ValueDrivenNeedle -->
-                    <Panel x:Name="Needle" Classes="needle"
-                           presto:Follow.Rotate="{Binding DialAngle}"
-                           presto:Follow.Timing="{Binding Timing}">
-                    <!-- /snippet -->
-                        <Border Height="20" VerticalAlignment="Top" CornerRadius="4" Background="White" />
-                    </Panel>
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Target, StringFormat='{}{0:0.0}°'}" FontSize="44" FontWeight="SemiBold"
-                                   Foreground="{x:Static showcase:Palette.Ink}" HorizontalAlignment="Center" />
-                        <TextBlock Classes="caption" Text="target" HorizontalAlignment="Center" />
-                    </StackPanel>
-                </Panel>
+                <Border Classes="stage">
+                    <WrapPanel HorizontalAlignment="Center" VerticalAlignment="Center" ItemSpacing="40" LineSpacing="24">
+                        <Panel Width="220" Height="220">
+                            <!-- snippet: ValueDrivenGlow -->
+                            <Border x:Name="Dial" Classes="dial"
+                                    Background="{presto:Follow {Binding Glow}}" />
+                            <!-- /snippet -->
+                            <Arc Margin="9" StartAngle="135" SweepAngle="270" StrokeThickness="8" StrokeDashArray="0.3,1.5"
+                                 Stroke="{x:Static showcase:Palette.Background}" Opacity=".4" />
+                            <Ellipse Margin="26" Fill="{x:Static showcase:Palette.Background}" />
+                            <!-- snippet: ValueDrivenNeedle -->
+                            <Panel x:Name="Needle" Classes="needle"
+                                   presto:Follow.Rotate="{Binding DialAngle}"
+                                   presto:Follow.Timing="{Binding Timing}">
+                            <!-- /snippet -->
+                                <Border Height="20" VerticalAlignment="Top" CornerRadius="4" Background="White" />
+                            </Panel>
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Target, StringFormat='{}{0:0.0}°'}" FontSize="44" FontWeight="SemiBold"
+                                           Foreground="{x:Static showcase:Palette.Ink}" HorizontalAlignment="Center" />
+                                <TextBlock Classes="caption" Text="target" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Panel>
 
-                <StackPanel Width="280" VerticalAlignment="Center" Spacing="6">
-                    <TextBlock Classes="caption" Text="Heating power" Margin="30,0" />
-                    <Panel>
-                        <!-- snippet: ValueDrivenBadge -->
-                        <Border x:Name="Badge" Classes="badge"
-                                Margin="{presto:Follow {Binding BadgeMargin}, Spring=Bouncy}">
-                        <!-- /snippet -->
-                            <TextBlock Text="{Binding Power, StringFormat='{}{0:0}%'}" />
-                        </Border>
-                    </Panel>
-                    <Border Margin="30,0" Height="12" CornerRadius="6" Background="{x:Static showcase:Palette.SurfaceHigh}">
-                        <!-- snippet: ValueDrivenBar -->
-                        <Border x:Name="Bar" Classes="power"
-                                Width="{presto:Follow {Binding PowerWidth}, Spring=Snappy}" />
-                        <!-- /snippet -->
-                    </Border>
-                    <Grid Margin="30,0" ColumnDefinitions="*,Auto">
-                        <TextBlock Classes="caption" Text="10°" />
-                        <TextBlock Grid.Column="1" Classes="caption" Text="30°" />
-                    </Grid>
-                </StackPanel>
-            </WrapPanel>
-        </Border>
-        <showcase:CodeTabs x:Name="SceneCode" SelectedLanguage="Xaml" CSharp="{Binding ModelCode}" />
-
-        <TextBlock Classes="section" Text="In a virtualized list" Margin="0,12,0,0" />
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="200 rows whose progress changes every 1.2 s. A change eases; a shuffled, replaced or newly scrolled-in row shows a new item, so it snaps instead of sweeping." />
-        <Border Classes="stage short">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
-                    <Button Content="Shuffle" Command="{Binding ShuffleCommand}" />
-                    <Button Content="Replace" Command="{Binding ReplaceCommand}" />
-                </StackPanel>
-                <ListBox x:Name="RowList" Height="280" ItemsSource="{Binding Rows}">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="local:ValueDrivenRow">
-                            <Grid ColumnDefinitions="90,*,48" ColumnSpacing="12">
-                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                                <!-- snippet: ValueDrivenRow -->
-                                <ProgressBar Grid.Column="1" Maximum="100" Value="{presto:Follow {Binding Progress}}" />
+                        <StackPanel Width="280" VerticalAlignment="Center" Spacing="6">
+                            <TextBlock Classes="caption" Text="Heating power" Margin="30,0" />
+                            <Panel>
+                                <!-- snippet: ValueDrivenBadge -->
+                                <Border x:Name="Badge" Classes="badge"
+                                        Margin="{presto:Follow {Binding BadgeMargin}, Spring=Bouncy}">
                                 <!-- /snippet -->
-                                <TextBlock Grid.Column="2" Text="{Binding Progress, StringFormat='{}{0:0}%'}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Power, StringFormat='{}{0:0}%'}" />
+                                </Border>
+                            </Panel>
+                            <Border Margin="30,0" Height="12" CornerRadius="6" Background="{x:Static showcase:Palette.SurfaceHigh}">
+                                <!-- snippet: ValueDrivenBar -->
+                                <Border x:Name="Bar" Classes="power"
+                                        Width="{presto:Follow {Binding PowerWidth}, Spring=Snappy}" />
+                                <!-- /snippet -->
+                            </Border>
+                            <Grid Margin="30,0" ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="caption" Text="10°" />
+                                <TextBlock Grid.Column="1" Classes="caption" Text="30°" />
                             </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </DockPanel>
-        </Border>
-        <showcase:CodePanel x:Name="RowCode" Language="Xaml" Code="{x:Static showcase:Snippets.ValueDrivenRow}" />
+                        </StackPanel>
+                    </WrapPanel>
+                </Border>
+            </StackPanel>
+            <showcase:SampleSection.Code>
+                <showcase:CodeTabs x:Name="SceneCode" SelectedLanguage="Xaml" CSharp="{Binding ModelCode}" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
+
+        <showcase:SampleSection Header="Virtualized list"
+                                Summary="200 rows whose progress changes every 1.2 s"
+                                Notes="A change eases; a shuffled, replaced or newly scrolled-in row shows a new item, so it snaps instead of sweeping.">
+            <Border Classes="stage short">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
+                        <Button Content="Shuffle" Command="{Binding ShuffleCommand}" />
+                        <Button Content="Replace" Command="{Binding ReplaceCommand}" />
+                    </StackPanel>
+                    <ListBox x:Name="RowList" Height="280" ItemsSource="{Binding Rows}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="local:ValueDrivenRow">
+                                <Grid ColumnDefinitions="90,*,48" ColumnSpacing="12">
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                    <!-- snippet: ValueDrivenRow -->
+                                    <ProgressBar Grid.Column="1" Maximum="100" Value="{presto:Follow {Binding Progress}}" />
+                                    <!-- /snippet -->
+                                    <TextBlock Grid.Column="2" Text="{Binding Progress, StringFormat='{}{0:0}%'}" VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel x:Name="RowCode" Language="Xaml" Code="{x:Static showcase:Snippets.ValueDrivenRow}" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
     </StackPanel>
 </showcase:ShowcasePage>

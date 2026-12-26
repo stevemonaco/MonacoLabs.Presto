@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Controls;
@@ -49,6 +50,7 @@ public sealed class BuilderPagesTests
         var page = new PropertiesPage();
         var window = SceneHarness.Show(page, 1280, 900);
         TestFrames.Tick(30);
+        SceneHarness.FoldSections(page, open: true);
 
         var codeBlocks = page.GetVisualDescendants().OfType<CodePanel>().ToList();
         Assert.Equal(4, codeBlocks.Count);
@@ -130,6 +132,37 @@ public sealed class BuilderPagesTests
         var bindingCode = page.GetControl<CodeTabs>("BindingCode").CSharp;
         Assert.Contains("Idle = Recipes.Float()", bindingCode);
         Assert.Contains("Alert = Recipes.Shake().Loop().LoopDelay(700)", bindingCode);
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void XamlPageReplayAnimatesEverySectionAgainAndLeavesEachAsItWasFolded(bool showAllCode)
+    {
+        var page = new XamlPage();
+        var window = SceneHarness.Show(page, 1280, 900);
+        SampleSection.SetShowAllCode(window, showAllCode);
+        var sections = page.GetLogicalDescendants().OfType<SampleSection>().ToList();
+        Assert.Equal(4, sections.Count);
+        sections[0].IsCodeOpen = !showAllCode;
+        sections[1].IsNotesOpen = true;
+        TestFrames.Tick(120);
+        var attached = AttachedElements(page);
+        var played = attached.SelectMany(visual => Presto.GetAnimations(visual)).ToList();
+        var content = sections.Select(section => (section.Notes, section.Code, section.IsNotesOpen, section.IsCodeOpen)).ToList();
+
+        page.GetLogicalDescendants().OfType<Button>().Single(button => button.Content is "Replay").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        TestFrames.Tick(5);
+
+        Assert.Equal(9, attached.Count);
+        Assert.Equal(attached, AttachedElements(page));
+        Assert.All(attached, visual => Assert.DoesNotContain(Assert.Single(Presto.GetAnimations(visual)), played));
+        page.GetControl<Button>("CueSave").Command!.Execute(null);
+        TestFrames.Tick();
+        Assert.Single(Presto.GetAnimations(page.GetControl<TextBox>("CueEmail"), "X"));
+        Assert.Equal(content, sections.Select(section => (section.Notes, section.Code, section.IsNotesOpen, section.IsCodeOpen)));
+        Assert.Equal(sections, page.GetLogicalDescendants().OfType<SampleSection>());
         SceneHarness.Close(window);
     }
 

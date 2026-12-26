@@ -6,174 +6,201 @@
                        xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
                        mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="2200"
                        x:Class="PrestoGallery.Pages.LottiePage">
-    <StackPanel Spacing="12">
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Vector Lottie scenes rendered through Skottie on the render thread — nested parenting, radial gradients, repeaters, circular masks, Bezier path morphs and a dotLottie (.lottie) archive" />
-        <Border Classes="stage" MinHeight="0">
-            <WrapPanel ItemSpacing="16" LineSpacing="16" HorizontalAlignment="Center">
-                <Border Classes="panel showcase" Padding="12">
-                    <StackPanel Spacing="6" Width="168">
-                        <presto:LottieView x:Name="ShowcaseOrrery" Composition="avares://PrestoGallery/Assets/Lottie/orrery.json" Width="156" Height="156"
-                                           Playback="{presto:LottiePlayback}" />
-                        <TextBlock Text="Orrery" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                        <TextBlock Classes="caption" Text="Nested parenting &amp; gradients" HorizontalAlignment="Center" TextAlignment="Center" />
-                    </StackPanel>
-                </Border>
-                <Border Classes="panel showcase" Padding="12">
-                    <StackPanel Spacing="6" Width="168">
-                        <presto:LottieView x:Name="ShowcaseRocket" Composition="avares://PrestoGallery/Assets/Lottie/rocket.json" Width="156" Height="156"
-                                           Playback="{presto:LottiePlayback}" />
-                        <TextBlock Text="Rocket" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                        <TextBlock Classes="caption" Text="Mask &amp; morphing Bezier flame" HorizontalAlignment="Center" TextAlignment="Center" />
-                    </StackPanel>
-                </Border>
-                <Border Classes="panel showcase" Padding="12">
-                    <StackPanel Spacing="6" Width="168">
-                        <presto:LottieView x:Name="ShowcaseBlossom" Composition="avares://PrestoGallery/Assets/Lottie/blossom.json" Width="156" Height="156"
-                                           Playback="{presto:LottiePlayback}" />
-                        <TextBlock Text="Blossom" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                        <TextBlock Classes="caption" Text="Repeaters, trim &amp; polystar" HorizontalAlignment="Center" TextAlignment="Center" />
-                    </StackPanel>
-                </Border>
-                <Border Classes="panel showcase" Padding="12">
-                    <StackPanel Spacing="6" Width="168">
-                        <presto:LottieView x:Name="ShowcaseTrophy" Composition="avares://PrestoGallery/Assets/Lottie/trophy.lottie" Width="156" Height="156"
-                                           Playback="{presto:LottiePlayback}" />
-                        <TextBlock Text="Trophy (.lottie)" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                        <TextBlock Classes="caption" Text="dotLottie archive &amp; burst" HorizontalAlignment="Center" TextAlignment="Center" />
-                    </StackPanel>
-                </Border>
-            </WrapPanel>
-        </Border>
-
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Playback loops a spinner from XAML alone, on the render thread by default: freeze the UI thread from Settings and the left one keeps turning while the right one stops (not in the browser, which renders on the UI thread)" />
-        <Border Classes="stage" MinHeight="0">
-            <StackPanel Spacing="12">
-                <WrapPanel ItemSpacing="24" LineSpacing="6">
-                    <!-- snippet: LottieSpinner -->
-                    <StackPanel Spacing="4">
-                        <presto:LottieView x:Name="RenderSpinner" Composition="avares://PrestoGallery/Assets/Lottie/spinner.json" Width="120" Height="120"
-                                           Playback="{presto:LottiePlayback}" />
-                        <TextBlock Classes="caption" Text="Render thread" HorizontalAlignment="Center" />
-                    </StackPanel>
-                    <StackPanel Spacing="4">
-                        <presto:LottieView x:Name="UiSpinner" Composition="avares://PrestoGallery/Assets/Lottie/spinner.json" Width="120" Height="120"
-                                           Playback="{presto:LottiePlayback Thread=UIThread}" />
-                        <TextBlock Classes="caption" Text="UI thread" HorizontalAlignment="Center" />
-                    </StackPanel>
-                    <!-- /snippet -->
+    <StackPanel Spacing="40">
+        <showcase:SampleSection Header="Scenes"
+                                Summary="Vector scenes drawn through Skottie on the render thread">
+            <Border Classes="stage" MinHeight="0">
+                <WrapPanel ItemSpacing="16" LineSpacing="16" HorizontalAlignment="Center">
+                    <Border Classes="panel showcase" Padding="12">
+                        <StackPanel Spacing="6" Width="168">
+                            <presto:LottieView x:Name="ShowcaseOrrery" Composition="avares://PrestoGallery/Assets/Lottie/orrery.json" Width="156" Height="156"
+                                               Playback="{presto:LottiePlayback}" />
+                            <TextBlock Text="Orrery" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Classes="caption" Text="Nested parenting &amp; gradients" HorizontalAlignment="Center" TextAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="panel showcase" Padding="12">
+                        <StackPanel Spacing="6" Width="168">
+                            <presto:LottieView x:Name="ShowcaseRocket" Composition="avares://PrestoGallery/Assets/Lottie/rocket.json" Width="156" Height="156"
+                                               Playback="{presto:LottiePlayback}" />
+                            <TextBlock Text="Rocket" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Classes="caption" Text="Mask &amp; morphing Bezier flame" HorizontalAlignment="Center" TextAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="panel showcase" Padding="12">
+                        <StackPanel Spacing="6" Width="168">
+                            <presto:LottieView x:Name="ShowcaseBlossom" Composition="avares://PrestoGallery/Assets/Lottie/blossom.json" Width="156" Height="156"
+                                               Playback="{presto:LottiePlayback}" />
+                            <TextBlock Text="Blossom" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Classes="caption" Text="Repeaters, trim &amp; polystar" HorizontalAlignment="Center" TextAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="panel showcase" Padding="12">
+                        <StackPanel Spacing="6" Width="168">
+                            <presto:LottieView x:Name="ShowcaseTrophy" Composition="avares://PrestoGallery/Assets/Lottie/trophy.lottie" Width="156" Height="156"
+                                               Playback="{presto:LottiePlayback}" />
+                            <TextBlock Text="Trophy (.lottie)" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Classes="caption" Text="dotLottie archive &amp; burst" HorizontalAlignment="Center" TextAlignment="Center" />
+                        </StackPanel>
+                    </Border>
                 </WrapPanel>
-            </StackPanel>
-        </Border>
-        <showcase:CodeTabs SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.LottieSpinner}" />
+            </Border>
+        </showcase:SampleSection>
 
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="A view plays whatever Composition it is given, from its start, while its Playback never changes: pick any bundled .json or .lottie file, or open one of your own" />
-        <Border Classes="stage" MinHeight="0">
-            <WrapPanel ItemSpacing="24" LineSpacing="6">
-                <!-- snippet: LottieSource -->
-                <presto:LottieView x:Name="Picked" Width="160" Height="160" Playback="{presto:LottiePlayback}" />
-                <!-- /snippet -->
-                <StackPanel Spacing="8" VerticalAlignment="Center">
-                    <WrapPanel ItemSpacing="8" LineSpacing="8">
-                        <ComboBox x:Name="FilePicker" PlaceholderText="Pick a file" Width="170" SelectionChanged="FilePicked">
-                            <x:String>spinner.json</x:String>
-                            <x:String>toggle.json</x:String>
+        <showcase:SampleSection Header="Spinner"
+                                Summary="Freeze the UI thread from Settings: the left one keeps turning while the right one stops"
+                                Notes="Playback loops a spinner from XAML alone, on the render thread by default. In the browser both stop, since it renders on the UI thread.">
+            <Border Classes="stage" MinHeight="0">
+                <StackPanel Spacing="12">
+                    <WrapPanel ItemSpacing="24" LineSpacing="6">
+                        <!-- snippet: LottieSpinner -->
+                        <StackPanel Spacing="4">
+                            <presto:LottieView x:Name="RenderSpinner" Composition="avares://PrestoGallery/Assets/Lottie/spinner.json" Width="120" Height="120"
+                                               Playback="{presto:LottiePlayback}" />
+                            <TextBlock Classes="caption" Text="Render thread" HorizontalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <presto:LottieView x:Name="UiSpinner" Composition="avares://PrestoGallery/Assets/Lottie/spinner.json" Width="120" Height="120"
+                                               Playback="{presto:LottiePlayback Thread=UIThread}" />
+                            <TextBlock Classes="caption" Text="UI thread" HorizontalAlignment="Center" />
+                        </StackPanel>
+                        <!-- /snippet -->
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+            <showcase:SampleSection.Code>
+                <showcase:CodeTabs SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.LottieSpinner}" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
+
+        <showcase:SampleSection Header="Source"
+                                Summary="Pick a bundled .json or .lottie file, or open one of your own"
+                                Notes="A view plays whatever Composition it is given, from its start, while its Playback never changes.">
+            <Border Classes="stage" MinHeight="0">
+                <WrapPanel ItemSpacing="24" LineSpacing="6">
+                    <!-- snippet: LottieSource -->
+                    <presto:LottieView x:Name="Picked" Width="160" Height="160" Playback="{presto:LottiePlayback}" />
+                    <!-- /snippet -->
+                    <StackPanel Spacing="8" VerticalAlignment="Center">
+                        <WrapPanel ItemSpacing="8" LineSpacing="8">
+                            <ComboBox x:Name="FilePicker" PlaceholderText="Pick a file" Width="170" SelectionChanged="FilePicked">
+                                <x:String>spinner.json</x:String>
+                                <x:String>toggle.json</x:String>
+                                <x:String>orrery.json</x:String>
+                                <x:String>rocket.json</x:String>
+                                <x:String>blossom.json</x:String>
+                                <x:String>trophy.lottie</x:String>
+                            </ComboBox>
+                            <Button Content="Open file…" Click="OpenFile" />
+                        </WrapPanel>
+                        <TextBlock x:Name="FileError" TextWrapping="Wrap" Foreground="{x:Static showcase:Palette.Coral}" />
+                    </StackPanel>
+                </WrapPanel>
+            </Border>
+            <showcase:SampleSection.Code>
+                <showcase:CodeTabs x:Name="SourceCode" SelectedLanguage="CSharp" Xaml="{x:Static showcase:Snippets.LottieSource}" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
+
+        <showcase:SampleSection Header="One-shot"
+                                Summary="The on marker once at half speed; Replay plays it again"
+                                Notes="PlaybackCompleted counts each end, and RestartPlayback plays the segment again.">
+            <Border Classes="stage" MinHeight="0">
+                <WrapPanel ItemSpacing="24" LineSpacing="6">
+                    <!-- snippet: LottieOneShot -->
+                    <presto:LottieView x:Name="OneShot" Composition="avares://PrestoGallery/Assets/Lottie/toggle.json" Width="120" Height="120"
+                                       Playback="{presto:LottiePlayback Segment=on, Loop=False, Speed=0.5}" />
+                    <!-- /snippet -->
+                    <StackPanel Spacing="8" VerticalAlignment="Center">
+                        <Button x:Name="Replay" Content="Replay" />
+                        <TextBlock x:Name="Completions" Classes="caption" Text="Not completed yet" />
+                    </StackPanel>
+                </WrapPanel>
+            </Border>
+            <showcase:SampleSection.Code>
+                <showcase:CodeTabs x:Name="OneShotCode" SelectedLanguage="CSharp" Xaml="{x:Static showcase:Snippets.LottieOneShot}" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
+
+        <showcase:SampleSection Header="Markers"
+                                Summary="Press a marker to play it on the left icon, or hover the right icon"
+                                Notes="The markers in the JSON are named segments; hovering the right icon plays its hover segment.">
+            <Border Classes="stage" MinHeight="0">
+                <WrapPanel ItemSpacing="24" LineSpacing="6">
+                    <presto:LottieView x:Name="Toggle" Composition="avares://PrestoGallery/Assets/Lottie/toggle.json" Width="120" Height="120" />
+                    <!-- snippet: LottieHover -->
+                    <presto:LottieView x:Name="HoverIcon" Composition="avares://PrestoGallery/Assets/Lottie/toggle.json" Width="120" Height="120"
+                                       presto:Motion.Hover="{presto:PlayLottie Segment=hover, Loop=False}" />
+                    <!-- /snippet -->
+                    <StackPanel Spacing="8" VerticalAlignment="Center">
+                        <StackPanel x:Name="MarkerButtons" Orientation="Horizontal" Spacing="8" />
+                        <TextBlock x:Name="MarkerList" Classes="caption" />
+                    </StackPanel>
+                </WrapPanel>
+            </Border>
+            <showcase:SampleSection.Code>
+                <showcase:CodeTabs x:Name="MarkerCode" SelectedLanguage="CSharp" Xaml="{x:Static showcase:Snippets.LottieHover}" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
+
+        <showcase:SampleSection Header="Player"
+                                Summary="Switch scenes, scrub, and change the speed, direction and filters"
+                                Notes="Play(loop: true) runs at the speed and in the direction picked. The scrubber binds two-way to Progress and pauses while dragged; HueRotate and Grayscale are inherited from PrestoImageBase.">
+            <Border Classes="stage" MinHeight="0">
+                <showcase:SplitPanel Widths="*,280" Spacing="24" Breakpoint="600">
+                    <presto:LottieView x:Name="Player" Composition="avares://PrestoGallery/Assets/Lottie/orrery.json" Height="260" />
+                    <StackPanel Spacing="4">
+                        <ComboBox x:Name="PlayerPicker" SelectedIndex="0" HorizontalAlignment="Stretch" SelectionChanged="PlayerPicked" Margin="0,0,0,4">
                             <x:String>orrery.json</x:String>
                             <x:String>rocket.json</x:String>
                             <x:String>blossom.json</x:String>
                             <x:String>trophy.lottie</x:String>
+                            <x:String>spinner.json</x:String>
                         </ComboBox>
-                        <Button Content="Open file…" Click="OpenFile" />
-                    </WrapPanel>
-                    <TextBlock x:Name="FileError" TextWrapping="Wrap" Foreground="{x:Static showcase:Palette.Coral}" />
+                        <!-- snippet: LottieScrub -->
+                        <TextBlock Classes="caption">
+                            <TextBlock.Text>
+                                <MultiBinding StringFormat="Frame {0:0.00} of {1:0}">
+                                    <Binding Path="#Player.Frame" />
+                                    <Binding Path="#Player.Composition.OutPoint" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                        <Slider x:Name="Scrub" Minimum="0" Maximum="1" Value="{Binding #Player.Progress, Mode=TwoWay}" />
+                        <!-- /snippet -->
+                        <TextBlock Classes="caption" Text="{Binding #SpeedSlider.Value, StringFormat='Speed {0:0.##}×'}" />
+                        <Slider x:Name="SpeedSlider" Minimum="0.25" Maximum="3" Value="1" TickFrequency="0.25" IsSnapToTickEnabled="True"
+                                ValueChanged="PlaybackChanged" />
+                        <ToggleSwitch x:Name="ReverseToggle" OnContent="Reverse" OffContent="Forward" IsCheckedChanged="PlaybackChanged" />
+                        <!-- snippet: LottieFilters -->
+                        <TextBlock Classes="caption" Text="{Binding #Player.HueRotate, StringFormat='HueRotate {0:0}°'}" />
+                        <Slider Minimum="0" Maximum="360" Value="{Binding #Player.HueRotate, Mode=TwoWay}" />
+                        <TextBlock Classes="caption" Text="{Binding #Player.Grayscale, StringFormat='Grayscale {0:0.00}'}" />
+                        <Slider Minimum="0" Maximum="1" Value="{Binding #Player.Grayscale, Mode=TwoWay}" />
+                        <!-- /snippet -->
+                    </StackPanel>
+                </showcase:SplitPanel>
+            </Border>
+            <showcase:SampleSection.Code>
+                <StackPanel Spacing="10">
+                    <showcase:CodeTabs x:Name="PlayerCode" SelectedLanguage="CSharp" Xaml="{x:Static showcase:Snippets.LottieScrub}" />
+                    <showcase:CodeTabs x:Name="FilterCode" SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.LottieFilters}" />
                 </StackPanel>
-            </WrapPanel>
-        </Border>
-        <showcase:CodeTabs x:Name="SourceCode" SelectedLanguage="CSharp" Xaml="{x:Static showcase:Snippets.LottieSource}" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
 
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="A one-shot of the on marker at half speed: PlaybackCompleted counts each end, and RestartPlayback plays it again" />
-        <Border Classes="stage" MinHeight="0">
-            <WrapPanel ItemSpacing="24" LineSpacing="6">
-                <!-- snippet: LottieOneShot -->
-                <presto:LottieView x:Name="OneShot" Composition="avares://PrestoGallery/Assets/Lottie/toggle.json" Width="120" Height="120"
-                                   Playback="{presto:LottiePlayback Segment=on, Loop=False, Speed=0.5}" />
-                <!-- /snippet -->
-                <StackPanel Spacing="8" VerticalAlignment="Center">
-                    <Button x:Name="Replay" Content="Replay" />
-                    <TextBlock x:Name="Completions" Classes="caption" Text="Not completed yet" />
-                </StackPanel>
-            </WrapPanel>
-        </Border>
-        <showcase:CodeTabs x:Name="OneShotCode" SelectedLanguage="CSharp" Xaml="{x:Static showcase:Snippets.LottieOneShot}" />
-
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="The markers in the JSON are named segments: a button per marker plays it on the left icon, and hovering the right icon plays its hover segment" />
-        <Border Classes="stage" MinHeight="0">
-            <WrapPanel ItemSpacing="24" LineSpacing="6">
-                <presto:LottieView x:Name="Toggle" Composition="avares://PrestoGallery/Assets/Lottie/toggle.json" Width="120" Height="120" />
-                <!-- snippet: LottieHover -->
-                <presto:LottieView x:Name="HoverIcon" Composition="avares://PrestoGallery/Assets/Lottie/toggle.json" Width="120" Height="120"
-                                   presto:Motion.Hover="{presto:PlayLottie Segment=hover, Loop=False}" />
-                <!-- /snippet -->
-                <StackPanel Spacing="8" VerticalAlignment="Center">
-                    <StackPanel x:Name="MarkerButtons" Orientation="Horizontal" Spacing="8" />
-                    <TextBlock x:Name="MarkerList" Classes="caption" />
-                </StackPanel>
-            </WrapPanel>
-        </Border>
-        <showcase:CodeTabs x:Name="MarkerCode" SelectedLanguage="CSharp" Xaml="{x:Static showcase:Snippets.LottieHover}" />
-
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Play(loop: true) at the speed and in the direction picked; switch scenes, scrub two-way through Progress (pausing while dragged), and shift HueRotate or Grayscale inherited from PrestoImageBase" />
-        <Border Classes="stage" MinHeight="0">
-            <showcase:SplitPanel Widths="*,280" Spacing="24" Breakpoint="600">
-                <presto:LottieView x:Name="Player" Composition="avares://PrestoGallery/Assets/Lottie/orrery.json" Height="260" />
-                <StackPanel Spacing="4">
-                    <ComboBox x:Name="PlayerPicker" SelectedIndex="0" HorizontalAlignment="Stretch" SelectionChanged="PlayerPicked" Margin="0,0,0,4">
-                        <x:String>orrery.json</x:String>
-                        <x:String>rocket.json</x:String>
-                        <x:String>blossom.json</x:String>
-                        <x:String>trophy.lottie</x:String>
-                        <x:String>spinner.json</x:String>
-                    </ComboBox>
-                    <!-- snippet: LottieScrub -->
-                    <TextBlock Classes="caption">
-                        <TextBlock.Text>
-                            <MultiBinding StringFormat="Frame {0:0.00} of {1:0}">
-                                <Binding Path="#Player.Frame" />
-                                <Binding Path="#Player.Composition.OutPoint" />
-                            </MultiBinding>
-                        </TextBlock.Text>
-                    </TextBlock>
-                    <Slider x:Name="Scrub" Minimum="0" Maximum="1" Value="{Binding #Player.Progress, Mode=TwoWay}" />
-                    <!-- /snippet -->
-                    <TextBlock Classes="caption" Text="{Binding #SpeedSlider.Value, StringFormat='Speed {0:0.##}×'}" />
-                    <Slider x:Name="SpeedSlider" Minimum="0.25" Maximum="3" Value="1" TickFrequency="0.25" IsSnapToTickEnabled="True"
-                            ValueChanged="PlaybackChanged" />
-                    <ToggleSwitch x:Name="ReverseToggle" OnContent="Reverse" OffContent="Forward" IsCheckedChanged="PlaybackChanged" />
-                    <!-- snippet: LottieFilters -->
-                    <TextBlock Classes="caption" Text="{Binding #Player.HueRotate, StringFormat='HueRotate {0:0}°'}" />
-                    <Slider Minimum="0" Maximum="360" Value="{Binding #Player.HueRotate, Mode=TwoWay}" />
-                    <TextBlock Classes="caption" Text="{Binding #Player.Grayscale, StringFormat='Grayscale {0:0.00}'}" />
-                    <Slider Minimum="0" Maximum="1" Value="{Binding #Player.Grayscale, Mode=TwoWay}" />
-                    <!-- /snippet -->
-                </StackPanel>
-            </showcase:SplitPanel>
-        </Border>
-        <showcase:CodeTabs x:Name="PlayerCode" SelectedLanguage="CSharp" Xaml="{x:Static showcase:Snippets.LottieScrub}" />
-        <showcase:CodeTabs x:Name="FilterCode" SelectedLanguage="Xaml" Xaml="{x:Static showcase:Snippets.LottieFilters}" />
-
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="A timeline plays the on segment and slides the label in on the same clock, alternating on loop" />
-        <Border Classes="stage" MinHeight="0">
-            <WrapPanel ItemSpacing="16" LineSpacing="6">
-                <presto:LottieView x:Name="Switch" Composition="avares://PrestoGallery/Assets/Lottie/toggle.json" Width="80" Height="80" />
-                <TextBlock x:Name="SwitchLabel" Text="Notifications on" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
-            </WrapPanel>
-        </Border>
-        <showcase:CodeTabs x:Name="TimelineCode" SelectedLanguage="CSharp" />
+        <showcase:SampleSection Header="In a timeline"
+                                Summary="The icon and its label play on one clock, alternating on loop"
+                                Notes="A timeline plays the on segment and slides the label in.">
+            <Border Classes="stage" MinHeight="0">
+                <WrapPanel ItemSpacing="16" LineSpacing="6">
+                    <presto:LottieView x:Name="Switch" Composition="avares://PrestoGallery/Assets/Lottie/toggle.json" Width="80" Height="80" />
+                    <TextBlock x:Name="SwitchLabel" Text="Notifications on" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </WrapPanel>
+            </Border>
+            <showcase:SampleSection.Code>
+                <showcase:CodeTabs x:Name="TimelineCode" SelectedLanguage="CSharp" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
     </StackPanel>
 </showcase:ShowcasePage>

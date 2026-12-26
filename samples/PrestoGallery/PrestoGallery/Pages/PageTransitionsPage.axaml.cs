@@ -11,7 +11,7 @@ namespace PrestoGallery.Pages;
 /// <summary>
 /// The page recipes in a small app made of Avalonia's page hosts, then side by side: a <c>TabbedPage</c> in a <c>NavigationPage</c> that
 /// pushes a page with a swipeable <c>Carousel</c> and presents a modal, each kind of navigation under a picked recipe with its host's
-/// markup printed, and a grid that loops every recipe between the same two pages. The notes hold a hand-built pair and the stress checks.
+/// markup printed, a grid that loops every recipe between the same two pages, and a hand-built pair with its stress checks.
 /// </summary>
 public partial class PageTransitionsPage : ShowcasePage
 {

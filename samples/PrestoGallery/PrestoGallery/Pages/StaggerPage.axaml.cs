@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using MonacoLabs.Presto;
 using PrestoGallery.Showcase;
+using static PrestoGallery.Showcase.Snippet;
 
 namespace PrestoGallery.Pages;
 
@@ -52,15 +53,15 @@ public partial class StaggerPage : ShowcasePage
 
     protected override void OnAttached()
     {
-        ValueCode.Code = Snippet.Of(Presto.Animate(ValueStrip.Children, new()
+        Print(ValueCode, ValueValues, Snippet.Of(Presto.Animate(ValueStrip.Children, new()
         {
             ["X"] = Presto.Stagger(6),
             Duration = 450,
             Ease = Eases.OutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        TimeCode.Code = Snippet.Of(Presto.Animate(TimeStrip.Children, new()
+        })).Code);
+        Print(TimeCode, TimeValues, Snippet.Of(Presto.Animate(TimeStrip.Children, new()
         {
             ["Y"] = -14,
             Delay = Presto.Stagger(60),
@@ -68,8 +69,8 @@ public partial class StaggerPage : ShowcasePage
             Ease = Eases.OutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        RangeCode.Code = Snippet.Of(Presto.Animate(RangeStrip.Children, new()
+        })).Code);
+        Print(RangeCode, RangeValues, Snippet.Of(Presto.Animate(RangeStrip.Children, new()
         {
             ["Y"] = -14,
             Delay = Presto.Stagger(new double[] { 0, 700 }),
@@ -77,8 +78,8 @@ public partial class StaggerPage : ShowcasePage
             Ease = Eases.OutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        EaseCode.Code = Snippet.Of(Presto.Animate(EaseStrip.Children, new()
+        })).Code);
+        Print(EaseCode, EaseValues, Snippet.Of(Presto.Animate(EaseStrip.Children, new()
         {
             ["Y"] = -14,
             Delay = Presto.Stagger(new double[] { 0, 700 }, new() { Ease = "inOutQuad" }),
@@ -86,8 +87,8 @@ public partial class StaggerPage : ShowcasePage
             Ease = Eases.OutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        StartCode.Code = Snippet.Of(Presto.Animate(StartStrip.Children, new()
+        })).Code);
+        Print(StartCode, StartValues, Snippet.Of(Presto.Animate(StartStrip.Children, new()
         {
             ["Y"] = -14,
             Delay = Presto.Stagger(50, new() { Start = 400 }),
@@ -95,8 +96,8 @@ public partial class StaggerPage : ShowcasePage
             Ease = Eases.OutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        TotalCode.Code = Snippet.Of(Presto.Animate(TotalStrip.Children, new()
+        })).Code);
+        Print(TotalCode, TotalValues, Snippet.Of(Presto.Animate(TotalStrip.Children, new()
         {
             ["Y"] = -14,
             Delay = Presto.Stagger(50, new() { From = StaggerFrom.Center, Total = 24 }),
@@ -104,8 +105,8 @@ public partial class StaggerPage : ShowcasePage
             Ease = Eases.OutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        JitterCode.Code = Snippet.Of(Presto.Animate(JitterStrip.Children, new()
+        })).Code);
+        Print(JitterCode, JitterValues, Snippet.Of(Presto.Animate(JitterStrip.Children, new()
         {
             ["Y"] = -14,
             Delay = Presto.Stagger(50, new() { Jitter = [70], Seed = 7 }),
@@ -113,15 +114,15 @@ public partial class StaggerPage : ShowcasePage
             Ease = Eases.OutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
-        ModifierCode.Code = Snippet.Of(Presto.Animate(ModifierStrip.Children, new()
+        })).Code);
+        Print(ModifierCode, ModifierValues, Snippet.Of(Presto.Animate(ModifierStrip.Children, new()
         {
             ["X"] = Presto.Stagger(1.6, new() { Modifier = x => x * x }),
             Duration = 450,
             Ease = Eases.OutQuad,
             Loop = true,
             Alternate = true,
-        })).Code;
+        })).Code);
         TimelineCode.Code = Snippet.Of(Presto.CreateTimeline(new() { Loop = true })
             .Add(TimelineStrip.Children, new()
             {

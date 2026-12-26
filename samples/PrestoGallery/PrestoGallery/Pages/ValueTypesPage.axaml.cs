@@ -7,6 +7,7 @@ using Avalonia.Media;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Values;
 using PrestoGallery.Showcase;
+using static PrestoGallery.Showcase.Snippet;
 
 namespace PrestoGallery.Pages;
 
@@ -223,12 +224,6 @@ public partial class ValueTypesPage : ShowcasePage
             Loop = true,
             Alternate = true,
         })).Code);
-    }
-
-    private static void Print(CodePanel full, CodePanel values, string code)
-    {
-        full.Code = code;
-        values.Code = Snippet.Values(code);
     }
 
     private void HitTestClicked(object? sender, RoutedEventArgs e) => HitTestButton.Content = $"Clicks: {++_clicks}";

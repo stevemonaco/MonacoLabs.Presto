@@ -93,6 +93,8 @@ public sealed class PhoneLayoutTests
         {
             return $"a star column of {Describe(grid)} is squeezed to {squeezed.ActualWidth:0} DIP, in {Ancestry(grid)}";
         }
+        // Reading ColumnDefinitions gives a Grid without any an empty set, which throws when arranged before it is measured again.
+        (visual as Grid)?.InvalidateMeasure();
 
         return visual.GetVisualChildren().Select(Cramped).FirstOrDefault(found => found != null);
     }

@@ -183,6 +183,8 @@ public sealed class ReferencePagesTests
         SceneHarness.Click(window, Button(page, "Remove row"));
         TestFrames.Tick(40);
         SceneHarness.Click(window, Button(page, "Navigate"));
+        Button(page, "Swap").BringIntoView();
+        TestFrames.Tick();
         SceneHarness.Click(window, Button(page, "Swap"));
         TestFrames.Tick(40);
 

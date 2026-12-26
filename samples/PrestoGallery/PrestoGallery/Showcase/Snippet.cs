@@ -40,6 +40,13 @@ public static partial class Snippet
         return match.Groups["values"].Value.Replace("\n" + match.Groups["indent"].Value, "\n");
     }
 
+    /// <summary>Prints a whole call in <paramref name="full"/> and only its <see cref="Values"/> in <paramref name="values"/>.</summary>
+    public static void Print(CodePanel full, CodePanel values, string code)
+    {
+        full.Code = code;
+        values.Code = Values(code);
+    }
+
     // Duration has to share the first value's indent, so one nested inside a value does not end the block.
     [GeneratedRegex(@"\bAnimate\([^\n]*\n *\{\n(?<indent> *)(?<values>\S.*?)\n\k<indent>Duration\b", RegexOptions.Singleline)]
     private static partial Regex ValuesPattern();

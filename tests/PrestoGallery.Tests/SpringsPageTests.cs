@@ -325,9 +325,14 @@ public sealed class SpringsPageTests
                 while (!line.IsVisible)
                     page.GetControl<ComboBox>("EaseBox").SelectedIndex++;
             }
-            var link = Reach(page.GetLogicalDescendants().OfType<HyperlinkButton>().Single(button => Equals(button.Content, "Springs")));
+            var link = page.GetLogicalDescendants().OfType<HyperlinkButton>().Single(button => Equals(button.Content, "Springs"));
+            if (link.FindLogicalAncestorOfType<SampleSection>() is { } section)
+            {
+                section.IsNotesOpen = true;
+                TestFrames.Tick();
+            }
 
-            SceneHarness.Click(window, link);
+            SceneHarness.Click(window, Reach(link));
 
             Assert.Equal("Springs", gallery.SelectedPage?.Title);
         }

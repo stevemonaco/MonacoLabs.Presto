@@ -89,6 +89,5 @@ public partial class ShapesPage : ShowcasePage
         }));
         MorphCode.Code = $"var destination = (Geometry)this.FindResource(\"{key}\")!;\n{code}";
         MorphBuilderCode.Code = Snippet.Of(Presto.Build().Data(PrestoAvalonia.MorphTo(destination)).Duration(900).Ease(Eases.InOutQuad)).Code;
-        MorphCode.IsVisible = MorphBuilderCode.IsVisible = true;
     }
 }

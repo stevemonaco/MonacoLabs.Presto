@@ -5,10 +5,11 @@
                        xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
                        mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="600"
                        x:Class="PrestoGallery.Pages.KeyframesPage">
-    <StackPanel Spacing="12">
+    <StackPanel Spacing="40">
         <Button Content="Replay" Click="Replay" HorizontalAlignment="Left" />
 
-        <StackPanel Spacing="4">
+        <showcase:SampleSection Header="Per-property keyframes"
+                                Summary="One property steps through its own list of values, each with its own timing">
             <Border Classes="demo">
                 <Button x:Name="PerPropertyButton" Classes="specimen">
                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -17,17 +18,23 @@
                     </StackPanel>
                 </Button>
             </Border>
-            <showcase:CodePanel x:Name="PerPropertyCode" />
-        </StackPanel>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel x:Name="PerPropertyCode" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
 
-        <StackPanel Spacing="4">
+        <showcase:SampleSection Header="Array keyframes"
+                                Summary="Frames that set several properties at once and share the duration">
             <Border Classes="demo">
                 <ToggleSwitch x:Name="ArrayToggle" IsChecked="True" HorizontalAlignment="Left" VerticalAlignment="Center" />
             </Border>
-            <showcase:CodePanel x:Name="ArrayCode" />
-        </StackPanel>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel x:Name="ArrayCode" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
 
-        <StackPanel Spacing="4">
+        <showcase:SampleSection Header="Percent keyframes"
+                                Summary="Frames placed at percentages of the duration, as in CSS">
             <Border Classes="demo">
                 <Button x:Name="PercentButton" Classes="specimen">
                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -36,19 +43,22 @@
                     </StackPanel>
                 </Button>
             </Border>
-            <showcase:CodePanel x:Name="PercentCode" />
-        </StackPanel>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel x:Name="PercentCode" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
 
-        <StackPanel Spacing="4">
-            <TextBlock Classes="caption" Text="Four evenly spaced frames, played linearly and with PlaybackEase = Eases.InOutQuad" />
+        <showcase:SampleSection Header="Playback ease"
+                                Summary="Four evenly spaced frames, played linearly and with PlaybackEase = Eases.InOutQuad">
             <Border Classes="demo" Height="120">
                 <StackPanel Spacing="8" VerticalAlignment="Center">
                     <Button x:Name="LinearButton" Classes="specimen" Content="linear" Padding="10,3" />
                     <Button x:Name="EasedButton" Classes="specimen" Content="InOutQuad" Padding="10,3" Background="#f5c542" Foreground="#0b0e14" />
                 </StackPanel>
             </Border>
-            <showcase:CodePanel x:Name="MarchCode" />
-        </StackPanel>
-
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel x:Name="MarchCode" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
     </StackPanel>
 </showcase:ShowcasePage>

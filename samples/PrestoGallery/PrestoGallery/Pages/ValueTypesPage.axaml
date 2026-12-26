@@ -5,12 +5,6 @@
                        xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
                        mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="600"
                        x:Class="PrestoGallery.Pages.ValueTypesPage">
-    <showcase:ShowcasePage.Styles>
-        <Style Selector="showcase|CodePanel.compact">
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-    </showcase:ShowcasePage.Styles>
-
     <StackPanel Spacing="40">
         <showcase:SampleSection Header="Numbers">
             <StackPanel Spacing="12">

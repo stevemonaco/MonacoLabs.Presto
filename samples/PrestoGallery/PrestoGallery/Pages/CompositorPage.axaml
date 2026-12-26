@@ -59,179 +59,193 @@
         </Style>
     </showcase:ShowcasePage.Styles>
 
-    <StackPanel Spacing="16">
-        <Border Classes="stage">
-            <StackPanel Spacing="28" HorizontalAlignment="Center">
-                <WrapPanel ItemSpacing="32" LineSpacing="6" HorizontalAlignment="Center">
-                    <StackPanel Spacing="8">
-                        <TextBlock Classes="eyebrow showcase" Text="RENDER THREAD" />
-                        <Border Classes="orbit">
-                            <presto:CompositorCanvas x:Name="Orbit" Width="200" Height="200" />
-                        </Border>
-                        <TextBlock Classes="caption" Text="CompositorScene, its own engine" />
-                    </StackPanel>
+    <StackPanel Spacing="40">
+        <showcase:SampleSection Header="Thread comparison"
+                                Summary="Freeze the UI thread from Settings: only the UI-thread orbit and the progress bar stop">
+            <StackPanel Spacing="12">
+                <Border Classes="stage">
+                    <StackPanel Spacing="28" HorizontalAlignment="Center">
+                        <WrapPanel ItemSpacing="32" LineSpacing="6" HorizontalAlignment="Center">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="eyebrow showcase" Text="RENDER THREAD" />
+                                <Border Classes="orbit">
+                                    <presto:CompositorCanvas x:Name="Orbit" Width="200" Height="200" />
+                                </Border>
+                                <TextBlock Classes="caption" Text="CompositorScene, its own engine" />
+                            </StackPanel>
 
-                    <StackPanel Spacing="8">
-                        <TextBlock Classes="eyebrow showcase" Text="UI THREAD" />
-                        <Border Classes="orbit">
-                            <Canvas x:Name="UiOrbit" Width="200" Height="200" />
-                        </Border>
-                        <showcase:FpsMeter />
-                    </StackPanel>
-                </WrapPanel>
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="eyebrow showcase" Text="UI THREAD" />
+                                <Border Classes="orbit">
+                                    <Canvas x:Name="UiOrbit" Width="200" Height="200" />
+                                </Border>
+                                <showcase:FpsMeter />
+                            </StackPanel>
+                        </WrapPanel>
 
-                <WrapPanel ItemSpacing="28" LineSpacing="6" HorizontalAlignment="Center">
-                    <StackPanel Classes="specimen" Spacing="6">
-                        <Panel>
-                            <Button x:Name="PulseButton" Classes="specimen" Content="Button" />
-                        </Panel>
-                        <TextBlock Classes="caption" Text="Scale" />
-                    </StackPanel>
+                        <WrapPanel ItemSpacing="28" LineSpacing="6" HorizontalAlignment="Center">
+                            <StackPanel Classes="specimen" Spacing="6">
+                                <Panel>
+                                    <Button x:Name="PulseButton" Classes="specimen" Content="Button" />
+                                </Panel>
+                                <TextBlock Classes="caption" Text="Scale" />
+                            </StackPanel>
 
-                    <StackPanel Classes="specimen" Spacing="6">
-                        <Panel>
-                            <Border x:Name="BobCard" Classes="specimen">
-                                <StackPanel>
-                                    <TextBlock Text="Card" FontWeight="SemiBold" />
-                                    <TextBlock Classes="caption" Text="text rides along" />
-                                </StackPanel>
-                            </Border>
-                        </Panel>
-                        <TextBlock Classes="caption" Text="Y" />
-                    </StackPanel>
-
-                    <StackPanel Classes="specimen" Spacing="6">
-                        <Panel>
-                            <PathIcon x:Name="Gear" Data="{StaticResource GearIcon}" Width="40" Height="40"
-                                      Foreground="{x:Static showcase:Palette.AccentBright}" />
-                        </Panel>
-                        <TextBlock Classes="caption" Text="Rotate" />
-                    </StackPanel>
-
-                    <StackPanel Classes="specimen" Spacing="6">
-                        <Panel>
-                            <ToggleSwitch x:Name="BreatheToggle" IsChecked="True" OnContent="On" OffContent="Off"
-                                          VerticalAlignment="Center" />
-                        </Panel>
-                        <TextBlock Classes="caption" Text="Opacity" />
-                    </StackPanel>
-
-                    <StackPanel Classes="specimen" Spacing="6">
-                        <Panel>
-                            <ProgressBar IsIndeterminate="True" Width="96" VerticalAlignment="Center" />
-                        </Panel>
-                        <TextBlock Classes="caption" Text="ProgressBar, UI thread" />
-                    </StackPanel>
-                </WrapPanel>
-            </StackPanel>
-        </Border>
-
-        <WrapPanel ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Left">
-            <Button Content="Pause" Click="PauseMotions" />
-            <Button Content="Resume" Click="ResumeMotions" />
-            <Button Content="Reverse" Click="ReverseMotions" />
-            <TextBlock Classes="caption" Text="speed" VerticalAlignment="Center" />
-            <Slider Width="120" Minimum="0.25" Maximum="3" Value="1"
-                    VerticalAlignment="Center" ValueChanged="SpeedChanged" />
-        </WrapPanel>
-
-        <TextBlock Text="Brushes" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="A recolor, a conic angle sweep and a radial center drift on Background, each built once and run on both threads. Freeze the UI thread from Settings and only the render-thread swatches keep moving." />
-        <Border Classes="stage">
-            <WrapPanel ItemSpacing="32" LineSpacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="eyebrow showcase" Text="RENDER THREAD" />
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Border x:Name="SolidSwatch" Classes="swatch" Background="{x:Static showcase:Palette.Accent}" />
-                        <Border x:Name="ConicSwatch" Classes="swatch" />
-                        <Border x:Name="RadialSwatch" Classes="swatch" />
-                    </StackPanel>
-                </StackPanel>
-
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="eyebrow showcase" Text="UI THREAD" />
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Border x:Name="UiSolidSwatch" Classes="swatch" Background="{x:Static showcase:Palette.Accent}" />
-                        <Border x:Name="UiConicSwatch" Classes="swatch" />
-                        <Border x:Name="UiRadialSwatch" Classes="swatch" />
-                    </StackPanel>
-                </StackPanel>
-            </WrapPanel>
-        </Border>
-        <showcase:CodePanel x:Name="BrushCode" />
-
-        <TextBlock Text="Choosing the thread" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="One builder fits the compositor and one adds Blur, which it lacks. Each plays under the three AnimationThread modes; freeze the UI thread and only the render-thread dots keep moving." />
-        <Border Classes="stage">
-            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
-                <Grid x:Name="ThreadGrid" ColumnDefinitions="Auto,Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="20" RowSpacing="12">
-                    <TextBlock Grid.Column="1" Classes="eyebrow showcase" Text="UIThread" />
-                    <TextBlock Grid.Column="2" Classes="eyebrow showcase" Text="Compositor" />
-                    <TextBlock Grid.Column="3" Classes="eyebrow showcase" Text="PreferCompositor" />
-                    <TextBlock Grid.Row="1" Classes="caption" Margin="0,10,0,0" Text="X · fits" />
-                    <TextBlock Grid.Row="2" x:Name="UnfitLabel" Classes="caption" Margin="0,10,0,0" />
-                </Grid>
-            </Viewbox>
-        </Border>
-        <showcase:CodePanel x:Name="ThreadCode" />
-
-        <TextBlock Text="From XAML" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
-        <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="PrestoAvalonia.Thread is inherited, so one setter moves the triggers, arrivals and exits of everything under it. Each button changes both lists and then blocks the UI thread: render-thread rows play through the freeze, the others skip to the end after it." />
-        <Border Classes="stage">
-            <StackPanel Spacing="20">
-                <WrapPanel ItemSpacing="20" LineSpacing="12" HorizontalAlignment="Center">
-                    <StackPanel Classes="lane">
-                        <TextBlock Classes="eyebrow showcase" Text="UIThread" />
-                        <Border Classes="orbit lane">
-                            <Border x:Name="XamlUi" Classes="dot" presto:Animate.OnAttached="{x:Static pages:CompositorPage.Sway}" />
-                        </Border>
-                    </StackPanel>
-                    <StackPanel Classes="lane">
-                        <TextBlock Classes="eyebrow showcase" Text="Compositor" />
-                        <Border Classes="orbit lane" presto:PrestoAvalonia.Thread="Compositor">
-                            <Border x:Name="XamlCompositor" Classes="dot" presto:Animate.OnAttached="{x:Static pages:CompositorPage.Sway}" />
-                        </Border>
-                    </StackPanel>
-                    <StackPanel Classes="lane">
-                        <TextBlock Classes="eyebrow showcase" Text="PreferCompositor" />
-                        <!-- snippet: ThreadTrigger -->
-                        <Border Classes="orbit lane" presto:PrestoAvalonia.Thread="PreferCompositor">
-                            <Border x:Name="XamlPrefer" Classes="dot" presto:Animate.OnAttached="{x:Static pages:CompositorPage.Sway}" />
-                        </Border>
-                        <!-- /snippet -->
-                    </StackPanel>
-                </WrapPanel>
-                <WrapPanel ItemSpacing="20" LineSpacing="12" HorizontalAlignment="Center">
-                    <StackPanel Classes="lane">
-                        <TextBlock Classes="eyebrow showcase" Text="RENDER THREAD" />
-                        <!-- snippet: ThreadArrivals -->
-                        <ItemsControl x:Name="RenderRows" presto:PrestoAvalonia.Thread="PreferCompositor" Height="158">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="x:String">
-                                    <Border Classes="row"
-                                            presto:Presence.Arrive="{x:Static pages:CompositorPage.Deal}"
-                                            presto:Presence.Exit="{x:Static pages:CompositorPage.Fold}">
-                                        <TextBlock Text="{Binding}" />
+                            <StackPanel Classes="specimen" Spacing="6">
+                                <Panel>
+                                    <Border x:Name="BobCard" Classes="specimen">
+                                        <StackPanel>
+                                            <TextBlock Text="Card" FontWeight="SemiBold" />
+                                            <TextBlock Classes="caption" Text="text rides along" />
+                                        </StackPanel>
                                     </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <!-- /snippet -->
+                                </Panel>
+                                <TextBlock Classes="caption" Text="Y" />
+                            </StackPanel>
+
+                            <StackPanel Classes="specimen" Spacing="6">
+                                <Panel>
+                                    <PathIcon x:Name="Gear" Data="{StaticResource GearIcon}" Width="40" Height="40"
+                                              Foreground="{x:Static showcase:Palette.AccentBright}" />
+                                </Panel>
+                                <TextBlock Classes="caption" Text="Rotate" />
+                            </StackPanel>
+
+                            <StackPanel Classes="specimen" Spacing="6">
+                                <Panel>
+                                    <ToggleSwitch x:Name="BreatheToggle" IsChecked="True" OnContent="On" OffContent="Off"
+                                                  VerticalAlignment="Center" />
+                                </Panel>
+                                <TextBlock Classes="caption" Text="Opacity" />
+                            </StackPanel>
+
+                            <StackPanel Classes="specimen" Spacing="6">
+                                <Panel>
+                                    <ProgressBar IsIndeterminate="True" Width="96" VerticalAlignment="Center" />
+                                </Panel>
+                                <TextBlock Classes="caption" Text="ProgressBar, UI thread" />
+                            </StackPanel>
+                        </WrapPanel>
                     </StackPanel>
-                    <StackPanel Classes="lane">
-                        <TextBlock Classes="eyebrow showcase" Text="UI THREAD" />
-                        <ItemsControl x:Name="UiRows" ItemTemplate="{Binding #RenderRows.ItemTemplate}" Height="158" />
-                    </StackPanel>
-                </WrapPanel>
-                <WrapPanel ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Center">
-                    <Button Classes="accent" Content="Clear and freeze" Click="ClearAndFreeze" IsEnabled="{Binding !!#RenderRows.ItemCount}" />
-                    <Button Classes="accent" Content="Deal and freeze" Click="DealAndFreeze" IsEnabled="{Binding !#RenderRows.ItemCount}" />
+                </Border>
+
+                <WrapPanel ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Left">
+                    <Button Content="Pause" Click="PauseMotions" />
+                    <Button Content="Resume" Click="ResumeMotions" />
+                    <Button Content="Reverse" Click="ReverseMotions" />
+                    <TextBlock Classes="caption" Text="speed" VerticalAlignment="Center" />
+                    <Slider Width="120" Minimum="0.25" Maximum="3" Value="1"
+                            VerticalAlignment="Center" ValueChanged="SpeedChanged" />
                 </WrapPanel>
             </StackPanel>
-        </Border>
-        <showcase:CodePanel x:Name="XamlCode" />
+        </showcase:SampleSection>
+
+        <showcase:SampleSection Header="Brushes"
+                                Summary="Freeze the UI thread from Settings and only the render-thread swatches keep moving"
+                                Notes="A recolor, a conic angle sweep and a radial center drift on Background, each built once and run on both threads.">
+            <Border Classes="stage">
+                <WrapPanel ItemSpacing="32" LineSpacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="eyebrow showcase" Text="RENDER THREAD" />
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Border x:Name="SolidSwatch" Classes="swatch" Background="{x:Static showcase:Palette.Accent}" />
+                            <Border x:Name="ConicSwatch" Classes="swatch" />
+                            <Border x:Name="RadialSwatch" Classes="swatch" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="eyebrow showcase" Text="UI THREAD" />
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Border x:Name="UiSolidSwatch" Classes="swatch" Background="{x:Static showcase:Palette.Accent}" />
+                            <Border x:Name="UiConicSwatch" Classes="swatch" />
+                            <Border x:Name="UiRadialSwatch" Classes="swatch" />
+                        </StackPanel>
+                    </StackPanel>
+                </WrapPanel>
+            </Border>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel x:Name="BrushCode" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
+
+        <showcase:SampleSection Header="Choosing the thread"
+                                Summary="Freeze the UI thread from Settings and only the render-thread dots keep moving"
+                                Notes="One builder fits the compositor and one adds Blur, which it lacks. Each plays under the three AnimationThread modes.">
+            <Border Classes="stage">
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
+                    <Grid x:Name="ThreadGrid" ColumnDefinitions="Auto,Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="20" RowSpacing="12">
+                        <TextBlock Grid.Column="1" Classes="eyebrow showcase" Text="UIThread" />
+                        <TextBlock Grid.Column="2" Classes="eyebrow showcase" Text="Compositor" />
+                        <TextBlock Grid.Column="3" Classes="eyebrow showcase" Text="PreferCompositor" />
+                        <TextBlock Grid.Row="1" Classes="caption" Margin="0,10,0,0" Text="X · fits" />
+                        <TextBlock Grid.Row="2" x:Name="UnfitLabel" Classes="caption" Margin="0,10,0,0" />
+                    </Grid>
+                </Viewbox>
+            </Border>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel x:Name="ThreadCode" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
+
+        <showcase:SampleSection Header="From XAML"
+                                Summary="Each button changes both lists and then blocks the UI thread for two seconds"
+                                Notes="PrestoAvalonia.Thread is inherited, so one setter moves the triggers, arrivals and exits of everything under it. Render-thread rows play through the freeze; the others skip to the end after it.">
+            <Border Classes="stage">
+                <StackPanel Spacing="20">
+                    <WrapPanel ItemSpacing="20" LineSpacing="12" HorizontalAlignment="Center">
+                        <StackPanel Classes="lane">
+                            <TextBlock Classes="eyebrow showcase" Text="UIThread" />
+                            <Border Classes="orbit lane">
+                                <Border x:Name="XamlUi" Classes="dot" presto:Animate.OnAttached="{x:Static pages:CompositorPage.Sway}" />
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Classes="lane">
+                            <TextBlock Classes="eyebrow showcase" Text="Compositor" />
+                            <Border Classes="orbit lane" presto:PrestoAvalonia.Thread="Compositor">
+                                <Border x:Name="XamlCompositor" Classes="dot" presto:Animate.OnAttached="{x:Static pages:CompositorPage.Sway}" />
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Classes="lane">
+                            <TextBlock Classes="eyebrow showcase" Text="PreferCompositor" />
+                            <!-- snippet: ThreadTrigger -->
+                            <Border Classes="orbit lane" presto:PrestoAvalonia.Thread="PreferCompositor">
+                                <Border x:Name="XamlPrefer" Classes="dot" presto:Animate.OnAttached="{x:Static pages:CompositorPage.Sway}" />
+                            </Border>
+                            <!-- /snippet -->
+                        </StackPanel>
+                    </WrapPanel>
+                    <WrapPanel ItemSpacing="20" LineSpacing="12" HorizontalAlignment="Center">
+                        <StackPanel Classes="lane">
+                            <TextBlock Classes="eyebrow showcase" Text="RENDER THREAD" />
+                            <!-- snippet: ThreadArrivals -->
+                            <ItemsControl x:Name="RenderRows" presto:PrestoAvalonia.Thread="PreferCompositor" Height="158">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <Border Classes="row"
+                                                presto:Presence.Arrive="{x:Static pages:CompositorPage.Deal}"
+                                                presto:Presence.Exit="{x:Static pages:CompositorPage.Fold}">
+                                            <TextBlock Text="{Binding}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <!-- /snippet -->
+                        </StackPanel>
+                        <StackPanel Classes="lane">
+                            <TextBlock Classes="eyebrow showcase" Text="UI THREAD" />
+                            <ItemsControl x:Name="UiRows" ItemTemplate="{Binding #RenderRows.ItemTemplate}" Height="158" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Center">
+                        <Button Classes="accent" Content="Clear and freeze" Click="ClearAndFreeze" IsEnabled="{Binding !!#RenderRows.ItemCount}" />
+                        <Button Classes="accent" Content="Deal and freeze" Click="DealAndFreeze" IsEnabled="{Binding !#RenderRows.ItemCount}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+            <showcase:SampleSection.Code>
+                <showcase:CodePanel x:Name="XamlCode" />
+            </showcase:SampleSection.Code>
+        </showcase:SampleSection>
     </StackPanel>
 </showcase:ShowcasePage>
