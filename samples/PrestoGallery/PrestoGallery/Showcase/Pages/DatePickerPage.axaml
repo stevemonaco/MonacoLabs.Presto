@@ -1,0 +1,59 @@
+<showcase:ShowcasePage xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       xmlns:showcase="clr-namespace:PrestoGallery.Showcase"
+                       mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="760"
+                       x:Class="PrestoGallery.Showcase.Pages.DatePickerPage">
+    <showcase:ShowcasePage.Styles>
+        <Style Selector="TextBlock.answer">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.Ink}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.count">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontFeatures" Value="+tnum" />
+            <Setter Property="Foreground" Value="{x:Static showcase:Palette.AccentBright}" />
+        </Style>
+    </showcase:ShowcasePage.Styles>
+
+    <StackPanel Spacing="12">
+        <showcase:SplitPanel Breakpoint="680">
+            <Border Classes="stage">
+                <StackPanel Spacing="12" MaxWidth="380">
+                    <TextBlock Classes="eyebrow showcase" Text="DATE" />
+                    <showcase:MonthCalendar x:Name="Day" />
+                    <StackPanel Spacing="4">
+                        <TextBlock x:Name="DayText" Classes="answer" />
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <TextBlock x:Name="DayCount" Classes="count" Text="0" />
+                            <TextBlock x:Name="DayUnit" Classes="count" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Classes="stage">
+                <StackPanel Spacing="12" MaxWidth="380">
+                    <TextBlock Classes="eyebrow showcase" Text="RANGE" />
+                    <showcase:MonthCalendar x:Name="Stay" IsRange="True" />
+                    <StackPanel Spacing="4">
+                        <TextBlock x:Name="StayText" Classes="answer" />
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <TextBlock x:Name="StayCount" Classes="count" Text="0" />
+                            <TextBlock x:Name="StayUnit" Classes="count" />
+                        </StackPanel>
+                    </StackPanel>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                        <Button x:Name="NextSeven" Content="Next 7 days" Click="SelectNextSeven" />
+                        <Button x:Name="ThisMonth" Content="This month" Click="SelectThisMonth" />
+                        <Button x:Name="NextThirty" Content="Next 30 days" Click="SelectNextThirty" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </showcase:SplitPanel>
+
+        <showcase:CodeTabs x:Name="HowCode" Header="How it's built" IsExpanded="False" />
+    </StackPanel>
+</showcase:ShowcasePage>
