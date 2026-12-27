@@ -4,8 +4,10 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using MonacoLabs.Presto.Lottie;
+using MonacoLabs.Presto.Lottie.Prebuilt;
 
 namespace MonacoLabs.Presto.Tests.Lottie;
 
@@ -158,6 +160,26 @@ public sealed class LottieRenderThreadTests : CompositorTestBase
         Assert.Null(view.Handler);
         Assert.Equal((10d, 80d), (view.Frame, Holds(view)));
         Assert.Equal(1, _completed);
+    }
+
+    [AvaloniaFact]
+    public void ShowingAfterTheEndDoesNotRunTheEngineAgain()
+    {
+        var host = LottieViewTests.Place(View(null));
+        var handler = new LottieVisualHandler(new LottiePlayerHandle(LottieViewTests.Bar()), 0, Presto.Defaults with { }, (_, _) => _completed++);
+        var visual = ElementComposition.GetElementVisual(host)!.Compositor.CreateCustomVisual(handler);
+        ElementComposition.SetElementChildVisual(host, visual);
+        visual.SendHandlerMessage(LottieRecipes.Frames(0, 10, 100, loop: false));
+        Assert.True(Pump(() => _completed == 1 && !handler.Engine!.IsRunning), "the playback never ended");
+
+        visual.SendHandlerMessage(new LottieVisualHandler.HiddenMessage(true));
+        Tick(Frame);
+        visual.SendHandlerMessage(new LottieVisualHandler.HiddenMessage(false));
+        Tick(Frame);
+
+        Assert.False(handler.Engine!.IsRunning);
+        visual.SendHandlerMessage(LottieVisualHandler.DetachMessage);
+        Tick();
     }
 
     [AvaloniaTheory]

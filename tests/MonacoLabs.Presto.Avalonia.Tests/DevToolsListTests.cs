@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using MonacoLabs.Presto.DevTools;
@@ -109,6 +110,29 @@ public sealed class DevToolsListTests : BridgeTestBase, IDisposable
         Assert.True(_list.Items[1].IsEnded);
         Assert.Equal(TickableState.Completed, _list.Items[1].State);
         Assert.False(_list.Items[0].IsEnded);
+    }
+
+    [AvaloniaFact]
+    public void TheSelectedRootStaysInspectedAfterItLeavesTheList()
+    {
+        var ended = Animate(new() { ["Opacity"] = 0, Duration = 50 });
+        Frames.Advance(100, 16);
+        _list.Refresh();
+        _list.Rows.SelectedItem = RowOf(ended);
+
+        for (var i = 0; i < 33; i++)
+            Presto.CreateTimer(new TimerParams { Duration = 1 }).Complete();
+        for (var i = 0; i < 2; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+
+        Assert.DoesNotContain(_list.Items, r => r.Timer == ended);
+        Assert.Same(ended, _list.SelectedTimer);
+        var inspector = PrestoDevTools.PanelOf(_window)!.Inspector;
+        Assert.True(inspector.IsVisible);
+        Assert.Same(ended, inspector.Root);
     }
 
     [AvaloniaFact]

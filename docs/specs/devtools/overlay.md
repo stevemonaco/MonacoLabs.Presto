@@ -83,6 +83,8 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
   - Tests: `DevToolsShellTests.TheSwitchButtonMovesThePanelBetweenTheWindowsAndKeepsTheEngineState`
 - **DEVTOOLS-OVERLAY-068** — Closing the DevTools window shall close DevTools as `Close` does, and closing the inspected window shall close its DevTools window.
   - Tests: `DevToolsShellTests.ClosingEitherWindowClosesDevTools`
+- **DEVTOOLS-OVERLAY-078** — `Open`, `Close`, `Toggle` and the attached gesture on a `PopupRoot` shall act on the top level that owns the popup, through any popups between them.
+  - Tests: `DevToolsShellTests.TheGestureInsideAPopupTogglesTheOwningWindow`
 
 ### Panel
 
@@ -152,8 +154,8 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
   - Tests: `DevToolsListTests.ATimelineExpandsToItsChildrenAndTheirTweens`
 - **DEVTOOLS-OVERLAY-028** — Displayed values shall round any number with four or more decimals to at most three.
   - Tests: `DevToolsInspectorTests.DisplayedValuesKeepAtMostThreeDecimals`
-- **DEVTOOLS-OVERLAY-029** — The list shall keep one row object per timer or tween across refreshes, updated in place, and keep the selection while its row is still listed.
-  - Tests: `DevToolsListTests.RefreshReusesRowObjects`
+- **DEVTOOLS-OVERLAY-029** — The list shall keep one row object per timer or tween across refreshes, updated in place, and keep the selection until another row is selected or it is cleared, even when a filter hides its row or the row's root is no longer among the recently ended.
+  - Tests: `DevToolsListTests.RefreshReusesRowObjects`, `DevToolsListTests.TheSelectedRootStaysInspectedAfterItLeavesTheList`
 - **DEVTOOLS-OVERLAY-030** — While "Hide internal" is checked (the default), roots with an `Origin` shall be hidden.
   - Tests: `DevToolsListTests.BridgeOriginsAreHiddenUntilTheFilterIsOff`
 - **DEVTOOLS-OVERLAY-031** — The state filter shall show only roots in the chosen state; "All states" shows every state.
@@ -167,8 +169,8 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 
 ### Inspector
 
-- **DEVTOOLS-OVERLAY-034** — The inspector shall act on the root of the selection: selecting a timeline child or a tween selects its root for the controls and highlights the child's or tween's span on the root's track; the inspector is hidden with no selection.
-  - Tests: `DevToolsInspectorTests.SelectingATimelineChildSeeksOnlyTheRoot`
+- **DEVTOOLS-OVERLAY-034** — The inspector shall act on the root of the selection: selecting a timeline child or a tween selects its root for the controls and highlights the child's or tween's span on the root's track; the inspector is hidden with no selection and holds no timer then.
+  - Tests: `DevToolsInspectorTests.SelectingATimelineChildSeeksOnlyTheRoot`, `DevToolsInspectorTests.ClearingTheSelectionLetsGoOfTheRoot`, `DevToolsInspectorTests.SelectingARevivedRootAgainAfterClearingShowsItWholeAndStillRevived`
 - **DEVTOOLS-OVERLAY-035** (inherited) — The inspector shall show the root's name as its row does and `current / duration ms`, or for an infinitely looping root the time in its iteration, the iteration's duration and `loop n`.
   - Tests: `DevToolsInspectorTests.TheHeaderShowsTheRootsNameAndTimeAndAnEndlessLoopsTimeInItsIteration`
 - **DEVTOOLS-OVERLAY-036** — Play, Pause, Reverse and Restart shall call the root's method of that name.
@@ -251,6 +253,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - Compositor-played transitions appear as rows that go from pending to canceled and ignore freeze and dilation; render-thread Lottie playback and compositor scenes are not listed (see Non-Presto motion is out of scope).
 - A root with an `Origin` that the app also wants to inspect needs "Hide internal" unchecked.
 - Reviving lasts for the root last revived: selecting another root and back keeps it revived, but resets the conflict warning.
+- Where popups are drawn in the overlay layer (Browser, mobile), the gesture pressed inside a `Flyout` or `ContextMenu` does nothing, since the event ends at the popup.
 - In a trimmed or AOT app a frame without method metadata is skipped, so the created at line may be missing (DEVTOOLS-OVERLAY-039).
 - A from or to changed in place with time standing still (`Refresh`, or `Animatable.Set` twice while frozen) shows on the next refresh, since a tween's text is keyed on its values and not on time (DEVTOOLS-OVERLAY-063).
 
@@ -295,6 +298,8 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **A narrow bar flows onto more lines.** The transport bar lays its controls out in lines, wrapping where the width runs out, and under 600 DIP abbreviates the counters; the inspector takes at most half the panel there instead of 560 DIP. Reason: on a phone the one-line bar ran past the window and the inspector left no room for the list.
 - **The bar shows no frame time.** It counts what ran in the last frame and leaves timing to `FrameStats.UpdateDuration`. Reason: the figure and its sparkline changed on every frame while anything ran, showed mostly noise, and covered only Presto's own update, not layout or rendering, so they rarely explained a stutter. Rejected: a warning shown only after a slow frame, which needs a threshold and state of its own for the same partial measure.
 - **Avalonia's overlays are switched from the bar.** The switch reads and writes the inspected top level's `RendererDiagnostics.DebugOverlays` and keeps no state of its own but the last set shown, so it agrees with Avalonia's DevTools and an app's own switches. Reason: they show whether a stutter comes from layout, rendering or repainting too much, which Presto's own counters cannot. A docked panel's repaints count in them, which the tooltip says. Rejected: the gallery's union of dirty rects, which Avalonia reads only as a window is created.
+- **A popup stands for the top level that owns it.** `InspectedBy` follows `PopupRoot.ParentTopLevel` up, through nested popups, before it looks up the open panel. Reason: a `PopupRoot` has no overlay layer, so DevTools can never be shown in one, but its key handler still marks the gesture handled; a `Flyout` or `ContextMenu` popup is not in the window's visual tree, so the key event ends at the popup and never reaches the window's own handler. A `ComboBox`'s popup is in its template, so there the window sees the key first. Rejected: not attaching to `PopupRoot`, which would no longer swallow the keystroke but would still do nothing in a flyout.
+- **The selected root outlives its row.** The list drops an ended root once 32 others have ended after it, but the inspector keeps showing it until another row is selected, the selection is cleared or DevTools closes. Reason: in a busy app 32 animations end within a second or two, and losing the root being read would make ended roots useless. The cost is one root and its targets held while DevTools is open; closing DevTools releases the whole panel. Rejected: dropping the selection with the row.
 - **Each engine owns its time base, and dilation is separate from `Speed`.** See CORE-ENGINE.
 - **Animations pause when their controls leave the tree.** See BRIDGE-HELPERS.
 

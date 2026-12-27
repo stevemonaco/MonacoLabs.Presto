@@ -67,6 +67,13 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `Recipes.MorphIcon` gives the path back however it ends: canceled, it lands on the nearer icon, and reverted, on the first, also after it completed. It stayed between the two icons.
 - `Recipes.RollDigits` on a `DigitRoll` comes to rest however it ends: canceled, on the new value, and reverted, on the one from before. It stopped mid-roll.
 - A `Jelly` text warp goes on wobbling when the letters' outlines change under it, as with an animated `FontVariations`, where it threw `IndexOutOfRangeException` in the middle of the tick.
+- `LottieComposition.FromDotLottie` and `FromStream` throw `FormatException` for every archive they cannot read, where a `null` animation threw `NullReferenceException` and a repeated JSON key `ArgumentException`. A `null` asset is skipped, as in plain JSON, where it threw too.
+- `LottieComposition.FromDotLottie` and `FromStream` read at most 64 MB of unpacked data from one archive and throw `FormatException` past that. A 17 KB archive could allocate over 500 MB.
+- A Lottie file whose `w`, `h`, `fr`, `ip` or `op` is too large for a `double` throws `FormatException` when it is loaded, where an infinite size threw from layout later.
+- `NaN` written to `LottieView.Frame` or `Progress` shows the first frame, where both properties became `NaN`.
+- A `LottieView` hidden and shown right after its render-thread `Playback` ended no longer runs that playback's engine for another tick.
+- Ctrl+Shift+F12 pressed inside a `Flyout` or `ContextMenu` with a popup of its own toggles DevTools for the window that owns it, where the key was swallowed and nothing opened. `PrestoDevTools.Open`, `Close` and `Toggle` on a popup act on that window too.
+- The DevTools inspector lets go of an animation and its targets once the selection is cleared, where it kept the last one alive until DevTools closed.
 
 ## [0.7.0-preview.1] - 2026-12-26
 

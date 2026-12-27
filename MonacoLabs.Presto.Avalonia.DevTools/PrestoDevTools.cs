@@ -78,8 +78,12 @@ public static class PrestoDevTools
         s_captureTraces = PrestoDiagnostics.CaptureCreationTrace;
     }
 
-    // The gesture is attached to every top level, the DevTools window included, where it acts on the window inspected.
-    private static TopLevel InspectedBy(TopLevel top) => top is DevToolsWindow window ? window.Inspected : top;
+    // The gesture is attached to every top level, popups and the DevTools window included, where it acts on the window inspected.
+    private static TopLevel InspectedBy(TopLevel top)
+    {
+        var root = OpenPopups.RootOf(top)!;
+        return root is DevToolsWindow window ? window.Inspected : root;
+    }
 
     private static bool Show(DevToolsPanel panel, DevToolsMode mode)
     {

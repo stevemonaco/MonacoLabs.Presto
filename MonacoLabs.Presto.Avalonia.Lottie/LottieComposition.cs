@@ -28,6 +28,9 @@ public sealed class LottieComposition : IImage
     /// <summary>How long the animation that validated the JSON waits for a first player before it is released.</summary>
     internal static readonly TimeSpan UnclaimedLifetime = TimeSpan.FromSeconds(5);
 
+    /// <summary>The most bytes read from the entries of one dotLottie archive, an image counting once per asset that uses it.</summary>
+    internal const int ArchiveLimit = 64 * 1024 * 1024;
+
     private readonly byte[] _json;
     private SkottieAnimation? _initial;
     private int _builds;
@@ -108,7 +111,7 @@ public sealed class LottieComposition : IImage
     /// Reads and parses Lottie JSON from <paramref name="stream"/>, or a dotLottie archive's default animation when the stream
     /// starts with a zip signature.
     /// </summary>
-    /// <exception cref="FormatException">The stream does not hold a Lottie animation Skottie can play.</exception>
+    /// <exception cref="FormatException">The stream does not hold a Lottie animation Skottie can play, or is an archive <see cref="FromDotLottie"/> cannot read.</exception>
     public static LottieComposition FromStream(Stream stream)
     {
         using var buffer = new MemoryStream();
@@ -128,15 +131,16 @@ public sealed class LottieComposition : IImage
     /// </summary>
     /// <param name="stream">The archive.</param>
     /// <param name="animationId">The manifest id to read; by default the manifest's initial animation, or else its first.</param>
-    /// <exception cref="FormatException">The archive has no manifest, its default animation is not listed, or the animation is not Lottie Skottie can play.</exception>
+    /// <exception cref="FormatException">The archive is malformed, what is read from it unpacks to more than 64 MB, or the animation is not Lottie Skottie can play.</exception>
     /// <exception cref="ArgumentException">The manifest lists no animation <paramref name="animationId"/>.</exception>
     public static LottieComposition FromDotLottie(Stream stream, string? animationId = null)
     {
         try
         {
             using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
-            var manifest = Parse(zip.GetEntry("manifest.json") ?? throw new FormatException("dotLottie archive has no manifest.json."));
-            var ids = manifest["animations"]?.AsArray().Select(a => (string)a!["id"]!).ToArray() ?? [];
+            var budget = ArchiveLimit;
+            var manifest = Parse(zip.GetEntry("manifest.json") ?? throw new FormatException("dotLottie archive has no manifest.json."), ref budget);
+            var ids = manifest["animations"]?.AsArray().Select(Id).ToArray() ?? [];
             var id = animationId ?? (string?)manifest["initial"]?["animation"] ?? (string?)manifest["activeAnimationId"] ?? ids.FirstOrDefault()
                 ?? throw new FormatException("dotLottie manifest lists no animations.");
             if (!ids.Contains(id))
@@ -145,11 +149,11 @@ public sealed class LottieComposition : IImage
                 throw animationId is null ? new FormatException(message) : new ArgumentException(message, nameof(animationId));
             }
             var animation = Parse(zip.GetEntry($"animations/{id}.json") ?? zip.GetEntry($"a/{id}.json")
-                ?? throw new FormatException($"dotLottie archive has no JSON for animation '{id}'."));
+                ?? throw new FormatException($"dotLottie archive has no JSON for animation '{id}'."), ref budget);
             if (animation["assets"] is JsonArray assets)
             {
-                foreach (var asset in assets)
-                    EmbedImage(zip, asset!);
+                foreach (var asset in assets.OfType<JsonNode>())
+                    EmbedImage(zip, asset, ref budget);
             }
 
             var json = new ArrayBufferWriter<byte>();
@@ -157,7 +161,8 @@ public sealed class LottieComposition : IImage
                 animation.WriteTo(writer);
             return new(json.WrittenSpan.ToArray(), ids);
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or InvalidDataException)
+        // JsonNode reports a repeated key as an ArgumentException for its own "key" parameter.
+        catch (Exception e) when (e is JsonException or InvalidOperationException or InvalidDataException or ArgumentException { ParamName: "key" })
         {
             throw new FormatException($"Invalid dotLottie archive: {e.Message}", e);
         }
@@ -213,32 +218,50 @@ public sealed class LottieComposition : IImage
 
     void IImage.Draw(DrawingContext context, Rect sourceRect, Rect destRect) { }
 
-    private static JsonNode Parse(ZipArchiveEntry entry)
+    private static string Id(JsonNode? animation) =>
+        (string)(animation ?? throw new FormatException("dotLottie manifest lists a null animation."))["id"]!;
+
+    private static JsonNode Parse(ZipArchiveEntry entry, ref int budget)
     {
+        using var content = Read(entry, ref budget);
+        return JsonNode.Parse(content) ?? throw new FormatException($"dotLottie entry '{entry.FullName}' is null.");
+    }
+
+    // Counts what is unpacked, since an entry's declared length comes from the archive.
+    private static MemoryStream Read(ZipArchiveEntry entry, ref int budget)
+    {
+        var content = new MemoryStream();
         using var stream = entry.Open();
-        return JsonNode.Parse(stream) ?? throw new FormatException($"dotLottie entry '{entry.FullName}' is null.");
+        var buffer = new byte[81920];
+        while (stream.Read(buffer) is > 0 and var read)
+        {
+            budget -= read;
+            if (budget < 0)
+                throw new FormatException($"dotLottie archive unpacks to more than {ArchiveLimit >> 20} MB.");
+            content.Write(buffer, 0, read);
+        }
+        content.Position = 0;
+        return content;
     }
 
     // Skottie's ResourceProvider cannot be subclassed from C#, so archive images are inlined as data URIs.
-    private static void EmbedImage(ZipArchive zip, JsonNode asset)
+    private static void EmbedImage(ZipArchive zip, JsonNode asset, ref int budget)
     {
         if ((string?)asset["p"] is not { } file || file.StartsWith("data:", StringComparison.Ordinal))
             return;
         var folder = ((string?)asset["u"] ?? "").TrimStart('/');
         if ((zip.GetEntry(folder + file) ?? zip.GetEntry("images/" + file) ?? zip.GetEntry("i/" + file)) is not { } entry)
             return;
-        using var image = new MemoryStream();
-        using (var stream = entry.Open())
-            stream.CopyTo(image);
+        using var image = Read(entry, ref budget);
         asset["u"] = "";
         asset["p"] = $"data:image/{Path.GetExtension(file).TrimStart('.')};base64,{Convert.ToBase64String(image.GetBuffer(), 0, (int)image.Length)}";
         asset["e"] = 1;
     }
 
     private static double Number(JsonElement root, string name) =>
-        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && double.IsFinite(value.GetDouble())
             ? value.GetDouble()
-            : throw new FormatException($"Lottie JSON has no numeric '{name}'.");
+            : throw new FormatException($"Lottie JSON has no finite number '{name}'.");
 
     private static double Start(JsonElement marker) => marker.TryGetProperty("tm", out var start) ? start.GetDouble() : 0;
 

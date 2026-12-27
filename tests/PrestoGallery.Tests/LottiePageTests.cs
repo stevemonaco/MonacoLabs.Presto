@@ -55,7 +55,7 @@ public sealed class LottiePageTests
         picker.SelectedItem = "spinner.json";
 
         await _page.Open(() => Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes("{}"))));
-        Assert.Equal("Lottie JSON has no numeric 'w'.", error.Text);
+        Assert.Equal("Lottie JSON has no finite number 'w'.", error.Text);
 
         await _page.Open(() => throw new IOException("The file is in use."));
         Assert.Equal("The file is in use.", error.Text);

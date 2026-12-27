@@ -29,7 +29,6 @@ internal sealed class TargetHighlighter : Control
     {
         var previousHovered = _hoveredCount;
         (_outlines, _previous) = (_previous, _outlines);
-        _visuals.Clear();
         _outlines.Clear();
         if (top != null)
         {
@@ -37,6 +36,7 @@ internal sealed class TargetHighlighter : Control
             _hoveredCount = _outlines.Count;
             if (selected != hovered)
                 Collect(selected, top);
+            _visuals.Clear();
         }
         if (_outlines.Count > 0)
             Show(top!);

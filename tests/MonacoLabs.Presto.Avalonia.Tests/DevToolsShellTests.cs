@@ -81,6 +81,42 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData("Flyout")]
+    [InlineData("ContextMenu")]
+    [InlineData("ComboBox")]
+    [InlineData("NestedFlyout")]
+    public void TheGestureInsideAPopupTogglesTheOwningWindow(string kind)
+    {
+        var attached = new List<TopLevel> { _window };
+        TestAppBuilder.Options.OverlayPopups = false;
+        try
+        {
+            var inside = OpenPopup(kind);
+            Dispatcher.UIThread.RunJobs();
+            var popup = Assert.IsType<PopupRoot>(TopLevel.GetTopLevel(inside));
+            Assert.Equal(kind == "NestedFlyout", popup.ParentTopLevel is PopupRoot);
+            for (TopLevel top = popup; top is PopupRoot { ParentTopLevel: var parent }; top = parent)
+                attached.Add(top);
+            foreach (var top in attached)
+                PrestoDevTools.Attach(top);
+            Assert.True(inside.Focus());
+
+            popup.KeyPress(Key.F12, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.F12, null);
+            Assert.Single(OverlayLayer.GetOverlayLayer(_window)!.Children.OfType<DevToolsOverlay>());
+
+            Assert.True(inside.Focus());
+            popup.KeyPress(Key.F12, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.F12, null);
+            Assert.Empty(OverlayLayer.GetOverlayLayer(_window)!.Children.OfType<DevToolsOverlay>());
+        }
+        finally
+        {
+            foreach (var top in attached)
+                PrestoDevTools.Detach(top);
+            TestAppBuilder.Options.OverlayPopups = true;
+        }
+    }
+
     [AvaloniaFact]
     public void FreezeHoldsTimeAndStepMovesARunningTimerByOneFrame()
     {
@@ -552,6 +588,36 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
         Presto.Engine.PauseOnHidden = false;
         bar.Refresh();
         Assert.False(hidden.IsVisible);
+    }
+
+    private Control OpenPopup(string kind)
+    {
+        var owner = new Button();
+        _window.Content = owner;
+        _window.UpdateLayout();
+        switch (kind)
+        {
+            case "ContextMenu":
+                var item = new MenuItem { Header = "Item" };
+                owner.ContextMenu = new ContextMenu { Items = { item } };
+                owner.ContextMenu.Open();
+                return item;
+            case "ComboBox":
+                var choice = new ComboBoxItem { Content = "Choice" };
+                var combo = new ComboBox { Items = { choice } };
+                _window.Content = combo;
+                _window.UpdateLayout();
+                combo.IsDropDownOpen = true;
+                return choice;
+            case "NestedFlyout":
+                var outer = new Button();
+                new Flyout { Content = outer }.ShowAt(owner);
+                owner = outer;
+                break;
+        }
+        var inside = new Button();
+        new Flyout { Content = inside }.ShowAt(owner);
+        return inside;
     }
 
     private TransportBar Open()

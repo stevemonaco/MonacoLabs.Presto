@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -85,6 +86,10 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
         _inspector.ScrubTo(400);
         Assert.Equal(400, a.CurrentTime);
         Assert.Equal(0, b.CurrentTime);
+
+        _inspector.Refresh(null, null);
+        _inspector.ScrubTo(500);
+        Assert.Equal(500, a.CurrentTime);
 
         _inspector.EndScrub();
         Assert.False(a.Paused);
@@ -579,6 +584,67 @@ public sealed class DevToolsInspectorTests : BridgeTestBase, IDisposable
         Assert.False(_inspector.Warning.IsVisible);
         Assert.False(_inspector.Revive.IsVisible);
         Assert.True(_inspector.BeginScrub());
+    }
+
+    [AvaloniaFact]
+    public void ClearingTheSelectionLetsGoOfTheRoot()
+    {
+        var root = SelectAndClearARevivedRoot();
+        FlushAndCollect(_window);
+
+        Assert.True(PrestoDevTools.IsOpen(_window));
+        Assert.False(root.IsAlive);
+    }
+
+    [AvaloniaFact]
+    public void SelectingARevivedRootAgainAfterClearingShowsItWholeAndStillRevived()
+    {
+        var timeline = EndedTimeline(_box);
+        Select(timeline);
+        Click(_inspector.Revive);
+
+        _list.Rows.SelectedItem = null;
+        Render();
+        Assert.False(_inspector.IsVisible);
+        Assert.Empty(_inspector.Track.LabelTexts);
+        Assert.Empty(_inspector.Track.BarTexts);
+        Assert.Empty(_inspector.Tweens.Rows);
+
+        Select(timeline);
+        Assert.True(_inspector.IsVisible);
+        Assert.Equal(["mid"], _inspector.Track.LabelTexts.Keys);
+        Assert.Single(_inspector.Track.BarTexts);
+        Assert.Single(_inspector.Tweens.Rows);
+        Assert.False(_inspector.Revive.IsVisible);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private WeakReference SelectAndClearARevivedRoot()
+    {
+        // A control in the window would keep its animation alive by itself.
+        var root = EndedTimeline(new Border());
+        Select(root);
+        Click(_inspector.Revive);
+        Render();
+        Assert.True(_inspector.BeginScrub());
+        _inspector.EndScrub();
+
+        _list.Rows.SelectedItem = null;
+        // The registry holds the last 32 ended roots.
+        for (var i = 0; i < 32; i++)
+            Presto.CreateTimer(new TimerParams { Duration = 1 }).Complete();
+        Assert.DoesNotContain(root, Presto.Engine.Diagnostics.RecentlyEnded);
+        Render();
+        return new WeakReference(root);
+    }
+
+    private Timeline EndedTimeline(Border target)
+    {
+        var timeline = Presto.CreateTimeline(new TimelineParams())
+            .Add(target, new AvaloniaAnimationParams { ["Opacity"] = 0, Duration = 50 })
+            .Label("mid", 25);
+        Frames.Advance(100, 16);
+        return timeline;
     }
 
     private string? TimeText => ((TextBlock)((WrapPanel)_inspector.Children[0]).Children[0]).Text;

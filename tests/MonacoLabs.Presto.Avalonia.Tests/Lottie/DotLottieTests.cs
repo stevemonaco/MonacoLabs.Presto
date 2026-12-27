@@ -12,6 +12,7 @@ public sealed class DotLottieTests : CompositorTestBase
 {
     private const string Manifest = """{"version":"1","animations":[{"id":"badge"},{"id":"blank"}]}""";
     private const string Blank = """{"v":"5.7.0","fr":30,"ip":0,"op":60,"w":50,"h":50,"layers":[]}""";
+    private const string RedAsset = """{"id":"img","w":40,"h":40,"u":"/images/","p":"red.png","e":0}""";
 
     // A 100x100 composition showing a 40x40 image asset at (10, 10).
     private static string Badge(string asset) => $$$"""
@@ -29,7 +30,7 @@ public sealed class DotLottieTests : CompositorTestBase
         return data.ToArray();
     }
 
-    private static MemoryStream Archive(string? manifest = Manifest, params (string Name, string Content)[] extra)
+    private static MemoryStream Archive(string? manifest = Manifest, string? badge = null, byte[]? image = null, params (string Name, string Content)[] extra)
     {
         var stream = new MemoryStream();
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
@@ -42,9 +43,9 @@ public sealed class DotLottieTests : CompositorTestBase
 
             if (manifest is not null)
                 Add("manifest.json", Encoding.UTF8.GetBytes(manifest));
-            Add("animations/badge.json", Encoding.UTF8.GetBytes(Badge("""{"id":"img","w":40,"h":40,"u":"/images/","p":"red.png","e":0}""")));
+            Add("animations/badge.json", Encoding.UTF8.GetBytes(badge ?? Badge(RedAsset)));
             Add("animations/blank.json", Encoding.UTF8.GetBytes(Blank));
-            Add("images/red.png", RedPng());
+            Add("images/red.png", image ?? RedPng());
             foreach (var (name, content) in extra)
                 Add(name, Encoding.UTF8.GetBytes(content));
         }
@@ -108,7 +109,7 @@ public sealed class DotLottieTests : CompositorTestBase
             {"animations":[{"id":"badge"}],"themes":[{"id":"dark"}],"stateMachines":[{"id":"toggle"}],
             "initial":{"animation":"badge","themeId":"dark","stateMachine":"toggle"}}
             """;
-        var archive = Archive(manifest, ("themes/dark.json", "not json"), ("s/toggle.json", "not json"), ("states/toggle.json", "not json"));
+        var archive = Archive(manifest, extra: [("themes/dark.json", "not json"), ("s/toggle.json", "not json"), ("states/toggle.json", "not json")]);
 
         var view = LottieViewTests.Place(new LottieView { Composition = LottieComposition.FromDotLottie(archive) });
 
@@ -135,6 +136,39 @@ public sealed class DotLottieTests : CompositorTestBase
 
         Assert.Contains("'missing'", error.Message);
         Assert.Contains("badge, blank", error.Message);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("""{"animations":[null]}""", Blank)]
+    [InlineData("""{"animations":[null,{"id":"badge"}]}""", Blank)]
+    [InlineData("""{"animations":[{"id":"badge"}],"animations":[{"id":"badge"}]}""", Blank)]
+    [InlineData(Manifest, """{"fr":30,"ip":0,"op":60,"w":50,"w":50,"h":50,"layers":[]}""")]
+    [InlineData(Manifest, """{"fr":30,"ip":0,"op":60,"w":50,"h":50,"layers":[],"assets":[{"id":"img","p":"red.png","p":"red.png"}]}""")]
+    public void AMalformedManifestOrAssetListThrowsFormatException(string manifest, string badge) =>
+        Assert.Throws<FormatException>(() => LottieComposition.FromDotLottie(Archive(manifest, badge)));
+
+    [AvaloniaFact]
+    public void ANullAssetIsSkipped()
+    {
+        var archive = Archive(badge: Badge("null," + RedAsset));
+
+        var view = LottieViewTests.Place(new LottieView { Composition = LottieComposition.FromDotLottie(archive) });
+
+        Assert.Equal(Colors.Red, Row(view, 30)[30]);
+    }
+
+    [AvaloniaFact]
+    public void AnArchiveThatUnpacksPastTheLimitThrowsFormatException()
+    {
+        // Eight uses leave 8 KB of the limit for the JSON.
+        var image = RedPng();
+        Array.Resize(ref image, LottieComposition.ArchiveLimit / 8 - 1024);
+        MemoryStream Using(int uses) => Archive(badge: Badge(string.Join(",", Enumerable.Repeat(RedAsset, uses))), image: image);
+
+        Assert.Equal(100, LottieComposition.FromDotLottie(Using(8)).Width);
+        var error = Assert.Throws<FormatException>(() => LottieComposition.FromDotLottie(Using(9)));
+
+        Assert.Contains("64 MB", error.Message);
     }
 
     [AvaloniaFact]

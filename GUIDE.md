@@ -3387,8 +3387,8 @@ timeline.Add(toggle, Recipes.PlayLottie("on", loop: false), 0);
 
 `LottieComposition` is immutable and can be shared between views. `FromJson`, `FromStream`, `FromDotLottie` and
 `Load(Uri)` (`avares://`, `file://` or a path) read it, and in XAML a URI string converts to one. It exposes `Width`,
-`Height`, `FrameRate`, `InPoint`, `OutPoint`, `Duration` (ms) and `Segments`; input Skottie cannot play throws
-`FormatException`.
+`Height`, `FrameRate`, `InPoint`, `OutPoint`, `Duration` (ms) and `Segments`; input Skottie cannot play, or an
+archive that cannot be read, throws `FormatException`.
 
 **Segments.** Each JSON marker (`cm` name, `tm` start, `dr` length) is a named segment in `Segments`; a marker of length
 0 runs to the next marker or to `OutPoint`. `Play()`, `Play(marker)` and `PlaySegment(from, to)` tween `Frame` linearly
@@ -3406,8 +3406,9 @@ toggle's "on".
 
 **dotLottie.** `FromStream`, `Load` and the XAML converter recognize a `.lottie` archive and read its default animation:
 the manifest's initial or active one, otherwise the first. `FromDotLottie(stream, animationId)` picks another, and
-`AnimationIds` lists them. Images the animation references in the archive are embedded, so they draw. One composition
-holds one animation.
+`AnimationIds` lists them. Images the animation references in the archive are embedded, so they draw. What is read from one
+archive may unpack to at most 64 MB, an image counting once per asset that uses it; more throws `FormatException`. One
+composition holds one animation.
 
 **Out of scope:** recoloring single layers (Skottie's property observers are not in SkiaSharp's public API; the
 filters recolor the whole view), expressions (Skottie does not run them), dotLottie themes and state machines, and text

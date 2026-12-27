@@ -23,11 +23,11 @@ public sealed class LottieView : PrestoImageBase
     /// <summary>Defines the <see cref="Frame"/> property.</summary>
     public static readonly StyledProperty<double> FrameProperty =
         AvaloniaProperty.Register<LottieView, double>(nameof(Frame),
-            coerce: static (o, v) => ((LottieView)o).Composition is { } c ? Math.Clamp(v, c.InPoint, c.OutPoint) : v);
+            coerce: static (o, v) => ((LottieView)o).Composition is { } c ? double.IsNaN(v) ? c.InPoint : Math.Clamp(v, c.InPoint, c.OutPoint) : v);
 
     /// <summary>Defines the <see cref="Progress"/> property.</summary>
     public static readonly StyledProperty<double> ProgressProperty =
-        AvaloniaProperty.Register<LottieView, double>(nameof(Progress), coerce: static (_, v) => Math.Clamp(v, 0, 1));
+        AvaloniaProperty.Register<LottieView, double>(nameof(Progress), coerce: static (_, v) => double.IsNaN(v) ? 0 : Math.Clamp(v, 0, 1));
 
     /// <summary>Defines the <see cref="Playback"/> property.</summary>
     public static readonly StyledProperty<LottiePlayback?> PlaybackProperty =
