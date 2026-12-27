@@ -11,7 +11,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/Compositor/LayoutMotion.cs
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorCompiler.cs
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorRegistry.cs
-  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
+  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.Layout.cs
   - MonacoLabs.Presto.Avalonia/AnimateExtensions.cs
 types:
   - LayoutTransition

@@ -139,7 +139,6 @@ internal sealed class IconMorph : IMemberTarget
                     k.To(1 - end, duration: duration, delay: held, ease: ease);
             })
             .Autoplay(true)
-            .OnComplete(Finish)
             .ToParams();
         // Its reduced form already, so ReduceAll does not cut the hold.
         _animation = Presto.Animate(this, parameters with { IsReducedMotion = true });
@@ -191,12 +190,12 @@ internal sealed class IconMorph : IMemberTarget
         return geometry;
     }
 
-    private void FinishWith(Animation animation) => animation.WhenEnded(() => Finish(animation));
+    private void FinishWith(Animation animation) => animation.ReleaseWhenEnded(_ => Finish(animation));
 
-    private void Finish(Timer animation)
+    private void Finish(Animation animation)
     {
         // An animation the morph carried on from does not end the run of the next.
-        if (_ended || animation != _animation)
+        if (animation != _animation)
             return;
         _ended = true;
         _path.DetachedFromVisualTree -= HandleDetached;

@@ -17,6 +17,7 @@ internal sealed class PieceTargets : IRevertible, IReleasable
     private IDisposable? _hold;
     private Action? _end;
     private ThreadedAnimation? _animation;
+    private Action? _ended;
 
     private PieceTargets(Control text, TextPieces pieces, AnimationBuilder builder, AnimationParams parameters, AnimationThread thread, string origin, Action? ended)
     {
@@ -80,6 +81,9 @@ internal sealed class PieceTargets : IRevertible, IReleasable
         _end = null;
         end?.Invoke();
     }
+
+    /// <summary>Has the exit report its end again, once its animation has been turned round.</summary>
+    public void AwaitEnd() => _animation?.WhenEnded(_ended!);
 
     private void PlayOnSplit(TextBlock block, TextPieces pieces, bool mask, AnimationParams parameters, Action? ended)
     {
@@ -152,7 +156,14 @@ internal sealed class PieceTargets : IRevertible, IReleasable
         _hold?.Dispose();
         _hold = null;
         if (ended is not null)
-            animation.WhenEnded(() => { if (_animation == animation) ended(); });
+        {
+            _ended = () =>
+            {
+                if (_animation == animation)
+                    ended();
+            };
+            animation.WhenEnded(_ended);
+        }
         return animation;
     }
 }

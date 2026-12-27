@@ -8,7 +8,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/ContentSizeTransition.cs
   - MonacoLabs.Presto.Avalonia/ContentSizeArm.cs
   - MonacoLabs.Presto.Avalonia/Animate.cs
-  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
+  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.Layout.cs
   - MonacoLabs.Presto.Avalonia/AnimateExtensions.cs
 types:
   - ContentSizeTransition

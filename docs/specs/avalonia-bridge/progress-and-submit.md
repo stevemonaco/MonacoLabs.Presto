@@ -9,6 +9,7 @@ sources:
   - MonacoLabs.Presto.Avalonia.Controls/Controls/ProgressRing.cs
   - MonacoLabs.Presto.Avalonia/SubmitButton.cs
   - MonacoLabs.Presto.Avalonia/SubmitState.cs
+  - MonacoLabs.Presto.Avalonia/ChildHost.cs
 types:
   - ProgressRing
   - SubmitButton

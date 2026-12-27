@@ -13,7 +13,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/Text/PieceEffects.cs
   - MonacoLabs.Presto.Avalonia/Text/SplitTextParams.cs
   - MonacoLabs.Presto.Avalonia/Text/SplitPieceParams.cs
-  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
+  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.Shapes.cs
 types:
   - TextSplitter
   - TextPiece

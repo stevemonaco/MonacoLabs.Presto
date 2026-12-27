@@ -484,7 +484,7 @@ public sealed class MorphSurface : ContentControl
         Presence.RevertArrival(piece);
         // Sharp at the larger end, but no more than four times over, which a hairline that becomes a block would ask for.
         var enlarged = Math.Clamp(Math.Max(glide.Box.Height, end.Height) / piece.Bounds.Height, 1, 4);
-        var view = Presence.Snapshot(piece, TopLevel.GetTopLevel(this)!.RenderScaling * enlarged);
+        var view = Snapshots.Snapshot(piece, TopLevel.GetTopLevel(this)!.RenderScaling * enlarged);
         (view.Width, view.Height, view.Stretch) = (double.NaN, double.NaN, Stretch.Fill);
         (view.IsHitTestVisible, view.UseLayoutRounding, view.ZIndex, view.Opacity) = (false, false, 1, opacity);
         slot.Hide(piece);

@@ -6,6 +6,7 @@ namespaces:
   - MonacoLabs.Presto.Controls
 sources:
   - MonacoLabs.Presto.Avalonia.Controls/Controls/MorphSurface.cs
+  - MonacoLabs.Presto.Avalonia/Snapshots.cs
 types:
   - MorphSurface
 tests:

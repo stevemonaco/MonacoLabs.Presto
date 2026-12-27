@@ -255,6 +255,29 @@ public sealed class MorphIconTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void AMorphRestartedAsItCompletesLetsGoAgain()
+    {
+        var (own, cross) = (Geometry.Parse(Menu), Geometry.Parse(Cross));
+        var path = new Path { Data = own, Stroke = Brushes.Red, StrokeThickness = 2 };
+        Show(path);
+        var animation = Recipes.MorphIcon(path, cross, fit: false, duration: 400, ease: "linear");
+        var completed = 0;
+        animation.OnComplete += timer =>
+        {
+            if (++completed == 1)
+                timer.Restart();
+        };
+        Frames.Advance(600, 10);
+        Assert.Equal(1, completed);
+        Assert.True(path.IsAnimating(Path.DataProperty));
+
+        Frames.Advance(400, 10);
+
+        Assert.Equal(2, completed);
+        Assert.Same(cross, path.Data);
+        AssertReleased(path);
+    }
+    [AvaloniaFact]
     public void TurningBackMidMorphStillCarriesOn()
     {
         var own = Geometry.Parse(Copy);

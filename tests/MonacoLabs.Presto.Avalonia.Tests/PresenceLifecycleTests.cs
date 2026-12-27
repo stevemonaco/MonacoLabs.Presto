@@ -743,10 +743,10 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
     }
 
     private static bool InView(ListBox list, Control row) =>
-        TopIn(list, row) is var top && top + Presence.ItemContainerOf(row.GetVisualParent())!.Bounds.Height > 0 && top < list.Scroll!.Viewport.Height;
+        TopIn(list, row) is var top && top + ItemContainers.ItemContainerOf(row.GetVisualParent())!.Bounds.Height > 0 && top < list.Scroll!.Viewport.Height;
 
     private static double TopIn(ListBox list, Control row) =>
-        Presence.ItemContainerOf(row.GetVisualParent())!.TranslatePoint(default, (Visual)list.Scroll!)!.Value.Y;
+        ItemContainers.ItemContainerOf(row.GetVisualParent())!.TranslatePoint(default, (Visual)list.Scroll!)!.Value.Y;
     private static List<Border> ScrollTo(ListBox list, Dictionary<string, Border> rows, double offset)
     {
         var shown = Realized(rows);
@@ -1164,7 +1164,7 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
         var section = (TreeViewItem)tree.ContainerFromItem(sections[0])!;
         var page = (Control)section.ContainerFromIndex(0)!;
 
-        Assert.Same(section, Presence.OwnerOfItem(page.GetVisualParent()));
+        Assert.Same(section, ItemContainers.OwnerOfItem(page.GetVisualParent()));
     }
 
     [AvaloniaFact]
@@ -1202,10 +1202,10 @@ public sealed class PresenceLifecycleTests : CompositorTestBase
     {
         var panel = new StackPanel { Children = { Arriving(initial: FadeIn) } };
         host.Child = panel;
-        Assert.True(Presence.HasPendingBatch(panel));
+        Assert.True(ArrivalBatch.IsOpen(panel));
 
         host.Child = null;
-        Assert.False(Presence.HasPendingBatch(panel));
+        Assert.False(ArrivalBatch.IsOpen(panel));
         return new WeakReference(panel);
     }
 

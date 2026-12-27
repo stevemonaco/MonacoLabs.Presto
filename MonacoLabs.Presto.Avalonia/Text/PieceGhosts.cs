@@ -35,7 +35,7 @@ internal static class PieceGhosts
         try
         {
             return Place([split.Chars, split.Words, split.Lines], pieces, mask, piece =>
-                (Presence.Snapshot(piece, scaling), split.SlotOf(piece).Position, TextSplitter.GetLineIndex(piece), piece.GetValue(TextSplitter.IndexInLineProperty), split.LineHeight));
+                (Snapshots.Snapshot(piece, scaling), split.SlotOf(piece).Position, TextSplitter.GetLineIndex(piece), piece.GetValue(TextSplitter.IndexInLineProperty), split.LineHeight));
         }
         finally
         {
@@ -77,7 +77,7 @@ internal static class PieceGhosts
             using (context.PushTransform(Matrix.CreateTranslation(-piece.Slot.Position)))
                 piece.DrawStill(context);
         });
-        return Presence.ImageOf(snapshot, scaling, piece.Transform);
+        return Snapshots.ImageOf(snapshot, scaling, piece.Transform);
     }
 
     /// <summary>Splits <paramref name="block"/> into lines and <paramref name="pieces"/> outside the current scope, for a caller that reverts it at once.</summary>

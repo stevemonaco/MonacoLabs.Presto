@@ -66,10 +66,10 @@ No requirement is added, changed or struck.
 
 ## Tasks
 
-Run this after the proposals already in `docs/changes/`, and before tagging 0.8.0-preview.1. `control-lifecycle-fixes.md`, `gesture-lifecycle-fixes.md` and `internal-structure.md` edit these files at their present paths.
+Run this before tagging 0.8.0-preview.1. The fixes that edited these files at their present paths are done.
 
 1. **Move the files** with `git mv`, keeping their folders: `Accordion.cs`, `Pane.cs`, `Selection.cs`, `SelectionIndicatorMode.cs`, `Skeleton.cs`, `SkeletonSpan.cs`, `SubmitButton.cs` and `SubmitState.cs` to the project's root, `Swipe.cs` and `SwipeTracker.cs` to `Gestures/`.
-   - `ChildHost`, which `internal-structure.md` adds for `Selection`, `SubmitButton` and `SwipeTracker`, moves along if nothing in the bridge uses it by then.
+   - `ChildHost`, which only `Selection`, `SubmitButton` and `SwipeTracker` use, moves along if nothing in the bridge uses it by then.
    - Map `MonacoLabs.Presto.Gestures` in the controls' `AssemblyInfo.cs`.
    - Move the types' lines from the bridge's `PublicAPI.Shipped.txt` to the controls' (82 in the trial), and any in `PublicAPI.Unshipped.txt`.
 2. **Specs**, as above. `SpecTests` and `SpecCoverageTests` check the paths, packages and type ownership.

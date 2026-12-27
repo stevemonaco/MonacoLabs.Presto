@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Metadata;
 using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Draggables;
+using MonacoLabs.Presto.Gestures;
 
 namespace MonacoLabs.Presto.Controls;
 
@@ -62,8 +63,7 @@ public sealed class Pager : Control
     private double _arrangedSlots;
     private double _grabX;
     private bool _released;
-    private IPointer? _pressed;
-    private TopLevel? _pressRoot;
+    private PressWatcher? _press;
     private bool _dragging;
     private bool _settling;
     private bool _keyboardFocus;
@@ -83,7 +83,6 @@ public sealed class Pager : Control
         Slides.CollectionChanged += (_, _) => CoerceValue(SelectedIndexProperty);
         AddHandler(GotFocusEvent, HandleGotFocus);
         AddHandler(PointerPressedEvent, HandlePressed, RoutingStrategies.Tunnel, handledEventsToo: true);
-        PointerCaptureLost += HandleCaptureLost;
     }
 
     /// <summary>The slides, in order.</summary>
@@ -195,7 +194,8 @@ public sealed class Pager : Control
         _travel?.Pause();
         _autoplay?.Cancel();
         _autoplay = null;
-        EndPress();
+        _press?.Stop();
+        _press = null;
         _drag?.Revert();
         _drag = null;
         // Reverting the draggable ends a drag without OnRelease.
@@ -403,7 +403,7 @@ public sealed class Pager : Control
 
     private void Hold()
     {
-        if (_dragging || _pressed is not null || IsPointerOver || _keyboardFocus)
+        if (_dragging || _press is not null || IsPointerOver || _keyboardFocus)
             _autoplay?.Pause();
         else
             _autoplay?.Resume();
@@ -411,35 +411,14 @@ public sealed class Pager : Control
 
     private void HandlePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_pressed is not null || TopLevel.GetTopLevel(this) is not { } root)
+        if (_press is not null)
             return;
-        _pressed = e.Pointer;
-        _pressRoot = root;
-        // At the root, so a release goes on counting when another element holds the capture.
-        root.AddHandler(PointerReleasedEvent, HandleRootReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
-        Hold();
-    }
-
-    private void HandleRootReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        if (e.Pointer == _pressed)
-            EndPress();
-    }
-
-    // Raised here only when the capture leaves the pager, so a slider in a slide or the pager's own drag keeps the hold.
-    private void HandleCaptureLost(object? sender, PointerCaptureLostEventArgs e)
-    {
-        if (e.Pointer == _pressed)
-            EndPress();
-    }
-
-    private void EndPress()
-    {
-        if (_pressed is null)
-            return;
-        _pressRoot?.RemoveHandler(PointerReleasedEvent, HandleRootReleased);
-        _pressed = null;
-        _pressRoot = null;
+        // The capture is lost only when it leaves the pager, so a slider in a slide or the pager's own drag keeps the hold.
+        _press = new PressWatcher(this, e.Pointer, _ =>
+        {
+            _press = null;
+            Hold();
+        });
         Hold();
     }
 

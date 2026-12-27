@@ -8,8 +8,8 @@ sources:
   - MonacoLabs.Presto.Avalonia/Parallax.cs
   - MonacoLabs.Presto.Avalonia/ParallaxScene.cs
   - MonacoLabs.Presto.Avalonia/ParallaxSceneExtension.cs
-  - MonacoLabs.Presto.Avalonia/Presence.cs
-  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
+  - MonacoLabs.Presto.Avalonia/ExitGhost.cs
+  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.Values.cs
   - MonacoLabs.Presto.Avalonia/Events/PointerTracker.cs
   - MonacoLabs.Presto.Avalonia/Events/ScrollContainer.cs
   - MonacoLabs.Presto.Avalonia/Events/ScrollGeometry.cs

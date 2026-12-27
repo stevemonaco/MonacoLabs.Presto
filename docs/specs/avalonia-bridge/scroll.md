@@ -15,7 +15,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/Events/ScrollMotion.cs
   - MonacoLabs.Presto.Avalonia/Events/ScrollGeometry.cs
   - MonacoLabs.Presto.Avalonia/Events/IndexScroller.cs
-  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
+  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.Scroll.cs
   - MonacoLabs.Presto.Avalonia/PropertyBuilderExtensions.cs
 types:
   - Scroll

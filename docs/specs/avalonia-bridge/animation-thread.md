@@ -10,6 +10,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/ThreadedAnimation.cs
   - MonacoLabs.Presto.Avalonia/ThreadChoice.cs
   - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
+  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.Animate.cs
   - MonacoLabs.Presto.Avalonia/AnimateExtensions.cs
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorAnimation.cs
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorAnimationParams.cs

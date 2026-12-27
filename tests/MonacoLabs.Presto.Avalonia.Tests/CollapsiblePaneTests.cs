@@ -107,6 +107,150 @@ public sealed class CollapsiblePaneTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void ACanceledRunHandsTheColumnToTheSplitter(bool collapse, bool above)
+    {
+        var (column, content) = Stage();
+        content.Margin = new Thickness(0, 0, 6, 0);
+        if (!collapse)
+        {
+            Pane.Collapse(column, content);
+            Run(40);
+        }
+        var run = Pane.Toggle(column, content);
+        RunTo(column, above);
+        var width = column.Width.Value;
+
+        run.Cancel();
+        Tick();
+
+        Assert.Equal(width, column.Width.Value);
+        Assert.Equal(above ? MinWidth : 0, column.MinWidth);
+        Assert.Equal(above ? 6 : width - MinWidth, content.Margin.Right);
+        Assert.Equal(collapse, Pane.IsCollapsed(column));
+
+        column.Width = new GridLength(130);
+        Run(3);
+        Assert.Equal(130, column.ActualWidth);
+        run.Revert();
+        Tick();
+        Assert.Equal(130, column.ActualWidth);
+
+        if (!collapse)
+            Pane.Collapse(column, content);
+        Run(40);
+        Pane.Expand(column, content);
+        Run(60);
+        Assert.Equal(collapse ? 120 : 130, column.ActualWidth);
+        Assert.Equal((MinWidth, 6), (column.MinWidth, content.Margin.Right));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("at rest")]
+    [InlineData("collapsed")]
+    [InlineData("mid-collapse")]
+    public void ARevertedRunRestoresTheColumn(string when)
+    {
+        var (column, content) = Stage();
+        content.Margin = new Thickness(0, 0, 6, 0);
+        if (when != "at rest")
+            Pane.Collapse(column, content);
+        if (when == "collapsed")
+            Run(40);
+        if (when == "mid-collapse")
+            RunTo(column, above: false);
+        var before = State();
+
+        var run = Pane.Toggle(column, content);
+        Run(4);
+        Assert.NotEqual(before, State());
+        run.Revert();
+        Run(3);
+
+        Assert.Equal(before, State());
+        if (when != "at rest")
+            Pane.Expand(column, content);
+        Run(60);
+        Assert.Equal((120, MinWidth, 6), (column.ActualWidth, column.MinWidth, content.Margin.Right));
+        column.Width = new GridLength(130);
+        Tick();
+        Assert.Equal(130, column.ActualWidth);
+
+        (GridLength, double, Thickness, bool) State() => (column.Width, column.MinWidth, content.Margin, Pane.IsCollapsed(column));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AMutedCompleteStillHandsTheColumnBack(bool replaced)
+    {
+        var (column, content) = Stage();
+
+        Complete(Pane.Collapse(column, content));
+        Assert.Equal((0, 0, -MinWidth), (column.ActualWidth, column.MinWidth, content.Margin.Right));
+        var expand = Pane.Expand(column, content);
+        Complete(expand);
+        Assert.Equal((120, MinWidth, 0), (column.ActualWidth, column.MinWidth, content.Margin.Right));
+
+        column.Width = new GridLength(130);
+        Tick();
+        Assert.Equal(130, column.ActualWidth);
+        expand.Revert();
+        Tick();
+        Assert.Equal((130, MinWidth, 0), (column.ActualWidth, column.MinWidth, content.Margin.Right));
+
+        void Complete(Animation run)
+        {
+            Run(3);
+            if (replaced)
+                run.OnComplete = null;
+            run.Complete(muteCallbacks: !replaced);
+            Tick();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ARunReplacedByAnotherLeavesTheColumnToIt()
+    {
+        var (column, content) = Stage();
+        var collapse = Pane.Collapse(column, content);
+        RunTo(column, above: true);
+        var from = column.Width.Value;
+
+        var expand = Pane.Expand(column, content);
+        Assert.True(collapse.Canceled);
+        Assert.Equal((from, 0), (column.Width.Value, column.MinWidth));
+        Run(2);
+        collapse.Cancel();
+        Assert.Equal(0, column.MinWidth);
+        Assert.InRange(column.ActualWidth, from, 119);
+        Assert.False(expand.Canceled);
+
+        Run(60);
+        Assert.Equal((120, MinWidth), (column.ActualWidth, column.MinWidth));
+        Assert.False(Pane.IsCollapsed(column));
+    }
+
+    [AvaloniaFact]
+    public void AnotherAnimationOfTheWidthTakesOverFromARun()
+    {
+        var (column, content) = Stage();
+        var run = Pane.Collapse(column, content);
+        RunTo(column, above: true);
+        var from = column.Width.Value;
+
+        Presto.Animate(column, new() { ["Width"] = 200, Duration = 160, Ease = "linear" });
+        Assert.True(run.Canceled);
+        Run(2);
+        Assert.InRange(column.ActualWidth, from, 160);
+        Run(20);
+        Assert.Equal((200, MinWidth), (column.ActualWidth, column.MinWidth));
+    }
+
+    [AvaloniaTheory]
     [InlineData(GridUnitType.Star)]
     [InlineData(GridUnitType.Auto)]
     public void AStarOrAutoColumnThrows(GridUnitType unit)
@@ -116,6 +260,18 @@ public sealed class CollapsiblePaneTests : CompositorTestBase
         Tick();
 
         Assert.Throws<ArgumentException>(() => Pane.Collapse(column, content));
+    }
+
+    /// <summary>Plays on until the moving column stands above or below its minimum.</summary>
+    private void RunTo(ColumnDefinition column, bool above)
+    {
+        // In steps finer than a frame, as the ease crosses the minimum within the first.
+        for (var i = 0; i < 400 && (column.ActualWidth is 0 or 120 || column.ActualWidth > MinWidth != above); i++)
+        {
+            Frames.Advance(1);
+            Tick();
+        }
+        Assert.InRange(column.ActualWidth, above ? MinWidth : 1, above ? 119 : MinWidth);
     }
 
     private static (ColumnDefinition Column, Border Content) Stage(double minWidth = MinWidth)

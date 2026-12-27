@@ -211,7 +211,7 @@ public sealed class PresenceArrivalBatchTests : CompositorTestBase
 
         host.Child = panel;
         host.Child = null;
-        Assert.False(Presence.HasPendingBatch(panel));
+        Assert.False(ArrivalBatch.IsOpen(panel));
         Assert.All(cells, cell => Assert.Empty(PlayingOn(cell)));
         host.Child = panel;
         Tick();

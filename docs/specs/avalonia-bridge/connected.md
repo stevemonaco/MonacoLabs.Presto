@@ -7,6 +7,7 @@ namespaces:
 sources:
   - MonacoLabs.Presto.Avalonia/Connected.cs
   - MonacoLabs.Presto.Avalonia/ConnectedRole.cs
+  - MonacoLabs.Presto.Avalonia/ItemContainers.cs
 types:
   - Connected
   - ConnectedRole

@@ -684,9 +684,19 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     internal void WhenEnded(Action ended)
     {
         if (Completed || _canceled)
+        {
             ended();
-        else
-            _onEnd = ended;
+            return;
+        }
+        Debug.Assert(_onEnd == null || _onEnd == ended, "A timer keeps one end callback, and this one would replace another that has yet to run.");
+        _onEnd = ended;
+    }
+
+    /// <summary>Drops <paramref name="ended"/> if <see cref="WhenEnded"/> has yet to run it.</summary>
+    internal void ForgetEnd(Action ended)
+    {
+        if (_onEnd == ended)
+            _onEnd = null;
     }
 
     private void End()

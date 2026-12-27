@@ -513,6 +513,33 @@ public sealed class DraggableCarryTests : BridgeTestBase
         Assert.Equal(2, stage.Draggable.Item);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APressThatWaitsWhileACopyFliesHomeLeavesTheReturnRunning(bool letGo)
+    {
+        var updates = 0;
+        var stage = Inbox(new() { DropMiss = DropMiss.ReturnHome, OnUpdate = _ => updates++ });
+        var next = OnAvatar + new Point(0, 40);
+        Carry(stage);
+        LetGo(stage, escape: false);
+        Frames.Advance(60, 20);
+
+        stage.Window.MouseDown(next, MouseButton.Left);
+        if (letGo)
+            stage.Window.MouseUp(next, MouseButton.Left);
+        stage.Draggable.Refresh();
+        var (x, updated) = (stage.Draggable.X, updates);
+        Frames.Advance(60, 20);
+        Assert.InRange(stage.Draggable.X, 1, x - 1);
+        Assert.Equal(updated + 3, updates);
+        Frames.Advance(3000, 20);
+        Assert.Null(CopyIn(stage.Window));
+
+        MoveTo(stage, next + new Point(10, 0));
+        Assert.Equal(letGo ? 1 : 2, stage.Draggable.Item);
+    }
+
     [AvaloniaFact]
     public void AnEdgeScrollsTheSourcesListAndNotTheCopyUntilThePointerLeavesIt()
     {

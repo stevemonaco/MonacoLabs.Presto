@@ -531,12 +531,11 @@ public static partial class Recipes
             Ease = ease ?? tokens.Ease,
             Delay = (FunctionValue)((_, i, _) => start + (reduced ? 0 : i * tokens.StaggerStep)),
             OnRender = _ => roll.Raise(),
-            OnComplete = _ => roll.Settle(columns, to),
             Autoplay = true,
         });
         if (!animation.Completed)
             roll.Track(animation);
-        animation.WhenEnded(() => roll.Settle(columns, animation._reverting ? before : to));
+        animation.ReleaseWhenEnded(reverted => roll.Settle(columns, reverted ? before : to));
         roll.Raise();
         return animation;
     }

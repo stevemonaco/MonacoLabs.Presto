@@ -14,7 +14,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/Text/GlyphPoints.cs
   - MonacoLabs.Presto.Avalonia/Text/GlyphSampling.cs
   - MonacoLabs.Presto.Avalonia/Rendering/Skia/SkiaOutlineReader.cs
-  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
+  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.Shapes.cs
 types:
   - GlyphShards
   - GlyphPoints

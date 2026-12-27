@@ -375,9 +375,9 @@ public static class Connected
 
         private bool IsRecycled(Visual? cutFrom)
         {
-            if (Presence.OwnerOfItem(cutFrom) is not { } list || !IsShown(list))
+            if (ItemContainers.OwnerOfItem(cutFrom) is not { } list || !IsShown(list))
                 return false;
-            var container = Presence.ContainerLeftWith(Control, cutFrom)!;
+            var container = ItemContainers.ContainerLeftWith(Control, cutFrom)!;
             // A presenter used as the container loses its data context as it is cleared, before it is cut off.
             return list.Items.Contains(container == Control ? _item : container.DataContext);
         }

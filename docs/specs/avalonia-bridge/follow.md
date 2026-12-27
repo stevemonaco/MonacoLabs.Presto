@@ -10,7 +10,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/FollowParams.cs
   - MonacoLabs.Presto.Avalonia/Bindings
   - MonacoLabs.Presto.Avalonia/MotionValueSource.cs
-  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
+  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.Values.cs
   - MonacoLabs.Presto.Avalonia/Events/ScrollContainer.cs
   - MonacoLabs.Presto.Avalonia/Events/PointerTracker.cs
 types:

@@ -6,7 +6,7 @@ namespaces:
   - MonacoLabs.Presto
 sources:
   - MonacoLabs.Presto.Avalonia/Platform/ReducedMotionProbe.cs
-  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
+  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.Motion.cs
   - MonacoLabs.Presto.Avalonia/Motion.cs
   - MonacoLabs.Presto.Avalonia/ReducedMotionFollowers.cs
   - MonacoLabs.Presto.Avalonia/ReducedMotionExtension.cs

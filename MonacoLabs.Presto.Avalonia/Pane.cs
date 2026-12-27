@@ -11,9 +11,13 @@ namespace MonacoLabs.Presto;
 /// <remarks>
 /// <para>
 /// While the width moves, the column's <see cref="ColumnDefinition.MinWidth"/> is lifted, and it is restored once an expand
-/// ends. Below that minimum the content keeps its width and is clipped, through a negative right margin, rather than
+/// completes. Below that minimum the content keeps its width and is clipped, through a negative right margin, rather than
 /// reflowed, so the column's cell should clip (a <see cref="Border"/> with <see cref="Visual.ClipToBounds"/>). The column
 /// ends on a local pixel width, so a splitter resizes it as before.
+/// </para>
+/// <para>
+/// Canceled, the column stays at the width it has, with its minimum restored if it is at least that wide and otherwise lifted
+/// until the next completed expand. Reverted while it runs, it is as it was before the call.
 /// </para>
 /// <para>Collapsing takes <see cref="MotionTokens.Short"/> and expanding <see cref="MotionTokens.Medium"/>; under
 /// <see cref="PrestoDefaults.ReducedMotion"/> the width jumps.</para>
@@ -38,32 +42,65 @@ public static class Pane
     {
         PrestoAvalonia.EnsureInitialized();
         var state = s_states.GetValue(column, static c => new State { MinWidth = c.MinWidth });
-        if (!state.Collapsed && state.Run is not { Completed: false, Canceled: false })
+        var inFlight = state.Run is { Completed: false, Canceled: false };
+        if (!state.Collapsed && !inFlight)
             state.Expanded = column.ActualWidth;
+        var before = (column.Width, column.MinWidth, content.Margin.Right, state.UnclippedRight, state.Collapsed);
+        state.UnclippedRight ??= before.Right;
         state.Collapsed = collapse;
         column.MinWidth = 0;
         var width = collapse ? 0 : state.Expanded;
         var tokens = Recipes.Tokens;
-        return state.Run = Presto.Animate(column, new AnimationParams
+        // Let go of first: the animation takes the width over from a run in flight, which ends that run before this one is known.
+        state.Run = null;
+        var run = state.Run = Presto.Animate(column, new AnimationParams
         {
             ["Width"] = width,
             Duration = collapse ? tokens.Short : tokens.Medium,
             Ease = tokens.Ease,
             WhenReduced = new() { ["Width"] = width, Duration = 0 },
-            OnUpdate = _ =>
-            {
-                var margin = content.Margin;
-                content.Margin = new Thickness(margin.Left, margin.Top, Math.Min(0, column.Width.Value - state.MinWidth), margin.Bottom);
-            },
-            OnComplete = animation =>
-            {
-                // Handed back as a local value, so the animation's hold no longer masks a splitter's writes.
-                column.Width = new GridLength(width);
-                animation.Revert();
-                if (!collapse)
-                    column.MinWidth = state.MinWidth;
-            },
+            OnUpdate = _ => Clip(column.Width.Value),
         });
+        run.ReleaseWhenEnded(Release);
+        return run;
+
+        void Clip(double at) => SetRightMargin(content, Math.Min(0, at - state.MinWidth));
+
+        void Release(bool reverted)
+        {
+            if (run != state.Run)
+                return;
+            if (reverted)
+            {
+                // Without a run it took over from, the width before the call is under the hold the revert is about to drop.
+                if (inFlight)
+                    column.Width = before.Width;
+                column.MinWidth = before.MinWidth;
+                SetRightMargin(content, before.Right);
+                state.UnclippedRight = before.UnclippedRight;
+                state.Collapsed = before.Collapsed;
+                return;
+            }
+            var end = run.Completed ? width : column.Width.Value;
+            var whole = run.Completed ? !collapse : end >= state.MinWidth;
+            // Handed back as a local value, so the animation's hold no longer masks a splitter's writes.
+            column.Width = new GridLength(end);
+            run.Revert();
+            if (!whole)
+            {
+                Clip(end);
+                return;
+            }
+            column.MinWidth = state.MinWidth;
+            SetRightMargin(content, state.UnclippedRight ?? 0);
+            state.UnclippedRight = null;
+        }
+    }
+
+    private static void SetRightMargin(Control content, double right)
+    {
+        var margin = content.Margin;
+        content.Margin = new Thickness(margin.Left, margin.Top, right, margin.Bottom);
     }
 
     private sealed class State
@@ -73,6 +110,9 @@ public static class Pane
         public double Expanded { get; set; }
 
         public bool Collapsed { get; set; }
+
+        /// <summary>The content's own right margin, while a run or its end has the clipping one in its place.</summary>
+        public double? UnclippedRight { get; set; }
 
         public Animation? Run { get; set; }
     }

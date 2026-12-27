@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Rendering.Composition;
@@ -333,9 +334,19 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     internal void WhenEnded(Action ended)
     {
         if (Completed)
+        {
             ended();
-        else
-            _onEnd = ended;
+            return;
+        }
+        Debug.Assert(_onEnd == null || _onEnd == ended, "An animation keeps one end callback, and this one would replace another that has yet to run.");
+        _onEnd = ended;
+    }
+
+    /// <inheritdoc cref="Timer.ForgetEnd"/>
+    internal void ForgetEnd(Action ended)
+    {
+        if (_onEnd == ended)
+            _onEnd = null;
     }
 
     /// <summary>Whether it still moves <paramref name="property"/> of <paramref name="visual"/>, on either thread, which nothing has taken over.</summary>
@@ -613,11 +624,13 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             });
             OnUIThread = true;
             // Nothing else tells that a UI-thread animation has replaced every tween.
-            mirror.WhenEnded(() =>
-            {
-                if (!owner.Running)
-                    owner.Interrupt();
-            });
+            mirror.WhenEnded(InterruptIfStopped);
+        }
+
+        private void InterruptIfStopped()
+        {
+            if (!owner.Running)
+                owner.Interrupt();
         }
 
         public void MoveToCompositor()

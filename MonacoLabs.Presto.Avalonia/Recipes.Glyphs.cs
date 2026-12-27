@@ -433,15 +433,12 @@ public static partial class Recipes
     // release gives the block back, told whether the morph was reverted: once however it ends or, held, only when it is reverted.
     private static T TrackMorph<T>(TextBlock textBlock, T morph, Action<bool>? release = null, bool hold = false) where T : Timer
     {
-        var ended = false;
         Morphs.AddOrUpdate(textBlock, hold ? () => morph.Revert() : Complete);
         textBlock.DetachedFromVisualTree -= CompleteMorph;
         textBlock.DetachedFromVisualTree += CompleteMorph;
         if (!hold)
         {
-            // A morph synced into another timeline completes without ending.
-            morph.OnComplete = _ => End();
-            morph.WhenEnded(End);
+            morph.ReleaseWhenEnded(End);
             return morph;
         }
 
@@ -455,16 +452,15 @@ public static partial class Recipes
             if (!morph.Completed)
                 morph.Complete();
             // From the caller's own OnComplete, the morph has yet to end.
-            End();
+            End(morph._reverting);
         }
 
-        void End()
+        void End(bool reverted)
         {
-            if (ended)
+            if (!Morphs.TryGetValue(textBlock, out var tracked) || tracked != Complete)
                 return;
-            ended = true;
             Morphs.Remove(textBlock);
-            release?.Invoke(morph._reverting);
+            release?.Invoke(reverted);
         }
 
         void Release(Timer timer)
@@ -577,7 +573,7 @@ public static partial class Recipes
             return (host, ghosts);
         foreach (var i in indices)
         {
-            var ghost = ghosts[i] = Presence.Snapshot(split.Chars[i], top.RenderScaling);
+            var ghost = ghosts[i] = Snapshots.Snapshot(split.Chars[i], top.RenderScaling);
             var slot = split.SlotOf(split.Chars[i]);
             Canvas.SetLeft(ghost, slot.X);
             Canvas.SetTop(ghost, slot.Y);

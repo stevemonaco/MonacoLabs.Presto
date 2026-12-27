@@ -51,7 +51,7 @@ internal sealed class LayoutArm
             return;
         }
         PrestoAvalonia.EnsureInitialized();
-        var list = _list ?? Presence.OwnerOfItem(_control);
+        var list = _list ?? ItemContainers.OwnerOfItem(_control);
         _transition = new LayoutTransition(
             _control, first: null, firstOnScreen: false, motion, Animate.GetLayoutMode(_list ?? _control), once: false,
             recordFirst: attaching || !_control.IsArrangeValid, scoped: false)

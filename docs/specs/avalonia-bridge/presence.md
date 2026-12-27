@@ -6,11 +6,16 @@ namespaces:
   - MonacoLabs.Presto
 sources:
   - MonacoLabs.Presto.Avalonia/Presence.cs
+  - MonacoLabs.Presto.Avalonia/Presence.Arrivals.cs
+  - MonacoLabs.Presto.Avalonia/ArrivalBatch.cs
+  - MonacoLabs.Presto.Avalonia/PresenceTracker.cs
+  - MonacoLabs.Presto.Avalonia/PresenceWaiting.cs
   - MonacoLabs.Presto.Avalonia/HideBatch.cs
   - MonacoLabs.Presto.Avalonia/PresenceMode.cs
   - MonacoLabs.Presto.Avalonia/PresenceHideMode.cs
   - MonacoLabs.Presto.Avalonia/PresenceMoment.cs
   - MonacoLabs.Presto.Avalonia/ItemChanges.cs
+  - MonacoLabs.Presto.Avalonia/ItemContainers.cs
   - MonacoLabs.Presto.Avalonia/Targets/VisibilityHold.cs
 types:
   - Presence
@@ -394,6 +399,7 @@ depends:
 - **Each compositor arrival is its own animation, with its batch index.** Reason: each tracker keeps one handle to revert, and staggers resolve exactly as on the UI thread. The batch's arrivals share compiled tracks (BRIDGE-THREAD-079), so what is left per arrival is its mirror and its key frame animations. A batch resolved after its layout pass replaces each member's animation by another of its own, which shares the same tracks. Rejected: one animation over a resolved batch, which reverts all of it when one element leaves.
 - **A `WhenDetached` on an arrival's builder is ignored on either thread.** Reason: `Presence` reverts the arrival at the detach itself, a compositor one's mirror targets a scratch object, so a detach never pauses it, and a set `WhenDetached` would make every arrival fall back.
 - **An exit takes over from the arrival's mirror; a replay does not.** Before a UI-thread exit or a ghost's snapshot, the element's own properties are set to what is drawn (the arrival's mirror and those of the `Motion` states that took properties over) and the arrival is reverted, in one commit, as `PrestoPageTransition` does between threads. Reason: the snapshot and the exit's start values are read from the element, which the render thread never writes. A compositor exit needs none of it: it seeds from the mirror and takes the properties over in the registry (BRIDGE-THREAD-046). A replay reverts the arrival first on the UI thread too, so it starts from the element's base on both.
+- **The state behind `Presence` is in classes of its own.** `Presence` holds the properties, the classification (`Presence.Arrivals.cs`) and the end-of-turn job. `PresenceTracker` is one element's arrival and exit, `ArrivalBatch` the arrivals under one panel, `PresenceWaiting` what a `Wait` host holds back and `ExitGhost` a ghost and its batch, each with its own static lists. Reason: each has its own fields and its own end, and nothing else then touches its lists. Rejected: splitting `PresenceTracker` into an arrival and an exit, which hand the element's animations and lent states to each other.
 - **Features that manage their own lifetimes pass `WhenDetached.Continue`.** See BRIDGE-HELPERS.
 - **A stagger rebuilds when the target count changes.** See CORE-STAGGER.
 - **Exits play on a ghost.** See BRIDGE-PRESENCE-EXIT.

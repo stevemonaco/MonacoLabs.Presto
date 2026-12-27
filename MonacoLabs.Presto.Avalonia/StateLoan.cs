@@ -85,7 +85,8 @@ internal sealed class StateLoan
             foreach (var loop in loops)
             {
                 loop._loans.Remove(loop);
-                loop._moved!.MoveToCompositor();
+                loop._moved!.ForgetEnd(loop.Settle);
+                loop._moved.MoveToCompositor();
             }
             if (loops.Count > 0)
                 states?.TakeBack();

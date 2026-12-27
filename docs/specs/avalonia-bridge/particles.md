@@ -19,7 +19,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/Compositor/ProjectileFlight.cs
   - MonacoLabs.Presto.Avalonia/TimelineExtensions.cs
   - MonacoLabs.Presto.Avalonia/Prebuilt/Particles.cs
-  - MonacoLabs.Presto.Avalonia/RecipesGlyphs.cs
+  - MonacoLabs.Presto.Avalonia/Recipes.Glyphs.cs
   - MonacoLabs.Presto.Avalonia/BurstExtension.cs
 types:
   - ParticleScene

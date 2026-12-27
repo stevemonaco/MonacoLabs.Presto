@@ -6,6 +6,9 @@ namespaces:
   - MonacoLabs.Presto
 sources:
   - MonacoLabs.Presto.Avalonia/Presence.cs
+  - MonacoLabs.Presto.Avalonia/Presence.Arrivals.cs
+  - MonacoLabs.Presto.Avalonia/ArrivalBatch.cs
+  - MonacoLabs.Presto.Avalonia/PresenceTracker.cs
   - MonacoLabs.Presto.Avalonia/ItemChanges.cs
 types: []
 tests:

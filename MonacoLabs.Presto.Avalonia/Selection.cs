@@ -1,12 +1,9 @@
-using System.Runtime.CompilerServices;
 using Avalonia;
-using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
-using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Targets;
@@ -107,13 +104,6 @@ public static class Selection
         }
     }
 
-    // The panel's children are the generator's, by index, so the indicator joins the presenter behind the panel instead.
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_VisualChildren")]
-    internal static extern IAvaloniaList<Visual> VisualChildren(Visual visual);
-
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_LogicalChildren")]
-    internal static extern IAvaloniaList<ILogical> LogicalChildren(StyledElement element);
-
     private sealed class Tracker
     {
         private readonly ItemsControl _list;
@@ -141,7 +131,7 @@ public static class Selection
             _list.DetachedFromVisualTree -= HandleDetached;
             _glide?.Cancel();
             if (_layer.GetVisualParent() is ItemsPresenter presenter)
-                Unhost(presenter);
+                ChildHost.Remove(presenter, _layer);
         }
 
         private void HandleSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -268,18 +258,12 @@ public static class Selection
             _ => false,
         };
 
+        // The panel's children are the generator's, by index, so the indicator joins the presenter behind the panel instead.
         private void Host(ItemsPresenter presenter)
         {
             if (_layer.GetVisualParent() is ItemsPresenter old)
-                Unhost(old);
-            VisualChildren(presenter).Insert(0, _layer);
-            LogicalChildren(presenter).Add(_layer);
-        }
-
-        private void Unhost(ItemsPresenter presenter)
-        {
-            VisualChildren(presenter).Remove(_layer);
-            LogicalChildren(presenter).Remove(_layer);
+                ChildHost.Remove(old, _layer);
+            ChildHost.Insert(presenter, 0, _layer);
         }
     }
 

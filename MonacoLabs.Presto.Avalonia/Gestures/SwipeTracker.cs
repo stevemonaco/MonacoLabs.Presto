@@ -428,11 +428,7 @@ internal sealed class SwipeTracker : IGestureMember
             layer = new Layer(view, trailing);
         }
         // Appended, so a panel's children keep their indices; the strip lies outside the row, so draw order does not matter.
-        if (layer.GetVisualParent() != _row)
-            Selection.VisualChildren(_row).Add(layer);
-        var logical = Selection.LogicalChildren(_row);
-        if (!logical.Contains(layer))
-            logical.Add(layer);
+        ChildHost.Add(_row, layer);
         layer.View.Measure(Size.Infinity);
         return layer;
     }
@@ -441,8 +437,7 @@ internal sealed class SwipeTracker : IGestureMember
     {
         if (layer is null)
             return;
-        Selection.VisualChildren(_row).Remove(layer);
-        Selection.LogicalChildren(_row).Remove(layer);
+        ChildHost.Remove(_row, layer);
         layer = null;
     }
 

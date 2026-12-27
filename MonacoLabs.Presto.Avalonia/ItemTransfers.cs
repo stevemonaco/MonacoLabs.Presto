@@ -55,7 +55,7 @@ internal static class ItemTransfers
     }
 
     /// <summary>Hands the transfer of <paramref name="item"/> out of <paramref name="from"/> the exit ghost its confirmation dismisses.</summary>
-    internal static void Claim(ItemsControl from, object item, Presence.ExitGhost ghost)
+    internal static void Claim(ItemsControl from, object item, ExitGhost ghost)
     {
         if (Find(item, from: from) is { } transfer)
             transfer.Ghost = ghost;
@@ -81,7 +81,7 @@ internal static class ItemTransfers
         {
             s_pending.Remove(transfer);
             Presence.EnterDeclined(container);
-            Presence.ResolveLaidOut();
+            ArrivalBatch.ResolveLaidOut();
             return false;
         }
         transfer.Confirmed = true;
@@ -119,6 +119,6 @@ internal static class ItemTransfers
 
         public bool Confirmed { get; set; }
 
-        public Presence.ExitGhost? Ghost { get; set; }
+        public ExitGhost? Ghost { get; set; }
     }
 }

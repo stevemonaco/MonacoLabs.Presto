@@ -7,6 +7,7 @@ namespaces:
 sources:
   - MonacoLabs.Presto.Avalonia/Accordion.cs
   - MonacoLabs.Presto.Avalonia/Pane.cs
+  - MonacoLabs.Presto.Avalonia/ReleaseExtensions.cs
   - MonacoLabs.Presto.Avalonia/Values/GridLengthCodec.cs
 types:
   - Accordion
@@ -101,17 +102,23 @@ depends:
 - **BRIDGE-ACCORDION-021** — `Pane.IsCollapsed` shall report whether the last `Pane` call on the column collapsed it, and false for a column never passed to `Pane`.
   - Tests: `CollapsiblePaneTests.CollapsingEasesToZeroAndExpandingRestoresTheDraggedWidth`
 - **BRIDGE-ACCORDION-022** — On its first call for a column, `Pane` shall remember the column's `MinWidth`; on any call made while the column is expanded and no `Pane` animation on it is in flight (neither completed nor canceled), it shall record the column's `ActualWidth` as the width to expand back to, whatever its `MinWidth`.
-  - Tests: `CollapsiblePaneTests.CollapsingEasesToZeroAndExpandingRestoresTheDraggedWidth`, `CollapsiblePaneTests.AColumnWithoutAMinWidthExpandsBackToItsWidth`
-- **BRIDGE-ACCORDION-023** — Each `Pane` call shall set the column's `MinWidth` to 0 for the run, and when an expand completes it shall restore the remembered `MinWidth`; a completed collapse leaves it at 0.
-  - Tests: `CollapsiblePaneTests.MinWidthIsLiftedWhileTheWidthMovesAndRestoredOnceExpanded`
+  - Tests: `CollapsiblePaneTests.CollapsingEasesToZeroAndExpandingRestoresTheDraggedWidth`, `CollapsiblePaneTests.ACanceledRunHandsTheColumnToTheSplitter`, `CollapsiblePaneTests.AColumnWithoutAMinWidthExpandsBackToItsWidth`
+- **BRIDGE-ACCORDION-023** — Each `Pane` call shall set the column's `MinWidth` to 0 for the run, and when an expand completes, with its callbacks muted or not, it shall restore the remembered `MinWidth` and the content's own right margin; a completed collapse leaves it at 0.
+  - Tests: `CollapsiblePaneTests.MinWidthIsLiftedWhileTheWidthMovesAndRestoredOnceExpanded`, `CollapsiblePaneTests.AMutedCompleteStillHandsTheColumnBack`, `CollapsiblePaneTests.ACanceledRunHandsTheColumnToTheSplitter`
 - **BRIDGE-ACCORDION-024** — On each frame of a `Pane` animation, the content's right margin shall be set to `min(0, width − remembered MinWidth)`, keeping its other margins, so below its minimum it keeps its width and is clipped by its cell rather than reflowed.
   - Tests: `CollapsiblePaneTests.BelowItsMinimumTheContentKeepsItsWidthAndIsClipped`, `NavPaneTests.TheSidebarClipsRatherThanReflowsBelowItsMinimumWidth`
-- **BRIDGE-ACCORDION-025** — When a `Pane` animation completes, the column's `Width` shall be set as a local pixel value and the animation reverted, so a `GridSplitter`'s later writes take effect.
-  - Tests: `CollapsiblePaneTests.CollapsingEasesToZeroAndExpandingRestoresTheDraggedWidth`
+- **BRIDGE-ACCORDION-025** — When a `Pane` animation completes, the column's `Width` shall be set as a local pixel value and the animation reverted, so a `GridSplitter`'s later writes take effect. A muted completion shall do the same, and one whose `OnComplete` the caller has replaced.
+  - Tests: `CollapsiblePaneTests.CollapsingEasesToZeroAndExpandingRestoresTheDraggedWidth`, `CollapsiblePaneTests.AMutedCompleteStillHandsTheColumnBack`
 - **BRIDGE-ACCORDION-026** — While `ReducedMotion` is set, a `Pane` call shall land the width at once (duration 0) and still run its completion, restoring `MinWidth` after an expand.
   - Tests: `CollapsiblePaneTests.UnderReducedMotionTheWidthJumps`, `NavPaneTests.UnderReducedMotionTheCollapseLandsOnTheFirstFrame`
 - **BRIDGE-ACCORDION-027** — A `Pane` call on a column whose `Width` is a star or auto length shall throw `ArgumentException` from the `GridLength` codec.
   - Tests: `CollapsiblePaneTests.AStarOrAutoColumnThrows`
+- **BRIDGE-ACCORDION-032** — When a `Pane` animation is canceled, also by another animation taking the width over, the column's `Width` shall be set to its current width as a local pixel value and the animation shall no longer hold it; `MinWidth` and the content's own right margin shall be restored if that width is at least the remembered `MinWidth`. Otherwise `MinWidth` shall stay 0 until the next completed expand.
+  - Tests: `CollapsiblePaneTests.ACanceledRunHandsTheColumnToTheSplitter`, `CollapsiblePaneTests.AnotherAnimationOfTheWidthTakesOverFromARun`
+- **BRIDGE-ACCORDION-033** — When a `Pane` animation is reverted while it runs, the column's `Width` and `MinWidth`, the content's right margin and `IsCollapsed` shall be as before the call. One that has completed or been canceled has handed the column back, so reverting it then shall change none of them.
+  - Tests: `CollapsiblePaneTests.ARevertedRunRestoresTheColumn`, `CollapsiblePaneTests.ACanceledRunHandsTheColumnToTheSplitter`, `CollapsiblePaneTests.AMutedCompleteStillHandsTheColumnBack`
+- **BRIDGE-ACCORDION-034** — When a `Pane` call replaces one still running on the column, the replaced one shall change nothing more.
+  - Tests: `CollapsiblePaneTests.ARunReplacedByAnotherLeavesTheColumnToIt`
 
 ### Defaults
 
@@ -127,7 +134,7 @@ depends:
 - An enabled accordion item has exactly one set of marked parts, those of its current templates.
 - A chevron is linked to at most one item at a time.
 - An unlinked chevron has no lifted `Transitions` value.
-- `Pane` keeps one state per column, held weakly; a column's `MinWidth` is 0 exactly while a `Pane` animation runs or after a collapse.
+- `Pane` keeps one state per column, held weakly; a column's `MinWidth` is 0 exactly while a `Pane` animation runs, after a completed collapse or after a run canceled below it.
 
 ## Edge cases
 
@@ -135,10 +142,12 @@ depends:
 - Disabling `Enabled` clears an `Animate.ContentSize` the user set on the item.
 - An item without the Fluent or Semi parts gets no automatic chevron; `Chevron` can still be set on a template element.
 - `Pane.Toggle` mid-run reverses from the current width; the expanded width is not re-recorded, since a `Pane` animation is in flight.
+- After a cancel below the minimum the content stays clipped by what was missing then, also when a splitter widens the column, until the next completed expand.
+- A `Pane` animation that has ended has let go of the column. Replayed (`Restart`, a `Seek`), it holds the width again and does not hand it back: call `Pane` again instead.
 
 ## Threading and lifetime
 
-- UI thread only. `Accordion`'s class handlers are registered when the type initializes, by any use of its properties. Chevron links unsubscribe on detach. `Pane` state lives in a `ConditionalWeakTable` keyed by the column; the animation lives until completion or takeover.
+- UI thread only. `Accordion`'s class handlers are registered when the type initializes, by any use of its properties. Chevron links unsubscribe on detach. `Pane` state lives in a `ConditionalWeakTable` keyed by the column; the animation lives until it ends.
 
 ## Reduced motion
 
@@ -158,6 +167,7 @@ depends:
 - **The `GridLength` codec is pixel-only.** A pixel `GridLength` tweens as its pixel count, a value below 0 (a spring's overshoot) writes 0, and a star or auto length at either end throws `ArgumentException`. Reason: a column jumping between star and pixels mid-tween would reflow its whole grid. Rejected: switching discretely between star or auto and pixels.
 - **A number that is not finite becomes 0 pixels.** An infinite end value, a relative string that does not parse or an ease that returns NaN writes 0. Reason: the core already turns a NaN end value into 0 (CORE-VALUES-011), and the codec already writes 0 for what `GridLength` cannot hold (BRIDGE-ACCORDION-017). Rejected: throwing when the tween is built, since an ease can return NaN on any frame and the write needs the guard anyway.
 - **`Pane` works on `Grid` columns only and ends on a local width.** `Pane.Collapse`, `Expand` and `Toggle` keep per-column state in a weak table, lift `MinWidth` for the run, clip the content below its minimum through a negative right margin, and end on a local pixel width with the animation reverted; the width to expand back to is recorded whenever the column is expanded and its last `Pane` animation is no longer in flight. Reason: a `SplitView` already animates its own pane; clipping avoids reflowing the content below its minimum; a held animation value would mask a `GridSplitter`'s writes; the run's own state, unlike `MinWidth`, marks rest for a column without a minimum.
+- **A `Pane` that is cut short stays where it is.** Canceled, the column gets the width it has as a local value, and its `MinWidth` and the content's margin back only if it is at least that wide; reverted, it is as before the call; and a run a later call has replaced releases nothing, since the column belongs to the later one. The cleanup runs through the release helper ("Cleanup runs from the timer's end hook as well as `OnComplete`", BRIDGE-RECIPES). Reason: a cancel elsewhere leaves the value where it stands, and restoring `MinWidth` at once would make a half-open column jump. Rejected: finishing the move on cancel, which `Complete` is for.
 - **Known theme chevrons are found by name, and others are marked with `Chevron`.** Fluent's (`ExpandCollapseChevronBorder` in the header's template) and Semi's (`PART_PathIcon` in the item's or the header's template) are looked up in that order, and a part that already has a `Chevron` value keeps it. Reason: Fluent and Semi are the two themes the samples run on, and a name lookup per template apply is cheap. Rejected: a heuristic such as "the first `PathIcon` in the header", which would match icons in user header content.
 - **A linked chevron lifts its `RenderTransform` transitions.** The mechanism of BRIDGE-POPOVER-008: `Transitions` is set at `Animation` priority to the base list without `RenderTransform` entries, re-read from the base before each turn so a re-applied theme is followed, and disposed on unlink. Reason: the spring writes `RenderTransform` every frame, and a theme transition on it (Semi's 250 ms one) eases each write, double-easing the chevron. Rejected: lifting transitions on every property Presto animates on any control, a cross-cutting change to BRIDGE-TARGETS with a cost on every write.
 

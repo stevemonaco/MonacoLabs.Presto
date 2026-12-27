@@ -1482,6 +1482,28 @@ public sealed class CallbacksTests : EngineTestBase
         Assert.Equal(2, ended);
     }
 
+#if DEBUG
+    [Fact]
+    public void ReplacingAPendingEndCallbackAsserts()
+    {
+        using var asserts = new ThrowingAsserts();
+        var log = new List<string>();
+        var timer = Presto.CreateTimer(new() { Duration = 100 });
+        timer.WhenEnded(First);
+
+        timer.WhenEnded(First);
+        Assert.Throws<FailedAssertException>(() => timer.WhenEnded(() => log.Add("second")));
+        timer.Cancel();
+        Assert.Equal(["first"], log);
+
+        timer.Restart().WhenEnded(() => log.Add("third"));
+        timer.Cancel();
+        Assert.Equal(["first", "third"], log);
+
+        void First() => log.Add("first");
+    }
+#endif
+
     /// <summary>A playing 100 ms timer, animation or timeline over <paramref name="target"/>'s X.</summary>
     private static Timer Playing(string kind, StyleTarget target, Action<Timer>? onUpdate = null, Action<Timer>? onComplete = null, Action<Timer>? onPause = null) => kind switch
     {

@@ -7,6 +7,7 @@ namespaces:
 sources:
   - MonacoLabs.Presto.Avalonia/Selection.cs
   - MonacoLabs.Presto.Avalonia/SelectionIndicatorMode.cs
+  - MonacoLabs.Presto.Avalonia/ChildHost.cs
   - MonacoLabs.Presto.Avalonia/Compositor/LayoutMotion.cs
 types:
   - Selection
@@ -162,6 +163,7 @@ One indicator per list, a pill behind the selected item (`Fill`) or a bar along 
 - **The clip check is the far corner, with 0.5 DIP tolerance.** The indicator hides only when the container's right or bottom corner lies more than 0.5 DIP outside a clipping ancestor below the presenter. Reason: a folding section clips from its far edge, which is what the check exists for, and the tolerance absorbs layout rounding; a container clipped at its near edge still shows the indicator.
 - **A glide frame arranges the indicator directly.** The glide's render calls `Arrange` on the indicator with the current edges instead of invalidating its layer. Reason: an invalidated layer queued a layout pass per frame, whose `LayoutUpdated` looked the selected row up, walked its clipping ancestors and translated its rect only to find it unmoved; an arrange outside a pass applies the indicator's `Margin` and bounds as one inside does, and a pass with any other cause still re-places the indicator, so a resize or scroll during a glide snaps as before. Rejected: keeping the invalidation and skipping the placement while gliding, which misses a resize during the glide.
 - **`Selection.Indicator` self-initializes the bridge.** When `HandleIndicatorChanged` builds an indicator outside design mode, it calls `PrestoAvalonia.EnsureInitialized()` before attaching the tracker. Reason: `Selection` drives glides through `Presto.Animate`, so attaching `Selection.Indicator` before `UsePresto()` otherwise lacks the bridge frame source and hooks.
+- **Hosting a child has a class of its own.** `ChildHost` adds a control to another's visual and logical children, checking each list on its own, and takes it out of both; `Selection`, `SubmitButton` and `SwipeTracker` go through it. Reason: a re-applied template clears the visual children but not the logical ones, so a layer added again without the check would become a second logical child.
 
 ## Non-goals
 

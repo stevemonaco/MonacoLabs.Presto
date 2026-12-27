@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Diagnostics;
+using MonacoLabs.Presto.Gestures;
 
 namespace MonacoLabs.Presto.Events;
 
@@ -24,7 +25,6 @@ public sealed class ScrollContainer
     private const double DataFrameRate = 30;
     private const double ResizeDuration = 250;
     private const double WakeDuration = 500;
-    private const RoutingStrategies PointerRoutes = RoutingStrategies.Tunnel | RoutingStrategies.Bubble;
 
     internal static readonly ConditionalWeakTable<ScrollViewer, ScrollContainer> Containers = new();
 
@@ -33,11 +33,10 @@ public sealed class ScrollContainer
     private readonly List<Scroll.SpeedLayer> _speedLayers = [];
     private readonly List<Parallax.Host> _scenes = [];
     private readonly List<ScrollCue> _cues = [];
-    private readonly HashSet<IPointer> _pressedPointers = [];
+    private readonly Dictionary<IPointer, PressWatcher> _presses = [];
     private readonly Dictionary<int, Interactive> _heldGestures = [];
     private readonly Timer _scrollTicker;
     private readonly Timer _dataTimer;
-    private TopLevel? _pointerRoot;
     private double _prevScrollX;
     private double _prevScrollY;
 
@@ -94,9 +93,7 @@ public sealed class ScrollContainer
 
         UpdateScrollCoords();
         scroller.PropertyChanged += HandlePropertyChanged;
-        scroller.AddHandler(InputElement.PointerPressedEvent, HandlePointerPressed, PointerRoutes, handledEventsToo: true);
-        scroller.AddHandler(InputElement.PointerReleasedEvent, HandlePointerReleased, PointerRoutes, handledEventsToo: true);
-        scroller.AddHandler(InputElement.PointerCaptureLostEvent, HandlePointerCaptureLost, RoutingStrategies.Direct, handledEventsToo: true);
+        scroller.AddHandler(InputElement.PointerPressedEvent, HandlePointerPressed, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
         scroller.AddHandler(InputElement.ScrollGestureEvent, HandleScrollGesture, handledEventsToo: true);
     }
 
@@ -119,7 +116,7 @@ public sealed class ScrollContainer
     public bool BackwardY { get; private set; }
 
     /// <summary>Whether a pointer is pressed on the scroller, its scrollbars included, until it lifts, even when a touch or pen scroll takes it over.</summary>
-    internal bool PointerDown => _pressedPointers.Count > 0 || _heldGestures.Count > 0;
+    internal bool PointerDown => _presses.Count > 0 || _heldGestures.Count > 0;
 
     /// <summary>Debounces the observer refresh after the scroller's viewport or content size changes.</summary>
     internal Timer ResizeTicker { get; }
@@ -216,11 +213,10 @@ public sealed class ScrollContainer
             return;
         Scroller.PropertyChanged -= HandlePropertyChanged;
         Scroller.RemoveHandler(InputElement.PointerPressedEvent, HandlePointerPressed);
-        Scroller.RemoveHandler(InputElement.PointerReleasedEvent, HandlePointerReleased);
-        Scroller.RemoveHandler(InputElement.PointerCaptureLostEvent, HandlePointerCaptureLost);
         Scroller.RemoveHandler(InputElement.ScrollGestureEvent, HandleScrollGesture);
-        UnwatchPointerRoot();
-        _pressedPointers.Clear();
+        foreach (var press in _presses.Values)
+            press.Stop();
+        _presses.Clear();
         foreach (var target in _heldGestures.Values)
             UnwatchGesture(target);
         _heldGestures.Clear();
@@ -293,26 +289,20 @@ public sealed class ScrollContainer
 
     private void HandlePointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!_pressedPointers.Add(e.Pointer))
+        var pointer = e.Pointer;
+        if (_presses.ContainsKey(pointer))
             return;
-        if (_pressedPointers.Count == 1)
-            WatchPointerRoot();
-    }
-
-    private void HandlePointerReleased(object? sender, PointerReleasedEventArgs e) => ReleasePointer(e.Pointer);
-
-    private void HandlePointerCaptureLost(object? sender, PointerCaptureLostEventArgs e) => ReleasePointer(e.Pointer);
-
-    private void ReleasePointer(IPointer pointer)
-    {
-        if (_pressedPointers.Remove(pointer))
+        _presses.Add(pointer, new PressWatcher(Scroller, pointer, _ =>
+        {
+            _presses.Remove(pointer);
             WaitOnceReleased();
+        }));
     }
 
     private void HandleScrollGesture(object? sender, ScrollGestureEventArgs e)
     {
         // Inertia raises the event too, once the finger has lifted.
-        if (_pressedPointers.Count == 0 || e.Source is not Interactive target || !_heldGestures.TryAdd(e.Id, target))
+        if (_presses.Count == 0 || e.Source is not Interactive target || !_heldGestures.TryAdd(e.Id, target))
             return;
         // Not on the scroller: a nested scroller that leaves the tree mid-scroll ends its gesture where nothing bubbles here.
         target.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, HandleScrollInertiaStarting, handledEventsToo: true);
@@ -339,26 +329,8 @@ public sealed class ScrollContainer
 
     private void WaitOnceReleased()
     {
-        if (PointerDown)
-            return;
-        UnwatchPointerRoot();
-        WaitToSnap();
-    }
-
-    private void WatchPointerRoot()
-    {
-        if (_pointerRoot != null || TopLevel.GetTopLevel(Scroller) is not { } root)
-            return;
-        _pointerRoot = root;
-        root.AddHandler(InputElement.PointerReleasedEvent, HandlePointerReleased, PointerRoutes, handledEventsToo: true);
-    }
-
-    private void UnwatchPointerRoot()
-    {
-        if (_pointerRoot is not { } root)
-            return;
-        _pointerRoot = null;
-        root.RemoveHandler(InputElement.PointerReleasedEvent, HandlePointerReleased);
+        if (!PointerDown)
+            WaitToSnap();
     }
 
     internal void WaitToSnap() => ForEach(_observers, static observer => observer.WaitToSnap());

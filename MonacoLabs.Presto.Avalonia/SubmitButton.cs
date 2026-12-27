@@ -210,14 +210,10 @@ public static class SubmitButton
             });
         }
 
-        // Appended, so the layer draws over the template; a re-applied template clears the visual children only.
+        // Appended, so the layer draws over the template.
         private void Host()
         {
-            if (_layer.GetVisualParent() != _button)
-                Selection.VisualChildren(_button).Add(_layer);
-            var logical = Selection.LogicalChildren(_button);
-            if (!logical.Contains(_layer))
-                logical.Add(_layer);
+            ChildHost.Add(_button, _layer);
             Place();
         }
 

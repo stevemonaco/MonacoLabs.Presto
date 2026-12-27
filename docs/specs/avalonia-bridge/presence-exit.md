@@ -6,11 +6,16 @@ namespaces:
   - MonacoLabs.Presto
 sources:
   - MonacoLabs.Presto.Avalonia/Presence.cs
+  - MonacoLabs.Presto.Avalonia/Presence.Arrivals.cs
+  - MonacoLabs.Presto.Avalonia/PresenceTracker.cs
+  - MonacoLabs.Presto.Avalonia/ExitGhost.cs
   - MonacoLabs.Presto.Avalonia/GhostPath.cs
   - MonacoLabs.Presto.Avalonia/OverlayLayers.cs
   - MonacoLabs.Presto.Avalonia/VisualSnapshot.cs
+  - MonacoLabs.Presto.Avalonia/Snapshots.cs
+  - MonacoLabs.Presto.Avalonia/ItemContainers.cs
   - MonacoLabs.Presto.Avalonia/Text/PieceGhosts.cs
-  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
+  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.Layout.cs
 types: []
 tests:
   - PresenceTests
@@ -268,7 +273,7 @@ The departure half of `Presence` (BRIDGE-PRESENCE): which departures play `Prese
 - **An origin that leaves is its ghost.** Reason: a clicked row that is removed with the others is the natural origin, and once detached it has no position of its own.
 - **Batched exits register with the scope of their departure.** The job makes the scope current at each departure current while it creates that exit. Reason: the job runs outside the code that removed the element, and BRIDGE-PRESENCE-EXIT-037 ties an exit to that scope.
 - **Ghost dismissal is idempotent and never gates bitmap disposal or `Wait` release on overlay removal.** `ExitGhost.Dismiss` tracks a `_dismissed` flag, removes the host from the overlay without returning early when it is already absent, clears each ghost's `Source` and disposes its bitmap, and invokes the wait-release callback; `ExitGhost.Place` disposes snapshot bitmaps on exception and `ExitGhost.Start` calls `Dismiss` on exception after restoring `CurrentScope`. Reason: gating cleanup on `_overlay.Children.Remove(_host)` leaked native `WriteableBitmap`s and wedged `PresenceMode.Wait` whenever the overlay was cleared first, and a bad exit property (such as a non-`Image` property) threw out of `Start` leaving an orphaned ghost, live bitmap, and permanent wait hold.
-- **One end callback ends an exit.** `Timer` and `CompositorAnimation` run one internal callback once, whether the animation completes, is canceled, is reverted or loses its last tween or track, after the builder's own `OnComplete` and `OnPause`; ghosts, held hides and `PrestoPageTransition` end through it. Attached to an animation that has already ended, as an instant one has, it runs at once. On the compositor it also runs after `Then` has resolved, since a revert winds the mirror back. Reason: each site wrapped `OnComplete` and `OnPause` and checked `Canceled` by hand, a muted completion fired neither, and the compositor has no pause callback to wrap. Rejected: an `OnPause` on `CompositorAnimationParams`, a public surface for an internal need.
+- **One end callback ends an exit.** `Timer` and `CompositorAnimation` run one internal callback once, whether the animation completes, is canceled, is reverted or loses its last tween or track, after the builder's own `OnComplete` and `OnPause`; ghosts, held hides and `PrestoPageTransition` end through it. Attached to an animation that has already ended, as an instant one has, it runs at once. On the compositor it also runs after `Then` has resolved, since a revert winds the mirror back. Reason: each site wrapped `OnComplete` and `OnPause` and checked `Canceled` by hand, a muted completion fired neither, and the compositor has no pause callback to wrap. Each holds one callback: in Debug builds, setting a different one while one is pending fails an assertion, and setting the same one again is allowed, as a popover does when its close turns back. A caller that hooks an animation again keeps one callback for it, or takes the pending one off first. Reason: nothing needs two, every cleanup depends on the hook, and a second callback used to replace the first without a word; the suites run in Debug, so they check every path they cover. Rejected: an `OnPause` on `CompositorAnimationParams`, a public surface for an internal need; a list of callbacks, which an animation that moves between threads would pile up and each animation would carry.
 - **The thread is read while the element is styled for its snapshot.** Reason: at the visual detach a removed element has already lost its inherited values and style setters, so a plain read would see the default; the snapshot lends them back (BRIDGE-PRESENCE-EXIT-014).
 - **Ghosts animate one by one.** Each ghost's compositor exit is an animation of its own, created with its batch index and the batch's ghosts as targets. Reason: each ghost is dismissed when its own exit ends, and an element attaching again cancels only its own. Rejected: one compositor animation over the whole batch, which holds every ghost until the last ends.
 - **The exits of piece ghosts stay on the UI thread**, an `AnimatedText`'s too, whose arrivals and held exits do not. Reason: a text leaves as up to 256 ghosts, and the recipes for them blur and mask. A whole-element ghost of a block follows the thread like any other.

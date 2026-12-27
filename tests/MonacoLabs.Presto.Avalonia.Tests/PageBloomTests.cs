@@ -163,7 +163,7 @@ public sealed class PageBloomTests : CompositorTestBase
     }
 
     [AvaloniaFact]
-    public void AThemeRevealShowsTheNewLookInACircleOverTheOldThenRemovesItsPictures()
+    public async Task AThemeRevealShowsTheNewLookInACircleOverTheOldThenRemovesItsPictures()
     {
         var content = new Border { Background = Brushes.Red };
         var toggle = new Border { Width = 20, Height = 20, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
@@ -171,7 +171,7 @@ public sealed class PageBloomTests : CompositorTestBase
         Tick();
         var layer = OverlayLayer.GetOverlayLayer(window)!;
 
-        Recipes.ThemeReveal(window, () => content.Background = Brushes.Blue, toggle, duration: 400, ease: "linear");
+        var ended = Recipes.ThemeReveal(window, () => content.Background = Brushes.Blue, toggle, duration: 400, ease: "linear").ThenOrCancel();
         Frames.Advance(200, 20);
         Tick();
 
@@ -181,6 +181,7 @@ public sealed class PageBloomTests : CompositorTestBase
 
         Frames.Advance(400, 20);
         Settle(() => layer.Children.Count == 0);
+        await ended;
     }
 
     [AvaloniaFact]

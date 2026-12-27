@@ -82,7 +82,9 @@ public static class Reveals
             if (!layer.Children.Remove(pictures))
                 return;
             surface.DetachedFromVisualTree -= HandleDetached;
-            reveal.Revert();
+            // One that has completed has yet to resolve ThenOrCancel, which a revert would cancel.
+            if (!reveal.Completed)
+                reveal.Revert();
             before.Dispose();
             after.Dispose();
             if (s_running.TryGetValue(surface, out var current) && current == remove)
@@ -90,7 +92,7 @@ public static class Reveals
         };
         s_running.AddOrUpdate(surface, remove);
         surface.DetachedFromVisualTree += HandleDetached;
-        reveal.WhenEnded(remove);
+        reveal.ReleaseWhenEnded(_ => remove());
         return reveal;
 
         void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e) => remove();

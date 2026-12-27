@@ -244,7 +244,7 @@ internal sealed class ItemChanges
         for (var i = 0; i < Held.Count; i++)
         {
             var row = Held[i];
-            var container = Presence.ItemContainerOf(row.GetVisualParent()) ?? row;
+            var container = ItemContainers.ItemContainerOf(row.GetVisualParent()) ?? row;
             if (!jumped && (!container.IsEffectivelyVisible || LayoutTransition.MeasureOnScreen(container) is not { } slot || !slot.Intersects(viewport)))
                 continue;
             Held.RemoveAt(i--);
@@ -252,7 +252,7 @@ internal sealed class ItemChanges
             if (!jumped)
                 Presence.RevealHeld(row);
         }
-        Presence.ResolveLaidOut();
+        ArrivalBatch.ResolveLaidOut();
     }
 
     private void Clear()
