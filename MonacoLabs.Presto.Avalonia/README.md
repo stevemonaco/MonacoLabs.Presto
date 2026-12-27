@@ -4,8 +4,10 @@ The Avalonia adapter for [MonacoLabs.Presto](https://www.nuget.org/packages/Mona
 inspired by anime.js. It makes controls first-class targets: a frame pump on `TopLevel.RequestAnimationFrame`,
 `AvaloniaProperty` targets written at animation priority, render-transform composition, color, brush and struct
 interpolation, a fluent builder with a typed method per property, XAML attached properties and markup extensions,
-lifecycle and state motion, draggable, scroll observer, shapes, text effects, render-thread scenes and ready-made
-controls such as `Sheet`, `Modal` and `ToastHost`.
+lifecycle and state motion, draggable, scroll observer, shapes, text effects, recipes and render-thread scenes.
+
+Ready-made controls such as `Sheet`, `Modal` and `ToastHost` are in
+[MonacoLabs.Presto.Avalonia.Controls](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia.Controls).
 
 ## Install
 

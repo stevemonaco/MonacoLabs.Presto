@@ -1,12 +1,12 @@
 ---
 id: BRIDGE-MODAL
 title: Modal host
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto.Controls
 sources:
-  - MonacoLabs.Presto.Avalonia/Controls/Modal.cs
-  - MonacoLabs.Presto.Avalonia/Controls/Dismissal.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/Modal.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/Dismissal.cs
 types:
   - Modal
 tests:

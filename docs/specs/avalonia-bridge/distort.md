@@ -1,12 +1,12 @@
 ---
 id: BRIDGE-DISTORT
 title: Raster distortion
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto.Controls
 sources:
-  - MonacoLabs.Presto.Avalonia/Controls/Distort.cs
-  - MonacoLabs.Presto.Avalonia/Controls/DistortDrawOperation.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/Distort.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/DistortDrawOperation.cs
   - MonacoLabs.Presto.Avalonia/Rendering/Skia/SkiaFilterCompiler.cs
 types:
   - Distort

@@ -10,7 +10,7 @@ namespace MonacoLabs.Presto.Controls;
 /// <summary>
 /// One end of a connector: where a control is drawn, seen from the visual that draws the line. While it lives, whatever moves or fades one
 /// of the two without the other redraws the line, and a layout transition that does is eased on the UI thread, so the control and the line
-/// land in the same frame. A <see cref="GlassGroup"/> follows its panels with it as well, being their "line".
+/// land in the same frame. A <c>GlassGroup</c> follows its panels with it as well, being their "line".
 /// </summary>
 /// <remarks>An end keeps its visuals alive until it is disposed, so its owner holds one only while attached.</remarks>
 internal sealed class ConnectorEnd : IDisposable

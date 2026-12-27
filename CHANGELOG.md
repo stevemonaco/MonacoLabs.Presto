@@ -6,6 +6,10 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the ready-made controls moved from `MonacoLabs.Presto.Avalonia` to a new package, `MonacoLabs.Presto.Avalonia.Controls`. An app that uses one adds the package and recompiles; namespaces and the `presto:` prefix are unchanged. XAML that names the assembly (`clr-namespace:MonacoLabs.Presto.Controls;assembly=MonacoLabs.Presto.Avalonia`) has to name the new one for a moved control. It holds `Connector`, `Distort`, `Drawer`, `FilteredImage`, `Flip`, `Glass`, `GlassGroup`, `ImageSequence`, `ImageTransition`, `Marquee`, `Modal`, `MorphSurface`, `Pager`, `PagerIndicator`, `ProgressRing`, `PullToRefresh`, `ShaderCanvas`, `Sheet`, `Shine`, `SplitFlap`, `SpriteSheet`, `ToastHost` and `{presto:ShowToast}`, with their enums, event arguments and `ShaderAnimation`. `AnimatedText`, `PrestoImageBase`, `CompositorCanvas`, recipes and attached behaviors stay in `MonacoLabs.Presto.Avalonia`.
+
 ## [0.7.0-preview.1] - 2026-12-26
 
 SkSL shaders with `ShaderCanvas`, `ShaderEffect` and image transitions of your own, `Glass` panels that bend the live content behind them, `MorphSurface`, `Connector` lines between controls, camera flights for `Transformable`, timeline control with `TweenTo`, `AddPause` and spans in `Sync`, `Composition.Offset`, retimed page transitions with `PageCover` and a `Scrim`, and DevTools in a window of its own.

@@ -1,4 +1,4 @@
-# MonacoLabs.Presto.Avalonia specs
+# MonacoLabs.Presto.Avalonia and MonacoLabs.Presto.Avalonia.Controls specs
 
 One spec per feature; format and usage in [../README.md](../README.md). Find a type's spec by its \	ypes\ list, or search this folder for the type name.
 

@@ -33,12 +33,13 @@ public sealed partial class RenderBackendTests : CompositorTestBase
     [Fact]
     public void OnlyTheSkiaBackendReferencesSkia()
     {
-        var bridge = Path.Combine(SpecCatalog.Root, "MonacoLabs.Presto.Avalonia");
-        var files = Directory.EnumerateFiles(bridge, "*.cs", SearchOption.AllDirectories)
-            .Select(path => Path.GetRelativePath(bridge, path).Replace('\\', '/'))
-            .Where(file => !file.StartsWith("bin/", StringComparison.Ordinal) && !file.StartsWith("obj/", StringComparison.Ordinal)
-                && !file.StartsWith("Rendering/Skia/", StringComparison.Ordinal))
-            .Where(file => SkiaReference().IsMatch(File.ReadAllText(Path.Combine(bridge, file))));
+        string[] projects = ["MonacoLabs.Presto.Avalonia", "MonacoLabs.Presto.Avalonia.Controls"];
+        var files = projects
+            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(SpecCatalog.Root, project), "*.cs", SearchOption.AllDirectories))
+            .Select(path => Path.GetRelativePath(SpecCatalog.Root, path).Replace('\\', '/'))
+            .Where(file => !file.Contains("/bin/", StringComparison.Ordinal) && !file.Contains("/obj/", StringComparison.Ordinal)
+                && !file.StartsWith("MonacoLabs.Presto.Avalonia/Rendering/Skia/", StringComparison.Ordinal))
+            .Where(file => SkiaReference().IsMatch(File.ReadAllText(Path.Combine(SpecCatalog.Root, file))));
 
         SpecCatalog.AssertNone(files.Select(file => $"{file}: references Skia outside Rendering/Skia/"));
     }

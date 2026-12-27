@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\MonacoLabs.Presto.Avalonia\MonacoLabs.Presto.Avalonia.csproj" />
+    <ProjectReference Include="..\..\..\MonacoLabs.Presto.Avalonia.Controls\MonacoLabs.Presto.Avalonia.Controls.csproj" />
     <ProjectReference Include="..\..\..\MonacoLabs.Presto.Avalonia.DevTools\MonacoLabs.Presto.Avalonia.DevTools.csproj" Condition="'$(Configuration)' == 'Debug'" />
   </ItemGroup>
 </Project>

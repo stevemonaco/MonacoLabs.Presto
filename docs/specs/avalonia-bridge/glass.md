@@ -1,16 +1,16 @@
 ---
 id: BRIDGE-GLASS
 title: Glass
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto.Controls
 sources:
-  - MonacoLabs.Presto.Avalonia/Controls/Glass.cs
-  - MonacoLabs.Presto.Avalonia/Controls/GlassDrawOperation.cs
-  - MonacoLabs.Presto.Avalonia/Controls/GlassProgram.cs
-  - MonacoLabs.Presto.Avalonia/Controls/GlassGroup.cs
-  - MonacoLabs.Presto.Avalonia/Controls/GlassGroupDrawOperation.cs
-  - MonacoLabs.Presto.Avalonia/Controls/GlassPanel.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/Glass.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/GlassDrawOperation.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/GlassProgram.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/GlassGroup.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/GlassGroupDrawOperation.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/GlassPanel.cs
 types:
   - Glass
   - GlassGroup

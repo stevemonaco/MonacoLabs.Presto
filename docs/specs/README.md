@@ -4,12 +4,12 @@ One spec per library feature, describing how it behaves **now**. The specs are t
 
 ## Folders
 
-One folder per shipped package, so a spec never crosses a package boundary:
+One folder per shipped package, except that `avalonia-bridge/` covers the bridge and the controls package, which was split from it: a requirement id starts with its folder's prefix and is never reused, and three specs (image effects, shaders, progress and submit) own types in both.
 
 | Folder | Package | Id prefix |
 |---|---|---|
 | [`core/`](core/index.md) | `MonacoLabs.Presto` | `CORE-` |
-| [`avalonia-bridge/`](avalonia-bridge/index.md) | `MonacoLabs.Presto.Avalonia` | `BRIDGE-` |
+| [`avalonia-bridge/`](avalonia-bridge/index.md) | `MonacoLabs.Presto.Avalonia`, `MonacoLabs.Presto.Avalonia.Controls` | `BRIDGE-` |
 | [`lottie/`](lottie/index.md) | `MonacoLabs.Presto.Avalonia.Lottie` | `LOTTIE-` |
 | [`devtools/`](devtools/index.md) | `MonacoLabs.Presto.Avalonia.DevTools` | `DEVTOOLS-` |
 
@@ -33,10 +33,10 @@ Copy [`_template.md`](_template.md). `SpecTests` (core test project) and `SpecCo
 | `id` | `CORE-TIMER`, `BRIDGE-PRESENCE`: the prefix for its folder, then an upper-case name. Unique. |
 | `title` | The feature's name. |
 | `status` | Optional. `draft` for a spec written ahead of its feature; omitted when current. |
-| `package` | The package the folder is for. |
+| `package` | The package the folder is for. In `avalonia-bridge/`, the controls package when all of the spec's types are in it, otherwise the bridge. |
 | `namespaces` | Namespaces the feature's public types live in. |
 | `sources` | Files or folders, relative to the repo root. Each must exist. |
-| `types` | The public top-level types this spec owns (generic types without type parameters). Every public type in the package is owned by exactly one spec. A static class with members for several features (`Presto`, `PrestoAvalonia`, `Recipes`) is owned by one spec; the others name the members they specify in their Purpose. |
+| `types` | The public top-level types this spec owns (generic types without type parameters). Every public type in the folder's packages is owned by exactly one spec. A static class with members for several features (`Presto`, `PrestoAvalonia`, `Recipes`) is owned by one spec; the others name the members they specify in their Purpose. |
 | `tests` | Test classes that cover the feature. |
 | `upstream` | Provenance: the anime.js 4.5.0 files a ported feature came from (`src/…`, `tests/suites/…`), or `[]`. |
 | `depends` | Ids of specs this one builds on. |

@@ -20,7 +20,7 @@ namespace MonacoLabs.Presto.Targets;
 
 /// <summary>
 /// Resolves the properties of an <see cref="AvaloniaObject"/>: the transform shorthands ("X", "Rotate", "ScaleX"), the
-/// effect shorthands ("Blur", "ShadowX", "BackdropBlur", "Scrim"), the reveal shorthands ("ClipInset", "ClipCircle", "MaskSweep"), a split <see cref="TextBlock"/>'s warp shorthands ("Warp", "WarpOrigin"), a <see cref="Shape"/>'s or <see cref="Connector"/>'s "Draw", a <see cref="ScrollViewer"/>'s "ScrollX" and "ScrollY", plain names ("Opacity", "Margin"), qualified or attached names ("Canvas.Left"), and the typed <see cref="AvaloniaProperty"/>
+/// effect shorthands ("Blur", "ShadowX", "BackdropBlur", "Scrim"), the reveal shorthands ("ClipInset", "ClipCircle", "MaskSweep"), a split <see cref="TextBlock"/>'s warp shorthands ("Warp", "WarpOrigin"), a <see cref="Shape"/>'s or <c>Connector</c>'s "Draw", a <see cref="ScrollViewer"/>'s "ScrollX" and "ScrollY", plain names ("Opacity", "Margin"), qualified or attached names ("Canvas.Left"), and the typed <see cref="AvaloniaProperty"/>
 /// instances <see cref="AvaloniaAnimationParams"/> encodes. Any other target is left to the next adapter.
 /// </summary>
 /// <remarks>
@@ -93,7 +93,7 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
                 return s_scrim ??= new ScrimAccessor();
             if (visual is TextBlock && WarpComposer.Parse(property) is { } warp)
                 return s_warps[(int)warp] ??= new WarpAccessor(warp);
-            if (visual is Shape or Connector && property == "Draw")
+            if (visual is Shape or IDrawnLine && property == "Draw")
                 return s_draw ??= new DrawAccessor();
             if (visual is ScrollViewer && property == "ScrollX")
                 return s_scrollX ??= new ScrollOffsetAccessor(horizontal: true);
@@ -121,7 +121,7 @@ public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
     {
         if (target is not AvaloniaObject)
             return null;
-        if (target is Visual && (TransformShorthands.Parse(property) != null || EffectShorthands.Parse(property) != null || EffectShorthands.ParseClip(property) != null || EffectShorthands.ParseMask(property) != null || property is EffectShorthands.BackdropBlur or EffectShorthands.Scrim || (target is TextBlock && WarpComposer.Parse(property) != null) || (target is Shape or Connector && property == "Draw") || (target is ScrollViewer && property is "ScrollX" or "ScrollY")))
+        if (target is Visual && (TransformShorthands.Parse(property) != null || EffectShorthands.Parse(property) != null || EffectShorthands.ParseClip(property) != null || EffectShorthands.ParseMask(property) != null || property is EffectShorthands.BackdropBlur or EffectShorthands.Scrim || (target is TextBlock && WarpComposer.Parse(property) != null) || (target is Shape or IDrawnLine && property == "Draw") || (target is ScrollViewer && property is "ScrollX" or "ScrollY")))
             return property;
         return ResolveProperty(target.GetType(), property) is { } resolved ? Encode(resolved) : null;
     }

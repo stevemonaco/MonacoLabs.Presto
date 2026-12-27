@@ -6,7 +6,7 @@ namespaces:
   - MonacoLabs.Presto
   - MonacoLabs.Presto.Controls
 sources:
-  - MonacoLabs.Presto.Avalonia/Controls/ProgressRing.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/ProgressRing.cs
   - MonacoLabs.Presto.Avalonia/SubmitButton.cs
   - MonacoLabs.Presto.Avalonia/SubmitState.cs
 types:

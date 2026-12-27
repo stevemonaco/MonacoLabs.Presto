@@ -1,11 +1,11 @@
 ---
 id: BRIDGE-SPLITFLAP
 title: Split-flap display
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto.Controls
 sources:
-  - MonacoLabs.Presto.Avalonia/Controls/SplitFlap.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/SplitFlap.cs
 types:
   - SplitFlap
 tests:

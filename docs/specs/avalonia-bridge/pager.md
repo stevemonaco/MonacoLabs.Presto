@@ -1,13 +1,13 @@
 ---
 id: BRIDGE-PAGER
 title: Pager carousel and indicator
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto.Controls
 sources:
-  - MonacoLabs.Presto.Avalonia/Controls/Pager.cs
-  - MonacoLabs.Presto.Avalonia/Controls/PagerIndicator.cs
-  - MonacoLabs.Presto.Avalonia/Controls/PagerIndicatorMode.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/Pager.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/PagerIndicator.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/PagerIndicatorMode.cs
 types:
   - Pager
   - PagerIndicator

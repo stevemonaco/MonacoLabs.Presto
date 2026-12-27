@@ -113,7 +113,7 @@ public sealed partial class SpecTests
     [Fact]
     public void EveryPublicCoreTypeIsOwnedByExactlyOneSpec()
     {
-        SpecCatalog.AssertNone(SpecCatalog.OwnershipErrors(typeof(Presto).Assembly, "core"));
+        SpecCatalog.AssertNone(SpecCatalog.OwnershipErrors("core", typeof(Presto).Assembly));
     }
 
     private static IEnumerable<string> FrontMatterErrors(SpecDocument spec)
@@ -137,8 +137,8 @@ public sealed partial class SpecTests
         }
         if (!Regex.IsMatch(spec.Id, $"^{folder.Prefix}-[A-Z0-9]+(?:-[A-Z0-9]+)*$"))
             yield return $"{spec}: id '{spec.Id}' must be {folder.Prefix}-NAME";
-        if (spec.Scalars.GetValueOrDefault("package") != folder.Package)
-            yield return $"{spec}: package must be {folder.Package}";
+        if (!folder.Packages.Contains(spec.Scalars.GetValueOrDefault("package")))
+            yield return $"{spec}: package must be {string.Join(" or ", folder.Packages)}";
     }
 
     private static bool IsValidTestsLine(string? tests) =>

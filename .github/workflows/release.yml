@@ -36,6 +36,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           dotnet pack MonacoLabs.Presto -c Release -o artifacts/packages
           dotnet pack MonacoLabs.Presto.Avalonia -c Release -o artifacts/packages
+          dotnet pack MonacoLabs.Presto.Avalonia.Controls -c Release -o artifacts/packages
           dotnet pack MonacoLabs.Presto.Avalonia.Lottie -c Release -o artifacts/packages
           dotnet pack MonacoLabs.Presto.Avalonia.DevTools -c Release -o artifacts/packages
       # The exact-pin check guards PinSiblingPackages, which hooks a NuGet-internal item.
@@ -103,7 +104,7 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $packages = @(Get-ChildItem artifacts/packages/*.nupkg)
-          if ($packages.Count -ne 4) { Write-Output "::error::Expected 4 packages, found $($packages.Count)"; exit 1 }
+          if ($packages.Count -ne 5) { Write-Output "::error::Expected 5 packages, found $($packages.Count)"; exit 1 }
           foreach ($package in $packages) {
             dotnet nuget push $package.FullName --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
           }

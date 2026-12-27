@@ -1,13 +1,13 @@
 ---
 id: BRIDGE-MARQUEE
 title: Marquee
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto.Controls
 sources:
-  - MonacoLabs.Presto.Avalonia/Controls/Marquee.cs
-  - MonacoLabs.Presto.Avalonia/Controls/MarqueeDirection.cs
-  - MonacoLabs.Presto.Avalonia/Controls/MarqueeMode.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/Marquee.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/MarqueeDirection.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/MarqueeMode.cs
 types:
   - Marquee
   - MarqueeDirection

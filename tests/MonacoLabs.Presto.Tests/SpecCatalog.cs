@@ -15,12 +15,12 @@ internal static partial class SpecCatalog
     public static readonly string[] ListKeys = ["namespaces", "sources", "types", "tests", "upstream", "depends"];
     public static readonly string[] ScalarKeys = ["id", "title", "package"];
 
-    public static readonly (string Folder, string Prefix, string Package)[] Folders =
+    public static readonly (string Folder, string Prefix, string[] Packages)[] Folders =
     [
-        ("core", "CORE", "MonacoLabs.Presto"),
-        ("avalonia-bridge", "BRIDGE", "MonacoLabs.Presto.Avalonia"),
-        ("lottie", "LOTTIE", "MonacoLabs.Presto.Avalonia.Lottie"),
-        ("devtools", "DEVTOOLS", "MonacoLabs.Presto.Avalonia.DevTools"),
+        ("core", "CORE", ["MonacoLabs.Presto"]),
+        ("avalonia-bridge", "BRIDGE", ["MonacoLabs.Presto.Avalonia", "MonacoLabs.Presto.Avalonia.Controls"]),
+        ("lottie", "LOTTIE", ["MonacoLabs.Presto.Avalonia.Lottie"]),
+        ("devtools", "DEVTOOLS", ["MonacoLabs.Presto.Avalonia.DevTools"]),
     ];
 
     private static readonly Lazy<string> LazyRoot = new(FindRoot);
@@ -29,9 +29,10 @@ internal static partial class SpecCatalog
     public static string Root => LazyRoot.Value;
     public static IReadOnlyList<SpecDocument> All => LazySpecs.Value;
 
-    public static IEnumerable<string> OwnershipErrors(Assembly assembly, string folder)
+    public static IEnumerable<string> OwnershipErrors(string folder, params Assembly[] assemblies)
     {
-        var exported = assembly.GetExportedTypes()
+        var names = string.Join(" or ", assemblies.Select(a => a.GetName().Name));
+        var exported = assemblies.SelectMany(a => a.GetExportedTypes())
             .Where(t => !t.IsNested && t.Namespace?.StartsWith("MonacoLabs.Presto", StringComparison.Ordinal) == true)
             .Select(t => TypeName(t.Name))
             .ToHashSet(StringComparer.Ordinal);
@@ -43,14 +44,14 @@ internal static partial class SpecCatalog
         foreach (var type in exported.Order(StringComparer.Ordinal))
         {
             if (!owners.TryGetValue(type, out var specs))
-                yield return $"{assembly.GetName().Name}: public type {type} is owned by no spec in docs/specs/{folder}/";
+                yield return $"{names}: public type {type} is owned by no spec in docs/specs/{folder}/";
             else if (specs.Count > 1)
-                yield return $"{assembly.GetName().Name}: public type {type} is owned by {string.Join(", ", specs)}";
+                yield return $"{names}: public type {type} is owned by {string.Join(", ", specs)}";
         }
         foreach (var (type, specs) in owners)
         {
             if (!exported.Contains(type))
-                yield return $"{string.Join(", ", specs)}: owns {type}, which is not a public type of {assembly.GetName().Name}";
+                yield return $"{string.Join(", ", specs)}: owns {type}, which is not a public type of {names}";
         }
     }
 

@@ -1,11 +1,11 @@
 ---
 id: BRIDGE-FLIP
 title: Flip card
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto.Controls
 sources:
-  - MonacoLabs.Presto.Avalonia/Controls/Flip.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/Flip.cs
 types:
   - Flip
 tests:

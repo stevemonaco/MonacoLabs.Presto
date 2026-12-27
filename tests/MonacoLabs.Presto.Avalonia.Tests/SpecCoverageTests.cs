@@ -1,3 +1,4 @@
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.DevTools;
 using MonacoLabs.Presto.Lottie;
 
@@ -8,18 +9,18 @@ public sealed class SpecCoverageTests
     [Fact]
     public void EveryPublicBridgeTypeIsOwnedByExactlyOneSpec()
     {
-        SpecCatalog.AssertNone(SpecCatalog.OwnershipErrors(typeof(PrestoAvalonia).Assembly, "avalonia-bridge"));
+        SpecCatalog.AssertNone(SpecCatalog.OwnershipErrors("avalonia-bridge", typeof(PrestoAvalonia).Assembly, typeof(Sheet).Assembly));
     }
 
     [Fact]
     public void EveryPublicLottieTypeIsOwnedByExactlyOneSpec()
     {
-        SpecCatalog.AssertNone(SpecCatalog.OwnershipErrors(typeof(LottieView).Assembly, "lottie"));
+        SpecCatalog.AssertNone(SpecCatalog.OwnershipErrors("lottie", typeof(LottieView).Assembly));
     }
 
     [Fact]
     public void EveryPublicDevToolsTypeIsOwnedByExactlyOneSpec()
     {
-        SpecCatalog.AssertNone(SpecCatalog.OwnershipErrors(typeof(PrestoDevTools).Assembly, "devtools"));
+        SpecCatalog.AssertNone(SpecCatalog.OwnershipErrors("devtools", typeof(PrestoDevTools).Assembly));
     }
 }
