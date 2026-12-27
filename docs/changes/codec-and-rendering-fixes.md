@@ -84,6 +84,7 @@ An external review claimed bugs in the value codecs, the image pipeline, `Shine`
 
 **A late completion is dropped on the UI thread.**
 - `Resolve` does nothing once the handle ended or the canvas's generation moved on.
+- `Resume` leaves a canceled animation alone on the render thread. `Timer.Resume` revives one, and a later animation of the same uniform cancels it there before its handle hears of it. Test: `ShaderCanvasTests.ResumingAReplacedAnimationDoesNotReviveIt`.
 - Reason: the UI thread is where the app canceled, so its order is the one the app sees. BRIDGE-SHADERS-027 and -045 already ask for this.
 
 ## Spec changes

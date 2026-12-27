@@ -97,8 +97,8 @@ Composition decides what happens when a new tween animates a target property tha
   - Tests: `TweensTests.DoNotRemoveTweenSiblingsOnAnimationPause`
 - **CORE-COMPOSITION-015** — When an animation completes and the engine releases it, or it is canceled, completed or reverted, its tweens shall leave their sibling lists.
   - Tests: `TweensTests.RemoveTweenSiblingsOnAnimationComplete`, `CompositionTests.CancelRemovesTweenSiblingsAndSeekReAddsThem`
-- **CORE-COMPOSITION-016** — When a canceled animation is reset, restarted or seeked, its tweens shall be composed into their sibling lists again.
-  - Tests: `TweensTests.ReAddTweenSiblingsOnRestartAfterAnimationCompletes`, `CompositionTests.CancelRemovesTweenSiblingsAndSeekReAddsThem`
+- **CORE-COMPOSITION-016** — When a canceled animation is reset, restarted, seeked or, short of its end, resumed, its tweens shall be composed into their sibling lists again.
+  - Tests: `TweensTests.ReAddTweenSiblingsOnRestartAfterAnimationCompletes`, `CompositionTests.CancelRemovesTweenSiblingsAndSeekReAddsThem`, `CompositionTests.AResumedAnimationGivesWayToANewerReplace`
 - **CORE-COMPOSITION-017** — When an already canceled animation is canceled, completed or reverted again, composition shall be left alone.
   - Tests: `TweenListIntegrityTests.CancelingAnAdditiveAnimationTwiceKeepsTheListsIntactForTheNextOne`, `TweenListIntegrityTests.CancelingACompletedAdditiveAnimationKeepsTheListsIntact`
 

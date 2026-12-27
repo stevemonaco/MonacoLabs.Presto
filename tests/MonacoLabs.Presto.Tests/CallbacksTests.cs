@@ -1481,4 +1481,264 @@ public sealed class CallbacksTests : EngineTestBase
 
         Assert.Equal(2, ended);
     }
+
+    /// <summary>A playing 100 ms timer, animation or timeline over <paramref name="target"/>'s X.</summary>
+    private static Timer Playing(string kind, StyleTarget target, Action<Timer>? onUpdate = null, Action<Timer>? onComplete = null, Action<Timer>? onPause = null) => kind switch
+    {
+        "timer" => Presto.CreateTimer(new() { Duration = 100, OnUpdate = onUpdate, OnComplete = onComplete, OnPause = onPause }),
+        "animation" => Presto.Animate(target, new() { ["X"] = 100, Duration = 100, Ease = "linear", OnUpdate = onUpdate, OnComplete = onComplete, OnPause = onPause }),
+        _ => Presto.CreateTimeline(new() { OnUpdate = onUpdate, OnComplete = onComplete, OnPause = onPause })
+            .Add(target, new() { ["X"] = 100, Duration = 100, Ease = "linear" }),
+    };
+
+    public static MatrixTheoryData<string, bool> Restarts => new(["timer", "animation", "timeline"], [false, true]);
+
+    [Theory]
+    [MemberData(nameof(Restarts))]
+    public void RestartingInTheLastUpdatePlaysAgain(string kind, bool seeks)
+    {
+        var target = new StyleTarget();
+        var ends = 0;
+        var completes = 0;
+        var timer = Playing(kind, target, onUpdate: self =>
+        {
+            if (self.CurrentTime < self.Duration || ends++ > 0)
+                return;
+            if (seeks)
+                self.Seek(0);
+            else
+                self.Restart();
+        }, onComplete: _ => completes++);
+
+        RunUntil(() => ends == 1);
+        Assert.Equal(0, completes);
+        Assert.Equal(0, timer.CurrentTime);
+        Assert.False(timer.Completed);
+        Assert.False(timer.Paused);
+        Assert.Equal(0, target.X);
+
+        Frames.Advance(48, 16);
+        Assert.InRange(timer.CurrentTime, 1, 99);
+        Assert.Equal(0, completes);
+
+        RunUntil(() => timer.Completed);
+        Assert.Equal(1, completes);
+        Assert.Equal(2, ends);
+        Assert.True(timer.Paused);
+    }
+
+    [Theory]
+    [InlineData("begin")]
+    [InlineData("loop")]
+    [InlineData("before update")]
+    public void SeekingInOnBeginOrOnLoopWritesNothingMoreInThatRender(string callback)
+    {
+        var target = new StyleTarget();
+        var sought = false;
+        var updates = new List<double>();
+        void Seek(Timer self)
+        {
+            if (sought)
+                return;
+            sought = true;
+            self.Seek(80);
+            updates.Clear();
+        }
+        var animation = Presto.Animate(target, new()
+        {
+            ["X"] = 100,
+            Duration = 100,
+            Ease = "linear",
+            Loop = 1,
+            OnBegin = callback == "begin" ? Seek : null,
+            OnLoop = callback == "loop" ? Seek : null,
+            OnBeforeUpdate = callback == "before update" ? Seek : null,
+            OnUpdate = self => updates.Add(self.CurrentTime),
+        });
+
+        RunUntil(() => sought);
+
+        Assert.Equal(80, animation.CurrentTime);
+        Assert.Equal(80, target.X, 6);
+        Assert.Empty(updates);
+        Assert.False(animation.Paused);
+    }
+
+    [Fact]
+    public void RestartingATimelineInItsUpdateFiresNoOnLoop()
+    {
+        var target = new StyleTarget();
+        var restarted = false;
+        var loops = 0;
+        var timeline = Presto.CreateTimeline(new()
+        {
+            Loop = 2,
+            OnLoop = _ => loops++,
+            OnUpdate = self =>
+            {
+                if (restarted || self.CurrentTime < 100)
+                    return;
+                restarted = true;
+                self.Restart();
+            },
+        }).Add(target, new() { ["X"] = 100, Duration = 100, Ease = "linear" });
+
+        RunUntil(() => restarted);
+
+        Assert.Equal(0, loops);
+        Assert.Equal(0, timeline.CurrentTime);
+        Assert.Equal(0, target.X);
+        RunUntil(() => timeline.Completed);
+        Assert.Equal(2, loops);
+    }
+
+    [Theory]
+    [InlineData("timer")]
+    [InlineData("animation")]
+    [InlineData("timeline")]
+    [InlineData("child")]
+    public async Task CompletingInAnUpdateCompletesOnce(string kind)
+    {
+        var target = new StyleTarget();
+        var completes = 0;
+        Timer timer = null!;
+        void CompleteEarly(Timer self)
+        {
+            if (self.CurrentTime > 50)
+                timer.Complete();
+        }
+        timer = kind == "child"
+            ? Presto.CreateTimeline(new() { OnComplete = _ => completes++ })
+                .Add(target, new() { ["X"] = 100, Duration = 100, Ease = "linear", OnUpdate = CompleteEarly })
+            : Playing(kind, target, onUpdate: CompleteEarly, onComplete: _ => completes++);
+
+        Frames.Advance(200, 16);
+
+        Assert.Equal(1, completes);
+        Assert.True(timer.Completed);
+        Assert.True(timer.Paused);
+        Assert.Equal(100, timer.CurrentTime);
+        Assert.Equal(kind == "timer" ? 0 : 100, target.X);
+        await timer.Then().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+    }
+
+    public static MatrixTheoryData<string, string, bool> SeekStops => new(["animation", "timeline"], ["pause", "cancel", "revert"], [false, true]);
+
+    [Theory]
+    [MemberData(nameof(SeekStops))]
+    public void PausingCancelingOrRevertingInASeeksCallbackSticks(string kind, string how, bool throughCurrentTime)
+    {
+        var target = new StyleTarget();
+        var pauses = 0;
+        var stop = false;
+        var timer = Playing(kind, target, onPause: _ => pauses++, onUpdate: self =>
+        {
+            if (!stop)
+                return;
+            stop = false;
+            _ = how switch
+            {
+                "pause" => self.Pause(),
+                "cancel" => self.Cancel(),
+                _ => self.Revert(),
+            };
+        });
+        Frames.Advance(32, 16);
+        pauses = 0;
+        stop = true;
+
+        if (throughCurrentTime)
+            timer.CurrentTime = 50;
+        else
+            timer.Seek(50);
+
+        Assert.True(timer.Paused);
+        Assert.Equal(how != "pause", timer.Canceled);
+        // Setting CurrentTime pauses once itself.
+        Assert.Equal(throughCurrentTime ? 2 : 1, pauses);
+        var value = target.X;
+        Assert.Equal(how == "revert" ? 0 : 50, value);
+        Frames.Advance(200, 16);
+        Assert.Equal(value, target.X);
+        Assert.False(timer.Completed);
+    }
+
+    [Theory]
+    [InlineData("timer")]
+    [InlineData("animation")]
+    [InlineData("timeline")]
+    public void SeekingAPlayingTimerToItsEndLeavesItPaused(string kind)
+    {
+        var pauses = 0;
+        var completes = 0;
+        var timer = Playing(kind, new StyleTarget(), onComplete: _ => completes++, onPause: _ => pauses++);
+        Frames.Advance(32, 16);
+
+        timer.Seek(100);
+
+        Assert.True(timer.Completed);
+        Assert.True(timer.Paused);
+        Assert.Equal(1, completes);
+        Assert.Equal(0, pauses);
+    }
+
+    [Fact]
+    public async Task RestartingInOnCompleteStillResolvesThen()
+    {
+        var completes = 0;
+        var timer = Presto.CreateTimer(new()
+        {
+            Duration = 100,
+            OnComplete = self =>
+            {
+                if (completes++ == 0)
+                    self.Restart();
+            },
+        });
+        var ended = timer.Then();
+
+        RunUntil(() => completes == 1);
+
+        await ended.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.False(timer.Paused);
+        RunUntil(() => timer.Completed);
+        Assert.Equal(2, completes);
+    }
+
+    [Theory]
+    [InlineData("loop")]
+    [InlineData("refresh")]
+    [InlineData("stretch")]
+    [InlineData("add")]
+    public void AChangeInACallbackThatIsNoMoveLetsTheRenderGoOn(string change)
+    {
+        var target = new StyleTarget();
+        var changed = false;
+        var updates = 0;
+        void Change(Timer self)
+        {
+            if (changed)
+                return;
+            changed = true;
+            _ = change switch
+            {
+                "loop" => self.Loop = 1,
+                "refresh" => ((Animation)self).Refresh(),
+                "stretch" => self.Stretch(200),
+                _ => (object)((Timeline)self).Add(target, new() { ["Y"] = 100, Duration = 100 }),
+            };
+            updates = 0;
+        }
+        Timer timer = change == "add"
+            ? Presto.CreateTimeline(new() { OnBeforeUpdate = Change, OnUpdate = _ => updates++ }).Add(target, new() { ["X"] = 100, Duration = 100, Ease = "linear" })
+            : Presto.Animate(target, new() { ["X"] = 100, Duration = 100, Ease = "linear", OnBeforeUpdate = Change, OnUpdate = _ => updates++ });
+
+        Frames.Advance(16);
+
+        Assert.True(changed);
+        Assert.Equal(1, updates);
+        RunUntil(() => timer.Completed);
+        Assert.Equal(change is "loop" or "stretch" or "add" ? 200 : 100, timer.Duration);
+        Assert.Equal(100, target.X);
+    }
 }

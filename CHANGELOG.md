@@ -10,6 +10,16 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 - **Breaking:** the ready-made controls moved from `MonacoLabs.Presto.Avalonia` to a new package, `MonacoLabs.Presto.Avalonia.Controls`. An app that uses one adds the package and recompiles; namespaces and the `presto:` prefix are unchanged. XAML that names the assembly (`clr-namespace:MonacoLabs.Presto.Controls;assembly=MonacoLabs.Presto.Avalonia`) has to name the new one for a moved control. It holds `Connector`, `Distort`, `Drawer`, `FilteredImage`, `Flip`, `Glass`, `GlassGroup`, `ImageSequence`, `ImageTransition`, `Marquee`, `Modal`, `MorphSurface`, `Pager`, `PagerIndicator`, `ProgressRing`, `PullToRefresh`, `ShaderCanvas`, `Sheet`, `Shine`, `SplitFlap`, `SpriteSheet`, `ToastHost` and `{presto:ShowToast}`, with their enums, event arguments and `ShaderAnimation`. `AnimatedText`, `PrestoImageBase`, `CompositorCanvas`, recipes and attached behaviors stay in `MonacoLabs.Presto.Avalonia`.
 
+### Fixed
+
+- `Reverse`, `Alternate` and `Play` turn any timer round where it stands. An infinite alternating timer, which they used to leave running or make jump, now turns round, without firing `OnPause`, and a timer with a `LoopDelay` no longer jumps.
+- `Resume` on a canceled timer that has not reached its end revives it, as `Seek` does: it clears `Canceled`, and a newer animation of the same property takes over from it again.
+- A callback that moves its own timer or timeline (`Seek`, `Restart`, `Reset`, `Complete`, `Revert`) ends the render that fired it. `Restart` or `Seek(0)` in the last `OnUpdate` plays again instead of completing at 0, and `Complete` in `OnUpdate` completes once instead of overflowing the stack or leaving `Completed` false.
+- `Pause`, `Cancel` and `Revert` from a callback that a `Seek` fires stick, and seeking a playing timer to its end leaves it `Completed` and `Paused` at once.
+- A negative or NaN `Duration` counts as 0, and a finite timer completes whatever its `LoopDelay`, a negative one included. A looped animation of zero duration completes too. Awaiting any of these used to hang.
+- `DeltaTime` is 0 at the first update after a timer begins, after a `Restart` and after a seek back, where it was negative for one update.
+- `ParticleSystem` throws for a `Rate` that is not finite, for empty `Colors`, and for a `Step` of NaN or infinity, where they hung, left particles alive for good or threw from the first spawn.
+
 ## [0.7.0-preview.1] - 2026-12-26
 
 SkSL shaders with `ShaderCanvas`, `ShaderEffect` and image transitions of your own, `Glass` panels that bend the live content behind them, `MorphSurface`, `Connector` lines between controls, camera flights for `Transformable`, timeline control with `TweenTo`, `AddPause` and spans in `Sync`, `Composition.Offset`, retimed page transitions with `PageCover` and a `Scrim`, and DevTools in a window of its own.

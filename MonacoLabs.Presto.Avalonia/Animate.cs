@@ -803,8 +803,9 @@ public static class Animate
                     pieces.Paused = false;
                 else if (_animation is CompositorAnimation compositor)
                     compositor.Resume();
-                else
-                    (_animation as Timer)?.Resume();
+                // Resume would revive one that was canceled meanwhile.
+                else if (_animation is Timer { Canceled: false } timer)
+                    timer.Resume();
             }
             else if (_animation is PieceTargets { Paused: false, Animation: not (Timer { Paused: true } or CompositorAnimation { Paused: true }) } pieces)
             {

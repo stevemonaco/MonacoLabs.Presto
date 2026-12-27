@@ -293,6 +293,37 @@ public sealed class ParticleSystemTests
         Assert.Equal(0, system.Particles[0].Age);
     }
 
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void ANonFiniteStepThrows(double dt)
+    {
+        var system = new ParticleSystem(Straight with { Burst = 3, Rate = 100 });
+        system.Start();
+        system.Step(16);
+        var before = system.Particles.ToArray();
+
+        Assert.Throws<ArgumentOutOfRangeException>("dt", () => system.Step(dt));
+
+        Assert.Equal(before, system.Particles.ToArray());
+        Assert.Equal(16, system.PathTime);
+        system.Step(16);
+        Assert.Equal(32, system.Particles[0].Age);
+        Assert.Equal(6, system.Live);
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void ANonFiniteRateThrows(double rate) =>
+        Assert.Throws<ArgumentOutOfRangeException>("parameters", () => new ParticleSystem(Straight with { Rate = rate }));
+
+    [Fact]
+    public void EmptyColorsThrow() =>
+        Assert.Throws<ArgumentException>("parameters", () => new ParticleSystem(Straight with { Colors = [] }));
+
     [Fact]
     public void ANewSystemIsStoppedAndFinished()
     {

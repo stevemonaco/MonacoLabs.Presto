@@ -170,7 +170,7 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 ### Pause points
 
 - **CORE-TIMELINE-062** — When a frame the engine plays would carry the playhead across a pause point in its direction of travel, the timeline shall render at the time that puts the point's iteration time on the playhead, pause, and then invoke `onPause` with the timeline: in every iteration of a looping timeline, whichever way reversal and alternation run it, and under a `PlaybackEase`.
-  - Tests: `TimelinePlayheadTests.APlayedFrameStopsExactlyOnAPausePoint`, `TimelinePlayheadTests.PlayingBackwardsStopsOnThePointToo`, `TimelinePlayheadTests.ALoopingTimelineStopsInEveryIteration`, `TimelinePlayheadTests.UnderAPlaybackEaseAPointStopsWhereItsChildrenAre`
+  - Tests: `TimelinePlayheadTests.APlayedFrameStopsExactlyOnAPausePoint`, `TimelinePlayheadTests.PlayingBackwardsStopsOnThePointToo`, `TimelinePlayheadTests.ALoopingTimelineStopsInEveryIteration`, `TimelinePlayheadTests.UnderAPlaybackEaseAPointStopsWhereItsChildrenAre`, `TimelinePlayheadTests.UnderANegativeLoopDelayAPointStopsOnlyInTheIterationsThatReachIt`, `TimelinePlayheadTests.ACallbackThatMovesThePlayheadOnThePointsTickIsNotPaused`
 - **CORE-TIMELINE-063** — A pause point the playhead rests on shall not stop it, so `Resume`, `Play` and `Reverse` move on. Seeks, scrubs, `TweenTo` and a parent's sync shall pass through pause points.
   - Tests: `TimelinePlayheadTests.ResumingLeavesThePointItRestsOn`, `TimelinePlayheadTests.SeeksScrubsAndTweenToPassThroughPausePoints`
 - **CORE-TIMELINE-064** — `AddPause` shall resolve its position as `Call` does, at the end by default, and extend `IterationDuration` to a point past the end.
@@ -227,6 +227,8 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 - A child with `ImmediateRender` false resolves its from values when it is added, unlike a root animation, which resolves them when its property is reached (CORE-ANIMATION).
 - `TweenTo` on a looping timeline lands in the first iteration, as `Seek(label)` does.
 - A pause point at 0 or at the end stops nothing beyond what the end does.
+- An iteration a negative `LoopDelay` cuts short does not stop at a pause point past the cut.
+- A callback that moves the playhead on the frame that reaches a pause point leaves the timeline playing, without that point's `onPause` (CORE-CALLBACKS-046).
 - A crossing inside one frame that returns before the frame ends, under a non-monotone `PlaybackEase`, is not seen.
 - A synced timeline's pause points do not stop it or its parent: only the engine's played frames check them.
 - `Refresh` reaches animation children only; a synced timer is driven through an animation child, so it is covered.

@@ -1003,4 +1003,22 @@ public sealed class CompositionTests : EngineTestBase
 
         public object Encode(double number, Tween tween) => _codec.Encode(number, tween);
     }
+
+    [Fact]
+    public void AResumedAnimationGivesWayToANewerReplace()
+    {
+        var target = new StyleTarget();
+        var first = Presto.Animate(target, new() { ["X"] = 100, Duration = 500, Ease = "linear" });
+        Frames.Advance(100, 10);
+        first.Cancel();
+        first.Resume();
+        Frames.Advance(50, 10);
+
+        var second = Presto.Animate(target, new() { ["X"] = -100, Duration = 100, Composition = Composition.Replace });
+
+        Assert.True(first.Canceled);
+        RunUntil(() => second.Completed);
+        Frames.Advance(600, 10);
+        Assert.Equal(-100, target.X);
+    }
 }

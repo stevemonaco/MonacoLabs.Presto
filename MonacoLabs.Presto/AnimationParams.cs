@@ -18,7 +18,7 @@ public record AnimationParams : TimerParams
     /// <summary>A <c>with</c> copy shares this dictionary; every consumer only reads it.</summary>
     internal OrderedDictionary<string, TweenValue> Properties { get; init; } = new();
 
-    /// <summary>How long each property takes, in milliseconds, or a <see cref="FunctionValue"/> giving each target its own.</summary>
+    /// <summary>How long each property takes, in milliseconds, or a <see cref="FunctionValue"/> giving each target its own; a negative or NaN one counts as 0.</summary>
     public new TweenValue? Duration { get; init; }
 
     /// <summary>How long each property waits before it starts, in milliseconds, or a <see cref="FunctionValue"/> or <see cref="Stagger"/> giving each target its own.</summary>

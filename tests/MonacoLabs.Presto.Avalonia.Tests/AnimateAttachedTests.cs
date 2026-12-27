@@ -640,6 +640,24 @@ public sealed class AnimateAttachedTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void ShowingDoesNotReviveALoopANewerAnimationReplacedWhileHidden()
+    {
+        var border = AddBorder(ShowPanel());
+        Animate.SetOnAttached(border, LoopX());
+        Frames.Advance(50, 10);
+        var loop = Assert.Single(Presto.GetAnimations(border));
+
+        border.IsVisible = false;
+        var newer = Presto.Animate(border, new() { ["X"] = 300, Duration = 200 });
+        border.IsVisible = true;
+        Frames.Advance(400, 10);
+
+        Assert.True(loop.Canceled);
+        Assert.True(newer.Completed);
+        Assert.Equal(300d, X(border));
+    }
+
+    [AvaloniaFact]
     public void DetachingWhileHiddenRevertsAsBefore()
     {
         var panel = ShowPanel();
@@ -712,6 +730,25 @@ public sealed class AnimateAttachedTests : BridgeTestBase
 
         block.IsVisible = true;
         Assert.False(animation.Paused);
+    }
+
+    [AvaloniaFact]
+    public void ShowingDoesNotReviveATextRevealCanceledWhileHidden()
+    {
+        var block = TextRevealTests.Block(TextPieces.Words);
+        Animate.SetOnAttached(block, Presto.Build().Opacity(from: 0).Duration(2000).Ease("linear"));
+        TextRevealTests.Show(block);
+        Dispatcher.UIThread.RunJobs();
+        Frames.Advance(500, 50);
+        var word = block.GetVisualDescendants().OfType<TextPiece>().First(piece => !string.IsNullOrWhiteSpace(piece.Text));
+        var animation = Assert.Single(Presto.GetAnimations(word));
+
+        block.IsVisible = false;
+        animation.Cancel();
+        block.IsVisible = true;
+
+        Assert.True(animation.Canceled);
+        Assert.True(animation.Paused);
     }
 
     [AvaloniaFact]

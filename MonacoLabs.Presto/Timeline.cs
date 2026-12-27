@@ -274,7 +274,10 @@ public sealed class Timeline : Timer
             Renderer.Tick(this, time, false, false, tickMode);
             return;
         }
+        var moves = _moves;
         Renderer.Tick(this, stop + _delay, false, false, TickMode.Auto);
+        if (_moves != moves)
+            return;
         Pause();
         _pausePoints![index].OnPause?.Invoke(this);
     }
@@ -322,9 +325,12 @@ public sealed class Timeline : Timer
         var resting = (Math.Abs(to) + _delay) * 1e-12;
         var iterationDuration = IterationDuration;
         var period = iterationDuration + _loopDelay;
-        for (var iteration = Math.Floor(Math.Max(from, 0) / period); iteration < IterationCount && iteration * period < to; iteration++)
+        for (var iteration = IterationAt(period > 0 ? from : to); iteration < IterationCount && iteration * period < to; iteration++)
         {
             var start = iteration * period;
+            // A negative loop delay cuts every iteration but the last one short.
+            var isCut = period < iterationDuration && iteration < IterationCount - 1;
+            var end = Math.Min(to, isCut ? Math.BitDecrement(start + period) : start + iterationDuration);
             var reversed = _reversed ^ (_alternate && iteration % 2 == 1);
             var found = -1;
             for (var i = 0; i < points.Count; i++)
@@ -334,8 +340,8 @@ public sealed class Timeline : Timer
                     continue;
                 var time = _ease == null
                     ? start + (reversed ? iterationDuration - point : point)
-                    : Bisect(Math.Max(from, start), Math.Min(to, start + iterationDuration), start, reversed, point);
-                if (time - from > resting && time <= to && (found < 0 || time < stop))
+                    : Bisect(Math.Max(from, start), end, start, reversed, point);
+                if (time - from > resting && time <= end && (found < 0 || time < stop))
                 {
                     found = i;
                     stop = time;
@@ -389,7 +395,7 @@ public sealed class Timeline : Timer
     {
         var time = ResolvePosition(position);
         // A setter or 0 duration child starts one minValue early so its end value lands on the requested position.
-        if (childDuration <= Constants.MinValue)
+        if (childDuration is <= Constants.MinValue or double.NaN)
             time -= Constants.MinValue;
         // Left over from an Add whose function value threw.
         ForgetPlaced();

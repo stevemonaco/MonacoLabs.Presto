@@ -71,7 +71,8 @@ public abstract class Clock
 
     internal double ComputeDeltaTime(double time)
     {
-        var delta = time - _lastTime;
+        // NaN starts the measure over.
+        var delta = double.IsNaN(_lastTime) ? 0 : time - _lastTime;
         DeltaTime = delta;
         _lastTime = time;
         return delta;

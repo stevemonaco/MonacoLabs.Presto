@@ -20,6 +20,7 @@ tests:
   - PromisesTests
   - TimelineCallbacksTests
   - AllocationTests
+  - TimelinePlayheadTests
 upstream:
   - src/core/render.js
   - src/timer/timer.js
@@ -79,11 +80,11 @@ Timers, animations and timelines report their progress through seven callbacks, 
 - **CORE-CALLBACKS-013** — When a timeline enters a new iteration, it shall first render the children the loop skipped to their end, firing their callbacks, then fire its `OnLoop`, then render its children for the new iteration.
   - Tests: `CallbacksTests.OnLoopOnTimeline`, `CallbacksTests.OnBeginAndOnCompleteOnLoopedTimeline`
 - **CORE-CALLBACKS-014** — A zero-duration timer, animation or timeline shall never fire `OnLoop`.
-  - Tests: `CallbacksTests.AllCallbacksButOnLoopTriggerOnZeroDurationAnimation`, `CallbacksTests.AllCallbacksButOnLoopTriggerOnZeroDurationTimeline`
+  - Tests: `CallbacksTests.AllCallbacksButOnLoopTriggerOnZeroDurationAnimation`, `CallbacksTests.AllCallbacksButOnLoopTriggerOnZeroDurationTimeline`, `TimingsTests.AZeroDurationLoopedAnimationCompletes`
 
 ### OnPause
 
-- **CORE-CALLBACKS-015** — When `Pause` pauses a playing timer, directly or through `Cancel`, `Revert`, `Complete`, `Scrub`, the `CurrentTime` setter or a replacing animation's composition, the timer shall fire `OnPause`.
+- **CORE-CALLBACKS-015** — When `Pause` pauses a playing timer, directly or through `Cancel`, `Revert`, `Scrub`, the `CurrentTime` setter or a replacing animation's composition, the timer shall fire `OnPause`.
   - Tests: `CallbacksTests.OnPauseOnTimer`, `CallbacksTests.OnPauseOnAnimationTweenOverride`, `CallbacksTests.OnPauseOnTimelineTweenOverride`
 - **CORE-CALLBACKS-016** — The timer shall not fire `OnPause` when it is already paused, when it completes on its own, or when its engine pauses, freezes or hides.
   - Tests: `CallbacksTests.OnPauseOnTimer`, `CallbacksTests.OnPauseDoesNotFireWhenATimerCompletesOnItsOwn`, `EngineTimeTests.FreezingNeitherPausesNorFiresOnPause`
@@ -111,6 +112,8 @@ Timers, animations and timelines report their progress through seven callbacks, 
   - Tests: `CallbacksTests.MutedRendersFireNoCallbacksButStillUpdateBeganAndCompleted`
 - **CORE-CALLBACKS-025** — A callback shall be able to pause, seek, reverse or alternate its own timer, and create other timers, from inside the tick.
   - Tests: `TimingsTests.DelayShouldDelayTheStart`, `ControlsTests.AlternateTheDirectionOfAnAnimation`, `EngineTests.InitialOffsetPositionShouldBeProperlyCalculatedOnColdStart`
+- **CORE-CALLBACKS-046** — When a callback moves the playhead of its timer, or of the timeline it plays in, the render that fired it shall write, fire and complete nothing more; an `OnComplete` that has fired shall still complete `Then` (CORE-CALLBACKS-027).
+  - Tests: `CallbacksTests.RestartingInTheLastUpdatePlaysAgain`, `CallbacksTests.SeekingInOnBeginOrOnLoopWritesNothingMoreInThatRender`, `CallbacksTests.RestartingATimelineInItsUpdateFiresNoOnLoop`, `CallbacksTests.CompletingInAnUpdateCompletesOnce`, `CallbacksTests.RestartingInOnCompleteStillResolvesThen`, `CallbacksTests.AChangeInACallbackThatIsNoMoveLetsTheRenderGoOn`, `TimelinePlayheadTests.ACallbackThatMovesThePlayheadOnThePointsTickIsNotPaused`
 - **CORE-CALLBACKS-026** — Callbacks shall run synchronously on the thread that ticks the timer's engine.
   - Tests: `CallbacksTests.CallbacksRunSynchronouslyOnTheThreadThatTicksTheEngine`
 
@@ -164,12 +167,11 @@ Timers, animations and timelines report their progress through seven callbacks, 
 ## Invariants
 
 - `OnBegin` and `OnComplete` alternate with the playhead crossing the start and the end; neither fires twice for one crossing.
-- `OnBeforeUpdate` and `OnUpdate` fire in pairs.
+- `OnBeforeUpdate` and `OnUpdate` fire in pairs, unless a callback between them moves the playhead (CORE-CALLBACKS-046).
 - At most one `Then` task is pending per timer, and it is cleared when it completes.
 
 ## Edge cases
 
-- `Complete()` on a playing timer fires `OnComplete` and then `OnPause` (CORE-TIMER).
 - Setting `CurrentTime` on a playing timer fires `OnPause`, because the setter pauses, seeks and resumes.
 - `OnRender` does not fire on a frame that writes only at time 0 or when every tween was skipped.
 - A timer canceled by its engine after completing still reports `Completed`, so a later `Then` resolves at once.
@@ -200,6 +202,7 @@ Timers, animations and timelines report their progress through seven callbacks, 
 ## Decisions
 
 - **Every timer is awaitable.** Every `Timer` has `GetAwaiter` as well as `Then()`, and `Animation` narrows both to itself. Reason: `Then` gives a task to chain or store, `await timer` reads as waiting for it to finish, and the narrowing on `Animation` keeps the awaited result typed without a cast.
+- **A render notices moves, not renders.** An internal counter on the timer goes up in `Seek`, `Reset` and `Revert`, and so in `Restart` and `Complete`; a render reads its own and its parent's before the callbacks, and stops when either has changed after one. Reason: everything the render still holds (the clamped time, whether the end was reached, the previous iteration) describes the playhead it had before. Counting only playhead controls leaves `Refresh`, `Stretch`, `Add` and the `Loop` setter in callbacks working, since they render internally but do not move the playhead. Rejected: reading the end condition again after `OnUpdate`, which fixes `Restart` but not `Complete` and still writes old values after `OnBegin` or `OnLoop`; deferring the control to the next frame, which would make `CurrentTime` stale right after `Seek`.
 - **An interrupted timer never resolves `Then`.** `Cancel`, `Revert` and a muted completion leave the pending task incomplete, as upstream's promise does. Reason: under `Replace` composition, interruption is routine, and the code after an `await` (hide the panel once it has faded out) is usually wrong once a newer animation owns the target; leaving it unrun keeps the screen right, as Flutter's `TickerFuture` does. Rejected: completing normally (runs that code anyway); a canceled task (every `await` in an `async void` handler would crash on a double-click). Code that must not hang uses `ThenOrCancel`.
 - **A throwing `Then` callback still completes the task.** `Resolve` sets the result in a `finally`. Reason: every caller shares one task, so faulting it with one caller's exception would throw at everyone's `await`, and leaving it incomplete hung them all.
 - **`ThenOrCancel` is a separate, opt-in method.** Reason: `Then` keeps hanging on interruption (above), so code that must not hang asks for cancellation by name, as Flutter's `TickerFuture.orCancel` does. Rejected: `Then(CancellationToken)`, which reads as "cancel my wait" and hides that interruption also cancels; a `ThenOptions` record, too heavy for one flag; a `Task<bool>` "ended" wait, which never throws but cannot join `Task.WhenAll` failure handling or `OperationCanceledException` filters. The bridge handles carry it too, with the same semantics, each in its own spec.

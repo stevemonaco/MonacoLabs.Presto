@@ -196,10 +196,10 @@ depends:
 
 ### Validation
 
-- **CORE-PARTICLES-046** — The constructor shall throw `ArgumentOutOfRangeException` when `MaxParticles` is negative, when `Lifetime.Min` is not above 0 (NaN included), or when `Lifetime.Max` is not at least `Lifetime.Min`; a `MaxParticles` of 0 is valid and never spawns.
-  - Tests: `ParticleSystemTests.ConstructorRejectsNegativeMaxParticlesAndNonPositiveOrInvertedLifetime`
-- **CORE-PARTICLES-047** — `Step` shall throw `ArgumentOutOfRangeException` for a negative `dt`; a `dt` of 0 is valid.
-  - Tests: `ParticleSystemTests.StepRejectsNegativeDtAndAcceptsZero`
+- **CORE-PARTICLES-046** — The constructor shall throw `ArgumentOutOfRangeException` when `MaxParticles` is negative, when `Lifetime.Min` is not above 0 (NaN included), when `Lifetime.Max` is not at least `Lifetime.Min`, or when `Rate` is not finite, and `ArgumentException` when `Colors` is empty; a `MaxParticles` of 0 is valid and never spawns.
+  - Tests: `ParticleSystemTests.ConstructorRejectsNegativeMaxParticlesAndNonPositiveOrInvertedLifetime`, `ParticleSystemTests.ANonFiniteRateThrows`, `ParticleSystemTests.EmptyColorsThrow`
+- **CORE-PARTICLES-047** — `Step` shall throw `ArgumentOutOfRangeException` for a `dt` that is negative or not finite; a `dt` of 0 is valid.
+  - Tests: `ParticleSystemTests.StepRejectsNegativeDtAndAcceptsZero`, `ParticleSystemTests.ANonFiniteStepThrows`
 - **CORE-PARTICLES-053** — `ParticleCurve.Through` and the `ParticleGradient` constructor shall throw `ArgumentException` for no stops, an age outside 0..1 or NaN, or ages that decrease.
   - Tests: `ParticleCurveTests.StopsNeedAgesFrom0To1InOrder`
 - **CORE-PARTICLES-054** — The `ParticleSystem` constructor shall throw `ArgumentException` when `ColorOverLife` is set together with `ColorMix` or `EndColor`.
@@ -275,6 +275,7 @@ depends:
 - **The `Start` burst inherits nothing.** Reason: it is spawned outside any step, where the emitter has no velocity yet, and a restart would otherwise reuse a stale one.
 - **`InheritVelocity` with `Attached` throws.** Reason: an attached particle already moves with its emitter, so inheriting would count that motion twice. Rejected: one silently winning.
 - **A step of 0 leaves a moved origin pending.** Reason: the bridge steps a scene by 0 on the first frame after a wake (BRIDGE-PARTICLES-056), which would otherwise swallow a move, and a displacement over no time has no velocity.
+- **Numbers are checked where they enter.** `Colors` and `Rate` throw in the constructor, the step in `Step`, positive infinity included: it would end every particle and leave the path's clock infinite. Reason: the constructor already checks the other numbers, and an exception there names the caller, where one from a scene's step comes from the render thread. Rejected: capping the spawns of one long step, which would change the random draws of long finite steps, and no real step is long enough to matter.
 - **Particles are not seekable; pause is per effect.** See BRIDGE-PARTICLES.
 - **Reduced motion emits nothing; hand-built scenes are exempt.** See BRIDGE-PARTICLES.
 - **Particle caps drop over-cap spawns.** See BRIDGE-PARTICLES.

@@ -10,7 +10,7 @@ public record TimerParams
     /// <summary>Identifier for the timer; an auto-incrementing number is used when this is null.</summary>
     public string? Id { get; init; }
 
-    /// <summary>Length of a single iteration; null runs the timer forever (upstream <c>duration</c>).</summary>
+    /// <summary>Length of a single iteration; null runs the timer forever, and a negative or NaN one counts as 0 (upstream <c>duration</c>).</summary>
     public double? Duration { get; init; }
 
     /// <summary>Wait before the first iteration starts; it is not repeated between loops (upstream <c>delay</c>).</summary>

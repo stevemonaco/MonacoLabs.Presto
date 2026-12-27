@@ -331,4 +331,50 @@ public sealed class TimelinePlayheadTests : EngineTestBase
 
         Assert.Equal(800, timeline.CurrentTime);
     }
+
+    [Fact]
+    public void ACallbackThatMovesThePlayheadOnThePointsTickIsNotPaused()
+    {
+        var stops = 0;
+        var restarted = false;
+        Timeline timeline = null!;
+        timeline = Presto.CreateTimeline(new()
+        {
+            OnUpdate = self =>
+            {
+                if (restarted || self.CurrentTime < 300)
+                    return;
+                restarted = true;
+                self.Restart();
+            },
+        }).Add(new TimerParams { Duration = 1000 }, 0).AddPause(300, _ => stops++);
+
+        RunUntil(() => restarted);
+        Assert.False(timeline.Paused);
+        Assert.Equal(0, stops);
+
+        RunUntil(() => timeline.Paused);
+        Assert.Equal(300, timeline.CurrentTime);
+        Assert.Equal(1, stops);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UnderANegativeLoopDelayAPointStopsOnlyInTheIterationsThatReachIt(bool eased)
+    {
+        var timeline = Moving(new StyleTarget(), new() { Loop = 2, LoopDelay = -400, PlaybackEase = eased ? (EaseValue)Eases.None : default(EaseValue?) }).AddPause(300).AddPause(800);
+        var stops = new List<double>();
+
+        while (!timeline.Completed && stops.Count < 10)
+        {
+            RunUntil(() => timeline.Paused);
+            if (timeline.Completed)
+                break;
+            stops.Add(Math.Round(timeline.CurrentTime, 3));
+            timeline.Resume();
+        }
+
+        Assert.Equal(new double[] { 300, 900, 1500, 2000 }, stops);
+    }
 }

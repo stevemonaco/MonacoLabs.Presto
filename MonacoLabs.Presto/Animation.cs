@@ -168,6 +168,8 @@ public sealed class Animation : Timer
                     var tweenDuration = reduceAll && physics is not Projectile ? Constants.MinValue
                         : keySpring != null ? keySpring.SettlingDuration
                         : JsNumber.ToNumber(GetFunctionValue(tweenDurationValue, target, ti, groupTargets, chainedTween)?.Raw, 0);
+                    if (tweenDuration is < 0 or double.NaN)
+                        tweenDuration = 0;
                     // The animation delay only applies to the first keyframe.
                     var tweenDelay = reduceAll ? 0 : JsNumber.ToNumber(GetFunctionValue(key?.Delay ?? (tweenIndex == 0 ? tDelay : (TweenValue)0), target, ti, groupTargets, chainedTween)?.Raw, 0);
                     var tweenModifier = key?.Modifier ?? tModifier;
@@ -216,7 +218,7 @@ public sealed class Animation : Timer
                     }
 
                     // Rounding minimizes the floating point errors of working in seconds.
-                    var tweenUpdateDuration = Helpers.Round(tweenDuration == 0 || double.IsNaN(tweenDuration) ? Constants.MinValue : tweenDuration, 12);
+                    var tweenUpdateDuration = Helpers.Round(tweenDuration > 0 ? tweenDuration : Constants.MinValue, 12);
                     lastTweenChangeEndTime = Helpers.Round(tweenStartTime + tweenUpdateDuration, 12);
 
                     var tween = new Tween(this, propertyName, target, accessor)
@@ -314,7 +316,7 @@ public sealed class Animation : Timer
         var duration = Helpers.ClampInfinity(((iterationDuration + _loopDelay) * IterationCount) - _loopDelay);
 
         Id = parameters.Id ?? animationId.ToString();
-        Duration = iterationDuration == Constants.MinValue || duration == 0 || double.IsNaN(duration) ? Constants.MinValue : duration;
+        Duration = iterationDuration != Constants.MinValue && duration > 0 ? duration : Constants.MinValue;
         IterationDuration = iterationDuration;
         _onRender = parameters.OnRender ?? animDefaults.OnRender;
         _ease = playbackEase;
@@ -523,6 +525,8 @@ public sealed class Animation : Timer
         if (Duration == Constants.MinValue && Parent == null)
         {
             Restart();
+            // Not a move: the render whose callback refreshed goes on.
+            _moves--;
         }
         else if (Duration == Constants.MinValue && _currentTime >= Duration)
         {

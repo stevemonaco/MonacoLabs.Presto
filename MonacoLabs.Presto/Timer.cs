@@ -41,6 +41,11 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     internal bool _holding;
     // Set while Revert cancels, so an offset tween leaves no amount behind.
     internal bool _reverting;
+    // Counts the seeks, resets and reverts, so a render can tell that a callback moved the playhead.
+    internal int _moves;
+    // Set while a seek renders, which pauses the timer, when the timer plays on after it.
+    private bool _resumesAfterSeek;
+    private bool _completing;
     internal FrameWork _frameWork;
     // On a timeline: nothing has rendered or changed it or a child since the last Add, which left every child at the start.
     internal bool _isSettled;
@@ -91,7 +96,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         var timerDefaults = parent?.ChildDefaults ?? engine.Defaults;
         // A function based default delay is meaningless without targets, so a plain timer falls back to 0.
         var timerDelay = parameters.Delay ?? timerDefaults.Delay.AsDouble ?? 0;
-        var timerDuration = parameters.Duration ?? double.PositiveInfinity;
+        var timerDuration = parameters.Duration is < 0 or double.NaN ? 0 : parameters.Duration ?? double.PositiveInfinity;
         var timerLoop = parameters.Loop ?? timerDefaults.Loop;
         var timerLoopDelay = parameters.LoopDelay ?? timerDefaults.LoopDelay;
         var timerIterationCount = timerLoop.IsInfinite ? double.PositiveInfinity : timerLoop.Value + 1;
@@ -207,11 +212,16 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         set
         {
             IterationCount = value.IsInfinite ? double.PositiveInfinity : value.Value + 1;
+            _currentIteration = (int)Math.Min(_currentIteration, IterationCount - 1);
             UpdateDuration();
             Unsettle();
             // Just short of the end: a playhead already at it would complete on the next tick without rendering or updating.
             if (Paused && _currentTime > Duration)
+            {
                 Seek(Math.BitDecrement(Duration), muteCallbacks: true);
+                // Not a move: the render whose callback set this goes on.
+                _moves--;
+            }
             (Parent as Timeline)?.FitChildren();
         }
     }
@@ -246,7 +256,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     /// <summary>Called once when the last iteration finishes; an infinite timer never fires it (upstream <c>onComplete</c>).</summary>
     public Action<Timer>? OnComplete { get; set; }
 
-    /// <summary>True once <see cref="Cancel"/> has detached the timer; setting it false revives it and plays it from the start.</summary>
+    /// <summary>True once <see cref="Cancel"/> has detached the timer, until a reset, a seek or <see cref="Resume"/> revives it; setting it false revives it and plays it from the start.</summary>
     public bool Canceled
     {
         get => _canceled;
@@ -265,10 +275,9 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         get => Helpers.Clamp(Helpers.Round(_currentTime, Globals.Precision), -_delay, Duration);
         set
         {
-            var paused = Paused;
-            Pause().Seek(value);
-            if (!paused)
-                Resume();
+            var plays = !Paused || _resumesAfterSeek;
+            Pause();
+            SeekTime(value, false, false, plays);
         }
     }
 
@@ -307,6 +316,9 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     }
 
     private double IterationPeriod => IterationDuration + _loopDelay;
+
+    /// <summary>How often a control has moved the playhead of this timer or of the timeline it plays in.</summary>
+    internal int MoveCount => _moves + (Parent?._moves ?? 0);
 
     IReadOnlyDictionary<string, IPropertyAccessor> IMemberTarget.Members => s_members;
 
@@ -383,7 +395,16 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     internal void UpdateDuration()
     {
         var duration = Helpers.ClampInfinity(((IterationDuration + _loopDelay) * IterationCount) - _loopDelay);
-        Duration = duration == 0 || double.IsNaN(duration) ? Constants.MinValue : duration;
+        Duration = duration > 0 ? duration : Constants.MinValue;
+    }
+
+    /// <summary>The iteration that plays at <paramref name="time"/>; a loop delay that leaves the iterations no length leaves only the last one to play.</summary>
+    internal double IterationAt(double time)
+    {
+        if (time <= 0)
+            return 0;
+        var period = IterationPeriod;
+        return period > 0 ? Math.Min(Math.Truncate(time / period), IterationCount - 1) : IterationCount - 1;
     }
 
     private static bool SortByPriority(Timer prev, Timer child) => prev._priority > child._priority;
@@ -391,6 +412,14 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     /// <summary>Rewinds to 0 and clears the began, completed and canceled state, leaving the timer paused (upstream <c>timer.reset()</c>).</summary>
     /// <param name="softReset">Rewinds the timing state without writing the start values back to the targets.</param>
     public Timer Reset(bool softReset = false)
+    {
+        _moves++;
+        _resumesAfterSeek = false;
+        return Rewind(softReset);
+    }
+
+    // Apart from Reset for Init, since an Add from a callback does not stop the render that fired it.
+    private Timer Rewind(bool softReset)
     {
         OwnerEngine.AssertThreadAffinity();
         // Before the revive, which would compose the tweens.
@@ -429,7 +458,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         }
         else
         {
-            Reset(internalRender);
+            Rewind(internalRender);
         }
         if (_autoplay)
             Resume();
@@ -457,23 +486,25 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     private Timer PauseTimer()
     {
         OwnerEngine.AssertThreadAffinity();
-        if (Paused)
+        if (Paused && !_resumesAfterSeek)
             return this;
+        _resumesAfterSeek = false;
         Paused = true;
         OnPause?.Invoke(this);
         _onStateChanged?.Invoke(this);
         return this;
     }
 
-    /// <summary>Carries on from the current position in the current direction, re-registering with the engine (upstream <c>timer.resume()</c>).</summary>
-    /// <remarks>Does nothing on a timeline's child, which only its timeline plays.</remarks>
+    /// <summary>Carries on from the current position in the current direction, re-registering with the engine and reviving a canceled timer (upstream <c>timer.resume()</c>).</summary>
+    /// <remarks>Does nothing on a timeline's child, which only its timeline plays, or on a canceled timer at its end.</remarks>
     public Timer Resume()
     {
         OwnerEngine.AssertThreadAffinity();
         EndSettle();
         // The engine's child list shares its links with the timeline's, so a child joining it would drop its later siblings.
-        if (!Paused || Parent != null)
+        if (!Paused || Parent != null || (_canceled && _currentTime >= Duration))
             return this;
+        ReviveTimer(this);
         Paused = false;
         OwnerEngine.Diagnostics.Playing(this);
         Unsettle();
@@ -536,41 +567,58 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     }
 
     /// <summary>The seek a running <see cref="Settle"/> drives the playhead through, which leaves the settle running.</summary>
-    internal Timer SeekTime(double time, bool muteCallbacks = false, bool internalRender = false)
+    internal Timer SeekTime(double time, bool muteCallbacks = false, bool internalRender = false) =>
+        SeekTime(time, muteCallbacks, internalRender, !Paused);
+
+    private Timer SeekTime(double time, bool muteCallbacks, bool internalRender, bool resume)
     {
         OwnerEngine.AssertThreadAffinity();
         ReviveTimer(this);
+        _moves++;
         Completed = false;
-        var isPaused = Paused;
         Paused = true;
-        if (!internalRender && _frameWork != 0)
-            ((Timeline)this).LeaveStart();
-        Renderer.Tick(this, time + _delay, muteCallbacks, internalRender, TickMode.Auto);
-        // A paused timer leaves the engine, whose update would otherwise be the only additive pass to show this render.
-        if (!internalRender)
-            OwnerEngine.Additive.Update();
-        return isPaused ? this : Resume();
+        _resumesAfterSeek |= resume;
+        var plays = false;
+        try
+        {
+            if (!internalRender && _frameWork != 0)
+                ((Timeline)this).LeaveStart();
+            Renderer.Tick(this, time + _delay, muteCallbacks, internalRender, TickMode.Auto);
+            // A paused timer leaves the engine, whose update would otherwise be the only additive pass to show this render.
+            if (!internalRender)
+                OwnerEngine.Additive.Update();
+            plays = resume && _resumesAfterSeek && !Completed;
+        }
+        finally
+        {
+            if (resume)
+                _resumesAfterSeek = false;
+        }
+        return plays ? Resume() : this;
     }
 
     /// <summary>Flips the playback direction in place, so the timer continues from its current position the other way.</summary>
     public Timer Alternate()
     {
-        var reversed = _reversed;
-        var count = IterationCount;
-        var duration = IterationDuration;
-        var iterations = double.IsPositiveInfinity(count) ? Math.Floor(Constants.MaxValue / duration) : count;
-        _reversed = _alternate && iterations % 2 == 0 ? reversed : !reversed;
+        var isInfinite = double.IsPositiveInfinity(IterationCount);
+        // The last iteration of an even count already runs the other way, so the mirrored seek alone turns the timer round.
+        if (isInfinite || !_alternate || IterationCount % 2 != 0)
+            _reversed = !_reversed;
         (Parent as Timeline)?.RenderAllOnAdd();
-        if (double.IsPositiveInfinity(count))
-        {
-            IterationProgress = _reversed ? 1 - IterationProgress : IterationProgress;
-        }
-        else
-        {
-            Seek((duration * iterations) - _currentTime);
-        }
+        Seek(isInfinite ? MirroredInIteration() : Duration - _currentTime);
         ResetTime();
         return this;
+    }
+
+    private double MirroredInIteration()
+    {
+        // An endless iteration has no end to mirror around.
+        if (double.IsPositiveInfinity(IterationDuration))
+            return _currentTime;
+        var start = IterationPeriod * _currentIteration;
+        var mirrored = start + IterationDuration - Helpers.Clamp(_currentTime - start, 0, IterationDuration);
+        // The start of an iteration mirrors to its end, which without a loop delay is already the next one's start.
+        return Math.Min(mirrored, Math.BitDecrement(start + IterationPeriod));
     }
 
     /// <summary>Resumes playing forwards, flipping the direction first when the timer was reversed (upstream <c>timer.play()</c>).</summary>
@@ -589,7 +637,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         return Resume();
     }
 
-    /// <summary>Pauses and detaches the tweens from their targets, leaving the animated values where they stand; <see cref="Reset"/> and <see cref="Seek"/> revive it (upstream <c>timer.cancel()</c>).</summary>
+    /// <summary>Pauses and detaches the tweens from their targets, leaving the animated values where they stand; <see cref="Reset"/>, <see cref="Seek"/> and <see cref="Resume"/> revive it (upstream <c>timer.cancel()</c>).</summary>
     public Timer Cancel()
     {
         if (_diagnostics != null && !_canceled)
@@ -754,6 +802,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     public virtual Timer Revert()
     {
         EndSettle();
+        _moves++;
         _holding = true;
         // One that never wrote has no start value to put back, and its target may have moved since.
         Renderer.Tick(this, 0, true, !_deferred && _headTween is { _untouched: true }, TickMode.Auto);
@@ -773,12 +822,24 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     /// <summary>Canceled, with no bridge revert hook and no scrub or settle left running, so reverting it would only write values back.</summary>
     internal bool IsDetached => _canceled && _onRevert == null && _scrub == null && _settle == null;
 
-    /// <summary>Seeks to the end, firing <see cref="OnComplete"/> unless muted, then cancels without firing <see cref="OnPause"/>.</summary>
+    /// <summary>Seeks to the end, firing <see cref="OnComplete"/> unless muted, then cancels without firing <see cref="OnPause"/>; does nothing from a callback it fires itself.</summary>
     public Timer Complete(bool muteCallbacks = false)
     {
+        if (_completing)
+            return this;
+        _completing = true;
         // Paused first so the seek does not resume the timer only for Cancel to pause it again.
         Paused = true;
-        return Seek(Duration, muteCallbacks).Cancel();
+        _resumesAfterSeek = false;
+        try
+        {
+            Seek(Duration, muteCallbacks);
+        }
+        finally
+        {
+            _completing = false;
+        }
+        return Cancel();
     }
 
     /// <summary>Completes when the timer completes; an already completed timer resolves immediately.</summary>

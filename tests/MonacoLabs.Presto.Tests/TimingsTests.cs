@@ -1,3 +1,5 @@
+using MonacoLabs.Presto.Core;
+
 namespace MonacoLabs.Presto.Tests;
 
 /// <summary>Port of anime.js timings.test.js.</summary>
@@ -250,6 +252,7 @@ public sealed class TimingsTests : EngineTestBase
         RunUntil(() => timer.CurrentIteration == 2);
 
         timer.Loop = 1;
+        Assert.Equal(1, timer.CurrentIteration);
         Assert.Equal(200, timer.Duration);
         Assert.Equal(200, timer.CurrentTime);
         Assert.False(timer.Completed);
@@ -498,5 +501,147 @@ public sealed class TimingsTests : EngineTestBase
         set.Revert();
         Assert.Equal(10, target.X);
         Assert.Equal(20, target.Y);
+    }
+
+    [Fact]
+    public void RaisingLoopAfterCompletionAndResumingPlaysTheExtraIterations()
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 100, Ease = "linear" });
+        RunUntil(() => animation.Canceled);
+
+        animation.Loop = 1;
+        animation.Resume();
+        Frames.Advance(48, 16);
+
+        Assert.False(animation.Canceled);
+        Assert.False(animation.Completed);
+        Assert.Equal(1, animation.CurrentIteration);
+        Assert.InRange(target.X, 1, 99);
+        RunUntil(() => animation.Completed);
+        Assert.Equal(200, animation.CurrentTime);
+        Assert.Equal(100, target.X);
+    }
+
+    public static MatrixTheoryData<double, double, int> DurationsBelowZero => new([-50, double.NaN], [0, 40], [0, 2]);
+
+    [Theory]
+    [MemberData(nameof(DurationsBelowZero))]
+    public void ANegativeOrNaNDurationPlaysAsZero(double duration, double delay, int loop)
+    {
+        var target = new StyleTarget();
+        var completes = 0;
+        var timer = Presto.CreateTimer(new() { Duration = duration, Delay = delay, Loop = loop, OnComplete = _ => completes++ });
+        var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = duration, Delay = delay, Loop = loop, OnComplete = _ => completes++ });
+
+        Frames.Advance(96, 16);
+
+        Assert.True(timer.Completed);
+        Assert.True(animation.Completed);
+        Assert.Equal(Constants.MinValue, timer.Duration);
+        Assert.Equal(Constants.MinValue, animation.Duration);
+        Assert.Equal(100, target.X);
+        Assert.Equal(2, completes);
+    }
+
+    [Fact]
+    public void ANegativeTweenDurationIsZeroAmongOtherKeyframes()
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, new()
+        {
+            ["X"] = new TweenParams[] { new() { To = 50, Duration = -100 }, new() { To = 100, Duration = 100 } },
+            Ease = "linear",
+            Autoplay = false,
+        });
+
+        Assert.Equal(100, animation.Duration, 6);
+        animation.Seek(50);
+        Assert.Equal(75, target.X, 3);
+    }
+
+    [Theory]
+    [InlineData(-30, 240)]
+    [InlineData(-100, 100)]
+    [InlineData(-200, Constants.MinValue)]
+    public void ANegativeLoopDelayStillCompletes(double loopDelay, double duration)
+    {
+        var target = new StyleTarget();
+        var completes = 0;
+        var iterations = new List<int>();
+        var animation = Presto.Animate(target, new()
+        {
+            ["X"] = 100,
+            Duration = 100,
+            Ease = "linear",
+            Loop = 2,
+            LoopDelay = loopDelay,
+            OnUpdate = self => iterations.Add(self.CurrentIteration),
+            OnComplete = _ => completes++,
+        });
+        Assert.Equal(duration, animation.Duration);
+
+        Frames.Advance(400, 16);
+
+        Assert.True(animation.Completed);
+        Assert.Equal(1, completes);
+        Assert.Equal(100, target.X);
+        Assert.Equal(2, animation.CurrentIteration);
+        Assert.All(iterations, iteration => Assert.InRange(iteration, 0, 2));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AZeroDurationLoopedAnimationCompletes(bool onTimeline)
+    {
+        var target = new StyleTarget();
+        var loops = 0;
+        Timer animation = onTimeline
+            ? Presto.CreateTimeline(new() { Loop = 3, OnLoop = _ => loops++ }).Add(target, new() { ["X"] = 100, Duration = 0 })
+            : Presto.Animate(target, new() { ["X"] = 100, Duration = 0, Loop = 3, OnLoop = _ => loops++ });
+
+        RunUntil(() => animation.Completed);
+        Assert.Equal(3, animation.CurrentIteration);
+        Assert.Equal(0, loops);
+        Assert.Equal(100, target.X);
+        await animation.Then().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData("restart")]
+    [InlineData("seek")]
+    [InlineData("delay")]
+    public void DeltaTimeIsNeverNegativeAfterARestartASeekBackOrADelay(string how)
+    {
+        var deltas = new List<double>();
+        var timer = Presto.CreateTimer(new() { Duration = 1000, Delay = how == "delay" ? 40 : 0, OnUpdate = self => deltas.Add(self.DeltaTime) });
+        Frames.Advance(160, 16);
+        Assert.Equal(0, deltas[0]);
+        Assert.Equal(16, deltas[^1], 6);
+
+        if (how == "restart")
+            timer.Restart();
+        if (how == "seek")
+            timer.Seek(20);
+        var from = deltas.Count;
+        Frames.Advance(80, 16);
+
+        Assert.All(deltas, delta => Assert.InRange(delta, 0, 40));
+        if (how != "delay")
+            Assert.Equal(0, deltas[from]);
+        Assert.Equal(16, deltas[^1], 6);
+    }
+
+    [Fact]
+    public void ATimelinesChildMeasuresDeltaTimeFromTheStartOfEachPass()
+    {
+        var deltas = new List<double>();
+        Presto.CreateTimeline(new() { Loop = 2 })
+            .Add(new TimerParams { Duration = 100, OnUpdate = self => deltas.Add(self.DeltaTime) }, 50);
+
+        Frames.Advance(600, 16);
+
+        Assert.All(deltas, delta => Assert.InRange(delta, 0, 40));
     }
 }

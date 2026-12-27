@@ -54,7 +54,8 @@ internal sealed class PieceTargets : IRevertible, IReleasable
             field = value;
             if (value)
                 _animation?.Pause();
-            else
+            // Resume would revive one that was canceled meanwhile.
+            else if (_animation is not { UIThread.Canceled: true })
                 _animation?.Resume();
         }
     }

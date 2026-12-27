@@ -1507,7 +1507,8 @@ public static class Presence
                 case Animation { Completed: false } arrival when paused:
                     arrival.Pause();
                     break;
-                case Animation { Completed: false } arrival:
+                // Resume would revive one that was canceled meanwhile.
+                case Animation { Completed: false, Canceled: false } arrival:
                     arrival.Resume();
                     break;
                 case CompositorAnimation { Completed: false } arrival when paused:

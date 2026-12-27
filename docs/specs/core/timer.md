@@ -28,6 +28,8 @@ tests:
   - SettleTests
   - ImmediateRenderTests
   - TimelinesTests
+  - TimelinePlayheadTests
+  - CompositionTests
 upstream:
   - src/timer/timer.js
   - src/core/render.js
@@ -66,8 +68,10 @@ depends:
   - Tests: `TimingsTests.ANullDurationIsInfiniteIgnoresTheDefaultAndNeverCompletes`
 - **CORE-TIMER-005** (inherited) — When `Delay` is null and the default delay is function-based, the timer shall use a delay of 0.
   - Tests: `TimingsTests.AFunctionBasedDefaultDelayGivesAPlainTimerNoDelay`
-- **CORE-TIMER-006** — The timer's `Duration` shall be `(IterationDuration + LoopDelay) × IterationCount − LoopDelay`, clamped to ±1e12, and 1e-11 when that is 0 or NaN.
-  - Tests: `TimingsTests.RaisingLoopMidPlayExtendsDurationAndPlaysTheExtraIterations`, `ControlsTests.StretchALoopedTimer`, `ParametersTests.ZeroDurationTimerWithInfiniteLoop`
+- **CORE-TIMER-006** — The timer's `Duration` shall be `(IterationDuration + LoopDelay) × IterationCount − LoopDelay`, clamped to ±1e12, and 1e-11 when that is not above 0 or is NaN.
+  - Tests: `TimingsTests.RaisingLoopMidPlayExtendsDurationAndPlaysTheExtraIterations`, `ControlsTests.StretchALoopedTimer`, `ParametersTests.ZeroDurationTimerWithInfiniteLoop`, `TimingsTests.ANegativeLoopDelayStillCompletes`
+- **CORE-TIMER-079** — When `Duration` is negative or NaN, the timer shall play as one of zero duration.
+  - Tests: `TimingsTests.ANegativeOrNaNDurationPlaysAsZero`
 - **CORE-TIMER-007** — `IterationCount` shall be `Loop + 1`, and +Infinity when `Loop` is infinite.
   - Tests: `TimingsTests.RaisingLoopMidPlayExtendsDurationAndPlaysTheExtraIterations`, `TimingsTests.SettingLoopToInfiniteNeverCompletes`
 - **CORE-TIMER-008** — `LoopCount` shall be infinite for `LoopCount.Infinite`, `true` and any negative count, and finite for `false` (0) and non-negative counts.
@@ -93,6 +97,8 @@ depends:
   - Tests: `TimingsTests.GetAndSetIterationProgressOnNonLoopedTimer`, `TimingsTests.GetAndSetIterationProgressOnALoopedTimerWithPreDefinedIterations`, `TimingsTests.GetAndSetIterationCurrentTimeOnALoopedTimerWithPreDefinedIterations`, `TimingsTests.IterationSettersStepOverTheLoopDelay`
 - **CORE-TIMER-016** — Setting `CurrentIteration` shall clamp it to `[0, IterationCount − 1]` and seek to `(IterationDuration + LoopDelay) ×` that index, the iteration's start.
   - Tests: `TimingsTests.GetAndSetCurrentIterationOnALoopedTimerWithPreDefinedIterations`, `TimingsTests.IterationSettersStepOverTheLoopDelay`
+- **CORE-TIMER-080** — While a finite timer plays, its iteration index shall never pass `IterationCount − 1`, and at its end shall be that, so it completes whatever its `LoopDelay`.
+  - Tests: `TimingsTests.ANegativeLoopDelayStillCompletes`, `TimingsTests.AZeroDurationLoopedAnimationCompletes`, `TimingsTests.LoweringLoopBelowTheCurrentIterationCompletesOnTheNextTick`
 - **CORE-TIMER-017** — `IterationTime` shall report the rendered position inside the iteration after `Reversed`, alternation and the playback ease are applied.
   - Tests: `TimingsTests.IterationTimeReflectsPlaybackEaseAndReversed`
 - **CORE-TIMER-018** — When the playhead moves past the delay, `Began` shall become true, and when it returns to the delay or before, `Began` shall become false.
@@ -103,8 +109,8 @@ depends:
   - Tests: `DirectionsTests.BackwardsCombinesReversedAlternationAndTheParentsDirection`
 - **CORE-TIMER-021** — `ProgressValue` shall be a `MotionValue` on the timer's engine, created on first read and assigned `Progress` on every render.
   - Tests: `MotionValueDynamicsTests.ProgressValueTracksAPlayingTimer`
-- **CORE-TIMER-078** — A new timer's `DeltaTime` shall be 0 at its first update, however long its engine has run, and at each later one the time its playhead moved in the frame before.
-  - Tests: `TimingsTests.DeltaTimeStartsAtZeroHoweverLongTheEngineHasRun`
+- **CORE-TIMER-078** — A timer's `DeltaTime` shall be 0 at the first update after it begins, after a `Reset` or `Restart`, and after a seek back, and at every other update the time its playhead moved in the frame before.
+  - Tests: `TimingsTests.DeltaTimeStartsAtZeroHoweverLongTheEngineHasRun`, `TimingsTests.DeltaTimeIsNeverNegativeAfterARestartASeekBackOrADelay`, `TimingsTests.ATimelinesChildMeasuresDeltaTimeFromTheStartOfEachPass`
 
 ### Iterations and direction
 
@@ -148,23 +154,23 @@ depends:
 
 ### Controls
 
-- **CORE-TIMER-036** — When `Pause` is called on a playing timer, it shall set `Paused` and fire `OnPause`; on a paused timer it shall do nothing.
-  - Tests: `CallbacksTests.OnPauseOnTimer`
-- **CORE-TIMER-037** — When `Resume` is called on a paused timer with a duration, a delay or children, it shall clear `Paused`, link into its engine's child list if not linked, rebase its start time to carry on from `CurrentTime` backdated by 12 ms, and wake the engine.
-  - Tests: `EngineTimeTests.ATimerCreatedWhileFrozenStartsFromFrozenTime`, `EnginesTests.ResumingAfterTheBlockEndsReRegistersWithTheEngineTheTimerWasCreatedUnder`, `IntrospectionTests.TimerGettersMatchTheParameters`
+- **CORE-TIMER-036** — When `Pause` is called on a playing timer, it shall set `Paused` and fire `OnPause`; on a paused timer it shall do nothing. A playing timer counts as playing while a seek renders it, so `Pause` from that seek's callbacks shall fire `OnPause`.
+  - Tests: `CallbacksTests.OnPauseOnTimer`, `CallbacksTests.PausingCancelingOrRevertingInASeeksCallbackSticks`
+- **CORE-TIMER-037** — When `Resume` is called on a paused timer with a duration, a delay or children, it shall clear `Paused`, link into its engine's child list if not linked, rebase its start time to carry on from `CurrentTime` backdated by 12 ms, and wake the engine; a canceled timer short of its end shall first be revived, as `Seek` revives it, and one at its end shall play nothing.
+  - Tests: `ControlsTests.ResumingACanceledTimerRevivesIt`, `CompositionTests.AResumedAnimationGivesWayToANewerReplace`, `TimingsTests.RaisingLoopAfterCompletionAndResumingPlaysTheExtraIterations`, `EngineTimeTests.ATimerCreatedWhileFrozenStartsFromFrozenTime`, `EnginesTests.ResumingAfterTheBlockEndsReRegistersWithTheEngineTheTimerWasCreatedUnder`, `IntrospectionTests.TimerGettersMatchTheParameters`
 - **CORE-TIMER-077** — When `Resume` is called on a timeline's child, directly or through `Play`, `Restart` or `Reverse`, the child shall stay paused and out of the engine's child list, so only its timeline plays it (see "Only its timeline plays a child").
   - Tests: `TimelinesTests.PlayingAChildLeavesItToItsTimeline`
 - **CORE-TIMER-038** — When `Resume` is called on a paused zero-duration timer without a delay or children, it shall render to its end synchronously, without linking into the engine; with a delay it plays through CORE-TIMER-037 and lands when the delay ends.
   - Tests: `CallbacksTests.AllCallbacksButOnLoopTriggerOnZeroDurationAnimation`, `ParametersTests.ZeroDurationAnimation`, `ParametersTests.ZeroDurationAnimationWaitsOutItsDelay`
 - **CORE-TIMER-075** — When a zero-duration timer completes synchronously inside `Resume` (including `Presto.Set`), it shall run its engine's additive pass, so an additive tween's value is written, then detach its tweens from composition siblings, mark itself `Canceled` without firing `OnPause`, and report completion to its engine's diagnostics (see "Zero-duration `Resume()` detaches tweens immediately").
   - Tests: `TimingsTests.ZeroDurationAnimationAndSetDetachTweens`, `EngineDiagnosticsTests.ZeroDurationAnimationAndSetEndInDiagnostics`, `CompositionTests.AZeroDurationAdditiveSetWritesItsValueBeforeItDetaches`
-- **CORE-TIMER-039** — `Seek(time)` shall revive a canceled timer, clear `Completed`, render at `time + Delay` and leave the timer playing or paused as it was.
-  - Tests: `ControlsTests.SeekATimer`, `ControlsTests.ResetAPlayingTimer`
+- **CORE-TIMER-039** — `Seek(time)` shall revive a canceled timer, clear `Completed`, render at `time + Delay` and leave the timer playing or paused as it was, unless it reached its end or a callback paused, reset, canceled or reverted it.
+  - Tests: `ControlsTests.SeekATimer`, `ControlsTests.ResetAPlayingTimer`, `CallbacksTests.SeekingAPlayingTimerToItsEndLeavesItPaused`, `CallbacksTests.PausingCancelingOrRevertingInASeeksCallbackSticks`
 - **CORE-TIMER-040** — When `Seek` is called with `muteCallbacks`, it shall fire no callback, including those of iterations skipped over; with `internalRender`, it shall update timing state without writing to targets.
   - Tests: `TimingsTests.SeekWithMutedCallbacksFiresNothingForTheIterationsItSkips`, `TimingsTests.SeekWithInternalRenderMovesThePlayheadWithoutWritingTargets`
-- **CORE-TIMER-041** — `Alternate()` shall flip the playback direction in place: a finite timer seeks to the mirrored position, an infinite one mirrors its iteration progress, and both rebase their start time; it shall not resume a paused timer.
-  - Tests: `ControlsTests.AlternateTheDirectionOfAnAnimation`, `ControlsTests.AlternateTheDirectionOfAReversedAnimation`, `ControlsTests.AlternateTheDirectionOfALoopedAnimation`, `ControlsTests.AlternateTheDirectionOfALoopedAlternateAnimation`, `ControlsTests.AlternateTheDirectionOfALoopedAlternateReversedAnimationWithOddIterationCount`, `DirectionsTests.ManuallyReversedInfiniteAnimationShouldUpdate`
-- **CORE-TIMER-042** — When `Alternate()` is called on an alternating timer with an even iteration count, its `Reversed` flag shall stay as it was and only the mirrored seek shall turn it round.
+- **CORE-TIMER-041** — `Alternate()` shall flip the playback direction in place without changing the rendered value: a finite timer seeks to `Duration − CurrentTime`, an infinite one mirrors its elapsed time inside the current iteration, and both rebase their start time; it shall not resume a paused timer or fire `OnPause`.
+  - Tests: `ControlsTests.AlternatingAnInfiniteTimerKeepsTheRenderedValue`, `ControlsTests.AlternatingAnInfiniteTimerInsideItsLoopDelayStaysInTheIteration`, `ControlsTests.AlternatingAnEndlessTimerWithoutADurationKeepsItsTime`, `ControlsTests.ReversingAnInfiniteAlternatingTimerPlaysBackwards`, `ControlsTests.AlternatingALoopedTimerWithALoopDelayKeepsTheRenderedValue`, `ControlsTests.AlternatingAPlayingInfiniteTimerFiresNoOnPause`, `ControlsTests.AlternateTheDirectionOfAnAnimation`, `ControlsTests.AlternateTheDirectionOfAReversedAnimation`, `ControlsTests.AlternateTheDirectionOfALoopedAnimation`, `ControlsTests.AlternateTheDirectionOfALoopedAlternateAnimation`, `ControlsTests.AlternateTheDirectionOfALoopedAlternateReversedAnimationWithOddIterationCount`, `DirectionsTests.ManuallyReversedInfiniteAnimationShouldUpdate`
+- **CORE-TIMER-042** — When `Alternate()` is called on a finite alternating timer with an even iteration count, its `Reversed` flag shall stay as it was and only the mirrored seek shall turn it round.
   - Tests: `ControlsTests.AlternateTheDirectionOfALoopedAlternateReversedAnimationWithEvenIterationCount`
 - **CORE-TIMER-043** — `Play` shall flip a reversed timer forwards with `Alternate()` and then `Resume`.
   - Tests: `ControlsTests.ResetACanceledTimer`
@@ -206,6 +212,8 @@ depends:
   - Tests: `SettleTests.APlayheadControlEndsTheSettleWithTheCurrentProgress`
 - **CORE-TIMER-074** — When `Complete` is called, the timer shall fire `OnComplete` unless callbacks are muted, and shall not fire `OnPause`, whether it was playing or paused.
   - Tests: `CallbacksTests.CompleteFiresOnCompleteAndNotOnPause`
+- **CORE-TIMER-081** — When `Complete` is called from a callback fired by the same `Complete`, it shall do nothing.
+  - Tests: `CallbacksTests.CompletingInAnUpdateCompletesOnce`
 
 ### Defaults
 
@@ -241,6 +249,9 @@ depends:
 - `Scrub` and `Cancel` on a playing timer fire `OnPause`.
 - An infinite timer's `Progress` is `CurrentTime / 1e12`, effectively 0.
 - A time jump bigger than the tick threshold (200 ms, 0.2 s in seconds mode) forces every tween to re-render.
+- `Alternate` inside a loop delay changes the held value of a finite timer that does not alternate, since the gap holds an iteration's end forwards and its start backwards. An infinite timer leaves the gap and keeps its value, at the end of the iteration it was in.
+- An infinite timer without a duration has no end to mirror around, so `Alternate` only flips its flag.
+- A negative `LoopDelay` cuts every iteration but the last one short.
 - `Reset` on a timer that `Reverse` flipped calls `Play` internally before rendering, then leaves it paused.
 
 ## Threading and lifetime
@@ -260,6 +271,7 @@ depends:
 ## Provenance
 
 - A root timer's first `DeltaTime` is 0, where upstream measures it from the engine's clock (see "`DeltaTime` is measured on the timer's own playhead from the start").
+- `Alternate` turns infinite alternating timers and timers with a loop delay round in place, `Resume` revives a canceled timer, and a render stops when a callback moves its playhead. Upstream 4.5.0 has the bug in all three (see "An infinite timer always flips its flag and mirrors its elapsed time", "`Resume` revives before the end only" and CORE-CALLBACKS, "A render notices moves, not renders").
 - The iteration setters include `LoopDelay` in their step, where upstream leaves it out (see "The iteration setters step over the loop delay").
 - `Autoplay` takes no scroll observer; `ScrollObserver.Link` stands in for `autoplay: onScroll()` (see "`Autoplay` is a `bool?`; a scroll observer links the timer instead").
 - `Stretch` leaves a root timer's offset unchanged, a timeline's included: scaling the creation-time offset lost precision when stretching a setter (see "Stretch keeps a root timer's offset").
@@ -275,7 +287,14 @@ depends:
 
 ## Decisions
 
-- **`DeltaTime` is measured on the timer's own playhead from the start.** Reason: upstream takes the first one from the engine's clock, so a root timer made after its engine had run for a while began with a large negative delta, and whatever stepped by it jumped. That it trails by a frame is upstream's and stays. Rejected: every caller clamping its first delta.
+- **`DeltaTime` is measured on the timer's own playhead from the start.** Reason: upstream takes the first one from the engine's clock, so a root timer made after its engine had run for a while began with a large negative delta, and whatever stepped by it jumped. That it trails by a frame is upstream's and stays. It starts over when the playhead does: beginning resets its base to the playhead at that moment, and a seek back moves the base with it, which covers `Restart`, a delay and each pass of a timeline's child, since whatever steps by it should not jump back. A seek forward still counts as movement. Rejected: every caller clamping its first delta; clamping it at 0, since a child in a timeline playing backwards has a rightly negative one.
+- **An infinite timer always flips its flag and mirrors its elapsed time.** `Reversed` flips and the playhead goes to `IterationDuration − elapsed` in the current iteration, whatever `Alternate` says, by a direct seek rather than the `IterationProgress` setter, which fires `OnPause`. Reason: flipping the direction and mirroring the elapsed time cancel out on screen, on odd and even iterations and under a playback ease, while the parity of the iterations that fit in 1e12 ms means nothing to a timer that never gets there. Rejected: keeping upstream's parity rule and only choosing an odd count, which would still jump on odd iterations.
+- **A finite timer mirrors around `Duration`.** Reason: `Duration` holds the loop delays that `IterationDuration × IterationCount` leaves out, so a timer with a loop delay jumped when turned; without one the result is unchanged.
+- **A nested `Complete()` is ignored rather than documented.** Reason: `if (condition) timer.Complete()` in `OnUpdate` is the obvious way to end early, and the condition still holds in the update that `Complete` itself fires; the stack overflow it caused cannot be caught. Rejected: muting `OnUpdate` during `Complete`, since the last update is where a value driven by `OnUpdate` reaches its end.
+- **A seek remembers that it will resume, and a pause clears it.** Reason: a seek marks the timer paused while it renders, so `Pause` from its callbacks saw nothing to do and the seek then resumed it. `Complete` clears it without `OnPause` (CORE-TIMER-074). Rejected: leaving `Paused` false during a seek, since a timeline tells an engine tick from a seek by it.
+- **`Resume` revives before the end only.** Reason: a canceled timer outside composition writes a property without anything able to stop it, and a canceled timer is never linked into its engine; reviving at the end would compose a finished animation over whatever plays there now. Rejected: making `Resume` on a canceled timer do nothing, since it played before, and `Loop` raised after completion then `Resume` is a sensible call.
+- **A negative duration counts as 0.** Reason: `Stretch` already treats 0 or less as a setter (CORE-TIMER-054), and a computed duration that slips below 0 means "at once". Rejected: throwing, since a function-based duration would then throw from inside a build, for one target of many.
+- **The last iteration is counted, not divided out.** A finite timer at its end is in iteration `IterationCount − 1`, and before it never past that. Reason: dividing `Duration` by the iteration duration gives the wrong count when `LoopDelay` is negative or the duration is zero, and the timer then never completed. Rejected: rejecting a negative `LoopDelay`, which keeps a meaning as iterations cut short.
 - **The iteration setters step over the loop delay.** `CurrentIteration`, `IterationCurrentTime` and `IterationProgress` seek in steps of `IterationDuration + LoopDelay`, the period the renderer counts iterations by. Reason: upstream steps by `IterationDuration` alone, so with a loop delay `CurrentIteration = 2` landed inside an earlier iteration; without one the result is unchanged. Rejected: upstream's step.
 - **`Autoplay` is a `bool?`; a scroll observer links the timer instead.** Upstream's `autoplay: onScroll(...)` is `ScrollObserver.Link(timer)` (BRIDGE-SCROLLOBSERVER), which pauses the timer and ties their lifetimes the same way. Reason: the observer is a bridge type the core cannot name, and `Link` gives the same behavior without a core driver interface and an `Autoplay` union across `TimerParams`, `DefaultsParams` and `PrestoDefaults` that only scroll would use. Rejected: an `ITimerDriver` interface with `Autoplay` accepting a driver.
 - **`tick()` is ported structurally, first.** `Renderer.Tick` keeps the structure of upstream `render.js` `tick()`, and was ported and tested (timings, controls, callbacks, directions) before tweens existed. Reason: it is the subtlest, highest-value part of the timing model, and a structural port lets the upstream suites be ported one-to-one.

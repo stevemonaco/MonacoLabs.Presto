@@ -66,8 +66,8 @@ depends:
   - Tests: `AnimateAttachedTests.OneBuilderOnTwoControlsGivesIndependentAnimations`
 - **BRIDGE-ATTACH-032** — While the visual is attached but not effectively visible, `Animate` shall keep its `OnAttached` animation paused.
   - Tests: `AnimateAttachedTests.AHiddenVisualsLoopIsPausedAndResumesWhereItWasWhenShown`, `AnimateAttachedTests.HidingAnAncestorPausesTheLoop`, `AnimateAttachedTests.ATextRevealOnAHiddenBlockWaitsUntilShown`, `AnimateAttachedTests.AReducedLoopPausesWhenHidden`
-- **BRIDGE-ATTACH-033** — When the visual becomes effectively visible again, `Animate` shall resume the animation if, and only if, it paused it.
-  - Tests: `AnimateAttachedTests.AHiddenVisualsLoopIsPausedAndResumesWhereItWasWhenShown`, `AnimateAttachedTests.ShowingDoesNotResumeAPauseTheTriggerDidNotMake`
+- **BRIDGE-ATTACH-033** — When the visual becomes effectively visible again, `Animate` shall resume the animation if, and only if, it paused it and nothing has canceled it since.
+  - Tests: `AnimateAttachedTests.AHiddenVisualsLoopIsPausedAndResumesWhereItWasWhenShown`, `AnimateAttachedTests.ShowingDoesNotResumeAPauseTheTriggerDidNotMake`, `AnimateAttachedTests.ShowingDoesNotReviveALoopANewerAnimationReplacedWhileHidden`, `AnimateAttachedTests.ShowingDoesNotReviveATextRevealCanceledWhileHidden`
 - **BRIDGE-ATTACH-034** — When `OnAttached` plays on a visual that is not effectively visible, the animation shall start paused.
   - Tests: `AnimateAttachedTests.AttachingHiddenStartsPausedAndPlaysWhenFirstShown`, `AnimateAttachedTests.ATextRevealOnAHiddenBlockWaitsUntilShown`
 - **BRIDGE-ATTACH-035** — A completed `OnAttached` animation shall be left as it is by visibility changes.

@@ -143,10 +143,12 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
 
 - **CORE-ANIMATION-033** — The animation shall start each tween at its delay after the previous keyframe's end, apply the animation delay to the first keyframe only, and move the earliest first-tween start out of the tweens into its own `Delay`, so `Duration` excludes it.
   - Tests: `TweensTests.SingleTweenTimings`, `TweensTests.KeyframesTweenTimings`, `AnimationsTests.TweensTimingInheritance`, `KeyframesTests.TheFirstKeyframeDelayIsTransferredToTheAnimationDelay`
-- **CORE-ANIMATION-034** — The animation's `IterationDuration` shall be the latest tween end, never below `Constants.MinValue` once the delay is moved out, and its `Duration` the iterations with their loop delays, or `Constants.MinValue` when that is 0 or NaN.
+- **CORE-ANIMATION-034** — The animation's `IterationDuration` shall be the latest tween end, never below `Constants.MinValue` once the delay is moved out, and its `Duration` the iterations with their loop delays, or `Constants.MinValue` when that is not above 0 or is NaN.
   - Tests: `AnimationsTests.TweensTimingInheritance`, `ParametersTests.ZeroDurationAnimationWithInfiniteLoop`, `ParametersTests.ZeroDurationAnimationWaitsOutItsDelay`
-- **CORE-ANIMATION-035** — When a tween's duration is 0 or NaN, the animation shall give it `Constants.MinValue`, so it writes its end value on its first render.
+- **CORE-ANIMATION-035** — When a tween's duration is 0, the animation shall give it `Constants.MinValue`, so it writes its end value on its first render.
   - Tests: `ParametersTests.ZeroDurationAnimation`, `AnimationsTests.AnimateTheProgressOfAnAnimationWithZeroDurationTweens`
+- **CORE-ANIMATION-079** — When a tween's duration is negative or NaN, it shall count as 0 (see CORE-TIMER, "A negative duration counts as 0").
+  - Tests: `TimingsTests.ANegativeOrNaNDurationPlaysAsZero`, `TimingsTests.ANegativeTweenDurationIsZeroAmongOtherKeyframes`
 - **CORE-ANIMATION-066** — When an animation with a `Constants.MinValue` duration has a `Delay`, it shall hold its start values through the delay and land, firing `OnComplete` once, when the delay ends; without a delay it lands synchronously (CORE-TIMER-038).
   - Tests: `ParametersTests.ZeroDurationAnimationWaitsOutItsDelay`, `ParametersTests.ZeroDurationAnimation`
 - **CORE-ANIMATION-036** — The animation shall round tween start, end and duration times to 12 decimals.
