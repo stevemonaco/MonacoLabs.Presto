@@ -535,6 +535,21 @@ public sealed class TransformableTests : BridgeTestBase
         target.CreateTransformable();
     }
 
+    [AvaloniaTheory]
+    [InlineData(0, 4)]
+    [InlineData(-1, 4)]
+    [InlineData(double.NaN, 4)]
+    [InlineData(2, 1)]
+    [InlineData(1, double.NaN)]
+    public void ScaleLimitsThatAreNotPositiveOrAreReversedThrow(double min, double max)
+    {
+        var (_, _, target) = Scene();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => target.CreateTransformable(new() { MinScale = min, MaxScale = max }));
+
+        PrestoAvalonia.CreateDraggable(target);
+    }
+
     // Drags pointer 1 from `from` by `step` per 20 ms frame, then lets go mid-motion so the release carries a throw.
     private void Flick(Touch touch, Point from, Vector step, int steps = 3)
     {

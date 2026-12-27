@@ -83,6 +83,7 @@ public sealed class Pager : Control
         Slides.CollectionChanged += (_, _) => CoerceValue(SelectedIndexProperty);
         AddHandler(GotFocusEvent, HandleGotFocus);
         AddHandler(PointerPressedEvent, HandlePressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        PointerCaptureLost += HandleCaptureLost;
     }
 
     /// <summary>The slides, in order.</summary>
@@ -182,7 +183,6 @@ public sealed class Pager : Control
             OnRelease = Released,
             OnSettle = _ => Settle(),
         });
-        _drag._onPressLost = EndPress;
         _drag.Animate.Animations[Presto.Canonicalize(_strip, "X")]._onRender += _ => Moved();
         Place();
         StartAutoplay();
@@ -198,6 +198,8 @@ public sealed class Pager : Control
         EndPress();
         _drag?.Revert();
         _drag = null;
+        // Reverting the draggable ends a drag without OnRelease.
+        _dragging = false;
     }
 
     /// <inheritdoc/>
@@ -419,6 +421,13 @@ public sealed class Pager : Control
     }
 
     private void HandleRootReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.Pointer == _pressed)
+            EndPress();
+    }
+
+    // Raised here only when the capture leaves the pager, so a slider in a slide or the pager's own drag keeps the hold.
+    private void HandleCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
         if (e.Pointer == _pressed)
             EndPress();

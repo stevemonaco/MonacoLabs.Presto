@@ -765,6 +765,7 @@ public static class PrestoAvalonia
     /// shorthands "X", "Y", "Scale" and "Rotate".
     /// </summary>
     /// <exception cref="InvalidOperationException">A live <see cref="Draggable"/> already drives <paramref name="target"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="TransformableParams.MinScale"/> is not positive, or <see cref="TransformableParams.MaxScale"/> is below it.</exception>
     public static Transformable CreateTransformable(Control target, TransformableParams? parameters = null)
     {
         EnsureInitialized();

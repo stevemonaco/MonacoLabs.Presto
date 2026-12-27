@@ -49,6 +49,11 @@ public sealed class Transformable : IRevertible, IReleasable
 
     internal Transformable(Control target, TransformableParams parameters)
     {
+        // Negated, so NaN is refused too.
+        if (!(parameters.MinScale > 0))
+            throw new ArgumentOutOfRangeException(nameof(parameters), parameters.MinScale, "MinScale must be positive.");
+        if (!(parameters.MaxScale >= parameters.MinScale))
+            throw new ArgumentOutOfRangeException(nameof(parameters), parameters.MaxScale, "MaxScale must not be below MinScale.");
         GestureOwners.Claim(target, this);
         _engine = Engine.Current;
         _engine.CurrentScope?.Register(this);

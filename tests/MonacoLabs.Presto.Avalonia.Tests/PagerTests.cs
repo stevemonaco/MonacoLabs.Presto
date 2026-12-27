@@ -301,6 +301,47 @@ public sealed class PagerTests : CompositorTestBase
         Assert.Equal(1, pager.SelectedIndex);
     }
 
+    [AvaloniaTheory]
+    [InlineData(PointerType.Touch)]
+    [InlineData(PointerType.Mouse)]
+    public void ACanceledPressStopsHoldingAutoplay(PointerType type)
+    {
+        var (window, pager) = Stage();
+        pager.AutoplayInterval = 1000;
+        var pointer = new Touch(window).Press(1, new Point(100, 100), type);
+        Frames.Advance(3000, 20);
+        Assert.Equal(0, pager.SelectedIndex);
+
+        pointer.Capture(null);
+        Frames.Advance(1100, 20);
+
+        Assert.Equal(1, pager.SelectedIndex);
+    }
+
+    [AvaloniaFact]
+    public void AScrollThatStartsOnAButtonInASlideStopsHoldingAutoplay()
+    {
+        var (window, page, pager) = Feed();
+        ((Border)pager.Slides[0]).Child = new Button { Width = 100, Height = 100, HorizontalAlignment = HorizontalAlignment.Center };
+        pager.AutoplayInterval = 1000;
+        Tick();
+        var touch = new Touch(window);
+
+        var pressed = touch.Press(1, new Point(100, 100));
+        Assert.NotNull(((Visual)pressed.Captured!).FindAncestorOfType<Button>(includeSelf: true));
+        Frames.Advance(3000, 20);
+        Assert.Equal(0, pager.SelectedIndex);
+        for (var i = 1; i <= 5; i++)
+        {
+            Frames.Advance(20);
+            touch.Move(1, new Point(100, 100 - (10 * i)));
+        }
+        Assert.True(page.Offset.Y > 0);
+        Frames.Advance(1100, 20);
+
+        Assert.Equal(1, pager.SelectedIndex);
+    }
+
     [AvaloniaFact]
     public void AutoplayRewindsFromTheLastSlideWithoutLooping()
     {
@@ -699,6 +740,33 @@ public sealed class PagerTests : CompositorTestBase
         Assert.Equal(progress, pager.AutoplayProgress.Value);
         Assert.Equal(2, pager.SelectedIndex);
         PrestoAvalonia.CreateDraggable(strip).Revert();
+    }
+
+    [AvaloniaFact]
+    public void APagerDetachedMidDragAutoplaysAndSettlesOnceAttachedAgain()
+    {
+        var (window, pager) = Stage();
+        pager.AutoplayInterval = 1000;
+        var touch = new Touch(window);
+        touch.Press(1, new Point(150, 100));
+        Frames.Advance(20);
+        touch.Move(1, new Point(100, 100));
+        Frames.Advance(20);
+        Assert.True(pager.Position.Value > 0);
+
+        var host = (Panel)pager.Parent!;
+        host.Children.Remove(pager);
+        host.Children.Add(pager);
+        Tick();
+        Assert.Equal(0, pager.Position.Value);
+        Frames.Advance(1100, 20);
+        Assert.Equal(1, pager.SelectedIndex);
+
+        pager.AutoplayInterval = 0;
+        Frames.Advance(2000, 20);
+        new Touch(window).Drag(Frames, new Point(170, 100), new Vector(-120, 0));
+        Frames.Advance(3000, 20);
+        Assert.Equal(2, pager.SelectedIndex);
     }
 
     [AvaloniaFact]

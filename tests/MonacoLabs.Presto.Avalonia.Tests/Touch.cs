@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -15,6 +16,9 @@ internal sealed class Touch(Window window)
 {
     private readonly Dictionary<int, Pointer> _pointers = [];
     private ulong _timestamp;
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_IsGestureRecognitionSkipped")]
+    internal static extern bool GestureRecognitionSkipped(PointerEventArgs args);
 
     public PointerPressedEventArgs Down(int id, Point point, PointerType type = PointerType.Touch)
     {

@@ -42,7 +42,6 @@ internal sealed class SwipeTracker : IGestureMember
     private TopLevel? _root;
     // The command of the dismiss sliding out, with the parameter it had at the release.
     private (ICommand? Command, object? Parameter)? _dismissing;
-    private bool _released;
 
     public SwipeTracker(Control row)
     {
@@ -77,7 +76,6 @@ internal sealed class SwipeTracker : IGestureMember
 
     public void Release()
     {
-        _released = true;
         _row.RemoveHandler(InputElement.PointerPressedEvent, HandlePressed);
         _row.RemoveHandler(InputElement.PointerMovedEvent, HandleMoved);
         _row.RemoveHandler(InputElement.PointerReleasedEvent, HandleReleased);
@@ -89,6 +87,8 @@ internal sealed class SwipeTracker : IGestureMember
         _row.PropertyChanged -= HandlePropertyChanged;
         _row.SizeChanged -= HandleSizeChanged;
         CancelDrag();
+        if (_pointer is { } pointer)
+            GestureArena.Leave(pointer, this);
         _pointer = null;
         Rebuild();
         _animate?.Revert();
@@ -221,7 +221,7 @@ internal sealed class SwipeTracker : IGestureMember
 
     public void Won(Point at, bool held)
     {
-        if (_released)
+        if (_pointer is null)
             return;
         _dragging = true;
         var animate = Animator();
@@ -239,13 +239,13 @@ internal sealed class SwipeTracker : IGestureMember
 
     public void Lost()
     {
-        if (!_released)
+        if (_pointer is not null)
             Forget();
     }
 
     public void EndedWithoutClaim()
     {
-        if (_released)
+        if (_pointer is null)
             return;
         var pointer = Forget();
         // A tap that closes the element clicks nothing in it.
@@ -331,12 +331,10 @@ internal sealed class SwipeTracker : IGestureMember
         }
         Open(false);
         _opening = side;
-        var reduced = Engine.Current.Defaults.ReducedMotion;
         var tokens = Recipes.Tokens;
-        Animator().Set("X", side * _row.Bounds.Width, reduced ? 0 : tokens.Short, tokens.Ease);
+        // Set first: a slide with no length completes inside the call.
         _dismissing = Command(side);
-        if (reduced)
-            Dismissed();
+        Animator().Set("X", side * _row.Bounds.Width, Engine.Current.Defaults.ReducedMotion ? 0 : tokens.Short, tokens.Ease);
     }
 
     private void Dismissed()

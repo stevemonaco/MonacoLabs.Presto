@@ -11,6 +11,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - **Breaking:** the ready-made controls moved from `MonacoLabs.Presto.Avalonia` to a new package, `MonacoLabs.Presto.Avalonia.Controls`. An app that uses one adds the package and recompiles; namespaces and the `presto:` prefix are unchanged. XAML that names the assembly (`clr-namespace:MonacoLabs.Presto.Controls;assembly=MonacoLabs.Presto.Avalonia`) has to name the new one for a moved control. It holds `Connector`, `Distort`, `Drawer`, `FilteredImage`, `Flip`, `Glass`, `GlassGroup`, `ImageSequence`, `ImageTransition`, `Marquee`, `Modal`, `MorphSurface`, `Pager`, `PagerIndicator`, `ProgressRing`, `PullToRefresh`, `ShaderCanvas`, `Sheet`, `Shine`, `SplitFlap`, `SpriteSheet`, `ToastHost` and `{presto:ShowToast}`, with their enums, event arguments and `ShaderAnimation`. `AnimatedText`, `PrestoImageBase`, `CompositorCanvas`, recipes and attached behaviors stay in `MonacoLabs.Presto.Avalonia`.
 - **Behavior change:** a new animation of a property also takes it from a delayed one that has not started, so a tooltip shown with a `Delay` and hidden before it ends stays hidden. A delayed animation with nothing else to animate is canceled, which raises `OnPause` and not `OnComplete`. Code that creates the later step of a sequence first, as two `Animate` calls on one property, loses that step: put the steps in a `Timeline`, or set `ImmediateRender = false` on the waiting one.
 - The `Modifier` of an `Additive` or `Offset` animation acts on what the animation adds, not on the sum: `Math.Round` on an `Offset` rounds its amount and leaves a fractional property fractional.
+- `CreateTransformable` throws `ArgumentOutOfRangeException` for a `MinScale` that is not positive or a `MaxScale` below `MinScale`. A scale of 0 left the target's position at NaN for good, and reversed limits threw in the middle of the first gesture.
 
 ### Fixed
 
@@ -31,6 +32,13 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - A window hidden with `Window.Hide()` counts as a minimized one: while every window is hidden or minimized the engine is paused, and it goes on without a jump when one is shown. An app in the tray with a loop on its page kept ticking.
 - `WhenDetached` follows an animation or timeline again when it is restarted, reset, resumed or sought after it ended or a detach reverted it, and follows one created while its control is being detached. Such a loop went on running when its control was next removed, and kept the engine awake. Creating or ending an animation in `OnPause` during a detach no longer leaves another animation of the control running.
 - A follow (`{presto:Follow}`, `Follow.Bind`) shows a value that is NaN or infinite, or has such a channel, at once, and eases again between finite values. It could stay at NaN or keep the engine awake.
+- `Draggable.Reset` mid-drag lets go of the pointer. It kept it, and a capture lost afterwards could refuse every later swipe, reorder, sheet and pull in the app.
+- `Draggable.Disable` mid-drag stops the drag completely, where it went on writing the axes, which held off later animations of them, and scrolling the page near a scroller's edge. A throw already let go of still runs on and settles.
+- A `Draggable` whose target is removed while its separate `Trigger` stays ends its drag, where it went on moving the removed target until the release.
+- A swipe with `Swipe.Dismiss` runs its command and hides the row with `ReduceAll` on or a `Short` token of 0 too, where the row slid out and nothing ran.
+- Clearing the swipe properties or `Reorder.Enabled` under a press leaves that press to the other gestures and the scroller, where the control that was turned off still took the pointer.
+- A `Pager` autoplays again after it is detached mid-drag, after a canceled touch and after a page scroll that began on a button in a slide. Each stopped it for good.
+- A `PullToRefresh` removed mid-pull drops the pull, where it ran its refresh.
 
 ## [0.7.0-preview.1] - 2026-12-26
 

@@ -449,6 +449,28 @@ public sealed class GestureArenaTests : BridgeTestBase
         Assert.Equal(["outer won", "outer won"], nest.Log);
     }
 
+    [AvaloniaFact]
+    public void ADragResetAndThenLeftWithoutAReleaseRefusesNoLaterPress()
+    {
+        var card = Box();
+        var other = new Border { Width = 100, Height = 100, Background = Brushes.Blue };
+        var window = Show(new Panel { Children = { other, card } });
+        var draggable = PrestoAvalonia.CreateDraggable(card, new());
+        var log = new List<string>();
+        Joins(other, "other", GestureGate.SameAxis(Orientation.Horizontal), log);
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        window.MouseMove(new Point(45, 25));
+        Frames.Advance(20);
+        Assert.Equal(20, draggable.X, 3);
+
+        draggable.Reset();
+        window.MouseDown(Middle, MouseButton.Left);
+        window.MouseMove(Middle + new Point(10, 0));
+
+        Assert.Equal(["other won"], log);
+        window.MouseUp(Middle + new Point(10, 0), MouseButton.Left);
+    }
+
     // Joined in the tunnel, so an outer member joins before the inner one.
     private static Member Joins(Control element, string name, GestureGate gate, List<string> log, IInputElement? capture = null)
     {

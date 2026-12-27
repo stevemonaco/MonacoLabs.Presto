@@ -159,6 +159,11 @@ public sealed class PullToRefresh : Control, IGestureMember
         base.OnDetachedFromVisualTree(e);
         UnfollowReducedMotionFlag();
         StopSpin();
+        if (!_dragging)
+            return;
+        // Before Avalonia moves the capture off the detached control, which would settle the pull as a release.
+        LetGo();
+        Animator().Set("Y", 0, 0);
     }
 
     // Above the content's top, so the pull uncovers it.
@@ -227,7 +232,7 @@ public sealed class PullToRefresh : Control, IGestureMember
 
     void IGestureMember.Lost() => _pointer = null;
 
-    private void Lift()
+    private void LetGo()
     {
         // Cleared first: dropping the capture raises PointerCaptureLost, which lands back here.
         var pointer = _pointer!;
@@ -235,6 +240,11 @@ public sealed class PullToRefresh : Control, IGestureMember
         _dragging = false;
         if (ReferenceEquals(pointer.Captured, this))
             pointer.Capture(null);
+    }
+
+    private void Lift()
+    {
+        LetGo();
         if (_pulled >= Threshold)
             RunRefresh();
         else

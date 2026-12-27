@@ -783,6 +783,7 @@ ResetButton.Click += (_, _) => viewer.Reset();
 
 - **`PanAtRest`** is off by default. At `MinScale` a one-finger drag is left alone, so a `ScrollViewer` or `Carousel`
   around the photo still gets the swipe. Two fingers always engage, and once zoomed in one finger pans.
+- **`MinScale`** must be above 0 and at most `MaxScale`; creating the transformable throws otherwise.
 - **`WheelZoom`** is `WithControl` by default, which leaves a plain wheel to an enclosing scroller. `Always` zooms on
   every wheel and `None` never does.
 - **One gesture owner per control.** Creating a `Transformable` on a control that a live `Draggable` drives throws, and

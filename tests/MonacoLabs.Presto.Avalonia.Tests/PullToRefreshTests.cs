@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -301,7 +300,7 @@ public sealed class PullToRefreshTests : BridgeTestBase
         var moved = touch.Move(1, Start + new Vector(0, 20));
 
         Assert.True(moved.Handled);
-        Assert.True(GestureRecognitionSkipped(moved));
+        Assert.True(Touch.GestureRecognitionSkipped(moved));
         touch.Up(1, Start + new Vector(0, 20));
     }
 
@@ -342,6 +341,43 @@ public sealed class PullToRefreshTests : BridgeTestBase
         Frames.Advance(2000, 20);
 
         Assert.Equal(0, pull.Pull.Value, 3);
+    }
+
+    [AvaloniaFact]
+    public void DetachingMidPullDropsThePullWithoutRefreshing()
+    {
+        var (window, pull) = Stage();
+        var calls = 0;
+        pull.Refresh = () =>
+        {
+            calls++;
+            return new TaskCompletionSource().Task;
+        };
+        var touch = new Touch(window);
+        var pointer = touch.Press(1, Start);
+        for (var by = 50; by <= 150; by += 50)
+        {
+            Frames.Advance(20);
+            touch.Move(1, Start + new Vector(0, by));
+        }
+        Assert.True(pull.Pull.Value > pull.Threshold);
+
+        window.Content = null;
+
+        Assert.Equal(0, pull.Pull.Value);
+        Assert.Equal(0, pull.Content!.TranslatePoint(default, pull)!.Value.Y);
+        Assert.NotSame(pull, pointer.Captured);
+        Assert.Empty(Followers(Presto.Engine));
+        window.Content = pull;
+        Dispatcher.UIThread.RunJobs();
+        Frames.Advance(400, 20);
+        Assert.Equal(0, calls);
+        Assert.Equal(0, pull.Pull.Value);
+
+        new Touch(window).Drag(Frames, Start, new Vector(0, 150));
+        Frames.Advance(2000, 20);
+        Assert.Equal(1, calls);
+        Assert.Equal(pull.Threshold, pull.Pull.Value);
     }
 
     [AvaloniaFact]
@@ -417,9 +453,6 @@ public sealed class PullToRefreshTests : BridgeTestBase
         Assert.Equal(pull.Threshold, strip.Bounds.Height);
         Assert.Equal(-pull.Threshold, top, 3);
     }
-
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_IsGestureRecognitionSkipped")]
-    private static extern bool GestureRecognitionSkipped(PointerEventArgs args);
 
     private static (Window Window, PullToRefresh Pull) Stage(Control? content = null)
     {

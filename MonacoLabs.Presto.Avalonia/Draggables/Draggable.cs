@@ -129,7 +129,6 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     private IDisposable? _dimmed;
     private Animation? _fade;
     private Animation? _lift;
-    internal Action? _onPressLost;
     private bool _manual;
     private bool _enabled;
     private bool _grabbed;
@@ -331,7 +330,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         _grabbed = _dragged = _updated = _released = _shared = false;
         LockedAxis = null;
         LeaveArena();
-        StopListeningForEscape();
+        ReleasePointer();
         SetX(0, true, write: Animate.Get(_xProp) != 0 && !(reverting && Animate.IsDrivenElsewhere(_xProp)));
         SetY(0, true, write: Animate.Get(_yProp) != 0 && !(reverting && Animate.IsDrivenElsewhere(_yProp)));
         Lower();
@@ -475,10 +474,18 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
         return this;
     }
 
-    /// <summary>Stops listening for pointers and drops the drag in progress, leaving the target where it is.</summary>
+    /// <summary>Stops listening for pointers and drops the drag in progress, leaving the target where it is; a release already in flight runs on.</summary>
     public Draggable Disable()
     {
         _enabled = false;
+        _updateTicker.Pause();
+        // The grab's scroll into view; a release's runs on with the throw.
+        if (_grabbed)
+        {
+            _scrolling?.Cancel();
+            _scrolling = null;
+            _scrollLocked = false;
+        }
         _grabbed = _dragged = _updated = _released = false;
         LockedAxis = null;
         EndDrop();
@@ -549,13 +556,7 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
             LockedAxis = _contestedAxis;
     }
 
-    void IGestureMember.Lost()
-    {
-        if (_pending is null)
-            return;
-        _pending = null;
-        _onPressLost?.Invoke();
-    }
+    void IGestureMember.Lost() => _pending = null;
 
     private void Halt()
     {
@@ -902,9 +903,10 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
     private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e)
     {
         EndDrop();
-        if (_host is null)
-            return;
-        Release();
+        LeaveArena();
+        // A trigger inside the target loses the capture as it detaches, once the target's animations are paused.
+        if (_captor != _target && !_target.IsVisualAncestorOf(_captor))
+            Release();
         RemoveCopy();
     }
 
@@ -1520,11 +1522,6 @@ public sealed class Draggable : IRevertible, IReleasable, IMemberTarget, IGestur
             GestureArena.LetGo(pointer);
         }
         _pointer = null;
-        StopListeningForEscape();
-    }
-
-    private void StopListeningForEscape()
-    {
         _escapeRoot?.RemoveHandler(InputElement.KeyDownEvent, HandleKeyDown);
         _escapeRoot = null;
     }

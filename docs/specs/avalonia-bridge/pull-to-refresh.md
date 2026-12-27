@@ -72,10 +72,12 @@ A control that wraps its `Content` and lets a downward drag from the content's t
   - Tests: `PullToRefreshTests.AShortPullSpringsBackWithoutRefreshing`
 - **BRIDGE-PULL-015** — A release shall start its spring from where the content is drawn, since the damping applies to the travel and not to the drawn value.
   - Tests: `PullToRefreshTests.TheResistanceRisesSteadilyAndTheReleaseStartsWhereItWasDrawn`
-- **BRIDGE-PULL-016** (inherited) — When the pointer's capture is lost mid-pull, the control shall settle as on a release.
+- **BRIDGE-PULL-016** (inherited) — When the pointer's capture is lost mid-pull while attached, the control shall settle as on a release.
   - Tests: `PullToRefreshTests.LosingTheCaptureMidPullSettlesAsOnARelease`
 - **BRIDGE-PULL-017** (inherited) — The release shall mark the pointer-released event handled only when a pull took place.
   - Tests: `PullToRefreshTests.TheReleaseIsHandledOnlyWhenAPullTookPlace`
+- **BRIDGE-PULL-031** — When the control is detached mid-pull, it shall let go of the pointer and put the content back at 0 at once, without calling `Refresh` or registering for `ReducedMotionChanged`.
+  - Tests: `PullToRefreshTests.DetachingMidPullDropsThePullWithoutRefreshing`
 
 ### Refreshing
 
@@ -147,6 +149,7 @@ A control that wraps its `Content` and lets a downward drag from the content's t
 - **The control handles the pointer itself and damps the travel, not the drawn value.** As `Sheet` does, rather than through a `Draggable`; the pull is `r(1 − e^(−d / r))` of the pointer's travel with `r = 2.2 × Threshold`. Reason: a release then springs from where the content is drawn and lands exactly on the threshold, sidestepping the `Draggable` axis modifier that is re-applied to its own output on release (it stays documented as having to be idempotent). Rejected: a `Draggable`; fixing the modifier re-application.
 - **The work is an awaited `Func<Task> Refresh`.** The content is held at the threshold until the task ends. Reason: the control needs to know when the work is done. Rejected: an `ICommand`, which cannot be awaited.
 - **A detached `PullToRefresh` follows nothing.** Detaching unregisters from `ReducedMotionChanged` and stops the spin; attaching while the refresh runs registers again, applies the current flag and restarts the spin. Reason: `ReducedMotionFollowers` holds strong delegates and must never root a detached control, and triggers and states already register only while attached (BRIDGE-REDUCED-045).
+- **A pull whose control is removed is dropped, not released.** Detaching lets go of the pointer and puts the content back at 0 at once, without calling `Refresh`. Reason: nobody let go past the threshold; the page went away under the finger. A capture lost while the control stays attached still settles as a release (BRIDGE-PULL-016). Rejected: only unregistering the reduced-motion follower, which would still start work for a page that is gone.
 - **A faulted `Refresh` is logged, not rethrown.** A faulted or canceled task is logged through Avalonia's `Logger` and the control settles as on success. Reason: the refresh runs in an `async void` continuation with no caller to catch it, so a rethrow would crash the app from the synchronization context. Rejected: rethrowing.
 
 ## Non-goals
