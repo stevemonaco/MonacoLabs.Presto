@@ -67,8 +67,8 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
   - Tests: `CodecTests.GeometryStructsInterpolateEveryChannel`, `CodecTests.ColorTweensFromAHexStringAndFromATypedColor`
 - **BRIDGE-INIT-005** — The first call shall install the hidden signal (BRIDGE-INIT-020 to BRIDGE-INIT-027).
   - Tests: `LifetimeHiddenTests.MinimizingTheOnlyWindowPausesAndRestoringResumesAtTheSameProgress`
-- **BRIDGE-INIT-006** — The first call shall set the engine's internal timer-created hook to the detach tracker, replacing any hook set before, so `WhenDetached` applies to animations created afterwards (BRIDGE-HELPERS).
-  - Tests: `WhenDetachedTests.ADetachedLoopPausesAndTheEngineIdles`
+- **BRIDGE-INIT-006** — The first call shall set the engine's internal timer-created and timer-revived hooks (CORE-TIMER-082) to the detach tracker, replacing any set before, so `WhenDetached` applies to animations created or revived afterwards (BRIDGE-HELPERS).
+  - Tests: `WhenDetachedTests.ADetachedLoopPausesAndTheEngineIdles`, `WhenDetachedTests.ACompletedAnimationRestartedPausesAtTheNextDetach`
 - **BRIDGE-INIT-007** — The bridge shall call `EnsureInitialized` itself from the `AvaloniaAnimationParams` and `AvaloniaAnimatableParams` constructors, every `AnimateExtensions` entry point, every `PropertyBuilderExtensions` method, the `PrestoAvalonia` factories, the `Follow` / `FollowExtension` entry points (`Follow.Bind`, `Follow.*` attached shorthands, `FollowExtension.ProvideValue`, and `Follower`), and attaching a `Selection` indicator or enabling `Ripple` outside design mode, so no explicit setup is needed.
   - Tests: `AnimationBuilderBridgeTests.AnimatingAControlWithACoreOnlyBuilderInstallsTheBridge`, `FollowTests.FollowBindInitializesBridgeBeforeUsePresto`, `SelectionIndicatorTests.SelectionInitializesBridgeOnFirstUse`, `RippleTests.RippleInitializesBridgeOnFirstUse`
 - **BRIDGE-INIT-008** (inherited) — `EnsureInitialized` shall configure only `Presto.Engine`; an `Engine` constructed by the application keeps the frame source it was given.
@@ -126,21 +126,21 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
 
 ### Hidden signal
 
-- **BRIDGE-INIT-020** — While the classic desktop lifetime has at least one window and every one of them is `Minimized`, the bridge shall hold `Presto.Engine.Hidden` true; an `IToolWindow`, such as the DevTools window, does not count.
-  - Tests: `LifetimeHiddenTests.MinimizingTheOnlyWindowPausesAndRestoringResumesAtTheSameProgress`, `LifetimeHiddenTests.OneOfTwoWindowsMinimizedKeepsTicking`, `LifetimeHiddenTests.AToolWindowLeftOpenDoesNotKeepTheEngineTicking`
-- **BRIDGE-INIT-021** — The bridge shall re-evaluate the minimized state on every `Window.WindowState` change and, in a dispatcher post, on every window opened or closed.
-  - Tests: `LifetimeHiddenTests.MinimizingTheOnlyWindowPausesAndRestoringResumesAtTheSameProgress`
-- **BRIDGE-INIT-022** (inherited) — With no desktop lifetime, or one with no windows, the bridge shall treat the app as not minimized.
+- **BRIDGE-INIT-020** — While the classic desktop lifetime has at least one window and every one of them is `Minimized` or not visible (`Window.Hide`), the bridge shall hold `Presto.Engine.Hidden` true; an `IToolWindow`, such as the DevTools window, does not count.
+  - Tests: `LifetimeHiddenTests.MinimizingTheOnlyWindowPausesAndRestoringResumesAtTheSameProgress`, `LifetimeHiddenTests.OneOfTwoWindowsMinimizedKeepsTicking`, `LifetimeHiddenTests.AHiddenMainWindowBesideAShownOneKeepsTicking`, `LifetimeHiddenTests.OneWindowHiddenAndTheOtherMinimizedPauses`, `LifetimeHiddenTests.AToolWindowLeftOpenDoesNotKeepTheEngineTicking`
+- **BRIDGE-INIT-021** — The bridge shall re-evaluate the minimized or hidden state on every `Window.WindowState` and `Window.IsVisible` change and, in a dispatcher post, on every window opened or closed.
+  - Tests: `LifetimeHiddenTests.MinimizingTheOnlyWindowPausesAndRestoringResumesAtTheSameProgress`, `LifetimeHiddenTests.HidingTheOnlyWindowPausesAndShowingResumesAtTheSameProgress`
+- **BRIDGE-INIT-022** (inherited) — With no desktop lifetime, or one with no windows, the bridge shall treat the app as neither minimized nor hidden.
   - Tests: `LifetimeHiddenTests.NoLifetimeOrOneWithNoWindowsIsNotMinimized`
 - **BRIDGE-INIT-023** — When the application's `IActivatableLifetime` raises a `Background` deactivation, the bridge shall treat the app as backgrounded until a `Background` activation.
   - Tests: `LifetimeHiddenTests.BackgroundingPausesAndForegroundingResumesAtTheSameProgress`
 - **BRIDGE-INIT-024** — The bridge shall ignore activations and deactivations of any kind other than `Background` (`File`, `OpenUri`).
   - Tests: `LifetimeHiddenTests.FileAndOpenUriActivationsChangeNothing`
-- **BRIDGE-INIT-025** — `Hidden` shall be true while the app is minimized or backgrounded, and false only once both have cleared.
+- **BRIDGE-INIT-025** — `Hidden` shall be true while the app is minimized or hidden, or backgrounded, and false only once both have cleared.
   - Tests: `LifetimeHiddenTests.MinimizedAndBackgroundedStaysHiddenUntilBothClear`
 - **BRIDGE-INIT-026** — The bridge shall write `Presto.Engine.Hidden` only when the combined state changes, so a `Background` activation while nothing is hidden changes nothing.
   - Tests: `LifetimeHiddenTests.AnInitialBackgroundActivationWithNothingHiddenChangesNothing`
-- **BRIDGE-INIT-027** — The bridge shall read the minimized state once when the signal is installed, and look up the application's `IActivatableLifetime` then and again on every `EnsureInitialized` call, frame-source `Start` and reduced-motion read or refresh (BRIDGE-REDUCED-008) until it finds one, and subscribe to that one once.
+- **BRIDGE-INIT-027** — The bridge shall read the minimized or hidden state once when the signal is installed, and look up the application's `IActivatableLifetime` then and again on every `EnsureInitialized` call, frame-source `Start` and reduced-motion read or refresh (BRIDGE-REDUCED-008) until it finds one, and subscribe to that one once.
   - Tests: `LifetimeHiddenTests.ALifetimeFoundAfterInstallIsHookedOnceFromTheNextEntryPoint`
 - **BRIDGE-INIT-028** — What `Hidden` does to timers (pause, resume without a jump, no effect without `PauseOnHidden`) shall be the core engine's behavior (CORE-ENGINE).
   - Tests: `LifetimeHiddenTests.WithoutPauseOnHiddenAMinimizedWindowKeepsTicking`, `LifetimeHiddenTests.AThenStartedBeforeHidingCompletesAfterShowing`
@@ -159,7 +159,7 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
 - At most one frame request is outstanding per source, and at most one of the two delivery paths (request or timer) is live.
 - `Now` is monotonic and independent of whether frames are being delivered.
 - Frame times never decrease and never precede the wall clock at their callback.
-- After `EnsureInitialized`, `Presto.Engine.Hidden` equals "minimized or backgrounded" as last observed.
+- After `EnsureInitialized`, `Presto.Engine.Hidden` equals "minimized or hidden, or backgrounded" as last observed.
 
 ## Edge cases
 
@@ -167,6 +167,8 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
 - When the first `TopLevel` already has an element child visual of the app's, the filter and shader warm-ups are skipped; the compositor warm-up still runs.
 - On a context without a Skia lease the warm-up visual draws nothing, and is still removed after its frame.
 - A minimized Win32 window keeps delivering animation frames (`LifetimeSpikeTests.AMinimizedHeadlessWindowStillDeliversAnimationFrames` shows the headless equivalent); stopping them is the core's job once `Hidden` is set.
+- A hidden window can hold the frame request, which is delivered all the same: requests queue on the global `MediaContext`, not on the window.
+- A closing window stops being visible while the lifetime still lists it, so closing the last shown window holds `Hidden` true until the re-evaluation posted for the close.
 - The `TimeSpan` passed by `RequestAnimationFrame` is ignored; frame time is the paced or wall-clock time described above. That `TimeSpan` was measured to equal the dispatch time, not the refresh, so it carries the same jitter.
 - A frame source constructed by the app pumps from the same last-animated visual and last top level as the installed one, since both are static.
 
@@ -188,7 +190,7 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
 ## Provenance
 
 - Upstream ticks from `requestAnimationFrame` in a browser and `setImmediate` elsewhere; here `TopLevel.RequestAnimationFrame` with a `DispatcherTimer` fallback, since `RequestAnimationFrame` is the host's equivalent and needs a `TopLevel` that may not exist yet.
-- Upstream's `visibilitychange` listener becomes the hidden signal, driven by minimized windows and `Background` activations, because desktop minimize is visible only through `WindowState` and mobile or Browser backgrounding only through `ActivationKind.Background` (see CORE-ENGINE for what `Hidden` does).
+- Upstream's `visibilitychange` listener becomes the hidden signal, driven by minimized or hidden windows and `Background` activations, because a desktop minimize is visible only through `WindowState`, a hide only through `IsVisible`, and mobile or Browser backgrounding only through `ActivationKind.Background` (see CORE-ENGINE for what `Hidden` does).
 
 ## Decisions
 
@@ -210,6 +212,7 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
 - **The warm-up visual is the `TopLevel`'s element child visual, and stands aside for the app's.** Reason: it is the only place a composition visual joins a control's subtree without Avalonia's renderer rebuilding the child list over it. An app's own child visual on its first window is rare, and replacing it, even for a frame, would lose it. Rejected: wrapping the app's visual in a container for the frame, which costs more code than the case is worth.
 - **Bridge builder extensions self-initialize.** See BRIDGE-HELPERS.
 - **Hidden pauses the engine.** See CORE-ENGINE.
+- **A hidden window counts as minimized.** `HiddenSignal` counts a window as shown only when it `IsVisible` and is not minimized. Reason: `Window.Hide` leaves the window in the lifetime's `Windows` with its `WindowState` unchanged, so an app in the tray kept a looping engine ticking; nobody can see either window, and the reason for pausing is the same. Rejected: teaching `AvaloniaFrameSource` to skip hidden windows, since a request made through one is delivered like any other, and the source is stopped while every window is hidden.
 - **Wall-clock reads take a `TimeProvider`.** See CORE-ENGINE.
 
 ## Non-goals

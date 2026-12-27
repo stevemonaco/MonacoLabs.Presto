@@ -184,6 +184,41 @@ public sealed class FollowerTests : BridgeTestBase
         Assert.Equal(AvaloniaProperty.UnsetValue, follower.Value);
     }
 
+    [AvaloniaTheory]
+    [InlineData("Double", double.NaN)]
+    [InlineData("Double", double.PositiveInfinity)]
+    [InlineData("Float", double.NaN)]
+    [InlineData("Float", double.PositiveInfinity)]
+    [InlineData("Point", double.NaN)]
+    [InlineData("Point", double.PositiveInfinity)]
+    public void AValueThatIsNotFiniteShowsAtOnceAndTheNextOneEases(string kind, double broken)
+    {
+        object At(double x) => kind switch
+        {
+            "Double" => x,
+            "Float" => (float)x,
+            _ => new Point(x, 5),
+        };
+        var follower = new Follower(At(0).GetType(), new(), null);
+        double Shown() => follower.Value is Point point ? point.X : Convert.ToDouble(follower.Value);
+        follower.Target(At(0));
+        follower.Target(At(100));
+        Frames.Advance(48, 16);
+
+        follower.Target(At(broken));
+        Frames.Advance(16);
+        Assert.Equal(broken, Shown());
+        Assert.Null(Presto.Engine._head);
+
+        follower.Target(At(20));
+        Assert.Equal(20, Shown());
+        follower.Target(At(120));
+        Frames.Advance(48, 16);
+        Assert.InRange(Shown(), 20.01, 119.99);
+        Frames.Advance(2000, 16);
+        Assert.Equal(120, Shown());
+    }
+
     [AvaloniaFact]
     public void AValueIsConvertedToThePropertyType()
     {

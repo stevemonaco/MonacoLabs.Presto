@@ -30,6 +30,7 @@ tests:
   - TimelinesTests
   - TimelinePlayheadTests
   - CompositionTests
+  - HostHookTests
 upstream:
   - src/timer/timer.js
   - src/core/render.js
@@ -214,6 +215,8 @@ depends:
   - Tests: `CallbacksTests.CompleteFiresOnCompleteAndNotOnPause`
 - **CORE-TIMER-081** — When `Complete` is called from a callback fired by the same `Complete`, it shall do nothing.
   - Tests: `CallbacksTests.CompletingInAnUpdateCompletesOnce`
+- **CORE-TIMER-082** — When `Reset`, `Restart`, `Seek` or `Resume` revives a canceled root timer, it shall raise its engine's internal timer-revived hook once, and not for the children revived with it.
+  - Tests: `HostHookTests.TimerRevivedFiresOnceForARevivedRootAndNotForItsChildren`
 
 ### Defaults
 

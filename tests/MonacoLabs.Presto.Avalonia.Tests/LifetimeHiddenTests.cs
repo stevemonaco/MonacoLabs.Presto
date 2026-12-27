@@ -10,7 +10,7 @@ using MonacoLabs.Presto.Platform;
 namespace MonacoLabs.Presto.Tests;
 
 /// <summary>
-/// The bridge drives <see cref="Engine.Hidden"/> from minimized windows and Background activations (GAPS-2-PLAN §6.3). The headless platform minimizes
+/// The bridge drives <see cref="Engine.Hidden"/> from minimized or hidden windows and Background activations. The headless platform minimizes and hides
 /// windows but has no lifetime to list them, so each test hands <see cref="HiddenSignal"/> its own windows.
 /// </summary>
 public sealed class LifetimeHiddenTests : CompositorTestBase
@@ -63,6 +63,55 @@ public sealed class LifetimeHiddenTests : CompositorTestBase
         Assert.Equal(progress + 16, animation.CurrentTime);
     }
 
+    [AvaloniaFact]
+    public void HidingTheOnlyWindowPausesAndShowingResumesAtTheSameProgress()
+    {
+        var (window, animation) = Looping();
+        Frames.Advance(160, 16);
+        var progress = animation.CurrentTime;
+
+        window.Hide();
+        Frames.Advance(5000, 16);
+
+        Assert.True(Presto.Engine.Paused);
+        Assert.False(Frames.IsRunning);
+        Assert.Equal(progress, animation.CurrentTime);
+
+        window.Show();
+        Frames.Advance(16);
+
+        Assert.Equal(progress + 16, animation.CurrentTime);
+    }
+
+    [AvaloniaFact]
+    public void AHiddenMainWindowBesideAShownOneKeepsTicking()
+    {
+        var (window, animation) = Looping();
+        _windows.Add(Show(new Border()));
+        Frames.Advance(160, 16);
+        var progress = animation.CurrentTime;
+
+        window.Hide();
+        Frames.Advance(16);
+
+        Assert.False(Presto.Engine.Hidden);
+        Assert.Equal(progress + 16, animation.CurrentTime);
+    }
+
+    [AvaloniaFact]
+    public void OneWindowHiddenAndTheOtherMinimizedPauses()
+    {
+        var (window, _) = Looping();
+        var other = Show(new Border());
+        _windows.Add(other);
+
+        window.Hide();
+        other.WindowState = WindowState.Minimized;
+        Assert.True(Presto.Engine.Hidden);
+
+        window.Show();
+        Assert.False(Presto.Engine.Hidden);
+    }
     [AvaloniaFact]
     public void AToolWindowLeftOpenDoesNotKeepTheEngineTicking()
     {

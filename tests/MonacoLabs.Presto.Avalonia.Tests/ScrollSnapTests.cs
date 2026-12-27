@@ -1,7 +1,9 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using MonacoLabs.Presto.Events;
 
@@ -112,6 +114,103 @@ public sealed class ScrollSnapTests : BridgeTestBase
 
         Frames.Advance(SettleAndSnap, 16);
         Assert.Equal(175, scroller.Offset.Y);
+    }
+
+    private static IHeadlessTouchPointer TouchScroll(Window window)
+    {
+        var finger = window.TouchBegin(new Point(100, 150));
+        for (var y = 135; y >= 90; y -= 15)
+        {
+            // The scroll recognizer measures its velocity by the clock.
+            Thread.Sleep(10);
+            window.TouchMove(finger, new Point(100, y));
+        }
+        return finger;
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ATouchScrollThatEndsLetsTheSnapRun(bool coasts)
+    {
+        var (window, scroller, target, _) = ScrollStage.Show();
+        var container = Observe(new ScrollObserverParams { Target = target, Snap = .25 }).Container!;
+        var coasted = false;
+        scroller.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, (_, _) => coasted = true, handledEventsToo: true);
+
+        var finger = TouchScroll(window);
+        Assert.True(scroller.Offset.Y > 0);
+        Assert.True(container.PointerDown);
+
+        // The recognizer starts no inertia once the finger has rested for 200 ms.
+        if (!coasts)
+            Thread.Sleep(250);
+        window.TouchEnd(finger, new Point(100, 90));
+        Assert.Equal(coasts, coasted);
+        Assert.False(container.PointerDown);
+
+        ScrollStage.ScrollTo(scroller, 130);
+        Frames.Advance(SettleAndSnap, 16);
+        Assert.Equal(100, scroller.Offset.Y);
+
+        // A new touch ends the coasting gesture, which would keep the process-wide InertiaWake running into later tests.
+        window.TouchEnd(window.TouchBegin(new Point(100, 100)), new Point(100, 100));
+    }
+
+    [AvaloniaFact]
+    public void TheSnapWaitsWhileAFingerRestsMidScroll()
+    {
+        var (window, scroller, target, _) = ScrollStage.Show();
+        Observe(new ScrollObserverParams { Target = target, Snap = .25 });
+        ScrollStage.ScrollTo(scroller, 100);
+
+        var finger = TouchScroll(window);
+        var offset = scroller.Offset.Y;
+        Assert.InRange(offset, 138, 174);
+        Frames.Advance(SettleAndSnap, 16);
+        Assert.Equal(offset, scroller.Offset.Y);
+
+        Thread.Sleep(250);
+        window.TouchEnd(finger, new Point(100, 90));
+        Frames.Advance(SettleAndSnap, 16);
+        Assert.Equal(175, scroller.Offset.Y);
+    }
+
+    [AvaloniaFact]
+    public void ATouchScrollOfANestedScrollerThatLeavesTheTreeEndsWithTheFinger()
+    {
+        var nested = new ScrollViewer { Content = new Border { Height = 500, Background = Brushes.Blue } };
+        var (window, scroller, target, _) = ScrollStage.Show(target: new Border { Child = nested });
+        var container = Observe(new ScrollObserverParams { Target = target, Snap = .25 }).Container!;
+        ScrollStage.ScrollTo(scroller, 250);
+
+        var finger = TouchScroll(window);
+        Assert.True(nested.Offset.Y > 0);
+        target.Child = null;
+        Assert.True(container.PointerDown);
+
+        Thread.Sleep(250);
+        window.TouchEnd(finger, new Point(100, 90));
+        Assert.False(container.PointerDown);
+    }
+
+    [AvaloniaFact]
+    public void LosingTheCaptureClearsThePressedPointer()
+    {
+        var (window, scroller, target, _) = ScrollStage.Show();
+        var container = Observe(new ScrollObserverParams { Target = target, Snap = .25 }).Container!;
+        IPointer? pointer = null;
+        scroller.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer, handledEventsToo: true);
+
+        window.MouseDown(new Point(100, 100), MouseButton.Left);
+        ScrollStage.ScrollTo(scroller, 130);
+        Frames.Advance(SettleAndSnap, 16);
+        Assert.Equal(130, scroller.Offset.Y);
+
+        pointer!.Capture(null);
+        Assert.False(container.PointerDown);
+        Frames.Advance(SettleAndSnap, 16);
+        Assert.Equal(100, scroller.Offset.Y);
     }
 
     [AvaloniaFact]

@@ -34,6 +34,7 @@ public sealed class ScrollContainer
     private readonly List<Parallax.Host> _scenes = [];
     private readonly List<ScrollCue> _cues = [];
     private readonly HashSet<IPointer> _pressedPointers = [];
+    private readonly Dictionary<int, Interactive> _heldGestures = [];
     private readonly Timer _scrollTicker;
     private readonly Timer _dataTimer;
     private TopLevel? _pointerRoot;
@@ -44,44 +45,59 @@ public sealed class ScrollContainer
     {
         Scroller = scroller;
         using var origin = PrestoDiagnostics.Origin("ScrollObserver");
-        _dataTimer = Presto.CreateTimer(new TimerParams
+        // Every user of the scroller shares them, so the first one's scope and defaults must not reach them.
+        var engine = Engine.Current;
+        var scope = engine.CurrentScope;
+        var defaults = engine.Defaults;
+        engine.CurrentScope = null;
+        engine.Defaults = new PrestoDefaults();
+        try
         {
-            Autoplay = false,
-            FrameRate = DataFrameRate,
-            OnUpdate = UpdateScrollData,
-        });
-        _scrollTicker = Presto.CreateTimer(new TimerParams
-        {
-            Autoplay = false,
-            OnUpdate = _ => ForEach(_observers, static observer => observer.HandleScroll(), BackwardX || BackwardY),
-        });
-        ResizeTicker = Presto.CreateTimer(new TimerParams
-        {
-            Autoplay = false,
-            Duration = ResizeDuration * Globals.TimeScale,
-            OnComplete = _ => Refresh(),
-        });
-        WakeTicker = Presto.CreateTimer(new TimerParams
-        {
-            Autoplay = false,
-            Duration = WakeDuration * Globals.TimeScale,
-            OnBegin = _ =>
+            _dataTimer = Presto.CreateTimer(new TimerParams
             {
-                _scrollTicker.Resume();
-                _dataTimer.Resume();
-            },
-            OnComplete = _ =>
+                Autoplay = false,
+                FrameRate = DataFrameRate,
+                OnUpdate = UpdateScrollData,
+            });
+            _scrollTicker = Presto.CreateTimer(new TimerParams
             {
-                _scrollTicker.Pause();
-                _dataTimer.Pause();
-            },
-        });
+                Autoplay = false,
+                OnUpdate = _ => ForEach(_observers, static observer => observer.HandleScroll(), BackwardX || BackwardY),
+            });
+            ResizeTicker = Presto.CreateTimer(new TimerParams
+            {
+                Autoplay = false,
+                Duration = ResizeDuration * Globals.TimeScale,
+                OnComplete = _ => Refresh(),
+            });
+            WakeTicker = Presto.CreateTimer(new TimerParams
+            {
+                Autoplay = false,
+                Duration = WakeDuration * Globals.TimeScale,
+                OnBegin = _ =>
+                {
+                    _scrollTicker.Resume();
+                    _dataTimer.Resume();
+                },
+                OnComplete = _ =>
+                {
+                    _scrollTicker.Pause();
+                    _dataTimer.Pause();
+                },
+            });
+        }
+        finally
+        {
+            engine.CurrentScope = scope;
+            engine.Defaults = defaults;
+        }
 
         UpdateScrollCoords();
         scroller.PropertyChanged += HandlePropertyChanged;
         scroller.AddHandler(InputElement.PointerPressedEvent, HandlePointerPressed, PointerRoutes, handledEventsToo: true);
         scroller.AddHandler(InputElement.PointerReleasedEvent, HandlePointerReleased, PointerRoutes, handledEventsToo: true);
-        scroller.AddHandler(InputElement.PointerCaptureLostEvent, HandlePointerCaptureLost, PointerRoutes, handledEventsToo: true);
+        scroller.AddHandler(InputElement.PointerCaptureLostEvent, HandlePointerCaptureLost, RoutingStrategies.Direct, handledEventsToo: true);
+        scroller.AddHandler(InputElement.ScrollGestureEvent, HandleScrollGesture, handledEventsToo: true);
     }
 
     /// <summary>The scroller this state is sampled from.</summary>
@@ -102,8 +118,8 @@ public sealed class ScrollContainer
     /// <inheritdoc cref="BackwardX"/>
     public bool BackwardY { get; private set; }
 
-    /// <summary>Whether a pointer is pressed on the scroller, its scrollbars included.</summary>
-    internal bool PointerDown => _pressedPointers.Count > 0;
+    /// <summary>Whether a pointer is pressed on the scroller, its scrollbars included, until it lifts, even when a touch or pen scroll takes it over.</summary>
+    internal bool PointerDown => _pressedPointers.Count > 0 || _heldGestures.Count > 0;
 
     /// <summary>Debounces the observer refresh after the scroller's viewport or content size changes.</summary>
     internal Timer ResizeTicker { get; }
@@ -202,8 +218,12 @@ public sealed class ScrollContainer
         Scroller.RemoveHandler(InputElement.PointerPressedEvent, HandlePointerPressed);
         Scroller.RemoveHandler(InputElement.PointerReleasedEvent, HandlePointerReleased);
         Scroller.RemoveHandler(InputElement.PointerCaptureLostEvent, HandlePointerCaptureLost);
+        Scroller.RemoveHandler(InputElement.ScrollGestureEvent, HandleScrollGesture);
         UnwatchPointerRoot();
         _pressedPointers.Clear();
+        foreach (var target in _heldGestures.Values)
+            UnwatchGesture(target);
+        _heldGestures.Clear();
         _scrollTicker.Cancel();
         _dataTimer.Cancel();
         ResizeTicker.Cancel();
@@ -285,7 +305,41 @@ public sealed class ScrollContainer
 
     private void ReleasePointer(IPointer pointer)
     {
-        if (!_pressedPointers.Remove(pointer) || _pressedPointers.Count > 0)
+        if (_pressedPointers.Remove(pointer))
+            WaitOnceReleased();
+    }
+
+    private void HandleScrollGesture(object? sender, ScrollGestureEventArgs e)
+    {
+        // Inertia raises the event too, once the finger has lifted.
+        if (_pressedPointers.Count == 0 || e.Source is not Interactive target || !_heldGestures.TryAdd(e.Id, target))
+            return;
+        // Not on the scroller: a nested scroller that leaves the tree mid-scroll ends its gesture where nothing bubbles here.
+        target.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, HandleScrollInertiaStarting, handledEventsToo: true);
+        target.AddHandler(InputElement.ScrollGestureEndedEvent, HandleScrollGestureEnded, handledEventsToo: true);
+    }
+
+    private void HandleScrollInertiaStarting(object? sender, ScrollGestureInertiaStartingEventArgs e) => ReleaseGesture(e.Id);
+
+    private void HandleScrollGestureEnded(object? sender, ScrollGestureEndedEventArgs e) => ReleaseGesture(e.Id);
+
+    private void ReleaseGesture(int id)
+    {
+        if (!_heldGestures.Remove(id, out var target))
+            return;
+        UnwatchGesture(target);
+        WaitOnceReleased();
+    }
+
+    private void UnwatchGesture(Interactive target)
+    {
+        target.RemoveHandler(InputElement.ScrollGestureInertiaStartingEvent, HandleScrollInertiaStarting);
+        target.RemoveHandler(InputElement.ScrollGestureEndedEvent, HandleScrollGestureEnded);
+    }
+
+    private void WaitOnceReleased()
+    {
+        if (PointerDown)
             return;
         UnwatchPointerRoot();
         WaitToSnap();

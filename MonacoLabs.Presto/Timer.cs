@@ -376,6 +376,8 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         }
         timer._canceled = false;
         timer.Revived();
+        if (timer.Parent == null)
+            timer.OwnerEngine.TimerRevived?.Invoke(timer);
     }
 
     private static void HoldTweens(Timer timer)

@@ -649,6 +649,38 @@ public sealed class ScrollObserverTests : BridgeTestBase
         Assert.True(observer.Velocity > 0);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheEngineIdlesAfterAScrollWhateverTheDefaults(bool scoped)
+    {
+        static void Configure(PrestoDefaults defaults)
+        {
+            defaults.Loop = 5;
+            defaults.Delay = 100;
+        }
+
+        var (_, scroller, target) = Show();
+        if (scoped)
+        {
+            Presto.CreateScope(new ScopeParams { Defaults = Configure })
+                .Add(_ => PrestoAvalonia.OnScroll(new ScrollObserverParams { Target = target }));
+        }
+        else
+        {
+            Configure(Presto.Defaults);
+            PrestoAvalonia.OnScroll(new ScrollObserverParams { Target = target });
+        }
+        Frames.Advance(WakeWindow * 2, 16);
+        Assert.False(Presto.Engine.IsRunning);
+
+        ScrollTo(scroller, 250);
+        Assert.True(Presto.Engine.IsRunning);
+
+        Frames.Advance(WakeWindow * 2, 16);
+        Assert.False(Presto.Engine.IsRunning);
+    }
+
     [AvaloniaFact]
     public void ScrollingWithoutObserversDoesNotWakeTheEngine()
     {
@@ -687,6 +719,40 @@ public sealed class ScrollObserverTests : BridgeTestBase
 
         Assert.True(observer.Reverted);
         Assert.False(ScrollContainer.Containers.TryGetValue(scroller, out _));
+    }
+
+    [AvaloniaFact]
+    public void RevertingTheScopeOfTheFirstObserverLeavesASmoothedSyncConverging()
+    {
+        var (_, scroller, target) = Show();
+        var scope = Presto.CreateScope();
+        scope.Add(_ => PrestoAvalonia.OnScroll(new ScrollObserverParams { Target = target }));
+        var animation = target.Animate(new() { ["Opacity"] = TweenValue.FromTo(0, 1), Duration = 1000, Ease = Eases.None, Autoplay = false });
+        Observe(new ScrollObserverParams { Target = target, Sync = .5 }).Link(animation);
+        ScrollTo(scroller, 250);
+        Assert.InRange(animation.Progress, .01, .4);
+
+        scope.Revert();
+        Frames.Advance(3000, 16);
+
+        Assert.Equal(.5, animation.Progress, 3);
+    }
+
+    [AvaloniaFact]
+    public void RevertingTheScopeOfTheFirstObserverKeepsThePendingRefresh()
+    {
+        var (_, scroller, target) = Show();
+        var scope = Presto.CreateScope();
+        scope.Add(_ => PrestoAvalonia.OnScroll(new ScrollObserverParams { Target = target }));
+        var other = Observe(new ScrollObserverParams { Target = target });
+
+        Panel(scroller).Children[0].Height = Lead + 50;
+        Dispatcher.UIThread.RunJobs();
+        scope.Revert();
+        Assert.Equal(100d, other.OffsetStart);
+        Frames.Advance(300, 16);
+
+        Assert.Equal(150d, other.OffsetStart);
     }
 
     [AvaloniaFact]

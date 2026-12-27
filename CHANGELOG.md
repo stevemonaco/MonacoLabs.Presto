@@ -26,6 +26,11 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - An `Additive` property of an `Animatable` goes to the value it is set to, from where it stands, and keeps a shake that another animation adds on top. At 50, `Set("X", 100)` ended at 150. It leaves the property alone while idle, and `Get`, `GetChannels` and `ValueOf` read the property's value without what other animations add.
 - An animation that `Presto.Remove` emptied plays out and completes when it is restarted, where it never completed.
 - A looping timeline keeps the length and number of its loops when `Remove` takes children out of it, where it played extra loops and stopped short of its end value.
+- `ScrollSnap` goes on snapping after a touch or pen scroll, where the first one stopped it for good, by touch, wheel and mouse. It waits while a finger rests mid-scroll, and snaps once the finger has lifted and the scroll has settled.
+- The scroll observers, scroll values, parallax elements and cues on one scroller no longer disturb each other. Reverting the scope of the first one stopped another's smoothed `Sync` where it was and could leave its thresholds at the old layout, and a default `Loop` or `Delay` kept the engine awake after a scroll.
+- A window hidden with `Window.Hide()` counts as a minimized one: while every window is hidden or minimized the engine is paused, and it goes on without a jump when one is shown. An app in the tray with a loop on its page kept ticking.
+- `WhenDetached` follows an animation or timeline again when it is restarted, reset, resumed or sought after it ended or a detach reverted it, and follows one created while its control is being detached. Such a loop went on running when its control was next removed, and kept the engine awake. Creating or ending an animation in `OnPause` during a detach no longer leaves another animation of the control running.
+- A follow (`{presto:Follow}`, `Follow.Bind`) shows a value that is NaN or infinite, or has such a channel, at once, and eases again between finite values. It could stay at NaN or keep the engine awake.
 
 ## [0.7.0-preview.1] - 2026-12-26
 

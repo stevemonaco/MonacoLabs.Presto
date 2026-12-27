@@ -431,6 +431,160 @@ public sealed class WhenDetachedTests : BridgeTestBase
         Assert.True(transition.Completed);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACompletedAnimationRestartedPausesAtTheNextDetach(bool prunedByReattach)
+    {
+        var box = Attached();
+        var animation = Presto.Animate(box, new AnimationParams { ["Opacity"] = 0, Duration = 1000 });
+        Frames.Advance(1100, 16);
+        Assert.True(animation.Canceled);
+        if (prunedByReattach)
+        {
+            Detach(box);
+            Attach(box);
+        }
+        else
+        {
+            Presto.Animate(box, new AnimationParams { ["X"] = 100, Duration = 1000 });
+        }
+
+        animation.Restart();
+        Detach(box);
+        Assert.True(animation.Paused);
+        Assert.False(animation.Canceled);
+
+        Attach(box);
+        Assert.False(animation.Paused);
+    }
+
+    [AvaloniaFact]
+    public void ACompletedTimelineRestartedPausesAtTheNextDetach()
+    {
+        var (first, second) = (Attached(), Attached());
+        var timeline = LoopOver(first, second);
+        timeline.Loop = 0;
+        Frames.Advance(1100, 16);
+        Assert.True(timeline.Canceled);
+        // Drops it from the list of the first alone.
+        Detach(first);
+        Attach(first);
+
+        timeline.Restart();
+        Detach(first);
+        Assert.False(timeline.Paused);
+
+        Detach(second);
+        Assert.True(timeline.Paused);
+        Assert.False(timeline.Canceled);
+    }
+
+    [AvaloniaFact]
+    public void ARevertedAnimationRestartedRevertsAtTheNextDetach()
+    {
+        var box = Attached();
+        var animation = Loop(box, WhenDetached.Revert);
+        Frames.Advance(200, 16);
+        Detach(box);
+        Attach(box);
+
+        animation.Restart();
+        Frames.Advance(200, 16);
+        Assert.NotEqual(1, box.Opacity);
+        Detach(box);
+
+        Assert.True(animation.Canceled);
+        Assert.Equal(1, box.Opacity);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public void AnAnimationCreatedInADetachHandlerPausesAtTheNextDetach(bool afterAnother, bool handlerFirst, bool removesParent)
+    {
+        var box = Box();
+        var removed = removesParent ? new Border { Child = box } : box;
+        Attach(removed);
+        Animation? created = null;
+        if (handlerFirst)
+            box.DetachedFromVisualTree += Create;
+        if (afterAnother)
+            Loop(box);
+        if (!handlerFirst)
+            box.DetachedFromVisualTree += Create;
+
+        Detach(removed);
+        Assert.False(created!.Paused);
+        Attach(removed);
+        Detach(removed);
+
+        Assert.True(created.Paused);
+
+        void Create(object? sender, VisualTreeAttachmentEventArgs e) => created ??= LoopX(box);
+    }
+
+    [AvaloniaFact]
+    public void AnAnimationCreatedInTheDetachHandlerOfAParentPausesAtTheNextDetach()
+    {
+        var box = Box();
+        var parent = new Border { Child = box };
+        Attach(parent);
+        Animation? created = null;
+        parent.DetachedFromVisualTree += (_, _) => created ??= LoopX(box);
+
+        Detach(parent);
+        Assert.False(created!.Paused);
+        Attach(parent);
+        Detach(parent);
+
+        Assert.True(created.Paused);
+    }
+
+    [AvaloniaFact]
+    public void AnAnimationCreatedAsItsWindowClosesPausesAtTheNextDetach()
+    {
+        var box = Box();
+        var window = Show(box);
+        Animation? created = null;
+        box.DetachedFromVisualTree += (_, _) => created ??= LoopX(box);
+
+        window.Close();
+        window.Content = null;
+        Assert.False(created!.Paused);
+        Attach(box);
+        Detach(box);
+
+        Assert.True(created.Paused);
+    }
+
+    [AvaloniaFact]
+    public void AnAnimationCreatedFromOnPauseLeavesTheOthersPaused()
+    {
+        var box = Attached();
+        Animation? created = null;
+        var canceled = Presto.Animate(box, new AnimationParams { ["Width"] = 100, Duration = 1000 });
+        var creating = Presto.Animate(box, new AnimationParams { ["Height"] = 100, Duration = 1000, OnPause = _ => created ??= LoopX(box) });
+        var loop = Loop(box);
+        canceled.Cancel();
+
+        Detach(box);
+
+        Assert.True(creating.Paused);
+        Assert.True(loop.Paused);
+        Assert.False(created!.Paused);
+
+        Attach(box);
+        Detach(box);
+        Assert.True(created.Paused);
+    }
+
     [AvaloniaFact]
     public void ASetIsNotTracked()
     {
@@ -509,6 +663,8 @@ public sealed class WhenDetachedTests : BridgeTestBase
         Frames.Advance(16);
         Frames.Advance(16);
     }
+
+    private static Animation LoopX(Border box) => Presto.Animate(box, new AnimationParams { ["X"] = 100, Duration = 1000, Loop = true });
 
     private static Animation Loop(Border box, WhenDetached? whenDetached = null, AvaloniaAnimationParams? whenReduced = null, Composition? composition = null) =>
         Presto.Animate(box, new AvaloniaAnimationParams

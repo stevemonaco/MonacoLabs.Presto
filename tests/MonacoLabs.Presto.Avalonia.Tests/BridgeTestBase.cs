@@ -27,7 +27,9 @@ public abstract class BridgeTestBase : MonacoLabs.Presto.Tests.EngineTestBase
         PrestoAvalonia.EnsureInitialized();
         Presto.Engine.FrameSource = Frames; // EnsureInitialized installs the Avalonia source over the base's manual one
         Presto.Engine._timeOffset = 0;
-        Presto.Engine.TimerCreated = DetachTracker.Track; // the base clears the hook EnsureInitialized installed
+        // The base clears the hooks EnsureInitialized installed.
+        Presto.Engine.TimerCreated = DetachTracker.Track;
+        Presto.Engine.TimerRevived = DetachTracker.Revive;
         PrestoAvalonia.WhenDetached = WhenDetached.Pause;
         // Earlier tests leave their windows open, and their triggers would replay on this test's flag changes.
         Followers(Presto.Engine).Clear();

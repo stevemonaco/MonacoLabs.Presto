@@ -110,6 +110,7 @@ public static class PrestoAvalonia
         // Its constructor records popups as they open, for a Modal created later.
         RuntimeHelpers.RunClassConstructor(typeof(Popover).TypeHandle);
         Presto.Engine.TimerCreated = DetachTracker.Track;
+        Presto.Engine.TimerRevived = DetachTracker.Revive;
     }
 
     /// <summary>

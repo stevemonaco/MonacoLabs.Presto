@@ -113,6 +113,32 @@ public sealed class HostHookTests : EngineTestBase
         Assert.Equal([animation], created);
     }
 
+    [Theory]
+    [InlineData(nameof(Timer.Restart))]
+    [InlineData(nameof(Timer.Reset))]
+    [InlineData(nameof(Timer.Seek))]
+    [InlineData(nameof(Timer.Resume))]
+    public void TimerRevivedFiresOnceForARevivedRootAndNotForItsChildren(string control)
+    {
+        var timeline = Presto.CreateTimeline().Add(new StyleTarget(), new AnimationParams { ["X"] = 100, Duration = 1000 });
+        Frames.Advance(200);
+        var revived = new List<Timer>();
+        Presto.Engine.TimerRevived = revived.Add;
+        timeline.Restart();
+        Assert.Empty(revived);
+        timeline.Cancel();
+
+        _ = control switch
+        {
+            nameof(Timer.Restart) => timeline.Restart(),
+            nameof(Timer.Reset) => timeline.Reset(),
+            nameof(Timer.Seek) => timeline.Seek(500),
+            _ => timeline.Resume(),
+        };
+
+        Assert.Equal([timeline], revived);
+    }
+
     [Fact]
     public void CreateAnimatableAnnouncesOnlyTheAnimationsItBuilds()
     {
