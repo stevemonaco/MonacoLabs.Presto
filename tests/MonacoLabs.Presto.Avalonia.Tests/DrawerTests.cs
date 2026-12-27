@@ -39,6 +39,29 @@ public sealed class DrawerTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void ADrawerDetachedMidCloseStillOpensOnAnEdgeSwipe()
+    {
+        var (window, drawer) = Stage(Edge.Left);
+        var host = (Panel)window.Content!;
+        drawer.IsOpen = true;
+        Frames.Advance(3000, 20);
+        drawer.IsOpen = false;
+        Frames.Advance(100, 20);
+        Assert.InRange(drawer.Position.Value, 5, 115);
+
+        host.Children.Remove(drawer);
+        host.Children.Add(drawer);
+        Tick();
+        Frames.Advance(3000, 20);
+        Assert.False(drawer.Content!.IsEffectivelyVisible);
+        new Touch(window).Drag(Frames, new Point(5, 100), new Vector(100, 0));
+        Frames.Advance(3000, 20);
+
+        Assert.True(drawer.IsOpen);
+        Assert.Equal(120, drawer.Position.Value, 1);
+    }
+
+    [AvaloniaFact]
     public void ADrawerDefaultsToTheLeftEdgeAndA20DipStrip()
     {
         var drawer = new Drawer();

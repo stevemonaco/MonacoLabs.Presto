@@ -36,8 +36,9 @@ internal static class Dismissal
     }
 
     /// <summary>
-    /// Makes <paramref name="owner"/> dismissible, calling <paramref name="request"/> while it is the newest open overlay on its
-    /// top level; while <paramref name="dismissible"/> returns false, the events pass it by, left to whatever it presents in.
+    /// Makes <paramref name="owner"/> dismissible, calling <paramref name="request"/> while it is the newest open and
+    /// effectively visible overlay on its top level; while <paramref name="dismissible"/> returns false, the events pass it
+    /// by, left to whatever it presents in.
     /// </summary>
     internal static void Attach(Control owner, StyledProperty<bool> isOpen, Action<DismissReason> request, Func<bool>? dismissible = null)
     {
@@ -64,15 +65,17 @@ internal static class Dismissal
 
     private static void Request(TopLevel root, RoutedEventArgs e, DismissReason reason)
     {
-        if (!s_open.TryGetValue(root, out var open) || open.Count == 0 || !open[^1].Dismissible)
+        if (!s_open.TryGetValue(root, out var open) || open.FindLast(overlay => overlay.IsVisible) is not { Dismissible: true } newest)
             return;
         e.Handled = true;
-        open[^1].Request(reason);
+        newest.Request(reason);
     }
 
     private sealed class Overlay(Control owner, StyledProperty<bool> isOpen, Action<DismissReason> request, Func<bool>? dismissible)
     {
         private TopLevel? _root;
+
+        public bool IsVisible => owner.IsEffectivelyVisible;
 
         public bool Dismissible => dismissible?.Invoke() ?? true;
 

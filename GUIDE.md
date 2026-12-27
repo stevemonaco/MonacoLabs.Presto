@@ -1879,8 +1879,8 @@ to `Open(element)` in code, and shrinks back into it. A sheet is dragged between
 `DetentIndex` says which one it rests on. With `Presentation="Anchored"` it opens in a flyout at its `Anchor` instead, so a
 style can turn one sheet into a popover on a wide window.
 
-The user dismisses either with Escape, the system's back (both go to the overlay that opened last) or a tap on the scrim, and
-a sheet with a drag too. The app can refuse:
+The user dismisses either with Escape, the system's back (both go to the visible overlay that opened last) or a tap on the scrim,
+and a sheet with a drag too. The app can refuse:
 
 ```xml
 <presto:Sheet IsOpen="{Binding IsDetailsOpen}" CanDismiss="{Binding !HasUnsavedChanges}" Refusal="{presto:Shake}">…</presto:Sheet>

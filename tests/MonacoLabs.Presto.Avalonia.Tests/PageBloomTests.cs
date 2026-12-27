@@ -221,8 +221,40 @@ public sealed class PageBloomTests : CompositorTestBase
         else
             reveal.Cancel();
 
-        Settle(() => layer.Children.Count == 0);
         Assert.Empty(layer.Children);
+    }
+
+    [AvaloniaFact]
+    public void AThemeRevealWhoseSurfaceDetachesRemovesItsPictures()
+    {
+        var surface = new Border { Background = Brushes.Red };
+        var root = new Grid { Children = { surface } };
+        var window = Show(root);
+        Tick();
+        var layer = OverlayLayer.GetOverlayLayer(window)!;
+        var reveal = Recipes.ThemeReveal(surface, () => surface.Background = Brushes.Blue, duration: 400);
+        Frames.Advance(50, 10);
+        Assert.Single(layer.Children);
+
+        root.Children.Remove(surface);
+
+        Assert.Empty(layer.Children);
+        Assert.True(reveal.Paused);
+    }
+
+    [AvaloniaFact]
+    public void AThemeRevealWhoseChangeThrowsLeavesNothing()
+    {
+        var content = new Border { Background = Brushes.Red };
+        var window = Show(content);
+        Tick();
+        var layer = OverlayLayer.GetOverlayLayer(window)!;
+
+        var thrown = Assert.Throws<InvalidOperationException>(() => Recipes.ThemeReveal(window, () => throw new InvalidOperationException("change")));
+
+        Assert.Equal("change", thrown.Message);
+        Assert.Empty(layer.Children);
+        Assert.Null(Presto.Engine._head);
     }
 
     private (Window Window, TransitioningContentControl Host) ShowBloomHost()

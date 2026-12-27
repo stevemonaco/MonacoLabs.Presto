@@ -98,6 +98,38 @@ public sealed class ConnectedTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AFlightPlaysOnlyTheEntrancesOfItsOwnWindow()
+    {
+        const string key = nameof(AFlightPlaysOnlyTheEntrancesOfItsOwnWindow);
+        var host = ShowHost(View(Keyed(key, Brushes.Blue), 0, 50));
+        var (present, presentElsewhere) = (Anchored(key), Anchored(key));
+        var elsewhere = ShowRoot();
+        elsewhere.Children.Add(presentElsewhere);
+        Tick();
+
+        var view = new Panel { Children = { present, View(Keyed(key, Brushes.Red, ConnectedRecipes.Held), 80, 130) } };
+        host.Content = view;
+        Tick();
+        var (arriving, arrivingElsewhere) = (Anchored(key), Anchored(key));
+        var (part, partElsewhere) = (Bar(100, 60), Bar(100, 60));
+        view.Children.AddRange([arriving, Around(key, null, part)]);
+        elsewhere.Children.AddRange([arrivingElsewhere, Around(key, null, partElsewhere)]);
+        Tick();
+
+        Assert.All([present, arriving, part], entered => Assert.NotEmpty(Holders(entered)));
+        Assert.All([presentElsewhere, arrivingElsewhere, partElsewhere], stayed => Assert.Empty(Holders(stayed)));
+
+        elsewhere.Children.Add(View(Keyed(key, Brushes.Blue), 0, 50));
+        Tick();
+        elsewhere.Children.Add(View(Keyed(key, Brushes.Red), 0, 50));
+        Tick();
+        var late = Anchored(key);
+        view.Children.Add(late);
+
+        Assert.NotEmpty(Holders(late));
+    }
+
+    [AvaloniaFact]
     public void APreparedRectIsTakenWithinThreeSecondsAndExpiresAfter()
     {
         const string key = nameof(APreparedRectIsTakenWithinThreeSecondsAndExpiresAfter);
@@ -961,6 +993,33 @@ public sealed class ConnectedTests : CompositorTestBase
         Tick();
         return new(part);
     }
+
+    [AvaloniaFact]
+    public void AContainerShownInPlaceAgainKeepsOneHandlerPerPart()
+    {
+        const string key = nameof(AContainerShownInPlaceAgainKeepsOneHandlerPerPart);
+        var list = View(Keyed(key, Brushes.Blue), 0, 50);
+        var part = Bar(100, 20);
+        var reader = Around(key, null, View(Keyed(key, Brushes.Red, ConnectedRecipes.Held), 80, 130), part);
+        reader.IsVisible = false;
+        ShowRoot().Children.AddRange([list, reader]);
+        Tick();
+        Assert.Null(DetachHandlers(part));
+
+        for (var i = 0; i < 3; i++)
+        {
+            (list.IsVisible, reader.IsVisible) = (false, true);
+            Tick();
+            Assert.Single(DetachHandlers(part)!.GetInvocationList());
+
+            (list.IsVisible, reader.IsVisible) = (true, false);
+            Assert.Null(DetachHandlers(part));
+            Tick();
+        }
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = nameof(Visual.DetachedFromVisualTree))]
+    private static extern ref EventHandler<VisualTreeAttachmentEventArgs>? DetachHandlers(Visual visual);
 
     /// <summary>The list is taken out while the reader shows, as in a compact layout, so every row prepares its key, and the opened one claims it from the reader.</summary>
     [AvaloniaFact]

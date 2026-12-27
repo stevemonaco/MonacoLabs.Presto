@@ -82,11 +82,11 @@ Six attached properties give MVVM navigation connected animations with no code-b
 
 ### Anchored entrances
 
-- **BRIDGE-CONNECTED-013** — When a keyed flight starts, every present element anchored to that key shall play its entrance.
-  - Tests: `ConnectedTests.AnAnchoredElementAttachedBeforeItsKeyedElementEntersWithTheFlight`
-- **BRIDGE-CONNECTED-014** — When an anchored element becomes present while its key's last flight is still in flight, or as that flight lands in one frame as BRIDGE-CONNECTED-033 describes, it shall play its entrance.
-  - Tests: `ConnectedTests.AnAnchoredElementAttachedAfterItsKeyedElementEntersWithTheFlight`, `ConnectedTests.AnEntranceIsRevertedWhenHiddenAndReplaysWhenShownAgain`, `ConnectedTests.UnderReducedMotionAnAnchorAndAContainersPartsFadeAroundAFlightThatLandsAtOnce`, `ConnectedTests.AnAnchorArrivingRightAfterAReducedFlightLandedEntersOnlyIfItMoved`
-- **BRIDGE-CONNECTED-015** — When an anchored element becomes present with no flight in flight for its key, including a flight that did not move, it shall show normally.
+- **BRIDGE-CONNECTED-013** — When a keyed flight starts, every present element anchored to that key in the flight's `TopLevel` shall play its entrance, and no other.
+  - Tests: `ConnectedTests.AnAnchoredElementAttachedBeforeItsKeyedElementEntersWithTheFlight`, `ConnectedTests.AFlightPlaysOnlyTheEntrancesOfItsOwnWindow`
+- **BRIDGE-CONNECTED-014** — When an anchored element becomes present while its key's last flight in its own `TopLevel` is still in flight, or as that flight lands in one frame as BRIDGE-CONNECTED-033 describes, it shall play its entrance.
+  - Tests: `ConnectedTests.AnAnchoredElementAttachedAfterItsKeyedElementEntersWithTheFlight`, `ConnectedTests.AnEntranceIsRevertedWhenHiddenAndReplaysWhenShownAgain`, `ConnectedTests.UnderReducedMotionAnAnchorAndAContainersPartsFadeAroundAFlightThatLandsAtOnce`, `ConnectedTests.AnAnchorArrivingRightAfterAReducedFlightLandedEntersOnlyIfItMoved`, `ConnectedTests.AFlightPlaysOnlyTheEntrancesOfItsOwnWindow`
+- **BRIDGE-CONNECTED-015** — When an anchored element becomes present with no flight in flight for its key in its own `TopLevel`, including a flight that did not move, it shall show normally.
   - Tests: `ConnectedTests.AnAnchoredElementAttachedWithNoLiveFlightShowsNormally`, `ConnectedTests.AnAnchoredElementAttachedAfterAFlightThatDidNotMoveShowsNormally`, `ConnectedTests.AnAnchorArrivingRightAfterAReducedFlightLandedEntersOnlyIfItMoved`, `ConnectedTests.AnAnchorOrAContainerThatArrivesAfterAReducedFlightLandedShowsNormally`
 - **BRIDGE-CONNECTED-016** — An entrance shall play on the compositor with the anchored element's `Motion`, or `DefaultAnchorMotion` when it has none, reverting any entrance it is already playing.
   - Tests: `ConnectedTests.MotionOnAnAnchoredElementOverridesTheDefaultEntrance`
@@ -94,21 +94,21 @@ Six attached properties give MVVM navigation connected animations with no code-b
   - Tests: `ConnectedTests.AMotionTheElementsRoleCannotCarryThrowsWhereItIsSet`
 - **BRIDGE-CONNECTED-018** — When an anchored element stops being present, or its `Anchor` is cleared, it shall revert its entrance and unregister it.
   - Tests: `ConnectedTests.DetachingAnAnchoredElementRevertsItsEntrance`, `ConnectedTests.AnEntranceIsRevertedWhenHiddenAndReplaysWhenShownAgain`
-- **BRIDGE-CONNECTED-025** — The registry shall hold a key's last flight weakly, so an anchor left under the key does not keep the flight's control alive.
+- **BRIDGE-CONNECTED-025** — The registry shall hold a key's last flight in each `TopLevel` weakly, so an anchor left under the key does not keep the flight's control alive.
   - Tests: `ConnectedTests.AnAnchorLeftUnderTheKeyDoesNotKeepTheFlownElementAlive`
 
 ### Entering around a flight
 
-- **BRIDGE-CONNECTED-030** — When a flight of its `AnchorAround` key is moving in the layout pass after it becomes present, a container shall play its `Motion`, or `DefaultAnchorMotion`, on its parts: its outermost visible descendants that hold no element a one-shot layout transition is moving, under any key. A flying element itself is neither a part nor searched for parts, and nor is a descendant that is not visible.
-  - Tests: `ConnectedTests.AContainerEntersAllButTheBranchesThatFlyAsOneBatchInVisualTreeOrder`, `ConnectedTests.PartsWithNoMotionOnTheContainerPlayTheDefaultEntranceFromTheFirstFrame`, `ConnectedTests.AnEntranceIsRevertedWhenHiddenAndReplaysWhenShownAgain`, `ConnectedTests.ABatchLeavesTheSparePresenterOfATransitioningContentControlAloneForALaterSwap`
+- **BRIDGE-CONNECTED-030** — When a flight of its `AnchorAround` key in its own `TopLevel` is moving in the layout pass after it becomes present, a container shall play its `Motion`, or `DefaultAnchorMotion`, on its parts: its outermost visible descendants that hold no element a one-shot layout transition is moving, under any key. A flying element itself is neither a part nor searched for parts, and nor is a descendant that is not visible.
+  - Tests: `ConnectedTests.AContainerEntersAllButTheBranchesThatFlyAsOneBatchInVisualTreeOrder`, `ConnectedTests.PartsWithNoMotionOnTheContainerPlayTheDefaultEntranceFromTheFirstFrame`, `ConnectedTests.AnEntranceIsRevertedWhenHiddenAndReplaysWhenShownAgain`, `ConnectedTests.ABatchLeavesTheSparePresenterOfATransitioningContentControlAloneForALaterSwap`, `ConnectedTests.AFlightPlaysOnlyTheEntrancesOfItsOwnWindow`
 - **BRIDGE-CONNECTED-031** — The parts shall be the targets of one compositor animation, in visual-tree order, so a stagger or function value in `Motion` sees each part's place among them.
   - Tests: `ConnectedTests.AContainerEntersAllButTheBranchesThatFlyAsOneBatchInVisualTreeOrder`, `ConnectedTests.AStaggerCascadesTheParts`
 - **BRIDGE-CONNECTED-032** — Parts shall be picked, content templated in that pass included, and drawn at their start values before the pass's first frame.
   - Tests: `ConnectedTests.PartsWithNoMotionOnTheContainerPlayTheDefaultEntranceFromTheFirstFrame`, `ConnectedTests.AContainerEntersAllButTheBranchesThatFlyAsOneBatchInVisualTreeOrder`
-- **BRIDGE-CONNECTED-033** — When no flight of its key is moving in that pass, including one that did not move or that lands in one frame (BRIDGE-LAYOUT-015), the container shall show normally, and a later flight of the key shall not play it. A flight that lands in one frame because the reduced form of its builder has no duration and no delay shall count as moving in that pass, for a container and for an anchored element (BRIDGE-CONNECTED-014), when its source and slot differ.
-  - Tests: `ConnectedTests.AContainerWithNoFlightInFlightShowsNormallyAndARebuiltChildDoesNotReplayIt`, `ConnectedTests.AContainerWhoseFlightDidNotMoveShowsNormally`, `ConnectedTests.AContainerWhoseFlightIsInstantShowsNormally`, `ConnectedTests.UnderReducedMotionAnAnchorAndAContainersPartsFadeAroundAFlightThatLandsAtOnce`, `ConnectedTests.AnAnchorOrAContainerThatArrivesAfterAReducedFlightLandedShowsNormally`, `ConnectedTests.AReducedFormWithADurationFliesAndThePartsEnterAroundIt`
-- **BRIDGE-CONNECTED-034** — When the container stops being present, or its `AnchorAround` is cleared or changed, the batch shall be reverted.
-  - Tests: `ConnectedTests.ClearingOrChangingAnchorAroundOrDetachingTheContainerRevertsTheBatch`, `ConnectedTests.AReaderOpenedFromAVirtualizedRowAndClosedMidFlightFliesBackFromWhereItWasDrawnAndLeavesNothingLive`, `ConnectedTests.AnEntranceIsRevertedWhenHiddenAndReplaysWhenShownAgain`
+- **BRIDGE-CONNECTED-033** — When no flight of its key in its own `TopLevel` is moving in that pass, including one that did not move or that lands in one frame (BRIDGE-LAYOUT-015), the container shall show normally, and a later flight of the key shall not play it. A flight that lands in one frame because the reduced form of its builder has no duration and no delay shall count as moving in that pass, for a container and for an anchored element (BRIDGE-CONNECTED-014), when its source and slot differ.
+  - Tests: `ConnectedTests.AContainerWithNoFlightInFlightShowsNormallyAndARebuiltChildDoesNotReplayIt`, `ConnectedTests.AContainerWhoseFlightDidNotMoveShowsNormally`, `ConnectedTests.AContainerWhoseFlightIsInstantShowsNormally`, `ConnectedTests.UnderReducedMotionAnAnchorAndAContainersPartsFadeAroundAFlightThatLandsAtOnce`, `ConnectedTests.AnAnchorOrAContainerThatArrivesAfterAReducedFlightLandedShowsNormally`, `ConnectedTests.AReducedFormWithADurationFliesAndThePartsEnterAroundIt`, `ConnectedTests.AFlightPlaysOnlyTheEntrancesOfItsOwnWindow`
+- **BRIDGE-CONNECTED-034** — When the container stops being present, or its `AnchorAround` is cleared or changed, the batch shall be reverted and the container shall drop its handlers on the parts.
+  - Tests: `ConnectedTests.ClearingOrChangingAnchorAroundOrDetachingTheContainerRevertsTheBatch`, `ConnectedTests.AReaderOpenedFromAVirtualizedRowAndClosedMidFlightFliesBackFromWhereItWasDrawnAndLeavesNothingLive`, `ConnectedTests.AnEntranceIsRevertedWhenHiddenAndReplaysWhenShownAgain`, `ConnectedTests.AContainerShownInPlaceAgainKeepsOneHandlerPerPart`
 - **BRIDGE-CONNECTED-035** — When a part leaves the container, its entrance shall be reverted and the batch shall let go of it.
   - Tests: `ConnectedTests.APartThatLeavesMidBatchIsRevertedWhileTheOthersPlayOn`, `ConnectedTests.AFinishedBatchDoesNotKeepAPartThatLeftTheContainerAlive`
 - **BRIDGE-CONNECTED-036** — The batch shall replace a part's own `Presence` arrival and `Anchor` entrance, reverting them as it starts, so the part comes to rest at its own values.
@@ -158,7 +158,7 @@ Six attached properties give MVVM navigation connected animations with no code-b
 ## Threading and lifetime
 
 - UI thread only. Presence is one flag per element, kept from its attach, detach and effective-visibility events (the internal event BRIDGE-ATTACH-032 uses); the recorded slot is cleared as the element leaves.
-- The static registry keeps the key's last flight weakly (BRIDGE-CONNECTED-025) until the key has no present element or anchor left; a live flight is kept alive by its control.
+- The static registry keeps the key's last flight in each `TopLevel`, both held weakly (BRIDGE-CONNECTED-025), until the key has no present element or anchor left; a live flight is kept alive by its control.
 - Each keyed element measures itself on every layout pass, one parent walk: fine for a page or a list of dozens, while a virtualizing list of thousands should key only what it needs.
 
 ## Reduced motion
@@ -203,6 +203,7 @@ Six attached properties give MVVM navigation connected animations with no code-b
 - **Design mode does nothing, and flights register with the ambient scope.** Reason: consistency with `Animate.OnAttached` and other animations.
 - **`Motion` is validated where it is set, for the role the element has.** Setting `Motion`, `MotionOut`, `Key`, `Anchor` or `AnchorAround` reads the motion under the layout-transition rules on a keyed element and the compositor's on an anchored one or an `AnchorAround` container, and throws `NotSupportedException` there; a `Motion` on an element with none of these is not read. Reason: an exception from the attach handler points nowhere near the mistake; this matches `Animate.Layout`.
 - **The registry holds the last flight weakly.** Reason: a strong reference kept the flight's control alive for as long as an anchor stayed registered under the key, while a flight that is still live is already kept by its control.
+- **Connected's registry keeps one flight per key and window.** Anchors play, and arriving anchors and containers look for a flight, only in the flight's `TopLevel`. The table holds the `TopLevel` weakly too. Reason: a flight stays in its `TopLevel`, and an entrance belongs to a flight. Rejected: only filtering the anchors by window, since a second window's flight would still replace the first one's record.
 - **Shared-element sources are measured on screen.** See BRIDGE-LAYOUT.
 - **Keyed shared elements store a rect, return null when unprepared, and expire.** See BRIDGE-LAYOUT.
 - **A one-shot flight or code transition wins its move.** See BRIDGE-DECLLAYOUT.

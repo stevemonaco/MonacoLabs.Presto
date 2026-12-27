@@ -387,6 +387,24 @@ public sealed class SheetTests : CompositorTestBase
         Assert.Equal(100, sheet.Position.Value, 1);
     }
 
+    [AvaloniaFact]
+    public void DetentsNeverResolveBelowTheOneBefore()
+    {
+        var (window, sheet) = Stage(new Border { Background = Brushes.Red });
+        window.Height = 400;
+        sheet.Detents = SheetDetents.Parse("0,250,0.5");
+        sheet.DetentIndex = 2;
+        Tick();
+        Assert.Equal(250, sheet.Position.Value, 1);
+        Assert.Equal(250, Panel(sheet).Bounds.Height);
+
+        new Touch(window).Drag(Frames, new Point(100, 300), new Vector(0, -5));
+        Frames.Advance(3000, 20);
+
+        Assert.True(sheet.IsOpen);
+        Assert.Equal(250, sheet.Position.Value, 1);
+    }
+
     [AvaloniaTheory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -803,6 +821,49 @@ public sealed class SheetTests : CompositorTestBase
         Run(60);
         Assert.Equal(reopened, Panel(sheet).IsVisible);
         AssertAtRest(rows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("close", 0)]
+    [InlineData("open", 1)]
+    [InlineData("drag", 1)]
+    public void DetachedMidGlideOrMidDragItStandsOnItsDetent(string how, int detent)
+    {
+        var (window, sheet) = how == "open" ? Stage(new Border { Background = Brushes.Red }) : Opened();
+        var host = (Panel)window.Content!;
+        var touch = new Touch(window);
+        if (how == "drag")
+        {
+            touch.Press(1, new Point(100, 150));
+            for (var i = 1; i <= 3; i++)
+            {
+                Frames.Advance(20);
+                touch.Move(1, new Point(100, 150 + (10 * i)));
+            }
+        }
+        else
+        {
+            sheet.IsOpen = how == "open";
+            Frames.Advance(100, 20);
+        }
+        Assert.InRange(sheet.Position.Value, 5, 95);
+
+        host.Children.Remove(sheet);
+        AssertStands();
+
+        host.Children.Add(sheet);
+        Tick();
+        if (how == "drag")
+            touch.Up(1, new Point(100, 180));
+        Frames.Advance(3000, 20);
+        AssertStands();
+
+        void AssertStands()
+        {
+            Assert.Equal((detent, detent > 0), (sheet.DetentIndex, sheet.IsOpen));
+            Assert.Equal(100 * detent, sheet.Position.Value, 1);
+            Assert.Equal(detent > 0, Panel(sheet).IsVisible);
+        }
     }
 
     [AvaloniaTheory]

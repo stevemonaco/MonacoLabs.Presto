@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -721,6 +722,171 @@ public sealed class ModalTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(DismissReason.Escape)]
+    [InlineData(DismissReason.Back)]
+    public void EscapePassesAHiddenOverlayToTheVisibleOne(DismissReason reason)
+    {
+        var (window, page, hidden, _) = Paged();
+        var visible = new Modal { Content = new Border() };
+        ((Panel)window.Content!).Children.Add(visible);
+        visible.Open();
+        hidden.Open();
+        page.IsVisible = false;
+
+        Assert.True(Ask(window, reason));
+        Assert.Equal((false, true), (visible.IsOpen, hidden.IsOpen));
+        Assert.False(Ask(window, reason));
+        Assert.True(hidden.IsOpen);
+
+        page.IsVisible = true;
+        Assert.True(Ask(window, reason));
+        Assert.False(hidden.IsOpen);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void AnOpenModalLeavingTheScreenUnblursItsBackdropAndBlursItAgainOnReturn(bool hidden, bool detached)
+    {
+        var (window, page, modal, opener) = Paged();
+        var host = (Panel)window.Content!;
+        modal.Open(opener);
+        Frames.Advance(3000, 20);
+        var backdrop = modal.Backdrop!;
+        Assert.NotNull(backdrop.Effect);
+
+        if (hidden)
+            page.IsVisible = false;
+        if (detached)
+            host.Children.Remove(page);
+        Assert.Null(backdrop.Effect);
+        Assert.True(modal.IsOpen);
+
+        var replacement = new Border();
+        host.Children.Insert(0, replacement);
+        modal.Backdrop = replacement;
+        Frames.Advance(3000, 20);
+        Assert.Null(replacement.Effect);
+
+        if (detached)
+            host.Children.Add(page);
+        Assert.Equal(hidden, replacement.Effect is null);
+        page.IsVisible = true;
+        Assert.Equal(6, Assert.IsType<BlurEffect>(replacement.Effect).Radius);
+        Frames.Advance(3000, 20);
+        Assert.Equal(6, Assert.IsType<BlurEffect>(replacement.Effect).Radius);
+        Assert.Null(backdrop.Effect);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AnOpenModalTakesFocusWhenItIsAttachedOrShownAgain(bool detached, bool openedAway)
+    {
+        var (field, other) = (new TextBox { Width = 80 }, new TextBox { Width = 80 });
+        Modal.SetIsInitialFocus(field, true);
+        var (window, page, modal, opener) = Paged(new UserControl { Content = new StackPanel { Children = { other, field } } });
+        var host = (Panel)window.Content!;
+        if (openedAway)
+            Leave();
+        opener.Focus();
+
+        modal.Open();
+        if (openedAway)
+        {
+            Assert.Same(opener, window.FocusManager!.GetFocusedElement());
+            Assert.Null(modal.Backdrop!.Effect);
+        }
+        else
+        {
+            Leave();
+            Tick();
+        }
+        Return();
+        Tick();
+        Assert.Same(field, window.FocusManager!.GetFocusedElement());
+
+        Leave();
+        Return();
+        other.Focus();
+        Tick();
+        Assert.Same(other, window.FocusManager.GetFocusedElement());
+
+        modal.Close();
+        Assert.Same(opener, window.FocusManager.GetFocusedElement());
+
+        void Leave()
+        {
+            if (detached)
+                host.Children.Remove(page);
+            else
+                page.IsVisible = false;
+        }
+
+        void Return()
+        {
+            if (detached)
+                host.Children.Add(page);
+            else
+                page.IsVisible = true;
+        }
+    }
+
+    [AvaloniaFact]
+    public void ClosingWhileDetachedMovesNoFocus()
+    {
+        var (window, page, modal, opener) = Paged();
+        var host = (Panel)window.Content!;
+        var elsewhere = new Button();
+        host.Children.Add(elsewhere);
+        var closed = 0;
+        modal.Closed += (_, _) => closed++;
+        opener.Focus();
+        modal.Open();
+        host.Children.Remove(page);
+        elsewhere.Focus();
+
+        modal.Close();
+        Assert.Equal(1, closed);
+        host.Children.Add(page);
+        Tick();
+
+        Assert.Same(elsewhere, window.FocusManager!.GetFocusedElement());
+        Assert.Null(modal.Backdrop!.Effect);
+    }
+
+    [AvaloniaFact]
+    public void AClosedModalDoesNotHoldItsLastFocusedElement()
+    {
+        var (window, modal, opener) = Stage();
+        opener.Focus();
+        var field = FocusCloseAndSwap();
+        Frames.Advance(3000, 20);
+
+        FlushAndCollect(window);
+
+        Assert.False(field.IsAlive);
+        GC.KeepAlive(modal);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        WeakReference FocusCloseAndSwap()
+        {
+            var inside = new Button { Width = 40, Height = 20 };
+            modal.Content = inside;
+            modal.Open();
+            Tick();
+            Assert.True(inside.Focus());
+            modal.Close();
+            Frames.Advance(3000, 20);
+            modal.Content = new Border();
+            return new WeakReference(inside);
+        }
+    }
+
+    [AvaloniaTheory]
     [InlineData(RawInputModifiers.None)]
     [InlineData(RawInputModifiers.Shift)]
     public void TabCyclesWithinTheContentAndFocusStillReturnsToTheOpener(RawInputModifiers modifiers)
@@ -1054,6 +1220,17 @@ public sealed class ModalTests : CompositorTestBase
         window.Show();
         Tick();
         return (window, modal, opener);
+    }
+
+    private static (Window Window, Panel Page, Modal Modal, Button Opener) Paged(Control? content = null)
+    {
+        var (window, modal, opener) = Stage(content);
+        var host = (Panel)window.Content!;
+        host.Children.Remove(modal);
+        var page = new Panel { Children = { modal } };
+        host.Children.Add(page);
+        Tick();
+        return (window, page, modal, opener);
     }
 
     private (Window Window, Modal Modal, Button Opener) Opened(Control? content = null)

@@ -243,14 +243,16 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
   - Tests: `PopoverFlyoutTests.UnderReduceAllCloseIsInstantAndOpenPlaysOnlyTheReducedFade`
 - **BRIDGE-RECIPES-040** — `CircularReveal` shall run `ClipCircle` 0 → 1 around a fixed `ClipCircleCenter` (the element's center by default, or `from`'s center translated into the target) over `Tokens.Long`; reduced, `Opacity` from 0 over `Short`.
   - Tests: `PageBloomTests.ACircularRevealFromAnElementGrowsFromItsCenter`, `PageBloomTests.ReducedFadesTheNewPageInWithNoBloom`
-- **BRIDGE-RECIPES-041** — `ThemeReveal` shall snapshot `surface`, run `change`, lay out, snapshot again and reveal the new picture over the old one in the surface's overlay layer from `from`'s center, removing both pictures and disposing them when the reveal ends.
-  - Tests: `PageBloomTests.AThemeRevealShowsTheNewLookInACircleOverTheOldThenRemovesItsPictures`
+- **BRIDGE-RECIPES-041** — `ThemeReveal` shall snapshot `surface`, run `change`, lay out, snapshot again and reveal the new picture over the old one in the surface's overlay layer from `from`'s center, removing both pictures and disposing them when the reveal ends or the surface leaves the visual tree.
+  - Tests: `PageBloomTests.AThemeRevealShowsTheNewLookInACircleOverTheOldThenRemovesItsPictures`, `PageBloomTests.AThemeRevealWhoseSurfaceDetachesRemovesItsPictures`
 - **BRIDGE-RECIPES-042** — When a `ThemeReveal` starts on a surface whose earlier reveal is still running, the earlier one shall be removed first.
   - Tests: `PageBloomTests.ASecondThemeRevealReplacesTheFirst`
 - **BRIDGE-RECIPES-099** — When a `ThemeReveal` animation is canceled or reverted before it completes, the reveal shall remove its pictures from the overlay layer.
   - Tests: `PageBloomTests.CancelingOrRevertingAThemeRevealRemovesItsPictures`
 - **BRIDGE-RECIPES-043** (inherited) — When `surface` has no overlay layer, `ThemeReveal` shall throw `InvalidOperationException` before running `change`.
   - Tests: `RecipeTests.ThemeRevealWithoutAnOverlayLayerThrowsBeforeRunningTheChange`
+- **BRIDGE-RECIPES-143** — When `change` throws, `ThemeReveal` shall add no picture, dispose the one it took and let the exception through.
+  - Tests: `PageBloomTests.AThemeRevealWhoseChangeThrowsLeavesNothing`
 
 ### Pages
 
@@ -576,7 +578,7 @@ Named, parameterized motion: each recipe is a factory that returns a new `Animat
 - **`Scatter`'s opacity gets its own ease.** `Opacity` tweens over the whole duration with `Tokens.Ease` while the flight keeps `Tokens.EmphasizedEase` or the caller's `ease`, and `Gather` mirrors it. Reason: under `OutBack(1.7)` the eased opacity reached 0 at about 37% of the span and overshot below it, and under `MotionTokens.Expressive` (an elastic ease) it blinked back in, so the shards of a shatter vanished a third of the way through their flight. Rejected: only adding a duration to `Shatter`, which would leave a shatter lopsided forwards and backwards.
 - **`MorphText` shatters only on outline splits.** Its leftover old letters become shards only with both `explode` and `shape`, `shape` being what splits the morph into outlines. Reason: the proposal ties shards to outline splits, and without `shape` existing `explode` callers keep their snapshots. Rejected: a further `shards` parameter.
 - **Shards are not capped per glyph.** Measured headless in Release on the default font: cutting takes about 0.5 ms a glyph at 72 px and 1.6 ms at 200 px for 8 shards, and fewer for more shards; a 24-character line at 72 px is about 190 `Path`s, a fraction of the controls the stress bench's UI-thread modes animate. A shard count above a glyph's triangle count already yields one shard per triangle. Reason: no cap was needed (proposal: cap only if the stress bench requires it).
-- **`ThemeReveal` waits with `ThenOrCancel`.** Its pictures are removed once the reveal's `ThenOrCancel` task completes or is canceled, on the UI thread. Reason: `Then` never resolves for an interrupted reveal, so a caller that canceled or reverted the returned animation left both snapshots on the overlay layer, the new one unclipped over the surface; library code that must finish on interruption waits with `ThenOrCancel` (CORE-CALLBACKS).
+- **`ThemeReveal` removes its pictures through the reveal's end callback.** They go in the turn the reveal completes, is canceled or is reverted, and when `surface` leaves the visual tree. Reason: `Then` never resolves for an interrupted reveal, which left both snapshots on the overlay layer, the new one unclipped over the surface; the end callback needs no synchronization context and ends the reveal as page transitions end a host run ("A host run ends with its animation's end callback", BRIDGE-PAGES). Rejected: continuing on `ThenOrCancel`, used before: it removed them a posted job later, and without a synchronization context it threw once the pictures were up, so they stayed for good.
 - **Motion tokens live in the library.** See BRIDGE-TOKENS.
 - **Reduced motion is an app-set flag with a per-builder alternative.** See CORE-REDUCED.
 - **`{presto:Reflow}` is the shorthand, and its reduced form is instant.** See BRIDGE-DECLLAYOUT.

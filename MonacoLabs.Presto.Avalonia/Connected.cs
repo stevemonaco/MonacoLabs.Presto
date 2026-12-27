@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
@@ -230,6 +231,10 @@ public static class Connected
         return null;
     }
 
+    private static LayoutTransition? FlightInWindowOf(Control control, string key) =>
+        TopLevel.GetTopLevel(control) is { } root && s_keys.TryGetValue(key, out var registration) &&
+        registration.Flights.TryGetValue(root, out var held) && held.TryGetTarget(out var flight) ? flight : null;
+
     private static void Arrive(string key, Control control)
     {
         var registration = Register(key, control);
@@ -246,12 +251,12 @@ public static class Connected
         var flight = source is null
             ? PrestoAvalonia.AnimateSharedElement(key, control, motion)
             : PrestoAvalonia.AnimateSharedElement(source, control, motion);
-        if (flight is null)
+        if (flight is null || root is null)
             return;
-        registration.Flight = new(flight);
+        registration.Flights.AddOrUpdate(root, new(flight));
         foreach (var anchor in registration.Anchors)
         {
-            if (anchor.TryGetTarget(out var anchored))
+            if (anchor.TryGetTarget(out var anchored) && TopLevel.GetTopLevel(anchored) == root)
                 anchored.GetValue(EntranceProperty)?.Play();
         }
     }
@@ -263,7 +268,7 @@ public static class Connected
         public List<WeakReference<Control>> Anchors { get; } = [];
 
         // Weak, so an anchor left under the key does not keep the flight's control alive; a live flight is kept by its control.
-        public WeakReference<LayoutTransition>? Flight { get; set; }
+        public ConditionalWeakTable<TopLevel, WeakReference<LayoutTransition>> Flights { get; } = new();
     }
 
     private abstract class Follower
@@ -411,7 +416,9 @@ public static class Connected
 
         protected override void Arrive()
         {
-            if (Register(GetAnchor(Control)!, Control, anchor: true).Flight?.TryGetTarget(out var flight) == true && (flight.InFlight || flight.LandedReduced))
+            var key = GetAnchor(Control)!;
+            Register(key, Control, anchor: true);
+            if (FlightInWindowOf(Control, key) is { } flight && (flight.InFlight || flight.LandedReduced))
                 Play();
         }
 
@@ -424,6 +431,7 @@ public static class Connected
 
     private sealed class Surround(Control container) : Follower(container)
     {
+        private readonly List<Visual> _parts = [];
         private CompositorAnimation? _batch;
 
         public override void Release()
@@ -435,6 +443,9 @@ public static class Connected
         private void Stop()
         {
             Control.LayoutUpdated -= HandleLayoutUpdated;
+            foreach (var part in _parts)
+                part.DetachedFromVisualTree -= HandlePartDetached;
+            _parts.Clear();
             _batch?.Revert();
             _batch = null;
         }
@@ -447,13 +458,10 @@ public static class Connected
         private void HandleLayoutUpdated(object? sender, EventArgs e)
         {
             Control.LayoutUpdated -= HandleLayoutUpdated;
-            LayoutTransition? flight = null;
-            s_keys.GetValueOrDefault(GetAnchorAround(Control)!)?.Flight?.TryGetTarget(out flight);
-            if (flight?.Settle() != true)
+            if (FlightInWindowOf(Control, GetAnchorAround(Control)!)?.Settle() != true)
                 return;
-            List<Visual> parts = [];
-            Split(Control, parts);
-            foreach (var part in parts)
+            Split(Control, _parts);
+            foreach (var part in _parts)
             {
                 part.DetachedFromVisualTree += HandlePartDetached;
                 if (part is not Control control)
@@ -463,13 +471,14 @@ public static class Connected
                 control.GetValue(EntranceProperty)?.Stop();
             }
             using var origin = PrestoDiagnostics.Origin("Connected");
-            _batch = PrestoAvalonia.AnimateOnCompositor(parts, GetMotion(Control) ?? s_defaultAnchorMotion);
+            _batch = PrestoAvalonia.AnimateOnCompositor(_parts, GetMotion(Control) ?? s_defaultAnchorMotion);
         }
 
         private void HandlePartDetached(object? sender, VisualTreeAttachmentEventArgs e)
         {
             var part = (Visual)sender!;
             part.DetachedFromVisualTree -= HandlePartDetached;
+            _parts.Remove(part);
             _batch?.Drop(part);
         }
 

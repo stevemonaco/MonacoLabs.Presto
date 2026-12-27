@@ -113,16 +113,16 @@ depends:
 
 - **BRIDGE-PAGES-025** — `Update` shall create paused UI-thread animations on first use for a (from, to, forward) triple, whatever `Thread` says, with every ease replaced by a linear one (the builder's, its playback ease, each property's and each keyframe's), and seek both to `progress` × the pair's length, measured from the transition's start, where the length is the longer side's delay plus duration; each property keeps its own delay and duration.
   - Tests: `PageTransitionTests.UpdateSeeksBothSidesOnTheUIThread`, `PageTransitionTests.UpdateMovesAnEasedSlideInProportionToTheProgress`, `PageTransitionTests.UpdateKeepsStagedFadesStaged`
-- **BRIDGE-PAGES-026** — When `Update` is called with another triple, or after a host of its run was taken over or `Reset`, it shall revert the previous run before building a new one; a host a running `Start` holds is reverted rather than taken over.
-  - Tests: `PageTransitionTests.UpdateWithAnotherPairRevertsThePreviousRun`, `PageTransitionTests.UpdateAfterAStartTookAHostOverStopsThatStartAndSeeksAfresh`, `PageTransitionTests.UpdateSeeksAHostARunningStartHoldsFromItsBaseValues`
+- **BRIDGE-PAGES-026** — When `Update` is called with another triple under the same page host (the visual parent of the pair's pages), or after a page of its run was taken over or `Reset`, it shall revert that page host's previous run before building a new one, leaving the runs of other page hosts alone; a host a running `Start` holds is reverted rather than taken over.
+  - Tests: `PageTransitionTests.UpdateWithAnotherPairRevertsThePreviousRun`, `PageTransitionTests.HostsSharingATransitionSeekIndependently`, `PageTransitionTests.UpdateAfterAStartTookAHostOverStopsThatStartAndSeeksAfresh`, `PageTransitionTests.UpdateSeeksAHostARunningStartHoldsFromItsBaseValues`
 - **BRIDGE-PAGES-027** — When `visibleItems` is non-empty, `Update` shall do nothing.
   - Tests: `PageTransitionTests.UpdateWithVisibleItemsChangesNothing`
 - **BRIDGE-PAGES-028** — `Reset(visual)` shall revert whatever this transition applied to that visual (animations and `ZIndex`).
   - Tests: `PageTransitionTests.ResetRevertsWhatUpdateApplied`
 - **BRIDGE-PAGES-029** — `Update` shall ignore `pageLength`.
   - Tests: `PageTransitionTests.UpdateIgnoresThePageLength`
-- **BRIDGE-PAGES-034** — `Reset` of either host of the progress run shall revert both hosts of that run and forget the run.
-  - Tests: `PageTransitionTests.ResettingEitherHostOfTheProgressRunReleasesBoth`
+- **BRIDGE-PAGES-034** — `Reset` of either page of a page host's progress run shall revert both pages of that run and forget it, leaving the runs of other page hosts alone.
+  - Tests: `PageTransitionTests.ResettingEitherHostOfTheProgressRunReleasesBoth`, `PageTransitionTests.HostsSharingATransitionSeekIndependently`
 
 ### Diagnostics and Presence
 
@@ -140,7 +140,7 @@ depends:
 
 - Each host is driven by at most one run at a time; a new run on a host stops the previous one first.
 - After a completed transition neither host has an animation, a compositor track or a `ZIndex` value at `Animation` priority.
-- The transition object holds no per-host state except the one progress run; per-host runs live in a weak table keyed by the host.
+- The transition object holds no per-host state except one progress run per page host; per-host runs live in a weak table keyed by the host.
 
 ## Edge cases
 
@@ -153,7 +153,7 @@ depends:
 ## Threading and lifetime
 
 - `Start`, `Update` and `Reset` run on the UI thread; the compositor path runs on the render thread through BRIDGE-THREAD. Completion continuations post back to the UI context without a thread-pool hop.
-- Host runs are kept in a `ConditionalWeakTable`, so a collected host takes its run along.
+- Host runs are kept in a `ConditionalWeakTable`, so a collected host takes its run along. Progress runs are held the same way, keyed by the page host; pairs whose pages have no visual parent share one run, held by the transition.
 
 ## Reduced motion
 
@@ -178,7 +178,7 @@ depends:
 - **Show first, hide before revert, never fault.** `to` is shown and given its start values in the same call before anything plays; on completion `from` is hidden first, then both animations and the `ZIndex` writes are reverted, and the task never faults or cancels. Reason: the incoming host's first frame is never at rest, and hiding before reverting avoids a visible snap and leaves nothing at `Animation` priority where a host's local reset (`NavigationPage`) could not reach it.
 - **Cancellation hands over; it does not revert.** Canceled animations stop where they stand, each host remembers its driving run, a later `Start` given that host takes it over from its current values, and a host nobody claims by the next frame is reverted. Reason: `TransitioningContentControl`'s mid-entrance presenter becomes the next `from` and must exit from where it is, and reverting unclaimed hosts means switching to another transition, or none, leaves nothing behind.
 - **A take-over across threads hands the state over.** UI thread to compositor reverts the old UI-thread run right after the compositor seeds from it, in the same commit; compositor to UI thread copies the paused mirror's transform, opacity, scrim and brushes out first, sets them as the new run's own values, reverts the compositor run, then starts. Reason: otherwise the page was drawn offset twice, or the UI run started from rest under a still-applied composition `Translation`; values are copied before the revert because it winds the mirror back, and the set belongs to the new run so properties it does not animate are not left behind.
-- **Progress seeks one paused run per transition.** `Update` creates the pair paused on first use for a (from, to, forward) triple, with every ease replaced by `Eases.None`, and seeks it to `progress` of the pair's whole length, delays included, so each property keeps its own start and length; a new triple or a taken-over host, or a reset of either host, reverts the whole run, a host a running `Start` holds is reverted rather than taken over, and seeks ignore `pageLength`. Reason: a seek measures from base values; the host supplies the progress and its own settle, so easing it again moved the page away from the pointer (halfway through a drag an `OutCubic` slide had travelled 87% of the way); a pair that stages its fades must not show both pages while it is dragged; and `VirtualizingCarouselPanel` resets only the page it recycles on a committed swipe. The eases are replaced on the animations built for the seek, not in the builders, so a spring keeps the duration it settles in. Rejected: seeking each side to `progress × Duration` from the end of its own delay, which collapsed the staging while dragging.
+- **Progress seeks one paused run per page host.** The page host is the visual parent of the pair's pages when the run is built. `Update` creates the pair paused on first use for a (from, to, forward) triple, with every ease replaced by `Eases.None`, and seeks it to `progress` of the pair's whole length, delays included, so each property keeps its own start and length; a new triple under the same page host or a taken-over page, or a reset of either page, reverts the whole run, a host a running `Start` holds is reverted rather than taken over, and seeks ignore `pageLength`. Reason: one instance serves several page hosts, as a style resource makes it do, and two of them overlap whenever one settles while the other is dragged, so with a single run each snapped the other's page back; a seek measures from base values; the host supplies the progress and its own settle, so easing it again moved the page away from the pointer (halfway through a drag an `OutCubic` slide had travelled 87% of the way); a pair that stages its fades must not show both pages while it is dragged; and `VirtualizingCarouselPanel` resets only the page it recycles on a committed swipe. The eases are replaced on the animations built for the seek, not in the builders, so a spring keeps the duration it settles in. Rejected: documenting one instance per swiped host; seeking each side to `progress × Duration` from the end of its own delay, which collapsed the staging while dragging.
 - **Peeking carousels are not animated.** `Update` with a non-empty `visibleItems` does nothing, as `PageSlide` does. Reason: matches Avalonia's `PageSlide`. Rejected for now: an offset-to-builder mapping like `CrossFade`'s offset-to-opacity.
 - **A `Carousel`'s layout axis stays horizontal.** Reason: `Carousel.GetTransitionAxis` recognizes only Avalonia's `PageSlide`. Rejected: having the page recipes return a `CompositePageTransition` with a zero-duration `PageSlide` purely to steer the axis.
 - **`Connected` flights compose with the host's motion.** A claimed element flies on its composition `Translation` inside the incoming host, so a moving host adds to the flight's path while it still lands right; `PageFade` and `PageFadeThrough` are the documented pairing for connected navigation. Reason: counter-moving keyed elements needs a shared clock or start frame, and was left open.

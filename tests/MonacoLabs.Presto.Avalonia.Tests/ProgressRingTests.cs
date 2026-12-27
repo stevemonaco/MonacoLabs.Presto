@@ -205,6 +205,187 @@ public sealed class ProgressRingTests : BridgeTestBase
         Assert.Single(canceled);
     }
 
+    public static MatrixTheoryData<string, string> HoldEnds() => new(["focus", "disabled", "hidden", "detached"], ["key", "mouse", "touch"]);
+
+    [AvaloniaTheory]
+    [MemberData(nameof(HoldEnds))]
+    public void AHoldEndsWhenTheRingLosesFocusIsDisabledHiddenOrDetached(string cause, string input)
+    {
+        var ring = Ring();
+        ring.Value = .2;
+        ring.HoldDuration = 400;
+        var (canceled, confirmed) = (0, 0);
+        ring.HoldCanceled += (_, _) => canceled++;
+        ring.Confirmed += (_, _) => confirmed++;
+        ring.Command = new TestCommand(_ => confirmed++);
+        var other = new Button { Height = 20 };
+        var panel = new StackPanel { Children = { ring, other } };
+        var window = Show(panel);
+        var center = Center(ring, window);
+        var touch = new Touch(window);
+        // A touch focuses only as it is released, so the other causes end its hold on a ring that never had the focus.
+        if (input == "key" || cause == "focus")
+            ring.Focus();
+
+        switch (input)
+        {
+            case "key":
+                window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+                break;
+            case "mouse":
+                window.MouseDown(center, MouseButton.Left);
+                break;
+            default:
+                touch.Press(1, center);
+                break;
+        }
+        Frames.Advance(100, 16);
+        Assert.InRange(ring.Value, .3, .7);
+
+        switch (cause)
+        {
+            case "focus":
+                other.Focus();
+                break;
+            case "disabled":
+                ring.IsEnabled = false;
+                break;
+            case "hidden":
+                panel.IsVisible = false;
+                break;
+            default:
+                panel.Children.Remove(ring);
+                break;
+        }
+        Assert.Equal(1, canceled);
+        if (cause is "hidden" or "detached")
+            Assert.Equal(.2, ring.Value);
+        Frames.Advance(Recipes.Tokens.Short + 400, 16);
+        Assert.Equal(.2, ring.Value);
+
+        ring.IsEnabled = panel.IsVisible = true;
+        if (cause == "detached")
+            panel.Children.Insert(0, ring);
+        Dispatcher.UIThread.RunJobs();
+        Frames.Advance(600, 16);
+        switch (input)
+        {
+            case "key":
+                window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+                break;
+            case "mouse":
+                window.MouseUp(center, MouseButton.Left);
+                break;
+            default:
+                touch.Up(1, center);
+                break;
+        }
+        Frames.Advance(Recipes.Tokens.Short + 32, 16);
+
+        Assert.Equal(.2, ring.Value);
+        Assert.Equal((1, 0), (canceled, confirmed));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void ASecondInputDuringAHoldStartsNothing(bool keyFirst, bool confirmedFirst)
+    {
+        var ring = Ring();
+        ring.HoldDuration = 400;
+        var (started, canceled, confirmed) = (0, 0, 0);
+        ring.HoldStarted += (_, _) => started++;
+        ring.HoldCanceled += (_, _) => canceled++;
+        ring.Confirmed += (_, _) => confirmed++;
+        var window = Show(ring);
+        var center = Center(ring, window);
+        ring.Focus();
+        void Press(bool key)
+        {
+            if (key)
+                window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            else
+                window.MouseDown(center, MouseButton.Left);
+        }
+        void Release(bool key)
+        {
+            if (key)
+                window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            else
+                window.MouseUp(center, MouseButton.Left);
+        }
+
+        Press(keyFirst);
+        Frames.Advance(confirmedFirst ? 440 : 100, 16);
+        var held = ring.Value;
+        Press(!keyFirst);
+        Frames.Advance(48, 16);
+        Release(!keyFirst);
+        Frames.Advance(48, 16);
+        if (confirmedFirst)
+            Assert.Equal(1, ring.Value);
+        else
+            Assert.InRange(ring.Value, held + .2, held + .3);
+
+        Frames.Advance(440, 16);
+        Assert.Equal((1, 0, 1), (started, canceled, confirmed));
+        Assert.Equal(1, ring.Value);
+
+        Release(keyFirst);
+        Frames.Advance(Recipes.Tokens.Short + 32, 16);
+        Assert.Equal((1, 0, 1), (started, canceled, confirmed));
+        Assert.Equal(0, ring.Value);
+    }
+
+    [AvaloniaFact]
+    public void AHoldStartedHandlerThatMovesFocusCancelsTheHold()
+    {
+        var ring = Ring();
+        ring.HoldDuration = 200;
+        var other = new Button { Height = 20 };
+        var (canceled, confirmed) = (0, 0);
+        ring.HoldStarted += (_, _) => other.Focus();
+        ring.HoldCanceled += (_, _) => canceled++;
+        ring.Confirmed += (_, _) => confirmed++;
+        var window = Show(new StackPanel { Children = { ring, other } });
+
+        window.MouseDown(Center(ring, window), MouseButton.Left);
+        Frames.Advance(400, 16);
+
+        Assert.Equal((1, 0), (canceled, confirmed));
+        Assert.Equal(0, ring.Value);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void ACommandThatDisablesTheRingAsItConfirmsRaisesNoHoldCanceled(double value)
+    {
+        var ring = Ring();
+        ring.Value = value;
+        ring.HoldDuration = 200;
+        var (canceled, executed) = (0, 0);
+        ring.HoldCanceled += (_, _) => canceled++;
+        TestCommand command = null!;
+        ring.Command = command = new TestCommand(_ =>
+        {
+            executed++;
+            command.Enabled = false;
+        });
+        var window = Show(ring);
+        var center = Center(ring, window);
+
+        window.MouseDown(center, MouseButton.Left);
+        Frames.Advance(Recipes.Tokens.Short + 440, 16);
+        window.MouseUp(center, MouseButton.Left);
+
+        Assert.False(ring.IsEffectivelyEnabled);
+        Assert.Equal((0, 1), (canceled, executed));
+        Assert.Equal(value, ring.Value);
+    }
+
     private static double[] ArcLengths(ProgressRing ring) =>
         ring.GetVisualChildren().Cast<Path>().Take(ring.Segments).Select(track => track.RenderedGeometry!.ContourLength).ToArray();
 

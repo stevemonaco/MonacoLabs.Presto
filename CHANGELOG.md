@@ -39,6 +39,17 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - Clearing the swipe properties or `Reorder.Enabled` under a press leaves that press to the other gestures and the scroller, where the control that was turned off still took the pointer.
 - A `Pager` autoplays again after it is detached mid-drag, after a canceled touch and after a page scroll that began on a button in a slide. Each stopped it for good.
 - A `PullToRefresh` removed mid-pull drops the pull, where it ran its refresh.
+- A `ProgressRing` hold ends when the ring loses focus, is disabled, is hidden or leaves the visual tree: it raises `HoldCanceled` and confirms nothing. Tab or Alt+Tab during a Space or Enter hold used to confirm it after the key was let go, and a ring detached mid-hold confirmed by itself once it was back. The first pointer or key owns the hold until it is let go, where a press after a key hold had confirmed confirmed again at once.
+- A `SubmitButton` that is `Busy`, or in any state but `Idle`, before its first layout shows that state collapsed as soon as it has a size, where it was 0 wide until it went idle. One re-templated while collapsed keeps its spinner or mark, where it lost it.
+- A `Sheet` or `Drawer` detached mid-glide or mid-drag lands on its detent at once. One detached while closing kept its panel up when it came back, so an edge swipe no longer opened it, and one detached mid-drag came back where the finger left it.
+- A `Sheet`'s detents never step back: one that resolves below the one before it rests there instead. `"0,250,0.5"` on a 400 DIP host stood 50 DIP off its edge, and a small nudge upwards closed it.
+- An open `Modal` that is hidden or detached unblurs its `Backdrop`, and takes the blur and the focus again when it returns. The backdrop stayed blurred, and focus stayed behind the scrim after a return and in a modal opened before it was attached. Closed while away, it leaves focus where it is, and a closed modal no longer keeps its last focused element alive.
+- Escape and back go to the visible `Modal` or `Sheet` that opened last, where one on a hidden page took them and closed unseen.
+- A toast's countdown stops while its `ToastHost` is off screen and goes on from where it stood, where a toast with a countdown bar never left once its host had been detached, and one without a bar ran out unseen.
+- A `Ripple` key press is canceled when the control loses focus, where it stayed inked, kept the render thread ticking and ignored the next key press.
+- A `Connected` flight plays only the `Anchor` and `AnchorAround` entrances in its own window, where it played those of its key in every window.
+- Page hosts that share one `PrestoPageTransition` are swiped and settle independently, where each snapped the other's page back.
+- `Recipes.ThemeReveal` removes its pictures when its surface leaves the visual tree too, and adds none when `change` throws. A reveal started without a synchronization context threw and left them up for good.
 
 ## [0.7.0-preview.1] - 2026-12-26
 

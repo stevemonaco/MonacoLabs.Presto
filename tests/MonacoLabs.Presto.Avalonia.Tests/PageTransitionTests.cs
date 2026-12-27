@@ -719,6 +719,32 @@ public sealed class PageTransitionTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void HostsSharingATransitionSeekIndependently()
+    {
+        var (a, b, c, d, e) = (new Border(), new Border(), new Border(), new Border(), new Border());
+        Show(new StackPanel { Children = { new Grid { Children = { a, b, e } }, new Grid { Children = { c, d } } } });
+        var transition = new PrestoPageTransition { Enter = SlideIn, Exit = FadeOut };
+
+        transition.Update(0.5, a, b, true, 0, []);
+        transition.Update(0.25, c, d, true, 0, []);
+        Assert.Equal(50, X(b), 3);
+        Assert.Equal(0.5, a.Opacity, 3);
+        Assert.Equal(75, X(d), 3);
+
+        transition.Update(0.25, a, e, true, 0, []);
+        Assert.Equal(0, X(b));
+        Assert.Equal(75, X(e), 3);
+        Assert.Equal(75, X(d), 3);
+        Assert.Equal(0.75, c.Opacity, 3);
+
+        transition.Reset(e);
+        Assert.Equal(0, X(e));
+        Assert.Equal(1, a.Opacity);
+        Assert.Equal(75, X(d), 3);
+        Assert.Equal(0.75, c.Opacity, 3);
+    }
+
+    [AvaloniaFact]
     public void UpdateAfterAStartTookAHostOverStopsThatStartAndSeeksAfresh()
     {
         var (a, b, c) = (new Border(), new Border(), new Border());

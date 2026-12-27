@@ -25,7 +25,7 @@ This runs after the nine fix and polish proposals, which decide how each of thes
 - The public API, and all behavior except `Pane`'s.
 - **Attach and detach code.** Some eight trackers repeat the same few lines (subscribe, and attach at once when already in the tree). None of the confirmed bugs came from those lines, and what to do on a detach differs in each.
 - **Features that really act on one control.** `ContentSizeTransition.ResizingBeside`, `ConnectorEnd.IsCarriedBy`, `StateLoan` and `ThreadChoice` stay direct calls. An interface would rename the dependency and hide who depends on whom. `LayoutTransition.MeasureDrawn` stays as well, since it reads the live transition.
-- **Static registries.** Most are weak tables keyed by a control or a `TopLevel` already. The one with a confirmed cross-window bug, `Connected`'s, is fixed in `control-lifecycle-fixes.md`. The arena is keyed by pointer because one mouse serves every window.
+- **Static registries.** Most are weak tables keyed by a control or a `TopLevel` already. The one with a confirmed cross-window bug, `Connected`'s, is already fixed (BRIDGE-CONNECTED, one flight per key and window). The arena is keyed by pointer because one mouse serves every window.
 - **The branches on `Animation` or `CompositorAnimation`** in `StateDriver` and `PrestoPageTransition`. They do different things on purpose: a replaced page run cancels on the UI thread and pauses on the compositor, to keep the values the next one starts from.
 - `MotionTracker.cs` and `CompositorAnimation.cs`, which are long but about one thing.
 

@@ -268,6 +268,49 @@ public sealed class ToastHostTests : CompositorTestBase
         Assert.Single(Ghosts(window));
     }
 
+    [AvaloniaTheory]
+    [InlineData(true, "idle")]
+    [InlineData(true, "hover")]
+    [InlineData(true, "focus")]
+    [InlineData(true, "reduced")]
+    [InlineData(false, "idle")]
+    [InlineData(false, "hover")]
+    [InlineData(false, "focus")]
+    public void ADetachedToastHoldsItsCountdownAndFinishesItWhenBack(bool countdown, string how)
+    {
+        Presto.Defaults.ReducedMotion = how == "reduced";
+        var (window, host) = Stage(countdown);
+        host.Show("a", 500);
+        Run(15);
+        var root = Root(host, "a");
+        if (how == "hover")
+            window.MouseMove(Center(root, window));
+        else if (how == "focus")
+            Assert.True(root.GetVisualDescendants().OfType<Button>().Single().Focus());
+        double? left = countdown ? Left() : null;
+        var panel = (Panel)host.Parent!;
+
+        for (var round = 0; round < 2; round++)
+        {
+            panel.Children.Remove(host);
+            window.MouseMove(new Point(1, 199));
+            Run(60);
+            Assert.Single(host.Items);
+
+            panel.Children.Insert(0, host);
+            Tick();
+            if (countdown)
+                Assert.Equal(left!.Value, Left(), 6);
+        }
+
+        Run(10);
+        Assert.Single(host.Items);
+        Run(12);
+        Assert.Empty(host.Items);
+
+        double Left() => how == "reduced" ? Bar(host, "a").Opacity : ScaleX(Bar(host, "a"));
+    }
+
     [AvaloniaFact]
     public void ACountdownStartingWithFocusWithinStartsPaused()
     {

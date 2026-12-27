@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Diagnostics;
 using MonacoLabs.Presto.Targets;
@@ -39,7 +40,8 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
     /// <summary>The thread both hosts play on; the default takes the render thread whenever both builders fit it. Seeks (<see cref="Update"/>) always run on the UI thread.</summary>
     public AnimationThread Thread { get; set; } = AnimationThread.PreferCompositor;
 
-    private (Visual? From, Visual? To, bool Forward, HostRun? Incoming, HostRun? Outgoing)? _progress;
+    // Keyed by the visual parent of the pair's pages, or by this transition while they have none.
+    private readonly ConditionalWeakTable<object, ProgressRun> _progress = new();
 
     /// <inheritdoc/>
     /// <exception cref="NotSupportedException"><see cref="Thread"/> is <see cref="AnimationThread.Compositor"/> and a builder in play sets something the compositor has no counterpart for.</exception>
@@ -60,13 +62,13 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
     {
         if (visibleItems.Count > 0)
             return;
-        if (_progress is not { } run || run.From != from || run.To != to || run.Forward != forward
+        var host = from?.GetVisualParent() ?? to?.GetVisualParent() ?? (object)this;
+        if (!_progress.TryGetValue(host, out var run) || run.From != from || run.To != to || run.Forward != forward
             || run.Incoming?.IsCurrent == false || run.Outgoing?.IsCurrent == false)
         {
-            _progress?.Incoming?.Release();
-            _progress?.Outgoing?.Release();
+            run?.Release();
             var (incoming, outgoing) = Begin(from, to, forward, seekable: true);
-            _progress = run = (from, to, forward, incoming, outgoing);
+            _progress.AddOrUpdate(host, run = new ProgressRun(from, to, forward, incoming, outgoing));
         }
         var time = progress * Math.Max(run.Incoming?.Length ?? 0, run.Outgoing?.Length ?? 0);
         run.Incoming?.Seek(time);
@@ -76,16 +78,16 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
     /// <inheritdoc/>
     public void Reset(Visual visual)
     {
-        if (_progress is { } progress && (progress.From == visual || progress.To == visual))
+        foreach (var (host, progress) in _progress)
         {
-            progress.Incoming?.Release();
-            progress.Outgoing?.Release();
-            _progress = null;
+            if (progress.From == visual || progress.To == visual)
+            {
+                progress.Release();
+                _progress.Remove(host);
+            }
         }
-        else if (s_hosts.TryGetValue(visual, out var run))
-        {
+        if (s_hosts.TryGetValue(visual, out var run))
             run.Release();
-        }
     }
 
     private (HostRun? Incoming, HostRun? Outgoing) Begin(Visual? from, Visual? to, bool forward, bool seekable)
@@ -138,6 +140,15 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
             outgoing.Hide();
         incoming?.Release();
         outgoing?.Release();
+    }
+
+    private sealed record ProgressRun(Visual? From, Visual? To, bool Forward, HostRun? Incoming, HostRun? Outgoing)
+    {
+        public void Release()
+        {
+            Incoming?.Release();
+            Outgoing?.Release();
+        }
     }
 
     private sealed class HostRun

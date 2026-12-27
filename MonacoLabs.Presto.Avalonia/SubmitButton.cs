@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Data;
@@ -122,19 +123,40 @@ public static class SubmitButton
             _mark.Bind(Shape.StrokeProperty, button.GetObservable(TemplatedControl.ForegroundProperty));
             button.PropertyChanged += (_, e) =>
             {
-                if (e.Property == Visual.BoundsProperty && _layer.GetVisualParent() == button)
+                if (e.Property != Visual.BoundsProperty)
+                    return;
+                if (!_collapsed && HasSize && GetState(button) is not SubmitState.Idle and var state)
+                    Show(state, atOnce: true);
+                else if (_layer.GetVisualParent() == button)
                     Place();
+            };
+            button.TemplateApplied += (_, _) =>
+            {
+                if (!_collapsed)
+                    return;
+                Host();
+                HideContent(0);
+                // The new presenter builds its child when it is measured.
+                if (button.Presenter is { } presenter)
+                    presenter.PropertyChanged += HandlePresenterChanged;
             };
         }
 
         private Control? Content => _button.Presenter?.Child;
 
-        public void Show(SubmitState state)
+        private bool HasSize => _button.Bounds is { Width: > 0, Height: > 0 };
+
+        public void Show(SubmitState state, bool atOnce = false)
         {
             var reduced = Engine.Current.Defaults.ReducedMotion;
             var tokens = Recipes.Tokens;
             if (state != SubmitState.Idle && !_collapsed)
-                Collapse(reduced ? 0 : tokens.Medium);
+            {
+                // The bounds change that gives the button a size shows the state then.
+                if (!HasSize)
+                    return;
+                Collapse(atOnce || reduced ? 0 : tokens.Medium);
+            }
             if (state == SubmitState.Busy)
             {
                 DrawAccessor.Apply(_mark, 0, 0);
@@ -176,15 +198,9 @@ public static class SubmitButton
             _width = _button.Bounds.Width;
             _corner = _button.CornerRadius;
             _background = _button.Background;
-            // Appended, so the layer draws over the template; a re-applied template clears it, so it is re-hosted each time.
-            if (_layer.GetVisualParent() != _button)
-            {
-                Selection.VisualChildren(_button).Add(_layer);
-                Selection.LogicalChildren(_button).Add(_layer);
-            }
-            Place();
+            Host();
             var height = _button.Bounds.Height;
-            Content?.Animate(new() { ["Opacity"] = 0, Duration = Math.Min(duration, Recipes.Tokens.Short) });
+            HideContent(Math.Min(duration, Recipes.Tokens.Short));
             _button.Animate(new()
             {
                 ["Width"] = TweenValue.FromTo(_width, height),
@@ -192,6 +208,25 @@ public static class SubmitButton
                 Duration = duration,
                 Ease = Recipes.Tokens.Ease,
             });
+        }
+
+        // Appended, so the layer draws over the template; a re-applied template clears the visual children only.
+        private void Host()
+        {
+            if (_layer.GetVisualParent() != _button)
+                Selection.VisualChildren(_button).Add(_layer);
+            var logical = Selection.LogicalChildren(_button);
+            if (!logical.Contains(_layer))
+                logical.Add(_layer);
+            Place();
+        }
+
+        private void HideContent(double duration) => Content?.Animate(new() { ["Opacity"] = 0, Duration = duration });
+
+        private void HandlePresenterChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == ContentPresenter.ChildProperty && _collapsed)
+                HideContent(0);
         }
 
         private void Expand(bool reduced)

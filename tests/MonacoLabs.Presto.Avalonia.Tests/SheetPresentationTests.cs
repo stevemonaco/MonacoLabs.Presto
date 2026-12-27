@@ -313,6 +313,20 @@ public sealed class SheetPresentationTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AClosedAnchoredSheetAttachedAgainWithItsAnchorKeepsItsEdgeStripHidden()
+    {
+        var stage = Stage(new Flyout());
+        Assert.False(Strip(stage.Sheet).IsVisible);
+        var page = stage.Window.Content;
+
+        stage.Window.Content = null;
+        stage.Window.Content = page;
+        Tick();
+
+        Assert.False(Strip(stage.Sheet).IsVisible);
+    }
+
+    [AvaloniaFact]
     public void AnOpenAnchoredSheetPresentsAgainWhenItIsAttachedAgain()
     {
         var (window, anchor) = PopupStage();

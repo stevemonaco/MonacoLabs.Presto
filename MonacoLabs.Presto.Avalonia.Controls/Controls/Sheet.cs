@@ -355,10 +355,11 @@ public class Sheet : Control, IGestureMember, IHideExit
         base.OnDetachedFromVisualTree(e);
         if (_dragging)
             Drop();
-        if (_batch is not null)
-            Place();
         if (_held is not null)
             ReleaseFlyout().Hide();
+        // A hidden panel already rests at 0, and landing it would show the edge strip of a sheet whose anchor leaves with it.
+        else if (_stops.Length > 0 && _panel.IsVisible)
+            Place();
     }
 
     /// <inheritdoc/>
@@ -381,6 +382,8 @@ public class Sheet : Control, IGestureMember, IHideExit
         var length = Horizontal ? width : height;
         var content = Horizontal ? _layers.DesiredSize.Width : _layers.DesiredSize.Height;
         var stops = Detents.Select(d => Math.Clamp(d.IsStar ? d.Value * length : d.IsAuto ? content : d.Value, 0, length)).DefaultIfEmpty(0).ToArray();
+        for (var i = 1; i < stops.Length; i++)
+            stops[i] = Math.Max(stops[i - 1], stops[i]);
         var deepest = stops[^1];
         var edge = EdgeSwipe;
         _scrim.Arrange(new Rect(finalSize));

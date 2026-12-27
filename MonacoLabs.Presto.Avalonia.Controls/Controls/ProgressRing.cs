@@ -29,6 +29,10 @@ namespace MonacoLabs.Presto.Controls;
 /// <see cref="HoldDuration"/> left, under reduced motion too, since the wait is the confirmation. Letting go rewinds it to
 /// its value over <see cref="MotionTokens.Short"/>, at once under reduced motion.
 /// </para>
+/// <para>
+/// Losing focus, being disabled, being hidden and leaving the visual tree let go of a hold too. While one stands, until the
+/// pointer or key that started it is let go, no other press or key starts another.
+/// </para>
 /// </remarks>
 public sealed class ProgressRing : Control, ICustomHitTest
 {
@@ -70,7 +74,10 @@ public sealed class ProgressRing : Control, ICustomHitTest
 
     private Path[] _fills = [];
     private Size _built;
+    // The pointer or key that started the standing hold.
+    private object? _holder;
     private Animation? _hold;
+    private bool _confirmed;
     private double _rest;
     private bool _canExecute = true;
 
@@ -83,7 +90,7 @@ public sealed class ProgressRing : Control, ICustomHitTest
     /// <summary>Raised when a hold starts, before <see cref="Value"/> moves.</summary>
     public event EventHandler? HoldStarted;
 
-    /// <summary>Raised when a hold is let go before the ring is full, as it rewinds.</summary>
+    /// <summary>Raised when a hold ends before the ring is full, let go or because the ring lost focus, was disabled, was hidden or was detached.</summary>
     public event EventHandler? HoldCanceled;
 
     /// <inheritdoc cref="ValueProperty"/>
@@ -193,12 +200,17 @@ public sealed class ProgressRing : Control, ICustomHitTest
         {
             QueryCanExecute();
         }
+        else if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled)
+        {
+            LetGo();
+        }
     }
 
     /// <inheritdoc/>
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        Animate.AddVisibilityHandler(this, OnVisibilityChanged);
         if (Command is { } command)
             command.CanExecuteChanged += OnCanExecuteChanged;
         QueryCanExecute();
@@ -208,6 +220,8 @@ public sealed class ProgressRing : Control, ICustomHitTest
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        Animate.RemoveVisibilityHandler(this, OnVisibilityChanged);
+        LetGo(atOnce: true);
         if (Command is { } command)
             command.CanExecuteChanged -= OnCanExecuteChanged;
     }
@@ -244,14 +258,14 @@ public sealed class ProgressRing : Control, ICustomHitTest
             return;
         e.Pointer.Capture(this);
         e.Handled = true;
-        Hold();
+        Hold(e.Pointer);
     }
 
     /// <inheritdoc/>
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
-        LetGo();
+        Release(e.Pointer);
     }
 
     /// <inheritdoc/>
@@ -261,16 +275,27 @@ public sealed class ProgressRing : Control, ICustomHitTest
         if (HoldDuration <= 0 || e.Key is not (Key.Space or Key.Enter))
             return;
         e.Handled = true;
-        if (_hold is null)
-            Hold();
+        Hold(e.Key);
     }
 
     /// <inheritdoc/>
     protected override void OnKeyUp(KeyEventArgs e)
     {
         base.OnKeyUp(e);
-        if (e.Key is Key.Space or Key.Enter)
-            LetGo();
+        Release(e.Key);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        base.OnLostFocus(e);
+        LetGo();
+    }
+
+    private void OnVisibilityChanged(object? sender, EventArgs e)
+    {
+        if (!IsEffectivelyVisible)
+            LetGo(atOnce: true);
     }
 
     private void OnCanExecuteChanged(object? sender, EventArgs e) => QueryCanExecute();
@@ -341,10 +366,16 @@ public sealed class ProgressRing : Control, ICustomHitTest
         return geometry;
     }
 
-    private void Hold()
+    private void Hold(object input)
     {
+        if (_holder is not null)
+            return;
+        _holder = input;
+        _confirmed = false;
         _rest = Value;
         HoldStarted?.Invoke(this, EventArgs.Empty);
+        if (_holder is null)
+            return;
         _hold = this.Animate(new AvaloniaAnimationParams
         {
             [nameof(Value)] = 1,
@@ -356,23 +387,32 @@ public sealed class ProgressRing : Control, ICustomHitTest
 
     private void Confirm()
     {
+        _confirmed = true;
         Confirmed?.Invoke(this, EventArgs.Empty);
         if (Command is { } command && command.CanExecute(CommandParameter))
             command.Execute(CommandParameter);
     }
 
-    private void LetGo()
+    private void Release(object input)
     {
-        if (_hold is null)
+        if (input.Equals(_holder))
+            LetGo();
+    }
+
+    // An animation of a detached control pauses, so a ring leaving the screen lands at once.
+    private void LetGo(bool atOnce = false)
+    {
+        if (_holder is null)
             return;
-        _hold.Pause();
-        if (!_hold.Completed)
-            HoldCanceled?.Invoke(this, EventArgs.Empty);
+        _holder = null;
+        _hold?.Pause();
         _hold = null;
+        if (!_confirmed)
+            HoldCanceled?.Invoke(this, EventArgs.Empty);
         this.Animate(new AvaloniaAnimationParams
         {
             [nameof(Value)] = _rest,
-            Duration = Engine.Current.Defaults.ReducedMotion ? 0 : Recipes.Tokens.Short,
+            Duration = atOnce || Engine.Current.Defaults.ReducedMotion ? 0 : Recipes.Tokens.Short,
             Ease = Recipes.Tokens.Ease,
             OnComplete = rewind => rewind.Revert(),
         });

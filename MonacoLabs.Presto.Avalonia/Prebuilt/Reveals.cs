@@ -35,7 +35,7 @@ public static class Reveals
     /// Reveals a change to <paramref name="surface"/>, such as a theme switch, in a circle grown from the center of
     /// <paramref name="from"/> (the surface's center when null): the surface is drawn before and after
     /// <paramref name="change"/> runs, and the new picture is revealed over the old one in the surface's overlay layer,
-    /// both removed when the reveal ends, is canceled or is reverted.
+    /// both removed when the reveal ends, is canceled or is reverted, or the surface leaves the visual tree.
     /// </summary>
     /// <remarks>
     /// A reveal started on a surface while another runs there removes the earlier one; a <see cref="TopLevel"/> surface
@@ -48,7 +48,15 @@ public static class Reveals
         var before = Snapshot(surface);
         if (s_running.TryGetValue(surface, out var running))
             running();
-        change();
+        try
+        {
+            change();
+        }
+        catch
+        {
+            before.Dispose();
+            throw;
+        }
         (surface as Layoutable)?.UpdateLayout();
         var after = Snapshot(surface);
 
@@ -73,6 +81,7 @@ public static class Reveals
         {
             if (!layer.Children.Remove(pictures))
                 return;
+            surface.DetachedFromVisualTree -= HandleDetached;
             reveal.Revert();
             before.Dispose();
             after.Dispose();
@@ -80,8 +89,11 @@ public static class Reveals
                 s_running.Remove(surface);
         };
         s_running.AddOrUpdate(surface, remove);
-        _ = reveal.ThenOrCancel().ContinueWith(_ => remove(), TaskScheduler.FromCurrentSynchronizationContext());
+        surface.DetachedFromVisualTree += HandleDetached;
+        reveal.WhenEnded(remove);
         return reveal;
+
+        void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e) => remove();
     }
 
     internal static AnimationBuilder Circle(TweenValue center, double? duration, double? delay, EaseValue? ease)

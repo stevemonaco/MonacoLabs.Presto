@@ -58,14 +58,14 @@ depends:
 
 ### Countdown
 
-- **BRIDGE-TOAST-006** — When a toast's container first loads, the toast shall start its countdown of `duration` ms; a later reload shall not restart it.
-  - Tests: `ToastHostTests.TheCountdownRunsTheBarDownAndDismissesTheToastWithItsExit`
+- **BRIDGE-TOAST-006** — When a toast's container first loads, the toast shall start its countdown of `duration` ms; a later reload shall continue it from where it stood, on the element marked then.
+  - Tests: `ToastHostTests.TheCountdownRunsTheBarDownAndDismissesTheToastWithItsExit`, `ToastHostTests.ADetachedToastHoldsItsCountdownAndFinishesItWhenBack`
 - **BRIDGE-TOAST-007** — When an element inside the container has `ToastHost.Countdown` set, the countdown shall animate the named property or shorthand of the first such element from 1 to 0 linearly over the duration, and dismiss the toast on completion.
   - Tests: `ToastHostTests.TheCountdownRunsTheBarDownAndDismissesTheToastWithItsExit`, `MicroInteractionsPageTests.NotifyAddsAToastThatDismissesItselfWhenItsTimerRunsOut`
 - **BRIDGE-TOAST-008** — When no element is marked with `ToastHost.Countdown`, the countdown shall be a plain timer of the duration that dismisses the toast on completion.
   - Tests: `ToastHostTests.WithoutAMarkedElementAPlainTimerDismissesTheToast`
-- **BRIDGE-TOAST-009** — While the pointer is over the container or focus is within it, the countdown shall pause; it shall resume when both end.
-  - Tests: `ToastHostTests.HoverOrFocusHoldsTheCountdownUntilItLeaves`, `MicroInteractionsPageTests.HoveringAToastHoldsItsCountdownUntilThePointerLeaves`
+- **BRIDGE-TOAST-009** — While the pointer is over the container or focus is within it, or while the container is detached, the countdown shall pause; it shall resume when all of them end.
+  - Tests: `ToastHostTests.HoverOrFocusHoldsTheCountdownUntilItLeaves`, `ToastHostTests.ADetachedToastHoldsItsCountdownAndFinishesItWhenBack`, `MicroInteractionsPageTests.HoveringAToastHoldsItsCountdownUntilThePointerLeaves`
 - **BRIDGE-TOAST-010** (inherited) — When the countdown starts while the pointer is already over the container or focus is within it, it shall start paused.
   - Tests: `ToastHostTests.ACountdownStartingWithFocusWithinStartsPaused`
 
@@ -86,8 +86,8 @@ depends:
 
 ### Reduced motion
 
-- **BRIDGE-TOAST-016** — While `ReducedMotion` is set when a countdown starts, the marked element shall animate `Opacity` from 1 to 0.35 instead of its named property, which stays at its resting value, and the toast shall still dismiss itself at the end.
-  - Tests: `ToastHostTests.UnderReducedMotionTheToastArrivesInPlaceAndTheBarFadesInsteadOfShrinking`, `BuilderRecipePagesTests.ToastCountdownFadesInsteadOfShrinkingUnderReducedMotionAndStillExpires`
+- **BRIDGE-TOAST-016** — While `ReducedMotion` is set when a countdown starts or continues on a new element, the marked element shall animate `Opacity` from 1, or from where it stood, to 0.35 instead of its named property, which stays at its resting value, and the toast shall still dismiss itself at the end.
+  - Tests: `ToastHostTests.UnderReducedMotionTheToastArrivesInPlaceAndTheBarFadesInsteadOfShrinking`, `ToastHostTests.ADetachedToastHoldsItsCountdownAndFinishesItWhenBack`, `BuilderRecipePagesTests.ToastCountdownFadesInsteadOfShrinkingUnderReducedMotionAndStillExpires`
 - **BRIDGE-TOAST-017** — The entrance, exit and restack shall take their own builders' reduced forms; the host adds none.
   - Tests: `ToastHostTests.UnderReducedMotionTheToastArrivesInPlaceAndTheBarFadesInsteadOfShrinking`
 
@@ -130,6 +130,7 @@ depends:
 
 - **`ToastHost` owns its items and trims instead of queueing.** It is an `ItemsControl` filled only through `Show`, which dismisses the oldest toasts past `MaxCount` before adding; the motion is the item template's `Presence` and the host's `Animate.ItemLayout`, and the swipe is `Swipe` on the container. Reason: a cap trimmed inside the collection's own `CollectionChanged` cannot change it there, so the host must add the items itself; no page waits for a toast, so trimming is enough. Rejected: a queue; a host over a view-model collection.
 - **Changes the host did not make throw.** Changing `Items` directly or setting `ItemsSource` throws `InvalidOperationException`, and a re-prepared container's toast drops its handlers on the old container before attaching to the new one. Reason: item `i` must belong to toast `i`, and a change the host did not make desyncs the two silently, so preparing a container indexes past the toast list; a toast attached twice would double its handlers. Rejected: ignoring outside changes; supporting `ItemsSource`.
+- **Toast time stops off screen.** The container's `DetachedFromVisualTree` pauses either kind of countdown. On `Loaded`, when the marked element is no longer the one being animated, the old animation is canceled and a new one, sought to where it stood, runs the new element. The countdown animation opts out of `PrestoAvalonia.WhenDetached`, so only the toast pauses and resumes it. Reason: `ContentPresenter` rebuilds its child each time it is attached to a logical tree, so the bar the countdown animated is gone for good and nothing would resume it; a toast nobody can see has not been read. An app-wide `WhenDetached.Revert` would rewind the countdown to full. Rejected: letting both kinds run out off screen; restarting the countdown, which BRIDGE-TOAST-006 rules out.
 - **`GetAnimations` omitting paused animations is documented, not fixed.** See BRIDGE-HELPERS.
 - **`{presto:ShowToast}` skips a first watched value.** Reason: a toast marks a moment, and a first value under `DoOnChanged` is the state the view starts in, not a change. A cue never passes a first value.
 - **`DismissOnClick` is a class handler on `Button.Click` that leaves the click unhandled.** Reason: an Undo button needs both the dismiss and its bound command, and `Button` runs its command only when `Click` stays unhandled; a class handler needs no per-button subscription and no reflection. The dismiss is posted to the dispatcher because `Button` reads its `Command` and `CommandParameter` after raising `Click`, and removing the container first unbinds a command bound through the toast's ancestors, so it never runs. Rejected: a `Toast.DismissCommand` the template binds, which takes the button's only command slot.
