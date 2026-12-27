@@ -27,7 +27,6 @@ public static partial class Recipes
 {
     internal const double FlipPerspective = 800;
 
-    private static readonly ConditionalWeakTable<TextBlock, Animation> Rolls = new();
     private static readonly ConditionalWeakTable<TextBlock, Action> Morphs = new();
 
     /// <summary>The durations, eases and travel every recipe defaults to, read on each call: replacing it restyles later calls, not builders already made.</summary>
@@ -397,22 +396,23 @@ public static partial class Recipes
     /// </summary>
     /// <remarks>
     /// The block has to be laid out, since the split follows its wrapped lines. <see cref="CharCascade"/> is the trigger form,
-    /// splitting when the block is first laid out.
+    /// splitting when the block is first laid out. However it ends, the block is whole again.
     /// </remarks>
     public static Animation Typewriter(TextBlock textBlock, double? charDelay = null, double? duration = null, double? delay = null, EaseValue? ease = null)
     {
+        CompleteTextMorph(textBlock);
         using var origin = PrestoDiagnostics.Origin("Recipe");
         if (Engine.Current.Defaults.ReducedMotion)
-            return Fade(delay: delay).Animate(textBlock);
+            return TrackMorph(textBlock, Fade(delay: delay).Animate(textBlock));
         var step = charDelay ?? Tokens.StaggerStep;
         var split = PrestoAvalonia.SplitText(textBlock, new() { Words = null, Chars = new() });
-        return Presto.Build()
+        var type = Presto.Build()
             .Opacity(from: 0)
             .Duration(duration ?? step)
             .Delay(Presto.Stagger(step, new() { Start = delay }))
             .Ease(ease ?? Tokens.Ease)
-            .OnComplete(_ => split.Revert())
             .Animate(split.Chars);
+        return TrackMorph(textBlock, type, _ => split.Revert());
     }
 
     /// <summary>
@@ -437,16 +437,25 @@ public static partial class Recipes
     /// Rolls <paramref name="textBlock"/>'s number to <paramref name="to"/> like an odometer, rolling only the changed characters
     /// and staggering them right to left. Reduced, the end text is set at once.
     /// </summary>
+    /// <remarks>However it ends, the block is plain text again: the end text, also when canceled, or the text from before when reverted.</remarks>
     public static Animation RollDigits(TextBlock textBlock, double to, string? format = null, double? duration = null, double? delay = null, EaseValue? ease = null)
     {
-        if (Rolls.TryGetValue(textBlock, out var running))
-            running.Complete();
-        if (Engine.Current.Defaults.ReducedMotion)
-            return CountUp(textBlock, to, format, delay: delay);
-
-        var from = double.TryParse(textBlock.Text, NumberStyles.Any, CultureInfo.CurrentCulture, out var shown) ? shown : 0;
+        CompleteTextMorph(textBlock);
+        var old = textBlock.Text;
         var newText = DigitRoll.Format(to, format);
-        var pairs = DigitRoll.Pair(DigitRoll.Format(from, format), newText);
+        if (Engine.Current.Defaults.ReducedMotion)
+        {
+            return TrackMorph(textBlock, CountUp(textBlock, to, format, delay: delay), reverted =>
+            {
+                // Canceled before its one frame; any other text was set by something else meanwhile.
+                if (!reverted && textBlock.Text == old)
+                    textBlock.SetCurrentValue(TextBlock.TextProperty, newText);
+            });
+        }
+
+        var from = double.TryParse(old, NumberStyles.Any, CultureInfo.CurrentCulture, out var shown) ? shown : 0;
+        var oldText = DigitRoll.Format(from, format);
+        var pairs = DigitRoll.Pair(oldText, newText);
         var line = textBlock.TextLayout.TextLines[0];
         var travel = to >= from ? line.Height : -line.Height;
         var tokens = Tokens;
@@ -461,7 +470,7 @@ public static partial class Recipes
             var (leaving, entering) = pairs[c];
             if (leaving == entering)
             {
-                columns[c] = new TextBlock { Text = entering.ToString() };
+                columns[c] = new TextBlock { Text = entering.ToString(), FlowDirection = textBlock.FlowDirection };
                 continue;
             }
             var column = new Panel { ClipToBounds = true };
@@ -469,7 +478,7 @@ public static partial class Recipes
             {
                 if (glyph == null)
                     continue;
-                var piece = new TextBlock { Text = glyph.ToString(), HorizontalAlignment = HorizontalAlignment.Center };
+                var piece = new TextBlock { Text = glyph.ToString(), FlowDirection = textBlock.FlowDirection, HorizontalAlignment = HorizontalAlignment.Center };
                 column.Children.Add(piece);
                 glyphs.Add(piece);
                 incoming.Add(enters);
@@ -481,8 +490,10 @@ public static partial class Recipes
 
         // An inline control sits on the baseline, below half the line gap and above the descent; the margins give back the plain text's line box.
         var gap = line.TextRuns.Count > 0 && line.TextRuns[0] is ShapedTextRun run ? line.Baseline + run.TextMetrics.Ascent : 0;
-        var row = new StackPanel { Orientation = Orientation.Horizontal, UseLayoutRounding = false, Margin = new(0, -gap, 0, line.Baseline - line.Height) };
-        row.Children.AddRange(columns);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, FlowDirection = FlowDirection.LeftToRight, UseLayoutRounding = false, Margin = new(0, -gap, 0, line.Baseline - line.Height) };
+        // The longer text has a character in every column, which a right-to-left block may draw in another order.
+        using var layout = new TextLayout(oldText.Length > newText.Length ? oldText : newText, new Typeface(textBlock.FontFamily), textBlock.FontSize, null, flowDirection: textBlock.FlowDirection);
+        row.Children.AddRange(Enumerable.Range(0, columns.Length).OrderBy(c => layout.HitTestTextRange(c, 1).FirstOrDefault().X).Select(c => columns[c]));
         textBlock.SetCurrentValue(TextBlock.TextProperty, null);
         textBlock.Inlines = [new InlineUIContainer(row)];
 
@@ -493,15 +504,9 @@ public static partial class Recipes
             .Delay((FunctionValue)((_, i, _) => delays[i]))
             .Property("Y", from: (FunctionValue)((_, i, _) => incoming[i] ? travel : 0), to: (FunctionValue)((_, i, _) => incoming[i] ? 0 : -travel))
             .Property("Opacity", from: (FunctionValue)((_, i, _) => incoming[i] ? 0 : 1), to: (FunctionValue)((_, i, _) => incoming[i] ? 1 : 0))
-            .OnComplete(_ =>
-            {
-                Rolls.Remove(textBlock);
-                textBlock.Inlines = null;
-                textBlock.SetCurrentValue(TextBlock.TextProperty, newText);
-            })
             .Animate(glyphs);
-        Rolls.AddOrUpdate(textBlock, roll);
-        return roll;
+        // The columns leave Text null unless something else sets it meanwhile.
+        return TrackMorph(textBlock, roll, reverted => BlockGlyphs.Restore(textBlock, textBlock.Text ?? (reverted ? old : newText)));
     }
 
     /// <summary>
@@ -514,7 +519,9 @@ public static partial class Recipes
         var tokens = Tokens;
         var start = delay ?? 0;
         var reduced = Engine.Current.Defaults.ReducedMotion;
+        var before = roll.Value;
         var cells = roll.RollTo(to);
+        var columns = roll.Columns;
         using var origin = PrestoDiagnostics.Origin("Recipe");
         // With no column to move, one that stands still carries the completion.
         var animation = Presto.Animate(cells.Count > 0 ? cells : new DigitRoll.Cell(roll, 0), new AnimationParams
@@ -524,11 +531,12 @@ public static partial class Recipes
             Ease = ease ?? tokens.Ease,
             Delay = (FunctionValue)((_, i, _) => start + (reduced ? 0 : i * tokens.StaggerStep)),
             OnRender = _ => roll.Raise(),
-            OnComplete = _ => roll.Settle(),
+            OnComplete = _ => roll.Settle(columns, to),
             Autoplay = true,
         });
         if (!animation.Completed)
             roll.Track(animation);
+        animation.WhenEnded(() => roll.Settle(columns, animation._reverting ? before : to));
         roll.Raise();
         return animation;
     }
@@ -560,7 +568,7 @@ public static partial class Recipes
     /// morphs, and only the old letters left over scatter, with <paramref name="explode"/> as vector <see cref="GlyphShards"/> of their
     /// outlines instead of snapshots. Reduced, the block crossfades.
     /// </summary>
-    /// <remarks>The block has to be laid out. It is split into characters while it morphs and ends as the plain new text.</remarks>
+    /// <remarks>The block has to be laid out. It is split into characters while it morphs and ends as the plain new text, also when canceled; reverted, it shows the text from before.</remarks>
     public static Timeline MorphText(TextBlock textBlock, string text, bool explode = false, bool ignoreCase = false, bool shape = false)
     {
         CompleteTextMorph(textBlock);
@@ -569,6 +577,7 @@ public static partial class Recipes
         if (Engine.Current.Defaults.ReducedMotion || IsDetached(textBlock))
             return CompleteIfDetached(textBlock, Crossfade(textBlock, text, tokens));
 
+        var layer = OverlayOf(textBlock);
         var oldOrigin = OriginInWindow(textBlock);
         var before = PieceGhosts.Split(textBlock, TextPieces.Chars);
         var slots = new Rect[before.Chars.Count];
@@ -584,7 +593,7 @@ public static partial class Recipes
         }
         var partners = TextSplitter.CharsOf(text).Select(g => unpaired.TryGetValue(g, out var queue) && queue.TryDequeue(out var i) ? i : -1).ToArray();
         var leftovers = unpaired.Values.SelectMany(queue => queue).ToList();
-        var (host, ghosts) = Ghosts(textBlock, before, leftovers, OverlayLayers.Of(textBlock));
+        var (host, ghosts) = Ghosts(textBlock, before, leftovers, layer);
         before.Revert();
 
         var outlines = new Dictionary<int, Geometry>();

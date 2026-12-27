@@ -53,6 +53,11 @@ public sealed class AnimatedTextTests : CompositorTestBase
                 control.SetValue(TextBlock.TextProperty, "fit office final");
                 control.SetValue(TextBlock.FontFamilyProperty, ArchivoVariable);
                 break;
+            case "hebrew":
+                control.SetValue(TextBlock.TextProperty, "שָׁלוֹם (עולם), abc 12 יופי\nתודה");
+                control.SetValue(TextBlock.FontFamilyProperty, Hebrew);
+                control.SetValue(Visual.FlowDirectionProperty, FlowDirection.RightToLeft);
+                break;
             case "cut short":
                 control.VerticalAlignment = VerticalAlignment.Center;
                 control.Height = 19;
@@ -147,6 +152,7 @@ public sealed class AnimatedTextTests : CompositorTestBase
     [InlineData("features")]
     [InlineData("padded")]
     [InlineData("ligatures")]
+    [InlineData("hebrew")]
     [InlineData("cut short")]
     public void AtRestItHasTheSizeAndDrawingOfATextBlockWithTheSameProperties(string look)
     {

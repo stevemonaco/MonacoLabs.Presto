@@ -8,6 +8,7 @@ namespaces:
 sources:
   - MonacoLabs.Presto.Avalonia/Text/GlyphOutlines.cs
   - MonacoLabs.Presto.Avalonia/Text/BlockGlyphs.cs
+  - MonacoLabs.Presto.Avalonia/Text/ShapedRuns.cs
   - MonacoLabs.Presto.Avalonia/Text/GlyphContours.cs
   - MonacoLabs.Presto.Avalonia/Text/GlyphShards.cs
   - MonacoLabs.Presto.Avalonia/Text/GlyphPoints.cs
@@ -53,8 +54,8 @@ Reads the outlines of text as geometry, so letters can change shape: `PrestoAval
   - Tests: `GlyphOutlineTests.ASimulatedBoldOrObliqueOutlineCoversTheInkAvaloniaDraws`
 - **BRIDGE-GLYPHS-018** — When the text is shaped at an instance of a variable font (`Typeface.FontVariations`, or a block's `FontVariations`), each glyph's outline shall be the one Avalonia reads from the font's `glyf` and `gvar` tables at the instance's coordinates (`GlyphTypeface.GetGlyphOutline`), scaled from design units and skewed by -0.3 for an oblique simulation; a glyph with no such outline (a CFF font) shall be read at the default instance as before.
   - Tests: `GlyphOutlineTests.AVariableInstancesOutlineIsReadAtItsCoordinates`
-- **BRIDGE-GLYPHS-016** — Read from a laid-out block's text layout, each grapheme's outline shall be the glyphs that layout shaped for it, in context, relative to the grapheme's slot: the union of the layout's hit-test rectangles for it, in block coordinates.
-  - Tests: `GlyphOutlineTests.AGraphemesOutlineInContextIsTheGlyphTheBlockDraws`, `GlyphRecipeTests.HidingACharacterKeepsTheBlocksLayout`
+- **BRIDGE-GLYPHS-016** — Read from a laid-out block's text layout, each grapheme's outline shall be the glyphs that layout shaped for it, in context, relative to the grapheme's slot: the union of the layout's hit-test rectangles for it, in block coordinates, whatever order the line draws its runs in.
+  - Tests: `GlyphOutlineTests.AGraphemesOutlineInContextIsTheGlyphTheBlockDraws`, `GlyphOutlineTests.AnOutlineInARightToLeftBlockIsTheCharactersOwn`, `GlyphRecipeTests.HidingACharacterKeepsTheBlocksLayout`
 - **BRIDGE-GLYPHS-017** — Hiding some of a block's graphemes shall leave its glyphs, their positions and the in-context outlines those of the plain text, and restoring them shall leave the block as plain `Text` with a binding on `Text` still updating it.
   - Tests: `GlyphRecipeTests.HidingACharacterKeepsTheBlocksLayout`, `GlyphRecipeTests.HideThenRestoreKeepsABoundTextUpdating`
 
@@ -131,6 +132,7 @@ Reads the outlines of text as geometry, so letters can change shape: `PrestoAval
 - **On the Skia backend, a face the platform simulated is read from Avalonia.Skia's typeface, not the font data.** Since Avalonia 12.2, DirectWrite and fontconfig embolden or slant inside the typeface they match, and Avalonia.Skia adds through Skia only the simulations the platform did not apply; the font data holds the face as designed, so re-simulating it through Skia drew a heavier bold than the ink. Its `SKTypeface` and `PlatformSimulations` are internal to Avalonia.Skia and read through `[UnsafeAccessor]`. Reason: the outline must cover the ink Avalonia draws (BRIDGE-GLYPHS-005). Rejected for now: always reading the platform's typeface, which is what Avalonia draws but would move every outline off the public `TryGetStream` path to fix a case only simulation shows.
 
 - **A variable instance's outline is read at its coordinates, not as Skia draws it.** An instance's glyphs come from Avalonia's managed `glyf` reader at the instance (`GetGlyphOutline`, its Skia path read as for any geometry), placed at the instance's advances. Reason: Avalonia tracks variations on `GlyphTypeface` so that outline readers are variation-correct whatever the platform draws, and Avalonia.Skia 12.2 draws text in the default glyph shapes with the instance's advances, which an outline matching it would copy as thin letters spread apart; the instance is what the settings ask for, matches the font's own static instance, and is what Skia will draw once it applies variations. SkiaSharp 3.119 has no variable-font arguments to read it through. Rejected: matching the ink, the rule BRIDGE-GLYPHS-005 follows for simulations, for instances too.
+- **Where a run starts in the text comes from the line's bounds.** `TextLine.TextRuns` is in visual order, so the internal `ShapedRuns` reads each run's start from `GetTextBounds`, for the outline reader, the splitter (BRIDGE-TEXT) and `AnimatedText` (BRIDGE-ANIMATEDTEXT) alike. Reason: adding up run lengths gives wrong indices once anything is reordered, and in a right-to-left paragraph even one run is shifted, because the end-of-paragraph run comes first.
 
 ## Non-goals
 

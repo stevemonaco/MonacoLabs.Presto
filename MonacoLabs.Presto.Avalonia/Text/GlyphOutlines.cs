@@ -14,9 +14,10 @@ internal static class GlyphOutlines
     /// The outline of <paramref name="text"/> shaped as a <see cref="TextLayout"/> shapes it, with its origin at the top left
     /// of the first line box. Missing glyphs and glyphs of color or bitmap fonts add nothing.
     /// </summary>
-    internal static OutlineSegment[] Path(string text, Typeface typeface, double fontSize, double letterSpacing = 0, FontFeatureCollection? fontFeatures = null)
+    internal static OutlineSegment[] Path(string text, Typeface typeface, double fontSize, double letterSpacing = 0, FontFeatureCollection? fontFeatures = null,
+        FlowDirection flowDirection = FlowDirection.LeftToRight)
     {
-        using var layout = new TextLayout(text, typeface, fontSize, null, letterSpacing: letterSpacing, fontFeatures: fontFeatures);
+        using var layout = new TextLayout(text, typeface, fontSize, null, letterSpacing: letterSpacing, fontFeatures: fontFeatures, flowDirection: flowDirection);
         return Path(layout, 0, text.Length);
     }
 
@@ -31,11 +32,11 @@ internal static class GlyphOutlines
         return backend.Supports(RenderFeature.Outlines) ? backend.ReadOutline(layout, start, length) : [];
     }
 
-    /// <summary><see cref="Path(string, Typeface, double, double, FontFeatureCollection)"/> in <paramref name="block"/>'s font, size, letter spacing and font features.</summary>
+    /// <summary><see cref="Path(string, Typeface, double, double, FontFeatureCollection, FlowDirection)"/> in <paramref name="block"/>'s font, size, letter spacing and font features.</summary>
     internal static OutlineSegment[] Path(string text, TextBlock block) =>
         Path(text, new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch, block.FontVariations), block.FontSize, block.LetterSpacing, block.FontFeatures);
 
-    /// <summary><see cref="Path(string, Typeface, double, double, FontFeatureCollection)"/> as a geometry with the font's nonzero fill rule, curves kept.</summary>
+    /// <summary><see cref="Path(string, Typeface, double, double, FontFeatureCollection, FlowDirection)"/> as a geometry with the font's nonzero fill rule, curves kept.</summary>
     internal static Geometry Geometry(string text, Typeface typeface, double fontSize, double letterSpacing = 0, FontFeatureCollection? fontFeatures = null) =>
         Geometry(Path(text, typeface, fontSize, letterSpacing, fontFeatures));
 

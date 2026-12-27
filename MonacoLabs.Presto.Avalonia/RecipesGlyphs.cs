@@ -38,7 +38,7 @@ public static partial class Recipes
     /// the block ends as plain text. Reduced, the block fades in.
     /// </summary>
     /// <remarks>
-    /// The block has to be laid out. A character with no outline, such as an emoji, fades in with the fill. With <paramref name="hold"/>
+    /// The block has to be laid out, and is plain text again however the timeline ends. A character with no outline, such as an emoji, fades in with the fill. With <paramref name="hold"/>
     /// the pieces stay when it completes, so the timeline can be sought, reversed and joined to another with <see cref="Timeline.Sync(Timer, TimelinePosition)"/>,
     /// until it is reverted, by itself or its scope, or the block leaves the visual tree.
     /// </remarks>
@@ -81,7 +81,7 @@ public static partial class Recipes
         TimelinePosition withFill = outlines.Count > 0 ? "<<" : delay ?? 0;
         if (others.Count > 0)
             write.Add(others, b => b.Opacity(1).Duration(tokens.Medium).Ease(tokens.Ease), withFill);
-        return TrackMorph(textBlock, write, () =>
+        return TrackMorph(textBlock, write, _ =>
         {
             split.Revert();
             width?.Dispose();
@@ -99,8 +99,8 @@ public static partial class Recipes
     /// </summary>
     /// <remarks>
     /// The block has to be laid out. It shows <paramref name="text"/> from the start with its moving characters hidden in place,
-    /// which play in its adorner layer and so follow its transforms. A morph in which nothing moves completes at once.
-    /// With <paramref name="hold"/> the pieces stay as those of <see cref="WriteIn"/> do, and reverted, the block shows the text it had before.
+    /// which play in its adorner layer and so follow its transforms. A morph in which nothing moves completes at once. Canceled, the block
+    /// shows <paramref name="text"/>, and reverted the text it had before. With <paramref name="hold"/> the pieces stay as those of <see cref="WriteIn"/> do.
     /// </remarks>
     public static Timeline MorphGlyphs(TextBlock textBlock, string text, ReducedMorph reduced = ReducedMorph.Crossfade, bool hold = false)
     {
@@ -144,12 +144,11 @@ public static partial class Recipes
         // The adorner layer clips the pieces by the block's clip too, and a wide glyph's outline reaches past a narrow one's slot.
         var unclip = textBlock.SetValue(Visual.ClipToBoundsProperty, false, BindingPriority.Animation);
         BlockGlyphs.Hide(textBlock, text, moving);
-        var host = new Canvas { IsHitTestVisible = false, Opacity = textBlock.Opacity };
+        var host = new Canvas { IsHitTestVisible = false, FlowDirection = FlowDirection.LeftToRight, Opacity = textBlock.Opacity };
         AdornerLayer.SetAdornedElement(host, textBlock);
         layer.Children.Add(host);
         // The compositor repeats the clip the layer sets on the host, off by the layer's offset in its parent (Avalonia 12.2).
         SetAdornerIsClipped(ElementComposition.GetElementVisual(host)!, false);
-        var end = hold ? old : text;
         void HandleChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
             // The adorner layer follows the block's transforms but not its opacity.
@@ -157,7 +156,7 @@ public static partial class Recipes
                 host.Opacity = textBlock.Opacity;
             if (e.Property != TextBlock.TextProperty)
                 return;
-            end = (string?)e.NewValue ?? "";
+            old = text = (string?)e.NewValue ?? "";
             CompleteTextMorph(textBlock);
         }
         textBlock.PropertyChanged += HandleChanged;
@@ -227,10 +226,10 @@ public static partial class Recipes
             morph.Add(fadingIn, b => b.Opacity(from: 0).Duration(tokens.Long).Ease(tokens.Ease), 0);
         if (fadingOut.Count > 0)
             morph.Add(fadingOut, b => b.Opacity(0).Duration(tokens.Long).Ease(tokens.Ease), 0);
-        return TrackMorph(textBlock, morph, () =>
+        return TrackMorph(textBlock, morph, reverted =>
         {
             textBlock.PropertyChanged -= HandleChanged;
-            BlockGlyphs.Restore(textBlock, end);
+            BlockGlyphs.Restore(textBlock, reverted ? old : text);
             width?.Dispose();
             unclip?.Dispose();
             layer.Children.Remove(host);
@@ -245,8 +244,8 @@ public static partial class Recipes
     /// their slots and the block comes back. Reduced, the block fades out.
     /// </summary>
     /// <remarks>
-    /// The block has to be laid out. The shards leave the overlay when the timeline completes, in either direction, and the
-    /// block is left at <c>Opacity</c> 0 as exits leave an element, or at its own opacity when reversed. A character with no
+    /// The block has to be laid out. The shards leave the overlay however the timeline ends. Completed, the block is left at <c>Opacity</c> 0
+    /// as exits leave an element, or at its own opacity when reversed; canceled, where it stands. A character with no
     /// outline, such as an emoji, scatters as a snapshot. With <paramref name="hold"/> the shards stay as the pieces of <see cref="WriteIn"/>
     /// do, in the block's adorner layer so they follow its transforms, and reverted, the block shows again.
     /// </remarks>
@@ -255,7 +254,7 @@ public static partial class Recipes
         CompleteTextMorph(textBlock);
         var tokens = Tokens;
         using var origin = PrestoDiagnostics.Origin("Recipe");
-        Canvas? layer = hold ? AdornerLayer.GetAdornerLayer(textBlock) : OverlayLayers.Of(textBlock);
+        Canvas? layer = hold ? AdornerLayer.GetAdornerLayer(textBlock) : OverlayOf(textBlock);
         if (Engine.Current.Defaults.ReducedMotion || IsDetached(textBlock) || layer is null)
         {
             return CompleteIfDetached(textBlock, TrackMorph(textBlock, HideTimeline(textBlock, tokens.Short, tokens.Ease, hold), hold: hold));
@@ -278,7 +277,7 @@ public static partial class Recipes
         // At its start a held shatter is only a block somewhere in a sequence, with nothing over it yet.
         if (hold)
             shatter.Add(host, b => b.Opacity(from: 0).Duration(1), 0);
-        return TrackMorph(textBlock, shatter, () =>
+        return TrackMorph(textBlock, shatter, _ =>
         {
             Dismiss(host, ghosts);
             width?.Dispose();
@@ -435,25 +434,42 @@ public static partial class Recipes
         return (points, (block.Foreground as ISolidColorBrush)?.Color ?? Colors.Black, size);
     }
 
-    // release gives the block back when the morph completes or, held, when it is reverted; a paused detached morph would do neither.
-    private static Timeline TrackMorph(TextBlock textBlock, Timeline morph, Action? release = null, bool hold = false)
+    // release gives the block back, told whether the morph was reverted: once however it ends or, held, only when it is reverted.
+    private static T TrackMorph<T>(TextBlock textBlock, T morph, Action<bool>? release = null, bool hold = false) where T : Timer
     {
-        Morphs.AddOrUpdate(textBlock, hold ? () => morph.Revert() : () => morph.Complete());
+        var ended = false;
+        Morphs.AddOrUpdate(textBlock, hold ? () => morph.Revert() : Complete);
         textBlock.DetachedFromVisualTree -= CompleteMorph;
         textBlock.DetachedFromVisualTree += CompleteMorph;
         if (!hold)
         {
-            morph.OnComplete = _ =>
-            {
-                Morphs.Remove(textBlock);
-                release?.Invoke();
-            };
+            // A morph synced into another timeline completes without ending.
+            morph.OnComplete = _ => End();
+            morph.WhenEnded(End);
             return morph;
         }
 
         morph._onRevert += Release;
         // Draws the start at once: the sequence a held morph is synced into may reach it much later.
-        return morph.Init();
+        morph.Init();
+        return morph;
+
+        void Complete()
+        {
+            if (!morph.Completed)
+                morph.Complete();
+            // From the caller's own OnComplete, the morph has yet to end.
+            End();
+        }
+
+        void End()
+        {
+            if (ended)
+                return;
+            ended = true;
+            Morphs.Remove(textBlock);
+            release?.Invoke(morph._reverting);
+        }
 
         void Release(Timer timer)
         {
@@ -465,7 +481,7 @@ public static partial class Recipes
                 child.Revert();
                 Helpers.RemoveChild(morph, child);
             }, true);
-            release?.Invoke();
+            release?.Invoke(true);
         }
     }
 
@@ -516,41 +532,52 @@ public static partial class Recipes
         return SwapText(textBlock, fade, text, tokens.Short, hold);
     }
 
-    // Held, the swap goes both ways, and the text ends as it was, or as anything else set it.
-    private static Timeline SwapText(TextBlock textBlock, Timeline morph, string text, double position, bool hold)
+    // Held, the swap goes both ways. A text anything else sets is the one it ends on.
+    private static Timeline SwapText(TextBlock textBlock, Timeline morph, string? text, double position, bool hold)
     {
-        if (!hold)
-            return TrackMorph(textBlock, morph.Call(_ => textBlock.SetCurrentValue(TextBlock.TextProperty, text), position));
-
         var old = textBlock.Text;
+        var fadeIn = morph._tail?._headTween;
         var swapping = false;
         textBlock.PropertyChanged += HandleChanged;
         morph.Call(timeline =>
         {
             swapping = true;
-            textBlock.SetCurrentValue(TextBlock.TextProperty, timeline.Backwards ? old : text);
+            textBlock.SetCurrentValue(TextBlock.TextProperty, hold && timeline.Backwards ? old : text);
             swapping = false;
         }, position);
-        return TrackMorph(textBlock, morph, () =>
+        return TrackMorph(textBlock, morph, reverted =>
         {
             textBlock.PropertyChanged -= HandleChanged;
-            textBlock.SetCurrentValue(TextBlock.TextProperty, old);
-        }, hold: true);
+            textBlock.SetCurrentValue(TextBlock.TextProperty, reverted ? old : text);
+            // Canceled mid-fade, unless by another animation that took over the opacity.
+            if (!reverted && fadeIn is { _isOverlapped: false } && textBlock.Opacity != fadeIn._toNumber)
+                fadeIn.Accessor.SetValue(textBlock, fadeIn._toNumber, fadeIn);
+        }, hold);
 
         void HandleChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
             if (swapping || e.Property != TextBlock.TextProperty)
                 return;
-            old = (string?)e.NewValue;
+            old = text = (string?)e.NewValue;
             CompleteTextMorph(textBlock);
         }
     }
 
+    private static OverlayLayer? OverlayOf(TextBlock block)
+    {
+        var layer = OverlayLayers.Of(block);
+        // A layer made just now has no width yet, which a right-to-left window mirrors its points about.
+        if (layer is { IsArrangeValid: false })
+            layer.UpdateLayout();
+        return layer;
+    }
+
     private static (Canvas Host, Dictionary<int, Image> Ghosts) Ghosts(TextBlock block, TextSplitter split, IEnumerable<int> indices, Canvas? layer)
     {
-        var host = new Canvas { IsHitTestVisible = false };
+        var host = new Canvas { IsHitTestVisible = false, FlowDirection = FlowDirection.LeftToRight };
         var ghosts = new Dictionary<int, Image>();
-        if (TopLevel.GetTopLevel(block) is not { } top || layer is null || block.TranslatePoint(default, layer) is not { } at)
+        // Straight from the block, TranslatePoint is wrong where either side is mirrored or scaled.
+        if (TopLevel.GetTopLevel(block) is not { } top || layer is null || top.TranslatePoint(OriginInWindow(block), layer) is not { } at)
             return (host, ghosts);
         foreach (var i in indices)
         {
@@ -608,20 +635,24 @@ public static partial class Recipes
         return shards;
     }
 
-    // Completing the timeline unsplits the block and dismisses the ghosts.
+    // However the timeline ends, it unsplits the block and dismisses the ghosts.
     private static (Timeline Morph, TextSplitter After, Vector Shift) Retext(TextBlock textBlock, string text, Point oldOrigin, bool outlines, Canvas host, Dictionary<int, Image> ghosts)
     {
+        var old = textBlock.Text;
         textBlock.SetCurrentValue(TextBlock.TextProperty, text);
         textBlock.UpdateLayout();
-        var shift = oldOrigin - OriginInWindow(textBlock);
+        var shift = (Vector)(TopLevel.GetTopLevel(textBlock)?.TranslatePoint(oldOrigin, textBlock) ?? default);
         // A re-split detaches the pieces the morph plays on, which pauses it, so the width cannot change until it ends.
         var hold = textBlock.SetValue(Layoutable.WidthProperty, textBlock.Bounds.Width, BindingPriority.Animation);
         var after = PrestoAvalonia.SplitText(textBlock, new() { Words = null, Chars = new(), Outlines = outlines });
-        var morph = TrackMorph(textBlock, Presto.CreateTimeline(), () =>
+        var morph = TrackMorph(textBlock, Presto.CreateTimeline(), reverted =>
         {
             after.Revert();
             hold?.Dispose();
             Dismiss(host, ghosts);
+            // Any other text was set by something else meanwhile.
+            if (reverted && textBlock.Text == text)
+                textBlock.SetCurrentValue(TextBlock.TextProperty, old);
         });
         return (morph, after, shift);
     }

@@ -142,5 +142,52 @@ public sealed class DigitRollTests : BridgeTestBase, IDisposable
         Assert.Equal("7.0", Entering(roll));
     }
 
+    [AvaloniaTheory]
+    [InlineData("cancel", 1002)]
+    [InlineData("muted complete", 1002)]
+    [InlineData("revert", 998)]
+    [InlineData("scope revert", 998)]
+    public void CancelingSettlesAndRevertingGoesBack(string end, double value)
+    {
+        var roll = new DigitRoll(998);
+        var scope = Presto.CreateScope();
+        var animation = scope.Execute(_ => Recipes.RollDigits(roll, 1002));
+        Frames.Advance(100, 10);
+        var raised = 0;
+        roll.Changed += _ => raised++;
+
+        switch (end)
+        {
+            case "cancel":
+                animation.Cancel();
+                break;
+            case "muted complete":
+                animation.Complete(muteCallbacks: true);
+                break;
+            case "revert":
+                animation.Revert();
+                break;
+            default:
+                scope.Revert();
+                break;
+        }
+
+        AssertAt(value);
+        Assert.Equal(1, raised);
+        var next = Recipes.RollDigits(roll, 7);
+        animation.Revert();
+        Assert.Equal(7, roll.Value);
+        RunUntil(() => next.Completed);
+        AssertAt(7);
+
+        void AssertAt(double expected)
+        {
+            Assert.Equal(expected, roll.Value);
+            Assert.Equal(expected.ToString("N0"), roll.Text);
+            Assert.Equal(roll.Text, Entering(roll));
+            Assert.All(roll.Columns, column => Assert.True(column.IsAtRest && column.Leaving == column.Entering));
+        }
+    }
+
     private static string Entering(DigitRoll roll) => string.Concat(roll.Columns.Select(column => column.Entering));
 }

@@ -125,6 +125,20 @@ public sealed class RollDigitsTests : BridgeTestBase, IDisposable
         Assert.Equal("42", block.Text);
     }
 
+    [AvaloniaFact]
+    public void ReducedWritesItsNumberOverATextSetDuringItsDelay()
+    {
+        var block = Shown("10");
+        Presto.Defaults.ReducedMotion = true;
+        var roll = Recipes.RollDigits(block, 42, delay: 100);
+        Frames.Advance(50, 10);
+
+        block.Text = "7";
+        RunUntil(() => roll.Completed);
+
+        Assert.Equal("42", block.Text);
+    }
+
     private static TextBlock Shown(string text)
     {
         var block = new TextBlock { Text = text };

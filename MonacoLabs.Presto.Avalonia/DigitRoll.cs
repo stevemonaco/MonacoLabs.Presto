@@ -71,9 +71,13 @@ public sealed class DigitRoll
 
     internal void Track(Animation roll) => Running = roll;
 
-    internal void Settle()
+    /// <summary>Comes to rest on <paramref name="value"/>, unless the roll that moved <paramref name="columns"/> already did or gave way to another.</summary>
+    internal void Settle(IReadOnlyList<DigitColumn> columns, double value)
     {
+        if (columns != _columns)
+            return;
         Running = null;
+        Value = value;
         _columns = AtRest(Text);
         _changed = true;
         Raise();

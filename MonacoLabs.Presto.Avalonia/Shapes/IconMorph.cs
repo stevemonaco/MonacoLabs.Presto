@@ -46,12 +46,15 @@ internal sealed class IconMorph : IMemberTarget
     private IDisposable? _fill;
     private IDisposable? _stroke;
     private Animation? _animation;
+    // The icon the path has under the morph, as far as the morph set it.
+    private Geometry _resting;
     private double _progress;
+    private bool _ended;
 
     private IconMorph(Path path, Geometry from, Geometry requested, bool fit, Landed? landed)
     {
         _path = path;
-        _from = from;
+        _from = _resting = from;
         _requested = requested;
         _box = landed?.Box ?? from.Bounds;
         _first = landed?.First ?? from;
@@ -86,6 +89,11 @@ internal sealed class IconMorph : IMemberTarget
         {
             _progress = value;
             Draw();
+            if (!_ended)
+                return;
+            // Replayed, or reverted after its end: it lets go again, at once when reverted.
+            _ended = false;
+            FinishWith(_animation!);
         }
     }
 
@@ -99,7 +107,9 @@ internal sealed class IconMorph : IMemberTarget
         if (Running.TryGetValue(path, out var running) && (ReferenceEquals(to, running._requested) || ReferenceEquals(to, running._from)))
         {
             // The same two icons: carry on from where the morph stands.
-            running._animation!.Cancel();
+            var dropped = running._animation!;
+            running._animation = null;
+            dropped.Cancel();
             morph = running;
             end = ReferenceEquals(to, running._requested) ? 1 : 0;
         }
@@ -129,10 +139,11 @@ internal sealed class IconMorph : IMemberTarget
                     k.To(1 - end, duration: duration, delay: held, ease: ease);
             })
             .Autoplay(true)
-            .OnComplete(_ => Finish())
+            .OnComplete(Finish)
             .ToParams();
         // Its reduced form already, so ReduceAll does not cut the hold.
         _animation = Presto.Animate(this, parameters with { IsReducedMotion = true });
+        FinishWith(_animation);
         if (!_path.IsAttachedToVisualTree())
             _animation.Complete();
         return _animation;
@@ -180,8 +191,14 @@ internal sealed class IconMorph : IMemberTarget
         return geometry;
     }
 
-    private void Finish()
+    private void FinishWith(Animation animation) => animation.WhenEnded(() => Finish(animation));
+
+    private void Finish(Timer animation)
     {
+        // An animation the morph carried on from does not end the run of the next.
+        if (_ended || animation != _animation)
+            return;
+        _ended = true;
         _path.DetachedFromVisualTree -= HandleDetached;
         if (Running.TryGetValue(_path, out var running) && running == this)
             Running.Remove(_path);
@@ -189,11 +206,13 @@ internal sealed class IconMorph : IMemberTarget
         // Released first: a current value set over the hold would keep a binding's later values out.
         _data?.Dispose();
         _data = null;
+        var nearer = _progress > .5 ? _to : _from;
         // Data set by the app meanwhile wins over the icon morphed to.
-        if (_progress <= .5 || !ReferenceEquals(_path.Data, _from))
+        if (ReferenceEquals(nearer, _resting) || !ReferenceEquals(_path.Data, _resting))
             return;
-        _path.SetCurrentValue(Path.DataProperty, _to);
-        Landings.AddOrUpdate(_path, new Landed(_to, _box, _first));
+        _resting = nearer;
+        _path.SetCurrentValue(Path.DataProperty, nearer);
+        Landings.AddOrUpdate(_path, new Landed(nearer, _box, _first));
     }
 
     private void ReleasePaint()

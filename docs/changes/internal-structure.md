@@ -33,7 +33,7 @@ This runs after the nine fix and polish proposals, which decide how each of thes
 
 **One release helper, over the hook that exists.**
 - `ReleaseWhenEnded(this Timer, Action<bool> release)`, internal to the bridge, runs `release` once, from `WhenEnded` or `OnComplete`, whichever comes first, and tells it whether the timer was reverted.
-- Reason: this is what the text recipes do after `text-and-glyph-fixes.md`, and `OnComplete` is still needed for a recipe synced into another timeline.
+- Reason: this is what the text recipes do, and `OnComplete` is still needed for a recipe synced into another timeline.
 - Rejected: a disposable bag that each control fills. The bugs were a missed way of ending, not a forgotten subscription.
 
 **The end hook keeps one callback and asserts.**

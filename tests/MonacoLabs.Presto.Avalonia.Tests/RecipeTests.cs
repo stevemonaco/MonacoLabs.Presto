@@ -733,6 +733,41 @@ public sealed class RecipeTests : CompositorTestBase
         Assert.Equal("Hello", block.Text);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TypewriterCalledAgainKeepsTheText(bool reduced)
+    {
+        var block = new TextBlock { Text = "Hello" };
+        Show(block);
+        var first = Recipes.Typewriter(block);
+        Frames.Advance(100, 10);
+        Presto.Defaults.ReducedMotion = reduced;
+
+        var second = Recipes.Typewriter(block);
+
+        Assert.True(first.Completed);
+        RunUntil(() => second.Completed);
+        Assert.Equal("Hello", block.Text);
+        Assert.Null(block.Inlines);
+    }
+
+    [AvaloniaFact]
+    public void TypewriterOverARollKeepsTheRolledText()
+    {
+        var block = new TextBlock { Text = "10" };
+        Show(block);
+        var roll = Recipes.RollDigits(block, 25);
+        Frames.Advance(100, 10);
+
+        var typed = Recipes.Typewriter(block);
+
+        Assert.True(roll.Completed);
+        RunUntil(() => typed.Completed);
+        Assert.Equal("25", block.Text);
+        Assert.Null(block.Inlines);
+    }
+
     [AvaloniaFact]
     public void ReducedTypewriterFadesTheWholeBlock()
     {

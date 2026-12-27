@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Text;
@@ -194,6 +195,59 @@ public sealed class MorphTextTests : BridgeTestBase
         Assert.InRange(block.Opacity, 0, 0.1);
         morph.Seek(morph.Duration);
         Assert.Equal(1, block.Opacity);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACanceledMorphDisposesItsSnapshots(bool revert)
+    {
+        var block = Shown("cat");
+        var morph = Recipes.MorphText(block, "dog");
+        var snapshots = Ghosts(block).Select(ghost => (Bitmap)ghost.Source!).ToArray();
+        Assert.Equal(3, snapshots.Length);
+        Frames.Advance(100, 10);
+
+        if (revert)
+            morph.Revert();
+        else
+            morph.Cancel();
+
+        Assert.Empty(OverlayLayer.GetOverlayLayer(block)!.Children);
+        Assert.All(snapshots, snapshot => Assert.Throws<ObjectDisposedException>(() => snapshot.PixelSize));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0.25)]
+    [InlineData(0.75)]
+    public void ACanceledReducedMorphIsReadable(double at)
+    {
+        var block = Shown("one");
+        block.Opacity = 0.8;
+        Presto.Defaults.ReducedMotion = true;
+        var morph = Recipes.MorphText(block, "two");
+        Frames.Advance(morph.Duration * at, 10);
+        Assert.InRange(block.Opacity, 0.01, 0.79);
+
+        morph.Cancel();
+
+        Assert.Equal(("two", 0.8), (block.Text, block.Opacity));
+    }
+
+    [AvaloniaFact]
+    public void AFadeThatTakesOverAReducedMorphPlaysOnOverTheNewText()
+    {
+        var block = Shown("one");
+        Presto.Defaults.ReducedMotion = true;
+        var morph = Recipes.MorphText(block, "two");
+        Frames.Advance(morph.Duration / 4, 10);
+        var opacity = block.Opacity;
+
+        block.Animate(b => b.Opacity(0).Duration(400).Ease("linear"));
+
+        Assert.Equal(("two", opacity), (block.Text, block.Opacity));
+        Frames.Advance(200, 10);
+        Assert.Equal(opacity / 2, block.Opacity, 0.05);
     }
 
     [AvaloniaFact]

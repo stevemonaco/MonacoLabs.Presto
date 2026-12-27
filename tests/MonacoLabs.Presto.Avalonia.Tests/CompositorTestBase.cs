@@ -544,14 +544,6 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
         return PixelsOf(frame);
     }
 
-    protected static (byte[] Pixels, int Stride) PixelsOf(WriteableBitmap bitmap)
-    {
-        using var locked = bitmap.Lock();
-        var pixels = new byte[locked.RowBytes * locked.Size.Height];
-        Marshal.Copy(locked.Address, pixels, 0, pixels.Length);
-        return (pixels, locked.RowBytes);
-    }
-
     /// <summary>
     /// Records what the render thread hands the scene, and animates a plain target the way a real scene would, so later
     /// frames are observable.

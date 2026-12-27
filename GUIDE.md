@@ -990,7 +990,8 @@ polyline, 1 the standard curve, and higher values loosen it. `closed: true` join
 points are in, and the core `MotionPath.Through` gives the same spline without Avalonia.
 
 `Recipes.MorphIcon` is `MorphTo` for small icons, filled or stroked. It ends on the icon's exact geometry, scaled into the
-first one's bounds (`fit: false` for icons that share a box), and with a `hold` it morphs back:
+first one's bounds (`fit: false` for icons that share a box), and with a `hold` it morphs back. Canceled, it lands on the
+nearer icon; reverted, on the first:
 
 ```csharp
 Recipes.MorphIcon(CopyIcon, Draws.FilledCheck, hold: 1200);      // "Copied!"; again meanwhile, it holds longer
@@ -1137,11 +1138,14 @@ Three recipes play on the letters' outlines. `Recipes.WriteIn(block)` traces eac
 the one that takes its place, as a clock or a label wants. `Recipes.Shatter(block)` breaks the letters into flying shards over
 `duration` (`Tokens.Medium`) and leaves the block hidden. Reduced, the block fades instead.
 
-Each cleans up when it completes. To play one inside a longer timeline, pass `hold: true`: it keeps its pieces, so the
-timeline can be sought and reversed through it, and gives the block back when it or its scope is reverted or the block
-leaves the window. A block holds one effect at a time, so a second one reverts the first. Held shards draw in the nearest
-adorner layer, past any `ClipToBounds` around the block; put a `VisualLayerManager` inside the clipping element to clip them.
-To keep any of these effects under a sheet or a modal, see [Motion behind an overlay](#motion-behind-an-overlay).
+Each cleans up however it ends, as `MorphText` does: canceled, the block shows the end text at once, and reverted, the
+text from before. A canceled `Shatter` leaves the block as faded as it stands.
+
+To play one inside a longer timeline, pass `hold: true`: it keeps its pieces, so the timeline can be sought and reversed
+through it, and gives the block back when it or its scope is reverted or the block leaves the window. A block holds one
+effect at a time, so a second one reverts the first. Held shards draw in the nearest adorner layer, past any
+`ClipToBounds` around the block; put a `VisualLayerManager` inside the clipping element to clip them. To keep any of
+these effects under a sheet or a modal, see [Motion behind an overlay](#motion-behind-an-overlay).
 
 ```csharp
 var sequence = Presto.CreateTimeline()
@@ -3003,7 +3007,8 @@ formats each value in the current culture (default `"N0"`); reduced, the text is
 `RollDigits(textBlock, to, format, …)`, after SwiftUI's `numericText`, formats the same way and lines the old and new
 text up from the right. Each changed character rolls out upwards under a clip as its replacement rolls in from below,
 or the other way when counting down, staggered right to left by `StaggerStep`. The plain text comes back at the end,
-and calling it again mid-roll finishes the running roll first. Reduced, it sets the text as `CountUp` does.
+and calling it again mid-roll finishes the running roll first. Reduced, it sets the text as `CountUp` does. Canceled,
+`Typewriter` and `RollDigits` show the end text at once; reverted, the text from before.
 
 Content that draws its own digits rolls a `DigitRoll` instead: `RollDigits(roll, 1290)` plays it, `Changed` says when to
 redraw, and each of its `Columns` has the `Leaving` and `Entering` characters, their offsets in line heights and the

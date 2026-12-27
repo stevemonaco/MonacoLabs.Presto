@@ -9,6 +9,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/Controls/AnimatedText.cs
   - MonacoLabs.Presto.Avalonia/Text/GlyphPiece.cs
   - MonacoLabs.Presto.Avalonia/Text/GlyphCutter.cs
+  - MonacoLabs.Presto.Avalonia/Text/ShapedRuns.cs
   - MonacoLabs.Presto.Avalonia/Text/GlyphVisualHandler.cs
   - MonacoLabs.Presto.Avalonia/Text/GlyphPlayback.cs
   - MonacoLabs.Presto.Avalonia/Compositor/GlyphTracks.cs
@@ -251,6 +252,6 @@ depends:
 ## Open items
 
 - A loop does not return to the render thread once nothing on the UI thread combines with it any more, as a control's does (BRIDGE-THREAD-088), so an idle wave moves there glyph by glyph as the pointer passes.
-- No embedded test font covers a right-to-left script. Right-to-left flow is tested on Latin text, whose punctuation and spaces do form right-to-left runs; shaped right-to-left clusters (Arabic joining, Hebrew marks) are untested.
+- Joined right-to-left scripts such as Arabic are untested: the embedded test font covers Hebrew, whose letters and points are drawn at rest as a `TextBlock` draws them.
 - A transform of the `Foreground` brush changed in place (the `Angle` of a `RotateTransform` it keeps) is not followed until something else about the brush changes; a `TextBlock` follows it.
 - An inherited `Foreground` that plays on the compositor jumps from the first color to the last (BRIDGE-ANIMATEDTEXT-039); a `TextBlock` shows it playing. A control shown first while one plays draws nothing until it ends.

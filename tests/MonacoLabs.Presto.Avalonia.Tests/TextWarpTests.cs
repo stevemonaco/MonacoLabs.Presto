@@ -1,6 +1,9 @@
+using System.Collections;
 using System.Diagnostics;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using MonacoLabs.Presto.Text;
@@ -31,6 +34,37 @@ public sealed class TextWarpTests : BridgeTestBase
 
     private static Point Warp(TextWarpKind kind, Point point, double amount, double phase = 0, Point origin = default, double radius = 100) =>
         WarpComposer.Warp(kind, point, amount, phase, origin, radius, Block, 40);
+
+    private static TextBlock Kicked(string text, FontFamily font)
+    {
+        var block = new TextBlock { Text = text, FontFamily = font, FontSize = 60, FontVariations = FontVariationSettings.Parse("wght=100") };
+        Show(block);
+        PrestoAvalonia.SplitText(block, new() { Words = null, Chars = new(), Outlines = true });
+        TextWarp.SetKind(block, TextWarpKind.Jelly);
+        Presto.Set(block, new AnimationParams { ["WarpOrigin"] = TweenValue.Of(new Point(0, 20)) });
+        Presto.Set(block, new AnimationParams { ["Warp"] = 1, ["WarpRadius"] = 150 });
+        Presto.Set(block, new AnimationParams { ["WarpOrigin"] = TweenValue.Of(new Point(40, 30)) });
+        return block;
+    }
+
+    private static void SetVariations(Path piece, string variations) =>
+        piece.SetValue(TextElement.FontVariationsProperty, FontVariationSettings.Parse(variations));
+
+    private static Point[][] Offsets(Path piece)
+    {
+        var drawn = GlyphContours.From(piece.Data!, double.MaxValue)!.Contours;
+        var own = TextSplitter.ContoursOf(piece)!.Contours;
+        Assert.Equal(own.Select(c => c.Points.Length), drawn.Select(c => c.Points.Length));
+        return [.. own.Zip(drawn, (o, d) => o.Points.Zip(d.Points, (from, to) => to - from).ToArray())];
+    }
+
+    private static double Length(Point offset) => Point.Distance(offset, default);
+
+    private static int EffectsOn(TextSplitter split)
+    {
+        var effects = typeof(TextSplitter).GetField("_effects", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(split)!;
+        return ((ICollection)effects.GetType().GetField("_effects", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(effects)!).Count;
+    }
 
     private static void AssertPoint(Point expected, Point actual, double tolerance = Tolerance)
     {
@@ -332,6 +366,114 @@ public sealed class TextWarpTests : BridgeTestBase
             Frames.Advance(16);
 
         Assert.Equal(outlines, Outlines(block));
+    }
+
+    [AvaloniaFact]
+    public void JellySurvivesAFontVariationThatAddsOutlinePoints()
+    {
+        var block = Kicked("OO", ArchivoVariable);
+        var piece = Piece(block, 0);
+        var points = TextSplitter.ContoursOf(piece)!.Contours.Sum(c => c.Points.Length);
+
+        foreach (var (variations, x) in new[] { ("wght=100,wdth=125", 20), ("wght=100,wdth=62", 40), ("wght=900", 20) })
+        {
+            SetVariations(piece, variations);
+            if (variations == "wght=100,wdth=125")
+                Assert.True(TextSplitter.ContoursOf(piece)!.Contours.Sum(c => c.Points.Length) > points, "the wide outline has no more points");
+            Presto.Set(block, new AnimationParams { ["WarpOrigin"] = TweenValue.Of(new Point(x, 30)) });
+            Frames.Advance(16);
+
+            Assert.All(new[] { 0, 1 }, i => Assert.All(Offsets(Piece(block, i)).SelectMany(o => o), o => Assert.InRange(Length(o), 0, 40)));
+            Assert.Contains(Offsets(piece).SelectMany(o => o), o => Length(o) > 0.1);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("wght=100,wdth=125")]
+    [InlineData("wght=100,wdth=62")]
+    public void JellyKeepsItsWobbleWhenTheOutlineChanges(string variations)
+    {
+        var unchanged = Kicked("OO", ArchivoVariable);
+        var block = Kicked("OO", ArchivoVariable);
+        var piece = Piece(block, 0);
+        for (var i = 0; i < 4; i++)
+            Frames.Advance(16);
+
+        SetVariations(piece, variations);
+        Frames.Advance(16);
+
+        Assert.Equal(Offsets(Piece(unchanged, 1)), Offsets(Piece(block, 1)));
+        var (before, after) = (Offsets(Piece(unchanged, 0)), Offsets(piece));
+        Assert.Equal(before.Length, after.Length);
+        Assert.NotEqual(before.Sum(o => o.Length), after.Sum(o => o.Length));
+        for (var c = 0; c < after.Length; c++)
+        {
+            Assert.Contains(after[c], o => Length(o) > 1);
+            for (var p = 0; p < after[c].Length; p++)
+            {
+                var place = (double)p * before[c].Length / after[c].Length;
+                var (left, right) = (before[c][(int)place], before[c][((int)place + 1) % before[c].Length]);
+                AssertPoint(left + (right - left) * (place - (int)place), after[c][p], 0.001);
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void JellyRestsAPieceWhoseNumberOfContoursChanged()
+    {
+        var block = Kicked("00", Inter);
+        var piece = Piece(block, 0);
+        var contours = TextSplitter.ContoursOf(piece)!.Contours.Length;
+        for (var i = 0; i < 4; i++)
+            Frames.Advance(16);
+
+        // The piece redraws with the block's features at once, before the block itself splits again.
+        block.FontFeatures = FontFeatureCollection.Parse("zero");
+        SetVariations(piece, "wght=101");
+        Frames.Advance(16);
+
+        Assert.NotEqual(contours, TextSplitter.ContoursOf(piece)!.Contours.Length);
+        Assert.All(Offsets(piece).SelectMany(o => o), o => Assert.Equal(0, Length(o), 0.001));
+        Assert.Contains(Offsets(Piece(block, 1)).SelectMany(o => o), o => Length(o) > 1);
+    }
+
+    [AvaloniaFact]
+    public void ARevertedWarpLeavesNoEffectOnTheSplitter()
+    {
+        var block = Split(TextWarpKind.Wave);
+        var split = TextSplitter.Of(block)!;
+        Animation Warped()
+        {
+            var animation = Seeked(block, new AnimationParams { ["Warp"] = 1, ["WarpPhase"] = 1 });
+            Frames.Advance(16);
+            return animation;
+        }
+
+        for (var i = 0; i < 3; i++)
+        {
+            var animation = Warped();
+            Assert.Equal(1, EffectsOn(split));
+            animation.Revert();
+            Assert.Equal(0, EffectsOn(split));
+        }
+
+        // Reverted from a cleanup, while the splitter runs its effects.
+        var cleaned = Warped();
+        split.AddEffect(_ => () => cleaned.Revert());
+        split.Refresh();
+        Assert.Equal(1, EffectsOn(split));
+
+        var kept = Warped();
+        split.Revert();
+        PrestoAvalonia.SplitText(block, new() { Words = null, Chars = new(), Outlines = true });
+        kept.Seek(50);
+        Frames.Advance(16);
+        var second = TextSplitter.Of(block)!;
+        Assert.Equal(1, EffectsOn(split));
+        Assert.Equal(1, EffectsOn(second));
+        second.Revert();
+        kept.Revert();
+        Assert.Equal(0, EffectsOn(second));
     }
 
     [AvaloniaFact]

@@ -104,6 +104,22 @@ public sealed class GlyphOutlineTests : BridgeTestBase
         Assert.True(slot.Left > BlockGlyphs.SlotOf(block, chars[2]).Right - 0.05);
     }
 
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void AnOutlineInARightToLeftBlockIsTheCharactersOwn(FlowDirection direction)
+    {
+        const string text = "Hi! שלום 12";
+        var block = new TextBlock { Text = text, FontFamily = Hebrew, FontSize = 40, FlowDirection = direction };
+        Show(new Panel { Width = 400, Children = { block } });
+
+        foreach (var c in TextSplitter.CharRangesOf(text))
+        {
+            var alone = PrestoAvalonia.TextOutline(text.Substring(c.Start, c.Length), new Typeface(Hebrew), 40).Bounds;
+            AssertNear(alone, BlockGlyphs.OutlineOf(block, c, BlockGlyphs.SlotOf(block, c))!.Bounds, .5);
+        }
+    }
+
     [AvaloniaFact]
     public void TextOutlineStacksLinesDownward()
     {

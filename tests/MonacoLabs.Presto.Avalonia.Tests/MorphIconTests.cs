@@ -205,6 +205,86 @@ public sealed class MorphIconTests : BridgeTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(100, false)]
+    [InlineData(300, true)]
+    public void ACanceledMorphLandsOnTheNearerIconAndReleasesThePath(double ms, bool arrives)
+    {
+        var (own, cross, set) = (Geometry.Parse(Menu), Geometry.Parse(Cross), Geometry.Parse(Tick));
+        var path = new Path { Data = own, Stroke = Brushes.Red, StrokeThickness = 2 };
+        Show(path);
+        var animation = Recipes.MorphIcon(path, cross, fit: false, duration: 400, ease: "linear");
+        Frames.Advance(ms, 10);
+        Assert.Same(Brushes.Red, path.Fill);
+
+        animation.Cancel();
+
+        Assert.Same(arrives ? cross : own, path.Data);
+        AssertReleased(path);
+        Assert.Null(path.Fill);
+        Assert.Same(Brushes.Red, path.Stroke);
+        path.Data = set;
+        Assert.Same(set, path.Data);
+        animation.Cancel();
+        Assert.Same(set, path.Data);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(300, false)]
+    [InlineData(300, true)]
+    [InlineData(600, false)]
+    [InlineData(600, true)]
+    public void ARevertedMorphShowsTheFirstIcon(double ms, bool byScope)
+    {
+        var own = Geometry.Parse(Menu);
+        var path = new Path { Data = own, Stroke = Brushes.Red, StrokeThickness = 2 };
+        Show(path);
+        var scope = Presto.CreateScope();
+        var animation = scope.Execute(_ => Recipes.MorphIcon(path, Geometry.Parse(Cross), duration: 400, ease: "linear"));
+        Frames.Advance(ms, 10);
+        Assert.NotSame(own, path.Data);
+
+        if (byScope)
+            scope.Revert();
+        else
+            animation.Revert();
+
+        Assert.Same(own, path.Data);
+        AssertReleased(path);
+        Assert.Null(path.Fill);
+        Assert.Same(Brushes.Red, path.Stroke);
+    }
+
+    [AvaloniaFact]
+    public void TurningBackMidMorphStillCarriesOn()
+    {
+        var own = Geometry.Parse(Copy);
+        var path = new Path { Data = own, Fill = Brushes.Black };
+        Show(path);
+        var scope = Presto.CreateScope();
+        var check = Geometry.Parse(Tick);
+        var there = scope.Execute(_ => Recipes.MorphIcon(path, check, fit: false, duration: 400, ease: "linear"));
+        Frames.Advance(300, 10);
+        var back = scope.Execute(_ => Recipes.MorphIcon(path, own, fit: false, duration: 400, ease: "linear"));
+        there.Cancel();
+        Frames.Advance(50, 10);
+        Assert.True(path.IsAnimating(Path.DataProperty));
+        Assert.NotSame(own, path.Data);
+        Assert.NotSame(check, path.Data);
+
+        var again = scope.Execute(_ => Recipes.MorphIcon(path, check, fit: false, duration: 400, ease: "linear"));
+        back.Cancel();
+        Frames.Advance(50, 10);
+        Assert.True(path.IsAnimating(Path.DataProperty));
+        RunUntil(Done(again));
+        Assert.Same(check, path.Data);
+        AssertReleased(path);
+
+        scope.Revert();
+        Assert.Same(own, path.Data);
+        AssertReleased(path);
+    }
+
+    [AvaloniaTheory]
     [InlineData(16)]
     [InlineData(24)]
     public void TheIconIsFittedIntoTheBoundsOfTheFirst(double box)
@@ -344,6 +424,9 @@ public sealed class MorphIconTests : BridgeTestBase
         Assert.InRange(Overlap(Ink(Draws.FilledCheck, Brushes.Black, null), Ink(Draws.Check, null, pen)), .97, 1);
         Assert.InRange(Overlap(Ink(Draws.FilledCross, Brushes.Black, null), Ink(Draws.Cross, null, pen)), .97, 1);
     }
+
+    private static void AssertReleased(Path path) =>
+        Assert.All(new AvaloniaProperty[] { Path.DataProperty, Path.FillProperty, Path.StrokeProperty }, property => Assert.False(path.IsAnimating(property)));
 
     private static Func<bool> Done(Animation animation) => () => animation.Completed;
 
