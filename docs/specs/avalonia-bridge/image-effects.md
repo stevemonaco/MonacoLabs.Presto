@@ -6,12 +6,12 @@ namespaces:
   - MonacoLabs.Presto.Controls
 sources:
   - MonacoLabs.Presto.Avalonia/Controls/PrestoImageBase.cs
-  - MonacoLabs.Presto.Avalonia/Controls/FilteredImage.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/FilteredImage.cs
   - MonacoLabs.Presto.Avalonia/Controls/ImageEffect.cs
   - MonacoLabs.Presto.Avalonia/Controls/ImageEffectDrawOperation.cs
-  - MonacoLabs.Presto.Avalonia/Controls/ImageTransitionDrawOperation.cs
-  - MonacoLabs.Presto.Avalonia/Controls/ImageTransition.cs
-  - MonacoLabs.Presto.Avalonia/Controls/ImageTransitionKind.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/ImageTransitionDrawOperation.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/ImageTransition.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/ImageTransitionKind.cs
   - MonacoLabs.Presto.Avalonia/ColorMatrix.cs
   - MonacoLabs.Presto.Avalonia/Rendering/Skia/SkiaFilterCompiler.cs
 types:

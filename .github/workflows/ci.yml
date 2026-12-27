@@ -78,6 +78,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           dotnet pack MonacoLabs.Presto -c Release -p:PrestoCiBuild=${{ github.run_number }} -o artifacts/packages
           dotnet pack MonacoLabs.Presto.Avalonia -c Release -p:PrestoCiBuild=${{ github.run_number }} -o artifacts/packages
+          dotnet pack MonacoLabs.Presto.Avalonia.Controls -c Release -p:PrestoCiBuild=${{ github.run_number }} -o artifacts/packages
           dotnet pack MonacoLabs.Presto.Avalonia.Lottie -c Release -p:PrestoCiBuild=${{ github.run_number }} -o artifacts/packages
           dotnet pack MonacoLabs.Presto.Avalonia.DevTools -c Release -p:PrestoCiBuild=${{ github.run_number }} -o artifacts/packages
       - uses: actions/upload-artifact@v4

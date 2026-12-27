@@ -16,7 +16,7 @@ namespace MonacoLabs.Presto.Controls;
 /// <see cref="Flow"/> send light along it.
 /// </summary>
 /// <remarks>The <c>Draw</c> shorthand animates the visible part of the line, as it does a <see cref="Shape"/>'s stroke. While either end is hidden or detached, nothing is drawn.</remarks>
-public sealed class Connector : Control
+public sealed class Connector : Control, IDrawnLine
 {
     // In DIPs, and DIPs per second.
     private const double PulseLength = 80;
@@ -153,6 +153,12 @@ public sealed class Connector : Control
     {
         get => GetValue(FlowProperty);
         set => SetValue(FlowProperty, value);
+    }
+
+    (double Start, double End)? IDrawnLine.Drawn
+    {
+        get => Drawn;
+        set => Drawn = value;
     }
 
     /// <summary>The slice <c>Draw</c> last applied, as fractions of the line, or null for a line never drawn, which shows whole.</summary>

@@ -15,6 +15,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="MonacoLabs.Presto.Tests" />
     <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia" />
+    <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.Controls" />
     <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.Lottie" />
     <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.Tests" />
   </ItemGroup>

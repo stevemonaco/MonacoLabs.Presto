@@ -7,8 +7,9 @@ namespaces:
 sources:
   - MonacoLabs.Presto.Avalonia/Shaders
   - MonacoLabs.Presto.Avalonia/Rendering/Skia/SkiaShaderCompiler.cs
-  - MonacoLabs.Presto.Avalonia/Controls/ShaderCanvas.cs
-  - MonacoLabs.Presto.Avalonia/Controls/ShaderCanvasScene.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/ShaderCanvas.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/ShaderCanvasScene.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Shaders/ShaderAnimation.cs
 types:
   - ShaderProgram
   - ShaderProgramKind

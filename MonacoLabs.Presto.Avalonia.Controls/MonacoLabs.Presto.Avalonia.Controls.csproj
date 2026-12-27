@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>MonacoLabs.Presto</RootNamespace>
+    <PackageTags>animation;controls;sheet;modal;toast;carousel;shader;glass;avalonia</PackageTags>
+    <Description>Animated controls for Avalonia, built on MonacoLabs.Presto: sheets, modals, toasts, pagers, glass, shader canvases, connectors, marquees and more.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);RS0026;RS0027</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- First ships in 0.8.0-preview.1, so there is no earlier package to compare with. -->
+    <PackageValidationBaselineVersion />
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MonacoLabs.Presto.Avalonia\MonacoLabs.Presto.Avalonia.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.Tests" />
+    <InternalsVisibleTo Include="MonacoLabs.Presto.AotProbe" />
+  </ItemGroup>
+
+</Project>

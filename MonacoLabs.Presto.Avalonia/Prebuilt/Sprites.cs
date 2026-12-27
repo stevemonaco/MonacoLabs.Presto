@@ -2,11 +2,11 @@ using MonacoLabs.Presto.Controls;
 
 namespace MonacoLabs.Presto.Prebuilt;
 
-/// <summary>Frame-by-frame recipes for <see cref="SpriteSheet"/> and <see cref="ImageSequence"/>.</summary>
+/// <summary>Frame-by-frame recipes for <c>SpriteSheet</c> and <c>ImageSequence</c>.</summary>
 public static class Sprites
 {
     /// <summary>
-    /// Plays each target's frames at <paramref name="fps"/>, as <see cref="SpriteSheet.Play"/> does, reading the frame count
+    /// Plays each target's frames at <paramref name="fps"/>, as <c>SpriteSheet.Play</c> does, reading the frame count
     /// per target; any other target counts as one frame. Reduced: holds frame 0.
     /// </summary>
     public static AnimationBuilder PlayFrames(double fps = 24, bool loop = true, bool reverse = false, double? delay = null)
@@ -21,10 +21,5 @@ public static class Sprites
         return delay is { } ms ? builder.Delay(ms) : builder;
     }
 
-    private static int FrameCount(object target) => target switch
-    {
-        SpriteSheet sheet => sheet.EffectiveFrameCount,
-        ImageSequence sequence => sequence.FrameCount,
-        _ => 1,
-    };
+    private static int FrameCount(object target) => (target as IFrameControl)?.FrameCount ?? 1;
 }

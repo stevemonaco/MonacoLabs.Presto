@@ -1,12 +1,12 @@
 ---
 id: BRIDGE-SHINE
 title: Shine (glints and foils)
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto.Controls
 sources:
-  - MonacoLabs.Presto.Avalonia/Controls/Shine.cs
-  - MonacoLabs.Presto.Avalonia/Controls/ShineDrawOperation.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/Shine.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/ShineDrawOperation.cs
 types:
   - Shine
 tests:

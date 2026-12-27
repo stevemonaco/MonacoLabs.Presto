@@ -1,11 +1,11 @@
 ---
 id: BRIDGE-PULL
 title: Pull to refresh
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto.Controls
 sources:
-  - MonacoLabs.Presto.Avalonia/Controls/PullToRefresh.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/PullToRefresh.cs
 types:
   - PullToRefresh
 tests:

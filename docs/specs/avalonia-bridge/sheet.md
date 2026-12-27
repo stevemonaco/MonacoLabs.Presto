@@ -1,17 +1,17 @@
 ---
 id: BRIDGE-SHEET
 title: Sheet and drawer
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto.Controls
 sources:
-  - MonacoLabs.Presto.Avalonia/Controls/Sheet.cs
-  - MonacoLabs.Presto.Avalonia/Controls/SheetDetents.cs
-  - MonacoLabs.Presto.Avalonia/Controls/SheetPresentation.cs
-  - MonacoLabs.Presto.Avalonia/Controls/Drawer.cs
-  - MonacoLabs.Presto.Avalonia/Controls/Dismissal.cs
-  - MonacoLabs.Presto.Avalonia/Controls/DismissReason.cs
-  - MonacoLabs.Presto.Avalonia/Controls/DismissingEventArgs.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/Sheet.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/SheetDetents.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/SheetPresentation.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/Drawer.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/Dismissal.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/DismissReason.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/DismissingEventArgs.cs
 types:
   - Sheet
   - SheetDetents

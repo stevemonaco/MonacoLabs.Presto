@@ -7,7 +7,7 @@ namespace MonacoLabs.Presto.Controls;
 /// Shows one frame of a <see cref="PrestoImageBase.Source"/> image cut into a <see cref="Columns"/> by <see cref="Rows"/> grid, read left
 /// to right then top to bottom, and sized, stretched and aligned as a single frame.
 /// </summary>
-public class SpriteSheet : PrestoImageBase
+public class SpriteSheet : PrestoImageBase, IFrameControl
 {
     /// <summary>Defines the <see cref="Columns"/> property.</summary>
     public static readonly StyledProperty<int> ColumnsProperty =
@@ -97,6 +97,8 @@ public class SpriteSheet : PrestoImageBase
 
     /// <summary><see cref="FrameCount"/>, or every grid cell when it is null.</summary>
     public int EffectiveFrameCount => FrameCount ?? Columns * Rows;
+
+    int IFrameControl.FrameCount => EffectiveFrameCount;
 
     /// <summary>Plays every frame once per iteration at <paramref name="fps"/>, by tweening <see cref="Frame"/> linearly.</summary>
     public Animation Play(double fps = 24, bool loop = true, bool reverse = false) =>

@@ -1,11 +1,11 @@
 ---
 id: BRIDGE-MORPH
 title: Morph surface
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto.Controls
 sources:
-  - MonacoLabs.Presto.Avalonia/Controls/MorphSurface.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/MorphSurface.cs
 types:
   - MorphSurface
 tests:

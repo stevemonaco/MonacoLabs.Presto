@@ -1,13 +1,13 @@
 ---
 id: BRIDGE-FRAMES
 title: Sprite sheets and image sequences
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto.Controls
 sources:
-  - MonacoLabs.Presto.Avalonia/Controls/SpriteSheet.cs
-  - MonacoLabs.Presto.Avalonia/Controls/ImageSequence.cs
-  - MonacoLabs.Presto.Avalonia/Controls/FramePlayer.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/SpriteSheet.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/ImageSequence.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/FramePlayer.cs
   - MonacoLabs.Presto.Avalonia/Prebuilt/Sprites.cs
 types:
   - SpriteSheet

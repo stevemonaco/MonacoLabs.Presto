@@ -1,6 +1,6 @@
 # MonacoLabs.Presto
 
-> A .NET animation library initially ported from anime.js v4.5.0: a framework-agnostic engine (timers, animations, timelines, stagger, eases) plus an Avalonia adapter that makes controls first-class targets. Packages target net10.0; the adapter needs Avalonia 12.2.2 or later.
+> A .NET animation library initially ported from anime.js v4.5.0: a framework-agnostic engine (timers, animations, timelines, stagger, eases) plus an Avalonia adapter that makes controls first-class targets, and a package of ready-made animated controls (`MonacoLabs.Presto.Avalonia.Controls`). Packages target net10.0; the adapter needs Avalonia 12.2.2 or later.
 
 Start with GUIDE.md, the complete user manual in one long file; the section links below jump into it. The specs are the source of truth for exact behavior.
 

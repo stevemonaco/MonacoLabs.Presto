@@ -31,7 +31,8 @@ The GitHub Releases have NativeAOT win-x64 versions, too, but other platforms mu
 | Package | NuGet | What it is |
 |---|---|---|
 | `MonacoLabs.Presto` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto?label=)](https://www.nuget.org/packages/MonacoLabs.Presto) | The engine: clock, timers, animations, timelines, tweens, values, eases, stagger, utils, animatable, scope. No UI dependency. |
-| `MonacoLabs.Presto.Avalonia` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto.Avalonia?label=)](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia) | Avalonia adapter: frame pump, `AvaloniaProperty` targets, transform composition, color/brush/struct codecs, draggable, scroll observer, shapes, text, render-thread scenes, controls and recipes. |
+| `MonacoLabs.Presto.Avalonia` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto.Avalonia?label=)](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia) | Avalonia adapter: frame pump, `AvaloniaProperty` targets, transform composition, color/brush/struct codecs, draggable, scroll observer, shapes, text, render-thread scenes and recipes. |
+| `MonacoLabs.Presto.Avalonia.Controls` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto.Avalonia.Controls?label=)](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia.Controls) | Ready-made controls: `Sheet`, `Modal`, `ToastHost`, `Pager`, `Glass`, `ShaderCanvas`, `Connector`, `MorphSurface`, `Marquee` and more. See [the list](GUIDE.md#the-controls-package). |
 | `MonacoLabs.Presto.Avalonia.Lottie` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto.Avalonia.Lottie?label=)](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia.Lottie) | Lottie playback through SkiaSharp.Skottie: a `LottieView` whose frame Presto animates. See [Lottie](#lottie). |
 | `MonacoLabs.Presto.Avalonia.DevTools` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto.Avalonia.DevTools?label=)](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia.DevTools) | An in-app animation inspector for MonacoLabs.Presto on Avalonia: freeze, step and slow the engine and watch what it runs. |
 
@@ -42,6 +43,7 @@ The GitHub Releases have NativeAOT win-x64 versions, too, but other platforms mu
 ```powershell
 dotnet add package MonacoLabs.Presto
 dotnet add package MonacoLabs.Presto.Avalonia
+dotnet add package MonacoLabs.Presto.Avalonia.Controls
 dotnet add package MonacoLabs.Presto.Avalonia.Lottie
 dotnet add package MonacoLabs.Presto.Avalonia.DevTools
 ```
@@ -113,7 +115,7 @@ Every anime.js entry point has a counterpart, and parameter objects keep their n
 
 ## Trimming and NativeAOT
 
-All four packages are trimmable and AOT-compatible with no warnings. A plain object animated by member name registers
+All five packages are trimmable and AOT-compatible with no warnings. A plain object animated by member name registers
 its type once, before its first animation: `Presto.RegisterTarget<Ship>()`. Avalonia controls need nothing. See
 [Trimming and NativeAOT](GUIDE.md#trimming-and-nativeaot) in the guide.
 

@@ -1,17 +1,17 @@
 ---
 id: BRIDGE-CONNECTOR
 title: Connectors
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto.Controls
 sources:
-  - MonacoLabs.Presto.Avalonia/Controls/Connector.cs
-  - MonacoLabs.Presto.Avalonia/Controls/ConnectorSide.cs
-  - MonacoLabs.Presto.Avalonia/Controls/ConnectorShape.cs
-  - MonacoLabs.Presto.Avalonia/Controls/ConnectorGeometry.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/Connector.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/ConnectorSide.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/ConnectorShape.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/ConnectorGeometry.cs
   - MonacoLabs.Presto.Avalonia/Controls/ConnectorEnd.cs
-  - MonacoLabs.Presto.Avalonia/Controls/ConnectorFlow.cs
-  - MonacoLabs.Presto.Avalonia/Controls/ConnectorLightDrawOperation.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/ConnectorFlow.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/ConnectorLightDrawOperation.cs
 types:
   - Connector
   - ConnectorSide

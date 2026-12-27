@@ -593,7 +593,7 @@ public sealed class MorphSurface : ContentControl
     private readonly record struct Appearance(CornerRadius CornerRadius, IBrush? Background, BoxShadows BoxShadow);
 
     /// <summary>Hosts the content shown and those leaving, each at its own final size and anchored by the surface's alignment.</summary>
-    internal sealed class Stage(MorphSurface owner) : Panel
+    internal sealed class Stage(MorphSurface owner) : Panel, IContentStage
     {
         public Size Available { get; set; }
 
@@ -631,7 +631,7 @@ public sealed class MorphSurface : ContentControl
         }
     }
 
-    internal sealed class Slot : ContentPresenter
+    internal sealed class Slot : ContentPresenter, IContentSlot
     {
         private readonly Dictionary<Control, IDisposable> _hidden = [];
 

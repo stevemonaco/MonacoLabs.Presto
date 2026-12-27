@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>MonacoLabs.Presto</RootNamespace>
     <PackageTags>animation;tween;easing;timeline;avalonia;animejs</PackageTags>
-    <Description>Avalonia bindings for MonacoLabs.Presto: frame pump, AvaloniaProperty targets, transforms, colors and control helpers.</Description>
+    <Description>Avalonia bindings for MonacoLabs.Presto: frame pump, AvaloniaProperty targets, transforms, colors, triggers, layout transitions and recipes.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsTrimmable>true</IsTrimmable>
     <IsAotCompatible>true</IsAotCompatible>
@@ -25,6 +25,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.Tests" />
     <InternalsVisibleTo Include="MonacoLabs.Presto.AotProbe" />
+    <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.Controls" />
     <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.Lottie" />
     <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.DevTools" />
   </ItemGroup>

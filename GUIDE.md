@@ -6,7 +6,7 @@ version; each feature's full behavior and design decisions are in the [feature s
 
 ## Contents
 
-- [Quick start](#quick-start) · [Avalonia setup](#avalonia-setup)
+- [Quick start](#quick-start) · [Avalonia setup](#avalonia-setup) · [The controls package](#the-controls-package)
 - [Feature tour](#feature-tour): [Timers](#timers) · [Playback control](#playback-control) · [Values](#values) ·
   [Keyframes](#keyframes) · [Timelines](#timelines) · [Stagger](#stagger) · [Eases](#eases) ·
   [Animatable](#animatable) · [Motion values](#motion-values) · [Scope](#scope) · [Draggable](#draggable) · [Inertia](#inertia) ·
@@ -146,7 +146,7 @@ thread when it doesn't, without throwing; [Choosing the thread](#choosing-the-th
 
 #### From XAML
 
-The attached properties (`xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"`, which also covers the Lottie package) take a builder three ways:
+The attached properties (`xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"`, which also covers the controls and Lottie packages) take a builder three ways:
 
 ```xml
 <Border presto:Presence.Arrive="{x:Static local:Motions.FadeUp}" />
@@ -196,6 +196,22 @@ built-in filters, your own shader programs and the compositor (see [Shaders](#sh
 
 Frames come from `TopLevel.RequestAnimationFrame`, re-requested every frame while the engine has children, with a
 render-priority `DispatcherTimer` fallback until a `TopLevel` exists. The engine stops the pump when nothing is running.
+
+### The controls package
+
+Animating the controls you already have needs only `MonacoLabs.Presto.Avalonia`. The ready-made controls are a package of
+their own:
+
+```powershell
+dotnet add package MonacoLabs.Presto.Avalonia.Controls
+```
+
+It holds `Sheet`, `Drawer`, `Modal`, `ToastHost` and `{presto:ShowToast}`; `Pager`, `PagerIndicator`, `PullToRefresh` and
+`ProgressRing`; `FilteredImage`, `SpriteSheet`, `ImageSequence` and `ImageTransition`; `Glass`, `GlassGroup`, `Shine`,
+`Distort` and `ShaderCanvas`; and `Connector`, `MorphSurface`, `Marquee`, `Flip` and `SplitFlap`. They are in the
+`MonacoLabs.Presto.Controls` namespace and under the same `presto:` prefix as everything else. Recipes, attached behaviors
+such as `Ripple` and `SubmitButton`, `AnimatedText`, `PrestoImageBase`, `CompositorCanvas`, `ShaderProgram` and
+`ShaderEffect` come with `MonacoLabs.Presto.Avalonia`.
 
 ## Feature tour
 
@@ -1970,7 +1986,7 @@ cross-fade.
 
 ### Controls and behaviors
 
-Ready-made controls (`MonacoLabs.Presto.Controls`) and attached behaviors. They all follow
+Ready-made controls (in [the controls package](#the-controls-package)) and attached behaviors. They all follow
 [reduced motion](#reduced-motion), and each one's spec has its full behavior.
 
 | Control | What it is |
@@ -2559,7 +2575,7 @@ gallery's Desktop head turns this on with `--warm-up on`.
 
 #### Glass
 
-`Glass` (`MonacoLabs.Presto.Controls`) is a decorator whose background is the live content behind it, bent through a rounded
+`Glass` (in [the controls package](#the-controls-package)) is a decorator whose background is the live content behind it, bent through a rounded
 slab with a beveled edge. The child is drawn on top, unbent, and not clipped to the corners. Put it over what it should show:
 
 ```xml
@@ -3581,7 +3597,7 @@ give it its own window for clean readings.
 
 ## Trimming and NativeAOT
 
-The four packages are marked `IsTrimmable` and `IsAotCompatible` and build with no trim or AOT warnings. Avalonia
+The five packages are marked `IsTrimmable` and `IsAotCompatible` and build with no trim or AOT warnings. Avalonia
 controls, `AvaloniaProperty` keys, dictionaries and the library's own objects (timers, draggables, the pieces of an
 `AnimatedText`, the compositor mirror) never go through reflection, so they need nothing.
 

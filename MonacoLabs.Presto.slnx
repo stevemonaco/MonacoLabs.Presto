@@ -29,6 +29,7 @@
     <File Path="Directory.Packages.props" />
   </Folder>
   <Project Path="MonacoLabs.Presto.Avalonia/MonacoLabs.Presto.Avalonia.csproj" />
+  <Project Path="MonacoLabs.Presto.Avalonia.Controls/MonacoLabs.Presto.Avalonia.Controls.csproj" />
   <Project Path="MonacoLabs.Presto.Avalonia.DevTools/MonacoLabs.Presto.Avalonia.DevTools.csproj" />
   <Project Path="MonacoLabs.Presto.Avalonia.Lottie/MonacoLabs.Presto.Avalonia.Lottie.csproj" />
   <Project Path="MonacoLabs.Presto/MonacoLabs.Presto.csproj" />

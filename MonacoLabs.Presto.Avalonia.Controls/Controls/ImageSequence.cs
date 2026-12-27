@@ -11,7 +11,7 @@ namespace MonacoLabs.Presto.Controls;
 /// Shows one image of <see cref="Frames"/>, sized to the first frame and stretched and aligned as <see cref="Image"/> does.
 /// The inherited <see cref="PrestoImageBase.Source"/> is ignored.
 /// </summary>
-public class ImageSequence : PrestoImageBase
+public class ImageSequence : PrestoImageBase, IFrameControl
 {
     /// <summary>Defines the <see cref="Frames"/> property.</summary>
     public static readonly StyledProperty<IReadOnlyList<IImage>?> FramesProperty =

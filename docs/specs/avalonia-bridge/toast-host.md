@@ -1,14 +1,14 @@
 ---
 id: BRIDGE-TOAST
 title: Toast host
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto
   - MonacoLabs.Presto.Controls
 sources:
-  - MonacoLabs.Presto.Avalonia/Controls/ToastHost.cs
-  - MonacoLabs.Presto.Avalonia/Controls/Toast.cs
-  - MonacoLabs.Presto.Avalonia/ShowToastExtension.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/ToastHost.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/Toast.cs
+  - MonacoLabs.Presto.Avalonia.Controls/ShowToastExtension.cs
 types:
   - Toast
   - ToastHost
