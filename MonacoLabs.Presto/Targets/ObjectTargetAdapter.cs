@@ -84,7 +84,7 @@ public sealed class ObjectTargetAdapter : ITargetAdapter
                     ? field
                     : null;
             if (member is null)
-                throw new ArgumentException($"{type} has no public readable and writable property or field named '{name}'. In a trimmed or NativeAOT app, call Presto.RegisterTarget<T>() for this type or register an ITargetAdapter.", nameof(name));
+                throw new ArgumentException($"{type} has no public readable and writable property or field named '{name}'. In a trimmed or NativeAOT app, call Presto.RegisterTarget<T>() for this type or register an ITargetAdapter. If a UI bridge provides the target's properties, it may not have been initialized yet.", nameof(name));
 
             var memberType = member is PropertyInfo info ? info.PropertyType : ((FieldInfo)member).FieldType;
             var memberWrite = WriteOf(memberType);

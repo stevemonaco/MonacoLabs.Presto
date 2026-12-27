@@ -1,7 +1,7 @@
 namespace MonacoLabs.Presto.Core;
 
 /// <summary>
-/// Resolves an inertia to-value once its from-number is known (INERTIA-PLAN §1): an exponential decay towards the
+/// Resolves an inertia to-value once its from-number is known: an exponential decay towards the
 /// modified target, handing over to a bounce spring folded into the same ease where it crosses a bound.
 /// </summary>
 internal static class InertiaSolver

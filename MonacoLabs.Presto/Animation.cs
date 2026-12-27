@@ -145,7 +145,7 @@ public sealed class Animation : Timer
                     var physics = tweenToValue?.Raw is Inertia or Projectile ? tweenToValue.Value.Raw : null;
                     if (physics != null)
                     {
-                        // Its duration is only known once the previous keyframe resolves (INERTIA-PLAN §7).
+                        // Its duration is only known once the previous keyframe resolves.
                         if (propertyValue.IsArray)
                             throw new ArgumentException($"An {physics.GetType().Name} cannot be a keyframe or part of a from/to pair ('{declaredName}').", nameof(parameters));
                         tweenToValue = null;

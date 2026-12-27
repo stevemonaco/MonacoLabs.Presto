@@ -4,7 +4,7 @@ using MonacoLabs.Presto.Core;
 namespace MonacoLabs.Presto.Gestures;
 
 /// <summary>
-/// Pure geometry for <c>Transformable</c> (GESTURES-PLAN decisions 3–5). An element at layout offset <c>L</c> with
+/// Pure geometry for <c>Transformable</c>. An element at layout offset <c>L</c> with
 /// render-transform origin <c>o</c> maps content point <c>q</c> to <c>L + o + t + s·Rot(θ)·(q − o)</c> in parent space,
 /// with θ in degrees clockwise as <c>RotateTransform</c>.
 /// </summary>

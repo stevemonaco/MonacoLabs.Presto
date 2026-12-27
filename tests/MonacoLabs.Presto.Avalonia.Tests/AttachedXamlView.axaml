@@ -5,7 +5,7 @@
              x:Class="MonacoLabs.Presto.Tests.AttachedXamlView"
              x:DataType="local:AttachedXamlViewModel">
   <StackPanel>
-    <Border x:Name="StaticBorder" presto:Animate.OnAttached="{x:Static local:AttachedRecipes.SlideTo100}" />
+    <Border x:Name="StaticBorder" Tag="{x:Static presto:ShaderTileMode.Decal}" presto:Animate.OnAttached="{x:Static local:AttachedRecipes.SlideTo100}" />
     <Border x:Name="ExtensionBorder" presto:Animate.OnAttached="{local:SlideTo Distance=40}" />
     <Border x:Name="BindingBorder" presto:Animate.OnAttached="{Binding Motion}" />
   </StackPanel>

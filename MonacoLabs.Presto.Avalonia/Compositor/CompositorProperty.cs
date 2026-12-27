@@ -7,7 +7,7 @@ using MonacoLabs.Presto.Targets;
 
 namespace MonacoLabs.Presto.Compositor;
 
-/// <summary>The composition properties Presto compiles animations into (COMPOSITOR-PLAN §2.2), one key frame track each.</summary>
+/// <summary>The composition properties Presto compiles animations into, one key frame track each.</summary>
 internal enum CompositorTrackKind
 {
     Translation,

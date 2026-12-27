@@ -187,9 +187,17 @@ public static AppBuilder BuildAvaloniaApp()
         .WithInterFont();
 ```
 
-`UsePresto()` is optional. Everything in the bridge calls `PrestoAvalonia.EnsureInitialized()` first, which points the
-engine at the Avalonia frame source and registers the adapter and codecs. Call it yourself if you animate a control
-through the core `Presto.Animate` overload rather than the `Animate` extension.
+This points the engine at the Avalonia frame source and registers the adapter and codecs. The bridge's own entry points
+also do it on first use, through `PrestoAvalonia.EnsureInitialized()`: `control.Animate`, the `PrestoAvalonia` calls,
+`AvaloniaAnimationParams`, the builder's Avalonia methods (`X`, `Opacity`, …) and its XAML. A core call does not when it is
+given a control and a plain `AnimationParams`, or a builder that only names properties by string, so without `UsePresto()`
+the result depends on what ran before it:
+
+```csharp
+// Before the bridge is installed:
+Presto.Animate(border, new AnimationParams { ["X"] = 100 });       // throws ArgumentException
+Presto.Animate(border, new AnimationParams { ["Opacity"] = 0 });   // writes local values, which hide a style's even after Revert
+```
 
 `UsePresto(o => ...)` does the same, then names first-use work to pay when the first window or view loads: the
 built-in filters, your own shader programs and the compositor (see [Shaders](#shaders)).
@@ -1452,7 +1460,9 @@ that keeps moving, use `Recipes.Sheen` or [`Skeleton`](#skeletons)); image, visu
 
 `Animate` with an `AnimationThread` picks the thread for params, a builder or a builder lambda, and returns a
 `ThreadedAnimation` that says which one it got (`OnCompositor`) and exposes the live animation (`UIThread` or
-`Compositor`) beside `Play`, `Pause`, `Resume`, `Cancel`, `Revert`, `Then` and `ThenOrCancel`:
+`Compositor`). It controls either one the same way, with `Play`, `Pause`, `Resume`, `Restart`, `Reverse`, `Alternate`,
+`Seek`, `Complete`, `Cancel`, `Revert`, `Then` and `ThenOrCancel`, and reads its `CurrentTime`, `Progress`, `Speed`, `Began`
+and `Completed`; `Progress` and `Speed` can be set too:
 
 | Mode | Runs on | When the animation doesn't fit |
 |---|---|---|
@@ -2542,9 +2552,12 @@ NoiseField.Animate(b => b.Property("warp", from: .4, to: 2.4).Duration(5000).Eas
 - **`Animate(builder)`** plays the builder on the render thread with the canvas's uniforms as its targets and returns a
   `ShaderAnimation`. Its `Pause`, `Resume`, `Seek` and `Cancel` reach the animation on the next compositor frame, and
   `Then()` (or `await`) completes on the UI thread once it completes, staying pending after `Cancel`; `ThenOrCancel()`
-  is canceled instead, by `Cancel`, a detach or an effect swap. The reduced form
+  is canceled instead, by `Cancel`, `Revert`, a detach or an effect swap. The reduced form
   is picked when you call it. Called before the canvas is shown, it starts once it is; detaching the canvas or
   swapping `ShaderEffect` ends it.
+- **`ShaderAnimation.Revert`** ends the animation and puts the uniforms it wrote back to the values they had before it, on
+  the next compositor frame, also after it completed or was canceled. The [scope](#scope) the animation was created in
+  reverts it too.
 - **`Follow(uniform, value)`** drives a `float` or `int` uniform from a `MotionValue`, and `Follow(uniform, x, y)` a
   `float2` from two. Each change is set on the effect, as a set from code is. Disposing the result stops it; detaching
   the canvas suspends it until the canvas is shown again.
@@ -3331,6 +3344,9 @@ Lottie files play through a separate package, so the bridge itself takes no Skot
 ```powershell
 dotnet add package MonacoLabs.Presto.Avalonia.Lottie
 ```
+
+A `net11.0-browser` app also has to reference `SkiaSharp.Skottie` 4.151.2 itself: Avalonia uses SkiaSharp 4 there and
+SkiaSharp 3 everywhere else, and the Lottie package brings the Skottie for SkiaSharp 3.
 
 `LottieView` shows a `Composition`, drawn by SkiaSharp.Skottie; Presto drives its frame and does not interpret Lottie
 itself. The view sizes and stretches like an image and inherits the [image filters](#image-filters). `Playback` says what

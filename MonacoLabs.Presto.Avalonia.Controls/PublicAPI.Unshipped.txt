@@ -1,1 +1,2 @@
 #nullable enable
+MonacoLabs.Presto.Shaders.ShaderAnimation.Revert() -> MonacoLabs.Presto.Shaders.ShaderAnimation!

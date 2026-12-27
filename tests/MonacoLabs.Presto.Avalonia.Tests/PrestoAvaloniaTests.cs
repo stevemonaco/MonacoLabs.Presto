@@ -36,6 +36,16 @@ public sealed class PrestoAvaloniaTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void GetAnimationsInstallsTheBridge()
+    {
+        PrestoAvalonia.Initialized = false;
+
+        PrestoAvalonia.GetAnimations(new Border(), Border.OpacityProperty);
+
+        Assert.True(PrestoAvalonia.Initialized);
+    }
+
+    [AvaloniaFact]
     public void TimerRunsToCompletionOnTheUiThread()
     {
         var completedOnUiThread = false;

@@ -344,7 +344,7 @@ public sealed class AnimatedTextTests : CompositorTestBase
         ThreadedAnimation? played = null;
         text.AddEffect(control => played = PrestoAvalonia.Animate(control.Glyphs, reveal, thread));
         Run(60);
-        Assert.True(played!.OnCompositor ? played.Compositor!.Completed : played.UIThread!.Completed);
+        Assert.True(played!.Completed);
 
         // The first width breaks the lines elsewhere but keeps their count and so the length of the run; the second adds lines.
         foreach (var width in (double[])[280, 180])

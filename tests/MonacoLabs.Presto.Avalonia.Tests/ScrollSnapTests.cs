@@ -153,7 +153,7 @@ public sealed class ScrollSnapTests : BridgeTestBase
         Frames.Advance(SettleAndSnap, 16);
         Assert.Equal(100, scroller.Offset.Y);
 
-        // A new touch ends the coasting gesture, which would keep the process-wide InertiaWake running into later tests.
+        // A new touch ends the coasting gesture, which would otherwise keep scrolling into later tests.
         window.TouchEnd(window.TouchBegin(new Point(100, 100)), new Point(100, 100));
     }
 

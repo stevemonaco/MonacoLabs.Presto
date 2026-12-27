@@ -9,7 +9,7 @@ using MonacoLabs.Presto.Values;
 namespace MonacoLabs.Presto.Compositor;
 
 /// <summary>
-/// The transform, opacity, scrim and brushes a compiled animation's mirror writes to instead of the control (COMPOSITOR-PLAN §4.3 step 1),
+/// The transform, opacity, scrim and brushes a compiled animation's mirror writes to instead of the control,
 /// seeded from where the control stands so a relative or inherited value starts where the UI thread would have started it.
 /// </summary>
 internal sealed class CompositorScratch : IMemberTarget

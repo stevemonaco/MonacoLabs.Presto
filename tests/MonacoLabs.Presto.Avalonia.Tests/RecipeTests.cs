@@ -1277,8 +1277,7 @@ public sealed class RecipeTests : CompositorTestBase
 
         Color[] Drawn(double time)
         {
-            animation.UIThread?.Pause().Seek(time);
-            animation.Compositor?.Pause().Seek(time);
+            animation.Pause().Seek(time);
             Tick();
             return Row(bar, 50)[30..70];
         }

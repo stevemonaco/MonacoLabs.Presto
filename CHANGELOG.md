@@ -6,12 +6,22 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ## [Unreleased]
 
+### Added
+
+- `Restart`, `Reverse`, `Alternate`, `Seek`, `Complete`, `CurrentTime`, `Progress`, `Speed`, `Began` and `Completed` on `ThreadedAnimation`, which act on the live animation whichever thread it plays on, where code had to branch on `OnCompositor` to reach them. `ThreadedAnimation` is an `IRevertible`.
+- `ShaderAnimation.Revert`, which ends the animation and puts the uniforms it wrote back to the values they had before it, also after it completed or was canceled. `ShaderAnimation` is an `IRevertible`.
+- The `presto:` XAML prefix reaches the bridge's types in `MonacoLabs.Presto.Shaders`, as in `{x:Static presto:ShaderTileMode.Decal}`.
+
 ### Changed
 
 - **Breaking:** the ready-made controls moved from `MonacoLabs.Presto.Avalonia` to a new package, `MonacoLabs.Presto.Avalonia.Controls`. An app that uses one adds the package and recompiles; namespaces and the `presto:` prefix are unchanged. XAML that names the assembly (`clr-namespace:MonacoLabs.Presto.Controls;assembly=MonacoLabs.Presto.Avalonia`) has to name the new one for a moved control. It holds `Connector`, `Distort`, `Drawer`, `FilteredImage`, `Flip`, `Glass`, `GlassGroup`, `ImageSequence`, `ImageTransition`, `Marquee`, `Modal`, `MorphSurface`, `Pager`, `PagerIndicator`, `ProgressRing`, `PullToRefresh`, `ShaderCanvas`, `Sheet`, `Shine`, `SplitFlap`, `SpriteSheet`, `ToastHost` and `{presto:ShowToast}`, with their enums, event arguments and `ShaderAnimation`. `AnimatedText`, `PrestoImageBase`, `CompositorCanvas`, recipes and attached behaviors stay in `MonacoLabs.Presto.Avalonia`.
 - **Breaking:** a string end value for a `RelativePoint` (`RenderTransformOrigin`, `ClipCircleCenter`, a gradient brush's `StartPoint`, `EndPoint`, `Center` and `GradientOrigin`) means what it means in XAML. `"50%,50%"` is the center, where it ended at 5000%, and `"20,10"` and `"0.5,0.5"` are DIPs, where they were relative: write percentages or pass a typed `RelativePoint` for the old meaning. Relative strings (`"+=0.1"`) work as before.
 - **Behavior change:** a new animation of a property also takes it from a delayed one that has not started, so a tooltip shown with a `Delay` and hidden before it ends stays hidden. A delayed animation with nothing else to animate is canceled, which raises `OnPause` and not `OnComplete`. Code that creates the later step of a sequence first, as two `Animate` calls on one property, loses that step: put the steps in a `Timeline`, or set `ImmediateRender = false` on the waiting one.
 - The `Modifier` of an `Additive` or `Offset` animation acts on what the animation adds, not on the sum: `Math.Round` on an `Offset` rounds its amount and leaves a fractional property fractional.
+- A `ShaderAnimation` is reverted with the scope it was created in, where it went on running after the scope was reverted.
+- Code after an `await` on a `ShaderAnimation` or a `ParticleEffect` no longer runs inside the code that completed it, such as a `Cancel` of the effect. It resumes in a later dispatcher job when awaited on the UI thread, as with every other handle.
+- The `ArgumentException` for a member a target does not have also says that a UI bridge may not have been initialized yet, where animating a control's `X` before `UsePresto()` only suggested `RegisterTarget<T>()`.
+- The timer that keeps a touch scroll coasting while other timers run is installed on Android only, the one platform that needs it. It ran every 16 ms during a coast on all of them.
 - `CreateTransformable` throws `ArgumentOutOfRangeException` for a `MinScale` that is not positive or a `MaxScale` below `MinScale`. A scale of 0 left the target's position at NaN for good, and reversed limits threw in the middle of the first gesture.
 
 ### Fixed
@@ -67,6 +77,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `Recipes.MorphIcon` gives the path back however it ends: canceled, it lands on the nearer icon, and reverted, on the first, also after it completed. It stayed between the two icons.
 - `Recipes.RollDigits` on a `DigitRoll` comes to rest however it ends: canceled, on the new value, and reverted, on the one from before. It stopped mid-roll.
 - A `Jelly` text warp goes on wobbling when the letters' outlines change under it, as with an animated `FontVariations`, where it threw `IndexOutOfRangeException` in the middle of the tick.
+- `PrestoAvalonia.GetAnimations` with an `AvaloniaProperty` installs the bridge on first use, as the other `PrestoAvalonia` calls do.
 - `LottieComposition.FromDotLottie` and `FromStream` throw `FormatException` for every archive they cannot read, where a `null` animation threw `NullReferenceException` and a repeated JSON key `ArgumentException`. A `null` asset is skipped, as in plain JSON, where it threw too.
 - `LottieComposition.FromDotLottie` and `FromStream` read at most 64 MB of unpacked data from one archive and throw `FormatException` past that. A 17 KB archive could allocate over 500 MB.
 - A Lottie file whose `w`, `h`, `fr`, `ip` or `op` is too large for a `double` throws `FormatException` when it is loaded, where an infinite size threw from layout later.

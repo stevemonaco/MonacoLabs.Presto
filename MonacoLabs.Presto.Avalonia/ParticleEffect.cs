@@ -25,7 +25,7 @@ namespace MonacoLabs.Presto;
 /// </remarks>
 public sealed class ParticleEffect : IRevertible, IReleasable
 {
-    private readonly TaskCompletionSource _done = new();
+    private readonly TaskCompletionSource _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ProjectileFlight[] _flights = [];
     private int _pending;
     private Visual? _anchor;
@@ -92,6 +92,9 @@ public sealed class ParticleEffect : IRevertible, IReleasable
 
     /// <summary>Gives the target back what it had before the effect.</summary>
     internal Action? Restore { get; set; }
+
+    /// <summary>Runs on the UI thread as the effect finishes, however it ends.</summary>
+    internal Action? Finished { get; set; }
 
     private Animation? PlayingFade => Fade is { Completed: false, Canceled: false } fade ? fade : null;
 
@@ -242,6 +245,7 @@ public sealed class ParticleEffect : IRevertible, IReleasable
             _anchor = null;
         }
         _canceled = canceled;
+        Finished?.Invoke();
         _done.TrySetResult();
         if (_orCancel is not { } orCancel)
             return;

@@ -104,6 +104,13 @@ internal sealed class ShaderCanvasScene(ShaderEffect? source, ImmutableArray<flo
         Invalidate();
     }
 
+    /// <summary>Reverts <paramref name="handle"/>'s animation, a replaced one included, as a scope reverts it after the one that replaced it.</summary>
+    internal void Revert(ShaderAnimation handle)
+    {
+        handle.Animation?.Revert();
+        Invalidate();
+    }
+
     protected override void OnRender(ImmediateDrawingContext context, Size size)
     {
         var bounds = new Rect(size);

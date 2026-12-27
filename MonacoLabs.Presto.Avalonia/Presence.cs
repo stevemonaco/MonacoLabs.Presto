@@ -2093,8 +2093,7 @@ public static class Presence
                 return;
             if (_animation is null)
                 Cancel();
-            _animation?.UIThread?.Complete();
-            _animation?.Compositor?.Complete();
+            _animation?.Complete();
         }
 
         private void Dismiss()

@@ -369,11 +369,7 @@ public static partial class Recipes
         };
         effect.EndWith(block);
         ParticleTexts.AddOrUpdate(block, effect);
-        effect.Then().ContinueWith(_ =>
-        {
-            if (ParticleTexts.TryGetValue(block, out var held) && held == effect)
-                ParticleTexts.Remove(block);
-        }, TaskContinuationOptions.ExecuteSynchronously);
+        effect.Finished = () => ParticleTexts.Remove(block);
         return effect;
 
         void RestoreAnimated()

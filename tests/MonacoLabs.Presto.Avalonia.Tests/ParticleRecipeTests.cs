@@ -425,6 +425,18 @@ public sealed class ParticleRecipeTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public async Task ThenNeverResumesInline()
+    {
+        var effect = Recipes.Burst(ShowAnchor(), count: 4);
+        var uiThread = Environment.CurrentManagedThreadId;
+        var inline = effect.Then().ContinueWith(_ => Environment.CurrentManagedThreadId == uiThread, TaskContinuationOptions.ExecuteSynchronously);
+
+        effect.Cancel();
+
+        Assert.False(await inline);
+    }
+
+    [AvaloniaFact]
     public void BurstFromAPointLaunchesARingFromIt()
     {
         var (_, canvas) = ShowScene(new ParticleScene());

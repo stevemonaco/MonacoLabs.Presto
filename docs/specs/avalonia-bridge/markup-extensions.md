@@ -5,6 +5,7 @@ package: MonacoLabs.Presto.Avalonia
 namespaces:
   - MonacoLabs.Presto
 sources:
+  - MonacoLabs.Presto.Avalonia/Properties/AssemblyInfo.cs
   - MonacoLabs.Presto.Avalonia/RecipeExtension.cs
   - MonacoLabs.Presto.Avalonia/ArcFlightExtension.cs
   - MonacoLabs.Presto.Avalonia/BlurExtension.cs
@@ -77,6 +78,7 @@ tests:
   - PresenceArrivalBatchTests
   - PresenceExitBatchTests
   - RecipeTests
+  - XmlnsDefinitionTests
 upstream: []
 depends:
   - BRIDGE-RECIPES
@@ -93,7 +95,7 @@ depends:
 
 ## Purpose
 
-The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each extension calls its `Recipes` factory (BRIDGE-RECIPES) and provides the builder or page transition it returns. The `RecipeExtension` base adds the shared settings and picks a recipe's exit form from the property it is set on. The text reveal extensions derive from `TextRevealExtension` (BRIDGE-TEXTREVEAL), which also configures the block.
+The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each extension calls its `Recipes` factory (BRIDGE-RECIPES) and provides the builder or page transition it returns. The `RecipeExtension` base adds the shared settings and picks a recipe's exit form from the property it is set on. The text reveal extensions derive from `TextRevealExtension` (BRIDGE-TEXTREVEAL), which also configures the block. Also specifies which namespaces the `presto` XAML namespace reaches.
 
 ## Requirements
 
@@ -182,6 +184,11 @@ The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each ex
   - Tests: `RecipeMarkupTests.SlideDefaultsToTheLeftEdge`
 - **BRIDGE-MARKUP-025** (inherited) — When `Axis` is not set, `{presto:PageSharedAxis}` shall use `PageAxis.X`.
   - Tests: `RecipeMarkupTests.PageSharedAxisDefaultsToTheXAxis`
+
+### XAML namespace
+
+- **BRIDGE-MARKUP-035** — Every bridge namespace that holds a public type shall be mapped to the `presto` XAML namespace.
+  - Tests: `XmlnsDefinitionTests.EveryPublicBridgeNamespaceIsMappedToThePrestoPrefix`, `XmlnsDefinitionTests.CompiledXamlReadsAShaderEnumThroughThePrestoPrefix`
 
 ## Invariants
 

@@ -183,12 +183,11 @@ The everyday C# surface of the bridge: `control.Animate(...)` and the other `Ani
 
 ## Invariants
 
-- Every public entry point here, except `GetAnimations` and `PrestoKeys`, installs the bridge before it resolves anything.
+- Every public entry point here, except `PrestoKeys`, installs the bridge before it resolves anything.
 - A tracked root is paused by the tracker only while none of its visual targets is attached.
 
 ## Edge cases
 
-- `GetAnimations` does not install the bridge; before installation the typed key matches nothing.
 - A `ControlScope` reverts at most once on its own: reattaching the root does not re-arm it, and a root that never attaches never reverts automatically.
 - `AfterArrange` on a control not yet in the visual tree waits for the first sized pass after it attaches; until it attaches, only a revert ends the wait.
 - `PrestoAvalonia.Set` has no builder overload; a builder is applied with `Presto.Set` or with a zero-duration animation.

@@ -5,7 +5,7 @@ using MonacoLabs.Presto.Controls;
 namespace MonacoLabs.Presto;
 
 /// <summary>An animation started for an <see cref="AnimationThread"/>: either a UI-thread <see cref="Animation"/> or a <see cref="CompositorAnimation"/>, with the playback they share.</summary>
-public sealed class ThreadedAnimation
+public sealed class ThreadedAnimation : IRevertible
 {
     internal ThreadedAnimation(Animation? uiThread, CompositorAnimation? compositor)
     {
@@ -22,55 +22,73 @@ public sealed class ThreadedAnimation
     /// <summary>The animation when it runs on the render thread, otherwise null.</summary>
     public CompositorAnimation? Compositor { get; }
 
-    /// <inheritdoc cref="Timer.Play"/>
-    public ThreadedAnimation Play()
+    /// <inheritdoc cref="Timer.CurrentTime"/>
+    public double CurrentTime => Compositor?.CurrentTime ?? UIThread!.CurrentTime;
+
+    /// <inheritdoc cref="Timer.Progress"/>
+    public double Progress
     {
-        if (Compositor != null)
-            Compositor.Play();
-        else
-            UIThread!.Play();
-        return this;
+        get => Compositor?.Progress ?? UIThread!.Progress;
+        set
+        {
+            if (Compositor != null)
+                Compositor.Progress = value;
+            else
+                UIThread!.Progress = value;
+        }
     }
+
+    /// <inheritdoc cref="Timer.Speed"/>
+    public double Speed
+    {
+        get => Compositor?.Speed ?? UIThread!.Speed;
+        set
+        {
+            if (Compositor != null)
+                Compositor.Speed = value;
+            else
+                UIThread!.Speed = value;
+        }
+    }
+
+    /// <inheritdoc cref="Timer.Began"/>
+    public bool Began => Compositor?.Began ?? UIThread!.Began;
+
+    /// <inheritdoc cref="Timer.Completed"/>
+    public bool Completed => Compositor?.Completed ?? UIThread!.Completed;
+
+    /// <inheritdoc cref="Timer.Play"/>
+    public ThreadedAnimation Play() => Control(static animation => animation.Play(), static compositor => compositor.Play());
 
     /// <inheritdoc cref="Timer.Pause"/>
-    public ThreadedAnimation Pause()
-    {
-        if (Compositor != null)
-            Compositor.Pause();
-        else
-            UIThread!.Pause();
-        return this;
-    }
+    public ThreadedAnimation Pause() => Control(static animation => animation.Pause(), static compositor => compositor.Pause());
 
     /// <inheritdoc cref="Timer.Resume"/>
-    public ThreadedAnimation Resume()
-    {
-        if (Compositor != null)
-            Compositor.Resume();
-        else
-            UIThread!.Resume();
-        return this;
-    }
+    public ThreadedAnimation Resume() => Control(static animation => animation.Resume(), static compositor => compositor.Resume());
+
+    /// <inheritdoc cref="Timer.Restart"/>
+    public ThreadedAnimation Restart() => Control(static animation => animation.Restart(), static compositor => compositor.Restart());
+
+    /// <inheritdoc cref="Timer.Reverse"/>
+    public ThreadedAnimation Reverse() => Control(static animation => animation.Reverse(), static compositor => compositor.Reverse());
+
+    /// <inheritdoc cref="Timer.Alternate"/>
+    public ThreadedAnimation Alternate() => Control(static animation => animation.Alternate(), static compositor => compositor.Alternate());
+
+    /// <inheritdoc cref="Timer.Seek"/>
+    public ThreadedAnimation Seek(double time, bool muteCallbacks = false) =>
+        Control(animation => animation.Seek(time, muteCallbacks), compositor => compositor.Seek(time, muteCallbacks));
+
+    /// <summary>Seeks the live animation to its end, firing its <c>OnComplete</c> and resolving <see cref="Then"/>.</summary>
+    public ThreadedAnimation Complete() => Control(static animation => animation.Complete(), static compositor => compositor.Complete());
 
     /// <inheritdoc cref="Timer.Cancel"/>
-    public ThreadedAnimation Cancel()
-    {
-        if (Compositor != null)
-            Compositor.Cancel();
-        else
-            UIThread!.Cancel();
-        return this;
-    }
+    public ThreadedAnimation Cancel() => Control(static animation => animation.Cancel(), static compositor => compositor.Cancel());
 
     /// <inheritdoc cref="Animation.Revert"/>
-    public ThreadedAnimation Revert()
-    {
-        if (Compositor != null)
-            Compositor.Revert();
-        else
-            UIThread!.Revert();
-        return this;
-    }
+    public ThreadedAnimation Revert() => Control(static animation => animation.Revert(), static compositor => compositor.Revert());
+
+    void IRevertible.Revert() => Revert();
 
     /// <summary>Completes when the live animation does.</summary>
     public async Task<ThreadedAnimation> Then()
@@ -122,6 +140,15 @@ public sealed class ThreadedAnimation
             Compositor.WhenEnded(ended);
         else
             UIThread!.WhenEnded(ended);
+    }
+
+    private ThreadedAnimation Control(Action<Animation> uiThread, Action<CompositorAnimation> compositor)
+    {
+        if (Compositor != null)
+            compositor(Compositor);
+        else
+            uiThread(UIThread!);
+        return this;
     }
 
     private (double Elapsed, bool Back) Reached()

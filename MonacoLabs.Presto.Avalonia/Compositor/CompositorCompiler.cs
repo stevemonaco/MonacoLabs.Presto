@@ -10,7 +10,7 @@ using MonacoLabs.Presto.Values;
 namespace MonacoLabs.Presto.Compositor;
 
 /// <summary>
-/// Compiles <see cref="CompositorAnimationParams"/> into <see cref="CompiledTrack"/>s (COMPOSITOR-PLAN §4.3 steps 1-3): a
+/// Compiles <see cref="CompositorAnimationParams"/> into <see cref="CompiledTrack"/>s: a
 /// normal Presto <see cref="Animation"/> runs over a scratch mirror of the control's transform, opacity and brushes, and sampling its
 /// <see cref="Timer.Seek"/> gives keyframes, per-keyframe eases, modifiers and springs for free.
 /// </summary>
@@ -328,7 +328,7 @@ internal static class CompositorCompiler
     }
 
     /// <summary>
-    /// Re-samples <paramref name="mirror"/> from where its playhead stands (COMPOSITOR-PLAN §4.3 step 6), so that starting
+    /// Re-samples <paramref name="mirror"/> from where its playhead stands, so that starting
     /// the composition animations again carries on instead of jumping back to the beginning: a finite animation compiles
     /// into the single cycle it has left, an infinite one into one full period from the current phase, which rotates the
     /// cycle rather than restarting it.
@@ -412,7 +412,7 @@ internal static class CompositorCompiler
     }
 
     /// <summary>
-    /// The one segment a layout transition plays (COMPOSITOR-PLAN §4.4 step 4): <paramref name="from"/> to
+    /// The one segment a layout transition plays: <paramref name="from"/> to
     /// <paramref name="to"/> over <paramref name="mirror"/>'s iteration, after its delay. <paramref name="eases"/> gives
     /// each channel its ease, the last one covering the rest. A shared ease is compiled exactly rather than sampled, since
     /// a FLIP move is a single two-value tween; channels eased differently, which is what makes an arc, are sampled.

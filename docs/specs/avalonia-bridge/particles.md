@@ -232,8 +232,8 @@ depends:
   - Tests: `ParticleRecipeTests.ThenOrCancelIsCanceledByCancelRevertAndADetachedCanvas`, `ParticleFormationTests.ASecondDisintegrateCancelsTheFirstsThenOrCancel`
 - **BRIDGE-PARTICLES-105** — On an effect already ended, `ThenOrCancel()` shall return a completed or canceled task by how it ended.
   - Tests: `ParticleRecipeTests.ThenOrCancelCompletesWhenTheLastParticleDiesOrOnComplete`, `ParticleRecipeTests.ThenOrCancelIsCanceledByCancelRevertAndADetachedCanvas`
-- **BRIDGE-PARTICLES-106** — When the token is canceled first, the task shall be canceled and the effect keep running. The task shall run its continuations asynchronously.
-  - Tests: `ParticleRecipeTests.ThenOrCancelCompletesWhenTheLastParticleDiesOrOnComplete`
+- **BRIDGE-PARTICLES-106** — When the token is canceled first, the task shall be canceled and the effect keep running. The task shall run its continuations asynchronously, and so shall `Then()` and an `await` of the effect, however it ends.
+  - Tests: `ParticleRecipeTests.ThenOrCancelCompletesWhenTheLastParticleDiesOrOnComplete`, `ParticleRecipeTests.ThenNeverResumesInline`
 
 - **BRIDGE-PARTICLES-076** — When an effect's canvas detaches, or its `Scene` is replaced, attached or not (BRIDGE-SCENES-003, -007), the effect, if still running, shall complete as by `Cancel()`, and attaching again shall show none of its particles.
   - Tests: `ParticleCanvasTests.DetachingTheCanvasCompletesItsEffectsAndAttachingAgainShowsNoneOfThem`, `ParticleCanvasTests.ReplacingTheSceneCompletesItsEffects`
@@ -364,7 +364,7 @@ depends:
 - `Glyph` particles are about two orders of magnitude slower to draw than the other shapes; keep them to a few dozen live particles. Blended, each is also a layer of its own.
 - `Add` lights up the controls under the canvas, and shows nothing over white. Under an ancestor Avalonia draws into a layer of its own, as one with an `Effect` or an `OpacityMask`, particles blend only with what is in that layer.
 
-- An `await` on an effect ended by a detach resumes before the scene leaves the canvas, so an `Emit` made there plays when the canvas attaches again (`ParticleCanvasTests.AnEmitAwaitingADetachedEffectPlaysOnTheNextAttach`). One ended by a scene swap resumes there too, so an `Emit` made at once goes to the old scene and is not seen: emit into the new scene after the swap.
+- An `await` on an effect ended by a detach resumes in a later dispatcher job, so an `Emit` made there plays when the canvas attaches again (`ParticleCanvasTests.AnEmitAwaitingADetachedEffectPlaysOnTheNextAttach`). After one ended by a scene swap, an `Emit` made there goes to the new scene.
 
 ## Threading and lifetime
 

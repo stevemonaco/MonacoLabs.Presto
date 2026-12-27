@@ -12,7 +12,7 @@ namespace MonacoLabs.Presto.Effects;
 /// <see cref="BindingPriority.Animation"/> and mutated in place, so releasing the last shorthand uncovers the visual's own mask.
 /// </summary>
 /// <remarks>
-/// MOTION-KIT §3.2 gives <c>MaskSweep</c> a progress, an angle and a feather, which one scalar cannot carry, so
+/// The sweep has a progress, an angle and a feather, which one scalar cannot carry, so
 /// <c>MaskSweep</c> is the progress (0 hidden, 1 shown) and the companions <c>MaskSweepAngle</c> (degrees, 0 sweeping left to
 /// right) and <c>MaskSweepFeather</c> (the edge's width as a fraction of the sweep, default 0.2) tune it. The edge is placed
 /// by the brush's start and end points over fixed stops, since Skia pins stop offsets to 0-1 and the edge runs past both

@@ -451,8 +451,7 @@ public sealed class PresenceThreadTests : CompositorTestBase
             panel.Children.Remove(bar);
             Tick();
             var start = Capture(panel);
-            exit.UIThread?.Seek(100);
-            exit.Compositor?.Seek(100);
+            exit.Seek(100);
             exit.Pause();
             Tick();
 

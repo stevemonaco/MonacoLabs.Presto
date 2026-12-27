@@ -230,27 +230,22 @@ public sealed class GlyphThreadTests : CompositorTestBase
                     animation.Resume();
                     break;
                 case ("seek", 4) or ("seek while paused", 10):
-                    animation.UIThread?.Seek(200);
-                    animation.Compositor?.Seek(200);
+                    animation.Seek(200);
                     break;
                 case ("reverse", 12) or ("reverse and back", 12) or ("reverse a loop", 12):
-                    animation.UIThread?.Reverse();
-                    animation.Compositor?.Reverse();
+                    animation.Reverse();
                     break;
                 case ("reverse and back", 18):
                     animation.Play();
                     break;
                 case ("speed", 6):
-                    animation.UIThread?.Speed = 2;
-                    animation.Compositor?.Speed = 2;
+                    animation.Speed = 2;
                     break;
                 case ("complete", 6):
-                    animation.UIThread?.Complete();
-                    animation.Compositor?.Complete();
+                    animation.Complete();
                     break;
                 case ("replay", 26):
-                    animation.UIThread?.Restart();
-                    animation.Compositor?.Restart();
+                    animation.Restart();
                     break;
                 case ("revert", 14):
                     animation.Revert();

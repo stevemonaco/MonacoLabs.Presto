@@ -106,7 +106,8 @@ public static class PrestoAvalonia
         Presto.Codecs[typeof(FontStretch)] = new EnumNumberCodec<FontStretch>(9);
         Presto.Codecs[typeof(FontVariationSettings)] = new FontVariationSettingsCodec();
         HiddenSignal.Install();
-        InertiaWake.Install();
+        if (OperatingSystem.IsAndroid())
+            InertiaWake.Install();
         // Its constructor records popups as they open, for a Modal created later.
         RuntimeHelpers.RunClassConstructor(typeof(Popover).TypeHandle);
         Presto.Engine.TimerCreated = DetachTracker.Track;
@@ -363,7 +364,7 @@ public static class PrestoAvalonia
 
     /// <summary>
     /// Eases <paramref name="control"/> into its new place over <paramref name="duration"/>
-    /// milliseconds whenever layout moves it, on the render thread (COMPOSITOR-PLAN §4.4). From XAML, set
+    /// milliseconds whenever layout moves it, on the render thread. From XAML, set
     /// <see cref="Animate.LayoutProperty"/> or <see cref="Animate.ItemLayoutProperty"/>.
     /// </summary>
     /// <remarks>
@@ -435,7 +436,7 @@ public static class PrestoAvalonia
 
     /// <summary>
     /// Eases <paramref name="target"/> from where <paramref name="source"/> stands right now into the slot layout gives it
-    /// next, which is how an item moves between two containers (COMPOSITOR-PLAN §4.4 step 6).
+    /// next, which is how an item moves between two containers.
     /// </summary>
     /// <remarks>
     /// <paramref name="source"/> is measured where it is drawn on screen — scroll offsets, render-transform translation and
@@ -585,8 +586,11 @@ public static class PrestoAvalonia
     }
 
     /// <inheritdoc cref="Presto.GetAnimations"/>
-    public static IReadOnlyList<Animation> GetAnimations(object target, AvaloniaProperty property) =>
-        Presto.GetAnimations(target, AvaloniaObjectTargetAdapter.Encode(property));
+    public static IReadOnlyList<Animation> GetAnimations(object target, AvaloniaProperty property)
+    {
+        EnsureInitialized();
+        return Presto.GetAnimations(target, AvaloniaObjectTargetAdapter.Encode(property));
+    }
 
     /// <summary>
     /// Puts <paramref name="shape"/> into the stroke dash state that reveals only the

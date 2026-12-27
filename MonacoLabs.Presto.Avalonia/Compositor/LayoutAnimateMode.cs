@@ -1,6 +1,6 @@
 namespace MonacoLabs.Presto.Compositor;
 
-/// <summary>How much of a layout change a <see cref="LayoutTransition"/> eases (COMPOSITOR-PLAN §4.4).</summary>
+/// <summary>How much of a layout change a <see cref="LayoutTransition"/> eases.</summary>
 public enum LayoutAnimateMode
 {
     /// <summary>Eases the move and lets a resize land in one frame.</summary>

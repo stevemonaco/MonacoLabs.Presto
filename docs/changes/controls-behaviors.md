@@ -77,7 +77,7 @@ Run this after the proposals already in `docs/changes/`, and before tagging 0.8.
 4. **Docs.**
    - CHANGELOG: extend the breaking change already under Unreleased with the eight types, and correct its last sentence, which says attached behaviors stay.
    - The controls package's README (a line for the behaviors, and the `assembly=` note) and the project's `Description`.
-   - The bridge's README, if `api-polish.md` has named `Skeleton` there.
+   - The bridge's README, whose feature paragraph names `Skeleton`.
    - `GUIDE.md`: "The controls package" lists `SubmitButton` as staying; "Controls and behaviors", the swipe paragraph and "Skeletons" say which package each is in.
    - The controls row of the package table in `README.md`, `llms.txt`, and the layout table in `CLAUDE.md`, which sends what animates the app's own controls to the bridge.
 5. **Verify the whole.** All four suites and the AOT probe. On the Desktop gallery, one page for each of the five features, and Tempo's task rows, whose swipes use the moved type.

@@ -64,8 +64,9 @@ public static AppBuilder BuildAvaloniaApp()
         .WithInterFont();
 ```
 
-`UsePresto()` is optional: everything in the bridge initializes it on first use. See
-[Avalonia setup](GUIDE.md#avalonia-setup) in the guide for the frame pump.
+The bridge's own calls, such as `control.Animate`, and its XAML also install it on first use. A core call given a control,
+such as `Presto.Animate(border, new AnimationParams { ["X"] = 100 })`, does not: before the bridge is installed it throws,
+or writes local values. See [Avalonia setup](GUIDE.md#avalonia-setup) in the guide for the details and the frame pump.
 
 ## Features
 

@@ -1,1 +1,13 @@
 #nullable enable
+MonacoLabs.Presto.ThreadedAnimation.Alternate() -> MonacoLabs.Presto.ThreadedAnimation!
+MonacoLabs.Presto.ThreadedAnimation.Began.get -> bool
+MonacoLabs.Presto.ThreadedAnimation.Complete() -> MonacoLabs.Presto.ThreadedAnimation!
+MonacoLabs.Presto.ThreadedAnimation.Completed.get -> bool
+MonacoLabs.Presto.ThreadedAnimation.CurrentTime.get -> double
+MonacoLabs.Presto.ThreadedAnimation.Progress.get -> double
+MonacoLabs.Presto.ThreadedAnimation.Progress.set -> void
+MonacoLabs.Presto.ThreadedAnimation.Restart() -> MonacoLabs.Presto.ThreadedAnimation!
+MonacoLabs.Presto.ThreadedAnimation.Reverse() -> MonacoLabs.Presto.ThreadedAnimation!
+MonacoLabs.Presto.ThreadedAnimation.Seek(double time, bool muteCallbacks = false) -> MonacoLabs.Presto.ThreadedAnimation!
+MonacoLabs.Presto.ThreadedAnimation.Speed.get -> double
+MonacoLabs.Presto.ThreadedAnimation.Speed.set -> void
