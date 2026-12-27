@@ -125,10 +125,12 @@ depends:
   - Tests: `UtilsTargetsTests.RemoveTarget`, `UtilsTargetsTests.RemoveTargetsWithObjectsRef`, `UtilsTargetsTests.RemoveTargetsFromMultipleAnimationsAtOnce`, `UtilsTargetsTests.RemoveTargetsFromTimeline`
 - **CORE-PRESTO-029** — When removal leaves an animation with no tweens, `Remove` shall cancel it, leaving it `Canceled` and `Paused`.
   - Tests: `UtilsTargetsTests.CancelAnimationsWithNoTweensLeftAfterCallingRemove`, `UtilsTargetsTests.RemoveTarget`
+- **CORE-PRESTO-059** — When an animation emptied by `Remove` is restarted, it shall play its duration and complete.
+  - Tests: `UtilsTargetsTests.AnAnimationEmptiedByRemoveCompletesWhenRestarted`
 - **CORE-PRESTO-030** — When an animation keeps at least one tween, `Remove` shall leave it running and not canceled.
   - Tests: `UtilsTargetsTests.DoNotCancelAnimationsIfTweensLeftAfterCallingRemove`
-- **CORE-PRESTO-031** — When removal unlinks timeline children, `Remove` shall recompute the timeline's `IterationDuration` from the survivors; when it empties a timeline of children, it shall clear its children flag and cancel the timeline.
-  - Tests: `UtilsTargetsTests.RemoveTargetsFromTimeline`, `TimelineCallbacksTests.RemoveNestedAnimations`
+- **CORE-PRESTO-031** — When removal unlinks timeline children, `Remove` shall recompute the `IterationDuration` of a timeline that plays once from the survivors, while one that repeats keeps it (CORE-TIMELINE-034); when it empties a timeline of children, it shall clear its children flag and cancel the timeline.
+  - Tests: `UtilsTargetsTests.RemoveTargetsFromTimeline`, `TimelineCallbacksTests.RemoveNestedAnimations`, `UtilsTargetsTests.ALoopingTimelineKeepsItsLoopsAfterRemove`
 - **CORE-PRESTO-032** — When `renderable` is given, `Remove` shall remove tweens only from that timer and its descendants.
   - Tests: `UtilsTargetsTests.RemoveTargetsOnASpecificAnimation`
 - **CORE-PRESTO-033** — When a `property` key is given, `Remove` shall remove only the tweens whose canonical property name equals the key's canonical form on that target.

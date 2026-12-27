@@ -8,6 +8,7 @@ sources:
   - MonacoLabs.Presto/Animatable.cs
   - MonacoLabs.Presto/AnimatableParams.cs
   - MonacoLabs.Presto/AnimatableProperty.cs
+  - MonacoLabs.Presto/Core/Composer.cs
   - MonacoLabs.Presto/Presto.cs
 types:
   - Animatable
@@ -50,12 +51,12 @@ An `Animatable` holds one paused `Animation` per declared property and retargets
   - Tests: `AnimatablesTests.GetAndAnimateAnimatableValues`, `AnimatablesTests.StaggersAnimatableDurationsPerTarget`
 - **CORE-ANIMATABLE-002** — Each property animation shall start and end on the target's current value, so creating an animatable moves nothing.
   - Tests: `AnimatablesTests.GetAndAnimateAnimatableValues`, `AnimatablesTests.GetAndAnimateAnimatableComplexValues`
-- **CORE-ANIMATABLE-064** — Until a property is first retargeted, its `Replace` animation shall be canceled and outside the sibling lists of CORE-COMPOSITION, so an animation already running on the property plays on; the first retarget shall take the property over from it.
-  - Tests: `AnimatablesTests.AnIdleAnimatableLeavesARunningAnimationOfItsPropertyAlone`, `AnimatablesTests.TheFirstSetTakesThePropertyFromARunningAnimation`
-- **CORE-ANIMATABLE-065** — `Revert` shall restore the value a property held just before its first retarget, and leave a property never retargeted alone.
-  - Tests: `AnimatablesTests.RevertRestoresTheValueThePropertyHadBeforeTheFirstSet`, `AnimatablesTests.AnIdleAnimatableLeavesARunningAnimationOfItsPropertyAlone`
+- **CORE-ANIMATABLE-064** — Until a property is first retargeted, its `Replace` or `Additive` animation shall be canceled and outside the sibling lists of CORE-COMPOSITION, so an animation already running on the property plays on; the first retarget shall take the property over from it, an `Additive` one by writing over it while it moves (CORE-COMPOSITION-024).
+  - Tests: `AnimatablesTests.AnIdleAnimatableLeavesARunningAnimationOfItsPropertyAlone`, `AnimatablesTests.AnIdleAdditiveAnimatableLeavesItsPropertyAlone`, `AnimatablesTests.TheFirstSetTakesThePropertyFromARunningAnimation`, `AnimatablesTests.AnAdditiveRetargetWritesOverALongerReplaceAnimationWhileItMoves`
+- **CORE-ANIMATABLE-065** — `Revert` shall restore the value a `Replace` or `Additive` property held just before its first retarget, and leave one never retargeted alone.
+  - Tests: `AnimatablesTests.RevertRestoresTheValueThePropertyHadBeforeTheFirstSet`, `AnimatablesTests.AnIdleAnimatableLeavesARunningAnimationOfItsPropertyAlone`, `AnimatablesTests.AnIdleAdditiveAnimatableLeavesItsPropertyAlone`
 - **CORE-ANIMATABLE-003** — When a property declares a `Unit`, the animatable shall convert the target's current value into that unit and animate and write it in that unit.
-  - Tests: `AnimatablesTests.DefinesCustomUnitsForAnimatableValues`
+  - Tests: `AnimatablesTests.DefinesCustomUnitsForAnimatableValues`, `AnimatablesTests.AnAdditivePropertyIsReadAndWrittenInItsUnit`
 - **CORE-ANIMATABLE-004** — A bare number assigned to a property shall be that property's duration.
   - Tests: `AnimatablesTests.GetAndAnimateAnimatableValues`
 - **CORE-ANIMATABLE-005** — A property's own `Duration`, `Ease` and `Modifier` shall win over the ones on `AnimatableParams`, which in turn win over the engine defaults.
@@ -77,16 +78,16 @@ An `Animatable` holds one paused `Animation` per declared property and retargets
 
 ### Reading
 
-- **CORE-ANIMATABLE-012** — `Get` shall return the first tween's current number passed through the property's modifier.
-  - Tests: `AnimatablesTests.GetAndSetAnimatableValues`, `AnimatablesTests.DefinesCustomUnitsForAnimatableValues`
-- **CORE-ANIMATABLE-013** — `GetChannels` shall return the first tween's current channels for a color or complex property, and an empty array for a scalar one.
-  - Tests: `AnimatablesTests.GetAndAnimateAnimatableComplexValues`
+- **CORE-ANIMATABLE-012** — `Get` shall return the first tween's current number passed through the property's modifier or, for an `Additive` property, the group's base plus the tween's own delta, and the target's value while the property is idle and in no group.
+  - Tests: `AnimatablesTests.GetAndSetAnimatableValues`, `AnimatablesTests.DefinesCustomUnitsForAnimatableValues`, `AnimatablesTests.GetAndValueOfReadAnAdditivePropertysValue`, `AnimatablesTests.ARetargetWorksOnAParkedAdditiveProperty`
+- **CORE-ANIMATABLE-013** — `GetChannels` shall return the first tween's current channels for a color or complex property, those of an `Additive` one read as CORE-ANIMATABLE-012 describes, and an empty array for a scalar one.
+  - Tests: `AnimatablesTests.GetAndAnimateAnimatableComplexValues`, `AnimatablesTests.AnAdditiveColorEasesToEachValueItIsSetTo`
 - **CORE-ANIMATABLE-014** — `Get`, `GetChannels`, `Set`, `Fling` and `ValueOf` shall resolve the property key's name to its canonical spelling on the first target, so a property declared by one spelling is read and set by any.
   - Tests: `PropertyNamingTests.AnAnimatableDeclaredByNameIsReadAndSetByHandle`
 - **CORE-ANIMATABLE-015** (inherited) — When the property is not declared, `Get` shall return 0, `GetChannels` an empty array, and `Set` and `Fling` shall do nothing and return the animatable.
   - Tests: `AnimatablesTests.AnUndeclaredPropertyReadsAsNothingAndIgnoresSetAndFling`
-- **CORE-ANIMATABLE-016** — `ValueOf` shall return the same `MotionValue` for a property on every call, subscribed once to the property's animation: it starts at `Get(property)` and is assigned `Get(property)` every time that animation renders.
-  - Tests: `MotionValueDynamicsTests.AnimatableValueOfFollowsSet`, `MotionValueDynamicsTests.AnimatableValueOfReturnsOneValuePerPropertySubscribedOnce`
+- **CORE-ANIMATABLE-016** — `ValueOf` shall return the same `MotionValue` for a property on every call, subscribed once to the property's animation: it starts at `Get(property)` and is assigned `Get(property)` on every tick of that animation, an `Additive` one included.
+  - Tests: `MotionValueDynamicsTests.AnimatableValueOfFollowsSet`, `MotionValueDynamicsTests.AnimatableValueOfReturnsOneValuePerPropertySubscribedOnce`, `AnimatablesTests.GetAndValueOfReadAnAdditivePropertysValue`
 
 ### Set
 
@@ -108,6 +109,15 @@ An `Animatable` holds one paused `Animation` per declared property and retargets
   - Tests: `AnimatablesTests.RetargetingAZeroDurationPropertyLongAfterTheEngineStartedStillEases`
 - **CORE-ANIMATABLE-054** — When the property's duration is 0, `Get` shall return the new value as soon as `Set` returns.
   - Tests: `AnimatablesTests.GetAndSetAnimatableValues`
+
+### Additive properties
+
+- **CORE-ANIMATABLE-066** — When an `Additive` property is retargeted, it shall ease from where it stands to the new value, other additive tweens of the property staying on top, whether it is idle, mid-flight or completed (see "An additive animatable recomposes on every retarget").
+  - Tests: `AnimatablesTests.AnAdditivePropertyEasesToEachValueItIsSetTo`, `AnimatablesTests.AnAdditiveColorEasesToEachValueItIsSetTo`, `AnimatablesTests.AnAdditiveFlingCoastsFromWhereThePropertyStands`, `AnimatablesTests.AnAdditivePropertyKeepsAnOffsetOnTop`, `AnimatablesTests.ARetargetWorksOnAParkedAdditiveProperty`
+- **CORE-ANIMATABLE-067** — A retarget of an `Additive` property mid-flight shall fire no `OnPause` and stay in the running burst (CORE-ANIMATABLE-026, -028).
+  - Tests: `AnimatablesTests.RetargetingAnAdditivePropertyMidFlightStaysInOneBurst`
+- **CORE-ANIMATABLE-068** — When an `Additive` property's animation completes, however its retarget landed, it shall leave its group; what its ease left of the delta, as an out-and-back fling's does, shall first join the base, so the property rests where the ease ended.
+  - Tests: `AnimatablesTests.AnAdditiveFlingOutwardFromABoundRestsOnItUnderAnOffset`, `AnimatablesTests.GetAndValueOfReadAnAdditivePropertysValue`
 
 ### Callbacks
 
@@ -150,6 +160,8 @@ An `Animatable` holds one paused `Animation` per declared property and retargets
   - Tests: `AnimatablesTests.ChannelsThatDoNotMoveStayExactlyAtRest`
 - **CORE-ANIMATABLE-041** (inherited) — A momentum channel retarget shall settle every channel on its target and complete once; with no channel moving, its duration is the declared spring's settling duration.
   - Tests: `AnimatablesTests.ChannelMomentumSettlesOnItsTargetAndCompletesOnce`
+- **CORE-ANIMATABLE-069** — When an `Additive` property keeps its momentum, its thrown spring shall ease the new delta and start at the speed the property moves at, an RGB channel's converted between the squares of the old delta and the new one; a delta smaller than what its speed covers in 16 ms from 0 shall count as that (see "An additive color channel carries its displayed speed").
+  - Tests: `AnimatablesTests.AnAdditivePropertyKeepsItsMomentum`, `AnimatablesTests.AnAdditiveColorKeepsEachChannelsMomentum`, `AnimatablesTests.AnAdditiveColorRetargetedAsItPassesItsTargetDoesNotFlash`
 - **CORE-ANIMATABLE-042** — Without preserved velocity, a channel retarget shall start every channel from rest.
   - Tests: `AnimatablesTests.ChannelsStartFromRestWithoutPreservedVelocity`
 
@@ -213,6 +225,10 @@ An `Animatable` holds one paused `Animation` per declared property and retargets
 - A channel list longer than the property's channels ignores the extra entries; a shorter one leaves the rest unchanged.
 - `Set` on a property that is mid-fling discards the fling ease unless the property has preserved velocity, which then measures the fling's velocity.
 - A fling whose travel is within `RestDelta` sets the value at once.
+- A `Replace` animation that outlasts the retarget of an `Additive` property writes the property again once the retarget completes, as beneath any additive tween (CORE-COMPOSITION, "Offsets layer on the additive group, not on a `Replace` tween beneath").
+- `Revert` while another additive tween of the property plays leaves the group's base at the value last set, so the additive pass writes over the restored value, as when any `Additive` animation is reverted.
+- A `Unit` that differs from the one of a group already playing is not converted while they share it: composition sums plain numbers and writes the group's unit.
+- On an `Additive` property, the channels a shorter list leaves out rest where they stand when it is idle, and go on to their ends mid-flight.
 
 ## Threading and lifetime
 
@@ -228,6 +244,7 @@ An `Animatable` holds one paused `Animation` per declared property and retargets
 ## Allocation
 
 - A frame of a running property animation allocates nothing, momentum channels included (`AllocationTests.ChannelMomentumTicksWithoutAllocating`).
+- `GetChannels` of an `Additive` property, `Get` of an idle one, and every retarget of one allocate the value they read; the tick of a `ValueOf` does not.
 - `Set` with an ease, momentum retargets and `Fling` allocate closures and springs per call; they are not on the tick path.
 
 ## Provenance
@@ -235,12 +252,16 @@ An `Animatable` holds one paused `Animation` per declared property and retargets
 - `animatable.x(100)` and `animatable.x()` are `Set("X", 100)` and `Get("X")`/`GetChannels("X")`, because C# has no per-property members (see CORE-BUILDER).
 - `PreserveVelocity` is not in anime.js, whose springs always start at rest; momentum carried across a retarget is what makes a spring feel physical (see "Spring momentum on retarget is opt-in").
 - `Fling` and `ValueOf` are additions with no upstream counterpart: a value that is already moving keeps coasting, and `ValueOf` exposes the property as a motion value (see "`Fling` retargets with an inertia" and CORE-MOTIONVALUE).
+- An `Additive` property has no upstream counterpart, whose animatables always replace (see "An additive animatable recomposes on every retarget").
 - A discrete property starts with no to-value and snaps on `Set`, because upstream has no discrete values and there is no arithmetic on them (see CORE-TARGETS).
 - `Stretch` on the top-level property animation leaves its offset alone, because scaling the creation-time offset lost precision (see CORE-TIMER, "Stretch keeps a root timer's offset").
 
 ## Decisions
 
-- **An idle animatable owns nothing.** Its `Replace` animations are created canceled, the state they return to after every retarget completes, and join their siblings on the first `Set` or `Fling`. Reason: an animatable that is only waiting to be used, as a draggable's is until it is grabbed, stopped an entrance of its target where it stood. An `Additive` property still composes at creation, as its retargets are sums over that base. Rejected: `ImmediateRender` false, which leaves and joins the sibling lists again on every retarget.
+- **An idle animatable owns nothing.** Its `Replace` and `Additive` animations are created canceled, the state they return to after every retarget completes, and join their siblings on the first `Set` or `Fling`. Reason: an animatable that is only waiting to be used, as a draggable's is until it is grabbed, stopped an entrance of its target where it stood, and an `Additive` one held the property at its starting value and wrote over every other animation of it. Rejected: `ImmediateRender` false, which leaves and joins the sibling lists again on every retarget.
+- **An additive animatable recomposes on every retarget.** `Set` and `Fling` find where the property stands (the group's base plus the tween's own delta, or the target's value when the group is gone), add the delta to the base, take the tween out of its group and leave it canceled with its from at that value, so `Reset` composes it as it does any revived animation (CORE-ANIMATABLE-066). Reason: a retarget wrote plain values onto a tween that composition had already turned into a delta, so a property at 50 set to 100 ended at 150; going through the existing revive leaves one place that makes deltas. The tween leaves its group without a cancel, which would fire `OnPause` and end the burst. Rejected: throwing for `Additive` as for `Offset`, as an additive animatable is the only way to layer a shake on something that follows a value.
+- **`Get` reads the base plus the animatable's own delta.** Reason: it is where the animatable has moved the property, without a shake another animation adds, so a follower chained off it does not shake as well (CORE-ANIMATABLE-012). An idle property in no group reads its target, which something else may have moved since. Rejected: the composed sum, which changes with whatever else is playing.
+- **An additive color channel carries its displayed speed.** The renderer blends a delta on signed squares, where the same speed of the channel is a square speed in proportion to the delta, and a retarget replaces the delta; so the measured square speed is scaled by the new delta over the old one (CORE-ANIMATABLE-069). Reason: carried unscaled, a channel close to its value lost most of its speed when sent further, and one far from it was kicked past a near value. A root is infinitely steep at 0, so a delta counts as at least what its speed covers in a frame. Rejected: the exact slope there, which threw a retargeted color thousands of levels past its target when a spring was just crossing its old one.
 - **An animatable honors `ReduceAll` on every retarget.** Its animations are built uncollapsed, and while the flag is set a retarget aims and stretches as usual, then seeks to the end instead of resuming. Reason: `ReduceAll` promises no motion and retargets are the motion; seeking keeps the durations, staggers and saved fling state as they would be, so nothing leaks once the flag clears, and an animatable created under the flag eases normally after it. Rejected: honoring it only at creation, where a `Set` with a duration, a momentum retarget or a `Fling` still animated and the callbacks completed on their first frame; collapsing each retarget through a zero-duration stretch, which loses per-target durations and needs the real one saved and restored.
 - **`Revert` skips property animations already reverted.** Reason: the property animations register with the scope after the animatable, so a scope reverts them first; reverting them again rendered their start once more, which in the bridge started the transform shorthands again beside a layout move and logged BRIDGE-THREAD-049 for every draggable the scope reverted. Rejected: keeping the property animations out of the scope, which would change what a scope reaches.
 - **Spring momentum on retarget is opt-in.** `PreserveVelocity` (`bool?` on the params and the property, the property winning, default false) hands the current velocity to a fresh `Spring` with the same mass, stiffness and damping when a spring-eased property is retargeted, in the scalar and the channel `Set` alike; earlier only the scalar `Set` carried it, extended because colors, thicknesses and points keep momentum too. Reason: momentum carried across a retarget is what makes a spring feel physical (Framer Motion, React Spring, Compose); opt-in because it changes what a spring-eased animatable does, and because Draggable drives its release springs through an `Animatable` and sets their velocity itself. Rejected: upstream's reset, where a spring always starts at rest, as the only behavior.
@@ -268,3 +289,4 @@ An `Animatable` holds one paused `Animation` per declared property and retargets
 ## Open items
 
 - No core test for canonical-name lookup (only a bridge test pins it).
+- While `Presto.Defaults.ImmediateRender` is false, the first `Set` of a `Replace` property does not move it: its ends are resolved again as the animation starts (CORE-ANIMATION-067), which overwrites the new one. Later retargets, and every retarget of an `Additive` property, work.

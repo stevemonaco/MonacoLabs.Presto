@@ -13,10 +13,10 @@ public readonly partial record struct PrestoColor(double R, double G, double B, 
     [GeneratedRegex(@"(^#([\da-f]{3}){1,2}$)|(^#([\da-f]{4}){1,2}$)", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
     private static partial Regex HexTest();
 
-    [GeneratedRegex(@"^rgb\(\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^rgb\(\s*(-?\d*\.?\d+%?)\s*,\s*(-?\d*\.?\d+%?)\s*,\s*(-?\d*\.?\d+%?)\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
     private static partial Regex RgbExec();
 
-    [GeneratedRegex(@"^rgba\(\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(\d*\.?\d+%?)\s*,\s*(-?\d*\.?\d+(?:e[-+]?\d+)?%?)\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^rgba\(\s*(-?\d*\.?\d+%?)\s*,\s*(-?\d*\.?\d+%?)\s*,\s*(-?\d*\.?\d+%?)\s*,\s*(-?\d*\.?\d+(?:e[-+]?\d+)?%?)\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
     private static partial Regex RgbaExec();
 
     [GeneratedRegex(@"^hsl\(\s*(-?\d+|-?\d*\.\d+)\s*,\s*(-?\d+|-?\d*\.\d+)%\s*,\s*(-?\d+|-?\d*\.\d+)%\s*\)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]

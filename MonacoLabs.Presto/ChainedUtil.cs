@@ -6,13 +6,11 @@ namespace MonacoLabs.Presto;
 /// </summary>
 public readonly struct ChainedUtil
 {
-    private static readonly Func<double, double> s_identity = v => v;
-
     private readonly Func<double, double>? _fn;
 
     internal ChainedUtil(Func<double, double> fn) => _fn = fn;
 
-    private Func<double, double> Fn => _fn ?? s_identity;
+    private Func<double, double> Fn => _fn ?? Tween.Identity;
 
     /// <summary>Runs <paramref name="v"/> through the chain; a <c>default</c> chain returns it unchanged.</summary>
     public double Invoke(double v) => Fn(v);

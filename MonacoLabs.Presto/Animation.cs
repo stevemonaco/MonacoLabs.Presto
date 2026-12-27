@@ -194,7 +194,7 @@ public sealed class Animation : Timer
                     var joinsLater = parameters.CreatedDetached || (_deferred && parent == null);
                     if (tweenComposition != Composition.Overlap && !(joinsLater && prevTween != null))
                     {
-                        prevSibling = Composer.PreviousSibling(siblings!, absoluteStartTime, overrideLater: !joinsLater) ?? prevTween;
+                        prevSibling = Composer.PreviousSibling(siblings!, absoluteStartTime, joinsLater ? null : this) ?? prevTween;
                     }
 
                     var fromEnd = isFromToArray ? GetFunctionValue(ArrayItem(tweenToValue!.Value, 0), target, ti, groupTargets, chainedTween, ref fromFunc) : tweenFromValue;
@@ -434,7 +434,7 @@ public sealed class Animation : Timer
         var moved = false;
         for (var tween = _headTween; tween != null; tween = tween._next)
         {
-            if (tween._valueType is not (ValueKind.Number or ValueKind.Unit) || tween._discrete != null)
+            if (tween._valueType is not (ValueKind.Number or ValueKind.Unit) || tween._discrete != null || tween._composition == Composition.Additive)
                 continue;
             ValueParser.Decompose(tween.Accessor.GetValue(tween.Target), ScratchFrom, tween.Accessor.Codec);
             if (tween._unit is { } unit && ScratchFrom.Unit != unit)
@@ -635,7 +635,7 @@ public sealed class Animation : Timer
     internal static void ResolveAtStart(Tween tween, Tween? prevTween)
     {
         var prevSibling = prevTween ?? (tween._composition == Composition.Overlap ? null
-            : Composer.PreviousSibling(Composer.GetTweenSiblings(tween.Target, tween.Property, tween.Parent.OwnerEngine), tween._absoluteStartTime, overrideLater: false));
+            : Composer.PreviousSibling(Composer.GetTweenSiblings(tween.Target, tween.Property, tween.Parent.OwnerEngine), tween._absoluteStartTime, taker: null));
         object? inlineValue = null;
         var hasInlineValue = false;
         ResolveEnds(tween._rawFrom, tween._rawTo, prevTween, prevSibling, false, tween._composition == Composition.Offset, tween.Target, tween.Accessor, ref inlineValue, ref hasInlineValue);

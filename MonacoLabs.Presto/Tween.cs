@@ -11,6 +11,7 @@ namespace MonacoLabs.Presto;
 /// </summary>
 public sealed class Tween
 {
+    internal static readonly Func<double, double> Identity = static v => v;
     private static int s_tweenId;
 
     private object? _chainedValue;
@@ -40,7 +41,7 @@ public sealed class Tween
     internal double[] _leftNumbers = [];
     internal Tween? _leftIn;
     internal string? _unit;
-    internal Func<double, double> _modifier = static v => v;
+    internal Func<double, double> _modifier = Identity;
     internal Func<double, string>? _textModifier;
     internal double _currentTime;
     internal double _startTime;

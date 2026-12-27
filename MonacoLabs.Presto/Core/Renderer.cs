@@ -469,6 +469,10 @@ internal static class Renderer
         return Math.Sqrt(Math.Max(0, Helpers.Lerp(fromAlpha * from * from, toAlpha * to * to, progress) / alpha));
     }
 
-    // Clamped because an overshooting ease can push the sum below zero.
-    private static double SquaredLerp(double from, double to, double progress) => Math.Sqrt(Math.Max(0, from * from * (1 - progress) + to * to * progress));
+    // An additive delta or sum keeps its sign. Between ends that are not negative, a sum an overshooting ease pushed below zero is clamped.
+    private static double SquaredLerp(double from, double to, double progress)
+    {
+        var square = from * Math.Abs(from) * (1 - progress) + to * Math.Abs(to) * progress;
+        return square < 0 && (from < 0 || to < 0) ? -Math.Sqrt(-square) : Math.Sqrt(Math.Max(0, square));
+    }
 }

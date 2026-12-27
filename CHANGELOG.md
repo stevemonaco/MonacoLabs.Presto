@@ -9,6 +9,8 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 ### Changed
 
 - **Breaking:** the ready-made controls moved from `MonacoLabs.Presto.Avalonia` to a new package, `MonacoLabs.Presto.Avalonia.Controls`. An app that uses one adds the package and recompiles; namespaces and the `presto:` prefix are unchanged. XAML that names the assembly (`clr-namespace:MonacoLabs.Presto.Controls;assembly=MonacoLabs.Presto.Avalonia`) has to name the new one for a moved control. It holds `Connector`, `Distort`, `Drawer`, `FilteredImage`, `Flip`, `Glass`, `GlassGroup`, `ImageSequence`, `ImageTransition`, `Marquee`, `Modal`, `MorphSurface`, `Pager`, `PagerIndicator`, `ProgressRing`, `PullToRefresh`, `ShaderCanvas`, `Sheet`, `Shine`, `SplitFlap`, `SpriteSheet`, `ToastHost` and `{presto:ShowToast}`, with their enums, event arguments and `ShaderAnimation`. `AnimatedText`, `PrestoImageBase`, `CompositorCanvas`, recipes and attached behaviors stay in `MonacoLabs.Presto.Avalonia`.
+- **Behavior change:** a new animation of a property also takes it from a delayed one that has not started, so a tooltip shown with a `Delay` and hidden before it ends stays hidden. A delayed animation with nothing else to animate is canceled, which raises `OnPause` and not `OnComplete`. Code that creates the later step of a sequence first, as two `Animate` calls on one property, loses that step: put the steps in a `Timeline`, or set `ImmediateRender = false` on the waiting one.
+- The `Modifier` of an `Additive` or `Offset` animation acts on what the animation adds, not on the sum: `Math.Round` on an `Offset` rounds its amount and leaves a fractional property fractional.
 
 ### Fixed
 
@@ -19,6 +21,11 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - A negative or NaN `Duration` counts as 0, and a finite timer completes whatever its `LoopDelay`, a negative one included. A looped animation of zero duration completes too. Awaiting any of these used to hang.
 - `DeltaTime` is 0 at the first update after a timer begins, after a `Restart` and after a seek back, where it was negative for one update.
 - `ParticleSystem` throws for a `Rate` that is not finite, for empty `Colors`, and for a `Step` of NaN or infinity, where they hung, left particles alive for good or threw from the first spawn.
+- An `Offset` or `Additive` animation whose ease ends at 0 (`Eases.Wiggle`, `Eases.SlowMo` in yoyo mode) moves the property and brings it back, where an `Offset` never moved it and an `Additive` jumped to its to value and stayed there. An `Additive` or `Offset` spring raises its `OnComplete` once, when it settles, instead of on every frame.
+- A color channel that rises in an `Additive` animation, or that an `Offset` lowers, goes the right way. `rgba(10,200,10,1)` to `rgba(200,10,10,1)` passed through a red of 358.
+- An `Additive` property of an `Animatable` goes to the value it is set to, from where it stands, and keeps a shake that another animation adds on top. At 50, `Set("X", 100)` ended at 150. It leaves the property alone while idle, and `Get`, `GetChannels` and `ValueOf` read the property's value without what other animations add.
+- An animation that `Presto.Remove` emptied plays out and completes when it is restarted, where it never completed.
+- A looping timeline keeps the length and number of its loops when `Remove` takes children out of it, where it played extra loops and stopped short of its end value.
 
 ## [0.7.0-preview.1] - 2026-12-26
 

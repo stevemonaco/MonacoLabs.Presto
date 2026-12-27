@@ -48,7 +48,7 @@ public sealed record PrestoDefaults
     public bool ImmediateRender { get; set; } = true;
 
     /// <summary>Applied to every tween value after easing, before it is written to the target (upstream <c>modifier</c>).</summary>
-    public Func<double, double> Modifier { get; set; } = static v => v;
+    public Func<double, double> Modifier { get; set; } = Tween.Identity;
 
     /// <inheritdoc cref="Timer.OnBegin"/>
     public Action<Timer>? OnBegin { get; set; }

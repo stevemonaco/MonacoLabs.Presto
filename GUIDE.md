@@ -325,6 +325,11 @@ of the move during the hop still lands hopped; `Revert` takes it away. Discrete 
 (`--page lantern-lake`) shows `Offset` layered on elements that already move: the lanterns' own motion is `Additive`, and
 a tap, a gust or a drag lays an `Offset` over it.
 
+A new animation also takes the property from a delayed one still waiting to start, and cancels it when it has nothing else
+to animate, so hiding a tooltip before its delay ends keeps it hidden. A waiting one with `ImmediateRender` false still
+plays, and a [timeline](#timelines) takes the steps of a sequence in any order. The `Modifier` of an `Additive` or `Offset`
+animation acts on what the animation adds, not on the sum.
+
 ### Keyframes
 
 Per-property, each frame with its own duration and ease. Each `To` is a frame ending on that value, so the first frame
@@ -519,6 +524,9 @@ not in anime.js, so it is opt-in:
 ```csharp
 var dot = Dot.CreateAnimatable(new() { ["X"] = new(), Ease = new Spring(stiffness: 90, damping: 9), PreserveVelocity = true });
 ```
+
+A property may be `Additive` (`["X"] = new() { Duration = 500, Composition = Composition.Additive }`), so that a shake played
+as an `Offset` sits on top of it while it goes to each value you set.
 
 ### Motion values
 

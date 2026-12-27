@@ -814,6 +814,24 @@ public sealed class ImmediateRenderTests : EngineTestBase
     }
 
     [Fact]
+    public void TheFirstStartOverridesALaterAnimationAndARestartDoesNot()
+    {
+        var target = new Recorder();
+        var waiting = Presto.Animate(target, Fade(delay: 200));
+        var later = Presto.Animate(target, new() { ["X"] = 80, Duration = 100, Delay = 1000 });
+        Frames.Advance(100);
+        Assert.False(later.Canceled);
+
+        RunUntil(() => waiting.Completed);
+        Assert.True(later.Canceled);
+
+        var newer = Presto.Animate(target, new() { ["X"] = 80, Duration = 100, Delay = 1000 });
+        waiting.Restart();
+        RunUntil(() => waiting.Completed);
+        Assert.False(newer.Canceled);
+    }
+
+    [Fact]
     public void ATimelineChildCancelsAFullyOverlappedAnimationWhenItIsAdded()
     {
         var target = new Recorder();

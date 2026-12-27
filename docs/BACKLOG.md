@@ -270,7 +270,7 @@ Each spec's Open items section lists its untested requirements and other loose e
 - [BRIDGE-TEXT](specs/avalonia-bridge/text.md): 2 untested requirements (014, word and line panels not `Raw`; 016, `Inlines` content splitting into nothing).
 - [BRIDGE-TOAST](specs/avalonia-bridge/toast-host.md): 0 untested requirements, plus 010 tested only through focus, since a still pointer is not hovered until a re-hit-test.
 - [BRIDGE-TRANSFORMABLE](specs/avalonia-bridge/transformable.md): 1 untested requirement (005, the settle timing reading `Engine.Current`), plus `Trigger`, `Container`, `ModifyTarget`, `PanBounds.Inside`, capture loss and half of 049 without tests, and the macOS, Android and Browser hardware checks.
-- [CORE-ANIMATABLE](specs/core/animatable.md): 0 untested requirements, plus no core test for canonical-name lookup.
+- [CORE-ANIMATABLE](specs/core/animatable.md): 0 untested requirements, plus no core test for canonical-name lookup, and the first `Set` of a `Replace` property not moving it while `Presto.Defaults.ImmediateRender` is false.
 - [CORE-COLORS](specs/core/colors.md): 0 untested requirements, plus 027 not holding in `Oklch`.
 - [CORE-COMPOSITION](specs/core/composition.md): 0 untested requirements.
 - [CORE-INERTIA](specs/core/inertia.md): 0 untested requirements, plus the object form `TweenParams { To = new Inertia(…) }`.

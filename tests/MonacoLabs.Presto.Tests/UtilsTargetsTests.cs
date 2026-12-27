@@ -282,6 +282,44 @@ public sealed class UtilsTargetsTests : EngineTestBase
     }
 
     [Fact]
+    public void AnAnimationEmptiedByRemoveCompletesWhenRestarted()
+    {
+        var target = new StyleTarget();
+        var completed = 0;
+        var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 100, OnComplete = _ => completed++ });
+        Frames.Advance(50, 10);
+        Presto.Remove(target);
+
+        animation.Restart();
+        Frames.Advance(50, 10);
+        Assert.Equal(0, completed);
+        Frames.Advance(100, 10);
+
+        Assert.Equal(1, completed);
+        Assert.Equal(100, animation.Duration);
+    }
+
+    [Fact]
+    public void ALoopingTimelineKeepsItsLoopsAfterRemove()
+    {
+        var kept = new StyleTarget();
+        var removed = new StyleTarget();
+        var loops = 0;
+        var tl = Presto.CreateTimeline(new() { Loop = 3, OnLoop = _ => loops++, Defaults = new() { Ease = "linear" } })
+            .Add(kept, new() { ["X"] = 100, Duration = 200 }, 0)
+            .Add(removed, new() { ["X"] = 100, Duration = 500 }, 0);
+        Frames.Advance(100, 10);
+
+        Presto.Remove(removed);
+
+        Assert.Equal(500, tl.IterationDuration);
+        Assert.Equal(2000, tl.Duration);
+        RunUntil(() => tl.Completed);
+        Assert.Equal(3, loops);
+        Assert.Equal(100, kept.X);
+    }
+
+    [Fact]
     public void DoNotCancelAnimationsIfTweensLeftAfterCallingRemove()
     {
         var first = new StyleTarget();

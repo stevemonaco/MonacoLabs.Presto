@@ -454,4 +454,19 @@ public sealed class TimelineCompositionTests : EngineTestBase
         tl.Seek(8100);
         Assert.Equal(10, target.Y); // midpoint of 14.5 down to 5.5
     }
+
+    [Fact]
+    public void AChildAddedBeforeALaterOneLeavesItAlone()
+    {
+        var target = new StyleTarget();
+        var tl = Presto.CreateTimeline(new() { Autoplay = false, Defaults = new() { Duration = 100, Ease = "linear" } })
+            .Add(target, new() { ["X"] = 200 }, 500)
+            .Add(target, new() { ["X"] = 100 }, 0);
+
+        Assert.False(TestHelpers.GetTweenAtIndex((Animation)TestHelpers.GetChildAtIndex(tl, 0)!, 0)!.IsOverridden);
+        tl.Seek(100);
+        Assert.Equal(100, target.X);
+        tl.Seek(600);
+        Assert.Equal(200, target.X);
+    }
 }

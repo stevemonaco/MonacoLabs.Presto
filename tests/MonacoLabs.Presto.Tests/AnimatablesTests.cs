@@ -1,4 +1,5 @@
 using MonacoLabs.Presto.Core;
+using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -908,8 +909,8 @@ public sealed class AnimatablesTests : EngineTestBase
         return (tween._ease(after) - tween._ease(before)) / ((after - before) * tween._updateDuration) * (tween._toNumber - tween._fromNumber);
     }
 
-    private static Animatable ChannelFollower(object target, string property, bool preserveVelocity) =>
-        Presto.CreateAnimatable(target, new() { [property] = new(), Ease = new Spring(stiffness: 120, damping: 12), PreserveVelocity = preserveVelocity });
+    private static Animatable ChannelFollower(object target, string property, bool preserveVelocity, Composition? composition = null) =>
+        Presto.CreateAnimatable(target, new() { [property] = new() { Composition = composition }, Ease = new Spring(stiffness: 120, damping: 12), PreserveVelocity = preserveVelocity });
 
     /// <summary>How fast each displayed channel of the property moves at its current time, in units per ms, blended as the renderer blends it.</summary>
     private static double[] ChannelVelocities(Animatable animatable, string property)
@@ -931,8 +932,8 @@ public sealed class AnimatablesTests : EngineTestBase
     {
         var progress = (tween._channelEases?[i] ?? tween._ease)(time);
         var (from, to) = (tween._fromNumbers[i], tween._toNumbers[i]);
-        return tween._valueType == Values.ValueKind.Color && i < 3
-            ? Math.Sqrt(from * from * (1 - progress) + to * to * progress)
+        return tween._valueType == ValueKind.Color && i < 3
+            ? Renderer.ColorLerp(from, to, 1, 1, false, progress)
             : from + (to - from) * progress;
     }
 
@@ -971,4 +972,348 @@ public sealed class AnimatablesTests : EngineTestBase
 
         Assert.Equal(42, target.X);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnAdditivePropertyEasesToEachValueItIsSetTo(bool immediateRender)
+    {
+        Presto.Defaults.ImmediateRender = immediateRender;
+        var target = new StyleTarget { X = 50 };
+        var animatable = AdditiveFollower(target, "X", 100);
+
+        // Idle, after completing, mid-flight, and twice in one frame.
+        EaseTo([100], 200);
+        EaseTo([200], 48);
+        EaseTo([300], 48);
+        EaseTo([0, 20], 200);
+        Assert.Equal(20, target.X);
+
+        // Moved by something else while idle.
+        target.X = 400;
+        EaseTo([500], 200);
+        Assert.Equal(500, target.X);
+
+        void EaseTo(double[] values, double advance)
+        {
+            var from = target.X;
+            foreach (var value in values)
+                animatable.Set("X", value);
+            Presto.Engine.Additive.Update();
+            Assert.Equal(from, target.X, 1e-9);
+            Frames.Advance(16);
+            Assert.InRange(target.X, Math.Min(from, values[^1]) + 1, Math.Max(from, values[^1]) - 1);
+            Frames.Advance(advance - 16, 16);
+        }
+    }
+
+    [Fact]
+    public void AnAdditiveColorEasesToEachValueItIsSetTo()
+    {
+        var target = new ColorTarget { Background = new(10, 200, 10, 1) };
+        var animatable = AdditiveFollower(target, "Background", 100);
+
+        animatable.Set("Background", [200, 10, 10, 1]);
+        Frames.Advance(48, 16);
+        var midway = target.Background;
+        Assert.InRange(midway.R, 11, 199);
+        Assert.Equal(midway.ToChannels(), animatable.GetChannels("Background"));
+
+        animatable.Set("Background", [0, 0, 255, .5]);
+        Presto.Engine.Additive.Update();
+        AssertChannels(midway.ToChannels(), target.Background.ToChannels());
+        Frames.Advance(200, 16);
+        Assert.Equal(new PrestoColor(0, 0, 255, .5), target.Background);
+
+        // The channels a shorter list leaves out stay, also when something else moved them.
+        target.Background = new(1, 2, 3, 1);
+        animatable.Set("Background", [90]);
+        Frames.Advance(200, 16);
+        Assert.Equal(new PrestoColor(90, 2, 3, 1), target.Background);
+    }
+
+    [Fact]
+    public void AnAdditiveFlingCoastsFromWhereThePropertyStands()
+    {
+        var target = new StyleTarget { X = 50 };
+        var animatable = AdditiveFollower(target, "X", 100);
+
+        animatable.Fling("X", .5, new Inertia(3) { Power = 2, TimeConstant = 200 });
+        RunUntil(() => animatable.Animations["X"].Paused);
+        Assert.Equal(250, target.X, 1e-9);
+
+        animatable.Set("X", 0, 1000);
+        Frames.Advance(160, 16);
+        var before = Velocity(animatable);
+        animatable.Fling("X");
+        Assert.True(before < -.1, $"moving at {before} per ms before the fling");
+        Assert.Equal(before, Velocity(animatable), Math.Abs(before) * .02);
+
+        animatable.Set("X", 0);
+        Frames.Advance(1200, 16);
+        Assert.Equal(0, target.X);
+    }
+
+    [Fact]
+    public void AnAdditiveFlingOutwardFromABoundRestsOnItUnderAnOffset()
+    {
+        var target = new StyleTarget();
+        var animatable = AdditiveFollower(target, "X", 100);
+        var shake = Shake(target, 5000);
+
+        animatable.Fling("X", 1, new Inertia() { Max = 0 });
+        RunUntil(() => animatable.Animations["X"].Paused);
+        Assert.Equal(0, animatable.Get("X"), 1e-9);
+        RunUntil(() => shake.Completed);
+
+        Assert.Equal(0, target.X, 1e-9);
+    }
+
+    [Fact]
+    public void AnAdditivePropertyKeepsItsMomentum()
+    {
+        var target = new StyleTarget { X = 50 };
+        var animatable = ChannelFollower(target, "X", preserveVelocity: true, Composition.Additive);
+
+        animatable.Set("X", 150);
+        Frames.Advance(160, 16);
+        var before = Velocity(animatable);
+        animatable.Set("X", 80).Set("X", 0);
+        Assert.True(before > .1, $"moving at {before} per ms before the retarget");
+        Assert.Equal(before, Velocity(animatable), before * .02);
+
+        RunUntil(() => animatable.Animations["X"].Paused);
+        Assert.Equal(0, target.X);
+    }
+
+    [Fact]
+    public void AnAdditiveColorKeepsEachChannelsMomentum()
+    {
+        var target = new ColorTarget { Background = new(20, 240, 60, 1) };
+        var animatable = ChannelFollower(target, "Background", preserveVelocity: true, Composition.Additive);
+
+        animatable.Set("Background", [220, 40, 60, .2]);
+        Frames.Advance(112, 16);
+        var before = ChannelVelocities(animatable, "Background");
+        animatable.Set("Background", [255, 200, 60, .9]);
+        var after = ChannelVelocities(animatable, "Background");
+
+        foreach (var i in new[] { 0, 1, 3 })
+        {
+            Assert.True(Math.Abs(before[i]) > 1e-3, $"channel {i} moving at {before[i]} per ms before the retarget");
+            Assert.Equal(before[i], after[i], Math.Abs(before[i]) * .02);
+        }
+        RunUntil(() => animatable.Animations["Background"].Paused);
+        Assert.Equal(new PrestoColor(255, 200, 60, .9), target.Background);
+    }
+
+    [Fact]
+    public void AnAdditiveColorRetargetedAsItPassesItsTargetDoesNotFlash()
+    {
+        var highest = 0d;
+        for (var time = 200; time < 600; time++)
+        {
+            var target = new ColorTarget { Background = new(0, 0, 0, 1) };
+            var animatable = ChannelFollower(target, "Background", preserveVelocity: true, Composition.Additive);
+            animatable.Set("Background", [100, 0, 0, 1]);
+            Frames.Advance(time, 16);
+            animatable.Set("Background", [150, 0, 0, 1]);
+            for (var i = 0; i < 20; i++)
+            {
+                Frames.Advance(16);
+                highest = Math.Max(highest, target.Background.R);
+            }
+            animatable.Revert();
+        }
+
+        Assert.InRange(highest, 150, 255);
+    }
+
+    [Fact]
+    public void AnAdditivePropertyKeepsAnOffsetOnTop()
+    {
+        var target = new StyleTarget { X = 50 };
+        var animatable = AdditiveFollower(target, "X", 100);
+        var shake = Shake(target, 480);
+        var amount = shake._headTween!;
+
+        foreach (var to in new[] { 100, 300, 20 })
+        {
+            var before = target.X;
+            animatable.Set("X", to);
+            Presto.Engine.Additive.Update();
+            Assert.Equal(before, target.X, 1e-9);
+            Frames.Advance(to == 100 ? 48 : 160, 16);
+            Assert.Equal(animatable.Get("X") + amount._number, target.X, 1e-9);
+        }
+        Assert.True(animatable.Animations["X"].Completed);
+        Assert.False(shake.Completed);
+        RunUntil(() => shake.Completed);
+
+        Assert.Equal(20, target.X, 1e-9);
+    }
+
+    [Fact]
+    public void ARetargetWorksOnAParkedAdditiveProperty()
+    {
+        var target = new StyleTarget { X = 50 };
+        var animatable = AdditiveFollower(target, "X", 100);
+        var additive = Presto.Engine.Additive;
+        animatable.Set("X", 100);
+        Frames.Advance(48, 16);
+        var (animation, stood) = (animatable.Animations["X"], target.X);
+        animation.Pause();
+        additive.Park(animation);
+
+        Assert.Equal(stood, animatable.Get("X"), 1e-9);
+        Assert.True(additive.Parked.TryGetValue(target, out _));
+
+        animatable.Set("X", 0);
+        Frames.Advance(200, 16);
+        Assert.Equal(0, target.X);
+        Assert.Empty(additive.Lookups);
+    }
+
+    [Fact]
+    public void AnIdleAdditiveAnimatableLeavesItsPropertyAlone()
+    {
+        var target = new StyleTarget();
+        var untouched = AdditiveFollower(target, "X", 20);
+        var used = AdditiveFollower(target, "Y", 20);
+        var entrance = Presto.Animate(target, new() { ["X"] = 100, ["Y"] = 100, Duration = 160, Ease = Eases.None });
+        Frames.Advance(80, 16);
+        Assert.InRange(target.X, 40, 60);
+        Frames.Advance(160, 16);
+        Assert.True(entrance.Completed);
+        Assert.Equal(100, target.X);
+
+        used.Set("Y", 5);
+        Frames.Advance(48, 16);
+        Assert.Equal(5, target.Y);
+        Assert.Empty(Presto.Engine.Additive.Lookups);
+
+        target.X = 42;
+        untouched.Revert();
+        used.Revert();
+        Assert.Equal((42, 100), (target.X, target.Y));
+    }
+
+    [Fact]
+    public void AnAdditiveRetargetWritesOverALongerReplaceAnimationWhileItMoves()
+    {
+        var target = new StyleTarget();
+        var animatable = AdditiveFollower(target, "X", 100);
+        var entrance = Presto.Animate(target, new() { ["X"] = 100, Duration = 1600, Ease = Eases.None });
+        Frames.Advance(800, 16);
+        var stood = target.X;
+        Assert.InRange(stood, 40, 60);
+
+        animatable.Set("X", 5);
+        Frames.Advance(48, 16);
+        Assert.InRange(target.X, 5, stood - 1);
+        Assert.Equal(animatable.Get("X"), target.X);
+
+        // The entrance plays on beneath and has the property again once the retarget is done.
+        RunUntil(() => animatable.Animations["X"].Completed);
+        Frames.Advance(32, 16);
+        Assert.InRange(target.X, stood + 1, 99);
+        RunUntil(() => entrance.Completed);
+        Assert.Equal(100, target.X);
+    }
+
+    [Theory]
+    [InlineData(100, false)]
+    [InlineData(0, false)]
+    [InlineData(100, true)]
+    public void GetAndValueOfReadAnAdditivePropertysValue(double duration, bool reduceAll)
+    {
+        var target = new StyleTarget { X = 50 };
+        var animatable = AdditiveFollower(target, "X", duration);
+        var value = animatable.ValueOf("X");
+        Assert.Equal((50, 50), (animatable.Get("X"), value.Value));
+        target.X = 40;
+        Assert.Equal(40, animatable.Get("X"));
+        Presto.Defaults.ReduceAll = reduceAll;
+
+        animatable.Set("X", 100);
+        if (duration > 0 && !reduceAll)
+        {
+            Assert.Equal(40, animatable.Get("X"), 1e-9);
+            Frames.Advance(48, 16);
+            Assert.InRange(target.X, 41, 99);
+            Assert.Equal((target.X, target.X), (animatable.Get("X"), value.Value));
+            Frames.Advance(100, 16);
+        }
+        Assert.Equal((100, 100, 100), (target.X, animatable.Get("X"), value.Value));
+        Assert.Empty(Presto.Engine.Additive.Lookups);
+
+        Presto.Defaults.ReduceAll = false;
+        Shake(target, 480);
+        Assert.NotEqual(100, target.X);
+        Assert.Equal(100, animatable.Get("X"), 1e-9);
+        animatable.Set("X", 200, 100);
+        Frames.Advance(48, 16);
+        Assert.InRange(animatable.Get("X"), 101, 199);
+        Assert.Equal(animatable.Get("X"), value.Value);
+        Assert.NotEqual(target.X, value.Value);
+        Frames.Advance(100, 16);
+        Assert.Equal((200, 200), (animatable.Get("X"), value.Value));
+        Frames.Advance(400, 16);
+        Assert.Equal(200, animatable.Get("X"), 1e-9);
+    }
+
+    [Fact]
+    public void AnAdditivePropertyIsReadAndWrittenInItsUnit()
+    {
+        var target = new StyleTarget { Rotate = "180deg" };
+        var animatable = Presto.CreateAnimatable(target, new() { ["Rotate"] = new() { Unit = "rad", Duration = 40, Composition = Composition.Additive } });
+        Assert.Equal(Math.PI, animatable.Get("Rotate"), 1e-9);
+
+        target.Rotate = "90deg";
+        Assert.Equal(Math.PI / 2, animatable.Get("Rotate"), 1e-9);
+        animatable.Set("Rotate", 1);
+        Frames.Advance(60, 16);
+
+        Assert.Equal("1rad", target.Rotate);
+        Assert.Equal(1, animatable.Get("Rotate"));
+    }
+
+    [Fact]
+    public void RetargetingAnAdditivePropertyMidFlightStaysInOneBurst()
+    {
+        var calls = new List<string>();
+        StyleTarget[] targets = [new() { X = 10 }, new() { X = 20 }];
+        var animatable = Presto.CreateAnimatable(targets, new()
+        {
+            ["X"] = new() { Duration = Presto.Stagger(100, new() { Start = 100 }), Composition = Composition.Additive },
+            OnBegin = _ => calls.Add("begin"),
+            OnComplete = _ => calls.Add("complete"),
+        });
+
+        animatable.Set("X", 100);
+        Frames.Advance(48, 16);
+        animatable.Set("X", 0);
+        Frames.Advance(144, 16);
+        Assert.Equal(0, targets[0].X);
+        Assert.InRange(targets[1].X, .1, 90);
+        Frames.Advance(100, 16);
+
+        Assert.Equal(["begin", "complete"], calls);
+        Assert.Equal((0, 0), (targets[0].X, targets[1].X));
+        animatable.Revert();
+        Assert.Equal((10, 20), (targets[0].X, targets[1].X));
+    }
+
+    private static Animatable AdditiveFollower(object target, string property, double duration) =>
+        Presto.CreateAnimatable(target, new() { [property] = new() { Duration = duration, Composition = Composition.Additive } });
+
+    private Animation Shake(StyleTarget target, double duration)
+    {
+        var shake = Presto.Animate(target, new() { ["X"] = 20, Duration = duration, Ease = "wiggle(2)", Composition = Composition.Offset });
+        Frames.Advance(48, 16);
+        return shake;
+    }
+
+    private static void AssertChannels(double[] expected, double[] actual) =>
+        Assert.All(expected.Zip(actual), pair => Assert.Equal(pair.First, pair.Second, 1e-9));
 }
