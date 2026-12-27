@@ -249,7 +249,7 @@ public sealed class CompositorAnimationTests : CompositorTestBase
     [InlineData("seek inside the delay", 30)]
     [InlineData("seek past it", 50)]
     [InlineData("seek past it and back", 50)]
-    [InlineData("restart", 50)]
+    [InlineData("restart", 30)]
     [InlineData("reverse", 30)]
     public void ControllingAWaitingAnimationWritesOnlyWhatThePlayheadHasReached(string kind, double left)
     {

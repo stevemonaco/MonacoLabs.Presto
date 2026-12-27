@@ -230,8 +230,10 @@ Runs an animation's transform, opacity, scrim and brush properties on Avalonia's
   - Tests: `CompositorPlaybackTests.ReverseMidFlightWalksThePixelsBackTowardsTheStart`, `CompositorPlaybackTests.AStaggerReversedMidFlightCompletesWhenTheLastVisualIsHome`
 - **BRIDGE-THREAD-037** — Setting `Speed` shall change the mirror's speed and recompile from the current position.
   - Tests: `CompositorPlaybackTests.DoublingTheSpeedCoversTwiceTheDistance`
-- **BRIDGE-THREAD-038** — `Restart` shall seek to 0 with callbacks muted and resume; `Complete` shall seek every target to its end.
-  - Tests: `CompositorPlaybackTests.RestartAndCompleteLandOnTheStartAndEndValues`
+- **BRIDGE-THREAD-038** — `Restart` shall play every target from its beginning, its delay included, with the rewind firing no callback, and forwards if it was turned backwards since it was made, as `Timer.Restart` does; `Complete` shall seek every target to its end.
+  - Tests: `CompositorPlaybackTests.RestartAndCompleteLandOnTheStartAndEndValues`, `AnimationThreadTests.RestartAfterATurnPlaysFromTheBeginningThroughTheDelay`, `AnimationThreadTests.RestartKeepsTheDirectionAnAnimationWasMadeWith`, `AnimationThreadTests.RestartReplaysTheStagger`, `GlyphThreadTests.ARestartedStaggerStartsEachPieceAfterItsDelayAgain`
+- **BRIDGE-THREAD-105** — When playback control moves a playing target to its end, that target shall stop as a completed one does: a later `Seek` in the same turn shall leave it paused there, and a `Resume` after it shall carry on from there, as on the UI thread.
+  - Tests: `AnimationThreadTests.AMoveToTheEndIsUndoneByASeekInTheSameTurn`, `GlyphThreadTests.PlaybackControlDrawsAsOnTheUIThread`
 - **BRIDGE-THREAD-071** — Playback control (BRIDGE-THREAD-032 to 038) shall stop and recompile a brush property's tracks from the mirror as it does a visual's, a paused write going to the composition brush and its stops rather than through the hold.
   - Tests: `CompositorPlaybackTests.PauseFreezesARecolorsPixelsAndResumeCarriesOnFromThere`, `CompositorPlaybackTests.SeekingARecolorToHalfLandsOnTheHalfwayColor`, `CompositorPlaybackTests.ReversingARecolorMidFlightWalksTheColorBackTowardsTheStart`
 - **BRIDGE-THREAD-039** (inherited) — `CurrentTime`, `Progress`, `Began` and `Speed` shall read the mirror of the target whose delay plus duration is longest.
@@ -338,8 +340,6 @@ Runs an animation's transform, opacity, scrim and brush properties on Avalonia's
 - A paused or not yet started animation ignores `Pause`; `Resume` on one that never started starts it.
 - A `GlyphPiece` has no render transform, so nothing multiplies there: what starts later takes over what both write (BRIDGE-ANIMATEDTEXT-031).
 - A shorthand and a compositor transform on one control multiply on the server (render transform, then composition transform): the compositor track also seeds from the shorthand's value, so the two offsets add.
-- `Restart` seeks to 0, past the delay, so an animation with `ImmediateRender` false draws its start values at once, where on the UI thread it waits out its delay again (CORE-TIMER-076).
-- `Restart` keeps the direction a compositor animation was turned to, so after a `Reverse` it plays backwards from the end values, where on the UI thread it plays forwards from the start values.
 - An animation with `ImmediateRender` false takes its properties over when it starts, not when its delay ends: an earlier compositor animation of one stops where it stands and is held there through the delay, where on the UI thread it plays on (CORE-COMPOSITION-046). A transform that a layout transition was moving, or that a canceled animation left where it stood, drops to rest instead, as no mirror knows where it is drawn.
 - Through the delay of an `ImmediateRender` false fade the opacity stays what it was at the start: a value the app sets meanwhile is not drawn, as `Visual.Opacity` is held (BRIDGE-THREAD-028).
 - A UI-thread animation with `ImmediateRender` false reads its start when its delay ends (CORE-ANIMATION), and a compositor one when it is created (BRIDGE-THREAD-098), so the two differ only when the app writes the property during the delay.
@@ -379,6 +379,7 @@ Runs an animation's transform, opacity, scrim and brush properties on Avalonia's
 
 - Not CSS: tracks are composition `KeyFrameAnimation`s, and only `X`, `Y`, `Rotate`, `Scale*`, `Opacity`, `Scrim` (through its overlay) and brush properties (through composition brushes) are carried, because only those have composition counterparts; anything else throws instead of falling back, since a silent fallback would defeat the point of the API. Skew and 3D turns of a control, `OpacityMask`, image, visual and drawing brushes and other properties are UI-thread only.
 - Playback control is emulated by recompiling from the mirror, because a composition `KeyFrameAnimation` has no pause, seek, rate or readback; upstream sets `playbackRate` and `currentTime` on live WAAPI animations.
+- `Restart` rewinds as `Timer.Restart` does, where upstream's `waapi` keeps the direction a `reverse()` left.
 - No `composition` or `persist` parameters: composition is always replace within the compositor registry, and finished tracks always persist.
 - No `commitStyles`, `forEach`, `currentTime` setter or exposed `animations`; `Seek` replaces the setter.
 - `OnComplete` receives the last-finishing target's mirror `Timer`, not the animation; `Then`'s callback receives the animation.

@@ -22,10 +22,12 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - Code after an `await` on a `ShaderAnimation` or a `ParticleEffect` no longer runs inside the code that completed it, such as a `Cancel` of the effect. It resumes in a later dispatcher job when awaited on the UI thread, as with every other handle.
 - The `ArgumentException` for a member a target does not have also says that a UI bridge may not have been initialized yet, where animating a control's `X` before `UsePresto()` only suggested `RegisterTarget<T>()`.
 - The timer that keeps a touch scroll coasting while other timers run is installed on Android only, the one platform that needs it. It ran every 16 ms during a coast on all of them.
+- **Behavior change:** `CompositorAnimation.Restart` plays from the beginning, as on the UI thread: forwards after a `Reverse`, and through the delay, so a staggered animation staggers again. It kept the reversed direction, and skipped the delay, which started every target at once.
 - `CreateTransformable` throws `ArgumentOutOfRangeException` for a `MinScale` that is not positive or a `MaxScale` below `MinScale`. A scale of 0 left the target's position at NaN for good, and reversed limits threw in the middle of the first gesture.
 
 ### Fixed
 
+- A playing compositor animation moved to its end, by `Complete` or a `Seek`, stops there at once, as on the UI thread. A `Seek` back in the same turn was undone on the next frame.
 - `Reverse`, `Alternate` and `Play` turn any timer round where it stands. An infinite alternating timer, which they used to leave running or make jump, now turns round, without firing `OnPause`, and a timer with a `LoopDelay` no longer jumps.
 - `Resume` on a canceled timer that has not reached its end revives it, as `Seek` does: it clears `Canceled`, and a newer animation of the same property takes over from it again.
 - A callback that moves its own timer or timeline (`Seek`, `Restart`, `Reset`, `Complete`, `Revert`) ends the render that fired it. `Restart` or `Seek(0)` in the last `OnUpdate` plays again instead of completing at 0, and `Complete` in `OnUpdate` completes once instead of overflowing the stack or leaving `Completed` false.

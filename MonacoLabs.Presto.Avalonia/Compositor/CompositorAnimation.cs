@@ -202,7 +202,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     public CompositorAnimation Seek(double time, bool muteCallbacks = false) => Move(model => model.Seek(time, muteCallbacks));
 
     /// <inheritdoc cref="Timer.Restart"/>
-    public CompositorAnimation Restart() => Seek(0, muteCallbacks: true).Resume();
+    public CompositorAnimation Restart() => Move(Rewind).Resume();
 
     /// <summary>Seeks every target to its end, firing <see cref="CompositorAnimationParams.OnComplete"/> and resolving <see cref="Then"/> (upstream <c>waapi.complete</c>).</summary>
     public CompositorAnimation Complete() => Move(static model => model.Seek(model.Duration));
@@ -384,6 +384,14 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
                 throw new NotSupportedException($"{target.GetType().Name} is not a Visual. The compositor animates Visuals only.");
         }
         return parsed;
+    }
+
+    // Turned here because Reset would turn it by a seek, which fires callbacks.
+    private static void Rewind(Timer model)
+    {
+        if (model._reversed && !model._reverse)
+            model._reversed = false;
+        model.Reset();
     }
 
     internal CompositorAnimation Move(Action<Timer> move)
@@ -698,6 +706,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             mirror.Pause();
             move(mirror);
             _moved = true;
+            playing &= !mirror.Completed;
             Recompile(playing);
             if (playing)
                 mirror.Resume();

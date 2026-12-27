@@ -158,8 +158,8 @@ depends:
 - A skew or `Foreground` change written by the UI thread, the control's own included, is drawn one compositor frame after it, and so trails the composed members written with it by a frame. Played on the render thread they are in step from their second frame on.
 - `X` and `Y` are one composition property, as the three scales, the three rotations and the two skews are, so an animation that is forced onto the compositor and takes over one of them leaves the others standing where they were.
 - A piece that has moved to the UI thread stays there until its animation ends, is replaced or starts over new pieces, a loop included.
-- On the render thread each piece loops by itself, and `Seek` and `Restart` put every piece at the same time of its own run, which drops the stagger, as for visuals (BRIDGE-THREAD). On the UI thread a staggered loop repeats as a whole.
-- After a `Seek` or `Restart` has dropped the stagger, new pieces have it again.
+- On the render thread each piece loops by itself, and `Seek` puts every piece at the same time of its own run, which drops the stagger, as for visuals (BRIDGE-THREAD), until a `Restart`. On the UI thread a staggered loop repeats as a whole.
+- After a `Seek` has dropped the stagger, new pieces have it again.
 - The skew of a word or line is applied inside its glyphs' own transforms, so a glyph that also moves or turns on its own does so unskewed, where a control inside a skewed one would not.
 - A snapshot shows the members as the UI thread holds them when it is taken, cropped to the control's bounds as any control's is.
 - Writes to pieces the control has replaced change nothing.

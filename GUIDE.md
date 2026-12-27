@@ -1435,8 +1435,8 @@ It is a reduced model, not a second `Animate`. The animation is compiled up fron
   are a frame apart until the next call.
 - **Waiting:** a takeover, `Presto.Remove` or a revert cancels `ThenOrCancel`, where `Then` stays pending.
 - **`ImmediateRender` false** leaves the control as it is until the delay ends, even while the UI thread is blocked. An
-  earlier compositor animation of the same property still stops at once, `Restart` skips the delay, and start values are
-  read when the animation is created. With it, a delay on a brush, on an `AnimatedText` piece or on a single property throws.
+  earlier compositor animation of the same property still stops at once, and start values are read when the animation is
+  created. With it, a delay on a brush, on an `AnimatedText` piece or on a single property throws.
 
 On WebAssembly the render thread is the UI thread; see [Platforms and status](#platforms-and-status).
 

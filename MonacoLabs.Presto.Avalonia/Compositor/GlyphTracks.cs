@@ -252,7 +252,11 @@ internal sealed class GlyphTracks : CompositorPart
             var at = PositionOf(track);
             mirror._reversed = track.Group.Reversed;
             mirror.Seek(at, muteCallbacks: true);
+            // A restart rewinds through the delay, which the mirror has from the last of its pieces.
+            var delay = mirror._delay;
+            mirror._delay = track.Delay;
             move(mirror);
+            mirror._delay = delay;
             track.Lead = mirror.CurrentTime;
             if (Left(track, track.Lead) <= lastLeft)
                 continue;
@@ -271,6 +275,7 @@ internal sealed class GlyphTracks : CompositorPart
         foreach (var group in _groups)
             group.Compile();
 
+        playing &= !Clock.Completed;
         if (Running)
             Place(playing);
         if (playing)

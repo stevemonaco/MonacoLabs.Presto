@@ -85,8 +85,6 @@ Bugs found while checking a review of 0.7.0 that none of its change proposals co
 - [BRIDGE-TEXT] In a text that mixes an emoji with Latin letters, split pieces sit about 2 px above the plain text (seen headless in a right-to-left window; not checked left to right or before 0.8.0). Done when it is reproduced and fixed, or recorded as a limit of fallback fonts.
 - [BRIDGE-WARP] Under a warp other than `Jelly` whose shorthands stand still, a piece whose `FontVariations` change keeps its old warped outline until a shorthand moves, since nothing asks for a write (read in the source).
 - [BRIDGE-GLYPHS] `TextPath` places characters in reading order, so Hebrew on a path runs backwards (read in the source), and in a right-to-left window text on a mirrored curve reads upside down (seen on Type lab). Done when the characters follow the visual order and the curve's direction is decided.
-- [BRIDGE-THREAD] `Complete()` on a playing compositor animation, then `Seek(400)` and `Resume()` in the same turn, jumps back to the end on the next frame and stays completed, where a UI-thread animation carries on from 400 (seen with a headless probe; the cause, likely the re-anchor `Complete` leaves for the commit, is only read from the source). `ThreadedAnimation` now offers the same calls on both threads. Done when both carry on alike, with a test on each.
-- [BRIDGE-THREAD] After a `Reverse`, `CompositorAnimation.Restart` plays backwards from the end, as upstream's WAAPI does, while `Timer.Restart` plays forwards, so `ThreadedAnimation.Restart` depends on the thread (Edge cases). Done when it is decided whether the compositor follows the UI thread, and the spec says so.
 
 ## Candidate features
 
