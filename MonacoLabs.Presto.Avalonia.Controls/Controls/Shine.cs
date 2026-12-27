@@ -192,7 +192,9 @@ public sealed class Shine : Control
         var outline = data is null ? null : PlatformImpl(data);
         if (data is not null && outline is null)
             return null;
-        return new ShineDrawOperation(_brush.ToImmutable(), outline, shape, Blend, ShaderEffect?.Program,
+        // What DrawGeometry redraws; Geometry.Bounds leaves out curves without a stroke.
+        var bounds = data?.GetRenderBounds(null!) ?? shape.Rect;
+        return new ShineDrawOperation(_brush.ToImmutable(), outline, bounds, shape, Blend, ShaderEffect?.Program,
             ShaderEffect is { } effect ? UniformsOf(effect) : default);
     }
 

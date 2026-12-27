@@ -21,6 +21,6 @@ internal sealed class GridLengthCodec : IValueCodec
         return true;
     }
 
-    // A spring's overshoot below 0 would throw in GridLength's constructor.
-    public object Encode(double number, Tween tween) => new GridLength(Math.Max(0, number));
+    // GridLength's constructor throws below 0, as in a spring's overshoot, and for a number that is not finite.
+    public object Encode(double number, Tween tween) => new GridLength(double.IsFinite(number) ? Math.Max(0, number) : 0);
 }

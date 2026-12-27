@@ -14,7 +14,6 @@ namespace MonacoLabs.Presto.Shaders;
 public sealed class ShaderAnimation
 {
     private readonly ShaderCanvas _owner;
-    private readonly int _generation;
     private readonly TaskCompletionSource _done = new();
     private TaskCompletionSource? _orCancel;
     private bool _ended;
@@ -22,11 +21,16 @@ public sealed class ShaderAnimation
     internal ShaderAnimation(ShaderCanvas owner)
     {
         _owner = owner;
-        _generation = owner.Generation;
+        Generation = owner.Generation;
     }
+
+    /// <summary>The canvas's <see cref="ShaderCanvas.Generation"/> when the animation was made.</summary>
+    internal int Generation { get; }
 
     /// <summary>The animation on the scene engine, touched only on the render thread.</summary>
     internal Animation? Animation { get; set; }
+
+    private bool HasEnded => _ended || _owner.Generation != Generation;
 
     /// <inheritdoc cref="Timer.Pause"/>
     public ShaderAnimation Pause() => Control(static animation => animation.Pause());
@@ -58,7 +62,7 @@ public sealed class ShaderAnimation
     {
         if (_done.Task.IsCompleted)
             return Task.CompletedTask;
-        if (_ended || _owner.Generation != _generation)
+        if (HasEnded)
             return Task.FromCanceled(new CancellationToken(canceled: true));
         if (_orCancel is null)
         {
@@ -73,6 +77,8 @@ public sealed class ShaderAnimation
 
     internal void Resolve()
     {
+        if (HasEnded)
+            return;
         _done.TrySetResult();
         Release()?.SetResult();
     }
@@ -95,7 +101,7 @@ public sealed class ShaderAnimation
 
     private ShaderAnimation Control(Action<Animation> control)
     {
-        if (!_ended && _owner.Generation == _generation)
+        if (!HasEnded)
             _owner.Canvas.Invoke<ShaderCanvasScene>(scene => scene.Control(this, control));
         return this;
     }

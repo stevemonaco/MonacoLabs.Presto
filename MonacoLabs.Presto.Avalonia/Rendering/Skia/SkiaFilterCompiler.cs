@@ -172,11 +172,14 @@ internal static class SkiaFilterCompiler
         return shader;
     }
 
-    // Drawn at the source's own pixel size under a matrix that maps the destination DIPs onto it, so the chain's lengths stay in DIPs.
+    // The copy itself for a whole image without a chain; otherwise drawn at the source's own pixel size under a matrix that maps the
+    // destination DIPs onto it, so the chain's lengths stay in DIPs.
     private static SKShader Child(SourceChild child, ShaderTileMode tileMode, SKRect bounds)
     {
         var copy = (SKImage)child.Image.CopyWith(CopyPixels);
         var (source, destination) = (child.Source.ToSKRect(), child.Destination.ToSKRect());
+        if (child.Chain.Elements.Count == 0 && IsWhole(child.Source, copy))
+            return Placed(copy);
         var (width, height) = ((int)Math.Ceiling(source.Width), (int)Math.Ceiling(source.Height));
         using var surface = SKSurface.Create(new SKImageInfo(width, height));
         var canvas = surface.Canvas;
@@ -188,10 +191,23 @@ internal static class SkiaFilterCompiler
         canvas.DrawImage(copy, source, destination, new SKSamplingOptions(SKFilterMode.Linear));
         canvas.Restore();
         using var image = surface.Snapshot();
-        var mode = ModeOf(tileMode);
-        var place = SKMatrix.CreateTranslation(destination.Left - bounds.Left, destination.Top - bounds.Top)
-            .PreConcat(SKMatrix.CreateScale(destination.Width / width, destination.Height / height));
-        return image.ToShader(mode, mode, new SKSamplingOptions(SKFilterMode.Linear), place);
+        return Placed(image);
+
+        SKShader Placed(SKImage pixels)
+        {
+            var mode = ModeOf(tileMode);
+            var place = SKMatrix.CreateTranslation(destination.Left - bounds.Left, destination.Top - bounds.Top)
+                .PreConcat(SKMatrix.CreateScale(destination.Width / pixels.Width, destination.Height / pixels.Height));
+            return pixels.ToShader(mode, mode, new SKSamplingOptions(SKFilterMode.Linear), place);
+        }
+    }
+
+    // A host computes the rect through its stretch, whose rounding can move a whole image's edges by about 1e-13 of a pixel.
+    private static bool IsWhole(Rect source, SKImage image)
+    {
+        const double rounding = 1e-3;
+        return Math.Abs(source.Left) < rounding && Math.Abs(source.Top) < rounding
+            && Math.Abs(source.Right - image.Width) < rounding && Math.Abs(source.Bottom - image.Height) < rounding;
     }
 
     // Through public API, since Avalonia's Bitmap does not give out its Skia image; Avalonia transcodes into the buffer's format.

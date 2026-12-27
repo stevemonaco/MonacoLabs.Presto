@@ -14,7 +14,7 @@ using MonacoLabs.Presto.Shaders;
 namespace MonacoLabs.Presto.Tests;
 
 /// <summary><see cref="Shine"/>: where the band is drawn, what clips it, and how a tilted control moves and fades it.</summary>
-public sealed class ShineTests : BridgeTestBase
+public sealed class ShineTests : CompositorTestBase
 {
     // An opaque white band with hard transparent ends, 40 of the 200 DIPs wide.
     private static Shine Band() => new()
@@ -45,9 +45,8 @@ public sealed class ShineTests : BridgeTestBase
         shine.Angle = 90;
         var window = ShowOnBlack(shine);
 
-        using var frame = window.CaptureRenderedFrame()!;
-        Assert.True(Lightness(frame, 10, 50) > 200 && Lightness(frame, 190, 50) > 200);
-        Assert.True(Lightness(frame, 100, 30) < 20 && Lightness(frame, 100, 70) < 20);
+        Assert.True(LitAt(window, 10, 50) > 200 && LitAt(window, 190, 50) > 200);
+        Assert.True(LitAt(window, 100, 30) < 20 && LitAt(window, 100, 70) < 20);
     }
 
     [AvaloniaFact]
@@ -68,17 +67,12 @@ public sealed class ShineTests : BridgeTestBase
         shine.Stops = [new(Colors.White, 0), new(Colors.White, 1)];
         shine.CornerRadius = new CornerRadius(40);
         var window = ShowOnBlack(shine);
-        using (var rounded = window.CaptureRenderedFrame()!)
-        {
-            Assert.True(Lightness(rounded, 3, 3) < 20);
-            Assert.True(Lightness(rounded, 100, 50) > 200);
-        }
+        Assert.True(LitAt(window, 3, 3) < 20);
+        Assert.True(LitAt(window, 100, 50) > 200);
 
         shine.Data = new EllipseGeometry(new Rect(50, 25, 100, 50));
-        Dispatcher.UIThread.RunJobs();
-        using var shaped = window.CaptureRenderedFrame()!;
 
-        Assert.True(Lightness(shaped, 45, 50) < 20 && Lightness(shaped, 100, 50) > 200 && Lightness(shaped, 100, 20) < 20);
+        Assert.True(LitAt(window, 45, 50) < 20 && LitAt(window, 100, 50) > 200 && LitAt(window, 100, 20) < 20);
     }
 
     [AvaloniaFact]
@@ -233,7 +227,7 @@ public sealed class ShineTests : BridgeTestBase
         List<string> calls = [];
         var shape = new RoundedRect(new Rect(0, 0, 200, 100));
 
-        new ShineDrawOperation(new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Colors.White), null, shape, Blend.Screen, null, default)
+        new ShineDrawOperation(new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Colors.White), null, shape.Rect, shape, Blend.Screen, null, default)
             .Render(DistortTests.NoLease.Create(calls));
 
         Assert.Equal(["DrawRectangle"], calls.Where(call => call != "GetFeature" && !call.StartsWith("get_", StringComparison.Ordinal)));
@@ -256,6 +250,50 @@ public sealed class ShineTests : BridgeTestBase
 
         Assert.Null(failed);
         Assert.Contains("DrawGeometry", calls);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ABlendedOrProgramShineRedrawsItsDataPastItsBounds(bool program)
+    {
+        var effect = new ShaderEffect(ShaderProgram.Shader("uniform float blue; half4 main(float2 p) { return half4(1 - blue, 0, blue, 1); }"));
+        var shine = Band();
+        shine.Stops = [new(Colors.Red, 0)];
+        // Its edge crosses pixels, and Geometry.Bounds leaves out a curve without a stroke.
+        var data = new StreamGeometry();
+        using (var figure = data.Open())
+        {
+            figure.BeginFigure(new Point(150.5, 20.5), true);
+            figure.CubicBezierTo(new Point(290, 20.5), new Point(290, 150.5), new Point(150.5, 150.5), isStroked: false);
+        }
+        shine.Data = data;
+        if (program)
+            shine.ShaderEffect = effect;
+        else
+            shine.Blend = Blend.Screen;
+        // Avalonia draws the program's opacity through a layer only when asked to.
+        RenderOptions.SetRequiresFullOpacityHandling(shine, true);
+        var window = ShowOnBlack(shine);
+        Assert.Equal(Colors.Red, PixelAt(window, 240, 85));
+
+        effect["blue"] = 1;
+        shine.Stops = [new(Colors.Blue, 0)];
+
+        Assert.Equal(Colors.Blue, PixelAt(window, 240, 85));
+        Assert.Null(Extent(window, pixel => pixel.R > 0));
+    }
+
+    [AvaloniaFact]
+    public void ABlendedShineWithoutASizeDrawsItsData()
+    {
+        var shine = Band();
+        (shine.Width, shine.Height) = (0, 0);
+        shine.Stops = [new(Colors.White, 0), new(Colors.White, 1)];
+        shine.Blend = Blend.Screen;
+        shine.Data = new RectangleGeometry(new Rect(20, 20, 60, 60));
+
+        Assert.Equal(Colors.White, PixelAt(ShowOnBlack(shine), 50, 50));
     }
 
     [AvaloniaFact]
@@ -331,7 +369,7 @@ public sealed class ShineTests : BridgeTestBase
     {
         var window = new Window { Content = content, Width = 300, Height = 200, Background = Brushes.Black };
         window.Show();
-        Dispatcher.UIThread.RunJobs();
+        Tick();
         return window;
     }
 
@@ -339,34 +377,20 @@ public sealed class ShineTests : BridgeTestBase
 
     private static void AssertLit(Window window, int y, int left, int right)
     {
-        Dispatcher.UIThread.RunJobs();
-        using var frame = window.CaptureRenderedFrame()!;
+        Tick();
+        var row = Row(window, y);
         for (var x = 2; x < 200; x += 4)
         {
             if (Math.Abs(x - left) < 3 || Math.Abs(x - right) < 3)
                 continue;
             var lit = x > left && x < right;
-            Assert.True(lit == Lightness(frame, x, y) > 127, $"at {x} the shine is {(lit ? "missing" : "drawn")}");
+            Assert.True(lit == row[x].G > 127, $"at {x} the shine is {(lit ? "missing" : "drawn")}");
         }
-    }
-
-    private static int Lightness(Avalonia.Media.Imaging.WriteableBitmap frame, int x, int y)
-    {
-        using var locked = frame.Lock();
-        return System.Runtime.InteropServices.Marshal.ReadByte(locked.Address, (y * locked.RowBytes) + (x * 4) + 1);
     }
 
     private static Color PixelAt(Window window, int x, int y)
     {
-        Dispatcher.UIThread.RunJobs();
-        using var frame = window.CaptureRenderedFrame()!;
-        using var locked = frame.Lock();
-        var at = (y * locked.RowBytes) + (x * 4);
-        byte Channel(int i) => System.Runtime.InteropServices.Marshal.ReadByte(locked.Address, at + i);
-        return Color.FromRgb(Channel(0), Channel(1), Channel(2));
+        Tick();
+        return Row(window, y)[x];
     }
-
-    private static void AssertNear(Color expected, Color actual) =>
-        Assert.True(Math.Abs(expected.R - actual.R) <= 3 && Math.Abs(expected.G - actual.G) <= 3 && Math.Abs(expected.B - actual.B) <= 3,
-            $"expected {expected}, got {actual}");
 }

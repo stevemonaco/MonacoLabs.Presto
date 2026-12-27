@@ -223,6 +223,81 @@ public sealed class ShaderCanvasTests : CompositorTestBase
         Assert.False(handle.Then().IsCompleted);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASwapBeforeTheAttachCancelsAQueuedAnimation(bool swapsBack)
+    {
+        var effect = new ShaderEffect(ShaderProgram.Shader(Still));
+        var canvas = new ShaderCanvas { ShaderEffect = effect, Width = 64, Height = 64 };
+        var handle = canvas.Animate(b => b.Property("level", to: 1).Duration(100));
+        var task = handle.ThenOrCancel();
+
+        canvas.ShaderEffect = new ShaderEffect(ShaderProgram.Shader(Still));
+        if (swapsBack)
+            canvas.ShaderEffect = effect;
+        var canceled = task.IsCanceled;
+        ShowCanvas(canvas);
+        TickFor(160);
+
+        Assert.True(canceled);
+        Assert.Equal(0, Level(canvas));
+        Assert.False(handle.Then().IsCompleted);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("cancel")]
+    [InlineData("swap")]
+    [InlineData("detach")]
+    public void ACompletionThatArrivesAfterTheEndIsIgnored(string how)
+    {
+        var canvas = ShowCanvas(Still);
+        var handle = canvas.Animate(Presto.Build().Property("level", to: 1).Duration(100));
+        // The frame that completes the animation posts the completion, which waits for the next tick's dispatcher jobs.
+        Assert.True(Pump(() => Level(canvas) == 1), "the animation never completed");
+        Assert.False(handle.Then().IsCompleted);
+
+        switch (how)
+        {
+            case "cancel":
+                handle.Cancel();
+                break;
+            case "swap":
+                canvas.ShaderEffect = new ShaderEffect(ShaderProgram.Shader(Still));
+                break;
+            case "detach":
+                WindowOf(canvas).Content = null;
+                break;
+        }
+        Tick();
+
+        Assert.False(handle.Then().IsCompleted);
+        Assert.True(handle.ThenOrCancel().IsCanceled);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ResumingAReplacedAnimationDoesNotReviveIt(bool seeks)
+    {
+        var canvas = ShowCanvas(Still);
+        var replaced = canvas.Animate(Presto.Build().Property("level", to: 1).Duration(1000));
+        Assert.True(Pump(() => Level(canvas) > 0), "the animation never advanced");
+        canvas.Animate(Presto.Build().Property("level", to: 1).Duration(1000));
+        // The frame that starts the second cancels the first, whose handle hears of it in the next tick's dispatcher jobs.
+        Assert.True(Pump(() => replaced.Animation!.Canceled), "the first animation was never replaced");
+        var level = Level(canvas);
+
+        if (seeks)
+            replaced.Seek(0);
+        else
+            replaced.Resume();
+        Tick(Frame);
+
+        Assert.True(replaced.Animation!.Canceled);
+        Assert.True(Level(canvas) > level, "the second animation lost the uniform");
+    }
+
     [AvaloniaFact]
     public void SwappingTheEffectSendsItsProgramAndValuesAndEndsTheAnimation()
     {

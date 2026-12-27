@@ -171,6 +171,32 @@ public sealed class ImageTransitionTests : CompositorTestBase
         Assert.Equal(2, image.Rasterizations);
     }
 
+    [AvaloniaTheory]
+    [MemberData(nameof(Kinds))]
+    public void AnEmptyDrawingTransitionsToAnImageInEveryKind(ImageTransitionKind kind)
+    {
+        var flat = new DrawingImage(new GeometryDrawing { Brush = Brushes.Red, Geometry = new RectangleGeometry(new Rect(0, 0, 0, 10)) });
+        foreach (var empty in (DrawingImage[])[new(), flat])
+        {
+            var image = Place(new FilteredImage { Source = empty, Stretch = Stretch.Fill, Width = 60, Height = 60 });
+
+            var animation = image.TransitionTo(Solid(Colors.Blue), Of(kind, Linear));
+            foreach (var time in (double[])[0, 25, 75])
+                Seek(animation, time);
+            Seek(animation, 50);
+            if (kind is ImageTransitionKind.Crossfade or ImageTransitionKind.Shader)
+                Assert.All(Pixels(image), pixel => AssertNear(Color.FromRgb(0, 0, 128), pixel, 3));
+            Seek(animation, 100);
+            Assert.All(Pixels(image), pixel => AssertNear(Colors.Blue, pixel, 3));
+
+            var back = image.TransitionTo(empty, Of(kind, Linear));
+            foreach (var time in (double[])[0, 25, 50, 75, 100])
+                Seek(back, time);
+            Assert.Equal(0, CountPixels(WindowOf(image), new Rect(0, 0, 100, 100), Colors.Black));
+            Assert.Equal(0, image.Rasterizations);
+        }
+    }
+
     [AvaloniaFact]
     public void CompletingReleasesTheOutgoingImage()
     {

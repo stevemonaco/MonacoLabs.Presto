@@ -347,13 +347,15 @@ internal sealed class BrushCodec : IAdditiveValueCodec
         if (fromNumbers.Length == toNumbers.Length && SameOffsets(fromNumbers, toNumbers))
             return;
 
-        var offsets = new SortedSet<double>();
-        for (var at = Stops; at < fromNumbers.Length; at += StopSize)
-            offsets.Add(fromNumbers[at]);
-        for (var at = Stops; at < toNumbers.Length; at += StopSize)
-            offsets.Add(toNumbers[at]);
-        ValueParser.Decompose(Restop(fromNumbers, offsets), from);
-        ValueParser.Decompose(Restop(toNumbers, offsets), to);
+        var offsets = new SortedSet<(double Offset, bool Repeats)>();
+        foreach (var numbers in new[] { fromNumbers, toNumbers })
+        {
+            for (var at = Stops; at < numbers.Length; at += StopSize)
+                offsets.Add((numbers[at], at > Stops && numbers[at] == numbers[at - StopSize]));
+        }
+        double[] union = [.. offsets.Select(stop => stop.Offset)];
+        ValueParser.Decompose(Restop(fromNumbers, union), from);
+        ValueParser.Decompose(Restop(toNumbers, union), to);
     }
 
     private static bool SameOffsets(double[] a, double[] b)
@@ -366,22 +368,24 @@ internal sealed class BrushCodec : IAdditiveValueCodec
         return true;
     }
 
-    /// <summary>The same gradient with a stop at each of <paramref name="offsets"/>, colored as the original is at that offset.</summary>
-    private static double[] Restop(double[] numbers, IReadOnlyCollection<double> offsets)
+    /// <summary>
+    /// The same gradient with a stop at each of the sorted <paramref name="offsets"/>, colored as the original is at that offset;
+    /// where an offset repeats, the first stop takes the color arriving there and the others the color leaving it.
+    /// </summary>
+    private static double[] Restop(double[] numbers, double[] offsets)
     {
-        var result = new double[Stops + offsets.Count * StopSize];
+        var result = new double[Stops + offsets.Length * StopSize];
         Array.Copy(numbers, result, Stops);
-        var at = Stops;
-        foreach (var offset in offsets)
+        for (var i = 0; i < offsets.Length; i++)
         {
-            result[at] = offset;
-            ColorAt(numbers, offset, result.AsSpan(at + 1, 4));
-            at += StopSize;
+            var at = Stops + i * StopSize;
+            result[at] = offsets[i];
+            ColorAt(numbers, offsets[i], i > 0 && offsets[i] == offsets[i - 1], result.AsSpan(at + 1, 4));
         }
         return result;
     }
 
-    private static void ColorAt(double[] numbers, double offset, Span<double> into)
+    private static void ColorAt(double[] numbers, double offset, bool leaving, Span<double> into)
     {
         var last = numbers.Length - StopSize;
         if (last < Stops)
@@ -389,7 +393,7 @@ internal sealed class BrushCodec : IAdditiveValueCodec
             into.Clear();
             return;
         }
-        if (offset <= numbers[Stops])
+        if (leaving ? offset < numbers[Stops] : offset <= numbers[Stops])
         {
             numbers.AsSpan(Stops + 1, 4).CopyTo(into);
             return;
@@ -397,7 +401,7 @@ internal sealed class BrushCodec : IAdditiveValueCodec
         for (var at = Stops; at < last; at += StopSize)
         {
             var next = at + StopSize;
-            if (offset > numbers[next])
+            if (leaving ? offset >= numbers[next] : offset > numbers[next])
                 continue;
             var span = numbers[next] - numbers[at];
             var progress = span <= 0 ? 1 : (offset - numbers[at]) / span;

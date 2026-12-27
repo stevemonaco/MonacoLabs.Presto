@@ -80,6 +80,23 @@ public sealed class BrushCompositionTests : BridgeTestBase
         Assert.Equal([(0, gray), (.5, Color.FromRgb(92, 32, 62)), (1, Color.FromRgb(152, 32, 92))], end.GradientStops.Select(stop => (stop.Offset, stop.Color)));
     }
 
+    [AvaloniaTheory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void AnAmountsHardEdgeStaysOnABaseWithTheSameEdge(int stopsAtTheEdge)
+    {
+        var gray = Color.FromRgb(32, 32, 32);
+        var border = new Border { Background = Linear(new(0, 0), new(1, 0), [(0, gray), .. Enumerable.Repeat((.5, gray), stopsAtTheEdge), (1, gray)]) };
+        var amount = Linear(new(0, 0), new(0, 0), (.5, Color.FromArgb(0, 100, 0, 0)), (.5, Color.FromArgb(0, 0, 0, 100)));
+        amount.Opacity = 0;
+
+        Animate(border, TweenValue.Of(amount), Composition.Offset).Seek(100);
+        var end = Assert.IsType<LinearGradientBrush>(border.Background);
+
+        var (red, blue) = (Color.FromRgb(132, 32, 32), Color.FromRgb(32, 32, 132));
+        Assert.Equal([(0, red), (.5, red), .. Enumerable.Repeat((.5, blue), stopsAtTheEdge - 1), (1, blue)], end.GradientStops.Select(stop => (stop.Offset, stop.Color)));
+    }
+
     [AvaloniaFact]
     public void AColorOffsetOntoASolidBrushIsAColorSum()
     {

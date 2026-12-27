@@ -44,6 +44,33 @@ public sealed class CodecTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void ARelativePointStringReadsAsXamlDoes()
+    {
+        Assert.Equal(new RelativePoint(.1, .1, RelativeUnit.Relative), Tweened(RelativePoint.Center, "+=0.1"));
+        Assert.Equal(RelativePoint.TopLeft, Tweened(RelativePoint.Center, "none"));
+        Assert.Equal(new RelativePoint(.25, .5, RelativeUnit.Relative), Tweened(RelativePoint.TopLeft, "50%,100%", .5));
+        Assert.Equal(RelativePoint.Center, Tweened(RelativePoint.TopLeft, "50%,50%"));
+        Assert.Equal(new RelativePoint(20, 10, RelativeUnit.Absolute), Tweened(RelativePoint.TopLeft, "20,10"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(.25, .25)]
+    [InlineData("+=0.1", .1)]
+    public void ANumberAfterARelativePointKeepsItsUnit(object next, double expected)
+    {
+        TweenValue to = next is string text ? text : (double)next;
+        var chained = new ValueBox<RelativePoint>();
+        var timeline = Presto.CreateTimeline(new() { Autoplay = false })
+            .Add(chained, new() { ["Value"] = TweenValue.Of(RelativePoint.Center), Duration = 100 })
+            .Add(chained, new() { ["Value"] = to, Duration = 100 });
+        timeline.Seek(200);
+
+        var end = new RelativePoint(expected, expected, RelativeUnit.Relative);
+        Assert.Equal(end, Tweened(default(RelativePoint), new TweenValue[] { TweenValue.Of(RelativePoint.TopLeft), TweenValue.Of(RelativePoint.Center), to }));
+        Assert.Equal(end, chained.Value);
+    }
+
+    [AvaloniaFact]
     public void PixelGridLengthsInterpolateFromALengthOrANumber()
     {
         Assert.Equal(new GridLength(150), Tweened(new GridLength(100), TweenValue.Of(new GridLength(200)), .5));
@@ -72,6 +99,17 @@ public sealed class CodecTests : BridgeTestBase
     [AvaloniaFact]
     public void AGridLengthOvershootingZeroWritesZero() =>
         Assert.Equal(new GridLength(0), Tweened(new GridLength(10), -20));
+
+    [AvaloniaFact]
+    public void AGridLengthThatIsNotFiniteWritesZero()
+    {
+        var box = new ValueBox<GridLength> { Value = new(100) };
+        Presto.Animate(box, new() { ["Value"] = 200, Duration = 100, Ease = (Ease)(_ => double.NaN), Autoplay = false }).Seek(50);
+
+        Assert.Equal(new GridLength(0), box.Value);
+        Assert.Equal(new GridLength(0), Tweened(new GridLength(100), double.PositiveInfinity, .5));
+        Assert.Equal(new GridLength(0), Tweened(new GridLength(100), "+=abc"));
+    }
 
     [AvaloniaFact]
     public void ColorTweensFromAHexStringAndFromATypedColor()
@@ -153,6 +191,34 @@ public sealed class CodecTests : BridgeTestBase
         Assert.Equal([0, .5, 1], halfway.GradientStops.Select(stop => stop.Offset));
         Assert.Equal(Color.FromRgb(50, 150, 50), halfway.GradientStops[1].Color);
         Assert.Equal(to.GradientStops.Select(stop => stop.Color), end.GradientStops.Select(stop => stop.Color));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0, new[] { 0, 0, .25, 1 }, 1)]
+    [InlineData(.5, new[] { 0, .25, .5, .5, 1 }, 3)]
+    [InlineData(1, new[] { 0, .25, 1, 1 }, 3)]
+    public void AHardEdgeSurvivesATweenToAndFromOtherOffsets(double edge, double[] offsets, int reds)
+    {
+        var (red, green, blue) = (Color.FromRgb(200, 0, 0), Color.FromRgb(0, 200, 0), Color.FromRgb(0, 0, 200));
+        var hard = Linear(new(0, 0), new(1, 0), (edge, red), (edge, blue));
+        var plain = Linear(new(0, 0), new(1, 0), (0, green), (.25, green), (1, green));
+        (double, Color)[] Stops(Color before, Color after) => [.. offsets.Select((offset, i) => (offset, i < reds ? before : after))];
+
+        foreach (var (from, to, hardAt) in new[] { (hard, plain, 0), (plain, hard, 1) })
+        {
+            Assert.Equal(Stops(red, blue), StopsOf(Tweened<IBrush>(from, TweenValue.Of(to), hardAt)));
+            Assert.Equal(Stops(Color.FromRgb(100, 100, 0), Color.FromRgb(0, 100, 100)), StopsOf(Tweened<IBrush>(from, TweenValue.Of(to), .5)));
+            Assert.Equal(Stops(green, green), StopsOf(Tweened<IBrush>(from, TweenValue.Of(to), 1 - hardAt)));
+        }
+    }
+
+    [AvaloniaFact]
+    public void ThreeStopsAtOneOffsetKeepTheOuterTwo()
+    {
+        var from = Linear(new(0, 0), new(1, 0), (0, Colors.Black), (.5, Colors.Red), (.5, Colors.Lime), (.5, Colors.Blue), (1, Colors.White));
+        var to = Linear(new(0, 0), new(1, 0), (0, Colors.Black), (1, Colors.White));
+
+        Assert.Equal([(0, Colors.Black), (.5, Colors.Red), (.5, Colors.Blue), (1, Colors.White)], StopsOf(Tweened<IBrush>(from, TweenValue.Of(to), 0)));
     }
 
     [AvaloniaFact]
@@ -388,8 +454,23 @@ public sealed class CodecTests : BridgeTestBase
         Assert.Equal(60 * 10d / 19 / 2, points[10].X, 2);
     }
 
+    [AvaloniaFact]
+    public void ANullGeometryTweenedToNoCoordinatesIsEmpty()
+    {
+        var path = new Avalonia.Controls.Shapes.Path { Stroke = Brushes.Black, Fill = Brushes.Black };
+
+        Seeked(path, new() { ["Data"] = "none" }, .5);
+        var window = Show(path);
+
+        Assert.Equal(default, Assert.IsType<StreamGeometry>(path.Data).Bounds);
+        Assert.True(Ink(window).Width < 0);
+    }
+
     private static Point[] Points(Geometry geometry) =>
         [.. MonacoLabs.Presto.Rendering.RenderBackends.For(geometry).ReadOutline(geometry)!.Select(segment => new Point(segment.Points[^1].X, segment.Points[^1].Y))];
+
+    private static (double, Color)[] StopsOf(IBrush brush) =>
+        [.. Assert.IsAssignableFrom<GradientBrush>(brush).GradientStops.Select(stop => (stop.Offset, stop.Color))];
 
     private static LinearGradientBrush Linear(Point start, Point end, params (double Offset, Color Color)[] stops)
     {

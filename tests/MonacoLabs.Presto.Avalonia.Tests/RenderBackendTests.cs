@@ -334,6 +334,29 @@ public sealed partial class RenderBackendTests : CompositorTestBase
         Assert.Equal(Capture(DrawSource(sampled, new SourceImage(Square()))), Capture(drawn));
     }
 
+    [AvaloniaTheory]
+    [InlineData(ShaderTileMode.Clamp)]
+    [InlineData(ShaderTileMode.Decal)]
+    public void AWholeUnfilteredChildDrawsAsItDidThroughItsOwnSurface(ShaderTileMode mode)
+    {
+        var layer = FilterElement.Program.Of(new ShaderEffect(ShaderProgram.Shader(Sampled)) { TileMode = mode });
+        var picture = Painted(96, (Bounds, Brushes.Red), (Plain, Brushes.Blue), (new Rect(0, 30, 25, 5), Brushes.Lime));
+
+        foreach (var destination in (Rect[])[Bounds, new(3.5, 4, 27.3, 19)])
+        {
+            var whole = DrawAt(destination);
+            Assert.Equal(Capture(DrawAt(destination, new FilterElement.Matrix(ColorMatrix.Identity))), Capture(whole));
+            Assert.Equal(Colors.Blue, Row(whole, (int)destination.Center.Y)[(int)destination.Center.X]);
+        }
+
+        Stage DrawAt(Rect destination, params FilterElement[] chain)
+        {
+            var content = new SourceChild("content", new SourceImage(picture), new Rect(picture.Size), destination, new FilterChain(chain));
+            var source = new FilterLayer(new FilterChain([layer]), Bounds);
+            return Show(context => source.Draw(RenderBackends.For(context), context, [content]));
+        }
+    }
+
     [AvaloniaFact]
     public void TwoLayersOverOneSourceImageMakeOneCopyReleasedWithItsLastHolder()
     {

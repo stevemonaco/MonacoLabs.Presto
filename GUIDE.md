@@ -289,13 +289,15 @@ animation.
 .BorderThickness(new Thickness(10))                 // typed structs, via codecs
 .Background(new LinearGradientBrush { … })          // linear/radial/conic, solid ↔ gradient
 .BoxShadow("0 14 28 2 #804c8dff")                   // shadow lists, padded as CSS pads them
+.Property("RenderTransformOrigin", "50%,50%")       // a RelativePoint reads as in XAML: "20,10" and "0.5,0.5" are DIPs
 .Y((target, i, total) => -10 - i * 6)               // per target
 ```
 
-Gradients with different stop counts are resampled onto the union of their offsets, a solid brush takes the gradient's
-shape, and a gradient eased to a color ends on a `SolidColorBrush`. Two kinds of gradient interpolate their stops, while
-the geometry snaps to the end value's. An `Additive` or `Offset` brush keeps the shape of the brush beneath: a color
-`Offset` on a gradient adds to every stop's color, so a brightening that ends at 0 returns to the exact gradient.
+Gradients with different stop counts are resampled onto the union of their offsets and keep their hard edges (two stops at
+one offset), a solid brush takes the gradient's shape, and a gradient eased to a color ends on a `SolidColorBrush`. Two
+kinds of gradient interpolate their stops, while the geometry snaps to the end value's. An `Additive` or `Offset`
+brush keeps the shape of the brush beneath: a color `Offset` on a gradient adds to every stop's color, so a brightening
+that ends at 0 returns to the exact gradient.
 
 Color tweens blend RGB pseudo-linearly with premultiplied alpha. For a perceptual path, `PrestoColor.Mix(from, to, t, space, hue)` mixes the
 CSS Color 4 way in `Srgb`, `LinearSrgb`, `Oklab` or `Oklch` (with CSS hue arcs and gamut mapping), and `k.Color(...)`

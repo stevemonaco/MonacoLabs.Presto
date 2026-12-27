@@ -627,6 +627,28 @@ public sealed class FilteredImageTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AOnePixelCropDrawsPlainFilteredAndThroughASourceProgram()
+    {
+        var stripes = new RenderTargetBitmap(new PixelSize(3, 3));
+        using (var context = stripes.CreateDrawingContext())
+        {
+            context.FillRectangle(Brushes.Red, new Rect(0, 0, 3, 3));
+            context.FillRectangle(Brushes.Lime, new Rect(1, 0, 1, 3));
+        }
+
+        AssertDraws(Colors.Lime, _ => { });
+        AssertDraws(Colors.Magenta, image => image.Invert = 1);
+        AssertDraws(Colors.Lime, image => image.ShaderEffect = LensOf(1));
+
+        void AssertDraws(Color expected, Action<FilteredImage> effect)
+        {
+            var image = new FilteredImage { Source = new CroppedBitmap(stripes, new PixelRect(1, 0, 1, 3)), Stretch = Stretch.Fill, Width = 40, Height = 40 };
+            effect(image);
+            Assert.All(Pixels(Place(image)), pixel => AssertNear(expected, pixel));
+        }
+    }
+
+    [AvaloniaFact]
     public void WithoutASkiaLeaseASourceEffectDrawsTheBitmapUnfiltered()
     {
         var bitmap = Solid(Colors.Red);

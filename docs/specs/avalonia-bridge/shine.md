@@ -67,11 +67,13 @@ depends:
   - Tests: `ShineTests.AProgramOfAnotherKindIsRejected`
 - **BRIDGE-SHINE-013** — A blended or program shine shall draw `Data` from the platform geometry it builds on the UI thread each time it records its drawing, so a `Data` that nothing has drawn or measured before draws on the render thread.
   - Tests: `ShineTests.AShapeNothingDrewBeforeIsDrawnOffTheUIThread`
+- **BRIDGE-SHINE-014** — A blended or program shine shall draw and redraw the whole of `Data`, also where it reaches past the shine's bounds.
+  - Tests: `ShineTests.ABlendedOrProgramShineRedrawsItsDataPastItsBounds`, `ShineTests.ABlendedShineWithoutASizeDrawsItsData`
 
 ## Invariants
 
 - A shine owns one brush, changed in place; its `Stops` are the caller's and are never modified.
-- With `Blend` `Normal` and no `ShaderEffect`, the shine draws with Avalonia's own `DrawGeometry`/`DrawRectangle` and the brush changed in place; otherwise each change re-records a custom draw operation holding a snapshot of the brush, the uniforms and the platform geometry of `Data`, never the `Geometry` itself.
+- With `Blend` `Normal` and no `ShaderEffect`, the shine draws with Avalonia's own `DrawGeometry`/`DrawRectangle` and the brush changed in place; otherwise each change re-records a custom draw operation holding a snapshot of the brush, the uniforms and the platform geometry and bounds of `Data`, never the `Geometry` itself.
 
 ## Edge cases
 
@@ -83,7 +85,7 @@ depends:
 
 ## Threading and lifetime
 
-- UI thread only, except the custom draw operation, which draws on the render thread from a snapshot of the brush, the shape and the uniforms taken on the UI thread. The shine listens to the followed control, and to its `ShaderEffect`'s `Changed`, only while it is in the visual tree.
+- UI thread only, except the custom draw operation, which draws on the render thread from a snapshot of the brush, the shape, its bounds and the uniforms taken on the UI thread. The shine listens to the followed control, and to its `ShaderEffect`'s `Changed`, only while it is in the visual tree.
 
 ## Reduced motion
 
@@ -113,6 +115,7 @@ depends:
 - **A program shine supplies `position`, `tilt` and `size` on a copy of the effect's values.** Reason: one effect can serve several shines, each at its own lean, and the app's values stay what it set. Rejected: writing them into the effect, which would raise `Changed` for every shine and fight an app that animates the same names.
 - **Only a `Shader` program is accepted.** Reason: the band is generated, not filtered; there is nothing beneath it within the shine for a color filter to map.
 - **The draw operation holds the platform geometry of `Data`, as Avalonia's own `DrawGeometry` records it.** Reason: a `Geometry` builds its platform geometry on first use and reads its properties to do so, which throws off the UI thread; an operation holding the `Geometry` drew only when something else had built it first, and otherwise failed every frame, which stops the whole window from presenting while the shine is visible.
+- **The draw operation redraws `Data`'s render bounds, not its `Bounds`.** Reason: they are what `DrawGeometry` redraws for a `Normal` shine, and `Bounds` leaves out curves without a stroke, which are still filled.
 
 ## Non-goals
 
