@@ -3,14 +3,14 @@ id: CORE-COLORS
 title: Colors and color spaces
 package: MonacoLabs.Presto
 namespaces:
-  - MonacoLabs.Presto.Values
+  - MonacoLabs.Presto
 sources:
-  - MonacoLabs.Presto/Values/PrestoColor.cs
+  - MonacoLabs.Presto/PrestoColor.cs
   - MonacoLabs.Presto/Values/ColorConversions.cs
-  - MonacoLabs.Presto/Values/ColorSpace.cs
-  - MonacoLabs.Presto/Values/HueInterpolation.cs
-  - MonacoLabs.Presto/Values/OklabColor.cs
-  - MonacoLabs.Presto/Values/OklchColor.cs
+  - MonacoLabs.Presto/ColorSpace.cs
+  - MonacoLabs.Presto/HueInterpolation.cs
+  - MonacoLabs.Presto/OklabColor.cs
+  - MonacoLabs.Presto/OklchColor.cs
   - MonacoLabs.Presto/Core/Renderer.cs
 types:
   - PrestoColor
@@ -196,6 +196,8 @@ depends:
 - **`Mix` extrapolates; its ends are exact.** `t` outside 0–1 is allowed and gamut mapped; `t` of 0 and 1 return the inputs, not a round trip. Reason: overshooting eases go past the ends, and exact ends keep completed tweens on their target.
 - **Equal hues make a full turn.** Under `Increasing` or `Decreasing`, two chromatic ends with hues within 1e-9 travel ±360° instead of CSS's zero arc; a gray end does not trigger it, and the fixture generator skips the case. Reason: a full turn is the hue-cycle demo's whole point (a color mixed with itself under `Increasing` cycles the wheel).
 - **Relative colors are two helpers, not syntax.** `WithOklch` replaces channels and `ShiftOklch` adds to them, both gamut mapped. Reason: derives hover, pressed and muted states from one base color in recipes and tokens, so the states stay visibly related. Rejected: CSS Color 5 relative-color string syntax.
+- **The color types are in the root namespace.** Reason: everyday calls need them (`MotionTokens`, `Recipes.Recolor`, `EmitterParams`, color keyframes), and those already live there, so `using MonacoLabs.Presto;` is enough. The codecs and `ColorConversions` stay in `MonacoLabs.Presto.Values`.
+- **`OklchColor` names its alpha `Alpha`.** Reason: `OklabColor` does, where `A` is the green to red axis, so the two agree.
 - **A color expansion keeps the ease exact.** See CORE-KEYFRAMES.
 - **Segments are fitted to the path.** See CORE-KEYFRAMES.
 

@@ -35,7 +35,7 @@ namespace MonacoLabs.Presto.Targets;
 /// codec is discrete (<see cref="DiscreteCodec"/>), switching at the midpoint except <see cref="Visual.IsVisibleProperty"/>,
 /// which stays true throughout.
 /// </remarks>
-public sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
+internal sealed class AvaloniaObjectTargetAdapter : ITargetAdapter
 {
     private static readonly Dictionary<(Type Type, string Name), AvaloniaProperty> s_resolved = [];
     private static readonly Dictionary<AvaloniaProperty, AvaloniaPropertyAccessor> s_accessors = [];

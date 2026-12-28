@@ -93,6 +93,18 @@ depends:
   - Tests: `SheetTests.AShorterTimeConstantSettlesSooner`
 - **BRIDGE-SHEET-070** — When the sheet detaches while it glides or is dragged at its edge, it shall stand on `DetentIndex`'s detent at once, its panel hidden when that is at 0, keeping `IsOpen` and `DetentIndex`.
   - Tests: `SheetTests.DetachedMidGlideOrMidDragItStandsOnItsDetent`, `DrawerTests.ADrawerDetachedMidCloseStillOpensOnAnEdgeSwipe`
+- **BRIDGE-SHEET-077** — `Closed` shall be raised once for each close, a change of `DetentIndex` from above 0 to 0 however it came about, once the glide has ended, the content's exits have too and the panel is hidden; under reduced motion that is in the same call.
+  - Tests: `SheetTests.ClosedIsRaisedOnceTheSheetIsOffScreen`, `SheetTests.AClosedHandlerCanOpenTheSheetAgain`
+- **BRIDGE-SHEET-078** — When the sheet is opened again, or grabbed and released open, before `Closed` is raised for a close, that close shall raise nothing.
+  - Tests: `SheetTests.ASheetReopenedOrGrabbedOpenBeforeItHasGoneRaisesNoClosed`, `SheetPresentationTests.AFlyoutThatClosesOrOpensUnderAnOpenSheetRaisesNoClosed`
+- **BRIDGE-SHEET-079** — When a layout lands a closing sheet at once (BRIDGE-SHEET-005), it shall raise `Closed` on the dispatcher's next turn.
+  - Tests: `SheetTests.ASheetLandedMidCloseRaisesClosedOnceAndCanBeRemovedByItsHandler`
+- **BRIDGE-SHEET-080** (inherited) — When the sheet detaches while a close has yet to raise `Closed`, it shall raise it as it detaches, and when it closes outside the visual tree, at once. Closed before it was ever laid out, it shall raise `Closed` when a layout first lands it, or when it detaches.
+  - Tests: `SheetTests.ASheetLandedMidCloseRaisesClosedOnceAndCanBeRemovedByItsHandler`, `SheetTests.ClosedBeforeItWasEverLaidOutItRaisesClosedAsItIsLaidOutOrLeavesTheTreeAndAtOnceOutsideIt`, `SheetPresentationTests.ClosedIsRaisedOnceTheFlyoutHasClosed`
+- **BRIDGE-SHEET-081** (inherited) — When the sheet closes to a first detent above 0, it shall raise `Closed` as it comes to rest there.
+  - Tests: `SheetTests.ASheetClosedToAPeekRaisesClosedAsItComesToRestThere`
+- **BRIDGE-SHEET-082** — An anchored sheet shall raise `Closed` on the dispatcher's next turn after its flyout has closed and the content is back in the panel, and nothing when the flyout closes or opens while the sheet stays open: at another anchor, or on a move to or from its edge.
+  - Tests: `SheetPresentationTests.ClosedIsRaisedOnceTheFlyoutHasClosed`, `SheetPresentationTests.AFlyoutThatClosesOrOpensUnderAnOpenSheetRaisesNoClosed`, `SheetPresentationTests.AClosedHandlerCanOpenAnAnchoredSheetAgain`
 
 ### Scrim and dismissal
 
@@ -318,6 +330,9 @@ depends:
 - **A peek stays in the automation tree as a `Pane`.** Reason: a sheet closed at a detent above 0 reads `IsOpen` false, yet its content is on the screen and takes input, and it blocks nothing. Rejected: following `IsOpen` alone, which hides controls a sighted user can press.
 - **Anchored, the sheet is left out of the automation tree.** Reason: the content is in the flyout, which has a peer of its own, so the sheet would be an empty pane. That includes the moment between a flyout closing and the next one opening.
 - **What is behind a blocking overlay stays in the automation tree.** An app that wants it hidden hides it. Reason: a control can hide its siblings only by writing to the app's elements, which it does not own. Rejected: writing `AutomationProperties.AccessibilityView` on them and restoring it on close, which would overwrite what the app sets there, on every element behind, since it hides only the one it is set on.
+- **`Closed` waits until the sheet has gone, where a `Modal` raises its own as the close starts.** Reason: what an app does then, such as removing the sheet or clearing what it showed, would otherwise cut its glide and the content's exits short, and `IsOpen` already tells when a close starts. A modal's comes with the focus it gives back as it starts to close (BRIDGE-MODAL-017), and keeps that moment. Rejected: raising it as `IsOpen` turns false, which says nothing `IsOpen` does not.
+- **Every close raises `Closed`, one the user never sees end included.** A sheet that leaves the tree mid-close raises it there, and a peek at rest counts as closed. Reason: code that waits for the event to clean up must not wait for good. A sheet that detaches while open is still open, so it raises nothing.
+- **`Closed` is posted out of a layout and out of its flyout's own `Closed`.** Reason: a handler that removes the sheet would change its host's children while the host arranges them, and one that opens it again would show the flyout before Avalonia has finished hiding it, which clears its target.
 
 ## Non-goals
 

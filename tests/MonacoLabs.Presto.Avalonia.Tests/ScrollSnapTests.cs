@@ -46,6 +46,35 @@ public sealed class ScrollSnapTests : BridgeTestBase
         Assert.Equal(175, scroller.Offset.Y);
     }
 
+    [AvaloniaFact]
+    public void ASnapTakesASpringWhichSetsItsOwnDuration()
+    {
+        var (_, scroller, target, _) = ScrollStage.Show();
+        var spring = Springs.Gentle;
+        Observe(new ScrollObserverParams { Target = target, Snap = (ScrollSnap).25 with { Ease = spring, Duration = 50 } });
+
+        ScrollStage.ScrollTo(scroller, 160);
+        Frames.Advance(350, 16);
+        Assert.InRange(scroller.Offset.Y, 160.5, 174.5);
+
+        Frames.Advance(spring.SettlingDuration, 16);
+        Assert.Equal(175, scroller.Offset.Y);
+    }
+
+    [AvaloniaFact]
+    public void ASnapTakesAnEaseByName()
+    {
+        var (_, scroller, target, _) = ScrollStage.Show();
+        Observe(new ScrollObserverParams { Target = target, Snap = (ScrollSnap).25 with { Ease = "inQuad" } });
+
+        ScrollStage.ScrollTo(scroller, 160);
+        Frames.Advance(350, 16);
+        Assert.InRange(scroller.Offset.Y, 160.5, 166);
+
+        Frames.Advance(SettleAndSnap, 16);
+        Assert.Equal(175, scroller.Offset.Y);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

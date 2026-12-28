@@ -268,7 +268,7 @@ internal static class Composer
 
     /// <summary>
     /// Takes an <see cref="Composition.Additive"/> tween out of its group for a retarget: its delta joins the base, it starts where the
-    /// property stands, and the revive in <see cref="Timer.Reset"/> composes it again. One that was in no group ends there too.
+    /// property stands, and the revive in <see cref="Timer.Reset()"/> composes it again. One that was in no group ends there too.
     /// </summary>
     public static void TakeOut(Tween tween)
     {

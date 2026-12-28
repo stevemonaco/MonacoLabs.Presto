@@ -7,7 +7,7 @@ using MonacoLabs.Presto.Compositor;
 namespace MonacoLabs.Presto;
 
 /// <summary>
-/// <c>{presto:Burst}</c>: a <see cref="CueAction"/> that calls <see cref="Recipes.Burst(Control, int, Color?, AnimationBuilder?, double?, CompositorCanvas?)"/> on its <see cref="Control"/> for
+/// <c>{presto:Burst}</c>: a <see cref="CueAction"/> that calls <see cref="Recipes.Burst(Control, int, Color?, double?, AnimationBuilder?, CompositorCanvas?)"/> on its <see cref="Control"/> for
 /// each value except a first watched one.
 /// </summary>
 public sealed class BurstExtension : MarkupExtension
@@ -33,7 +33,7 @@ public sealed class BurstExtension : MarkupExtension
         {
             var control = Require<Control>(target, "{presto:Burst}");
             if (!first)
-                Recipes.Burst(control, count, color, reduced, distance);
+                Recipes.Burst(control, count, color, distance, reduced);
         }
     }
 }

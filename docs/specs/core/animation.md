@@ -336,6 +336,7 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
 - **Inertia is a to-value, shaped like Spring is an ease.** See CORE-INERTIA.
 - **The builder is the documented, typed spelling; the indexer stays beside it.** See CORE-BUILDER.
 - **Introspection is read-only and allocation-free.** See CORE-TIMER.
+- **`TweenSnapshot` is not a positional record.** It has `init` properties, and only Presto constructs one with values. Reason: a member added to a positional record changes its constructor and `Deconstruct`, which breaks every caller, and a snapshot will grow as the inspector shows more.
 
 ## Non-goals
 

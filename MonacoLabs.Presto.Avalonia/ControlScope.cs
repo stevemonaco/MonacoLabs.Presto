@@ -7,7 +7,7 @@ namespace MonacoLabs.Presto;
 /// A <see cref="Scope"/> whose lifetime is a control's: the animations, timers, timelines, animatables and nested scopes
 /// created inside it are reverted when the root leaves the visual tree, or sooner if <see cref="Revert"/> is called by hand.
 /// </summary>
-public sealed class ControlScope : Scope
+internal sealed class ControlScope : Scope
 {
     private readonly Control _root;
 

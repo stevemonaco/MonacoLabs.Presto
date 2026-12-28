@@ -84,7 +84,7 @@ public sealed class Stagger
 
         var customIndex =
             _parameters.Use is { } use ? use(target, index, total) :
-            _parameters.UseProperty is { } property ? JsNumber.ToNumber(Presto.ResolveAccessor(target, property).GetValue(target), double.NaN) :
+            _parameters.UseProperty is { } property ? JsNumber.ToNumber(Presto.ResolveAccessor(target, property.Unwrap()).GetValue(target), double.NaN) :
             double.NaN;
         var staggerIndex = customIndex >= 0 && customIndex < total ? (int)customIndex : index;
 

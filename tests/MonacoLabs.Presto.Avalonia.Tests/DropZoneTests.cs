@@ -87,8 +87,8 @@ public sealed class DropZoneTests : BridgeTestBase
         DropZones.Left += OnLeft;
         try
         {
-            Assert.True(Drop.GetIsEnabled(enabled));
-            Drop.SetIsEnabled(disabled, false);
+            Assert.True(Drop.GetEnabled(enabled));
+            Drop.SetEnabled(disabled, false);
             hidden.IsVisible = false;
             host.IsVisible = false;
 

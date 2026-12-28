@@ -12,7 +12,6 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Draggables;
-using MonacoLabs.Presto.Gestures;
 
 namespace MonacoLabs.Presto.Tests;
 

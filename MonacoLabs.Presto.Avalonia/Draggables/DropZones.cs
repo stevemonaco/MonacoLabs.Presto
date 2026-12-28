@@ -18,7 +18,7 @@ internal static class DropZones
     internal static List<Control>? Of(TopLevel topLevel) => s_zones.TryGetValue(topLevel, out var zones) ? zones : null;
 
     internal static bool IsUsable(Control zone, string group) =>
-        Drop.GetGroup(zone) == group && Drop.GetIsEnabled(zone) && zone.IsEffectivelyVisible;
+        Drop.GetGroup(zone) == group && Drop.GetEnabled(zone) && zone.IsEffectivelyVisible;
 
     internal static void Register(Control zone)
     {

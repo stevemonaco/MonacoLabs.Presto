@@ -19,8 +19,6 @@ sources:
 types:
   - TweenValue
   - ValueKind
-  - ValueParser
-  - UnitConverter
   - DecomposedValue
   - FunctionValue
 tests:

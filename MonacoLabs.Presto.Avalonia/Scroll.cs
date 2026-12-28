@@ -73,8 +73,8 @@ public static class Scroll
         AvaloniaProperty.RegisterAttached<Visual, Control?>("CueFor", typeof(Scroll));
 
     /// <summary>The edge of the <see cref="CueForProperty"/> scroller that this element cues.</summary>
-    public static readonly AttachedProperty<ScrollEdge> CueEdgeProperty =
-        AvaloniaProperty.RegisterAttached<Visual, ScrollEdge>("CueEdge", typeof(Scroll), ScrollEdge.Top);
+    public static readonly AttachedProperty<Edge> CueEdgeProperty =
+        AvaloniaProperty.RegisterAttached<Visual, Edge>("CueEdge", typeof(Scroll), Edge.Top);
 
     /// <summary>How far, in DIPs, content must go past an edge before its cue is at full strength; set on the scroller or the control templating it.</summary>
     public static readonly AttachedProperty<double> CueRampProperty =
@@ -180,10 +180,10 @@ public static class Scroll
     public static void SetCueFor(Visual element, Control? value) => element.SetValue(CueForProperty, value);
 
     /// <summary>Gets the edge <paramref name="element"/> cues.</summary>
-    public static ScrollEdge GetCueEdge(Visual element) => element.GetValue(CueEdgeProperty);
+    public static Edge GetCueEdge(Visual element) => element.GetValue(CueEdgeProperty);
 
     /// <summary>Sets the edge <paramref name="element"/> cues.</summary>
-    public static void SetCueEdge(Visual element, ScrollEdge value) => element.SetValue(CueEdgeProperty, value);
+    public static void SetCueEdge(Visual element, Edge value) => element.SetValue(CueEdgeProperty, value);
 
     /// <summary>Gets how far content must go past an edge of <paramref name="control"/>'s scroller before its cue is at full strength.</summary>
     public static double GetCueRamp(Control control) => control.GetValue(CueRampProperty);

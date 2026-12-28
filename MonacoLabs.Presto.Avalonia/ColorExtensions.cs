@@ -1,6 +1,5 @@
 using Avalonia.Media;
 using MonacoLabs.Presto.Core;
-using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto;
 

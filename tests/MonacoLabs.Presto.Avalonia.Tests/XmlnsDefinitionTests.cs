@@ -23,4 +23,16 @@ public sealed class XmlnsDefinitionTests : BridgeTestBase
     {
         Assert.Equal(ShaderTileMode.Decal, new AttachedXamlView().StaticBorder.Tag);
     }
+
+    [AvaloniaFact]
+    public void CompiledXamlReachesSwipeThroughThePrestoPrefix()
+    {
+        Assert.False(Swipe.GetReveal(new AttachedXamlView().ExtensionBorder));
+    }
+
+    [AvaloniaFact]
+    public void CompiledXamlReadsALayoutModeThroughThePrestoPrefix()
+    {
+        Assert.Equal(LayoutAnimateMode.PositionAndSize, new AttachedXamlView().ExtensionBorder.Tag);
+    }
 }

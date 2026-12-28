@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-using MonacoLabs.Presto.Gestures;
 
 namespace MonacoLabs.Presto.Controls;
 

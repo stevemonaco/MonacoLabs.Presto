@@ -2,8 +2,9 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using MonacoLabs.Presto.Gestures;
 
-namespace MonacoLabs.Presto.Gestures;
+namespace MonacoLabs.Presto;
 
 /// <summary>
 /// Swipe actions on a row, as SwiftUI's <c>swipeActions</c> and Flutter's <c>Dismissible</c>: a horizontal drag slides the

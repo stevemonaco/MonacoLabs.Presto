@@ -33,7 +33,7 @@ public static class Magnetic
 
     /// <summary>
     /// The spring the pull follows: a <see cref="Springs"/> preset name, such as <c>"Gentle"</c>, or <c>"bounce,duration"</c>,
-    /// such as <c>"0,900"</c>, as <see cref="FollowParams.Spring"/> takes it; unset, <see cref="Springs.Snappy"/>.
+    /// such as <c>"0,900"</c>, as <see cref="FollowExtension.Spring"/> takes it; unset, <see cref="Springs.Snappy"/>.
     /// </summary>
     public static readonly AttachedProperty<string?> SpringProperty =
         AvaloniaProperty.RegisterAttached<Control, string?>("Spring", typeof(Magnetic), validate: spring => spring is null || FollowTiming.ParseSpring(spring) is not null);

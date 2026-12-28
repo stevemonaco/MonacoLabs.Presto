@@ -927,6 +927,162 @@ public sealed class SheetTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData("isOpen", false)]
+    [InlineData("isOpen", true)]
+    [InlineData("escape", false)]
+    [InlineData("escape", true)]
+    [InlineData("drag", false)]
+    [InlineData("drag", true)]
+    [InlineData("exits", false)]
+    [InlineData("exits", true)]
+    public void ClosedIsRaisedOnceTheSheetIsOffScreen(string how, bool reduced)
+    {
+        var (window, sheet) = Opened(how == "exits" ? LeavingRows().Root : null);
+        var closed = CountClosed(sheet);
+        Presto.Defaults.ReducedMotion = reduced;
+
+        if (how is "escape" or "drag")
+            Assert.True(Ask(window, how == "drag" ? DismissReason.Drag : DismissReason.Escape));
+        else
+            sheet.IsOpen = false;
+
+        Assert.Equal((false, reduced ? 1 : 0), (sheet.IsOpen, closed()));
+        RunUntil(() => !Panel(sheet).IsVisible);
+        Assert.Equal(1, closed());
+        Frames.Advance(3000, 20);
+        Assert.Equal(1, closed());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASheetReopenedOrGrabbedOpenBeforeItHasGoneRaisesNoClosed(bool grabbed)
+    {
+        var (window, sheet) = Opened();
+        var closed = CountClosed(sheet);
+        sheet.IsOpen = false;
+        Run(6);
+
+        if (grabbed)
+            new Touch(window).Drag(Frames, new Point(100, 195), new Vector(0, -60));
+        else
+            sheet.IsOpen = true;
+        Frames.Advance(3000, 20);
+        Assert.Equal((true, 0), (sheet.IsOpen, closed()));
+
+        sheet.IsOpen = false;
+        Frames.Advance(3000, 20);
+        Assert.Equal(1, closed());
+    }
+
+    [AvaloniaTheory]
+    [InlineData("edge")]
+    [InlineData("detents")]
+    [InlineData("resize")]
+    [InlineData("detach")]
+    public void ASheetLandedMidCloseRaisesClosedOnceAndCanBeRemovedByItsHandler(string how)
+    {
+        var (window, sheet) = Opened();
+        var host = (Panel)window.Content!;
+        var closed = CountClosed(sheet);
+        sheet.Closed += (_, _) => host.Children.Remove(sheet);
+        sheet.IsOpen = false;
+        Run(6);
+        Assert.Equal(0, closed());
+
+        switch (how)
+        {
+            case "edge":
+                sheet.Edge = Edge.Top;
+                break;
+            case "detents":
+                sheet.Detents = SheetDetents.Parse("0,0.4");
+                break;
+            case "resize":
+                window.Height = 160;
+                break;
+            default:
+                host.Children.Remove(sheet);
+                Assert.Equal(1, closed());
+                break;
+        }
+        Tick();
+
+        Assert.Equal(1, closed());
+        Assert.DoesNotContain(sheet, host.Children);
+        Frames.Advance(3000, 20);
+        Assert.Equal(1, closed());
+    }
+
+    [AvaloniaFact]
+    public void ClosedBeforeItWasEverLaidOutItRaisesClosedAsItIsLaidOutOrLeavesTheTreeAndAtOnceOutsideIt()
+    {
+        var sheet = new Sheet { Content = new Border() };
+        var closed = CountClosed(sheet);
+
+        sheet.IsOpen = true;
+        sheet.IsOpen = false;
+        Assert.Equal(1, closed());
+
+        var host = new Panel { IsVisible = false, Children = { sheet } };
+        new Window { Width = 200, Height = 200, Content = host }.Show();
+        sheet.IsOpen = true;
+        sheet.IsOpen = false;
+        Tick();
+        Assert.Equal(1, closed());
+        host.IsVisible = true;
+        Tick();
+        Assert.Equal(2, closed());
+
+        sheet = new Sheet { Content = new Border() };
+        closed = CountClosed(sheet);
+        host.IsVisible = false;
+        host.Children.Add(sheet);
+        sheet.IsOpen = true;
+        sheet.IsOpen = false;
+        host.Children.Remove(sheet);
+        Assert.Equal(1, closed());
+    }
+
+    [AvaloniaFact]
+    public void ASheetClosedToAPeekRaisesClosedAsItComesToRestThere()
+    {
+        var (_, sheet) = Opened();
+        sheet.Detents = SheetDetents.Parse("0.2,0.5");
+        Tick();
+        var closed = 0;
+        sheet.Closed += (_, _) => closed++;
+
+        sheet.IsOpen = false;
+        Run(6);
+        Assert.Equal(0, closed);
+        Frames.Advance(3000, 20);
+
+        Assert.Equal((1, 40d), (closed, Math.Round(sheet.Position.Value, 1)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AClosedHandlerCanOpenTheSheetAgain(bool reduced)
+    {
+        var (_, sheet) = Opened();
+        Presto.Defaults.ReducedMotion = reduced;
+        var closed = 0;
+        sheet.Closed += (_, _) =>
+        {
+            if (closed++ == 0)
+                sheet.IsOpen = true;
+        };
+
+        sheet.IsOpen = false;
+        Frames.Advance(6000, 20);
+
+        Assert.Equal((1, true, true), (closed, sheet.IsOpen, Panel(sheet).IsVisible));
+        Assert.Equal(100, sheet.Position.Value, 1);
+    }
+
+    [AvaloniaTheory]
     [InlineData(DismissReason.Escape, true)]
     [InlineData(DismissReason.Escape, false)]
     [InlineData(DismissReason.Back, true)]
@@ -1441,6 +1597,20 @@ public sealed class SheetTests : CompositorTestBase
         sheet.Dismissing += (_, _) => asked++;
         sheet.Refusal = Presto.Build().Opacity(.5).Duration(100).OnBegin(_ => asked++);
         return () => asked;
+    }
+
+    /// <summary>Counts each <see cref="Sheet.Closed"/> of <paramref name="sheet"/>, which has to be closed and off screen by then.</summary>
+    private static Func<int> CountClosed(Sheet sheet)
+    {
+        var closed = 0;
+        sheet.Closed += (_, _) =>
+        {
+            Assert.False(sheet.IsOpen);
+            Assert.Equal(0, sheet.Position.Value, 1);
+            Assert.False(sheet.GetVisualParent() is not null && sheet.Content!.IsEffectivelyVisible);
+            closed++;
+        };
+        return () => closed;
     }
 
     private void AssertClosedAtRest(Sheet sheet, Border[] rows)

@@ -11,7 +11,6 @@ using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Diagnostics;
 using MonacoLabs.Presto.Prebuilt;
 using MonacoLabs.Presto.Text;
-using MonacoLabs.Presto.Values;
 using Path = Avalonia.Controls.Shapes.Path;
 
 namespace MonacoLabs.Presto;
@@ -380,9 +379,9 @@ public static partial class Recipes
     public static ParticleEffect Sparkles(CompositorCanvas canvas, Rect area, double rate = 30, Color? color = null) =>
         Particles.Sparkles(canvas, area, rate, color);
 
-    /// <inheritdoc cref="Particles.Burst(Control, int, Color?, AnimationBuilder?, double?, CompositorCanvas?)"/>
-    public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, AnimationBuilder? reduced = null, double? distance = null, CompositorCanvas? into = null) =>
-        Particles.Burst(anchor, count, color, reduced, distance, into);
+    /// <inheritdoc cref="Particles.Burst(Control, int, Color?, double?, AnimationBuilder?, CompositorCanvas?)"/>
+    public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, double? distance = null, AnimationBuilder? reduced = null, CompositorCanvas? into = null) =>
+        Particles.Burst(anchor, count, color, distance, reduced, into);
 
     /// <inheritdoc cref="Particles.Burst(CompositorCanvas, Rect, int, Color?, double?)"/>
     public static ParticleEffect Burst(CompositorCanvas canvas, Rect area, int count = 24, Color? color = null, double? distance = null) =>
@@ -542,7 +541,7 @@ public static partial class Recipes
 
     /// <summary>
     /// Morphs <paramref name="path"/>'s icon into <paramref name="to"/> over <paramref name="duration"/> (default
-    /// <see cref="MotionTokens.Medium"/>). With <paramref name="hold"/> it shows <paramref name="to"/> for that many milliseconds
+    /// <see cref="MotionTokens.Medium"/>). With <paramref name="holdDuration"/> it shows <paramref name="to"/> for that many milliseconds
     /// and morphs back, as a button's "Copied!" does; calling it again meanwhile holds it longer. Reduced, the icon is swapped at once.
     /// </summary>
     /// <remarks>
@@ -551,10 +550,10 @@ public static partial class Recipes
     /// With <paramref name="fit"/>, the default, it is scaled and centered into the first icon's bounds; turn it off for icons
     /// drawn in one box. A path outside a window, or with no <c>Data</c>, takes the icon at once.
     /// </remarks>
-    public static Animation MorphIcon(Path path, Geometry to, double? hold = null, bool fit = true, double? duration = null, EaseValue? ease = null)
+    public static Animation MorphIcon(Path path, Geometry to, double? holdDuration = null, bool fit = true, double? duration = null, EaseValue? ease = null)
     {
         using var origin = PrestoDiagnostics.Origin("Recipe");
-        return Shapes.IconMorph.Play(path, to, hold, fit, duration ?? Tokens.Medium, ease ?? Tokens.Ease);
+        return Shapes.IconMorph.Play(path, to, holdDuration, fit, duration ?? Tokens.Medium, ease ?? Tokens.Ease);
     }
 
     /// <summary>

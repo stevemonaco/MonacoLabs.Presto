@@ -1,5 +1,3 @@
-using MonacoLabs.Presto.Values;
-
 namespace MonacoLabs.Presto.Tests;
 
 public sealed class ParticleSystemTests
@@ -67,7 +65,7 @@ public sealed class ParticleSystemTests
             Burst = 30, Rate = 200, Gravity = .001, Drag = 2, Spin = (-1, 1), Flutter = 3, Seed = 7,
             Colors = [new(255, 255, 255), new(255, 200, 200)],
             ColorOverLife = ramp ? new((0, new(255, 200, 0)), (1, new(90, 0, 0))) : null,
-            Along = along ? new(Corner, 80, "outQuad", AlignAngle: true) : null,
+            Along = along ? new() { Path = Corner, Duration = 80, Ease = "outQuad", AlignAngle = true } : null,
             InheritVelocity = along ? .5 : 0,
         };
         var a = Run(parameters);
@@ -655,7 +653,7 @@ public sealed class ParticleSystemTests
     [InlineData("inQuad", 40)]
     public void AlongMovesTheOriginByTheEasedArcLengthAtEachEmissionTime(string ease, double dt)
     {
-        var system = new ParticleSystem(Trail with { Along = new(Corner, 1000, ease) }, 500, 500);
+        var system = new ParticleSystem(Trail with { Along = new() { Path = Corner, Duration = 1000, Ease = ease } }, 500, 500);
         system.Start();
         Assert.Equal((0, 0), (system.X, system.Y));
 
@@ -680,7 +678,7 @@ public sealed class ParticleSystemTests
     [InlineData(800, 80)]
     public void AlongSetsTheEmissionDurationOnlyWhenItIsUnset(double duration, int spawned)
     {
-        var system = new ParticleSystem(Trail with { Duration = duration, Along = new(Corner, 500) });
+        var system = new ParticleSystem(Trail with { Duration = duration, Along = new() { Path = Corner, Duration = 500 } });
         system.Start();
 
         for (var i = 0; i < 10; i++)
@@ -701,7 +699,7 @@ public sealed class ParticleSystemTests
         {
             Rate = 100,
             Spread = spread,
-            Along = new(Corner, 1000, AlignAngle: align),
+            Along = new() { Path = Corner, Duration = 1000, AlignAngle = align },
         });
         system.Start();
         for (var i = 0; i < 10; i++)
@@ -758,7 +756,7 @@ public sealed class ParticleSystemTests
             Rate = 100,
             Spin = (spin, spin),
             Attached = true,
-            Along = new(Corner, 1000, AlignAngle: align),
+            Along = new() { Path = Corner, Duration = 1000, AlignAngle = align },
         });
         system.Start();
         system.Step(400);
@@ -789,7 +787,7 @@ public sealed class ParticleSystemTests
             Rate = 100,
             InheritVelocity = share,
             // Curviness 2 spaces a two-point path evenly, so its arc length has no sampling error.
-            Along = along ? new(MotionPath.Through([(0, 0), (300, 400)], curviness: 2), 2500) : null,
+            Along = along ? new() { Path = MotionPath.Through([(0, 0), (300, 400)], curviness: 2), Duration = 2500 } : null,
         });
         system.Start();
 
@@ -813,7 +811,7 @@ public sealed class ParticleSystemTests
     public void AStillEmitterAndTheStartBurstInheritNothing()
     {
         var still = new ParticleSystem(Trail with { InheritVelocity = 1 }, 30, 40);
-        var burst = new ParticleSystem(Trail with { Burst = 1, Rate = 0, InheritVelocity = 1, Along = new(Corner, 1000) });
+        var burst = new ParticleSystem(Trail with { Burst = 1, Rate = 0, InheritVelocity = 1, Along = new() { Path = Corner, Duration = 1000 } });
         still.Start();
         burst.Start();
         still.Step(100);
@@ -829,7 +827,7 @@ public sealed class ParticleSystemTests
     [Fact]
     public void RestartingStartsThePathOverWithoutAStreakOrMovingAttachedParticles()
     {
-        var parameters = Trail with { Burst = 1, Along = new(Corner, 1000) };
+        var parameters = Trail with { Burst = 1, Along = new() { Path = Corner, Duration = 1000 } };
         var trail = new ParticleSystem(parameters);
         var attached = new ParticleSystem(parameters with { Rate = 0, Attached = true });
         trail.Start();
@@ -869,7 +867,7 @@ public sealed class ParticleSystemTests
     [Fact]
     public void ABurstOnlySystemKeepsRidingItsPathAfterStop()
     {
-        var system = new ParticleSystem(Trail with { Burst = 1, Rate = 0, Attached = true, Lifetime = (1000, 1000), Along = new(Corner, 1000) });
+        var system = new ParticleSystem(Trail with { Burst = 1, Rate = 0, Attached = true, Lifetime = (1000, 1000), Along = new() { Path = Corner, Duration = 1000 } });
         system.Start();
         system.Step(250);
         Assert.Equal(50, system.Particles[0].X, 1e-9);
@@ -888,7 +886,7 @@ public sealed class ParticleSystemTests
     [InlineData("inQuad")]
     public void ALoopingPathLapsOnItsClockEasingEachLap(string ease)
     {
-        var system = new ParticleSystem(Straight with { Burst = 0, Along = new(Corner, 1000, ease) { Loop = 2 } });
+        var system = new ParticleSystem(Straight with { Burst = 0, Along = new() { Path = Corner, Duration = 1000, Ease = ease, Loop = 2 } });
         system.Start();
 
         for (var t = 250; t <= 3500; t += 250)
@@ -903,8 +901,8 @@ public sealed class ParticleSystemTests
     [Fact]
     public void ALoopingPathEmitsUntilItsLastLapOrStop()
     {
-        var twice = new ParticleSystem(Trail with { Along = new(Corner, 500) { Loop = 1 } });
-        var forever = new ParticleSystem(Trail with { Along = new(Corner, 500) { Loop = true } });
+        var twice = new ParticleSystem(Trail with { Along = new() { Path = Corner, Duration = 500, Loop = 1 } });
+        var forever = new ParticleSystem(Trail with { Along = new() { Path = Corner, Duration = 500, Loop = true } });
         twice.Start();
         forever.Start();
 
@@ -928,8 +926,8 @@ public sealed class ParticleSystemTests
     [Fact]
     public void OffsetStartsThePathClockAndShortensTheEmission()
     {
-        var once = new ParticleSystem(Trail with { Along = new(Corner, 1000) { Offset = 250 } });
-        var twice = new ParticleSystem(Trail with { Along = new(Corner, 1000) { Loop = 1, Offset = 250 } });
+        var once = new ParticleSystem(Trail with { Along = new() { Path = Corner, Duration = 1000, Offset = 250 } });
+        var twice = new ParticleSystem(Trail with { Along = new() { Path = Corner, Duration = 1000, Loop = 1, Offset = 250 } });
         once.Start();
         twice.Start();
         Assert.Equal(50, once.X, PathTolerance);
@@ -949,7 +947,7 @@ public sealed class ParticleSystemTests
     [Fact]
     public void PathTimeCountsOnThroughTheLaps()
     {
-        var system = new ParticleSystem(Straight with { Burst = 0, Along = new(Corner, 1000) { Loop = true, Offset = 250 } });
+        var system = new ParticleSystem(Straight with { Burst = 0, Along = new() { Path = Corner, Duration = 1000, Loop = true, Offset = 250 } });
         var still = new ParticleSystem(Trail);
         Assert.Equal(0, system.PathTime);
 
@@ -977,7 +975,7 @@ public sealed class ParticleSystemTests
     public void OnAnOpenLoopingPathAttachedParticlesJumpWithTheOriginAndSpawnsInheritOnlyTheMoveAlongIt()
     {
         // Curviness 2 spaces a two-point path evenly, so its arc length has no sampling error.
-        var line = new EmitterPath(MotionPath.Through([(0, 0), (300, 400)], curviness: 2), 1000) { Loop = true, Offset = 5 };
+        var line = new EmitterPath { Path = MotionPath.Through([(0, 0), (300, 400)], curviness: 2), Duration = 1000, Loop = true, Offset = 5 };
         var attached = new ParticleSystem(Straight with { Speed = (0, 0), Attached = true, Along = line });
         var inheriting = new ParticleSystem(Trail with { InheritVelocity = 1, Along = line });
         attached.Start();
@@ -1006,9 +1004,9 @@ public sealed class ParticleSystemTests
     public void ConstructorRejectsABadPathDurationAndInheritVelocity()
     {
         foreach (var duration in new[] { 0, -1, double.NaN, double.PositiveInfinity })
-            Assert.Throws<ArgumentOutOfRangeException>("parameters", () => new ParticleSystem(Trail with { Along = new(Corner, duration) }));
+            Assert.Throws<ArgumentOutOfRangeException>("parameters", () => new ParticleSystem(Trail with { Along = new() { Path = Corner, Duration = duration } }));
         foreach (var offset in new[] { -1, double.NaN, double.PositiveInfinity })
-            Assert.Throws<ArgumentOutOfRangeException>("parameters", () => new ParticleSystem(Trail with { Along = new(Corner, 1000) { Offset = offset } }));
+            Assert.Throws<ArgumentOutOfRangeException>("parameters", () => new ParticleSystem(Trail with { Along = new() { Path = Corner, Duration = 1000, Offset = offset } }));
         foreach (var share in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
             Assert.Throws<ArgumentOutOfRangeException>("parameters", () => new ParticleSystem(Trail with { InheritVelocity = share }));
         Assert.Throws<ArgumentException>("parameters", () => new ParticleSystem(Trail with { InheritVelocity = .5, Attached = true }));

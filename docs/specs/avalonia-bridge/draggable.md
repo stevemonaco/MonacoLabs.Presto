@@ -63,9 +63,9 @@ depends:
   - Tests: `DraggableTests.ADraggableCreatedInAScopeIsRevertedWithIt`
 - **BRIDGE-DRAGGABLE-002** — When `CreateDraggable` is called on a target a live `Draggable`, `Transformable` or swipe tracker drives, it shall throw `InvalidOperationException` naming both types; once the other owner is reverted, creation shall succeed.
   - Tests: `TransformableTests.ADraggableAndATransformableCannotShareATargetUntilOneIsReverted`, `TransformableTests.ASecondGestureOfTheSameTypeCannotShareATargetUntilTheFirstIsReverted`
-- **BRIDGE-DRAGGABLE-003** — The draggable shall write its axes to the `"X"` and `"Y"` transform shorthands unless an axis `MapTo` names another property, and those writes shall compose with other transform writers on the target (BRIDGE-TRANSFORMS).
+- **BRIDGE-DRAGGABLE-003** — The draggable shall write its axes to the `"X"` and `"Y"` transform shorthands unless an axis `MapTo`, a `PropertyKey`, names another property, and those writes shall compose with other transform writers on the target (BRIDGE-TRANSFORMS).
   - Tests: `DraggableTests.DraggingMovesTheTargetByThePointerDelta`, `ReorderContainerTests.ADraggablesTranslationAddsToTheFlipThatIsEasingTheSameContainer`
-- **BRIDGE-DRAGGABLE-004** — When an axis maps to a layout property such as `"Canvas.Left"`, the draggable shall start from that property's current value and drag it, leaving the other mapped property's value in place.
+- **BRIDGE-DRAGGABLE-004** — When an axis maps to a layout property, by a name such as `"Canvas.Left"` or by `PrestoKeys.Of`, the draggable shall start from that property's current value and drag it, leaving the other mapped property's value in place.
   - Tests: `DraggableTests.AnAxisCanBeMappedToALayoutProperty`
 - **BRIDGE-DRAGGABLE-005** — When created, the draggable shall measure its bounds and clamp the current axis values into them without raising `OnUpdate`.
   - Tests: `DraggableTests.AContainerClampsToItsBoundsMinusPadding`
@@ -303,9 +303,9 @@ depends:
 
 - **BRIDGE-DRAGGABLE-075** — When `Drop.Group` is set on a control attached to a `TopLevel`, the control shall be a drop zone of that group in that `TopLevel` until the group is cleared or the control detaches; a zone that attaches again is registered after every zone already there.
   - Tests: `DropZoneTests.AZoneRegistersOnAttachAndLeavesOnDetach`
-- **BRIDGE-DRAGGABLE-076** — When `Drop.IsEnabled` is false, or the zone is not effectively visible (itself or through an ancestor), the draggable shall not consider it.
+- **BRIDGE-DRAGGABLE-076** — When `Drop.Enabled` is false, or the zone is not effectively visible (itself or through an ancestor), the draggable shall not consider it.
   - Tests: `DropZoneTests.ADisabledOrHiddenZoneIsIgnored`
-- **BRIDGE-DRAGGABLE-077** — When `Drop.IsEnabled` is not set, the zone shall be enabled.
+- **BRIDGE-DRAGGABLE-077** — When `Drop.Enabled` is not set, the zone shall be enabled.
   - Tests: `DropZoneTests.ADisabledOrHiddenZoneIsIgnored`
 - **BRIDGE-DRAGGABLE-078** — While a draggable with a `DropGroup` is dragged past the threshold, and while the release that follows moves the target until it settles, the draggable shall hit test that group's usable zones in the target's `TopLevel` on every frame, comparing bounds as drawn in `TopLevel` coordinates (render transforms included), and never count the target or its descendants as a zone.
   - Tests: `DropZoneTests.CenterHitsTheZoneUnderTheTargetsCenter`, `DropZoneTests.AFlungCardTracksZonesThroughTheThrow`, `DropZoneTests.ATouchThatWonTheArenaTracksZonesAndDrops`
@@ -325,7 +325,7 @@ depends:
   - Tests: `DropZoneTests.SettlingOverNothingMissesAndReturnsHome`
 - **BRIDGE-DRAGGABLE-086** — When Escape cancels a drag that passed the threshold (BRIDGE-DRAGGABLE-050), a draggable with a `DropGroup` shall clear `Zone` and the pseudo-class without raising `OnZoneChange`, stop hit testing, raise `OnDropMiss` once after `OnRelease`, and never raise `OnDrop` for that drag.
   - Tests: `DropZoneTests.EscapeIsAMiss`, `DropZoneTests.EscapeAfterAWonTouchReturnsTheTargetToItsValueAtTheWinAndMisses`
-- **BRIDGE-DRAGGABLE-087** — When the zone that is a draggable's `Zone` detaches, has its `Drop.Group` changed or cleared, or has `Drop.IsEnabled` set false, the draggable shall clear `Zone` and the pseudo-class and raise `OnZoneChange`, whether or not its target is moving.
+- **BRIDGE-DRAGGABLE-087** — When the zone that is a draggable's `Zone` detaches, has its `Drop.Group` changed or cleared, or has `Drop.Enabled` set false, the draggable shall clear `Zone` and the pseudo-class and raise `OnZoneChange`, whether or not its target is moving.
   - Tests: `DropZoneTests.AZoneDetachingMidDragClearsZone`
 - **BRIDGE-DRAGGABLE-088** — When `Stop`, `Reset`, `Disable` or `Revert` is called, mid-drag or while the release still moves the target, the draggable shall clear `Zone` and the pseudo-class and end the drop, raising neither `OnDrop` nor `OnDropMiss` for it; a grab during the release keeps `Zone`, and the drop resolves when the new release settles.
   - Tests: `DropZoneTests.RevertClearsZoneWithoutDropping`, `DropZoneTests.ARegrabMidThrowKeepsZoneAndDropsOnTheNextSettle`
@@ -491,6 +491,8 @@ depends:
 - **One owner per element.** See BRIDGE-TRANSFORMABLE.
 - **The axis `Modifier` stays re-applied on release, documented as needing idempotence.** From the release on, the animatable re-applies an axis modifier to its own output, and `DraggableAxisParams.Modifier` documents that it must be idempotent. Reason: the only feature it hurt, pull-to-refresh, damps its travel itself instead (BRIDGE-PULL). Rejected: changing how the release applies the modifier.
 - **Zones are attached properties on a new `Drop` class, matched by a string group.** Reason: zones are usually declared in XAML next to their content, while draggables are created in code; a string key lets the two meet without holding references. Rejected: `DraggableParams.Zones` as a control list (stale when zones are templated or recycled); a zone-side `Accepts` type filter (`CanDrop` on the draggable is enough and has the dragged item in hand).
+- **The zone's switch is `Drop.Enabled`.** Reason: `Reorder`, `Ripple`, `Tilt`, `Magnetic` and `Accordion` spell theirs so.
+- **`MapTo` is a `PropertyKey`.** See "One key type for every key-taking API" (CORE-TARGETS).
 - **Zones are found per `TopLevel` through a registry the attached property maintains on attach/detach.** Reason: hit testing stays a walk over a short list with no visual-tree search per frame. Rejected: scanning the tree on grab (misses zones that appear mid-drag, costs per grab).
 - **Hit testing defaults to the target's center; `Pointer` and `Overlap` are opt-in.** `Center`: the drawn target's center lies inside the zone's bounds. `Pointer`: the grabbing pointer lies inside. `Overlap`: the zone with the largest intersection with the drawn target's bounds, any intersection counting. Ties go to the zone registered last (topmost by convention). Reason: center is what users expect for cards; pointer suits large or offset-grabbed targets; overlap removes dead gaps between adjacent zones (Board's column spacing). Rejected: nearest zone by distance (Board's earlier rule), which always picks something and so cannot express "dropped nowhere".
 - **The hover tracks the drawn target through the release throw, and the drop resolves when the release settles.** Reason: a flung card drops where it visibly comes to rest, as Board did with `OnUpdate`/`OnSettle`. Rejected: resolving at pointer release from the projected destination, which disagrees with what the user sees when bounds or friction cushion the throw.

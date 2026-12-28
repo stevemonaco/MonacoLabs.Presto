@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Events;
 
@@ -63,11 +64,11 @@ public static partial class PrestoAvalonia
     /// <see cref="ScrollTo(ScrollViewer, Vector, AnimationBuilder?)"/> along one <paramref name="axis"/>, leaving the other
     /// where it is: <c>ScrollTo(scroller, 0)</c> is back to top.
     /// </summary>
-    public static Animation ScrollTo(ScrollViewer scroller, double offset, ScrollAxis axis = ScrollAxis.Vertical, AnimationBuilder? builder = null) =>
-        ScrollTo(scroller, axis == ScrollAxis.Horizontal ? scroller.Offset.WithX(offset) : scroller.Offset.WithY(offset), builder);
+    public static Animation ScrollTo(ScrollViewer scroller, double offset, Orientation axis = Orientation.Vertical, AnimationBuilder? builder = null) =>
+        ScrollTo(scroller, axis == Orientation.Horizontal ? scroller.Offset.WithX(offset) : scroller.Offset.WithY(offset), builder);
 
-    /// <inheritdoc cref="ScrollTo(ScrollViewer, double, ScrollAxis, AnimationBuilder?)"/>
-    public static Animation ScrollTo(ScrollViewer scroller, double offset, Action<AnimationBuilder> build, ScrollAxis axis = ScrollAxis.Vertical) =>
+    /// <inheritdoc cref="ScrollTo(ScrollViewer, double, Orientation, AnimationBuilder?)"/>
+    public static Animation ScrollTo(ScrollViewer scroller, double offset, Action<AnimationBuilder> build, Orientation axis = Orientation.Vertical) =>
         ScrollTo(scroller, offset, axis, Presto.Build(build));
 
     /// <summary>

@@ -21,8 +21,8 @@ public sealed record ScrollSnap
     /// <summary>How long the snap takes; 400 ms by default.</summary>
     public double? Duration { get; init; }
 
-    /// <summary>The snap's ease; <see cref="Eases.OutQuad"/> by default.</summary>
-    public Ease? Ease { get; init; }
+    /// <summary>The snap's ease; <see cref="Eases.OutQuad"/> by default. A <see cref="Spring"/> sets its own duration, whatever <see cref="Duration"/> says.</summary>
+    public EaseValue? Ease { get; init; }
 
     /// <summary>How long the offset has to stay still before the snap starts; 150 ms by default.</summary>
     public double? Delay { get; init; }

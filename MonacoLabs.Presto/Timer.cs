@@ -257,11 +257,11 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     /// <summary>Called once when the last iteration finishes; an infinite timer never fires it (upstream <c>onComplete</c>).</summary>
     public Action<Timer>? OnComplete { get; set; }
 
-    /// <summary>True once <see cref="Cancel"/> has detached the timer, until a reset, a seek or <see cref="Resume"/> revives it; setting it false revives it and plays it from the start.</summary>
+    /// <summary>True once <see cref="Cancel"/> has detached the timer, until a reset, a seek or <see cref="Resume"/> revives it.</summary>
     public bool Canceled
     {
         get => _canceled;
-        set
+        internal set
         {
             if (value)
                 Cancel();
@@ -420,8 +420,10 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     private static bool SortByPriority(Timer prev, Timer child) => prev._priority > child._priority;
 
     /// <summary>Rewinds to 0 and clears the began, completed and canceled state, leaving the timer paused (upstream <c>timer.reset()</c>).</summary>
+    public Timer Reset() => Reset(false);
+
     /// <param name="softReset">Rewinds the timing state without writing the start values back to the targets.</param>
-    public Timer Reset(bool softReset = false)
+    internal Timer Reset(bool softReset)
     {
         _moves++;
         _resumesAfterSeek = false;
@@ -453,8 +455,10 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     }
 
     /// <summary>Applies the frame and playback rates, renders the initial state and starts playing when autoplay is on; the <see cref="Presto"/> factories call it (upstream <c>timer.init()</c>).</summary>
+    public virtual Timer Init() => Init(false);
+
     /// <param name="internalRender">Skips the one-off render of a timeline's children at their end state and leaves the targets untouched.</param>
-    public virtual Timer Init(bool internalRender = false)
+    internal Timer Init(bool internalRender)
     {
         Fps = _fps;
         Speed = _speed;
@@ -477,7 +481,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     }
 
     /// <summary>Rebases the start time against the engine clock so the timer carries on from <see cref="CurrentTime"/> instead of jumping (upstream <c>timer.resetTime()</c>).</summary>
-    public Timer ResetTime() => ResetTime(OwnerEngine.Now);
+    internal Timer ResetTime() => ResetTime(OwnerEngine.Now);
 
     internal Timer ResetTime(double now)
     {
@@ -569,14 +573,13 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     /// <summary>Moves the playhead and renders there, leaving the timer paused or playing as it was (upstream <c>timer.seek()</c>).</summary>
     /// <param name="time">Position to move to, measured from the end of the delay.</param>
     /// <param name="muteCallbacks">Suppresses the callbacks the jump would otherwise fire, including those of the iterations skipped over.</param>
-    /// <param name="internalRender">Updates the timing state without writing values to the targets.</param>
-    public Timer Seek(double time, bool muteCallbacks = false, bool internalRender = false)
+    public Timer Seek(double time, bool muteCallbacks = false)
     {
         EndSettle();
-        return SeekTime(time, muteCallbacks, internalRender);
+        return SeekTime(time, muteCallbacks);
     }
 
-    /// <summary>The seek a running <see cref="Settle"/> drives the playhead through, which leaves the settle running.</summary>
+    /// <summary>The seek a running <see cref="Settle"/> drives the playhead through, which leaves the settle running; <paramref name="internalRender"/> updates the timing state without writing to the targets.</summary>
     internal Timer SeekTime(double time, bool muteCallbacks = false, bool internalRender = false) =>
         SeekTime(time, muteCallbacks, internalRender, !Paused);
 
@@ -647,7 +650,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
         return Resume();
     }
 
-    /// <summary>Pauses and detaches the tweens from their targets, leaving the animated values where they stand; <see cref="Reset"/>, <see cref="Seek"/> and <see cref="Resume"/> revive it (upstream <c>timer.cancel()</c>).</summary>
+    /// <summary>Pauses and detaches the tweens from their targets, leaving the animated values where they stand; <see cref="Reset()"/>, <see cref="Seek"/> and <see cref="Resume"/> revive it (upstream <c>timer.cancel()</c>).</summary>
     public Timer Cancel()
     {
         if (_diagnostics != null && !_canceled)

@@ -221,7 +221,7 @@ It holds `Sheet`, `Drawer`, `Modal`, `ToastHost` and `{presto:ShowToast}`; `Page
 `MonacoLabs.Presto.Controls` namespace.
 
 It also holds the behaviors that make a control of yours into a finished piece of UI: `Accordion`, `Pane`, `Selection`,
-`SubmitButton` and `Skeleton`, in the `MonacoLabs.Presto` namespace, and `Swipe`, in `MonacoLabs.Presto.Gestures`.
+`SubmitButton`, `Skeleton` and `Swipe`, in the `MonacoLabs.Presto` namespace.
 Everything is under the same `presto:` prefix.
 
 Recipes, the behaviors for any control or list (`Ripple`, `Tilt`, `Magnetic`, `Popover`, `Reorder`), `AnimatedText`,
@@ -591,9 +591,10 @@ target.Set(240);                                                                
 ```
 
 The extension and `Follow.Bind` work on any animatable property, and the attached `Follow.X`, `Y`, `Scale`, `ScaleX`,
-`ScaleY`, `Rotate`, `Blur` and `Draw` on the shorthands. Timing is `Springs.Gentle` unless set. The first value, one that
-comes with a new `DataContext`, and every value under [reduced motion](#reduced-motion) snap. A `MotionValue` is written as
-it is, so smooth it with `Spring`.
+`ScaleY`, `Rotate`, `Blur` and `Draw` on the shorthands. Timing is `Springs.Gentle` unless set. In XAML,
+`Spring` takes a preset's name or a bounce and a duration (`Spring='0.2,400'`); in code a spring is the `Ease`, as in
+`new FollowParams { Ease = Springs.Snappy }`. The first value, one that comes with a new `DataContext`, and every value
+under [reduced motion](#reduced-motion) snap. A `MotionValue` is written as it is, so smooth it with `Spring`.
 
 ### Scope
 
@@ -640,6 +641,9 @@ PrestoAvalonia.CreateDraggable(SpringCard, new()
     OnUpdate = d => Show(d.X, d.Y, d.ProgressX, d.ProgressY),
 });
 ```
+
+An axis moves `X` or `Y` unless `MapTo` names another property, by name (`"Canvas.Left"`) or as
+`PrestoKeys.Of(Canvas.LeftProperty)`.
 
 Escape mid-drag, which anime.js does not handle, ends the drag and springs the target back to where it was grabbed,
 then `OnRelease` and `OnSettle` run as for a release; `CancelOnEscape = false` turns that off.
@@ -697,6 +701,7 @@ PrestoAvalonia.CreateDraggable(Messages, new DraggableParams
 - The copy stops where it is let go, with no throw unless `MaxVelocity` is set. After a drop it is removed once `OnDrop`
   has run, and on a miss it fades. With `DropMiss.ReturnHome` it springs back to its source, or fades when that is gone or
   out of view.
+- A zone with `presto:Drop.Enabled="False"` takes no drops until it is enabled again.
 - `Container` and `Reparent` do not work with `Carry` and throw; `ContainerBounds` does work.
 
 A carry grabs once the pointer has moved past `DragThreshold`, a mouse included, so clicks still reach the row. Set
@@ -881,6 +886,8 @@ PrestoAvalonia.OnScroll(new()
 PrestoAvalonia.OnScroll(new() { Target = SyncCard, Sync = true }).Link(timeline);   // scrub with the scroll
 ```
 
+The axis is vertical unless `Axis = Orientation.Horizontal`.
+
 anime.js has no pinning, snapping or scroll speeds. Presto adds them in the shape of GSAP ScrollTrigger and ScrollSmoother:
 
 ```csharp
@@ -909,7 +916,7 @@ PrestoAvalonia.OnScroll(new()
   distance to its trailing margin, so what follows arrives after the pin ends. Reverting the observer releases both.
 - **`Snap`** eases the scroller's `Offset` to the snapped progress once scrolling has settled inside the thresholds
   with no pointer down, and any user scroll interrupts it. `ScrollSnap.Labels` lands exactly on a label under a linear
-  `Sync`.
+  `Sync`. Its `Ease` takes an ease, an ease's name or a spring, which sets its own duration.
 - **`Scroll.Speed`** moves an element by `(1 − speed) ×` the scroll since it entered the viewport: below 1 it lags,
   above 1 it leads. It suits one loose element; layers that make up a picture belong in a [`Parallax`](#parallax) scene.
 - **`Scroll.Smooth`** eases mouse-wheel notches instead of jumping, and leaves touchpads and touch alone. In Chromium
@@ -1017,16 +1024,16 @@ polyline, 1 the standard curve, and higher values loosen it. `closed: true` join
 points are in, and the core `MotionPath.Through` gives the same spline without Avalonia.
 
 `Recipes.MorphIcon` is `MorphTo` for small icons, filled or stroked. It ends on the icon's exact geometry, scaled into the
-first one's bounds (`fit: false` for icons that share a box), and with a `hold` it morphs back. Canceled, it lands on the
+first one's bounds (`fit: false` for icons that share a box), and with a `holdDuration` it morphs back. Canceled, it lands on the
 nearer icon; reverted, on the first:
 
 ```csharp
-Recipes.MorphIcon(CopyIcon, Draws.FilledCheck, hold: 1200);      // "Copied!"; again meanwhile, it holds longer
+Recipes.MorphIcon(CopyIcon, Draws.FilledCheck, holdDuration: 1200);   // "Copied!"; again meanwhile, it holds longer
 ```
 
 ```xml
 <Path Data="{StaticResource CopyIcon}" Fill="White" presto:Animate.Cue="{Binding Copied}"
-      presto:Animate.DoOnCue="{presto:MorphIcon To={x:Static presto:Draws.FilledCheck}, Hold=1200}" />
+      presto:Animate.DoOnCue="{presto:MorphIcon To={x:Static presto:Draws.FilledCheck}, HoldDuration=1200}" />
 ```
 
 A filled icon needs a filled mark (`Draws.FilledCheck`, `FilledCross`) and a stroked one a stroked mark (`Draws.Check`,
@@ -1930,6 +1937,10 @@ and a sheet with a drag too. The app can refuse:
   and setting `Cancel` refuses this one time.
 - **`Refusal`** plays on the content each time a dismissal is refused. Nothing plays when it is unset.
 
+Both raise `Closed` once per close, whoever closed them: a modal as it starts to close, a sheet once it has gone off screen
+or, with a first detent above 0, come to rest on it. A sheet opened again before that raises nothing, so its `Closed` is the
+place to remove it or clear what it showed.
+
 Only the user can be refused: `IsOpen = false` and `Modal.Close()` always close and ask nothing. A refused Escape or back
 is still handled, so it does not go on to the page or to an overlay underneath. A sheet that refuses still drags between
 its open detents, and one dragged closed goes back to the nearest of them. Light dismiss of an anchored sheet's flyout
@@ -2581,10 +2592,10 @@ NoiseField.Animate(b => b.Property("warp", from: .4, to: 2.4).Duration(5000).Eas
   render-thread animated value. A UI-thread animation of the effect also reaches the canvas, but a frame late.
 - **`Animate(builder)`** plays the builder on the render thread with the canvas's uniforms as its targets and returns a
   `ShaderAnimation`. Its `Pause`, `Resume`, `Seek` and `Cancel` reach the animation on the next compositor frame, and
-  `Then()` (or `await`) completes on the UI thread once it completes, staying pending after `Cancel`; `ThenOrCancel()`
-  is canceled instead, by `Cancel`, `Revert`, a detach or an effect swap. The reduced form
-  is picked when you call it. Called before the canvas is shown, it starts once it is; detaching the canvas or
-  swapping `ShaderEffect` ends it.
+  `Then()` (or `await`) gives the handle on the UI thread once it completes, staying pending after `Cancel`; `Then` takes
+  an optional callback, as a timer's does. `ThenOrCancel()` is canceled instead, by `Cancel`, `Revert`, a detach or an
+  effect swap. The reduced form is picked when you call it. Called before the canvas is shown, it starts once it is;
+  detaching the canvas or swapping `ShaderEffect` ends it.
 - **`ShaderAnimation.Revert`** ends the animation and puts the uniforms it wrote back to the values they had before it, on
   the next compositor frame, also after it completed or was canceled. The [scope](#scope) the animation was created in
   reverts it too.
@@ -2856,7 +2867,7 @@ linear), `PageBloom` (`Long`, `InOutQuart`) and the reduced forms (`Short` on `E
 ```csharp
 Recipes.Tokens = MotionTokens.Expressive;
 Recipes.Tokens = MotionTokens.Standard with { Distance = 32, StaggerStep = 40 };
-Recipes.Tokens = MotionTokens.Standard with { PageDuration = 300, PageEase = Eases.OutCubic };
+Recipes.Tokens = new() { PageDuration = 300, PageEase = Eases.OutCubic };   // the rest is Standard's
 ```
 
 | Preset | `Short` / `Medium` / `Long` | `Ease` / `EmphasizedEase` | `Distance` | `Scale` | `BlurRadius` | `StaggerStep` | `PageDuration` / `PageEase` |
@@ -2866,7 +2877,7 @@ Recipes.Tokens = MotionTokens.Standard with { PageDuration = 300, PageEase = Eas
 | `Reduced` | 120 / 150 / 200 | `None` / `None` | 0 | 1 | 0 | 0 | 150 / `None` |
 
 No preset's `PageEase` overshoots, since an overshoot on full-size travel carries the page past its host and shows the
-backdrop at its trailing edge. A token set built without the two page tokens has `Standard`'s.
+backdrop at its trailing edge.
 
 The `Reduced` preset tones motion down by its numbers alone; it is not the [reduced-motion](#reduced-motion) flag.
 Every preset also has `ColorSpace` `Oklab` and `Hue` `Shorter`, the space and hue arc to pass to `k.Color(...)` for
@@ -3110,8 +3121,9 @@ then, and closes with its 300 ms fade, so it lasts exactly that long; a `duratio
 ends when the particles come to rest. In XAML, `{presto:Burst Distance=120}` sets the distance.
 
 Each returns a `ParticleEffect`: `Stop`, `Cancel` (clears at once; also `Revert`), `Complete` (clears at once and leaves the
-block as the effect would), `Pause`/`Resume` for its own particles, and `Then()`/`await`, which completes on the UI thread
-when the last particle dies, and at once on a cancel. `ThenOrCancel()` completes as `Then()` does when the particles die,
+block as the effect would) and `Pause`/`Resume` for its own particles, each returning the effect, and `Then()`/`await`,
+which completes with it on the UI thread when the last particle dies, and at once on a cancel; a callback given to `Then`
+runs on both. `ThenOrCancel()` completes as `Then()` does when the particles die,
 on `Complete` or when the anchor ends the effect, but is canceled by `Cancel`, `Revert`, a later `Disintegrate` or
 `Assemble` on the same block, or the canvas leaving, so code can tell the two apart. An effect reverts with the [scope](#scope) it was created in. Under reduced motion nothing
 is emitted and the effect is complete at once: `reduced` plays on the anchor instead (default `Recipes.Pulse()`, an
@@ -3186,8 +3198,6 @@ Size, opacity and color can run through several stops over a particle's life, ea
 value and, optionally, the ease into it. One emitter makes a whole flame:
 
 ```csharp
-using MonacoLabs.Presto.Values;                                           // PrestoColor
-
 static PrestoColor Hex(string color) => PrestoColor.Parse(color);
 
 var flame = new EmitterParams
@@ -3263,7 +3273,7 @@ var path = MotionPath.Through([(80, 400), (420, 160), (900, 320)]);
 var comet = new EmitterParams
 {
     Rate = 300, Lifetime = (400, 900), Speed = (0.02, 0.08), Spread = 12, Size = new(5, 0),
-    Along = new EmitterPath(path, 2000, Eases.InOutSine, AlignAngle: true),
+    Along = new() { Path = path, Duration = 2000, Ease = Eases.InOutSine, AlignAngle = true },
     Angle = 180,                                                          // from the path's heading: backwards
 };
 await Effects.Emit(comet, default(Point));                                // the path sets the origin
@@ -3290,7 +3300,8 @@ ease. `Offset` starts the path's clock that many ms in. To restart an emitter wi
 its path, pass that effect as `inStepWith`:
 
 ```csharp
-var lap = new EmitterPath(MotionPath.Through([(80, 200), (240, 80), (400, 200), (240, 320)], closed: true), 3000) { Loop = true };
+var track = MotionPath.Through([(80, 200), (240, 80), (400, 200), (240, 320)], closed: true);
+var lap = new EmitterPath { Path = track, Duration = 3000, Loop = true };
 var aqua = Effects.Emit(comet with { Along = lap }, default(Point));
 var amber = Effects.Emit(comet with { Along = lap with { Offset = 750 } }, default(Point), aqua);   // a quarter lap ahead
 
@@ -3332,7 +3343,7 @@ var salvo = Enumerable.Range(0, 10).Select(i => new ProjectileParams
 {
     From = new Point(80, 500), To = new Point(700 + 12 * i, 420), Arc = 120,
     Duration = 520, Delay = i * 35, Ease = Eases.None,
-    Head = new(ParticleShape.Circle, 3, Colors.White),
+    Head = new() { Shape = ParticleShape.Circle, Size = 3, Color = Colors.White },
     Trail = smoke, Impact = dust,
 });
 await Effects.Launch(salvo, arrived: shot => ShowDamage(shot.To!.Value)); // on the UI thread, as each head lands
@@ -3426,7 +3437,7 @@ scroll-synced animation, a binding or a `MotionValue` (through `Follow.Bind`) dr
 ```csharp
 toggle.Composition = LottieComposition.Load(new Uri("avares://MyApp/Assets/Lottie/toggle.json"));
 toggle.Play();                                    // the whole composition once, at its frame rate
-toggle.Play("on");                                // a marker's segment, ignoring case
+toggle.Play("on");                                // a segment, ignoring case
 toggle.PlaySegment(60, 0, loop: true, speed: 2);  // a frame range, backwards when to is the lower
 toggle.Animate(b => b.Property("Progress", to: 0.5).Duration(400));
 timeline.Add(toggle, Recipes.PlayLottie("on", loop: false), 0);
@@ -3456,9 +3467,10 @@ Rows = [.. names.Select(name => new Row(name, badge))];
 - **With `LoadAsync`**, the load stays off the UI thread, and the rows share the composition they are given.
 
 **Segments.** Each JSON marker (`cm` name, `tm` start, `dr` length) is a named segment in `Segments`; a marker of length
-0 runs to the next marker or to `OutPoint`. `Play()`, `Play(marker)` and `PlaySegment(from, to)` tween `Frame` linearly
+0 runs to the next marker or to `OutPoint`. `Play()`, `Play(segment)` and `PlaySegment(from, to)` tween `Frame` linearly
 on the UI thread over |to − from| / `FrameRate` × 1000 / `speed` ms and return the `Animation`; a new play replaces a
 running one, or the view's `Playback`. An unknown marker throws `ArgumentException` listing the markers there are.
+`Play` plays once while `Recipes.PlayLottie` loops, since a call plays a clip and a recipe decorates.
 
 **Recipe.** `Recipes.PlayLottie(segment, loop, reverse, speed, delay)` is the same as a builder, reading each target's
 composition; with `using MonacoLabs.Presto.Lottie;` it is an extension member of `Recipes`, and otherwise

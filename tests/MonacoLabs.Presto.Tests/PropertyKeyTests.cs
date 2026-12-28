@@ -34,5 +34,6 @@ public sealed class PropertyKeyTests : EngineTestBase
         Assert.Throws<ArgumentException>(() => new AnimationParams { [default] = 1 });
         Assert.Throws<ArgumentException>(() => Presto.Build().Property(default, 1));
         Assert.Throws<ArgumentException>(() => animatable.Get(default));
+        Assert.Throws<ArgumentException>(() => Presto.Animate(new StyleTarget(), new() { ["X"] = 1, Delay = Presto.Stagger(10, new() { UseProperty = default(PropertyKey) }) }));
     }
 }

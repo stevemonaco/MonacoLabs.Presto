@@ -226,7 +226,7 @@ public sealed class AllocationTests : EngineTestBase
         {
             parameters = parameters with
             {
-                Along = new(MotionPath.Through([(0, 0), (300, 100), (500, 0)]), 1000, "inOutQuad", AlignAngle: true) { Loop = true, Offset = 250 },
+                Along = new() { Path = MotionPath.Through([(0, 0), (300, 100), (500, 0)]), Duration = 1000, Ease = "inOutQuad", AlignAngle = true, Loop = true, Offset = 250 },
                 Attached = attached,
                 InheritVelocity = attached ? 0 : .5,
             };

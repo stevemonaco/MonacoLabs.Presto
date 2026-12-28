@@ -8,7 +8,6 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Shaders;
-using MonacoLabs.Presto.Values;
 using static MonacoLabs.Presto.PrestoKeys;
 
 namespace PrestoGallery.Showcase.Pages;

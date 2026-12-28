@@ -153,8 +153,8 @@ public sealed partial class Draggable : IRevertible, IReleasable, IMemberTarget,
 
         var x = parameters.X;
         var y = parameters.Y;
-        _xProp = x?.MapTo ?? "X";
-        _yProp = y?.MapTo ?? "Y";
+        _xProp = x?.MapTo?.Unwrap() ?? "X";
+        _yProp = y?.MapTo?.Unwrap() ?? "Y";
         _xIsLayout = TransformShorthands.Parse(_xProp) is null;
         _yIsLayout = TransformShorthands.Parse(_yProp) is null;
         _disabledX = x is { Enabled: false };

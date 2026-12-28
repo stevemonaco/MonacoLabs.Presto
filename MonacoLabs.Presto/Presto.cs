@@ -172,22 +172,22 @@ public static class Presto
     }
 
     /// <summary>
-    /// Stops <paramref name="renderable"/>, or every animation that has not ended, from animating <paramref name="targets"/> — only their
+    /// Stops <paramref name="timer"/>, or every animation that has not ended, from animating <paramref name="targets"/> — only their
     /// <paramref name="property"/> tweens when one is named — canceling the animations left with no tweens.
     /// </summary>
     /// <remarks>
     /// Paused and unplayed animations are included, except one composed by <see cref="Composition.Overlap"/> or still waiting for its
-    /// start with <see cref="AnimationParams.ImmediateRender"/> false: name that one as <paramref name="renderable"/>.
+    /// start with <see cref="AnimationParams.ImmediateRender"/> false: name that one as <paramref name="timer"/>.
     /// </remarks>
     /// <returns>The parsed targets.</returns>
-    public static IReadOnlyList<object> Remove(object? targets, Timer? renderable = null, PropertyKey? property = null)
+    public static IReadOnlyList<object> Remove(object? targets, Timer? timer = null, PropertyKey? property = null)
     {
         var parsed = TargetParser.Parse(targets);
         var name = property?.Unwrap();
-        // Naming a renderable removes that one timer's tweens, which is no reason to stop what an adapter drives elsewhere.
-        if (renderable != null)
+        // Naming a timer removes that one's tweens, which is no reason to stop what an adapter drives elsewhere.
+        if (timer != null)
         {
-            Composer.RemoveTargetsFromRenderable(parsed, renderable, name);
+            Composer.RemoveTargetsFromRenderable(parsed, timer, name);
             return parsed;
         }
         Composer.RemoveTargets(parsed, Engine.Current, name);

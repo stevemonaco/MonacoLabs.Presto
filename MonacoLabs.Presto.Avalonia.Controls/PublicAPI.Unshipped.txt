@@ -1,3 +1,60 @@
 #nullable enable
 MonacoLabs.Presto.Shaders.ShaderAnimation.Revert() -> MonacoLabs.Presto.Shaders.ShaderAnimation!
 override MonacoLabs.Presto.Controls.Sheet.OnCreateAutomationPeer() -> Avalonia.Automation.Peers.AutomationPeer!
+MonacoLabs.Presto.Swipe
+static MonacoLabs.Presto.Swipe.GetCommand(Avalonia.Controls.Control! control) -> System.Windows.Input.ICommand?
+static MonacoLabs.Presto.Swipe.GetCommandParameter(Avalonia.Controls.Control! control) -> object?
+static MonacoLabs.Presto.Swipe.GetDismiss(Avalonia.Controls.Control! control) -> bool
+static MonacoLabs.Presto.Swipe.GetLeading(Avalonia.Controls.Control! control) -> object?
+static MonacoLabs.Presto.Swipe.GetLeadingCommand(Avalonia.Controls.Control! control) -> System.Windows.Input.ICommand?
+static MonacoLabs.Presto.Swipe.GetReveal(Avalonia.Controls.Control! control) -> bool
+static MonacoLabs.Presto.Swipe.GetTrailing(Avalonia.Controls.Control! control) -> object?
+static MonacoLabs.Presto.Swipe.GetTrailingCommand(Avalonia.Controls.Control! control) -> System.Windows.Input.ICommand?
+static MonacoLabs.Presto.Swipe.SetCommand(Avalonia.Controls.Control! control, System.Windows.Input.ICommand? value) -> void
+static MonacoLabs.Presto.Swipe.SetCommandParameter(Avalonia.Controls.Control! control, object? value) -> void
+static MonacoLabs.Presto.Swipe.SetDismiss(Avalonia.Controls.Control! control, bool value) -> void
+static MonacoLabs.Presto.Swipe.SetLeading(Avalonia.Controls.Control! control, object? value) -> void
+static MonacoLabs.Presto.Swipe.SetLeadingCommand(Avalonia.Controls.Control! control, System.Windows.Input.ICommand? value) -> void
+static MonacoLabs.Presto.Swipe.SetReveal(Avalonia.Controls.Control! control, bool value) -> void
+static MonacoLabs.Presto.Swipe.SetTrailing(Avalonia.Controls.Control! control, object? value) -> void
+static MonacoLabs.Presto.Swipe.SetTrailingCommand(Avalonia.Controls.Control! control, System.Windows.Input.ICommand? value) -> void
+static readonly MonacoLabs.Presto.Swipe.CommandParameterProperty -> Avalonia.AttachedProperty<object?>!
+static readonly MonacoLabs.Presto.Swipe.CommandProperty -> Avalonia.AttachedProperty<System.Windows.Input.ICommand?>!
+static readonly MonacoLabs.Presto.Swipe.DismissProperty -> Avalonia.AttachedProperty<bool>!
+static readonly MonacoLabs.Presto.Swipe.LeadingCommandProperty -> Avalonia.AttachedProperty<System.Windows.Input.ICommand?>!
+static readonly MonacoLabs.Presto.Swipe.LeadingProperty -> Avalonia.AttachedProperty<object?>!
+static readonly MonacoLabs.Presto.Swipe.RevealProperty -> Avalonia.AttachedProperty<bool>!
+static readonly MonacoLabs.Presto.Swipe.TrailingCommandProperty -> Avalonia.AttachedProperty<System.Windows.Input.ICommand?>!
+static readonly MonacoLabs.Presto.Swipe.TrailingProperty -> Avalonia.AttachedProperty<object?>!
+MonacoLabs.Presto.Shaders.ShaderAnimation.GetAwaiter() -> System.Runtime.CompilerServices.TaskAwaiter<MonacoLabs.Presto.Shaders.ShaderAnimation!>
+MonacoLabs.Presto.Shaders.ShaderAnimation.Then(System.Action<MonacoLabs.Presto.Shaders.ShaderAnimation!>? callback = null) -> System.Threading.Tasks.Task<MonacoLabs.Presto.Shaders.ShaderAnimation!>!
+MonacoLabs.Presto.Shaders.ShaderAnimation.ThenOrCancel(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MonacoLabs.Presto.Shaders.ShaderAnimation!>!
+*REMOVED*MonacoLabs.Presto.Gestures.Swipe
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.GetCommand(Avalonia.Controls.Control! control) -> System.Windows.Input.ICommand?
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.GetCommandParameter(Avalonia.Controls.Control! control) -> object?
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.GetDismiss(Avalonia.Controls.Control! control) -> bool
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.GetLeading(Avalonia.Controls.Control! control) -> object?
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.GetLeadingCommand(Avalonia.Controls.Control! control) -> System.Windows.Input.ICommand?
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.GetReveal(Avalonia.Controls.Control! control) -> bool
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.GetTrailing(Avalonia.Controls.Control! control) -> object?
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.GetTrailingCommand(Avalonia.Controls.Control! control) -> System.Windows.Input.ICommand?
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.SetCommand(Avalonia.Controls.Control! control, System.Windows.Input.ICommand? value) -> void
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.SetCommandParameter(Avalonia.Controls.Control! control, object? value) -> void
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.SetDismiss(Avalonia.Controls.Control! control, bool value) -> void
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.SetLeading(Avalonia.Controls.Control! control, object? value) -> void
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.SetLeadingCommand(Avalonia.Controls.Control! control, System.Windows.Input.ICommand? value) -> void
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.SetReveal(Avalonia.Controls.Control! control, bool value) -> void
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.SetTrailing(Avalonia.Controls.Control! control, object? value) -> void
+*REMOVED*static MonacoLabs.Presto.Gestures.Swipe.SetTrailingCommand(Avalonia.Controls.Control! control, System.Windows.Input.ICommand? value) -> void
+*REMOVED*static readonly MonacoLabs.Presto.Gestures.Swipe.CommandParameterProperty -> Avalonia.AttachedProperty<object?>!
+*REMOVED*static readonly MonacoLabs.Presto.Gestures.Swipe.CommandProperty -> Avalonia.AttachedProperty<System.Windows.Input.ICommand?>!
+*REMOVED*static readonly MonacoLabs.Presto.Gestures.Swipe.DismissProperty -> Avalonia.AttachedProperty<bool>!
+*REMOVED*static readonly MonacoLabs.Presto.Gestures.Swipe.LeadingCommandProperty -> Avalonia.AttachedProperty<System.Windows.Input.ICommand?>!
+*REMOVED*static readonly MonacoLabs.Presto.Gestures.Swipe.LeadingProperty -> Avalonia.AttachedProperty<object?>!
+*REMOVED*static readonly MonacoLabs.Presto.Gestures.Swipe.RevealProperty -> Avalonia.AttachedProperty<bool>!
+*REMOVED*static readonly MonacoLabs.Presto.Gestures.Swipe.TrailingCommandProperty -> Avalonia.AttachedProperty<System.Windows.Input.ICommand?>!
+*REMOVED*static readonly MonacoLabs.Presto.Gestures.Swipe.TrailingProperty -> Avalonia.AttachedProperty<object?>!
+MonacoLabs.Presto.Controls.Sheet.Closed -> System.EventHandler?
+*REMOVED*MonacoLabs.Presto.Shaders.ShaderAnimation.GetAwaiter() -> System.Runtime.CompilerServices.TaskAwaiter
+*REMOVED*MonacoLabs.Presto.Shaders.ShaderAnimation.Then() -> System.Threading.Tasks.Task!
+*REMOVED*MonacoLabs.Presto.Shaders.ShaderAnimation.ThenOrCancel(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!

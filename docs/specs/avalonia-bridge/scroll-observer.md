@@ -11,14 +11,12 @@ sources:
   - MonacoLabs.Presto.Avalonia/Events/ScrollThreshold.cs
   - MonacoLabs.Presto.Avalonia/Events/ScrollSync.cs
   - MonacoLabs.Presto.Avalonia/Events/ScrollSnap.cs
-  - MonacoLabs.Presto.Avalonia/Events/ScrollAxis.cs
   - MonacoLabs.Presto.Avalonia/Events/ScrollWriter.cs
   - MonacoLabs.Presto.Avalonia/Gestures/PressWatcher.cs
   - MonacoLabs.Presto.Avalonia/PrestoAvalonia.Scroll.cs
 types:
   - ScrollObserver
   - ScrollObserverParams
-  - ScrollAxis
   - ScrollContainer
   - ScrollSnap
   - ScrollSync
@@ -80,7 +78,7 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
 
 ### Thresholds and bounds
 
-- **BRIDGE-SCROLLOBSERVER-010** — The observer shall default to the vertical axis, `Repeat` true, `Enter` `"end start"` (the container's end meeting the target's start) and `Leave` `"start end"`.
+- **BRIDGE-SCROLLOBSERVER-010** — When not set, `Axis` shall be `Vertical`, `Repeat` true, `Enter` `"end start"` (the container's end meeting the target's start) and `Leave` `"start end"`.
   - Tests: `ScrollObserverTests.RefreshUpdatesTheBounds`, `ScrollObserverTests.RepeatFalseRevertsTheObserverAfterCompletion`
 - **BRIDGE-SCROLLOBSERVER-011** — When `Axis` is `Horizontal`, the observer shall measure and read the horizontal offset, extent and sizes instead of the vertical ones.
   - Tests: `ScrollObserverTests.TheHorizontalAxisWatchesTheHorizontalOffset`
@@ -182,7 +180,9 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
 - **BRIDGE-SCROLLOBSERVER-051** — `ScrollSnap.Labels` shall snap to 0, 1 and each label of a linked `Timeline` as a fraction of its duration, and leave the offset alone when the linked object is not a timeline with a positive duration.
   - Tests: `ScrollSnapTests.LabelSnappingLandsOnTheLinkedTimelinesLabelsFromEitherSide`, `ScrollStoryPageTests.ScrollingThatStopsBetweenTwoLabelsSettlesOnTheNearerOne`
 - **BRIDGE-SCROLLOBSERVER-052** — The snap shall ease the offset over `Duration` (default 400 ms × `Globals.TimeScale`) on `Ease` (default `OutQuad`) with `SetCurrentValue`, land exactly on its last frame, and let the engine idle afterwards.
-  - Tests: `ScrollSnapTests.AnIncrementSnapEasesToTheNearestStepOnceSettledLandsExactlyAndLetsTheEngineIdle`
+  - Tests: `ScrollSnapTests.AnIncrementSnapEasesToTheNearestStepOnceSettledLandsExactlyAndLetsTheEngineIdle`, `ScrollSnapTests.ASnapTakesAnEaseByName`
+- **BRIDGE-SCROLLOBSERVER-069** — When the snap's `Ease` is a `Spring`, the snap shall last the spring's `SettlingDuration`, overriding `Duration` (as CORE-SPRING-031 has it for an animation).
+  - Tests: `ScrollSnapTests.ASnapTakesASpringWhichSetsItsOwnDuration`
 - **BRIDGE-SCROLLOBSERVER-053** — When an extent shrink clamps the snap's own write, the snap shall treat the change as foreign, stop and snap again within the new range once settled.
   - Tests: `ScrollSpikeTests.ASnapTreatsAClampOfItsOwnWriteAsForeignAndSnapsAgainWithinTheNewRange`
 - **BRIDGE-SCROLLOBSERVER-059** — While the observer's engine has `ReducedMotion` or `ReduceAll` set when a snap starts, the snap shall write its target at once, after the usual `Delay`, instead of easing, and let the engine idle afterwards.
@@ -272,6 +272,8 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
 - **A reduced scroll snap jumps.** Under `ReducedMotion` or `ReduceAll` the snap writes its target at once after the settle wait. Reason: the snap moves the viewport on the user's behalf, the motion reduced motion exists to stop, and jumping keeps the snap's position contract. Rejected: dropping the snap; a configurable reduced duration.
 - **The snap waits on stillness alone.** It starts after `Delay` with no offset change; it does not also wait for `Velocity` to settle. Reason: every offset change restarts the wait, so `Delay` of stillness already means the velocity is zero. Rejected: a velocity threshold on top.
 - **A missing target or `ScrollViewer` throws where it is first known.** `OnScroll` throws for a loaded `Target` in no `ScrollViewer` without a `Container`, and `Link` throws on an unresolved observer left with no target or with such a target; only an unloaded target (at its `Loaded`) or an observer never linked and without a target (on its first tick) throws at resolution. Reason: an exception from an engine tick points nowhere near the mistake. Rejected: resolving inside `OnScroll`, since an observer created before the animation it watches takes its target from `Link`.
+- **`ScrollSnap.Ease` is an `EaseValue`, and a spring overrides `Duration`.** Reason: every other ease option takes an ease, its name or a `Spring`, and a spring sets the duration of any animation it eases, whatever `Duration` says. Rejected: throwing for the pair, as a follower does (BRIDGE-FOLLOW-002), which has `Bounce` to offer instead.
+- **The scroll axis is an `Orientation`.** `Axis`, `ScrollTo`, `ScrollValue` and `ScrollRemainingValue` take it, each defaulting to `Vertical` by name, since `default(Orientation)` is `Horizontal`. Reason: `Reorder`, `PointerValue` and `TiltValue` take it. Rejected: an enum of its own with the same two members, one more type to convert to.
 - **`ScrollSnap.Labels` maps labels linearly onto progress.** A timeline lands on a label exactly only under a linear `Sync`. Reason: not recorded.
 - **A snap waits for a running scroll-to.** A scroll tween's first write cancels a running snap, the snap does not start while a tween holds the axis, and the tween restarts every observer's wait when it lets go, so the snap comes its `Delay` after the scroll-to ends. Reason: not recorded.
 - **Scroll velocity needs no API of its own.** It is `PrestoAvalonia.ScrollValue(scroller).VelocityOf()`. Reason: the motion value graph already provides it.

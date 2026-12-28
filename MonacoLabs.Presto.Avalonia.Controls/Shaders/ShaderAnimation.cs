@@ -15,14 +15,15 @@ namespace MonacoLabs.Presto.Shaders;
 public sealed class ShaderAnimation : IRevertible, IReleasable
 {
     private readonly ShaderCanvas _owner;
-    private readonly TaskCompletionSource _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private TaskCompletionSource? _orCancel;
+    private readonly Completion<ShaderAnimation> _completion;
+    private TaskCompletionSource<ShaderAnimation>? _orCancel;
     private bool _ended;
     private bool _reverted;
 
     internal ShaderAnimation(ShaderCanvas owner)
     {
         _owner = owner;
+        _completion = new(this);
         Generation = owner.Generation;
         Engine.Current.CurrentScope?.Register(this);
     }
@@ -74,19 +75,20 @@ public sealed class ShaderAnimation : IRevertible, IReleasable
     bool IReleasable.IsReleased => IsReleased;
 
     /// <summary>Completes on the UI thread once the animation completes.</summary>
-    public Task Then() => _done.Task;
+    /// <inheritdoc cref="Timer.Then" path="/param"/>
+    public Task<ShaderAnimation> Then(Action<ShaderAnimation>? callback = null) => _completion.Then(callback);
 
     /// <summary>
     /// Completes when <see cref="Then"/> would, but is canceled when the animation ends first: by <see cref="Cancel"/>, <see cref="Revert"/>,
     /// a later animation of the same uniform, or the canvas leaving the visual tree or taking another <see cref="ShaderCanvas.ShaderEffect"/>.
     /// </summary>
     /// <param name="cancellationToken">Cancels the wait only; the animation keeps playing.</param>
-    public Task ThenOrCancel(CancellationToken cancellationToken = default)
+    public Task<ShaderAnimation> ThenOrCancel(CancellationToken cancellationToken = default)
     {
-        if (_done.Task.IsCompleted)
-            return Task.CompletedTask;
+        if (_completion.IsCompleted)
+            return Task.FromResult(this);
         if (HasEnded)
-            return Task.FromCanceled(new CancellationToken(canceled: true));
+            return Task.FromCanceled<ShaderAnimation>(new CancellationToken(canceled: true));
         if (_orCancel is null)
         {
             _orCancel = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -96,14 +98,15 @@ public sealed class ShaderAnimation : IRevertible, IReleasable
     }
 
     /// <summary>Lets the animation be awaited, as <see cref="Then"/>.</summary>
-    public TaskAwaiter GetAwaiter() => _done.Task.GetAwaiter();
+    public TaskAwaiter<ShaderAnimation> GetAwaiter() => Then().GetAwaiter();
 
     internal void Resolve()
     {
-        if (HasEnded)
+        if (_completion.IsCompleted || HasEnded)
             return;
-        _done.TrySetResult();
-        Release()?.SetResult();
+        _completion.IsCompleted = true;
+        Release()?.SetResult(this);
+        _completion.Resolve();
     }
 
     internal void Interrupt()
@@ -112,7 +115,7 @@ public sealed class ShaderAnimation : IRevertible, IReleasable
         Release()?.SetCanceled();
     }
 
-    private TaskCompletionSource? Release()
+    private TaskCompletionSource<ShaderAnimation>? Release()
     {
         var orCancel = _orCancel;
         if (orCancel is null)

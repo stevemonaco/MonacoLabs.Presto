@@ -131,7 +131,7 @@ public sealed class SnippetCompileTests
     public void LottiePrintsCompilingPlayback() => AssertCompiles(
         $"""
         LottieView Toggle, Switch, Picked, OneShot; TextBlock SwitchLabel, MarkerList, FileError, Completions;
-        StackPanel MarkerButtons; ControlScope Scope; ComboBox FilePicker; Button Replay; int _completions;
+        StackPanel MarkerButtons; Scope Scope; ComboBox FilePicker; Button Replay; int _completions;
         {Snippets.LottiePick}
         {Snippets.LottieOpen}
         """,
@@ -140,7 +140,7 @@ public sealed class SnippetCompileTests
     [AvaloniaFact]
     public void ParticlesPrintsACompilingBoardCometSparklerAndPageSwitch() => AssertCompiles(
         $$"""
-        Border Card; Panel Board, SparklerStage; CompositorCanvas BoardParticles, Comet, Sparklers; Slider InheritSlider; Avalonia.Controls.Shapes.Path CometTrack; ControlScope Scope;
+        Border Card; Panel Board, SparklerStage; CompositorCanvas BoardParticles, Comet, Sparklers; Slider InheritSlider; Avalonia.Controls.Shapes.Path CometTrack; Scope Scope;
         ParticleEffect? _aqua, _amber; IPointer? _held; TappedEventArgs e;
         Border OverSheet, UnderSheet; StackPanel BadgePage; TextBlock OtherPage; CompositorCanvas BehindSheet; ParticleEffect? _overSheet;
         {{Snippets.ParticlesHex}}
@@ -159,7 +159,7 @@ public sealed class SnippetCompileTests
         {
             static readonly TimelineLabel s_contact = new("contact"); StickerKind _kind; Scope? _play; Panel Rays; Ellipse RingOut;
             Avalonia.Controls.Shapes.Path Ring, IconStroke, Icon, _fan;
-            Panel Sheet, Places, Flights; ControlScope Scope; Button? _earning; Sticker? _playing;
+            Panel Sheet, Places, Flights; Scope Scope; Button? _earning; Sticker? _playing;
             void Finish() { } void NamePlaces() { } static Sticker? Earned(Button place) => null;
             static ISolidColorBrush Shade(Color color, double lightness) => null!;
         {{new Showcase.Pages.StickersPage().GetControl<CodeTabs>("StickerCode").CSharp}}
@@ -214,7 +214,6 @@ public sealed class SnippetCompileTests
             using Avalonia.VisualTree;
             using MonacoLabs.Presto;
             using MonacoLabs.Presto.Compositor;
-            using MonacoLabs.Presto.Values;
             using MonacoLabs.Presto.Controls;
             using MonacoLabs.Presto.Draggables;
             using MonacoLabs.Presto.Lottie;

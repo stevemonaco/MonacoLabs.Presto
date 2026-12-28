@@ -13,7 +13,7 @@ namespace MonacoLabs.Presto.Targets;
 /// key reads as null, a write creates it); any other target is reached through its public properties and fields, written in
 /// their own type and cached per (type, property) as compiled delegates.
 /// </summary>
-public sealed class ObjectTargetAdapter : ITargetAdapter
+internal sealed class ObjectTargetAdapter : ITargetAdapter
 {
     private static readonly ConcurrentDictionary<(Type Type, string Property), MemberAccessor> s_accessors = new();
 

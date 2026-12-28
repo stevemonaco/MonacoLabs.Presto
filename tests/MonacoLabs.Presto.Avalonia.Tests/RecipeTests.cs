@@ -12,7 +12,6 @@ using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Targets;
 using MonacoLabs.Presto.Text;
-using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -213,27 +212,6 @@ public sealed class RecipeTests : CompositorTestBase
         Assert.Same(Eases.OutQuint, MotionTokens.Expressive.PageEase.Raw);
         Assert.Equal(150, MotionTokens.Reduced.PageDuration);
         Assert.Same(Eases.None, MotionTokens.Reduced.PageEase.Raw);
-    }
-
-    [AvaloniaFact]
-    public void ATokenSetThatSetsNoPageTokensHasStandards()
-    {
-        var tokens = new MotionTokens(1, 2, 3, Eases.None, Eases.None, 0, 1, 0, 0);
-
-        Assert.Equal(MotionTokens.Standard.PageDuration, tokens.PageDuration);
-        Assert.Same(MotionTokens.Standard.PageEase.Raw, tokens.PageEase.Raw);
-        Assert.Equal(tokens, tokens with { PageDuration = MotionTokens.Standard.PageDuration });
-        Assert.NotEqual(tokens, tokens with { PageDuration = 200 });
-        Assert.NotEqual(tokens, tokens with { PageEase = Eases.OutQuint });
-    }
-
-    [AvaloniaFact]
-    public void TokensWithoutAColorSpaceOrHueMixInOklabTheShorterWay()
-    {
-        var tokens = new MotionTokens(1, 2, 3, Eases.None, Eases.None, 0, 1, 0, 0);
-
-        Assert.Equal(ColorSpace.Oklab, tokens.ColorSpace);
-        Assert.Equal(HueInterpolation.Shorter, tokens.Hue);
     }
 
     [AvaloniaFact]

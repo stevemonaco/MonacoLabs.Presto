@@ -20,8 +20,6 @@ types:
   - IValueCodec
   - IReconcilingValueCodec
   - IAdditiveValueCodec
-  - ObjectTargetAdapter
-  - TargetParser
   - DiscreteCodec
   - DiscreteRule
   - StructCodec
@@ -75,9 +73,9 @@ The core animates any object through small adapter interfaces: an `ITargetAdapte
   - Tests: `TargetsTests.TheAccessorIsResolvedByCanonicalNameOncePerTargetAndProperty`
 - **CORE-TARGETS-010** — `Presto.Remove` and `Presto.GetAnimations` shall match a named property by its canonical name.
   - Tests: `PropertyNamingTests.RemoveByNameCancelsATweenDeclaredByHandle`, `PropertyNamingTests.RemoveByHandleCancelsATweenDeclaredByName`
-- **CORE-TARGETS-011** (inherited) — When `Presto.Remove` is called without a renderable, it shall call every adapter's `Removed` with the parsed targets and the property (null for all), after the tweens are removed.
+- **CORE-TARGETS-011** (inherited) — When `Presto.Remove` is called without a `timer`, it shall call every adapter's `Removed` with the parsed targets and the property (null for all), after the tweens are removed.
   - Tests: `TargetsTests.RemovingEverythingTellsTheAdapters`
-- **CORE-TARGETS-012** (inherited) — When `Presto.Remove` names a renderable, it shall not call `Removed`.
+- **CORE-TARGETS-012** (inherited) — When `Presto.Remove` is given a `timer`, it shall not call `Removed`.
   - Tests: `TargetsTests.RemovingOneRenderableLeavesTheAdaptersAlone`
 - **CORE-TARGETS-013** (inherited) — An adapter that does not implement `Canonicalize` or `Removed` shall canonicalize nothing and ignore removals.
   - Tests: `TargetsTests.RemovingEverythingTellsTheAdapters`

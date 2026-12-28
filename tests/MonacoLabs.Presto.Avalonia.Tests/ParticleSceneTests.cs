@@ -6,7 +6,6 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Rendering.Skia;
-using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto.Tests;
 

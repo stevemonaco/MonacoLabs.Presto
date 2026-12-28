@@ -149,6 +149,8 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
   - Tests: `TimelineCallbacksTests.CallWithOddFloatingPointValuesA`, `TimelineCallbacksTests.CallWithOddFloatingPointValuesB`, `TimelineCallbacksTests.CallCallbacksOnAZeroDurationTimeline`
 - **CORE-TIMELINE-031** — `Label` shall store the time its position resolves to under its name, replacing any earlier label of that name; without a position, the timeline's current end.
   - Tests: `TimelineCallbacksTests.TimelineLabelsPositions`
+- **CORE-TIMELINE-065** — `Labels` shall be a live read-only view of the stored labels, the same instance on every read, that cannot be cast to a dictionary that writes.
+  - Tests: `TimelinesTests.LabelsAreAReadOnlyView`
 - **CORE-TIMELINE-047** — `Label(name, out label, position)` shall store the label as `Label(name, position)` does and give a `TimelineLabel` with that name.
   - Tests: `TimelinesTests.LabelWithAnOutHandleStoresTheSameTimeAsLabel`
 - **CORE-TIMELINE-048** — `Label(label, position)` shall store the label under `label.Name` as `Label(name, position)` does.
@@ -268,6 +270,7 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 - **Child loops survive a callback unlinking a sibling.** See CORE-ENGINE.
 - **Params are init-only records with a key indexer.** See CORE-ANIMATION.
 - **Labels are handles, positions stay one type.** `TimelineLabel` is its own type with a `Name` and an implicit conversion to `TimelinePosition`; arithmetic yields a `TimelinePosition`. Reason: a handle reads as a label at call sites, can be stored and seeked to and passed as a stagger start (`Start = label.Name`), while `Add` keeps one position parameter type. Rejected: making a label a bare `TimelinePosition` (loses the name); a `CallerArgumentExpression`-named label (unreliable on `out var`).
+- **`Labels` is a read-only view.** Only `Label` adds a label and only `Stretch` moves one. Reason: a dictionary an app could write to made its type and its lack of checks a promise, and `Label` already places a label, relative positions included. The view wraps the dictionary, since a dictionary typed as an interface can be cast back.
 - **The `out` overload places and names a label in one call.** `Label(name, out label, position)` keeps the fluent chain unbroken; the declared-first `Label(TimelineLabel, position)` serves labels stored as fields. There is no implicit `string` → `TimelineLabel` conversion. Reason: it would make `Label("x", 0)` ambiguous between the two overloads.
 - **Typed positions resolve exactly as their string twins.** `label + n` is `"label+=n"`, `PreviousEnd - n` is `"<-=n"`, `End + n` is `"+=n"`, and a typed label not on the timeline throws like an unknown string label (CORE-TIMELINE-016). Successive `+`/`-` fold into one offset. Reason: one resolution rule; the `out` overload makes an unplaced label rare.
 - **`+`/`-` on a string position add to its resolved time.** `(TimelinePosition)"L" + 10` resolves the string as before, then adds the folded offset, so it equals `"L+=10"`. Reason: one rule for every anchor (resolve, then add the offset), and the string parse path stays untouched. Rejected: rewriting the string (allocates, and has no meaning for `"*=2"`).

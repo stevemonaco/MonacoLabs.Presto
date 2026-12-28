@@ -733,8 +733,10 @@ public sealed class DraggableTests : BridgeTestBase
         Assert.Equal(0d, PrestoAvalonia.Get(target, "Y"));
     }
 
-    [AvaloniaFact]
-    public void AnAxisCanBeMappedToALayoutProperty()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnAxisCanBeMappedToALayoutProperty(bool byProperty)
     {
         var (window, container, target) = Show();
         Canvas.SetLeft(target, 20);
@@ -742,7 +744,7 @@ public sealed class DraggableTests : BridgeTestBase
         Dispatcher.UIThread.RunJobs();
         var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams
         {
-            X = new DraggableAxisParams { MapTo = "Canvas.Left" },
+            X = new DraggableAxisParams { MapTo = byProperty ? PrestoKeys.Of(Canvas.LeftProperty) : "Canvas.Left" },
             Y = new DraggableAxisParams { MapTo = "Canvas.Top" },
             Container = container,
         });

@@ -20,7 +20,7 @@ public sealed class ScrollPinTests : BridgeTestBase
     private const double Distance = 200;
     private const double ContentSize = Lead + TargetSize + Lead;
 
-    private ScrollObserver Pin(Border target, bool? spacing = null, ScrollAxis axis = ScrollAxis.Vertical)
+    private ScrollObserver Pin(Border target, bool? spacing = null, Orientation axis = Orientation.Vertical)
     {
         var observer = PrestoAvalonia.OnScroll(new ScrollObserverParams
         {
@@ -107,7 +107,7 @@ public sealed class ScrollPinTests : BridgeTestBase
     public void TheHorizontalAxisPinsAlongX()
     {
         var (_, scroller, target, trail) = ScrollStage.Show(Orientation.Horizontal);
-        Pin(target, axis: ScrollAxis.Horizontal);
+        Pin(target, axis: Orientation.Horizontal);
 
         Assert.Equal(ContentSize + Distance, scroller.Extent.Width);
         Assert.Equal(Lead + TargetSize + Distance, Position(trail, scroller, Orientation.Horizontal), 1d);

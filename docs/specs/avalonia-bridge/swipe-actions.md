@@ -3,9 +3,9 @@ id: BRIDGE-SWIPE
 title: Swipe actions and swipe-to-dismiss
 package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
-  - MonacoLabs.Presto.Gestures
+  - MonacoLabs.Presto
 sources:
-  - MonacoLabs.Presto.Avalonia.Controls/Gestures/Swipe.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Swipe.cs
   - MonacoLabs.Presto.Avalonia.Controls/Gestures/SwipeTracker.cs
   - MonacoLabs.Presto.Avalonia/Gestures/GestureOwners.cs
   - MonacoLabs.Presto.Avalonia.Controls/ChildHost.cs
@@ -221,6 +221,7 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 - **One command per side, plus a shared parameter.** `LeadingCommand` and `TrailingCommand` get `CommandParameter`. Reason: a row's two sides usually do different things to the row's item, and the parameter lets a list-level command (delete) take the item without an event back from the item's view model. Rejected: passing a `SwipeCommit(edge, item)` record to `Command` (the view model then depends on a Presto type, and one command still has to switch on the edge); passing the `DataContext` implicitly (Avalonia's `Button` passes null without a `CommandParameter`, and an implicit parameter is surprising).
 - **`Command` stays as the fallback for a side with no command of its own, and keeps receiving the `Edge`.** Reason: "dismiss either way" is one command (`Toast`, the Gestures page), and the edge is what it needs. `CommandParameter` goes only to the side commands, so `Command`'s parameter never changes meaning. Rejected: dropping `Command` before the preview, which turns every either-way dismissal into two identical setters.
 - **A side commits only when its command can execute, or with `Dismiss` and no command at all.** `CanExecute` is read at each drag move and release, as the command itself already is. Reason: per-side commands make "this side does nothing" common (a done task can only be deleted), and such a side should stop at its actions instead of dragging the full width to a commit that runs nothing. A dismiss that hides the row while its item stays in the view model also leaves the view and the model disagreeing, so `Dismiss` does not outrun a command that cannot execute. A side with no command keeps committing, since then hiding is the whole effect (BRIDGE-SWIPE-001). Rejected: an opt-in `Swipe.DismissRequiresCommand`, which leaves the broken case as the default; requiring a command for every dismiss, which breaks hide-only dismissal.
+- **`Swipe` is in the root namespace.** Reason: the other attached patterns (`Reorder`, `Accordion`, `Pane`, `Selection`, `Skeleton`) are there.
 - **Swipe claims `GestureOwners`.** A `Draggable` or `Transformable` on the same element throws. Reason: one live gesture per control (see BRIDGE-DRAGGABLE).
 - **One element is open per list.** A grab or open closes the list's other open element. Reason: not recorded.
 - **The accessible path is the context request.** `ContextRequested` (the menu key, Shift+F10, a right-click or a touch hold) cycles trailing, leading, closed. Reason: the actions must be reachable without swiping. Rejected: keyboard-only swiping.

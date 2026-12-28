@@ -18,7 +18,6 @@ namespace PrestoGallery.Showcase.Pages;
 public partial class PhotoViewerPage : ShowcasePage
 {
     private static readonly string[] Files = ["mongolia.jpg", "margarita-sunset.jpg", "port-blanc.jpg"];
-    private static readonly ShaderUniform Origin = new("origin", ShaderUniformType.Float2);
 
     #region snippet PhotoViewerTransitions
     private readonly ImageTransition[] _transitions = [.. ShaderPresets.Transitions.Select(preset =>
@@ -115,7 +114,7 @@ public partial class PhotoViewerPage : ShowcasePage
 
         var placed = Placed(photo.Source!);
         #region snippet PhotoViewerSwap
-        if (transition.Effect!.Program.Uniforms.Contains(Origin))
+        if (transition.Effect!.Program.Uniforms.Any(uniform => uniform is { Name: "origin", Type: ShaderUniformType.Float2 }))
             transition.Effect.Set("origin", (_tap ?? new Rect(Stage.Bounds.Size).Center) - placed.Position);
         if (Swap.Source is null)
             Swap.Source = previous.Source;

@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using MonacoLabs.Presto.Text;
-using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto.Tests;
 

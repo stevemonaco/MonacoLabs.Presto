@@ -91,7 +91,7 @@ public sealed class ScrollObserverTests : BridgeTestBase
     public void TheHorizontalAxisWatchesTheHorizontalOffset()
     {
         var (_, scroller, target) = Show(Orientation.Horizontal);
-        var observer = Observe(new ScrollObserverParams { Target = target, Axis = ScrollAxis.Horizontal });
+        var observer = Observe(new ScrollObserverParams { Target = target, Axis = Orientation.Horizontal });
 
         Assert.True(observer.Horizontal);
         Assert.Equal(100d, observer.OffsetStart);

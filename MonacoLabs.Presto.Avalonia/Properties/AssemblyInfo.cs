@@ -13,7 +13,6 @@ using Avalonia.Metadata;
 [assembly: XmlnsDefinition("https://github.com/stevemonaco/MonacoLabs.Presto", "MonacoLabs.Presto.Prebuilt")]
 [assembly: XmlnsDefinition("https://github.com/stevemonaco/MonacoLabs.Presto", "MonacoLabs.Presto.Shaders")]
 [assembly: XmlnsDefinition("https://github.com/stevemonaco/MonacoLabs.Presto", "MonacoLabs.Presto.Shapes")]
-[assembly: XmlnsDefinition("https://github.com/stevemonaco/MonacoLabs.Presto", "MonacoLabs.Presto.Targets")]
 [assembly: XmlnsDefinition("https://github.com/stevemonaco/MonacoLabs.Presto", "MonacoLabs.Presto.Text")]
 [assembly: XmlnsDefinition("https://github.com/stevemonaco/MonacoLabs.Presto", "MonacoLabs.Presto.Transforms")]
 [assembly: XmlnsDefinition("https://github.com/stevemonaco/MonacoLabs.Presto", "MonacoLabs.Presto.Values")]

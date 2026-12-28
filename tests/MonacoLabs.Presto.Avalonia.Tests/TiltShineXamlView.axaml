@@ -14,7 +14,7 @@
             <presto:Shine x:Name="Foil" TiltOf="{Binding #Card}" Stops="{StaticResource FoilStops}" SpreadMethod="Repeat" RestOpacity="1" CornerRadius="12" />
         </Panel>
         <Path x:Name="Cued" Fill="Black" Data="{StaticResource Copy}"
-              presto:Animate.DoOnCue="{presto:MorphIcon To={x:Static presto:Draws.FilledCheck}, Hold=300}" />
+              presto:Animate.DoOnCue="{presto:MorphIcon To={x:Static presto:Draws.FilledCheck}, HoldDuration=300}" />
         <Path x:Name="Watched" Fill="Black" Data="{StaticResource Copy}"
               presto:Animate.DoOnChanged="{presto:MorphIcon To={x:Static presto:Draws.FilledCheck}}" />
         <Path x:Name="Given" Fill="Black" Data="{StaticResource Copy}"

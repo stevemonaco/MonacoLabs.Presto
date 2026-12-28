@@ -19,7 +19,7 @@ public sealed class ProjectileCanvasTests : CompositorTestBase
         From = new(10, 32),
         To = new(50, 32),
         Duration = 160,
-        Head = new(ParticleShape.Circle, 6, Colors.White),
+        Head = new() { Shape = ParticleShape.Circle, Size = 6, Color = Colors.White },
     };
 
     [AvaloniaFact]
@@ -309,9 +309,9 @@ public sealed class ProjectileCanvasTests : CompositorTestBase
         foreach (var delay in new[] { -1, double.NaN, double.PositiveInfinity })
             Throws<ArgumentOutOfRangeException>(Shot with { Delay = delay });
         Throws<ArgumentException>(Shot with { Trail = Puff with { Attached = true } });
-        Throws<ArgumentException>(Shot with { Trail = Puff with { Along = new(MotionPath.Through([(0, 0), (1, 1)]), 100) } });
+        Throws<ArgumentException>(Shot with { Trail = Puff with { Along = new() { Path = MotionPath.Through([(0, 0), (1, 1)]), Duration = 100 } } });
         Throws<ArgumentException>(Shot with { Impact = Puff with { Rate = 10 } });
-        Throws<ArgumentException>(Shot with { Impact = Puff with { Rate = 10, Along = new(MotionPath.Through([(0, 0), (1, 1)]), 100) { Loop = true } } });
+        Throws<ArgumentException>(Shot with { Impact = Puff with { Rate = 10, Along = new() { Path = MotionPath.Through([(0, 0), (1, 1)]), Duration = 100, Loop = true } } });
         Throws<ArgumentOutOfRangeException>(Shot with { Impact = Puff with { Lifetime = (0, 0) } });
         Tick();
 

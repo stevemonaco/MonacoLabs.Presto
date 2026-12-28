@@ -110,13 +110,13 @@ public sealed class LottieView : PrestoImageBase
         return PlayRange(Segment(null, reverse), loop, speed);
     }
 
-    /// <summary>Plays the segment of the marker named <paramref name="marker"/>, ignoring case, as <see cref="Play(bool, bool, double)"/> plays the whole composition.</summary>
+    /// <summary>Plays the segment of the marker named <paramref name="segment"/>, ignoring case, as <see cref="Play(bool, bool, double)"/> plays the whole composition.</summary>
     /// <exception cref="ArgumentException">The composition has no such marker.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="speed"/> is not above 0.</exception>
-    public Animation Play(string marker, bool loop = false, bool reverse = false, double speed = 1)
+    public Animation Play(string segment, bool loop = false, bool reverse = false, double speed = 1)
     {
         ThrowIfNotPositive(speed);
-        return PlayRange(Segment(marker, reverse), loop, speed);
+        return PlayRange(Segment(segment, reverse), loop, speed);
     }
 
     /// <summary>Tweens <see cref="Frame"/> linearly from <paramref name="from"/> to <paramref name="to"/>, backwards when <paramref name="to"/> is the lower.</summary>
@@ -158,13 +158,13 @@ public sealed class LottieView : PrestoImageBase
             _pausedHidden = true;
     }
 
-    internal LottieSegment Segment(string? marker, bool reverse)
+    internal LottieSegment Segment(string? segment, bool reverse)
     {
-        var segment = marker is null ? new LottieSegment(null, InPoint, OutPoint)
-            : Composition?.TryGetSegment(marker, out var named) == true ? named
+        var range = segment is null ? new LottieSegment(null, InPoint, OutPoint)
+            : Composition?.TryGetSegment(segment, out var named) == true ? named
             : throw new ArgumentException(
-                $"The Lottie composition has no marker '{marker}'. Markers: {MarkerNames}.", nameof(marker));
-        return reverse ? new(segment.Name, segment.To, segment.From) : segment;
+                $"The Lottie composition has no marker '{segment}'. Markers: {MarkerNames}.", nameof(segment));
+        return reverse ? new(range.Name, range.To, range.From) : range;
     }
 
     internal static void ThrowIfNotPositive(double speed)

@@ -18,3 +18,146 @@ MonacoLabs.Presto.ThreadedAnimation.Reverse() -> MonacoLabs.Presto.ThreadedAnima
 MonacoLabs.Presto.ThreadedAnimation.Seek(double time, bool muteCallbacks = false) -> MonacoLabs.Presto.ThreadedAnimation!
 MonacoLabs.Presto.ThreadedAnimation.Speed.get -> double
 MonacoLabs.Presto.ThreadedAnimation.Speed.set -> void
+MonacoLabs.Presto.LayoutAnimateMode
+MonacoLabs.Presto.LayoutAnimateMode.Position = 0 -> MonacoLabs.Presto.LayoutAnimateMode
+MonacoLabs.Presto.LayoutAnimateMode.PositionAndSize = 1 -> MonacoLabs.Presto.LayoutAnimateMode
+MonacoLabs.Presto.LayoutAnimateMode.PositionAndSizeCorrected = 2 -> MonacoLabs.Presto.LayoutAnimateMode
+MonacoLabs.Presto.MotionTokens.ColorSpace.get -> MonacoLabs.Presto.ColorSpace
+MonacoLabs.Presto.MotionTokens.Hue.get -> MonacoLabs.Presto.HueInterpolation
+MonacoLabs.Presto.RecolorExtension.Hue.get -> MonacoLabs.Presto.HueInterpolation?
+MonacoLabs.Presto.RecolorExtension.Space.get -> MonacoLabs.Presto.ColorSpace?
+static MonacoLabs.Presto.Animate.GetLayoutMode(Avalonia.Controls.Control! control) -> MonacoLabs.Presto.LayoutAnimateMode
+static MonacoLabs.Presto.Animate.SetLayoutMode(Avalonia.Controls.Control! control, MonacoLabs.Presto.LayoutAnimateMode value) -> void
+static MonacoLabs.Presto.AnimateExtensions.AnimateLayout(this Avalonia.Controls.Control! target, double duration, MonacoLabs.Presto.EaseValue? ease = null, MonacoLabs.Presto.LayoutAnimateMode mode = MonacoLabs.Presto.LayoutAnimateMode.Position) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+static MonacoLabs.Presto.AnimateExtensions.AnimateLayout(this Avalonia.Controls.Control! target, MonacoLabs.Presto.AnimationBuilder! builder, MonacoLabs.Presto.LayoutAnimateMode mode = MonacoLabs.Presto.LayoutAnimateMode.Position) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+static MonacoLabs.Presto.AnimateExtensions.AnimateLayout(this Avalonia.Controls.Control! target, System.Action<MonacoLabs.Presto.AnimationBuilder!>! build, MonacoLabs.Presto.LayoutAnimateMode mode = MonacoLabs.Presto.LayoutAnimateMode.Position) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+static MonacoLabs.Presto.ColorExtensions.ToAvalonia(this MonacoLabs.Presto.PrestoColor color) -> Avalonia.Media.Color
+static MonacoLabs.Presto.ColorExtensions.ToPresto(this Avalonia.Media.Color color) -> MonacoLabs.Presto.PrestoColor
+static MonacoLabs.Presto.Prebuilt.Tints.Recolor(Avalonia.Media.Color to, MonacoLabs.Presto.PropertyKey? property = null, MonacoLabs.Presto.ColorSpace? space = null, MonacoLabs.Presto.HueInterpolation? hue = null, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
+static MonacoLabs.Presto.PrestoAvalonia.AnimateLayout(Avalonia.Controls.Control! control, double duration, MonacoLabs.Presto.EaseValue? ease = null, MonacoLabs.Presto.LayoutAnimateMode mode = MonacoLabs.Presto.LayoutAnimateMode.Position) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+static MonacoLabs.Presto.PrestoAvalonia.AnimateLayout(Avalonia.Controls.Control! control, MonacoLabs.Presto.AnimationBuilder! builder, MonacoLabs.Presto.LayoutAnimateMode mode = MonacoLabs.Presto.LayoutAnimateMode.Position) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+static MonacoLabs.Presto.PrestoAvalonia.AnimateLayout(Avalonia.Controls.Control! control, System.Action<MonacoLabs.Presto.AnimationBuilder!>! build, MonacoLabs.Presto.LayoutAnimateMode mode = MonacoLabs.Presto.LayoutAnimateMode.Position) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+static MonacoLabs.Presto.PrestoAvalonia.AnimateSharedElement(Avalonia.Controls.Control! source, Avalonia.Controls.Control! target, double duration, MonacoLabs.Presto.EaseValue? ease = null, MonacoLabs.Presto.LayoutAnimateMode mode = MonacoLabs.Presto.LayoutAnimateMode.PositionAndSize, bool once = true) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+static MonacoLabs.Presto.PrestoAvalonia.AnimateSharedElement(Avalonia.Controls.Control! source, Avalonia.Controls.Control! target, MonacoLabs.Presto.AnimationBuilder! builder, MonacoLabs.Presto.LayoutAnimateMode mode = MonacoLabs.Presto.LayoutAnimateMode.PositionAndSize, bool once = true) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+static MonacoLabs.Presto.PrestoAvalonia.AnimateSharedElement(Avalonia.Controls.Control! source, Avalonia.Controls.Control! target, System.Action<MonacoLabs.Presto.AnimationBuilder!>! build, MonacoLabs.Presto.LayoutAnimateMode mode = MonacoLabs.Presto.LayoutAnimateMode.PositionAndSize, bool once = true) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+static MonacoLabs.Presto.PrestoAvalonia.AnimateSharedElement(string! key, Avalonia.Controls.Control! target, double duration, MonacoLabs.Presto.EaseValue? ease = null, MonacoLabs.Presto.LayoutAnimateMode mode = MonacoLabs.Presto.LayoutAnimateMode.PositionAndSize, bool once = true) -> MonacoLabs.Presto.Compositor.LayoutTransition?
+static MonacoLabs.Presto.PrestoAvalonia.AnimateSharedElement(string! key, Avalonia.Controls.Control! target, MonacoLabs.Presto.AnimationBuilder! builder, MonacoLabs.Presto.LayoutAnimateMode mode = MonacoLabs.Presto.LayoutAnimateMode.PositionAndSize, bool once = true) -> MonacoLabs.Presto.Compositor.LayoutTransition?
+static MonacoLabs.Presto.PrestoAvalonia.AnimateSharedElement(string! key, Avalonia.Controls.Control! target, System.Action<MonacoLabs.Presto.AnimationBuilder!>! build, MonacoLabs.Presto.LayoutAnimateMode mode = MonacoLabs.Presto.LayoutAnimateMode.PositionAndSize, bool once = true) -> MonacoLabs.Presto.Compositor.LayoutTransition?
+static MonacoLabs.Presto.Recipes.Recolor(Avalonia.Media.Color to, MonacoLabs.Presto.PropertyKey? property = null, MonacoLabs.Presto.ColorSpace? space = null, MonacoLabs.Presto.HueInterpolation? hue = null, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
+static readonly MonacoLabs.Presto.Animate.LayoutModeProperty -> Avalonia.AttachedProperty<MonacoLabs.Presto.LayoutAnimateMode>!
+MonacoLabs.Presto.Draggables.DraggableAxisParams.MapTo.get -> MonacoLabs.Presto.PropertyKey?
+MonacoLabs.Presto.Events.ScrollObserverParams.Axis.get -> Avalonia.Layout.Orientation?
+MonacoLabs.Presto.Events.ScrollSnap.Ease.get -> MonacoLabs.Presto.EaseValue?
+static MonacoLabs.Presto.Draggables.Drop.GetEnabled(Avalonia.Controls.Control! control) -> bool
+static MonacoLabs.Presto.Draggables.Drop.SetEnabled(Avalonia.Controls.Control! control, bool value) -> void
+static MonacoLabs.Presto.PrestoAvalonia.ScrollRemainingValue(Avalonia.Controls.ScrollViewer! scroller, Avalonia.Layout.Orientation axis = Avalonia.Layout.Orientation.Vertical) -> MonacoLabs.Presto.MotionValue!
+static MonacoLabs.Presto.PrestoAvalonia.ScrollTo(Avalonia.Controls.ScrollViewer! scroller, double offset, Avalonia.Layout.Orientation axis = Avalonia.Layout.Orientation.Vertical, MonacoLabs.Presto.AnimationBuilder? builder = null) -> MonacoLabs.Presto.Animation!
+static MonacoLabs.Presto.PrestoAvalonia.ScrollTo(Avalonia.Controls.ScrollViewer! scroller, double offset, System.Action<MonacoLabs.Presto.AnimationBuilder!>! build, Avalonia.Layout.Orientation axis = Avalonia.Layout.Orientation.Vertical) -> MonacoLabs.Presto.Animation!
+static MonacoLabs.Presto.PrestoAvalonia.ScrollValue(Avalonia.Controls.ScrollViewer! scroller, Avalonia.Layout.Orientation axis = Avalonia.Layout.Orientation.Vertical, bool progress = false) -> MonacoLabs.Presto.MotionValue!
+static MonacoLabs.Presto.Scroll.GetCueEdge(Avalonia.Visual! element) -> MonacoLabs.Presto.Edge
+static MonacoLabs.Presto.Scroll.SetCueEdge(Avalonia.Visual! element, MonacoLabs.Presto.Edge value) -> void
+static readonly MonacoLabs.Presto.Draggables.Drop.EnabledProperty -> Avalonia.AttachedProperty<bool>!
+static readonly MonacoLabs.Presto.Scroll.CueEdgeProperty -> Avalonia.AttachedProperty<MonacoLabs.Presto.Edge>!
+MonacoLabs.Presto.ParticleEffect.Cancel() -> MonacoLabs.Presto.ParticleEffect!
+MonacoLabs.Presto.ParticleEffect.Complete() -> MonacoLabs.Presto.ParticleEffect!
+MonacoLabs.Presto.ParticleEffect.Pause() -> MonacoLabs.Presto.ParticleEffect!
+MonacoLabs.Presto.ParticleEffect.Resume() -> MonacoLabs.Presto.ParticleEffect!
+MonacoLabs.Presto.ParticleEffect.Revert() -> MonacoLabs.Presto.ParticleEffect!
+MonacoLabs.Presto.ParticleEffect.Stop() -> MonacoLabs.Presto.ParticleEffect!
+MonacoLabs.Presto.ParticleEffect.MoveTo(Avalonia.Point origin) -> MonacoLabs.Presto.ParticleEffect!
+MonacoLabs.Presto.ParticleEffect.GetAwaiter() -> System.Runtime.CompilerServices.TaskAwaiter<MonacoLabs.Presto.ParticleEffect!>
+MonacoLabs.Presto.ParticleEffect.Then(System.Action<MonacoLabs.Presto.ParticleEffect!>? callback = null) -> System.Threading.Tasks.Task<MonacoLabs.Presto.ParticleEffect!>!
+MonacoLabs.Presto.ParticleEffect.ThenOrCancel(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MonacoLabs.Presto.ParticleEffect!>!
+MonacoLabs.Presto.ThreadedAnimation.Then(System.Action<MonacoLabs.Presto.ThreadedAnimation!>? callback = null) -> System.Threading.Tasks.Task<MonacoLabs.Presto.ThreadedAnimation!>!
+MonacoLabs.Presto.MotionTokens.MotionTokens() -> void
+MonacoLabs.Presto.ProjectileHead.ProjectileHead() -> void
+MonacoLabs.Presto.MorphIconExtension.HoldDuration.get -> double
+MonacoLabs.Presto.MorphIconExtension.HoldDuration.set -> void
+static MonacoLabs.Presto.Recipes.MorphIcon(Avalonia.Controls.Shapes.Path! path, Avalonia.Media.Geometry! to, double? holdDuration = null, bool fit = true, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!
+static MonacoLabs.Presto.Recipes.Burst(Avalonia.Controls.Control! anchor, int count = 24, Avalonia.Media.Color? color = null, double? distance = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, MonacoLabs.Presto.Compositor.CompositorCanvas? into = null) -> MonacoLabs.Presto.ParticleEffect!
+static MonacoLabs.Presto.Prebuilt.Particles.Burst(Avalonia.Controls.Control! anchor, int count = 24, Avalonia.Media.Color? color = null, double? distance = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, MonacoLabs.Presto.Compositor.CompositorCanvas? into = null) -> MonacoLabs.Presto.ParticleEffect!
+*REMOVED*MonacoLabs.Presto.Compositor.LayoutAnimateMode
+*REMOVED*MonacoLabs.Presto.Compositor.LayoutAnimateMode.Position = 0 -> MonacoLabs.Presto.Compositor.LayoutAnimateMode
+*REMOVED*MonacoLabs.Presto.Compositor.LayoutAnimateMode.PositionAndSize = 1 -> MonacoLabs.Presto.Compositor.LayoutAnimateMode
+*REMOVED*MonacoLabs.Presto.Compositor.LayoutAnimateMode.PositionAndSizeCorrected = 2 -> MonacoLabs.Presto.Compositor.LayoutAnimateMode
+*REMOVED*MonacoLabs.Presto.MotionTokens.ColorSpace.get -> MonacoLabs.Presto.Values.ColorSpace
+*REMOVED*MonacoLabs.Presto.MotionTokens.Deconstruct(out double Short, out double Medium, out double Long, out MonacoLabs.Presto.EaseValue Ease, out MonacoLabs.Presto.EaseValue EmphasizedEase, out double Distance, out double Scale, out double BlurRadius, out double StaggerStep, out MonacoLabs.Presto.Values.ColorSpace ColorSpace, out MonacoLabs.Presto.Values.HueInterpolation Hue) -> void
+*REMOVED*MonacoLabs.Presto.MotionTokens.Hue.get -> MonacoLabs.Presto.Values.HueInterpolation
+*REMOVED*MonacoLabs.Presto.MotionTokens.MotionTokens(double Short, double Medium, double Long, MonacoLabs.Presto.EaseValue Ease, MonacoLabs.Presto.EaseValue EmphasizedEase, double Distance, double Scale, double BlurRadius, double StaggerStep, MonacoLabs.Presto.Values.ColorSpace ColorSpace = MonacoLabs.Presto.Values.ColorSpace.Oklab, MonacoLabs.Presto.Values.HueInterpolation Hue = MonacoLabs.Presto.Values.HueInterpolation.Shorter) -> void
+*REMOVED*MonacoLabs.Presto.RecolorExtension.Hue.get -> MonacoLabs.Presto.Values.HueInterpolation?
+*REMOVED*MonacoLabs.Presto.RecolorExtension.Space.get -> MonacoLabs.Presto.Values.ColorSpace?
+*REMOVED*static MonacoLabs.Presto.Animate.GetLayoutMode(Avalonia.Controls.Control! control) -> MonacoLabs.Presto.Compositor.LayoutAnimateMode
+*REMOVED*static MonacoLabs.Presto.Animate.SetLayoutMode(Avalonia.Controls.Control! control, MonacoLabs.Presto.Compositor.LayoutAnimateMode value) -> void
+*REMOVED*static MonacoLabs.Presto.AnimateExtensions.AnimateLayout(this Avalonia.Controls.Control! target, double duration, MonacoLabs.Presto.EaseValue? ease = null, MonacoLabs.Presto.Compositor.LayoutAnimateMode mode = MonacoLabs.Presto.Compositor.LayoutAnimateMode.Position) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+*REMOVED*static MonacoLabs.Presto.AnimateExtensions.AnimateLayout(this Avalonia.Controls.Control! target, MonacoLabs.Presto.AnimationBuilder! builder, MonacoLabs.Presto.Compositor.LayoutAnimateMode mode = MonacoLabs.Presto.Compositor.LayoutAnimateMode.Position) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+*REMOVED*static MonacoLabs.Presto.AnimateExtensions.AnimateLayout(this Avalonia.Controls.Control! target, System.Action<MonacoLabs.Presto.AnimationBuilder!>! build, MonacoLabs.Presto.Compositor.LayoutAnimateMode mode = MonacoLabs.Presto.Compositor.LayoutAnimateMode.Position) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+*REMOVED*static MonacoLabs.Presto.ColorExtensions.ToAvalonia(this MonacoLabs.Presto.Values.PrestoColor color) -> Avalonia.Media.Color
+*REMOVED*static MonacoLabs.Presto.ColorExtensions.ToPresto(this Avalonia.Media.Color color) -> MonacoLabs.Presto.Values.PrestoColor
+*REMOVED*static MonacoLabs.Presto.Prebuilt.Tints.Recolor(Avalonia.Media.Color to, MonacoLabs.Presto.PropertyKey? property = null, MonacoLabs.Presto.Values.ColorSpace? space = null, MonacoLabs.Presto.Values.HueInterpolation? hue = null, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateLayout(Avalonia.Controls.Control! control, double duration, MonacoLabs.Presto.EaseValue? ease = null, MonacoLabs.Presto.Compositor.LayoutAnimateMode mode = MonacoLabs.Presto.Compositor.LayoutAnimateMode.Position) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateLayout(Avalonia.Controls.Control! control, MonacoLabs.Presto.AnimationBuilder! builder, MonacoLabs.Presto.Compositor.LayoutAnimateMode mode = MonacoLabs.Presto.Compositor.LayoutAnimateMode.Position) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateLayout(Avalonia.Controls.Control! control, System.Action<MonacoLabs.Presto.AnimationBuilder!>! build, MonacoLabs.Presto.Compositor.LayoutAnimateMode mode = MonacoLabs.Presto.Compositor.LayoutAnimateMode.Position) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateSharedElement(Avalonia.Controls.Control! source, Avalonia.Controls.Control! target, double duration, MonacoLabs.Presto.EaseValue? ease = null, MonacoLabs.Presto.Compositor.LayoutAnimateMode mode = MonacoLabs.Presto.Compositor.LayoutAnimateMode.PositionAndSize, bool once = true) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateSharedElement(Avalonia.Controls.Control! source, Avalonia.Controls.Control! target, MonacoLabs.Presto.AnimationBuilder! builder, MonacoLabs.Presto.Compositor.LayoutAnimateMode mode = MonacoLabs.Presto.Compositor.LayoutAnimateMode.PositionAndSize, bool once = true) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateSharedElement(Avalonia.Controls.Control! source, Avalonia.Controls.Control! target, System.Action<MonacoLabs.Presto.AnimationBuilder!>! build, MonacoLabs.Presto.Compositor.LayoutAnimateMode mode = MonacoLabs.Presto.Compositor.LayoutAnimateMode.PositionAndSize, bool once = true) -> MonacoLabs.Presto.Compositor.LayoutTransition!
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateSharedElement(string! key, Avalonia.Controls.Control! target, double duration, MonacoLabs.Presto.EaseValue? ease = null, MonacoLabs.Presto.Compositor.LayoutAnimateMode mode = MonacoLabs.Presto.Compositor.LayoutAnimateMode.PositionAndSize, bool once = true) -> MonacoLabs.Presto.Compositor.LayoutTransition?
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateSharedElement(string! key, Avalonia.Controls.Control! target, MonacoLabs.Presto.AnimationBuilder! builder, MonacoLabs.Presto.Compositor.LayoutAnimateMode mode = MonacoLabs.Presto.Compositor.LayoutAnimateMode.PositionAndSize, bool once = true) -> MonacoLabs.Presto.Compositor.LayoutTransition?
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.AnimateSharedElement(string! key, Avalonia.Controls.Control! target, System.Action<MonacoLabs.Presto.AnimationBuilder!>! build, MonacoLabs.Presto.Compositor.LayoutAnimateMode mode = MonacoLabs.Presto.Compositor.LayoutAnimateMode.PositionAndSize, bool once = true) -> MonacoLabs.Presto.Compositor.LayoutTransition?
+*REMOVED*static MonacoLabs.Presto.Recipes.Recolor(Avalonia.Media.Color to, MonacoLabs.Presto.PropertyKey? property = null, MonacoLabs.Presto.Values.ColorSpace? space = null, MonacoLabs.Presto.Values.HueInterpolation? hue = null, double? duration = null, double? delay = null, MonacoLabs.Presto.EaseValue? ease = null, bool stagger = false) -> MonacoLabs.Presto.AnimationBuilder!
+*REMOVED*static readonly MonacoLabs.Presto.Animate.LayoutModeProperty -> Avalonia.AttachedProperty<MonacoLabs.Presto.Compositor.LayoutAnimateMode>!
+*REMOVED*MonacoLabs.Presto.ControlScope
+*REMOVED*override MonacoLabs.Presto.ControlScope.Revert() -> MonacoLabs.Presto.Scope!
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.CreateScope(Avalonia.Controls.Control! root, MonacoLabs.Presto.ScopeParams? parameters = null) -> MonacoLabs.Presto.ControlScope!
+*REMOVED*MonacoLabs.Presto.Targets.AvaloniaObjectTargetAdapter
+*REMOVED*MonacoLabs.Presto.Targets.AvaloniaObjectTargetAdapter.AvaloniaObjectTargetAdapter() -> void
+*REMOVED*MonacoLabs.Presto.Targets.AvaloniaObjectTargetAdapter.Canonicalize(object! target, string! property) -> string?
+*REMOVED*MonacoLabs.Presto.Targets.AvaloniaObjectTargetAdapter.Removed(System.Collections.Generic.IReadOnlyList<object!>! targets, string? property) -> void
+*REMOVED*MonacoLabs.Presto.Targets.AvaloniaObjectTargetAdapter.Resolve(object! target, string! property) -> MonacoLabs.Presto.Targets.IPropertyAccessor?
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.Remove(object? targets, Avalonia.AvaloniaProperty! property, MonacoLabs.Presto.Timer? renderable = null) -> System.Collections.Generic.IReadOnlyList<object!>!
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.Remove(object? targets, MonacoLabs.Presto.Timer? renderable = null, MonacoLabs.Presto.PropertyKey? property = null) -> System.Collections.Generic.IReadOnlyList<object!>!
+static MonacoLabs.Presto.PrestoAvalonia.CreateScope(Avalonia.Controls.Control! root, MonacoLabs.Presto.ScopeParams? parameters = null) -> MonacoLabs.Presto.Scope!
+static MonacoLabs.Presto.PrestoAvalonia.Remove(object? targets, Avalonia.AvaloniaProperty! property, MonacoLabs.Presto.Timer? timer = null) -> System.Collections.Generic.IReadOnlyList<object!>!
+static MonacoLabs.Presto.PrestoAvalonia.Remove(object? targets, MonacoLabs.Presto.Timer? timer = null, MonacoLabs.Presto.PropertyKey? property = null) -> System.Collections.Generic.IReadOnlyList<object!>!
+*REMOVED*MonacoLabs.Presto.Draggables.DraggableAxisParams.MapTo.get -> string?
+*REMOVED*MonacoLabs.Presto.Events.ScrollAxis
+*REMOVED*MonacoLabs.Presto.Events.ScrollAxis.Horizontal = 1 -> MonacoLabs.Presto.Events.ScrollAxis
+*REMOVED*MonacoLabs.Presto.Events.ScrollAxis.Vertical = 0 -> MonacoLabs.Presto.Events.ScrollAxis
+*REMOVED*MonacoLabs.Presto.Events.ScrollObserverParams.Axis.get -> MonacoLabs.Presto.Events.ScrollAxis?
+*REMOVED*MonacoLabs.Presto.Events.ScrollSnap.Ease.get -> MonacoLabs.Presto.Ease?
+*REMOVED*MonacoLabs.Presto.FollowParams.Spring.get -> string?
+*REMOVED*MonacoLabs.Presto.FollowParams.Spring.init -> void
+*REMOVED*MonacoLabs.Presto.ScrollEdge
+*REMOVED*MonacoLabs.Presto.ScrollEdge.Bottom = 1 -> MonacoLabs.Presto.ScrollEdge
+*REMOVED*MonacoLabs.Presto.ScrollEdge.Left = 2 -> MonacoLabs.Presto.ScrollEdge
+*REMOVED*MonacoLabs.Presto.ScrollEdge.Right = 3 -> MonacoLabs.Presto.ScrollEdge
+*REMOVED*MonacoLabs.Presto.ScrollEdge.Top = 0 -> MonacoLabs.Presto.ScrollEdge
+*REMOVED*static MonacoLabs.Presto.Draggables.Drop.GetIsEnabled(Avalonia.Controls.Control! control) -> bool
+*REMOVED*static MonacoLabs.Presto.Draggables.Drop.SetIsEnabled(Avalonia.Controls.Control! control, bool value) -> void
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.ScrollRemainingValue(Avalonia.Controls.ScrollViewer! scroller, MonacoLabs.Presto.Events.ScrollAxis axis = MonacoLabs.Presto.Events.ScrollAxis.Vertical) -> MonacoLabs.Presto.MotionValue!
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.ScrollTo(Avalonia.Controls.ScrollViewer! scroller, double offset, MonacoLabs.Presto.Events.ScrollAxis axis = MonacoLabs.Presto.Events.ScrollAxis.Vertical, MonacoLabs.Presto.AnimationBuilder? builder = null) -> MonacoLabs.Presto.Animation!
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.ScrollTo(Avalonia.Controls.ScrollViewer! scroller, double offset, System.Action<MonacoLabs.Presto.AnimationBuilder!>! build, MonacoLabs.Presto.Events.ScrollAxis axis = MonacoLabs.Presto.Events.ScrollAxis.Vertical) -> MonacoLabs.Presto.Animation!
+*REMOVED*static MonacoLabs.Presto.PrestoAvalonia.ScrollValue(Avalonia.Controls.ScrollViewer! scroller, MonacoLabs.Presto.Events.ScrollAxis axis = MonacoLabs.Presto.Events.ScrollAxis.Vertical, bool progress = false) -> MonacoLabs.Presto.MotionValue!
+*REMOVED*static MonacoLabs.Presto.Scroll.GetCueEdge(Avalonia.Visual! element) -> MonacoLabs.Presto.ScrollEdge
+*REMOVED*static MonacoLabs.Presto.Scroll.SetCueEdge(Avalonia.Visual! element, MonacoLabs.Presto.ScrollEdge value) -> void
+*REMOVED*static readonly MonacoLabs.Presto.Draggables.Drop.IsEnabledProperty -> Avalonia.AttachedProperty<bool>!
+*REMOVED*static readonly MonacoLabs.Presto.Scroll.CueEdgeProperty -> Avalonia.AttachedProperty<MonacoLabs.Presto.ScrollEdge>!
+*REMOVED*MonacoLabs.Presto.ParticleEffect.Cancel() -> void
+*REMOVED*MonacoLabs.Presto.ParticleEffect.Complete() -> void
+*REMOVED*MonacoLabs.Presto.ParticleEffect.Pause() -> void
+*REMOVED*MonacoLabs.Presto.ParticleEffect.Resume() -> void
+*REMOVED*MonacoLabs.Presto.ParticleEffect.Revert() -> void
+*REMOVED*MonacoLabs.Presto.ParticleEffect.Stop() -> void
+*REMOVED*MonacoLabs.Presto.ParticleEffect.MoveTo(Avalonia.Point origin) -> void
+*REMOVED*MonacoLabs.Presto.ParticleEffect.GetAwaiter() -> System.Runtime.CompilerServices.TaskAwaiter
+*REMOVED*MonacoLabs.Presto.ParticleEffect.Then() -> System.Threading.Tasks.Task!
+*REMOVED*MonacoLabs.Presto.ParticleEffect.ThenOrCancel(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+*REMOVED*MonacoLabs.Presto.ThreadedAnimation.Then() -> System.Threading.Tasks.Task<MonacoLabs.Presto.ThreadedAnimation!>!
+*REMOVED*MonacoLabs.Presto.ProjectileHead.Deconstruct(out MonacoLabs.Presto.Compositor.ParticleShape! Shape, out double Size, out Avalonia.Media.Color Color) -> void
+*REMOVED*MonacoLabs.Presto.ProjectileHead.ProjectileHead(MonacoLabs.Presto.Compositor.ParticleShape! Shape, double Size, Avalonia.Media.Color Color) -> void
+*REMOVED*MonacoLabs.Presto.Shaders.ShaderUniform.Deconstruct(out string! Name, out MonacoLabs.Presto.Shaders.ShaderUniformType Type) -> void
+*REMOVED*MonacoLabs.Presto.Shaders.ShaderUniform.ShaderUniform(string! Name, MonacoLabs.Presto.Shaders.ShaderUniformType Type) -> void
+*REMOVED*MonacoLabs.Presto.MorphIconExtension.Hold.get -> double
+*REMOVED*MonacoLabs.Presto.MorphIconExtension.Hold.set -> void
+*REMOVED*static MonacoLabs.Presto.Recipes.MorphIcon(Avalonia.Controls.Shapes.Path! path, Avalonia.Media.Geometry! to, double? hold = null, bool fit = true, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!
+*REMOVED*static MonacoLabs.Presto.Recipes.Burst(Avalonia.Controls.Control! anchor, int count = 24, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, double? distance = null, MonacoLabs.Presto.Compositor.CompositorCanvas? into = null) -> MonacoLabs.Presto.ParticleEffect!
+*REMOVED*static MonacoLabs.Presto.Prebuilt.Particles.Burst(Avalonia.Controls.Control! anchor, int count = 24, Avalonia.Media.Color? color = null, MonacoLabs.Presto.AnimationBuilder? reduced = null, double? distance = null, MonacoLabs.Presto.Compositor.CompositorCanvas? into = null) -> MonacoLabs.Presto.ParticleEffect!

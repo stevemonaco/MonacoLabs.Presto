@@ -9,7 +9,6 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.Input;
 using MonacoLabs.Presto;
-using MonacoLabs.Presto.Gestures;
 
 namespace PrestoGallery.Showcase.Pages;
 

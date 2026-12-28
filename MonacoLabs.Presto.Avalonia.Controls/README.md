@@ -21,8 +21,9 @@ dotnet add package MonacoLabs.Presto.Avalonia.Controls
 It requires **Avalonia 12.2.2** or later and targets **net10.0**; the bridge and core packages come with it. An app that
 references an older Avalonia fails restore with NU1605 (package downgrade) until it updates Avalonia.
 
-Before 0.8 all of this was part of `MonacoLabs.Presto.Avalonia`. The namespaces have not changed, so adding this
-package and rebuilding is enough, except in XAML that names the assembly: there,
+Before 0.8 all of this was part of `MonacoLabs.Presto.Avalonia`. The namespaces have not changed, except that `Swipe`
+moved from `MonacoLabs.Presto.Gestures` to `MonacoLabs.Presto`, so adding this package and rebuilding is enough
+otherwise, except in XAML that names the assembly: there,
 `clr-namespace:MonacoLabs.Presto.Controls;assembly=MonacoLabs.Presto.Avalonia` becomes `…;assembly=MonacoLabs.Presto.Avalonia.Controls`.
 
 ## Quick start
@@ -38,8 +39,7 @@ With `xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"`, which co
 </Panel>
 ```
 
-From C#, the controls are in `MonacoLabs.Presto.Controls`, the behaviors in `MonacoLabs.Presto`, and `Swipe` in
-`MonacoLabs.Presto.Gestures`.
+From C#, the controls are in `MonacoLabs.Presto.Controls` and the behaviors in `MonacoLabs.Presto`.
 
 ## Trimming and NativeAOT
 

@@ -2,7 +2,7 @@ namespace MonacoLabs.Presto;
 
 /// <summary>
 /// A side: of an element's slot, which <see cref="Recipes.SlideIn"/> arrives from and <see cref="Recipes.SlideOut"/> leaves
-/// towards, or of a host, which a <c>Sheet</c> slides out from.
+/// towards, of a host, which a <c>Sheet</c> slides out from, or of a scroller's viewport, which <see cref="Scroll.CueEdgeProperty"/> cues.
 /// </summary>
 public enum Edge
 {

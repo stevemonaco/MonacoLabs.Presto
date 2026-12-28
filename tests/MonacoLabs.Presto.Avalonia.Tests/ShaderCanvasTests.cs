@@ -191,6 +191,34 @@ public sealed class ShaderCanvasTests : CompositorTestBase
         Assert.False(await inline);
     }
 
+    [AvaloniaFact]
+    public async Task ThenRunsItsCallbackAndGivesTheHandle()
+    {
+        var canvas = ShowCanvas(Still);
+        var canceled = canvas.Animate(Presto.Build().Property("level", to: 1).Duration(100));
+        List<ShaderAnimation> calls = [];
+        _ = canceled.Then(calls.Add);
+        _ = canceled.Cancel();
+        var handle = canvas.Animate(Presto.Build().Property("level", to: .2).Duration(100));
+        Task<ShaderAnimation>? then = null;
+        then = handle.Then(ended =>
+        {
+            Assert.False(then!.IsCompleted, "the task completed before the callback ran");
+            calls.Add(ended.Cancel());
+        });
+        var orCancel = handle.ThenOrCancel();
+
+        Assert.True(Pump(() => then.IsCompleted), "the animation never completed");
+
+        Assert.Equal([handle], calls);
+        Assert.Same(handle, await then);
+        Assert.Same(handle, await orCancel);
+        Assert.Same(handle, await handle);
+        Assert.Same(handle, await handle.ThenOrCancel());
+        _ = handle.Then(calls.Add);
+        Assert.Equal([handle, handle], calls);
+    }
+
     [AvaloniaTheory]
     [InlineData("running")]
     [InlineData("completed")]

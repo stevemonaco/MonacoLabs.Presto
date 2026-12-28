@@ -1,4 +1,4 @@
-namespace MonacoLabs.Presto.Values;
+namespace MonacoLabs.Presto;
 
 /// <summary>Which way round the hue wheel an <see cref="ColorSpace.Oklch"/> interpolation goes, as CSS Color 4 defines it.</summary>
 public enum HueInterpolation

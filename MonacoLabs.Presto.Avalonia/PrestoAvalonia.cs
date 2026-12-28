@@ -129,17 +129,17 @@ public static partial class PrestoAvalonia
     }
 
     /// <inheritdoc cref="Presto.Remove"/>
-    public static IReadOnlyList<object> Remove(object? targets, Timer? renderable = null, PropertyKey? property = null)
+    public static IReadOnlyList<object> Remove(object? targets, Timer? timer = null, PropertyKey? property = null)
     {
         EnsureInitialized();
-        return Presto.Remove(targets, renderable, property);
+        return Presto.Remove(targets, timer, property);
     }
 
     /// <inheritdoc cref="Presto.Remove"/>
-    public static IReadOnlyList<object> Remove(object? targets, AvaloniaProperty property, Timer? renderable = null)
+    public static IReadOnlyList<object> Remove(object? targets, AvaloniaProperty property, Timer? timer = null)
     {
         EnsureInitialized();
-        return Presto.Remove(targets, renderable, AvaloniaObjectTargetAdapter.Encode(property));
+        return Presto.Remove(targets, timer, AvaloniaObjectTargetAdapter.Encode(property));
     }
 
     /// <inheritdoc cref="Presto.GetAnimations"/>
@@ -172,7 +172,7 @@ public static partial class PrestoAvalonia
     }
 
     /// <summary><see cref="Presto.CreateScope"/> rooted on a control, so everything created inside reverts when <paramref name="root"/> leaves the visual tree.</summary>
-    public static ControlScope CreateScope(Control root, ScopeParams? parameters = null)
+    public static Scope CreateScope(Control root, ScopeParams? parameters = null)
     {
         EnsureInitialized();
         return new ControlScope(root, parameters);

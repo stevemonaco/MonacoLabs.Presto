@@ -156,7 +156,7 @@ public sealed class MorphIconTests : BridgeTestBase
         var path = new Path { Data = own, Fill = Brushes.Black };
         Show(path);
         var check = Geometry.Parse(Tick);
-        var animation = Recipes.MorphIcon(path, check, hold: 1000, fit: false, duration: 200);
+        var animation = Recipes.MorphIcon(path, check, holdDuration: 1000, fit: false, duration: 200);
         Frames.Advance(500, 10);
         Assert.Same(check, path.Data);
         Frames.Advance(600, 10);
@@ -174,9 +174,9 @@ public sealed class MorphIconTests : BridgeTestBase
         var path = new Path { Data = Geometry.Parse(Copy), Fill = Brushes.Black };
         Show(path);
         var check = Geometry.Parse(Tick);
-        Recipes.MorphIcon(path, check, hold: 1000, fit: false, duration: 200);
+        Recipes.MorphIcon(path, check, holdDuration: 1000, fit: false, duration: 200);
         Frames.Advance(1000, 10);
-        Recipes.MorphIcon(path, check, hold: 1000, fit: false, duration: 200);
+        Recipes.MorphIcon(path, check, holdDuration: 1000, fit: false, duration: 200);
         Frames.Advance(900, 10);
         Assert.Same(check, path.Data);
 
@@ -336,7 +336,7 @@ public sealed class MorphIconTests : BridgeTestBase
         var path = new Path { Data = own, Fill = Brushes.Black };
         Show(path);
         var check = Geometry.Parse(Tick);
-        var animation = Recipes.MorphIcon(path, check, hold: 500, fit: false);
+        var animation = Recipes.MorphIcon(path, check, holdDuration: 500, fit: false);
         Frames.Advance(20);
         Assert.Same(check, path.Data);
         Frames.Advance(400, 10);

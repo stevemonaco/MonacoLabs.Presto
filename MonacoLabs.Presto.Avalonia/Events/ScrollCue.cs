@@ -92,24 +92,24 @@ internal sealed class ScrollCue
         var ramp = length > 0 ? Math.Min(Scroll.GetFadeEdges(_target), length / 2) / length : 0;
         var stops = _mask.GradientStops;
         _mask.EndPoint = new RelativePoint(horizontal ? 1 : 0, horizontal ? 0 : 1, RelativeUnit.Relative);
-        stops[0].Color = Faded(Strength(scroller, horizontal ? ScrollEdge.Left : ScrollEdge.Top));
+        stops[0].Color = Faded(Strength(scroller, horizontal ? Edge.Left : Edge.Top));
         stops[1].Offset = ramp;
         stops[2].Offset = 1 - ramp;
-        stops[3].Color = Faded(Strength(scroller, horizontal ? ScrollEdge.Right : ScrollEdge.Bottom));
+        stops[3].Color = Faded(Strength(scroller, horizontal ? Edge.Right : Edge.Bottom));
         // A mask mutated in place repaints only where something under it is invalidated, and a scroller draws nothing itself.
         scroller.Presenter?.InvalidateVisual();
     }
 
-    private double Strength(ScrollViewer scroller, ScrollEdge edge)
+    private double Strength(ScrollViewer scroller, Edge edge)
     {
         var offset = scroller.Offset;
         var extent = scroller.Extent;
         var viewport = scroller.Viewport;
         var past = edge switch
         {
-            ScrollEdge.Top => offset.Y,
-            ScrollEdge.Bottom => extent.Height - viewport.Height - offset.Y,
-            ScrollEdge.Left => offset.X,
+            Edge.Top => offset.Y,
+            Edge.Bottom => extent.Height - viewport.Height - offset.Y,
+            Edge.Left => offset.X,
             _ => extent.Width - viewport.Width - offset.X,
         };
         return Math.Clamp(past / Scroll.GetCueRamp(_target), 0, 1);

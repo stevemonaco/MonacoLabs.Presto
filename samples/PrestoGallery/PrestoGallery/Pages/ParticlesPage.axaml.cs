@@ -11,7 +11,6 @@ using Avalonia.Platform;
 using Avalonia.Threading;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Compositor;
-using MonacoLabs.Presto.Values;
 using PrestoGallery.Showcase;
 
 namespace PrestoGallery.Pages;
@@ -84,8 +83,10 @@ public partial class ParticlesPage : ShowcasePage
     #region snippet ParticlesCometEmitters
     private static readonly Point[] Track = [new(40, 220), new(170, 70), new(320, 200), new(470, 80), new(600, 190)];
 
-    private static readonly EmitterPath Ride = new(
-        MotionPath.Through([.. Track.Select(p => (p.X, p.Y))]), 2600, Eases.InOutSine, AlignAngle: true);
+    private static readonly EmitterPath Ride = new()
+    {
+        Path = MotionPath.Through([.. Track.Select(p => (p.X, p.Y))]), Duration = 2600, Ease = Eases.InOutSine, AlignAngle = true,
+    };
 
     private static readonly EmitterParams CometHead = new()
     {
@@ -115,7 +116,7 @@ public partial class ParticlesPage : ShowcasePage
     private static readonly EmitterParams Aqua = Sparkler with
     {
         Colors = [Hex("#2DD4BF"), Hex("#C3F5EC")],
-        Along = new(Eight, LapTime) { Loop = true },
+        Along = new() { Path = Eight, Duration = LapTime, Loop = true },
     };
     #endregion
 
@@ -252,7 +253,7 @@ public partial class ParticlesPage : ShowcasePage
     private EmitterParams Amber => Sparkler with
     {
         InheritVelocity = InheritSlider.Value,
-        Along = new(Eight, LapTime) { Loop = true, Offset = LapTime / 4 },
+        Along = new() { Path = Eight, Duration = LapTime, Loop = true, Offset = LapTime / 4 },
     };
 
     // Emitter parameters cannot change in flight, so a new share takes a new effect, which picks up the aqua one's lap.

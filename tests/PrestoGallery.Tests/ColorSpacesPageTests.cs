@@ -4,7 +4,6 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using MonacoLabs.Presto;
-using MonacoLabs.Presto.Values;
 using PrestoGallery.Builder;
 using PrestoGallery.Showcase;
 

@@ -1,5 +1,3 @@
-using MonacoLabs.Presto.Values;
-
 namespace MonacoLabs.Presto.Tests;
 
 /// <summary><see cref="AnimationParams.PreserveVelocity"/>: a spring that replaces a moving tween starts at the speed of the value.</summary>

@@ -465,7 +465,7 @@ public sealed class TimingsTests : EngineTestBase
         var target = new StyleTarget();
         var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 100, Ease = "linear", Autoplay = false });
 
-        animation.Seek(50, internalRender: true);
+        animation.SeekTime(50, internalRender: true);
         Assert.Equal(50, animation.CurrentTime);
         Assert.Equal(0, target.X);
 

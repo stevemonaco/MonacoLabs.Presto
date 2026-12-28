@@ -188,7 +188,7 @@ The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each ex
 ### XAML namespace
 
 - **BRIDGE-MARKUP-035** — Every bridge namespace that holds a public type shall be mapped to the `presto` XAML namespace.
-  - Tests: `XmlnsDefinitionTests.EveryPublicBridgeNamespaceIsMappedToThePrestoPrefix`, `XmlnsDefinitionTests.CompiledXamlReadsAShaderEnumThroughThePrestoPrefix`
+  - Tests: `XmlnsDefinitionTests.EveryPublicBridgeNamespaceIsMappedToThePrestoPrefix`, `XmlnsDefinitionTests.CompiledXamlReadsAShaderEnumThroughThePrestoPrefix`, `XmlnsDefinitionTests.CompiledXamlReachesSwipeThroughThePrestoPrefix`, `XmlnsDefinitionTests.CompiledXamlReadsALayoutModeThroughThePrestoPrefix`
 
 ## Invariants
 
@@ -233,7 +233,7 @@ The XAML forms of the recipes, `{presto:Fade Direction=Up}` and friends: each ex
 - **The XAML namespace URI follows the repo**: `https://github.com/stevemonaco/MonacoLabs.Presto`, prefix `presto`. Reason: nothing had been published when the repo was renamed, so changing the URI cost nothing, and a URI naming the old repo would mislead; it is an opaque identifier and is never fetched.
 - **Reduced text reveals never split, and one attribute configures the block.** See BRIDGE-TEXTREVEAL.
 - **`{presto:Reflow}` is the shorthand, and its reduced form is instant.** See BRIDGE-DECLLAYOUT.
-- **`ColorSpace` and `Hue` are trailing optional parameters.** See BRIDGE-TOKENS.
+- **`ColorSpace` and `Hue` are tokens.** See BRIDGE-TOKENS.
 - **No timelines or keyframes in XAML.** See BRIDGE-ATTACH.
 
 ## Non-goals

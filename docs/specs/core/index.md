@@ -23,9 +23,9 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 
 | Spec | Id | Owns |
 |---|---|---|
-| [Values, parsing and unit conversion](values.md) | CORE-VALUES | `TweenValue`, `ValueKind`, `ValueParser`, `UnitConverter`, `DecomposedValue`, `FunctionValue` |
+| [Values, parsing and unit conversion](values.md) | CORE-VALUES | `TweenValue`, `ValueKind`, `DecomposedValue`, `FunctionValue` |
 | [Colors and color spaces](colors.md) | CORE-COLORS | `PrestoColor`, `OklabColor`, `OklchColor`, `ColorSpace`, `HueInterpolation` |
-| [Targets, adapters and codecs](targets.md) | CORE-TARGETS | `ITargetAdapter`, `IPropertyAccessor`, `IValueCodec`, `IReconcilingValueCodec`, `IAdditiveValueCodec`, `ObjectTargetAdapter`, `TargetParser`, `DiscreteCodec`, `DiscreteRule`, `StructCodec` |
+| [Targets, adapters and codecs](targets.md) | CORE-TARGETS | `ITargetAdapter`, `IPropertyAccessor`, `IValueCodec`, `IReconcilingValueCodec`, `IAdditiveValueCodec`, `DiscreteCodec`, `DiscreteRule`, `StructCodec` |
 
 ## Animation and timelines
 

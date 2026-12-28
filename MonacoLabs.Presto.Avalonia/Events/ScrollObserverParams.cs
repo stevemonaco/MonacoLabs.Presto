@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Layout;
 
 namespace MonacoLabs.Presto.Events;
 
@@ -19,7 +20,7 @@ public sealed record ScrollObserverParams
     public ScrollViewer? Container { get; init; }
 
     /// <summary>The axis to watch; vertical by default.</summary>
-    public ScrollAxis? Axis { get; init; }
+    public Orientation? Axis { get; init; }
 
     /// <summary>Whether the observer keeps watching once the target has passed its leave threshold; true by default.</summary>
     public bool? Repeat { get; init; }

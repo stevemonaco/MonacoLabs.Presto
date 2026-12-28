@@ -133,7 +133,7 @@ public sealed class ImmediateRenderTests : EngineTestBase
         var target = new Recorder();
         var animation = Presto.Animate(target, Fade() with { Autoplay = false });
 
-        animation.Seek(50, internalRender: true);
+        animation.SeekTime(50, internalRender: true);
         animation.Seek(-50);
 
         Assert.Equal(0, target.Writes);

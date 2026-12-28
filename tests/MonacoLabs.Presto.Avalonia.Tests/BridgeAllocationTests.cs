@@ -393,7 +393,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         var bare = BytesPerOffsetWrite(ScrollStage.Show().Scroller);
         var stage = ScrollStage.Show();
         var shadow = new Border();
-        Scroll.SetCueEdge(shadow, ScrollEdge.Bottom);
+        Scroll.SetCueEdge(shadow, Edge.Bottom);
         Scroll.SetCueFor(shadow, stage.Scroller);
         stage.Panel.Children.Add(shadow);
         Scroll.SetFadeEdges(stage.Scroller, 24);

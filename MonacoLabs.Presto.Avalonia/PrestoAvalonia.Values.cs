@@ -18,7 +18,7 @@ public static partial class PrestoAvalonia
     /// when its extent or viewport changes. It stops at its last value once the scroller leaves the visual tree or the ambient
     /// scope reverts, and reattaching does not revive it, so make another.
     /// </remarks>
-    public static MotionValue ScrollValue(ScrollViewer scroller, ScrollAxis axis = ScrollAxis.Vertical, bool progress = false) =>
+    public static MotionValue ScrollValue(ScrollViewer scroller, Orientation axis = Orientation.Vertical, bool progress = false) =>
         ScrollMeasureValue(scroller, axis, progress ? ScrollContainer.ScrollMeasure.Progress : ScrollContainer.ScrollMeasure.Offset);
 
     /// <summary>
@@ -26,10 +26,10 @@ public static partial class PrestoAvalonia
     /// <paramref name="axis"/> (extent − viewport − offset, never below 0), rounded to whole pixels.
     /// </summary>
     /// <remarks>Refreshed when the offset, extent or viewport changes; it stops and is not revived as <see cref="ScrollValue"/> describes.</remarks>
-    public static MotionValue ScrollRemainingValue(ScrollViewer scroller, ScrollAxis axis = ScrollAxis.Vertical) =>
+    public static MotionValue ScrollRemainingValue(ScrollViewer scroller, Orientation axis = Orientation.Vertical) =>
         ScrollMeasureValue(scroller, axis, ScrollContainer.ScrollMeasure.Remaining);
 
-    private static MotionValue ScrollMeasureValue(ScrollViewer scroller, ScrollAxis axis, ScrollContainer.ScrollMeasure measure)
+    private static MotionValue ScrollMeasureValue(ScrollViewer scroller, Orientation axis, ScrollContainer.ScrollMeasure measure)
     {
         EnsureInitialized();
         var value = ScrollContainer.AddValue(scroller, axis, measure);

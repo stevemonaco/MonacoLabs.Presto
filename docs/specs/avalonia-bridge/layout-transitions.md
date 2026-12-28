@@ -7,7 +7,7 @@ namespaces:
   - MonacoLabs.Presto.Compositor
 sources:
   - MonacoLabs.Presto.Avalonia/Compositor/LayoutTransition.cs
-  - MonacoLabs.Presto.Avalonia/Compositor/LayoutAnimateMode.cs
+  - MonacoLabs.Presto.Avalonia/LayoutAnimateMode.cs
   - MonacoLabs.Presto.Avalonia/Compositor/LayoutMotion.cs
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorCompiler.cs
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorRegistry.cs
@@ -234,6 +234,7 @@ Eases a control into the place layout gives it instead of letting it jump: where
 - **Size inversion is anchored at the top-left corner.** The inverse `Scale` uses a `CenterPoint` of zero rather than the compositor animation's origin, and the invert lands in the same commit as layout's new offset. Reason: the inverse scale must pivot on the corner the offset math uses, and a later commit would render one frame at the new position first.
 - **Interruption retargets from a UI-side mirror.** Each move keeps a mirror Presto animation on scratch `(x, y, sx, sy)`; a second layout change measures First as the slot plus the mirror's current translation, and the mirror supplies `Then()`, `OnComplete` and `Progress`. Reason: the UI thread cannot read a server value, and server animations have no completion event.
 - **`Position` is the default; `PositionAndSize` scales the content.** `Position` translates only, and `PositionAndSize` scales the control and everything it draws. Reason: counter-scaling children as Motion does means writing every child's visual, so the scaling is documented rather than hidden.
+- **`LayoutAnimateMode` is in the root namespace.** Reason: `Animate.LayoutMode` and `AnimateLayout`, which take it, live there; `LayoutTransition` stays in `MonacoLabs.Presto.Compositor`, since a caller seldom names it.
 - **`PositionAndSizeCorrected` counter-scales direct children only.** Each direct visual child gets a render-thread expression of `1 / parent scale`, anchored by a static center proportional to its position in the parent's spare room, its `Scale` taken through the compositor registry and restored at the end; what the control draws itself still scales. Reason: deeper descendants ride their corrected child, drawn at final size from the first frame, and corner radius is not a composition property; `Animate.ContentSize` is the answer for rounded surfaces.
 - **Headless green is not acceptance for layout motion.** A layout-motion implementation counts as working only once the sample has been watched on the Desktop head. Reason: the `Offset` version passed a pixel-accurate headless interpolation test and still snapped on Win32.
 - **Shared-element sources are measured on screen.** A source is measured where it is drawn, scroll included, and the rect is moved into the target's layout frame at the target's first pass by adding the target's scroll offsets; later passes take scroll out. Reason: taking scroll out keeps scrolling from counting as a move, but a flight between a scrolled and an unscrolled view would land off by the difference in their offsets.

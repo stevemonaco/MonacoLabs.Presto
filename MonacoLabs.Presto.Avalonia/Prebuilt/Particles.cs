@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using MonacoLabs.Presto.Compositor;
-using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto.Prebuilt;
 
@@ -114,7 +113,7 @@ public static class Particles
     /// <paramref name="anchor"/>'s edge in a ring that slows and fades, as for a press or a like, each travelling about
     /// <paramref name="distance"/> DIPs (default 58) beyond the edge.
     /// </summary>
-    public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, AnimationBuilder? reduced = null, double? distance = null, CompositorCanvas? into = null)
+    public static ParticleEffect Burst(Control anchor, int count = 24, Color? color = null, double? distance = null, AnimationBuilder? reduced = null, CompositorCanvas? into = null)
     {
         // Before the overlay is made: one made for no spark would never be removed.
         if (count <= 0 && !Engine.Current.Defaults.ReducedMotion)

@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Media;
 using MonacoLabs.Presto;
-using MonacoLabs.Presto.Values;
 using PrestoGallery.Showcase.Cards;
 
 namespace PrestoGallery.Showcase.Scenes;

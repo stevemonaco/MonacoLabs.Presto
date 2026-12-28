@@ -152,6 +152,24 @@ public sealed class AnimationThreadTests : CompositorTestBase
     [AvaloniaTheory]
     [InlineData(AnimationThread.UIThread)]
     [InlineData(AnimationThread.Compositor)]
+    public void ThenRunsItsCallback(AnimationThread thread)
+    {
+        var animation = ShowBar().Animate(Builder("x"), thread);
+        List<ThreadedAnimation> calls = [];
+        animation.Then(calls.Add);
+        Run(2);
+        Assert.Empty(calls);
+
+        Run(10);
+        Assert.Equal([animation], calls);
+
+        animation.Then(calls.Add);
+        Assert.Equal([animation, animation], calls);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.Compositor)]
     public async Task ThenOrCancelResolvesWithTheHandleOnEitherThread(AnimationThread thread)
     {
         var bar = ShowBar();

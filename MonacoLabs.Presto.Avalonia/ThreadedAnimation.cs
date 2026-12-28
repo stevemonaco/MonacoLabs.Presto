@@ -91,12 +91,13 @@ public sealed class ThreadedAnimation : IRevertible
     void IRevertible.Revert() => Revert();
 
     /// <summary>Completes when the live animation does.</summary>
-    public async Task<ThreadedAnimation> Then()
+    /// <inheritdoc cref="Timer.Then" path="/param"/>
+    public async Task<ThreadedAnimation> Then(Action<ThreadedAnimation>? callback = null)
     {
         if (Compositor != null)
-            await Compositor.Then();
+            await Compositor.Then(_ => callback?.Invoke(this));
         else
-            await UIThread!.Then();
+            await UIThread!.Then(_ => callback?.Invoke(this));
         return this;
     }
 

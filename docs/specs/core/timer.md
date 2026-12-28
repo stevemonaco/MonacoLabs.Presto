@@ -167,8 +167,8 @@ depends:
   - Tests: `TimingsTests.ZeroDurationAnimationAndSetDetachTweens`, `EngineDiagnosticsTests.ZeroDurationAnimationAndSetEndInDiagnostics`, `CompositionTests.AZeroDurationAdditiveSetWritesItsValueBeforeItDetaches`
 - **CORE-TIMER-039** — `Seek(time)` shall revive a canceled timer, clear `Completed`, render at `time + Delay` and leave the timer playing or paused as it was, unless it reached its end or a callback paused, reset, canceled or reverted it.
   - Tests: `ControlsTests.SeekATimer`, `ControlsTests.ResetAPlayingTimer`, `CallbacksTests.SeekingAPlayingTimerToItsEndLeavesItPaused`, `CallbacksTests.PausingCancelingOrRevertingInASeeksCallbackSticks`
-- **CORE-TIMER-040** — When `Seek` is called with `muteCallbacks`, it shall fire no callback, including those of iterations skipped over; with `internalRender`, it shall update timing state without writing to targets.
-  - Tests: `TimingsTests.SeekWithMutedCallbacksFiresNothingForTheIterationsItSkips`, `TimingsTests.SeekWithInternalRenderMovesThePlayheadWithoutWritingTargets`
+- **CORE-TIMER-040** — When `Seek` is called with `muteCallbacks`, it shall fire no callback, including those of iterations skipped over.
+  - Tests: `TimingsTests.SeekWithMutedCallbacksFiresNothingForTheIterationsItSkips`
 - **CORE-TIMER-041** — `Alternate()` shall flip the playback direction in place without changing the rendered value: a finite timer seeks to `Duration − CurrentTime`, an infinite one mirrors its elapsed time inside the current iteration, and both rebase their start time; it shall not resume a paused timer or fire `OnPause`.
   - Tests: `ControlsTests.AlternatingAnInfiniteTimerKeepsTheRenderedValue`, `ControlsTests.AlternatingAnInfiniteTimerInsideItsLoopDelayStaysInTheIteration`, `ControlsTests.AlternatingAnEndlessTimerWithoutADurationKeepsItsTime`, `ControlsTests.ReversingAnInfiniteAlternatingTimerPlaysBackwards`, `ControlsTests.AlternatingALoopedTimerWithALoopDelayKeepsTheRenderedValue`, `ControlsTests.AlternatingAPlayingInfiniteTimerFiresNoOnPause`, `ControlsTests.AlternateTheDirectionOfAnAnimation`, `ControlsTests.AlternateTheDirectionOfAReversedAnimation`, `ControlsTests.AlternateTheDirectionOfALoopedAnimation`, `ControlsTests.AlternateTheDirectionOfALoopedAlternateAnimation`, `ControlsTests.AlternateTheDirectionOfALoopedAlternateReversedAnimationWithOddIterationCount`, `DirectionsTests.ManuallyReversedInfiniteAnimationShouldUpdate`
 - **CORE-TIMER-042** — When `Alternate()` is called on a finite alternating timer with an even iteration count, its `Reversed` flag shall stay as it was and only the mirrored seek shall turn it round.
@@ -179,7 +179,7 @@ depends:
   - Tests: `CallbacksTests.OnCompleteAfterCallingAnimationReverse`
 - **CORE-TIMER-045** — Setting `Reversed` shall call `Reverse` for true and `Play` for false, so it also resumes the timer.
   - Tests: `ControlsTests.SettingReversedReversesOrPlaysAndResumesTheTimer`
-- **CORE-TIMER-046** — `Reset(softReset)` shall revive a canceled timer, restore its initial direction, render it at 0 with callbacks muted (without writing targets when soft), and leave it and its children paused, not began and not completed.
+- **CORE-TIMER-046** — `Reset()` shall revive a canceled timer, restore its initial direction, render it at 0 with callbacks muted, and leave it and its children paused, not began and not completed.
   - Tests: `ControlsTests.ResetAPlayingTimer`, `ControlsTests.ResetACanceledTimer`
 - **CORE-TIMER-076** — While an animation's `ImmediateRender` is false, `Init`, `Reset` and `Restart` shall reset its timing state as usual without writing to its targets, whatever was written before (CORE-ANIMATION-067).
   - Tests: `ImmediateRenderTests.ResetAndRestartHoldTheTargetThroughTheDelayAgain`, `ImmediateRenderTests.RestartingACompletedAnimationHoldsTheTargetThroughTheDelayAgain`, `ImmediateRenderTests.RevivingACanceledAnimationHoldsTheTargetThroughTheDelayAgain`, `ImmediateRenderTests.ReversingMidwayStartsNothingThePlayheadHasNotReached`
@@ -189,7 +189,7 @@ depends:
   - Tests: `ControlsTests.CancelATimer`, `ControlsTests.CancelAnAnimation`
 - **CORE-TIMER-049** — When `Cancel` is called on an already canceled timer, it shall leave composition untouched.
   - Tests: `TweenListIntegrityTests.CancelingAnAdditiveAnimationTwiceKeepsTheListsIntactForTheNextOne`, `TweenListIntegrityTests.RemovingATargetAfterRepeatedCancelsEmptiesTheLists`
-- **CORE-TIMER-050** — Setting `Canceled` to true shall `Cancel`, and setting it to false shall soft-`Reset` and `Play`.
+- **CORE-TIMER-050** — `Canceled` shall be read-only to apps. Its internal setter shall `Cancel` when set to true, and when set to false `Reset` without writing to the targets and `Play`.
   - Tests: `ControlsTests.GetAndSetCanceledOnATimer`
 - **CORE-TIMER-051** — `Complete(muteCallbacks)` shall seek to `Duration` and then `Cancel`.
   - Tests: `ControlsTests.CompleteATimer`, `ControlsTests.CompleteAnAnimation`

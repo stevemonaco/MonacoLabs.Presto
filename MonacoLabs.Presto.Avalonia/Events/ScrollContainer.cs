@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Diagnostics;
 using MonacoLabs.Presto.Gestures;
@@ -164,10 +165,10 @@ public sealed class ScrollContainer
 
     internal enum ScrollMeasure { Offset, Progress, Remaining }
 
-    internal static MotionValue AddValue(ScrollViewer scroller, ScrollAxis axis, ScrollMeasure measure)
+    internal static MotionValue AddValue(ScrollViewer scroller, Orientation axis, ScrollMeasure measure)
     {
         var container = Get(scroller);
-        var horizontal = axis == ScrollAxis.Horizontal;
+        var horizontal = axis == Orientation.Horizontal;
         var value = new MotionValue(Engine.Current, [], container.Read(horizontal, measure));
         container._values.Add((value, horizontal, measure));
         return value;

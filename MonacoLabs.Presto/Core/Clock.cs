@@ -19,7 +19,7 @@ public abstract class Clock
     internal Engine? _engine;
 
     /// <summary>Starts the clock at <paramref name="initTime"/>, the frame source time its first tick is measured from.</summary>
-    protected Clock(double initTime = 0)
+    private protected Clock(double initTime = 0)
     {
         _currentTime = initTime;
         _lastTickTime = initTime;

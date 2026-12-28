@@ -1,8 +1,9 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using MonacoLabs.Presto.Core;
+using MonacoLabs.Presto.Values;
 
-namespace MonacoLabs.Presto.Values;
+namespace MonacoLabs.Presto;
 
 /// <summary>
 /// An RGBA color with 0-255 channels and 0-1 alpha (upstream <c>ColorArray</c>), parsed from <c>#rgb</c>, <c>#rgba</c>,

@@ -23,7 +23,10 @@ public sealed class FollowExtension(BindingBase binding) : MarkupExtension
     /// <summary>An ease in the <see cref="EaseParser"/> grammar, such as <c>"outQuint"</c>.</summary>
     public string? Ease { get; set; }
 
-    /// <inheritdoc cref="FollowParams.Spring"/>
+    /// <summary>
+    /// A <see cref="Springs"/> preset name, such as <c>"Gentle"</c>, or <c>"bounce,duration"</c>, such as <c>"0.2,400"</c>;
+    /// from code, give the <see cref="MonacoLabs.Presto.Spring"/> as <see cref="FollowParams.Ease"/>.
+    /// </summary>
     public string? Spring { get; set; }
 
     /// <inheritdoc cref="FollowParams.Bounce"/>
@@ -44,6 +47,7 @@ public sealed class FollowExtension(BindingBase binding) : MarkupExtension
     /// <inheritdoc/>
     /// <exception cref="InvalidOperationException">It is not set on an Avalonia property of an object, such as in a style <c>Setter</c> or from code.</exception>
     /// <exception cref="ArgumentException">The wrapped binding is <c>TwoWay</c> or <c>OneWayToSource</c>, or the timing conflicts.</exception>
+    /// <exception cref="FormatException"><see cref="Spring"/> names no spring, or <see cref="Ease"/> no ease.</exception>
     public override object ProvideValue(IServiceProvider serviceProvider) => (serviceProvider?.GetService(typeof(IProvideValueTarget)) as IProvideValueTarget) switch
     {
         { TargetObject: Setter } => throw new InvalidOperationException(
@@ -52,15 +56,19 @@ public sealed class FollowExtension(BindingBase binding) : MarkupExtension
         _ => throw new InvalidOperationException("{presto:Follow} must be set on an Avalonia property in XAML; from code, use Follow.Bind."),
     };
 
-    private FollowParams Options() => new()
+    private FollowParams Options()
     {
-        Duration = Duration,
-        Ease = Ease is { } name ? (EaseValue?)EaseParser.Parse(name) : null,
-        Spring = Spring,
-        Bounce = Bounce,
-        Builder = Builder,
-        Token = Token,
-        AnimateInitial = AnimateInitial,
-        WhenReduced = WhenReduced,
-    };
+        if (Spring != null && (Builder != null || Bounce != null || Duration != null || Ease != null))
+            throw new ArgumentException("Spring gives the whole spring, so Builder, Bounce, Duration and Ease cannot be set with it.");
+        return new()
+        {
+            Duration = Duration,
+            Ease = Spring is { } spring ? FollowTiming.ParseSpring(spring) : Ease is { } name ? (EaseValue?)EaseParser.Parse(name) : null,
+            Bounce = Bounce,
+            Builder = Builder,
+            Token = Token,
+            AnimateInitial = AnimateInitial,
+            WhenReduced = WhenReduced,
+        };
+    }
 }

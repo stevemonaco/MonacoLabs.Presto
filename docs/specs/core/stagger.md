@@ -64,7 +64,7 @@ A `Stagger` gives each target its own value from the target's distance to an ori
   - Tests: `StaggerTests.ReversesTheStaggerOrder`
 - **CORE-STAGGER-011** — When `Ease` is set, each distance shall be mapped through it as `ease(d / max) × max`, before any reversal; a `Spring` contributes its ease curve.
   - Tests: `StaggerTests.AppliesAnEaseFunctionToStaggerValues`, `StaggerTests.ReversesEasedStaggerValues`
-- **CORE-STAGGER-012** — When `Use` is set, the stagger shall place each target at the index it returns (truncated), and `UseProperty` shall read that index from the named target property.
+- **CORE-STAGGER-012** — When `Use` is set, the stagger shall place each target at the index it returns (truncated), and `UseProperty` shall read that index from the target property its key names.
   - Tests: `StaggerTests.ReadsTheStaggerOrderFromATargetProperty`
 - **CORE-STAGGER-013** — When the custom index falls outside `[0, total)`, the stagger shall use the target's natural index.
   - Tests: `StaggerTests.HandlesUseReturningOutOfRangeIndex`
@@ -184,7 +184,7 @@ A `Stagger` gives each target its own value from the target's distance to an ori
 - A stagger met by a group of a different size recomputes its distances; upstream keeps the first count and reads past its cache, which gave every target past the first group's size a zero delay (see "A stagger rebuilds when the target count changes").
 - The start offset is resolved per use; upstream caches the first one it resolves, so a reused stagger kept the first timeline's offset (see "A stagger's start offset is computed per use").
 - `Coordinates` lets the host measure positions; upstream reads `getBoundingClientRect` or `x`/`y`/`z`. The core cannot measure layout, so the bridge measures visuals through it (see "Auto grids measure through a coordinates provider").
-- `Use` is a delegate and `UseProperty` a property name, where upstream takes either in one `use` option, because a typed parameter cannot hold both; a fractional `Use` index is truncated.
+- `Use` is a delegate and `UseProperty` a `PropertyKey`, where upstream takes either in one `use` option, because a typed parameter cannot hold both; a fractional `Use` index is truncated.
 - `Seed` is an `int`; upstream also accepts `true` for seed 0, which a typed `int` parameter cannot express.
 - `Target` and `Point` have no upstream counterpart.
 - `From.At` replaces upstream's `[x, y(, z)]` array, because `From` is a typed value rather than a JS union.
@@ -202,6 +202,7 @@ A `Stagger` gives each target its own value from the target's distance to an ori
 - **A positional stagger measures again for each group.** Its distances are kept per target list instead of per count. Reason: a builder shared by every card would otherwise keep the first opened card's distances for every later group of the same size. The other origins keep the count alone, which costs a shared stagger nothing per group.
 - **The stagger itself reports whether it needs the whole group.** Reason: a host that starts targets before their group is complete can then wait for the group only where the values depend on it; a plain step from `First` or an index gives the same values either way.
 - **`StaggerFrom` has a `Parse` without positional origins.** Its grammar mirrors the members and reads `x,y` as `At`. Reason: markup calls a static `Parse`, and neither an object nor measured coordinates can be written there.
+- **`UseProperty` is a `PropertyKey`.** See "One key type for every key-taking API" (CORE-TARGETS).
 - **Function values receive the group's target list.** See CORE-ANIMATION.
 - **`FunctionValue` takes three arguments.** See CORE-VALUES.
 

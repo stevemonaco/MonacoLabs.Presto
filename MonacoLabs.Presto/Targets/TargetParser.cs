@@ -1,7 +1,7 @@
 namespace MonacoLabs.Presto.Targets;
 
 /// <summary>Flattens the targets parameter into the list an animation tweens.</summary>
-public static class TargetParser
+internal static class TargetParser
 {
     // Below this many targets a linear scan beats hashing.
     private const int HashThreshold = 16;

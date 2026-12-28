@@ -459,10 +459,13 @@ public sealed class ParticleFormationTests : CompositorTestBase
         var effect = disintegrate ? Recipes.Disintegrate(block) : Recipes.Assemble(block);
         if (drawn)
             TickFor(Recipes.Tokens.Short);
+        double? seen = null;
+        effect.Then(_ => seen = block.Opacity);
 
         effect.Complete();
         Assert.True(effect.Then().IsCompleted);
         Assert.Equal(disintegrate ? 0 : 1, block.Opacity);
+        Assert.Equal(block.Opacity, seen);
         Tick();
         Assert.Equal(0, effect.Formation!.Count);
 

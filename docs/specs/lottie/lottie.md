@@ -156,7 +156,7 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
 
 - **LOTTIE-PLAYBACK-031** — `Play()` shall return an animation on the current engine that tweens `Frame` linearly (`Eases.None`) from `InPoint` to `OutPoint` over `(OutPoint - InPoint) / FrameRate * 1000 / speed` ms, and completes at `OutPoint`.
   - Tests: `LottieSegmentTests.PlayRunsTheWholeCompositionAtItsFrameRate`
-- **LOTTIE-PLAYBACK-032** — `Play(marker)` shall play the segment `TryGetSegment` finds, ignoring case, timed by its frame span at the frame rate divided by `speed`.
+- **LOTTIE-PLAYBACK-032** — `Play(segment)` shall play the segment `TryGetSegment` finds, ignoring case, timed by its frame span at the frame rate divided by `speed`.
   - Tests: `LottieSegmentTests.PlayAMarkerRunsItsSegmentAndSpeedScalesTheDuration`, `ReferencePagesTests.LottieRunsAndReverts`
 - **LOTTIE-PLAYBACK-033** — When `reverse` is true, `Play` shall tween from the segment's end to its start.
   - Tests: `LottieSegmentTests.ReversePlaysTheSegmentFromItsEnd`
@@ -166,11 +166,11 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
   - Tests: `LottieSegmentTests.PlaySegmentWithToBelowFromPlaysBackwards`
 - **LOTTIE-PLAYBACK-036** — When a play starts while another is tweening the view's `Frame`, the new one shall replace it and the first shall be canceled (default replace composition, CORE-COMPOSITION).
   - Tests: `LottieSegmentTests.StartingAnotherPlayReplacesTheFirst`
-- **LOTTIE-PLAYBACK-037** (inherited) — When the composition has no marker of the given name (or there is no composition), `Play(marker)` shall throw `ArgumentException` listing the composition's marker names.
+- **LOTTIE-PLAYBACK-037** (inherited) — When the composition has no marker of the given name (or there is no composition), `Play(segment)` shall throw `ArgumentException` listing the composition's marker names.
   - Tests: `LottieSegmentTests.AnUnknownMarkerThrowsNamingTheMarkers`
 - **LOTTIE-PLAYBACK-038** (inherited) — When `Composition` is null, a play's duration shall be 0.
   - Tests: `LottieSegmentTests.WithoutACompositionAPlayLastsZero`
-- **LOTTIE-PLAYBACK-070** — When `speed` is not above 0 (NaN included), `Play`, `Play(marker)`, `PlaySegment` and both `PlayLottie` recipes shall throw `ArgumentOutOfRangeException` before looking up a segment; the recipes throw when built, not per target.
+- **LOTTIE-PLAYBACK-070** — When `speed` is not above 0 (NaN included), `Play`, `Play(segment)`, `PlaySegment` and both `PlayLottie` recipes shall throw `ArgumentOutOfRangeException` before looking up a segment; the recipes throw when built, not per target.
   - Tests: `LottieSegmentTests.ANonPositiveSpeedThrowsFromEveryPlayMethod`, `LottieRecipeTests.ANonPositiveSpeedThrowsWhenTheRecipeIsBuilt`
 
 ### View: declared playback
@@ -377,7 +377,7 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
 - **`Playback` is a property on the view, not only a recipe.** Reason: "play whatever is shown" is state, not a trigger, so a late or changed composition plays in whatever order the properties are set, and an `AnimationBuilder` is a UI-thread tween of `Frame`, so it cannot start render-thread playback. Rejected: having `PlayLottie` start the render thread, since it would have to return an animation that controls nothing, and would break inside a timeline.
 - **One `LottiePlayback` value rather than a property per setting.** Reason: changing several settings is then one change and one restart, and the settings cannot be mistaken for defaults of `Play(...)`, which has parameters of the same names. Rejected: flat properties, which are easier to bind one at a time (a speed slider), though each change would restart playback. A view model can bind the whole record.
 - **`RestartPlayback` exists because equal records are equal.** Assigning an equal `LottiePlayback` is not a property change, so replaying a one-shot needs a verb. Rejected: a class with reference equality, where whether an assignment replays depends on who built the object.
-- **A marker missing from the composition is logged, not thrown.** `Playback` logs a warning listing the markers there are, plays nothing and holds the in point. Reason: the composition is often data, and a user picking a file without the marker should not crash the app from a property setter. `Play(marker)` and `PlayLottie` keep throwing.
+- **A marker missing from the composition is logged, not thrown.** `Playback` logs a warning listing the markers there are, plays nothing and holds the in point. Reason: the composition is often data, and a user picking a file without the marker should not crash the app from a property setter. `Play(segment)` and `PlayLottie` keep throwing.
 - **Completion is a plain event on the view.** Reason: it follows `Modal.Closed` and `ProgressRing.Confirmed`. The render thread posts it with the playback it belongs to, and the view drops it if that playback has since been replaced, stopped or detached.
 - **Hidden means paused.** On the render thread the visual's engine is `Hidden` while the app is, as a scene's is (BRIDGE-SCENES-010), or while the view is not effectively visible. On the UI thread the view pauses its own animation while it is not effectively visible, as `OnAttached` does (BRIDGE-ATTACH-032), and the main engine pauses while the app is hidden. Reason: the engine pauses and resumes without a jump, and Avalonia ticks a custom visual for as long as it is attached to a root, shown or not, so a loop nobody sees would keep the render loop awake. Rejected: removing the visual while hidden, which loses the position.
 - **`Playback` follows a reduced-motion change on either thread.** It starts over by the rule of Following a change (BRIDGE-REDUCED); on the render thread that creates a new visual with a fresh copy of the defaults. Reason: a spinner declared in XAML should not keep spinning after the user turns motion off, and nothing is passed across threads that a start does not already pass.
@@ -392,6 +392,8 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
 - **The render-thread engine's defaults are snapshotted once per visual.** `LottieView` takes `Presto.Engine.OwnDefaults with { }` when it creates the visual and gives it to the handler, as BRIDGE-SCENES does at attach (see The scene engine's defaults are snapshotted on the UI thread at attach). Reason: the handler builds one engine per visual, so a snapshot per play message would be ignored after the first; a recreated visual picks up current defaults, reduced motion included, as a reattached `CompositorScene` does.
 - **`SkiaSharp.Skottie` is pinned to Avalonia's SkiaSharp.** It is pinned to the exact SkiaSharp version Avalonia resolves, re-checked on every `AvaloniaVersion` bump. Reason: Skottie P/Invokes into that same `libSkiaSharp`.
 - **No per-layer recoloring, expressions, or text and effects beyond Skottie.** Reason: Skottie's property observers are not in SkiaSharp's public API, and Skottie does not run expressions.
+- **`Play` calls its marker name `segment`.** Reason: `LottieSegment`, `TryGetSegment`, `LottiePlayback.Segment` and `PlayLottie` use that word for the same name; "marker" is only what the JSON calls it.
+- **`Play` plays once, and `PlayLottie` loops.** Reason: a call plays a clip, while a recipe decorates.
 - **Lottie speed is rejected, not clamped.** `speed` not above 0 throws `ArgumentOutOfRangeException`, unlike `Engine.Speed`, which clamps. Reason: it is a method argument, not a live property, so a bad value is a caller bug; a negative speed would otherwise read as "reverse", which `reverse` already says.
 - **Filters live on an `Image`-compatible base control.** See BRIDGE-IMAGE.
 - **Browser's blocked-UI-thread limitation is documented, not worked around.** See BRIDGE-THREAD.

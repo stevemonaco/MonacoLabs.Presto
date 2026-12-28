@@ -6,7 +6,6 @@ using Avalonia.Data.Converters;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using MonacoLabs.Presto;
-using MonacoLabs.Presto.Values;
 using Tempo.Model;
 using Tempo.ViewModels;
 

@@ -1,4 +1,4 @@
-namespace MonacoLabs.Presto.Values;
+namespace MonacoLabs.Presto;
 
 /// <summary>The CSS Color 4 interpolation spaces <c>srgb</c>, <c>srgb-linear</c>, <c>oklab</c> and <c>oklch</c>.</summary>
 public enum ColorSpace

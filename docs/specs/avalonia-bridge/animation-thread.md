@@ -105,8 +105,8 @@ Runs an animation's transform, opacity, scrim and brush properties on Avalonia's
   - Tests: `AnimationThreadTests.TheHandleReadsTheLiveAnimationsProgressAndSpeed`
 - **BRIDGE-THREAD-104** — `ThreadedAnimation` shall be an `IRevertible` that registers with no scope of its own.
   - Tests: `AnimationThreadTests.RevertingAScopeRevertsTheLiveAnimationOnce`
-- **BRIDGE-THREAD-009** — `ThreadedAnimation.Then()` and `await` shall complete with the handle itself once the live animation completes.
-  - Tests: `AnimationThreadTests.ACompositorHandleResolvesWithItsAnimation`, `AnimationThreadTests.AFallbackEndsWhereAnimateEnds`
+- **BRIDGE-THREAD-009** — `ThreadedAnimation.Then()` and `await` shall complete with the handle itself once the live animation completes. `Then`'s callback shall be given the handle when the live animation's `Then` runs its own, at once on an animation already completed.
+  - Tests: `AnimationThreadTests.ThenRunsItsCallback`, `AnimationThreadTests.ACompositorHandleResolvesWithItsAnimation`, `AnimationThreadTests.AFallbackEndsWhereAnimateEnds`
 - **BRIDGE-THREAD-091** — `ThreadedAnimation.ThenOrCancel` shall return a task that completes with the handle when the live animation's `ThenOrCancel` completes, and is canceled when that one is.
   - Tests: `AnimationThreadTests.ThenOrCancelResolvesWithTheHandleOnEitherThread`, `AnimationThreadTests.ThenOrCancelIsCanceledWhenTheLiveAnimationIsCanceled`
 

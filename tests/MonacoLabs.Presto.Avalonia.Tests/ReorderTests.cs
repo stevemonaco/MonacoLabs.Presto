@@ -11,7 +11,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Logging;
 using Avalonia.Media;
-using MonacoLabs.Presto.Gestures;
 
 namespace MonacoLabs.Presto.Tests;
 

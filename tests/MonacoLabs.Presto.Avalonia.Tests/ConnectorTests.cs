@@ -5,7 +5,6 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
-using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
 
 namespace MonacoLabs.Presto.Tests;

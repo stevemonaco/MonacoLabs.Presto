@@ -97,6 +97,109 @@ public sealed class SheetPresentationTests : CompositorTestBase
         AssertSynced(stage.Sheet);
     }
 
+    [AvaloniaTheory]
+    [InlineData("light", false)]
+    [InlineData("escape", false)]
+    [InlineData("hide", false)]
+    [InlineData("isOpen", false)]
+    [InlineData("isOpen", true)]
+    [InlineData("detach", true)]
+    public void ClosedIsRaisedOnceTheFlyoutHasClosed(string path, bool withClose)
+    {
+        var (stage, presenter) = OpenStage(withClose);
+        var closed = 0;
+        stage.Sheet.Closed += (_, _) =>
+        {
+            closed++;
+            Assert.False(stage.Sheet.IsOpen);
+            Assert.Same(Panel(stage.Sheet), stage.Content.Parent?.Parent);
+        };
+
+        if (path is "isOpen" or "detach")
+            stage.Sheet.IsOpen = false;
+        else
+            Dismiss(stage.Window, presenter, path, stage.Flyout!.Hide);
+        Tick();
+        Assert.Equal(withClose ? 0 : 1, closed);
+        if (path == "detach")
+            ((Panel)stage.Window.Content!).Children.Remove(stage.Sheet);
+        else
+            Settle(() => !stage.Flyout!.IsOpen);
+        Tick();
+
+        Assert.Equal(1, closed);
+        Frames.Advance(3000, 20);
+        Tick();
+        Assert.Equal(1, closed);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("anchor")]
+    [InlineData("edge")]
+    [InlineData("anchored")]
+    [InlineData("reopen")]
+    public void AFlyoutThatClosesOrOpensUnderAnOpenSheetRaisesNoClosed(string how)
+    {
+        var (stage, _) = OpenStage(withClose: true);
+        if (how == "anchored")
+        {
+            stage.Sheet.Presentation = SheetPresentation.Edge;
+            RunUntil(() => !stage.Flyout!.IsOpen);
+            Tick();
+        }
+        var closed = 0;
+        stage.Sheet.Closed += (_, _) => closed++;
+
+        switch (how)
+        {
+            case "anchor":
+                var other = new Button { Width = 60, Height = 30 };
+                ((Panel)stage.Window.Content!).Children.Add(other);
+                Tick();
+                stage.Sheet.Anchor = other;
+                break;
+            case "edge":
+                stage.Sheet.Presentation = SheetPresentation.Edge;
+                break;
+            case "anchored":
+                stage.Sheet.Presentation = SheetPresentation.Anchored;
+                break;
+            default:
+                stage.Sheet.IsOpen = false;
+                stage.Sheet.IsOpen = true;
+                break;
+        }
+        Frames.Advance(3000, 20);
+        Tick();
+
+        Assert.Equal((true, 0), (stage.Sheet.IsOpen, closed));
+        Assert.Equal(how != "edge", stage.Flyout!.IsOpen);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("isOpen")]
+    [InlineData("hide")]
+    public void AClosedHandlerCanOpenAnAnchoredSheetAgain(string path)
+    {
+        var (stage, presenter) = OpenStage(withClose: false);
+        var closed = 0;
+        stage.Sheet.Closed += (_, _) =>
+        {
+            if (closed++ == 0)
+                stage.Sheet.IsOpen = true;
+        };
+
+        if (path == "isOpen")
+            stage.Sheet.IsOpen = false;
+        else
+            Dismiss(stage.Window, presenter, path, stage.Flyout!.Hide);
+        Tick();
+
+        Assert.Equal((1, true, true), (closed, stage.Sheet.IsOpen, stage.Flyout!.IsOpen));
+        Assert.Same(stage.Anchor, stage.Flyout.Target);
+        Assert.NotNull(stage.Content.FindAncestorOfType<FlyoutPresenter>());
+    }
+
     [AvaloniaFact]
     public void ClosingTheWindowOverAnOpenFlyoutWithAnAnchoredPopoverCloseDoesNotThrow()
     {

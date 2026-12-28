@@ -7,7 +7,6 @@ namespaces:
 sources:
   - MonacoLabs.Presto.Avalonia/Scroll.cs
   - MonacoLabs.Presto.Avalonia/ScrollAlignment.cs
-  - MonacoLabs.Presto.Avalonia/ScrollEdge.cs
   - MonacoLabs.Presto.Avalonia/ScrollToItemExtension.cs
   - MonacoLabs.Presto.Avalonia/Events/ScrollCue.cs
   - MonacoLabs.Presto.Avalonia/Targets/ScrollOffsetAccessor.cs
@@ -20,7 +19,6 @@ sources:
 types:
   - Scroll
   - ScrollAlignment
-  - ScrollEdge
   - ScrollToItemExtension
 tests:
   - ScrollParallaxTests
@@ -279,7 +277,7 @@ Everything that moves a `ScrollViewer`'s content apart from observing it: `Scrol
 - **BRIDGE-SCROLL-070** (inherited) — When `alignment` is not given, `ScrollToIndex` shall align the item with `Start`.
   - Tests: `ScrollToIndexTests.ANearIndexAnimatesTheWholeWayWithoutAJump`
 - **BRIDGE-SCROLL-079** — When not set, `FadeEdges` shall be 0 (no mask), `CueEdge` `Top` and `CueRamp` 24 DIPs.
-  - Tests: `ScrollEdgeCueTests.ABottomCueIsFullAtTheTopAndRampsOutOverTheLast24Units`, `ScrollEdgeCueTests.ClearingCueForRestoresTheLocalOpacityAndReleasesTheContainer`, `ScrollEdgeCueTests.EachEndOfTheMaskFadesByTheDistancePastIt`
+  - Tests: `ScrollEdgeCueTests.AnUnsetCueEdgeIsTop`, `ScrollEdgeCueTests.ABottomCueIsFullAtTheTopAndRampsOutOverTheLast24Units`, `ScrollEdgeCueTests.ClearingCueForRestoresTheLocalOpacityAndReleasesTheContainer`, `ScrollEdgeCueTests.EachEndOfTheMaskFadesByTheDistancePastIt`
 
 ## Invariants
 
@@ -337,6 +335,7 @@ Everything that moves a `ScrollViewer`'s content apart from observing it: `Scrol
 - **Edge cues follow scroll position, not time, so reduced motion leaves them on.** Reason: they are a static reading of where the content is, and they move only as fast as the user scrolls, like a scrollbar thumb. Rejected: suppressing them under `ReducedMotion` (removes information, not motion).
 - **`CueFor` names a scroller or a control that templates one, and only that scroller counts.** The templated scroller is the `ScrollViewer` whose `TemplatedParent` is the control, looked up on attach and on each `TemplateApplied`. Reason: binding `#TaskList` (a `ListBox`) is how XAML reaches it, and a scroller inside an item template is never picked; the cue reads only that scroller's notifications, so a nested scroller's `ScrollChanged` never reaches it.
 - **The cue writes `Opacity` with `SetCurrentValue` and drops it when `CueFor` is cleared or changed or the element detaches.** A local value is recorded on attach and set back, because `SetCurrentValue` overwrites a local value in place and `ClearValue` removes it; with none, `ClearValue` lets the style or default show again. Reason: the element's XAML or style value is its look before the first scroll reading, and `SetCurrentValue` overrides it without changing its priority, as scroll offset writes do. Rejected: a Presto tween per notification (the value already moves only with the scroll; easing it would lag the content).
+- **`CueEdge` is an `Edge`.** It defaults to `Top` by name, since `default(Edge)` is `Left`. Reason: the recipes and `Sheet` name a side with it, and the XAML values read the same. Rejected: an enum of its own with the same four members.
 - **`CueRamp` is read from the scroller or templating control and is a separate length from the mask fade.** Reason: one is how far the content must go past the edge, the other how wide a fade is drawn; Tempo uses 24 for both, which become the defaults, but a wide fade on short content wants a short ramp. Rejected: one length for both.
 - **The mask fade is named `FadeEdges`, as on `Marquee`.** Reason: same meaning (a ramp length in DIPs at both ends of the axis, 0 = off), so one name to learn; the only difference is that the scroller's ends fade only while content lies past them.
 - **One mask axis, picked as `StickToEnd` and parallax pick it.** Reason: a control has one `OpacityMask`, and a single linear gradient cannot fade two axes; the "vertical, or horizontal when only that scrolls" rule is already in BRIDGE-SCROLL-003 and -058. Rejected: a radial or composed mask for both axes (no use case; a two-axis scroller can take shadow cues on all four edges).

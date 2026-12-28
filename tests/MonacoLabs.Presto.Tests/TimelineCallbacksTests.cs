@@ -385,7 +385,7 @@ public sealed class TimelineCallbacksTests : EngineTestBase
         var tl = Presto.CreateTimeline(new() { Autoplay = false, Loop = 1 }).Call(_ => { }, 20);
         tl._head!._onPlayhead = (time, played) => calls.Add((Math.Round(time), played));
 
-        tl.Add(new TimerParams { Duration = 40 }, 0).Seek(20, internalRender: true);
+        tl.Add(new TimerParams { Duration = 40 }, 0).SeekTime(20, internalRender: true);
         Assert.Empty(calls);
 
         tl.Seek(30, muteCallbacks: true);

@@ -388,6 +388,21 @@ public sealed class TimelinesTests : EngineTestBase
         Assert.Equal(40, tl.Labels["A"]);
     }
 
+    [Fact]
+    public void LabelsAreAReadOnlyView()
+    {
+        var tl = Presto.CreateTimeline(new() { Autoplay = false }).Add(new TimerParams { Duration = 100 });
+        var labels = tl.Labels;
+
+        tl.Label("A", 40);
+        Assert.Equal(40, labels["A"]);
+        tl.Stretch(200);
+
+        Assert.Equal(80, labels["A"]);
+        Assert.Same(labels, tl.Labels);
+        Assert.Throws<NotSupportedException>(() => ((IDictionary<string, double>)labels)["A"] = 0);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

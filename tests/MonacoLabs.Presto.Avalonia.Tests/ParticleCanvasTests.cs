@@ -292,7 +292,7 @@ public sealed class ParticleCanvasTests : CompositorTestBase
     public void MoveToMovesEveryEmitterExceptOnesRidingAPath()
     {
         var (_, canvas) = ShowScene(new ParticleScene());
-        var riding = Still with { Along = new(MotionPath.Through([(0, 0), (10, 0)]), 10) };
+        var riding = Still with { Along = new() { Path = MotionPath.Through([(0, 0), (10, 0)]), Duration = 10 } };
         var effect = canvas.Emit([(Still, Origin), (Still with { Attached = true }, Origin), (riding, Origin)]);
         Tick();
 
@@ -322,7 +322,7 @@ public sealed class ParticleCanvasTests : CompositorTestBase
     public void AnEffectEmittedInStepWithAnotherRidesItsPathClockPlusItsOffset()
     {
         var (_, canvas) = ShowScene(new ParticleScene());
-        var lap = new EmitterPath(MotionPath.Through([(0, 0), (100, 0)]), 1000) { Loop = true };
+        var lap = new EmitterPath { Path = MotionPath.Through([(0, 0), (100, 0)]), Duration = 1000, Loop = true };
         var lead = canvas.Emit([(Still, Origin), (Still with { Along = lap }, Origin)]);
         TickFor(300);
 
@@ -340,7 +340,7 @@ public sealed class ParticleCanvasTests : CompositorTestBase
     public void InStepWithACompleteEffectOrOneOffAPathStartsAtTheOffset()
     {
         var (_, canvas) = ShowScene(new ParticleScene());
-        var riding = Still with { Along = new(MotionPath.Through([(0, 0), (100, 0)]), 1000) { Loop = true, Offset = 250 } };
+        var riding = Still with { Along = new() { Path = MotionPath.Through([(0, 0), (100, 0)]), Duration = 1000, Loop = true, Offset = 250 } };
         var offPath = canvas.Emit(Still, Origin);
         var complete = canvas.Emit(riding, Origin);
         TickFor(300);

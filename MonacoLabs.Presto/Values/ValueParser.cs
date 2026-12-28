@@ -10,7 +10,7 @@ namespace MonacoLabs.Presto.Values;
 /// Decomposes raw tween values (numbers, unit strings, relative <c>+=</c>/<c>-=</c>/<c>*=</c> values, colors and complex
 /// strings) into a <see cref="DecomposedValue"/>.
 /// </summary>
-public static partial class ValueParser
+internal static partial class ValueParser
 {
     [GeneratedRegex(@"^([-+]?\d*\.?\d+(?:e[-+]?\d+)?)([a-z]+|%)$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
     private static partial Regex UnitsExec();
