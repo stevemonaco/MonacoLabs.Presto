@@ -1107,6 +1107,141 @@ public sealed class CompositionTests : EngineTestBase
     }
 
     [Theory]
+    [InlineData("engine speed", "one property", true)]
+    [InlineData("engine speed", "one property", false)]
+    [InlineData("engine speed", "keyframes", true)]
+    [InlineData("engine speed", "keyframes", false)]
+    [InlineData("engine speed", "loop", true)]
+    [InlineData("engine speed", "loop", false)]
+    [InlineData("engine speed", "another property", true)]
+    [InlineData("engine speed", "another property", false)]
+    [InlineData("own speed", "one property", true)]
+    [InlineData("own speed", "one property", false)]
+    [InlineData("own speed", "keyframes", true)]
+    [InlineData("own speed", "keyframes", false)]
+    [InlineData("own speed", "loop", true)]
+    [InlineData("own speed", "loop", false)]
+    [InlineData("own speed", "another property", true)]
+    [InlineData("own speed", "another property", false)]
+    [InlineData("paused", "one property", true)]
+    [InlineData("paused", "one property", false)]
+    [InlineData("paused", "keyframes", true)]
+    [InlineData("paused", "keyframes", false)]
+    [InlineData("paused", "loop", true)]
+    [InlineData("paused", "loop", false)]
+    [InlineData("paused", "another property", true)]
+    [InlineData("paused", "another property", false)]
+    [InlineData("seeked back", "one property", true)]
+    [InlineData("seeked back", "one property", false)]
+    [InlineData("seeked back", "keyframes", true)]
+    [InlineData("seeked back", "keyframes", false)]
+    [InlineData("seeked back", "loop", true)]
+    [InlineData("seeked back", "loop", false)]
+    [InlineData("seeked back", "another property", true)]
+    [InlineData("seeked back", "another property", false)]
+    [InlineData("reversed", "one property", true)]
+    [InlineData("reversed", "one property", false)]
+    [InlineData("reversed", "keyframes", true)]
+    [InlineData("reversed", "keyframes", false)]
+    [InlineData("reversed", "loop", true)]
+    [InlineData("reversed", "loop", false)]
+    [InlineData("reversed", "another property", true)]
+    [InlineData("reversed", "another property", false)]
+    public void AnAnimationBehindItsAbsoluteTimesGivesWayWhole(string late, string kind, bool canceled)
+    {
+        var target = new StyleTarget();
+        Presto.Engine.Speed = late == "engine speed" ? .1 : 1;
+        try
+        {
+            var older = Presto.Animate(target, kind switch
+            {
+                "keyframes" => new() { ["X"] = new TweenValue[] { 100, 0, 100 }, Duration = 600, Ease = "linear" },
+                "loop" => new() { ["X"] = 100, Duration = 600, Loop = 1 },
+                "another property" => new() { ["X"] = 100, ["Y"] = new TweenParams { To = 100, Duration = 5000 }, Duration = 600 },
+                _ => new() { ["X"] = 100, Duration = 600 },
+            });
+            if (late == "own speed")
+                older.Speed = .1;
+            Frames.Advance(480, 16);
+            if (late == "paused")
+            {
+                older.Pause();
+                Frames.Advance(960, 16);
+                older.Resume();
+            }
+            else if (late == "seeked back")
+            {
+                older.Seek(50);
+            }
+            else if (late != "reversed")
+            {
+                Frames.Advance(960, 16);
+            }
+            else
+            {
+                older.Reverse();
+                Frames.Advance(64, 16);
+            }
+            var stood = target.X;
+
+            var newer = Presto.Animate(target, new() { ["X"] = -50, Duration = canceled ? 600 : 48, Ease = "linear" });
+
+            Assert.Equal(stood, TestHelpers.GetTweenAtIndex(newer, 0)!._fromNumber, 6);
+            Assert.Equal(kind != "another property", older.Canceled);
+            Frames.Advance(48, 16);
+            if (canceled)
+                newer.Cancel();
+            else
+                RunUntil(() => newer.Completed);
+            var end = target.X;
+            Frames.Advance(20000, 16);
+            Assert.Equal(end, target.X);
+            Assert.True(canceled || end == -50);
+            Assert.Equal(kind == "another property" && late != "reversed", target.Y > 0);
+        }
+        finally
+        {
+            Presto.Engine.Speed = 1;
+        }
+    }
+
+    [Fact]
+    public void ATimelinePlayingBackwardsGivesWayWithTheChildrenItHasCompleted()
+    {
+        var target = new StyleTarget();
+        var timeline = Presto.CreateTimeline()
+            .Add(target, new() { ["X"] = 100, Duration = 600 })
+            .Add(target, new() { ["X"] = 40, Duration = 600 });
+        Frames.Advance(832, 16);
+        timeline.Reverse();
+        Frames.Advance(64, 16);
+
+        var newer = Presto.Animate(target, new() { ["X"] = -50, Duration = 48 });
+        RunUntil(() => newer.Completed);
+        Frames.Advance(5000, 16);
+
+        Assert.True(timeline.Canceled);
+        Assert.Equal(-50, target.X);
+    }
+
+    [Fact]
+    public void AnAnimationBehindItsAbsoluteTimesPlaysOnUntilAWaitingOneStarts()
+    {
+        var target = new StyleTarget();
+        var older = Presto.Animate(target, new() { ["X"] = 100, Duration = 600, Ease = "linear" });
+        older.Speed = .1;
+        Frames.Advance(640, 16);
+        var newer = Presto.Animate(target, new() { ["X"] = -50, Duration = 48, Delay = 320, ImmediateRender = false });
+        Frames.Advance(160, 16);
+        Assert.False(older.Canceled);
+
+        RunUntil(() => newer.Completed);
+        Frames.Advance(10000, 16);
+
+        Assert.True(older.Canceled);
+        Assert.Equal(-50, target.X);
+    }
+    [Theory]
     [InlineData(false, false, Composition.Replace)]
     [InlineData(true, false, Composition.Replace)]
     [InlineData(false, true, Composition.Replace)]

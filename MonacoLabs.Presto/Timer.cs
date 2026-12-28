@@ -29,6 +29,7 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     internal double _loopDelay;
     internal double _iterationTime;
     internal int _currentIteration;
+    internal bool PlaysBackwards => _reversed ^ (_alternate && _currentIteration % 2 != 0);
     internal bool _running;
     internal bool _reversed;
     internal bool _reverse;

@@ -79,12 +79,39 @@ internal static class Composer
         return null;
     }
 
-    private static void TakeOver(Tween? sibling, Timer root)
+    /// <summary>
+    /// Overrides the siblings that <paramref name="root"/> replaces at <paramref name="absoluteTime"/> and that would play on past it: a rate
+    /// of its own, a pause or a seek leaves a playhead behind the absolute times <see cref="ComposeTween"/> cuts a sibling at.
+    /// </summary>
+    public static void TakeOverLate(TweenSiblings siblings, double absoluteTime, Timer root) => TakeOver(siblings._head, root, absoluteTime);
+
+    private static bool IsLate(Tween tween, double absoluteTime)
+    {
+        var animation = tween.Parent;
+        var root = animation;
+        var backwards = animation.PlaysBackwards;
+        while (root.Parent is { } parent)
+        {
+            root = parent;
+            backwards ^= root.PlaysBackwards;
+        }
+        var cut = absoluteTime - tween._absoluteStartTime;
+        // A timeline playing backwards returns to the children it has completed.
+        if (cut <= 0 || animation._canceled || !Animation.IsPlaying(root) || (animation.Completed && !backwards))
+            return false;
+        if (animation._currentIteration < animation.IterationCount - 1)
+            return true;
+        var time = animation._iterationTime - tween._startTime;
+        // A finished tween counts too, since it holds its end value until the playhead passes the takeover.
+        return backwards ? time > 0 : Helpers.Round(cut - time, Globals.Precision) > 0;
+    }
+
+    private static void TakeOver(Tween? sibling, Timer root, double? lateAt = null)
     {
         HashSet<Timer>? overridden = null;
         for (; sibling != null; sibling = sibling._nextRep)
         {
-            if (sibling.Parent == root || sibling._isOverridden)
+            if (sibling.Parent == root || sibling._isOverridden || (lateAt is { } time && !IsLate(sibling, time)))
                 continue;
             OverrideTween(sibling);
             (overridden ??= []).Add(sibling.Parent);
@@ -122,7 +149,11 @@ internal static class Composer
             each._absoluteUpdateStartTime = each._absoluteStartTime;
             // A restarted animation may be older than the siblings after it.
             if (isFirstStart)
+            {
+                if (each == first && each._composition == Composition.Replace && each.Parent.Parent == null)
+                    TakeOverLate(siblings, each._absoluteUpdateStartTime, each.Parent);
                 PreviousSibling(siblings, each._absoluteStartTime, each.Parent);
+            }
             ComposeTween(each, siblings);
         }
     }

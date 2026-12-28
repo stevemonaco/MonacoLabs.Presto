@@ -158,7 +158,7 @@ internal static class ThrownSpring
     private static double Rate(Timer timer)
     {
         var rate = timer._speed * (timer.Parent is { } parent ? Rate(parent) : 1);
-        var isReversed = timer._reversed ^ (timer._alternate && timer._currentIteration % 2 != 0);
+        var isReversed = timer.PlaysBackwards;
         if (timer._ease is { } playbackEase)
         {
             var elapsed = timer._currentTime - timer._currentIteration * (timer.IterationDuration + timer._loopDelay);

@@ -214,6 +214,8 @@ public sealed class Animation : Timer
                     // The previous keyframe of a property that joins its siblings later is not among them yet.
                     if (tweenComposition != Composition.Overlap && !(joinsLater && prevTween != null))
                     {
+                        if (parent == null && !joinsLater && prevTween == null && tweenComposition == Composition.Replace)
+                            Composer.TakeOverLate(siblings!, absoluteUpdateStartTime, this);
                         prevSibling = Composer.PreviousSibling(siblings!, absoluteStartTime, joinsLater ? null : this) ?? prevTween;
                     }
 

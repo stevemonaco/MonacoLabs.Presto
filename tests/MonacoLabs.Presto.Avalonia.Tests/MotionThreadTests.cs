@@ -439,6 +439,35 @@ public sealed class MotionThreadTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AThreadChangeDuringAReturnInSlowMotionEndsAtRest(bool springy)
+    {
+        MotionState[] states = [State(".on", (springy ? Springy() : Linear()).Scale(1.5))];
+        Presto.Engine.Speed = .1;
+        try
+        {
+            var bar = Bar(AnimationThread.UIThread, states);
+            bar.Classes.Add("on");
+            Run(springy ? 150 : 40);
+            bar.Classes.Remove("on");
+            Run(10);
+
+            PrestoAvalonia.SetThread(bar, AnimationThread.PreferCompositor);
+            Motion.SetStates(bar, [.. states]);
+            Presto.Engine.Speed = 1;
+            Run(250);
+
+            AssertNothingLeft(bar);
+            Assert.Equal(AtRest, Box(bar));
+        }
+        finally
+        {
+            Presto.Engine.Speed = 1;
+        }
+    }
+
+    [AvaloniaTheory]
     [InlineData(AnimationThread.UIThread, "opted out")]
     [InlineData(AnimationThread.UIThread, "leave opted out")]
     [InlineData(AnimationThread.UIThread, "delayed")]
