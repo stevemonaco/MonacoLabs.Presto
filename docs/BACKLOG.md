@@ -7,6 +7,7 @@ When an item is closed, its line is deleted.
 ## Manual and platform checks
 
 
+- [BRIDGE-REDUCED] On an Android phone: in the gallery and in Tempo set motion to follow the system, turn on Remove animations in the phone's accessibility settings and return to the app, then the same with Battery Saver. Done when each turns motion reduced, and full again once off.
 - [BRIDGE-MOTION] On Desktop, by hand (DevTools cannot hover or hold a press): give a state on the States page a spring ease, then hover, press and leave quickly at 1x and 0.1x, on both threads. The element should swing on and turn, never stop first (BRIDGE-MOTION-088).
 - [BRIDGE-PARALLAX] Scroll through the Parallax page's The dive with a touchpad, down and back up, with `--motion full` and `--motion reduced`: the picture and its caption do not shake while pinned, and the layers keep step with the scroll (a wheel was checked).
 - [BRIDGE-ANIMATEDTEXT] Note both readouts of the gallery's Animated text page (`--page animated-text`) on a slow machine, in Release; its motion was watched on the Win32 Desktop head.

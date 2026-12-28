@@ -1,3 +1,4 @@
+using Android.Animation;
 using Android.App;
 using Android.Runtime;
 using Avalonia;
@@ -13,9 +14,12 @@ public class Application : AvaloniaAndroidApplication<Tempo.App>
     {
     }
 
-    protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) =>
-        base.CustomizeAppBuilder(builder)
+    protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
+    {
+        PrestoAvalonia.SystemReducedMotionProbe = static () => OperatingSystem.IsAndroidVersionAtLeast(26) ? !ValueAnimator.AreAnimatorsEnabled() : null;
+        return base.CustomizeAppBuilder(builder)
             .UsePresto()
             .With(Tempo.App.Skia)
             .WithInterFont();
+    }
 }

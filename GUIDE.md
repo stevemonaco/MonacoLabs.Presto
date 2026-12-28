@@ -3553,8 +3553,16 @@ browser reports a change, or you call `PrestoAvalonia.RefreshSystemReducedMotion
 was current when you called it: called inside a scope or on a secondary engine, it sets that engine's flag, not
 `Presto.Engine`'s. The built-in probe reads
 Windows (client-area animation), macOS and iOS (reduce motion) and the browser (`prefers-reduced-motion`). On Android,
-Linux and elsewhere it reads unknown, which leaves the flag alone. There, pass your own `probe: () => …` and call
-`RefreshSystemReducedMotion` when it changes.
+Linux and elsewhere it reads unknown, which leaves the flag alone. There, pass your own `probe: () => …`, or set it once
+as `PrestoAvalonia.SystemReducedMotionProbe` for `MotionPreference.System`, and call `RefreshSystemReducedMotion` when it
+changes. On Android, set it in the head's `CustomizeAppBuilder`, with `using Android.Animation;`:
+
+```csharp
+PrestoAvalonia.SystemReducedMotionProbe = static () =>
+    OperatingSystem.IsAndroidVersionAtLeast(26) ? !ValueAnimator.AreAnimatorsEnabled() : null;
+```
+
+It reads reduced when the user removed animations or set the animator duration scale to 0, and in Battery Saver.
 
 To show the OS preference without following it, as a settings screen offering "full", "reduced" and "OS preference" does,
 `PrestoAvalonia.WatchSystemReducedMotion(reduced => …)` reports it now and on each change at the same moments, with
