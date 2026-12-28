@@ -260,6 +260,8 @@ Runs an animation's transform, opacity, scrim and brush properties on Avalonia's
   - Tests: `CompositorAnimationTests.ARestartedAnimationKeepsItsCanceledTaskAndGivesANewOne`
 - **BRIDGE-THREAD-097** — A `Cancel` with no pending `ThenOrCancel` shall allocate nothing for it.
   - Tests: `BridgeAllocationTests.CancelingACompositorAnimationWithoutAPendingThenOrCancelAllocatesNothing`
+- **BRIDGE-THREAD-106** — A `ThenOrCancel` pending when `OnComplete` fires shall complete once the callback returns or throws, also when the callback cancels, reverts or replaces the animation, as in CORE-CALLBACKS-047.
+  - Tests: `CompositorAnimationTests.ThenOrCancelCompletesWhateverOnCompleteDoesToTheAnimation`
 - **BRIDGE-THREAD-043** — `Cancel` shall detach every track, leaving the pixels where they stand, release the opacity hold, so `Visual.Opacity` reads the control's own value and a later local write is drawn, hold each brush property on the brush codec's encoding of where its mirror stands, stopping its composition brush, until a revert, a takeover or `Presto.Remove` releases it, and leave `Then` unresolved.
   - Tests: `CompositorAnimationTests.CancelFreezesThePixelsWhereTheyAre`, `CompositorAnimationTests.CancelHandsVisualOpacityBackToTheControl`, `CompositorAnimationTests.CancelLeavesTheBrushPixelsWhereTheyStand`
 - **BRIDGE-THREAD-044** — `Revert` shall cancel, write identity transforms and the control's own opacity to the composition visual, reset the `CenterPoint`, release the opacity and brush holds, so the control's own opacity and brushes are drawn, and leave every mirror at 0.

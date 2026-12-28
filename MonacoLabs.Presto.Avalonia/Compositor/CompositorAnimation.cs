@@ -437,11 +437,16 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         }
         if (!Completed)
             return;
-        _onComplete?.Invoke(mirror);
-        if (_orCancel is { } orCancel)
+        // Taken first: the animation has completed, so a callback that ends or replaces it cancels no wait.
+        var orCancel = _orCancel;
+        _orCancel = null;
+        try
         {
-            _orCancel = null;
-            orCancel.SetResult(this);
+            _onComplete?.Invoke(mirror);
+        }
+        finally
+        {
+            orCancel?.SetResult(this);
         }
         var completion = _completion;
         var onResolve = _onResolve;

@@ -250,8 +250,7 @@ internal static class Renderer
                     tickable.Completed = true;
                     if (!muteCallbacks && !(parent != null && (isRunningBackwards || !parent.Began)))
                     {
-                        tickable.OnComplete?.Invoke(tickable);
-                        tickable.Resolve();
+                        tickable.Finish();
                     }
                 }
             }
@@ -443,8 +442,7 @@ internal static class Renderer
                     tickable.Completed = true;
                     if (!muteCallbacks)
                     {
-                        tickable.OnComplete?.Invoke(tickable);
-                        tickable.Resolve();
+                        tickable.Finish();
                     }
                 }
             }

@@ -887,12 +887,18 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
     /// <summary>Makes the timer directly awaitable: <c>await timer</c> resumes once it completes, as <see cref="Then"/> does.</summary>
     public TaskAwaiter<Timer> GetAwaiter() => Then().GetAwaiter();
 
-    internal void Resolve()
+    /// <summary>Fires <see cref="OnComplete"/> and resolves the waits. The timer has completed, so a callback that cancels it, replaces it or throws cancels no <see cref="ThenOrCancel"/>.</summary>
+    internal void Finish()
     {
-        if (_orCancel is { } orCancel)
+        var orCancel = _orCancel;
+        _orCancel = null;
+        try
         {
-            _orCancel = null;
-            orCancel.SetResult(this);
+            OnComplete?.Invoke(this);
+        }
+        finally
+        {
+            orCancel?.SetResult(this);
         }
         End();
         var completion = _completion;
