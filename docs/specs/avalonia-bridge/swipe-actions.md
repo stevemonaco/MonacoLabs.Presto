@@ -1,14 +1,14 @@
 ---
 id: BRIDGE-SWIPE
 title: Swipe actions and swipe-to-dismiss
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto.Gestures
 sources:
-  - MonacoLabs.Presto.Avalonia/Gestures/Swipe.cs
-  - MonacoLabs.Presto.Avalonia/Gestures/SwipeTracker.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Gestures/Swipe.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Gestures/SwipeTracker.cs
   - MonacoLabs.Presto.Avalonia/Gestures/GestureOwners.cs
-  - MonacoLabs.Presto.Avalonia/ChildHost.cs
+  - MonacoLabs.Presto.Avalonia.Controls/ChildHost.cs
 types:
   - Swipe
 tests:

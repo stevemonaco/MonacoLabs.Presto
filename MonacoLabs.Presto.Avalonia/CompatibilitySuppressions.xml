@@ -3,6 +3,13 @@
 <Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:MonacoLabs.Presto.Accordion</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:MonacoLabs.Presto.Controls.Connector</Target>
     <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
     <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
@@ -241,6 +248,34 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:MonacoLabs.Presto.Gestures.Swipe</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:MonacoLabs.Presto.Pane</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:MonacoLabs.Presto.Selection</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:MonacoLabs.Presto.SelectionIndicatorMode</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:MonacoLabs.Presto.Shaders.ShaderAnimation</Target>
     <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
     <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
@@ -249,6 +284,27 @@
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:MonacoLabs.Presto.ShowToastExtension</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:MonacoLabs.Presto.Skeleton</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:MonacoLabs.Presto.SubmitButton</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:MonacoLabs.Presto.SubmitState</Target>
     <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
     <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>

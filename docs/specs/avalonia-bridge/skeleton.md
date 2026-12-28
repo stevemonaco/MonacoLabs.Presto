@@ -1,12 +1,12 @@
 ---
 id: BRIDGE-SKELETON
 title: Skeletons
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto
 sources:
-  - MonacoLabs.Presto.Avalonia/Skeleton.cs
-  - MonacoLabs.Presto.Avalonia/SkeletonSpan.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Skeleton.cs
+  - MonacoLabs.Presto.Avalonia.Controls/SkeletonSpan.cs
 types:
   - Skeleton
 tests:

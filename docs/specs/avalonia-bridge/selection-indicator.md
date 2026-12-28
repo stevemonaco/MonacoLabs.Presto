@@ -1,13 +1,13 @@
 ---
 id: BRIDGE-SELECTION
 title: Selection indicator
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto
 sources:
-  - MonacoLabs.Presto.Avalonia/Selection.cs
-  - MonacoLabs.Presto.Avalonia/SelectionIndicatorMode.cs
-  - MonacoLabs.Presto.Avalonia/ChildHost.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Selection.cs
+  - MonacoLabs.Presto.Avalonia.Controls/SelectionIndicatorMode.cs
+  - MonacoLabs.Presto.Avalonia.Controls/ChildHost.cs
   - MonacoLabs.Presto.Avalonia/Compositor/LayoutMotion.cs
 types:
   - Selection

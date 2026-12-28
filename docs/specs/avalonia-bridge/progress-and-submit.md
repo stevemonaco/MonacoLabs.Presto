@@ -1,15 +1,15 @@
 ---
 id: BRIDGE-SUBMIT
 title: Progress ring and submit button
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto
   - MonacoLabs.Presto.Controls
 sources:
   - MonacoLabs.Presto.Avalonia.Controls/Controls/ProgressRing.cs
-  - MonacoLabs.Presto.Avalonia/SubmitButton.cs
-  - MonacoLabs.Presto.Avalonia/SubmitState.cs
-  - MonacoLabs.Presto.Avalonia/ChildHost.cs
+  - MonacoLabs.Presto.Avalonia.Controls/SubmitButton.cs
+  - MonacoLabs.Presto.Avalonia.Controls/SubmitState.cs
+  - MonacoLabs.Presto.Avalonia.Controls/ChildHost.cs
 types:
   - ProgressRing
   - SubmitButton

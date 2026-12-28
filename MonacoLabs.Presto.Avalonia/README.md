@@ -5,9 +5,10 @@ inspired by anime.js. It makes controls first-class targets: a frame pump on `To
 `AvaloniaProperty` targets written at animation priority, render-transform composition, color, brush and struct
 interpolation, a fluent builder with a typed method per property, XAML attached properties and markup extensions,
 lifecycle and state motion, draggable, scroll observer, `Parallax`, shapes, text effects and `AnimatedText`, SkSL shaders,
-recipes, `Skeleton` placeholders and render-thread scenes.
+recipes and render-thread scenes.
 
-Ready-made controls such as `Sheet`, `Modal`, `ToastHost`, `Glass`, `MorphSurface` and `Connector` are in
+Ready-made controls such as `Sheet`, `Modal`, `ToastHost`, `Glass` and `Connector`, and behaviors such as `Swipe`,
+`Accordion` and `Skeleton`, are in
 [MonacoLabs.Presto.Avalonia.Controls](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia.Controls).
 
 ## Install

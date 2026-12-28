@@ -1,12 +1,12 @@
 ---
 id: BRIDGE-ACCORDION
 title: Accordion and collapsible pane
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto
 sources:
-  - MonacoLabs.Presto.Avalonia/Accordion.cs
-  - MonacoLabs.Presto.Avalonia/Pane.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Accordion.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Pane.cs
   - MonacoLabs.Presto.Avalonia/ReleaseExtensions.cs
   - MonacoLabs.Presto.Avalonia/Values/GridLengthCodec.cs
 types:
@@ -165,7 +165,7 @@ depends:
 
 ## Decisions
 
-- **Accordion is an attached form, not a style.** `Accordion.Enabled`, `Group` and `Chevron` attach to an `Expander` or `TreeViewItem`: `Animate.ContentSize` goes on the item itself, the body fades under a held hide before folding and replays its entrances through `EnterOnShow`, the chevron's path gets a `TransformOperations` render transform and springs, and `Group`'s single-open covers `Expander`s only. Reason: the bridge ships no themes; the item's template root never hides; Avalonia's `TransformAnimator` skips `TransformOperations`, so Fluent's own 62 ms flip does not add to the spring; the nav needs no single-open. Rejected: an `Expander` style or a templated control.
+- **Accordion is an attached form, not a style.** `Accordion.Enabled`, `Group` and `Chevron` attach to an `Expander` or `TreeViewItem`: `Animate.ContentSize` goes on the item itself, the body fades under a held hide before folding and replays its entrances through `EnterOnShow`, the chevron's path gets a `TransformOperations` render transform and springs, and `Group`'s single-open covers `Expander`s only. Reason: Presto ships no themes; the item's template root never hides; Avalonia's `TransformAnimator` skips `TransformOperations`, so Fluent's own 62 ms flip does not add to the spring; the nav needs no single-open. Rejected: an `Expander` style or a templated control.
 - **The `GridLength` codec is pixel-only.** A pixel `GridLength` tweens as its pixel count, a value below 0 (a spring's overshoot) writes 0, and a star or auto length at either end throws `ArgumentException`. Reason: a column jumping between star and pixels mid-tween would reflow its whole grid. Rejected: switching discretely between star or auto and pixels.
 - **A number that is not finite becomes 0 pixels.** An infinite end value, a relative string that does not parse or an ease that returns NaN writes 0. Reason: the core already turns a NaN end value into 0 (CORE-VALUES-011), and the codec already writes 0 for what `GridLength` cannot hold (BRIDGE-ACCORDION-017). Rejected: throwing when the tween is built, since an ease can return NaN on any frame and the write needs the guard anyway.
 - **`Pane` works on `Grid` columns only and ends on a local width.** `Pane.Collapse`, `Expand` and `Toggle` keep per-column state in a weak table, lift `MinWidth` for the run, clip the content below its minimum through a negative right margin, and end on a local pixel width with the animation's hold dropped; the width to expand back to is recorded whenever the column is expanded and its last `Pane` animation is no longer in flight. Reason: a `SplitView` already animates its own pane; clipping avoids reflowing the content below its minimum; a held animation value would mask a `GridSplitter`'s writes; the run's own state, unlike `MinWidth`, marks rest for a column without a minimum. Rejected: reverting the finished animation to drop its hold, used before: it canceled `ThenOrCancel` and left the animation uncompleted, so an `await` begun later never resumed.
@@ -175,7 +175,7 @@ depends:
 
 ## Non-goals
 
-- No style or templated control for the accordion; the bridge ships no themes.
+- No style or templated control for the accordion; Presto ships no themes.
 - `Group` does not cover `TreeViewItem`.
 - `Pane` does not drive `SplitView`, which animates its own pane.
 - Star and auto lengths are not interpolated.

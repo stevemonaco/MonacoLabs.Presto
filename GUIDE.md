@@ -207,8 +207,8 @@ render-priority `DispatcherTimer` fallback until a `TopLevel` exists. The engine
 
 ### The controls package
 
-Animating the controls you already have needs only `MonacoLabs.Presto.Avalonia`. The ready-made controls are a package of
-their own:
+Animating the controls you already have needs only `MonacoLabs.Presto.Avalonia`. The ready-made controls and
+behaviors are a package of their own:
 
 ```powershell
 dotnet add package MonacoLabs.Presto.Avalonia.Controls
@@ -217,9 +217,14 @@ dotnet add package MonacoLabs.Presto.Avalonia.Controls
 It holds `Sheet`, `Drawer`, `Modal`, `ToastHost` and `{presto:ShowToast}`; `Pager`, `PagerIndicator`, `PullToRefresh` and
 `ProgressRing`; `FilteredImage`, `SpriteSheet`, `ImageSequence` and `ImageTransition`; `Glass`, `GlassGroup`, `Shine`,
 `Distort` and `ShaderCanvas`; and `Connector`, `MorphSurface`, `Marquee`, `Flip` and `SplitFlap`. They are in the
-`MonacoLabs.Presto.Controls` namespace and under the same `presto:` prefix as everything else. Recipes, attached behaviors
-such as `Ripple` and `SubmitButton`, `AnimatedText`, `PrestoImageBase`, `CompositorCanvas`, `ShaderProgram` and
-`ShaderEffect` come with `MonacoLabs.Presto.Avalonia`.
+`MonacoLabs.Presto.Controls` namespace.
+
+It also holds the behaviors that make a control of yours into a finished piece of UI: `Accordion`, `Pane`, `Selection`,
+`SubmitButton` and `Skeleton`, in the `MonacoLabs.Presto` namespace, and `Swipe`, in `MonacoLabs.Presto.Gestures`.
+Everything is under the same `presto:` prefix.
+
+Recipes, the behaviors for any control or list (`Ripple`, `Tilt`, `Magnetic`, `Popover`, `Reorder`), `AnimatedText`,
+`PrestoImageBase`, `CompositorCanvas`, `ShaderProgram` and `ShaderEffect` come with `MonacoLabs.Presto.Avalonia`.
 
 ## Feature tour
 
@@ -1829,12 +1834,13 @@ A row that folds away while the others close the gap needs three parts, all in m
 The reflow always plays on the render thread. `Thread="PreferCompositor"` puts the fold there too, which keeps the two exactly
 in step; on the UI thread, the default, the fold can run up to 12 ms ahead.
 
-A row can also go by a swipe. `Swipe.Leading` and `Swipe.Trailing` hold the actions a horizontal drag reveals, and a
-release past half the row's width commits that side: it runs `Swipe.LeadingCommand` or `TrailingCommand` with
-`CommandParameter` (or `Command`, given the `Edge`), and with `Swipe.Dismiss` it slides the row out first, so a command
-that removes the item plays the row's `Presence.Exit` where the swipe left it. A side commits only when its command can
-execute, or with `Dismiss` and no command at all, which slides the row out and hides it. A side whose command cannot
-execute stops at its actions' width, and a full swipe on it springs back instead of committing, with or without `Dismiss`.
+A row can also go by a swipe. `Swipe.Leading` and `Swipe.Trailing` (in [the controls package](#the-controls-package))
+hold the actions a horizontal drag reveals, and a release past half the row's width commits that side: it runs
+`Swipe.LeadingCommand` or `TrailingCommand` with `CommandParameter` (or `Command`, given the `Edge`), and with
+`Swipe.Dismiss` it slides the row out first, so a command that removes the item plays the row's `Presence.Exit` where
+the swipe left it. A side commits only when its command can execute, or with `Dismiss` and no command at all, which
+slides the row out and hides it. A side whose command cannot execute stops at its actions' width, and a full swipe on it
+springs back instead of committing, with or without `Dismiss`.
 
 #### Showing and hiding
 
@@ -2011,8 +2017,9 @@ cross-fade.
 
 ### Controls and behaviors
 
-Ready-made controls (in [the controls package](#the-controls-package)) and attached behaviors. They all follow
-[reduced motion](#reduced-motion), and each one's spec has its full behavior.
+Ready-made controls and attached behaviors. All but `Popover` and `Magnetic` are in
+[the controls package](#the-controls-package). They follow [reduced motion](#reduced-motion), and each one's spec has its
+full behavior.
 
 | Control | What it is |
 |---|---|
@@ -2768,7 +2775,8 @@ old one in a circle from the button.
 
 #### Skeletons
 
-`Skeleton.IsActive` on a container sweeps one band of light across every control below it marked `Skeleton.IsBone`:
+`Skeleton.IsActive` (in [the controls package](#the-controls-package)) on a container sweeps one band of light across
+every control below it marked `Skeleton.IsBone`:
 
 ```xml
 <Style Selector="Border.bone">

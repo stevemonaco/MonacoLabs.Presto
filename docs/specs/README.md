@@ -4,7 +4,7 @@ One spec per library feature, describing how it behaves **now**. The specs are t
 
 ## Folders
 
-One folder per shipped package, except that `avalonia-bridge/` covers the bridge and the controls package, which was split from it: a requirement id starts with its folder's prefix and is never reused, and three specs (image effects, shaders, progress and submit) own types in both.
+One folder per shipped package, except that `avalonia-bridge/` covers the bridge and the controls package, which was split from it: a requirement id starts with its folder's prefix and is never reused, and two specs (image effects, shaders) own types in both.
 
 | Folder | Package | Id prefix |
 |---|---|---|
