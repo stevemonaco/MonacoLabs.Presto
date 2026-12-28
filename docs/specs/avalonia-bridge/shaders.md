@@ -6,7 +6,7 @@ namespaces:
   - MonacoLabs.Presto.Shaders
 sources:
   - MonacoLabs.Presto.Avalonia/Shaders
-  - MonacoLabs.Presto.Avalonia/Rendering/Skia/SkiaShaderCompiler.cs
+  - MonacoLabs.Presto.Avalonia.Skia/SkiaShaderCompiler.cs
   - MonacoLabs.Presto.Avalonia/Completion.cs
   - MonacoLabs.Presto.Avalonia.Controls/Controls/ShaderCanvas.cs
   - MonacoLabs.Presto.Avalonia.Controls/Controls/ShaderCanvasScene.cs
@@ -233,7 +233,7 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 
 ## Invariants
 
-- No public type of the feature names a Skia type (BRIDGE-BACKENDS-015); the compiled effect lives only in `Rendering/Skia/`.
+- No public type of the feature names a Skia type (BRIDGE-BACKENDS-015); the compiled effect lives only in `MonacoLabs.Presto.Avalonia.Skia`.
 - A program never changes after it is built, and neither does its compiled effect.
 - An effect holds a value for each uniform its program declares, of that uniform's number of components, and nothing else.
 - A `ShaderCanvas`'s effect is written only on the UI thread, and its render-thread copy only on the render thread.
@@ -286,7 +286,7 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 - **SkSL is not translated.** A renderer that does not run SkSL needs its own hand-written source for the same uniforms and children, and until one exists a host shows its fallback there. Reason: a translator per renderer would tie each one to the subset of SkSL it can express, and Presto would have to maintain them all.
 - **`Source` becomes `Sksl` and may be null.** Reason: a later program may have no SkSL. Nothing can build one yet, but saying so now avoids changing the annotation after 1.0. Rejected: keeping the name `Source`, as a program for several renderers has no one source.
 - **Public types carry no Skia types.** `ShaderProgram` holds the text, kind, declared uniforms and children, and the asset it was loaded from, none of them a renderer's type. Reason: this keeps BRIDGE-BACKENDS-015 and the decision that the seam can be opened to other backends later without a break. Rejected: exposing `SKRuntimeEffect`, or an `SKShader` property, on a control.
-- **Compile when the program is built, through the Skia compiler directly.** Reason: an error surfaces on the line that wrote the program, not on some later frame on the render thread where no caller can catch it (BRIDGE-SCENES-016 would only log it). Compiling needs only the native library, not a drawing context or a set-up platform, so a program can be a `static readonly` field. Rejected: compiling lazily at first draw; compiling through the platform backend chosen as for outlines (BRIDGE-BACKENDS-016), which does not exist before `AfterSetup`.
+- **Compile when the program is built, whatever the platform.** Every render backend provider there is then compiles it, Skia's always among them (BRIDGE-BACKENDS Decisions). Reason: an error surfaces on the line that wrote the program, not on some later frame on the render thread where no caller can catch it (BRIDGE-SCENES-016 would only log it). Compiling needs only the native library, not a drawing context or a set-up platform, so a program can be a `static readonly` field. Rejected: compiling lazily at first draw; compiling through the platform backend chosen as for outlines (BRIDGE-BACKENDS-016), which does not exist before `AfterSetup`.
 - **The library is tested for through `SkiaSharpVersion.CheckNativeLibraryCompatible`.** Reason: it finds a missing or mismatched library without creating a native object. Compiling a program to find out left a half-built `SKString`, whose finalizer threw and ended the process at a later garbage collection.
 - **A program compiles wherever the library loads, also where the platform does not draw it.** Reason: compiling is what reports an SkSL error to the developer (BRIDGE-BACKENDS Decisions say when Avalonia draws with other bindings).
 - **A program draws nothing, rather than throwing, where the native library cannot load.** Reason: a shader is decoration, and an app must still run, as the neutral backend's other fallbacks let it.

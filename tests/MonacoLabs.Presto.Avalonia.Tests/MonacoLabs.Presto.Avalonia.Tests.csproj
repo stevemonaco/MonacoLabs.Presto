@@ -29,6 +29,7 @@
     <ProjectReference Include="..\..\MonacoLabs.Presto.Avalonia.Controls\MonacoLabs.Presto.Avalonia.Controls.csproj" />
     <ProjectReference Include="..\..\MonacoLabs.Presto.Avalonia.DevTools\MonacoLabs.Presto.Avalonia.DevTools.csproj" />
     <ProjectReference Include="..\..\MonacoLabs.Presto.Avalonia.Lottie\MonacoLabs.Presto.Avalonia.Lottie.csproj" />
+    <ProjectReference Include="..\..\MonacoLabs.Presto.Avalonia.Skia\MonacoLabs.Presto.Avalonia.Skia.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -7,7 +7,7 @@ namespaces:
 sources:
   - MonacoLabs.Presto.Avalonia.Controls/Controls/Distort.cs
   - MonacoLabs.Presto.Avalonia.Controls/Controls/DistortDrawOperation.cs
-  - MonacoLabs.Presto.Avalonia/Rendering/Skia/SkiaFilterCompiler.cs
+  - MonacoLabs.Presto.Avalonia.Skia/SkiaFilterCompiler.cs
 types:
   - Distort
 tests:

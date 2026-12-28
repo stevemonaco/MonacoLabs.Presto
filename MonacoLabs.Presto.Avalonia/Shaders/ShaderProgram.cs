@@ -1,5 +1,5 @@
 using Avalonia.Platform;
-using MonacoLabs.Presto.Rendering.Skia;
+using MonacoLabs.Presto.Rendering;
 
 namespace MonacoLabs.Presto.Shaders;
 
@@ -17,7 +17,7 @@ public sealed class ShaderProgram
         Asset = asset;
         Uniforms = SkslDeclarations.UniformsOf(sksl);
         Children = SkslDeclarations.ChildrenOf(sksl);
-        SkiaShaderCompiler.Compile(this, sksl);
+        RenderBackends.Compile(this, sksl);
     }
 
     /// <summary>A program whose <c>half4 main(float2 p)</c> generates the color at each point.</summary>
@@ -55,6 +55,9 @@ public sealed class ShaderProgram
 
     /// <summary>The names of the child images (<c>uniform shader</c>) the program declares, in declaration order; only a host that knows a name binds it.</summary>
     public IReadOnlyList<string> Children { get; }
+
+    /// <summary>The providers that were given the program to compile, whether or not they could.</summary>
+    internal List<IRenderBackendProvider> Compilers { get; } = [];
 
     /// <summary>Whether this is a shader whose only child is <c>content</c>, the source of the host it runs on.</summary>
     internal bool IsSource => Kind == ShaderProgramKind.Shader && Children is ["content"];

@@ -10,6 +10,7 @@
     <IsAotCompatible>true</IsAotCompatible>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);AddSkiaBackend</TargetsForTfmSpecificBuildOutput>
   </PropertyGroup>
 
   <ItemGroup>
@@ -27,7 +28,23 @@
     <InternalsVisibleTo Include="PrestoGallery.Tests" />
     <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.Controls" />
     <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.Lottie" />
+    <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.Skia" />
     <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.DevTools" />
   </ItemGroup>
+
+  <!-- The Skia project references this one, so a ProjectReference cannot bring it, nor `dotnet pack` restore it. -->
+  <Target Name="AddSkiaBackend">
+    <MSBuild Projects="..\MonacoLabs.Presto.Avalonia.Skia\MonacoLabs.Presto.Avalonia.Skia.csproj" Targets="Restore" Properties="MSBuildIsRestoring=true" />
+    <MSBuild Projects="..\MonacoLabs.Presto.Avalonia.Skia\MonacoLabs.Presto.Avalonia.Skia.csproj">
+      <Output TaskParameter="TargetOutputs" ItemName="BuildOutputInPackage" />
+    </MSBuild>
+  </Target>
+
+  <!-- ExcludeAssets="compile" on the reference would reach the package's dependency, and so the apps. -->
+  <Target Name="HideSkiaFromTheCompiler" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <ResolvedCompileFileDefinitions Remove="@(ResolvedCompileFileDefinitions)" Condition="'%(NuGetPackageId)' == 'Avalonia.Skia' or '%(NuGetPackageId)' == 'SkiaSharp'" />
+    </ItemGroup>
+  </Target>
 
 </Project>

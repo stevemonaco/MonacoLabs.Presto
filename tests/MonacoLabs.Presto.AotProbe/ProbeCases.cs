@@ -621,6 +621,22 @@ internal static partial class Program
         Check(AvaloniaSkia.IsPlatform, "the platform does not count as drawing through Avalonia.Skia");
     }
 
+    private static void SkiaLookup()
+    {
+        var rejected = false;
+        try
+        {
+            ShaderProgram.Shader("half4 main(float2 p) { return nothing; }");
+        }
+        catch (FormatException)
+        {
+            rejected = true;
+        }
+
+        Check(rejected, "a bad program built, so no Skia backend compiled it");
+        Check(ShaderSupport.CanDraw(s_tint), "a good program does not count as drawable");
+    }
+
     private static void NeutralBlend()
     {
         var window = Show(new BlendedSquare(), 100, 100);

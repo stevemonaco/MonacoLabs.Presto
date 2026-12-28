@@ -57,6 +57,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - The `ArgumentException` for a member a target does not have also says that a UI bridge may not have been initialized yet, where animating a control's `X` before `UsePresto()` only suggested `RegisterTarget<T>()`.
 - The timer that keeps a touch scroll coasting while other timers run is installed on Android only, the one platform that needs it. It ran every 16 ms during a coast on all of them.
 - **Behavior change:** `CompositorAnimation.Restart` plays from the beginning, as on the UI thread: forwards after a `Reverse`, and through the delay, so a staggered animation staggers again. It kept the reversed direction, and skipped the delay, which started every target at once.
+- The `MonacoLabs.Presto.Avalonia` package holds a second assembly, `MonacoLabs.Presto.Avalonia.Skia`, with the code that draws through Skia. Apps need no change.
 - `CreateTransformable` throws `ArgumentOutOfRangeException` for a `MinScale` that is not positive or a `MaxScale` below `MinScale`. A scale of 0 left the target's position at NaN for good, and reversed limits threw in the middle of the first gesture.
 
 ### Fixed
