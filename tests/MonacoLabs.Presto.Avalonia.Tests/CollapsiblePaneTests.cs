@@ -285,6 +285,99 @@ public sealed class CollapsiblePaneTests : CompositorTestBase
         Assert.Throws<ArgumentException>(() => Pane.Collapse(column, content));
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACollapsedPanesContentIsOutOfTheAutomationTreeFromTheStart(bool reduced)
+    {
+        Presto.Defaults.ReducedMotion = reduced;
+        var (column, content, button, window) = ButtonStage();
+        var peer = AutomationTree.Peer(content);
+        Assert.True(AutomationTree.Exposes(window, button));
+
+        Pane.Collapse(column, content);
+        Assert.False(AutomationTree.Exposes(window, button));
+        Run(40);
+        Assert.False(AutomationTree.Exposes(window, button));
+
+        Pane.Expand(column, content);
+        Assert.True(AutomationTree.Exposes(window, button));
+        Assert.Same(peer, AutomationTree.Peer(content));
+        Run(60);
+        Assert.True(AutomationTree.Exposes(window, button));
+    }
+
+    [AvaloniaFact]
+    public void ACollapsedPanesContentKeepsItsFocusWhichAClientCanPlaceInTheWindow()
+    {
+        var (column, content, button, window) = ButtonStage();
+        Assert.True(AutomationTree.Exposes(window, button));
+        AssertInWindow();
+        button.Focus();
+
+        Pane.Collapse(column, content);
+        Run(40);
+
+        Assert.True(button.IsFocused);
+        Assert.True(content.IsEffectivelyVisible);
+        AssertInWindow();
+
+        void AssertInWindow()
+        {
+            var root = AutomationTree.Peer(button);
+            while (root.GetParent() is { } parent)
+                root = parent;
+            Assert.Same(AutomationTree.Peer(window), root);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ACollapseCutShortLeavesItsContentInTheAutomationTree(bool revert)
+    {
+        var (column, content, button, window) = ButtonStage();
+        var run = Pane.Collapse(column, content);
+        RunTo(column, above: false);
+
+        if (revert)
+            run.Revert();
+        else
+            run.Cancel();
+
+        Assert.True(AutomationTree.Exposes(window, button));
+        Run(5);
+        Assert.True(AutomationTree.Exposes(window, button));
+    }
+
+    [AvaloniaFact]
+    public void ACollapsedPanesContentReturnsToTheAutomationTreeWhenSomethingElseShowsIt()
+    {
+        var (column, content, button, window) = ButtonStage();
+        var cell = (Border)content.Parent!;
+        var elsewhere = new Border();
+        ((Grid)cell.Parent!).Children.Add(elsewhere);
+        Grid.SetColumn(elsewhere, 1);
+        Pane.Collapse(column, content);
+        Run(40);
+
+        column.Width = new GridLength(100);
+        Tick();
+        Assert.True(AutomationTree.Exposes(window, button));
+        column.Width = new GridLength(0);
+        Tick();
+        Assert.False(AutomationTree.Exposes(window, button));
+
+        cell.Child = null;
+        elsewhere.Child = content;
+        Tick();
+        Assert.True(AutomationTree.Exposes(window, button));
+        elsewhere.Child = null;
+        cell.Child = content;
+        Tick();
+        Assert.False(AutomationTree.Exposes(window, button));
+    }
+
     /// <summary>Plays on until the moving column stands above or below its minimum.</summary>
     private void RunTo(ColumnDefinition column, bool above)
     {
@@ -295,6 +388,15 @@ public sealed class CollapsiblePaneTests : CompositorTestBase
             Tick();
         }
         Assert.InRange(column.ActualWidth, above ? MinWidth : 1, above ? 119 : MinWidth);
+    }
+
+    private static (ColumnDefinition Column, Border Content, Button Button, Window Window) ButtonStage()
+    {
+        var (column, content) = Stage();
+        var button = new Button { Content = "b" };
+        content.Child = button;
+        Tick();
+        return (column, content, button, (Window)TopLevel.GetTopLevel(content)!);
     }
 
     private static (ColumnDefinition Column, Border Content) Stage(double minWidth = MinWidth)

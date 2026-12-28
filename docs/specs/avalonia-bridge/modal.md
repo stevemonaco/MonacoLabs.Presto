@@ -6,6 +6,7 @@ namespaces:
   - MonacoLabs.Presto.Controls
 sources:
   - MonacoLabs.Presto.Avalonia.Controls/Controls/Modal.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Controls/OverlayPeer.cs
   - MonacoLabs.Presto.Avalonia.Controls/Controls/Dismissal.cs
 types:
   - Modal
@@ -147,6 +148,19 @@ A modal is **present** while it is attached to the visual tree and effectively v
 - **BRIDGE-MODAL-037** — When the modal detaches while content exits play, they shall be reverted at once, and it shall be closed when it attaches again.
   - Tests: `ModalTests.DetachedWhileItsContentLeavesItIsClosedAndAtRest`
 
+### Accessibility
+
+- **BRIDGE-MODAL-053** — The modal's automation peer shall have the role `Window` and the name the app gives through `AutomationProperties.Name`, and none without one.
+  - Tests: `ModalTests.ItIsAWindowInTheAutomationTreeOnlyWhileOpen`
+- **BRIDGE-MODAL-054** — While the modal is closed, neither it nor its content shall be in the automation tree's control view, and its peer shall have no children: from the moment it starts to close, while its exits still play, until it opens, mid-exit included.
+  - Tests: `ModalTests.ItIsAWindowInTheAutomationTreeOnlyWhileOpen`
+- **BRIDGE-MODAL-055** — When it opens, the modal and its content shall be in the automation tree before focus moves into it, so a client can walk up from the focused element through the modal to the window.
+  - Tests: `ModalTests.FocusLandsInTheAutomationTreeAsItOpens`
+- **BRIDGE-MODAL-056** — When it opens or closes and a client has met it, the modal shall tell the client once that the children of its peer's parent changed, and nothing of the parent's as its motion plays; when none has, it shall create no peer.
+  - Tests: `ModalTests.AnAutomationClientHearsItEnterAndLeaveTheTreeOnceEach`
+- **BRIDGE-MODAL-057** — While the modal is open, the elements behind it shall stay in the automation tree.
+  - Tests: `ModalTests.WhatIsBehindItStaysInTheAutomationTree`
+
 ### Reduced motion
 
 - **BRIDGE-MODAL-022** — While `ReducedMotion` is set, read at each open and close, the content shall show and hide at once, with no reveal, shrink or fade and no content exits. Under `ReduceAll` alone it shall also hide in the call that closes it (BRIDGE-PRESENCE-087).
@@ -225,6 +239,11 @@ A modal is **present** while it is attached to the visual tree and effectively v
 - **The overlay plays the refusal.** `Refusal` plays on the content as a one-shot trigger does, and nothing plays when it is unset. Reason: a refused Escape with no feedback looks broken, and only the control knows that a dismissal was refused. Rejected: a default shake, which nobody asked for.
 - **Tab cycles.** The modal's `KeyboardNavigation.TabNavigation` defaults to `Cycle`, with the panel as one of the stops. Reason: focus behind a scrim is invisible to a sighted user and a trap for a screen reader, and a click cannot leave already. Rejected: an opt-in, since no dialog wants the other behavior; `Cycle` on the panel, which Avalonia does not apply to Tab from the panel itself, where focus starts; a panel that is no tab stop, which lets Tab out of content with nothing to focus.
 - **The content marks its initial focus with an attached flag.** `Modal.IsInitialFocus` on an element inside the content; a modal without one focuses its panel as before. Reason: the element belongs to the app's content, often behind a `UserControl` boundary that an element binding cannot cross, the reason `Modal.IsOrigin` is a flag too, and a flag reads in place in XAML. Rejected: an `InitialFocus` element property on `Modal`; focusing the first focusable element by default, which changes every modal and can put focus on a destructive button.
+- **A modal has the `Window` role.** Reason: Avalonia's peers have no dialog role, and nothing in 12.2 sets UI Automation's `IsDialog`. Rejected: `Pane`, which says nothing of what opened.
+- **The automation tree follows `IsOpen`, not the motion.** The peer of a `Modal` or `Sheet` lists its panel by the open state, whatever the panel's visibility. Reason: `Presence` holds the panel visible for the exits, so Avalonia's own filter would still offer content that takes no input. Rejected: only marking the overlay as no control element, since UI Automation then promotes its children.
+- **The overlay's parent reports that it entered or left.** Reason: the overlay stays its parent's child and only its own control-element state changes, for which Avalonia has no event. A change reported by the overlay alone names, as it opens, an element the client has not met (seen on Windows with a UI Automation client). This is what Avalonia does when `IsVisible` changes, through its protected `InvalidateChildren`, reached with `[UnsafeAccessor]`. The children are read at once, not when the client asks, because a peer gets its parent only then and the focus event sends the client up from the content. Rejected: a peer that listens to its owner's `PropertyChanged`, which is raised after focus has moved.
+- **The focused panel is no element of its own.** With no initial focus marked, focus stands on the content's panel, whose peer is not a control element. Reason: UI Automation then reports the focus on the modal itself, which is what opened. Rejected: showing the panel to automation, an unnamed group between the modal and its content.
+- **What is behind a blocking overlay stays in the automation tree.** See BRIDGE-SHEET.
 - **A marked element that cannot take focus is skipped.** The next marked element that is focusable, enabled and effectively visible takes focus, or else the panel. Reason: a hidden or disabled field (a "Send" kept disabled until there is text) is a state, not an error. Rejected: throwing, or leaving focus nowhere.
 
 ## Non-goals

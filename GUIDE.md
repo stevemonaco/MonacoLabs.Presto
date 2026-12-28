@@ -14,7 +14,8 @@ version; each feature's full behavior and design decisions are in the [feature s
   [Split and scramble text](#split-and-scramble-text) · [AnimatedText](#animatedtext) · [Marquee](#marquee) ·
   [Render thread](#render-thread) ·
   [Lifecycle animations](#lifecycle-animations) · [Modals and sheets](#modals-and-sheets) · [Morph surface](#morph-surface) ·
-  [Controls and behaviors](#controls-and-behaviors) · [State motion](#state-motion) · [Effects](#effects) · [Glass](#glass) · [Recipes](#recipes) · [Reduced motion](#reduced-motion)
+  [Controls and behaviors](#controls-and-behaviors) · [State motion](#state-motion) · [Effects](#effects) · [Glass](#glass) · [Recipes](#recipes) · [Reduced motion](#reduced-motion) ·
+  [Accessibility](#accessibility)
 - [anime.js → Presto](#animejs--presto) · [C# differences](#c-differences)
 - [Presto DevTools](#presto-devtools) · [Trimming and NativeAOT](#trimming-and-nativeaot) ·
   [Platforms and status](#platforms-and-status) · [Running the sample and the tests](#running-the-sample-and-the-tests)
@@ -1935,7 +1936,8 @@ counts as `Scrim`.
 
 While a modal is open, Tab stays inside it, and closing it gives focus back to the element that had it. As it opens, it
 closes the flyouts, menus and other light-dismiss popups open on its window, which would draw above it. A sheet does
-neither, since the page beside it can stay in use.
+neither, since the page beside it can stay in use. A modal and a sheet each need a name for screen readers; see
+[Accessibility](#accessibility).
 
 As it opens, a modal focuses the first element in its content marked with `Modal.IsInitialFocus` that is enabled, visible
 and focusable, or else the content's panel, so a reply box takes typing at once:
@@ -2033,8 +2035,8 @@ cross-fade.
 ### Controls and behaviors
 
 Ready-made controls and attached behaviors. All but `Popover` and `Magnetic` are in
-[the controls package](#the-controls-package). They follow [reduced motion](#reduced-motion), and each one's spec has its
-full behavior.
+[the controls package](#the-controls-package). They follow [reduced motion](#reduced-motion). What they tell a
+screen reader is under [Accessibility](#accessibility), and each one's spec has its full behavior.
 
 | Control | What it is |
 |---|---|
@@ -3557,6 +3559,62 @@ Linux and elsewhere it reads unknown, which leaves the flag alone. There, pass y
 To show the OS preference without following it, as a settings screen offering "full", "reduced" and "OS preference" does,
 `PrestoAvalonia.WatchSystemReducedMotion(reduced => …)` reports it now and on each change at the same moments, with
 `null` where it cannot be read, and never touches the flag.
+
+### Accessibility
+
+The controls tell assistive technology, such as a screen reader, what they are and what they show, through Avalonia's
+automation peers:
+
+| Control | Role | Value and state |
+|---|---|---|
+| `Modal` | Window | In the automation tree only while open |
+| `Sheet`, `Drawer` | Window while open at its edge with a `Scrim`, otherwise Pane | In the tree only while open. One that peeks, closed at a first detent above 0, stays in it; an anchored one leaves it to its flyout. |
+| `ToastHost` | List, a polite live region | Announces the text of each toast as it arrives, and nothing as one leaves |
+| `ProgressRing` | Progress bar | A read-only range from 0 to 1, whose changes are reported at most once a second |
+| `ProgressRing` with a `HoldDuration` | Button | No value and no Invoke |
+| `Pager` | Pane | A range from 1 to the number of slides, which a client can set. Only the selected slide is in the tree. |
+| `FilteredImage`, `SpriteSheet`, `ImageSequence`, `LottieView` | Image | In the tree only while named |
+| `Flip` | None | Only the face that shows is in the tree |
+| `PagerIndicator`, `Shine`, `ShaderCanvas`, `Connector` | None | Decoration, left out |
+
+The tree follows the state and not the motion: a modal, a sheet, the body of an `Accordion` item, the content of a
+collapsed `Pane` and the actions of a `Swipe` row leave it as they start to close. The controls that `Accordion`,
+`Selection`, `SubmitButton` and `Skeleton` are attached to keep the roles they have without them.
+
+**Names come from the app.** Presto adds no text of its own, so give each modal, sheet, drawer, ring and pager an
+`AutomationProperties.Name`, and each image that means something. An image without a name is taken for decoration and left
+out.
+
+**A ring held to confirm is confirmed by holding Space or Enter**, or a pointer. A screen reader's own "press" does not
+confirm it, since the hold is there to prevent accidents, so say how in `AutomationProperties.HelpText`:
+
+```xml
+<presto:ProgressRing HoldDuration="600" Command="{Binding ClearAllCommand}"
+                     AutomationProperties.Name="Clear all data"
+                     AutomationProperties.HelpText="Hold Space or Enter to confirm" />
+```
+
+**A toast's text** is the texts its template shows, without its buttons, where an element with an
+`AutomationProperties.Name` gives that name for all it holds. Name the template's root when the texts do not read well on
+their own:
+
+```xml
+<DataTemplate>
+    <Border AutomationProperties.Name="{Binding Title, StringFormat='Deleted {0}'}">…</Border>
+</DataTemplate>
+```
+
+Two things are left to the app:
+
+- What is behind an open modal or sheet stays in the tree, because hiding it would mean writing to your elements.
+- Tab still reaches the controls in a collapsed `Pane` and on the slides that are not selected, though the tree leaves
+  them out.
+
+Headless tests check the roles, the values and what is in the tree at Avalonia's automation peers. On Windows, a UI
+Automation client also received the live region event with the text of each toast on the gallery's Toast stack page, and
+saw the bodies of an `Accordion`, the content of a collapsed `Pane` and the action of a `Swipe` row leave the tree and come
+back. In Avalonia 12.2 only the Windows backend has live regions, so a toast is announced on Windows alone, and only once
+the screen reader has met its `ToastHost`. Nothing has been checked with a screen reader yet, nor on another platform.
 
 ## anime.js → Presto
 

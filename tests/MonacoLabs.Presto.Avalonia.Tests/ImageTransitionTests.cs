@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Headless.XUnit;
@@ -30,6 +31,20 @@ public sealed class ImageTransitionTests : CompositorTestBase
 
         Seek(animation, 100);
         Assert.All(Pixels(image), pixel => AssertNear(Colors.Blue, pixel, 3));
+    }
+
+    [AvaloniaFact]
+    public void AutomationReadsOneNamedImageThroughATransition()
+    {
+        var (image, animation) = RedToBlue(ImageTransitionKind.Crossfade);
+        AutomationProperties.SetName(image, "Skyline");
+        var peer = AutomationTree.Peer(image);
+
+        AutomationTree.AssertSilent(image, () => Seek(animation, 50));
+
+        Assert.NotNull(image.Outgoing);
+        Assert.Equal((true, "Skyline"), (peer.IsControlElement(), peer.GetName()));
+        Assert.Empty(peer.GetChildren());
     }
 
     [AvaloniaFact]

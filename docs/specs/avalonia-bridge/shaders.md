@@ -218,6 +218,11 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 - **BRIDGE-SHADERS-035** — `Follow` of a name the program does not declare with one component, or two for the two-value form, shall throw `ArgumentException`. Without a `ShaderEffect`, `Follow` shall throw `InvalidOperationException`.
   - Tests: `ShaderCanvasTests.FollowingAnUndeclaredNameOrTheWrongNumberOfComponentsThrowsArgumentException`
 
+### Accessibility
+
+- **BRIDGE-SHADERS-057** — Neither a `ShaderCanvas` nor the canvas inside it shall be a control element to automation.
+  - Tests: `ShaderCanvasTests.NeitherItNorItsInnerCanvasIsAnAutomationElement`
+
 ### Allocation
 
 - **BRIDGE-SHADERS-036** — A draw whose built-in uniforms hold the values they held at the last draw shall leave the copy's snapshot as it was, so the backend reuses the shader it last built (BRIDGE-BACKENDS-032).

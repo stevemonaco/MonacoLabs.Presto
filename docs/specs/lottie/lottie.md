@@ -273,6 +273,11 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
 - **LOTTIE-PLAYBACK-058** — In the Browser head, render-thread playback shall run on the UI thread and therefore stall with it (see Browser's blocked-UI-thread limitation is documented, not worked around).
   - Tests: manual — block the UI thread with a `Playback` spinner showing in the Browser head.
 
+### Accessibility
+
+- **LOTTIE-PLAYBACK-106** — To automation, the view shall be an image only while named, as BRIDGE-IMAGE-087 says, and playing shall raise no event.
+  - Tests: `FilteredImageTests.OnlyANamedOneIsAnImageToAutomation`, `LottieViewTests.PlayingRaisesNoAutomationEvent`
+
 ### Defaults
 
 - **LOTTIE-PLAYBACK-059** (inherited) — When `Frame` is not set and no composition is set, the view shall hold frame 0.

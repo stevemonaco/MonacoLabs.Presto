@@ -221,6 +221,13 @@ depends:
 - **BRIDGE-IMAGE-056** (inherited) — `ImageTransition` shall compare by value.
   - Tests: `ImageTransitionTests.XamlGivesSourceTransitionAsAStringAStyleSetterOrAnElement`
 
+### Accessibility
+
+- **BRIDGE-IMAGE-087** — To automation, an image control shall have the role `Image`, and shall be a control and content element only while it has a name that is not blank, from `AutomationProperties.Name` or `AutomationProperties.LabeledBy`, one set or cleared later included. An `AutomationProperties.AccessibilityView` the app sets shall win.
+  - Tests: `FilteredImageTests.OnlyANamedOneIsAnImageToAutomation`
+- **BRIDGE-IMAGE-088** — Animated filters and a source transition shall raise no automation event, and a control in the middle of a transition shall be one image with no children.
+  - Tests: `FilteredImageTests.AnimatedFiltersRaiseNoAutomationEvent`, `ImageTransitionTests.AutomationReadsOneNamedImageThroughATransition`
+
 ### Defaults
 
 - **BRIDGE-IMAGE-057** — When none of the color filters and effects is set, `Brightness`, `Contrast` and `Saturate` shall be 1, `Pixelate` 1, and `Grayscale`, `Sepia`, `HueRotate`, `Tint`, `Duotone`, `Invert`, `Ripple` and `Dissolve` 0, so the control draws as `Image` does (Identity draws plain).
@@ -338,6 +345,7 @@ depends:
 - **Builder methods write the typed property key.** See BRIDGE-HELPERS.
 - **`FilteredImage` cleanup hooks animation completion/cancellation, not `TransitionProgress >= 1`.** Release runs when the active transition animation ends (completes, is canceled or reverted: "One end callback ends an exit", BRIDGE-PRESENCE-EXIT), with `Render` clamping progress safely where Avalonia or Skia expect bounded ranges (`PushOpacity`, `Dissolve`, `Wipe`, and `Pixelate` block size). Reason: an overshooting ease (`Eases.OutBack`) or bouncy `Spring` crosses `TransitionProgress >= 1` mid-flight; releasing on the property change destroyed the outgoing image and snapped rendering before the animation settled. Rejected: releasing when `TransitionProgress >= 1` in `OnPropertyChanged`.
 - **Offscreen draws dispose the operation when `operation.Rendered` is set.** `ImageEffectDrawOperation` records `Rendered` at the start of `Render` and makes `Dispose` idempotent; `PrestoImageBase.Draw` disposes it right after `context.Custom(operation)` whenever `Rendered` is true, replacing the control-local offscreen flag, and `Raster` carries a finalizer fallback suppressed when its reference count reaches zero. Reason: any external offscreen `RenderTargetBitmap` (such as a `Presence` exit ghost or `VisualSnapshot`) runs `Render` synchronously and never calls `Dispose`, whereas a control-local flag only covered `PrestoImageBase.Snapshot`. Rejected: keeping a control-local `_offscreen` flag or inspecting the `DrawingContext` concrete type.
+- **An image the app does not name is left out of the automation tree.** Reason: only the app knows whether a picture carries meaning, and an image without a name tells a screen reader's user nothing but that it is there, once for every decorative picture. Rejected: showing every image, as Avalonia's `Image` does.
 
 ## Non-goals
 

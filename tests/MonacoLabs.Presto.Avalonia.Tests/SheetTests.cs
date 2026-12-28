@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
@@ -1290,6 +1292,126 @@ public sealed class SheetTests : CompositorTestBase
 
         Assert.Single(GhostImages(content));
         Assert.Equal(40, sheet.Bounds.Height);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ItIsInTheAutomationTreeOnlyWhileOpen(bool reduced)
+    {
+        Presto.Defaults.ReducedMotion = reduced;
+        var inside = new Button();
+        var (window, sheet) = Stage(inside);
+        Assert.Empty(AutomationTree.Peer(sheet).GetName());
+        AutomationProperties.SetName(sheet, "Filters");
+        AssertExposed(false);
+
+        sheet.DetentIndex = 1;
+        AssertExposed(true);
+        Assert.Equal("Filters", AutomationTree.Peer(sheet).GetName());
+        Frames.Advance(3000, 20);
+
+        sheet.IsOpen = false;
+        AssertExposed(false);
+        Assert.Equal(!reduced, Panel(sheet).IsVisible);
+        Frames.Advance(40, 20);
+
+        sheet.IsOpen = true;
+        AssertExposed(true);
+        Frames.Advance(3000, 20);
+        AssertExposed(true);
+
+        sheet.IsOpen = false;
+        Frames.Advance(3000, 20);
+        AssertExposed(false);
+
+        void AssertExposed(bool exposed) =>
+            Assert.Equal((exposed, exposed), (AutomationTree.Exposes(window, sheet), AutomationTree.Exposes(window, inside)));
+    }
+
+    [AvaloniaFact]
+    public void ItIsAWindowToAutomationWhileItsScrimBlocksAndOtherwiseAPane()
+    {
+        var (_, sheet) = Opened();
+        var peer = AutomationTree.Peer(sheet);
+        Assert.Equal(AutomationControlType.Window, peer.GetAutomationControlType());
+
+        sheet.Scrim = null;
+        Assert.Equal(AutomationControlType.Pane, peer.GetAutomationControlType());
+
+        sheet.Scrim = Brushes.Transparent;
+        Assert.Equal(AutomationControlType.Window, peer.GetAutomationControlType());
+    }
+
+    [AvaloniaFact]
+    public void APeekStaysInTheAutomationTreeAsAPane()
+    {
+        var inside = new Button();
+        var (window, sheet) = Stage(inside);
+        Assert.False(AutomationTree.Exposes(window, inside));
+
+        sheet.Detents = SheetDetents.Parse("40,0.5,1");
+        Tick();
+        AssertExposedAs(AutomationControlType.Pane);
+
+        sheet.IsOpen = true;
+        AssertExposedAs(AutomationControlType.Window);
+
+        sheet.IsOpen = false;
+        AssertExposedAs(AutomationControlType.Pane);
+        Frames.Advance(3000, 20);
+        AssertExposedAs(AutomationControlType.Pane);
+
+        sheet.Detents = SheetDetents.Parse("0,0.5,1");
+        Tick();
+        Assert.False(AutomationTree.Exposes(window, sheet));
+        Assert.False(AutomationTree.Exposes(window, inside));
+
+        void AssertExposedAs(AutomationControlType role)
+        {
+            Assert.True(AutomationTree.Exposes(window, sheet));
+            Assert.True(AutomationTree.Exposes(window, inside));
+            Assert.Equal(role, AutomationTree.Peer(sheet).GetAutomationControlType());
+        }
+    }
+
+    [AvaloniaFact]
+    public void WhatIsBehindABlockingSheetStaysInTheAutomationTree()
+    {
+        var (window, _) = Opened();
+        var behind = new Button();
+        ((Panel)window.Content!).Children.Insert(0, behind);
+
+        Assert.True(AutomationTree.Exposes(window, behind));
+    }
+
+    [AvaloniaFact]
+    public void AnAutomationClientHearsItEnterAndLeaveTheTreeOnceEach()
+    {
+        var (_, sheet) = Stage(new Button());
+        var changes = 0;
+        AutomationTree.Peer(sheet).GetParent()!.ChildrenChanged += (_, _) => changes++;
+
+        sheet.IsOpen = true;
+        AssertHeard(1);
+
+        sheet.IsOpen = false;
+        AssertHeard(2);
+
+        sheet.Detents = SheetDetents.Parse("40,0.5,1");
+        Tick();
+        AssertHeard(3);
+
+        sheet.Detents = SheetDetents.Parse("0,0.5,1");
+        Tick();
+        AssertHeard(4);
+
+        void AssertHeard(int expected)
+        {
+            Assert.Equal(expected, changes);
+            Frames.Advance(3000, 20);
+            Assert.Equal(expected, changes);
+        }
     }
 
     /// <summary>A sheet open at 100 of 200 whose content starts with a red row that fades for 5 s as it leaves.</summary>

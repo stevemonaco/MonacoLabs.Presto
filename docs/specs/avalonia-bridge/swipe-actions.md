@@ -161,6 +161,11 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 - **BRIDGE-SWIPE-039** — While `Presto.Defaults.ReducedMotion` is true at a commit with `Dismiss`, the element shall move out at once and its command shall run in the same call.
   - Tests: `SwipeTests.UnderReducedMotionAReleaseLandsAndADismissCommitsAtOnce`
 
+### Accessibility
+
+- **BRIDGE-SWIPE-053** — An action shall be in the automation tree only while the element is dragged or open and its side is the one showing: it leaves at the moment the element starts to close, while its layer still shows.
+  - Tests: `SwipeTests.TheActionsAreInTheAutomationTreeOnlyWhileTheRowIsOpen`
+
 ### Defaults
 
 - **BRIDGE-SWIPE-040** (inherited) — When `Dismiss` is not set, it shall be false, so a commit runs the command and coasts the element closed.
@@ -225,6 +230,7 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 
 - **A committed dismiss runs its command for the item that was swiped, even when the row is recycled first.** The command and its parameter are read at the release, and recycling or detaching the row mid-slide posts the command. Reason: the user let go past the commit point, and a fling right after it must neither lose the archive nor archive the item the container shows next. Posted, because a virtualizing panel recycles a row inside its own measure, where a command that changes the list would re-enter it; it used to run right there, as detaching completes the slide. Rejected: running the command at the release, which removes the row before it has slid out.
 - **An open row that leaves the viewport snaps closed.** Reason: whether the list recycles a row depends on where the focus is, so the same scroll there and back left one row open and another closed, and an open row out of sight kept taking Escape. Rejected: closing as the scroll starts, which a touch does already by pressing outside the row and which would close a row on a wheel notch that leaves it in view.
+- **The actions leave the automation tree as the element starts to close.** See ARCHITECTURE §4; their layers get the stand-in peer of BRIDGE-ACCORDION's Decisions ("What is collapsed leaves the automation tree through a stand-in peer").
 
 ## Non-goals
 

@@ -1,5 +1,8 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -518,6 +521,109 @@ public sealed class ProgressRingTests : BridgeTestBase
         Dispatcher.UIThread.RunJobs();
         Assert.All(ring.GetVisualChildren().Cast<Path>(), arc => Assert.Equal(12, arc.StrokeThickness));
         GC.KeepAlive(ring);
+    }
+
+    [AvaloniaFact]
+    public void ToAutomationItIsAReadOnlyRangeFromZeroToOne()
+    {
+        var ring = Ring();
+        ring.Value = .25;
+        AutomationProperties.SetName(ring, "Download");
+        Show(ring);
+
+        var peer = ControlAutomationPeer.CreatePeerForElement(ring);
+        var range = peer.GetProvider<IRangeValueProvider>()!;
+
+        Assert.Equal(AutomationControlType.ProgressBar, peer.GetAutomationControlType());
+        Assert.True(peer.IsControlElement());
+        Assert.Equal("Download", peer.GetName());
+        Assert.Equal((0, 1, .25), (range.Minimum, range.Maximum, range.Value));
+        Assert.True(range.IsReadOnly);
+        Assert.Throws<InvalidOperationException>(() => range.SetValue(.5));
+        Assert.Equal(.25, ring.Value);
+
+        ring.Value = 1.2;
+        Assert.Equal(1, range.Value);
+    }
+
+    [AvaloniaFact]
+    public void ToAutomationARingHeldToConfirmIsAButtonWithNeitherInvokeNorRange()
+    {
+        var ring = Ring();
+        var peer = ControlAutomationPeer.CreatePeerForElement(ring);
+
+        ring.HoldDuration = 400;
+        Assert.Equal(AutomationControlType.Button, peer.GetAutomationControlType());
+        Assert.Null(peer.GetProvider<IInvokeProvider>());
+        Assert.Null(peer.GetProvider<IRangeValueProvider>());
+
+        ring.HoldDuration = 0;
+        Assert.Equal(AutomationControlType.ProgressBar, peer.GetAutomationControlType());
+        Assert.NotNull(peer.GetProvider<IRangeValueProvider>());
+    }
+
+    [AvaloniaFact]
+    public void AFollowedValueIsReportedToAutomationOnceAndNotPerFrame()
+    {
+        var ring = Ring();
+        var progress = new Border();
+        Follow.Bind(ring, ProgressRing.ValueProperty, progress.GetObservable(Visual.OpacityProperty).ToBinding(), new() { Duration = 400, Ease = "linear" });
+        progress.Opacity = 0;
+        Show(ring);
+        Frames.Advance(600, 16);
+        var changes = AutomationTree.Changes<double>(ring, RangeValuePatternIdentifiers.ValueProperty);
+        var range = ControlAutomationPeer.CreatePeerForElement(ring).GetProvider<IRangeValueProvider>()!;
+
+        progress.Opacity = .5;
+        Frames.Advance(208, 16);
+        Assert.InRange(range.Value, .2, .3);
+        Assert.Empty(changes);
+        Frames.Advance(3000, 16);
+
+        Assert.Equal([(0, .5)], changes);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(TimeUnit.Milliseconds)]
+    [InlineData(TimeUnit.Seconds)]
+    public void AValueThatNeverRestsIsReportedToAutomationOnceASecond(TimeUnit unit)
+    {
+        Presto.Engine.TimeUnit = unit;
+        try
+        {
+            var ring = Ring();
+            Show(ring);
+            var changes = AutomationTree.Changes<double>(ring, RangeValuePatternIdentifiers.ValueProperty);
+
+            for (var frame = 1; frame <= 200; frame++)
+            {
+                ring.Value = frame / 200d;
+                Frames.Advance(20);
+            }
+            Frames.Advance(3000, 20);
+
+            Assert.InRange(changes.Count, 3, 5);
+            Assert.Equal(1, changes[^1].New);
+        }
+        finally
+        {
+            Presto.Engine.TimeUnit = TimeUnit.Milliseconds;
+        }
+    }
+
+    [AvaloniaFact]
+    public void AHoldReportsNoValueToAutomation()
+    {
+        var ring = Ring();
+        ring.HoldDuration = 400;
+        var window = Show(ring);
+        var changes = AutomationTree.Changes<double>(ring, RangeValuePatternIdentifiers.ValueProperty);
+
+        window.MouseDown(Center(ring, window), MouseButton.Left);
+        Frames.Advance(3000, 16);
+
+        Assert.Equal(1, ring.Value);
+        Assert.Empty(changes);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

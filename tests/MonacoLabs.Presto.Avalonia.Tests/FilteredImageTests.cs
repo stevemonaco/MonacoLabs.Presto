@@ -2,6 +2,8 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -28,6 +30,46 @@ public sealed class FilteredImageTests : CompositorTestBase
         }
 
         return data;
+    }
+
+    [AvaloniaFact]
+    public void OnlyANamedOneIsAnImageToAutomation()
+    {
+        var image = Place(new FilteredImage { Source = Picture() });
+        var peer = AutomationTree.Peer(image);
+        AssertIsElement(false);
+
+        AutomationProperties.SetName(image, "Skyline");
+        AssertIsElement(true);
+        Assert.Equal((AutomationControlType.Image, "Skyline"), (peer.GetAutomationControlType(), peer.GetName()));
+        AutomationProperties.SetName(image, " ");
+        AssertIsElement(false);
+
+        AutomationProperties.SetLabeledBy(image, new TextBlock { Text = "Caption" });
+        AssertIsElement(true);
+        Assert.Equal("Caption", peer.GetName());
+        AutomationProperties.SetAccessibilityView(image, AccessibilityView.Raw);
+        AssertIsElement(false);
+
+        image.ClearValue(AutomationProperties.LabeledByProperty);
+        AutomationProperties.SetAccessibilityView(image, AccessibilityView.Content);
+        AssertIsElement(true);
+
+        void AssertIsElement(bool expected) => Assert.Equal((expected, expected), (peer.IsControlElement(), peer.IsContentElement()));
+    }
+
+    [AvaloniaFact]
+    public void AnimatedFiltersRaiseNoAutomationEvent()
+    {
+        var image = Place(new FilteredImage { Source = Picture() });
+
+        AutomationTree.AssertSilent(image, () =>
+        {
+            image.Animate(b => b.Grayscale(1).Duration(100));
+            Run(10);
+        });
+
+        Assert.Equal(1, image.Grayscale);
     }
 
     [AvaloniaTheory]

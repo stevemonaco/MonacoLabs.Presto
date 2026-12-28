@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
@@ -274,6 +275,19 @@ public class Sheet : Control, IGestureMember, IHideExit
 
     private bool Anchored => Presentation == SheetPresentation.Anchored && Anchor is { IsEffectivelyVisible: true } anchor && TopLevel.GetTopLevel(anchor) is not null;
 
+    // Open, and not in the flyout or on its way there: the scrim takes input and automation sees the sheet.
+    private bool OpenAtEdge
+    {
+        get => _scrim.IsHitTestVisible;
+        set
+        {
+            _scrim.IsHitTestVisible = value;
+            OverlayPeer.Refresh(this);
+        }
+    }
+
+    private bool Peeks => _panel.IsVisible && _stops is [> 0, ..];
+
     private bool Horizontal => Edge is Edge.Left or Edge.Right;
 
     private string Axis => Horizontal ? "X" : "Y";
@@ -304,7 +318,7 @@ public class Sheet : Control, IGestureMember, IHideExit
             // A single detent coerces the index back to 0 without a change, so nothing else closes the sheet.
             if (IsOpen && DetentIndex == 0)
                 IsOpen = false;
-            _scrim.IsHitTestVisible = IsOpen && _held is null;
+            OpenAtEdge = IsOpen && _held is null;
         }
         else if (change.Property == DetentsProperty)
         {
@@ -363,6 +377,10 @@ public class Sheet : Control, IGestureMember, IHideExit
     }
 
     /// <inheritdoc/>
+    protected override AutomationPeer OnCreateAutomationPeer() => new OverlayPeer(this, _panel, () => OpenAtEdge || Peeks,
+        () => OpenAtEdge && Scrim is not null ? AutomationControlType.Window : AutomationControlType.Pane);
+
+    /// <inheritdoc/>
     protected override Size MeasureOverride(Size availableSize)
     {
         _scrim.Measure(availableSize);
@@ -407,6 +425,7 @@ public class Sheet : Control, IGestureMember, IHideExit
             _stops = stops;
             if (!_dragging && _held is null)
                 Place();
+            OverlayPeer.Refresh(this);
         }
         return finalSize;
     }
@@ -698,7 +717,7 @@ public class Sheet : Control, IGestureMember, IHideExit
         _animate?.Set(Axis, 0, 0);
         Show(false);
         ReleaseBatch();
-        _scrim.IsHitTestVisible = false;
+        OpenAtEdge = false;
         _layers.Child = null;
         _held = Flyout ?? (_defaultFlyout ??= new Flyout());
         _held.Content = Content;
@@ -759,7 +778,7 @@ public class Sheet : Control, IGestureMember, IHideExit
         ReleaseFlyout();
         if (!hiding)
             IsOpen = false;
-        _scrim.IsHitTestVisible = IsOpen && !Anchored;
+        OpenAtEdge = IsOpen && !Anchored;
         if (!IsOpen)
             return;
         if (Anchored)
@@ -784,7 +803,7 @@ public class Sheet : Control, IGestureMember, IHideExit
         }
         else
         {
-            _scrim.IsHitTestVisible = true;
+            OpenAtEdge = true;
             _stops = [];
             InvalidateMeasure();
         }

@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
@@ -1170,6 +1172,102 @@ public sealed class ModalTests : CompositorTestBase
         Assert.Equal(40, modal.Bounds.Height);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ItIsAWindowInTheAutomationTreeOnlyWhileOpen(bool reduced)
+    {
+        Presto.Defaults.ReducedMotion = reduced;
+        var inside = new Button();
+        var (window, modal, _) = Stage(inside);
+        Assert.Empty(AutomationTree.Peer(modal).GetName());
+        AutomationProperties.SetName(modal, "Rename");
+        AssertExposed(false);
+
+        modal.Open();
+        AssertExposed(true);
+        Assert.Equal(AutomationControlType.Window, AutomationTree.Peer(modal).GetAutomationControlType());
+        Assert.Equal("Rename", AutomationTree.Peer(modal).GetName());
+        Frames.Advance(3000, 20);
+
+        modal.Close();
+        AssertExposed(false);
+        Assert.Equal(!reduced, Panel(modal).IsVisible);
+        Frames.Advance(40, 20);
+
+        modal.Open();
+        AssertExposed(true);
+        Frames.Advance(3000, 20);
+        AssertExposed(true);
+
+        modal.Close();
+        Frames.Advance(3000, 20);
+        AssertExposed(false);
+
+        void AssertExposed(bool exposed) =>
+            Assert.Equal((exposed, exposed), (AutomationTree.Exposes(window, modal), AutomationTree.Exposes(window, inside)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FocusLandsInTheAutomationTreeAsItOpens(bool marked)
+    {
+        var field = new TextBox();
+        Modal.SetIsInitialFocus(field, marked);
+        var (window, modal, _) = Stage(field);
+        Assert.False(AutomationTree.Exposes(window, modal));
+        var root = (WindowBaseAutomationPeer)AutomationTree.Peer(window);
+        var ancestors = new List<AutomationPeer>();
+        root.FocusChanged += (_, _) =>
+        {
+            ancestors.Clear();
+            for (var peer = root.GetFocus(); peer is not null; peer = peer.GetParent())
+                ancestors.Add(peer);
+        };
+
+        for (var i = 0; i < 2; i++)
+        {
+            modal.Open();
+            Assert.Same(AutomationTree.Peer(marked ? field : Panel(modal)), ancestors[0]);
+            Assert.Contains(AutomationTree.Peer(modal), ancestors);
+            Assert.Same(root, ancestors[^1]);
+
+            modal.Close();
+            Assert.False(AutomationTree.Exposes(window, field));
+        }
+    }
+
+    [AvaloniaFact]
+    public void AnAutomationClientHearsItEnterAndLeaveTheTreeOnceEach()
+    {
+        var (_, modal, _) = Stage();
+        modal.Open();
+        modal.Close();
+        Assert.Null(ControlAutomationPeer.FromElement(modal));
+        Frames.Advance(3000, 20);
+
+        var changes = 0;
+        AutomationTree.Peer(modal).GetParent()!.ChildrenChanged += (_, _) => changes++;
+
+        modal.Open();
+        Assert.Equal(1, changes);
+        Frames.Advance(3000, 20);
+        Assert.Equal(1, changes);
+
+        modal.Close();
+        Assert.Equal(2, changes);
+        Frames.Advance(3000, 20);
+        Assert.Equal(2, changes);
+    }
+
+    [AvaloniaFact]
+    public void WhatIsBehindItStaysInTheAutomationTree()
+    {
+        var (window, _, opener) = Opened();
+
+        Assert.True(AutomationTree.Exposes(window, opener));
+    }
     private static AnimationBuilder FadeOut => Recipes.FadeOut(duration: 200, ease: "linear");
 
     /// <summary>Adds a closed light-dismiss popup of <paramref name="kind"/>, returning how to open it and whether it is open.</summary>

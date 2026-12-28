@@ -190,17 +190,26 @@ public static class Accordion
             var tokens = Recipes.Tokens;
             Animate.SetContentSize(item, Presto.Build().Duration(tokens.Short).Ease(tokens.Ease).WhenReduced(reduced => reduced.Duration(0)));
             item.TemplateApplied += HandleTemplateApplied;
+            item.PropertyChanged += HandleItemChanged;
             FindParts();
         }
 
         public void Release()
         {
             _item.TemplateApplied -= HandleTemplateApplied;
+            _item.PropertyChanged -= HandleItemChanged;
             _item.ClearValue(Animate.ContentSizeProperty);
             ReleaseParts();
         }
 
         private void HandleTemplateApplied(object? sender, TemplateAppliedEventArgs e) => FindParts();
+
+        // The exit holds the body visible, and so in the automation tree, after the item has collapsed.
+        private void HandleItemChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (_part is not null && (e.Property == Expander.IsExpandedProperty || e.Property == TreeViewItem.IsExpandedProperty))
+                HiddenPeer.Set(_part, !IsExpanded(_item));
+        }
 
         private void FindParts()
         {
@@ -262,6 +271,7 @@ public static class Accordion
         {
             if (_part is not null)
             {
+                HiddenPeer.Set(_part, false);
                 _part.ClearValue(Presence.ExitProperty);
                 _part.ClearValue(Presence.EnterOnShowProperty);
                 _part = null;

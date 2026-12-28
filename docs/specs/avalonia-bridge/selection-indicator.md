@@ -118,6 +118,11 @@ One indicator per list, a pill behind the selected item (`Fill`) or a bar along 
 - **BRIDGE-SELECTION-032** — While `Presto.Defaults.ReducedMotion` is true at a selection change, the indicator shall be placed on the new item at once.
   - Tests: `SelectionIndicatorTests.UnderReducedMotionANewSelectionIsPlacedAtOnce`
 
+### Accessibility
+
+- **BRIDGE-SELECTION-037** — The indicator and its layer shall add no element to the automation tree, at rest or as it glides, and the list's items and selection shall read as they do without it.
+  - Tests: `SelectionIndicatorTests.TheIndicatorAddsNothingToTheAutomationTree`
+
 ### Defaults
 
 - **BRIDGE-SELECTION-033** (inherited) — When `IndicatorMode` is not set, the indicator shall be placed in `Fill` mode.

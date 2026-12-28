@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
@@ -701,6 +702,37 @@ public sealed class SheetPresentationTests : CompositorTestBase
         Assert.Same(Panel(stage.Sheet), stage.Content.Parent?.Parent);
     }
 
+    [AvaloniaFact]
+    public void AnAnchoredSheetLeavesTheAutomationTreeToItsFlyout()
+    {
+        var flyout = new Flyout();
+        Popover.SetClose(flyout, Recipes.FadeOut(duration: 200, ease: "linear"));
+        var inside = new Button();
+        var stage = Stage(flyout, inside);
+        AssertExposed(sheet: false, content: false);
+
+        stage.Sheet.IsOpen = true;
+        Tick();
+        AssertExposed(sheet: false, content: true);
+
+        stage.Sheet.Presentation = SheetPresentation.Edge;
+        Tick();
+        AssertExposed(sheet: false, content: true);
+        RunUntil(() => !flyout.IsOpen);
+        AssertExposed(sheet: true, content: true);
+        Assert.Equal(AutomationControlType.Window, AutomationTree.Peer(stage.Sheet).GetAutomationControlType());
+
+        stage.Sheet.Presentation = SheetPresentation.Anchored;
+        Tick();
+        AssertExposed(sheet: false, content: true);
+
+        stage.Sheet.IsOpen = false;
+        RunUntil(() => !flyout.IsOpen);
+        AssertExposed(sheet: false, content: false);
+
+        void AssertExposed(bool sheet, bool content) =>
+            Assert.Equal((sheet, content), (AutomationTree.Exposes(stage.Window, stage.Sheet), AutomationTree.Exposes(stage.Window, inside)));
+    }
     private sealed record Staged(Window Window, Button Anchor, Sheet Sheet, Flyout? Flyout, Control Content);
 
     private static void AssertSynced(Sheet sheet) => Assert.Equal(sheet.DetentIndex > 0, sheet.IsOpen);

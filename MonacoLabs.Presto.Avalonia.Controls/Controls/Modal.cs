@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
@@ -257,6 +258,9 @@ public sealed class Modal : Control
     }
 
     /// <inheritdoc/>
+    protected override AutomationPeer OnCreateAutomationPeer() => new OverlayPeer(this, _panel, () => IsOpen, () => AutomationControlType.Window);
+
+    /// <inheritdoc/>
     protected override Size MeasureOverride(Size availableSize)
     {
         _scrim.Measure(availableSize);
@@ -363,6 +367,7 @@ public sealed class Modal : Control
         }
         _scrim.IsHitTestVisible = _panel.IsHitTestVisible = open;
         _scrim.IsVisible = _panel.IsVisible = open;
+        OverlayPeer.Refresh(this);
         if (_present)
             BlurBackdrop(Backdrop, open ? BackdropRadius : 0, Recipes.Tokens.Medium);
         BlurBehind(open ? BackdropBlur : 0);

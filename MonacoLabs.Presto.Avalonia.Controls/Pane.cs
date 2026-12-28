@@ -41,8 +41,8 @@ public static class Pane
     private static Animation Move(ColumnDefinition column, Control content, bool collapse)
     {
         PrestoAvalonia.EnsureInitialized();
-        var state = s_states.GetValue(column, static c => new State { MinWidth = c.MinWidth });
-        var inFlight = state.Run is { Completed: false, Canceled: false };
+        var state = s_states.GetValue(column, c => new State(c.MinWidth, content));
+        var inFlight = state.InFlight;
         if (!state.Collapsed && !inFlight)
             state.Expanded = column.ActualWidth;
         var before = (column.Width, column.MinWidth, content.Margin.Right, state.UnclippedRight, state.Collapsed);
@@ -61,6 +61,7 @@ public static class Pane
             WhenReduced = new() { ["Width"] = width, Duration = 0 },
             OnUpdate = _ => Clip(column.Width.Value),
         });
+        HiddenPeer.Set(content, collapse);
         run.ReleaseWhenEnded(Release);
         return run;
 
@@ -79,9 +80,11 @@ public static class Pane
                 SetRightMargin(content, before.Right);
                 state.UnclippedRight = before.UnclippedRight;
                 state.Collapsed = before.Collapsed;
+                HiddenPeer.Set(content, state.Collapsed);
                 return;
             }
             var end = run.Completed ? width : column.Width.Value;
+            HiddenPeer.Set(content, collapse && end == 0);
             var whole = run.Completed ? !collapse : end >= state.MinWidth;
             // Handed back as a local value, so the animation's hold no longer masks a splitter's writes.
             column.Width = new GridLength(end);
@@ -107,7 +110,18 @@ public static class Pane
 
     private sealed class State
     {
-        public double MinWidth { get; init; }
+        public State(double minWidth, Control content)
+        {
+            MinWidth = minWidth;
+            // A splitter can widen a collapsed column, and an app can move the content out of it.
+            content.EffectiveViewportChanged += (_, e) =>
+            {
+                if (Collapsed && !InFlight)
+                    HiddenPeer.Set(content, e.EffectiveViewport.Width == 0);
+            };
+        }
+
+        public double MinWidth { get; }
 
         public double Expanded { get; set; }
 
@@ -117,5 +131,7 @@ public static class Pane
         public double? UnclippedRight { get; set; }
 
         public Animation? Run { get; set; }
+
+        public bool InFlight => Run is { Completed: false, Canceled: false };
     }
 }

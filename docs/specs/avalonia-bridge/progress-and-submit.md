@@ -89,6 +89,15 @@ Two value-and-state prebuilts. `ProgressRing` is a determinate ring, whole or se
 - **BRIDGE-SUBMIT-046** — While `Command` is set and `CanExecute(CommandParameter)` is false, the ring shall be disabled and take no holds; it shall query again on `CanExecuteChanged` and when `Command` or `CommandParameter` changes.
   - Tests: `ProgressRingTests.ACommandThatCannotExecuteDisablesTheRingAndFollowsCanExecuteChanged`
 
+### Progress ring: accessibility
+
+- **BRIDGE-SUBMIT-052** — While `HoldDuration` is 0, the ring shall be a `ProgressBar` to automation, a read-only range from 0 to 1 whose value is `Value` clamped to it; setting the range shall throw `InvalidOperationException`.
+  - Tests: `ProgressRingTests.ToAutomationItIsAReadOnlyRangeFromZeroToOne`
+- **BRIDGE-SUBMIT-053** — While `HoldDuration` is greater than 0, the ring shall be a `Button` to automation that offers neither Invoke nor a range and reports no value; a change of `HoldDuration` shall change what the same peer offers.
+  - Tests: `ProgressRingTests.ToAutomationARingHeldToConfirmIsAButtonWithNeitherInvokeNorRange`, `ProgressRingTests.AHoldReportsNoValueToAutomation`
+- **BRIDGE-SUBMIT-054** — When `Value` changes, the ring shall report the value it has one second of engine time later to automation, once for all the changes in that second and not at all when it is back at the value last reported.
+  - Tests: `ProgressRingTests.AFollowedValueIsReportedToAutomationOnceAndNotPerFrame`, `ProgressRingTests.AValueThatNeverRestsIsReportedToAutomationOnceASecond`
+
 ### Submit button: state
 
 - **BRIDGE-SUBMIT-018** — When `State` first changes on a button, the button shall get a layer holding a spinner (a three-quarter arc) and a mark, both 20 × 20, stroked 2.5 DIPs with round caps and joins in the button's `Foreground`, centered and not hit-testable.
@@ -133,6 +142,11 @@ Two value-and-state prebuilts. `ProgressRing` is a determinate ring, whole or se
   - Tests: `SubmitButtonTests.ReducedStatesSwapWithoutMotion`
 - **BRIDGE-SUBMIT-033** — While `Presto.Defaults.ReducedMotion` is true, the mark shall be drawn in on its first frame, as `Recipes.DrawIn` does under the flag.
   - Tests: `SubmitButtonTests.ReducedStatesSwapWithoutMotion`
+
+### Submit button: accessibility
+
+- **BRIDGE-SUBMIT-055** — In every state the button shall keep the name, role, Invoke and content it has in the automation tree while `Idle`, and the spinner and the mark shall add no element.
+  - Tests: `SubmitButtonTests.InEveryStateItIsTheSameButtonToAutomation`
 
 ### Defaults
 
@@ -182,7 +196,7 @@ Two value-and-state prebuilts. `ProgressRing` is a determinate ring, whole or se
 
 ## Allocation
 
-- The ring redraws by writing dash arrays on `Value` changes; its geometry is rebuilt only when the arranged size, `Segments`, `Gap` or `Thickness` change. The submit button allocates its animations per state change, off the tick path.
+- The ring redraws by writing dash arrays on `Value` changes; its geometry is rebuilt only when the arranged size, `Segments`, `Gap` or `Thickness` change. An automation peer, made only when a client asks for one, allocates one event at most once a second as `Value` changes, and nothing per change. The submit button allocates its animations per state change, off the tick path.
 
 ## Provenance
 
@@ -208,6 +222,8 @@ Two value-and-state prebuilts. `ProgressRing` is a determinate ring, whole or se
 - **The latest `Run` owns the button.** Each run takes a token, and a run whose token is stale writes no `State`; it still awaits its work, holds for its outcome and returns its own result. Reason: the work has already started when `Run` is called, so refusing the second run would lose its outcome, and with no guard the first run's late `Idle` collapses the second's spinner. Rejected: throwing `InvalidOperationException` (the caller's task is already running); queueing the second run (the button would show a stale outcome first).
 - **The outcome hold runs on engine time.** `Run` waits with `Presto.Delay`, while `work` keeps whatever clock the caller gave it. Reason: the hold is a beat between the mark drawing in and the expand, so it scales with the animations around it under the engine's speed or a DevTools slow-motion. Rejected: `Task.Delay`, which would leave the hold at full length while the animations slow.
 - **The ring propagates `Thickness` directly to its arcs with no per-arc bindings.** Each arc sets `StrokeThickness = Thickness` when built, and `OnPropertyChanged` updates `StrokeThickness` on every child arc when `ThicknessProperty` changes. Reason: Avalonia's property observable roots subscribers on the ring, so per-arc `GetObservable(ThicknessProperty)` bindings would retain replaced `Path`s unless tracked and disposed across rebuild, detach, and re-attach; direct propagation keeps unattached, rebuilt, and detached/re-attached rings in sync with no subscriptions or tracking state. Rejected: per-arc observable bindings with manual disposal tracking (extra machinery for a property `OnPropertyChanged` already handles); binding only while attached (breaks unattached `Arrange` behavior).
+- **A ring held to confirm offers no Invoke.** It is confirmed by holding Space or Enter, and the app says so in `AutomationProperties.HelpText`. Reason: the hold exists to prevent accidents (Tempo clears all data with it), and an Invoke would confirm at once. Rejected: an Invoke that confirms, and one that starts a hold, which would finish it unattended.
+- **A ring reports its value at most once a second.** The first change starts a second of engine time, and the value at its end is reported; reading the range always gives the current value. Reason: `Value` changes on every frame while it is followed, which would flood a screen reader, and a followed jump usually lands within the second, so it is heard once, at its end. Rejected: reporting each change, as Avalonia's `ProgressBar` does; reporting once the value rests, which leaves a ring that follows a steadily moving value, such as Tempo's Focus ring, silent until it stops.
 
 ## Non-goals
 

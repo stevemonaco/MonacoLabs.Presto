@@ -382,6 +382,11 @@ internal sealed class SwipeTracker : IGestureMember
 
     private void Open(bool open)
     {
+        // The layers stay visible while the element coasts closed.
+        if (_leading is not null)
+            HiddenPeer.Set(_leading, !open);
+        if (_trailing is not null)
+            HiddenPeer.Set(_trailing, !open);
         if (open)
         {
             _scope = _row.FindAncestorOfType<ItemsControl>() ?? _row.GetVisualParent();

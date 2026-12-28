@@ -1,6 +1,9 @@
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace MonacoLabs.Presto.Controls;
 
@@ -51,12 +54,16 @@ public sealed class ToastHost : ItemsControl
     private readonly List<Toast> _toasts = [];
     private bool _changing;
 
-    static ToastHost() => Button.ClickEvent.AddClassHandler<Button>((button, _) =>
+    static ToastHost()
     {
-        // Button reads its Command after Click; removing the container first would unbind it.
-        if (GetDismissOnClick(button) && GetToast(button) is { } toast)
-            Dispatcher.UIThread.Post(toast.Dismiss);
-    });
+        AutomationProperties.LiveSettingProperty.OverrideDefaultValue<ToastHost>(AutomationLiveSetting.Polite);
+        Button.ClickEvent.AddClassHandler<Button>((button, _) =>
+        {
+            // Button reads its Command after Click; removing the container first would unbind it.
+            if (GetDismissOnClick(button) && GetToast(button) is { } toast)
+                Dispatcher.UIThread.Post(toast.Dismiss);
+        });
+    }
 
     /// <summary>Creates an empty host.</summary>
     public ToastHost() => Items.CollectionChanged += (_, _) =>
@@ -116,6 +123,11 @@ public sealed class ToastHost : ItemsControl
         _changing = false;
     }
 
+    internal void Announce(Control container) => (ControlAutomationPeer.FromElement(this) as Peer)?.Announce(container);
+
+    /// <inheritdoc/>
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
     /// <inheritdoc/>
     protected override void PrepareContainerForItemOverride(Control container, object? item, int index)
     {
@@ -128,5 +140,45 @@ public sealed class ToastHost : ItemsControl
     {
         base.ClearContainerForItemOverride(container);
         GetToast(container)?.Detach();
+    }
+
+    // Avalonia raises the live region event only when the name of an element with a live setting changes.
+    private sealed class Peer(ToastHost owner) : ItemsControlAutomationPeer(owner)
+    {
+        private readonly List<string> _arrived = [];
+        private string? _announced;
+
+        public void Announce(Control container)
+        {
+            var text = TextOf(container);
+            if (string.IsNullOrWhiteSpace(text))
+                return;
+            _arrived.Add(text);
+            // A client reads the name after the event, so toasts that load together share one.
+            if (_arrived.Count == 1)
+                Dispatcher.UIThread.Post(Raise);
+        }
+
+        protected override string? GetNameCore() => owner.ItemCount > 0 && _announced is not null ? _announced : base.GetNameCore();
+
+        private void Raise()
+        {
+            var old = GetName();
+            _announced = string.Join('\n', _arrived);
+            _arrived.Clear();
+            RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, old, _announced);
+        }
+
+        private static string TextOf(Control control)
+        {
+            if (!control.IsVisible || control is Button || AutomationProperties.GetAccessibilityView(control) == AccessibilityView.Raw)
+                return "";
+            if (AutomationProperties.GetName(control) is { } name)
+                return name;
+            var peer = CreatePeerForElement(control);
+            return peer.GetAutomationControlType() == AutomationControlType.Text
+                ? peer.GetName()
+                : string.Join('\n', control.GetVisualChildren().OfType<Control>().Select(TextOf).Where(text => !string.IsNullOrWhiteSpace(text)));
+        }
     }
 }

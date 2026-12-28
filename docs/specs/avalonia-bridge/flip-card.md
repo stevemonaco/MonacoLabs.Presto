@@ -60,6 +60,13 @@ A control with two faces, `Front` and `Back`, that turns over in perspective to 
 - **BRIDGE-FLIP-012** — When `Orientation` changes while the card is flipped or turning, the turn shall be canceled, the old axis set to 0° and the new axis to the end angle (180° flipped, 0° not), with the face for that angle shown.
   - Tests: `FlipTests.ChangingTheOrientationWhileFlippedMovesTheTurnOntoTheNewAxis`
 
+### Accessibility
+
+- **BRIDGE-FLIP-018** — Only the face that shows shall be in the automation tree: at rest, on each frame of a turn, and at once when a toggle is reduced.
+  - Tests: `FlipTests.OnlyTheFaceThatShowsIsInTheAutomationTree`
+- **BRIDGE-FLIP-019** — Neither the control, its card nor the faces' holders shall be control elements to automation.
+  - Tests: `FlipTests.NeitherTheCardNorItsHoldersAreControlElements`
+
 ### Reduced motion
 
 - **BRIDGE-FLIP-013** — While `Presto.Defaults.ReducedMotion` is true at a toggle, the card shall be set to its end angle and the faces shall swap at once.

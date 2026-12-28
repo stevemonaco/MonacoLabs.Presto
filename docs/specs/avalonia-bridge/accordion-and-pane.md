@@ -7,6 +7,7 @@ namespaces:
 sources:
   - MonacoLabs.Presto.Avalonia.Controls/Accordion.cs
   - MonacoLabs.Presto.Avalonia.Controls/Pane.cs
+  - MonacoLabs.Presto.Avalonia.Controls/HiddenPeer.cs
   - MonacoLabs.Presto.Avalonia/ReleaseExtensions.cs
   - MonacoLabs.Presto.Avalonia/Values/GridLengthCodec.cs
 types:
@@ -122,6 +123,21 @@ depends:
 - **BRIDGE-ACCORDION-034** — When a `Pane` call replaces one still running on the column, the replaced one shall change nothing more.
   - Tests: `CollapsiblePaneTests.ARunReplacedByAnotherLeavesTheColumnToIt`
 
+### Accessibility
+
+- **BRIDGE-ACCORDION-036** — While an enabled item is collapsed, its body shall be out of the automation tree, from the moment it collapses, while the fade still holds it visible, until it expands, mid-fade included; the item shall report `Collapsed` or `Expanded` as before.
+  - Tests: `AccordionTests.ACollapsingBodyLeavesTheAutomationTreeAtOnceAndReturnsAsItExpands`
+- **BRIDGE-ACCORDION-037** — An enabled item shall have the elements in the automation tree that it has without `Enabled`; its chevron adds none.
+  - Tests: `AccordionTests.ItsMotionAddsNothingToTheAutomationTree`
+- **BRIDGE-ACCORDION-038** — From the moment `Pane.Collapse` is called, the content shall be out of the automation tree with everything in it, and from the moment `Pane.Expand` is called, it shall be back with the peers it had.
+  - Tests: `CollapsiblePaneTests.ACollapsedPanesContentIsOutOfTheAutomationTreeFromTheStart`
+- **BRIDGE-ACCORDION-039** — When a collapse is canceled before the column is 0 wide, or reverted, the content shall be back in the automation tree.
+  - Tests: `CollapsiblePaneTests.ACollapseCutShortLeavesItsContentInTheAutomationTree`
+- **BRIDGE-ACCORDION-040** — While no `Pane` animation runs on a collapsed column, the content shall be in the automation tree whenever part of it is in view, as when a splitter widened the column or the app moved the content out of it.
+  - Tests: `CollapsiblePaneTests.ACollapsedPanesContentReturnsToTheAutomationTreeWhenSomethingElseShowsIt`
+- **BRIDGE-ACCORDION-041** — While its column is collapsed, the content shall stay visible and keep its focus, and a client shall be able to walk up from the focused element to the window.
+  - Tests: `CollapsiblePaneTests.ACollapsedPanesContentKeepsItsFocusWhichAClientCanPlaceInTheWindow`
+
 ### Defaults
 
 - **BRIDGE-ACCORDION-028** (inherited) — When `Accordion.Enabled` is not set, the item shall get no accordion motion: no `Animate.ContentSize`, body marks or chevron.
@@ -144,6 +160,7 @@ depends:
 - Disabling `Enabled` clears an `Animate.ContentSize` the user set on the item.
 - An item without the Fluent or Semi parts gets no automatic chevron; `Chevron` can still be set on a template element.
 - `Pane.Toggle` mid-run reverses from the current width; the expanded width is not re-recorded, since a `Pane` animation is in flight.
+- Tab still reaches the controls in a collapsed pane, which the automation tree leaves out.
 - After a cancel below the minimum the content stays clipped by what was missing then, also when a splitter widens the column, until the next completed expand.
 - A `Pane` animation that has ended has let go of the column. Replayed (`Restart`, a `Seek`), it holds the width again and does not hand it back: call `Pane` again instead.
 
@@ -157,7 +174,7 @@ depends:
 
 ## Allocation
 
-- The codec decodes and encodes without allocating beyond the boxed `GridLength`. `Pane`'s per-frame margin write allocates a `Thickness` value only. Accordion allocates on enable, template apply and each chevron spring.
+- The codec decodes and encodes without allocating beyond the boxed `GridLength`. `Pane`'s per-frame margin write allocates a `Thickness` value only. Accordion allocates on enable, template apply and each chevron spring. The first collapse makes the content's automation peer and its stand-in, whether or not a client listens.
 
 ## Provenance
 
@@ -172,6 +189,7 @@ depends:
 - **A `Pane` that is cut short stays where it is.** Canceled, the column gets the width it has as a local value, and its `MinWidth` and the content's margin back only if it is at least that wide; reverted, it is as before the call; and a run a later call has replaced releases nothing, since the column belongs to the later one. The cleanup runs through the release helper ("Cleanup runs from the timer's end hook as well as `OnComplete`", BRIDGE-RECIPES). Reason: a cancel elsewhere leaves the value where it stands, and restoring `MinWidth` at once would make a half-open column jump. Rejected: finishing the move on cancel, which `Complete` is for.
 - **Known theme chevrons are found by name, and others are marked with `Chevron`.** Fluent's (`ExpandCollapseChevronBorder` in the header's template) and Semi's (`PART_PathIcon` in the item's or the header's template) are looked up in that order, and a part that already has a `Chevron` value keeps it. Reason: Fluent and Semi are the two themes the samples run on, and a name lookup per template apply is cheap. Rejected: a heuristic such as "the first `PathIcon` in the header", which would match icons in user header content.
 - **A linked chevron lifts its `RenderTransform` transitions.** The mechanism of BRIDGE-POPOVER-008: `Transitions` is set at `Animation` priority to the base list without `RenderTransform` entries, re-read from the base before each turn so a re-applied theme is followed, and disposed on unlink. Reason: the spring writes `RenderTransform` every frame, and a theme transition on it (Semi's 250 ms one) eases each write, double-easing the chevron. Rejected: lifting transitions on every property Presto animates on any control, a cross-cutting change to BRIDGE-TARGETS with a cost on every write.
+- **What is collapsed leaves the automation tree through a stand-in peer.** While a body or a pane's content is collapsed, an internal peer with no children takes the place of its own in Avalonia's `Control._automationPeer`, reached with `[UnsafeAccessor]`, and the parent reports the change as in BRIDGE-MODAL's Decisions ("The overlay's parent reports that it entered or left"). Reason: both stay visible, one for its fade and one because it is only clipped, and Avalonia lists every visible child; the content belongs to the app or the theme, so Presto cannot give it a peer class of its own. The stand-in is the parent of the peer it hides, so a focused element inside still leads a client up to the window. Rejected: `AccessibilityView.Raw`, which hides an element and not its descendants; writing it on every descendant, which overwrites what the app set and misses those added later; hiding or disabling a pane's content, which takes it out of the tab order.
 
 ## Non-goals
 

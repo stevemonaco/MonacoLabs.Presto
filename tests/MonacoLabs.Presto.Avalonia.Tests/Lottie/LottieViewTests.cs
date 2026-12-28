@@ -75,6 +75,20 @@ public sealed class LottieViewTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void PlayingRaisesNoAutomationEvent()
+    {
+        var view = Shown();
+
+        AutomationTree.AssertSilent(view, () =>
+        {
+            view.Play();
+            Run(70);
+        });
+
+        Assert.Equal(10, view.Frame);
+    }
+
+    [AvaloniaFact]
     public void AsAnImageTheCompositionReportsItsSizeAndDrawsNothing()
     {
         var composition = Bar();

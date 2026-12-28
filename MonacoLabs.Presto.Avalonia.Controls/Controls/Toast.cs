@@ -54,6 +54,8 @@ public sealed class Toast
 
     private void HandleLoaded(object? sender, RoutedEventArgs e)
     {
+        if (_countdown is null)
+            _host.Announce(_container!);
         var bar = _container!.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => ToastHost.GetCountdown(control) is not null);
         if (_countdown is null || (bar is not null && bar != _bar))
             Start(bar);

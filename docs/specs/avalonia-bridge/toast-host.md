@@ -91,6 +91,19 @@ depends:
 - **BRIDGE-TOAST-017** — The entrance, exit and restack shall take their own builders' reduced forms; the host adds none.
   - Tests: `ToastHostTests.UnderReducedMotionTheToastArrivesInPlaceAndTheBarFadesInsteadOfShrinking`
 
+### Accessibility
+
+- **BRIDGE-TOAST-024** — The host's automation peer shall have the `List` role and, unless the app sets `AutomationProperties.LiveSetting`, a `Polite` live setting.
+  - Tests: `ToastHostTests.ItsPeerIsAListAndAPoliteLiveRegionUnlessTheAppSetsAnother`
+- **BRIDGE-TOAST-025** — When a toast's container first loads and the host has a peer, the peer shall take the toast's text as its name and raise one change of its name, also when the text equals the last one; a reload shall raise none.
+  - Tests: `ToastHostTests.EachToastIsAnnouncedOnceAsTheHostsNameAlsoWhenItsTextRepeats`, `ToastHostTests.AReattachedHostAnnouncesNothingAgain`
+- **BRIDGE-TOAST-026** — When several toasts load in the same dispatcher job, the peer shall raise one change to a name holding all their texts, oldest first, on lines of their own.
+  - Tests: `ToastHostTests.ToastsShownTogetherAreAnnouncedInOneName`
+- **BRIDGE-TOAST-027** — A toast's text shall be what its template shows, one line per text: an element's `AutomationProperties.Name` when set (its root's included), else the name of a peer with the `Text` role. Buttons, invisible elements and those with `AccessibilityView.Raw` are left out with all they hold. A toast without text is not announced.
+  - Tests: `ToastHostTests.ATemplatedToastsTextIsItsRootsNameOrWhatItShowsWithoutItsButtons`, `ToastHostTests.EachToastIsAnnouncedOnceAsTheHostsNameAlsoWhenItsTextRepeats`
+- **BRIDGE-TOAST-028** — When a toast leaves, the peer shall raise nothing; once none shows, its name shall be the one the app gave the host.
+  - Tests: `ToastHostTests.ADismissalAnnouncesNothingAndTheLastOneGivesTheHostItsOwnNameBack`
+
 ### Defaults
 
 - **BRIDGE-TOAST-018** — When `MaxCount` is not set, it shall be 3.
@@ -109,6 +122,8 @@ depends:
 - Lowering `MaxCount` does not trim the stack; the next `Show` does.
 - `Dismiss()` before the container loads removes the item and no countdown ever starts.
 - A duration of 0 dismisses the toast on the first tick after it loads.
+- A toast whose template's root is itself a `Button` has no text.
+- On Windows, Avalonia listens to a peer only once a client has reached it in the tree, so a toast shown before that raises no live region event.
 
 ## Threading and lifetime
 
@@ -134,6 +149,10 @@ depends:
 - **`GetAnimations` omitting paused animations is documented, not fixed.** See BRIDGE-HELPERS.
 - **`{presto:ShowToast}` skips a first watched value.** Reason: a toast marks a moment, and a first value under `DoOnChanged` is the state the view starts in, not a change. A cue never passes a first value.
 - **`DismissOnClick` is a class handler on `Button.Click` that leaves the click unhandled.** Reason: an Undo button needs both the dismiss and its bound command, and `Button` runs its command only when `Click` stays unhandled; a class handler needs no per-button subscription and no reflection. The dismiss is posted to the dispatcher because `Button` reads its `Command` and `CommandParameter` after raising `Click`, and removing the container first unbinds a command bound through the toast's ancestors, so it never runs. Rejected: a `Toast.DismissCommand` the template binds, which takes the button's only command slot.
+- **A toast is announced by its host.** The host's peer is a polite live region that takes the newest toast's text as its name. Reason: Avalonia's Windows backend raises the live region event when the name of an element with a live setting changes, and a new element that arrives named changes nothing. Rejected: a live setting on each toast.
+- **Toasts that load together share one announcement.** Reason: a client reads the name after the event, so with one event each it could read the second toast's text twice and lose the first.
+- **A toast's text is what its template shows, without its buttons.** It is read once the container has loaded. Reason: the content is often a view model, whose `ToString()` is a type name, and the template builds its text only when measured; a button's label is an action rather than the message, and is still in the tree. The texts are joined by line breaks, as punctuation would be wrong in some languages. Rejected: `ToString()`; requiring every template to name its root.
+- **A dismissal is silent.** The host's name goes back to the app's without an event. Reason: the toast has been announced already, and an event would read out the host's own name. While other toasts show, the name stays the last announcement.
 
 ## Non-goals
 

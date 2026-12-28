@@ -1,5 +1,8 @@
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
@@ -371,6 +374,126 @@ public sealed class ToastHostTests : CompositorTestBase
 
         Run(20);
         Assert.Empty(host.Items);
+    }
+
+    [AvaloniaFact]
+    public void ItsPeerIsAListAndAPoliteLiveRegionUnlessTheAppSetsAnother()
+    {
+        var (_, host) = Stage();
+        var peer = ControlAutomationPeer.CreatePeerForElement(host);
+
+        Assert.Equal(AutomationControlType.List, peer.GetAutomationControlType());
+        Assert.Equal(AutomationLiveSetting.Polite, peer.GetLiveSetting());
+
+        AutomationProperties.SetLiveSetting(host, AutomationLiveSetting.Off);
+        Assert.Equal(AutomationLiveSetting.Off, peer.GetLiveSetting());
+    }
+
+    [AvaloniaFact]
+    public void EachToastIsAnnouncedOnceAsTheHostsNameAlsoWhenItsTextRepeats()
+    {
+        var (_, host) = Stage();
+        host.ItemTemplate = null;
+        AutomationProperties.SetName(host, "Notices");
+        var names = AutomationTree.Changes<string?>(host, AutomationElementIdentifiers.NameProperty);
+
+        host.Show("a");
+        Run(12);
+        Assert.Equal([("Notices", "a")], names);
+        Assert.Equal("a", ControlAutomationPeer.CreatePeerForElement(host).GetName());
+
+        host.Show("a");
+        Run(12);
+        Assert.Equal([("Notices", "a"), ("a", "a")], names);
+    }
+
+    [AvaloniaFact]
+    public void ToastsShownTogetherAreAnnouncedInOneName()
+    {
+        var (_, host) = Stage();
+        host.ItemTemplate = null;
+        var names = AutomationTree.Changes<string?>(host, AutomationElementIdentifiers.NameProperty);
+
+        host.Show("a");
+        host.Show("b");
+        Run(12);
+
+        Assert.Equal([("", "a\nb")], names);
+    }
+
+    [AvaloniaFact]
+    public void ADismissalAnnouncesNothingAndTheLastOneGivesTheHostItsOwnNameBack()
+    {
+        var (_, host) = Stage();
+        host.ItemTemplate = null;
+        AutomationProperties.SetName(host, "Notices");
+        var toast = host.Show("a");
+        Run(12);
+        var names = AutomationTree.Changes<string?>(host, AutomationElementIdentifiers.NameProperty);
+
+        toast.Dismiss();
+        Run(12);
+
+        Assert.Empty(names);
+        Assert.Equal("Notices", ControlAutomationPeer.CreatePeerForElement(host).GetName());
+    }
+
+    [AvaloniaFact]
+    public void AReattachedHostAnnouncesNothingAgain()
+    {
+        var (_, host) = Stage();
+        host.ItemTemplate = null;
+        var names = AutomationTree.Changes<string?>(host, AutomationElementIdentifiers.NameProperty);
+        host.Show("a");
+        Run(12);
+        var panel = (Panel)host.Parent!;
+
+        panel.Children.Remove(host);
+        Run(2);
+        panel.Children.Insert(0, host);
+        Run(12);
+
+        Assert.Single(names);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null, "Saved\nDeleted report\nSplit")]
+    [InlineData("Named", "Named")]
+    public void ATemplatedToastsTextIsItsRootsNameOrWhatItShowsWithoutItsButtons(string? name, string expected)
+    {
+        var (_, host) = Stage();
+        host.ItemTemplate = new FuncDataTemplate<Uri>((_, _) =>
+        {
+            var hidden = new TextBlock { Text = "Hidden", IsVisible = false };
+            var raw = new TextBlock { Text = "Raw" };
+            AutomationProperties.SetAccessibilityView(raw, AccessibilityView.Raw);
+            var named = new TextBlock { Text = "S p l i t" };
+            AutomationProperties.SetName(named, "Split");
+            var root = new Border
+            {
+                Child = new StackPanel
+                {
+                    Children =
+                    {
+                        new TextBlock { Text = "Saved" },
+                        new Border { Child = new TextBlock { Inlines = [new Run("Deleted "), new Run("report")] } },
+                        new Button { Content = "Undo" },
+                        hidden,
+                        raw,
+                        named,
+                    },
+                },
+            };
+            if (name is not null)
+                AutomationProperties.SetName(root, name);
+            return root;
+        });
+        var names = AutomationTree.Changes<string?>(host, AutomationElementIdentifiers.NameProperty);
+
+        host.Show(new Uri("https://example.com"));
+        Run(12);
+
+        Assert.Equal([("", expected)], names);
     }
 
     private static (Window Window, ToastHost Host) Stage(bool countdown = true)

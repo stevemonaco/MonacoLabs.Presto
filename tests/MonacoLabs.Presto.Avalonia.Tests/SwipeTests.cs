@@ -1129,6 +1129,38 @@ public sealed class SwipeTests : CompositorTestBase
         return new WeakReference(row);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheActionsAreInTheAutomationTreeOnlyWhileTheRowIsOpen(bool reduced)
+    {
+        Presto.Defaults.ReducedMotion = reduced;
+        var (window, rows) = Stage();
+        var (leading, trailing) = ((Button)Swipe.GetLeading(rows[0])!, (Button)Swipe.GetTrailing(rows[0])!);
+        AssertExposed(null);
+
+        rows[0].RaiseEvent(new ContextRequestedEventArgs());
+        Frames.Advance(3000, 20);
+        AssertExposed(trailing);
+
+        rows[0].RaiseEvent(new ContextRequestedEventArgs());
+        Frames.Advance(3000, 20);
+        AssertExposed(leading);
+
+        rows[0].RaiseEvent(new ContextRequestedEventArgs());
+        Assert.True(leading.IsEffectivelyVisible);
+        AssertExposed(null);
+        Frames.Advance(3000, 20);
+        AssertExposed(null);
+
+        new Touch(window).Drag(Frames, Center(rows[0], window), new Vector(-40, 0));
+        Frames.Advance(3000, 20);
+        AssertExposed(trailing);
+
+        void AssertExposed(Button? shown) =>
+            Assert.Equal((leading == shown, trailing == shown), (AutomationTree.Exposes(window, leading), AutomationTree.Exposes(window, trailing)));
+    }
+
     /// <summary>A virtualized list of 40-high rows whose containers swipe to a trailing action and, given <paramref name="dismiss"/>, dismiss through it with their item.</summary>
     private static VirtualListStage SwipeList(ICommand? dismiss = null)
     {

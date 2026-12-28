@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -543,6 +544,27 @@ public sealed class SelectionIndicatorTests : BridgeTestBase
         Assert.InRange(Progress(start.Left, now.Left, end.Left), .1, .9);
         Assert.Equal(Progress(start.Left, now.Left, end.Left), Progress(start.Right, now.Right, end.Right), .02);
         Assert.Equal(start.Width, now.Width, 1);
+    }
+
+    [AvaloniaFact]
+    public void TheIndicatorAddsNothingToTheAutomationTree()
+    {
+        var list = new ListBox { ItemsSource = new[] { "a", "b", "c" }, SelectedIndex = 0 };
+        Show(list);
+        Layout(list);
+        var before = AutomationTree.Elements(list);
+        Assert.Equal(3, before.Count(element => element.StartsWith("ListItem", StringComparison.Ordinal)));
+
+        Selection.SetIndicator(list, Template());
+        Layout(list);
+        Assert.True(Indicator(list).IsEffectivelyVisible);
+        Assert.Equal(before, AutomationTree.Elements(list));
+
+        list.SelectedIndex = 2;
+        Tick(list, 100);
+        Assert.Equal(before, AutomationTree.Elements(list));
+        var selected = Assert.Single(((ISelectionProvider)AutomationTree.Peer(list)).GetSelection());
+        Assert.Same(AutomationTree.Peer(list.ContainerFromIndex(2)!), selected);
     }
 
     private static int Running()

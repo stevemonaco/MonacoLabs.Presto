@@ -1,2 +1,3 @@
 #nullable enable
 MonacoLabs.Presto.Shaders.ShaderAnimation.Revert() -> MonacoLabs.Presto.Shaders.ShaderAnimation!
+override MonacoLabs.Presto.Controls.Sheet.OnCreateAutomationPeer() -> Avalonia.Automation.Peers.AutomationPeer!

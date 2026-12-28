@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Headless.XUnit;
@@ -291,6 +292,29 @@ public sealed class SubmitButtonTests : BridgeTestBase
         button.SetCurrentValue(SubmitButton.StateProperty, SubmitState.Busy);
 
         Assert.Equal(SubmitState.Busy, form.State);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InEveryStateItIsTheSameButtonToAutomation(bool reduced)
+    {
+        Presto.Defaults.ReducedMotion = reduced;
+        var button = Submit();
+        var clicks = 0;
+        button.Click += (_, _) => clicks++;
+        var idle = AutomationTree.Elements(button);
+        Assert.Equal("Button Send", idle[0]);
+
+        foreach (var state in new[] { SubmitState.Busy, SubmitState.Succeeded, SubmitState.Failed, SubmitState.Idle })
+        {
+            SubmitButton.SetState(button, state);
+            Assert.Equal(idle, AutomationTree.Elements(button));
+            Advance(1500);
+            Assert.Equal(idle, AutomationTree.Elements(button));
+            ((IInvokeProvider)AutomationTree.Peer(button)).Invoke();
+        }
+        Assert.Equal(4, clicks);
     }
 
     private sealed class Form

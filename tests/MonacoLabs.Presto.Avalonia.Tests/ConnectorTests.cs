@@ -454,6 +454,21 @@ public sealed class ConnectorTests : CompositorTestBase
         Assert.False(end.IsAlive);
     }
 
+    [AvaloniaFact]
+    public void ItIsNoAutomationElementAtRestOrWithLightRunning()
+    {
+        var peer = AutomationTree.Peer(_connector);
+        Assert.False(peer.IsControlElement());
+
+        _connector.Flow = ConnectorFlow.Pulses;
+        _connector.Pulse();
+        Run(10);
+
+        Assert.NotEmpty(_connector.LightPoints);
+        Assert.False(peer.IsControlElement());
+        Assert.Empty(peer.GetChildren());
+    }
+
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_geometry")]
     private static extern ref StreamGeometry? Geometry(Connector connector);
 

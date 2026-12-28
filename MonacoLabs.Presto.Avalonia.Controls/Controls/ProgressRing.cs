@@ -1,5 +1,8 @@
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
@@ -7,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Rendering;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Shapes;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -247,6 +251,9 @@ public sealed class ProgressRing : Control, ICustomHitTest
         return finalSize;
     }
 
+    /// <inheritdoc/>
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
     // The paths are hit only on their strokes, so a press in the ring's hole would miss it.
     bool ICustomHitTest.HitTest(Point point) => new Rect(Bounds.Size).Contains(point);
 
@@ -416,5 +423,58 @@ public sealed class ProgressRing : Control, ICustomHitTest
             Ease = Recipes.Tokens.Ease,
             OnComplete = rewind => rewind.Revert(),
         });
+    }
+
+    private sealed class Peer : ControlAutomationPeer, IRangeValueProvider
+    {
+        private const double ReportInterval = 1000;
+
+        private readonly ProgressRing _ring;
+        private readonly Timer _report;
+        private double _reported;
+
+        public Peer(ProgressRing ring) : base(ring)
+        {
+            _ring = ring;
+            _reported = Value;
+            _report = Presto.CreateTimer(new TimerParams { Autoplay = false, Duration = ReportInterval * Globals.TimeScale, OnComplete = _ => Report() });
+            ring.PropertyChanged += HandleRingChanged;
+        }
+
+        public bool IsReadOnly => true;
+
+        public double Minimum => 0;
+
+        public double Maximum => 1;
+
+        public double Value => Math.Clamp(_ring.Value, 0, 1);
+
+        public double SmallChange => double.NaN;
+
+        public double LargeChange => double.NaN;
+
+        public void SetValue(double value) => throw new InvalidOperationException("A progress ring's value is read-only.");
+
+        protected override AutomationControlType GetAutomationControlTypeCore() =>
+            _ring.HoldDuration > 0 ? AutomationControlType.Button : AutomationControlType.ProgressBar;
+
+        protected override object? GetProviderCore(Type providerType) =>
+            providerType == typeof(IRangeValueProvider) && _ring.HoldDuration > 0 ? null : base.GetProviderCore(providerType);
+
+        // Follow and a hold change Value on every frame, so the changes of an interval are reported as one.
+        private void HandleRingChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == ValueProperty && _report.Paused)
+                _report.Restart();
+        }
+
+        private void Report()
+        {
+            var value = Value;
+            if (_ring.HoldDuration > 0 || value == _reported)
+                return;
+            RaisePropertyChangedEvent(RangeValuePatternIdentifiers.ValueProperty, _reported, value);
+            _reported = value;
+        }
     }
 }

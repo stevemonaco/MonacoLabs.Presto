@@ -1,4 +1,8 @@
+using System.Collections.Specialized;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
@@ -241,6 +245,9 @@ public sealed class Pager : Control
         return finalSize;
     }
 
+    /// <inheritdoc/>
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
     private double MinX => -Math.Max(0, Slides.Count - 1) * _width;
 
     private static int Mod(int value, int count) => ((value % count) + count) % count;
@@ -450,6 +457,91 @@ public sealed class Pager : Control
                 Children[i].Arrange(new Rect(pager.Slot(i, page) * finalSize.Width, 0, finalSize.Width, finalSize.Height));
             }
             return finalSize;
+        }
+
+        protected override AutomationPeer OnCreateAutomationPeer() => new StripPeer(this, pager);
+    }
+
+    private sealed class Peer : ControlAutomationPeer, IRangeValueProvider
+    {
+        private readonly Pager _pager;
+        private int _count;
+
+        public Peer(Pager pager) : base(pager)
+        {
+            _pager = pager;
+            _count = pager.Slides.Count;
+            pager.PropertyChanged += HandlePagerChanged;
+            pager.Slides.CollectionChanged += HandleSlidesChanged;
+        }
+
+        public bool IsReadOnly => false;
+
+        public double Minimum => 1;
+
+        public double Maximum => _pager.Slides.Count;
+
+        public double Value => _pager.SelectedIndex + 1;
+
+        public double SmallChange => 1;
+
+        public double LargeChange => 1;
+
+        public void SetValue(double value)
+        {
+            EnsureEnabled();
+            _pager.GoTo((int)Math.Round(value - 1));
+        }
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Pane;
+
+        protected override object? GetProviderCore(Type providerType) =>
+            providerType == typeof(IRangeValueProvider) && _pager.Slides.Count == 0 ? null : base.GetProviderCore(providerType);
+
+        private void HandlePagerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == SelectedIndexProperty)
+                Raise(RangeValuePatternIdentifiers.ValueProperty, e.GetOldValue<int>() + 1, Value);
+        }
+
+        private void HandleSlidesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            var old = _count;
+            _count = _pager.Slides.Count;
+            if (_count != old)
+                Raise(RangeValuePatternIdentifiers.MaximumProperty, old, Maximum);
+        }
+
+        private void Raise(AutomationProperty property, double old, double value)
+        {
+            if (_pager.Slides.Count > 0)
+                RaisePropertyChangedEvent(property, old, value);
+        }
+    }
+
+    private sealed class StripPeer : NoneAutomationPeer
+    {
+        private readonly Pager _pager;
+
+        public StripPeer(Strip strip, Pager pager) : base(strip)
+        {
+            _pager = pager;
+            pager.PropertyChanged += HandlePagerChanged;
+        }
+
+        protected override IReadOnlyList<AutomationPeer>? GetChildrenCore()
+        {
+            if (_pager.Slides.ElementAtOrDefault(_pager.SelectedIndex) is not { } slide)
+                return null;
+            // Created for a hidden slide too: its peer is what tells this one that it shows again.
+            var peer = GetOrCreate(slide);
+            return slide.IsVisible ? [peer] : null;
+        }
+
+        private void HandlePagerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == SelectedIndexProperty)
+                InvalidateChildren();
         }
     }
 }

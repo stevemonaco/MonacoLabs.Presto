@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -570,4 +571,16 @@ public abstract class PrestoImageBase : Control
 
     private Size LayoutSize(Size available, StretchDirection direction) =>
         MeasuredImage is { } image ? Stretch.CalculateSize(available, SourceRect(image).Size, direction) : default;
+
+    /// <inheritdoc/>
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(PrestoImageBase owner) : ControlAutomationPeer(owner)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
+
+        protected override bool IsControlElementCore() => !string.IsNullOrWhiteSpace(GetName());
+
+        protected override bool IsContentElementCore() => IsControlElementCore();
+    }
 }

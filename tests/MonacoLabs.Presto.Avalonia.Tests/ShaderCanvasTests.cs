@@ -661,6 +661,15 @@ public sealed class ShaderCanvasTests : CompositorTestBase
         Assert.Equal(0, Copy(canvas)["pointer"]);
     }
 
+    [AvaloniaFact]
+    public void NeitherItNorItsInnerCanvasIsAnAutomationElement()
+    {
+        var peer = AutomationTree.Peer(ShowCanvas(Field));
+
+        Assert.False(peer.IsControlElement());
+        Assert.False(Assert.Single(peer.GetChildren()).IsControlElement());
+    }
+
     private ShaderCanvas ShowCanvas(string sksl, Action<ShaderCanvas>? configure = null)
     {
         var canvas = new ShaderCanvas { ShaderEffect = new ShaderEffect(ShaderProgram.Shader(sksl)), Width = 64, Height = 64 };

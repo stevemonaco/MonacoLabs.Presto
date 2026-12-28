@@ -31,6 +31,20 @@ public sealed class SpriteSheetTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void PlayingRaisesNoAutomationEvent()
+    {
+        var sheet = ShowSheet(Sheet());
+
+        AutomationTree.AssertSilent(sheet, () =>
+        {
+            sheet.Play(loop: false);
+            Run(30);
+        });
+
+        Assert.Equal(7, sheet.CurrentFrame);
+    }
+
+    [AvaloniaFact]
     public void APartialLastRowHonorsFrameCount()
     {
         var sheet = ShowSheet(Sheet());
