@@ -217,7 +217,7 @@ The core animates any object through small adapter interfaces: an `ITargetAdapte
 - An enum value given as a string (`"Right"`) is not parsed; it throws `ArgumentException`.
 - A codec whose `Encode` returns another type makes the member write throw `InvalidCastException`.
 - In a trimmed or NativeAOT app, a plain type not passed to `RegisterTarget<T>()` may have no reachable members, even ones the app uses, and throws CORE-TARGETS-021.
-- Under NativeAOT a reflected member's expression trees run interpreted: correct, slower, and possibly allocating per frame.
+- Under NativeAOT a reflected member's expression trees run interpreted: correct, but slower and allocating on every frame (measured in Under NativeAOT, plain objects keep interpreted expression trees).
 
 ## Threading and lifetime
 
@@ -264,7 +264,15 @@ The core animates any object through small adapter interfaces: an `ITargetAdapte
 - **Library types reaching reflection fail Debug runs.** The check matches the four library assembly names exactly and compiles only into Debug builds, like the engine's `[Conditional("DEBUG")]` assertions. Reason: the suites run in Debug, so a new internal target without a member table fails the first test that animates it, with no AOT build. Rejected: a name-prefix match, which catches the test assemblies; relying on the AOT probe alone, which covers only the paths it drives.
 - **Plain objects opt in through `Presto.RegisterTarget<T>()`, and nothing on the `Animate` path is `[RequiresUnreferencedCode]`.** `T` is annotated `[DynamicallyAccessedMembers(PublicProperties | PublicFields)]`, and the reflection discovery carries one `[UnconditionalSuppressMessage]` whose justification names `RegisterTarget<T>` and the Debug check. Reason: a `[DynamicallyAccessedMembers]` generic parameter is the one annotation both ILLink and ILC honor for a value whose static type is `object`; `Animate(object, …)` mostly receives UI elements resolved by a registered adapter, which never reach reflection, so `[RequiresUnreferencedCode]` there would warn on every call to protect a minority path, and it cannot sit on `ObjectTargetAdapter.Resolve` because `ITargetAdapter.Resolve` lacks it (IL2046). Rejected: a type-level `[DynamicallyAccessedMembers]`, verified ignored; generic `Animate<T>` overloads, which overload resolution would route controls and arrays through, and which `Set`, `Get`, `Remove`, `CreateAnimatable` and `Timeline.Add` would each need as twins.
 - **`RegisterTarget<T>()` is annotation only.** It records nothing and builds no accessors. Reason: the annotation is what keeps the members, and eager accessors would compile delegates for members nobody animates. The cost is a public method with an empty body, which its doc comment explains.
-- **Under NativeAOT, plain objects keep interpreted expression trees.** Reason: they were shown correct, and the library's own targets no longer use them. Rejected: a separate `PropertyInfo` get/set path when dynamic code is unsupported, which boxes too and adds a second path to test. Allocation-free AOT frames for a user type come from an `ITargetAdapter`.
+- **Under NativeAOT, plain objects keep interpreted expression trees.** Reason: they were shown correct, and the library's own targets no longer use them. Allocation-free AOT frames for a user type come from an `ITargetAdapter`. Measured per engine tick with every property moving, as medians on a Ryzen 9 9950X (Windows 11, .NET 10, win-x64):
+
+  | Targets | Properties each | NativeAOT, expression trees | NativeAOT, typed member table | JIT, either |
+  |---|---|---|---|---|
+  | 100 | 2 `double` | 24 µs, 48,000 bytes | 4 µs, 0 bytes | 3 to 12 µs, 0 bytes |
+  | 1,000 | 2 `double` | 234 µs, 480,000 bytes | 45 µs, 0 bytes | 33 to 35 µs, 0 bytes |
+  | 1,000 | 1 `PrestoColor` | 142 µs, 264,000 bytes | 51 µs, 0 bytes | 38 to 58 µs, 0 bytes |
+
+  So a property costs about 0.1 µs and 240 to 264 bytes more per frame: nothing for a handful of objects, while a scene of 1,000 hands the collector some 29 MB a second at 60 Hz. Rejected: a separate `PropertyInfo` get/set path when dynamic code is unsupported, which boxes too and adds a second path to test; a source generator that writes a member table for a type marked `[PrestoTarget]`, which needs an analyzer in the package, a public `IMemberTarget` and a `partial` type, and does not see properties other generators write. Typed delegates that `RegisterTarget<T>()` makes from its properties ran as fast as a member table in a trial (47 µs and 0 bytes for the second row) and need none of that, so they are what to try if this is to be improved.
 - **No scene-graph adapter ships.** The adapter interface allows one, but upstream's three.js adapter is not ported. Reason: not recorded.
 
 ## Non-goals
